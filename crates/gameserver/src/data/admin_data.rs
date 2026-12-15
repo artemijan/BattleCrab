@@ -80,12 +80,19 @@ pub struct AdminCommandAccessRight {
     /// Required access level (Java default 7 when the attribute is absent).
     pub access_level: i32,
     pub require_confirm: bool,
+    /// `description` — what `//commands` lists beside the command.
+    #[serde(default)]
+    pub description: String,
 }
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AdminData {
     access_levels: HashMap<i32, AccessLevel>,
     command_rights: HashMap<String, AdminCommandAccessRight>,
+    /// The `command_rights` keys in file order: Java's map is a
+    /// `LinkedHashMap`, and `//commands` lists it in that order.
+    #[serde(default)]
+    command_order: Vec<String>,
     highest_level: i32,
     /// The level-0 "User" fallback, handed out by [`AdminData::access_level`]
     /// when a lookup misses (mirrors Java handing back a fresh `AccessLevel()`).
@@ -198,12 +205,19 @@ impl AdminData {
             // while the bypass/`//` bar that triggers them may use any case.
             // Lookups (`has_command`/`has_access`/`require_confirm`) match the
             // already-lowercased incoming command word.
+            let description = attr("description").unwrap_or_default();
+            let key = command.to_ascii_lowercase();
+            // A repeated command keeps its first position (`LinkedHashMap.put`).
+            if !self.command_rights.contains_key(&key) {
+                self.command_order.push(key.clone());
+            }
             self.command_rights.insert(
-                command.to_ascii_lowercase(),
+                key,
                 AdminCommandAccessRight {
                     command,
                     access_level,
                     require_confirm,
+                    description,
                 },
             );
         }
@@ -246,6 +260,13 @@ impl AdminData {
 
     pub fn highest_level(&self) -> i32 {
         self.highest_level
+    }
+
+    /// `AdminData.getAdminCommandAccessRights()`, in file order.
+    pub fn command_rights_in_order(&self) -> impl Iterator<Item = &AdminCommandAccessRight> {
+        self.command_order
+            .iter()
+            .filter_map(|k| self.command_rights.get(k))
     }
 
     /// `true` if the command has a defined access right (Java: a handler is

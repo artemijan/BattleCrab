@@ -604,3 +604,71 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
         "and its option went with it"
     );
 }
+
+/// `//augment <item id> <slot> <option>` swaps one option of a worn item and
+/// keeps the other; the item goes off and back on around it, so the new
+/// option's skill is live at once (F158 — Java only resends the item list).
+#[test]
+fn admin_augment_sets_one_option_and_applies_it() {
+    let (mut world, ..) = augment_world();
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    let mut rx = ingame_player_access(&mut world, CID, PLAYER, 100);
+    world.id_pool = 0x4200_0000..0x4200_0100;
+    for id in [4002, 4003] {
+        world.data.options.insert_for_test(OptionEntry {
+            id,
+            ..Default::default()
+        });
+    }
+    world.data.options.insert_for_test(active_option(4001));
+    let item_oid = equip_augmented(&mut world, &mut rx, [4002, 4003]);
+    let options = |w: &World| {
+        let i = *w
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+            .unwrap()
+            .by_object_id(item_oid)
+            .unwrap();
+        (i.augment_option1, i.augment_option2, i.augment_mineral)
+    };
+
+    // `confirmDlg="true"` in AdminCommands.xml: every `//augment` asks first.
+    let augment = |world: &mut World, args: &str| {
+        on_packet(world, CID, build_admin(&format!("augment {args}")));
+        let mut w = commons::network::PacketWriter::new();
+        w.write_i32(server_packets::S1_3_MESSAGE_ID);
+        w.write_i32(1);
+        w.write_i32(0);
+        on_packet(world, CID, [vec![cop::DLG_ANSWER], w.into_bytes()].concat());
+    };
+    augment(&mut world, "601 1 4001");
+    assert_eq!(options(&world), (4001, 4003, 0), "slot 1 set, slot 2 kept");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<OptionSkills>(&PLAYER)
+            .and_then(|s| s.0.get(&ACTIVE).copied()),
+        Some(1),
+        "the new option's skill is granted without a re-equip"
+    );
+
+    augment(&mut world, "601 2 4002");
+    assert_eq!(options(&world), (4001, 4002, 0), "slot 2");
+
+    drain(&mut rx);
+    augment(&mut world, "601 1 777777");
+    assert_eq!(options(&world), (4001, 4002, 0), "unknown option refused");
+    augment(&mut world, "999 1 4001");
+    let texts: Vec<String> = drain(&mut rx)
+        .iter()
+        .filter_map(|p| sysmsg_text(p))
+        .collect();
+    assert!(
+        texts.iter().any(|t| t == "No option with id 777777"),
+        "{texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t == "No equipped item with id 999"),
+        "{texts:?}"
+    );
+}

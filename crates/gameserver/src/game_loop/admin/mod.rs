@@ -29,6 +29,7 @@ pub(crate) mod debug_draw;
 mod editchar;
 pub(crate) mod effects;
 mod events;
+mod fight_calculator;
 mod flags;
 mod geo_editor;
 mod gm_util;
@@ -42,6 +43,7 @@ pub(crate) mod missing_htmls;
 pub(crate) mod moderation;
 pub(crate) mod mounts;
 pub(crate) mod npc_info;
+mod olympiad;
 mod pforge;
 mod pledge;
 mod points;
@@ -52,6 +54,7 @@ mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;
 mod world_cmds;
+pub(crate) mod zone_build;
 
 // The command bodies and the small enums the dispatch table names live in the
 // modules above; glob them in so `dispatch` reads as one flat routing table.
@@ -306,8 +309,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_instancecreate" => admin_instance_create(world, client_id, object_id, &args),
         "admin_instanceteleport" => admin_instance_teleport(world, client_id, object_id, &args),
         "admin_instancedestroy" => admin_instance_destroy(world, client_id, &args),
-        "admin_event_start" => events::admin_event_start(world, client_id, &args),
-        "admin_event_stop" => events::admin_event_stop(world, client_id, &args),
+        "admin_event_menu"
+        | "admin_event_start"
+        | "admin_event_stop"
+        | "admin_event_start_menu"
+        | "admin_event_stop_menu"
+        | "admin_event_bypass" => events::admin_events(world, client_id, command, &args),
         "admin_heal" => admin_heal(world, client_id, object_id, &args),
         "admin_kill" => admin_kill(world, client_id, object_id, &args, false),
         "admin_kill_monster" => admin_kill(world, client_id, object_id, &args, true),
@@ -687,6 +694,40 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // --- AdminMenu action buttons — delegate to the underlying handlers ---
         "admin_char_manage" => admin_character_info(world, client_id, object_id, &args, false),
         "admin_goto_char_menu" => admin_goto_char(world, client_id, object_id, &args),
+        "admin_goto" => admin_goto(world, client_id, object_id, &args),
+        "admin_help" => menu::show_admin_html(world, client_id, "help.htm"),
+        "admin_commands" => menu::admin_commands(world, client_id, &args),
+        "admin_instancezones" => menu::admin_instancezones(world, client_id, &args),
+        "admin_augment" => admin_augment(world, client_id, object_id, &args),
+        "admin_fight_calculator" | "admin_fight_calculator_show" | "admin_fcs" => {
+            fight_calculator::admin_fight_calculator(world, client_id, object_id, command, &args)
+        }
+        "admin_olympiad_game"
+        | "admin_addolypoints"
+        | "admin_removeolypoints"
+        | "admin_setolypoints" => {
+            olympiad::admin_olympiad(world, client_id, object_id, command, &args)
+        }
+        "admin_zone_build"
+        | "admin_zone_build_save"
+        | "admin_zone_build_delete"
+        | "admin_zone_build_toggle"
+        | "admin_zone_build_clear" => {
+            zone_build::admin_zone_build(world, client_id, object_id, command, &args)
+        }
+        "admin_region"
+        | "admin_regions"
+        | "admin_show_region"
+        | "admin_show_regions"
+        | "admin_showregion"
+        | "admin_showregions"
+        | "admin_region_clear"
+        | "admin_regions_clear"
+        | "admin_regionclear"
+        | "admin_regionsclear" => debug_draw::admin_regions(world, client_id, object_id, command),
+        "admin_cam" | "admin_camex" | "admin_cam3" => {
+            admin_camera(world, client_id, object_id, command, &args)
+        }
         "admin_recall_char_menu" => admin_recall(world, client_id, object_id, &args),
         "admin_recall_party_menu" => admin_recall_party(world, client_id, object_id, &args),
         "admin_recall_clan_menu" => admin_recall_clan(world, client_id, object_id, &args),
@@ -944,9 +985,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
         "admin_play_sounds" => admin_play_sounds(world, client_id, &args),
-        "admin_event_menu" | "admin_event_start_menu" | "admin_event_stop_menu" => {
-            admin_event_menu(world, client_id)
-        }
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 

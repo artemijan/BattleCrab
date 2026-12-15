@@ -426,3 +426,73 @@ fn parse_item_args(args: &[&str]) -> (Option<i32>, i64) {
     let count = nth_arg::<i64>(args, 1).unwrap_or(1).max(1);
     (item_id, count)
 }
+
+/// `AdminAugment`'s `//augment <item id> <augment slot> <option id>`: set one
+/// option of an item the target (default: the GM) is wearing, keeping the
+/// other option if the item is already augmented. A slot of `2` is the second
+/// option; anything else the first.
+///
+/// **F158:** Java writes the variation onto the worn item and only resends
+/// the item list, so the option's stats and skills stay off until the item is
+/// re-equipped, and an option id that `OptionData` doesn't know leaves a null
+/// option that throws on the next read. Here the item goes off and back on
+/// around the change, and an unknown option id is refused with Java's own
+/// "No option with id" line.
+pub(super) fn admin_augment(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+    if args.len() < 3 {
+        send_message(
+            world,
+            client_id,
+            "Usage: //augment <item id> <augment slot> <option id>",
+        );
+        return;
+    }
+    let target = target::current(world, object_id).unwrap_or(object_id);
+    if !world.objects.has_component::<crate::model::Player>(&target) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::INVALID_TARGET,
+        );
+        return;
+    }
+    let Ok(item_id) = args[0].parse::<i32>() else {
+        send_message(world, client_id, &format!("No item with id {}", args[0]));
+        return;
+    };
+    let worn = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .and_then(|inv| {
+            inv.equipped_items()
+                .into_iter()
+                .find(|i| i.item_id == item_id)
+                .copied()
+        });
+    let Some(item) = worn else {
+        send_message(
+            world,
+            client_id,
+            &format!("No equipped item with id {}", args[0]),
+        );
+        return;
+    };
+    let option_id = match args[2].parse::<i32>() {
+        Ok(id) if world.data.options.get(id).is_some() => id,
+        _ => {
+            send_message(world, client_id, &format!("No option with id {}", args[2]));
+            return;
+        }
+    };
+    let (option1, option2) = if args[1] == "2" {
+        (item.augment_option1, option_id)
+    } else {
+        (option_id, item.augment_option2)
+    };
+    let target_client = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    crate::game_loop::items::reequip_with(world, target_client, target, item.object_id, |inv| {
+        // `new VariationInstance(0, …)`: an admin augment carries no mineral.
+        inv.set_augmentation(item.object_id, 0, option1, option2);
+    });
+    inventory::send_inventory_item_list(world, target);
+}

@@ -1505,7 +1505,13 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         // `.offline`'s "Do you wish to exit the game?" — matched by the
         // echoed message id, as Java's `DlgAnswer` does.
         || (answer.message_id == server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
-            && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1));
+            && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1))
+        // `//zone_build_save`'s "Do you wish to save the zone?", claimed by
+        // the pending save as Java's `removeAction(ADMIN_SAVE_ZONE)` is —
+        // ahead of the admin-command confirm, as in Java.
+        || oid.is_some_and(|oid| {
+            crate::game_loop::admin::zone_build::handle_save_answer(world, oid, client_id, answer.answer == 1)
+        });
     if !claimed {
         crate::game_loop::admin::handle_dlg_answer(world, client_id, answer);
     }

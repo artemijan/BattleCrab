@@ -192,6 +192,15 @@ pub const HAIR_ACCESSORY_ENABLED: &str = "HAIR_ACCESSORY_ENABLED";
 #[derive(Component, Debug, Clone, Copy)]
 pub struct CharmOfCourage;
 
+/// `//zone_build`'s working set: Java `ZoneBuildManager.PLAYER_LOCATIONS`
+/// for this GM, plus `PlayerAction.ADMIN_SAVE_ZONE` while the "save the
+/// zone?" dialog is open. Never stored.
+#[derive(Component, Debug, Default)]
+pub struct ZoneBuilder {
+    pub points: Vec<(i32, i32, i32)>,
+    pub save_pending: bool,
+}
+
 /// `Player.setVisualHair`/`setVisualHairColor`/`setVisualFace`: the Beauty
 /// Shop's look, over the character's own while set.
 pub const VISUAL_HAIR_ID: &str = "visualHairId";

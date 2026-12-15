@@ -185,6 +185,11 @@ fn take_admin_tele_mode(
     let (x, y, z) = dest;
     match mode {
         crate::enums::AdminTeleportType::Normal => return false,
+        crate::enums::AdminTeleportType::ZonePoint => {
+            crate::game_loop::admin::zone_build::add_point(world, object_id, client_id, dest);
+            helpers::send_action_failed(world, client_id);
+            return true;
+        }
         crate::enums::AdminTeleportType::Demonic => {
             helpers::send_action_failed(world, client_id);
             crate::game_loop::death::teleport_player(world, object_id, x, y, z);

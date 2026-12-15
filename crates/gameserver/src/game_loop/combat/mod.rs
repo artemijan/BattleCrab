@@ -37,7 +37,7 @@ use crate::world::World;
 
 use crate::game_loop::helpers::stat_mul;
 
-mod attack;
+pub(crate) mod attack;
 mod damage;
 pub(crate) mod damage_message;
 pub(crate) mod death;

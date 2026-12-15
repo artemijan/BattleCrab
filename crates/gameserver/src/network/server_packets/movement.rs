@@ -315,6 +315,28 @@ pub fn ex_server_primitive(
     z: i32,
     lines: &[(u32, (i32, i32, i32), (i32, i32, i32))],
 ) -> Vec<u8> {
+    ex_server_primitive_with_points(name, x, y, z, &[], lines)
+}
+
+/// One labelled point of an [`ex_server_primitive_with_points`] drawing
+/// (Java `ExServerPrimitive.addPoint`).
+pub struct PrimitivePoint<'a> {
+    pub name: &'a str,
+    pub rgb: u32,
+    pub name_colored: bool,
+    pub at: (i32, i32, i32),
+}
+
+/// [`ex_server_primitive`] with points as well as lines: Java writes every
+/// point (type 1) before every line (type 2).
+pub fn ex_server_primitive_with_points(
+    name: &str,
+    x: i32,
+    y: i32,
+    z: i32,
+    points: &[PrimitivePoint<'_>],
+    lines: &[(u32, (i32, i32, i32), (i32, i32, i32))],
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SERVER_PRIMITIVE);
@@ -324,13 +346,25 @@ pub fn ex_server_primitive(
     w.write_i32(z);
     w.write_i32(65535); // display range/angle (Java constant)
     w.write_i32(65535);
-    w.write_i32(lines.len() as i32);
-    for &(rgb, (x1, y1, z1), (x2, y2, z2)) in lines {
-        w.write_u8(2); // type: line
-        w.write_string(""); // per-line name (unused)
+    w.write_i32((points.len() + lines.len()) as i32);
+    let rgb_of = |w: &mut PacketWriter, rgb: u32| {
         w.write_i32(((rgb >> 16) & 0xFF) as i32);
         w.write_i32(((rgb >> 8) & 0xFF) as i32);
         w.write_i32((rgb & 0xFF) as i32);
+    };
+    for p in points {
+        w.write_u8(1); // type: point
+        w.write_string(p.name);
+        rgb_of(&mut w, p.rgb);
+        w.write_i32(i32::from(p.name_colored));
+        w.write_i32(p.at.0);
+        w.write_i32(p.at.1);
+        w.write_i32(p.at.2);
+    }
+    for &(rgb, (x1, y1, z1), (x2, y2, z2)) in lines {
+        w.write_u8(2); // type: line
+        w.write_string(""); // per-line name (unused)
+        rgb_of(&mut w, rgb);
         w.write_i32(0); // name colored
         w.write_i32(x1);
         w.write_i32(y1);

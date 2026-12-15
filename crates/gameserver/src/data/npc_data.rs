@@ -452,6 +452,14 @@ impl NpcData {
         v
     }
 
+    /// Java `NpcData.getAllOfLevel(level)`: every template of exactly
+    /// `level`, sorted by id as [`monsters_of_level`] is.
+    pub fn all_of_level(&self, level: i32) -> Vec<&NpcTemplate> {
+        let mut v: Vec<&NpcTemplate> = self.by_id.values().filter(|t| t.level == level).collect();
+        v.sort_by_key(|t| t.id);
+        v
+    }
+
     /// Java `NpcData.getAllNpcStartingWith(text)` — `Folk`-type templates whose
     /// name has `text` as a (case-sensitive) prefix. Sorted by id for stable
     /// pagination, as with [`monsters_of_level`].

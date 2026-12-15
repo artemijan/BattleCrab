@@ -455,6 +455,9 @@ pub enum AdminTeleportType {
     /// the charge animation. **Sticky**: Java never resets this one, so every
     /// subsequent click charges until `//teleto end`.
     Charge,
+    /// `//zone_build_toggle` ("Enable Draw") — each click records a zone
+    /// point instead of walking. Sticky until toggled off.
+    ZonePoint,
 }
 
 #[cfg(test)]

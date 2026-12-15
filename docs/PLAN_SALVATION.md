@@ -1128,6 +1128,14 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F155 `PaulinasSupportBox` destroys the box before it looks at the class, so a class no branch names (the D box's six base classes, an un-awakened Orc with the R box) loses the box and gets nothing. The port picks the rewards first and refuses the use, box kept, when there are none.
 - [x] F156 `PaulinasSupportBox`'s C-grade branch gives an Orc mystic the light armor box with the staff, where D, A and S all give the robe. The port gives the robe.
 - [x] F157 `SkillTransfer.onProfessionCancel` picks the pomander by the player's current class, not the cancelled one, so replacing a subclass took a Cardinal's own pomanders and left a cancelled Cardinal subclass's pomanders in the bag. The port uses the cancelled class.
+- [x] F158 `//augment` writes the variation onto the worn item and only resends the item list, so the option's stats and skills stay off until a re-equip. An option id `OptionData` doesn't know leaves a null option that throws on the next read. The port takes the item off and back on around the change and refuses an unknown option.
+- [x] F159 `//commands` and `//instancezones` read a missing `page=` as 1, which is `PageBuilder`'s second page, so the first page of each list could not be opened without typing `page=0`. The port starts at the first page.
+- [x] F160 `//cam` demands 12 words, one more than the ten numbers its usage line names, and never reads the extra one. The port takes the ten numbers.
+- [x] F161 A bare `//goto` keeps the whole command word as the name, misses its usage check and searches for an NPC called "admin_goto". The port prints the usage line.
+- [x] F162 Deleting a `//zone_build` point redraws only the packets still needed. When the count drops below a multiple of ten, the old last packet stays on screen. The port erases it.
+- [x] F163 The `//*olypoints` commands read their number with a bare `nextToken()` and throw when none is typed. `//olympiad_game` also pulls in a player who is already fighting in another stadium. The port prints the syntax line and refuses the fighter.
+- [x] F164 `//setolypoints N` stores the old points minus N, and its range check `(points < 1) && (points > 1000)` can never hold. The port sets N and refuses anything above 1000.
+- [x] F165 `//fcs` adds the first side's random damage multiplier to its pAtk where the second side multiplies by it, and a template id that doesn't exist throws on `new Monster(null)`. The port multiplies on both sides and shows nothing for an unknown id.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -2264,9 +2272,31 @@ D7 systems come last.
       XP only, both).
     - CastleHandler and ClanHandler are commented out of Java's
       `MasterHandler`, so never registered. Not ported.
-  - [ ] **R14b. Admin commands.** AdminAugment, AdminCamera, AdminEvents,
-    AdminFightCalculator, AdminGoto, AdminHelp, AdminOlympiad,
-    AdminRegions, AdminZoneBuild: none ported yet.
+  - [x] **R14b. Admin commands.**
+    - `//goto` with Java's 118-name location table (F161), `//help`,
+      `//commands` and `//instancezones` (F159). `AdminData` now keeps
+      each command's description and the file order, and `InstanceData`
+      keeps the `InstanceNames.xml` list in order.
+    - `//augment` (F158), `//cam`, `//camex` and `//cam3` (F160), and
+      `//region` with its nine aliases.
+    - `ExServerPrimitive` can carry points as well as lines.
+    - `//event_*`: the per-event menu, Java's start and stop lines, and
+      `//event_bypass`. TvT's `eventBypass` is a bare `return false` in
+      Java. Java's other custom events (CtF, Deathmatch, Elpies, Rabbits,
+      Race) are not ported, so the menu lists TvT alone.
+    - `//olympiad_game` and the add, remove and set points commands (F163,
+      F164).
+    - `//zone_build`: draw mode is `AdminTeleportType::ZonePoint`, the
+      points are the `ZoneBuilder` component, and the save dialog takes its
+      place in the `DlgAnswer` chain ahead of the admin confirm (F162). The
+      saved file has Java's shape; the port's zone loader reads a fixed
+      list of files, so a saved zone has to be merged into one of those.
+    - `//fight_calculator` and `//fcs` (F165). This took three small
+      extractions: `combat::attack::roll_landed_hit` (the shield, crit and
+      damage half of a swing), `npc::detached_npc` (Java's
+      `new Monster(template)`: an entity that is never registered or
+      announced), and `stats::regen::hp_regen_rate`, backed by the
+      `npc_regen` and `player_hp_regen` pieces the regen ticks now share.
 - **R15. Salvation's ferries.** `BoatGludinRune`, `BoatInnadrilTour` and
   `BoatRunePrimeval` replace the Interlude routes. Ferries also join the
   visibility system.

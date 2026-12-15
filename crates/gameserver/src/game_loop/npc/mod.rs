@@ -520,7 +520,54 @@ fn spawn_npc_entity(
     // `Attackable.onRespawn`'s champion lottery. Rolled here, before the stats
     // are finalized, because it multiplies them.
     let champion = roll_champion(&world.cfg.champion, t);
+    let object_id = build_npc_entity(
+        world,
+        npc_id,
+        (x, y, z, heading),
+        (respawn_secs, respawn_random_secs),
+        spawn_ref,
+        chase_range,
+        champion,
+    )?;
+    world
+        .npc_regions
+        .entry(region_of(x, y))
+        .or_default()
+        .push(object_id);
+    if let Some(summoner) = summoner {
+        world.objects.add_components(
+            &object_id,
+            crate::model::components::summons::SummonerRef(summoner),
+        );
+    }
+    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
+    // the boot pass and every respawn alike.
+    quests::notify_spawn(world, object_id, npc_id);
+    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
+    Some(object_id)
+}
 
+/// Java `new Monster(template)` with nothing after it: an NPC entity at
+/// the world origin, never placed in a region, never announced, no champion
+/// roll and no spawn scripts. `//fight_calculator_show <id> <id>` fights two
+/// of these on paper; the caller removes them with `world.objects.despawn`.
+pub(crate) fn detached_npc(world: &mut World, npc_id: i32) -> Option<i32> {
+    build_npc_entity(world, npc_id, (0, 0, 0, 0), (0, 0), (0, 0, 0), 0, false)
+}
+
+/// The entity half of a spawn: finalized stats, the `Npc` row and its
+/// components, under a fresh object id. Registration (region index, id
+/// index, spawn scripts) is the caller's.
+fn build_npc_entity(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z, heading): (i32, i32, i32, i32),
+    (respawn_secs, respawn_random_secs): (i32, i32),
+    spawn_ref: (usize, usize, usize),
+    chase_range: i32,
+    champion: bool,
+) -> Option<i32> {
+    let t = world.data.npc_data.get(npc_id)?;
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
@@ -596,7 +643,6 @@ fn spawn_npc_entity(
     let object_id = npc.object_id;
     let region = region_of(x, y);
     world.next_npc_object_id += 1;
-    world.npc_regions.entry(region).or_default().push(object_id);
     world.objects.spawn(
         object_id,
         (
@@ -627,16 +673,6 @@ fn spawn_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
-    if let Some(summoner) = summoner {
-        world.objects.add_components(
-            &object_id,
-            crate::model::components::summons::SummonerRef(summoner),
-        );
-    }
-    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
-    // the boot pass and every respawn alike.
-    quests::notify_spawn(world, object_id, npc_id);
-    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
     Some(object_id)
 }
 

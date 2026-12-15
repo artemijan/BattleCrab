@@ -32,7 +32,7 @@ use crate::world::World;
 const GAME_MANAGER_PERIOD_MS: i64 = 30_000;
 /// Stadiums available for concurrent matches (Java one `OlympiadGameTask` per
 /// `OlympiadStadiumZone`; `zones/olympiad_stadium.xml` defines four).
-const NUM_ARENAS: usize = 4;
+pub(crate) const NUM_ARENAS: usize = 4;
 
 /// Java's `LIMIT 10` on every class-leaderboard query. The page has fifteen
 /// rows; the rest are blanked.
