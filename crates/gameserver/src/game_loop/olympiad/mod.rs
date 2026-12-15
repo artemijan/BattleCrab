@@ -18,6 +18,7 @@
 //! stadium instancing (needs G27) remains a follow-up.
 
 use crate::config::OlympiadConfig;
+use crate::config::olympiad::OlympiadPeriod;
 use crate::db::{DbCommand, OlympiadEomRow, OlympiadNobleRow};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::model::olympiad::NobleStats;
@@ -31,7 +32,7 @@ use crate::world::World;
 const GAME_MANAGER_PERIOD_MS: i64 = 30_000;
 /// Stadiums available for concurrent matches (Java one `OlympiadGameTask` per
 /// `OlympiadStadiumZone`; `zones/olympiad_stadium.xml` defines four).
-const NUM_ARENAS: usize = 4;
+pub(crate) const NUM_ARENAS: usize = 4;
 
 /// Java's `LIMIT 10` on every class-leaderboard query. The page has fifteen
 /// rows; the rest are blanked.
@@ -44,11 +45,39 @@ const HERO_ACTION_GAINED_HERO: i32 = 2;
 /// end at `HOUR_OF_DAY 12`).
 const NOON_MS_OF_DAY: i64 = 12 * 3600 * 1000;
 
-/// `Olympiad.setNewOlympiadEnd`'s `DAY` branch: noon today plus
-/// `(multiplier - 1)` days (the final day is reserved for validation).
+/// `Olympiad.setNewOlympiadEnd`: noon today, plus `OlympiadPeriodMultiplier`
+/// days, weeks or calendar months, minus one day (the final day is reserved
+/// for validation).
 pub(crate) fn next_olympiad_end(cfg: &OlympiadConfig, now_ms: i64) -> i64 {
     let noon_today = now_ms - ms_of_day(now_ms) + NOON_MS_OF_DAY;
-    noon_today + (cfg.period_days() - 1) * MILLIS_PER_DAY
+    let n = cfg.period_multiplier;
+    match cfg.period {
+        OlympiadPeriod::Day => noon_today + (n - 1) * MILLIS_PER_DAY,
+        OlympiadPeriod::Week => noon_today + (7 * n - 1) * MILLIS_PER_DAY,
+        OlympiadPeriod::Month => add_calendar_months(noon_today, n) - MILLIS_PER_DAY,
+        OlympiadPeriod::Unknown => noon_today,
+    }
+}
+
+/// Java `Calendar.add(MONTH, n)`: same day of month `n` months on, clamped to
+/// the last day of a shorter month (Jan 31 + 1 → Feb 28/29).
+fn add_calendar_months(ms: i64, n: i64) -> i64 {
+    let days = ms.div_euclid(MILLIS_PER_DAY);
+    let (y, m, d) = commons::util::civil_from_days(days);
+    let months = y * 12 + (m - 1) + n;
+    let (ny, nm) = (months.div_euclid(12), months.rem_euclid(12) + 1);
+    let nd = d.min(days_in_month(ny, nm));
+    commons::util::days_from_civil(ny, nm, nd) * MILLIS_PER_DAY + ms.rem_euclid(MILLIS_PER_DAY)
+}
+
+fn days_in_month(y: i64, m: i64) -> i64 {
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    match m {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
 }
 
 /// The per-character variable holding points earned this round but not yet
@@ -208,12 +237,12 @@ pub(crate) fn handle_weekly_change(world: &mut World) {
 mod heroes;
 pub(crate) mod matches;
 mod observer;
-mod registration;
+pub(crate) mod registration;
 mod season;
 
 pub(crate) use heroes::{
-    apply_heroes_loaded, claim_hero, compute_heroes, on_enter_world, send_hero_list,
-    show_hero_diary,
+    apply_heroes_loaded, claim_hero, compute_heroes, handle_request_write_hero_words,
+    on_enter_world, send_hero_list, show_hero_diary,
 };
 use matches::is_online;
 #[cfg(test)]

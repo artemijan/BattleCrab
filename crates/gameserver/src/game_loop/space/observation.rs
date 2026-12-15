@@ -95,7 +95,7 @@ pub(crate) fn handle_bypass(
         return;
     }
     // A summon would be left behind by the teleport.
-    if crate::game_loop::servitor::servitor_of(world, player_oid).is_some()
+    if crate::game_loop::servitor::first_servitor(world, player_oid).is_some()
         || crate::game_loop::servitor::pet_of(world, player_oid).is_some()
     {
         send_sm_bare_to_client(

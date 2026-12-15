@@ -112,7 +112,11 @@ fn run_for_player(world: &mut World, player_oid: i32, cfg: &crate::config::AutoP
             };
             carries_any = true;
             if below {
-                crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id);
+                let _ = crate::game_loop::items::use_item_by_object_id(
+                    world,
+                    player_oid,
+                    item_object_id,
+                );
                 if let Some(cid) = client_for_player(world, player_oid) {
                     send_message(world, cid, &format!("Auto potion: Restored {label}."));
                 }

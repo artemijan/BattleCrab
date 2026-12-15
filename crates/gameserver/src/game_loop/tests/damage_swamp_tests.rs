@@ -49,6 +49,7 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
     refresh_zone_masks(world);
 }
@@ -66,6 +67,7 @@ fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
         swamp: Some(p),
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
 }
 
@@ -207,6 +209,8 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

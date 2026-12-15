@@ -93,6 +93,64 @@ pub(super) async fn delete_npc_respawn(db: &DatabaseConnection, npc_id: i32) {
     );
 }
 
+pub(super) async fn insert_instance_time(
+    db: &DatabaseConnection,
+    char_id: i32,
+    instance_id: i32,
+    time: i64,
+) {
+    use entity::character_instance_time as cit;
+    warn_err(
+        cit::Entity::insert(cit::ActiveModel {
+            char_id: Set(char_id),
+            instance_id: Set(instance_id),
+            time: Set(time),
+        })
+        .on_conflict(
+            OnConflict::columns([cit::Column::CharId, cit::Column::InstanceId])
+                .do_nothing()
+                .to_owned(),
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_instance_time(db: &DatabaseConnection, char_id: i32, instance_id: i32) {
+    use entity::character_instance_time as cit;
+    warn_err(
+        cit::Entity::delete_many()
+            .filter(cit::Column::CharId.eq(char_id))
+            .filter(cit::Column::InstanceId.eq(instance_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn save_air_ship(db: &DatabaseConnection, owner_id: i32, fuel: i32) {
+    warn_err(
+        entity::airships::Entity::insert(entity::airships::ActiveModel {
+            owner_id: Set(owner_id),
+            fuel: Set(fuel),
+        })
+        .on_conflict(
+            OnConflict::column(entity::airships::Column::OwnerId)
+                .update_column(entity::airships::Column::Fuel)
+                .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_global_variable(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::global_variables::Entity::delete_by_id(var)
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_global_variable(db: &DatabaseConnection, var: String, value: String) {
     warn_err(
         entity::global_variables::Entity::insert(entity::global_variables::ActiveModel {

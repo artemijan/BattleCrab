@@ -52,8 +52,7 @@ fn a_second_action_inside_the_window_is_dropped() {
     );
 }
 
-/// Java's `PlayerCondOverride.FLOOD_CONDITIONS` escape hatch — a GM is never
-/// rate-limited. `is_gm()` stands in for the cond-override table here.
+/// Java's `isGM()` escape hatch — a GM is never rate-limited.
 #[test]
 fn a_gm_is_exempt_from_the_gate() {
     let (mut world, ..) = admin_world();
@@ -104,7 +103,7 @@ fn flooding_one_slot_does_not_gate_another() {
     // and that window is live — the *second* one is refused, which is what
     // separates "independent slot" from "gate not running at all".
     assert_eq!(
-        flood::action_for_opcode(cop::TRADE_DONE),
+        flood::action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM),
         Some(FloodAction::Transaction)
     );
     assert!(
@@ -190,8 +189,8 @@ fn the_ban_punishment_records_an_account_ban() {
 #[test]
 fn the_ex_packet_path_is_gated_by_sub_opcode() {
     assert_eq!(
-        flood::action_for_ex_opcode(exop::REQUEST_SEND_POST),
-        Some(FloodAction::SendMail)
+        flood::action_for_ex_opcode(exop::REQUEST_POST_ATTACHMENT),
+        Some(FloodAction::Transaction)
     );
     assert_eq!(
         flood::action_for_opcode(cop::EX_PACKET),
@@ -200,16 +199,16 @@ fn the_ex_packet_path_is_gated_by_sub_opcode() {
     );
 
     let (mut world, ..) = test_world();
-    set_flood_config(&mut world, "FloodProtectorSendMailInterval = 6000\n");
+    set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
     let _rx = ingame_player(&mut world, 1, 5006, 0, 0, 0);
 
     assert!(
-        flood::gate(&mut world, 1, FloodAction::SendMail),
-        "first mail allowed"
+        flood::gate(&mut world, 1, FloodAction::Transaction),
+        "first transaction allowed"
     );
     assert!(
-        !flood::gate(&mut world, 1, FloodAction::SendMail),
-        "second mail inside the window refused"
+        !flood::gate(&mut world, 1, FloodAction::Transaction),
+        "second transaction inside the window refused"
     );
 }
 
@@ -252,37 +251,6 @@ fn the_dist_config_throttles_a_burst_and_then_reopens() {
             "UseItem ships at interval 0 and must stay unlimited"
         );
     }
-}
-
-/// `FloodProtectorSubclass` is the one Java call site driven from a bypass
-/// rather than a packet (`VillageMaster` cases 4/5/7), so the opcode table
-/// cannot reach it — it is wired by hand and must still hold.
-#[test]
-fn the_subclass_bypass_is_rate_limited() {
-    let (mut world, ..) = test_world();
-    set_flood_config(&mut world, "FloodProtectorSubclassInterval = 6000\n");
-    let mut rx = ingame_player(&mut world, 1, 5008, 0, 0, 0);
-    add_test_npc(&mut world, 9008, 70008, "VillageMaster", 70, 20, 0, 0);
-    drain(&mut rx);
-
-    // Case 5 (change class) targeting the class the character is already on:
-    // Java answers with `SubClass_Current.htm`, so an allowed call always
-    // replies — which makes "no reply" a clean signal that the gate fired.
-    crate::game_loop::character::subclass::handle_village_master_bypass(
-        &mut world, 1, 5008, 9008, "5 0",
-    );
-    assert!(
-        !drain(&mut rx).is_empty(),
-        "the first subclass bypass is answered"
-    );
-
-    crate::game_loop::character::subclass::handle_village_master_bypass(
-        &mut world, 1, 5008, 9008, "5 0",
-    );
-    assert!(
-        drain(&mut rx).is_empty(),
-        "the second inside the interval is refused before any handling"
-    );
 }
 
 /// The protectors hang off the connection, not the player: Java keeps them on

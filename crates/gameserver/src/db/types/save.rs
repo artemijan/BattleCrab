@@ -56,6 +56,8 @@ pub struct NewCharacter {
     /// when `EnableVitality`, else the column default (0). Resolved on the game
     /// thread, which owns the config.
     pub vitality_points: i32,
+    /// `character_variables` rows the `ON_PLAYER_CREATE` listeners write.
+    pub variables: Vec<(String, String)>,
 }
 
 /// The persistable slice of a `Player`, snapshotted on the game thread when the
@@ -99,6 +101,8 @@ pub struct PlayerSnapshot {
     pub base_class_id: i32,
     pub vitality_points: i32,
     pub pccafe_points: i32,
+    /// `characters.bookmarkslot`.
+    pub bookmark_slot: i32,
     /// `characters.expBeforeDeath` — Java `Player._expBeforeDeath`, the exp
     /// total the character had **before** its last death, so a resurrection
     /// can hand back a percentage of what the death penalty took. Java stores
@@ -112,6 +116,12 @@ pub struct PlayerSnapshot {
     pub exp_before_death: i64,
     /// `characters.nobless` — Olympiad nobless, toggled by `//setnoble`.
     pub noble: bool,
+    /// `characters.title` / `title_color`.
+    pub title: String,
+    pub title_color: i32,
+    /// `characters.char_name`: Java's `UPDATE_CHARACTER` writes it, so a
+    /// rename (Name Change Ticket, `//changename`) survives a relog.
+    pub name: String,
 }
 
 impl PlayerSnapshot {
@@ -121,9 +131,13 @@ impl PlayerSnapshot {
         vitals: &crate::model::components::stats::Vitals,
         pvitals: &crate::model::components::stats::PlayerVitals,
     ) -> Self {
+        // Java `storeCharBase` writes the base class's progress
+        // (`getBaseLevel`/`getBaseExp`/`getBaseSp`); while a subclass is
+        // active the live values are the subclass's, stored by `storeCharSub`.
+        let on_base = p.class_index == 0;
         Self {
             object_id: p.object_id,
-            level: p.level,
+            level: if on_base { p.level } else { p.base_level },
             max_hp: vitals.max_hp,
             cur_hp: vitals.cur_hp,
             max_cp: pvitals.max_cp,
@@ -138,8 +152,8 @@ impl PlayerSnapshot {
             x: pos.x,
             y: pos.y,
             z: pos.z,
-            exp: p.exp,
-            sp: p.sp,
+            exp: if on_base { p.exp } else { p.base_exp },
+            sp: if on_base { p.sp } else { p.base_sp },
             reputation: p.reputation,
             pvp_kills: p.pvp_kills,
             pk_kills: p.pk_kills,
@@ -149,8 +163,16 @@ impl PlayerSnapshot {
             race: p.race,
             class_id: p.class_id,
             base_class_id: p.base_class_id,
-            vitality_points: p.vitality_points,
+            vitality_points: if on_base {
+                p.vitality_points
+            } else {
+                p.base_vitality_points
+            },
             pccafe_points: p.pccafe_points,
+            bookmark_slot: p.bookmark_slot,
+            title: p.title.clone(),
+            title_color: p.title_color,
+            name: p.name.clone(),
             // The column is Java's absolute "exp before the death"; the live
             // side keeps the delta, so re-add the current total. Zero when
             // there is nothing to restore, which is also what Java writes once
@@ -202,6 +224,9 @@ pub struct PlayerSaveData {
     pub shortcuts_by_index: std::collections::HashMap<i32, Vec<crate::model::shortcut::Shortcut>>,
     /// Which class index [`Self::skills`] belongs to.
     pub class_index: i32,
+    /// Every subclass slot, the active one carrying the live progress (Java
+    /// `storeCharSub`'s `UPDATE` per holder).
+    pub subclasses: Vec<crate::model::SubClass>,
     /// Worn henna dyes as `(slot 1-3, symbol_id)` (class_index 0).
     pub hennas: Vec<(i32, i32)>,
     /// Registered recipes as `(recipe_list_id, is_dwarven)` — the `type` column
@@ -211,6 +236,9 @@ pub struct PlayerSaveData {
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// Macro definitions (`Macros` component).
     pub macros: Vec<crate::model::shortcut::Macro>,
+    /// My Teleport locations (`Player::bookmarks`), the whole
+    /// `character_tpbookmark` set for the character.
+    pub bookmarks: Vec<crate::model::TeleportBookmark>,
     /// Quest states + vars (`Quests` component), keyed by quest name.
     pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
     /// Live skill reuse cooldowns (`Reuses` component) as `character_skills_save`
@@ -219,6 +247,9 @@ pub struct PlayerSaveData {
     /// Active buffs (`Buffs` component) as `character_skills_save` rows —
     /// empty when `StoreSkillCooltime` is off. See [`SkillBuffRow`].
     pub skill_buffs: Vec<SkillBuffRow>,
+    /// Live item stamps (`ItemReuses`) as `character_item_reuse_save` rows
+    /// (Java `storeItemReuseDelay`, not gated by `StoreSkillCooltime`).
+    pub item_reuses: Vec<super::rows::ItemReuseRow>,
     /// `character_variables` rows (`PlayerVariables` component) as `(var, val)`.
     pub variables: Vec<(String, String)>,
     /// Every `pets` row this character owns (`PlayerPets` component), including

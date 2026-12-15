@@ -5,19 +5,21 @@ use commons::network::PacketWriter;
 use super::opcodes;
 
 /// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`:
-/// augmentation option 1/2 + visual id — all 0, our `ItemInstance` carries
-/// neither (augmentation/appearance are later milestones; Java reads them
-/// off the item and writes the same zeros for a plain one).
-fn write_shortcut_item_tail(w: &mut PacketWriter) {
-    w.write_i32(0); // augmentation option 1
-    w.write_i32(0); // augmentation option 2
-    w.write_i32(0); // visual id
+/// augmentation option 1/2 + visual id of the item the shortcut names, as
+/// `item_tail` reads them (zeros when the item is gone).
+fn write_shortcut_item_tail(w: &mut PacketWriter, tail: [i32; 3]) {
+    for v in tail {
+        w.write_i32(v);
+    }
 }
 
 /// Port of `serverpackets/ShortCutInit` — the full panel, sent on enter
 /// world and after every deletion (there's no per-slot delete packet; Java
 /// re-sends the whole panel).
-pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) -> Vec<u8> {
+pub fn shortcut_init(
+    shortcuts: &crate::model::components::player::Shortcuts,
+    item_tail: impl Fn(i32) -> [i32; 3],
+) -> Vec<u8> {
     use crate::model::shortcut::ShortcutType;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHORT_CUT_INIT);
@@ -32,7 +34,7 @@ pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) ->
                 w.write_i32(sc.shared_reuse_group);
                 w.write_i32(0);
                 w.write_i32(0);
-                write_shortcut_item_tail(&mut w);
+                write_shortcut_item_tail(&mut w, item_tail(sc.id));
             }
             ShortcutType::Skill => {
                 w.write_i32(sc.id);
@@ -58,7 +60,10 @@ pub fn shortcut_init(shortcuts: &crate::model::components::player::Shortcuts) ->
 
 /// Port of `serverpackets/ShortCutRegister` — the echo for one registered
 /// slot.
-pub fn shortcut_register(sc: &crate::model::shortcut::Shortcut) -> Vec<u8> {
+pub fn shortcut_register(
+    sc: &crate::model::shortcut::Shortcut,
+    item_tail: impl Fn(i32) -> [i32; 3],
+) -> Vec<u8> {
     use crate::model::shortcut::ShortcutType;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHORT_CUT_REGISTER);
@@ -71,7 +76,7 @@ pub fn shortcut_register(sc: &crate::model::shortcut::Shortcut) -> Vec<u8> {
             w.write_i32(sc.shared_reuse_group);
             w.write_i32(0); // unknown
             w.write_i32(0); // unknown
-            write_shortcut_item_tail(&mut w);
+            write_shortcut_item_tail(&mut w, item_tail(sc.id));
         }
         ShortcutType::Skill => {
             w.write_i32(sc.id);
@@ -233,7 +238,7 @@ mod tests {
         w.write_i32(0); // augment 1
         w.write_i32(0); // augment 2
         w.write_i32(0); // visual id
-        assert_eq!(super::shortcut_init(&shortcuts), w.into_bytes());
+        assert_eq!(super::shortcut_init(&shortcuts, |_| [0; 3]), w.into_bytes());
     }
 
     #[test]
@@ -250,7 +255,10 @@ mod tests {
         w.write_i32(1); // character type
         w.write_i32(0); // if 1 - can't use
         w.write_i32(0); // reuse delay ?
-        assert_eq!(super::shortcut_register(&skill_shortcut()), w.into_bytes());
+        assert_eq!(
+            super::shortcut_register(&skill_shortcut(), |_| [0; 3]),
+            w.into_bytes()
+        );
     }
 
     fn test_macro() -> Macro {

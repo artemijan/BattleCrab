@@ -135,7 +135,12 @@ fn augment_options_apply_while_the_item_is_equipped() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -156,6 +161,8 @@ fn augment_options_apply_while_the_item_is_equipped() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -166,10 +173,17 @@ fn augment_options_apply_while_the_item_is_equipped() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     };
     world.data.item_data.insert_for_test(template);
     world.data.item_data.set_item_stats_for_test(
@@ -353,5 +367,192 @@ fn the_augment_window_confirms_each_slot() {
         i32::from_le_bytes([echo[11], echo[12], echo[13], echo[14]]),
         4001,
         "…carrying the first option id"
+    );
+}
+
+/// A player with Crimson Sword, Life Stone Lv.46 and 20 Gemstone D, and the
+/// dist variations: `(world, rx, weapon, lifestone, gem)`.
+fn refine_setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32, i32) {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.data.variations = crate::data::VariationData::load_from(crate::data::DIST_GAME);
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let mut rx = ingame_player_access(&mut world, 1, oid, 0);
+    inventory::add_inventory_item(&mut world, oid, 2551, 1).unwrap();
+    inventory::add_inventory_item(&mut world, oid, 8723, 1).unwrap();
+    inventory::add_inventory_item(&mut world, oid, 2130, 20).unwrap();
+    let ids = (
+        item_oid(&world, oid, 2551),
+        item_oid(&world, oid, 8723),
+        item_oid(&world, oid, 2130),
+    );
+    drain(&mut rx);
+    (world, rx, ids.0, ids.1, ids.2)
+}
+
+fn send_refine(world: &mut World, weapon: i32, lifestone: i32, gem: i32, count: i64) {
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    w.write_i32(lifestone);
+    w.write_i32(gem);
+    w.write_i64(count);
+    on_packet(
+        world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_REFINE, &w.into_bytes()),
+    );
+}
+
+/// `AbstractRefinePacket.isValid(player)`: a private store refuses the refine
+/// with its own message, then `RequestRefine` adds the failed result and its
+/// "inappropriate conditions". Nothing is spent.
+#[test]
+fn a_private_store_refuses_the_refine() {
+    use crate::model::inventory::Inventory;
+    let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9920);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&9920)
+        .unwrap()
+        .store_type = 1;
+    send_refine(&mut world, weapon, lifestone, gem, 20);
+    let pkts = drain(&mut rx);
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::YOU_CANNOT_AUGMENT_ITEMS_WHILE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP_IS_IN_OPERATION
+    ));
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::AUGMENTATION_FAILED_DUE_TO_INAPPROPRIATE_CONDITIONS
+    ));
+    assert!(
+        pkts.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_VARIATION_RESULT))
+    );
+    let inv = world.objects.get_component::<Inventory>(&9920).unwrap();
+    assert!(!inv.is_augmented(weapon));
+    assert_eq!(
+        (inv.count_of(8723), inv.count_of(2130)),
+        (1, 20),
+        "nothing spent"
+    );
+}
+
+/// An open enchant window refuses silently (`hasRequest(EnchantItemRequest)`):
+/// the item is "not suitable" and nothing else is said.
+#[test]
+fn an_open_enchant_window_refuses_the_target_silently() {
+    let (mut world, mut rx, weapon, ..) = refine_setup(9921);
+    world.objects.add_components(
+        &9921,
+        crate::model::components::commerce::EnchantRequest::default(),
+    );
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM, &w.into_bytes()),
+    );
+    let pkts = drain(&mut rx);
+    assert_eq!(
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).len(),
+        1
+    );
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM
+    ));
+}
+
+/// `RequestRefine` takes a worn item off before stamping the augment, as Java
+/// does, so its options only apply once it is put back on.
+#[test]
+fn refining_a_worn_weapon_takes_it_off() {
+    use crate::model::inventory::Inventory;
+    let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9922);
+    items::use_equipable_item(&mut world, 1, 9922, weapon);
+    assert!(
+        world
+            .objects
+            .get_component::<Inventory>(&9922)
+            .unwrap()
+            .paperdoll_slot_of(weapon)
+            .is_some()
+    );
+    drain(&mut rx);
+    world.force_rolls(std::iter::repeat_n(0, 8));
+    send_refine(&mut world, weapon, lifestone, gem, 20);
+    let inv = world.objects.get_component::<Inventory>(&9922).unwrap();
+    assert!(inv.is_augmented(weapon));
+    assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
+}
+
+/// `RequestConfirmGemStone`: the right gemstone in the wrong count gets its
+/// own message.
+#[test]
+fn the_wrong_gemstone_count_is_named() {
+    let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9923);
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    w.write_i32(lifestone);
+    w.write_i32(gem);
+    w.write_i64(19);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE, &w.into_bytes()),
+    );
+    let pkts = drain(&mut rx);
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::GEMSTONE_QUANTITY_IS_INCORRECT
+    ));
+    assert!(!pkts.iter().any(|p| is_ex(
+        p,
+        server_packets::opcodes::EX_PUT_COMMISSION_RESULT_FOR_VARIATION_MAKE
+    )));
+}
+
+/// `ExPutCommissionResultForVariationMake`'s first unknown is Java's `0`.
+#[test]
+fn the_commission_echo_carries_java_s_unknowns() {
+    let pkt = server_packets::ex_put_commission_result_for_variation_make(7, 2130, 20);
+    // opcode, ex opcode, object id, item id, count.
+    let tail = &pkt[19..];
+    assert_eq!(i64::from_le_bytes(tail[0..8].try_into().unwrap()), 0);
+    assert_eq!(i32::from_le_bytes(tail[8..12].try_into().unwrap()), 1);
+}
+
+/// F133: a cancel the player cannot pay for says "not enough adena" once;
+/// Java's `reduceAdena(…, true)` and the handler each said it.
+#[test]
+fn an_unpaid_cancel_says_not_enough_adena_once() {
+    use crate::model::inventory::Inventory;
+    let (mut world, mut rx, weapon, ..) = refine_setup(9924);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&9924)
+        .unwrap()
+        .set_augmentation(weapon, 8723, 4001, 4002);
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_REFINE_CANCEL, &w.into_bytes()),
+    );
+    let pkts = drain(&mut rx);
+    let not_enough = ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+        .into_iter()
+        .filter(|id| *id == server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA)
+        .count();
+    assert_eq!(not_enough, 1);
+    assert!(
+        world
+            .objects
+            .get_component::<Inventory>(&9924)
+            .unwrap()
+            .is_augmented(weapon)
     );
 }

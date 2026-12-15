@@ -130,6 +130,30 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                             max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                         });
                     }
+                } else if in_effects
+                    && cur_effect_field == "templates"
+                    && path.len() == 4
+                    && e.name().as_ref() == "item"
+                {
+                    // `ChangeBody`'s `<templates><item templateId=".."
+                    // minChance=".." maxChance=".."/>`: kept as a scalar
+                    // `templates` param, `id,min,max` rows joined by `;`.
+                    if let (Some(id), Some(min), Some(max)) = (
+                        attr_i32(&e, "templateId"),
+                        attr_i32(&e, "minChance"),
+                        attr_i32(&e, "maxChance"),
+                    ) {
+                        let row = format!("{id},{min},{max}");
+                        let joined = cur_effect_params
+                            .entry("templates".to_string())
+                            .or_default()
+                            .entry(0)
+                            .or_default();
+                        if !joined.is_empty() {
+                            joined.push(';');
+                        }
+                        joined.push_str(&row);
+                    }
                 } else if in_effects && path.len() == 2 && e.name().as_ref() == "effect" {
                     // A param-less self-closing `<effect name="X" />` (Spoil,
                     // Sweeper, ConsumeBody, …). No Start/End pair fires for an
@@ -197,6 +221,12 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         in_effects = true;
                         cur_scope = EffectScope::from_xml(&name);
                     } else if name.ends_with("onditions") {
+                        // Salvation's legacy `<conditions msgId addName>`
+                        // blocks share this name with the skill-condition
+                        // block. Java's `SkillData` reads only `<condition>`
+                        // children of either, so a legacy block's `<and>`/
+                        // `<not>`/`<player>` tree yields nothing — the same
+                        // outcome here, since only `condition` is matched below.
                         cond_block = Some(name.clone());
                     }
                 } else if path.len() == 2 && name == "value" && !in_effects && cond_block.is_none()
@@ -300,8 +330,16 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         crate::data::item_data::kinds::WeaponType::from_name(text).mask_bit();
                 } else if in_effects {
                     match path.len() {
+                        // Kept in the params as well, as Java's `StatSet` has
+                        // it: the handlers that default an absent `<mode>` to
+                        // something other than `DIFF` (`AbnormalTimeChange`,
+                        // `KarmaCount`, `AbsorbDamage`) read it there.
                         4 if cur_effect_field == "mode" => {
                             cur_effect_mode = text.to_string();
+                            cur_effect_params
+                                .entry(cur_effect_field.clone())
+                                .or_default()
+                                .insert(0, text.to_string());
                         }
                         // Directly under `<effect><param>SCALAR</param>`.
                         4 => {
@@ -438,7 +476,7 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
 ///   exact skill ids: someone can hit it in game today.
 /// * **Off-chronicle** — everything else, and it is the bulk. The dist's
 ///   `skills/*.xml` is shared with far later chronicles and carries Territory
-///   War / Gracia / Freya content (`StatUp`, `SummonAgathion`, `ExpModify`, …)
+///   War / Gracia / Freya content (`SummonAgathion`, …)
 ///   that no Interlude tree references. Ignoring those is a *decision*, so the
 ///   line is an `info!` — porting them would grow the port without changing
 ///   anything a player can reach.

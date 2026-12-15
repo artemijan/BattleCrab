@@ -110,3 +110,51 @@ pub(crate) async fn load_buy_list_stock(db: &DatabaseConnection) -> Vec<(i32, i3
         .map(|r| (r.buylist_id, r.item_id, r.count, r.next_restock_time))
         .collect()
 }
+
+/// `ItemCommissionManager`'s constructor: every `commission_items` row paired
+/// with its `items` row (`loc = COMMISSION`). A row whose item is gone is
+/// skipped with a warning, as Java skips it. Fail-open (empty) if the tables
+/// are absent.
+pub(crate) async fn load_commission_items(
+    db: &DatabaseConnection,
+) -> Vec<super::super::CommissionItemRow> {
+    let items = entity::items::Entity::find()
+        .filter(entity::items::Column::Loc.eq("COMMISSION"))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let owners: std::collections::HashMap<i32, i32> = items
+        .iter()
+        .map(|r| (r.object_id, r.owner_id.unwrap_or(0)))
+        .collect();
+    let mut by_object: std::collections::HashMap<i32, super::super::ItemRow> =
+        super::character_load::with_extras(db, items)
+            .await
+            .into_iter()
+            .map(|r| (r.object_id, r))
+            .collect();
+    let rows = entity::commission_items::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let Some(item) = by_object.remove(&r.item_object_id) else {
+            warn!(
+                "ItemCommissionManager: Failed loading commission item with commission id {} because item instance does not exist or failed to load.",
+                r.commission_id
+            );
+            continue;
+        };
+        out.push(super::super::CommissionItemRow {
+            commission_id: i64::from(r.commission_id),
+            owner_id: owners.get(&item.object_id).copied().unwrap_or(0),
+            item,
+            price_per_unit: r.price_per_unit,
+            start_millis: commons::util::parse_datetime(&r.start_time).unwrap_or(0),
+            duration_days: r.duration_in_days,
+            discount_percent: r.discount_in_percentage,
+        });
+    }
+    out
+}

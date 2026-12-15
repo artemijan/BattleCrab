@@ -14,8 +14,6 @@ pub struct PartyRef(pub u32);
 pub enum RequestKind {
     /// An `AskJoinParty` is on the target's screen; answering joins this party.
     PartyInvite { party_id: u32 },
-    /// A `FriendAddRequest` is on the target's screen.
-    FriendInvite,
     /// An `AskJoinPledge` is on the target's screen; answering joins the
     /// inviter's clan. `pledge_type` rides along (Java keeps it on the stored
     /// `RequestJoinPledge` packet) — only 0 (main pledge) is accepted until
@@ -24,14 +22,6 @@ pub enum RequestKind {
     /// An `AskJoinAlly` is on the target clan leader's screen; accepting puts
     /// their whole clan into `ally_id`'s alliance.
     AllyInvite { ally_id: i32 },
-    /// An `ExAskJoinPartyRoom` is on the target's screen; accepting puts them
-    /// into the inviter's party matching room (G30).
-    PartyRoomInvite { room_id: i32 },
-    /// An `ExAskJoinMPCC` is on the target party leader's screen; accepting
-    /// puts their party into the requestor's command channel (created on
-    /// accept if the requestor's party isn't in one yet — Java re-derives
-    /// everything from the requestor, so no channel id rides along).
-    CommandChannelInvite,
 }
 
 /// Display mirror of "this player is in a party matching room" (G30), for the
@@ -43,12 +33,12 @@ pub enum RequestKind {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InMatchingRoom;
 
-/// The one outstanding transaction-request slot — **present only while a
-/// request is in flight**, on *both* sides (Java splits this across
-/// `Player._requests`, `_activeRequester` and `_requestExpireTime`; one slot
-/// covers them because a busy player answers "C1 is on another task" either
-/// way). Cleared by the answer, the `RequestTimeout` task (seq-guarded), or
-/// either side leaving the world.
+/// The party, clan and alliance invite slot — **present only while an invite
+/// is in flight**, on *both* sides (Java `Player._requests` with
+/// `PartyRequest`, and `RequestPartner`). Cleared by the answer, the
+/// `RequestTimeout` task (seq-guarded), or either side leaving the world.
+/// Trades, friend, duel, command-channel and party-room requests use Java's
+/// `_activeRequester` state instead (`game_loop::character::requests`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PendingRequest {
     pub kind: RequestKind,
@@ -65,19 +55,46 @@ pub struct PendingRequest {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Friends(pub Vec<crate::db::FriendInfo>);
 
+/// The memos this player wrote on friends and blocked characters, keyed by
+/// the other character's id (Java `CharInfoTable._memos`, this player's row).
+#[derive(Component, Debug, Clone, Default)]
+pub struct FriendMemos(pub std::collections::HashMap<i32, String>);
+
+impl FriendMemos {
+    /// Java `CharInfoTable.setFriendMemo`'s filter: a memo naming both
+    /// "action" and "bypass" is dropped, and every `<...>` tag is cut out
+    /// (`replaceAll("<.*?>", "")`; `.` stops at a line break).
+    pub fn filter(memo: &str) -> String {
+        let lower = memo.to_lowercase();
+        if lower.contains("action") && lower.contains("bypass") {
+            return String::new();
+        }
+        let mut out = String::with_capacity(memo.len());
+        let mut rest = memo;
+        while let Some(open) = rest.find('<') {
+            out.push_str(&rest[..open]);
+            let after = &rest[open..];
+            match after.find(['>', '\n']) {
+                Some(close) if after.as_bytes()[close] == b'>' => rest = &after[close + 1..],
+                _ => {
+                    out.push('<');
+                    rest = &after[1..];
+                }
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+}
+
+/// The mail contact list (Java `ContactList`), by name.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Contacts(pub Vec<String>);
+
 /// The duel this player is currently in (`Player._isInDuel` → the duel id).
 /// Present from the countdown until the duel ends.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct DuelRef(pub u32);
-
-/// An outstanding duel challenge awaiting this player's answer
-/// (`ExDuelAskStart` sent, `RequestDuelAnswerStart` pending).
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct PendingDuel {
-    pub challenger: i32,
-    /// A party-duel challenge (the answerer is the target party's leader).
-    pub party: bool,
-}
 
 /// Quest progress (Java `Player._quests`), keyed by quest name — the same
 /// key the `character_quests` rows and the `Quest <Name> …` bypasses use.
@@ -92,3 +109,45 @@ pub struct Quests(pub HashMap<String, crate::model::quest::QuestState>);
 /// cancelling (Java's `QuestTimer.cancel`). Not persisted, like Java.
 #[derive(Component, Debug, Clone, Default)]
 pub struct QuestTimerSeqs(pub HashMap<(&'static str, String), u64>);
+
+/// Java `Player._multiSociaAction` / `_multiSocialTarget`: the couple social
+/// this player asked `target` for, until the answer comes.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct MultiSocial {
+    pub action: i32,
+    pub target: i32,
+}
+
+/// The couple ask Java parks in the requester's AI `NextAction`: sent to
+/// `partner` on the requester's next arrival (`on_cast == false`; a new move
+/// order drops it) or cast finish (`on_cast`; a new cast drops it). Firing does
+/// not clear it, as in Java.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CoupleAskNext {
+    pub partner: i32,
+    pub action: i32,
+    pub on_cast: bool,
+}
+
+/// Java `AdenaDistributionRequest`, held by every member of the split:
+/// `distributor`'s adena stack `adena_oid` held `adena_count` when it began.
+#[derive(Component, Debug, Clone)]
+pub struct AdenaDistribution {
+    pub distributor: i32,
+    pub players: Vec<i32>,
+    pub adena_oid: i32,
+    pub adena_count: i64,
+}
+
+/// One `character_premium_items` row (Java `PremiumItem`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PremiumItem {
+    pub item_id: i32,
+    pub count: i64,
+    pub sender: String,
+}
+
+/// Java `Player._premiumItems`: the Dimensional Merchant's items waiting for
+/// this character, by item number (ordered, as Java's skip-list map).
+#[derive(Component, Debug, Clone, Default)]
+pub struct PremiumItems(pub std::collections::BTreeMap<i32, PremiumItem>);

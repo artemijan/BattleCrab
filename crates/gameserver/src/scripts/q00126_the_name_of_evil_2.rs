@@ -6,6 +6,12 @@
 //! Bone Powder, which Shilen's Stone Statue reads — earning an A-grade Weapon
 //! Enchant, Adena and exp. Completing it unlocks
 //! [`Q641 Attack Sailren`](super::q00641_attack_sailren).
+//!
+//! F65: Java's Bone Powder event (`32122-7.html`) and Mushika's reward event
+//! (`32114-3.html`) check nothing, so a replayed bypass hands out more
+//! powder, or the whole reward again, even after the quest is completed
+//! (`getQuestState(player, false)` returns the completed state). Here they
+//! answer only at the cond whose page carries their button: 17 and 23.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -308,6 +314,9 @@ impl QuestScript for Q00126TheNameOfEvil2 {
             // order is give → sound → flourish; kept, since the sound and the
             // cast are both broadcast and a reader diffing the two will look.
             "32122-7.html" => {
+                if !ctx.is_cond(17) {
+                    return None;
+                }
                 ctx.give_items(BONE_POWDER, 1);
                 ctx.play_sound(quest_sounds::ELROKI_SONG_FULL);
                 ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000);
@@ -323,7 +332,10 @@ impl QuestScript for Q00126TheNameOfEvil2 {
             }
             // Mushika's reward.
             "32114-3.html" => {
-                ctx.reward_items(ENCHANT_WEAPON_A, 1);
+                if !ctx.is_cond(23) {
+                    return None;
+                }
+                ctx.give_items(ENCHANT_WEAPON_A, 1);
                 ctx.give_adena(460_483, true);
                 ctx.add_exp_and_sp(1_015_973, 102_802);
                 ctx.exit_quest(false, true);

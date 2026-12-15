@@ -38,6 +38,7 @@ fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone
         swamp: None,
         condition: None,
         mother_tree,
+        sayune_map_id: -1,
     }
 }
 
@@ -115,11 +116,21 @@ fn a_no_store_zone_refuses_a_private_store() {
         !crate::game_loop::commerce::private_store::can_open_private_store(&world, CID, PLAYER),
         "and is refused inside a NoStoreZone"
     );
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE),
-        "with Java's own message, not silence"
+    // The store action answers with Java's own message and an ActionFailed.
+    crate::game_loop::commerce::private_store::handle_store_action(&mut world, CID, 1);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE
+    ));
+    assert!(out.contains(&server_packets::action_failed()));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::Player>(&PLAYER)
+            .unwrap()
+            .store_type,
+        0
     );
 }
 

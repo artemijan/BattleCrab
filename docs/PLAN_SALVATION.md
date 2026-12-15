@@ -1,0 +1,2426 @@
+# Plan — Classic Interlude → Salvation
+
+`main` moves from L2J Mobius **Classic Interlude** (protocol 110) to L2J Mobius
+**Salvation** (`L2J_Mobius_05.0_Salvation`, protocol 140). The Interlude server
+is frozen on the `interlude` branch; tag `interlude-final` marks the fork point
+(`cd760097`).
+
+Detailed evidence lives in three appendices. Read them before starting a
+milestone; this file only orders the work.
+
+| Appendix | Covers |
+|---|---|
+| [salvation/protocol.md](salvation/protocol.md) | Opcode tables, every packet whose bytes change, handshake/crypto/login, Rust file map |
+| [salvation/engine.md](salvation/engine.md) | Model/engine delta, upstream drift vs chronicle change, formulas, skills, config, DB layer |
+| [salvation/datapack.md](salvation/datapack.md) | XML format breaks, path moves, scripts, schema, `.ini` keys, client & geodata, deviations |
+
+**References.** The new spec is
+`../gitlab/L2J_Mobius/L2J_Mobius_05.0_Salvation` (`java/` + `dist/`). The old
+spec, `../interlude_classic`, stays useful for one thing: diffing *why* the port
+does something before changing it.
+
+---
+
+## The shape of the job
+
+The two chronicles are closer than the version numbers suggest. Mobius Classic
+Interlude was built on the same GoD-era engine that Salvation runs:
+
+- **Same engine.** All 153 classes, including Ertheia and awakened ones, already
+  exist in the Interlude enum. `Stat`, `EffectFlag`, `TraitType`, `TargetType`
+  and `AffectObject` are the same.
+- **About 80% of the Java diff is upstream drift.** Package moves, the `Config`
+  split and renames come from 2.7 years of Mobius refactoring. Compared with
+  *current* upstream Classic, Salvation differs by only about 3.7k lines in
+  about 130 files.
+- **The protocol is nearly the same.** Opcode tables, the game cipher,
+  `KeyPacket`, `ProtocolVersion` and the **entire login server** are
+  byte-identical. Only 43 server packets and about 10 client packets change on
+  the wire.
+- **The DB schema is nearly the same.** 93 shared tables, with 3 small column
+  changes, 6 new tables and 3 dropped.
+
+The real cost is **content**:
+- Only 32 quest directories overlap.
+- 167 of the port's 195 quest modules have no Salvation counterpart.
+- About 530 Salvation quests, about 260 new AI scripts and 50 instance scripts
+  are unported.
+- Every item, skill and NPC file changed values, so every data-driven test needs
+  a new baseline.
+
+Rough effort, from the appendices:
+
+| Area | Effort |
+|---|---|
+| Infrastructure + protocol to a playable login | ~2 weeks |
+| Engine core | 10–15 dev-weeks |
+| Content | Open-ended; dominates everything else |
+
+---
+
+## Decisions (settle before S1)
+
+| # | Decision | Recommendation |
+|---|---|---|
+| D1 | **Production deploy.** CI deploys every push to `main` to battlecrab.com. | Retarget `deploy.yml` so prod deploys from `interlude`, **before** the first Salvation commit lands. See S0. |
+| D2 | **What counts as spec.** Salvation HEAD Java includes 2.7 years of behavioural drift: crit on a 1000 scale, additive shot bonus, minimum damage 1, recipe model. | Salvation HEAD is the spec, drift included. "Dist is the specification" keeps meaning one thing. |
+| D3 | **Interlude-only features**: lottery, soul-crystal absorb, mob groups, race village masters, class-change/Saga quests, Classic clan reward and hunting points, `global_tasks`. | Delete them from `main`; they live on in `interlude`. Do the deletion in one milestone (S9) so the census tests move once. |
+| D4 | **Config layout.** Salvation renames `Character.ini` to `Player.ini`, adds `Database.ini`/`Threads.ini`/`IdManager.ini`, and renames `AltOly*` to `Olympiad*`. | Adopt Salvation's file and key names, and carry the Rust-only files over (`Dashboard`, `Logging`, `Monitor`, `Security`). |
+| D5 | **Geodata.** Salvation ships **none**, and the Interlude tiles don't match the reworked Salvation world. | Source p140 geodata early. Until then, the 228 Interlude `.l2j` tiles stay in `dist/game/data/geodata` as a stand-in: they are right for the unchanged regions and wrong for the reworked ones. A live server is blocked on this. |
+| D6 | **Client.** The tools default to `*_Classic-eu.dat`, and the launcher bundles the Classic client. | Get a protocol-140 Salvation client, switch the tool defaults, and build a new launcher bundle. |
+| D7 | **Optional systems**: Ceremony of Chaos, Underground Coliseum, Krateis Cube, Block Checker (since ported, S7), Monster Book, Alchemy, Wedding, Captcha, fortresses. | Out of scope until the core is playable. Record each one in SCOPE.md as it is deferred. |
+| D8 | **Business-logic deviations** (user decision, 2026-10-28). | **None.** `main` is strict Salvation Java parity. The CUSTOM_DIST_DEVIATIONS behaviours are not re-applied (S11 removes them), and Salvation's config defaults ship untouched. The infrastructure keys the port owns stay Rust-side: SQLite URL, `Dashboard`/`Logging`/`Monitor`/`Security.ini`, `ipconfig.xml`, `hexid.txt`, internal status, and `LoginHostname = *`. |
+
+---
+
+## Milestones
+
+Each milestone ends with `cargo nextest run` and `cargo clippy` green. Tests are
+re-baselined deliberately, never by blanket `--accept`.
+
+### S0 — Fork hygiene (½ day)
+- [x] `interlude` branch and `interlude-final` tag at `cd760097`.
+- [x] Push both (`interlude` + `interlude-final`).
+- [x] `deploy.yml`: production deploys from `interlude`, and `main` runs build
+  and test only (D1). Add a staging environment for `main` later if wanted.
+- [x] README, SCOPE and `docs/README.md`: state that `main` tracks Salvation and
+  link this plan. Keep the "port is done" wording on `interlude`.
+
+### S1 — Datapack swap and config layout (2–3 days)
+- [x] Replace `dist/game` and `dist/login` with Salvation's dist. Keep the
+  Rust-owned `dist/client`, `ipconfig.xml` and the extra ini files. (`dist/client`
+  and the `l2r-tools` client commands were removed on 2026-12-09: the client is
+  being rebuilt in UE 5.)
+- [x] Apply D4: move the loaders to `Player.ini`, `Database.ini`, `Threads.ini`,
+  `IdManager.ini` and `Development.ini`, and rename `AltOly*` to `Olympiad*`.
+  Every new key without a consumer is listed in
+  [salvation/config-keys.md](salvation/config-keys.md) with an owning milestone.
+- [x] ~~Re-apply the operator's values~~. Dropped per D8: Salvation's defaults
+  ship as they are. That includes `AllowedProtocolRevisions = 140`,
+  `ServerListType = Normal` and `PacketEncryption = False`.
+- [x] Code paths that Salvation's config switches on were ported or recorded:
+  - Olympiad item rewards and the `MONTH` period.
+  - Quest-item drop scaling (`QuestItemDropAmountMultiplier`).
+  - Karma decay capped at 0 regardless of `MaxReputation`.
+- [x] Env overrides follow the new paths: `DIST_LOGIN_CONFIG_DATABASE_URL` and
+  `CONFIG_DATABASE_URL`. The deploy scripts read `Database.ini` and login
+  `Server.ini`.
+- [x] **Gate:** `config_boot_warnings` passes, so all config parses with zero
+  missing-key warnings. The gameserver binary gets through config and stops at
+  the first data loader (`experience.xml`), which is S2.
+- **Left red for later milestones:** the test suites that read the datapack.
+  They fail until S2 (paths and formats) and S12 (HTML, quests, clan halls,
+  community board) land.
+- **Post-S2-merge cleanups:** done. The `strict` delevel parameter, the
+  grade-filter field and parser, and `initial_equipment_event` are gone, and
+  the `Character.ini` comments under `data/` are renamed.
+
+### S2 — Loader format fixes (≈1 week)
+Gate: **the gameserver boots on the Salvation dist with zero loader warnings.**
+- **Path moves to `data/stats/players/`:** skill trees, templates (`StartingClass`, `1stClass`…`4rthClass`, `Ertheia`, `BalthusKnights`), `classList`, `experience` (max level 110), `initialEquipment`/`initialShortcuts`, `karmaLoss`, `experienceLoss`.
+- **The `<cond>`→`<conditions>` rename.** In skills, tell the 180 legacy `msgId` blocks apart from the 3,676 skill-condition blocks by the `msgId` attribute.
+- **`Recipes.xml`:** rewrite `data/recipe_data.rs` for `<recipe><materials><product><npcFee><stat>`.
+- **NPC data:** `<fakePlayer>` inside NPC XML replaces `FakePlayerVisualData.xml`; add the `<lucky>` element.
+- **Henna:** `duration`, `skill`, `isPremium`.
+- **Teleporters:** `feeId`, `name`, `questZoneId`.
+- **Skill trees:** the new `skillTree`/`skill` attributes, and the ability, alchemy, dualClass, revelation and awakening trees. Load them all; consumers come later.
+- **Skills XML:** `irreplaceableBuff` (spelling fixed), `replace`, `replacementSkillId`, and the level/sub-level expression evaluator. `EnchantSkillGroups` is now keyed by sub-level.
+- **Spawns:** `locations`, `minions`, `banned_territory`, `spawnByDefault`. `spawn_data.rs` currently skips these.
+- **Removals:** `LevelUpCrystalData.xml`, `ClanReward.xml`, `initialEquipmentEvent.xml`. Delete the loaders together with their consumers in S9, or stub them out here.
+- **Done (2026-10-28).** The server boots with no loader errors. Two SkillData
+  warnings move to S7: 94 renamed effect names with no handler (for example
+  `MagicalAttack`→`MagicalDamage`) and the `OpNotAffectedBySkill` condition.
+  The S7 work also covers five ignored skill tests and the missing
+  AbnormalVisualEffect ids 247–250. Salvation data files with no consumer yet
+  (agathions, alchemy, clan mastery, prime shop, daily missions, ensoul and
+  others) get loaders together with their systems.
+
+### S3 — Database (1–2 days)
+**Done (2026-10-28)** in `m20261028_000001_salvation`:
+- The 6 tables are created.
+- `skills` and `level` are rebuilt on SQLite and altered on PostgreSQL.
+- The 13 grand-boss rows are seeded with `ON CONFLICT DO NOTHING`.
+- Entities are regenerated and `schema_parity` is extended.
+- It is verified on SQLite and on PostgreSQL 17.
+
+Items with nothing to do:
+- `olympiad_fights.classed` already matched Salvation.
+- The Zaken and Dr. Chaos rows are left in place. They are inert, because no
+  `GrandBoss.ini` window names them.
+- The paperdoll remap landed with the S5 layout, in `m20261029_000001_paperdoll_37`.
+
+- Add one migration:
+  - 6 new tables: `character_offline_play`, `character_offline_play_group`, `character_transmogs`, `item_special_abilities`, `mods_wedding`, `underground_coliseum`.
+  - 3 column changes, done as SQLite table rebuilds following the `grandboss_real_hp` pattern: `buffer_schemes.skills` becomes varchar(512); `character_shortcuts.level` becomes not-null with default 0; `olympiad_fights.classed`.
+- Regenerate entities (see DATABASE.md) and update `schema_parity`.
+- **Paperdoll remap migration:** `items.loc_data` +5 for equipped slots ≥ 17 (see S5). Done in `m20261029_000001_paperdoll_37`. Still to do: test it against a copy of prod before the switch, since it cannot be undone cleanly on a live DB (`down` sends worn agathions back to the bag).
+- `lottery` and `global_tasks` go in S9, together with their code.
+- Seed data: grand bosses (Lindvior, Trasken, Beleth, Anakim, Lilith, Kelbim and Helios added; Dr. Chaos removed). Add fort rows only if fortresses come into scope.
+
+### S4 — Protocol 140 (5–7 days)
+Order follows [salvation/protocol.md §5](salvation/protocol.md):
+1. **Opcodes:** `REQUEST_USER_BAN_INFO` moves `0x138` → `0x15E` (`client_packets/ex_opcodes.rs`). Rename `MoveBackwardToLocation` → `MoveToLocation`.
+2. **`CharSelectionInfo`:** +1 header byte, +5 ints per character, −1 delete-timer for banned characters, hero as bool. **Gate: the character list shows.**
+3. **Item encoding:** `write_item_entry` gains +2 zero bytes and the optional `SOUL_CRYSTAL` ensoul block.
+4. **Two-phase `ItemList` / `ExQuestItemList`:** `sendType` 1 then 2, with int counts.
+5. **`InventoryUpdate`:** header becomes `byte 0, int 0, int n`.
+6. **`UserInfo`:** mask count hardcoded to **24** (not `VALUES.len()`); SLOTS block grows to 11 bytes.
+7. **`ExUserInfoEquipSlot`:** 38 slots (needs S5).
+8. **Gate: enter world** with a real p140 client.
+9. **Smaller packets:** `AcquireSkillList` (i32 level, +dual-class byte, +isNew), henna packets (+duration), `GMViewPledgeInfo`, `GMViewCharacterInfo`, `ValidateLocation`.
+10. **Remaining two-phase lists:** warehouse, package, trade, private-store manage, mail.
+11. **Client reads:**
+    - `SetPrivateStoreListBuy` ensoul arrays. These are mandatory: without them, item 2 onward desyncs.
+    - Multisell and recipe trailing fields.
+12. **System messages and NpcStrings** from the Salvation client: `gen-messages` with non-Classic dat defaults. Expect a compile-error sweep: 1,248 names change and 11 ids move.
+
+Handshake, cipher and the login server need no code change; that is verified in the appendix.
+
+**Status (2026-10-29).** Steps 1–7 and 9–12 are done; step 7 landed with
+the S5 paperdoll. The step 8 gate still needs a real p140 client.
+
+Notes on what was done:
+- **System-message table (step 12):** regenerated from Salvation's
+  `SystemMessageId.java`. The colour column still comes from the Classic dat,
+  so re-run `gen-messages` against the client's `SystemMsg-eu.dat` once one is
+  available.
+  - The expected compile-error sweep did not happen, because gameserver uses
+    its own hand-kept `sm_ids`.
+  - Checking those constants against both Java tables found 12 whose ids were
+    off by one or more, in Interlude as well. They are fixed here.
+  - No Rust NpcString table exists yet.
+- **Unchanged packets:**
+  - `MultiSellList` and `GMHennaInfo` already had the p140 bytes, because
+    null ensoul is the same two zero bytes.
+  - `ExChangeAttributeItemList` and commission were not ported yet, so there
+    was nothing to re-layout. Both were later written for p140 (R6, R9).
+- **Client reads (step 11):** the multisell and recipe fields that p140 adds
+  all trail the packet, so the existing readers already accept them.
+  `SetPrivateStoreListBuy` now reads its ensoul arrays.
+- **Pledge windows:** they now carry the castle, clan hall and at-war fields.
+  - The roster is now a single `PledgeShowMemberListAll`, followed by an
+    update for each sub-unit member.
+  - Forts and the clan rank (`ClanTable.updateClanRanks`, every 20 min) are
+    still 0.
+- **Kept Rust's corrected version of two Java display bugs:**
+  - Java's `HennaEquipList` counts dyes the player does not hold.
+  - Java's `HennaItemDrawInfo` preview sums the worn hennas instead of the
+    candidate dye.
+
+### S5 — Foundations: slots, classes, levels (1–2 weeks)
+- **Paperdoll 32 → 37:**
+  - AGATHION1–5 sit at 17–21, and deco, belt and brooch shift by +5.
+  - `BodyPart::AGATHION` mask is `0x3000000000`.
+  - Touches `model/inventory.rs`, `enums::InventorySlot`, `PAPERDOLL_ORDER`, `RequestUnEquipItem` (which now takes a paperdoll slot) and the S3 remap.
+- **Classes:**
+  - Class ids 190/191 (Balthus) and the `CategoryType` Balthus groups.
+  - Templates for 155 classes, with `baseCHA`, `baseLUC` and `basePSkillCritRate`.
+- **Levels:** level cap 110 and pet level 110. Re-check the level-cap note in SCOPE.md against the new table.
+- **IdManager:** read `IdManager.ini`.
+- **Carried over from S4:**
+  - [x] `ExUserInfoEquipSlot` (38 slots).
+  - [x] The agathion slots in `GMViewCharacterInfo` and UserInfo SLOTS, plus the
+    talisman and brooch slot stats.
+  - [x] LUC/CHA in UserInfo and the henna packets.
+  - [x] The multisell product body-part mask (`BodyPart.getMask()`).
+  - [x] `CharSelectionInfo` keeps its own 33-slot `PAPERDOLL_ORDER` when the shared
+    order changes.
+- **Gate:** a level-1 character of each starting race can be created and logs in. A migrated Interlude character keeps its equipped items in the right slots.
+
+**Paperdoll done (2026-10-29):**
+- 37 storage slots (agathions 17–21) and 38 wire slots. `BodyPart` masks
+  widened to `i64` for `AGATHION`. The `bodypart` names follow
+  `BodyPart.fromName`: `agathion`, `rear`, `lear`, `rfinger` and `lfinger`
+  are added; `chest,legs` is dropped.
+- `equipItem` is ported case by case: the formal-wear block, the hair/hair2
+  rules, the ear/finger fallback, and the talisman, brooch-jewel and agathion
+  runs sized by `PlayerStat`. The sizes are the maximum (6/6/5) until
+  `EnterWorld` finishes, then the counter and stats from `TalismanSlot`,
+  `JewelSlot` and `AgathionSlot`.
+- `RequestUnEquipItem` reads a paperdoll index (`BodyPart.fromPaperdollSlot`).
+  Two consequences come from Java: any slot of a run unequips the run's first
+  slot, and the cursed-weapon guard can no longer fire.
+- The try-on preview uses `Inventory.getPaperdollIndex`, which is the raw slot:
+  two-handed and paired items are skipped, a slotless item costs a slot. The
+  Kamael filters are ported.
+- `ExUserInfoEquipSlot`, `GMViewCharacterInfo`, UserInfo SLOTS, the multisell
+  mask and `ShopPreviewInfo` follow. Character select keeps its 33-slot order.
+- The `items.loc_data` migration is `m20261029_000001_paperdoll_37`.
+
+**Classes, levels and IdManager done (2026-10-29):**
+- Classes need no code table: the 155 templates (with 190/191 and the
+  Balthus 139–146 under `BalthusKnights/`) and the `CategoryType` groups are
+  data. `BaseStat` gains `CHA`/`LUC`; templates read `baseLUC`, `baseCHA` and
+  `basePSkillCritRate` (absent everywhere, so Java's default 5, for S6).
+- LUC/CHA are summed like the other six: template + dyes (81 dyes carry
+  `luc`/`cha`) + armor sets. UserInfo, `GMViewCharacterInfo`, `HennaInfo`,
+  `GMHennaInfo` and the two dye previews write them.
+- Level cap 110 was already in place from S2. Pets now follow
+  `maxPetLevel`: exp stops one short of the level-111 row, so pets stop at 110.
+  A species without that row earns nothing, as Java's exception does.
+- `IdManager.ini`: `FirstObjectId`/`LastObjectId` bound the id counter; an
+  exhausted range logs "Ran out of valid ids" and refuses creation.
+- The dye preview windows write Java's columns, `getX() ± getHennaValue(X)`
+  (the worn dyes' total); the port used to add the previewed dye instead.
+- `CharacterCreate` checks the client's race (0–6, `AllowedPlayerRaces` with
+  the new `AllowKamael`/`AllowErtheia`, Ertheia female-only).
+- Gate: `e2e_create::every_starting_class_creates_and_enters_the_world`
+  creates all 13 starting classes and enters the world with each. The
+  migrated-character half of the gate is `paperdoll_37`'s test; a run on a
+  copy of prod is still to do.
+
+**Open:**
+- The pet window's exp bar (`PetInfo` exp fields) is not ported; it writes 0.
+
+**Open dependency:** equipped items' own skills (`ItemSkillsListener`,
+`ItemSkillType.NORMAL`) are not ported. They are what grant the slot effects
+in Salvation (bracelets open talisman slots, the agathion bracelets open
+agathion slots), so in the world no talisman, brooch jewel or agathion can be
+equipped until they land. Place this in S7 (skills) or S10 (items).
+
+### S6 — Stats and combat (1–2 weeks)
+- **Stats:**
+  - 4 new `Stat` keys.
+  - A CHA bonus in the MaxHp and PAtk finalizers.
+  - `ShotsBonus` 0.3 → 0.7 per enchant level.
+  - A new `PSkillCritRate` finalizer.
+- **Formulas:**
+  - Crit rates on a 1000 scale, clamped to `[30, MAX_*]`.
+  - Crit damage becomes `1 + critDmg·bal·max(0.2, 2 − defCritDmg)`.
+  - Additive shot bonus.
+  - `critMagicAdd`.
+  - Minimum damage 1.
+  - `activateRate > 99` lands for sure.
+  - Dragon-weapon PvP defence.
+- **Stat recalculation debounce:** decide on parity. Mark dirty and recalculate next tick; this is visible as a one-tick-later UserInfo.
+- **Re-baseline `formula_parity` and the combat goldens**, each against hand-checked Java output, not against the new Rust output.
+
+**Done (2026-10-29):**
+- **Stats.**
+  - CHA bonus in MaxHp/MaxCp/MaxMp, P./M.Atk, P./M.Def and both attack speeds (players only).
+  - `SHOTS_BONUS` is `1 + enchant·0.7/100`, read through `asPlayer()`, so a servitor's shots stay at 1.
+  - New `Stat` keys:
+    - `CriticalRateSkill` (the `PhysicalSkillCriticalRate` effect);
+    - the physical-skill and magic crit-damage `_ADD` pairs;
+    - `DefenceMagicCriticalRate`/`_ADD`;
+    - `DragonWeaponDefence`.
+  - The `PSkillCritRate` finalizer: `basePSkillCritRate` 5 × STR bonus, clamped to `MaxPSkillCritRate` (2000, now read).
+  - Magic crit rate is `calcWeaponPlusBaseValue`: base plus every piece's `mCritRate`.
+  - `calcEnchantBodyPart`: R-grade +4 and up adds to:
+    - P./M.Atk (chest, counted twice);
+    - crit, magic crit and skill crit (legs);
+    - accuracy (gloves);
+    - evasion (head);
+    - speed (feet).
+  - `blessed` items take 1.5× in the R arms of every enchant table.
+  - `SpeedFinalizer` runs in Java's order: a non-stance transform's `<moving>`, then the mount, `+ RunSpeedBoost`, × swamp, + feet. The GM speed cap is 10000.
+- **Formulas.**
+  - Crit rates use the 1000 scale with `[30, MAX_*]` clamps, and the defence stats act as reductions `1 − min(0.8, v − 1)`.
+  - The magic level term fires when either side is 78+.
+  - Crit damage is `1 + crit·max(0.2, 2 − def)`, plus `max(0, add − defAdd)`.
+  - Shots are additive `2 + SB/100` everywhere except Heal.
+  - `critMagicAdd` and `critPSkillAdd` (PhysicalDamage only, not HpLink).
+  - Minimum damage 1 for auto-attacks, magic and physical skills.
+  - `activateRate > 99` always lands.
+  - Heal's grade arm reads the weapon's `crystalPlus`: R → 4, S → 2.
+  - Dragon-weapon PvP defence.
+- **Data.** The whole `AbstractStatPercentEffect` family parses as `PER` whatever `<mode>` says. Two `PvpMagicalSkillDamageBonus` effects omit it and had read as `DIFF`.
+- **Re-baselined.**
+  - `formula_parity` is retranscribed from Salvation's source: damage, heal, land rate, enchant tables, shots and all three crit arms.
+  - The unit tests use hand-derived values.
+  - `full_login_to_character_create` was hand-checked for a level-1 Human Mystic. STATS (3, 52, 599) and 8 starting skills (Commons adds Change Hair Accessory). The test now reads the p140 two-part `ItemList`.
+
+**Open / carried over:**
+- **Stat recalculation debounce:** not decided. Stats still recalculate inline.
+- **Effect handlers for S7:**
+  - `StatBonusSpeed` and `StatBonusSkillCritical` (two carriers each) are unported. Until then speed has no DEX-style bonus and the skill-crit stat stays STR.
+  - The `*_CRITICAL_RATE` max-raise effects (`AddMaxPhysicalCriticalRate` etc.) are unported. One `AddMaxMagicCriticalRate` skill carries them.
+  - Soul formulas: done — PhysicalSoulDamage and MagicalSoulDamage in S7 slice A, SoulBlow's 0.048 in slice B.
+  - Physical skills deal no damage until S7 parses the `PhysicalDamage` names: done in S7 slice A.
+  - Stat keys with no consumer yet: `PVE_DAMAGE_TAKEN_*`, `BONUS_RAID_POINTS` and `AGATHION_SLOTS` (the last also needs item skills).
+- **Transforms:** `TransformLevelData.getStats(stat, default)` makes the 60 transforms with `<levels>` ignore `<base>`/`<moving>` at levels that have data. Rust reads `<base>`/`<moving>` only. Transform `getBaseDefBySlot` is unused.
+- **NPC crit cap:** `npc_stats` caps NPC crit at the player cap. In Java NPCs are uncapped and only summons are capped.
+- **Brooch jewels** (`SHOTS_BONUS` ruby/sapphire) only reach the stat once item skills land.
+- **Level-up refill:** cleared in S11; a level gained refills CP only, as `PlayerStat.addLevel`.
+- **Test environment:** `dist/game/data/geodata` was emptied in the working tree on 2026-10-29. The 8 geodata-dependent tests (`geo::tests::loads_real_dist_geodata`, `npc_path_tests`, the tower-mob test) fail until it is restored.
+
+### S7 — Skills (2–3 weeks)
+- **Effect renames:**
+  - The `*Attack` handlers become `*Damage`.
+  - `TriggerSkillByAttack/ByDamage/BySkillAttack` become `ByDamageDealt/ByDamageReceived/BySkillDamage`.
+  - `PAtk`, `MAtk` and `ResistDDMagic` are removed.
+- **About 18 new effects:**
+  - Equipment and items: `AgathionSlot`, `CreateItem`, `CreateCommonItem`, `Crystallize`, `RemoveEquipPenalty`, `Ride`.
+  - Survival and debuffs: `CheatDeath`, `Distrust`, `DispelCaster`, `FlipBlock`.
+  - Skill mechanics: `LimitSkill`, `TrackLimitedSkill`, `ReplaceSkillBySkill`, `ApplySkillEffects`, `TriggerSkillWithDelay`, `MagicalSuccessResistance`.
+  - Rewards: `BonusRaidPoints`, `WorldChatPoints`.
+- **Conditions and targets:** `OpNotInEventSkillCondition`; `BalakasScope` renamed `ValakasScope`.
+- **`AbnormalType`:** 22 added and 7 removed. `CommonSkill` changes.
+- **Skill infrastructure:** the `TriggerCastInfo` queue, alter/replaced skills, and the reuse-message threshold changing 3000 → 1000 ms.
+- **Census:** `coverage_census` gets a new denominator. Expect a large initial gap list, which is the point of the census.
+
+**Slice A — damage renames (done 2026-10-29):**
+- **Names.** The damage handlers parse under their Salvation names (`PhysicalDamage`, `MagicalDamage`, `MagicalDamageRange`, `MagicalDamageMp`, `PhysicalDamageHpLink`, `EnergyDamage`, `PhysicalDamageMute`, `TriggerSkillByDamageDealt`, `TriggerSkillByDamageReceived`), and the Rust variants carry the same names.
+  - `PhysicalAttack` and `MagicalAttack` are now the P.Atk/M.Atk stat effects. About 1,700 dist effects had been read as damage.
+  - `MagicalSuccessResistance` replaces `ResistDDMagic` in the registry.
+- **New handlers.**
+  - `PhysicalSoulDamage` (×(1 + 0.048·souls), raw trait, no crit add or `max(1)`, player casters only).
+  - `MagicalSoulDamage` (mAtk ×(1 + 0.022·souls)).
+  - Both take `souls = min(soulMaxConsumeCount, charges)` from the **charges** pool, as Mobius does.
+- **Params.**
+  - `PhysicalDamage`: `abnormalType`/`damageModifier`/`powerModifier` and `races`/`raceModifier`.
+  - `MagicalDamage`: `debuffModifier` (Java's DEBUFF buff type, so triggered, toggle and dance debuffs don't count) and `races`/`raceModifier`.
+  - `FatalBlow`: `abnormalType`/`abnormalPower`.
+  - `EnergyDamage`: reads its own `chargeConsume`.
+  - The skill fields `soulMaxConsumeCount`, `chargeConsume` and `isTriggeredSkill` are parsed.
+- **Behaviour fixed on the way.**
+  - `generalTraitMod` is multiplied raw (no `== 0 → 1` guard) by `calcBlowDamage`, `EnergyDamage`, `PhysicalDamageHpLink` and `PhysicalSoulDamage`.
+  - HpLink's HP multiplier no longer scales a perfect block's 1.
+  - `EnergyDamage` applies `PHYSICAL_SKILL_POWER` and `max(0)`, and its charge spend restarts the decay timer (`decreaseCharges`).
+  - The skill-evasion gate now also covers `MagicalDamageRange`, `DeathLink` and the soul handlers.
+  - `MagicalSoulDamage` no longer arms over-hit.
+  - The mute family's `onStart`: `PhysicalDamageMute` aborts the swing; `PhysicalMute` aborts nothing (it had aborted cast and swing); `Mute` aborts the cast, raids exempt.
+  - A `TriggerSkillByDamageReceived` trigger skill with SELF target is cast by its bearer.
+
+**Triggers slice — done 2026-10-29.** Both `TriggerSkillByDamage*` handlers re-ported with every Salvation param:
+- **Events:** `OnCreatureDamageDealt`/`Received` fire from the `reduceCurrentHp` analogs with a `DamageHit` context (DoT, skill, crit, reflect). That covers swings, skill hits, reflects, counters, zone damage, the servitor transfer and doors. On an NPC they fire after hate (`Attackable` order); the HP-block refusal moved after them, so a blocked mob still takes hate and still fires triggers.
+- **Carriers:** live non-passive buffs, plus held passives whose `<passiveConditions>` pass (book, clan and augment grants; an NPC's template skills).
+- **`SkillCaster.triggerCast`:** a shared port in `skills::cast::trigger`. It runs `checkCondition`, then `isSkillDisabled`, then a `disableSkill` lock (the new `DisabledSkills` component: no timestamp, not persisted). Then the affect scope, the `MagicSkillUse` broadcast (skipped while channeling) and the activation legs shared with a finished cast. A per-target queue (`World::trigger_casts`) reproduces Java's re-entrancy order.
+- **Target handlers:** `resolve_npc_cast_target` became the creature-generic `resolve_handler_target`, taking `targetType` apart from the skill. `MY_PARTY` and `SUMMON` now follow Java for any caster, and `SUMMON` has no LOS gate.
+
+**Magic type slice — done 2026-10-29.** `TriggerSkillByMagicType` re-ported with every Salvation param (`replace`, `skillLevelScaleTo`, `targetType`, `skillLevel` defaulting to 0). It fires through `trigger_cast` and the target handlers, and skips `CommonSkill` ids. The finish-cast event now fires where Java's `finishSkill` fires it: after the consumes and before `callSkill`, with the cast's own target. `triggerCast` fires it too, with the trigger's target. There is no loop guard, as in Java: a fired skill whose own magic type is in its carrier's list re-fires it. Real carriers are bounded by reuse, by chance, or by the fired skill dispelling the carrier (7097, 14839).
+
+**`triggerCast` callers slice — done 2026-10-29.**
+- **`trigger_cast`** gains Java's `ignoreTargetType = false` form (`trigger_cast_at_own_target`): the fired skill re-resolves its own `targetType` against the caster's selection after the reuse is spent. The finish-cast event still carries the original target.
+- **`CallSkill`** reads `skillLevel` 0 (the effector's learned level) and `skillLevelScaleTo` (19 carriers). A called skill with a `hitTime` (20 of 103) checks `isSkillDisabled`, plays its `MagicSkillUse` and lands through a scheduled trigger cast (`CallSkillCast`).
+- **Augment option triggers** use the `ignoreTargetType = false` form. The cast half now runs per affected target inside `callSkill`, before `activateSkill`, rolling each holder in turn.
+- **Aura pulses** resolve through the target handlers for any effector and `trigger_cast` at each result. A synergy (`A6`) pulse lands on the holder first, and `onStart` no longer blocks its abnormal type.
+- **NPC buffers** (arena, TvT, support magic) `trigger_cast`. The clan-hall manager's `castSkill` is `doCast`, so it now goes through the NPC cast (`npc::cast::cast_checked`).
+- **`isNotBroadcastable()`** is Java's full set (`T`, `TG`, `AU`, `A5`, `A6`). It gates the player and NPC `MagicSkillUse` at cast start, `MagicSkillLaunched`, the toggle path and `trigger_cast`.
+- **Not ported:** `skillSubLevel` on `CallSkill`. The skill model has no sub-levels, and the one carrier (Dissolve 11835's sub-levelled call) needs them.
+
+**Sayune zones slice — done 2026-10-29.**
+- **Data:** `SayuneData.xml` loads as `GameData.sayune` (the map tree of `loc`/`selector`/`choice`). `sayune_zones.xml`'s 84 `SayuneZone`s load with their `mapId`.
+- **`SayuneZone`:** entering sets `ZoneId.SAYUNE` for a `SIXTH_CLASS_GROUP` player (or anyone with `FreeJumpsForAll`) who is neither transformed nor mounted, and starts `FlyMoveStartTask` (`ExNotifyFlyMoveStart` every second while listed in the zone and no flight is open). Leaving clears the flag.
+- **Packets:** `RequestFlyMoveStart` (ex 0xAD) checks the summon, chaotic and other-request refusals, then opens a `SayuneRequest` on the zone's map. `RequestFlyMove` (ex 0x91) takes the next hop or the picked branch. Each hop sends `ExFlyMove`, broadcasts `ExFlyMoveBroadcast` to known players within 1000, then moves the player.
+- **Elsewhere:** `checkUseConditions` refuses skills inside SAYUNE (SM 3648), and auto-use treats SAYUNE like peace.
+- **Not ported:** `SayuneRequest.onLogout`, which is dead code in Java (only called from `onPlayerEnter`, where the request is always null). `hasRequests` covers the requests the port has: enchant, party invite and Sayune.
+- **In practice** only Awakened classes (S8) or `FreeJumpsForAll` can jump, so the zones stay inert on a default config until S8.
+
+**`reduceCurrentHp` remainder — done 2026-10-29.**
+- **Amount after the damage events** (`combat::damage::damage_taken`): the `DAMAGE_LIMIT` cap (a GM attacker is exempt), then `PVP_DAMAGE_TAKEN` for a playable attacker or `PVE_DAMAGE_TAKEN` otherwise, then `PVE_DAMAGE_TAKEN_RAID` for a raid or raid minion or `PVE_DAMAGE_TAKEN_MONSTER` for a monster, each floored at -80. A player hit by a non-DoT skill with a cast range takes 0 when the attacker has no line of sight. The events still see the raw amount.
+- **Effects:** `GetDamageLimit` and `DamageByAttack` (`PK`, `ENEMY_ALL`, `MOB`, `BOSS`) feed the new stats.
+- **`reduceHp` for every creature:** a monster now gets the stun break and both creature kinds get the Real Target break (`Rnd.get(100) <= 3` on every non-DoT hit). The stun break follows `calcStunBreak`'s abnormal-time guard, so a stun doubled by Skill Mastery holds until it is back to its normal length. A GM whose access level has `giveDamage="false"` deals nothing.
+- **NPC order** is `Attackable.reduceCurrentHp`'s: loot rights, `addDamage` (hate and the AI reaction, which now calls the minion pack), the raid curse, the second minion call, then the events and the HP cut. Before this, a damaging hit never called the pack.
+- **Damage lines:** the attacker's `C1_HAS_INFLICTED` line reports the adjusted amount (moved into `reduceCurrentHp` by the next slice).
+- **Kept:** the advanced-HQ halving, now a Java bug fix (F16).
+
+**`sendDamageMessage` — done 2026-10-29.**
+- **One sender** (`combat::damage_message`), called from the end of `apply_physical_damage` and door damage with the amount that landed, after the HP cut and any death. The call-site lines in the auto-attack and skill-damage paths are gone. Every `reduceCurrentHp` with an attacker now reports, so DoT ticks, reflect, counters, the servitor's Transfer Pain share, Open Chest and GM kills send the line too. Water and falling damage call it with the player as their own attacker.
+- **Overrides:** `Player` (crit line, the `ExMagicAttackInfo` `CRITICAL` popup for a skill, blocked, `YOU_HIT_FOR_S1_DAMAGE` on a door or control tower, the damage line with the target as a plain string), `Summon` (to the owner: `PET_S_CRITICAL_HIT` / `SUMMONED_MONSTER_S_CRITICAL_HIT`, the line under the summon's NPC name, nothing when it hits its owner) and `Cubic` (to the owner, under the owner's name).
+- **No miss lines:** Salvation never passes `miss`, so a missed swing sends no `C1_S_ATTACK_WENT_ASTRAY` / `C1_HAS_EVADED_C2_S_ATTACK`. The `DUELIST_FURY` term came in with the `DuelistFury` slice.
+- **`Hp` / `HealPercent`:** both open with Java's dead/door/HP-blocked/raid gate. A negative amount is `reduceCurrentHp` (no counter, absorb or reflect) followed by a second `sendDamageMessage`. `Hp` now has that branch at all and truncates `PER` as Java's int arithmetic does.
+
+**`Distrust` — done 2026-12-06.** Curse Discord (1163, `A2`, 20 s).
+- **`onStart`:** a dead, non-monster, chest, raid or raid-minion target answers the caster `INVALID_TARGET`. Otherwise a random living monster within 1100 (3D) that is none of those becomes the NPC's `DistrustTarget`.
+- **`DistrustAI.thinkAttack`:** replaces the NPC's whole `thinkAttack` (no hate, leash, faction call or cast). It drops to ACTIVE once the forced target is dead, and closes to attack range plus the target's collision radius before swinging.
+- **`onExit`:** clears the target and goes walking and ACTIVE.
+- **Census:** 53 more effect names are reachable from the class trees (`only_the_recorded_gap_is_reachable_from_a_skill_tree`, run ignored). The biggest are StatUp (16 skills), PullBack and AirBind (11), OpNotAffectedBySkill (10) and PhysicalDamageWeaponBonus (9). Essence already has StatUp, PullBack and OpNotAffectedBySkill.
+
+**`StatUp` — done 2026-12-06, back-ported from Essence (E7, 0ce0d5311).**
+- **Stats:** `STAT_STR` … `STAT_CHA` are real stats. `BaseStats` keeps the composed template + henna + armour-set values, and `refinalize` folds the `StatUp` modifiers on top as `mul × base + add`, clamped to `1..=200` (`BaseStatFinalizer`). It runs whenever the buff modifiers are rebuilt.
+- **Carriers:** the territory benefaction skills (848–856) and the `StatUp` options. Salvation keeps LUC and CHA, which Essence dropped.
+- **Census:** the nine benefaction skills come off `RECORDED_OUT_OF_SCOPE`.
+
+**`PullBack` and the `FlyToLocation` timing — done 2026-12-06, from Essence (387c6e6c2, 1a612120a).**
+- **Packet:** Salvation's `FlyToLocation` ends with fly speed, delay and animation speed, and the port's packet was 12 bytes short. `fly_to_location_timed` writes them; `slide_to_timed` carries them.
+- **`KnockBack`:** reads `speed`/`delay`/`animationSpeed`. It now spares immobilized and invulnerable creatures, and a push is refused while a knock-down holds the victim (`ACTIVE_KNOCKBACKS`). Salvation has no `chance` param. Found F24.
+- **`PullBack`:** behind `calcProbability(100, …)`; spares raids, town NPCs and the debuff-blocked; needs a walkable line. It lands the victim at the effector's x/y and the geo height under its z + 20, which is where Salvation differs from Essence's `getValidLocation`.
+- **Not ported:** `KnockBack`'s alter-skill chain prompt (`ExAlterSkillRequest` to nearby sixth-class players targeting the victim). It waits for the alter-skill infrastructure.
+
+**`OpNotAffectedBySkill` — done 2026-12-06, from Essence (19223f99b).** The caster carries no buff from the skill, or only a lower level when `skillLevel` is set. It gates Shield Charge and the other shield skills on Two-Hand Stance (10244).
+
+**`AirBind` and the alter-skill chain prompt — done 2026-12-06, from Salvation's Java (Essence has neither).**
+- **Prompt:** `ExAlterSkillRequest` (FE 0x10F), `Player._alterSkillActive` and the `EnableAlterSkills` key are in `skills/alter.rs`. A positive alter time arms the flag and schedules the `(-1, -1, -1)` withdrawal; any cast past the passive check withdraws it early (`Player.useMagic`).
+- **Offer:** both handlers share it. Each non-Ertheia `SIXTH_CLASS_GROUP` player within 1200 who targets the victim and has no offer up gets their class group's chain skill: knock-back 10250…12000 for 3 s, Heavy Hit 10249…11999 for 5 s. Found F25.
+- **`KnockBack`:** the push now makes the offer, which was the last gap in its port above.
+- **`AirBind`:** has no stat of its own (the `BlockActions` beside it holds). The first bind marks the creature (`ACTIVE_AIRBINDS` → `AirBound`) and offers; a bind landing meanwhile offers nothing. `onExit` drops the mark, and its NPC `THINK` is the AI's next tick.
+
+**`PhysicalDamageWeaponBonus` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** It is the `PhysicalDamage` core with `pDefMod` but no pAtk mod, abnormal, race or crit-add terms and no `max(1, …)`. Its damage is multiplied by the bonus for the caster's attack type (FIST when unarmed). Nine skills carry it, Spectral Slash (19435) among them, and none declares a bonus, so on this dist it is a trimmed `PhysicalDamage`.
+
+**`CpHeal` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** A flat `power` of CP, clamped to `MAX_RECOVERABLE_CP`, on a body shared with `CpHealPercent`. Both now send Java's `S1_CP_HAS_BEEN_RESTORED` (1405) / `S2_CP_HAS_BEEN_RESTORED_BY_C1` (1406), even for 0; the percent one had been silent. Java's `ADDITIONAL_POTION_CP` term waits for the `AdditionalPotion*` effects, which are not ported.
+
+**`CallLearnedSkill` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** It trigger-casts the effector's own known level of `skillId`, enchanted when the skill is, at the effected, and does nothing when the skill is not learned. Ensemble Melody (19421) and Vanguard of Baylor (19449) call the four Bard melodies this way.
+
+**`ChangeBody` — done 2026-12-06, from Salvation's Java (Essence has no carrier).** One `Rnd.get(100)` picks the first `<templates>` row with `min <= roll < max`, and the effected takes that transform through `transform(id, false)`: no transform skills, so a cursed player cannot use the form's own Dispel Transform. `apply_transform_state` takes `add_skills`. A `TransformSkillsWithheld` mark tells the revert there is nothing to take back, so a skill the player knows on their own survives it. `onExit` reverts. The port transforms players only; an NPC has no transform state here. The parser keeps the rows as a `templates` param (`id,min,max;…`).
+
+**`TriggerSkillBySkill` and `TriggerSkillBySkillDamage` — done 2026-12-06, from Essence (4c1186727).** The Javas agree. `DamageHit` gains Essence's `skill_id`, filled from `apply_skill_damage`'s `quest_attack_skill` and at the counter, door and direct skill hits. Collector's Experience (952) and Templar's Frenzy (10101) are the tested carriers.
+
+**`TriggerSkillByKill` and `TriggerSkillByAvoid` — done 2026-12-06, from Essence (e05d47383).** ByAvoid's Javas agree. ByKill's differ: Salvation has no `isToTarget` and always casts on the killer (`triggerCast(attacker, attacker, …)`), so that param is not ported. Berserker (10274) and the Evasion Counter family (818–820) carry them.
+
+**`ReflectMagic` — done 2026-12-06, from Essence (part of 1f3faa6cf).** The Javas agree. `VENGEANCE_SKILL_MAGIC_DAMAGE` is the chance that a magic skill hitting its bearer lands on the caster instead (`Creature.onDamage`, after the counterattack roll). Shield Deflect Magic (916) gives 20–50 %. Essence's helper `helpers::stat_value` comes along. The rest of that Essence commit (MpShield, TransferDamageToPlayer, the stat caps) sits on Essence-only damage plumbing, so each of those gets its own slice.
+
+**`MpShield` and `TransferDamageToPlayer` — done 2026-12-06, from Essence (part of 1f3faa6cf).** Both are `PlayerStatus.reduceHp` shares, taken after the servitor transfer and before the CP pool, inside the attacker-is-another block.
+- **Mana shield:** Java's arithmetic as written: MP pays `amount − share`. When MP runs short it empties, Arcane Shield (1556) drops, and HP takes the rest.
+- **Player transfer:** sent to the living party mate who cast the buff (`TransferDamageTo`), capped at their HP − 1, split by their mates in range. Found F26.
+- **Damage line:** `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` reports Java's `fullValue`, which the transfers lower and the shield does not.
+- **sm ids:** 3255 and 3256 use Salvation's names.
+
+**Several servitors per player — done 2026-12-06, groundwork for `SummonMulti`.** `SummonRef.servitors` is Java's `_servitors` list (summon order stands in for the hash map's), read through `servitors_of` / `first_servitor`.
+- **Which call:** each former `servitor_of` site now takes the one Java uses: `getServitors()` loops, or `getFirstServitor`/`getAnyServitor`.
+- **Unsummon:** `unsummon(summon)` retires one summon. `Summon` clears the servitors only, so a pet now stays out.
+- **Action bar:** the orders go to every servitor, each skipping (or, for Move and Unsummon, stopping at) a betrayed one. Unsummon takes the targeted servitor alone when there is one.
+- **Persistence:** every live servitor is saved and restored, one `character_summons` row each, matched back by reference skill.
+- **Fixed on the way:** `//show_pet_inv <owner>` read the servitor link and never found a pet; Betray ordered the owner's servitor instead of the betrayed summon.
+
+**`SummonMulti` and `SummonPoints` — done 2026-12-06** (Salvation only; Essence has no carriers).
+- **Points:** Superior Summon Mastery (11254, 19551) grants `MAX_SUMMON_POINTS`. Each `SummonMulti` servitor (the 18 Summoner servitors, Cute Bear 11256 and the rest) stores its cost, and `PetSummonInfo` reports used/max.
+- **Summon:** `SummonMulti` spawns beside the servitors already out while the points fit.
+- **`CanSummonMulti`:** now Java's whole ladder: refuse beside one point-free servitor or after five, then the summon gate and the points cap.
+- **`Summon` lifetime:** a carrier without `lifeTime` now lasts 3600 s, Java's default, not forever (four skills in 19000–19099 and 10300–10399).
+
+**`UnsummonServitors` — done 2026-12-06.** The Summoner's spirit transformations (929–931) unsummon each of the caster's servitors. Despawning ends their attack, cast and effects in one step.
+
+**`ServitorShare` — done 2026-12-06, from Essence (84a88ff50, by hand).** While the owner holds an `ABILITY_CHANGE` buff, each summon's recompute folds in that buff's stat modifiers plus `owner.getValue(stat) × fraction` for every share (Servitor Share 1557, Ultimate Servitor Share 11288).
+- **When servitors recompute:** after the owner's stats change and once more when the buff ends; a pet updates only on its own recomputes. The owner-side hook sits in `broadcast_user_info`, where every player recompute on this port ends. Essence hangs it on its stat-pump pass instead.
+- **Stat names:** `Stat::from_xml` gained the ten that the share names use.
+- **Found:** F27.
+
+**`RebalanceHPSummon` and `SacrificeSummon` — done 2026-12-06.**
+- **`RebalanceHPSummon`** (Servitor Balance Life 11299): the caster and their living servitors within `affectRange` share one HP percentage. It reuses RebalanceHP's two passes, now a shared `rebalance_hp`.
+- **`SacrificeSummon`** (Sacrificial Soul 11152): aimed at a summon, every servitor of the caster dies by its own hand, and the caster gets "Your servitor has vanished" (1521).
+
+**`Hide` and `Detection` — done 2026-12-06, from Essence (f6246dc5b).**
+- **`Hide`** (922, 10517, 10784, 30009): the player is invisible while the `HIDE` buff is up, through the same `set_invisible` as GM `//hide`. Whoever targeted them lets go: a monster forgets its aggro, and each stops its swing and cast.
+- **`Detection`** (933, Flare 10785): strips `HIDE` off a hidden player outside the caster's party, clan and alliance.
+- **Java check:** the two Javas differ only in API spelling.
+
+**`Disarm` — done 2026-12-06, from Essence (part of 45e648c36, by hand).**
+- **The effect** (485, 775, 794, 10273): a player's right-hand weapon comes off silently and is remembered; it goes back on when the buff ends, if it is still in the bag.
+- **`DISARMED`:** the new effect flag, with the mounted check, makes `UseItem` refuse any hand-slot item ("You do not meet the required condition to equip that item", 1518).
+- **Left on Essence:** that commit's `DisarmShield` (not in Salvation) and `CpHealOverTime` (no Salvation carrier).
+
+**`AbsorbDamage` and `CheatDeath` — done 2026-12-06, from Essence (52205deff).**
+- **`AbsorbDamage`** (Blessing Barrier 11621/11622, the R-grade +6 set skills, Tanzanite - Barrier, Barrier of Ferios): an `OnCreatureDamageReceived` override. `DIFF` soaks up to `damage` in all and ends the buff on the hit that empties it; `PER` cuts each hit by that many percent; DoT ticks pass. Salvation's Java has only `damage` and `mode`: Essence's `hits` and `casterHpMod`, and its exit-time stop, stay on Essence.
+- **`CheatDeath`** (Shillien Protection 19212, Summon Phoenix Cubic 10042): same Java on both branches. A lethal blow under the listener (and under neither `BLOCK_RESURRECTION` nor `RESIST_CHEAT_DEATH`) leaves HP as it was, sets the listed pools, trigger-casts the listed skills and, with `removed`, ends the buff. It wins over a duel's 1-HP stop, as in `PlayerStatus.reduceHp`.
+- **Bare abnormals land:** a continuous skill with no `<effect>` but an abnormal type now adds its buff, as `Skill.applyEffects` does (Forbidden to Die's `BLOCK_RESURRECTION`).
+
+**`ExpModify` and `SpModify` — done 2026-12-06, from Essence (2d074bb15).**
+- **The effects** (XP buffs 9115–9118, Mentor's Guidance 9233, Morale Boost, the runes and candies): `AbstractStatAddEffect`s on `BONUS_EXP` / `BONUS_SP`, additive whatever `<mode>` says.
+- **The multipliers:** `getExpBonusMultiplier` and `getSpBonusMultiplier` now add each stat's excess over 1 to the vitality bonus, floor at 1, and clamp to `MaxExpBonus` / `MaxSpBonus` when positive. Kill rewards read the sp multiplier for sp.
+- **Left on Essence:** Essence's `minLevel`/`maxLevel` params and `ExpModifyPet`/`BONUS_EXP_PET`, which Salvation's Java does not have.
+
+**`LimitMp` and `WorldChatPoints` — done 2026-12-06, from Essence (part of 6ad5bc891, by hand).**
+- **`LimitMp`** (Seal of Limit 1509, Seal of Extortion 11603): `MAX_RECOVERABLE_MP`, the ceiling of every MP restore Java caps — the mana heals, `ManaHealOverTime`, the vampiric MP absorb and `CheatDeath`'s MP leg.
+- **Regen:** `doRegeneration` now runs each pool only while it is under its `MAX_RECOVERABLE_*` cap (HP and CP too, which `LimitHp` already set), then clamps to the plain max.
+- **`WorldChatPoints`** (Dignity of the Exalted 19222): `getWorldChatPoints` is `(WorldChatPointsPerDay + add) × mul`, read by the world-chat gate and the points-left count.
+
+**`AbnormalTimeChange` and `Faceoff` — done 2026-12-06, from Essence (0fadf00a7).**
+- **`AbnormalTimeChange`** (Devil's Sway 11095, Reset 11783, Beat Extension 19507, Divine Meditation 19428): over the effected's dispellable effects, of the listed slots when there are any, `DIFF` adds `time` seconds to what is left and `DEBUFF` restarts each debuff from the duration it landed with (`ActiveBuff::abnormal_time`, new). The icons go out again. A `mode` other than `DIFF`/`DEBUFF` drops the effect, as Java's constructor throws. F28 widens `DEBUFF` to buffs when slots are listed.
+- **`Faceoff`** (10320): the `FACEOFF` flag; another creature's `Heal`, `ManaHeal` or `ManaHealByLevel` does nothing to its bearer (Salvation's `ManaHeal` checks it too, Essence's does not). `HpCpHeal` checks it too (ported later the same day).
+- **Left on Essence:** that commit's `ServitorShareSkills`, not a Salvation effect.
+
+**`Plunder` and `StealAbnormal` — done 2026-12-06, from Essence (bc08657a8).**
+- **`Plunder`** (Wild Plunder 10700, Plunder 10702/10548, Reverse Plunder 19309): behind `calcMagicSuccess`, a live monster's spoil table is rolled and swept at once; its death rolls no second sweep. Salvation's handler differs from Essence's in two places, both ported: an already-plundered target answers "Plunder skill has been already used on this target" (3712), and `tryLuck` is asked once per sweep, doubling every count when Lady Luck smiles.
+- **`StealAbnormal`** (Steal Divinity 1440, Blue Talisman - Buff Steal 8332): from another player only, `calcCancelStealEffects`' picks move to the caster with their remaining time. Salvation's handler has none of Essence's unstealable abnormal types. The pick is shared with `DispelByCategory` (`max` 0 takes one, negative takes none, as Java).
+- **Left on Essence:** that commit's `UnsummonCubic`, not a Salvation effect.
+
+**`BlockSkill`, `DisableSkill`, `SkillTurningOverTime`, `TransferHate` and `HpCpHeal` — done 2026-12-06, from Essence (part of 1e076ad06, by hand).**
+- **`BlockSkill`** (Identity Crisis 1570, Quick Escape, Polymorph…): an `ON_CREATURE_SKILL_USE` listener; a skill of a listed magic type or id is refused in `checkUseConditions` with a bare `ActionFailed`, for players and NPCs.
+- **`DisableSkill`** (Final Ultimate Defense 10017, Shadow Evasion, Release Guard): the bearer's known listed skills are locked with no end on start and unlocked on exit.
+- **`SkillTurningOverTime`** (Mark of Trick 11262): each tick runs Spell Turning's body — no self, no raid, flat or `calcProbability` roll — then `breakCast`. Salvation's handler calls `breakCast` where Essence's aborts every cast; `break_cast` now also checks Java's `isMagic()`, so a physical skill (and a damage-break of one) is no longer broken.
+- **`TransferHate`** (Shift Target 489, Diversion 10778): attackables near the caster move their hate of it onto the effected. `reduceHate`'s tail runs as Java has it: a mob that hated only the caster clears its list and goes calm before the hate lands.
+- **`HpCpHeal`** (Radiant/Panic/Brilliant Heal, the Elise heals, health potions…): `Heal`'s scaling, then what HP cannot take goes to CP, each pool with its own message; `FACEOFF` refuses it.
+- **`Heal` reshaped with it** (Essence's `scaled_heal`): `HEAL_EFFECT`/`HEAL_EFFECT_ADD` now come before the crit's ×3, as Java has it, the crit sends `M_CRITICAL` and the `ExMagicAttackInfo` crit-heal popups, and a static skill skips the m.atk and crit terms. `calc_heal` no longer takes `power` or the crit.
+- **Not ported:** the `ADDITIONAL_POTION_HP`/`_CP` potion terms of `Heal` and `HpCpHeal` — the `AdditionalPotion*` effects are not ported yet. **Left on Essence:** that commit's `ResistSkill`, `Synergy`, `CallSkillOnEnemyDeath` and `ModifyVital`.
+
+**`AttackAttributeAdd`, `StatBonusSkillCritical`, `Disarmor`, `ConvertItem`, `Compelling` and `BlinkSwap` — done 2026-12-06, from Essence (part of 136b4f643, by hand).**
+- **`AttackAttributeAdd`** (Battle Ditty 11615, Command for Battle, the Tauti axes, Shilen's Presence): `amount` goes to the element the bearer is already strongest in, FIRE when none is positive. Salvation has no Essence `PumpGate`, so it is a new `StatQualifier::StrongestAttackAttribute` checked in `apply_modifier` against what is folded so far.
+- **`StatBonusSkillCritical`** (Superior Light Armor Mastery 10503/10752): the physical skill-crit roll takes its stat bonus from the chosen stat instead of STR. Salvation's `BaseStat` has CHA and LUC too, so the ordinal runs to 7.
+- **`Disarmor`** (Armor Breaker 10703): the chest comes off, `UseItem` refuses that slot while the buff lasts, and the same item goes back on at the end.
+- **`ConvertItem`** (Change Weapon 1473, Dandy's Breath): the weapon becomes its `change_weaponId`, enchant kept. Items carry no attributes here yet, so Java's attribute carry-over has nothing to carry.
+- **`Compelling`** (Tempted 19504, Compelling Wind 30014): the target runs to the caster, and a mob thinks again when it ends. Its `notifyAction(AFRAID)` does nothing on this revision.
+- **`BlinkSwap`** (Replace 11272, Switch Places 30013): caster and target trade places; the dash is shared with `TeleportToTarget`.
+- **`TransferHate`** no longer checks `effectRange`: Java asks `canStart` only of continuous effects.
+- The equip messages now carry Salvation's names (`S1_S2_HAS_BEEN_UNEQUIPPED`, `EQUIPPED_S1`), and the mount disarm shares the new `send_equip_line`. **Left on Essence:** that commit's `ExceedingPhysical/MagicalAttackSpeed` and `DamageEnabledByClass`.
+
+**`AutoAttackDamageBonus`, `CallRandomSkill`, `CheapShot` and `HairAccessorySet` — done 2026-12-06, from Essence (parts of 1a612120a, 0d44824c0 and ef6176714, by hand).**
+- **`AutoAttackDamageBonus`** (Steel Mind 30520): it already parsed as a percent effect, but no stat took it. It now maps to `Stat::AutoAttackDamageBonus`, which `calc_auto_attack_damage` applies last, as Java does. Door swings get it too.
+- **`CallRandomSkill`** (Coin of Maphr 19306): trigger-casts one of its `id,level` pairs, picked uniformly.
+- **`CheapShot`** (Silent Mind 946): the `CHEAPSHOT` flag; a bow or crossbow shot costs no MP. Essence's pistol and ammunition changes in the same commit were left behind.
+- **`HairAccessorySet`** (Change Hair Accessory 17192): flips the `HAIR_ACCESSORY_ENABLED` variable (shown by default) with Salvation's `HAIR_ACCESSORIES_*` messages. `UserInfo` and `CharInfo` now write the flag instead of a constant 1; the lobby already read it.
+
+**`AddMaxMagicCriticalRate` and `ReplaceSkillBySkill` — done 2026-12-06, from Essence (parts of 1f3faa6cf and c52cf6c7a, by hand).**
+- **`AddMaxMagicCriticalRate`** (Magic Potential 30031): raises a player's `MaxMCritRate` cap in the m.crit finalizer. Servitors and NPCs have no finalized m.crit here, so only the player cap moves.
+- **`ReplaceSkillBySkill`** (Resonant Halo 19430: Radiant Crash 11509 → 11513, Resolving Bash 11510 → 11514): Salvation's handler, not Essence's — Essence keeps the client seeing the original id and redirects casts; Salvation does the swap in the handler. On start and exit: the replacement goes into the book (session-only: the save writes the original's row back), SKILL shortcuts at the known level are rewritten with `ShortCutRegister`, the original leaves the book (`removeSkill(…, false)`, its buffs stopped), `SkillList` is resent and `ShortCutInit` follows 1.1 s later. The skill tree (`acquire_skill_list`, `reward_skills`) skips an original that is swapped out, as `hasReplacedSkill` does.
+- Java's buff carry-over compares the buff's whole `getAbnormalTime()` (seconds) with 2000, so only a buff of more than 2000 s is carried across; ported as written (Resonant Halo's originals are 20 s debuffs on enemies, so nothing here reaches it).
+- **Not ported:** the passive `pump` path — no passive skill on this dist carries the effect.
+
+**`MagicalDamageByAbnormal` and `TriggerSkill` — done 2026-12-06, from Essence (parts of e875ab689 and 10e9c9e1c, by hand).**
+- **`MagicalDamageByAbnormal`** (Curse of Divinity 1439, Chain Magic - Dark Explosion 5522): `MagicalDamage`'s `calcMagicDam` with no debuff or race terms, × `(buffCount · 0.3 + 1.3) / 4`. `getBuffCount` counts the `BUFF` buff type only: no trigger, dance, toggle, debuff or passive. It dodges like the other damage effects.
+- **`TriggerSkill`** (Arcana's Call 11387 → Lord of Arcana 11388): a player effector `triggerCast`s the skill on the effected. `targetType` and `adjustLevel` only gate it — the (adjusted) skill must exist and the target type must resolve — and Java then casts the plain `skillId`/`skillLevel` regardless; kept as written. `skill_variant` is Java's `getSkill` with its fall-back to the highest level.
+
+**`OpSweeper` — done 2026-12-06, from Essence (the sweeper part of f027442a7, by hand).**
+- Sweeper 42's cast condition, as Salvation's `OpSweeperSkillCondition` has it, runs in `conditions::op_sweeper` after target resolution. Java's wording matches Essence's, except that the not-spoiled line is `SWEEPER_FAILED_TARGET_NOT_SPOILED`. Each failing check sends its line ahead of the generic "unsuitable terms" line: not spoiled, no priority rights, corpse too old, or a full inventory (`YOUR_INVENTORY_IS_FULL` then `WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE`, sm 1123). A refusal can now carry several lines (`RefusalLine::Lines`).
+- The `NpcBody` target handler no longer carries the spoil gate (it keyed off the `Sweeper` effect). The `Sweeper` effect is silent, as in Java (`checkSpoilOwner(…, false)`, `checkInventorySlotsAndWeight(…, false, false)`).
+- Spoil ownership is `checkSpoilOwner`'s `isInLooterParty` (the command channel when there is one, else the party), where the port had the party alone. `sweep_fits` follows `checkInventorySlotsAndWeight`: one slot per loot line that is not stackable or not yet held, one unit's weight per line.
+- `RECORDED_OUT_OF_SCOPE` is empty, and no condition gap is left on the dist. `coverage_census` is still ignored, waiting for S7's rebaseline.
+
+**Drop, raid-point, fishing, rear-damage, reflect-resist and enchant-rate stats — done 2026-12-07, from Essence (its registry rows), with Salvation's consumers.**
+- `BonusDropRate`, `BonusDropAmount`, `BonusDropAdena`, `BonusSpoilRate`, `BonusRaidPoints`, `FishingExpSpBonus` and `RearDamage` are percent effects. `DamageShieldResist` and `EnchantRate` are add effects.
+- Kill drops: the killer's `BONUS_DROP_RATE` comes last in the chance chain, `BONUS_DROP_AMOUNT` (and `BONUS_DROP_ADENA` on adena) last in the amount chain, and `BONUS_SPOIL_RATE` after the premium spoil chance.
+- Raid points: each earner's share is × their own `BONUS_RAID_POINTS`.
+- Fishing: the XP and SP are × `FISHING_EXP_SP_BONUS`.
+- `doAttack` (auto-attack and skill hit): × the attacker's `REAR_DAMAGE_RATE` from behind, unless the hit is a DoT. The reflect percent subtracts the attacker's `REFLECT_DAMAGE_PERCENT_DEFENSE` before the clamp.
+- Enchant: a graded item's chance adds `ENCHANT_RATE`. The roll also gets Java's `|| player.tryLuck()`, which the port had left out.
+- The `NpcViewMod` drop list and the `DropSearchBoard` search now share `npc::view::drop_view_rates`, Java's real-time rate chain at the viewer's rates. That brings in the per-item adena chance cap, the herb multipliers, the premium rates and the bonuses, all of which the two views used to leave at ×1. The drop list also skips a line whose chance is 0, as Java does.
+- **Not ported:** `IMMOBILE_DAMAGE_*`, which sits next to the rear bonus in `doAttack`. It has no carrier on this dist and no stat here.
+
+**`AdditionalPotionHp` / `Mp` / `Cp` — done 2026-12-07, from Essence (the potion half of 6ad5bc891, by hand).**
+- **The item flag:** the heal handlers' `item.isPotion() || item.isElixir()` is a new `POTION`/`ELIXIR` etc-item type. An item skill that lands at once sets `World::skill_item_potion` around the apply. A cast item marks `CastState::item_potion`, and `finishSkill` sets the world flag around its target loop. A buff landed that way keeps `ActiveBuff::item_potion`, which the over-time ticks read.
+- **The bonus, at Java's point in each chain:**
+  - `Heal`: added to the power ahead of the shot terms.
+  - `HealPercent`, `ManaHealPercent` and `CpHealPercent`: added after the percentage.
+  - `ManaHeal`: added ahead of `MANA_CHARGE`. `CpHeal` before the clamp.
+  - `Hp`, `Mp` and `Cp`: added into the `int basicAmount`, so the sum truncates.
+  - `HpCpHeal`: added on top of each half, trimmed to the recoverable cap, and the line reports the sum.
+  - `HealOverTime` and `ManaHealOverTime`: `bonus / ticks` per tick.
+- `HealOverTime.onStart` now sends `ExRegenMax(abnormalTime, ticks, power)` (FE:01) for a player's `HP_RECOVER` regeneration, with a positive potion bonus folded in. Essence's Potion Mastery multiplier is Essence-only and not ported.
+- This closes the `Hp`/`HealPercent` gap listed below. `Hp`'s heal branch now sends the restored line (even for 0). `HealPercent` applies `HEAL_EFFECT` (above 1) and `HEAL_EFFECT_ADD` (above 0) on a positive amount, and caps at `MAX_RECOVERABLE_HP`.
+
+**`ResetInstanceEntry`, `VitalityPointUp`, `VitalityExpRate` — done 2026-12-07, from Essence.**
+- `ResetInstanceEntry` (the 42 Extra Pass items): per listed id, `"<name> entry has been reset."` to the effector, with the name from `InstanceNames.xml` (`null` for an id it lacks). Its `deleteInstanceTime` has nothing to remove: no reuse time is ever stored on this dist (see `admin_instancezone`).
+- `InstanceData` now loads `InstanceNames.xml`, as Java does. A template with no `name` takes its entry there, and a repeated template id keeps the first file.
+- `VitalityPointUp` (37 potions and cakes): a player only. It calls the rate-free, not-quiet `updateVitalityPoints`, then sends UserInfo. Salvation's handler has no item refresh, unlike Essence's.
+- `VitalityExpRate` (18 stones, circlets, talismans): a `PER` stat scaling the vitality exp/sp multiplier, with F29's fix.
+
+**`PkCount`, `KarmaCount`, `GiveXp`, `ReuseSkillById` — done 2026-12-07.** PkCount, GiveXp and ReuseSkillById are from Essence (same Java). KarmaCount is from Salvation's Java; Essence has no carrier.
+- `PkCount` (the PK scrolls): a player with PK kills moves by `amount`, floored at 0, then UserInfo. A clean record is left alone. Salvation's `setPkKills` is a plain store, so Essence's PK-penalty refresh does not apply.
+- `KarmaCount` (the reputation scrolls): only negative reputation moves. `DIFF` adds `amount` capped at 0, and `RESET` (the top grades) sets 0, both through `setReputation`. That setter moved from crafting to `combat::pvp`. A mode other than `DIFF`/`RESET` drops the effect, as Java's constructor throws.
+- `GiveXp` (Fortune Bags, Scrolls of Growth): below `level` the player gets `xp / 100 · percentage`, otherwise `xp`, through the two-argument `addExpAndSp`, credited to the effector. `GiveSp` now shares its guard, which checks `isAlikeDead` as Java does (it had checked `isDead`).
+- `ReuseSkillById`: the effector's known skill has its running cooldown cut by `amount` ms, or cleared with its disable lock when `amount` is 0. Then `SkillCoolTime` is sent.
+- **Parser fix:** `<mode>` was held only in the effect's modifier mode, so the builders that read it from the params never saw it. AbsorbDamage's four `PER` carriers (13339–13341, 35189) had absorbed a flat amount. The params now keep it too, as Java's `StatSet` does. AbnormalTimeChange read it the same way, but no carrier on this dist sets it.
+
+**`RealDamage` and `RealDamageResist` — done 2026-12-07, from Essence.**
+- `RealDamage` (13 skills, Einhasad's Strike, Mass Kill and the like): HP straight off, with no CP, damage events or modifiers.
+  - `DIFF` is `power − power · (min(REAL_DAMAGE_RESIST, 1.8) − 1)`. `PER` is `power`% of the current HP, with none of Essence's level-gap scaling (Salvation's Java has none). No carrier on this dist uses `PER`.
+  - Below 0.5 HP the target dies, except a player in an Olympiad match, who is left at 0 as in Java. The caster gets the damage line.
+  - Spared: dead targets, doors, raids, HP-blocked or invulnerable targets, and NPCs that are not `Attackable`.
+  - The fake-player gate has nothing to gate on this branch.
+- `RealDamageResist` (the Empire Legendary Cloak augment) is a `PER` stat.
+
+**`DuelistFury`, `ModifyVital`, `MagicalDamageByAbnormalSlot` — done 2026-12-07.** ModifyVital and MagicalDamageByAbnormalSlot are from Essence (same Java). DuelistFury is from Salvation's Java; Essence has no carrier.
+- `DuelistFury` (Duelist's Fury 10319) raises a new `DUELIST_FURY` flag. Java's consumers are all wired:
+  - `PlayerStatus.reduceHp`: the bearer takes no HP damage from an attacker without `FACEOFF`, DoTs and HP consumption included, as Java has it.
+  - `sendDamageMessage`: that attacker reads `THE_ATTACK_HAS_BEEN_BLOCKED`. A summon's line asks its owner for `FACEOFF`.
+  - `Lethal`, `MagicalDamageMp`, `ModifyVital` and `EffectList.add`'s debuffs: a player without the fury reaches no player with it.
+  - Not wired: `Summon.reduceCurrentHp`'s owner line (still a listed gap below) and `Doppelganger`'s damage line.
+- `ModifyVital` (Absorb Wind 16389): `SET`/`DIFF`/`PER` on CP, HP and MP, with no heal pipeline and no kill. Raids and raid minions are immune. `PER` keeps Java's `int / 100` truncation, and a missing `type` drops the effect.
+- `MagicalDamageByAbnormalSlot` (Sword Wave, Soul Wave, Dark Spheres and others, 6 skills): the bare `calcMagicDam` nuke, only on a target carrying one of the listed abnormal types. It dodges like the other damage effects.
+
+**`Synergy` — done 2026-12-07, from Essence.** Sigel Force (1928) pulses every 5 s while its buff is up.
+- With both required slots on the caster (`SYNERGY_SIGEL`, `SYNERGY_EOLH`) and at least `minSlot` of the optional ones, it trigger-casts Party Solidarity (1955) at `min(count − 1, skillLevelScaleTo)`.
+- A held Solidarity at another abnormal level is stopped first, and the next pulse casts the new level. Below `minSlot` it is stopped.
+- `false` (a dead effector) retires only a toggle, as Java's `BuffInfo` does.
+- Reuse note: the port keys reuse per skill, not per level as Java's `_reuseHashCode` does. Solidarity's 5 s reuse equals the pulse period, so the level swap still lands on the next pulse, as in Java.
+
+**`Ride` — done 2026-12-07, from Essence.**
+- The custom mount skills Twilight Dragon (49991, a strider) and Wind Dragon (49992, a wyvern) mount a player through `mount(npcId, 0, false)`. The mount type comes from `MountType.findByNpcId`, which moved from `user_commands` to `admin::mounts`.
+- **Mount split, as Java has it:** `mount_player` is `mount(Summon)`, with the siege-zone gate and the feed clock. The shared `mount(…, use_food)` has neither gate.
+- **Behaviour change:** `//ride` now passes `false`, so an admin ride no longer gets hungry and ignores the siege zone, as in Java. The wyvern manager passes `true`.
+- `AddTeleportBookmarkSlot` waits on the bookmark subsystem (since ported).
+
+**`DamOverTimePercent`, `ResistSkill`, `TriggerSkillByHpPercent` — done 2026-12-07, from Essence.** Salvation's Java differs only cosmetically for the first two. The third drops Essence's two affected-by gates.
+- `DamOverTimePercent` (Curse of the Plains / Dark Abyss, Awful Soup, Blood Siphon): `DamOverTime` with each tick a share of the current HP. Both share one tick body now.
+- **DoT fix, both effects:** a toggle tick that would leave its bearer under 1 HP switches the toggle off with `YOUR_SKILL_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_HP` (610), as Java's `DamOverTime` does. The port had lacked that branch. The Momentum Charge (10280) period test now refills HP after the cast: at the rebuilt 138 HP, the toggle's own `DamOverTime` correctly cancels it on the second tick.
+- `ResistSkill` (Frozen Cores, the Giants protection potions): `isIgnoringSkillEffects` at the top of `apply_skill_effects`. The first holder of an id fixes its level, and a level below 1 matches any level.
+- `TriggerSkillByHpPercent` (Empire Legendary Cloak augment 28016 → Invincibility 28017 at 30% HP or below): fires on `refresh_on_hp_change`, the port's `ON_CREATURE_HP_CHANGE`.
+- **Cost:** both hooks start with `holds_effect`, a non-allocating scan of the same sources as `started_skills`, so creatures without a carrier pay no list build. Unlike Essence's gate, it includes the clan and augment skills; the cloak carrier is an augment.
+- `ResistSkill` does not gate the self-effects, which the port applies outside `apply_skill_effects`.
+
+**`TeleportToSummon` — done 2026-12-07, from Essence; `Escape` FORTRESS and `TakeFort` deferred.**
+- `TeleportToSummon` (Return, 11775): the caster dashes 25 units behind the effected player's first servitor, refused at 2D distance ≥ `distance` (1000). A servitor effected resolves to its owner (`Summon.asPlayer`). Salvation's Java has none of Essence's `summonId` or recall-creature targets. With no servitor Java throws, so nothing happens. `teleport_to_target`'s body is now the shared `dash_behind`.
+- `Escape` already ports TOWN, CLANHALL and CASTLE. Its remaining gap is `FORTRESS` (the two Scrolls of Escape: Fortress, 2364/2365). Salvation's Kratei Arena removal and Underground Coliseum refusal can't trigger without those systems.
+- `TakeFort` (Flag Display, 3318) only calls `fort.endOfSiege`. Salvation drops Essence's Orc Fortress flag drop and mail reward.
+- Both wait on fortresses, which D7 keeps out of scope; they come back with that subsystem.
+
+**`EnableCloak`, `InstantKillResist`, `IgnoreDeath`, `FlyAway` — done 2026-12-07, from Salvation's Java (Essence has no Rust for them).**
+- `EnableCloak` (97 armor-set passives: Dynasty, Vesper Noble, Moirai, Vorpal, Elegia, …) opens the cloak slot. The items' `cloakStatus` condition, which the port had held constantly false, now reads `can_equip_cloak` (players only, as Java's `isPlayer()`). That rests on the Interlude-era note that the setter has no caller, which is wrong for Salvation. F30 applies.
+  - A set losing skills on unequip now runs `check_item_restriction`, as `ArmorSetListener.notifyUnequiped` does, so the cloak comes off with "your armor set is no longer complete". An equip never sweeps.
+- `InstantKillResist` (19: talismans, Curse Exposure, accessories): a flat add to `Stat::InstantKillResist`. `Lethal` now rolls it first, as Java does: a hit sends `C1_HAS_EVADED_C2_S_ATTACK` (2264) to the victim and `C1_S_ATTACK_WENT_ASTRAY` (2265) to the attacker (a summon's line goes to its owner), and nothing executes. The roll is made even at 0, so every Lethal now spends one more roll.
+- `IgnoreDeath` (Last Patience, Mass Servitor Ultimate Defense, Steel Mind, …): effect flag `IGNORE_DEATH` (bit 30). The new `is_undying` (GM undying, `is_invul`, or the flag) floors HP at 1 in the player and NPC damage paths and in `RealDamage`. Before, only the GM flag on players did; NPCs had no floor at all. Java's UNDYING zone term has no zone on this dist.
+- `FlyAway` (31: Gust, the Antharas/Valakas stuns, …): the effected is thrown to `effector + effected collision radius + radius` from the effector, along the line through it, `THROW_UP`. A creature already farther out is drawn in, as in Java. F31 applies. `fly_creature_to`'s packet tail is now the shared `fly_to`.
+
+**`MagicalDamageOverTime`, `CrystalGradeModify` — done 2026-12-07, from Salvation's Java (Essence has neither).**
+- `MagicalDamageOverTime` (Ignite, the Marks of Weakness/Void/Plague): the shared DoT tick, with each tick a `calcMagicDam` hit (no shots, no crit, the failure roll on every tick) times the ticks multiplier, and the same lack-of-HP toggle cancel and `canKill` clamp.
+- `CrystalGradeModify` (the Expertise Rune passives, 17569–17577, and the Runes of Crystal): `amount` grades on top of the expertise level for the grade penalty, held to NONE..R99. F32 applies. `refresh_conditioned_passives` now ends with `refresh_expertise_penalty`, standing in for Java's stat update, which ends that way.
+  - Its carriers still reach no one: they are rune items' bag passives, the unported `hasPassiveSkills` already on the plan. The test grants one directly.
+- **Penalty fix:** the grade penalty had Interlude's rule, where both penalties were the grades over. Salvation's armor penalty counts the over-grade armor pieces (capped at 4), and the weapon penalty is the grade gap of the last over-grade non-armor item. Arrows and bolts are skipped.
+
+**`GiveFame`, `RecoverVitalityInPeaceZone`, `StatBonusSpeed`, `PhysicalDamageSaveHp`, `AddSkillBySkill` — done 2026-12-07, from Salvation's Java (Essence has none of them).**
+- `GiveFame` (the fame scrolls, 9439–9441): both sides players, the effected not alike dead; the **effector** gains `fame` through `set_fame_clamped`.
+- `RecoverVitalityInPeaceZone` (the vitality treats, 16423, 17161–17163): every `ticks` tick a living player in a peace zone gains `amount`, capped, set quietly. Its `onExit` bonus of `amount × 100` never fires in Java: `EffectList.removeActive` drops the buff before `onExit` looks it up, so it is not ported.
+- `StatBonusSpeed` (Superior Light Armor Mastery 10503, 10752): parsed as `StatBonusSkillCritical` is, into `Stat::StatBonusSpeed`. `SpeedFinalizer`'s term, the named base stat over 55, now adds to every base speed after the boots bonus. `BaseStat::from_java_ordinal` replaces the skill-crit reader's own table.
+- `PhysicalDamageSaveHp` (Time Bomb 10803 and Bullseye 10804, fired from their debuffs' `<endEffects>`): a `physical_attack` kind with a raw trait mod and no `max(1, …)`, cut so the target keeps `saveHp`% of max HP. F33 applies.
+- `AddSkillBySkill` (the ability passives Guardian's Guidance, Berserker's Eagle and Magician's Sight): `skills::added::refresh` runs at the start of `recompute_conditioned_passives`, the port's recalc, and raises the revelation skills 1 → 2 unsaved; the save writes the level from before. F34 applies.
+  - Its carriers reach a player only by a GM grant or a stored row until the ability tree (`RequestAcquireAbilityList` and friends) is ported.
+
+**`TrackLimitedSkill`, `LimitSkill` — done 2026-12-07, from Salvation's Java (Essence has neither).**
+- `skills::limits`: a pair buff ending raises its 60-second Limit (Aeore for Celestial Protection / Celestial Party Protection, Sigel for Protection of Faith / Nine Aegis, Iss for Battle Rhapsody / Overlord's Dignity), up to 3. A tracked buff landing (Battle Prelude too) re-applies each Limit held, or at 3 removes that pair, itself included. A Limit landing cuts its pair to 5 s (Aeore 1–2), 24 s or 6 s (Sigel/Iss 1, 2). F35, F36 and F37 apply.
+- Both hooks run once the buff is in the list, as Java's `addActive` has it: the landing tail of `apply_continuous_effects`, players and NPCs, and `handle_buff_expire` for any finish.
+- **END-scope fix:** `<endEffects>` now keep only instant effects, as `applyEffectScope(END, …, false)` starts no continuous one. Protection of Faith's END `TrackLimitedSkill` (the only non-instant END effect on this dist) used to re-land the buff it ended once the effect became landable; it now does nothing, so only Nine Aegis raises Limit of Sigel.
+
+**`ClassChange`, `TeleportToNpc` — done 2026-12-07, from Salvation's Java (Essence has neither).**
+- `ClassChange` (the class panel's Class Change skills 1566–1569): `subclass::class_change_skill`. Refused while transformed or under Identity Crisis (1570), with Java's plain-text line. Otherwise it lays on Identity Crisis, leaves the Olympiad waiting list, switches to slot `index`, and sends `YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2` (1270), UserInfo, `ExStorageMaxCount`, `AcquireSkillList`, `ExSubjobInfo(CLASS_CHANGED)` and `AcquireSkillDone`; the other party members rebuild their windows. Java's 500 ms delay is a threading workaround and is not kept; `ExAcquireAPSkillList` waits on the ability tree.
+  - `RequestMagicSkillUse` now lets 1566–1569 and the hair accessory toggle (17192) through unlearned at level 1, as Java does; the client casts them without anyone learning them.
+- `TeleportToNpc` (Power of Sayha 9373, Instant Teleport 11363): Java reads `npcId` with no default and neither carrier declares one, so the constructor throws and `SkillData` drops the effect. The port parses both to nothing.
+- **Wire fix:** `SystemMessage` writes castle names and system strings as shorts in Salvation; the port still wrote Interlude's ints, which shifted every later parameter (the loot-rule lines, for one). `SmParam::ClassId` (type 15, short) is new.
+- Deferred: `RefuelAirship` (Energy Star Stones 2647/2648) needs airships, which are unported (new gap below); `FlipBlock` (5852/5853) belongs to the Block Checker, out of scope under D7 (since ported).
+
+**Shilen's Breath; `ProtectDeathPenalty`, `Recovery`, `HpCpHealCritical`, `DeleteTopAgro`, `MagicalAbnormalDispelDamage`, `AddPcCafePoints`, `AttackBehind`, `RemoveEquipPenalty`, `DetectHiddenObjects`, `ChangeFishingMastery` — done 2026-12-07, from Salvation's Java (Essence has none of them).**
+- **Shilen's Breath** (14571) was unported: `death::shilens_breath`. Just before a player dies, `calculateShilensBreathDebuffLevel` rolls `DeathPenaltyChance` (new config, 20) scaled by the killer's `REDUCE_DEATH_PENALTY_BY_RAID/MOB/PVP`. An `isDeathPenalty` NPC (new template field) skips the roll. A playable killer counts only against negative reputation. There is no roll under Salvation/Phoenix, for a lucky newbie, on an event, under `PROTECT_DEATH_PENALTY`, in a PvP or siege zone, or for a GM. A hit raises the debuff one level (cap 5) with SM 1916. It is an `irreplaceableBuff`, so it survives the death, and each level's END `CallSkill` steps it down. F38.
+  - `ReduceDropPenalty` now also grants the `REDUCE_DEATH_PENALTY_BY_*` twins (`deathPenalty`). They were dead in Interlude's Java and are read in Salvation's.
+  - `Recovery` (Scroll: Recovery 2286) lowers the breath one level; it was the empty Interlude handler.
+- `ProtectDeathPenalty` (Eva's Breath 14577) and `HpCpHealCritical` (Divinity of Einhasad 19209) are flags. The second makes the bearer's magic `HpCpHeal` crit; `Heal` does not read it. `EffectFlag` grew to `u64`: the 31 low bits were taken.
+- `DeleteTopAgro` (Mischief 10526): `calcProbability(chance)`, then the most-hated entry drops to 0 (it stays listed) and the mob goes idle. It counts as a HATE effect for the `EVT_ATTACKED` gate.
+- `MagicalAbnormalDispelDamage` (Mark Retriever 11271): nothing unless the caster stands and the target loses an effect of `abnormalType`, then the bare `calcMagicDam`. It dodges as the damage family does. An `amount` param throws in Java and the port drops the effect.
+- `AddPcCafePoints` (PA Points 2841): `amount` added, clamped to `MaxPcCafePoints`, SM 1707 with the full amount. F39.
+- Nothing to do: `AttackBehind` (Distortion 30512; Java's only reader of its flag is commented out), `RemoveEquipPenalty` (the Expertise passive 239; `expertise_level` already reads the grade off its level), `DetectHiddenObjects` (Nornil's Power 2353; no door on this dist is stealth) and `ChangeFishingMastery` (an empty class). The two buff carriers land their icon through the modifier-less guard.
+
+**`TriggerSkillByDeathBlow`, `TeleportToPlayer`, `CallTargetParty`, `GiveItemByExp`, `CreateItem`, `CreateCommonItem` — done 2026-12-07, from Salvation's Java (Essence has none of them).**
+- `TriggerSkillByDeathBlow` (Empire Legendary Cloak 28009 → Power of Darkness 19221): `triggers::fire_death_blow_triggers`, on the damage-received event after the damage twins. It fires on a hit of at least the bearer's current HP, DoT ticks included, and casts as the bearer. It shares the twins' chance, attacker-level and attacker-type gates. A carrier without `skillId` throws in Java and is dropped.
+- `TeleportToPlayer` (Belief of the Exalted 19223): the caster jumps to its selected player, gated by `checkSummonTargetStatus` with refusals to the caster. F40.
+- `CallTargetParty` (Master's Call 23249): the target's other party members are pulled to the target. It shares `call_party`'s loop. The caster, if in that party, stays put silently (`target == effector → false`).
+- `GiveItemByExp` (Nevit's Gold Hourglass 18797): every 5 billion exp gained while the buff is up pays one Shining Scroll of Growth. The tally (`GiveItemByExpProgress`) is one per player, as Java's static map is, and it ends with the buff. It listens where `SoulEating` does: kill/quest exp and the resurrection restore.
+- `CreateItem` / `CreateCommonItem` (172, 1320) set the craft level to `value`, which equals the skill level at every level; `crafting` already reads that level.
+- Follow-up to Shilen's Breath: its chance roll runs on every player death that is not exempt, a player killer included (Java rolls before the reputation term), and before the cursed-weapon disappear roll. Three cursed-weapon tests had queued a single forced roll for that disappear roll, and the breath roll took it, which made them flaky; they now queue the breath roll first.
+- Deferred: `SummonHallucination` (Clone Attack 10532) needs the `Doppelganger` NPC and its AI (since ported).
+
+**`SphericBarrier`, the START scope and `TakeCastleStart` — done 2026-12-07, from Salvation's Java (Essence has neither).**
+- `SphericBarrier` (Spallation 16843/30515, the Legendary Cloak's 28015/28019): `amount` onto the new `Stat::SphericBarrierRange`.
+  - Its damage listener zeroes a hit, DoT ticks included, from an attacker farther away than `amount`. It shares `absorb_damage`'s loop with `AbsorbDamage`, in buff-start order, because `EventDispatcher` keeps the last *overriding* result and an in-range barrier hit does not override.
+  - `calcEffectSuccess` resists a debuff from beyond the range. That clause sits beside the casting-`abnormalResists` one, and both now send `C1_HAS_RESISTED_YOUR_S2` and the `RESISTED` (6) `ExMagicAttackInfo` popup, as Java does. The casting clause used to resist silently.
+- `<startEffects>` (Java `EffectScope.START`) are now built, instants only, into `Skill.start_effects`. `begin_cast` applies them to a creature target as the cast starts (`SkillCaster.startCasting`), for players and NPCs alike.
+- `TakeCastleStart` (Imprint of Light/Darkness 19034/19035): with the siege of the artifact's castle running, its defenders hear `THE_OPPOSING_CLAN_HAS_STARTED_S1` (287) naming the skill (`announceToPlayer(…, false)`).
+- The census is down to 29 entries: traps (17), fortresses (`TakeFort`, `TakeFortStart`, the two Fortress escape scrolls), teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`, which Java itself drops.
+
+**Traps — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::skills::trap`.
+- `SummonTrap` (the Kamael traps, 12 skills) lays the template as an NPC carrying a `Trap` component, a `SummonerRef` to the owner (so the friend/foe sweeps act as the owner, as `Trap.asPlayer()` does), and an empty `TargetRef`.
+  - The trap is invulnerable, wears the owner's name as its title, and is listed in the owner's `SummonedNpcs`. A second trap unsummons the first.
+- Hidden: until it goes off, only `can_be_seen` viewers get its `NpcInfo` or its packets. Those viewers are the owner, the owner's party, anyone who detected it, and everyone when it was laid in an arena. Olympiad opponents and spectators never see it.
+  - The gate covers entering visibility, crossing regions, the spawn itself and `introduce_npc` (relocation). `is_auto_attackable` on a trap is "cannot see it", and clicking a trap only selects it.
+- `TrapTask`: once a second. With a lifetime (30 s unless the skill says otherwise), it dances (`SocialAction 2`) for its last 15 s and goes off on itself at 0. It goes off on a creature as described below. Going off shows it to everyone, aims it and casts the trap skill 500 ms later; it leaves `hitTime + 300` ms after that.
+- The owner hears the trap's damage under the trap's name (`Trap.sendDamageMessage`).
+  - "Traps do not cause aggro" (F43) is applied in `minions::add_hate` (the port's `addDamageHate(…, 0, n)`), the attacked-wake +1, the damage hate and the skill's effect-point hate.
+- `TrapDetect`: a trap at or under `power` is revealed to the detector, but only when the owner is flagged or PK, or the trap is in an arena. `TrapRemove` needs to see the trap (else `INVALID_TARGET`); then a trap at or under `power` goes, with `THE_TRAP_DEVICE_HAS_BEEN_STOPPED` (715).
+- Flare (10785) stays as Java wrote it (decided 2026-12-08): it sweeps `INVISIBLE`, which after F42 includes traps hidden from the caster, but its `TrapRemove` refuses a trap the caster cannot see, so Flare answers each hidden trap with `INVALID_TARGET` and removes none.
+- Not modelled: `ON_TRAP_ACTION` (no script listens), the olympiad damage tally (see the gap below), and rewards credited to the owner for a trap kill.
+- The census is down to 15 entries: fortresses, teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`.
+
+**Teleport bookmarks (My Teleports) — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::character::bookmarks`.
+- Ex `0x4E` is sub-dispatched on its first int, as `GamePacketHandler` does: 0 info, 1 save, 2 modify, 3 delete, 4 teleport, 5 change (empty in Java).
+- `characters.bookmarkslot` and `character_tpbookmark` load with the character, live on `Player` (`bookmark_slot`, `bookmarks` in id order), and are written with the character save like macros. Java writes each change at once. Character deletion removes the rows.
+- `ExGetBookMarkInfo` now carries the slot count and the list, at enter-world and after every change.
+- Saving spends `BookmarkConsumeItemId` (the My Teleport Flag, 20033, with its own "no flag" line; another item gets `INCORRECT_ITEM_COUNT_2`) and takes the lowest free id. Going spends a My Teleport Scroll (13016) and jumps without the random offset.
+- `teleportBookmarkCondition` in Java's order: combat, siege state, duel, flying, olympiad match, paralysed, dead, drowning; saving also refuses in an active siege zone, clan hall, jail, castle and no-summon-friend zone; both refuse in a `NoBookmark` zone (`no_bookmark.xml` now loads) or aboard a boat. Not checked: `FORT` and `isInAirShip` (neither is ported).
+- `AddTeleportBookmarkSlot` raises the slots; `CanBookmarkAddSlot` refuses past 18 with its own line (2390).
+- Names and tags are cut to the columns' 50 characters; a longer one would otherwise fail the whole character save.
+- F44 fixed.
+- The census is down to 11 entries: fortresses (4), airships (2), the Block Checker (2), the Doppelganger (1) and `TeleportToNpc` (2). The traps note's "15" was a miscount: it was 13.
+
+**Doppelganger (Clone Attack) — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::npc::doppelganger`.
+- `SummonHallucination` spawns `npcCount` clones of the caster, each a random step of up to 20 on from the last, starting at the target. Refused for a dead target, a mounted caster or a missing template.
+- A clone looks like its summoner: `NpcInfo` now writes the `CLONE` block (the summoner's object id), `PVP_FLAG`, and the summoner's team and clan (a `Doppelganger` shows its clan anywhere, not only as a non-monster in a peace zone). The flag and team are taken at spawn; Java reads them live.
+- It starts with the summoner's timed buffs, each for its full duration, runs to its summoner and follows it, and is attackable by whoever may attack its summoner. It carries a `SummonerRef`, so the friend/foe sweeps treat it as the summoner.
+- Once a second it swings at the target, if neither side is dead, they are in neighbouring regions, a player target is outside peace zones and the clone isn't mid-swing or action-blocked. The summoner hears the damage under the clone's name. It goes after `despawnDelay` (17 s).
+- Not modelled: the summoner's "has received damage" line (the three-argument `reduceCurrentHp` gap below, shared with `Summon`), the olympiad tally, the `isSiegeFriend` and event-team refusals, and the `OBSERVERS_CANNOT_PARTICIPATE` line to an observing summoner.
+- F45–F48 fixed.
+- Found on the way and fixed: the port's `NpcInfo` wrote `ABNORMALS` before `VISUAL_STATE`; Java writes `VISUAL_STATE` first, so a mob carrying an abnormal visual was misread by the client.
+- The census is down to 10 entries: fortresses (4), airships (2), the Block Checker (2) and `TeleportToNpc` (2).
+
+**Handy's Block Checker — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::events::block_checker`; taken out of D7's deferred list.
+- The four Entrance Managers (32521–32524) register a player on the smaller side of their arena, red on a tie, six a side at most. Refusals as Java: already on a roster, a cursed weapon, another event or an olympiad bout, and 10 s after leaving a roster; an olympiad registration is cancelled.
+- With `BlockCheckerMinTeamMembers` a side everyone gets the ready request; more than half answering yes starts the match, after rebalancing under `HBCEFairPlay`. Rosters only change in the lobby (`RequestExCubeGameChangeTeam`).
+- The match: players lose buffs and summons, are frozen 10 s, transformed into their side's Smidge (6035/6036), put on their side's mark, in a PvP zone and with the team aura. 16, 20 and 14 blocks come at 0, 1 and 2 minutes, half of each colour; the Block-Carrying Girl visits for 9 s in the first two rounds. Flip Block (`FlipBlock`, 5852/5853) turns an enemy-coloured block and scores; 30% of flips drop a Bond or a Land Mine.
+- After 5 minutes the side with more blocks wins: 2 Block Checker Coins for ten flips, plus 8 and 5 to the winners' best two; a tie pays nothing. Everyone goes back to Handy without the event items, the transformation or the aura. A side emptied by logouts ends the match unpaid.
+- Blocks never die, only get selected on click, and are attackable only from inside a match. In a match a player cannot force-attack or use a pet summon item, cannot register for TvT, and reads to other players as red = enemy, blue = ally (`getRelation`).
+- Bond and Land Mine use the plain item-skill path: in Salvation they are `ItemSkills` items, so `EventItem`'s handler for them is dead code and is not ported.
+- Not modelled: a block's colour on the client. Salvation's `NpcInfo` has no colour field, so the `NpcInfo` Java broadcasts after a flip carries nothing new; the port sends the same. When `EnableBlockCheckerEvent` is off, Java never loads the managers' script, so they show their own chat window; the port's script stays registered and shows nothing.
+- F49–F53 fixed.
+- Also removed a duplicate from the previous slice: the Doppelganger's peace-zone check copied `zones::in_zone`.
+- The census is down to 8 entries: fortresses (4), airships (2) and `TeleportToNpc` (2).
+
+**The scheduled airship — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::airships`, `scripts::air_ship_gludio_gracia`.
+- One airship flies Gludio–Keucereus on `AirShipGludioGracia`'s eight-step cycle: a minute at the Wharf of Gludio Airships, out to the warp gate, a jump, 5 s, on to the Keucereus Alliance Base, a minute there, and back the same way. The Flight Devices (32609 Gludio, 32607 Keucereus) shout each departure and arrival (NpcStrings 1800220–1800223) when within 600 of the ship.
+- A device's "Board the airship" boards the docked ship nearby. Refusals in Java's order, each with its line (2247–2257): transformed, petrified, dead, fishing, in battle, in a duel, sitting, casting, a cursed weapon, a combat flag, a pet, servitor or mount.
+- Flight is the boats' model: `ExMoveToLocationAirShip` to each point, arrival after distance / 280, riders kept at the ship's position. A point with speed 0 is a jump: the ship and its riders teleport and stay aboard (`Vehicle.isTeleporting`). On arrival riders get `ExGetOffAirShip` and are set down at the dock; one who logs out aboard wakes up there.
+- Riders walk on deck (`MoveToLocationInAirShip`), cancelling a target aboard is broadcast (`TargetUnselected`), and riders are drawn aboard for others (`ExGetOnAirShip` after `CharInfo`). The ship is in the visibility system: `ExAirShipInfo` when it comes into view, `DeleteObject` when it leaves.
+- On board: no skills (`THIS_ACTION_IS_PROHIBITED_WHILE_MOUNTED_OR_ON_AN_AIRSHIP`, then `SkillCaster`'s own check), no summons (`CanSummon`, `CanSummonPet` and `CanSummonMulti` with `A_SERVITOR_OR_PET_CANNOT_BE_SUMMONED_WHILE_ON_AN_AIRSHIP`), and `OpCanNotUseAirship` now refuses. My Teleports, enchanting and the offline shop already refused any `InVehicle` rider.
+- Also fixed in the boats: a rider teleported by anything but their own ship's jump is off the vehicle, as in `Player.teleToLocation`; before, a ferry pulled a teleported passenger back aboard. The boat packets (`RequestGetOffVehicle`, `MoveToLocationInVehicle`, `CannotMoveAnymoreInVehicle`) now need a ferry, so an airship rider cannot use them.
+- F54 fixed.
+- Dedup: `has_abnormal_type` (ensoul, bookmarks, PvP) and `is_fishing` (TvT) now each have one copy.
+- The census is unchanged at 8: `RefuelAirship` is the clan airships' slice.
+
+**Clan airships — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::clan_airships`, `scripts::{air_ship_controller, lekon, nottingale}`.
+- Licences (`AirShipManager`): a level 5 clan's leader buys an Airship Summon License from Lekon (32557) for 10 Energy Star Stones and registers it at the Keucereus North or South controller ("register"). That clan gets 600 fuel in the `airships` table. The licences load at boot and a ship's fuel is written back when it is gone.
+- The four docks (`SoIController`, `SoDController`, `KeucereusNorthController`, `KeucereusSouthController`), with Java's paths, oust points, teleport lists, fuel costs and landing movies:
+  - "summon" (the airship privilege, a licence, no ship out, 5 Energy Star Stones) flies the clan's ship in. The controller shouts that it leaves in 5 minutes.
+  - "board" puts anyone aboard the docked ship, with the scheduled ship's refusals.
+  - An empty docked ship leaves after 5 minutes. One that enters a dock zone with riders lands: the movie, then a second later everyone is set down at the dock and the ship is gone. An empty ship away from a dock disappears at the next 10 s check.
+- The helm (`AirshipAction`, actions 67–70):
+  - Steer: Java's refusals in order, then too far from the helm.
+  - Let go, the destination list (`ExAirShipTeleportList`), and get off (docked only; the captain just lets go).
+  - The captain steers with `MoveToLocationAirShip` (ex 0x35): to a point west of Gracia's edge, stop, up or down 300 within Gracia's heights, or, docked, one of the dock's destination paths for its fuel cost (a jump at the end). A captain's `StartRotating`/`FinishRotating` turn the ship.
+- Movement is now interpolated: the ship's position mid-flight is read off its line, so it can stop or turn anywhere. Arrivals are sequence-checked. A clan ship's dock-zone crossings mid-flight are found by sampling the line every half second (the zone itself is 3D and Java checks on every position update).
+- Fuel: 10 a minute from the first minute, with the low-fuel (below 40) and out-of-fuel lines to the passengers. An empty tank flies at 5% speed. Energy Star Stones (2647 for 25, 2648 for 100) refuel: `RefuelAirship` with `CanRefuelAirship`, and Refuel Airship is the one skill allowed on board.
+- `CharInfo` and `UserInfo` now carry a rider's vehicle id (and `CharInfo` the seat), as in Java.
+- Also fixed: an item's skills were never checked against their conditions (Java's `ItemSkillsTemplate` calls `checkCondition`). The port now runs `check_cast` for each one but a pet summon's, with its refusal lines; the full suite found nothing that relied on the gap.
+- F55 and F56 fixed.
+- Dedup: the "S1 disappeared" message pair (crafting, ensoul, skill item costs) and `destroyItemByItemId` now each have one copy in `character::inventory`.
+- `airships` is off the persistence census's unwritten list. The skill census is down to 6: fortresses (4) and `TeleportToNpc` (2).
+
+**Gaps found while porting it** (each its own slice):
+- **Salvation's ferries:** the port sails the Interlude routes; Salvation has `BoatGludinRune`, `BoatInnadrilTour` and `BoatRunePrimeval`. Ferries are also still outside the visibility system.
+- The Adventurers' Guide and Black Judge scripts: done in R5 (2026-12-14).
+- The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
+- `isHpBlocked`/`isInvul`, the summon owner line, the DoT burst and `ExMagicAttackInfo`: done in R4 (2026-12-14).
+- **Olympiad damage tally:** moved to R22.
+
+**Souls and charges (slice B) — done 2026-10-29.**
+- **Souls** (`skills::effects::souls`): `Player.souls` with `increaseSouls` (SM 2162), `decreaseSouls` (floors at 0, never refuses), `clearSouls` and the ten-minute `ResetSoulsTask`, staled by `souls_seq` like the charge task. `EtcStatusUpdate` now carries the count.
+- **Effects:** `FocusSouls` (living player target, capped at `MAX_SOULS`, SM 2163 when full); `SoulEating`, whose pump feeds `MAX_SOULS` and whose exp listener absorbs a soul on a gain of at least `expNeeded` (SM 2186 at the cap, `ExSpawnEmitter` when the target is an NPC). The listener fires from `addExpAndSp` with the full `finalExp` before the level cap, and from the revive exp restore when there was a loss.
+- **Force:** `MAX_MOMENTUM` is a real stat (base 0) fed by `FocusEnergy` (Sonic/Force Mastery and friends), replacing the hard-coded cap of 8. `FocusMomentum` caps at `min(maxCharges, MAX_MOMENTUM)`, skips the at-cap message for a triggered skill and sets charges without a client. `FocusMaxMomentum` and `GetMomentum` are ported; `GetMomentum` ticks on its own period (`GetMomentumTick`), not the skill's `DamOverTime` one. `setCharges` always restarts the decay task; `clearCharges` leaves it running, as in Java.
+- **Cast finish:** `finishSkill` spends `soulMaxConsumeCount` souls, then `chargeConsume` charges (a short pool aborts the cast), before the item consume.
+- **Conditions:** `SoulSaved` and `OpSoulMax` are real.
+- **SoulBlow:** ×(1 + min(souls, soulMaxConsumeCount)·0.048) for a player caster, on the souls left after the spend.
+- **Olympiad:** the end of a match clears souls and charges (`cleanEffects`).
+
+**Gaps found while porting it:**
+- **Olympiad `cleanEffects`:** moved to R22.
+- Revive exp restore and tick chains: done in R4 (2026-12-14).
+- **`OpSoulMax` on a summon caster** refuses; Java dereferences a null `asPlayer()`. No summon carries it.
+
+**`SkillPowerAdd` — done 2026-10-29.** `SKILL_POWER_ADD` is a real stat, fed by `SkillPowerAdd` (the ten R-weapon special abilities) and by a `DIFF` `PhysicalSkillPower`/`MagicalSkillPower` (none on this dist; `PER` still multiplies). It is added to the skill's power in `calcMagicDam`, `calcBlowDamage`, `PhysicalDamage` (after the abnormal power mod), `PhysicalDamageHpLink`, `PhysicalSoulDamage` and `EnergyDamage`. `PhysicalDamageWeaponBonus` and `PhysicalDamageSaveHp` read it too, but neither handler is ported yet.
+
+### S8 — Class progression (2–3 weeks)
+- 1st, 2nd and 3rd class change without the Interlude quests. Check how Salvation
+  gates them (`ClassMaster.xml` and the remaining village_master scripts).
+- **Awakening and dual class:**
+  - The subclass/dual-class flow moves from `VillageMaster` to the Raina script.
+  - Original-class tracking, dual skills and the revelation tree.
+- **Other progression systems:**
+  - Ability points.
+  - Noble level.
+  - Olympiad heroes from `SIXTH_CLASS_GROUP`.
+- **Carried over from S4:** Java's `getAvailableSkills` and
+  `getNextAvailableSkills` selection for `AcquireSkillList`.
+
+**Class change goes through Salvation's quests (user, 2026-10-29).** Quests stay deferred except these. Most class quests run through an instance script, so they come with the instance framework they need. The instance owners below are taken from each instance script's quest imports:
+
+| Class | Quest | Instance |
+|---|---|---|
+| 1st | Q10331 Start of Fate | Labyrinth of Belis (178) |
+| 2nd | Q10360 Certification of Fate | none: open-world Wastelands |
+| 3rd | Q10341–10346 Day of Destiny (`ThirdClassTransferQuest`) | Evil Incubator (185) |
+| 4th | Q10338 Seize Your Destiny, `AwakeningMaster` | Harnak Underground Ruins (195) |
+| Ertheia | Q10751–10753 Winds of Fate | Fortress of the Dead (254, Q10752), Chamber of Prophecies (255, Q10753) |
+
+Sub-slices, in order:
+1. **Instance framework:** the full template (conditions, door `openStatus`, `respawnTime`, `<time duration>`); `InstanceScript.enterInstance` (enter group, conditions, world cap, already-in-another-instance and re-entry checks); `finishInstance(delay)` and the duration timer.
+2. **Script hooks the instances use:** move-finished, zone enter/exit, level changed, NPC death whatever the killer, timers bound to an NPC and player (one-shot and repeating), movies, NPC follow and move-to.
+3. **1st class:** Labyrinth of Belis and Q10331, including the tutorial question mark and popups.
+4. **2nd class:** Q10360 in the Wastelands.
+5. **3rd class:** Evil Incubator, `ThirdClassTransferQuest` and Q10341–10346.
+6. **Awakening:** Harnak Underground Ruins, Q10338 and `AwakeningMaster` (`RequestChangeToAwakenedClass`).
+7. **Ertheia:** Fortress of the Dead, Chamber of Prophecies and Q10751–10753.
+8. **Retire the Interlude chain:** village-master change scripts, path quests, trials and sagas (with S9).
+
+**Instance framework (sub-slice 1) — done 2026-10-29.**
+- **Template:** `<time>` keeps Java's -1 defaults (never ending, never emptied out); `<enter>` has its FIXED/RANDOM/NONE type and every location; each door keeps its `<openStatus>` override; each spawn line keeps its `respawnTime`; `<conditions>` are read with their params.
+- **`enterInstance`:**
+  - An allowed player re-enters their own world; a different template gets SM 2105.
+  - The enter group follows Java's group mask.
+  - `Level` is checked (SM 2097), unless the player is a GM.
+  - The world cap is checked (SM 3148), and so is "already allowed elsewhere".
+- **Lifetime:**
+  - `setDuration`/`cleanUp` send SM 2107 at five and one minute, then destroy.
+  - `finishInstance(delay)` resets that clock.
+  - A zero duration or empty time tears the world down when it empties.
+- **Spawns:** an instance spawn line with `respawnTime` respawns into its own world. Instance spawns now send `NpcInfo`; before, a group spawned mid-instance (Frintezza's rooms) was never shown.
+- **Scripts:** `QuestCtx` gets enter, status, params, spawn groups, single spawns, doors, finish and the NPC lookups.
+
+**Gaps found while porting it:**
+- **Entry conditions other than `Level`** refuse entry and log; none of the class-quest instances declares one.
+- **`<reenter>`** has no store yet: no `character_instance_time`, no `C1_MAY_NOT_RE_ENTER_YET`.
+- **`<time eject>`, `<misc>`, `<rates>`, `<removeBuffs>` and `<parameters>`** are still unread.
+
+**Script hooks, first half (sub-slice 2) — done 2026-10-29.**
+- **`getTimers()`:** a per-script `TimerExecutor` (`quests::timers`), keyed by event, NPC and player.
+  - One-shot and repeating timers; adding the same key replaces the pending holder.
+  - `cancelTimer` and `hasTimer` work as in Java.
+  - NPC decay and player logout stop the task but keep the holder, as Java's `stopTimerHolders` does.
+  - `StatSet` params and `onTimerCancel` are not ported; no class-quest script uses them.
+- **`onMoveFinished`** fires for every NPC arrival, whatever its AI.
+- **`onEnterZone` / `onExitZone`** fire on edges for players, tracked per zone a script listens on. Player logout exits them.
+- **`ON_CREATURE_DEATH`** on an NPC fires whatever the killer, right after the dead flag is set.
+- **`ON_PLAYER_LEVEL_CHANGED`** fires from the exp paths (`addExp`/`removeExp`, death exp loss, `//set_level`); a class or subclass switch does not fire it.
+- **Fix:** zone `minZ`/`maxZ` are swapped into order for NPoly and Cuboid zones, as Java's forms do. Belis' damage zone (12014) is written the wrong way round and could never contain anyone.
+
+**Script hooks, second half (sub-slice 2) — done 2026-10-29.**
+- **`FriendlyNpcAI`:** a `FriendlyNpc` used to run no AI at all; it now thinks.
+  - `thinkActive` attacks the most hated once the spawn calm runs out; it never scans.
+  - `thinkAttack` swings at the stored target, with the crowd shuffle and the archer back-off.
+  - It ignores playables' and other friendlies' blows. A monster's blow is hated but not answered at once.
+  - Monsters may now target it (`FriendlyNpc.isAutoAttackable`).
+- **Normal follow:** `startFollow(target)` re-closes to a fresh 50–100 every second and gives up past 3000. Any intention other than ATTACK stops it.
+- **Script orders on `QuestCtx`:**
+  - Follow, move-to (refused while casting, aborts the swing), run, heading and `broadcastInfo`.
+  - `addDamageHate`, `reduceCurrentHp` and `doDie` between NPCs.
+  - Display effect, `applyEffects` from an NPC, and `playMovie`. Movies and display effects were GM-only before.
+
+**Gaps:**
+- `disableCoreAI` is not modelled; Belis only sets it on a Folk, which has no AI.
+- Java's IDLE intention maps to ACTIVE when a follow gives up.
+
+**`Script` bypass — done 2026-10-29.** Salvation has no `Quest` bypass verb. `ScriptLink` (`Script`) replaces it, and 1,731 dist htmls use it.
+- The router, the quest chooser's buttons, and the links that `CastleChamberlain`, `ClanHallManager` and `ClanHallAuctioneer` build now say `Script`.
+- An event (`Script <name> <event>`, bare or `npc_<id>_`) follows `processScriptEvent`. It goes to the last folk NPC within 2D interaction distance, else to the last quest NPC (`_questNpcObject`, now its own component), else nowhere. The bypass's own NPC id plays no part.
+- The tutorial window still routes `Quest <name> <event>` with no NPC. Only the Interlude Q255 uses that, and it leaves with the Interlude chain.
+- `TutorialShowQuestionMark` now carries Salvation's mark type.
+
+**First class transfer (sub-slice 3) — done 2026-10-29.** Start of Fate (10331) and the Labyrinth of Belis (instance 178) are ported.
+- Q10331: Sebion starts it and opens the Labyrinth. Nemertess' death sets cond 2. Sebion then gives Saril's Necklace and the race's cond, and the race master's `classChange` changes the class and pays out. A class off the player's tree goes to `handleIllegalPlayerAction`.
+- From level 18, login and the step onto 18 show question mark 10331 (unless `DisableTutorial`); its click opens the race popup.
+- Belis: all four rooms, the officer's follow, move-to orders and lines, the attacker waves, the zone shock, both movies, and the instance failing when the officer dies.
+- New `QuestCtx` helpers: say, delete and script value on any NPC; `with_other_quest`; `player_name`; `punish_illegal_action`.
+- A deleted NPC's `npc_instance()` still names the instance it was spawned into, as Java's `_instance` does. Nemertess' 30 s timer depends on this.
+
+**Gaps:**
+- NPC spawns never play the summon animation (`isSummonSpawn`). Belis' attackers use it.
+- An NPC's own target (`npc.setTarget`) is not modelled. Belis aims the officer at the generator with it, but the hate does the real work.
+
+**Second class transfer (sub-slice 4) — done 2026-10-29.** Certification of Fate (10360) is ported. It needs no instance.
+- The race masters start it once the player is 38, not Ertheia, and has completed Q10331 (else `restriction.html`). Humans and Elves have a mystic master and a fighter master each (`isRightMaster`).
+- Renfad, Joel and Schuazen send the player after Regenerated Kanilov, Regenerated Poslof and Sakum, who spawn in the Wastelands. Schuazen plays `ExShowUsm` 4. Sakum drops the Shine Stone, and Selon then sets the race's cond (8–15).
+- `classChange;<id>`: Java punishes only a class the current one descends from, or a cond under 8. Any other class goes through, the port included. The payout is 461,880 adena, potions, shots, Paulina's set, 2.7M exp, and multisell 718.
+- Question mark 10360 shows on login from 38 and on the step onto 38, to `SECOND_CLASS_GROUP`. Unlike Q10331, Java checks neither `DisableTutorial` nor, on level-up, the quest state.
+- New: `ExShowUsm`, `class_names::{class_name, is_mage}` (Java's `PlayerClass.isMage`, which is not `MAGE_GROUP`), and the `QuestCtx` helpers `is_mage_class`, `show_usm`, `show_multisell` and `show_npc_chat_window`.
+
+**Third class transfer (sub-slice 5) — done 2026-10-29.** Day of Destiny (10341–10346) and the Evil Incubator (instance 185) are ported.
+- `ThirdClassTransferQuest` and its six race subclasses are one `DayOfDestiny` with the master, race and id per quest. The master starts it from 76 for the race's `THIRD_CLASS_GROUP` (`-11`/`-12` otherwise) and stores `STARTED_CLASS`. The Quartermaster sends the player for the race tag of each of the four Vanguards, with Java's `1 << (33166 - npcId)` bits (0, 31, 30, 29). `classTransfer` moves to the class's single next class, with the 5103 cast, SM 1606, social action 3, the payout and 42M exp, and a repeatable `exitQuest`.
+- Mark 101 shows from 76 on login and level-up (`DisableTutorial` respected), shared by the six quests, each opening its own race's invitation.
+- Evil Incubator: the briefing, the two officers picked (the rest within 1000 of Adolph leave), waves 1–6 as each is cleared, the pause and the class pendant, waves 8–15 every 20 s, the class's Death Wound with the earthquake, and Adolph's Scroll of Escape. `managerWorldAttack` sends the friendly NPCs around the player at the monsters.
+- **Deliberate difference:** Java's `SPAWN_WAVE` and `WORLD_ATTACK` timers carry no NPC or player, so all Evil Incubator worlds share one key and a second world's timer cancels the first's. The port puts the world id in the event, so each world keeps its own.
+- New: `SkillTreeData::next_classes`, `ExShowScreenMessage`'s effect flag, and the `QuestCtx` helpers `with_player_quest`, `instance_first_player`, `instance_screen_message_npc_string`, `instance_earthquake`, `visible_npcs`, `npc_is_friendly`, `npc_is_attackable_class`, `npc_attack_desire`, `npc_teleport` and `broadcast_social_action`.
+
+**Awakening (sub-slice 6) — done 2026-10-30.** Seize Your Destiny (10338), Harnak Underground Ruins (instance 195) and the `AwakeningMaster` script are ported.
+- **Q10338:**
+  - Cellphine starts it from 85 for `FOURTH_CLASS_GROUP`. An Ertheia gets `-08`, a Judicator or an active subclass nothing, anything else `-07`.
+  - Cellphine sends her `-01.htm` as a plain chat window, as Java does.
+  - Hadel sets cond 2 and opens Harnak. The Wraith's death sets cond 3.
+  - Hermuncus gives the Scroll of Afterlife and 400 Steel Door Guild Coins, and exits the quest (repeatable). His `TELEPORT` goes to the Reliquary with movie 55.
+- **Harnak:**
+  - First room: the eight guards are called up in turn. Striking out of turn sets status 0 and turns the room on the player.
+  - Second room: three waves of the player's category monster (`MOB_CATEGORY`), with the Maximum Defense source on the third.
+  - Third room: the opening movie and the Wraith's room with the Light Heal source. The Wraith's on-screen lines at 80/60. At 50 the seals, their guards, `ExSendUIEvent` and a 60 s fail clock.
+  - On failure: `removeNpcs`, movie 48 and `finishInstance(0)`. On success: movie 47 and Hermuncus 25 s later.
+  - Java's timers key on name, NPC and player. The port's quest timers key on name per player, so the NPC id goes into the name (`event#npc`).
+- **`AwakeningMaster`:**
+  - `awakening` checks the scroll, level above 84 and `FOURTH_CLASS_GROUP` (`-no.htm`), then the master's category (`-no_class.htm`), then sends `ExChangeToAwakenedClass` (a Female Soul Hound gets Feoh Soul Hound). An Ertheia's first talk is `ertheia.html`; Q10472's branch is not ported.
+  - The client's `RequestChangeToAwakenedClass` (ex 0xA2) fires a new global hook, `on_change_to_awakened_class`. It applies Java's gates (subclass, level, hero or unclaimed hero, inventory under 80%, mounted or transformed), spends the scroll and moves the class.
+  - Payout: SM 1308, social action 20, the `SIXTH_*_GROUP` power item and two Chaos Pomanders.
+  - Skills: `cleanSkillUponAwakening` keeps the class's own max-level entries, `removeSkill` and awakening-save ids, alchemy skills and any inventory item's skill, and removes the rest with their shortcuts. The race skill tree is added, and `ExShowUsm` 10 follows 10 s later.
+- **Java quirks kept:**
+  - The Seal Control Device is registered for first talk, but the script has no `onFirstTalk`, so a click shows nothing and `activate_seal` cannot be reached. Only the Wraith's death frees Hermuncus.
+  - `seal_say` never advances its counter, so each seal repeats its 50-seconds line every 10 s.
+- **New:**
+  - Packets: `ExChangeToAwakenedClass`, `ExSendUIEvent` and `NpcSay` with a chat type.
+  - Instances: `instances::remove_npcs`.
+  - Skill trees: `SkillTreeData::{kept_upon_awakening, race_skill_tree}`.
+  - `QuestCtx` helpers: `start_quest_timer_on`, `npc_say_typed`, `send_plain_html`, `send_ui_event`, `send_change_to_awakened_class`, `instance_all_alive_npcs`, `remove_instance_npcs`, the awakening gates, `clean_skills_upon_awakening`, `add_race_skills` and `send_skill_list`.
+
+**Gaps:**
+- Dual class is not modelled, so `isDualClassActive` is always false: any subclass is refused, and the dual-class pomander never drops.
+- The `CharacterConfig` default `maximum_player_level` is still Interlude's 81. The dist's `Player.ini` sets 110 in production; the awakening tests set it themselves.
+
+**Ertheia (sub-slice 7) — done 2026-10-30.** Winds of Fate (10751–10753), the `MysteriousWizard` AI, Fortress of the Dead (instance 254) and Chamber of Prophecies (instance 255) are ported.
+- **Q10751 (first class):**
+  - Navari starts it from 38 for an Ertheia in `FIRST_CLASS_GROUP`. A fighter goes to Katalin and a mage to Ayanthe, then both go to Raymond.
+  - Five skeleton kills (`KillCount`, shown in the kill log) bring Telesha beside the last one: 30 s, summoned by and titled with the killer. Her `SPAWN_WIZZARD` replaces her with the wizard. The wizard's cond 6 page gives the second relic.
+  - Katalin makes a Marauder, Ayanthe a Cloud Breaker.
+- **Q10752 (second class):**
+  - Katalin or Ayanthe start it from 76 once Q10751 is done. Java reads Q10751's state unguarded, so without one the talk shows nothing.
+  - Karla, Siegmund, Lombert, the wizard, the tombstone (the ghost spawns on every click) and the ghost lead to the bookshelf, which enters Fortress of the Dead.
+  - The fortress sets cond 9. Karla's `checkClass` then sends the player to Ayanthe (Stratomancer) or Katalin (Ripper).
+- **Q10753 (third class):**
+  - Katalin or Ayanthe hand over the Prophecy Machine.
+  - The Nebulite drops: a roll above 50, three of each, with a three-entry kill log.
+  - The urn brews the regeant. Hardin and Icarus lead to Athrea's 180 s hunt: sixteen boxes, 35% per box, four belongings for cond 10. Her next talk hides the timer and deletes the boxes she can see within 1000.
+  - Gereth sends the player into the Chamber. Navari makes an Eviscerator or a Sayha's Seer, with the story-quest buff (`StoryQuestRewardBuff`, skill 27580).
+- **Tutorial:** from each quest's minimum level, login and level-up show its letter and question mark (`DisableTutorial` respected). The mark plays the side's `Npcdialog1` voice and opens the popup. The popup's `Q1075x_teleport` refuses during any siege, in a party, in an instance, in combat, transformed or dead. `Q1075x_close` re-shows the mark.
+- **Fortress of the Dead:** the last vampire brings Von Hellman. His death plays `ERT_QUEST_A` and brings Kain. Kain's talk spawns the wizard, whose page fires `endCinematic`: Q10752 cond 9 with Kain's fragment, `ERT_QUEST_B`, and `finishInstance(0)` 25 s later.
+- **Chamber of Prophecies:**
+  - Kain's `teleport` brings the helpers. A 7 s `CHECK_STATUS` loop walks statuses 0–5 through the four rooms, with the helpers' lines, voices, follow and attack orders.
+  - `SEY_KAIN_4` spawns the Grail and opens door 4. `CLOSE` shuts it once the player is within 390 of the Grail.
+  - The Grail's page gives the Atelia (USM 15). The wizard's last page sets status 6, and Kain's `exit` sets cond 17 (SM 2106) and finishes the world 3 s later.
+  - Its timers keep Java's `QuestTimer` identity (name, NPC, player) and refuse a live duplicate.
+- **Java quirks kept:**
+  - Q10752 shows no page for most cond-advancing events (they are missing from its echo list).
+  - `OPEN_DOOR1` / `OPEN_DOOR2` cancel the helper's `ATTACK` / `ATTACK1` with Kain as the NPC, so they cancel nothing.
+  - Q10751's `onFirstTalk` wizard branch is unreachable, since only Telesha is registered.
+- **Framework changes:**
+  - **First talk fans out to every listener, as Java's does.** Before, a second script claiming an NPC was dropped with a warning. No NPC was claimed twice before this slice. The wizard now has two listeners: `MysteriousWizard` and `ChamberOfProphecies`.
+  - `ON_PLAYER_BYPASS` is a new global hook, `on_player_bypass`, fired for every `RequestBypassToServer` command before routing.
+  - `getNpcLogList` is a new trait method, `npc_log_list`. After each kill of a registered monster, `ExQuestNpcLogList` is sent while the list is non-empty and the killer holds the quest.
+- **New:**
+  - Packets: `PlaySound` type 3 (`play_voice`) and `ExQuestNpcLogList`. SM 2106.
+  - Instances: `instances::despawn_group`.
+  - Config: `GeneralConfig.story_quest_reward_buff`.
+  - `QuestCtx` helpers: `add_spawn`, `npc_location`, `set_npc_summoner` / `npc_summoner` (`SummonerRef`), `set_npc_title`, `instance_template`, `instance_alive_monsters`, `despawn_instance_group`, `instance_show_usm`, `npc_is_attacking`, `npc_set_active`, `can_see`, `give_story_quest_reward`, `play_voice`, `send_sm_int`, `is_transformed`, `is_in_party`, `has_attack_stance` and `any_siege_in_progress`.
+
+**Gaps:**
+- `ON_PLAYER_ITEM_ADD` has no hook. Q10753's listener on Athrea's belongings runs inline in `open`, where the item lands. That is the only place the item is given.
+- `setCanReturnToSpawnPoint(false)` on the Chamber helpers is not modelled.
+- `clearHtmlActions(TUTORIAL_HTML)` has no counterpart, because bypasses are not validated against sent htmls.
+- The kill log is only sent after kills. Java also sends it when the quest window opens.
+
+**Retire the Interlude chain (sub-slice 8) — done 2026-10-30.** Salvation ships none of these scripts, so their Rust ports and tests are gone:
+- **Village-master change scripts:** `DarkElfChange1`, `DwarfChange1`/`2`, `ElfHumanChange1`/`2`, `OrcChange1`, the shared `Change2` (Orc and Dark Elf) and `FirstClassTransferTalk`. Salvation's `village_master` keeps only `AllianceMaster`, `ClanMaster`, `ProofOfCourage` and `ProofOfJustice`; the AllianceMaster tests moved to `quests_tests/alliance_master.rs`.
+- **Path quests:** Q401–Q418.
+- **Trials, testimonies and tests:** Q211–Q233, plus Fate's Whisper (Q234) and Mimir's Elixir (Q235).
+- **Sagas:** Q070–Q100 and the shared `saga` engine (`_SagaShared`).
+- **Kept:** Q210 Obtain a Wolf Pet and Q420/Q421 Little Wing, which Salvation still ships.
+- **Tests moved:** the two quest-window probe tests leaned on Q404. They now run on Salvation quests: Katalin's Winds of Fate trio for the drop of a quest with nothing to say, and Sebion's Q10331 cond 2 talk for the inert probe.
+- **Fix found on the way:** `Quest.getAlreadyCompletedMsg` reads `data/html/alreadyCompleted.html` on Salvation. The port still read Interlude's `alreadycompleted.htm`, which the dist lacks, and always fell back to a hard-coded line.
+- **Dead code removed:** `echoed_page` (the change scripts' `onEvent` tail) and three test helpers only the retired tests used.
+- **Left for S9:** `subclass::add_quests_ok` still checks Q234 and Q235 by name for the VillageMaster subclass menu; it goes with that menu. The Q214 entry in CUSTOM_DIST_DEVIATIONS.md is moot (the dist no longer ships the quest) and goes with S11.
+- The suite lost 31 baseline failures with the deleted tests (106 → 75); nothing new fails.
+
+**`AcquireSkillList` selection — done 2026-10-29.** `available_skills` now applies all of Java's filters: no autoGet or forgotten-scroll entries, none of the class's `<removeSkill>` cache, no level above the skill's highest loaded one, and, for an awakened learner, only the class's own entries plus its awakening-save skills. `next_available_skills` lists every next level from `getMinLevelForNewSkill` up to `PLAYER_MAXIMUM_LEVEL`. Both end with the known-skill unlearn pass. The list is empty while transformed.
+
+**Gaps found while porting it:**
+- **`hasReplacedSkill`** has no counterpart; only `ReplaceSkillBySkill` feeds it, and that effect is not ported.
+- **Dual class** is not modeled, so an awakened Ertheia never counts as awakened in the selection.
+- **Java's list order** comes from a `HashSet`; the port keeps tree order.
+
+### S9 — Removals (parallel with S6–S8, 1 week)
+- **Deleted from `main`** (D3; the code stays on `interlude`):
+  - Lottery
+  - Mob groups (`//mobgroup`)
+  - Soul-crystal absorb
+  - Race village masters and their subclass menus
+  - Classic clan reward and hunting points
+  - `global_tasks` (fold its work into the daily reset)
+  - `PlayerCondOverride`
+  - The item-grade condition
+- **Tables:** drop `lottery`, `global_tasks` and `custom_teleport` in a migration.
+- **Census tests:** update `persistence_census` and `deferral_markers_match_the_recorded_inventory` in the same commits.
+- **Scripts:** retire the remaining Interlude quest modules with no Salvation counterpart. The class chain (`_SagaShared`, the change scripts, paths, trials and sagas) went in S8 sub-slice 8.
+
+**Lottery and the three tables — done 2026-10-30.**
+- The Lucky Lottery is gone: its engine, state, scheduler tasks, `Loto` bypass, number-pick component, config fields, SMs 784/930, and its DB loads and writes. The Monster Race keeps the item-stamp helper the two shared, renamed `set_ticket_fields`.
+- `m20261030_000001_drop_interlude_tables` drops `lottery`, `global_tasks` and `custom_teleport`, none of which Salvation's SQL has; `down` recreates them empty. Their entities are gone. `global_tasks` was never written by the port, so its census entry goes too.
+- `paperdoll_37`'s migration test rolled back one step, assuming it was the last migration; it now rolls back from its own position.
+
+**Mob groups — done 2026-10-30.** `//mobmenu` and the `//mobgroup_*` commands, `MobGroup`/`Controllable`, `World.mob_groups` and the controllable-mob AI branch are gone. Salvation has no `MobGroup`, `ControllableMob` or `ControllableMobAI`, so the `ControllableMob` NPC type is dropped from the spawnable and monster lists too.
+
+**Soul-crystal absorb — done 2026-10-30.** Salvation has no `LevelUpCrystalData.xml`, no absorber list on `Attackable` and no Q350; its crystals are the ensoul system (S10). Q350 Enhance Your Weapon, `SoulCrystalData` (already loaded empty), the `Absorbers` component, the `QuestCtx` absorb helpers and the registry's soul-crystal NPC parameter are gone. One `TODO(salvation)` marker went with them.
+
+**Race village masters and the subclass menu — done 2026-10-30.** Salvation's `VillageMaster` has no race subclasses and no `Subclass` verb; it keeps only the clan and alliance verbs.
+- The six `VillageMaster*` race types are gone from the spawnable list, and the village-master checks match `VillageMaster` exactly.
+- The `Subclass` bypass and its menu are gone, together with Interlude's subclass rules behind it: the level-75 gate, `getAvailableSubClasses`, and the Q234/Q235 check (`checkQuests`).
+- Kept: `add_subclass`, `set_active_class` and `set_class_id`, which the admin commands and class quests call, and `modify_subclass` (`Player.modifySubClass`), which Salvation's Raina will call. `AltSubClassWithoutQuests` is still loaded, as in Java; Raina reads it (R1b).
+- `SubclassFloodProtector` stays loaded; Java no longer calls `canChangeSubclass`.
+- **Gap (closed 2026-12-14 by R1b):** until Raina (`ai/areas/TalkingIsland/Raina`) was ported, there was no in-game way to add or change a subclass.
+
+**Classic clan reward and hunting points — done 2026-10-30.** Nothing to delete: the port never implemented `ClanReward.xml`, and Salvation has no clan reward code. Two notes that described it were reworded: the `onlinetime` census entry, and `ClanVariablesStoreInterval`, whose Salvation keys are the clan mastery and development points (S10).
+
+**`global_tasks` folded into the daily reset — done 2026-10-30.** The table went with the lottery migration. Interlude's only global task left in the port was `TaskBirthday`; it now follows Salvation's `events/CharacterBirthday`, which listens on `ON_DAILY_RESET` and checks the day 24 hours back and today. A day missed while the server was down is no longer caught up, and each anniversary is checked by two consecutive resets, so a character gets two gifts; both are Java's behaviour.
+- The daily reset's docs now name Salvation's `DailyResetManager`.
+- **Gaps:** Salvation's boot catch-up (run `onReset` when today's 06:30 has passed and the stamp is older) is not ported, because the stamp and the clans load after the reset is scheduled. Nor are its daily skill and item resets, or the daily mission, prime shop, training camp, attendance and Ceremony of Chaos resets, whose systems are not ported.
+
+**`PlayerCondOverride` — done 2026-10-30.** Salvation has no override grid: every site that read `canOverrideCond(X)` reads `isGM()`, with the same config pairing as before (`GMSkillRestriction`, `GMItemRestriction`, `GMTradeRestrictedItems`, `SkillCheckGM`).
+- The `Player.cond_overrides` bitmask, its ordinals, `//exceptions` and `//set_exception` are gone. Salvation has no `AdminPcCondOverride` either. Its `gm_menu.htm` still has an "Exceptions" button, which now does nothing, as in Java.
+- `Action` and `AttackRequest` now let a GM target untargetable objects and target while targeting is disabled (`&& !player.isGM()`). The port never had this exemption.
+- **Not changed, chat port:** Salvation's chat handlers add a jail gate with a GM escape to clan, party, alliance, petition and party-room chat, and let a whisper reply bypass the level gate (`getWhisperers`). The port still has Interlude's shape.
+- **Not modelled:** `Player.isVisibleFor`'s same-party arm. A hidden player is described to GMs only.
+
+**The item-grade condition — done 2026-10-30.** Nothing left to delete. `MaxEquipableItemGrade` and the buy-list filter went in S2 (`4be4f2df6`), and its config field and parser in the S1 cleanup. `ConditionPlayerGrade` was never ported; Interlude never builds one either.
+
+**The remaining Interlude quests — done 2026-10-30.** 92 quest modules had no Salvation quest of the same number. They are removed with their tests:
+- Q127 Fishing Specialist's Request
+- the Q257–Q375 newbie and hunting repeatables
+- the Ketra/Varka alliance and battle quests (Q605, Q606, Q611, Q612)
+- Q619, Q628, Q634 and Q640
+- Q10866
+- the Q10993–Q11023 newbie chain
+
+Every quest the port still ships has a Salvation counterpart under the same number and name. The code that only those quests used went too:
+- the alliance, orc-amulet and newbie-chain engines
+- the Ketra/Varka support NPCs (`KetraOrcSupport` / `VarkaSilenosSupport`), which Salvation does not ship and whose alliance marks came from Q605/Q611
+- the `QuestCtx` shapes written for them and for S8's trials (`collect_capped`, `give_table_drop`, `award_once`, `swap_quest_item`, `accept_with_item`)
+- the quest helpers in `quest_common` except the Olympiad gate
+
+Four tests used a retired quest as a probe and were re-pointed:
+- quest abort and the two champion quest-drop tests now run on Q623
+- party kill credit uses a synthetic script, because no shipped script calls `getRandomPartyMember` any more
+
+### S10 — Items and clans (3–4 weeks)
+- **Items:**
+  - Ensoul: `item_special_abilities`, the `stats/ensoul/*` data and the ensoul window bypass.
+    *(Done 2026-10-30, parts 1–2.)*
+  - Agathions: `AgathionData`, equip and the slot-count stat.
+    *(Done 2026-12-06, parts 1–2.)*
+  - The recipe craft model (`RecipeHolder`). This includes the p140 craft
+    offerings and the `RequestRecipeShopMakeItem` manufacture-price check,
+    whose fields are already sent by the client. *(Done 2026-12-06.)*
+  - Carried over from S4:
+    - Enchant item options (`EnchantItemOptions.xml`, item mask bit 4).
+      *(Done 2026-12-06.)*
+    - Ensoul and visual ids in the item block and the multisell/store reads.
+      *(Ensoul done 2026-10-30. Visual ids and the visual armor sets done
+      2026-12-06 with the appearance-stone system. The
+      `SetPrivateStoreListBuy` line still drops its augment, element and
+      visual tail.)*
+    - The `MultiSellList` maintain-enchantment display: Java's fallback to
+      the first unequipped ingredient, and the augment and elemental blocks.
+      *(Done 2026-10-30, 3d63df090.)*
+    - The crystallize effect, which the UserInfo crystallize byte reads.
+      *(Done 2026-12-06: the `Crystallize` effect parses with its grade;
+      `UserInfo` reads it off the known passive's level. Java's only other
+      reader, `RequestCrystallizeItem`, uses the skill level, as before.)*
+    - The premium (4th) henna slot.
+      *(Done 2026-12-06.)*
+- **Clans:**
+  - `ClanLevelData` exp-based levelling. *(Done 2026-12-06.)*
+  - Mastery and development points. *(Done 2026-12-06.)*
+  - Clan shop. *(Done 2026-12-06.)*
+  - Contribution. *(Done 2026-12-06.)*
+  - The pledge V2 packets that go with these: 14 client and about 11 server.
+    *(Done 2026-12-06, the two mission packets with `DailyMissionData`.)*
+
+**Java quirks to fix (S10 clans, listed 2026-12-06; all fixed 2026-12-06).** From now on a Java bug is not kept as written: it goes on this list and is fixed. Status:
+- [x] F1 Mastery set: the node lookup runs after the development-point check, so an unknown id gets the points refusal or ends silently. Look the node up first.
+- [x] F2 Mastery skill switch-off is gated on the activation price and the prerequisite, and sends nothing. Switch off first, then send the updated `ExPledgeSkillInfo`.
+- [x] F3 A mastery skill switch-off doesn't cancel its removal timer, which can then end a later activation early. Cancel that skill's timers.
+- [x] F4 A timed mastery skill that expired while the server was down is never removed. Remove it at load.
+- [x] F5 "Your clan develpment points are not sufficient." Fix the typo.
+- [x] F6 Clan shop weight and slot checks multiply by a count-0 `TradeItem`, so they never check what is bought. Use the product count × lots.
+- [x] F7 A clan-war death credits contribution to the victim. Credit the killer, as `ClanContributionRewardForEnemy` describes ("for killing enemy clan members").
+- [x] F8 Removing any clan member deletes `CLAN_CONTRIBUTION`/`…_TOTAL` for every character. Delete the leaver's only.
+- [x] F9 The weekly reset's offline half renames only `CLAN_CONTRIBUTION`: `…_TOTAL_PREVIOUS` is never set, and older `…_PREVIOUS` rows pile up next to it. Rewrite both previous keys per character.
+- [x] F10 The reward claim counter never resets, though the refusal says "for this cycle". Reset it weekly.
+- [x] F11 The contribution rank writes no scores for a cycle other than 0 or 1, which corrupts the packet. Treat any cycle but 1 as the previous one.
+- [x] F12 Any clan member can rewrite the clan notice through `RequestExPledgeAnnounceSet`. Gate it on the leader, as the community board's notice edit is.
+- [x] F28 `AbnormalTimeChange`'s `DEBUFF` mode walks `getDebuffs()` only, so Beat Extension (19507) and Divine Meditation (19428) — which name buff slots (the drums, `SONG_WEAPON`) and leave `mode` at its `DEBUFF` default — reset nothing. Fixed: with a slot list, `DEBUFF` resets every dispellable effect of those slots; with none (Reset 11783) it stays debuffs-only.
+- [x] F29 `PlayerStat.getVitalityExpBonus` reads `getMul(VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`: the config rate is only the default, so any `VitalityExpRate` buff replaces it. With the dist's ×2, a +30% Vital Stone makes vitality worth ×1.3, less than with no stone. Fixed as later chronicles have it: `getMul(VITALITY_EXP_RATE, 1) × rate`.
+- [x] F30 `EnableCloak` keeps one `PlayerStat._cloakSlot` boolean that each carrier sets on start and clears on exit, so when two carriers overlap the first to end closes the cloak slot under the other. The port opens the slot while any `EnableCloak` is started.
+- [x] F31 `FlyAway` divides by the effector–effected distance. An effected on the effector's own x/y makes it `0/0`, and `(int) NaN` throws it toward (0, 0) as far as geodata allows. The port leaves it in place.
+- [x] F32 `CrystalGradeModify` keeps one `Player._expertisePenaltyBonus` that each carrier's `onStart` overwrites and each `onExit` zeroes, so with two Expertise Runes held the last one started wins and dropping either leaves no bonus. The port takes the highest started one.
+- [x] F33 `PhysicalDamageSaveHp` cuts its damage to `curHp − maxHp·saveHp/100`, which is negative when the target is already under the line, and `PlayerStatus.reduceHp` takes `curHp − damage`, so Time Bomb heals a player standing under 10%. The port floors the cut at 0.
+- [x] F34 `AddSkillBySkill.onExit` calls `removeSkill(addedSkill)`, which drops the skill whatever its level, so losing Guardian's Guidance takes Unbind itself away until the next login reads its level-1 row back. It also fires when no pump happened. The port records each raise and its exit restores the level from before, for its own raises only.
+- [x] F35 `TrackLimitedSkill` keeps the Limit levels in fields of the effect object, one per skill template and so shared by every creature: a buff ending on one player raises the Limit from whatever level the last bearer anywhere started with. The port reads the bearer's own Limit.
+- [x] F36 Celestial Protection's `DebuffBlock` is still up when its `onExit` re-applies Limit of Aeore from the caster, and `addActive` refuses a debuff from anyone else, so Celestial cast on another player never builds the Limit. The port re-applies as the bearer.
+- [x] F133 `RequestRefineCancel` calls `reduceAdena(…, true)`, which already sends `YOU_DO_NOT_HAVE_ENOUGH_ADENA`, then sends it again itself. The port sends it once (R12e).
+- [x] F134 `RequestPetUseItem` checks the **pet's** item reuse but stamps the **owner** after a successful use, so a pet item's reuse never holds. The port stamps the pet (R12f).
+- [x] F135 `restoreItemReuse` sends `ExUseSharedGroupItem` for restored group items, but it runs inside `client.load` before `setClient`, and `Player.sendPacket` drops packets with no client: the client shows no group cooldown after a relog. The port sends them at enter-world (R12f).
+- [x] F154 `RequestRegistBeauty` skips the hair's price when the hair is unchanged but charges the colour whenever one is sent, so a player changing only the face pays again for the colour they already wear. The port charges the colour only when the hair or the colour changes.
+- [x] F155 `PaulinasSupportBox` destroys the box before it looks at the class, so a class no branch names (the D box's six base classes, an un-awakened Orc with the R box) loses the box and gets nothing. The port picks the rewards first and refuses the use, box kept, when there are none.
+- [x] F156 `PaulinasSupportBox`'s C-grade branch gives an Orc mystic the light armor box with the staff, where D, A and S all give the robe. The port gives the robe.
+- [x] F157 `SkillTransfer.onProfessionCancel` picks the pomander by the player's current class, not the cancelled one, so replacing a subclass took a Cardinal's own pomanders and left a cancelled Cardinal subclass's pomanders in the bag. The port uses the cancelled class.
+- [x] F158 `//augment` writes the variation onto the worn item and only resends the item list, so the option's stats and skills stay off until a re-equip. An option id `OptionData` doesn't know leaves a null option that throws on the next read. The port takes the item off and back on around the change and refuses an unknown option.
+- [x] F159 `//commands` and `//instancezones` read a missing `page=` as 1, which is `PageBuilder`'s second page, so the first page of each list could not be opened without typing `page=0`. The port starts at the first page.
+- [x] F160 `//cam` demands 12 words, one more than the ten numbers its usage line names, and never reads the extra one. The port takes the ten numbers.
+- [x] F161 A bare `//goto` keeps the whole command word as the name, misses its usage check and searches for an NPC called "admin_goto". The port prints the usage line.
+- [x] F162 Deleting a `//zone_build` point redraws only the packets still needed. When the count drops below a multiple of ten, the old last packet stays on screen. The port erases it.
+- [x] F163 The `//*olypoints` commands read their number with a bare `nextToken()` and throw when none is typed. `//olympiad_game` also pulls in a player who is already fighting in another stadium. The port prints the syntax line and refuses the fighter.
+- [x] F164 `//setolypoints N` stores the old points minus N, and its range check `(points < 1) && (points > 1000)` can never hold. The port sets N and refuses anything above 1000.
+- [x] F165 `//fcs` adds the first side's random damage multiplier to its pAtk where the second side multiplies by it, and a template id that doesn't exist throws on `new Monster(null)`. The port multiplies on both sides and shows nothing for an unknown id.
+- [x] F166 `BoatGludinRune` announces the departure from Gludin for Rune with 1624, "We are now departing for Gludin Harbor", although 1629 says Rune Harbor. The port uses 1629. The "make haste" line at Gludin (1628) stays, because the client also gives it Gludin's text and there is no Rune version.
+- [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
+- [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
+- [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
+- [x] F150 `Minigame.onEvent` returns the event name, and `showResult` sends a bare string as a chat line, so `teleport1`/`teleport2` tell the player "teleport1". The port sends nothing.
+- [x] F149 Sumiel's pattern rolls `getRandom(8)` for each of nine pots, so the ninth furnace never shows. The port rolls all nine.
+- [x] F148 Sumiel adds a skill-finish listener every time her pattern ends and removes `ON_CREATURE_SKILL_USE` listeners, a different event, so none is ever removed. After a retry each Torch Light counts once per listener, moving two pots or spending two attempts; hits in the 4 s after a win or the last miss still count; and the same player's later Torch Light, with the room cleared, throws on its null room. The port checks each cast once, only between the pattern's end and the try's end.
+- [x] F147 Skill 22035 (cake 106's buff once F144 pairs it) has `affectObject` `NOT_FRIEND`. From an NPC caster `NotFriend` is `target.isAutoAttackable(npc)`, false for a player near a Folk cake, so the cake buffs nobody. The port's datapack says `FRIEND`, like the holiday tree's 2139.
+- [x] F146 `NpcBufferAI` reschedules itself after the skill's `reuseDelay`, and the cakes' and the tree's buffs have none: the task runs again at 0 ms, a spin for as long as the NPC stands. The port retries after a second when there is no reuse.
+- [x] F145 `NpcBufferAI` calls `npc.doCast(skill)` with no target set, and the `TARGET` handler returns nothing for a null target, so a buffer whose skill targets one creature (cake 139's 22250, the Protection Stones' Arcane Protection) never casts. The port aims those at the summoner, whose buff level the stones already scale from.
+- [x] F144 `NpcBuffersData.xml` gives cake 106 the buff 22250 and cake 139 the buff 22035. Cake 106 comes from skill 22034 and cake 139 from 22249, each one id before its own buff. The port pairs 106 with 22035 and 139 with 22250.
+- [x] F143 `CastleCourtMagician`'s `giveTalismanR_active` opens multisell 789 for levels 85–89, the R85 *passive* list its `giveTalismanR_passive` also opens. The active lists are 793–796, and 793 names the court magicians as its NPCs. The port opens 793.
+- [x] F142 The Adventure Guildsman spends and pays PC points with `setPcCafePoints` alone, so the client's counter shows the old total until something else sends `ExPCCafePointInfo`. The port sends it with every change (`pc_cafe::set_points`).
+- [x] F141 The Guildsman's lottery page says one ticket a day after 6:30 AM, but `USED_PC_LOTTERY_TICKET` is set for good and nothing clears it, so each character gets one ticket ever. The port clears it in the daily reset.
+- [x] F140 The Guildsman's `GROUP_MELODY` holds four melodies, but its page offers six and the set says "6 Melodies": `melody 4` (Harp) and `melody 5` (Lute) index past the array and throw, and the 120-point set casts four. The port has all six (Harp 9278, Lute 9275).
+- [x] F139 `TersisHerald` arms `TEXT_SPAM` once with `getTimers().addTimer`, so the heralds shout one line five minutes after a dragon falls and never again in their four hours, and `DESPAWN_NPCS` cancels it through `cancelQuestTimer`, a different timer list. The port shouts every five minutes until they leave.
+- [x] F138 `WeaverOlf` unseals only when `getAdena() > price`, so a player holding exactly the fee is told they lack adena. The port takes the fee from anyone who has it.
+- [x] F137 `HermuncusMinion`'s `teleport <id>` takes any id on either list from anyone with 150 000 adena: the awakening check and the level-90 split apply only to the list it draws, so a hand-typed bypass skips both. The port answers only a place the list would offer.
+- [x] F136 `SkillCaster.callSkill` rolls the weapon's `ON_MAGIC_SKILL` procs and the augment-option procs once per affected creature. A ground skill's target is the caster standing in for the point (`Ground.java`), and `Single.java` adds the caster for a GROUND skill, twice over: Shadow Snare (11058/11241) with a Magic Hold weapon (Dryad Root on magic) could root its own caster, with two rolls per cast. Poison Swarm (10522) does the same with an augment's attack proc. The user's rule replaces Java's here: only a skill aimed at one chosen creature sets off the weapon, never a mass or a ground skill (`Skill::procs_weapon_skills`, checked once before the proc loop).
+- [x] F132 `Hero.computeNewHeroes` looks for the old heroes' hero items through `getAvailableItems(false, false, false)`, which leaves out untradeable items, hero items among them, so an online old hero keeps them until `deleteItemsInDb`'s rows are missed at the next restart. The port destroys them in memory too, sparing the access levels the delete spares.
+- [x] F131 `Pet.transferItem` sends the owner an `InventoryUpdate` only when the item merges into a stack the owner already holds, so an item taken from the pet into an empty slot stays out of the client's bag until the next full item list. The port always sends the update.
+- [x] F130 `TradeList.addItem` finds the item through `World.findObject`, not the owner's inventory, and never asks whether it is equipped, so a hand-made `SetPrivateStoreListSell` lists another player's item (the sale then fails and locks the store) or the owner's worn gear. The port lists only the owner's unequipped items (R12d).
+- [x] F129 `TradeList.privateStoreBuy` sums the purchase's weight and slots into `int`s, so a large enough stack of a weighted item wraps negative and passes `validateWeight`. The port sums them in 64 bits.
+- [x] F128 `SendWareHouseDepositList` takes the 30-adena-per-line fee and only then returns when a trade window is open, so the fee is lost and nothing is deposited. The port asks about the trade before taking the fee.
+- [x] F127 `RequestChangePetName` sends "Your pet's name can be up to 16 characters in length." for a name under 3 or over 16 characters and names the pet anyway. The port refuses the name.
+- [x] F126 `ExShowAgitInfo` is a static packet built once at server start, so every later owner change, auction or clan rename is missing from the clan hall list. The port builds it for each request.
+- [x] F125 `PartyMatchingHistoryTable` loads its rows newest first but appends new rooms at the end, so the order flips at every restart, and an overflow drops the oldest entry in memory, which after a restart is the newest room restored from the DB. The port loads oldest first and drops the oldest.
+- [x] F124 `Player.updateFriendMemo` writes the raw memo to the DB and filters only the in-memory copy, so after a relog the unfiltered memo (bypass links included) is shown. The port filters before the write and again on load.
+- [x] F123 `ExFriendDetailInfo` sends `System.currentTimeMillis()` truncated to an int as the last-access delay of a character in the world. The port sends 0.
+- [x] F122 `RequestReplyStartPledgeWar`, `RequestReplyStopPledgeWar` and `RequestReplySurrenderPledgeWar` answer whatever request the player has pending, whatever its kind. The port ignores them, as Salvation's wars need no reply.
+- [x] F121 `NotifyTrainingRoomEnd` ends whatever training the account holds, even another character's, and teleports to `_lastLoc` without clearing it, so every later save writes the spot the character entered the camp from. The port ends only the sender's own training and drops the return spot.
+- [x] F120 The training camp's `finish` timer goes through `TrainingCamp.onEvent`, which runs the entry checks first, so a trainee who no longer passes them (in a party, a servitor out) is not let out when the time runs out. The port ends the training without the entry checks.
+- [x] F119 `JoinClanDailyMissionHandler.processMission` marks the entry `COMPLETED` when its progress is already 1, so a character who joins a second clan before claiming the join-clan reward loses it. The port leaves the entry as it is on a later join.
+- [x] F118 `LoginWeekendDailyMissionHandler` opens on Saturday, Sunday or Monday only when `HOUR_OF_DAY < 6 && MINUTE < 30`, so only the first half of each hour before 06:00 counts as the weekend. The port opens it all Saturday and Sunday, and on Monday until the 06:30 reset.
+- [x] F117 The counting daily mission handlers' `isAvailable` (boss, fishing, olympiad, quest, ceremony of chaos) promote a `NOT_AVAILABLE` entry whose count reached the mark to `AVAILABLE`, then answer false, so that claim pays nothing and only the next one does. The port pays on the first claim.
+- [x] F116 `QuestState.setRestartTime` moves to tomorrow when `HOUR_OF_DAY >= 6`, then sets 06:30, so a daily quest finished between 06:00 and 06:30 skips that morning's reset and waits a full day. The port takes the next 06:30.
+- [x] F115 `GameClient.markToDeleteChar` asks `ItemCommissionManager.hasCommissionItems(objectId)`, which compares each listed item's *object id* with the character's id, so a character with items up for sale is never refused deletion as `COMMISSION`. The port refuses a character that has anything listed.
+- [x] F114 `Item.isAvailable` tests `!player.isCastingNow(s -> s.getSkill().getItemConsumeId() != _itemId)`, the reverse of what it means: while the player casts any skill that does not consume the item, every item is unavailable (nothing can be listed at the auction house), and an item a cast does consume stays available. The port holds back only the item a running cast consumes.
+- [x] F113 `ItemCommissionManager.registerItem` spends the vouchers in one `switch (Math.max(durationType, discountInPercentage))`, so a registration that uses a 15- or 30-day extension together with a 30% or 100% fee discount spends only the discount voucher and gets the extension free. The port spends each voucher the registration used.
+- [x] F112 Every `RequestNewEnchant*` packet answers the private-store and trade checks with `ExEnchantOneFail`, the first slot's failure, whatever the step, so a refused second slot, removal or try is reported to the client as a refused first slot. The port sends each step's own failure packet (`ExEnchantTwoFail`, `ExEnchantOneRemoveFail`, `ExEnchantTwoRemoveFail`, `ExEnchantFail`).
+- [x] F111 MentorGuide's `onEvent` runs `REMOVE_BUFFS <mentorId>` for any bypass that names it, so a player talking to the Mentor Guide can strip another mentor's mentees of Mentor's Guidance. The timer is its own task in the port and the bypass does not reach it.
+- [x] F110 `markToDeleteChar` looks the clan up with `CharInfoTable.getClassIdById`, the character's class id, so a clan leader or member is never refused deletion. The port uses the clan id.
+- [x] F109 MentorGuide grants and takes the mentoring skills with `addSkill`/`removeSkill` and sends no skill list, so the client's skill window does not show them until something else refreshes it. The port sends the list.
+- [x] F108 `MentorManager.setPenalty` for an offline mentor sets the variable on a new `PlayerVariables` that is never stored, so a mentee who cancels while the mentor is offline leaves no penalty. The port writes the row.
+- [x] F107 `ListMenteeWaiting` tests a constant (`1 <= 64 * page && 1 > 64 * (page - 1)`), so page 1 lists every candidate and every later page none, and the count it writes is `size % 64`, 0 for exactly 64. The port pages 64 at a time and writes the page's count.
+- [x] F106 `RequestMentorCancel`'s mentee branch tells the mentor the relationship with `_name` was cancelled, which is the mentor's own name, and calls `mentor.getPlayer().sendPacket` with the mentor possibly offline, which throws after the bond is gone. The port names the mentee and skips an offline mentor.
+- [x] F105 `MentorPenaltyForMenteeComplete`/`Leave` are multiplied to milliseconds in `int`, which wraps from 25 days. The port multiplies in `i64`.
+- [x] F104 The graduation message to the mentee, `YOUR_MENTOR_MENTEE_RELATIONSHIP_WITH_YOUR_MENTOR_S1_HAS_ENDED…`, is given the mentee's own name. The port gives the mentor's.
+- [x] F103 `onMenteeLeft` and `onMenteeRemove` take the mentor's skills only when `getMentees(id) == null`, which never happens (it returns an empty list), so a mentor whose last mentee leaves keeps Knight's, Wizard's and Warrior's Harmony. The port takes them when the list is empty.
+- [x] F102 `RequestExEnchantItemAttribute` refuses a weapon that already has another element by comparing `getAttribute(elementToAdd).getType()` with `elementToAdd`, which is always equal, so the check never fires: a fire weapon takes water stones, the stones are spent, and the water sits behind the fire, which is the only element a weapon attacks with. The port refuses a weapon carrying any other element, with the message Java meant.
+- [x] F101 `AdminElement` reports the new value as `getAttribute(type).toString()`, which throws when that element is gone (a 0 value while others remain, or `none`). The change has already been made, but the GM gets the usage line. The port reports "None".
+- [x] F100 `ExChangeAttributeInfo` never sets `_itemObjId`, so the packet always names item 0. The port sends the weapon's object id.
+- [x] F99 `RequestChangeAttributeItem` destroys one of whatever item id the client names and only then looks at the weapon: a forged packet spends an unrelated item, and a weapon without an attribute throws after the item is gone. Nothing checks the element either. The port checks first (a change crystal of the weapon's grade, a weapon with an attribute of its own, a real element that is not the current one) and spends after.
+- [x] F98 `RequestExRemoveItemAttribute`'s weapon messages (`S1_S_S2_ATTRIBUTE_HAS_BEEN_REMOVED`, `S1_S2_S_S3_ATTRIBUTE_HAS_BEEN_REMOVED`) read an element but get none. The port adds the removed element.
+- [x] F97 `ExShowBaseAttributeCancelWindow` prices from its own table, which covers only S, S80 and S84 and keeps the price in a field: an R-grade row shows the row before it (or 0) while the removal charges the R price. The port quotes the removal's own price.
+- [x] F96 `setShilensBreathDebuffLevel(2)` (the Adventurers' Guide and Black Judge "weaken" service) applies level 2 over the higher level, and the irreplaceable breath keeps the higher one in force, so the page says the breath was weakened when it was not. The port takes the levels above off first.
+- [x] F38 `decreaseShilensBreathDebuff` applies the lower level over the higher one. The debuff is an `irreplaceableBuff`, so `addActive` parks the lower level hidden and the higher stays in force. From level 1 Java says "purified" and removes nothing. Scroll: Recovery never lowers the breath. The port takes the current level off first, then applies the one below; from level 1 the debuff is gone.
+- [x] F39 `AddPcCafePoints` sends `ExPCCafePointInfo(currentPoints, upgradePoints, 1)`, the old total as the total and the new total as the amount added. The port sends the new total and the amount.
+- [x] F41 The single-target traps (Fire, Binding, Oblivion, Explosion: `ENEMY` + `SINGLE`) trigger on `getTargetsAffected(trap, trap)`. Java's `Single` scope answers with the trap itself, so they went off a second after being laid and their `ENEMY` cast at themselves failed. The port waits for the nearest non-friend within the template's aggro range and casts at it.
+- [x] F42 Detect Trap, Find Trap and Flare sweep `AffectObject.INVISIBLE` (`isInvisible()`), but a trap hides through `canBeSeen` and is never invisible, so they reached no trap. The port's `INVISIBLE` also takes a trap the caster cannot see.
+- [x] F95 `restoreSkills` drops the ability skills the points spent do not cover with `removeSkill(skill, false)`, which keeps their `character_skills` rows: every login loads them and drops them again, until a reset. The port saves the book, so they go for good the first time.
+- [x] F94 Hardin's `try_<classId>` re-awakens into whatever class id the bypass names: the list it offered is not checked again, so a hand-made bypass reaches another awakening group, an unawakened class or the class already held, for one Chaos Essence. The port takes only a class the list offers.
+- [x] F93 `RequestAcquireSkill`'s REVELATION_DUALCLASS learn refuses only a subclass that is not the dual class, so a player on the base class learns the dual class's revelation skills into the base class's book and the dual-class variables. `RequestAcquireSkillInfo` and the Monk of Chaos both require the dual class. The port's learn requires it too.
+- [x] F92 Raina's replace and change menus list the dual class's slot with the ordinary ones, and replacing it there (`modifySubClass(index, classId, false)`) turns the dual class into an ordinary subclass, though the page says dual classes can't be reset. The port lists and takes only the ordinary subclass slots.
+- [x] F91 Raina checks a menu's gates (transformed, summon, race, Q10385/Q10472, every subclass at 75, slots, inventory, certificate) only when it opens the class list. The steps behind it (`menu_select` asks 1, 4, 9) take whatever `ask`/`reply` the client sends: adding a subclass skipped the quest and level gates, and replacing or changing one took any class id, an awakened or Ertheia class included. The port re-runs the menu's gates at every step and takes only a class the list would offer.
+- [x] F90 The daily vitality reset (`resetVitality`) adds the refill to the active subclass twice (once through `setVitalityPoints`, once through the slot loop) and never to the base pool banked while a subclass is active. The port refills each pool once: the live one, the banked base, and every other slot.
+- [x] F89 `Q10742_AFurryFriend`'s start button (`33952-03.htm`) answers at any step: pressed again it re-rolls Ricky's cave and sends another Ricky down Leira's route. The port answers it only while the quest is new.
+- [x] F88 `Q10745_TheSecretIngredients` stores its kill counter only below 3, so it stays at 2 and every kill after the third spawns another Dolkin in the Karaphon Habitat. The port spawns him once.
+- [x] F87 `Q10745_TheSecretIngredients` hands out the secret ingredients and sets cond 2 on a Karaphon kill at any step, so a Karaphon killed at cond 3 sends the quest back to cond 2. The port does it at cond 1 only.
+- [x] F86 `Q10734_DoOrDie`'s Adventurers' Guide Apprentice `doCast`s seven melodies and a harmony back to back. Each cast after the first finds the guide still casting (the cast phases run on the thread pool even at hit time 0) and is refused, so only Horn Melody lands. The port applies all eight, as Q10541's guide does.
+- [x] F85 Four Ertheia start buttons hand out their starting items on every press: Gereth's recommendation (`Q10733_TheTestForSurvival`, `33932-02.htm`), Grakon's note (`Q10738_AnInnerBeauty`, `33947-04.htm`), Evna's weapon supply box (`Q10739_SupplyAndDemand`, `33935-03.htm`) and Sivanthe's ten honey jars (`Q10741_ADraughtForTheCold`, `33951-03.htm`). The port answers them only while the quest is new.
+- [x] F84 The Faeron Training Grounds (`FaeronTrainingGrounds1`/`2`, for 10735/10736) spawn a stage's two monsters only as the stage begins. A player who leaves at cond 2, 4 or 6, or whose empty instance closes after its 10 minutes, comes back to a new instance with nothing to kill, and the quest is stuck. The port respawns the stage's pair when the player talks to the teacher and none of it is alive.
+- [x] F83 `Q10734_DoOrDie`'s `other_buffs` button buffs at any step, though only the guide's cond 4/5 page offers it. The port answers it at cond 4 and 5.
+- [x] F82 `Q10734_DoOrDie` and `Q10737_GrakonsWarehouse` check their start restrictions (the previous quest done, the level range) in the talk only; their start buttons (`33942-03.htm` / `33943-03.htm`) check nothing, so a sent bypass starts either quest without them, and 10737's re-gives its support box on every press. The port's buttons check the restrictions and answer only while the quest is new.
+- [x] F81 `Q10362_CertificationOfTheSeeker`'s Chesha button (`33449-03.html`) sets cond 2 from any step. Pressed again at cond 3 it sends the quest back to the hunt with both counts full; the finishing check (`== 10` on the count after the kill) can then never pass, and the quest is stuck. The port moves only cond 1.
+- [x] F80 `Q10330_ToTheRuinsOfYeSagira`'s reward button (`32977-02.html`) asks only that the quest be under way, so Lakcis pays at cond 1, before Mila. The port pays at cond 2.
+- [x] F79 `Q10544_SeekerSupplies`'s supply and reward buttons check no step: a box can be drawn out of turn, and the race master's reward (`32153-03.html`: leather armor, two earrings, a necklace and experience) pays again on every press, the quest finished or not. Trevor's reminder page answers a human (cond 5) only. The port answers each button at its own step and the reminder for every race.
+- [x] F78 `Q10543_SheddingWeight`'s reward button (`30005-03.html`) checks nothing, so Wilford's six weapons and the experience pay again on every press. The port pays once, at cond 1.
+- [x] F77 `Q10542_SearchingForNewPower`'s Toyron button (`33004-02.html`) answers with Shannon's reward page (`32974-08.html`). The port shows Toyron's own page.
+- [x] F76 `Q10542_SearchingForNewPower`'s accept button (`check`) hands out 100 shots on every press, whatever the quest's state. The port answers it only while the quest is new.
+- [x] F75 `Q10541_TrainLikeTheRealThing`'s `buff` event checks no step, so the Adventurers' Guide's buffs come from the button at any time. The port answers it at cond 3 only.
+- [x] F74 `Q00620_FourGoblets`'s Sealed Box openings: the Chamberlain's (`19`) takes a box without checking for one, and in its fourth roll branch a misplaced brace hands out an A/B/S weapon enchant scroll every time, on top of any armor scroll; Ghost of Wigoth's (`11`) never shows its nothing-inside pages (`reward == 0` hangs off the roll chain). The port opens a box only when there is one, with Wigoth's table for both, and shows the empty-box pages when nothing came out.
+- [x] F73 `Q00620_FourGoblets`'s 1000-relic recipe trade gives `qs.getInt(event)`, a variable never set, so item 0. The port gives the recipe the button names.
+- [x] F72 `Q00620_FourGoblets` gives a boss's goblet to `getRandomPartyMember(killer, 3)`, but the quest has only conds 1 and 2, so no goblet ever drops and the quest cannot be finished. The port gives it to a cond-1 party member within Java's 1000 of the boss.
+- [x] F71 `Q00662_AGameOfCards`'s Klump answers a just-accepted player (cond 1, no hand) with the no-quest page, and after a game (cond 0) always with "you haven't collected 50 Red Gems", even holding 50; the play button is only reachable through the rules pages' `return`. The port answers a talk with no hand in play as `return` does, by gem count.
+- [x] F70 `Q00421_LittleWingsBigAdventure`'s `onKill` spawns 20 Soul of Tree Guardians but orders the dead tree, not them, to attack the killer, so the ambush stands idle. The port sets each guardian on the killer.
+- [x] F69 `Q00420_LittleWing` sends a Shamhai hunter after Lesser Basilisks only (`drake_hunt` holds one id), though its egg table gives Shamhai eggs for Basilisks too and it registers them for kills. The port counts any monster whose egg is the hunted drake's.
+- [x] F68 `Q00622_SpecialtyLiquorDelivery`'s Jeremy calls `takeItems(player, -1, SPECIAL_DRINK_PRICE)` with its arguments swapped, so the five payment slips are never taken. The port takes them.
+- [x] F67 `Q00617_GatherTheFlames` runs `31539-04`, `31539-06` and `32049-02` through Vulcan's 1000-torch random payout: "I don't want to trade" and "I want to continue collecting" pay out (or answer no-quest under 1000), and Rooney's "Receive reward again" sells 1000 torches at random instead of reopening his 1200-torch list. The port shows `31539-06` as a page and answers the other two as talking to Vulcan or Rooney does; only "Let's trade" pays.
+- [x] F66 `Q00643_RiseAndFallOfTheElrokiTribe` keeps Karakawei's `isFirstTalk` as a field on the quest singleton, so his introduction plays once per server and every later visitor is greeted "You are the adventurer from earlier". The port keeps the flag per player, as a quest variable.
+- [x] F65 `Q00126_TheNameOfEvil2`'s Bone Powder event (`32122-7.html`) and Mushika's reward event (`32114-3.html`) check nothing, so a replayed bypass gives more powder, or the whole reward again even after completion (`getQuestState(player, false)` returns the completed state). The port answers them only at cond 17 and 23, where their buttons appear.
+- [x] F64 `Q00125_TheNameOfEvil1`'s Balu Kaimu answers past his step with Ulu's page `32119-18.html` (a copy-paste slip); the quest ships Balu's own `32120-18.html`, which the port shows.
+- [x] F63 `Q00125_TheNameOfEvil1`'s `onKill` picks a cond-3 party member but gives the claws and bones to the killer, and sets the member's cond 4 from the killer's counts. The port gives the drop and the cond to the member picked.
+- [x] F62 `Q00110_ToThePrimevalIsle` shows no page on accept (`31338-05.html`) or on the reward (`32113-04/05.html`), and Anton's in-progress talk names `32113-06.html`, which the quest doesn't ship. The port shows the accept and reward pages, and Anton answers with his own `31338-06.html`.
+- [x] F61 `Q00109_InSearchOfTheNest`'s `onEvent` returns a constant `null`, so none of its four steps (accept, the note, Pierce's thanks, Kahman's payout) shows its page. The port shows each page when its step applies.
+- [x] F60 `Q00043_HelpTheSister` and `Q00044_HelpTheSon` give the Pet Ticket on their last event without checking the cond (`Q00042_HelpTheUncle` checks for 5), so the reward could be claimed at any point of the quest. The port checks for cond 5.
+- [x] F59 `Q00036_MakeASewingKit` asks for 180 Iron Ore and 360 Cokes (its pages and its `takeItems`) but checks for only 10 of each, so ten of each made the kit and took what there was. The port checks for 180 and 360.
+- [x] F58 `Q00034_InSearchOfCloth`, `Q00035_FindGlitteringJewelry` and `Q00036_MakeASewingKit` pick a random party member on the right cond, then give the drop to the killer and count the killer's, so a killer off the quest collected the items and the member picked never advanced. The port gives the drop to the member picked.
+- [x] F57 `Q00033_MakeAPairOfDressShoes`: Ian answers "go see Woodley" at cond 4, which the quest never sets, so once paid (cond 5) he had nothing to say. The port answers at cond 5.
+- [x] F56 `AirShipController`'s "register" answers a missing licence with "you don't have enough Energy Star Stone": it reuses the summon line, item and all. The port names the licence.
+- [x] F55 `AirShipManager.removeAirShip` stores the licence's fuel in the database before copying the ship's fuel into it, so the database always held the previous flight's fuel. The port stores the ship's.
+- [x] F54 `AirShipGludioGracia.broadcastInGludio`/`broadcastInGracia` look for the Flight Device once and keep the answer, even none: a device not spawned yet at the first announcement silenced that dock for good. The port looks it up at each announcement.
+- [x] F53 `HandysBlockCheckerManager.onDisconnect` runs only for a player in a running match; one who logs out in the lobby stays on the roster, and the match starts with them. The port drops lobby players too.
+- [x] F52 `ExCubeGameEnd` sends `_isRedWinner`, which a tie or an abandoned match never sets, so it named the previous match's winner. The port resets it per match.
+- [x] F51 `ArenaParticipantsHolder.checkAndShuffle` moves `needed + 1` players, one too many (four against one became one against four), and indexes the list it is shrinking, which throws past its end and so the match never starts. The port moves half the difference.
+- [x] F50 `RequestExCubeGameReadyAnswer` counts any answer, from anyone and any number of times, toward an arena's start vote; `RequestExCubeGameChangeTeam` puts a player who never registered onto a side, past every registration check. The port lets only rostered players vote, once each, or change side.
+- [x] F49 `HandysBlockCheckerManager.removePlayer` calls `endEventAbnormally` whenever a side empties, also in the lobby, so one player leaving sent everyone still queued to Handy without their buffs. Only a running match ends now.
+- [x] F48 `Doppelganger.thinkCombat` calls `doAutoAttack`, which has no range check, so a clone that followed its summoner away still hit the target from up to a region off. The port swings only within the clone's reach.
+- [x] F47 "In retail, doppelgangers disappear when summoner teleports" is written as the clone's own `onTeleported`, which a clone never reaches. The port removes a summoner's clones when the summoner teleports (`teleToLocation`, not a skill dash).
+- [x] F46 `SummonHallucination` calls `setSummoner` but never `addSummonedNpc`, so `Player.doDie`'s "delete my Doppelgangers" loop never finds them. The port lists them, and they go when the summoner dies.
+- [x] F45 `Doppelganger.doAttack` and `Trap.doAttack` call `sendDamageMessage` on top of the one `Creature.reduceCurrentHp` already sends, so every hit was announced twice. The port sends it once.
+- [x] F44 `Player.teleportBookmarkGo` sends "My Teleport Scroll disappeared" before looking the bookmark up, so an unknown id says the scroll is gone while nothing is taken. The port sends it only when it takes the scroll.
+- [x] F43 `Attackable.addDamageHate` skips hate whenever the attacker's *owner* has a triggered trap, so for the half second a trap was going off, the owner's own hits made no hate either. The port skips hate only for the triggered trap itself.
+- [x] F40 `TeleportToPlayer` copies `checkSummonTargetStatus` without its `isOnEvent()` term, so anyone could jump into a TvT arena to a participant. The port runs the whole check.
+- [x] F37 `LimitSkill`'s cuts are fixed totals written for 30-second buffs, so Limit of Sigel 1's "decrease by 20%" (24 s) lengthens the 15-second Protection of Faith and Nine Aegis. The port never lengthens a buff.
+- [x] F27 Ultimate Servitor Share (11288) is `isSharedWithSummon`, so the summon gets its own copy. Java pumps that copy in the summon's own effect pass and again in the owner's `ABILITY_CHANGE` pass, sharing every stat twice. The port folds the share only from the owner's buff, so it lands once.
+- [x] F26 `TransferDamageToPlayer` (Shield of Faith 528): Salvation's `PlayerStatus.reduceHp` takes the share off the caster's CP and then the **whole** share again off HP. The HP part goes through `reduceCurrentHp`, whose damage-taken modifiers push the capped share past its `currentHp − 1` cap. The port charges HP only what CP did not pay, straight to the pool, as the Essence handler does.
+- [x] F25 `KnockBack` and `AirBind` gate the chain-skill offer on `getSkillRemainingReuseTime(chainSkill) == -1`, passing the bare skill id where the reuse map is keyed by hash (`id × 2³² + level`). The lookup never matches, so a chain skill on cooldown is offered anyway. The port checks the chain skill's reuse at the player's own learned level.
+- [x] F24 An instant `KnockBack` adds its victim to `ACTIVE_KNOCKBACKS`, and only `onExit` removes it, which an instant effect never reaches. Once pushed, a creature can never be knocked back again until a restart. The port releases the hold after `max(300, delay + animationSpeed + 200)` ms, as the Essence handler does.
+- [x] F23 `BeastFarm.onSkillSee` writes the caster into `_feedInfo` before it checks that a grown animal is fed by the player who raised it, so the check always passes and anyone can finish raising someone else's animal. In the port, a raised animal keeps its feeder.
+- [x] F22 A Freya tamed beast keeps following an owner who logged out, and its food check keeps eating from the offline owner's bag. In the port, the beast leaves with its owner.
+- [x] F21 `DisableTutorial` does nothing on Salvation. `Tutorial.onPlayerCreate` only skips writing `TUTORIAL = 0`, and `onPlayerLogin` reads an unset variable as 0, so the window still opens. The port skips the login hook when the setting is on.
+- [x] F20 At boot `SpawnTemplate.spawnAll` places every default group and `DayNightSpawns.onSpawnActivate` then runs `manageSpawns`, whose `spawnAll` makes `count` new spawns again. Salvation's day/night groups mostly spawn by default (205 of 236), so the current phase stands twice and the other phase stands until the first day/night change. At boot the port despawns the out-of-phase groups and spawns only the in-phase groups not already standing.
+- [x] F19 `AdminBuffs.showBuffs` keeps a skill's first entry's *remaining* time, but a repeat of the same skill stores `max(getAbnormalTime(), stored)`, mixing total duration into a remaining-time column. The port keeps the longest remaining time.
+- [x] F18 `RegenHPFinalizer`/`RegenMPFinalizer` multiply a clan member's regen in their own hall by the function's raw value, and Salvation's `ResidenceFunctions.xml` values are percents (HP 200–1000, MP 500+), so a level-1 function gave 200× HP regen. The port reads them as percent of base, as Java's castle branch does (200 → ×2).
+- [x] F16 `SiegeFlagStatus.reduceHp` has no `else`, so an advanced HQ (skill 326) takes `value/2 + value`, 1.5× damage: the noble upgrade is worse than the basic camp. The port halves.
+- [x] F17 Salvation's `ShadowWeapons/exchange_d.html` links multisell 306893001, which Salvation does not ship, so a player holding only D-grade coupons cannot exchange them. The dist now carries 306893001 as the D-coupon entries of Salvation's own combined list, 306893003.
+- [x] F14 `requestReward` pays whenever `isLevelUpMission()`, which the level handler always answers true, so any clan member could claim every main-class level reward (reputation, fame, item) at any level. Pay only once the level is reached.
+- [x] F15 Java's `deleteCharByObjId` leaves `character_daily_rewards`, so a reused object id inherits completed missions. Delete it with the character. (The port's own `delete_char` deleted only the `characters` row; it now clears every table Java clears.)
+- [x] F13 `getSiegeSkills(noble)` adds Build Advanced Headquarters (326) for a noble, so `removeSiegeSkills` strips it from a noble ex-leader, though 326 is also an `autoGet` noble-tree skill. It stays lost until relog. Leave 326 to the noble tree.
+
+**Clan missions (`DailyMissionData`) — done 2026-12-06.**
+- **Data:** `DailyMissionData` loads `data/DailyMission.xml`'s 24 rewards, all on the `level` handler: 3001–3012 main class (Lv 99–110), 3013–3024 dual class.
+  - Only the `level` handler is ported. The other nine Java registers are used by no shipped reward; a reward naming one loads with no handler, as an unregistered name does in Java.
+- **State:** `character_daily_rewards` rows load with the character into `DailyMissionEntries` and are upserted on change (Java `REPLACE INTO`). The claimed one-time ids live in `DAILY_MISSION_ONE_TIME` (comma-joined), the repeatable claims in `DAILY_MISSION_COUNT`.
+- **Packets:** ex 0x142 answers `ExPledgeMissionInfo` (0x1E0) with the displayable missions, then `ExPledgeMissionRewardCount` (0x1E1: claims of 16, 18 for a noble). Ex 0x143 (PlayerAction flood slot) claims every displayable, unclaimed mission under the id and answers each row, then the count.
+  - With no clan, Java's info packet writes nothing; the port sends none.
+- **Rewards:** -200 is clan reputation (SM 4695), -300 fame (clamped, SM 3764, UserInfo), anything else an item with "You have obtained".
+- **Level hook:** `ON_PLAYER_LEVEL_CHANGED` makes a clan member's reached missions available, and sends the row and the count.
+- **Wednesday reset:** clears `DAILY_MISSION_COUNT` online and in the DB. Java never resets the entries themselves.
+- **Not needed:** Java's 300 ms `RewardRequest` lock (the game loop is single-threaded and a claim is recorded before the next packet).
+- **Gaps:** the port has no dual class, so the dual missions never show. Java's honorable noble (20 claims) has no counterpart.
+- **Fixed:** F14 (level rewards claimable at any level), F15 (character delete).
+- **Found:** 11 `char_persistence` failures came from b8458176f, which caches the list (`CharactersLoaded`) before `CharacterCreated`; the tests expected the old order. They read the current order now.
+
+**Clan announcement — done 2026-12-06.** `RequestExPledgeAnnounce` (ex 0x14B) answers `ExPledgeShowInfoUpdate` and then `ExPledgeAnnounce` (0x1EA). `RequestExPledgeAnnounceSet` (ex 0x14C) lets the clan leader set the clan notice and its flag. Anyone else gets SM 794 (F12; Java had no privilege check).
+- It is the same `clan_notices` row the community board edits.
+- `storeNotice` cuts a notice longer than 8192 characters to 8191.
+- Java stores twice; the port writes the final row once.
+- The commons reader gains `read_sized_string`.
+
+**Clan contribution — done 2026-12-06.**
+- **Scores:** each member has a weekly `CLAN_CONTRIBUTION`, capped at `ClanContributionRequired`, and a running total. Both are player variables.
+  - A raid boss's raid-point split adds `ClanContributionRewardForRaid`. A clan-war kill adds `…ForEnemy` to the killer (F7; Java credited the victim).
+  - SM 1267 (verified) reports each gain.
+- **Packets:** ex 0x13E–0x140 answer `ExPledgeContributionRank` (0x1D9) and `ExPledgeContributionInfo` (0x1DA).
+  - The reward sits on the Transaction flood slot and pays `ClanContributionFameReward` up to five times a week (F10; Java never reset the count).
+- **Wednesday reset:** every member, online or offline, moves both scores to the previous-cycle keys and clears the weekly one (F9; Java's offline rename left `…_TOTAL_PREVIOUS` unset and piled up old rows).
+- **Rank:** any cycle but 1 shows the previous cycle (F11; Java wrote no scores, breaking the rows).
+- **Leaving** deletes the leaver's `CLAN_CONTRIBUTION` and `…_TOTAL` only (F8). Java's two unfiltered deletes wiped them for every character in the DB.
+- **Deviation:** Java reads an offline member's four values from the DB on the first rank request and caches them for good, apart from the copy at logout. The port loads them with the clan and applies every DB change Java makes (logout, the reset, the wipe). A rank opened after such a change shows the new values where Java shows its first read.
+- **Fame is clamped** to `MaxPersonalFamePoints` (0 on this dist), here and in the clan shop. On the shipped config the reward pays nothing and fame products can't be afforded, as in Java.
+
+**Clan shop — done 2026-12-06.**
+- **Data:** `ClanShopData` loads `config/ClanShop.xml`'s 13 products in file order. A product whose item has no template is dropped, as in Java.
+- **List:** `RequestExPledgeItemList` (ex 0x149) answers `ExPledgeItemList` (0x1E8). A product is locked (state 0) below its clan level and available (2) otherwise.
+- **Buy:** `RequestExPledgeItemBuy` (ex 0x14F) answers `ExPledgeItemBuy` (0x1EF): 1 for a bad count or product or a clanless buyer, 2 when locked, 3 for weight, slots, adena or fame.
+  - Adena goes through `reduceAdena`'s update and SM, and fame is taken (clamped, as `setFame`) with a UserInfo broadcast.
+  - The item comes with "You have obtained".
+- **Weight and slots** count what is bought, `count` lots of the product (F6). Java multiplied by a count-0 `TradeItem` and checked nothing.
+
+**Clan mastery and development points — done 2026-12-06.**
+- **`clan_variables` is now live:** loaded with each clan, and each change written straight through (`SaveClanVariable` deletes then inserts, because the table has no key).
+  - Java flushes on `ClanVariablesStoreInterval`, one minute after a `storeMe`, and at shutdown.
+  - As in Java, a dissolved clan's rows stay.
+- **Data:** `ClanMasteryData` loads the 16 nodes. A node with an unknown skill is dropped, as in Java.
+- **Packets:** ex 0x144–0x148 (mastery info, set and reset; skill info and activate), answered with `ExPledgeMasteryInfo` (0x1E2) and `ExPledgeSkillInfo` (0x1E6). A node costs reputation and one development point; points are `level - 4`. The reset costs 10000.
+- **Timed skills:** the five timed mastery skills (19538–19542) last 15 days.
+  - Their removal timers are kept on the clan. They are rebuilt at load from the stored end times (a past one is due at once), and a 1 s sweep fires them.
+  - `Clan.removeSkill` is ported as `remove_clan_skill`.
+- **Java bugs fixed (F1–F5):**
+  - The node is looked up before the points check.
+  - A switch-off comes before the price and prerequisite checks and sends the updated skill info.
+  - A switch-off cancels the skill's timer.
+  - A timed skill that expired while the server was down is removed at the first sweep.
+  - The "development" typo is fixed. The other refusals are Java's `sendMessage` texts.
+- **Not ported:** `ExPledgeSkillActivate` (0x1E7), which Java never sends.
+
+**Clan levels (`ClanLevelData`) — done 2026-12-06.**
+- `ClanLevelData` loads the 16 rows (levels 0–15). Test worlds load the real file too, because every join path reads its caps.
+- **Levelling:** `Clan.levelUpClan` spends reputation instead of the Interlude SP, adena and Blood Mark ladder.
+  - The cost is the current level's `exp`; there is no level-up past 15.
+  - It sends SM 1787 and then `changeLevel`, and ends with `ExPledgeShowInfoUpdate` (0xFE 0x1DF) to the leader.
+  - The village master keeps its 5103 flourish. `RequestExPledgeLevelUp` (ex 0x141) runs the same flow without it.
+- **`changeLevel` order now follows Java:** the leader's siege skills and the level-5 line come first, then the clan-wide level line and `PledgeShowInfoUpdate`.
+  - Removed the port's own per-member pledge-class recompute and UserInfo broadcast, which Java doesn't have (added 2026-07). A crown that the new level would change now shows at the member's next login.
+  - Below level 5 the online leader loses the siege skills (`removeSiegeSkills`, added 2026-12-06).
+- **Member caps:** `commonMembers` caps pledge type 0 and `eliteMembers` caps every other type, replacing `getMaxNrOfMembers`.
+  - Invite, open-join and reorganize read them.
+  - A full unit of any type answers SM 1835 with the clan name, where Interlude's sub-units answered "The clan is full".
+  - The academy bound is Salvation's: Lv 75 or third class.
+- **`RequestPledgeReorganizeMember`** moves only the named member (Interlude swapped two).
+  - It gates on the target type's cap; the SM carries "Common Members" or "Elite Members".
+  - It no longer checks that the sub-unit exists. Moving an online member into a type the clan lacks founds an "ELITE" unit led by the clan leader (`Player.setPledgeType` → `createSubPledge`).
+- `//pledge setlevel` accepts 0–15 (`getMaxLevel`), not 0–11.
+- **Sub-unit verbs removed (2026-12-06):** Salvation's `VillageMaster` has no `create_academy`/`create_royal`/`create_knight`/`rename_pledge`/`assign_subpl_leader`, so `clans/sub_pledge.rs` and its three model helpers are gone.
+  - A unit is founded only by `Player.setPledgeType`: joining (invite accept) or being moved into a type the clan lacks creates the "ELITE" unit, led by the clan leader. One helper, `found_sub_pledge`, serves both.
+  - Java trusts the client's invite type. The port's guard now drops any type that is no `Clan.SUBUNIT_*`. Before, it dropped any unit the clan hadn't founded, which would now make the academy unreachable.
+- **Siege skills (2026-12-06):** the set is Salvation's `getSiegeSkills`: Imprint of Light, Imprint of Darkness and Build Headquarters.
+  - The port's Interlude extra, the castle owner's two Outpost skills (844/845), is gone.
+  - 326 stays with the noble tree (F13).
+  - A leader change (`setNewLeader`, the GM and delegated paths) moves them from the ex-leader to the new one at level 5 or more. A leaving leader already lost them with the clan skills.
+
+**Ensoul, part 1 (data, persistence, skills, item block) — done 2026-10-30.** `EnsoulData` loads the 742 options, 104 stones and 10 fee grades. It keeps Java's `put`-per-`first` quirk: C's second block replaces its first, so C keeps only the practice-gemstone fee. Items carry two regular slots and one special slot. They load from `item_special_abilities` and are rewritten with the item on every flush. The data half of Java's restore (equipable, known option, position under the template's slot count) runs in `from_char`. An equipped ensouled weapon's skills go into the transient `OptionSkills`, and the conditioned passive pump now reads that component, so their stats come from the pump. The equip listener's expertise gate (`crystalType.isGreater(expertiseLevel)`) now covers augment bonuses too, which the port had been applying regardless. The enter-world apply has no gate, as in Java. The item block sets `SOUL_CRYSTAL` (0x10).
+
+Known gaps:
+- Ground items keep neither augment nor ensoul, so the `DropItem`/`SpawnItem` count byte stays 0, and a dropped ensouled weapon loses its options. Augments already had this gap.
+- Mail rows carry neither augment nor ensoul.
+- Clan warehouse rows skip the restore filter, and the clan warehouse store doesn't rewrite them.
+- The equip listener's other grants (item skills, enchant stats) aren't ported, so they have no expertise gate yet.
+
+**Ensoul, part 2 (the windows and the two requests) — done 2026-10-30.** This covers:
+- the `show_ensoul_window`/`show_extract_ensoul_window` bypasses;
+- `RequestItemEnsoul` (0x108) and `RequestTryEnSoulExtraction` (0x128);
+- `ExEnsoulResult` and `ExEnSoulExtractionResult`.
+
+Java quirks kept:
+- Frozen only complains and carries on.
+- The slot-count gate reads the last entry's type.
+- An invalid entry aborts the loop after the earlier entries have landed, and nothing is sent.
+- A mystic entry at position 2 throws on a grade that has a fee block.
+- The fee follows the entry's type, but the slot follows the stone's type.
+- Extracting regular slot 0 moves slot 1 down without re-granting its skill.
+
+No grade on this dist has a `<remove>` fee, so extraction always stops at Java's empty-fee return.
+
+**Multisell: ensoul and the maintain-enchantment display — done 2026-10-30.** Java read at the pinned `368d1d560b0`.
+- **`MultiSellList` rows** write Java's `itemEnchantment`: the paired item, or for a `maintainEnchantment` list without one, a display-only stand-in. The stand-in is the first ingredient whose first instance in the bag is equipable and not worn. The row writes its enchant, augment, elemental ("none": attack type -2) and soul crystal blocks. Products (maintain lists only) and ingredients of the same item kind write them too.
+- **`MultiSellChoose`** reads the two soul crystal arrays and closes the window on an unknown id. For a paired row it checks the echoed augment, elemental block and options against the row's snapshot.
+- **Java's option match is one-way, kept:** the echo must contain every option on the item, but extra options pass, and the product receives the echoed set through `addSpecialAbility`. A client can add options to an upgrade for free, within the product's slot counts.
+
+Known gap: the buy store (`SetPrivateStoreListBuy`) still discards the wanted line's augment, elemental and soul crystal values. Java stores them on the `TradeItem` only to show them in the store's lists; `TradeList` never checks them.
+
+**Agathions, part 1 (AgathionData and the charm skills) — done 2026-12-06.** `AgathionData` loads the 380 charms with Java's per-line `return`s. A worn charm grants its sub skills from any of the five slots, plus its main skills from the first slot only, at its enchant level. Java grants them with `addSkill(skill, false)`, so they go into the transient `OptionSkills`. A passive whose PASSIVE conditions fail is skipped. These grants come from `setPaperdollItem`, not `ItemSkillsListener`, so they have no expertise gate. Enchanting a worn charm (scroll or `//set<slot>`) swaps the old level's skills for the new one's. Enter-world re-applies them, and unequip or destroy removes them. Removal is by skill id whatever the slot, as in Java.
+
+**Item skills by type (`ItemSkillsListener`) — done 2026-12-06.** Item `<skills>` lines now keep their type, `type_value` and `type_chance`. `item_skills` stays the NORMAL list that the use-item paths read; the other types go in `typed_skills`. `Inventory` notes each paperdoll move and the game loop replays the listener for them, in order, against the paperdoll as each move saw it. The listener's work:
+- grants the NORMAL skills and the ON_ENCHANT skills the enchant reaches, behind the expertise gate and the passive-condition check, into `OptionSkills`;
+- stamps the equip reuse (`equip_reuse_delay` and `ItemEquipActiveSkillReuse`) and sends `SkillCoolTime`;
+- fires ON_EQUIP/ON_UNEQUIP on the wearer, except from agathion slots 2–5;
+- removes skills on unequip unless a copy of the item is still worn;
+- hands back the other worn items' NORMAL skills when armor comes off;
+- drops ON_ENCHANT passives whose conditions now fail.
+
+An enchant does not re-run the listener; a worn armor's enchant success adds its ON_ENCHANT skills, as `RequestEnchantItem` does. `//set<slot>` now unequips, sets and re-equips, as Java's `AdminEnchant` does. Enter-world replays the restore-time listener with expertise NONE, then `giveSkillsToOwner`'s passives, and re-sends `SkillList` when they granted anything (the agathion skills of part 1 were missing from it).
+
+Still open then, now done in R3 (2026-12-14).
+
+**Agathions, part 2 (the summoned agathion) — done 2026-12-06.** `Player.agathion_id` is set by `SummonAgathion` (on the target) and cleared by `UnsummonAgathion` (on the caster, only when one is out). Each sends `ExUserInfoCubic` (FE 0x157, now also sent on every cubic change, as Java does) and re-broadcasts `CharInfo`, which carries the id. `OpNeedAgathion` reads it; `OpAgathionEnergy` stays Java's `return true`. Death and the Olympiad's `cleanEffects` clear it silently; the Olympiad's `removals` clears it and broadcasts `UserInfo`. The id is not saved: a worn charm's ON_EQUIP summon fires again at login through the restore-time listener.
+
+Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listeners are the Rudolph's Blessing event and Q500 (quests are deferred), and the Ceremony of Chaos unsummon (no Ceremony of Chaos in the port).
+
+**The recipe craft model — done 2026-12-06.** Interlude's `RecipeManager` flow is gone, including the staged `AltGameCreation` craft, its `CraftPass`/`CraftFinish` tasks and the six `AltGameCreation*`/`CraftMasterwork*` config fields. Salvation has none of them. The craft is now `RequestRecipeItemMakeSelf` / `RequestRecipeShopMakeItem` over `RecipeHolder`:
+- **Checks:** the manufacturer must have more than each `<statUse>` cost (`<=` refuses, MP included), and the requester must hold the materials. `doCraft` checks both again, spends the costs (CUR_HP/MP/CP, EXP, REPUTATION), and destroys the materials.
+- **Rolls:** first Lady Luck (`Player.tryLuck`). If she doesn't smile, the recipe's rate plus the offering bonus plus `CRAFT_RATE` must beat `Rnd.get(100)`. On a success, `CRAFTING_CRITICAL` (Crafting Mastery 10312) gives the product twice. The product is drawn even on a failure, and the shop messages name it. Products come with "You have obtained", as `addItem(CRAFT)` sends.
+- **Offerings:** the client's trailing offerings are read. They must be in the bag, in count, and destroyable. Their reference-price worth, divided by `maxOffering` in whole steps (Java divides two longs), times `maxOfferingBonus`, raises the rate. No recipe on this dist takes offerings.
+- **Shop:** the buyer's price must match the shop's, within 250 units 2D in the same instance; the adena moves as a `transferItem`. `RecipeItemMakeInfo`/`RecipeShopItemInfo` carry the outcome (-1 while browsing), the price and the offering pane.
+- **The other recipe packets** got Salvation's guards:
+  - Book open/destroy refuse while casting, manufacturing or trading. Destroy also drops the recipe's shortcuts.
+  - The workshop setup refuses while casting, fighting, duelling or in a no-store zone. A rejected list closes the store with SM 1578. A quest recipe, a price over `MaxAdena` or an over-long title is refused or punished, as in Java. Quitting stands the owner up.
+  - The craft skills open the book with their own two guards.
+- `Player.isCrafting` is never observable, because a craft finishes inside its packet. Its checks (and the offline-craft logout gate) are left out.
+- **Lady Luck's quirk, kept:** the clover's reuse check reads a timestamp that the trigger cast never sets (it only `disableSkill`s), so she can smile on every roll.
+- `tryLuck` is also wired into enchant, Plunder and the LUCKY drops (R4).
+- **Gaps:** `isProcessingTransaction` cannot see a trade request the player sent themselves (the port keeps no request timer). `setReputation`'s guard wake-up is not ported. A `<statUse>` other than the five that `doCraft` spends reads 0, which only matters if a recipe ever uses one; this dist uses only CUR_MP.
+
+**Enchant item options — done 2026-12-06.** `EnchantItemOptionsData` is loaded into each `ItemTemplate.enchant_options` (level → three option ids), so the item block writers can see it without `GameData`:
+- **Loader quirks, kept:** a level is filed by the first known option on its line, and a later line for the same level changes nothing. An unknown option id abandons the rest of the item but keeps what was already filed. A repeated item id adds to the same table. The dist has 82 entries for 71 items.
+- **Runtime (`items::enchant_options`):** `applyEnchantStats` / `clearEnchantStats`. The options applied are recorded per item on the wearer (`AppliedEnchantOptions`), so a destroyed, dropped or re-enchanted item clears what it gave. Calls follow Java's:
+  - equip applies, behind the listener's expertise gate;
+  - unequip, destroy and a worn-item drop clear;
+  - a scroll enchant on a worn item swaps the options for the new level's;
+  - enter-world applies every worn item's options, with no grade check.
+- **Packets:** the item block sets `ENCHANT_EFFECT` (0x04) when the level has an option and writes the three ids after the augment. `EnchantResult` carries the item's options on SUCCESS and SAFE_FAIL, zeros otherwise.
+- **Fix on the way:** `apply_paperdoll_change` used to run once per entry in `changed`, and `reequip_at_enchant` lists the item twice (off, then on). An augmented worn item therefore got its options three times after a `//set<slot>`. Each item is now settled once, at its final state, and the worn branch clears before it applies.
+- **Not reproduced:** Java can apply an item's options twice at login (once by the restore listener, once by `applyItemSkills`), because each apply is a new `BuffInfo`. Here an option applies once.
+
+**The premium henna slot — done 2026-12-06.** `HennaSlots` holds four dyes, and `Henna` reads `isPremium` and its `<skill>`s. The `PremiumSystem.ini` henna keys are loaded (`EnablePremiumHennaSlot`, `…forNonPremium`, `EnableAnyHennaAtPremiumSlot`).
+- **Draw** (`RequestHennaEquip` + `addHenna`): a premium dye needs the slot open (for every account, or a premium one), a second class, and an empty slot 4. Otherwise it gets a bare `ActionFailed`. Slot choice keeps premium dyes in slot 4 and regular dyes in 1-3, unless any-dye is on. A timed dye sets `HennaDuration<slot>`, in Java's `int` arithmetic: the 40320-minute dye 520 overflows to an expiry in the past.
+- **Remove** (`removeHenna`, also used for a class change, which in Salvation refunds and charges like a normal removal): the fee is waived for the premium slot of a non-premium account and charged only if the adena is there. Fee and refund are skipped for a timed dye that has run out. The duration variable and the dye skills go.
+- **Expiry:** Java schedules `HennaDurationTask` with the absolute time as its delay, which `ThreadPool` clamps to 100 years, so a dye never comes off online. `restoreHenna` (login, class switch) leaves out an expired dye. Java keeps its row; this port's store drops it at the next save.
+- **Dye skills:** granted into `OptionSkills` (store = false), so passives pump and actives cast. At enter-world they come before the skill list is re-sent, and on a class switch the outgoing set's skills come off. Java sends no `SkillList` on a draw or removal; neither does the port.
+- **Packets:**
+  - `HennaInfo` lists slots 1-3 with Java's `3 - getHennaEmptySlots()` count. The premium block follows with seconds left; Java casts to int before dividing.
+  - `HennaRemoveList` covers all four slots, max 4 or 3, used = max − empty.
+  - `GMHennaInfo` carries the premium slot with its raw duration.
+  - `HennaInfo` now goes before `UserInfo`, as Java sends them.
+- **Not reproduced:** a dye id `HennaData` does not know is skipped at restore; Java's exception would end the restore there. The flood protector on draw/remove is not ported.
+
+**Appearance stones — done 2026-12-06.** `AppearanceItemData` loads `AppearanceStones.xml` into `GameData.appearance`. Stones whose item does not exist are dropped. A stone with no grade takes every grade except NONE and EVENT; ACCESSORY and ALL also take NONE. Item templates read `isAppearanceable`.
+- **State:** an item's appearance is Java's three `ItemVariables`: `visualId`, `visualAppearanceStoneId` and `visualAppearanceLifetime`. It lives on `ItemInstance`/`ItemRow` as `ItemAppearance`. Each flush rewrites those three `item_variables` rows; a zero value is not written. `item_variables` is off the persistence census residue.
+- **Flow (`items::appearance`):**
+  - The `Appearance` item handler opens `ExChooseShapeShiftingItem`. A second stone gets SM 6084. Beside an enchant request Java's `addRequest` fails quietly but the window still opens; the port does the same. The enchant scroll now also refuses while a shape-shift request is open (Java's `hasItemRequest`).
+  - `RequestExTryToPutShapeShiftingTargetItem`, `…EnchantSupportItem`, `RequestExCancelShape_Shifting_Item` and `RequestShapeShiftingItem` follow Java's gate order and messages. `checkConditions` and `findVisualChange` are ported whole.
+  - Applying: NORMAL spends the extract, BLESSED keeps it, and the stone and cost are always spent. RESTORE goes through `setVisualId(0)` and so sends the "temporary modification has expired" message. FIXED takes the stone's look or the first matching `<visual>`.
+- **Quirks, kept:**
+  - NORMAL and BLESSED do not touch the stone variable.
+  - A stone with no lifetime leaves an older expiry in place.
+  - The extract result packet answers a failed `checkConditions` with the *target* packet's FAILED.
+- **Expiry:** a 1 s sweep ends a modification past its time. It drops the variables, sends `UserInfo` and `InventoryUpdate`, and sends SM 4113, or SM 4117 for an enchanted item. A modification that ran out offline is dropped at load without messages (Java's player is not in the world yet).
+- **Packets:**
+  - The item block sets `VISUAL_ID` (0x08) and writes the id after the enchant options. Its time field shows a timed look's seconds left when the item has no time of its own (`ItemInfo.getTime`).
+  - `CharInfo`, `ExUserInfoEquipSlot` and the two shortcut packets apply `getVisualId()`'s race check. The shortcut packets now also write the item's augment options.
+  - Char select writes the stored id, and shows a restyled item as its look, as in `restoreVisibleInventory`.
+  - An applied stone on a worn item sends `ExUserInfoEquipSlot` for that one slot.
+- **Not reproduced:**
+  - Item lists write the stored visual id without the race check. Only the 16 stones with race limits (4 `race`, 12 `raceNot`) can differ.
+  - The apply's `InventoryUpdate` lists a destroyed NORMAL extract as removed; Java lists it as modified.
+  - A warehouse item's modification ends at the next load, not on the minute.
+  - The expiry sends the full `UserInfo`, not just its appearance block.
+- **Visual armor sets:** the set skills follow Java's listener, which runs twice per worn item. The first pass goes by item id. The second, when the item's look comes from a FIXED stone (`getStone(stoneId > 0 ? stoneId : visualId)`), goes by visual id and counts every worn item by its own `getVisualId()`. The set's enchant floor is read by item id in both passes. Java never reads `visual="true"`, so the port's skips of visual sets are gone: wearing the real pieces (Metal Suit, Ninja, Special Ops) completes those sets too. A FIXED look applied to or ending on a worn item re-derives the sets.
+  - **Not reproduced:** Java's `applyVisualSetSkills` grants every level of the set's skills once the set minimum is met, ignoring the per-skill piece counts, until the next equip settles them. Here the levels match the pieces worn.
+- **Found on the way:** 11 of the 13 `char_persistence` tests fail in the baseline. b8458176f made the DB thread send `CharactersLoaded` before `CharacterCreated`, and those tests still expect the old order. The new `item_appearance_persists` follows the current order.
+
+### S11 — Remove the deviations (2 days) — done 2026-12-06
+Per D8, nothing from [CUSTOM_DIST_DEVIATIONS.md](CUSTOM_DIST_DEVIATIONS.md)
+carries over. Remove each Rust-side behaviour together with its tests, and
+restore Salvation's data where the dist was edited:
+- Cruma Tower 3rd-floor coordinate.
+- Advanced HQ half-damage fix: Salvation's behaviour, bug included.
+- `StrictDelevelSkillRemoval`: the config side is done in S1, and only the
+  `strict` parameter remains.
+- Over-enchant accessory ceiling.
+- `HtmCache` override.
+- Shadow Weapon coupon buttons and the Formal Wear (Q33–Q37) levels: take
+  Salvation's as shipped.
+- Drop Q214 and the TvT thaw entries, and close CUSTOM_DIST_DEVIATIONS.md with a
+  pointer to `interlude`.
+
+**Outcome:**
+- **Cruma Tower:** the dist already ships Salvation's two-floor entrance list; the deviation's tests are removed.
+- **Advanced HQ:** Salvation still has the 1.5× bug. Under the to-fix rule (2026-12-06) the halving stays as fix F16 rather than a deviation.
+- **`StrictDelevelSkillRemoval`:** the parameter was already gone; a stale doc mention is fixed.
+- **Over-enchant:** Salvation fixed this itself: a missing accessory ceiling takes the armour one, then all three ceilings get +1 (30 on this dist). The port does the same. The zero-means-absent `Option` is gone, and so is the case-insensitive name match (Java's is case-sensitive). Also ported: `UseItem`'s check on the clicked item, and the two chat lines and 6 s banner before the punishment. Test worlds use `EnchantData::for_test()`, which carries the dist's ceilings.
+- **`HtmCache`:** the dist ships Salvation's `False`, the Java default `true` is the port's default, and the lazy branch is implemented.
+- **Shadow Weapons:** the pages are Salvation's as shipped. Their D-grade button is dead in Java; fixed as F17.
+- **Formal Wear (Q33–Q37), Q214:** not in Salvation's dist; nothing to remove.
+- **TvT thaw:** Salvation's `EndFight` already thaws the servitor; the port matches, and only the comments changed.
+- **Level-up refill:** the port refilled HP/MP on level-up; it now refills CP only.
+- CUSTOM_DIST_DEVIATIONS.md is closed with a pointer to `interlude`.
+
+**Baseline cleanup (from 2026-12-06):** every milestone is meant to end green, and 66 tests still failed. Each failure is either a test pinning Interlude data, or a gap.
+- **Clan halls (21):** the tests pinned Interlude's 48 halls and Onyx Hall's terms; they now use Salvation's (57 halls, 100M bid, 40M lease). Found F18.
+- **Community board (8):**
+  - The `_bbs_buff_scheme_*` commands were Interlude's `HomeBoard`; Salvation has none, so they are removed with their tests.
+  - `CommunityPremiumSystem` defaulted on; Java's default is off.
+  - The multisell tests use Salvation's 600026 and 1235 entries.
+- **Admin (5):**
+  - `//getbuffs` is Salvation's `showBuffs`: rows grouped by skill with icon and toggle marker, 7 per page, `getbuff_skills.htm`, and `THAT_IS_AN_INCORRECT_TARGET` with nothing selected (no self fallback).
+  - New `//viewskilleffects[_ps]` (`getbuff_effects.htm`) lists one row per `<effects>` name, which `Skill.effect_names` now keeps. Java's `isInUse` red marking is not modelled (the port refuses a lower stacked buff rather than suspending it).
+  - The punishment console reads `admin/punishments/`.
+  - The level-cap tests use Salvation's 110 (`MaximumPlayerLevel`).
+- **Scripts (6):**
+  - The castle blacksmith and mercenary pages use Salvation's `bypass Script <name>` verb.
+  - ToIVortex lives in `ai/areas/TowerOfInsolence/` (same tables).
+  - The exchange-window tests use Pinter's unsealing list (311262506); Salvation's Mammon list 31126001 is a crafting list.
+  - The DayNightSpawns census uses Salvation's counts. Found F20.
+- **Tutorial:** Interlude's Q255 tutorial, NewbieGuide and NpcLocationInfo are removed. Salvation's `ai/others/Tutorial` replaces them: the window opens 26 s after login, and `chat_window` finishes it. The tutorial-window packets now run Salvation's handlers (`admin_`, `TutorialClose`, `Script`), and only a bypass press fires `ON_PLAYER_BYPASS`. Found F21.
+- **Script inventory:** every script's Java path was checked against Salvation's tree.
+  - Removed (Interlude only): Toma's wandering spawn (Salvation spawns him statically), Pytan, Cave Maiden, and Dr. Chaos with the Gigantic Chaos Golem (his NPC stands with the default page).
+  - Mammons: Salvation's single `ai/others/Mammons` script replaces Interlude's three. The Blacksmith (31126), Merchant (33739) and Priest (33511) move together every hour to Aden, Giran or Rune. The Blacksmith says a random line, and `AnnounceMammonSpawn` names his town.
+  - FeedableBeasts is replaced by Salvation's `ai/areas/BeastFarm`: the four alpine species, spice skills 9049–9054, and Freya tamed beasts that take the owner's name as title and eat one spice a minute from the owner's bag. The non-Freya tamed-beast code (template buffs, 20-minute clock, mad cows) is gone, since nothing on Salvation spawns it. `onSkillSee` now receives the skill's targets. Found F22 and F23.
+  - **Gaps:** Salvation's `ai/areas/DragonValley` scripts (LairOfAntharas and the others) are not ported.
+- **Data tests (6):**
+  - The character-create test reads the reloaded list before the insert reply.
+  - The noble tree has 21 entries.
+  - The siege-guard ticket pays the list's 20% `baseTax`.
+  - Angelina's Giran spawn is at z -3480.
+  - Confuse is carried by 1105 and 1213 only. Curse Discord (1163) is a `Distrust` skill (ported below).
+  - The Valakas Meteor Storm scope is `VALAKAS_SCOPE`. Under the old name it parsed as single-target and could hit Valakas himself.
+- **`Link` bypass:** this was a real gap. The whitelist was Interlude's; it is now Salvation's 57 pages, and a `teleporter/` page needs a teleporter targeted (Java's "precaution"). The `RequestLinkHtml` and bypass-casing tests use Salvation pages: Galladucci's `multisell 300974001`, and the Happy Hours `Multisell 34262xx` buttons for the capitalised verb.
+- **Armour condition:** this was a real gap. `ConditionUsingItemType` is now Salvation's form:
+  - A chest counts only with matching legs, or as full armour. A chest over bare or mismatched legs reads as NONE.
+  - Legs with no chest fall through to the worn mask, with an untyped left-hand armour treated as a SHIELD.
+  - Outside a full robe, Spellcraft's −50% branch now applies (floored at ×0.7).
+- **Stat tests:** the mystic stat tests use Salvation's WIT/CHA bonuses and Apprentice's Wand (cast speed 599, attack speed 392). The wyvern success page, ClanMaster's 9000-04 gate (Salvation has no 9000-03) and the territory residence skills (castles grant none) are updated too.
+- **Gap:** the NPC finalized-stats parity test (Interlude's Stakato 22109, which Salvation lacks) is removed. Re-derive it on a Salvation monster against the Java server with the parity recorder.
+- **Gap:** Salvation's custom SchemeBuffer NPC (Thiago, 50008, `type="SchemeBuffer"`, no spawn) has no port. Its `buffer_schemes` boot load and the store/delete DB commands stay for it.
+
+### S12 — Content (open-ended)
+**Quests are in scope (user, 2026-12-08).** They had been deferred since
+2026-10-28 while mechanics and config parity were settled; the class-change
+quests were the only exception.
+
+**Quest scope.** Salvation's Java has 557 quest scripts in `scripts/quests/`.
+Out of scope: its `not_done/` folder (26 unfinished scripts) and the 105 quests
+`MissingQuests.txt` lists as never written. The port has 40 today:
+- the 12 class-change quests (S8: 10331, 10360, 10341–10346, 10338,
+  10751–10753), already ported from Salvation's Java;
+- 28 quests that also existed in Interlude. Their Rust ports were written
+  against Interlude's Java and must be re-checked against Salvation's.
+
+Same rules as the mechanics: Java parity, Java bugs on the F-list and fixed,
+tests for each quest. Quest work is interleaved with the remaining mechanics
+slices (the S7 gaps, Raina and dual class, the ability tree, fortresses), not
+held until they are done.
+
+The first quest slice is a **quest census** in `crates/tools/tests`, alongside
+`coverage_census`. It lists Salvation's quest scripts, the port's registered
+script ids, and the difference, grouped by level band, so the gap is counted,
+not hand-kept. The second is the 28 re-checks.
+
+**Quest census — done 2026-12-08.** `crates/tools/tests/quest_census.rs`.
+- It counts the `Q<id>_<Name>/` folders with a Java script (557; `QuestMasterHandler.java` sits beside them and is not one) against the quest ids `scripts::build_registry` registers (40), and fails when either moves, or when the port registers a quest Salvation does not have.
+- `INTERLUDE_ERA` listed the 28 ports still to re-check against Salvation's Java; it went with the last re-check.
+- `dump_quests_tsv` (ignored) writes `target/quests.tsv`: id, name, start level, band and status (todo, done), ordered by level. The start level is read off `addCondMinLevel`/`addCondLevel`, a `getLevel()` check or a `MIN_LEVEL` constant; 20 quests have none it can read.
+- Done / total by start level, 2026-12-08 (re-checks not counted as done):
+
+  | Band | Done | Total |
+  |---|---|---|
+  | 1–19 | 1 | 21 |
+  | 20–39 | 2 | 28 |
+  | 40–59 | 0 | 57 |
+  | 60–75 | 0 | 63 |
+  | 76–84 | 7 | 94 |
+  | 85–99 | 2 | 195 |
+  | 100+ | 0 | 79 |
+  | unknown | 0 | 20 |
+
+**Quest re-checks, batch 1 (32–37, 42–44) — done 2026-12-08.** Each port compared line by line with Salvation's Java, not with the Interlude-to-Salvation diff: several ports had been "restored to authentic Interlude" on purpose and differed from both.
+- **An Obvious Lie (32):** Gentler's last materials are 70 Armor Fragments and 145 Gems (were Thread and Suede). Maximilian's under-level page is `30120-03.htm`. Kill credit goes to a random cond-3 party member near the Alligator (the killer weighted 3×), and reaching 20 herbs sets cond 4 without a second sound.
+- **The Formal Wear chain (33–37)** is Salvation's level-85 version: Salvation's materials (Leather, Thread, Armor Fragments, Accessory Gems, Iron Ore, Cokes), Corpse and Explosive Spiders for the Spinnerets, no gate on Make Formal Wear, Jeremy no longer takes the Signet Ring, and Woodley wants 500,000 Adena on hand at cond 3. The kill hooks credit a random party member on the right cond.
+- **Help the Uncle/Sister/Son (42–44)** already matched apart from F60.
+- F57–F60 fixed.
+- The census's `INTERLUDE_ERA` is down to 19.
+
+**Quest re-checks, batch 2 (Primeval Isle: 109–111, 124–126, 641–643, 688) — done 2026-12-08.**
+- **In Search of the Nest (109)** was the Interlude version: now level 81 with Salvation's pages (`31553-01…07`), its 900,990 Adena / 8.55M XP reward, and its own level gate page; F61.
+- **To the Primeval Isle (110)**: F62.
+- **Elrokian Hunter's Proof (111), Attack Sailren (641), A Powerful Primeval Creature (642), Rise and Fall of the Elroki Tribe (643), Defeat the Elrokian Raiders (688):** kill credit now goes to a party member, as Java picks (they were killer-only). 642 also opens its navigation pages again (`32105-03/04/10/12`), which the port had dropped; 643 has F66.
+- **Meeting the Elroki (124)** already matched.
+- **The Name of Evil 1/2 (125, 126):** F63–F65. 126's Weapon Enchant is a plain `giveItems`, no longer scaled by the reward rate.
+- 110 and 111 show `noquestlevelreward.html` when the player has dropped below the level by the time of the reward (new `QuestCtx::no_quest_level_reward_html`).
+- The test helper `decode_any_html` read any extended packet as a page; it now takes only `NpcHtmlMessage` and `ExNpcQuestHtmlMessage`.
+- F61–F66 fixed. `INTERLUDE_ERA` is down to 9: 210, 344, 420, 421, 617, 620, 622, 623, 662.
+
+**Quest re-checks, batch 3 (210, 344, 420, 421, 617, 620, 622, 623, 662) — done 2026-12-08.** The re-checks are finished: all 40 ported quests follow Salvation's Java.
+- **Obtain a Wolf Pet (210):** steps advance quietly (`setCond(n)`), a step that doesn't apply shows nothing, and the level gate is the start condition.
+- **1000 Years, the End of Lamentation (344):** Salvation's level window, 48–55, with its `nolevel.html` (the port had Interlude's 52 cap).
+- **Little Wing (420):** Salvation's materials (Accessory Gems, Armor Fragments, Cokes) and stone breakers (the Nymphs, seeds and Apherus); a Fairy Dust reward is one Dragonflute (the port gave two); F69.
+- **Little Wing's Big Adventure (421):** the trees speak their `NpcStringId`s; F70. Salvation ships the hatchling and strider pets, so the old "dist-data gap" note is gone.
+- **A Game of Cards (662):** Salvation's 31 gem monsters, gems and prizes by plain `giveItems`, and Java's own party pick (the killer twice, plus members holding the quest); F71.
+- **Four Goblets (620):** F72–F74. **Gather the Flames (617):** F67. **Specialty Liquor Delivery (622):** F68.
+- Party kill credit replaces the killer-only kills in 344, 420, 617, 623 and 662.
+- New `QuestCtx::retarget` and `QuestCtx::party_members`, for scripts that pick a party member their own way.
+- Census by start level, done / total: 1–19 2/21, 20–39 6/28, 40–59 3/57, 60–75 11/63, 76–84 11/94, 85–99 7/195, 100+ 0/79, unknown 0/20. Next: new quests by band, interleaved with the mechanics slices.
+
+**New quests, batch 4 (Talking Island 1: 10320, 10321, 10541–10544) — done 2026-12-08.** The newbie chain runs 10320 → 10321 → 10541 → 10542 → 10543 → 10544 → 10330 → 10362 → 10363 → 10364 → 10365 → 10366 → 10331; this batch is its first six. All six sit in the census's "unknown" band: their start conditions give a maximum level only.
+- **10320:** Pantheon to Theodore. A new non-Ertheia character is flagged `TI_presentation_movie`; the first walk into the square's zone (200034) plays the island presentation. New: `NewCharacter.variables`, the `character_variables` rows an `ON_PLAYER_CREATE` listener writes, inserted with the character.
+- **10541:** the Training Dummies, the Adventurers' Guide's buffs, the dummies again; F75.
+- **10542** and the **Museum Dungeon** (instance 182): shots, the museum, Toyron, the book desk, two thieves that only skills hurt; F76, F77. New engine hooks: `QuestScript::on_instance_enter` (Java `InstanceScript.onEnter`, called for each member on entry, `first_enter` for a fresh instance), and `on_damage_received` / `damage_received_npcs` (`ON_CREATURE_DAMAGE_RECEIVED` and `ON_CREATURE_ATTACKED` on an NPC; a `DamageReturn` overrides the damage, Java's `terminate` as 0).
+- **10543** (F78) and **10544** (F79): Wilford's weapons; the four supply boxes and the race master's reward, the master's pages naming him (`%name%`).
+- **Pantheon** and **Toyron** AIs (their pages, the museum teleports, Pantheon's line every 10 s). Talking Island's other area AIs (Shannon's and Theodore's lines, the training soldiers, the golems, …) are flavor and wait for a Talking Island area slice.
+- New `QuestCtx` helpers: `npc_name`, `set_npc_var_int_of`, `send_npc_log` / `send_npc_log_list`, `npc_set_invul`, `npc_max_hp`, `player_target`.
+- Gaps: a plain hit on a museum thief is a hit for 0 rather than no hit; the Spoil check matches the skill id only.
+- Census: 46 ported; the "unknown" band is at 6/20.
+
+**New quests, batch 5 (Talking Island 2: 10330, 10362–10366) — done 2026-12-08.** The newbie chain is complete up to the already-ported 10331.
+- **10330:** the race's master, Mila, Lakcis; F80. **10362:** ten Stalkers and ten Crawlers; F81. **10363–10365:** the drops of exploration areas 2–4 (`giveItemRandomly`). **10366:** forty husks.
+- **Ye Sagira teleport devices** (`ai/areas/TalkingIsland/YeSegiraTeleportDevice`, 14 devices): the village, the observatory, the exits and the five exploration areas, landing within the teleport offset (new `QuestCtx::teleport_scattered`). A new non-Ertheia character is flagged `TI_YESEGIRA_MOVIE`; their first trip to the observatory plays the ruins' movie. Character creation now collects every `ON_PLAYER_CREATE` listener's variables. Java's `TELEPORT_TO_NEXT_STAGE` event to 10365, which 10365 does not handle, is left out.
+- Census: 52 ported. By start level: 1–19 8/21, 20–39 6/28, unknown 6/20, the rest unchanged.
+
+**New quests, batch 6 (Ertheia 1: 10732–10739) — done 2026-12-08.** Ertheia's newbie chain runs 10732 → 10733 → 10734 → 10735 (wizard) / 10736 (fighter) → 10737 → 10738 → 10739 → 10740…; this batch is its first eight.
+- **10732:** Navari to Gereth (`ExShowUsm` 14). **10733:** Gereth's recommendation through Dia to Katalin (fighter) or Ayanthe (wizard); F85.
+- **10734:** the Training Dummy, the Adventurers' Guide Apprentice's buffs, the dummy again; a wizard runs conds 1, 2, 4, 6, 7, a fighter 1, 3, 5, 6, 8; F82, F83, F86.
+- **10735 / 10736** (one script, two quests) and the **Faeron Training Grounds** (instances 251, 252, one script, two copies): two Floatos, shots, two more Floatos, two Ratels, two kills a stage counted in memo-state-ex 0 with the NPC log; a skill hit on a Ratel takes half its HP more; F84.
+- **10737:** the support box to Grakon for an Apprentice Adventurer's staff or fists; F82. **10738:** Grakon's note to Evna; F85. **10739:** Evna's four supply boxes through Denya, Pelu and Ceri to Sivanthe's armor and jewelry; F85.
+- The quest window now drops a quest whose start-condition page is empty (a race or class gate) instead of listing it red, as Java's `ScriptLink` does. Katalin's list for an Ertheia wizard showed Q10736 red until then.
+- Gap: the Ratel's extra half-HP hit is untested.
+- Census: 60 ported. By start level: 1–19 13/21, 20–39 7/28, unknown 8/20, the rest unchanged.
+
+**New quests, batch 7 (Ertheia 2: 10740–10746) — done 2026-12-08.** Ertheia's newbie chain is complete up to Gludin (10746 ends at Levian).
+- **10740:** twenty relics to the **Remembrance Tower** (`ai/areas/FaeronVillage/RemembranceTower`: its page, and the `action` event that lights its emitter for 3 s). **10741:** honey and meat; F85. **10743:** every third Growler a player kills brings out an Evolved Growler on them. **10744:** Treant and Leafie leaves. **10746:** Astiel's trip to Gludin and Levian's equipment set.
+- **10742:** Ricky. The start Ricky runs Leira's `ricky_quest` route and leaves at its end; the right one of the three Kiku's Caves (each with its own `caveId` spawn parameter) brings out a Ricky who follows the player, checked every 2.5 s, to Leira; the wrong one a Kiku; F89.
+- **10745** and **Karaphon Habitat** (instance 253): entry needs Q10745 at cond 1 and no re-entry penalty; the Karaphon's death sets the 12 h 45 min penalty; Dolkin's double appears 5 s after the third kill; F87, F88.
+- **Instance re-entry penalties** (Java `InstanceManager._playerTimes` and `character_instance_time`): restored at boot, written `INSERT IGNORE` by `Instance.setReenterTime()` with SM 2720, dropped (row deleted) once passed. The `Quest` (SM 2098) and `Reenter` (SM 2100) entry conditions; `<reenter><reset>` parsed, with `calculateReenterTime` (a fixed delay, or the earliest weekly/daily time, in UTC as the siege schedule is). `/instancezone` (`ExInzoneWaiting`) and `//instancezone` list the running penalties; `//instancezone_clear` deletes one. Not ported: the automatic `ON_ENTER`/`ON_FINISH` stamps of the ten templates that declare them, none of which has a ported script yet. New `SmParam::InstanceName` (type 10).
+- Other engine additions: an `<npc>` spawn line's own `<parameters>` (`NpcSpawnDef.parameters`) and `QuestCtx::npc_param_int` (Java `npc.getParameters()`, the line's over the template's); `QuestScript::on_route_finished` / `route_finished_npcs` (`ON_NPC_MOVE_ROUTE_FINISHED`, fired by the walker at a non-repeating route's end); a quest `add_spawn` attaches a walking route when it lands on a route's spawn point, as Java's `WalkingManager.onSpawn` does for every spawn; `QuestCtx::notify_script_event` (`ScriptManager.getScript(name).notifyEvent`), `npc_broadcast_event_trigger` (`OnEventTrigger`), `instance_set_reenter_time`.
+- Census: 67 ported. By start level: 1–19 20/21, the rest unchanged.
+
+**New quests, batch 8 (the Sakum line: 10332–10337) — done 2026-12-15.** R16 begins: the band 1–19 is complete, and 20–39 is under way.
+- **10332:** Kakai to Bathis. The first walk into zone 12016 after Start of Fate, by a player at level 20–40 without the quest, plays `SI_ILLUSION_04_QUE` (107) once (`Q10332_MOVIE`, cleared when the quest ends); 11 s later, while the player still has no quest state, "Pa'agrio Lord Kakai is calling for you."
+- **10333:** Bathis, Vent, and Schunain at Windmill Hill: seven Lizardmen, five Vaku Orcs, and five badges (one in two spider kills). **10334:** Schunain's report to Bathis.
+- **10335:** Kallesin's hunt in the Ruins of Agony; a Zombie Leader counts as a Ruin Zombie. **10336:** Kanilov, then Zenath's Sakum's Sketch for the Adventurers' Guildsman. **10337:** Silvan's hunt; Java's empty start pages hide the quest from Ertheia and from players outside levels 28–40, and the bat counter shows under id 27458, as Java logs it.
+- No Java bugs in this batch.
+- Census: 73 ported. By start level: 1–19 21/21, 20–39 12/28.
+
+Port in the order a new player meets content:
+1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
+2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
+3. **Quests**, by level band. Use the 28 overlapping quests as a re-port warm-up.
+4. **Area and boss AI** (17 → 61 areas, 11 → 31 bosses).
+5. **Events** (7 → 20).
+
+Track coverage with a census, the way `coverage_census` does for skills, instead
+of a hand-kept list.
+
+### Remaining work — inventory of 2026-12-14
+
+Re-checked against Salvation's Java at `368d1d560b0`, not against this plan's
+own notes. Method:
+- **Skills:** `coverage_census::print_coverage_report`. 1 learnable skill is
+  affected. Only fortress-bound effects are left (`Escape` FORTRESS, `TakeFort`,
+  `TakeFortStart`) and `TeleportToNpc`. The skill layer is done apart from R20.
+- **Quests:** `quest_census::dump_quests_tsv`. 67 of 557 are ported. The
+  per-quest list is `target/quests.tsv`.
+- **Scripts:** each of the 708 non-quest Java scripts (`ai`, `instances`,
+  `events`, `vehicles`, `village_master`, `custom`, `features` and the handlers
+  outside `handlers/skill`) was matched by class name against every identifier
+  in `crates/`. A name match is not proof of a port, and a miss can be a port
+  under another name. Every item is re-checked against the code when it is
+  picked up.
+- **Client packets:** `ClientPackets`/`ExClientPackets` entries that have a
+  factory, compared with the opcodes `game_loop/client/dispatch.rs` routes.
+  9 of 156 base packets are not routed, and 103 of 234 Ex packets.
+
+The order puts what a levelling player meets first. Fortresses and the other
+D7 systems come last.
+
+**Mechanics and systems**
+- **R1. Raina, subclasses and dual class.** `ai/areas/TalkingIsland/Raina`, `isDualClassActive`, original-class tracking, dual-class
+  skills, the revelation tree, `RequestCallToChangeClass`, and the dual-class
+  daily missions 3013–3024. Without it there is no in-game way to add a
+  subclass.
+  - **R1a, done 2026-12-14.** Per-slot vitality and the dual flag on
+    `SubClass`; `isDualClassActive`/`hasDualClass` on `Player` (missions,
+    the subclass exp cap, the Learner's awakened check and `ExSubjobInfo`
+    read them). Saves: the `characters` row keeps the base class's level,
+    exp, sp and vitality while a subclass is active, and every slot is
+    written on each save (`storeCharSub`); before, a save on a subclass
+    wrote the subclass's progress into the base row, the active slot was
+    saved only on a class switch, and login loaded it as the base. Java's
+    `addSubClass` (index, dual start level 85), `modifySubClass` dropping
+    the dual class's ability points and revelations, `restoreDualSkills`
+    at login and on a switch, `KNOWN_DUAL_SKILLS` noted on learn. F90.
+  - **R1b, done 2026-12-14.** The Raina script with every event and
+    `menu_select` ask 0–9 (add, replace, change, reawaken, an Ertheia's
+    dual class, `AltDualClassWithoutQuest`'s upgrade), on a new quest-engine
+    `menu_select` hook. `classList.xml` loaded; the class tree from
+    `PlayerClass`. `MaxSubclass` clamps to 3 as in Java. F91, F92.
+  - **R1c, done 2026-12-14.** `RequestAcquireSkill` and
+    `RequestAcquireSkillInfo` for every type (class, transform, fishing,
+    transfer, subclass, dual class, collect, alchemy, both revelations), in
+    `skills/acquire.rs`; the class learn now follows Salvation's
+    `checkPlayerSkill` / `giveSkill` (casting, transform and mount gates,
+    prerequisites, `<removeSkill>`, dual-class level, "you have earned", no
+    `AcquireSkillDone`). The trainers: Trandon (certifications and their
+    skills, kept off the saved books and granted from `SubSkillList` /
+    `DualSkillList` at login and on every switch), the Monk of Chaos, Avant-
+    Garde, the alchemists, the healer trainers, the fishermen's
+    `FishSkillList` and the `SkillList` bypass (35 folk pages). The three
+    `FeeDelete*Skills` keys now have readers. F93.
+  - **R1d, done 2026-12-14.** Hardin, the Agent of Chaos: the re-awakening
+    list and swap, the `Hardin*` keys of Player.ini, and the original class
+    (`OriginalClass`) it records. That class names the base template, which
+    gives the root class in UserInfo / CharInfo and the collision box;
+    `//setclass` on the base class forgets it. `PlayerClass` 190 and 191
+    were missing from `class_names`. F94.
+  - **Moved on:** `RequestCallToChangeClass` (ex 0xA1) has one listener,
+    the MemoryOfDisaster instance, and comes with it (R17). Q10385 and
+    Q10472, which open Raina without the config switches, are quests (R16).
+    The alchemy system behind the alchemists (cube mixing, its requests)
+    belongs to R12. **R1 is done.**
+  - **Interlude leftover to remove:** the clan's PLEDGE learn through
+    `RequestAcquireSkill` and the village master's `learn_clan_skills`.
+    Salvation has neither (its switch has no PLEDGE arm).
+- **R2. Ability tree, done 2026-12-14.** `skills/ability.rs`: the points (a
+  level past 84 each, spent per base / dual class), `RequestAcquireAbilityList`
+  with its row and prerequisite checks and Java's 300 ms
+  `AbilityLearnRequest`, `RequestAbilityList`, `RequestResetAbilityPoint` (for
+  `AbilityPointsResetSP`), `RequestChangeAbilityPoint` (a no-op in Java too),
+  the window open/close packets, the used points in UserInfo / CharInfo, the
+  login and class-switch count check, and the community board delevel's
+  `DelevelRemoveAbilities` (with its "Your level is set to" line, which was
+  missing). `MaximumPlayerLevel`'s defaults were Interlude's 80; Java's is 99.
+  F95. Q10811's points listener and Q10556 / Q10557's resets come with their
+  quests (R16).
+- **R3. Equipped-item skills, the rest.**
+  - **Done 2026-12-14:**
+    - The `ON_CRITICAL_SKILL` and `ON_MAGIC_SKILL` weapon procs
+      (`item_skills::apply_conditional_skills`): on a critical auto-attack
+      hit, after the option procs, and on each live target of a finished
+      non-static skill, before them.
+    - The unequip listener's stop of running toggles whose GENERAL
+      conditions fail.
+    - The equip's `giveSkillsToOwner`, so over-grade gear keeps its passives.
+      An earlier test said the opposite.
+    - The shield-block message now has its "excellent" variant for a
+      perfect block; the port sent "succeeded" for both (Interlude).
+    - Rune items' passives held from the bag (158 runes): `Inventory`
+      notes every bag change, and a per-tick sweep (the item audit's
+      pattern) re-derives the rune grants, giving back the worn items'
+      passives as `applyItemSkills` does. Enter-world grants them before the
+      skill list. **R3 is done.**
+- **R4. Combat gaps from S7, done 2026-12-14.**
+  - `isHpBlocked` is `isInvul() || HP_BLOCK` at every gate. A DoT tick goes
+    through GM invul, as in Java. A summon whose owner is spawn-protected is
+    blocked at the same gate, after the damage events, not before them.
+  - `PlayerTeleportProtection` is wired: a teleport arms it (not in an
+    Olympiad match), it is real invulnerability, and the first action ends it
+    with "Teleport spawn protection ended." outside a peace zone. It ships at 0.
+  - The owner line `Summon` and `Doppelganger` add to the three-argument
+    `reduceCurrentHp` (`DamageHit.overload`): zone damage, Transfer Pain,
+    counters, Open Chest.
+  - `DamOverTime.onStart`'s burst rolls its own crit per effect, skips
+    toggles and lands as `reduceCurrentHp(isDOT, critical)`: no `doAttack`
+    multipliers, counter, reflect or overhit.
+  - `ExMagicAttackInfo` OVERHIT with the over-hit message. A summon's
+    over-hit now counts for its owner (`asPlayer()`). RESISTED and
+    CRITICAL_HEAL were already sent.
+  - The revive and clan-hall/castle exp restores go through `addExp`: the
+    level comes back, karma is worked off. `canGainExp` (`gainExp="false"`
+    on access levels -1 and 20–50) now gates every exp gain.
+  - One tick chain per buff (`TickChains`): a DoT or `GetMomentum` buff
+    landed again, or a toggle switched off and on, within one period no
+    longer runs two chains.
+  - LUCKY drops: the 2,333 `<lucky>` lists (Fortune Pockets) are read into
+    the death list and roll their chance, then `tryLuck`, with no rates.
+    Both ungrouped lists are now sorted by chance, high to low, as Java's
+    `NpcData` does; the occurrence cap keeps the first lines that drop.
+  - Moved to R22: the Olympiad damage tally and `cleanEffects`.
+- **R5. Adventurers' Guide and Black Judge, done 2026-12-14**
+  (`scripts/adventurers_guide.rs`, `scripts/black_judge.rs`): the guides'
+  buff sets (melodies and sonatas, the chosen harmony, Blessing of
+  Protection under 40 in a first class; nothing past 94) as NPC trigger
+  casts, and both NPCs' "weaken" service through
+  `shilens_breath::set_level`. F96.
+- **R6. Elemental attributes, done 2026-12-14.**
+  - Items carry attributes (`model/attributes.rs`, insertion-ordered as
+    Java's `LinkedHashMap`), and templates read `element_enabled` and their
+    own `*Power`/`*Res` values. `item_elementals` is loaded and stored with
+    every container, not only the character's inventory: clan warehouse,
+    mail, offline-trade stock and freight now keep their extras too.
+  - A moved item keeps its extras (enchant, augment, soul crystals,
+    appearance, attributes) through warehouse, freight, trade, both private
+    stores, mail and the ground. Before this the moved instance was a fresh
+    one at its new home.
+  - Stats: the worn gear's attack and defence values feed
+    `AttributeFinalizer`, the weapon's element is the attack element, a
+    servitor uses its owner's. `UserInfo`, `GMViewCharacterInfo`, the item
+    block's `ELEMENTAL_ATTRIBUTE` mask and multisell's carry-over write the
+    real values.
+  - `AttributeSystem.ini`, `ElementalAttributeData.xml`, the
+    `EnchantAttribute` and `ChangeAttributeCrystal` handlers, the stone
+    window and its per-stone rolls, the `ReleaseAttribute` removal window and
+    `RequestExRemoveItemAttribute`, the change crystal's four packets,
+    `//setl*` and `ConvertItem`'s carry-over (`game_loop/items/attributes.rs`).
+  - `EnchantItemAttributeRequest` is an item request. `has_item_request`
+    (enchant, attribute, shape-shift) replaced the enchant-only checks at
+    every gate the port had. F97–F102.
+  - Q10579's `ON_ITEM_ATTRIBUTE_ADD` listener comes with the quest (R16); its
+    practice item's stone rule (48168 takes only 48169) is in place.
+- [x] **R7. Mentoring.** Done 2026-12-14.
+  - `MentorManager` is `World::mentoring` (`model/mentoring.rs`): the
+    `character_mentees` bonds and, for an offline side, the name, class and
+    level Java's `Mentee` reads from `characters`, loaded at boot
+    (`MenteesLoaded`). `InsertMentee`/`DeleteMentee` write the rows.
+  - The five client packets (ex 0xB4–0xB8), `ExMentorList`, `ExMentorAdd` and
+    `ListMenteeWaiting`, and the listener half of `ai/others/MentorGuide`:
+    the bond's buffs, skills and mail, login and logout, the 5-minute
+    `REMOVE_BUFFS` timer (its own scheduled task), level rewards from
+    `config/MentorCoins.xml`, graduation on level 86 or awakening, and both
+    cancels with their `Player.ini` penalties (`game_loop/social/mentoring.rs`).
+    The NPC half (33587's pages and the certificate exchange) is
+    `scripts/mentor_guide.rs`.
+  - The profession-change listeners (MentorGuide's and ClanMaster's) now
+    also run on a subclass switch, which goes through `setClassTemplate` in
+    Java too.
+  - Skills: `isMentoring` is parsed; those buffs are not saved, and the
+    mentoring skills 9376–9379 are neither saved nor banked with a subclass.
+    `TargetMyMentee` and the `MY_MENTOR` target are live.
+  - Masks: the whisper mask now carries clan 0x02, mentor 0x04, alliance
+    0x08 and GM 0x10, and the trade mask mentor 0x04.
+  - Character deletion refuses a mentor, a mentee, mail in flight and clan
+    members, as `markToDeleteChar` means to (the commission refusal came with
+    R9).
+  - F103–F111.
+- [x] **R8. Compound (new enchant).** Done 2026-12-14.
+  `data/CombinationItems.xml` (855 pairs) is `GameData::combination_items`;
+  the seven `RequestNewEnchant*` packets (ex 0xF4–0xFA) and the twelve
+  `ExEnchant*` replies run over a `CompoundRequest` component, which is an
+  item request in `has_item_request` (`game_loop/items/compound.rs`). F112.
+- [x] **R9. Commission (auction house).** Done 2026-12-14.
+  - `ItemCommissionManager` is `World.commission`
+    (`model/commission.rs`), loaded at boot from `commission_items` and its
+    `items` rows at `loc = COMMISSION`. Each listing's expiry is a scheduled
+    task; a listing that ran out while the server was down expires at boot.
+  - The nine `RequestCommission*` packets (ex 0x98–0xA0) and the nine
+    `ExResponseCommission*`/`ExShow`/`ExCloseCommission` replies are in
+    `game_loop/commerce/commission.rs`, with the manager's `show_commission`
+    bypass. Item templates carry `commissionItemType` for the search tree.
+  - A sale or an expiry mails the seller. The `messages` columns `itemId`,
+    `enchantLvl` and `elementals` are written and read, and the mail
+    packets carry the commission blocks. `ExReplyReceivedPost` now writes
+    the letter's real type; it wrote `REGULAR` for every letter.
+  - `Quest.ownsAtLeastOneItem` is ported (inventory, warehouse, pet, mail,
+    listings) and Raina and Hardin use it; they counted the inventory only.
+  - Monsters may attack a commission manager, and a character with a
+    listing cannot be deleted (F115).
+  - Port bugs fixed along the way:
+    - The character save deleted every `items` row its owner had, and the
+      load restored every one into the inventory. A player letter's
+      attachments, which stay under the sender, were lost at the sender's
+      next save. Both now leave `MAIL` and `COMMISSION` rows alone.
+    - An attachment that kept its object id failed to insert over the
+      sender's old `INVENTORY` row; it is now upserted.
+    - System letters (birthday, Mentor Guide) never had their expiry
+      scheduled until a restart. Every letter now goes through one
+      `mail::deliver`, Java's `MailManager.sendMessage`.
+  - F113–F115.
+- [x] **R10. Daily missions, the other 9 handlers.** Boss, CeremonyOfChaos,
+  Fishing, JoinClan, LoginMonth, LoginWeekend, Olympiad, Quest and Siege.
+  Done 2026-12-14:
+  - All ten handler names load, with the `maxLevel` and `winOnly` params.
+    Each handler's `isAvailable`, `getProgress` and event are in
+    `clans/mission.rs`; the claim and the window serve them all.
+  - Events: an instanced raid kill (party or channel members in
+    `AltPartyRange`), a fish landed with bait spent, an Olympiad win or
+    draw, a `DAILY` quest exit, a siege start (attacker, defender and owner
+    clans), clan join and clan founding, and login.
+  - `QuestState.exitQuest(QuestType)`, `setRestartTime` and
+    `isNowAvailable` are ported, for the daily quests R16 brings.
+  - `Clan.addClanMember` now sends `ExPledgeMissionRewardCount` and
+    `ExPledgeMissionInfo` to the new member.
+  - Left for later: CeremonyOfChaos has no event until R21. Olympiad's
+    crash and default branches raise the event with R22.
+  - F116–F119.
+- [x] **R11. Training camp.** `TrainingCamp.ini` is enabled. `ai/others/TrainingCamp`
+  and `NotifyTrainingRoomEnd`. Done 2026-12-14:
+  - `TrainingCamp.ini` is read; the experience table carries `trainingRate`.
+  - The recruiter (4378) script: the entry checks, `enter`, the report,
+    `calculate`, the `finish` timer and the login resume.
+    `game_loop/character/training_camp.rs` holds the `TrainingHolder`, the
+    hold at the camp, the release, `NotifyTrainingRoomEnd` (ex 0xF3),
+    `ExTrainingZone_Admission`/`_Leaving` and the daily reset.
+  - A character in the camp is saved where it entered from, as Java saves
+    `_lastLoc`.
+  - Account variables (`account_gsdata`) are now loaded whole with the
+    characters and held per character, with set/remove/remove-for-all;
+    only `PRIME_POINTS` was read before. The player bundle now spawns them.
+  - `Player.disableAutoShotsAll` is ported.
+  - F120–F121.
+- [x] **R12. Smaller client packets.** Done 2026-12-14:
+  - No-ops, as in Java: `RequestGetBossRecord`, `RequestPVPMatchRecord`,
+    `RequestRaidServerInfo`, `RequestExFishRanking`, `RequestExChangeName`,
+    `RequestPledgeExtendedInfo` and the three pledge-war replies (F122).
+  - `RequestWriteHeroWords` (hero, at most 300 characters, saved to
+    `heroes.message`).
+  - Titles: `RequestChangeNicknameColor` with the `NicknameColor` item (Color
+    Title, 13021) and `RequestResetNickname`. The title and its color are now
+    saved and loaded (`characters.title`, `title_color`).
+  - Friends: `RequestExFriendListExtended`, `RequestFriendDetailInfo` /
+    `BlockDetailInfo` (an offline character through the DB) and
+    `RequestUpdateFriendMemo` / `BlockMemo` (`character_friends.memo`, loaded
+    at login). F123, F124.
+  - The mail contact list (0x81–0x83, `character_contacts`).
+  - `RequestPartyMatchingHistory` with the server-wide history
+    (`party_matching_history`, the newest 100). F125.
+  - `RequestInzoneWaitingTime`, `RequestAllAgitInfo` (F126),
+    `RequestItemAuctionStatus`, `RequestTargetActionMenu`,
+    `RequestRaidBossSpawnInfo`, `RequestAddExpandQuestAlarm`.
+  - Crystallization: `RequestCrystallizeEstimate` / `ItemCancel` and a
+    faithful `RequestCrystallizeItem`. `ItemCrystallizationData`
+    (`CrystallizableItems.xml` plus the generated per-grade extras), the
+    enchant crystal bonus, and Java's grade gate (R needs level 6; R
+    crystals are 17371).
+  - `RequestClanAskJoinByName`.
+  - Couple socials (actions 16–18) and `AnswerCoupleAction`. The ask waits
+    for the requester's arrival or cast end, as Java's `NextAction` does.
+  - `RequestDivideAdenaStart` / `Cancel` / `RequestDivideAdena`.
+  - The Dimensional Merchant (32478): the premium-item mailbox
+    (`character_premium_items`, `RequestWithDrawPremiumItem`,
+    `ExGetPremiumItemList`) and the minion coupon trades.
+  - `RequestChangePetName`: the name check runs in the DB; the name is shown
+    in `PetInfo`/`SummonInfo` and saved at once; the collar's named flag
+    (`customType2`) follows it. An unnamed pet now saves a NULL name, as Java
+    does; the port used to save the template name. F127.
+  - `RequestSeedPhase` moved to R17: it needs the Gracia seeds state.
+  - Left for R12a: Java's item lock (`isProcessingItem`).
+- [x] **R12a. Item locks.** Done 2026-12-14:
+  - `game_loop/items/item_lock.rs`: `isProcessingItem` over the five item
+    requests (the adena split's adena, the enchant's scroll/item/support,
+    the attribute stone, the two compound slots, the appearance stone and
+    borrowed item once both are set), `removeRequestsThatProcessesItem`,
+    `checkItemManipulation`, `validateItemManipulation`, and
+    `Item.isAvailable` (moved from the commission module, now with the
+    lock).
+  - The inventory notes each item that leaves it whole; the requests using
+    it are dropped after each of the owner's packets and in a per-tick sweep
+    (Java's `PlayerInventory.removeItem`).
+  - `checkItemManipulation` now runs where Java runs it: sell, deposit,
+    freight, mail attachments, both private-store directions, giving to a
+    pet and paying a recipe shop. `validateItemManipulation` runs on drop
+    and add-trade-item.
+  - `isAvailable` now builds the mail, freight, deposit, trade, and
+    private-store manage lists. The deposit list also gained
+    `isDepositable`, and the trade list no longer shows quest items to an
+    exempt GM.
+  - The drop handler's head now follows Java's order and messages, including
+    the augmented-item one (SM 2011); a non-stackable count over 1 punishes.
+- [x] **R12b. Item-moving handlers re-ported.** R12a found these handlers ported
+  from an older chronicle; each is re-ported against Salvation's Java, with
+  the R23 `hasItemRequest` gates that fall in them. Done 2026-12-14:
+  - [x] `RequestDropItem`'s tail: the spawn-protection (`isInvul`) refusal,
+    the access level (`helpers::allows_transaction`, the new home of
+    `AccessLevel.allowTransaction`), `isProcessingTransaction`, the cast
+    consuming the item, and the GM warning for a million-adena drop
+    (`punishment::broadcast_message_to_gms`). `canManipulateWithItemId` is
+    always true here (only unreachable transforms block items).
+  - [x] `RequestSendPost`: the read that never drops the packet (a bad
+    attachment list sends the mail bare), the access level, the inventory
+    block, `hasItemRequest`, the `MaxAdena` cap, the jail refusal, an offline
+    GM addressee (`World.char_access_levels`, Java's
+    `CharInfoTable._accessLevels`; `helpers::is_gm` now answers offline),
+    `SendMail` flood charged last with its message, `Item.isTradeable` for
+    attachments (257 tradable quest items may be mailed), and the multisell
+    reset. `CharacterConfig::max_item_in_packet` is Java's
+    `MAX_ITEM_IN_PACKET`.
+  - [x] `RequestPostAttachment` / `Cancel` / `Reject`: the access level,
+    `hasItemRequest`, the weight check, the refreshed inbox, an offline
+    sender's COD payment as an `INVENTORY` row (`DbCommand::StoreOfflineItems`,
+    was a "Payment received" mail), and the returned mail's chime.
+  - [x] `SendWareHouseDepositList` / `WithDrawList`: the flood message, an
+    open warehouse, the keeper in reach (`Npc.canInteract` now ported whole:
+    casting, dead, store mode, instance), the access level, karma, the
+    30-adena fee (F128), `isDepositable`/`isAvailable` per line, the clan
+    leader message, the weight check, and no re-opened window.
+  - [x] `RequestBuyItem` / `RequestSellItem` / `RequestRefundItem`: the
+    flood messages (charged in the handler, not at dispatch), the malformed
+    list answered with `ActionFailed`, karma, the GM and community-board
+    (list 423) paths with no merchant, `instanceof Merchant` covering its
+    subclasses (pet manager, teleporter, fort logistics and manager), the
+    buy list and its NPC for sell and refund, the out-of-pocket limit that
+    stops a sale unpaid, the augmented item by `AltAllowAugmentTrade`, the
+    success tail on every sale, and refund's punished bad or duplicate
+    index, weight and slot checks. SM 4358 is now
+    `THE_TRADE_WAS_SUCCESSFUL`, Salvation's name. `MaxAdena` is read from
+    the config in the shop, manor, store and hall-auction checks (three
+    hard-coded it, two as 99,999,999,999).
+  - [x] `RequestPrivateStoreBuy` / `Sell`: the malformed list, the event
+    registration (`Player::is_registered_on_event`, both flags, now also
+    read by sell buffs, block checker, TvT and the training camp), the
+    flood messages, range and instance, the access level,
+    `TradeList.privateStoreBuy` / `privateStoreSell` with the store lock
+    (`locked` on both store components), the price match and clamp, the
+    weight and slot checks (F129), the buy store's 1-based slot, the
+    purchase messages and `ExPrivateStoreSellingResult` /
+    `BuyingResult`, and a sold-out store going to `NONE` without the
+    title packet or a re-opened window.
+  - [x] `RequestGiveItemToPet` / `GetItemFromPet`: the flood messages,
+    `hasItemRequest`, karma, store mode, the augmented item,
+    `YOUR_PET_CANNOT_CARRY_THIS_ITEM` (hero, drop, destroy and trade flags;
+    another pet's collar may now be given), a dead pet, the pet's slot and
+    weight checks, a worn item taken off first on either side, and moving
+    the instance by object id (the port moved by item id, losing enchant and
+    the rest); F131.
+  - [x] `Hero.computeNewHeroes`: an online old hero's hero items are taken
+    off and destroyed (F132), and `deleteItemsInDb` runs as
+    `DbCommand::DeleteHeroItems` with Java's item-id list.
+  Trade moved to R12c, which it depends on.
+- [x] **R12c. Java's transaction-request state, then trade.** Java keeps
+  three request mechanisms: `_requests` (party, clan and alliance invites,
+  with a timeout task), and `_activeRequester` on the target plus
+  `_requestExpireTime` on the requester (trade, friend, duel, command
+  channel, party room), expiring lazily after 15 s. The port had folded all
+  three into `PendingRequest`. Done 2026-12-15:
+  - [x] `Player.active_requester` / `request_expire_tick` (transient) and
+    `character::requests`: `getActiveRequester` with its lazy clear,
+    `isProcessingRequest`, `isProcessingTransaction` (replacing
+    `crafting::is_processing_transaction`, which missed the requester's
+    15 s), `isRequestExpired`, `onTransactionRequest` / `Response`.
+    `blockRequest` only serves the unported fake-player branches.
+    `PendingRequest` now covers party, clan and alliance invites only;
+    `PendingTrade` and `PendingDuel` are gone.
+  - [x] Trade: `TradeRequest` in Java's order (access level, both bot
+    penalties, surrounding region and instance, Olympiad, karma, jail, store
+    mode, the two busy messages, refusal mode, block list, 150 range);
+    `AnswerTradeRequest` (access level, the expired request, `TradeDone(0)`
+    and "not online" without a requester); `AddTradeItem` (count, the
+    partner's list, a confirmed side, access level, `validateItemManipulation`,
+    `TradeList.addItem`'s silent refusals and the unconfirm); `TradeDone`
+    (flood message in the handler, a locked list, item requests, access
+    level, instance, 150 range) and `confirm` / `validate` / `doExchange`
+    (both locked, weight then slots to both sides, `TransferItems` stopping
+    at the first failed line, item lists, `TradeDone(1)` and "Your trade was
+    successful"). Cancel tells both sides who cancelled. `TradeOtherDone`
+    replaces the port's own-OK echo, which Java never sends.
+  - [x] Duel: `RequestDuelStart` / `AnswerStart` on the request state, with
+    the target's "has challenged you" messages, the party-duel SMs, the
+    answer's `partyDuel` field, the -1 automatic refusal, the in-duel checks
+    on accept, `DuelManager.addDuel`'s PvP-flag cancel, and
+    `cancelActiveTrade` for party duellists at the start.
+  - [x] Friend invite (hidden target, Olympiad, event, busy friend), party
+    room invite and answer (the inviter's room at answer time), command
+    channel ask and accept moved onto the request state.
+  - [x] `RequestJoinParty`'s guards in Java's order: offline mode, party
+    bans, events (`AllowPartyInSameEvent`, new config), block list, cursed
+    weapon, jail, Olympiad, both `isProcessingRequest` checks and the
+    leader message.
+  - [x] Readers: `Action`, `AttackRequest`'s force attack, auto shots,
+    social actions, ability reset, attribute enchant (cancels the trade),
+    the appearance and compound windows (`isProcessingRequest` too), and
+    logout (`deleteMe` drops the request and cancels the trade).
+    `UseItem` and pickup refuse with "You cannot pick up or use items while
+    trading".
+  - The war replies stay unanswered (F122).
+  - Known gap: a friend request accepted after the requester logged out adds
+    nothing (Java writes the pair for the departed requester).
+- [x] **R12d. Private store setup re-ported.** The port's store opening had
+  drifted from Java as a whole. Done 2026-12-15:
+  - [x] The `PrivateStore` user action: `canOpenPrivateStore` (the callers
+    send the no-store-zone message, then `ActionFailed`), a store of the
+    same kind closed (a sell list cleared), the owner stood up, and the
+    `SELL_MANAGE` / `BUY_MANAGE` types with their windows; option 5 closes
+    any store and opens the workshop window. `RequestPrivateStoreManageSell`
+    opens nothing (Java answers only a dead or Olympiad player, with
+    `ActionFailed`); `RequestPrivateStoreManageBuy` is `tryOpenPrivateBuyStore`.
+  - [x] `SetPrivateStoreListSell` / `Buy`: the malformed list (the 20-byte
+    batch check, `MAX_ITEM_IN_PACKET`, an unknown item id for buy) resets
+    the store type, with `INCORRECT_ITEM_COUNT` for sell; the access level;
+    combat stance or duel, and the no-store zone, with the manage windows
+    re-sent; the slot limit; the sell side's out-of-pocket limit as a
+    message (the port punished); `TradeList.addItem` / `addItemByItemId`'s
+    silent skips (F130 keeps the owner's unworn items); the buy list
+    cleared before the slot check and every line counted toward the price;
+    an empty list still opening; and `sitDown`.
+  - [x] Store limits are `MaxPvtStore*Slots` plus the `TRADE_SELL` /
+    `TRADE_BUY` stat, in the handlers and `ExStorageMaxCount` (the sell side
+    had hard-coded bases, the buy side ignored the stat).
+  - [x] The lists persist as Java's `TradeList`s do: quitting, a hit taken
+    in store mode, and a sold-out store keep the list and title. The quits
+    and the hit are Java's type NONE, stand up and `broadcastUserInfo` (the
+    port removed the list and sent an empty title). A hit closes the store
+    whether or not the owner is seated, as `PlayerStatus.reduceHp` does.
+- [x] **R12e. Augment and UseItem gates.** Found during R12c. Done 2026-12-15:
+  - [x] The six augment packets run Java's whole `isValid` chain: the
+    player's state (store, trade, dead, paralyzed, fishing, sitting, each with
+    its message; the cursed weapon, an enchant or attribute window and a
+    pending transaction silently), then the item (augmented, hero, shadow,
+    common, etc, time-limited, PvP under `AltAllowAugmentPvPItems`, the
+    blacklist), then the life stone and gemstones in the bag. Armor is
+    augmentable, as in Java (the port took weapons only).
+  - [x] The per-packet messages: `ONCE_AN_ITEM_IS_AUGMENTED…`,
+    `GEMSTONE_QUANTITY_IS_INCORRECT`, `AUGMENTATION_FAILED_DUE_TO_…`, the
+    PvP check on the cancel confirm. A stone with no variation fails without
+    a message.
+  - [x] `RequestRefine` and `RequestRefineCancel` take a worn item off first;
+    cancel charges through `reduceAdena(…, true)` (F133).
+  - [x] `ExPutCommissionResultForVariationMake` wrote `1` where Java writes
+    `0`.
+  - [x] `UseItem` in Java's order: the jail message, trade, store mode with
+    `ActionFailed`, the GM's click on another player's item (`//use_item`,
+    now ported), quest items with a `default_action` (Java's `NONE` is now
+    its own `ActionType`), the silent block/control/alike-dead refusal (the
+    port sent `ActionFailed`), dead, conditions, fishing (6535-6540 still
+    usable), karma and a teleport skill, then `onActionRequest` (the
+    dispatcher ran it before every gate). The equip gates: formal wear and
+    hands under a cursed weapon, a blocked slot, mounted or disarmed, and
+    the talisman, brooch-jewel and agathion slots.
+  - [x] `AltKarmaPlayerCanTeleport` was loaded and never read; `useMagic`
+    and `UseItem` read it now. The reagent check at cast start compares
+    with `NONE` exactly.
+  - Left for R12f: item reuse. Left for R12g: `canManipulateWithItemId`.
+    Left for R20: the fortress combat flag checks.
+- [x] **R12f. Item reuse timers.** Found during R12e: Java keeps an
+  item-keyed reuse map that the port never had (1 775 items carry
+  `reuse_delay`, 143 a `shared_reuse_group`). Done:
+  - [x] `reuse_delay`/`shared_reuse_group` on the template; item shortcuts
+    carry the group (etc items only on restore, as Java).
+  - [x] `ItemReuses` component and `items/item_reuse.rs`: `UseItem`'s item
+    then group check (the hour/minute/second message and
+    `ExUseSharedGroupItem`), the stamp and group packet after a successful
+    handler. `use_etc_item` now answers like `onItemUse`: ItemSkills,
+    ExtractableItems, RollingDice and SummonItems as Java (false on their
+    refusals), the rest true. RollingDice gained its olympiad refusal.
+  - [x] `ItemSkillsTemplate.checkReuse(item)` at the head of the item-skill
+    use.
+  - [x] `AutoUseTaskManager`'s supply loop skips a cooling item and stamps
+    after use, without the group packet; the auto-potion task does neither,
+    as Java.
+  - [x] `RequestPetUseItem`: the alike-dead/dead-pet refusal
+    (`S1_CANNOT_BE_USED…`), the silent pet reuse check, the stamp (F134);
+    player-only handlers answer `YOUR_PET_CANNOT_CARRY_THIS_ITEM`.
+  - [x] `character_item_reuse_save`: stored with the character (replace all),
+    restored with the warehouse fallback and the 10 ms floor; the group
+    packets at enter-world (F135). Census entry removed.
+  - [x] `DailyResetManager.resetDailySkills` (2510, 22180) and
+    `resetDailyItems` (47387, which `ExtractableItems` now keeps).
+- [x] **R12g. Transformation item lists.** Found during R12e. Done:
+  - [x] `<items>` parsed per gender; `apply_transform_state` sets the
+    whitelist, then the blacklist (which replaces it, as in Java), and the
+    revert clears it. The block lives on `Inventory`, like Java's
+    `PlayerInventory`, and is not stored.
+  - [x] `canManipulateWithItemId` at `UseItem` (with the dead check),
+    `RequestDropItem`, `RequestDestroyItem`, `RequestCrystallizeItem` and
+    `RequestCrystallizeEstimate`, `RequestUnEquipItem`, `RequestAutoSoulShot`
+    (enable), both `TradeList.addItem` ports, and the
+    `getAvailableItems(allowAdena, …)` lists (trade start, warehouse deposit,
+    freight, mail, commission) through `item_lock::in_available_items`.
+  - [x] `ItemList`/`ExQuestItemList` write the block.
+  - [x] `RequestUnEquipItem`'s other gates: mid-attack/mid-cast
+    (`YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK`), blocked/alike-dead,
+    force-equip for non-GMs. `isForceEquip` is parsed; the mount's
+    `disarmWeapons` refuses a force-equip weapon too.
+  - Left for R20: the combat-flag checks in unequip and disarm. Not ported:
+    the CtF event's `blockAllItems` (the event is not ported).
+- [x] **R12h. Pet item skills.** Found during R12f. Done:
+  - [x] `servitor/pet_items.rs`: `ItemSkillsTemplate.onItemUse` with the pet
+    as the user: the tradable refusal (`YOUR_PET_CANNOT_CARRY_THIS_ITEM`),
+    the silent item and skill reuse checks, the skill conditions against
+    the pet's target, the casting check (potions, elixirs and scrolls go
+    through it), `YOUR_PET_USES_S1` to the owner, the immediate effect or
+    the pet's own cast, the skill stamp, `checkConsume` from the pet's bag.
+    Then the item stamp (F134), `PetItemList` and the status update.
+  - [x] Handlers split as in Java: `ItemSkills` (refused in an Olympiad
+    match, for a pet by its owner's), `ItemSkillsTemplate` (items
+    10410/10411, no guard), `Elixir` (refused to pets). The port had
+    collapsed all three, so players could use item skills in a match.
+  - [x] `EXTRACT_ITEM` (`Restoration`/`RestorationRandom`) item skills stop
+    the use when the bag is past 80 %, with Java's message 7452, which
+    `ExtractableItems` now sends too (it sent `YOUR_INVENTORY_IS_FULL`).
+  - [x] `EtcItemType::Scroll` parsed (`isScroll`).
+- [x] **R12i. RequestDestroyItem in Java's order.** Done:
+  - [x] A count below 1 gets message 163 (below 0 also punishes); the
+    Transaction flood check runs after it, in the handler, with its own
+    text ("You are destroying items too fast."), so the opcode left the
+    dispatch table.
+  - [x] Store owner or trade in progress (1065), an open enchant window
+    (4148), the item the current cast consumes (98).
+  - [x] A GM's object id from another player's bag goes through
+    `admin_delete_item`; a player's gets 98.
+  - [x] `DestroyAllItems` off: an undestroyable item is refused unless the
+    destroyer is a GM, and a cursed weapon always is; a hero weapon gets
+    1845. A non-stackable count above 1 is punished.
+  - [x] A collar whose pet is out or ridden is refused (557). The port
+    had unsummoned the pet and destroyed the collar. Any other collar
+    still takes its pet row with it.
+  - [x] A worn item comes off first with its message (417 or 1064, the
+    enchant level). The result is sent as "disappeared" (301 with the
+    count, else 1818), which the port never sent.
+- **R13. NPC services from `ai/others`** (no name match). About 6,700
+  lines of Java across 33 scripts, split by what each needs.
+  - [x] **R13a. Dialogs, teleports and exchanges on existing hooks.**
+    DelusionTeleport (no spawn sets `Level`, so every return is to Rune, as
+    in Java), TeleportToFantasy, AdenReconstructorManager, Proclaimer (new
+    `npc_say_typed_to_player` for its whisper), BlackMarketeerOfMammon,
+    NornilTeleportDevice, StarStones (the skill-see hook now carries the
+    skill level), ClanTrader (`BloodAlliancePoints`, `BloodOathPoints`,
+    `KnightsEpaulettePoints` added to Feature config; `CL_MEMBER_FAME`),
+    FameManager. Tests in `ai_others_tests.rs`.
+  - [x] **R13b. Scripts that need new hooks.** Two hooks added to the
+    script framework: `on_npc_hate` (asked in the aggressive mob's aggro
+    scan before it hates a player) and `on_summon_spawn` (servitors and
+    pets, with timers). `spawn_summoned_npc_at` attaches the summoner
+    before the spawn scripts run, as Java's `setSummoner` before `spawnMe`
+    (the totems and plain summons use it). New `QuestCtx::visible_players`.
+    Ported: ClanFlag, GateOfUnlimitedSummoning, TreeOfLife, DivineBeast
+    (`servitor_npcs.rs`), AltarOfEvil, SummonPc, CrimsonHatuOtis,
+    PrisonGuards (`combat_npcs.rs`).
+    - Found on the way: `onSpellFinished` fired at the end of the cool
+      phase, and never for a skill without a cool time. It now fires in
+      `finishSkill`'s place, right after the effects, as in Java.
+    - The Rifter casts its pull where it stands; Java's
+      `addSkillCastDesire` would walk it into the 600 cast range first.
+      The port has no cast-desire intention for script casts yet.
+  - [x] **R13c. Larger services.**
+    - ManorManager: greeting and help pages, and its side of the
+      `manor_menu_select` bypass (seed shop `BuyListSeed`, crop sale
+      `ExShowSellCropList`, harvester buylist, `ExShowProcureCropDetail`).
+      The chamberlain's side gained Java's owner and maintenance checks,
+      and both now send no next-period list before the manor is approved.
+    - NameChangeTicket, with the `Bypass` item handler, the `item_` bypass
+      and one shared rename (`character::rename`) that `//changename` uses
+      too. The character save now writes `char_name`, so a rename survives
+      a relog. F137–F139 came from this batch.
+    - WarriorFishingBlock, HermuncusMinion, WeaverOlf, TersisHerald.
+    - ProvisionalHalls: lease, entry and exit, the weekly reset timer
+      re-armed at boot from its global variable, and the hall's functions
+      dropped when the lease ends.
+    - AdventureGuildsman (F140–F142) and CastleCourtMagician (F143). The
+      magician's `squadSkill` answers "no other skills to learn", as Java
+      does with no sub-pledge tree in this datapack.
+    - NpcBuffers (F144–F147).
+    - Minigame (F148–F152), with `Npc.setAutoAttackable` and
+      `disableCoreAI` as the `AutoAttackableNpc` and `CoreAiDisabled`
+      markers.
+    - EnergySeeds moved to R17's Gracia seeds sub-slice: its spawns, the
+      zone kick and the door open/close all follow `GraciaSeedsManager`'s
+      Seed of Destruction state.
+    - LaVieEnRose went with R13d.
+  - [x] **R13d. Beauty Shop.** `data::beauty_shop` (F153),
+    `character::beauty_shop` with `RequestShowBeautyList`,
+    `RequestRegistBeauty` (F154), `RequestShowResetShopList` and
+    `NotifyExitBeautyShop`, the five server packets, `ExBeautyItemList` at
+    enter-world, and the `visualHairId`/`visualHairColorId`/`visualFaceId`
+    variables drawn by UserInfo and CharInfo. LaVieEnRose opens the shop.
+  - SupportUnitCaptain waits with fortresses too: every page turns on
+    the fort's owner clan.
+  - CastleAmbassador and Ballista wait with fortresses (D7): one reads
+    and sets the fort's state, the other pays out only during a fort
+    siege, and the port has no fortress model.
+  (HealerTrainer came with R1c.)
+- **R14. Handlers with no name match.** Item handlers BlessedSoulShots,
+  CharmOfCourage, FatedSupportBox, PaulinasSupportBox, SpecialXMas, EventItem,
+  Harvester. `features/SkillTransfer`. `village_master/ProofOfCourage` and
+  `ProofOfJustice`. The NPC `handlers/conditions` (CategoryType, NpcLevel,
+  PlayerLevel). Admin commands AdminAugment, AdminCamera, AdminEvents,
+  AdminFightCalculator, AdminGoto, AdminHelp, AdminOlympiad, AdminRegions,
+  AdminZoneBuild. Voiced commands CastleHandler, ClanHandler, ExperienceGain.
+  Spot checks found several of these ported under other names, so each is
+  checked first.
+  - [x] **R14a. Items, scripts, voiced.**
+    - Item handlers CharmOfCourage, FatedSupportBox, PaulinasSupportBox
+      (F155, F156), Harvester, SpecialXMas, plus Maps and Calculator, two
+      more handler names the datapack uses that had no port. The charm is
+      the `CharmOfCourage` marker, drawn as bit 0x04 of `EtcStatusUpdate`;
+      a death spends it, and a death in a siege first offers the charm's
+      resurrection dialog. Every `EtcStatusUpdate` now goes through
+      `helpers::send_etc_status_update`, so the weight and grade-penalty
+      refreshes carry the chat-ban and charm bits too.
+    - BlessedSoulShots and EventItem are registered in Java but no item
+      in this datapack names them; ChangeCharacterNameItem (23623) has no
+      Java handler at all. Nothing to port.
+    - `features/SkillTransfer` as `character::skill_transfer` (F157): the
+      Holy Pomanders on reaching Cardinal, Eva's Saint or Shillien Saint,
+      taken back with the class, and the login count check under
+      `SkillCheckEnable`.
+    - ProofOfCourage and ProofOfJustice (multisells 717, 718).
+    - The NPC `handlers/conditions`: Java registers the factories but
+      nothing ever asks `ConditionHandler` for one. Dead in Java, nothing
+      to port.
+    - ExperienceGain: `.expoff` / `.expon`, the `EXPOFF` variable and the
+      login notice. `addExpAndSp` now sends Java's three messages (SP only,
+      XP only, both).
+    - CastleHandler and ClanHandler are commented out of Java's
+      `MasterHandler`, so never registered. Not ported.
+  - [x] **R14b. Admin commands.**
+    - `//goto` with Java's 118-name location table (F161), `//help`,
+      `//commands` and `//instancezones` (F159). `AdminData` now keeps
+      each command's description and the file order, and `InstanceData`
+      keeps the `InstanceNames.xml` list in order.
+    - `//augment` (F158), `//cam`, `//camex` and `//cam3` (F160), and
+      `//region` with its nine aliases.
+    - `ExServerPrimitive` can carry points as well as lines.
+    - `//event_*`: the per-event menu, Java's start and stop lines, and
+      `//event_bypass`. TvT's `eventBypass` is a bare `return false` in
+      Java. Java's other custom events (CtF, Deathmatch, Elpies, Rabbits,
+      Race) are not ported, so the menu lists TvT alone.
+    - `//olympiad_game` and the add, remove and set points commands (F163,
+      F164).
+    - `//zone_build`: draw mode is `AdminTeleportType::ZonePoint`, the
+      points are the `ZoneBuilder` component, and the save dialog takes its
+      place in the `DlgAnswer` chain ahead of the admin confirm (F162). The
+      saved file has Java's shape; the port's zone loader reads a fixed
+      list of files, so a saved zone has to be merged into one of those.
+    - `//fight_calculator` and `//fcs` (F165). This took three small
+      extractions: `combat::attack::roll_landed_hit` (the shield, crit and
+      damage half of a swing), `npc::detached_npc` (Java's
+      `new Monster(template)`: an entity that is never registered or
+      announced), and `stats::regen::hp_regen_rate`, backed by the
+      `npc_regen` and `player_hp_regen` pieces the regen ticks now share.
+- [x] **R15. Salvation's ferries.**
+  - `BoatGludinRune` (F166) replaces Talking↔Gludin and Giran↔Talking:
+    tickets 7905 and 7904, the ten-minute dwells, and the 15/10/5/1-minute
+    shouts on both legs.
+  - `BoatInnadrilTour` and `BoatRunePrimeval` already matched Salvation's
+    waypoints, fares and timings. One port slip was fixed: Rune↔Primeval
+    had its two "will leave for …" arrival lines (1989 and 1991) swapped
+    between the harbors.
+  - Ferries now join the visibility system. `World::boats` lists them, and
+    `boats::visible_from` and `boats::description` serve the login sweep
+    and the region-change sweep beside the airships. A ferry crossing
+    regions at a waypoint goes through
+    `visibility::vehicle_changed_region`, which the airships now share, so
+    players it leaves behind get a `DeleteObject`. Because the port snaps a
+    ferry from waypoint to waypoint, a ferry under way is described with
+    its `VehicleDeparture` as well as its `VehicleInfo`.
+
+**Content**
+- **R16. Quests.** 484 to go (batch 8 done), by start-level band:
+
+  | Band | To do |
+  |---|---|
+  | 1–19 | 0 |
+  | 20–39 | 16 |
+  | 40–59 | 54 |
+  | 60–75 | 52 |
+  | 76–84 | 83 |
+  | 85–99 | 188 |
+  | 100+ | 79 |
+  | unknown | 12 |
+
+  They are interleaved with the instances and areas below, a band at a time.
+- **R17. Instances, 40 to go** (11 ported): TalkingIslandPast, NornilsGarden,
+  MithrilMine, Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
+  PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
+  (SSQElcadiasTent, SSQLibraryOfSages, SSQDisciplesNecropolisPast,
+  SSQHideoutOfTheDawn, SSQMonasteryOfSilence, SSQSanctumOftheLordsOfDawn),
+  NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
+  PrisonOfDarkness, KartiasLabyrinth, AshenShadowRevolutionaries,
+  AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
+  EvasHiddenSpace, Fortuna, JiniaGuildHideout1–4, MemoryOfDisaster (with
+  `RequestCallToChangeClass`, the awakening's entry), `RequestSeedPhase`
+  (moved from R12: it needs the Gracia seeds state),
+  MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
+  CastleDungeon, and BalthusKnights (partly ported). FortressDungeon waits for
+  R20, CeremonyOfChaos for R21. Gracia's seeds (`GraciaSeedsManager`, the
+  SoD/SoI controllers, the Seed of Annihilation and Hellbound areas, and
+  `ai/others/EnergySeeds`) are one sub-slice.
+- **R18. Bosses, 18 to go:** Zaken, Freya, Tiat, Beleth, Baylor, Balok,
+  Istina, Octavis, Spezion, Teredor, Tauti, Trasken, Lindvior, Helios, Ramona,
+  Kimerian, QueenShyeed and LimitBarrier.
+- **R19. Area AI, about 144 scripts in 51 areas.** The biggest are
+  TalkingIsland (42, mostly flavor), DragonValley (9), GardenOfSpirits (7),
+  Aden (5) and KeucereusAllianceBase (5). Each area is ported with the quests
+  and instances that use it. The Balthus Knights helpers and monsters
+  (`ai/others/BalthusKnights`, 21 scripts) go with their instance.
+
+- **R23. The remaining `hasItemRequest` gates.** Java checks for an open
+  item window at 22 sites; the port now has the deposit, freight send,
+  destroy, ensoul, `ConvertItem`, enchant scroll and attribute stone ones.
+  Still to add: the `PrivateWarehouse`/`ClanWarehouse` bypasses,
+  give to / take from a pet (with R12b), send post, post attachment and its cancel,
+  `TradeDone` (with R12b), `CanSummonPet`, `OpChangeWeapon` and `ConditionChangeWeapon`,
+  and `canLogout`. (The two prime-shop ones stay out with the shop.)
+
+**Deferred under D7 (last)**
+- **R20. Fortresses and fort siege.** `FortSiegeManager`, `FortressSiegeManager`,
+  `FortressArcherCaptain`, `AdminFortSiege`, `RequestFortressSiegeInfo`,
+  `RequestFortressMapInfo`, the fort fields in the pledge windows, and the
+  `Escape` FORTRESS, `TakeFort` and `TakeFortStart` effects.
+- **R22. Olympiad match parity.** `OlympiadGameNormal.validateWinner` in full:
+  the defaulted and crashed branches, the tie that takes points from both
+  (and records no draw), the HP+CP comparison and the damage tie-break
+  (`addDamage`, fed from every `sendDamageMessage`), the
+  `CONGRATULATIONS_C1_YOU_WIN_THE_MATCH` / `THERE_IS_NO_VICTOR` stadium
+  broadcasts, `ExOlympiadMatchResult`, `rewardQuests`, and the
+  `ON_OLYMPIAD_MATCH_RESULT` listeners (the Olympiad daily mission, Q10813,
+  Q10819). Then `cleanEffects` (target drop, attack and cast abort, effect
+  strip, the summons) and `playerStatusBack`.
+- **R21. Optional systems:** Ceremony of Chaos (curious house 0xBB–0xC1),
+  Underground Coliseum, Krateis Cube, Monster Book, Alchemy, and the 17
+  seasonal events with `EventShrines` and `EventDropManager`.
+- **Stay out** because the config disables them: Wedding, Captcha, the
+  secondary password (`RequestEx2ndPassword*`), PC Café, Prime Shop
+  (`RequestBR*`), Lucky Game, VIP attendance, the faction system,
+  fake players, offline play and `custom/*`. `SellBuffs.ini` is enabled, and
+  sell-buff is already ported. Wedding and Captcha would come back only if
+  their ini is turned on.
+
+**Housekeeping**
+- `docs/SCOPE.md` still lists Interlude-era exclusions. Gracia,
+  elemental attributes, airships, mentoring, commission and the 9 daily-mission
+  handlers are Salvation content. Each entry is rewritten when its R-item
+  lands.
+
+### Cross-cutting, run in parallel
+- **Client and tools:**
+  - Point `gen-messages`, `sync-messages`, `msg-color`, `sync-npc` and the `dat_schema` armorgrp matcher at the non-Classic dat files.
+  - Re-run `sync-npc` against the Salvation client.
+  - Re-verify `utx`/asset tooling on the new client packages.
+  - New launcher bundle (D6).
+- **Geodata (D5):**
+  - Source p140 tiles.
+  - Re-run `spawn-pockets` on Salvation spawns. The ~176 Interlude z-fixes do not carry over.
+  - Optionally match the Salvation single-A* post-filter.
+- **Script hook signatures:** in Salvation, `onAttack`, `onKill` and `onSpawn` return void. Decide whether the Rust hook traits follow.
+
+---
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| A Salvation commit auto-deploys to the live Interlude server | S0 first; no other milestone merges before it |
+| No geodata for p140 | Start sourcing in S0; the server runs geo-off for development |
+| Re-baselined tests quietly encode Rust's own output | Every golden-number change cites the Java computation or a client capture |
+| Paperdoll remap corrupts equipped items on a migrated DB | Dry-run on a prod DB copy; verify equipped-item counts before and after |
+| Message-id regeneration renames ~1,248 constants | Do it as its own commit in S4, compile-error driven, with no behaviour changes mixed in |
+| Content scope never ends | S12 is explicitly open-ended; ship a playable 1–40 slice first |

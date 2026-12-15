@@ -72,6 +72,8 @@ fn give_clan_skills_grants_gates_and_persists() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -232,6 +234,8 @@ fn give_clan_skills_purges_residence_and_reapplies() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -293,9 +297,29 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     let mp_base = t.base_mp_max(80) * world.data.stat_bonus.men_bonus(t.base_men);
     let cp_base = t.base_cp_max(80) * world.data.stat_bonus.con_bonus(t.base_con);
 
-    let hp = model::max_vitals::calc_max_hp(&world.data, &t, 80, None, &mods);
-    let mp = model::max_vitals::calc_max_mp(&world.data, &t, 80, None, &mods);
-    let cp = model::max_vitals::calc_max_cp(&world.data, &t, 80, &mods);
+    let hp = model::max_vitals::calc_max_hp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        None,
+        &mods,
+    );
+    let mp = model::max_vitals::calc_max_mp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        None,
+        &mods,
+    );
+    let cp = model::max_vitals::calc_max_cp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        &mods,
+    );
     assert!(
         (hp - (1.5 * hp_base + 100.0)).abs() < 1e-6,
         "MaxHp = mul*base + add"
@@ -305,7 +329,16 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     // Empty mods leave the base untouched (mul=1, add=0).
     let none = StatModifiers::default();
     assert!(
-        (model::max_vitals::calc_max_hp(&world.data, &t, 80, None, &none) - hp_base).abs() < 1e-6
+        (model::max_vitals::calc_max_hp(
+            &world.data,
+            &t,
+            &crate::model::components::stats::BaseStats::from_template(&t),
+            80,
+            None,
+            &none
+        ) - hp_base)
+            .abs()
+            < 1e-6
     );
 }
 
@@ -367,8 +400,14 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
     world.data.skill_data.insert_for_test(s);
 
     let t = world.data.player_templates.get(0).cloned().unwrap();
-    let base_mp =
-        model::max_vitals::calc_max_mp(&world.data, &t, 1, None, &StatModifiers::default());
+    let base_mp = model::max_vitals::calc_max_mp(
+        &world.data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        1,
+        None,
+        &StatModifiers::default(),
+    );
 
     let mut chr = dummy_char(7001, "Mage");
     chr.skills = vec![(9001, 1, 0)];
@@ -458,9 +497,29 @@ fn clan_skills_move_max_hp_mp_cp() {
         let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
         let none = StatModifiers::default();
         (
-            model::max_vitals::calc_max_hp(&world.data, &t, p.level, Some(inv), &none),
-            model::max_vitals::calc_max_mp(&world.data, &t, p.level, Some(inv), &none),
-            model::max_vitals::calc_max_cp(&world.data, &t, p.level, &none),
+            model::max_vitals::calc_max_hp(
+                &world.data,
+                &t,
+                &crate::model::components::stats::BaseStats::from_template(&t),
+                p.level,
+                Some(inv),
+                &none,
+            ),
+            model::max_vitals::calc_max_mp(
+                &world.data,
+                &t,
+                &crate::model::components::stats::BaseStats::from_template(&t),
+                p.level,
+                Some(inv),
+                &none,
+            ),
+            model::max_vitals::calc_max_cp(
+                &world.data,
+                &t,
+                &crate::model::components::stats::BaseStats::from_template(&t),
+                p.level,
+                &none,
+            ),
         )
     };
 
@@ -489,6 +548,8 @@ fn clan_skills_move_max_hp_mp_cp() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -555,6 +616,8 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -581,11 +644,6 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
             "leader gains siege skill {id} at clan level 5"
         );
     }
-    // No castle yet → no Outpost skills.
-    assert!(
-        !has_clan_skill(&world, 3001, 844) && !has_clan_skill(&world, 3001, 845),
-        "Outpost skills need a castle"
-    );
     // A regular member never gets siege skills.
     clans::on_enter_world(&mut world, 2, 3002);
     assert!(
@@ -593,13 +651,25 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
         "non-leader member gets no siege skills"
     );
 
-    // Owning a castle adds the two Outpost skills on the leader's next login.
+    // A castle adds nothing: Salvation's siege set has no Outpost skills.
     world.clans.get_mut(&clan_id).unwrap().castle_id = 3;
     clans::on_enter_world(&mut world, 1, 3001);
-    assert!(
-        has_clan_skill(&world, 3001, 844) && has_clan_skill(&world, 3001, 845),
-        "castle owner gets Outpost skills"
-    );
+    assert!(!has_clan_skill(&world, 3001, 844) && !has_clan_skill(&world, 3001, 845));
+
+    // Back below level 5: the online leader loses them (`removeSiegeSkills`).
+    clans::set_clan_level(&mut world, clan_id, 4);
+    for id in [247, 19034, 19035] {
+        assert!(
+            !has_clan_skill(&world, 3001, id),
+            "siege skill {id} removed"
+        );
+    }
+
+    // A leader change at level 5 moves them to the new leader.
+    clans::set_clan_level(&mut world, clan_id, 5);
+    assert!(clans::force_new_leader(&mut world, clan_id, 3002));
+    assert!(!has_clan_skill(&world, 3001, 247), "ex-leader loses them");
+    assert!(has_clan_skill(&world, 3002, 247), "new leader gains them");
 }
 
 /// A member logging in re-derives the clan's skills (Java `addSkillEffects` on
@@ -656,6 +726,8 @@ fn clan_skills_reapply_on_member_login() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

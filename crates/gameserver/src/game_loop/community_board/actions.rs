@@ -28,12 +28,9 @@ pub(super) fn do_heal(world: &mut World, client_id: u32, object_id: i32, command
     crate::game_loop::admin::vitals::heal_creature(world, object_id);
     // Java tops up `getPet()` and every `getServitors()` entry alongside the
     // owner — both summonable since G29, so the leg is live now.
-    for summon in [
-        crate::game_loop::servitor::pet_of(world, object_id),
-        crate::game_loop::servitor::servitor_of(world, object_id),
-    ]
-    .into_iter()
-    .flatten()
+    for summon in crate::game_loop::servitor::pet_of(world, object_id)
+        .into_iter()
+        .chain(crate::game_loop::servitor::servitors_of(world, object_id))
     {
         crate::game_loop::admin::vitals::heal_creature(world, summon);
     }
@@ -47,7 +44,7 @@ pub(super) fn do_heal(world: &mut World, client_id: u32, object_id: i32, command
     );
 }
 
-/// `HomeBoard`'s `_bbsteleport;<x> <y> <z>` branch: charge, hide the board and
+/// `HomeBoard`'s `_bbsteleport;<name>` branch: charge, hide the board and
 /// teleport to the whitelisted destination. Reuses the gatekeeper teleport
 /// primitive.
 pub(super) fn do_teleport(world: &mut World, client_id: u32, object_id: i32, command: &str) {
@@ -63,7 +60,7 @@ pub(super) fn do_teleport(world: &mut World, client_id: u32, object_id: i32, com
         .available_teleports
         .get(key.trim())
     else {
-        warn!("CommunityBoard: teleport [{key}] not in the gatekeeper whitelist.");
+        warn!("CommunityBoard: teleport [{key}] not in CommunityTeleportList.");
         return;
     };
     let price = world.cfg.community_board.teleport_price;
@@ -124,6 +121,14 @@ pub(super) fn do_delevel(world: &mut World, client_id: u32, object_id: i32) {
     }
     crate::game_loop::death::set_level(world, object_id, new_level);
     crate::game_loop::admin::vitals::heal_creature(world, object_id);
+    if world.cfg.community_board.delevel_remove_abilities {
+        crate::game_loop::skills::ability::reset_abilities(world, object_id);
+    }
+    send_message(
+        world,
+        client_id,
+        &format!("Your level is set to {new_level}!"),
+    );
     if let Some(html) = read_html(
         world,
         client_id,
@@ -198,7 +203,7 @@ pub(super) fn do_buff(world: &mut World, client_id: u32, object_id: i32, command
 pub(super) fn buff_targets(world: &World, object_id: i32) -> Vec<i32> {
     let mut targets = vec![object_id];
     targets.extend(crate::game_loop::servitor::pet_of(world, object_id));
-    targets.extend(crate::game_loop::servitor::servitor_of(world, object_id));
+    targets.extend(crate::game_loop::servitor::servitors_of(world, object_id));
     targets
 }
 

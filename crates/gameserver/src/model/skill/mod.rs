@@ -55,6 +55,14 @@ pub struct Skill {
     /// proportional to the *excess* damage (`Attackable.calculateOverhitExp`).
     /// 59 learnable skills carry it (Triple Slash, Power Strike, Sonic Storm…).
     pub over_hit: bool,
+    /// Java `<soulMaxConsumeCount>` (`getMaxSoulConsumeCount`): the souls a
+    /// cast spends, and the cap `PhysicalSoulDamage`/`MagicalSoulDamage`/
+    /// `SoulBlow` put on their soul boost.
+    pub soul_max_consume_count: i32,
+    /// Java `<chargeConsume>` at skill level (`getChargeConsumeCount`): the
+    /// charges a cast spends. `EnergyDamage` reads its own effect-level
+    /// `<chargeConsume>` instead.
+    pub charge_consume_count: i32,
     /// Java `<abnormalVisualEffect>` as resolved client ids — what the client
     /// draws on anyone carrying this skill's abnormal. Cosmetic only.
     pub abnormal_visuals: Vec<i16>,
@@ -154,6 +162,9 @@ pub struct Skill {
     /// Java `isSuicideAttack` — its only consumer is `NpcData.parse`, which
     /// routes the skill into the AI's SUICIDE bucket (cast below 30 % HP).
     pub is_suicide_attack: bool,
+    /// Java `isMentoring`: the mentor/mentee buffs, which are never saved
+    /// with the effects and are dropped together (`cancelAllMentoringBuffs`).
+    pub is_mentoring: bool,
     /// `<itemConsumeId>`/`<itemConsumeCount>` (Java `Skill.getItemConsumeId`
     /// / `getItemConsumeCount`, 0 = none) — the "reagent" the skill spends.
     /// Read by `ItemSkillsTemplate.checkConsume` to decide whether the item
@@ -174,6 +185,9 @@ pub struct Skill {
     /// Java `Skill.isDebuff()` (`<isDebuff>`, default false). A debuff can't be
     /// self-dispelled via alt+click even when `can_be_dispelled` is set.
     pub is_debuff: bool,
+    /// Java `<isTriggeredSkill>` (default false): the `TRIGGER` buff type,
+    /// which wins over `isDebuff` in [`Skill::is_debuff_type`].
+    pub is_triggered_skill: bool,
     /// Java `Skill.isExcludedFromCheck()` (`<excludedFromCheck>`, default
     /// false) — the first arm of `SkillTreeData.isSkillAllowed`: a skill
     /// flagged here is legitimate no matter which tree does or does not list
@@ -193,12 +207,16 @@ pub struct Skill {
     /// buff survives its holder's death (`EffectList
     /// .stopAllEffectsExceptThoseThatLastThroughDeath`).
     ///
-    /// Java's getter is `_stayAfterDeath || _irreplacableBuff ||
+    /// Java's getter is `_stayAfterDeath || _irreplaceableBuff ||
     /// _isNecessaryToggle` — **one getter over three tags** — and all three are
-    /// folded into this field at parse (G34 S3). `<irreplacableBuff>` alone is
+    /// folded into this field at parse (G34 S3). `<irreplaceableBuff>` alone is
     /// on 30 learnable skills, so reading only `<stayAfterDeath>` stripped the
     /// clan/pledge and noblesse buffs on every death.
     pub stay_after_death: bool,
+    /// Java `Skill.canCastWhileDisabled()` (`<canCastWhileDisabled>`, default
+    /// false) — `isSkillDisabled` skips its `isAllSkillsDisabled()` leg for
+    /// such a skill, so a stun does not stop it.
+    pub can_cast_while_disabled: bool,
     /// Java `Skill.isRemovedOnDamage()` (`<removedOnDamage>`, default false) —
     /// the buff drops the moment its holder takes damage
     /// (`CreatureStatus.reduceHp` → `EffectList.stopEffectsOnDamage`). This is
@@ -208,14 +226,20 @@ pub struct Skill {
     /// action-blocked while the mob beats on them.
     pub removed_on_damage: bool,
     pub effects: Vec<SkillEffect>,
+    /// The `<effects>` (General scope) names at this level, including ones
+    /// the port has no handler for: Java's effect classes, as
+    /// `//viewskilleffects` lists them.
+    #[serde(default)]
+    pub effect_names: Vec<String>,
     /// Java `SkillOperateType.isSelfContinuous()` — true for `A3` alone.
     /// Read only by [`active_buff::ActiveBuff::displayed`]; the effects themselves behave
     /// exactly like any other active skill's.
     pub self_continuous: bool,
-    /// Java `SkillOperateType.isNotBroadcastable()`, for the `AU` and `TG`
-    /// toggles: switching one on sends no `MagicSkillUse`. Java's predicate
-    /// names `T`, `A5` and `A6` as well; a plain `T` toggle keeps its
-    /// `MagicSkillUse` here (see `cast::request`), and this stays false for it.
+    /// Java `SkillOperateType.isSynergy()` — true for `A6` alone: the party
+    /// synergy an aura pulses, which also lands on the aura's own holder.
+    pub synergy: bool,
+    /// Java `SkillOperateType.isNotBroadcastable()` — `T`, `TG`, `AU`, `A5`
+    /// and `A6`: the cast sends no `MagicSkillUse` (nor `MagicSkillLaunched`).
     pub not_broadcastable: bool,
     /// Java `Skill.isNecessaryToggle()` — a toggle that recasting does not
     /// switch off; only a sibling in its toggle group replaces it.
@@ -245,6 +269,10 @@ pub struct Skill {
     /// end-effect fires skill 6091 for the paralysis its own description
     /// promises. Without it Anchor did half its job.
     pub end_effects: Vec<SkillEffect>,
+    /// Java `EffectScope.START` (`<startEffects>`) — applied to the target as
+    /// the cast begins, instants only (Imprint of Light/Darkness'
+    /// `TakeCastleStart`).
+    pub start_effects: Vec<SkillEffect>,
     /// Java `mpPerChanneling` — MP drained per channeling tick, **defaulting
     /// to `mpConsume`** (`set.getInt("mpPerChanneling", _mpConsume)`), so a
     /// channeling skill without the tag still drains. Running dry aborts the
@@ -402,6 +430,7 @@ impl Default for Skill {
     /// zero/absent values.
     fn default() -> Self {
         Self {
+            effect_names: Vec::new(),
             trait_type: TraitType::None,
             static_reuse: false,
             id: 0,
@@ -413,6 +442,9 @@ impl Default for Skill {
             is_continuous: false,
             target_type: TargetType::Self_,
             over_hit: false,
+            soul_max_consume_count: 0,
+            is_triggered_skill: false,
+            charge_consume_count: 0,
             abnormal_visuals: Vec::new(),
             toggle_group_id: 0,
             affect_scope: AffectScope::Single,
@@ -442,6 +474,7 @@ impl Default for Skill {
             hp_consume: 0,
             without_action: false,
             is_suicide_attack: false,
+            is_mentoring: false,
             item_consume_id: 0,
             item_consume_count: 0,
             abnormal_time: 0,
@@ -452,9 +485,11 @@ impl Default for Skill {
             excluded_from_check: false,
             shared_with_summon: true,
             stay_after_death: false,
+            can_cast_while_disabled: false,
             removed_on_damage: false,
             effects: Vec::new(),
             self_continuous: false,
+            synergy: false,
             not_broadcastable: false,
             necessary_toggle: false,
             fly: None,
@@ -463,6 +498,7 @@ impl Default for Skill {
             pvp_effects: Vec::new(),
             channeling_effects: Vec::new(),
             end_effects: Vec::new(),
+            start_effects: Vec::new(),
             mp_per_channeling: 0,
             channeling_skill_id: 0,
             channeling_tick_ms: 0,
@@ -492,6 +528,45 @@ pub enum BuffSlot {
 }
 
 impl Skill {
+    /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: a `Teleport` or
+    /// `Escape` effect in any scope.
+    /// `hasEffectType(EffectType.EXTRACT_ITEM)`: a `Restoration` or
+    /// `RestorationRandom` in any scope.
+    pub fn has_extract_item_effect(&self) -> bool {
+        [
+            &self.effects,
+            &self.self_effects,
+            &self.pve_effects,
+            &self.pvp_effects,
+            &self.channeling_effects,
+            &self.end_effects,
+            &self.start_effects,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|e| {
+            matches!(
+                e,
+                SkillEffect::GiveItem { .. } | SkillEffect::GiveItemRandom { .. }
+            )
+        })
+    }
+
+    pub fn has_teleport_effect(&self) -> bool {
+        [
+            &self.effects,
+            &self.self_effects,
+            &self.pve_effects,
+            &self.pvp_effects,
+            &self.channeling_effects,
+            &self.end_effects,
+            &self.start_effects,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|e| matches!(e, SkillEffect::Teleport { .. } | SkillEffect::Escape { .. }))
+    }
+
     /// Java `Skill.isBad()`: `effectPoint < 0` (aggro/debuff/damage skills).
     pub fn is_bad(&self) -> bool {
         self.effect_point < 0
@@ -521,9 +596,33 @@ impl Skill {
         self.magic_type == 2
     }
 
+    /// Whether the cast may set off the weapon's procs (`ON_MAGIC_SKILL` and
+    /// the augment options): only a skill aimed at one chosen creature.
+    ///
+    /// A deliberate departure from Java (F136), which procs once per affected
+    /// creature. A mass skill would roll the weapon on everyone it hits, and
+    /// a ground skill's only "target" is the caster standing in for the
+    /// point (`Ground.java`), so Shadow Snare with a Magic Hold weapon rooted
+    /// its own caster.
+    pub fn procs_weapon_skills(&self) -> bool {
+        self.target_type != TargetType::Ground
+            && matches!(self.affect_scope, AffectScope::Single | AffectScope::Other)
+    }
+
     /// Java `Skill.isDance()` — `isMagic == 3`, the dance/song pool.
     pub fn is_dance(&self) -> bool {
         self.magic_type == 3
+    }
+
+    /// Java `getBuffType() == SkillBuffType.DEBUFF` — what
+    /// `EffectList.getDebuffCount` counts. `_buffType` tests trigger, toggle
+    /// and dance before `isDebuff`, so a debuff of one of those kinds is not
+    /// counted.
+    pub fn is_debuff_type(&self) -> bool {
+        self.is_debuff
+            && !self.is_triggered_skill
+            && self.operate_type != OperateType::Toggle
+            && !self.is_dance()
     }
 
     /// Java `Skill.getBuffType()` collapsed to the [`BuffSlot`] pools: a
@@ -567,9 +666,6 @@ impl Skill {
     /// *shed* aggro must not wake the mob it was cast at. The hate *addition*
     /// beside it (`addDamageHate(caster, 0, -effectPoint)`) is **not** gated —
     /// only the AI wake is.
-    ///
-    /// `DeleteTopAgro` has no port variant: its sole carrier is Mischief
-    /// (10526), an off-chronicle skill no class learns.
     pub fn has_hate_effect(&self) -> bool {
         [
             &self.effects,
@@ -583,14 +679,16 @@ impl Skill {
         .any(|e| {
             matches!(
                 e,
-                SkillEffect::DeleteHate { .. } | SkillEffect::DeleteHateOfMe { .. }
+                SkillEffect::DeleteHate { .. }
+                    | SkillEffect::DeleteHateOfMe { .. }
+                    | SkillEffect::DeleteTopAgro { .. }
             )
         })
     }
 
     /// OR of the [`effect_flag`] bits this skill's effects contribute — Java's
     /// `AbstractEffect.getEffectFlags()` summed over the effect list.
-    pub fn effect_flags(&self) -> u32 {
+    pub fn effect_flags(&self) -> u64 {
         self.effects.iter().fold(0, |acc, e| {
             acc | match e {
                 // Java splits these into BLOCK_ACTIONS vs
@@ -611,6 +709,13 @@ impl Skill {
                 SkillEffect::BlockMove | SkillEffect::ImmobilePetBuff => effect_flag::IMMOBILIZED,
                 SkillEffect::Betray => effect_flag::BETRAYED,
                 SkillEffect::BlockChat => effect_flag::CHAT_BLOCK,
+                SkillEffect::Disarm => effect_flag::DISARMED,
+                SkillEffect::Faceoff => effect_flag::FACEOFF,
+                SkillEffect::DuelistFury => effect_flag::DUELIST_FURY,
+                SkillEffect::IgnoreDeath => effect_flag::IGNORE_DEATH,
+                SkillEffect::CheapShot => effect_flag::CHEAPSHOT,
+                SkillEffect::HpCpHealCritical => effect_flag::HPCPHEAL_CRITICAL,
+                SkillEffect::ProtectDeathPenalty => effect_flag::PROTECT_DEATH_PENALTY,
                 SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
                 SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
                 // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
@@ -630,7 +735,7 @@ impl Skill {
                 SkillEffect::Passive => effect_flag::PASSIVE,
                 SkillEffect::Untargetable => effect_flag::UNTARGETABLE,
                 SkillEffect::DisableTargeting => effect_flag::TARGETING_DISABLED,
-                SkillEffect::PhysicalAttackMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
+                SkillEffect::PhysicalDamageMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
                 SkillEffect::BlockResurrection => effect_flag::BLOCK_RESURRECTION,
                 SkillEffect::BlockEscape => effect_flag::CANNOT_ESCAPE,
                 SkillEffect::AbnormalShield => effect_flag::ABNORMAL_SHIELD,
@@ -686,16 +791,32 @@ impl Skill {
                 }
                 // `ReduceDropPenalty.pump` merges a **mul**, not a diff — the
                 // parser has already turned `amount` into `amount/100 + 1`.
-                SkillEffect::ReduceDropPenalty { exp_mul, kind } => vec![StatModifierEffect {
-                    stat: match kind {
-                        ReduceDropKind::Mob => Stat::ReduceExpLostByMob,
-                        ReduceDropKind::Pk => Stat::ReduceExpLostByPvp,
-                        ReduceDropKind::Raid => Stat::ReduceExpLostByRaid,
-                    },
-                    mode: StatModifierType::Per,
-                    amount: (exp_mul - 1.0) * 100.0,
-                    ..Default::default()
-                }],
+                SkillEffect::ReduceDropPenalty {
+                    exp_mul,
+                    death_penalty_mul,
+                    kind,
+                } => {
+                    let (exp, death_penalty) = match kind {
+                        ReduceDropKind::Mob => {
+                            (Stat::ReduceExpLostByMob, Stat::ReduceDeathPenaltyByMob)
+                        }
+                        ReduceDropKind::Pk => {
+                            (Stat::ReduceExpLostByPvp, Stat::ReduceDeathPenaltyByPvp)
+                        }
+                        ReduceDropKind::Raid => {
+                            (Stat::ReduceExpLostByRaid, Stat::ReduceDeathPenaltyByRaid)
+                        }
+                    };
+                    [(exp, exp_mul), (death_penalty, death_penalty_mul)]
+                        .into_iter()
+                        .map(|(stat, mul)| StatModifierEffect {
+                            stat,
+                            mode: StatModifierType::Per,
+                            amount: (mul - 1.0) * 100.0,
+                            ..Default::default()
+                        })
+                        .collect()
+                }
                 SkillEffect::VampiricAttack { amount, chance } => vec![
                     one(Stat::AbsorbDamagePercent, amount / 100.0),
                     one(Stat::VampiricSum, amount * chance),
@@ -708,6 +829,9 @@ impl Skill {
                 // pipeline instead of needing its own plumbing.
                 // `DamageShield`/`VampiricAttack` are the same shape: Java
                 // handlers that only `pump` additive stats.
+                SkillEffect::SphericBarrier { amount } => {
+                    vec![one(Stat::SphericBarrierRange, *amount)]
+                }
                 SkillEffect::DamageShield { amount } => {
                     vec![one(Stat::ReflectDamagePercent, *amount)]
                 }

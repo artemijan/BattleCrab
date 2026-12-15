@@ -26,12 +26,30 @@ use tracing::warn;
 // Reads and the `InventoryUpdate` change builders.
 // ---------------------------------------------------------------------------
 
+/// Java `Player.sendItemList`: `ItemList` 1 and 2, `ExQuestItemList` 1 and 2,
+/// then `updateAdenaAndWeight` (the adena counter and the weight bar). Java
+/// debounces both steps (250 ms and 800 ms, the last call winning); here they
+/// go out at once.
 pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
+    let max_load = crate::game_loop::stats::weight::max_load(world, player);
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
+        for pkt in crate::network::enter_world::item_lists(inv, &world.data) {
+            send_to_player(world, player, pkt);
+        }
         send_to_player(
             world,
             player,
-            crate::network::enter_world::item_list(inv, &world.data, false),
+            crate::network::enter_world::ex_adena_inven_count(inv),
+        );
+        send_to_player(
+            world,
+            player,
+            crate::network::enter_world::ex_user_info_inven_weight(
+                player,
+                inv,
+                &world.data,
+                max_load,
+            ),
         );
     }
 }
@@ -203,26 +221,23 @@ pub(crate) fn remove_inventory_item_change(
         .and_then(|inv| inv.remove_by_object_id(item_object_id, count))
 }
 
-/// Hand `receiver` a fresh instance of an item that changed hands, preserving
-/// its enchant. The receiving half of every player-to-player transfer (trade,
-/// private sell store, private buy store): the sender's instance is removed and
-/// the receiver gets a newly-allocated object id, never the sender's.
+/// The receiving half of every player-to-player transfer (trade, private
+/// sell store, private buy store): `count` of the sender's instance `src`
+/// (already taken from them) under a newly-allocated object id, never the
+/// sender's. The item moves whole, as Java's `transferItem` moves the `Item`:
+/// enchant, augmentation, soul crystals, appearance and attributes.
 ///
 /// A no-op when object ids are exhausted or `receiver` holds no inventory.
-///
-/// `mana` -1: these paths only move tradable items, and every shadow item is
-/// `is_tradable="false"`, so none can reach here.
 pub(crate) fn give_transferred_item(
     world: &mut World,
     receiver: i32,
-    item_id: i32,
+    src: &crate::model::inventory::ItemInstance,
     count: i64,
-    enchant: i32,
 ) {
     if let Some(new_oid) = world.alloc_object_id()
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&receiver)
     {
-        inv.insert_instance(&world.data.item_data, new_oid, item_id, count, enchant, -1);
+        inv.insert_moved(&world.data.item_data, new_oid, src, count);
     }
 }
 
@@ -454,40 +469,40 @@ pub(crate) fn give_item_with_earned_message(
     item_id: i32,
     count: i64,
 ) {
-    give_item_with_earned_message_enchanted(world, client_id, player, item_id, count, 0);
+    let src = crate::model::inventory::ItemInstance::detached(0, item_id, count, 0);
+    give_item_with_earned_message_carrying(world, client_id, player, item_id, count, &src);
 }
 
-/// As [`give_item_with_earned_message`], but stamping `enchant` on what it
+/// As [`give_item_with_earned_message`], but giving what `src` carries
+/// (enchant, augmentation, soul crystals, appearance, attributes) to what it
 /// creates.
 ///
-/// **Java never needs this.** An enchanted item keeps its `+N` across a drop
-/// and pickup there because both move the *same* `Item` instance between
-/// containers; this port mints a fresh instance on the give path, so the level
-/// has to be carried across explicitly. It must be stamped *before* the
+/// **Java never needs this.** An item keeps all of that across a drop and
+/// pickup there because both move the *same* `Item` instance between
+/// containers; this port mints a fresh instance on the give path, so it has to
+/// be carried across explicitly. It must be stamped *before* the
 /// `InventoryUpdate` below is built, or the client is told about a `+0` item
 /// the server considers enchanted.
-pub(crate) fn give_item_with_earned_message_enchanted(
+pub(crate) fn give_item_with_earned_message_carrying(
     world: &mut World,
     client_id: u32,
     player: i32,
     item_id: i32,
     count: i64,
-    enchant: i32,
+    src: &crate::model::inventory::ItemInstance,
 ) {
     let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
         warn!("quest give_items: object-id pool exhausted, dropping {item_id}×{count}");
         return;
     };
-    if enchant != 0
-        && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
-    {
-        // Enchantable items are never stackable, so this is exactly one
-        // freshly-created instance.
+    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
+        // What the item carries (enchant and the rest) lives only on
+        // non-stackables, so this is exactly one freshly-created instance.
         for &(oid, _) in &added {
-            inv.set_enchant_level(oid, enchant);
+            inv.carry_extras(oid, src);
         }
     }
-    // Snapshot after the enchant stamp, so the packet carries the `+N`.
+    // Snapshot after the carry, so the packet carries the `+N`.
     let changes = added_changes(world, player, &added);
     let sm = if item_id == ADENA_ID {
         server_packets::system_message_with(
@@ -509,6 +524,32 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     // `InventoryUpdate` + adena counter + weight bar (Java `sendInventoryUpdate`),
     // so the status-bar adena count refreshes on adena gains (`//create_coin`).
     send_inventory_update(world, player, changes);
+}
+
+/// Java `Player.reduceAdena(…, sendMessage = true)`: refused with
+/// `YOU_DO_NOT_HAVE_ENOUGH_ADENA` when short, else taken with its
+/// `InventoryUpdate` and `S1_ADENA_DISAPPEARED`.
+pub(crate) fn reduce_adena(world: &mut World, client_id: u32, player: i32, count: i64) -> bool {
+    if count > adena(world, player) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
+        );
+        return false;
+    }
+    if count > 0 {
+        if !take_items(world, client_id, player, ADENA_ID, count) {
+            return false;
+        }
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_ADENA_DISAPPEARED,
+            &[SmParam::Long(count)],
+        );
+    }
+    true
 }
 
 /// The game-loop half of `takeItems`: `Inventory::remove_item` + DB deletes/
@@ -555,6 +596,50 @@ pub(crate) fn take_items(
 // ---------------------------------------------------------------------------
 // The inventory-refresh block.
 // ---------------------------------------------------------------------------
+
+/// The `sendMessage` half of `destroyItem`: what left the bag.
+pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
+    if count > 1 {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S2_S1_S_DISAPPEARED,
+            &[SmParam::ItemName(item_id), SmParam::Long(count)],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_DISAPPEARED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
+/// `Player.destroyItemByItemId(…, count, …, sendMessage = true)`: too few
+/// is `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and the
+/// disappear message.
+pub(crate) fn destroy_item_by_item_id(
+    world: &mut World,
+    player: i32,
+    item_id: i32,
+    count: i64,
+) -> bool {
+    let client_id = client_for_player(world, player).unwrap_or(0);
+    if count <= 0
+        || count_of(world, player, item_id) < count
+        || !take_items(world, client_id, player, item_id, count)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::INCORRECT_ITEM_COUNT_2,
+        );
+        return false;
+    }
+    send_disappeared(world, client_id, item_id, count);
+    true
+}
 
 /// Java `Player.setInventoryBlockingStatus(true)` — suppress inventory
 /// refreshes for this player, and schedule the 1500 ms `InventoryEnableTask`

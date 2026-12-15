@@ -22,7 +22,7 @@
 //! (1), `RANGE_SORT_BY_HP` (4 — Chain Heal and later-chronicle heals),
 //! `SUMMON_EXCEPT_MASTER` (22 — the Freya-era Mass Servitor buffs),
 //! `STATIC_OBJECT_SCOPE` (2 — Nornil's Power and a `Test - …` debug skill),
-//! and `BALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
+//! and `VALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
 //! The last matters on this chronicle: Valakas casts Meteor Storm (4690), and
 //! like Java's it lands on nobody.
 //!
@@ -137,9 +137,9 @@ pub(crate) fn targets_affected(
         AffectScope::StaticObject => {
             sweep_static_objects(world, caster_oid, target_oid, skill, limit)
         }
-        // `BalakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
+        // `ValakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
         // scope.` and nothing else: `forEachAffected` never calls `action`.
-        AffectScope::Balakas | AffectScope::Wyvern => Vec::new(),
+        AffectScope::Valakas | AffectScope::Wyvern => Vec::new(),
     }
 }
 
@@ -502,7 +502,7 @@ fn sweep_summons(
     };
     let range = skill.affect_range;
     // `getServitorsAndPets()` — the servitors first, then the pet.
-    let summons = crate::game_loop::servitor::servitor_of(world, owner)
+    let summons = crate::game_loop::servitor::servitors_of(world, owner)
         .into_iter()
         .chain(crate::game_loop::servitor::pet_of(world, owner));
 
@@ -947,13 +947,19 @@ pub(crate) fn passes_affect_object(
                     world, caster_oid, candidate,
                 )
         }
-        // `Invisible.checkAffectedObject` — `target.isInvisible()`. `//hide`
-        // (and the olympiad observer, which sets the same flag) is the only
-        // source of invisibility in this port.
-        AffectObject::Invisible => world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&candidate)
-            .is_some_and(|f| f.hidden),
+        // `Invisible.checkAffectedObject` — `target.isInvisible()`: `//hide`,
+        // the `Hide` effect and the olympiad observer all set the same flag.
+        // F42: and a trap the caster cannot see. Java's traps are hidden by
+        // `canBeSeen`, never `isInvisible()`, so Detect Trap, Find Trap and
+        // Flare reached none.
+        AffectObject::Invisible => {
+            world
+                .objects
+                .get_component::<crate::model::components::player::AdminFlags>(&candidate)
+                .is_some_and(|f| f.hidden)
+                || (crate::game_loop::skills::trap::is_trap(world, candidate)
+                    && !crate::game_loop::skills::trap::can_be_seen(world, candidate, caster_oid))
+        }
         // `ObjectDeadNpcBody.checkAffectedObject`.
         AffectObject::DeadNpcBody => {
             caster_oid != candidate

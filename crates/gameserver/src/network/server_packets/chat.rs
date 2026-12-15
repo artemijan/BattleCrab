@@ -22,8 +22,8 @@ pub fn ex_world_chat_cnt(points_left: i32) -> Vec<u8> {
 /// Port of `serverpackets/CreatureSay` (the plain-text player branch):
 /// sender object id, chat channel, sender name, the NpcString id slot (-1 =
 /// literal text), the text — and, for player WHISPERs only, the trailing
-/// receiver-relation mask byte + sender level (`whisper_tail`; mask bit 0x01 =
-/// sender is on the receiver's friend list, other bits need clans/mentors).
+/// receiver-relation mask byte + sender level (`whisper_tail`; the level is
+/// left out when the mask carries the GM bit 0x10).
 pub fn creature_say(
     sender_object_id: i32,
     chat_type: crate::enums::ChatType,

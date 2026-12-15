@@ -67,9 +67,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // mechanic is entirely the flag.
         "Mute" => vec![skill::effects::SkillEffect::Mute],
         "PhysicalMute" => vec![skill::effects::SkillEffect::PhysicalMute],
-        "PhysicalAttackMute" => {
-            vec![skill::effects::SkillEffect::PhysicalAttackMute]
-        }
+        "PhysicalDamageMute" => vec![skill::effects::SkillEffect::PhysicalDamageMute],
         "DebuffBlock" => vec![skill::effects::SkillEffect::DebuffBlock],
         "BuffBlock" => vec![skill::effects::SkillEffect::BuffBlock],
         "Untargetable" => vec![skill::effects::SkillEffect::Untargetable],
@@ -95,6 +93,103 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Confuse" => vec![skill::effects::SkillEffect::Confuse {
             chance: cx.int_param("chance", 100),
         }],
+        "Distrust" => vec![skill::effects::SkillEffect::Distrust],
+        // Java throws when both lists are empty, dropping the effect.
+        // `skillId1`/`skillLevel1`, `skillId2`/…, up to the first missing id;
+        // none at all throws.
+        "ResistSkill" => {
+            let mut skills = Vec::new();
+            for i in 1.. {
+                let id = cx.int_param(&format!("skillId{i}"), 0);
+                if id == 0 {
+                    break;
+                }
+                skills.push((id, cx.int_param(&format!("skillLevel{i}"), 0)));
+            }
+            if skills.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::ResistSkill { skills }]
+            }
+        }
+        "TriggerSkillByHpPercent" => vec![skill::effects::SkillEffect::TriggerSkillByHpPercent {
+            skill: (cx.int_param("skillId", 0), cx.int_param("skillLevel", 1)),
+            percent_from: cx.int_param("percentFrom", 0),
+            percent_to: cx.int_param("percentTo", 100),
+        }],
+        "BlockSkill" => {
+            let ints = |key: &str| -> Vec<i32> {
+                value_at(params, key, level)
+                    .map(|v| v.split(';').filter_map(|t| t.trim().parse().ok()).collect())
+                    .unwrap_or_default()
+            };
+            let (magic_types, skill_ids) = (ints("magicTypes"), ints("skillIds"));
+            if magic_types.is_empty() && skill_ids.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::BlockSkill {
+                    magic_types,
+                    skill_ids,
+                }]
+            }
+        }
+        // `getString("disable")` has no default: no `disable`, no effect.
+        "DisableSkill" => match value_at(params, "disable", level) {
+            Some(v) => vec![skill::effects::SkillEffect::DisableSkill {
+                skill_ids: v.split(';').filter_map(|t| t.trim().parse().ok()).collect(),
+            }],
+            None => Vec::new(),
+        },
+        "TransferHate" => vec![skill::effects::SkillEffect::TransferHate {
+            chance: cx.int_param("chance", 100),
+        }],
+        // `slot` is `BodyPart.fromName(params.getString("slot", "chest"))`;
+        // an unknown name leaves `canStart` false, so nothing is built.
+        "Disarmor" => {
+            let slot = crate::data::item_data::slot_mask(
+                value_at(params, "slot", level).unwrap_or("chest"),
+            );
+            if slot == crate::data::item_data::SLOT_NONE {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::Disarmor { slot }]
+            }
+        }
+        "Compelling" => vec![skill::effects::SkillEffect::Compelling],
+        "BlinkSwap" => vec![skill::effects::SkillEffect::BlinkSwap],
+        "ConvertItem" => vec![skill::effects::SkillEffect::ConvertItem],
+        // `CallRandomSkill.java` — `id,level;id,level`. A bad number
+        // throws in Java, and an empty list throws at cast time
+        // (`Rnd.get(0)` then `get(0)`): both drop the effect here.
+        "CallRandomSkill" => value_at(params, "skills", level)
+            .unwrap_or("")
+            .split(';')
+            .filter(|s| !s.is_empty())
+            .map(|pair| {
+                let (id, lvl) = pair.split_once(',')?;
+                Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?))
+            })
+            .collect::<Option<Vec<(i32, i32)>>>()
+            .filter(|skills| !skills.is_empty())
+            .map(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }])
+            .unwrap_or_default(),
+        // Java's constructor reads both ids with `getInt` and no default, so
+        // an effect without them fails to load.
+        "ReplaceSkillBySkill" => match (
+            value_at(params, "existingSkillId", level).and_then(|v| v.parse().ok()),
+            value_at(params, "replacementSkillId", level).and_then(|v| v.parse().ok()),
+        ) {
+            (Some(existing_id), Some(replacement_id)) => {
+                vec![skill::effects::SkillEffect::ReplaceSkillBySkill {
+                    existing_id,
+                    existing_level: cx.int_param("existingSkillLevel", -1),
+                    replacement_id,
+                    replacement_level: cx.int_param("replacementSkillLevel", -1),
+                }]
+            }
+            _ => Vec::new(),
+        },
+        "AirBind" => vec![skill::effects::SkillEffect::AirBind],
         "Betray" => vec![skill::effects::SkillEffect::Betray],
         // Fake Death 60. Two halves: the `FAKE_DEATH` flag and an
         // MP upkeep with the same `power * getTicksMultiplier()`
@@ -108,9 +203,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ticks: cx.int_param("ticks", 0),
         }],
         "SilentMove" => vec![skill::effects::SkillEffect::SilentMove],
-        // `KnockBack.java`. `type` defaults by `knockDown`; the packet's
-        // `speed`/`delay`/`animationSpeed` tail does not exist on Interlude
-        // (see `server_packets::fly_to_location`), so those are not read.
+        // `KnockBack.java`. `type` defaults by `knockDown`; `speed`, `delay`
+        // and `animationSpeed` ride the `FlyToLocation` tail.
         "KnockBack" => {
             use crate::enums::FlyType;
             let knock_down = value_at(params, "knockDown", level)
@@ -118,6 +212,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::KnockBack {
                 distance: cx.int_param("distance", 50),
                 knock_down,
+                timing: skill::effects::FlyTiming {
+                    speed: cx.int_param("speed", 0),
+                    delay: cx.int_param("delay", 0),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
                 fly_type: value_at(params, "type", level)
                     .and_then(FlyType::from_name)
                     .unwrap_or(if knock_down {
@@ -125,6 +224,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     } else {
                         FlyType::PushHorizontal
                     }),
+            }]
+        }
+        // `PullBack.java` — `delay` defaults to `speed`, `type` to
+        // `WARP_FORWARD`.
+        "PullBack" => {
+            let speed = cx.int_param("speed", 0);
+            vec![skill::effects::SkillEffect::PullBack {
+                fly_type: value_at(params, "type", level)
+                    .and_then(crate::enums::FlyType::from_name)
+                    .unwrap_or(crate::enums::FlyType::WarpForward),
+                timing: skill::effects::FlyTiming {
+                    speed,
+                    delay: cx.int_param("delay", speed),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
             }]
         }
         // `Blink.java` — `angle`/`range` are its `flyCourse`/`flyRadius`.
@@ -135,6 +249,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .and_then(crate::enums::FlyType::from_name)
                 .unwrap_or(crate::enums::FlyType::Dummy),
         }],
+        "Hide" => vec![skill::effects::SkillEffect::Hide],
+        "Detection" => vec![skill::effects::SkillEffect::Detection],
         "Bluff" => vec![skill::effects::SkillEffect::Bluff {
             chance: param("chance").unwrap_or(100.0) as i32,
         }],
@@ -159,6 +275,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `admin::transforms::apply_transform_state` — so without
         // this arm the effect fell through to `EFFECT_REGISTRY`,
         // wasn't found, and the buff was dropped whole.
+        "ChangeBody" => vec![skill::effects::SkillEffect::ChangeBody {
+            templates: value_at(params, "templates", level)
+                .unwrap_or_default()
+                .split(';')
+                .filter_map(|row| {
+                    let mut it = row.split(',').map(|v| v.trim().parse::<i32>().ok());
+                    Some((it.next()??, it.next()??, it.next()??))
+                })
+                .collect(),
+        }],
         "Transformation" => match param("transformationId") {
             Some(id) if id != 0.0 => vec![skill::effects::SkillEffect::Transform {
                 transformation_id: id as i32,

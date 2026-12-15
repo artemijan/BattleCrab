@@ -12,6 +12,7 @@
 //! schedule ships commented out**, so nothing auto-starts until an operator
 //! uncomments it — the loader is live either way.
 
+pub(crate) mod block_checker;
 pub(crate) mod tvt;
 
 use crate::world::World;

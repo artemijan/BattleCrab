@@ -43,6 +43,20 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 del_times,
             });
         }
+        DbEvent::PetNameChecked {
+            client_id,
+            name,
+            exists,
+        } => crate::game_loop::servitor::pet_name::on_pet_name_checked(
+            world, client_id, name, exists,
+        ),
+        DbEvent::CharDetailLoaded {
+            client_id,
+            name,
+            detail,
+        } => {
+            crate::game_loop::social::friends::on_char_detail_loaded(world, client_id, name, detail)
+        }
         DbEvent::NameCreatable { client_id, result } => {
             send_to_client(
                 world,
@@ -53,10 +67,15 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::IdBlock { start, end } => {
             world.id_pool = start..end;
         }
+        DbEvent::AirShipLicensesLoaded { entries } => {
+            info!("GameLoop: loaded {} private airships.", entries.len());
+            world.air_ship_licenses = entries.into_iter().collect();
+        }
         DbEvent::GlobalVariablesLoaded { entries } => {
             info!("GameLoop: loaded {} global variables.", entries.len());
             world.global_vars = entries.into_iter().collect();
             crate::game_loop::activities::four_sepulchers::restore_entry_times(world);
+            crate::scripts::provisional_halls::restore_resets(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
             // (the doors spawned before this table landed) — Java's
             // `loadDoorUpgrade` at castle load.
@@ -69,12 +88,6 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::PremiumLoaded { entries } => {
             info!("GameLoop: loaded {} premium accounts.", entries.len());
             world.premium = entries.into_iter().collect();
-        }
-        DbEvent::LotteryLoaded { row, draws } => {
-            crate::game_loop::activities::lottery::on_loaded(world, row, draws);
-        }
-        DbEvent::LotteryTicketsLoaded { round, rows } => {
-            crate::game_loop::activities::lottery::finish_complete(world, round, rows);
         }
         DbEvent::MdtLoaded { history, bets } => {
             crate::game_loop::activities::monster_race::on_mdt_loaded(world, history, bets);
@@ -104,6 +117,17 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             punishments,
         } => {
             crate::game_loop::moderation::punishment::on_loaded(world, next_id, punishments);
+        }
+        DbEvent::CommissionItemsLoaded { rows } => {
+            crate::game_loop::commerce::commission::on_loaded(world, rows);
+        }
+        DbEvent::MenteesLoaded { pairs, infos } => {
+            crate::game_loop::social::mentoring::on_loaded(world, pairs, infos);
+        }
+        DbEvent::PartyMatchingHistoryLoaded { rows } => {
+            for (title, leader) in rows {
+                world.matching_rooms.add_history(title, leader);
+            }
         }
         DbEvent::BotReportsLoaded { rows } => {
             let last_reset = crate::game_loop::moderation::bot_report::last_reset_millis(
@@ -160,6 +184,17 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // `DBSpawnManager.load` + the `spawnNpc` hand-off).
             crate::game_loop::boss_respawn::resolve_boot(world, rows);
         }
+        DbEvent::InstanceTimesLoaded { rows } => {
+            // `restoreInstanceTimes` keeps only the penalties still running.
+            let now = commons::util::now_millis();
+            for (char_id, template_id, time) in rows {
+                if time > now {
+                    world
+                        .instances
+                        .set_reenter_penalty(char_id, template_id, time);
+                }
+            }
+        }
         DbEvent::OfflineTradersLoaded { traders } => {
             // `GameServer.main`'s `OfflineTraderTable.restoreOfflineTraders()`.
             crate::game_loop::commerce::offline_trade::restore_offline_traders(world, traders);
@@ -182,7 +217,6 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // was down. Must run *here*, once the data has landed — the
             // static world (`spawn_all`, geo) is already up before the loop.
             crate::game_loop::grand_boss::resolve_at_boot(world);
-            crate::game_loop::dr_chaos::resolve_at_boot(world);
         }
         // `CursedWeaponsManager.load()` returns before reading anything when
         // `AllowCursedWeapons` is off, so the manager holds no weapons and the
@@ -523,6 +557,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 recruit_applicants.iter().len()
             );
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
+            crate::game_loop::clans::mastery::restore_tasks(world);
             world.clan_wars = wars;
             world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1);
             world.crests = crests.into_iter().map(|c| (c.id, c)).collect();

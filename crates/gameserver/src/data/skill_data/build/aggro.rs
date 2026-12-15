@@ -55,6 +55,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             let chance = cx.int_param("chance", 100);
             vec![skill::effects::SkillEffect::DeleteHate { chance }]
         }
+        "DeleteTopAgro" => vec![skill::effects::SkillEffect::DeleteTopAgro {
+            chance: cx.int_param("chance", 100),
+        }],
         "DeleteHateOfMe" => {
             let chance = cx.int_param("chance", 100);
             vec![skill::effects::SkillEffect::DeleteHateOfMe { chance }]

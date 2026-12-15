@@ -139,6 +139,7 @@ fn arrival_does_not_think_while_the_mob_is_casting() {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
 

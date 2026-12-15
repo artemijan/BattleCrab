@@ -69,3 +69,91 @@ pub(super) fn send_admin_html_content(world: &World, client_id: u32, html: &str)
         server_packets::npc_html_message_item(0, 1, html),
     );
 }
+
+/// `AdminHelp`'s paged lists share Java's `PageBuilder` shape: `per_page`
+/// rows, a pager only past one page, a page past the end clamped to the last.
+///
+/// **F159:** Java parses a missing `page=` as page `1`, which is `PageBuilder`'s
+/// *second* page (it counts from 0), so a plain `//commands` skips the first
+/// five commands. Here no page means the first.
+fn help_page(
+    world: &World,
+    client_id: u32,
+    file: &str,
+    bypass: &str,
+    args: &[&str],
+    rows: &[String],
+    per_page: usize,
+) {
+    let page = args
+        .first()
+        .and_then(|a| a.trim_start_matches("page=").parse::<i32>().ok())
+        .unwrap_or(0);
+    let pages = rows.len().div_ceil(per_page) as i32;
+    let current = page.clamp(0, (pages - 1).max(0));
+    let list: String = rows
+        .iter()
+        .skip(current as usize * per_page)
+        .take(per_page)
+        .map(String::as_str)
+        .collect();
+    let pager = if pages > 1 {
+        format!(
+            "<table width=280 cellspacing=0><tr>{}</tr></table>",
+            super::spawn::next_prev_pager(bypass, current, pages, " page=")
+        )
+    } else {
+        String::new()
+    };
+    show_admin_html_replace(world, client_id, file, &[("pages", pager), ("list", list)]);
+}
+
+/// `//commands [page=N]`: every command of `AdminCommands.xml` in file order,
+/// five a page, with its description.
+pub(super) fn admin_commands(world: &World, client_id: u32, args: &[&str]) {
+    let rows: Vec<String> = world
+        .data
+        .admin
+        .command_rights_in_order()
+        .map(|r| {
+            format!(
+                "<tr><td height=40 width=400><font color=\"LEVEL\">//{}</font></td>\
+                 <td height=40 width=400>{}</td></tr>",
+                r.command.strip_prefix("admin_").unwrap_or(&r.command),
+                r.description
+            )
+        })
+        .collect();
+    help_page(
+        world,
+        client_id,
+        "help/commands.htm",
+        "bypass -h admin_commands",
+        args,
+        &rows,
+        5,
+    );
+}
+
+/// `//instancezones [page=N]`: the instance template names of
+/// `InstanceNames.xml`, ten a page.
+pub(super) fn admin_instancezones(world: &World, client_id: u32, args: &[&str]) {
+    let rows: Vec<String> = world
+        .data
+        .instance_templates
+        .template_names()
+        .iter()
+        .map(|(id, name)| {
+            format!("<tr><td width=30 align=left>{id}</td><td width=200>{name}</td></tr>")
+        })
+        .collect();
+    help_page(
+        world,
+        client_id,
+        "help/instancezones.htm",
+        "bypass -h admin_instancezones",
+        args,
+        &rows,
+        10,
+    );
+}

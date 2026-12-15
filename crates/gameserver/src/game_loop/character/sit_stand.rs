@@ -160,10 +160,14 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     // The port has no intention slot for REST, so the seated flag *is* the
     // intention: `is_resting` below reads it, and every intention Java refuses
     // while resting is gated on it.
+    //
+    // That `setTarget(null)` is `AbstractAI.setTarget` — the AI's own
+    // attack/cast target, which the `Intent` drop above already covers — not
+    // `Creature.setTarget`. The player's selection survives sitting down, and
+    // no `TargetUnselected` goes out.
     world
         .objects
         .remove_component::<crate::model::components::space::Movement>(&object_id);
-    crate::game_loop::combat::target::drop_target_notify(world, object_id);
     broadcast_wait_type(world, object_id, WT_SITTING);
     // `setBlockActions(true)` for the 2.5 s animation.
     set_action_block(world, object_id, true);

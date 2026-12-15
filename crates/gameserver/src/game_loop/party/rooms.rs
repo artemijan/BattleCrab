@@ -279,6 +279,7 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 pkt.max_members.max(1),
                 player,
             );
+            record_history(world, room_id);
             world.matching_rooms.remove_from_waiting_list(player);
             set_in_room_flag(world, player, true);
             broadcast_user_info(world, player);
@@ -697,26 +698,17 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
     if target == player {
         return;
     }
-    if world
-        .objects
-        .has_component::<components::social::PendingRequest>(&target)
-    {
+    if crate::game_loop::character::requests::is_processing_request(world, target) {
+        let target_name = player_name_or_empty(world, target);
         send_sm(
             world,
             player,
             sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
-            &[SmParam::Text(name.clone())],
+            &[SmParam::PlayerName(target_name)],
         );
         return;
     }
-
-    crate::game_loop::party::install_request(
-        world,
-        player,
-        target,
-        components::social::RequestKind::PartyRoomInvite { room_id },
-        crate::game_loop::party::REQUEST_TIMEOUT_TICKS,
-    );
+    crate::game_loop::character::requests::on_transaction_request(world, player, target);
     let inviter = player_name_or_empty(world, player);
     let title = world
         .matching_rooms
@@ -737,30 +729,31 @@ pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, b
         return;
     };
 
-    // Clearing first means every path below leaves both sides free — Java has
-    // an early return that strands `_activeRequester` set forever.
-    let Some(req) = crate::game_loop::party::clear_linked_request(world, player) else {
+    use crate::game_loop::character::requests;
+    let Some(partner) = requests::active_requester(world, player) else {
         send_sm(world, player, sm_ids::THAT_PLAYER_IS_NOT_ONLINE, &[]);
+        requests::set_active_requester(world, player, None);
         return;
     };
-    let components::social::RequestKind::PartyRoomInvite { room_id } = req.kind else {
-        return;
-    };
-    if answer != 1 {
+    if answer == 1 && !requests::is_request_expired(world, partner) {
+        // The inviter's room as it is now. Without one the request is left to
+        // expire, as in Java.
+        let Some(room_id) = world.matching_rooms.room_id_of(partner) else {
+            return;
+        };
+        if world.matching_rooms.room_id_of(player).is_none() {
+            add_member(world, room_id, player);
+        }
+    } else {
         send_sm(
             world,
-            req.other,
+            partner,
             sm_ids::THE_RECIPIENT_OF_YOUR_INVITATION_DID_NOT_ACCEPT_THE_PARTY_MATCHING_INVITATION,
             &[],
         );
-        return;
     }
-    if world.matching_rooms.get(room_id).is_none()
-        || world.matching_rooms.room_id_of(player).is_some()
-    {
-        return;
-    }
-    add_member(world, room_id, player);
+    requests::set_active_requester(world, player, None);
+    requests::on_transaction_response(world, partner);
 }
 
 // ---------------------------------------------------------------------------
@@ -794,4 +787,34 @@ pub(crate) fn on_party_invite_accepted(world: &mut World, requestor: i32, joiner
         return;
     };
     add_member(world, room_id, joiner);
+}
+
+/// `MatchingRoom`'s constructor tail: `PartyMatchingHistoryTable.addRoomHistory`
+/// for every room, party or command channel, written through to
+/// `party_matching_history`.
+pub(crate) fn record_history(world: &mut World, room_id: i32) {
+    let Some(room) = world.matching_rooms.get(room_id) else {
+        return;
+    };
+    let title = room.title.clone();
+    let leader = crate::game_loop::helpers::player_name_or_empty(world, room.leader);
+    world
+        .matching_rooms
+        .add_history(title.clone(), leader.clone());
+    let _ = world
+        .db
+        .send(crate::db::DbCommand::InsertPartyMatchingHistory { title, leader });
+}
+
+/// `RequestPartyMatchingHistory`: the last rooms created, server-wide.
+pub(crate) fn handle_request_party_matching_history(world: &mut World, client_id: u32) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let rows: Vec<(String, String)> = world.matching_rooms.history.iter().cloned().collect();
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        server_packets::ex_party_matching_room_history(&rows),
+    );
 }

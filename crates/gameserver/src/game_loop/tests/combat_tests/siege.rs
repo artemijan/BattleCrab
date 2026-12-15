@@ -75,6 +75,8 @@ fn siege_start_evicts_non_owners_to_town() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -210,6 +212,8 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -295,6 +299,8 @@ fn siege_sides_world(
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         };
         world.clans.insert(id, clan);

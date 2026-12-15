@@ -55,7 +55,7 @@ const CHAR_INFO_PAPERDOLL_ORDER_AUGMENT: [PaperdollSlot; 3] = [
 ];
 
 /// `ServerPacket.PAPERDOLL_ORDER_VISUAL_ID`.
-const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
+pub const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
     PaperdollSlot::RHand,
     PaperdollSlot::LHand,
     PaperdollSlot::RHand,
@@ -97,12 +97,15 @@ pub struct CharInfoState {
     /// Passed in rather than derived here because the packet builder has no
     /// `GameData` to reach `ArmorSetData` through.
     pub armor_min_enchant: u8,
+    /// `getPaperdollItemVisualId` for [`CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID`]:
+    /// the race check needs `AppearanceData`, which the builder has no path to.
+    pub visual_ids: [i32; 9],
 }
 
 /// Port of `serverpackets/CharInfo` — how this player appears on *other*
-/// players' clients (the counterpart of `UserInfo` for the owner). The vehicle
-/// branch and the GM-sees-invisible variant are skipped (no boats here; hidden
-/// GMs are suppressed wholesale by the callers). `visuals` is the creature's
+/// players' clients (the counterpart of `UserInfo` for the owner). A rider is
+/// placed by their seat on the vehicle. The GM-sees-invisible variant is
+/// skipped (hidden GMs are suppressed wholesale by the callers). `visuals` is the creature's
 /// live abnormal-visual client-id list (`game_loop::abnormal::visual_effects`),
 /// passed in rather than read off the view because `PlayerView` carries no
 /// `Buffs`; `state` carries the manager-sourced fields ([`CharInfoState`]).
@@ -128,15 +131,28 @@ pub fn char_info(
     let mut w = PacketWriter::with_capacity(512);
     w.write_u8(opcodes::CHAR_INFO);
     w.write_u8(0); // Grand Crusade
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    w.write_i32(0); // vehicle object id
+    match v.vehicle {
+        Some(seat) => {
+            w.write_i32(seat.seat_x);
+            w.write_i32(seat.seat_y);
+            w.write_i32(seat.seat_z);
+            w.write_i32(seat.boat_object_id);
+        }
+        None => {
+            w.write_i32(pos.x);
+            w.write_i32(pos.y);
+            w.write_i32(pos.z);
+            w.write_i32(0);
+        }
+    }
     w.write_i32(p.object_id);
     w.write_string(&p.name);
     w.write_i16(p.race as i16);
     w.write_u8(p.is_female as u8);
-    w.write_i32(p.base_class_id); // root class id
+    // `getBaseTemplate().getPlayerClass().getRootClass()`.
+    w.write_i32(crate::model::class_names::root_class(
+        p.base_template_class(),
+    ));
 
     for slot in CHAR_INFO_PAPERDOLL_ORDER {
         let item_id = inventory.paperdoll_item_id(slot);
@@ -148,8 +164,7 @@ pub fn char_info(
         w.write_i32(augment.map_or(0, |a| a.1));
     }
     w.write_u8(state.armor_min_enchant);
-    for slot in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {
-        let visual_id = inventory.paperdoll_visual_id(slot);
+    for visual_id in state.visual_ids {
         w.write_i32(visual_id);
     }
 
@@ -179,9 +194,10 @@ pub fn char_info(
     w.write_f64(combat.client_atk_speed_multiplier()); // Java getAttackSpeedMultiplier (swing-anim rate)
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
-    w.write_i32(p.hair_style); // visual hair
-    w.write_i32(p.hair_color);
-    w.write_i32(p.face);
+    let (hair, hair_color, face) = crate::network::user_info::visual_appearance(v);
+    w.write_i32(hair);
+    w.write_i32(hair_color);
+    w.write_i32(face);
     w.write_string(&p.title);
     // Java reads these through `PlayerAppearance.getVisible*`, which blanks the
     // whole pledge identity while a cursed weapon is held.
@@ -244,7 +260,7 @@ pub fn char_info(
     w.write_u8(state.cursed_weapon_level); // cursed-weapon glow stage
     w.write_i32(state.clan_reputation);
     w.write_i32(p.transform_display_id); // transformation display id
-    w.write_i32(0); // agathion id
+    w.write_i32(p.agathion_id);
     w.write_u8(0); // nPvPRestrainStatus
     w.write_i32(pvitals.cur_cp.round() as i32);
     w.write_i32(vitals.max_hp);
@@ -261,7 +277,7 @@ pub fn char_info(
         w.write_i16(id);
     }
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
-    w.write_u8(1); // hair accessory enabled
-    w.write_u8(0); // used ability points
+    w.write_u8(crate::network::user_info::hair_accessory_enabled(v) as u8);
+    w.write_u8(v.ability_points_used() as u8); // used ability points
     w.into_bytes()
 }

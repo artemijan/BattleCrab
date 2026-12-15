@@ -8,9 +8,10 @@ use std::collections::HashMap;
 use crate::data::xml;
 use crate::data::xml::{attr_i32_trimmed as attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
-use tracing::info;
+use tracing::{info, warn};
 
 const INSTANCE_DIR: &str = "data/instances";
+const INSTANCE_NAMES_FILE: &str = "data/InstanceNames.xml";
 
 /// One NPC placement in a spawn group (`<npc id x y z heading/>`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -20,6 +21,8 @@ pub struct TemplateSpawn {
     pub y: i32,
     pub z: i32,
     pub heading: i32,
+    /// `respawnTime`, in seconds (0 = no respawn).
+    pub respawn_secs: i32,
 }
 
 /// A named spawn group (`<group>`); `spawn_by_default` groups populate on
@@ -40,6 +43,57 @@ pub enum ExitType {
     Fixed(i32, i32, i32),
 }
 
+/// `InstanceTeleportType` of the `<enter>` block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum EnterType {
+    /// No enter location (Java warns and leaves the player where they are).
+    #[default]
+    None,
+    /// The first `<location>`.
+    Fixed,
+    /// A random `<location>`.
+    Random,
+}
+
+/// One `<conditions>/<condition>` (Java `instancezone.conditions.Condition`).
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct EnterCondition {
+    /// The `type` attribute (`Level`, `GroupMax`, …).
+    pub kind: String,
+    pub only_leader: bool,
+    pub show_message_and_html: bool,
+    /// The `<param name value/>` children.
+    pub params: HashMap<String, String>,
+}
+
+impl EnterCondition {
+    pub fn int_param(&self, name: &str) -> Option<i32> {
+        self.params.get(name).and_then(|v| v.trim().parse().ok())
+    }
+}
+
+/// One `<reenter>/<reset>` (Java `InstanceReenterTimeHolder`): a fixed
+/// delay, or the next `day` (any day when absent) at `hour`:`minute`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ReenterReset {
+    /// `time` minutes, kept in milliseconds.
+    After(i64),
+    /// `day` as `Mon=0..Sun=6`.
+    At {
+        day: Option<u32>,
+        hour: u32,
+        minute: u32,
+    },
+}
+
+/// A door in the template's `<doorlist>`, with its `<openStatus default>`
+/// override (Java merges the instance node over the door template).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TemplateDoor {
+    pub id: i32,
+    pub open_by_default: Option<bool>,
+}
+
 /// A parsed instance template (Java `InstanceTemplate`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceTemplate {
@@ -49,22 +103,89 @@ pub struct InstanceTemplate {
     pub name: Option<String>,
     /// `maxWorlds` — concurrent copies allowed, or -1 for unlimited.
     pub max_worlds: i32,
-    /// `<time duration>` — how long the instance stays up, in minutes (0 = none).
+    /// `<time duration>` — how long the instance stays up, in minutes. Java's
+    /// default is -1, never ending; 0 destroys it at once.
     pub duration_min: i32,
     /// `<time empty>` — how many minutes an emptied instance lingers before
-    /// teardown (Java `TimeUnit.MINUTES`).
+    /// teardown (Java `TimeUnit.MINUTES`). -1 (the default) never destroys it
+    /// for being empty.
     pub empty_destroy_min: i32,
-    /// `<enter>` location the party is teleported to.
-    pub enter: Option<(i32, i32, i32)>,
+    /// `<enter type>` and its `<location>`s.
+    pub enter_type: EnterType,
+    pub enter_locations: Vec<(i32, i32, i32)>,
     pub exit: ExitType,
-    pub doors: Vec<i32>,
+    pub doors: Vec<TemplateDoor>,
     pub groups: Vec<SpawnGroup>,
+    pub conditions: Vec<EnterCondition>,
+    /// `<reenter><reset …/>` (Java `_reenterData`). The `apply` type is not
+    /// kept: no template on this dist declares one, so Java's is always
+    /// `NONE` and only a script's `setReenterTime()` uses these.
+    pub reenter: Vec<ReenterReset>,
+}
+
+impl InstanceTemplate {
+    /// `InstanceTemplate.calculateReenterTime`: the penalty's end, or -1
+    /// with no `<reset>`. A fixed delay wins at once; otherwise the
+    /// earliest of the weekly or daily times strictly after `now_ms`.
+    ///
+    /// The weekly and daily times are UTC, as the siege schedule's are:
+    /// Rust's std has no time zone, so they differ from Java's server-local
+    /// `Calendar` by the deployment's UTC offset.
+    pub fn calculate_reenter_time(&self, now_ms: i64) -> i64 {
+        const DAY: i64 = 86_400_000;
+        let mut time = -1;
+        for reset in &self.reenter {
+            match *reset {
+                ReenterReset::After(ms) => return now_ms + ms,
+                ReenterReset::At { day, hour, minute } => {
+                    let today = now_ms.div_euclid(DAY);
+                    let offset = hour as i64 * 3_600_000 + minute as i64 * 60_000;
+                    let mut candidate = today * DAY + offset;
+                    if candidate <= now_ms {
+                        candidate += DAY;
+                    }
+                    if let Some(day) = day {
+                        // 1970-01-01 was a Thursday (3 with Monday 0).
+                        let at = (candidate.div_euclid(DAY) + 3).rem_euclid(7);
+                        candidate += (day as i64 - at).rem_euclid(7) * DAY;
+                        if candidate <= now_ms {
+                            candidate += 7 * DAY;
+                        }
+                    }
+                    if time == -1 || candidate < time {
+                        time = candidate;
+                    }
+                }
+            }
+        }
+        time
+    }
+
+    /// `InstanceTemplate.getEnterLocation`: the first location, or a random
+    /// one (`roll(n)` picks the index).
+    pub fn enter_location(&self, roll: impl FnOnce(i32) -> i32) -> Option<(i32, i32, i32)> {
+        match self.enter_type {
+            EnterType::None => None,
+            EnterType::Fixed => self.enter_locations.first().copied(),
+            EnterType::Random if self.enter_locations.is_empty() => None,
+            EnterType::Random => {
+                let i = roll(self.enter_locations.len() as i32);
+                self.enter_locations.get(i as usize).copied()
+            }
+        }
+    }
 }
 
 /// Every instance template, by id (Java `InstanceManager._instanceTemplates`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceData {
     by_id: HashMap<i32, InstanceTemplate>,
+    /// `data/InstanceNames.xml` (Java `InstanceManager._instanceNames`).
+    names: HashMap<i32, String>,
+    /// The same file as a list, in file order with repeats kept (Java
+    /// `_instanceTemplateNames`, read by `//instancezones`).
+    #[serde(default)]
+    name_list: Vec<(i32, String)>,
 }
 
 impl InstanceData {
@@ -73,16 +194,59 @@ impl InstanceData {
     }
 
     pub fn load_from(root: &str) -> Self {
-        let mut by_id = HashMap::new();
+        let mut templates = Vec::new();
         for path in crate::data::xml::xml_files_under(format!("{root}{INSTANCE_DIR}")) {
             if let Ok(content) = std::fs::read_to_string(&path)
                 && let Some(t) = parse(&content)
             {
-                by_id.insert(t.id, t);
+                templates.push(t);
             }
         }
+        // Java reads `InstanceNames.xml` first: a template without a `name`
+        // takes its entry there, and a repeated id keeps the first template.
+        let mut names = HashMap::new();
+        let mut name_list = Vec::new();
+        if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
+            for event in xml::events(&content) {
+                if let Event::Start(e) | Event::Empty(e) = event
+                    && e.name().as_ref() == "instance"
+                    && let (Some(id), Some(name)) = (attr_i32(&e, "id"), attr_str(&e, "name"))
+                {
+                    name_list.push((id, name.clone()));
+                    names.insert(id, name);
+                }
+            }
+        }
+        let mut by_id = HashMap::new();
+        for mut t in templates {
+            if by_id.contains_key(&t.id) {
+                warn!(
+                    "InstanceData: Instance template with ID {} already exists",
+                    t.id
+                );
+                continue;
+            }
+            if t.name.is_none() {
+                t.name = names.get(&t.id).filter(|n| !n.is_empty()).cloned();
+            }
+            by_id.insert(t.id, t);
+        }
         info!("InstanceData: Loaded {} instance templates.", by_id.len());
-        Self { by_id }
+        Self {
+            by_id,
+            names,
+            name_list,
+        }
+    }
+
+    /// `InstanceManager.getInstanceTemplateNames()`: (id, name) in file order.
+    pub fn template_names(&self) -> &[(i32, String)] {
+        &self.name_list
+    }
+
+    /// `InstanceManager.getInstanceName(templateId)`.
+    pub fn instance_name(&self, template_id: i32) -> Option<&str> {
+        self.names.get(&template_id).map(String::as_str)
     }
 
     pub fn empty() -> Self {
@@ -116,35 +280,46 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut id = None;
     let mut name = None;
     let mut max_worlds = -1;
-    let mut duration_min = 0;
-    let mut empty_destroy_min = 0;
-    let mut enter = None;
+    let mut duration_min = -1;
+    let mut empty_destroy_min = -1;
+    let mut enter_type = EnterType::None;
+    let mut enter_locations = Vec::new();
     let mut exit = ExitType::Origin;
     let mut doors = Vec::new();
     let mut groups = Vec::new();
     let mut group: Option<SpawnGroup> = None;
+    let mut conditions: Vec<EnterCondition> = Vec::new();
+    let mut reenter: Vec<ReenterReset> = Vec::new();
     let mut in_enter = false;
     let mut in_exit = false;
+    let mut in_condition = false;
 
     for event in xml::events(content) {
         match event {
             Event::Start(e) | Event::Empty(e) => {
                 handle_open(
                     &e,
-                    &mut id,
-                    &mut name,
-                    &mut max_worlds,
-                    &mut duration_min,
-                    &mut empty_destroy_min,
-                    &mut enter,
-                    &mut exit,
-                    &mut doors,
-                    &mut group,
-                    &mut in_enter,
-                    &mut in_exit,
+                    &mut Parsed {
+                        id: &mut id,
+                        name: &mut name,
+                        max_worlds: &mut max_worlds,
+                        duration_min: &mut duration_min,
+                        empty_destroy_min: &mut empty_destroy_min,
+                        enter_type: &mut enter_type,
+                        enter_locations: &mut enter_locations,
+                        exit: &mut exit,
+                        doors: &mut doors,
+                        group: &mut group,
+                        conditions: &mut conditions,
+                        reenter: &mut reenter,
+                        in_enter: &mut in_enter,
+                        in_exit: &mut in_exit,
+                        in_condition: &mut in_condition,
+                    },
                 );
             }
             Event::End(e) => match e.name().as_ref() {
+                "condition" => in_condition = false,
                 "enter" => in_enter = false,
                 "exit" => in_exit = false,
                 "group" => {
@@ -163,64 +338,133 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         max_worlds,
         duration_min,
         empty_destroy_min,
-        enter,
+        enter_type,
+        enter_locations,
         exit,
         doors,
         groups,
+        conditions,
+        reenter,
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn handle_open(
-    e: &BytesStart,
-    id: &mut Option<i32>,
-    name: &mut Option<String>,
-    max_worlds: &mut i32,
-    duration_min: &mut i32,
-    empty_destroy_min: &mut i32,
-    enter: &mut Option<(i32, i32, i32)>,
-    exit: &mut ExitType,
-    doors: &mut Vec<i32>,
-    group: &mut Option<SpawnGroup>,
-    in_enter: &mut bool,
-    in_exit: &mut bool,
-) {
+/// The parse state `handle_open` writes into.
+struct Parsed<'a> {
+    id: &'a mut Option<i32>,
+    name: &'a mut Option<String>,
+    max_worlds: &'a mut i32,
+    duration_min: &'a mut i32,
+    empty_destroy_min: &'a mut i32,
+    enter_type: &'a mut EnterType,
+    enter_locations: &'a mut Vec<(i32, i32, i32)>,
+    exit: &'a mut ExitType,
+    doors: &'a mut Vec<TemplateDoor>,
+    group: &'a mut Option<SpawnGroup>,
+    conditions: &'a mut Vec<EnterCondition>,
+    reenter: &'a mut Vec<ReenterReset>,
+    in_enter: &'a mut bool,
+    in_exit: &'a mut bool,
+    in_condition: &'a mut bool,
+}
+
+fn handle_open(e: &BytesStart, p: &mut Parsed) {
     match e.name().as_ref() {
         "instance" => {
-            *id = attr_i32(e, "id");
-            *name = attr_str(e, "name").filter(|s| !s.is_empty());
-            *max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
+            *p.id = attr_i32(e, "id");
+            *p.name = attr_str(e, "name").filter(|s| !s.is_empty());
+            *p.max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
         }
         "time" => {
-            *duration_min = attr_i32(e, "duration").unwrap_or(0);
-            *empty_destroy_min = attr_i32(e, "empty").unwrap_or(0);
+            *p.duration_min = attr_i32(e, "duration").unwrap_or(-1);
+            // `setEmptyDestroyTime` ignores a negative value.
+            if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
+                *p.empty_destroy_min = empty;
+            }
         }
-        "enter" => *in_enter = true,
+        "reset" => {
+            if let Some(time) = attr_i32(e, "time").filter(|&t| t > 0) {
+                p.reenter.push(ReenterReset::After(time as i64 * 60_000));
+            } else {
+                let day = attr_str(e, "day").and_then(|d| {
+                    [
+                        "MONDAY",
+                        "TUESDAY",
+                        "WEDNESDAY",
+                        "THURSDAY",
+                        "FRIDAY",
+                        "SATURDAY",
+                        "SUNDAY",
+                    ]
+                    .iter()
+                    .position(|&n| n == d)
+                    .map(|i| i as u32)
+                });
+                p.reenter.push(ReenterReset::At {
+                    day,
+                    hour: attr_i32(e, "hour").unwrap_or(0).max(0) as u32,
+                    minute: attr_i32(e, "minute").unwrap_or(0).max(0) as u32,
+                });
+            }
+        }
+        "enter" => {
+            *p.in_enter = true;
+            *p.enter_type = match attr_str(e, "type").as_deref() {
+                Some("FIXED") => EnterType::Fixed,
+                Some("RANDOM") => EnterType::Random,
+                _ => EnterType::None,
+            };
+        }
         "exit" => {
-            *in_exit = true;
+            *p.in_exit = true;
             // A self-closing `<exit type="ORIGIN"/>` has no location child.
             if attr_str(e, "type").as_deref() == Some("ORIGIN") {
-                *exit = ExitType::Origin;
+                *p.exit = ExitType::Origin;
             }
         }
         "location" => {
             if let (Some(x), Some(y), Some(z)) =
                 (attr_i32(e, "x"), attr_i32(e, "y"), attr_i32(e, "z"))
             {
-                if *in_enter {
-                    *enter = Some((x, y, z));
-                } else if *in_exit {
-                    *exit = ExitType::Fixed(x, y, z);
+                if *p.in_enter {
+                    p.enter_locations.push((x, y, z));
+                } else if *p.in_exit && !matches!(*p.exit, ExitType::Fixed(..)) {
+                    *p.exit = ExitType::Fixed(x, y, z);
                 }
             }
         }
         "door" => {
-            if let Some(door_id) = attr_i32(e, "id") {
-                doors.push(door_id);
+            if let Some(id) = attr_i32(e, "id") {
+                p.doors.push(TemplateDoor {
+                    id,
+                    open_by_default: None,
+                });
+            }
+        }
+        "openStatus" => {
+            if let Some(door) = p.doors.last_mut() {
+                door.open_by_default = attr_str(e, "default").map(|v| v == "open");
+            }
+        }
+        "condition" => {
+            *p.in_condition = true;
+            p.conditions.push(EnterCondition {
+                kind: attr_str(e, "type").unwrap_or_default(),
+                only_leader: attr_str(e, "onlyLeader").as_deref() == Some("true"),
+                show_message_and_html: attr_str(e, "showMessageAndHtml").as_deref() == Some("true"),
+                params: HashMap::new(),
+            });
+        }
+        "param" if *p.in_condition => {
+            if let (Some(c), Some(name), Some(value)) = (
+                p.conditions.last_mut(),
+                attr_str(e, "name"),
+                attr_str(e, "value"),
+            ) {
+                c.params.insert(name, value);
             }
         }
         "group" => {
-            *group = Some(SpawnGroup {
+            *p.group = Some(SpawnGroup {
                 name: attr_str(e, "name").unwrap_or_default(),
                 // Java defaults `spawnByDefault` to true.
                 spawn_by_default: attr_str(e, "spawnByDefault").as_deref() != Some("false"),
@@ -228,13 +472,16 @@ fn handle_open(
             });
         }
         "npc" => {
-            if let (Some(g), Some(npc_id)) = (group.as_mut(), attr_i32(e, "id")) {
+            if let (Some(g), Some(npc_id)) = (p.group.as_mut(), attr_i32(e, "id")) {
                 g.npcs.push(TemplateSpawn {
                     npc_id,
                     x: attr_i32(e, "x").unwrap_or(0),
                     y: attr_i32(e, "y").unwrap_or(0),
                     z: attr_i32(e, "z").unwrap_or(0),
                     heading: attr_i32(e, "heading").unwrap_or(0),
+                    respawn_secs: attr_str(e, "respawnTime")
+                        .and_then(|v| crate::data::spawn_data::parse_duration_secs(&v))
+                        .unwrap_or(0),
                 });
             }
         }
@@ -255,7 +502,10 @@ mod tests {
 
         // The Grassy Arena (147): two doors, one default group of two NPCs.
         let grassy = data.get(147).expect("grassy arena");
-        assert_eq!(grassy.doors, vec![17100001, 17100002]);
+        assert_eq!(
+            grassy.doors.iter().map(|d| d.id).collect::<Vec<_>>(),
+            [17100001, 17100002]
+        );
         assert_eq!(grassy.groups.len(), 1);
         assert!(grassy.groups[0].spawn_by_default, "default group");
         assert_eq!(grassy.groups[0].npcs.len(), 2);
@@ -266,11 +516,35 @@ mod tests {
         // ORIGIN exit, a duration, and its 22-door list.
         let tomb = data.get(136).expect("last imperial tomb");
         assert_eq!(tomb.max_worlds, 5);
-        assert_eq!(tomb.enter, Some((-88015, -141153, -9168)));
+        assert_eq!(tomb.enter_type, EnterType::Fixed);
+        assert_eq!(tomb.enter_locations, [(-88015, -141153, -9168)]);
         assert_eq!(tomb.exit, ExitType::Origin);
         assert_eq!(tomb.duration_min, 120);
         assert_eq!(tomb.doors.len(), 22);
         // A non-default group is present (spawnByDefault="false").
         assert!(tomb.groups.iter().any(|g| !g.spawn_by_default));
+
+        // Labyrinth of Belis (178): a Level condition, one door forced open,
+        // and the Handymen's 15-second respawn.
+        let belis = data.get(178).expect("labyrinth of belis");
+        assert_eq!(belis.duration_min, 60);
+        assert_eq!(belis.empty_destroy_min, 0);
+        assert_eq!(belis.conditions.len(), 1);
+        assert_eq!(belis.conditions[0].kind, "Level");
+        assert_eq!(belis.conditions[0].int_param("min"), Some(18));
+        assert_eq!(
+            belis.doors[0],
+            TemplateDoor {
+                id: 16240001,
+                open_by_default: Some(true)
+            }
+        );
+        assert_eq!(belis.doors[1].open_by_default, None);
+        let handyman = belis.groups[0]
+            .npcs
+            .iter()
+            .find(|n| n.npc_id == 22997)
+            .expect("handyman");
+        assert_eq!(handyman.respawn_secs, 15);
     }
 }

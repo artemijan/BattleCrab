@@ -204,13 +204,26 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
     make_critter(&mut world);
     normalise(&mut world, npc_oid);
     let before = hp(&world, npc_oid);
-    world.force_rolls([0, 0]); // crit, then 0 < 90 -> lands
+    // The cast's crit, 0 < 90 -> lands, then `onStart`'s own crit roll.
+    world.force_rolls([0, 0, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(
         before - hp(&world, npc_oid),
         50.0,
         "power 5 x 10 on the magic crit"
     );
+
+    // --- landed, but `onStart`'s own roll misses: no burst ---
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    let skill = dot_skill(&world);
+    make_critter(&mut world);
+    normalise(&mut world, npc_oid);
+    let before = hp(&world, npc_oid);
+    world.force_rolls([0, 0, 999]);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+    assert_eq!(hp(&world, npc_oid), before, "the burst rolls its own crit");
 }
 
 /// G19 `AttackTrait` effect: "Detect Beast Weakness" (80, real dist data,
@@ -312,14 +325,29 @@ fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
         .cur_cp = 0.0;
     let hp_before = pvit(&world, 5801).cur_hp;
     // A huge non-DoT hit: refused outright.
-    combat::apply_physical_damage(&mut world, 90001, 5801, 999_999.0, false, false);
+    combat::apply_physical_damage(
+        &mut world,
+        90001,
+        5801,
+        999_999.0,
+        combat::DamageHit::default(),
+    );
     assert_eq!(
         pvit(&world, 5801).cur_hp,
         hp_before,
         "HP_BLOCK refuses a normal hit"
     );
     // A DoT tick: Java's one exemption besides a skill's own HP cost.
-    combat::apply_physical_damage(&mut world, 90001, 5801, 5.0, true, false);
+    combat::apply_physical_damage(
+        &mut world,
+        90001,
+        5801,
+        5.0,
+        combat::DamageHit {
+            dot: true,
+            ..Default::default()
+        },
+    );
     assert_eq!(
         pvit(&world, 5801).cur_hp,
         hp_before - 5.0,
@@ -365,9 +393,10 @@ fn a_trait_resistance_lowers_the_lethal_chance() {
         if resist {
             effects::merge_defence_traits(&mut world, npc_oid, &[(TraitType::Shock, 0.5)]);
         }
-        // magic-crit throwaway, then the full-lethal roll: 60 is under the
+        // magic-crit throwaway, the instant-kill-resist roll (resist 0, so
+        // it never evades), then the full-lethal roll: 60 is under the
         // unresisted 100 but over the halved 50.
-        world.force_rolls([0, 60]);
+        world.force_rolls([0, 0, 60]);
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
         world
             .objects

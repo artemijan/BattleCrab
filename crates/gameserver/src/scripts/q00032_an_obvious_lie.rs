@@ -1,8 +1,8 @@
 //! An Obvious Lie (32) — `quests/Q00032_AnObviousLie`. A level-45 errand:
 //! Maximilian sends the player to Gentler, whose "map" (an obvious lie) routes
 //! them via Miki the Cat and back; along the way Gentler asks for Medicinal
-//! Herbs (farmed from Alligators), Spirit Ore, and finally Thread + Suede — for
-//! which he crafts a pair of animal Ears (Cat, Raccoon, or Rabbit).
+//! Herbs (farmed from Alligators), Spirit Ore, and finally Armor Fragments +
+//! Gems — for which he crafts a pair of animal Ears (Cat, Raccoon, or Rabbit).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -18,10 +18,10 @@ const MEDICINAL_HERB: i32 = 7166;
 const MEDICINAL_HERB_COUNT: i64 = 20;
 const SPIRIT_ORE: i32 = 3031;
 const SPIRIT_ORE_COUNT: i64 = 500;
-const THREAD: i32 = 1868;
-const THREAD_COUNT: i64 = 1000;
-const SUEDE: i32 = 1866;
-const SUEDE_COUNT: i64 = 500;
+const ARMOR_FRAGMENTS: i32 = 36551;
+const ARMOR_FRAGMENTS_COUNT: i64 = 70;
+const GEMS: i32 = 36556;
+const GEMS_COUNT: i64 = 145;
 // Rewards
 const CAT_EARS: i32 = 6843;
 const RACCOON_EARS: i32 = 7680;
@@ -41,8 +41,8 @@ fn has_spirit_ore(ctx: &QuestCtx) -> bool {
     count(ctx, SPIRIT_ORE) >= SPIRIT_ORE_COUNT
 }
 
-fn has_thread_and_suede(ctx: &QuestCtx) -> bool {
-    count(ctx, THREAD) >= THREAD_COUNT && count(ctx, SUEDE) >= SUEDE_COUNT
+fn has_fragments_and_gems(ctx: &QuestCtx) -> bool {
+    count(ctx, ARMOR_FRAGMENTS) >= ARMOR_FRAGMENTS_COUNT && count(ctx, GEMS) >= GEMS_COUNT
 }
 
 pub struct Q00032AnObviousLie;
@@ -79,7 +79,7 @@ impl QuestScript for Q00032AnObviousLie {
                     if ctx.player_level() >= MIN_LEVEL {
                         "30120-01.htm".to_string()
                     } else {
-                        "30120-03.html".to_string()
+                        "30120-03.htm".to_string()
                     }
                 } else if ctx.is_completed() {
                     ctx.already_completed_html()
@@ -109,7 +109,7 @@ impl QuestScript for Q00032AnObviousLie {
                 6 => "30094-10.html".to_string(),
                 7 => "30094-11.html".to_string(),
                 8 => {
-                    if has_thread_and_suede(ctx) {
+                    if has_fragments_and_gems(ctx) {
                         "30094-13.html".to_string()
                     } else {
                         "30094-14.html".to_string()
@@ -195,9 +195,9 @@ impl QuestScript for Q00032AnObviousLie {
                 None
             }
             "cat" | "raccoon" | "rabbit" => {
-                if ctx.is_cond(8) && has_thread_and_suede(ctx) {
-                    ctx.take_items(THREAD, THREAD_COUNT);
-                    ctx.take_items(SUEDE, SUEDE_COUNT);
+                if ctx.is_cond(8) && has_fragments_and_gems(ctx) {
+                    ctx.take_items(ARMOR_FRAGMENTS, ARMOR_FRAGMENTS_COUNT);
+                    ctx.take_items(GEMS, GEMS_COUNT);
                     let ears = match event {
                         "cat" => CAT_EARS,
                         "raccoon" => RACCOON_EARS,
@@ -215,13 +215,14 @@ impl QuestScript for Q00032AnObviousLie {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(killer, 3, 3, npc)`: a cond-3 member (solo →
-        // the killer). Farm Medicinal Herbs to 20, then advance to cond 4.
-        if !ctx.has_qs() || !ctx.is_cond(3) {
+        // `getRandomPartyMemberState(killer, 3, 3, npc)`: a cond-3 member near
+        // the Alligator, the killer three times as likely. Farm Medicinal Herbs
+        // to 20, then cond 4 (silently: the drop already played its sound).
+        if !ctx.retarget_random_party_member(3, 3) {
             return;
         }
         if ctx.give_item_randomly(MEDICINAL_HERB, 1, MEDICINAL_HERB_COUNT, 1.0, true) {
-            ctx.set_cond(4, true);
+            ctx.set_cond(4, false);
         }
     }
 }

@@ -81,6 +81,76 @@ fn character_delete_marks_slot() {
     }
 }
 
+/// `markToDeleteChar`'s refusals: a mentor (6), a mentee (7), mail with
+/// attachments in flight (8), a clan leader (3) and member (2). Each still
+/// gets the selection list back.
+#[test]
+fn character_delete_refuses_bonds_mail_and_clans() {
+    let cases: [(i32, &dyn Fn(&mut World)); 6] = [
+        (6, &|w: &mut World| w.mentoring.add(555, 777)),
+        (7, &|w: &mut World| w.mentoring.add(777, 555)),
+        // F115: a character with a listing up.
+        (5, &|w: &mut World| {
+            w.commission
+                .insert(crate::model::commission::CommissionItem {
+                    commission_id: 1,
+                    owner_id: 555,
+                    item: crate::model::inventory::ItemInstance::new(9000, 1876, 1),
+                    price_per_unit: 5000,
+                    start_millis: 0,
+                    duration_days: 1,
+                    discount_percent: 0,
+                });
+        }),
+        (8, &|w: &mut World| {
+            let mut m = crate::model::mail::Message::new_system_mail(
+                1,
+                555,
+                "s".into(),
+                "t".into(),
+                crate::model::mail::MailType::Regular,
+                0,
+            );
+            m.has_attachments = true;
+            w.mail.messages.insert(1, m);
+        }),
+        (3, &|w: &mut World| {
+            w.clans.insert(42, test_clan(42, 555));
+        }),
+        (2, &|w: &mut World| {
+            w.clans.insert(42, test_clan(42, 9));
+        }),
+    ];
+    for (reason, setup) in cases {
+        let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+        let mut out_rx = connect(&mut world, 1);
+        let ClientSession::Connecting(s) = world.clients.remove(&1).unwrap() else {
+            unreachable!()
+        };
+        let mut chr = dummy_char(555, "Hero");
+        if reason <= 3 {
+            chr.clan_id = 42;
+        }
+        let s = s
+            .into_authenticated("bob".into(), SessionKey::new(1, 2, 3, 4))
+            .into_lobby(vec![chr]);
+        world.clients.insert(1, ClientSession::InLobby(s));
+        setup(&mut world);
+
+        let mut body = PacketWriter::new();
+        body.write_i32(0);
+        handle_character_delete(&mut world, 1, &body.into_bytes());
+        assert_eq!(
+            out_rx.try_recv().unwrap(),
+            server_packets::char_delete_fail(reason)
+        );
+        assert!(matches!(
+            db_rx.try_recv().unwrap(),
+            db::DbCommand::LoadCharacters { .. }
+        ));
+    }
+}
+
 #[test]
 fn wrong_session_key_closes_connection() {
     let (mut world, _db_tx, _db_rx, mut link_rx) = test_world();
@@ -368,4 +438,48 @@ fn enter_world_replays_the_saved_key_layout() {
         "the stored layout, not an empty one"
     );
     assert_eq!(&ui[7..10], &[7, 0, 200], "…decoded back to the raw bytes");
+}
+
+/// Issue #68: a second login for an account already in game kicks the first
+/// client the way Java's `doKickPlayer` does — "logged in to two places",
+/// then the character is saved and leaves the world — so the new login loads
+/// the character as it was, not the last periodic save.
+#[test]
+fn a_kick_from_login_saves_and_removes_the_character() {
+    let (mut world, mut db_rx, mut link_rx) = combat_test_world();
+    let mut out = ingame_player(&mut world, 1, 7001, 100, 200, 0);
+    world
+        .login
+        .accounts_in_gameserver
+        .insert("bob".to_string(), 1);
+    while db_rx.try_recv().is_ok() {}
+    while link_rx.try_recv().is_ok() {}
+    drain(&mut out);
+
+    crate::game_loop::net::handle_login_link_event(
+        &mut world,
+        crate::loginlink::LoginLinkEvent::KickPlayer {
+            account: "bob".to_string(),
+        },
+    );
+
+    assert!(
+        drain(&mut out)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES),
+        "the old client is told why"
+    );
+    let save = expect_store_player(&mut db_rx);
+    assert_eq!(save.base.object_id, 7001, "the character is saved");
+    assert!(
+        world.objects.get_component::<Player>(&7001).is_none(),
+        "and leaves the world"
+    );
+    assert!(world.clients.get(&1).is_none());
+    assert!(!world.login.accounts_in_gameserver.contains_key("bob"));
+    assert!(matches!(
+        link_rx.try_recv().unwrap(),
+        LoginLinkCommand::PlayerLogout { .. }
+    ));
 }

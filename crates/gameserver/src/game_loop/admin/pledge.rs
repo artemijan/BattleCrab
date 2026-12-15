@@ -121,7 +121,12 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
         "info" => {
             let cid = clan_id.or_msg("Target player has no clan!")?;
             if let Some(clan) = world.clans.get(&cid) {
-                let pkt = server_packets::gm_view_pledge_info(clan, &target_name, &world.objects);
+                let pkt = server_packets::gm_view_pledge_info(
+                    clan,
+                    crate::game_loop::clans::pledge_standing(world, clan.id),
+                    &target_name,
+                    &world.objects,
+                );
                 send_to_client(world, client_id, pkt);
             }
         }
@@ -135,8 +140,8 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                 "Exception during execution of 'admin_pledge {}': invalid number.",
                 args.join(" ")
             ))?;
-            // Java: valid range is [0, 12).
-            if (0..12).contains(&level) {
+            // Java: `0 <= level <= ClanLevelData.getMaxLevel()` (15 here).
+            if (0..=world.data.clan_levels.max_level()).contains(&level) {
                 clans::set_clan_level(world, cid, level);
                 let name = clan_name_or_empty(world, cid);
                 send_message(

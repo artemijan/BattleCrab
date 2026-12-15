@@ -38,6 +38,8 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -119,6 +121,8 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -140,8 +144,10 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         .unwrap()
         .clan_privs = 0;
 
-    // Leader deposits 500 adena into the shared clan warehouse.
-    inventory::add_inventory_item(&mut world, 3001, 57, 500).unwrap();
+    // Leader deposits 500 adena into the shared clan warehouse, paying the
+    // 30-adena fee from the rest.
+    inventory::add_inventory_item(&mut world, 3001, 57, 530).unwrap();
+    stand_at_warehouse_keeper(&mut world, 3001, NPC_OID);
     let adena_oid = item_oid(&world, 3001, 57);
     warehouse::open_clan(&mut world, 1, 3001, false); // keeper bypass → active = clan
     let deposit = {
@@ -192,6 +198,7 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         .unwrap()
         .object_id;
     warehouse::open_clan(&mut world, 1, 3001, true);
+    world.tick += 20; // past the transaction flood protector
     let withdraw = {
         let mut w = PacketWriter::new();
         w.write_u8(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST);

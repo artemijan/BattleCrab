@@ -141,8 +141,8 @@ pub enum TargetType {
     /// nothing; its 500 carriers are enchant scrolls and the like, driven by
     /// their own item handlers rather than by a cast.
     Item,
-    /// `MY_MENTOR` (`targethandlers/MyMentor.java`): the caster's mentor.
-    /// There is no mentoring system here, so nobody has one.
+    /// `MY_MENTOR` (`targethandlers/MyMentor.java`): a player caster's
+    /// mentor, while the mentor is in the world.
     MyMentor,
     /// `WYVERN_TARGET` (`targethandlers/WyvernTarget.java`): `return null`.
     WyvernTarget,
@@ -154,10 +154,7 @@ impl TargetType {
     /// The handlers that come back `null` without telling the caster why —
     /// Java's `useMagic` then answers with a bare `ActionFailed`.
     pub fn resolves_to_nothing(self) -> bool {
-        matches!(
-            self,
-            Self::Item | Self::MyMentor | Self::WyvernTarget | Self::Other
-        )
+        matches!(self, Self::Item | Self::WyvernTarget | Self::Other)
     }
 }
 
@@ -220,10 +217,10 @@ pub enum AffectScope {
     SummonExceptMaster,
     /// `STATIC_OBJECT_SCOPE` (Nornil's Power 2353): doors in range.
     StaticObject,
-    /// `BALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
+    /// `VALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
     /// Breath 4289): both Java handlers are an empty body under a "TODO
     /// Unknown affect scope", so the cast affects **nobody**.
-    Balakas,
+    Valakas,
     Wyvern,
     /// A name with no Java handler — treated as [`AffectScope::Single`].
     /// Nothing on this dist reads as this.

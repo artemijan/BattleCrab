@@ -112,15 +112,14 @@ fn send_char_info_with(
         .get_component::<crate::model::components::player::AdminFlags>(&player_id)
         .is_some_and(|f| f.hidden)
     {
-        // `isVisibleFor`: a hidden player is still described to observers
-        // holding the SEE_ALL_PLAYERS cond-override (`//exceptions`).
+        // `isVisibleFor`: `!isInvisible() || player.isGM()` — a hidden player
+        // is still described to a GM observer. `Player`'s override also
+        // admits the hidden player's own party; that arm is not modelled.
         let sees_all = match observer {
             ClientSession::InGame(s) => world
                 .objects
                 .get_component::<crate::model::Player>(&s.player_object_id())
-                .is_some_and(|p| {
-                    p.can_override_cond(crate::game_loop::admin::SEE_ALL_PLAYERS_ORDINAL)
-                }),
+                .is_some_and(|p| p.is_gm(&world.data)),
             _ => false,
         };
         if !sees_all {
@@ -128,6 +127,10 @@ fn send_char_info_with(
         }
     }
     observer.send(packet.clone());
+    // `Player.sendInfo`: an airship rider is drawn aboard.
+    if let Some(aboard) = crate::game_loop::space::airships::rider_packet(world, player_id) {
+        observer.send(aboard);
+    }
     // Java `Player.sendInfo` pairs each CharInfo with a RelationChanged, so the
     // viewer learns the relation bits CharInfo can't carry — notably the
     // clan-leader crown (`RELATION_LEADER`). Without it a leader shows no crown
@@ -196,6 +199,17 @@ fn send_summon_info(
         .get_component::<crate::model::Player>(&link.owner_object_id)
         .map(|p| p.name.clone())
         .unwrap_or_default();
+    let summon_name = crate::game_loop::servitor::pet::summon_pet_name(world, servitor_oid)
+        .unwrap_or_else(|| {
+            if world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(&servitor_oid)
+            {
+                String::new()
+            } else {
+                t.name.clone()
+            }
+        });
     session.send(server_packets::summon_info(
         servitor_oid,
         t,
@@ -204,6 +218,7 @@ fn send_summon_info(
         speeds,
         combat,
         &owner_name,
+        &summon_name,
         0, // relation — the per-viewer PvP relation isn't resolved here yet
         false,
         crate::game_loop::abnormal::flags_of(world, servitor_oid)
@@ -248,19 +263,28 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
         return None;
     }
     let t = npc.template(world)?;
-    if t.is_monster() {
-        return None;
-    }
-    // Positional (`zones_at`), not `ZoneFlags` — the flag component is
-    // maintained by the player zone tick and never exists on an NPC.
-    let pos = world.objects.get_component::<Position>(&npc_oid)?;
-    let in_peace = world
-        .data
-        .zone_data
-        .zones_at(pos.x, pos.y, pos.z)
-        .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace);
-    if !in_peace {
-        return None;
+    // `Doppelganger` wears its summoner's clan anywhere (Java asks it to be
+    // targetable and show its name); any other NPC only as a non-monster in a
+    // peace zone.
+    if t.type_name == "Doppelganger" {
+        if !(t.targetable && t.show_name) {
+            return None;
+        }
+    } else {
+        if t.is_monster() {
+            return None;
+        }
+        // Positional (`zones_at`), not `ZoneFlags` — the flag component is
+        // maintained by the player zone tick and never exists on an NPC.
+        let pos = world.objects.get_component::<Position>(&npc_oid)?;
+        let in_peace = world
+            .data
+            .zone_data
+            .zones_at(pos.x, pos.y, pos.z)
+            .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace);
+        if !in_peace {
+            return None;
+        }
     }
     let clan = world.clans.get(&npc.crest_clan_id)?;
     Some([
@@ -275,6 +299,31 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
 /// The region cell a player is registered in (`None` once they're gone).
 fn player_region(world: &World, object_id: i32) -> Option<(i32, i32)> {
     region_cell_of(world, object_id)
+}
+
+/// Java `WorldObject.setInvisible` for a player — the GM's `//hide` and the
+/// `Hide` effect share the flag. Hiding drops everyone's selection of them
+/// and sends `DeleteObject`; showing re-runs the visibility exchange
+/// (`broadcastInfo`).
+pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) {
+    use crate::model::components::player::AdminFlags;
+    let mut flags = world
+        .objects
+        .get_component::<AdminFlags>(&object_id)
+        .copied()
+        .unwrap_or_default();
+    flags.hidden = invisible;
+    world.objects.add_components(&object_id, flags);
+    if invisible {
+        crate::game_loop::combat::target::release_target_holders(world, object_id);
+        crate::game_loop::net::broadcast::broadcast_to_others(
+            world,
+            object_id,
+            &server_packets::delete_object(object_id),
+        );
+    } else if let Some(client_id) = client_for_player(world, object_id) {
+        on_enter_world(world, client_id, object_id);
+    }
 }
 
 /// Java `World.addVisibleObject` for a player spawning in (`EnterWorld` →
@@ -329,7 +378,10 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
             continue;
         }
         // A servitor takes the summon packet; everything else the NPC one.
-        if send_summon_info(world, my_session, npc_id, object_id) {
+        // A hidden trap takes nothing (`Trap.sendInfo`).
+        if send_summon_info(world, my_session, npc_id, object_id)
+            || !crate::game_loop::skills::trap::shown_to(world, npc_id, object_id)
+        {
             continue;
         }
         send_npc_info(world, my_session, npc_id);
@@ -347,6 +399,11 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
             continue;
         }
         send_static_object_info(world, my_session, so_id);
+    }
+    for (_, packets) in vehicles_visible_from(world, my_region) {
+        for pkt in packets {
+            my_session.send(pkt);
+        }
     }
     for item_id in world.ground_items_visible_from(my_region) {
         if crate::game_loop::helpers::instance_of(world, item_id) != my_instance {
@@ -468,6 +525,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             };
             if !regions_adjacent(old, npc_region.0)
                 && crate::game_loop::helpers::instance_of(world, npc_id) == my_instance
+                && crate::game_loop::skills::trap::shown_to(world, npc_id, object_id)
                 && !send_summon_info(world, cs, npc_id, object_id)
             {
                 send_npc_info(world, cs, npc_id);
@@ -498,6 +556,27 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             };
             if !regions_adjacent(new, door_region.0) {
                 cs.send(server_packets::delete_object(door_id));
+            }
+        }
+        // Ships (airships and ferries), the same way.
+        for (ship, packets) in vehicles_visible_from(world, new) {
+            if world
+                .objects
+                .get_component::<RegionCell>(&ship)
+                .is_some_and(|c| !regions_adjacent(old, c.0))
+            {
+                for pkt in packets {
+                    cs.send(pkt);
+                }
+            }
+        }
+        for (ship, _) in vehicles_visible_from(world, old) {
+            if world
+                .objects
+                .get_component::<RegionCell>(&ship)
+                .is_some_and(|c| !regions_adjacent(new, c.0))
+            {
+                cs.send(server_packets::delete_object(ship));
             }
         }
         for so_id in world.statics_visible_from(new) {
@@ -772,16 +851,22 @@ pub(crate) fn movement_tick(world: &mut World) {
     // closed on its target swing immediately: the chase destination is already
     // shortened to attack range, so arrival means "in range".
     for id in &outcome.arrived {
-        let Some(ai) = world
+        crate::game_loop::social::couple_action::on_arrived(world, *id);
+        if let Some(ai) = world
             .objects
             .get_component_mut::<crate::model::npc::NpcAi>(id)
-        else {
-            continue; // players run their own AI, not `AttackableAI`
-        };
-        if ai.intention == crate::model::npc::NpcIntention::MoveTo {
-            ai.intention = crate::model::npc::NpcIntention::Active;
+        {
+            if ai.intention == crate::model::npc::NpcIntention::MoveTo {
+                ai.intention = crate::model::npc::NpcIntention::Active;
+            }
+            crate::game_loop::npc::ai::on_npc_arrived(world, *id);
         }
-        crate::game_loop::npc::ai::on_npc_arrived(world, *id);
+        // `onActionArrived`'s `ON_NPC_MOVE_FINISHED`, for every NPC whatever
+        // its AI (players run their own and never reach it). Java notifies
+        // async, so it lands after the think above.
+        if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, *id) {
+            crate::game_loop::quests::dispatch::notify_move_finished(world, *id, npc_id);
+        }
     }
     // Route advances need a `MoveToLocation` for the new segment — unlike
     // plain moves, the client only knows the previous segment's endpoint
@@ -847,4 +932,47 @@ pub(crate) fn visible_creatures(world: &mut World, origin_object_id: i32) -> Vec
     // pick a *known* creature instead of whatever the ECS happened to yield.
     out.sort_unstable();
     out
+}
+
+/// A ship (airship or ferry) moved from region `old` to `new`: players who
+/// see it now and didn't before get `packets` (its `sendInfo`), players who
+/// no longer see it get a `DeleteObject`. Its riders are left alone.
+pub(crate) fn vehicle_changed_region(
+    world: &World,
+    vehicle: i32,
+    (old, new): ((i32, i32), (i32, i32)),
+    aboard: &[i32],
+    packets: &[Vec<u8>],
+) {
+    let seen_now: Vec<i32> = world
+        .in_game_players_visible_from(new)
+        .filter(|p| !aboard.contains(p))
+        .collect();
+    let seen_before: Vec<i32> = world.in_game_players_visible_from(old).collect();
+    for &p in seen_now.iter().filter(|p| !seen_before.contains(p)) {
+        for pkt in packets {
+            crate::game_loop::helpers::send_to_player(world, p, pkt.clone());
+        }
+    }
+    for p in seen_before
+        .into_iter()
+        .filter(|p| !seen_now.contains(p) && !aboard.contains(p))
+    {
+        crate::game_loop::helpers::send_to_player(world, p, server_packets::delete_object(vehicle));
+    }
+}
+
+/// The ships a player in `region` sees, each with its `sendInfo` packets:
+/// airships and ferries alike.
+fn vehicles_visible_from(world: &World, region: (i32, i32)) -> Vec<(i32, Vec<Vec<u8>>)> {
+    use crate::game_loop::space::{airships, boats};
+    airships::visible_from(world, region)
+        .into_iter()
+        .map(|s| (s, airships::description(world, s)))
+        .chain(
+            boats::visible_from(world, region)
+                .into_iter()
+                .map(|b| (b, boats::description(world, b))),
+        )
+        .collect()
 }

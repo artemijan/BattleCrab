@@ -4,7 +4,9 @@
 use super::kinds::{
     ActionType, ArmorType, CrystalType, EtcItemType, ItemHandler, ItemKind, WeaponType,
 };
-use super::template::{CapsuledItem, ItemStats, ItemTemplate, TradeFlags};
+use super::template::{
+    CapsuledItem, ItemSkill, ItemSkillType, ItemStats, ItemTemplate, TradeFlags,
+};
 use super::{
     ADENA_ID, ANCIENT_ADENA_ID, SLOT_L_BRACELET, SLOT_L_EAR, SLOT_L_FINGER, SLOT_NECK,
     SLOT_R_BRACELET, TYPE1_ITEM_QUESTITEM_ADENA, TYPE1_SHIELD_ARMOR,
@@ -52,10 +54,11 @@ pub(super) fn parse_file(
     let mut in_capsules = false;
     let mut cur_capsules: Vec<CapsuledItem> = Vec::new();
     let mut in_skills = false;
-    let mut cur_item_skills: Vec<(i32, i32)> = Vec::new();
+    let mut cur_item_skills: Vec<ItemSkill> = Vec::new();
     let mut in_stats = false;
     let mut cur_stat_type: Option<String> = None;
     let mut cur_stats = ItemStats::default();
+    let mut cur_attributes = crate::model::attributes::ItemAttributes::default();
     let mut cur_conditions: Vec<ItemCondition> = Vec::new();
     let mut conds = CondBuilder::default();
 
@@ -74,6 +77,7 @@ pub(super) fn parse_file(
                 cur_item_skills.clear();
                 cur_conditions.clear();
                 cur_stats = ItemStats::default();
+                cur_attributes = Default::default();
             }
             Event::Start(e) if e.name().as_ref() == "stats" => {
                 in_stats = true;
@@ -95,6 +99,11 @@ pub(super) fn parse_file(
                         "randomDamage" => cur_stats.random_damage = Some(val as i32),
                         "sDef" => cur_stats.shield_def = Some(val as i32),
                         "rShld" => cur_stats.shield_rate = Some(val as i32),
+                        _ if attribute_from_xml(ty).is_some() => {
+                            if let Some(element) = attribute_from_xml(ty) {
+                                cur_attributes.set(element, val as i32);
+                            }
+                        }
                         _ => {
                             if let Some(stat) = stat_from_xml(ty) {
                                 cur_stats.bonuses.push((stat, val));
@@ -140,20 +149,27 @@ pub(super) fn parse_file(
             }
             Event::Empty(e) if in_skills && e.name().as_ref() == "skill" => {
                 if let (Some(id), Some(level)) = (attr_i32(&e, "id"), attr_i32(&e, "level")) {
-                    cur_item_skills.push((id, level));
+                    cur_item_skills.push(ItemSkill {
+                        skill_id: id,
+                        level,
+                        kind: ItemSkillType::from_name(attr_str(&e, "type").as_deref()),
+                        chance: attr_i32(&e, "type_chance").unwrap_or(100),
+                        value: attr_i32(&e, "type_value").unwrap_or(0),
+                    });
                 }
             }
-            // `<cond msgId="113" addName="1"><and><player …/></and></cond>` —
-            // Java `DocumentItem`'s `cond` arm. The block's message lives on
-            // the `<cond>` element; the tree is assembled by [`CondBuilder`].
-            Event::Start(e) if e.name().as_ref() == "cond" => {
+            // `<conditions msgId="113" addName="1"><and><player …/></and>
+            // </conditions>` — Java `DocumentItem`'s `conditions` arm
+            // (Interlude's `<cond>`). The block's message lives on the
+            // `<conditions>` element; the tree is assembled by [`CondBuilder`].
+            Event::Start(e) if e.name().as_ref() == "conditions" => {
                 conds.begin(item_cond::message_from(
                     attr_str(&e, "msg"),
                     attr_str(&e, "msgId").as_deref(),
                     attr_str(&e, "addName").as_deref(),
                 ));
             }
-            Event::End(e) if e.name().as_ref() == "cond" => {
+            Event::End(e) if e.name().as_ref() == "conditions" => {
                 if let Some(condition) = conds.finish() {
                     cur_conditions.push(condition);
                 }
@@ -180,18 +196,17 @@ pub(super) fn parse_file(
             }
             Event::End(e) if e.name().as_ref() == "item" => {
                 if let Some(item_id) = cur_id.take() {
-                    out.insert(
+                    let mut template = make_template(
                         item_id,
-                        make_template(
-                            item_id,
-                            std::mem::take(&mut cur_name),
-                            cur_kind,
-                            &attrs,
-                            std::mem::take(&mut cur_capsules),
-                            std::mem::take(&mut cur_item_skills),
-                            std::mem::take(&mut cur_conditions),
-                        ),
+                        std::mem::take(&mut cur_name),
+                        cur_kind,
+                        &attrs,
+                        std::mem::take(&mut cur_capsules),
+                        std::mem::take(&mut cur_item_skills),
+                        std::mem::take(&mut cur_conditions),
                     );
+                    template.attributes = std::mem::take(&mut cur_attributes);
+                    out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
                     if !stats.bonuses.is_empty()
                         || stats.atk_range.is_some()
@@ -238,7 +253,7 @@ fn make_template(
     kind: ItemKind,
     attrs: &HashMap<String, String>,
     capsuled_items: Vec<CapsuledItem>,
-    item_skills: Vec<(i32, i32)>,
+    skills: Vec<ItemSkill>,
     pre_conditions: Vec<ItemCondition>,
 ) -> ItemTemplate {
     let weight = attrs
@@ -287,12 +302,16 @@ fn make_template(
 
     let handler = match attrs.get("handler").map(|s| s.as_str()) {
         Some("ExtractableItems") => ItemHandler::ExtractableItems,
-        Some("ItemSkills") | Some("ItemSkillsTemplate") => ItemHandler::ItemSkills,
+        Some("ItemSkills") => ItemHandler::ItemSkills,
+        Some("ItemSkillsTemplate") => ItemHandler::ItemSkillsTemplate,
         Some("Seed") => ItemHandler::Seed,
         Some("SoulShots") => ItemHandler::SoulShots,
         Some("SpiritShot") => ItemHandler::SpiritShot,
         Some("BlessedSpiritShot") => ItemHandler::BlessedSpiritShot,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
+        Some("Appearance") => ItemHandler::Appearance,
+        Some("EnchantAttribute") => ItemHandler::EnchantAttribute,
+        Some("ChangeAttributeCrystal") => ItemHandler::ChangeAttributeCrystal,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
         Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,
@@ -301,12 +320,17 @@ fn make_template(
         Some("Book") => ItemHandler::Book,
         Some("RollingDice") => ItemHandler::RollingDice,
         Some("PetFood") => ItemHandler::PetFood,
+        Some("NicknameColor") => ItemHandler::NicknameColor,
+        Some("Bypass") => ItemHandler::Bypass,
         Some("MercTicket") => ItemHandler::MercTicket,
-        // `Elixir extends ItemSkills` and adds one guard — "not a pet" — which
-        // the port gets for free: an etc-item use always arrives from a player's
-        // own inventory. So it collapses onto `ItemSkills`, the same way
-        // `ItemSkillsTemplate` does above.
-        Some("Elixir") => ItemHandler::ItemSkills,
+        Some("Elixir") => ItemHandler::Elixir,
+        Some("CharmOfCourage") => ItemHandler::CharmOfCourage,
+        Some("FatedSupportBox") => ItemHandler::FatedSupportBox,
+        Some("PaulinasSupportBox") => ItemHandler::PaulinasSupportBox,
+        Some("Harvester") => ItemHandler::Harvester,
+        Some("Maps") => ItemHandler::Maps,
+        Some("Calculator") => ItemHandler::Calculator,
+        Some("SpecialXMas") => ItemHandler::SpecialXMas,
         _ => ItemHandler::None,
     };
 
@@ -315,6 +339,13 @@ fn make_template(
         name,
         kind,
         crystal_type: CrystalType::from_name(attrs.get("crystal_type").map(|s| s.as_str())),
+        // `Boolean.parseBoolean`: case-insensitive "true", anything else false.
+        blessed: attrs
+            .get("blessed")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+        is_dragon_weapon: attrs
+            .get("is_dragon_weapon")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         attack_radius: damage_range_part(attrs.get("damage_range"), 2, 40),
         attack_angle: damage_range_part(attrs.get("damage_range"), 3, 0),
         mp_consume: attrs
@@ -382,7 +413,32 @@ fn make_template(
             .get("extractableCountMax")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
-        item_skills,
+        item_skills: skills
+            .iter()
+            .filter(|s| s.kind == ItemSkillType::Normal)
+            .map(|s| (s.skill_id, s.level))
+            .collect(),
+        typed_skills: skills
+            .into_iter()
+            .filter(|s| s.kind != ItemSkillType::Normal)
+            .collect(),
+        equip_reuse_delay_ms: attrs
+            .get("equip_reuse_delay")
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(0)
+            .saturating_mul(1000),
+        reuse_delay: attrs
+            .get("reuse_delay")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        shared_reuse_group: attrs
+            .get("shared_reuse_group")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        enchant_options: Default::default(),
+        is_appearanceable: attrs
+            .get("isAppearanceable")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")
@@ -395,6 +451,11 @@ fn make_template(
         is_magic_weapon: kind == ItemKind::Weapon
             && attrs
                 .get("is_magic_weapon")
+                .map(|v| v == "true")
+                .unwrap_or(false),
+        is_force_equip: kind == ItemKind::Weapon
+            && attrs
+                .get("isForceEquip")
                 .map(|v| v == "true")
                 .unwrap_or(false),
         immediate_effect: attrs
@@ -415,12 +476,42 @@ fn make_template(
             .get("is_event_restricted")
             .map(|v| v == "true")
             .unwrap_or(false),
+        // `set.getEnum("commissionItemType", …, OTHER_ITEM)`.
+        commission_item_type: attrs
+            .get("commissionItemType")
+            .and_then(|v| super::kinds::commission_item_type_id(v))
+            .unwrap_or(super::kinds::COMMISSION_OTHER_ITEM),
         for_npc: attrs.get("for_npc").map(|v| v == "true").unwrap_or(false),
         change_weapon_id: attrs
             .get("change_weaponId")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        ensoul_normal_slots: attrs
+            .get("ensoulNormalSlots")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        ensoul_special_slots: attrs
+            .get("ensoulSpecialSlots")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+        elementable: attrs.get("element_enabled").is_some_and(|v| v == "true"),
+        attributes: Default::default(),
     }
+}
+
+/// `ItemTemplate.addFunctionTemplate`: a `<stat>` of an element's power or
+/// resistance also sets the template's attribute of that element.
+fn attribute_from_xml(name: &str) -> Option<crate::model::stats::Element> {
+    use crate::model::stats::Element;
+    Some(match name {
+        "firePower" | "fireRes" => Element::Fire,
+        "waterPower" | "waterRes" => Element::Water,
+        "windPower" | "windRes" => Element::Wind,
+        "earthPower" | "earthRes" => Element::Earth,
+        "holyPower" | "holyRes" => Element::Holy,
+        "darkPower" | "darkRes" => Element::Dark,
+        _ => return None,
+    })
 }
 
 /// Map an item `<stat type="..">` name to the engine [`Stat`] it feeds.
@@ -436,7 +527,7 @@ fn stat_from_xml(name: &str) -> Option<Stat> {
         "mDef" => Stat::MagicalDefence,
         "pAtkSpd" => Stat::PhysicalAttackSpeed,
         "mAtkSpd" => Stat::MagicAttackSpeed,
-        "rCrit" => Stat::CriticalRate,
+        "critRate" => Stat::CriticalRate,
         "mCritRate" => Stat::MagicCriticalRate,
         "accCombat" => Stat::AccuracyCombat,
         "accMagic" => Stat::AccuracyMagic,

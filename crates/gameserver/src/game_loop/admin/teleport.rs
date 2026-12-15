@@ -219,8 +219,8 @@ pub(super) fn admin_teleportto(world: &mut World, client_id: u32, object_id: i32
 
 /// `AdminTeleport`'s click-to-move latches — the "Move:" row of
 /// `html/admin/move.htm` ("Additional Movement Options"). Java arms
-/// `Player.setTeleMode(...)` and the next `MoveBackwardToLocation` consumes it
-/// (see [`position::handle_move_backward_to_location`]):
+/// `Player.setTeleMode(...)` and the next `MoveToLocation` consumes it
+/// (see [`position::handle_move_to_location`]):
 ///
 /// * `//instant_move` → `DEMONIC` ("Demonic mode")
 /// * `//teleto sayune` → `SAYUNE`
@@ -243,8 +243,9 @@ pub(super) fn admin_teleto_mode(
         AdminTeleportType::Demonic => "Instant move ready. Click where you want to go.",
         AdminTeleportType::Sayune => "Sayune move ready. Click where you want to go.",
         AdminTeleportType::Charge => "Charge move ready. Click where you want to go.",
-        // Java's `admin_teleto end` arm only calls `setTeleMode(NORMAL)`.
-        AdminTeleportType::Normal => return,
+        // Java's `admin_teleto end` arm only calls `setTeleMode(NORMAL)`;
+        // `//teleto` never arms the zone-point mode.
+        AdminTeleportType::Normal | AdminTeleportType::ZonePoint => return,
     };
     send_message(world, client_id, msg);
 }
@@ -460,4 +461,164 @@ pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32
         return;
     };
     crate::game_loop::skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
+}
+
+/// `AdminGoto.LOCATIONS`, in Java's `put` order. Two names are put twice
+/// (`jail`, `ateliafortress`); the map keeps the later one, so lookups read
+/// the table from the end.
+const GOTO_LOCATIONS: &[(&str, (i32, i32, i32))] = &[
+    ("gludio", (-14225, 123540, -3121)),
+    ("gludin", (-83063, 150791, -3133)),
+    ("giran", (82698, 148638, -3473)),
+    ("giranharbor", (47938, 186864, -3420)),
+    ("dion", (18748, 145437, -3132)),
+    ("hunter", (116589, 76268, -2734)),
+    ("huntervillage", (116589, 76268, -2734)),
+    ("hunters", (116589, 76268, -2734)),
+    ("huntersvillage", (116589, 76268, -2734)),
+    ("oren", (82321, 55139, -1529)),
+    ("aden", (147450, 27064, -2208)),
+    ("ti", (-114351, 255286, -1520)),
+    ("talkingisland", (-114351, 255286, -1520)),
+    ("dwarf", (116551, -182493, -1525)),
+    ("dwarfvillage", (116551, -182493, -1525)),
+    ("dwarven", (116551, -182493, -1525)),
+    ("dwarvenvillage", (116551, -182493, -1525)),
+    ("orc", (-44211, -113521, -241)),
+    ("orcvillage", (-44211, -113521, -241)),
+    ("de", (12428, 16551, -4588)),
+    ("delf", (12428, 16551, -4588)),
+    ("darkelf", (12428, 16551, -4588)),
+    ("darkelfvillage", (12428, 16551, -4588)),
+    ("darkelven", (12428, 16551, -4588)),
+    ("darkelvenvillage", (12428, 16551, -4588)),
+    ("elf", (45873, 49288, -3064)),
+    ("elfvillage", (45873, 49288, -3064)),
+    ("elven", (45873, 49288, -3064)),
+    ("elvenvillage", (45873, 49288, -3064)),
+    ("kamael", (-116934, 46616, 368)),
+    ("kamaelvillage", (-116934, 46616, 368)),
+    ("ertheia", (-80353, 247981, -3507)),
+    ("ertheiavillage", (-80353, 247981, -3507)),
+    ("faeron", (-80353, 247981, -3507)),
+    ("faeronvillage", (-80353, 247981, -3507)),
+    ("floran", (17144, 170156, -3502)),
+    ("heine", (111115, 219017, -3547)),
+    ("rune", (44070, -50243, -796)),
+    ("runeharbor", (36839, -38435, -3640)),
+    ("goddard", (147725, -56517, -2780)),
+    ("sc", (87358, -141982, -1341)),
+    ("schuttgart", (87358, -141982, -1341)),
+    ("magmeld", (207320, 87617, -1112)),
+    ("arcan", (207320, 87617, -1112)),
+    ("arena", (12312, 182752, -3558)),
+    ("racetrack", (12312, 182752, -3558)),
+    ("racetrackarena", (12312, 182752, -3558)),
+    ("gludioarena", (12312, 182752, -3558)),
+    ("gludinarena", (-86979, 142402, -3643)),
+    ("giranarena", (73890, 142656, -3778)),
+    ("coliseum", (147451, 46728, -3410)),
+    ("coloseum", (147451, 46728, -3410)),
+    ("jail", (-114598, -249431, -2984)),
+    ("gm", (-114542, -251005, -2992)),
+    ("gmroom", (-114542, -251005, -2992)),
+    ("misc", (-113360, -244676, -15536)),
+    ("jail", (80151, -15445, -1805)),
+    ("fg", (188611, 20588, -3696)),
+    ("forbiddengateway", (188611, 20588, -3696)),
+    ("cemetary", (167047, 20304, -3328)),
+    ("toi1", (121685, 15749, -3852)),
+    ("toi2", (114665, 12697, -3609)),
+    ("toi3", (111249, 16031, -2127)),
+    ("toi4", (114605, 19371, -645)),
+    ("toi5", (117996, 16103, 843)),
+    ("toi6", (114743, 19707, 1947)),
+    ("toi7", (114552, 12354, 2957)),
+    ("toi8", (110963, 16147, 3967)),
+    ("toi9", (117356, 18462, 4977)),
+    ("toi10", (118250, 15858, 5897)),
+    ("toi11", (115824, 17242, 6760)),
+    ("toi12", (113288, 14692, 7997)),
+    ("toi13", (115322, 16756, 9007)),
+    ("valleyofsaints", (65797, -71510, -3744)),
+    ("forestofthedead", (52107, -54328, -3158)),
+    ("beastfarm", (43805, -88010, -2780)),
+    ("hotsprings", (144880, -113468, -2560)),
+    ("rainbowsprings", (139997, -124860, -1896)),
+    ("ketra", (146990, -67128, -3640)),
+    ("varka", (125740, -40864, -3736)),
+    ("it", (186699, -75915, -2826)),
+    ("imperialtomb", (186699, -75915, -2826)),
+    ("pagan", (36603, -51202, 712)),
+    ("pagantemple", (36603, -51202, 712)),
+    ("denofevil", (68693, -110438, -1946)),
+    ("mithrilmines", (171946, -173352, 3440)),
+    ("pi", (10468, -24569, -3650)),
+    ("primeval", (10468, -24569, -3650)),
+    ("primevalisle", (10468, -24569, -3650)),
+    ("primevalisland", (10468, -24569, -3650)),
+    ("gracia", (-186742, 244167, 2670)),
+    ("atelia", (-47803, 60858, -3229)),
+    ("ateliafortress", (-47803, 60858, -3229)),
+    ("ateliafortress", (-47803, 60858, -3229)),
+    ("gardenofspirits", (-50592, 83219, -5134)),
+    ("qa", (-21610, 181594, -5734)),
+    ("queenant", (-21610, 181594, -5734)),
+    ("antqueen", (-21610, 181594, -5734)),
+    ("core", (17723, 108915, -6493)),
+    ("orfen", (55024, 17368, -5412)),
+    ("zaken", (55312, 219168, -3223)),
+    ("baium", (115213, 16623, 10080)),
+    ("antharas", (183409, 114824, -8020)),
+    ("valakas", (213896, -115436, -1644)),
+    ("teza", (174238, -88011, -5115)),
+    ("tezza", (174238, -88011, -5115)),
+    ("frintezza", (174238, -88011, -5115)),
+    ("tiat", (-247012, 251804, 4340)),
+    ("freya", (114712, -114811, -11210)),
+    ("tauti", (-147691, 152740, -14059)),
+    ("kimerian", (208112, 87344, -1027)),
+    ("istina", (-178445, 147152, 2131)),
+    ("octavis", (210649, 50508, -8398)),
+    ("lindvior", (48450, -30337, -1681)),
+    ("trasken", (79037, -182329, -9897)),
+    ("spezion", (175471, 148183, -11652)),
+    ("kelbim", (-55059, 52009, -2161)),
+    ("helios", (92771, 161909, 3494)),
+];
+
+/// `AdminGoto`'s `//goto <area|player|npc>`: a named area, then an online
+/// player, then `//list_positions <name> 1` (the NPC's first spawn).
+///
+/// **F161:** Java strips `"admin_goto "` from the command, so a bare
+/// `//goto` keeps the whole word, misses its usage check, and goes looking
+/// for an NPC called "admin_goto". Here no argument is the usage line.
+pub(super) fn admin_goto(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+    let target_name = args.join(" ").to_lowercase();
+    let compact = target_name.replace(' ', "");
+    if compact.is_empty() {
+        send_message(
+            world,
+            client_id,
+            "Usage: //goto <area name, player name, npc name or npc id>",
+        );
+        return;
+    }
+    if let Some(&(_, (x, y, z))) = GOTO_LOCATIONS.iter().rev().find(|(n, _)| *n == compact) {
+        crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+        send_message(world, client_id, "You have been teleported.");
+        return;
+    }
+    if let Some(found) = super::find_online_player(world, &compact)
+        && found != object_id
+    {
+        if let Some((x, y, z)) = crate::game_loop::space::position::pos_of(world, found) {
+            crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+        }
+        send_message(world, client_id, "You have been teleported.");
+        return;
+    }
+    let mut list_args: Vec<&str> = target_name.split_whitespace().collect();
+    list_args.push("1");
+    super::spawn::admin_list_spawns(world, client_id, object_id, &list_args, true);
 }

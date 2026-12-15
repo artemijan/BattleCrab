@@ -21,13 +21,13 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 use commons::util::rnd;
 use tracing::warn;
 
+use crate::game_loop::activities::fishing::is_fishing;
 use crate::game_loop::client::user_commands::in_combat;
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::{despawn_npc_by_oid, introduce_npc, spawn_npc_at};
 use crate::game_loop::space::instances;
 use crate::model::Player;
-use crate::model::components::player::FishingSession;
 use crate::model::event::TvtPhase;
 use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
@@ -35,7 +35,7 @@ use crate::world::World;
 
 /// The event's registry name (Java `params.set("Name", "Team Vs Team")`; the
 /// script owning the manager is registered under this too, so the html buttons'
-/// `bypass -h Quest TvT <event>` route to it).
+/// `bypass -h Script TvT <event>` route to it).
 pub(crate) const NAME: &str = "TvT";
 
 /// The Giran event-manager NPC (Java `MANAGER = 70010`).
@@ -911,7 +911,7 @@ fn can_register(world: &mut World, client_id: u32, player: i32) -> bool {
                 p.level,
                 p.reputation,
                 p.cursed_weapon_equipped_id != 0,
-                p.registered_on_event,
+                p.is_registered_on_event(),
             )
         })
     else {
@@ -925,7 +925,8 @@ fn can_register(world: &mut World, client_id: u32, player: i32) -> bool {
         helpers::send_message(world, client_id, "Your level is too high to participate.");
         return false;
     }
-    if already_reg {
+    // `isRegisteredOnEvent() || getBlockCheckerArena() > -1`.
+    if already_reg || crate::game_loop::events::block_checker::arena_of(world, player).is_some() {
         helpers::send_message(world, client_id, "You are already registered on an event.");
         return false;
     }
@@ -1112,17 +1113,13 @@ fn set_team(world: &mut World, player: i32, team: u8) {
 /// `setInvul` + `setImmobilized` + `disable/enableAllSkills`, applied to the
 /// participant **and their servitor**.
 ///
-/// **Deviation from Java, deliberate.** Java's thaw block unfreezes the player
-/// but re-runs `setInvul(true)`/`setImmobilized(true)`/`disableAllSkills()` on
-/// the servitor — plainly a copy-paste of the freeze block, since nothing ever
-/// undoes it. A pet that survived a TvT event would stay invulnerable and
-/// unable to move or cast for the rest of the session. Recorded in
-/// `docs/CUSTOM_DIST_DEVIATIONS.md`.
+/// Salvation's `EndFight` freezes and later thaws both the player and their
+/// servitors.
 fn set_frozen(world: &mut World, player: i32, frozen: bool) {
     use crate::model::components::combat::{Immobilized, SkillsDisabled};
 
     let mut targets = vec![player];
-    targets.extend(crate::game_loop::servitor::servitor_of(world, player));
+    targets.extend(crate::game_loop::servitor::servitors_of(world, player));
     for oid in targets {
         set_invul(world, oid, frozen);
         if frozen {
@@ -1189,13 +1186,6 @@ pub(crate) fn is_on_event(world: &World, player: i32) -> bool {
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| p.on_event)
-}
-
-fn is_fishing(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing)
 }
 
 /// Drop the registration flag on every current registrant (Java's

@@ -161,6 +161,8 @@ fn set_access(world: &mut World, target: i32, level: i32, persist: bool) {
         p.name_color = name_color;
         p.title_color = title_color;
     }
+    // `Player.setAccessLevel` → `CharInfoTable.addName(this)`.
+    world.char_access_levels.insert(target, level);
     if persist {
         let _ = world.db.send(crate::db::DbCommand::SetAccessLevel {
             char_id: target,
@@ -804,7 +806,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
         None => super::menu::show_admin_html_replace(
             world,
             client_id,
-            "punishment.htm",
+            "punishments/punishment.htm",
             &[
                 ("punishments", PUNISHMENT_TYPES.to_string()),
                 ("affects", PUNISHMENT_AFFECTS.to_string()),
@@ -851,7 +853,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
             super::menu::show_admin_html_replace(
                 world,
                 client_id,
-                "punishment-info.htm",
+                "punishments/punishment-info.htm",
                 &[
                     ("affect_type", af.to_string()),
                     ("player_name", key),
@@ -882,7 +884,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
             super::menu::show_admin_html_replace(
                 world,
                 client_id,
-                "punishment-player.htm",
+                "punishments/punishment-player.htm",
                 &[
                     ("player_name", name.clone()),
                     ("punishments", PUNISHMENT_TYPES.to_string()),

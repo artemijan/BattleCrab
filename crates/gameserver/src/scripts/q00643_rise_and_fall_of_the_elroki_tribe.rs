@@ -3,8 +3,13 @@
 //! Isle dinosaurs (per-mob rate-in-threshold drops, 1–2 each): sell them at 1374
 //! adena apiece, or exchange 300 at Karakawei (32117) for 5 of a random B-grade
 //! weapon piece. Repeatable.
+//!
+//! F66: Java keeps Karakawei's `isFirstTalk` as a field on the quest
+//! singleton, so his introduction (`32117-01.html`) plays once per server and
+//! every later visitor, even one who never met him, is greeted "You are the
+//! adventurer from earlier" (`32117-03.html`). Here it is per player, a quest
+//! variable.
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -40,27 +45,7 @@ fn kill_ids() -> &'static [i32] {
     })
 }
 
-pub struct Q00643RiseAndFallOfTheElrokiTribe {
-    /// Java stores `isFirstTalk` as a **mutable field on the quest singleton**,
-    /// so the very first talk to Karakawei on the whole server sees `32117-01`
-    /// and everyone after sees `32117-03` — a per-server (not per-player) flag.
-    /// Kept faithful with an atomic; `build_registry` makes one instance.
-    first_talk: AtomicBool,
-}
-
-impl Q00643RiseAndFallOfTheElrokiTribe {
-    pub fn new() -> Self {
-        Self {
-            first_talk: AtomicBool::new(true),
-        }
-    }
-}
-
-impl Default for Q00643RiseAndFallOfTheElrokiTribe {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+pub struct Q00643RiseAndFallOfTheElrokiTribe;
 
 impl QuestScript for Q00643RiseAndFallOfTheElrokiTribe {
     fn id(&self) -> i32 {
@@ -109,16 +94,11 @@ impl QuestScript for Q00643RiseAndFallOfTheElrokiTribe {
                 );
             }
             if ctx.npc_id == KARAKAWEI {
-                // Global first-talk flag (see the struct docs) — swap returns the
-                // prior value.
-                return Some(
-                    if self.first_talk.swap(false, Ordering::Relaxed) {
-                        "32117-01.html"
-                    } else {
-                        "32117-03.html"
-                    }
-                    .to_string(),
-                );
+                if ctx.get_int("met_karakawei") == 0 {
+                    ctx.set_var("met_karakawei", "1");
+                    return Some("32117-01.html".to_string());
+                }
+                return Some("32117-03.html".to_string());
             }
         }
         Some(ctx.no_quest_html())
@@ -173,28 +153,22 @@ impl QuestScript for Q00643RiseAndFallOfTheElrokiTribe {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)` — a cond-1 member. Port is killer-only
-        // (G11 party deviation).
-        if !ctx.has_qs() || !ctx.is_cond(1) {
+        // `getRandomPartyMember(player, 1)`.
+        if !ctx.retarget_random_party_member(1, 1) {
             return;
         }
-        let rate = ctx.rate_quest_drop();
         let npc = ctx.npc_id;
         if mobs1().contains(&npc) {
             // Always pays; the roll only decides 2 vs 1.
-            let count = if (ctx.roll(1000) as f64) < (CHANCE_MOBS1 as f64 * rate) {
-                2
-            } else {
-                1
-            };
+            let count = if ctx.roll(1000) < CHANCE_MOBS1 { 2 } else { 1 };
             ctx.reward_items(BONES, count);
             ctx.play_sound(quest_sounds::ITEMGET);
         } else if MOBS2.contains(&npc) {
-            if (ctx.roll(1000) as f64) < (CHANCE_MOBS2 as f64 * rate) {
+            if ctx.roll(1000) < CHANCE_MOBS2 {
                 ctx.reward_items(BONES, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }
-        } else if npc == DEINONYCHUS && (ctx.roll(1000) as f64) < (CHANCE_DEINO as f64 * rate) {
+        } else if npc == DEINONYCHUS && ctx.roll(1000) < CHANCE_DEINO {
             ctx.reward_items(BONES, 1);
             ctx.play_sound(quest_sounds::ITEMGET);
         }

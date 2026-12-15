@@ -22,7 +22,12 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -43,6 +48,8 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            is_dragon_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -53,10 +60,17 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
+            enchant_options: Default::default(),
+            is_appearanceable: false,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     {
         let World { objects, data, .. } = &mut world;
@@ -126,7 +140,12 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 is_oly_restricted: false,
                 is_event_restricted: false,
                 for_npc: false,
+                commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
                 change_weapon_id: 0,
+                ensoul_normal_slots: 0,
+                ensoul_special_slots: 0,
+                elementable: false,
+                attributes: Default::default(),
                 time: -1,
                 duration: -1,
                 immediate_effect: false,
@@ -147,6 +166,8 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 price: 0,
                 handler: crate::data::item_data::kinds::ItemHandler::None,
                 crystal_type: crate::data::item_data::kinds::CrystalType::None,
+                blessed: false,
+                is_dragon_weapon: false,
                 crystal_count: 0,
                 attack_radius: 40,
                 attack_angle: 0,
@@ -157,10 +178,17 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 extractable_count_min: 0,
                 extractable_count_max: 0,
                 item_skills: Vec::new(),
+                typed_skills: Vec::new(),
+                equip_reuse_delay_ms: 0,
+                reuse_delay: 0,
+                shared_reuse_group: 0,
+                enchant_options: Default::default(),
+                is_appearanceable: false,
                 etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
                 enchant_enabled: false,
                 enchant_limit: 0,
                 is_magic_weapon: false,
+                is_force_equip: false,
             });
     }
     {
@@ -268,7 +296,12 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: true,
@@ -283,13 +316,16 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         is_infinite: false,
         type1: 0,
         type2: 0,
-        // Registered as a quest item by Q229 — and still equippable.
-        is_quest_item: true,
+        // Registered as a quest item by Q229, which is the quest's own list:
+        // the template is no `is_questitem`, so `UseItem` lets it on.
+        is_quest_item: false,
         is_sellable: false,
         is_freightable: false,
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -300,10 +336,17 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -366,13 +409,18 @@ fn equipping_gear_updates_combat_stats() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    let template = |item_id: i32, kind: ItemKind, body_part: i32| ItemTemplate {
+    let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -393,6 +441,8 @@ fn equipping_gear_updates_combat_stats() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -403,10 +453,17 @@ fn equipping_gear_updates_combat_stats() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     };
     // Weapon P.Atk 500 (well above the class base of 100, so equip must raise
     // P.Atk); chest armor P.Def 30 (class base P.Def is 0, so it must appear).
@@ -562,13 +619,18 @@ fn enchanting_gear_raises_attack_and_defence() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    let template = |item_id: i32, kind: ItemKind, body_part: i32| ItemTemplate {
+    let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -590,6 +652,8 @@ fn enchanting_gear_raises_attack_and_defence() {
         handler: ItemHandler::None,
         // S-grade: the top arm of both weapon tables that Interlude can reach.
         crystal_type: CrystalType::S,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -600,10 +664,17 @@ fn enchanting_gear_raises_attack_and_defence() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: true,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     };
 
     world
@@ -682,10 +753,10 @@ fn enchanting_gear_raises_attack_and_defence() {
         "and the defence curve steps the same way — 6 + 3·3 = 15"
     );
 
-    // `ShotsBonusFinalizer` rides the same enchant: `1 + level·0.003`.
+    // `ShotsBonusFinalizer` rides the same enchant: `1 + level·0.007`.
     assert!(
-        (pcs(&world, 3001).shots_bonus() - 1.018).abs() < 1e-12,
-        "a +6 weapon lifts every soulshot by 1.8 %, got {}",
+        (pcs(&world, 3001).shots_bonus() - 1.042).abs() < 1e-12,
+        "a +6 weapon lifts the shots bonus by 4.2 %, got {}",
         pcs(&world, 3001).shots_bonus()
     );
 
@@ -718,7 +789,12 @@ fn equipping_gear_updates_max_hp_mp() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -739,6 +815,8 @@ fn equipping_gear_updates_max_hp_mp() {
         price: 0,
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -749,10 +827,17 @@ fn equipping_gear_updates_max_hp_mp() {
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     world.data.item_data.set_item_stats_for_test(
         520,
@@ -936,4 +1021,160 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
     let enchanted = world.objects.get_component::<Vitals>(&8902).unwrap().max_hp;
 
     assert_eq!(plain, enchanted, "a +12 necklace grants no HP");
+}
+
+/// In the world, an agathion goes on only once `AGATHION_SLOTS` opens a slot,
+/// and dragging any agathion slot off answers the first one (Java
+/// `fromPaperdollSlot` folds the run onto `AGATHION`, whose slot is the first).
+#[test]
+fn agathions_need_an_open_slot_and_unequip_by_their_first() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::inventory::PaperdollSlot;
+    use crate::model::stats::Stat;
+
+    // Libra Agathion Charm, two of its stages.
+    const CHARMS: [i32; 2] = [28800, 28801];
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let _rx = ingame_player(&mut world, 1, 8903, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&8903)
+        .unwrap()
+        .entered_world = true;
+    let oids = CHARMS.map(|id| {
+        inventory::add_inventory_item(&mut world, 8903, id, 1).unwrap();
+        item_oid(&world, 8903, id)
+    });
+    let worn = |world: &World, slot| {
+        world
+            .objects
+            .get_component::<Inventory>(&8903)
+            .unwrap()
+            .paperdoll_object_id(slot)
+    };
+
+    items::use_equipable_item(&mut world, 1, 8903, oids[0]);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0, "no slot is open");
+
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&8903)
+        .unwrap()
+        .add
+        .insert(Stat::AgathionSlots, 2.0);
+    for oid in oids {
+        items::use_equipable_item(&mut world, 1, 8903, oid);
+    }
+    assert_eq!(worn(&world, PaperdollSlot::Agathion1), oids[0]);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
+
+    let body = (PaperdollSlot::Agathion2 as i32).to_le_bytes();
+    items::handle_request_un_equip_item(&mut world, 1, &body);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0);
+    assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
+}
+
+/// Java `setPaperdollItem`'s `AgathionData` block: the charm in the first
+/// slot grants its main and sub skills, one in a later slot only its sub
+/// skills; an enchant swaps them for the new level's, and taking a charm off
+/// takes all of them away.
+#[test]
+fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
+    use crate::model::components::skills::OptionSkills;
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+
+    const VIRGO: i32 = 48048; // main 35057, sub 35045
+    const CAPRICORN: i32 = 48049; // main 35058, sub 35046
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.data.skill_data = dist::skills_owned();
+    world.data.agathions = crate::data::AgathionData::load_from(
+        crate::data::DIST_GAME,
+        &world.data.item_data,
+        &world.data.skill_data,
+    );
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&8904)
+        .unwrap()
+        .entered_world = true;
+    // Set by hand, so the rebuild a charm's passives cause drops it again.
+    let open_two = |world: &mut World| {
+        world
+            .objects
+            .get_component_mut::<StatModifiers>(&8904)
+            .unwrap()
+            .add
+            .insert(Stat::AgathionSlots, 2.0);
+    };
+    let [virgo, capricorn] = [VIRGO, CAPRICORN].map(|id| {
+        inventory::add_inventory_item(&mut world, 8904, id, 1).unwrap();
+        item_oid(&world, 8904, id)
+    });
+    let granted = |world: &World| {
+        let mut v: Vec<(i32, i32)> = world
+            .objects
+            .get_component::<OptionSkills>(&8904)
+            .unwrap()
+            .0
+            .iter()
+            .map(|(&id, &level)| (id, level))
+            .collect();
+        v.sort_unstable();
+        v
+    };
+
+    for oid in [virgo, capricorn] {
+        open_two(&mut world);
+        items::use_equipable_item(&mut world, 1, 8904, oid);
+    }
+    assert_eq!(granted(&world), vec![(35045, 1), (35046, 1), (35057, 1)]);
+
+    world
+        .objects
+        .get_component_mut::<Inventory>(&8904)
+        .unwrap()
+        .set_item_enchant(virgo, 4);
+    crate::game_loop::items::agathion::on_enchant_change(&mut world, 8904, virgo, 0);
+    assert_eq!(granted(&world), vec![(35045, 5), (35046, 1), (35057, 2)]);
+
+    items::use_equipable_item(&mut world, 1, 8904, virgo);
+    assert_eq!(granted(&world), vec![(35046, 1)], "the charm came off");
+}
+
+/// `RequestUnEquipItem` leaves ammunition in the left hand ("Arrows and
+/// bolts."), and an index past the paperdoll is ignored.
+#[test]
+fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
+    use crate::model::inventory::PaperdollSlot;
+
+    const WOODEN_ARROW: i32 = 17;
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4800_0000..0x4800_0200;
+    let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
+    inventory::add_inventory_item(&mut world, 8904, WOODEN_ARROW, 10).unwrap();
+    let arrows = item_oid(&world, 8904, WOODEN_ARROW);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&8904)
+        .unwrap()
+        .equip_ammunition(arrows);
+
+    for index in [PaperdollSlot::LHand as i32, 37, -1] {
+        items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());
+    }
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&8904)
+            .unwrap()
+            .paperdoll_object_id(PaperdollSlot::LHand),
+        arrows
+    );
 }

@@ -229,7 +229,7 @@ fn a_pet_is_not_a_summon_target() {
 
     assert!(pet_of(&world, OWNER).is_some(), "the pet is out");
     assert!(
-        servitor_of(&world, OWNER).is_none(),
+        first_servitor(&world, OWNER).is_none(),
         "but it is not what a SUMMON-target skill resolves to (pet {pet_oid})"
     );
 }
@@ -344,9 +344,8 @@ fn unsummoning_releases_the_collar_for_sale() {
         Some(collar)
     );
 
-    // Takes the owner, not the summon — one path retires either kind.
-    let _ = pet;
-    unsummon_servitor(&mut world, OWNER);
+    // One path retires either kind.
+    unsummon(&mut world, pet);
 
     assert_eq!(
         crate::game_loop::servitor::active_pet_collar(&world, OWNER),

@@ -39,7 +39,7 @@ fn dist_carriers_build_their_conditions() {
     let skills = dist::skills();
     let conds = |id: i32| skills.get(id, 1).expect("skill").conditions.clone();
 
-    assert!(conds(2003).contains(&C::CasterIsPlayer), "Squash Seed");
+    assert!(conds(2003).contains(&C::NotOnAirShip), "Squash Seed");
     assert!(conds(5110).contains(&C::InsideSiegeZone), "Cannon Fodder");
     assert!(
         conds(6642)
@@ -48,8 +48,8 @@ fn dist_carriers_build_their_conditions() {
         "Dash"
     );
     assert!(
-        conds(5413).contains(&C::Constant { passes: false }),
-        "an agathion trick, with no agathions"
+        conds(5413).contains(&C::OpNeedAgathion),
+        "an agathion trick"
     );
     assert!(
         conds(2444).iter().any(|c| matches!(
@@ -64,14 +64,28 @@ fn dist_carriers_build_their_conditions() {
     );
 }
 
+/// `OpNeedAgathion`: a player caster with an agathion out.
+#[test]
+fn op_need_agathion_wants_one_out() {
+    let mut world = world();
+    assert!(!passes(&world, 0, C::OpNeedAgathion));
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&CASTER)
+        .unwrap()
+        .agathion_id = 13553;
+    assert!(passes(&world, 0, C::OpNeedAgathion));
+    assert!(!check_for_test(&world, MOB, 0, &[C::OpNeedAgathion]));
+}
+
 #[test]
 fn constants_and_caster_kind() {
     let world = world();
     assert!(passes(&world, 0, C::Constant { passes: true }));
     assert!(!passes(&world, 0, C::Constant { passes: false }));
-    assert!(passes(&world, 0, C::CasterIsPlayer));
+    assert!(passes(&world, 0, C::NotOnAirShip));
     assert!(
-        !check_for_test(&world, MOB, 0, &[C::CasterIsPlayer]),
+        !check_for_test(&world, MOB, 0, &[C::NotOnAirShip]),
         "Java's `caster.isPlayer() &&` leg"
     );
 }
@@ -180,7 +194,7 @@ fn player_state_checks() {
     assert!(passes(&world, 0, C::CanSummonMulti { summon_points: 0 }));
     assert!(
         !passes(&world, 0, C::CanSummonMulti { summon_points: 1 }),
-        "there are no summon points to spend"
+        "no Superior Summon Mastery, no summon points to spend"
     );
 
     {
@@ -310,4 +324,29 @@ fn only_an_owner_ordered_cast_obeys_skill_conditions() {
         cast_checked(&mut world, also_near, CASTER, &rush),
         "a script's or the AI's cast has no such gate"
     );
+}
+
+/// `OpNotAffectedBySkill`: Shield Charge (10008) is refused under Two-Hand
+/// Stance (10244). With a level set, a lower level of the buff still passes.
+#[test]
+fn not_affected_by_skill_refuses_while_the_buff_is_on() {
+    let skills = dist::skills();
+    let cond = C::NotAffectedBySkill {
+        skill_id: 10244,
+        skill_level: -1,
+    };
+    assert!(skills.get(10008, 1).unwrap().conditions.contains(&cond));
+
+    let mut world = world();
+    assert!(passes(&world, CASTER, cond.clone()));
+    give_flag_buff(&mut world, CASTER, 10244, 0);
+    assert!(!passes(&world, CASTER, cond));
+    assert!(passes(
+        &world,
+        CASTER,
+        C::NotAffectedBySkill {
+            skill_id: 10244,
+            skill_level: 2,
+        }
+    ));
 }

@@ -727,7 +727,12 @@ fn party_loot_split_and_rotation() {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -748,6 +753,8 @@ fn party_loot_split_and_rotation() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            is_dragon_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -758,10 +765,17 @@ fn party_loot_split_and_rotation() {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
+            enchant_options: Default::default(),
+            is_appearanceable: false,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -1395,11 +1409,13 @@ fn a_private_store_needs_room_around_it() {
 #[test]
 fn a_disallowed_race_cannot_be_created() {
     let (mut world, ..) = test_world();
-    // Dark elf (race 2) barred; humans (0) still fine.
-    world.cfg.allowed_races =
-        crate::config::AllowedRacesConfig::with_allowed_for_test([true, true, false, true, true]);
+    // Dark elf (race 2) and Ertheia (6) barred; humans (0) still fine.
+    world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
+        true, true, false, true, true, true, false,
+    ]);
     assert!(world.cfg.allowed_races.allows(0));
     assert!(!world.cfg.allowed_races.allows(2));
+    assert!(!world.cfg.allowed_races.allows(6));
 }
 
 /// `Custom/PvpRewardItem.ini` — the killer is paid on a PvP kill (the victim

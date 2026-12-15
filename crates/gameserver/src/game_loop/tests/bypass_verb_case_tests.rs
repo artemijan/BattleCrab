@@ -3,8 +3,8 @@
 //! Java resolves an NPC bypass through `BypassHandler.getHandler`, which
 //! lower-cases both the registry keys and the incoming command — so every
 //! `bypasshandlers/` verb is case-insensitive, and this dist relies on it:
-//! Giran's luxury shop (Galladucci 30097 / Alexandria 30098, plus five more
-//! merchant htmls) spells the verb `Multisell`, while the rest of the dist
+//! the Happy Hours and Hunt for Santa event NPCs and the test-server helper
+//! spell the verb `Multisell` (seven buttons), while the rest of the dist
 //! writes `multisell`.
 //!
 //! The same handler set includes `Link`, which the dist reaches in *both*
@@ -18,10 +18,11 @@ use crate::data::multisell_data::MultisellData;
 const DIST: &str = crate::data::DIST_GAME;
 
 /// Galladucci — the Giran luxury shop's weapon trader. `merchant/30097.htm`:
-/// `bypass -h npc_%objectId%_Multisell 3009701`.
+/// `bypass -h npc_%objectId%_multisell 300974001`.
 const GALLADUCCI_ID: i32 = 30097;
-/// Alexandria, his wife — the armor half of the same shop, two lists.
-const ALEXANDRIA_ID: i32 = 30098;
+/// Sibi Manager, the Happy Hours event NPC. `events/HappyHours/34262.htm`:
+/// `bypass -h npc_%objectId%_Multisell 3426200` (and 3426201/3426202).
+const SIBI_MANAGER_ID: i32 = 34262;
 /// Any fisherman: the manual pages hang off `Link`.
 const FISHERMAN_ID: i32 = 30845;
 
@@ -52,16 +53,18 @@ fn opened_list(pkts: &[Vec<u8>]) -> Option<i32> {
 }
 
 // ---------------------------------------------------------------------------
-// The reported bug: the Giran luxury shop's buttons did nothing
+// Both spellings the dist uses
 // ---------------------------------------------------------------------------
 
-/// Every button on the two luxury-shop htmls, verbatim as the client sends it.
+/// The Giran luxury shop's button and the Happy Hours ones, verbatim as the
+/// client sends them.
 #[test]
-fn the_giran_luxury_shop_buttons_open_their_exchange_windows() {
+fn the_shop_and_event_buttons_open_their_exchange_windows() {
     for (npc_id, command, expected) in [
-        (GALLADUCCI_ID, "Multisell 3009701", 3009701),
-        (ALEXANDRIA_ID, "Multisell 3009801", 3009801),
-        (ALEXANDRIA_ID, "Multisell 3009802", 3009802),
+        (GALLADUCCI_ID, "multisell 300974001", 300974001),
+        (SIBI_MANAGER_ID, "Multisell 3426200", 3426200),
+        (SIBI_MANAGER_ID, "Multisell 3426201", 3426201),
+        (SIBI_MANAGER_ID, "Multisell 3426202", 3426202),
     ] {
         let (mut world, _db_rx, mut rx) = shop_world(npc_id);
         handle_request_bypass_to_server(
@@ -86,11 +89,11 @@ fn a_registered_handler_verb_routes_whatever_its_casing() {
         handle_request_bypass_to_server(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_{spelling} 3009701")),
+            &bypass_body(&format!("npc_{NPC_OID}_{spelling} 300974001")),
         );
         assert_eq!(
             opened_list(&drain(&mut rx)),
-            Some(3009701),
+            Some(300974001),
             "[{spelling}] is the same handler as `multisell`"
         );
     }
@@ -323,6 +326,8 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     clan.members.push(model::clan::ClanMember {

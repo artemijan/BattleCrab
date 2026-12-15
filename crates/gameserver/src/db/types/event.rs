@@ -16,6 +16,8 @@ use super::rows::{
 pub enum DbEvent {
     /// `GlobalVariablesManager.restoreMe()` — the whole table, at boot.
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
+    /// `AirShipManager.load()` — every `airships` row, owner and fuel.
+    AirShipLicensesLoaded { entries: Vec<(i32, i32)> },
     /// `ItemsOnGroundManager.load()` — every row of `itemsonground`, sent only
     /// when `SaveDroppedItem` is on (Java returns early otherwise).
     GroundItemsLoaded { items: Vec<GroundItemRow> },
@@ -39,6 +41,18 @@ pub enum DbEvent {
     },
     /// `ExIsCharNameCreatable` result: -1 = creatable, else a failure code.
     NameCreatable { client_id: u32, result: i32 },
+    /// `DbCommand::CheckPetName`'s answer.
+    PetNameChecked {
+        client_id: u32,
+        name: String,
+        exists: bool,
+    },
+    /// `DbCommand::LoadCharDetail`'s answer; `None` when the row is gone.
+    CharDetailLoaded {
+        client_id: u32,
+        name: String,
+        detail: Option<crate::db::CharDetailRow>,
+    },
     /// A reserved object-id block `[start, end)` for the game thread's
     /// runtime allocations (loot items). One is pushed unprompted at boot.
     IdBlock { start: i64, end: i64 },
@@ -57,6 +71,9 @@ pub enum DbEvent {
     /// The whole `npc_respawns` table (Java `DBSpawnManager.load`), pushed
     /// unprompted at boot. See [`NpcRespawnRow`].
     NpcRespawnsLoaded { rows: Vec<NpcRespawnRow> },
+    /// `character_instance_time` as `(charId, instanceId, time)` (Java
+    /// `InstanceManager.restoreInstanceTimes`), pushed unprompted at boot.
+    InstanceTimesLoaded { rows: Vec<(i32, i32, i64)> },
     /// `OfflineTraderTable.restoreOfflineTraders`' two queries, already joined:
     /// every stored shop with its full character and its item lines. Pushed
     /// unprompted at boot (before `ClansLoaded`), like the other restores; the
@@ -65,28 +82,14 @@ pub enum DbEvent {
     /// The whole `account_premium` table (Java `PremiumManager` cache),
     /// pushed unprompted at boot. `(account_name lowercase, enddate millis)`.
     PremiumLoaded { entries: Vec<(String, i64)> },
-    /// The most recent `lottery` row (Java `Lottery.SELECT_LAST_LOTTERY`) for the
-    /// lifecycle, plus every finished round's draw result (round id →
-    /// [`DrawnRound`](crate::model::lottery::DrawnRound)) for offline prize
-    /// claim. Pushed unprompted at boot; `row` is `None` on a first-ever boot.
-    LotteryLoaded {
-        row: Option<crate::model::lottery::LotteryRow>,
-        draws: Vec<(i32, crate::model::lottery::DrawnRound)>,
-    },
-    /// The persisted (offline) sold tickets of `round` for a draw — the reply to
-    /// [`super::command::DbCommand::LoadCustomMail`] — the pending rows, in table order.
+    /// The reply to [`super::command::DbCommand::LoadCustomMail`]: the pending
+    /// rows, in table order.
     CustomMailLoaded { rows: Vec<CustomMailRow> },
     /// The reply to [`super::command::DbCommand::LoadBirthdays`]: one entry per character
     /// whose creation day matches a day that was asked for. The name comes
     /// from the same row rather than from a second lookup — Java reads it back
     /// out of `CharInfoTable`, which is that table's own index.
     BirthdaysLoaded { rows: Vec<BirthdayMatch> },
-    /// [`super::command::DbCommand::LoadLotteryTickets`]. `(object_id, enchant, custom_type2)`
-    /// per ticket item 4442; the draw dedupes these against online inventories.
-    LotteryTicketsLoaded {
-        round: i32,
-        rows: Vec<(i32, i32, i32)>,
-    },
     /// The Monster Race history + current lane bets (Java `MonsterRace
     /// .loadHistory`/`loadBets`), pushed unprompted at boot.
     MdtLoaded {
@@ -105,7 +108,8 @@ pub enum DbEvent {
     MailLoaded {
         messages: Vec<crate::model::mail::Message>,
         attachments: Vec<(i32, Vec<ItemRow>)>,
-        char_ids_by_name: Vec<(String, i32)>,
+        /// `(lowercased name, char id, stored access level)`.
+        char_ids_by_name: Vec<(String, i32, i32)>,
         /// Every character's ignore list (Java `BlockList`). Rides this event
         /// because it is wanted at the same moment and for the same reason as
         /// the name table: mail must be filtered against an addressee who need
@@ -123,6 +127,18 @@ pub enum DbEvent {
     /// `BotReportTable.loadReportedCharData`), pushed unprompted at boot as
     /// `(bot_id, reporter_id, report_date)`.
     BotReportsLoaded { rows: Vec<(i32, i32, i64)> },
+    /// `PartyMatchingHistoryTable`'s boot load, oldest first.
+    PartyMatchingHistoryLoaded { rows: Vec<(String, String)> },
+    /// `ItemCommissionManager`'s constructor load, pushed unprompted at boot.
+    CommissionItemsLoaded {
+        rows: Vec<crate::db::CommissionItemRow>,
+    },
+    /// `MentorManager.load`, pushed unprompted at boot: `(mentor, mentee)`
+    /// pairs and `(charId, name, base_class, level)` for both sides.
+    MenteesLoaded {
+        pairs: Vec<(i32, i32)>,
+        infos: Vec<(i32, String, i32, i32)>,
+    },
     /// The whole `buffer_schemes` table (Java `SchemeBufferTable.load`), pushed
     /// unprompted at boot. `(object_id, scheme_name, skill_ids)`; skills not in
     /// the available-buff table are filtered on the game thread.

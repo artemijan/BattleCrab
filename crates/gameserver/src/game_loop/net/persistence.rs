@@ -9,15 +9,31 @@ use tracing::info;
 /// `Disconnection.storeMe().deleteMe()`. Shared by restart, logout, and
 /// unexpected disconnects. Scheduled tasks holding the dead object id no-op.
 pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) {
+    // `Player.deleteMe` → `HandysBlockCheckerManager.onDisconnect`, first, so
+    // the position saved below is Handy's.
+    crate::game_loop::events::block_checker::on_logout(world, player_object_id);
+    // `deleteMe` → `getVehicle().oustPlayer(this)`: an airship rider wakes up
+    // at its oust point.
+    crate::game_loop::space::airships::on_logout(world, player_object_id);
     // `Instance.onPlayerLogout`: with `RestorePlayerInstance` on, remember the
     // instance in a player variable so the next login puts them back in it;
     // with it off, Java moves them to the instance's exit location instead so
     // they do not wake up inside a world that no longer exists.
     crate::game_loop::space::instances::on_player_logout(world, player_object_id);
+    // `Player.deleteMe`: `removeFromZones`, then the timer-holder loop.
+    crate::game_loop::space::zones::leave_script_zones(world, player_object_id);
+    crate::game_loop::quests::timers::stop_timer_holders(world, player_object_id);
     // deleteMe → leaveParty (DISCONNECTED semantics: leadership transfers)
     // + pending party/friend request cleanup on both sides.
     crate::game_loop::party::on_player_leave_world(world, player_object_id);
     crate::game_loop::party::rooms::on_player_leave_world(world, player_object_id);
+    // deleteMe: "deals with sudden exit in the middle of transaction" — a
+    // request waiting on the leaver is dropped and their trade cancelled. An
+    // open trade alone is left; the partner's next step finds them gone.
+    if crate::game_loop::character::requests::active_requester(world, player_object_id).is_some() {
+        crate::game_loop::character::requests::set_active_requester(world, player_object_id, None);
+        crate::game_loop::commerce::trade::cancel_active_trade(world, player_object_id);
+    }
     // deleteMe → notifyFriends(MODE_OFFLINE).
     crate::game_loop::social::friends::on_leave_world(world, player_object_id);
     // The `Item._published` flags of this player's items die with the `Item`
@@ -36,6 +52,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         let clan_id = clan_of_or_zero(world, player_object_id);
         crate::game_loop::clans::on_leave_world(world, player_object_id, clan_id);
     }
+    // deleteMe → `OnPlayerMenteeStatus` / `OnPlayerMentorStatus` (offline).
+    crate::game_loop::social::mentoring::on_logout(world, player_object_id);
     // deleteMe → World.removeVisibleObject: DeleteObject to everyone watching.
     crate::game_loop::space::visibility::on_leave_world(world, player_object_id);
     // `.apon` does not survive a logout — Java's task manager holds `Player`
@@ -94,7 +112,15 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let pos = world.objects.get_component::<Position>(&object_id)?;
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let pvitals = world.objects.get_component::<PlayerVitals>(&object_id)?;
-    let base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    let mut base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    // Java saves `_lastLoc` while it is set: a character in the training
+    // camp is saved where it entered from.
+    if let Some((x, y, z)) =
+        crate::game_loop::character::training_camp::saved_position(world, object_id)
+    {
+        (base.x, base.y, base.z) = (x, y, z);
+    }
+    let bookmarks = p.bookmarks.values().cloned().collect();
 
     // The whole persisted item set = inventory + warehouse + freight (the save
     // deletes any `items` row not present, so every container must be included).
@@ -154,7 +180,25 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 // `nobless` column in `from_char` — so a row here would
                 // outlive the status that justified it.
                 .filter(|(id, _)| !world.data.skill_trees.is_hero_or_noble_skill(**id))
-                .map(|(id, lvl)| (*id, *lvl, skill_enchants.get(id).copied().unwrap_or(0)))
+                // Sub- and dual-class certification skills: `addSkill(skill,
+                // false)`, granted again from their lists at login.
+                .filter(|(id, _)| !world.data.skill_trees.is_certification_skill(**id))
+                // The mentoring skills: MentorGuide's `addSkill(skill, false)`,
+                // granted again at login while the bond lasts.
+                .filter(|(id, _)| !crate::game_loop::social::mentoring::is_mentoring_skill(**id))
+                // A `ReplaceSkillBySkill` replacement is session-only: Java
+                // adds it with `store = false` and never deletes the
+                // original's row, so the row stays the original's.
+                //
+                // An `AddSkillBySkill` raise is the same: the row keeps the
+                // level from before it, and a skill it brought in has none.
+                .filter_map(|(id, lvl)| {
+                    let lvl =
+                        crate::game_loop::skills::added::saved_level(world, object_id, *id, *lvl)?;
+                    let id =
+                        crate::game_loop::skills::replace::original_skill(world, object_id, *id);
+                    Some((id, lvl, skill_enchants.get(&id).copied().unwrap_or(0)))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -235,24 +279,27 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         })
         .unwrap_or_default();
 
-    let (mut skills_by_index, mut hennas_by_index, mut shortcuts_by_index, class_index) = world
-        .objects
-        .get_component::<crate::model::Player>(&object_id)
-        .map(|p| {
-            (
-                p.skills_by_index.clone(),
-                p.hennas_by_index.clone(),
-                p.shortcuts_by_index.clone(),
-                p.class_index,
-            )
-        })
-        .unwrap_or_default();
+    let (mut skills_by_index, mut hennas_by_index, mut shortcuts_by_index, class_index, subclasses) =
+        world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .map(|p| {
+                (
+                    p.skills_by_index.clone(),
+                    p.hennas_by_index.clone(),
+                    p.shortcuts_by_index.clone(),
+                    p.class_index,
+                    p.live_subclasses(),
+                )
+            })
+            .unwrap_or_default();
     // Same session-only filter as the active book above, for banked subclass
     // books (a transform active at subclass-swap time would bank its skills).
     for book in skills_by_index.values_mut() {
         book.retain(|&(id, _, _)| {
             !world.data.transforms.is_transform_skill(id)
                 && !world.data.armor_sets.is_armor_set_skill(id)
+                && !world.data.skill_trees.is_certification_skill(id)
         });
     }
     // The banked maps are a **login-time** snapshot, refreshed only when a
@@ -292,15 +339,47 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         hennas_by_index,
         shortcuts_by_index,
         class_index,
+        subclasses,
         hennas,
         recipe_book,
         variables,
         shortcuts,
         macros,
+        bookmarks,
         quests,
         skill_reuses,
         skill_buffs,
+        item_reuses: item_reuses_to_save(
+            world,
+            world
+                .objects
+                .get_component::<crate::model::components::skills::ItemReuses>(&object_id),
+        ),
     })
+}
+
+/// Java `storeItemReuseDelay`: every stamp with time left, as an absolute end.
+pub(super) fn item_reuses_to_save(
+    world: &World,
+    reuses: Option<&crate::model::components::skills::ItemReuses>,
+) -> Vec<db::ItemReuseRow> {
+    let Some(reuses) = reuses else {
+        return Vec::new();
+    };
+    let now_ms = commons::util::now_millis();
+    reuses
+        .0
+        .iter()
+        .filter_map(|(&item_object_id, s)| {
+            let remaining_ticks = s.until_tick.saturating_sub(world.tick);
+            (remaining_ticks > 0).then_some(db::ItemReuseRow {
+                item_id: s.item_id,
+                item_object_id,
+                reuse_delay: s.total_ms,
+                systime_ms: now_ms + remaining_ticks as i64 * 100,
+            })
+        })
+        .collect()
 }
 
 /// Worn henna dyes → `character_hennas` rows as `(slot 1-3, dye_id)`.
@@ -358,6 +437,7 @@ pub(super) fn reuses_to_save(
 ///   row has no remaining time to store. The ten carriers (the Borna and
 ///   elemental/Holy/Dark Stances) are all off-chronicle and unobtainable;
 /// * `LIFE_FORCE_OTHERS` — Java refuses to persist heal-over-time herbs;
+/// * `isMentoring` skills — the mentoring buffs, which login re-grants;
 /// * one row per skill id, first occurrence wins (Java dedupes on
 ///   `getReuseHashCode()`).
 ///
@@ -387,6 +467,13 @@ fn buffs_to_save(
         .filter(|b| !b.passive)
         .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
         .filter(|b| b.abnormal_type != "LIFE_FORCE_OTHERS")
+        .filter(|b| {
+            !world
+                .data
+                .skill_data
+                .get(b.skill_id, b.skill_level)
+                .is_some_and(|s| s.is_mentoring)
+        })
         .filter_map(|b| {
             // `u64::MAX` is the no-expiry sentinel (toggle / 0-`abnormalTime`);
             // `saturating_sub` keeps it enormous, and the `> 0` seconds check

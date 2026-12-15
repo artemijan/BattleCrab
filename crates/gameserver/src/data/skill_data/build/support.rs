@@ -42,6 +42,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // AbstractStatEffect like CriticalDamage: PER feeds the multiplier,
         // DIFF the flat addend.
         "HealEffect" => cx.stat_mod_by_mode(Stat::HealEffect, Stat::HealEffectAdd),
+        // `amount` instead of `power` throws in the constructor.
+        "HpCpHeal" if super::super::value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::HpCpHeal {
+                power: cx.param("power").unwrap_or(0.0),
+            }]
+        }
         "Heal" => vec![skill::effects::SkillEffect::Heal {
             power: param("power").unwrap_or(0.0),
         }],
@@ -66,6 +72,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CpHealPercent" => param("power")
             .map(|power| vec![skill::effects::SkillEffect::CpHealPercent { power }])
             .unwrap_or_default(),
+        "CpHeal" => vec![skill::effects::SkillEffect::CpHeal {
+            power: param("power").unwrap_or(0.0),
+        }],
         // `HpByLevel` heals the **effector**, not the effected
         // — Life Scavenge (46) and Corpse Life Drain (1151) top
         // the *caster* up off a corpse.
@@ -98,8 +107,35 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             power: param("power").unwrap_or(0.0),
         }],
         "RebalanceHP" => vec![skill::effects::SkillEffect::RebalanceHp],
+        "RebalanceHPSummon" => vec![skill::effects::SkillEffect::RebalanceHpSummon],
+        "SacrificeSummon" => vec![skill::effects::SkillEffect::SacrificeSummon],
         // Empty in Java — see the variant.
         "Recovery" => vec![skill::effects::SkillEffect::Recovery],
+        "AttackBehind" => vec![skill::effects::SkillEffect::AttackBehind],
+        "TeleportToPlayer" => vec![skill::effects::SkillEffect::TeleportToPlayer],
+        "CallTargetParty" => vec![skill::effects::SkillEffect::CallTargetParty],
+        "GiveItemByExp" => vec![skill::effects::SkillEffect::GiveItemByExp {
+            exp: param("exp").unwrap_or(0.0) as i64,
+            item_id: cx.int_param("itemId", 0),
+        }],
+        "CreateItem" => vec![skill::effects::SkillEffect::CreateItem {
+            recipe_level: cx.int_param("value", 0),
+        }],
+        "CreateCommonItem" => vec![skill::effects::SkillEffect::CreateCommonItem {
+            recipe_level: cx.int_param("value", 0),
+        }],
+        "HpCpHealCritical" => vec![skill::effects::SkillEffect::HpCpHealCritical],
+        "ProtectDeathPenalty" => vec![skill::effects::SkillEffect::ProtectDeathPenalty],
+        "RemoveEquipPenalty" => vec![skill::effects::SkillEffect::RemoveEquipPenalty],
+        "DetectHiddenObjects" => vec![skill::effects::SkillEffect::DetectHiddenObjects],
+        "ChangeFishingMastery" => vec![skill::effects::SkillEffect::ChangeFishingMastery],
+        "AddTeleportBookmarkSlot" => vec![skill::effects::SkillEffect::AddTeleportBookmarkSlot {
+            amount: cx.int_param("amount", 0),
+        }],
+        "FlipBlock" => vec![skill::effects::SkillEffect::FlipBlock],
+        "AddPcCafePoints" => vec![skill::effects::SkillEffect::AddPcCafePoints {
+            amount: cx.int_param("amount", 0),
+        }],
         // Pet food (Wolf Food 2048, etc.). Without this arm the
         // food item was consumed and restored nothing.
         "Feed" => vec![skill::effects::SkillEffect::Feed {
@@ -136,6 +172,37 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "RestorationRandom" => vec![skill::effects::SkillEffect::GiveItemRandom {
             groups: groups.clone(),
         }],
+        "AbsorbDamage" => vec![skill::effects::SkillEffect::AbsorbDamage {
+            damage: cx.param("damage").unwrap_or(0.0),
+            per: super::super::value_at(params, "mode", level) == Some("PER"),
+        }],
+        "CheatDeath" => {
+            // `triggerSkill`: `id[,level];…`, level 1 when left out; a bad
+            // number throws in Java.
+            let trigger_skills = super::super::value_at(params, "triggerSkill", level)
+                .unwrap_or("")
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .map(|s| match s.split_once(',') {
+                    Some((id, lvl)) => Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?)),
+                    None => Some((s.trim().parse().ok()?, 1)),
+                })
+                .collect::<Option<Vec<(i32, i32)>>>();
+            let Some(trigger_skills) = trigger_skills else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::CheatDeath {
+                hp: cx.int_param("hp", -1),
+                mp: cx.int_param("mp", -1),
+                cp: cx.int_param("cp", -1),
+                hp_percent: cx.int_param("hpPercent", -1),
+                mp_percent: cx.int_param("mpPercent", -1),
+                cp_percent: cx.int_param("cpPercent", -1),
+                removed: super::super::value_at(params, "removed", level)
+                    .is_none_or(|v| v.eq_ignore_ascii_case("true")),
+                trigger_skills,
+            }]
+        }
         _ => return None,
     })
 }

@@ -168,6 +168,50 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
     }
 }
 
+/// `TakeCastleStart.instant`, the Imprint skills' START scope: with the
+/// siege of the castle around `artifact_oid` running, its defenders hear
+/// `THE_OPPOSING_CLAN_HAS_STARTED_S1` naming the skill
+/// (`announceToPlayer(…, false)` — the defender side only).
+pub(crate) fn announce_engraving_start(
+    world: &mut World,
+    player_oid: i32,
+    artifact_oid: i32,
+    skill_id: i32,
+    skill_level: i32,
+) {
+    if !world.objects.has_component::<Player>(&player_oid) {
+        return;
+    }
+    let Some(castle_id) = maybe_position(world, artifact_oid)
+        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+    else {
+        return;
+    };
+    let Some(siege) = world.sieges.get(&castle_id).filter(|s| s.in_progress) else {
+        return;
+    };
+    let defenders: Vec<i32> = siege
+        .clans
+        .iter()
+        .map(|c| c.clan_id)
+        .filter(|&clan_id| siege.side_of(clan_id) == 2)
+        .collect();
+    let params = [SmParam::SkillName {
+        id: skill_id,
+        level: skill_level,
+    }];
+    for clan_id in defenders {
+        for oid in crate::game_loop::clans::online_members(world, clan_id) {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                oid,
+                sm_ids::THE_OPPOSING_CLAN_HAS_STARTED_S1,
+                &params,
+            );
+        }
+    }
+}
+
 /// `Siege.teleportPlayer(NotOwner, TOWN)`: send every player standing in the
 /// castle's siege zone who isn't in the owning clan (nor a GM) to their nearest
 /// town.
@@ -185,7 +229,7 @@ pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
             let Some(p) = world.objects.get_component::<Player>(&oid) else {
                 return false;
             };
-            // Owner clan stays; GMs (canOverrideCond CASTLE_CONDITIONS) stay.
+            // Owner clan stays; GMs (`isGM()`) stay.
             if (owner_clan_id != 0 && p.clan_id == owner_clan_id) || p.is_gm(&world.data) {
                 return false;
             }

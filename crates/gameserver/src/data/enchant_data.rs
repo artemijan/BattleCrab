@@ -80,7 +80,7 @@ impl EnchantItemGroup {
 struct EnchantRateItem {
     group_name: String,
     /// OR of every `<item slot=…>` mask; `0` means "no slot restriction".
-    slot: i32,
+    slot: i64,
     /// `<item magicWeapon=…>`; `None` means "don't care".
     magic_weapon: Option<bool>,
     /// `<item itemId=…>` whitelist; empty means "any item".
@@ -167,8 +167,8 @@ pub struct EnchantData {
     /// contains `WEAPON`, or one of `ACCESSORIES`/`RING`/`EARRING`/`NECK`,
     /// or neither (armour).
     ///
-    /// That inference is why the accessory ceiling is **0** on this dist —
-    /// see [`Self::max_enchant_for_type2`].
+    /// After the parse a missing accessory ceiling takes the armour one, and
+    /// all three get +1 (Salvation `parseDocument`'s tail).
     pub max_weapon_enchant: i32,
     pub max_armor_enchant: i32,
     pub max_accessory_enchant: i32,
@@ -199,6 +199,18 @@ impl EnchantData {
 
     pub fn empty() -> Self {
         Self::default()
+    }
+
+    /// No groups or scrolls, but the dist's derived ceilings (30 each), so a
+    /// test world's enchanted gear is not read as over a ceiling of 0.
+    #[cfg(test)]
+    pub fn for_test() -> Self {
+        Self {
+            max_weapon_enchant: 30,
+            max_armor_enchant: 30,
+            max_accessory_enchant: 30,
+            ..Self::default()
+        }
     }
 
     /// A branded scroll's definition, if `item_id` is one.
@@ -268,6 +280,18 @@ impl EnchantData {
         (chance + bonus_rate).min(100.0)
     }
 
+    /// The over-enchant ceiling for an item's `type2` (Java's `isWeapon()` /
+    /// `TYPE2_ACCESSORY` / other-armour arms in `EnterWorld` and `UseItem`);
+    /// `None` for anything else, which Java never checks.
+    pub fn max_enchant_for_type2(&self, type2: i32) -> Option<i32> {
+        match type2 {
+            crate::data::item_data::TYPE2_WEAPON => Some(self.max_weapon_enchant),
+            crate::data::item_data::TYPE2_ACCESSORY => Some(self.max_accessory_enchant),
+            crate::data::item_data::TYPE2_SHIELD_ARMOR => Some(self.max_armor_enchant),
+            _ => None,
+        }
+    }
+
     /// Whether `scroll` may enchant `target` at its current level, mirroring
     /// `EnchantScroll.isValid` + `AbstractEnchantItem.isValid` for the
     /// no-support case:
@@ -281,31 +305,6 @@ impl EnchantData {
     /// - the scroll's `targetGrade` must equal the target's `crystalTypePlus`.
     ///
     /// `scroll_is_weapon` is the scroll template's `EtcItemType::is_enchant_weapon`.
-    /// The `OverEnchantProtection` ceiling for an item, by `type2`. `None`
-    /// means **no ceiling is configured**, which is not the same as a ceiling
-    /// of zero.
-    ///
-    /// That distinction is a deliberate deviation from Java and it matters
-    /// here. Java infers the ceilings from enchant-group *names*, and this
-    /// dist's four groups are `ARMOR_GROUP`, `FULL_ARMOR_GROUP`,
-    /// `FIGHTER_WEAPON_GROUP` and `MAGE_WEAPON_GROUP` — none of which matches
-    /// its accessory patterns. Java therefore leaves `_maxAccessoryEnchant` at
-    /// its initial **0** and, with `OverEnchantProtection = True`, destroys
-    /// every enchanted ring, earring and necklace in the inventory on login
-    /// and jails the owner. That is data absence being read as a limit of
-    /// zero. The port treats a derived `0` as "this category has no group
-    /// data, so there is nothing to measure against" and leaves such items
-    /// alone. See `docs/CUSTOM_DIST_DEVIATIONS.md`.
-    pub fn max_enchant_for_type2(&self, type2: i32) -> Option<i32> {
-        let ceiling = match type2 {
-            crate::data::item_data::TYPE2_WEAPON => self.max_weapon_enchant,
-            crate::data::item_data::TYPE2_ACCESSORY => self.max_accessory_enchant,
-            crate::data::item_data::TYPE2_SHIELD_ARMOR => self.max_armor_enchant,
-            _ => return None,
-        };
-        (ceiling > 0).then_some(ceiling)
-    }
-
     pub fn is_target_valid(
         &self,
         scroll: &EnchantScroll,
@@ -445,12 +444,12 @@ impl EnchantData {
                                 .map(|c| c.max)
                                 .max()
                                 .unwrap_or(0);
-                            let upper = name.to_ascii_uppercase();
-                            let slot = if upper.contains("WEAPON") {
+                            // Java's `name.contains` is case-sensitive.
+                            let slot = if name.contains("WEAPON") {
                                 &mut self.max_weapon_enchant
                             } else if ["ACCESSORIES", "RING", "EARRING", "NECK"]
                                 .iter()
-                                .any(|k| upper.contains(k))
+                                .any(|k| name.contains(k))
                             {
                                 &mut self.max_accessory_enchant
                             } else {
@@ -477,6 +476,14 @@ impl EnchantData {
                 _ => {}
             }
         }
+        // "In case there is no accessories group set."
+        if self.max_accessory_enchant == 0 {
+            self.max_accessory_enchant = self.max_armor_enchant;
+        }
+        // "Max enchant values are set to current max enchant + 1."
+        self.max_weapon_enchant += 1;
+        self.max_armor_enchant += 1;
+        self.max_accessory_enchant += 1;
     }
 
     fn parse_scrolls(&mut self, content: &str) {
@@ -524,7 +531,7 @@ impl EnchantData {
 /// supplies `is_weapon` and the bounds: the target must be enchantable, below
 /// its enchant limit, of the matching weapon/armor `type2`, inside
 /// `[min_enchant, max_enchant)`, and of the enchant item's own grade.
-/// The two `Character.ini` gates the enchant target check needs but the data
+/// The two `Player.ini` gates the enchant target check needs but the data
 /// layer cannot reach: the blacklist half of `ItemTemplate.isEnchantable()` and
 /// `DisableOverEnchanting`. Passed in rather than read here so `EnchantData`
 /// stays a pure view of the datapack.
@@ -669,14 +676,19 @@ mod tests {
 
     /// Minimal template carrying only the fields the enchant resolver reads
     /// (item id, body part, type2, grade).
-    fn template(item_id: i32, body_part: i32, type2: i32) -> ItemTemplate {
+    fn template(item_id: i32, body_part: i64, type2: i32) -> ItemTemplate {
         ItemTemplate {
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -690,6 +702,8 @@ mod tests {
                 ItemKind::Armor
             },
             crystal_type: CrystalType::D,
+            blessed: false,
+            is_dragon_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -711,10 +725,17 @@ mod tests {
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
+            enchant_options: Default::default(),
+            is_appearanceable: false,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         }
     }
 

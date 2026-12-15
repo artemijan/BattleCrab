@@ -4,6 +4,7 @@
 //! shared [`PropertiesParser`](commons::config::PropertiesParser). Ported
 //! incrementally: each milestone adds the ini files / keys its subsystem needs.
 
+pub mod attribute_system;
 pub mod auto_play;
 pub mod auto_potions;
 pub mod bot_report;
@@ -28,7 +29,9 @@ pub mod rates;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
+pub mod training_camp;
 
+pub use attribute_system::AttributeSystemConfig;
 pub use auto_play::AutoPlayConfig;
 pub use auto_potions::AutoPotionsConfig;
 pub use bot_report::BotReportConfig;
@@ -51,6 +54,7 @@ pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
 pub use sell_buffs::SellBuffsConfig;
+pub use training_camp::TrainingCampConfig;
 mod common;
 pub mod grand_boss;
 pub mod olympiad;
@@ -129,6 +133,10 @@ pub struct CombatConfig {
     pub chat_filter: ChatFilterConfig,
     /// `General.ini`'s bot-report block + `BotReportPunishments.xml`.
     pub bot_report: BotReportConfig,
+    /// `AttributeSystem.ini` — attribute stone success chances.
+    pub attribute_system: AttributeSystemConfig,
+    /// `TrainingCamp.ini` — the Royal Training Camp.
+    pub training_camp: TrainingCampConfig,
 }
 
 /// Aggregate of every loaded config section, owned for the process lifetime
@@ -169,6 +177,8 @@ pub struct Config {
     pub security: SecurityConfig,
     pub chat_filter: ChatFilterConfig,
     pub bot_report: BotReportConfig,
+    pub attribute_system: AttributeSystemConfig,
+    pub training_camp: TrainingCampConfig,
 
     /// Network (subnet, host) pairs advertised to the login server.
     pub ip_config: IpConfig,
@@ -255,6 +265,8 @@ impl Config {
         let security = SecurityConfig::load_from(root);
         let chat_filter = ChatFilterConfig::load_from(root);
         let bot_report = BotReportConfig::load_from(root);
+        let attribute_system = AttributeSystemConfig::load_from(root);
+        let training_camp = TrainingCampConfig::load_from(root);
         let ip_config = IpConfig::load_from(root);
         let hex = HexId::load_from(root, server.request_id);
         Self {
@@ -290,6 +302,8 @@ impl Config {
             security,
             chat_filter,
             bot_report,
+            attribute_system,
+            training_camp,
             ip_config,
             hex_id: hex.hex_id,
             server_id: hex.server_id,
@@ -335,6 +349,8 @@ impl Config {
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),
+            attribute_system: self.attribute_system.clone(),
+            training_camp: self.training_camp.clone(),
         }
     }
 }

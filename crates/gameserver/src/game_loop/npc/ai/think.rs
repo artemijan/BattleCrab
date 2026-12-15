@@ -9,7 +9,6 @@ use super::archer_backs_off;
 use super::chase;
 use super::check_hate;
 use super::check_target;
-use super::clear_aggro;
 use super::faction_call;
 use super::guard_aggro_scan;
 use super::move_npc_to;
@@ -45,6 +44,13 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     if helpers::is_dead(world, npc_oid) {
         return;
     }
+    // `disableCoreAI(true)`: no thinking, no aggro, no fighting back.
+    if world
+        .objects
+        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid)
+    {
+        return;
+    }
     // A stunned/asleep/paralyzed mob does nothing at all — Java's `isDisabled()`
     // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
     // (it can attack an adjacent target); the movement primitives refuse the
@@ -52,14 +58,9 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     if game_loop::abnormal::is_blocked_from_actions(world, npc_oid) {
         return;
     }
-    // GM-controlled mobs run their own state machine (which itself reuses the
-    // scan/attack/chase primitives below) rather than the wild AI.
-    if let Some(group_id) = world
-        .objects
-        .get_component::<crate::model::mob_group::Controllable>(&npc_oid)
-        .map(|c| c.group_id)
-    {
-        controllable_think(world, npc_oid, group_id);
+    // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
+    if npc.friendly_ai(world) {
+        super::friendly::think(world, npc_oid);
         return;
     }
     // Only the Attackable subtree has this AI; the slice narrows to monsters —
@@ -111,75 +112,6 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// How close a `Follow` member stays to its commander before it stops (Java's
-/// `MobGroup` follow keeps ~offset spacing; a single range is enough here).
-const FOLLOW_RANGE: f64 = 150.0;
-
-/// Drive one GM-controlled mob per its group's [`MobGroupState`], reusing the
-/// wild AI's scan/attack/chase (`think_active`/`think_attack`) for the combat
-/// states and a plain walk for follow/return. Java's `ControllableMobAI` is a
-/// parallel state machine; this collapses it onto the existing primitives.
-pub(super) fn controllable_think(world: &mut World, npc_oid: i32, group_id: i32) {
-    use crate::model::mob_group::MobGroupState;
-    let Some(state) = world.mob_groups.get(&group_id).map(|g| g.state) else {
-        return;
-    };
-    match state {
-        MobGroupState::Idle | MobGroupState::NoMove => {
-            stop_npc(world, npc_oid);
-            clear_aggro(world, npc_oid);
-        }
-        MobGroupState::Random => {
-            // The wild aggressive AI: same dispatch the non-controllable path runs.
-            match world
-                .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .map(|ai| ai.intention)
-            {
-                Some(NpcIntention::Attack) => think_attack(world, npc_oid),
-                _ => think_active(world, npc_oid),
-            }
-        }
-        MobGroupState::Attack(target) | MobGroupState::Cast(target) => {
-            seed_attack(world, npc_oid, target);
-        }
-        MobGroupState::AttackGroup(other) => {
-            let victim = nearest_group_member(world, npc_oid, other);
-            if let Some(v) = victim {
-                seed_attack(world, npc_oid, v);
-            } else {
-                stop_npc(world, npc_oid);
-            }
-        }
-        MobGroupState::Follow(commander) => {
-            let Some((cx, cy, cz)) = position::pos_of(world, commander) else {
-                return;
-            };
-            let dist = distance_2d(world, npc_oid, cx, cy);
-            if dist > FOLLOW_RANGE
-                && world
-                    .objects
-                    .get_component::<components::space::Movement>(&npc_oid)
-                    .is_none()
-            {
-                move_npc_to(world, npc_oid, cx, cy, cz);
-            } else if dist <= FOLLOW_RANGE {
-                stop_npc(world, npc_oid);
-            }
-        }
-        MobGroupState::Return(commander) => {
-            if let Some((cx, cy, cz)) = position::pos_of(world, commander)
-                && world
-                    .objects
-                    .get_component::<components::space::Movement>(&npc_oid)
-                    .is_none()
-            {
-                move_npc_to(world, npc_oid, cx, cy, cz);
-            }
-        }
-    }
-}
-
 /// Make the mob attack `target`: seed dominant hate and enter the attack loop
 /// (reuses `think_attack`, so chase + swing are the wild AI's).
 pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
@@ -199,35 +131,6 @@ pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
         ai.attack_timeout_tick = u64::MAX; // commanded attacks don't time out
     }
     think_attack(world, npc_oid);
-}
-
-/// The nearest live member of `group_id` to `npc_oid` (for `//mobgroup_attackgrp`).
-fn nearest_group_member(world: &World, npc_oid: i32, group_id: i32) -> Option<i32> {
-    let (nx, ny, _) = position::pos_of(world, npc_oid)?;
-    world.mob_groups.get(&group_id).and_then(|g| {
-        g.members
-            .iter()
-            .filter(|&&m| {
-                world
-                    .objects
-                    .get_component::<components::stats::Vitals>(&m)
-                    .is_some_and(|v| !v.dead)
-            })
-            .min_by_key(|&&m| {
-                position::pos_of(world, m)
-                    .map(|(x, y, _)| ((x - nx) as i64).pow(2) + ((y - ny) as i64).pow(2))
-                    .unwrap_or(i64::MAX)
-            })
-            .copied()
-    })
-}
-
-pub(super) fn distance_2d(world: &World, oid: i32, x: i32, y: i32) -> f64 {
-    world
-        .objects
-        .get_component::<components::space::Position>(&oid)
-        .map(|p| (((p.x - x) as f64).powi(2) + ((p.y - y) as f64).powi(2)).sqrt())
-        .unwrap_or(f64::MAX)
 }
 
 /// `AttackableAI.thinkActive`: tick `_globalAggro` toward 0, scan the aggro
@@ -314,6 +217,12 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
+        // `ON_NPC_HATE`: a script may refuse a player before the hate lands
+        // (the Prison Guards ignore anyone without the race timer).
+        let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+        in_range.retain(|&pid| {
+            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, pid)
+        });
         let mut newly_seen: Vec<i32> = Vec::new();
         if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
             for player_oid in in_range {
@@ -484,6 +393,59 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
     }
 }
 
+/// `DistrustAI.thinkAttack`, which replaces the whole of `AttackableAI`'s
+/// while a `Distrust` debuff holds: no hate, leash, faction call or cast. A
+/// dead forced target sends the NPC back to ACTIVE; otherwise it closes to
+/// its attack range plus the target's collision radius (3D), and swings once
+/// it can see the target. The casting guard above still applies, standing in
+/// for `doAutoAttack`'s own refusal mid-cast.
+fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
+    let alive = world
+        .objects
+        .get_component::<components::stats::Vitals>(&forced)
+        .is_some_and(|v| !v.dead);
+    if !alive {
+        set_active(world, npc_oid);
+        return;
+    }
+    let (Some(attacker), Some(victim)) = (
+        game_loop::combat::combatant(world, npc_oid),
+        game_loop::combat::combatant(world, forced),
+    ) else {
+        set_active(world, npc_oid);
+        return;
+    };
+    let range = attacker.atk_range as f64 + victim.collision_radius;
+    let (Some(npos), Some(tpos)) = (
+        maybe_position(world, npc_oid),
+        maybe_position(world, forced),
+    ) else {
+        return;
+    };
+    let dist = (f64::from(tpos.x - npos.x).powi(2)
+        + f64::from(tpos.y - npos.y).powi(2)
+        + f64::from(tpos.z - npos.z).powi(2))
+    .sqrt();
+    if dist > range {
+        chase(world, npc_oid, forced, range);
+        return;
+    }
+    if !world
+        .geo
+        .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
+    {
+        return;
+    }
+    let mid_swing = world
+        .objects
+        .get_component::<components::combat::AttackState>(&npc_oid)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    if mid_swing {
+        return;
+    }
+    game_loop::combat::do_auto_attack(world, npc_oid, forced);
+}
+
 /// `AttackableAI.thinkAttack`: validate the hated target, time out, chase,
 /// swing.
 pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
@@ -503,6 +465,15 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .objects
         .has_component::<components::combat::Casting>(&npc_oid)
     {
+        return;
+    }
+
+    if let Some(&components::combat::DistrustTarget(forced)) =
+        world
+            .objects
+            .get_component::<components::combat::DistrustTarget>(&npc_oid)
+    {
+        think_attack_distrusted(world, npc_oid, forced);
         return;
     }
 

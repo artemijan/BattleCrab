@@ -39,14 +39,18 @@ use super::helpers::client_for_player;
 
 pub(crate) mod academy;
 pub(crate) mod alliance;
+pub(crate) mod announce;
 pub mod clan_skills;
+pub(crate) mod contribution;
 mod crests;
 pub(crate) mod hall_auction;
 pub(crate) mod hall_function;
+pub(crate) mod mastery;
 mod membership;
+pub(crate) mod mission;
 mod ranks;
 mod recruit;
-mod sub_pledge;
+pub(crate) mod shop;
 pub(crate) mod wars;
 
 pub(crate) use alliance::{
@@ -60,7 +64,7 @@ pub(crate) use crests::refresh_clan_crest_on_members_for_test;
 pub(crate) use clan_skills::{
     add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
     apply_siege_skills_to_leader, clan_skill_pairs, force_new_leader, give_clan_skills,
-    grant_residential_skills_to_clan, online_members, remove_clan_advent,
+    grant_residential_skills_to_clan, online_members, remove_clan_advent, remove_clan_skill,
     remove_clan_skills_from_member, strip_residential_skills_from_clan,
 };
 #[cfg(test)]
@@ -72,18 +76,18 @@ pub(crate) use crests::{
 };
 pub(crate) use membership::{
     add_clan_member, handle_clan_dissolve_task, handle_dissolve_clan, handle_recover_clan,
-    handle_request_answer_join_pledge, handle_request_join_pledge,
-    handle_request_oust_pledge_member, handle_request_withdrawal_pledge, remove_clan_member,
-    schedule_clan_dissolve,
+    handle_request_answer_join_pledge, handle_request_clan_ask_join_by_name,
+    handle_request_join_pledge, handle_request_oust_pledge_member,
+    handle_request_withdrawal_pledge, remove_clan_member, schedule_clan_dissolve,
 };
 pub(crate) use ranks::{
     broadcast_clan_status, handle_cancel_clan_leader_change, handle_change_clan_leader,
-    handle_increase_clan_level, handle_learn_pledge_skill, handle_request_give_nick_name,
-    handle_request_pledge_member_info, handle_request_pledge_member_list,
-    handle_request_pledge_member_power_info, handle_request_pledge_power,
-    handle_request_pledge_power_grade_list, handle_request_pledge_reorganize_member,
-    handle_request_pledge_set_member_power_grade, handle_request_pledge_skill_info,
-    show_pledge_skill_list,
+    handle_ex_pledge_level_up, handle_increase_clan_level, handle_learn_pledge_skill,
+    handle_request_give_nick_name, handle_request_pledge_member_info,
+    handle_request_pledge_member_list, handle_request_pledge_member_power_info,
+    handle_request_pledge_power, handle_request_pledge_power_grade_list,
+    handle_request_pledge_reorganize_member, handle_request_pledge_set_member_power_grade,
+    handle_request_pledge_skill_info, show_pledge_skill_list,
 };
 pub(crate) use recruit::{
     handle_request_pledge_draft_list_apply, handle_request_pledge_draft_list_search,
@@ -92,10 +96,6 @@ pub(crate) use recruit::{
     handle_request_pledge_sign_in_for_open_joining_method, handle_request_pledge_waiting_applied,
     handle_request_pledge_waiting_apply, handle_request_pledge_waiting_list,
     handle_request_pledge_waiting_user, handle_request_pledge_waiting_user_accept,
-};
-pub(crate) use sub_pledge::{
-    handle_assign_subpledge_leader, handle_create_academy, handle_create_knight,
-    handle_create_royal, handle_rename_pledge,
 };
 #[cfg(test)]
 pub(crate) use wars::war_between;
@@ -157,7 +157,7 @@ pub(crate) fn clan_dissolve_delay_ms(world: &World) -> i64 {
 
 /// `CommonSkill.CLAN_ADVENT` (skill 19009 lv.1): the clan-leader-online aura —
 /// PAtk/PDef/MDef +5%, MAtk +6%, HP/MP regen +5 on every clan member while the
-/// leader is logged in. `abnormalTime=-1` (permanent) + `irreplacableBuff`, so
+/// leader is logged in. `abnormalTime=-1` (permanent) + `irreplaceableBuff`, so
 /// it lasts until explicitly removed on the leader's logout / clan dispersal.
 pub(crate) const CLAN_ADVENT_SKILL_ID: i32 = 19009;
 pub(crate) const CLAN_ADVENT_SKILL_LEVEL: i32 = 1;
@@ -262,6 +262,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
             pledge_type: 0,
             apprentice: 0,
             sponsor: 0,
+            contribution: Default::default(),
         }
     };
     let clan = Clan {
@@ -286,6 +287,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     let _ = world.db.send(DbCommand::InsertClan {
@@ -313,12 +316,16 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     send_to_client(
         world,
         leader_client,
-        server_packets::pledge_show_info_update(&clan),
+        server_packets::pledge_show_info_update(&clan, pledge_standing(world, clan_id)),
     );
     send_to_client(
         world,
         leader_client,
-        server_packets::pledge_show_member_list_all(&clan, &world.objects),
+        server_packets::pledge_show_member_list_all(
+            &clan,
+            pledge_standing(world, clan_id),
+            &world.objects,
+        ),
     );
     if let Some(m) = clan.member(leader_oid) {
         send_to_client(
@@ -332,62 +339,49 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     // `broadcastUserInfo(RELATION, CLAN)` — the full re-send stands in
     // (same G10 substitution for RelationChanged).
     super::character::player_info::broadcast_user_info(world, leader_oid);
+    // `ON_PLAYER_CLAN_CREATE`: the join-clan daily mission.
+    mission::on_clan_join(world, leader_oid);
     Some(clan_id)
 }
 
-/// `Clan.changeLevel` (admin `//pledge setlevel`): set the level, persist it,
-/// and refresh every online member — Java broadcasts `YOUR_CLAN_S_LEVEL_HAS_
-/// INCREASED` + `PledgeShowInfoUpdate`, and AdminPledge re-broadcasts UserInfo
-/// (`RELATION, CLAN`). Siege-skill grant/removal on the level-5 boundary is
-/// deferred (no siege system yet).
+/// Java `Clan.changeLevel` (Salvation): persist, set the level, then — with
+/// the leader online — at level 5+ the siege/leader skills and the "can now
+/// accumulate reputation" line to the leader. Only after that does the clan
+/// get `YOUR_CLAN_LEVEL_HAS_RISEN` and `PledgeShowInfoUpdate`. Java sends
+/// nothing per member: no pledge-class recompute and no UserInfo, so a crown
+/// that the new level would change shows at the member's next login. Below
+/// level 5 the online leader loses the siege skills (`removeSiegeSkills`).
 pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
-    let member_ids: Vec<i32> = {
-        let Some(clan) = world.clans.get_mut(&clan_id) else {
-            return;
-        };
-        clan.level = level;
-        clan.members.iter().map(|m| m.char_id).collect()
+    let Some(clan) = world.clans.get_mut(&clan_id) else {
+        return;
     };
+    clan.level = level;
+    let leader_id = clan.leader_id;
     let _ = world.db.send(DbCommand::UpdateClanLevel { clan_id, level });
-    let info =
-        server_packets::pledge_show_info_update(world.clans.get(&clan_id).expect("checked above"));
-    broadcast_to_clan(world, clan_id, &info);
-    broadcast_to_clan(
-        world,
-        clan_id,
-        &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED),
-    );
-    for oid in member_ids {
-        // The level change may cross a pledge-class boundary (the on-head crown);
-        // recompute per member before the UserInfo/CharInfo re-broadcast.
-        let pledge_class = world
-            .clans
-            .get(&clan_id)
-            .map_or(0, |c| c.pledge_class_of(oid));
-        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-            p.pledge_class = pledge_class;
-        }
-        // `setPledgeClass` → `checkItemRestriction()`.
-        crate::game_loop::items::check_item_restriction(world, oid);
-        super::character::player_info::broadcast_user_info(world, oid);
-    }
-    // Java `Clan.changeLevel`: on reaching the siege min level the online leader
-    // gains the siege/leader skills (`SiegeManager.addSiegeSkills(leader)`).
-    let leader_id = world.clans.get(&clan_id).map(|c| c.leader_id).unwrap_or(0);
-    if leader_id != 0 && client_for_player(world, leader_id).is_some() {
-        apply_siege_skills_to_leader(world, clan_id, leader_id);
-        // Java `changeLevel`: crossing level 5 tells the leader the clan can now
-        // accumulate reputation.
-        if level > 4
-            && let Some(cid) = client_for_player(world, leader_id)
-        {
+    if leader_id != 0
+        && let Some(cid) = client_for_player(world, leader_id)
+    {
+        if level > 4 {
+            apply_siege_skills_to_leader(world, clan_id, leader_id);
             helpers::send_sm_bare_to_client(
                 world,
                 cid,
                 sm_ids::NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION,
             );
+        } else {
+            clan_skills::remove_siege_skills(world, leader_id);
         }
     }
+    broadcast_to_clan(
+        world,
+        clan_id,
+        &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED),
+    );
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("checked above"),
+        pledge_standing(world, clan_id),
+    );
+    broadcast_to_clan(world, clan_id, &info);
 }
 
 /// `Clan.addReputationScore` (admin `//pledge rep`): add signed points, clamp,
@@ -400,8 +394,10 @@ pub(crate) fn add_clan_reputation(world: &mut World, clan_id: i32, points: i32) 
         clan_id,
         reputation: new_score,
     });
-    let info =
-        server_packets::pledge_show_info_update(world.clans.get(&clan_id).expect("checked above"));
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("checked above"),
+        pledge_standing(world, clan_id),
+    );
     broadcast_to_clan(world, clan_id, &info);
     Some(new_score)
 }
@@ -585,8 +581,11 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         m.level = level;
     }
     let clan = world.clans.get(&clan_id).expect("checked above");
-    // Java `sendAllTo`: one tab per sub-unit, main pledge last.
-    for pkt in server_packets::pledge_show_member_list_all_tabs(clan, &world.objects) {
+    for pkt in server_packets::pledge_show_member_list_send_all(
+        clan,
+        pledge_standing(world, clan_id),
+        &world.objects,
+    ) {
         send_to_client(world, client_id, pkt);
     }
     notify_members(world, clan_id, object_id, true);
@@ -607,6 +606,7 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32, clan_id: i32) {
     if clan_id == 0 {
         return;
     }
+    contribution::on_leave_world(world, object_id, clan_id);
     notify_members(world, clan_id, object_id, false);
     let is_leader = world
         .clans
@@ -815,4 +815,23 @@ pub(crate) fn clan_and_privs(world: &World, player_object_id: i32) -> Option<(i3
 /// only where the sentinel is genuinely the shape needed.
 pub(crate) fn clan_of_or_zero(world: &World, player_object_id: i32) -> i32 {
     clan_of(world, player_object_id).unwrap_or(0)
+}
+
+/// Java `Clan.getHideoutId`: the clan hall the clan owns, 0 for none.
+pub(crate) fn hideout_of(world: &World, clan_id: i32) -> i32 {
+    world
+        .clan_halls
+        .values()
+        .find(|h| h.owner_id == clan_id)
+        .map(|h| h.id)
+        .unwrap_or(0)
+}
+
+/// The residence and war fields every pledge window carries.
+pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::PledgeStanding {
+    server_packets::PledgeStanding {
+        castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
+        hideout_id: hideout_of(world, clan_id),
+        at_war: wars::clan_is_at_war(world, clan_id),
+    }
 }

@@ -854,3 +854,37 @@ fn broadcast_to_bidders(world: &World, auction_id: i32, sm_id: i16) {
         }
     }
 }
+
+/// The auction manager NPC `ExItemAuctionStatus` reports on.
+const AUCTION_MANAGER: i32 = 34328;
+
+/// `RequestItemAuctionStatus`: where the auction manager stands and whether
+/// its auction is running (`SpawnTable.getAnySpawn` → the spawn point).
+pub(crate) fn handle_request_item_auction_status(world: &mut World, client_id: u32) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let spawn = world.npcs_with_id(AUCTION_MANAGER).first().and_then(|oid| {
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(oid)
+            .map(|npc| npc.spawn_loc)
+    });
+    let (pos, running) = match spawn {
+        Some(pos) => (
+            pos,
+            world.item_auctions.enabled
+                && world
+                    .item_auctions
+                    .instances
+                    .get(&AUCTION_MANAGER)
+                    .is_some_and(|i| i.current.is_some()),
+        ),
+        None => ((0, 0, 0), false),
+    };
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_item_auction_status(pos, running),
+    );
+}

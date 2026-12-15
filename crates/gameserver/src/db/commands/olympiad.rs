@@ -101,6 +101,22 @@ pub(super) async fn save_heroes(db: &DatabaseConnection, heroes: Vec<HeroRow>) {
     }
 }
 
+pub(super) async fn delete_hero_items(db: &DatabaseConnection, item_ids: Vec<i32>) {
+    use models::sea_orm::sea_query::Query;
+    let privileged = Query::select()
+        .column(entity::characters::Column::CharId)
+        .from(entity::characters::Entity)
+        .and_where(entity::characters::Column::Accesslevel.gt(0))
+        .to_owned();
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::ItemId.is_in(item_ids))
+            .filter(entity::items::Column::OwnerId.not_in_subquery(privileged))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn snapshot_olympiad_eom(db: &DatabaseConnection) {
     // Java runs `TRUNCATE olympiad_nobles_eom` then
     // `INSERT INTO olympiad_nobles_eom SELECT … FROM olympiad_nobles`.
@@ -134,6 +150,16 @@ pub(super) async fn claim_hero(db: &DatabaseConnection, char_id: i32) {
     warn_err(
         entity::heroes::Entity::update_many()
             .col_expr(entity::heroes::Column::Claimed, "true".into())
+            .filter(entity::heroes::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn update_hero_message(db: &DatabaseConnection, char_id: i32, message: String) {
+    warn_err(
+        entity::heroes::Entity::update_many()
+            .col_expr(entity::heroes::Column::Message, message.into())
             .filter(entity::heroes::Column::CharId.eq(char_id))
             .exec(db)
             .await,

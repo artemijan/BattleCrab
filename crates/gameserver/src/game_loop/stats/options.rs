@@ -98,6 +98,14 @@ pub(crate) fn remove_option_ids(world: &mut World, player_oid: i32, option_ids: 
     }
 }
 
+/// `Options.apply(player)` for one option id — the enchant options' entry.
+/// No-op for an id `OptionData` does not know.
+pub(crate) fn apply_option_id(world: &mut World, player_oid: i32, option_id: i32) {
+    if world.data.options.get(option_id).is_some() {
+        apply_option(world, player_oid, option_id);
+    }
+}
+
 /// The two option ids of an inventory instance, empty when it isn't augmented.
 fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32> {
     world
@@ -135,8 +143,10 @@ fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         abnormal_level: 0,
         slot: BuffSlot::Uncapped,
         expires_at_tick: 0,
+        abnormal_time: 0,
         passive: true,
         effect_flags: 0,
+        item_potion: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects,

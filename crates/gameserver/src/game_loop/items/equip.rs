@@ -6,42 +6,6 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::model::inventory::Inventory;
 use crate::world::World;
-/// The cursed-weapon half of `UseItem.runImpl`'s equipable branch: a wielder of
-/// Zariche/Akamanah may neither put on formal wear (6408) nor touch a hand slot
-/// — the curse locks the weapon in place, so the "just swap to another sword"
-/// escape hatch does not exist.
-///
-/// Deliberately sits in the *packet* handler rather than in
-/// [`use_equipable_item`], mirroring Java: `CursedWeapon.activate` equips the
-/// weapon through `getInventory().equipItem(…)`, well below this check, and the
-/// queued-while-busy replay re-enters at `useEquippableItem`, past it too.
-/// Moving the gate down would make the curse unable to equip itself.
-pub(super) fn cursed_weapon_blocks_equip(
-    world: &World,
-    object_id: i32,
-    item_object_id: i32,
-) -> bool {
-    use crate::data::item_data::{SLOT_L_HAND, SLOT_LR_HAND, SLOT_R_HAND};
-
-    if world
-        .objects
-        .get_component::<crate::model::Player>(&object_id)
-        .is_none_or(|p| p.cursed_weapon_equipped_id == 0)
-    {
-        return false;
-    }
-    let Some((item_id, body_part)) = inventory::item_id_of(world, object_id, item_object_id)
-        .map(|id| (id, world.data.item_data.get(id).map_or(0, |t| t.body_part)))
-    else {
-        return false;
-    };
-    // "Don't allow to put formal wear while a cursed weapon is equipped."
-    item_id == FORMAL_WEAR_ITEM_ID || matches!(body_part, SLOT_LR_HAND | SLOT_L_HAND | SLOT_R_HAND)
-}
-
-/// Formal Wear — Java `UseItem` names the id inline in the cursed-weapon guard.
-const FORMAL_WEAR_ITEM_ID: i32 = 6408;
-
 /// The equipable branch of `UseItem.runImpl`, entered from the packet handler
 /// and from the queued replay (`run_queued_action`): while busy, Java defers
 /// the equip instead of dropping it — to cast end via
@@ -74,6 +38,11 @@ pub(crate) fn use_equipable_item(
         use_etc_item(world, client_id, object_id, item_object_id);
         return;
     }
+    // Java `UseItem`'s over-enchant protection, after the slot gates and
+    // before the mid-cast queueing.
+    if crate::game_loop::items::enchant::over_enchant_on_use(world, object_id, item_object_id) {
+        return;
+    }
 
     let mid_swing = world
         .objects
@@ -85,7 +54,18 @@ pub(crate) fn use_equipable_item(
             .add_components(&object_id, QueuedAction::UseItem { item_object_id });
         return;
     }
+    use_equippable_item_now(world, client_id, object_id, item_object_id);
+}
 
+/// Java `Player.useEquippableItem`: put the item on, or take it off. Also what
+/// `//use_item` runs, with no busy or over-enchant check before it.
+pub(crate) fn use_equippable_item_now(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+) {
+    let open = open_slots(world, object_id);
     let catalog = &world.data.item_data;
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
@@ -100,7 +80,7 @@ pub(crate) fn use_equipable_item(
     let changed = if was_equipped {
         inventory.unequip_item(item_object_id)
     } else {
-        inventory.equip_item(catalog, item_object_id)
+        inventory.equip_item(catalog, item_object_id, open)
     };
     finish_equip_change(world, client_id, object_id, &changed);
     // Java `Player.useEquipableItem`, right after the "you have equipped"
@@ -119,6 +99,22 @@ pub(crate) fn use_equipable_item(
             .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
     {
         crate::game_loop::items::item_mana::on_item_equipped(world, object_id, item_object_id);
+    }
+}
+
+/// The owner's open talisman, brooch-jewel and agathion slots, as
+/// `Inventory.equipItem` reads them off `PlayerStat`.
+pub(crate) fn open_slots(world: &World, object_id: i32) -> crate::model::inventory::OpenSlots {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::inventory::OpenSlots;
+
+    let entered = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.entered_world);
+    match world.objects.get_component::<StatModifiers>(&object_id) {
+        Some(mods) => OpenSlots::of_player(entered, mods),
+        None => OpenSlots::of_player(entered, &StatModifiers::default()),
     }
 }
 
@@ -166,6 +162,47 @@ pub(crate) fn finish_equip_change(
     // [`super::item_mana`].
 }
 
+/// Java `AdminEnchant`'s `unEquipItemInSlot` → `setEnchantLevel` →
+/// `equipItem` on a worn item, so the equip listeners see the item come off at
+/// its old level and go back on at the new one; then the usual refresh.
+pub(crate) fn reequip_at_enchant(
+    world: &mut World,
+    client_id: u32,
+    owner_oid: i32,
+    item_oid: i32,
+    level: i32,
+) {
+    let open = open_slots(world, owner_oid);
+    let World { data, objects, .. } = world;
+    let Some(inv) = objects.get_component_mut::<Inventory>(&owner_oid) else {
+        return;
+    };
+    let mut changed = inv.unequip_item(item_oid);
+    inv.set_item_enchant(item_oid, level);
+    changed.extend(inv.equip_item(&data.item_data, item_oid, open));
+    finish_equip_change(world, client_id, owner_oid, &changed);
+}
+
+/// [`reequip_at_enchant`] for any change to the item: off, `change`, back on.
+/// `AdminElement` sets attributes this way.
+pub(crate) fn reequip_with(
+    world: &mut World,
+    client_id: u32,
+    owner_oid: i32,
+    item_oid: i32,
+    change: impl FnOnce(&mut Inventory),
+) {
+    let open = open_slots(world, owner_oid);
+    let World { data, objects, .. } = world;
+    let Some(inv) = objects.get_component_mut::<Inventory>(&owner_oid) else {
+        return;
+    };
+    let mut changed = inv.unequip_item(item_oid);
+    change(inv);
+    changed.extend(inv.equip_item(&data.item_data, item_oid, open));
+    finish_equip_change(world, client_id, owner_oid, &changed);
+}
+
 /// Take `item_oid` off the paperdoll if the owner is wearing it, with the full
 /// client refresh [`finish_equip_change`] owes. The shared prologue of every
 /// path that takes an item away from under its owner — destroy, crystallize,
@@ -197,15 +234,49 @@ pub(crate) fn unequip_if_worn(world: &mut World, client_id: u32, object_id: i32,
 /// here, so an id that has since left the bag entirely (a destroy) correctly
 /// takes the "remove" branch.
 fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, changed: &[i32]) {
+    // `ItemSkillsListener`, for the moves this action actually made.
+    super::item_skills::run_paperdoll_events(world, object_id);
+    // An item can be listed twice — `reequip_at_enchant` takes it off and puts
+    // it back on. Each item is settled once, at where it ended up.
+    let mut seen = Vec::with_capacity(changed.len());
     for &item_oid in changed {
+        if seen.contains(&item_oid) {
+            continue;
+        }
+        seen.push(item_oid);
         let equipped = world
             .objects
             .get_component::<Inventory>(&object_id)
             .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some());
         if equipped {
-            crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+            // Java `ItemSkillsListener.notifyEquiped` returns before any of its
+            // grants when the item's grade is above the wearer's expertise —
+            // the augment bonus and the soul crystal skills alike. Unequip has
+            // no such check.
+            // Clear first: an item that came off and went back on (Java's
+            // unequip then equip listener) must not carry its options twice.
+            crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
+            super::enchant_options::clear(world, object_id, item_oid);
+            if grade_permits_item_skills(world, object_id, item_oid) {
+                crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+                super::enchant_options::apply(world, object_id, item_oid);
+                super::ensoul::apply_item(world, object_id, item_oid);
+            }
+            // `setPaperdollItem`'s own agathion block, outside the listener:
+            // no grade check.
+            super::agathion::on_equip(world, object_id, item_oid);
         } else {
             crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
+            super::enchant_options::clear(world, object_id, item_oid);
+            super::ensoul::clear_item(world, object_id, item_oid);
+            let item = world
+                .objects
+                .get_component::<Inventory>(&object_id)
+                .and_then(|inv| inv.by_object_id(item_oid))
+                .cloned();
+            if let Some(item) = item {
+                super::agathion::on_unequip(world, object_id, &item);
+            }
         }
     }
     // Memory-first: the paperdoll change already lives in the `Inventory`
@@ -213,6 +284,17 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
     // next flush (`Inventory::to_rows`), so equip/unequip spam can't drive DB
     // writes.
     refresh_equip_state(world, client_id, object_id);
+}
+
+/// `!item.getCrystalType().isGreater(player.getExpertiseLevel())`.
+fn grade_permits_item_skills(world: &World, object_id: i32, item_oid: i32) -> bool {
+    let grade = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .and_then(|inv| inv.by_object_id(item_oid))
+        .and_then(|it| world.data.item_data.get(it.item_id))
+        .map_or(0, |t| t.crystal_type.level());
+    grade <= crate::game_loop::skills::expertise::expertise_level(world, object_id)
 }
 
 /// Destroy `count` of `item_id` from `owner_oid`'s bag, running everything the
@@ -253,6 +335,30 @@ pub(crate) fn destroy_item_by_id(
         finish_equipped_item_destroyed(world, client_id, owner_oid, &unequipped);
     }
     changes
+}
+
+/// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
+/// `InventoryUpdate`, then the disappear message. Returns the change, or
+/// `None` when nothing was taken (Java's `INCORRECT_ITEM_COUNT_2` branch).
+pub(crate) fn destroy_with_message(
+    world: &mut World,
+    client_id: u32,
+    player_oid: i32,
+    item_oid: i32,
+    count: i64,
+) -> Option<crate::model::inventory::ItemChange> {
+    let item_id = crate::game_loop::character::inventory::item_id_of(world, player_oid, item_oid)?;
+    let Some(change) = destroy_item_by_object_id(world, player_oid, item_oid, count) else {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::INCORRECT_ITEM_COUNT_2,
+        );
+        return None;
+    };
+    crate::game_loop::character::inventory::send_inventory_update(world, player_oid, vec![change]);
+    crate::game_loop::character::inventory::send_disappeared(world, client_id, item_id, count);
+    Some(change)
 }
 
 /// [`destroy_item_by_id`] keyed on a single **instance** instead of an item id.
@@ -335,6 +441,7 @@ pub(crate) fn finish_equipped_item_destroyed(
     if unequipped.is_empty() {
         return;
     }
+    super::item_skills::run_paperdoll_events(world, object_id);
     // Takes the *instances*, not their ids, because the option ids have to be
     // read off the snapshot: routing through `apply_paperdoll_change` here
     // looked right — the item is absent, so it takes the "unequipped" branch —
@@ -347,6 +454,9 @@ pub(crate) fn finish_equipped_item_destroyed(
             object_id,
             &[it.augment_option1, it.augment_option2],
         );
+        super::enchant_options::clear(world, object_id, it.object_id);
+        super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
+        super::agathion::on_unequip(world, object_id, it);
     }
     refresh_equip_state(world, client_id, object_id);
     refresh_after_paperdoll_change(world, object_id);
@@ -391,6 +501,7 @@ pub(crate) fn unequipped_by_removal(
 /// client keeps rendering a weapon the character no longer owns while the
 /// inventory window correctly shows nothing equipped.
 pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: i32) {
+    super::attributes::refresh_gear_elements(world, object_id);
     // Recompute combat stats now that the paperdoll changed: a newly equipped
     // weapon's pAtk / armor's pDef must reach the `UserInfo` below (Java
     // `Inventory.equipItem`/`unEquipItemInBodySlot` → `Creature.recalculateStats`
@@ -421,6 +532,7 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
         vitals.max_hp = crate::model::max_vitals::calc_max_hp(
             &world.data,
             &t,
+            base,
             player.level,
             Some(inventory),
             mods,
@@ -428,6 +540,7 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
         vitals.max_mp = crate::model::max_vitals::calc_max_mp(
             &world.data,
             &t,
+            base,
             player.level,
             Some(inventory),
             mods,
@@ -442,7 +555,306 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_user_info_equip_slot(object_id, inventory),
+        crate::network::enter_world::ex_user_info_equip_slot(
+            object_id,
+            inventory,
+            &world.data.appearance,
+            world
+                .objects
+                .get_component::<crate::model::Player>(&object_id)
+                .map_or(0, |p| p.race),
+            None,
+        ),
     );
     crate::game_loop::character::player_info::send_user_info(world, object_id);
+}
+
+/// The weapon `Disarm` took off (Java's static `_disarmedPlayers` map); a
+/// second disarm overwrites it.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct DisarmedWeapon(pub i32);
+
+/// `Disarm.onStart`: the right-hand weapon comes off, with no message, and
+/// is remembered for the exit.
+pub(crate) fn disarm_start(world: &mut World, target: i32) {
+    use crate::model::inventory::PaperdollSlot;
+    let Some(weapon) = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .map(|inv| inv.paperdoll_object_id(PaperdollSlot::RHand))
+        .filter(|&oid| oid != 0)
+    else {
+        return;
+    };
+    if !world.objects.has_component::<crate::model::Player>(&target) {
+        return;
+    }
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    unequip_if_worn(world, client_id, target, weapon);
+    world
+        .objects
+        .add_components(&target, DisarmedWeapon(weapon));
+}
+
+/// `Disarm.onExit`: the remembered weapon goes back on if it is still in the
+/// bag.
+pub(crate) fn disarm_exit(world: &mut World, target: i32) {
+    let Some(DisarmedWeapon(weapon)) = world
+        .objects
+        .get_component::<DisarmedWeapon>(&target)
+        .copied()
+    else {
+        return;
+    };
+    world.objects.remove_component::<DisarmedWeapon>(&target);
+    let open = open_slots(world, target);
+    let catalog = &world.data.item_data;
+    let Some(inventory) = world.objects.get_component_mut::<Inventory>(&target) else {
+        return;
+    };
+    if inventory.by_object_id(weapon).is_none() {
+        return;
+    }
+    let changed = inventory.equip_item(catalog, weapon, open);
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    finish_equip_change(world, client_id, target, &changed);
+}
+
+/// Java `Inventory._blockedItemSlotsMask`: body parts `UseItem` refuses to
+/// equip (`isItemSlotBlocked` — every bit of the item's body part blocked).
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy, Default)]
+pub struct BlockedItemSlots(pub i64);
+
+/// `Inventory.isItemSlotBlocked(bodyPart)`.
+pub(crate) fn item_slot_blocked(world: &World, object_id: i32, body_part: i64) -> bool {
+    world
+        .objects
+        .get_component::<BlockedItemSlots>(&object_id)
+        .is_some_and(|b| b.0 & body_part == body_part)
+}
+
+/// The item `Disarmor` took off (Java's per-effect `_unequippedItems` map).
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct DisarmoredItem(pub i32);
+
+/// `Disarmor.continuousInstant`: whatever `slot` holds comes off
+/// (`unEquipItemInBodySlotAndRecord`), with the `InventoryUpdate`, UserInfo
+/// and an "unequipped" line for the first item; then the slot is blocked and
+/// the item remembered. Nothing at all when the slot is empty.
+pub(crate) fn disarmor_start(world: &mut World, target: i32, slot: i64) {
+    if !world.objects.has_component::<crate::model::Player>(&target) {
+        return;
+    }
+    let Some(changed) = world
+        .objects
+        .get_component_mut::<Inventory>(&target)
+        .map(|inv| inv.unequip_body_part(slot))
+    else {
+        return;
+    };
+    let Some(&first) = changed.first() else {
+        return;
+    };
+    let (item_id, enchant) = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .and_then(|inv| inv.by_object_id(first))
+        .map_or((0, 0), |i| (i.item_id, i.enchant_level));
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    finish_equip_change(world, client_id, target, &changed);
+    send_equip_line(world, client_id, item_id, enchant, false);
+    let blocked = world
+        .objects
+        .get_component::<BlockedItemSlots>(&target)
+        .map_or(0, |b| b.0);
+    world.objects.add_components(
+        &target,
+        (BlockedItemSlots(blocked | slot), DisarmoredItem(first)),
+    );
+}
+
+/// `Disarmor.onExit`: the slot is unblocked and the remembered item, if
+/// still in the bag, is put back on — the "equipped" line only if it
+/// actually went on.
+pub(crate) fn disarmor_exit(world: &mut World, target: i32, slot: i64) {
+    let Some(DisarmoredItem(item)) = world
+        .objects
+        .get_component::<DisarmoredItem>(&target)
+        .copied()
+    else {
+        return;
+    };
+    world.objects.remove_component::<DisarmoredItem>(&target);
+    if let Some(b) = world.objects.get_component_mut::<BlockedItemSlots>(&target) {
+        b.0 &= !slot;
+    }
+    let open = open_slots(world, target);
+    let catalog = &world.data.item_data;
+    let Some(inventory) = world.objects.get_component_mut::<Inventory>(&target) else {
+        return;
+    };
+    let Some((item_id, enchant)) = inventory
+        .by_object_id(item)
+        .map(|i| (i.item_id, i.enchant_level))
+    else {
+        return;
+    };
+    let changed = inventory.equip_item(catalog, item, open);
+    let equipped = inventory.equipped_object_ids().contains(&item);
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    finish_equip_change(world, client_id, target, &changed);
+    if equipped {
+        send_equip_line(world, client_id, item_id, enchant, true);
+    }
+}
+
+/// `EQUIPPED_S1_S2`/`EQUIPPED_S1` or `S1_S2_HAS_BEEN_UNEQUIPPED`/
+/// `S1_HAS_BEEN_UNEQUIPPED`, the enchanted form for a `+N` item.
+pub(crate) fn send_equip_line(
+    world: &mut World,
+    client_id: u32,
+    item_id: i32,
+    enchant: i32,
+    equipped: bool,
+) {
+    use crate::network::server_packets::{SmParam, sm_ids};
+    let (enchanted_sm, plain_sm) = if equipped {
+        (sm_ids::EQUIPPED_S1_S2, sm_ids::EQUIPPED_S1)
+    } else {
+        (
+            sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED,
+            sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+        )
+    };
+    if enchant > 0 {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            enchanted_sm,
+            &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            plain_sm,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
+/// `ConvertItem.instant` — the effected player's weapon becomes its
+/// template's `change_weapon_id`: the worn weapon comes off (an "unequipped"
+/// line per weapon it took off), is destroyed, and a fresh one of the new id
+/// is made with the same enchant, put on, and announced.
+///
+/// Refused: a dead player, one with an enchant window open
+/// (`hasItemRequest`), no weapon, an augmented weapon, a `change_weapon_id`
+/// of 0 or -1, or when nothing that came off was a weapon. The attack
+/// attribute Java carries across is not modelled on items here yet.
+pub(crate) fn convert_weapon(world: &mut World, target: i32) {
+    use crate::data::item_data::kinds::ItemKind;
+    use crate::model::inventory::PaperdollSlot;
+    if !world.objects.has_component::<crate::model::Player>(&target)
+        || crate::game_loop::helpers::is_alike_dead(world, target)
+        || crate::game_loop::helpers::has_item_request(world, target)
+    {
+        return;
+    }
+    let Some(inv) = world.objects.get_component::<Inventory>(&target) else {
+        return;
+    };
+    // `getActiveWeaponItem()`, the right hand's template.
+    let Some(active) = world
+        .data
+        .item_data
+        .get(inv.paperdoll_item_id(PaperdollSlot::RHand))
+        .filter(|t| t.kind == ItemKind::Weapon)
+    else {
+        return;
+    };
+    let new_item_id = active.change_weapon_id;
+    let Some(wpn) = inv
+        .paperdoll_item(PaperdollSlot::RHand)
+        .or_else(|| inv.paperdoll_item(PaperdollSlot::LHand))
+        .cloned()
+    else {
+        return;
+    };
+    if inv.is_augmented(wpn.object_id) || new_item_id == 0 || new_item_id == -1 {
+        return;
+    }
+    let Some(body_part) = world.data.item_data.get(wpn.item_id).map(|t| t.body_part) else {
+        return;
+    };
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    let unequipped = world
+        .objects
+        .get_component_mut::<Inventory>(&target)
+        .map(|inv| inv.unequip_body_part(body_part))
+        .unwrap_or_default();
+    finish_equip_change(world, client_id, target, &unequipped);
+    if unequipped.is_empty() {
+        return;
+    }
+    let mut weapons = 0;
+    for &oid in &unequipped {
+        let Some((item_id, enchant)) = world
+            .objects
+            .get_component::<Inventory>(&target)
+            .and_then(|inv| inv.by_object_id(oid))
+            .map(|i| (i.item_id, i.enchant_level))
+        else {
+            continue;
+        };
+        if world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.kind == ItemKind::Weapon)
+        {
+            weapons += 1;
+            send_equip_line(world, client_id, item_id, enchant, false);
+        }
+    }
+    if weapons == 0 {
+        return;
+    }
+    // `wpn.getAttributes() == null ? null : wpn.getAttackAttribute()`: an
+    // instance that has its own attributes hands its attack one on.
+    let elemental = world
+        .data
+        .item_data
+        .get(wpn.item_id)
+        .filter(|_| !wpn.attributes.is_empty())
+        .and_then(|t| crate::model::attributes::attack_attribute(&wpn, t));
+    let Some(removed) = destroy_item_by_object_id(world, target, wpn.object_id, 1) else {
+        return;
+    };
+    let Some(added) = inventory::add_inventory_item_tracked(world, target, new_item_id, 1) else {
+        return;
+    };
+    let Some(&(new_oid, _)) = added.first() else {
+        return;
+    };
+    let open = open_slots(world, target);
+    let catalog = &world.data.item_data;
+    let changed = match world.objects.get_component_mut::<Inventory>(&target) {
+        Some(inv) => {
+            if let Some((el, value)) = elemental
+                && let Some(a) = inv.attributes_mut(new_oid)
+            {
+                a.set(el, value);
+            }
+            inv.set_enchant_level(new_oid, wpn.enchant_level);
+            inv.equip_item(catalog, new_oid, open)
+        }
+        None => return,
+    };
+    send_equip_line(world, client_id, new_item_id, wpn.enchant_level, true);
+    let mut changes = vec![removed];
+    changes.extend(inventory::added_changes(world, target, &added));
+    inventory::send_inventory_update(world, target, changes);
+    // `broadcastUserInfo`, with the paperdoll change it reports.
+    apply_paperdoll_change(world, client_id, target, &changed);
 }

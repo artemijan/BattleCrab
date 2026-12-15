@@ -14,9 +14,13 @@ gap — `Custom/PcCafe.ini` looks authoritative and is dead in Java itself
 This is an **Interlude** server. Content from later chronicles is not ported and
 is not expected to be.
 
+*(Being revised: `main` is moving to Salvation — see
+[PLAN_SALVATION.md](PLAN_SALVATION.md). This file is rewritten as each
+milestone settles what is in and out.)*
+
 | Not ported | Why |
 |---|---|
-| Gracia / Hellbound content, elemental item attributes, `AdminGraciaSeeds`, `AdminElement` | Kamael-era content. |
+| Gracia / Hellbound content, `AdminGraciaSeeds` | Kamael-era content. (Elemental item attributes and `AdminElement` are ported: Salvation R6.) |
 | Sayune, shuttles, airships | Post-Interlude travel systems, inert on Interlude maps. |
 | Fort sieges, territory war, siegable clan halls, fences | Off-chronicle for this build. |
 | Seven Signs (`SSQZone`, 41 zones) | Same. |
@@ -46,7 +50,7 @@ genuinely disabled on this dist and stay out — among them `FakePlayers.ini` an
 Not gaps — an audit reached these and they are off-chronicle, config-disabled,
 or unimplemented in Java too:
 
-mentor, item commission, the 9 daily-mission handlers, prime shop, beauty shop,
+item commission (both were, and are ported: mentoring in Salvation R7, the commission in R9), the 9 daily-mission handlers, prime shop, beauty shop,
 appearance stones, 96 wired Ex opcodes, and 13 base opcodes that are `null` in
 Java's own enum (`SOCIAL_ACTION`, `CHANGE_MOVE_TYPE`, `CHANGE_WAIT_TYPE`,
 `REQUEST_EVALUATE`, `REQUEST_MAGIC_LIST`, `NET_PING`, `REQUEST_SSQ_STATUS`,
@@ -59,11 +63,11 @@ their absence *is* parity.
 ## The level cap
 
 `MaximumPlayerLevel` is read and immediately incremented in Java
-(`PLAYER_MAXIMUM_LEVEL++`), so a shipped `80` reaches `ExperienceData` as 81 and
-`MAX_LEVEL` names the row *above* the highest attainable level. The port's own
-attainable cap is wider because `ExperienceData` reads `maxLevel` raw. Narrowing
-it is a live-server decision, not a porting one, so it is left alone —
-`data/karma_data.rs` answers from the row the file actually declares.
+(`PLAYER_MAXIMUM_LEVEL++`), so the shipped `110` reaches `ExperienceData` as 111
+and `MAX_LEVEL` names the row *above* the highest attainable level. The port
+does the same arithmetic (`data/experience.rs`): `experience.xml` declares
+`maxLevel="110"` and `maxPetLevel="110"`, so players and pets both stop at 110,
+and the level-111 row only bounds the exp.
 
 ## How a gap is recorded
 

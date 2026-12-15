@@ -23,13 +23,13 @@ use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::{clans, combat, siege};
 
 /// `RelationChanged.RELATION_INSIEGE` (0x200) — the "in a siege" bit.
-const RELATION_INSIEGE: i32 = 0x200;
+pub(crate) const RELATION_INSIEGE: i32 = 0x200;
 /// `RelationChanged.RELATION_ENEMY` (0x1000) — the red, attackable siege icon.
-const RELATION_ENEMY: i32 = 0x1000;
+pub(crate) const RELATION_ENEMY: i32 = 0x1000;
 /// `RelationChanged.RELATION_ALLY` (0x800) — the blue same-side siege icon.
-const RELATION_ALLY: i32 = 0x800;
+pub(crate) const RELATION_ALLY: i32 = 0x800;
 /// `RelationChanged.RELATION_ATTACKER` (0x400) — set on a besieger's own crown.
-const RELATION_ATTACKER: i32 = 0x400;
+pub(crate) const RELATION_ATTACKER: i32 = 0x400;
 /// `Player.getSiegeState()`'s attacker value.
 const ATTACKER_SIDE: u8 = 1;
 
@@ -278,12 +278,8 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
     ) {
         return false;
     }
-    let blessed = |oid: i32| {
-        world
-            .objects
-            .get_component::<crate::model::components::skills::Buffs>(&oid)
-            .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == "PK_PROTECT"))
-    };
+    let blessed =
+        |oid: i32| crate::game_loop::abnormal::has_abnormal_type(world, oid, "PK_PROTECT");
     (blessed(t) && ap.level - tp.level >= 10 && ap.reputation < 0)
         || (blessed(a) && tp.level - ap.level >= 10 && tp.reputation < 0)
 }
@@ -806,4 +802,28 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
             ],
         );
     }
+}
+
+/// Java `Player.setReputation`: clamped to `MaxReputation`, and announced
+/// when it changes. The guards nearby turning on a player who just went
+/// negative are not ported.
+pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
+    let value = value.min(world.cfg.pvp.max_reputation);
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&oid)
+    else {
+        return;
+    };
+    if p.reputation == value {
+        return;
+    }
+    p.reputation = value;
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        oid,
+        server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
+        &[server_packets::SmParam::Int(value)],
+    );
+    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
 }

@@ -10,7 +10,7 @@ use super::super::PetRow;
 use super::super::SkillBuffRow;
 use super::super::SkillReuseRow;
 use super::super::SummonRow;
-use super::account::load_account_var;
+use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
 use commons::util::now_millis;
 use models::entity;
@@ -34,16 +34,23 @@ pub(crate) async fn reload(
         send_list,
     });
 }
-/// Java `CharInfoTable` — the offline character name -> id table. Mail is
-/// addressed by name to characters who need not be online; nothing else in the
-/// port needs this, so it is loaded once and maintained on creation/deletion.
-pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(String, i32)> {
+/// Java `CharInfoTable` — the offline character name -> id table, with each
+/// character's stored access level (`_accessLevels`). Mail is addressed by
+/// name to characters who need not be online, and refuses a GM addressee; it
+/// is loaded once and maintained on creation/deletion and access changes.
+pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(String, i32, i32)> {
     entity::characters::Entity::find()
         .all(db)
         .await
         .unwrap_or_default()
         .into_iter()
-        .map(|row| (row.char_name.to_lowercase(), row.char_id))
+        .map(|row| {
+            (
+                row.char_name.to_lowercase(),
+                row.char_id,
+                row.accesslevel.unwrap_or(0),
+            )
+        })
         .collect()
 }
 /// `RESTORE_CHAR_SUBCLASSES` — a character's subclass slots.
@@ -61,6 +68,8 @@ async fn load_subclasses(db: &DatabaseConnection, char_id: i32) -> Vec<crate::mo
             level: row.level,
             exp: row.exp,
             sp: row.sp,
+            vitality_points: row.vitality_points,
+            dual: row.dual_class != 0,
         })
         .collect()
 }
@@ -85,6 +94,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
         .await
         .and_then(|v| v.parse::<i32>().ok())
         .unwrap_or(0);
+    let account_vars = load_account_vars(db, account).await;
 
     let now = now_millis();
     let mut out = Vec::new();
@@ -95,7 +105,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
             delete_char(db, object_id).await; // restoreChar: purge expired
             continue;
         }
-        out.push(char_data_of(db, row, slot as i32, prime_points).await);
+        out.push(char_data_of(db, row, slot as i32, prime_points, &account_vars).await);
     }
     // Characters marked for deletion are listed last in the lobby; the stable
     // sort keeps createDate order within each group. Slots are the list
@@ -114,6 +124,7 @@ async fn char_data_of(
     row: &entity::characters::Model,
     slot: i32,
     prime_points: i32,
+    account_vars: &[(String, String)],
 ) -> CharData {
     {
         let object_id = row.char_id;
@@ -132,14 +143,20 @@ async fn char_data_of(
         let hennas_by_index = load_hennas(db, object_id).await;
         let recipe_book = load_recipe_book(db, object_id).await;
         let variables = load_variables(db, object_id).await;
+        let daily_missions = load_daily_missions(db, object_id).await;
         let pets = load_pets(db, object_id).await;
         let summons = load_summons(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
+        let bookmarks = load_bookmarks(db, object_id).await;
         let friends = load_friends(db, object_id).await;
+        let friend_memos = load_friend_memos(db, object_id).await;
+        let premium_items = load_premium_items(db, object_id).await;
+        let contacts = load_contacts(db, object_id, &row.char_name).await;
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
         let skill_buffs = load_skill_buffs(db, object_id, active_index).await;
+        let item_reuses = load_item_reuses(db, object_id).await;
         let (rec_have, rec_left) = load_reco_bonus(db, object_id).await;
         CharData {
             object_id,
@@ -183,11 +200,14 @@ async fn char_data_of(
             last_access: row.last_access,
             vitality_points: row.vitality_points,
             pccafe_points: row.pccafe_points,
+            bookmark_slot: row.bookmarkslot,
+            bookmarks,
             // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`
             // computes `(_expBeforeDeath - getExp())` at restore time, so the
             // subtraction belongs here rather than at the write.
             lost_exp_on_death: (row.exp_before_death.unwrap_or(0) - row.exp.unwrap_or(0)).max(0),
             prime_points,
+            account_vars: account_vars.to_vec(),
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -207,6 +227,7 @@ async fn char_data_of(
             hennas_by_index,
             recipe_book,
             variables,
+            daily_missions,
             pets,
             summons,
             shortcuts: shortcuts_by_index
@@ -216,9 +237,15 @@ async fn char_data_of(
             shortcuts_by_index,
             macros,
             friends,
+            title: row.title.clone().unwrap_or_default(),
+            title_color: row.title_color,
+            friend_memos,
+            premium_items,
+            contacts,
             quests,
             skill_reuses,
             skill_buffs,
+            item_reuses,
         }
     }
 }
@@ -237,7 +264,11 @@ pub(super) async fn load_character(db: &DatabaseConnection, char_id: i32) -> Opt
             .unwrap_or(0),
         None => 0,
     };
-    Some(char_data_of(db, &row, 0, prime_points).await)
+    let account_vars = match row.account_name.as_deref() {
+        Some(account) => load_account_vars(db, account).await,
+        None => Vec::new(),
+    };
+    Some(char_data_of(db, &row, 0, prime_points, &account_vars).await)
 }
 /// A character's `character_skills` rows (Java: `Player.restoreSkills`,
 /// called for every row shown in `CharSelectionInfo` — same treatment as
@@ -310,6 +341,19 @@ async fn load_variables(db: &DatabaseConnection, owner_id: i32) -> Vec<(String, 
         .map(|row| (row.var, row.val))
         .collect()
 }
+/// A character's `character_daily_rewards` rows (Java
+/// `AbstractDailyMissionHandler.getPlayerEntry`'s `SELECT`).
+async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<(i32, i32, i32, i64)> {
+    entity::character_daily_rewards::Entity::find()
+        .filter(entity::character_daily_rewards::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.reward_id, r.status, r.progress, r.last_completed))
+        .collect()
+}
+
 /// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
 /// to per-login — see `PlayerPets`). Java reads one row by collar object id at
 /// summon time; loading the whole set here keeps the summon path off the DB
@@ -367,7 +411,7 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
         .into_iter()
         .map(|row| PetRow {
             collar_object_id: row.item_obj_id,
-            name: row.name.unwrap_or_default(),
+            name: row.name,
             level: row.level,
             cur_hp: row.cur_hp.map(f64::from).unwrap_or(0.0),
             cur_mp: row.cur_mp.map(f64::from).unwrap_or(0.0),
@@ -383,6 +427,24 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
 /// dropped here; the survivors carry the absolute `systime` and the game side
 /// converts it to a game tick when the character enters the world. Buff rows
 /// (restore_type 0) are loaded separately by [`load_skill_buffs`].
+/// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
+/// query). Expired rows are dropped on restore, not here.
+async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::ItemReuseRow> {
+    entity::character_item_reuse_save::Entity::find()
+        .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| crate::db::ItemReuseRow {
+            item_id: row.item_id,
+            item_object_id: row.item_obj_id,
+            reuse_delay: row.reuse_delay,
+            systime_ms: row.systime,
+        })
+        .collect()
+}
+
 async fn load_skill_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -476,7 +538,7 @@ async fn load_shortcuts(
                 page: row.page,
                 kind: crate::model::shortcut::ShortcutType::from_ordinal(row.r#type.unwrap_or(0)),
                 id: row.shortcut_id.unwrap_or(0) as i32,
-                level: row.level.unwrap_or(0),
+                level: row.level,
                 character_type: 1,
                 shared_reuse_group: -1,
             });
@@ -523,6 +585,61 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Vec<FriendInfo>
         })
         .collect()
 }
+/// Every memo this character wrote on a friend or a blocked character
+/// (`character_friends.memo`), run through the same filter a new memo gets
+/// (F124: Java filters only its in-memory copy).
+async fn load_friend_memos(db: &DatabaseConnection, owner_id: i32) -> Vec<(i32, String)> {
+    entity::character_friends::Entity::find()
+        .filter(entity::character_friends::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|row| {
+            let memo = crate::model::components::social::FriendMemos::filter(row.memo.as_deref()?);
+            (!memo.is_empty()).then_some((row.friend_id, memo))
+        })
+        .collect()
+}
+
+/// Java `Player.loadPremiumItemList`.
+async fn load_premium_items(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<(i32, i32, i64, String)> {
+    entity::character_premium_items::Entity::find()
+        .filter(entity::character_premium_items::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.item_num, r.item_id, r.item_count, r.item_sender))
+        .collect()
+}
+
+/// Java `ContactList.restore`: the names behind `character_contacts`,
+/// skipping deleted characters and the owner.
+async fn load_contacts(db: &DatabaseConnection, owner_id: i32, owner_name: &str) -> Vec<String> {
+    let ids: Vec<i32> = entity::character_contacts::Entity::find()
+        .filter(entity::character_contacts::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| row.contact_id)
+        .filter(|id| *id != owner_id)
+        .collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    characters_by_id(db, ids)
+        .await
+        .into_iter()
+        .map(|row| row.char_name)
+        .filter(|name| name != owner_name)
+        .collect()
+}
+
 /// A character's `character_quests` rows grouped by quest name (Java
 /// `Quest.playerEnter`): the `<state>` rows define which quests exist, the
 /// remaining rows fill each one's variable map. Vars for a quest without a
@@ -577,6 +694,29 @@ pub(super) async fn characters_by_id(
         .await
         .unwrap_or_default()
 }
+/// A character's `character_tpbookmark` rows (Java
+/// `Player.restoreTeleportBookmark`).
+async fn load_bookmarks(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<crate::model::TeleportBookmark> {
+    entity::character_tpbookmark::Entity::find()
+        .filter(entity::character_tpbookmark::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::model::TeleportBookmark {
+            id: r.id,
+            x: r.x,
+            y: r.y,
+            z: r.z,
+            icon: r.icon,
+            tag: r.tag.unwrap_or_default(),
+            name: r.name,
+        })
+        .collect()
+}
 /// A character's `character_macroses` rows (Java `MacroList.restoreMe`),
 /// commands decoded from the `type,d1,d2[,cmd];…` column encoding.
 async fn load_macros(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::model::shortcut::Macro> {
@@ -605,10 +745,20 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
     // inventory arrangement (`RequestSaveInventoryOrder`) survives relog.
     let rows = entity::items::Entity::find()
         .filter(entity::items::Column::OwnerId.eq(owner_id))
+        .filter(super::character_item_rows())
         .order_by_asc(entity::items::Column::LocData)
         .all(db)
         .await
         .unwrap_or_default();
+    with_extras(db, rows).await
+}
+
+/// `items` rows with the per-object rows that ride with them (Java
+/// `Item.restoreAttributes`, `restoreSpecialAbilities`, `ItemVariables`).
+pub(super) async fn with_extras(
+    db: &DatabaseConnection,
+    rows: Vec<entity::items::Model>,
+) -> Vec<ItemRow> {
     // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2).
     let variations: std::collections::HashMap<i32, (i32, i32, i32)> =
         entity::item_variations::Entity::find()
@@ -619,10 +769,75 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
             .into_iter()
             .map(|r| (r.item_id, (r.mineral_id, r.option1, r.option2)))
             .collect();
+    // Soul crystal options (Java `Item.restoreSpecialAbilities`), filed by
+    // `addSpecialAbility`'s slot bounds in `ORDER BY position`. The bounds that
+    // need the datapack — the option exists, the template has the slot, the
+    // item is equipable — are applied by `items::ensoul::restore` once the rows
+    // reach the game thread.
+    let mut ensouls: std::collections::HashMap<i32, ([i32; 2], i32)> =
+        std::collections::HashMap::new();
+    for a in entity::item_special_abilities::Entity::find()
+        .filter(
+            entity::item_special_abilities::Column::ObjectId
+                .is_in(rows.iter().map(|r| r.object_id)),
+        )
+        .order_by_asc(entity::item_special_abilities::Column::Position)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        let slots = ensouls.entry(a.object_id).or_default();
+        match (a.r#type, a.position) {
+            (1, p @ 0..=1) => slots.0[p as usize] = a.option_id,
+            (2, 0) => slots.1 = a.option_id,
+            _ => {}
+        }
+    }
+    // Appearance (Java `ItemVariables`: `visualId`,
+    // `visualAppearanceStoneId`, `visualAppearanceLifetime`). Other variables
+    // are not read.
+    let mut appearances: std::collections::HashMap<i32, crate::model::inventory::ItemAppearance> =
+        std::collections::HashMap::new();
+    for v in entity::item_variables::Entity::find()
+        .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        let a = appearances.entry(v.id).or_default();
+        match v.var.as_str() {
+            crate::db::ITEM_VAR_VISUAL_ID => a.visual_id = v.val.parse().unwrap_or(0),
+            crate::db::ITEM_VAR_APPEARANCE_STONE_ID => a.stone_id = v.val.parse().unwrap_or(0),
+            crate::db::ITEM_VAR_APPEARANCE_LIFE_TIME => a.life_time = v.val.parse().unwrap_or(0),
+            _ => {}
+        }
+    }
+    // Elemental attributes (Java `Item.restoreAttributes`), in the table's
+    // key order; a type or value of -1 is skipped.
+    let mut attributes: std::collections::HashMap<i32, crate::model::attributes::ItemAttributes> =
+        std::collections::HashMap::new();
+    for e in entity::item_elementals::Entity::find()
+        .filter(entity::item_elementals::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
+        .order_by_asc(entity::item_elementals::Column::ElemType)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        if let Some(element) = crate::model::stats::Element::from_index(e.elem_type)
+            && e.elem_value != -1
+        {
+            attributes
+                .entry(e.item_id)
+                .or_default()
+                .set(element, e.elem_value);
+        }
+    }
     rows.into_iter()
         .map(|r| {
             let (augment_mineral, augment_option1, augment_option2) =
                 variations.get(&r.object_id).copied().unwrap_or((0, 0, 0));
+            let (ensoul_options, ensoul_special_option) =
+                ensouls.get(&r.object_id).copied().unwrap_or_default();
             ItemRow {
                 object_id: r.object_id,
                 item_id: r.item_id.unwrap_or(0),
@@ -637,6 +852,10 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
                 augment_mineral,
                 augment_option1,
                 augment_option2,
+                ensoul_options,
+                ensoul_special_option,
+                appearance: appearances.get(&r.object_id).copied().unwrap_or_default(),
+                attributes: attributes.get(&r.object_id).copied().unwrap_or_default(),
             }
         })
         .collect()

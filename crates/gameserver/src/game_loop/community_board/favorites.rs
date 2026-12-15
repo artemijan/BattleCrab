@@ -53,7 +53,9 @@ pub(super) fn add_favorite(world: &mut World, client_id: u32, object_id: i32) {
     };
     let fav_id = world.next_fav_id;
     world.next_fav_id += 1;
-    let add_date = format_fav_date(commons::util::now_millis());
+    // Java `SimpleDateFormat("yyyy-MM-dd HH:mm:ss")` — the display string stored
+    // verbatim (matches SQL `CURRENT_TIMESTAMP` too).
+    let add_date = commons::util::format_datetime(commons::util::now_millis());
     world.bbs_favorites.entry(object_id).or_default().insert(
         0,
         crate::world::Favorite {
@@ -91,11 +93,4 @@ pub(super) fn del_favorite(world: &mut World, client_id: u32, object_id: i32, co
         fav_id,
     });
     show_favorites(world, client_id, object_id);
-}
-
-/// Java `SimpleDateFormat("yyyy-MM-dd HH:mm:ss")` on `favAddDate` — the display
-/// string stored verbatim (matches SQL `CURRENT_TIMESTAMP` too).
-pub(super) fn format_fav_date(millis: i64) -> String {
-    let (year, month, day, hour, minute, second) = commons::util::civil_from_millis(millis);
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}")
 }

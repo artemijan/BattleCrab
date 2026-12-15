@@ -9,8 +9,8 @@
 //! exactly as Java's single manager does — [`RoomKind`] separates the two
 //! packet families.
 //!
-//! Out of scope: the Helios-era `party_matching_history` table Java writes on
-//! room creation.
+//! Every room created is also remembered in [`MatchingRoomManager::history`]
+//! (Java `PartyMatchingHistoryTable`).
 
 use std::collections::HashMap;
 
@@ -142,7 +142,13 @@ pub struct MatchingRoomManager {
     /// Java `_waitingList`. Player object ids, insertion-ordered so the list
     /// packet is stable across pages.
     waiting: Vec<i32>,
+    /// Java `PartyMatchingHistoryTable.HISTORY`: `(title, leader name)` of the
+    /// last [`HISTORY_SIZE`] rooms, oldest first.
+    pub history: std::collections::VecDeque<(String, String)>,
 }
+
+/// "Maximum size according to retail is 100."
+pub const HISTORY_SIZE: usize = 100;
 
 impl MatchingRoomManager {
     /// Java `addMatchingRoom` — assigns `++_id` and registers the room. The
@@ -174,6 +180,15 @@ impl MatchingRoomManager {
             ),
         );
         id
+    }
+
+    /// Java `addRoomHistory`: append, dropping the oldest past
+    /// [`HISTORY_SIZE`].
+    pub fn add_history(&mut self, title: String, leader: String) {
+        self.history.push_back((title, leader));
+        if self.history.len() > HISTORY_SIZE {
+            self.history.pop_front();
+        }
     }
 
     pub fn get(&self, room_id: i32) -> Option<&MatchingRoom> {

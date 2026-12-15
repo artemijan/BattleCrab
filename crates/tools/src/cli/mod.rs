@@ -9,20 +9,4 @@
 //! This tree belongs to the binary, not the library: `main.rs` declares it, so
 //! nothing that prints ever ends up behind `tools::`.
 
-pub mod client_dat;
-pub mod dat_text;
-pub mod export_icon;
-pub mod gen_messages;
-pub mod icon_atlas;
-pub mod msg_color;
-pub mod progress;
 pub mod spawn_pockets;
-pub mod sync_messages;
-pub mod sync_npc;
-
-/// Print `message` and exit with status 2 — the CLI's "bad input" bail-out,
-/// shared by the subcommands that validate their own arguments.
-pub fn fail(message: &str) -> ! {
-    eprintln!("{message}");
-    std::process::exit(2)
-}

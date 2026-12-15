@@ -12,12 +12,33 @@ fn link_bypass_serves_whitelisted_html_only() {
     world.objects.add_components(&3001, LastFolkNpc(NPC_OID));
 
     // Whitelisted page (real dist file).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link common/craft_01.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link common/crafting_01.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("html window");
-    assert!(html.contains("Dualsword"), "served the real page: {html}");
+    assert!(
+        html.contains("Create ingredient item"),
+        "served the real page: {html}"
+    );
+
+    // A teleporter page needs a teleporter targeted.
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link teleporter/30006.htm"));
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("empty html window");
+    assert!(html.is_empty(), "no teleporter targeted");
+
+    add_test_npc(&mut world, NPC_OID + 1, 30006, "Teleporter", 5, 100, 0, 0);
+    handle_action(&mut world, 1, &action_body(NPC_OID + 1, 0));
+    drain(&mut rx);
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link teleporter/30006.htm"));
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("html window");
+    assert!(!html.is_empty(), "served with the teleporter targeted");
 
     // Non-whitelisted page: empty html window, not the file.
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link merchant/30001.htm"));

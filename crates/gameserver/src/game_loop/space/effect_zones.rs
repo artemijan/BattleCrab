@@ -209,9 +209,12 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
                     oid,
                     oid,
                     params.hp_per_tick as f64 * vuln,
-                    false,
-                    // Java's zone damage passes a null skill.
-                    false,
+                    // Java's zone damage passes a null skill, through the
+                    // three-argument overload.
+                    crate::game_loop::combat::DamageHit {
+                        overload: true,
+                        ..Default::default()
+                    },
                 );
             }
             if params.mp_per_tick > 0 {

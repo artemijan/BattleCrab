@@ -50,23 +50,34 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     };
     let mut store = true;
     if sc.kind == ShortcutType::Item {
-        let exists = world
+        let item_id = world
             .objects
             .get_component::<crate::model::inventory::Inventory>(&object_id)
-            .is_some_and(|inv| inv.items().iter().any(|i| i.object_id == sc.id));
-        if exists {
-            // `item.getSharedReuseGroup()` — the template default (0);
-            // `shared_reuse_group` is never set in this dist's item XMLs.
-            sc.shared_reuse_group = 0;
-        } else {
-            store = false;
+            .and_then(|inv| inv.by_object_id(sc.id).map(|i| i.item_id));
+        match item_id {
+            // `item.getSharedReuseGroup()`.
+            Some(item_id) => {
+                sc.shared_reuse_group = world
+                    .data
+                    .item_data
+                    .get(item_id)
+                    .map_or(0, |t| t.shared_reuse_group);
+            }
+            None => store = false,
         }
     }
     if store && let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) {
         shortcuts.put(sc);
     }
 
-    send(world, client_id, server_packets::shortcut_register(&sc));
+    send(
+        world,
+        client_id,
+        server_packets::shortcut_register(
+            &sc,
+            crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+        ),
+    );
     refresh_skill_list(world, object_id);
 }
 
@@ -88,7 +99,13 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
 /// whole panel (the client needs no per-slot confirmation — Java sends a
 /// fresh `ShortCutInit`; there's no delete packet). The auto-soulshot
 /// deactivation branch is skipped — no auto-soulshot system.
-fn delete_shortcut(world: &mut World, client_id: u32, object_id: i32, slot: i32, page: i32) {
+pub(in crate::game_loop) fn delete_shortcut(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    slot: i32,
+    page: i32,
+) {
     let removed = world
         .objects
         .get_component_mut::<Shortcuts>(&object_id)
@@ -97,7 +114,14 @@ fn delete_shortcut(world: &mut World, client_id: u32, object_id: i32, slot: i32,
         return;
     }
     if let Some(shortcuts) = world.objects.get_component::<Shortcuts>(&object_id) {
-        send(world, client_id, server_packets::shortcut_init(shortcuts));
+        send(
+            world,
+            client_id,
+            server_packets::shortcut_init(
+                shortcuts,
+                crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+            ),
+        );
     }
 }
 
@@ -230,7 +254,16 @@ pub(crate) fn update_skill_shortcuts(
     let client_id = crate::game_loop::helpers::client_for_player(world, object_id);
     for sc in updated {
         if let Some(client_id) = client_id {
-            send(world, client_id, server_packets::shortcut_register(&sc));
+            send(
+                world,
+                client_id,
+                server_packets::shortcut_register(
+                    &sc,
+                    crate::game_loop::items::appearance::player_shortcut_item_tail(
+                        world, object_id,
+                    ),
+                ),
+            );
         }
     }
 }
@@ -261,10 +294,55 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
             shortcuts.remove(slot, page);
         }
     }
+    send_shortcut_init(world, object_id);
+}
+
+/// `ShortCutInit` — the whole panel to the player.
+pub(crate) fn send_shortcut_init(world: &World, object_id: i32) {
     if let (Some(client_id), Some(shortcuts)) = (
         crate::game_loop::helpers::client_for_player(world, object_id),
         world.objects.get_component::<Shortcuts>(&object_id),
     ) {
-        send(world, client_id, server_packets::shortcut_init(shortcuts));
+        send(
+            world,
+            client_id,
+            server_packets::shortcut_init(
+                shortcuts,
+                crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+            ),
+        );
+    }
+}
+
+/// `ReplaceSkillBySkill`'s shortcut pass: every SKILL slot holding `from`
+/// at exactly its level now holds `to`, each echoed with `ShortCutRegister`.
+pub(crate) fn replace_skill_shortcuts(
+    world: &mut World,
+    object_id: i32,
+    from: (i32, i32),
+    to: (i32, i32),
+) {
+    let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) else {
+        return;
+    };
+    let mut updated = Vec::new();
+    for sc in shortcuts.0.values_mut() {
+        if sc.kind == ShortcutType::Skill && (sc.id, sc.level) == from {
+            (sc.id, sc.level) = to;
+            updated.push(*sc);
+        }
+    }
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) else {
+        return;
+    };
+    for sc in updated {
+        send(
+            world,
+            client_id,
+            server_packets::shortcut_register(
+                &sc,
+                crate::game_loop::items::appearance::player_shortcut_item_tail(world, object_id),
+            ),
+        );
     }
 }

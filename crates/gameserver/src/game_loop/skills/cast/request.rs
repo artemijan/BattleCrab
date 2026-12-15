@@ -24,6 +24,9 @@ use crate::network::server_packets;
 use crate::world::World;
 /// Port of `clientpackets/RequestMagicSkillUse.runImpl`: parse and hand to
 /// `use_magic`.
+/// `CommonSkill.HAIR_ACCESSORY_SET`.
+const HAIR_ACCESSORY_SET: i32 = 17192;
+
 pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::combat::RequestMagicSkillUse::read(body) else {
         return;
@@ -118,6 +121,17 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     );
 }
 
+/// `!AltKarmaPlayerCanTeleport && getReputation() < 0`: the half of Java's
+/// teleport ban that is about the player. `useMagic` and `UseItem` pair it
+/// with a teleport effect.
+pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
+    !world.cfg.character.alt_karma_player_can_teleport
+        && world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .is_some_and(|p| p.reputation < 0)
+}
+
 /// Port of `Player.useMagic`'s guards + `SkillCaster.castSkill`/
 /// `checkUseConditions`, entered from the packet handler and from the
 /// queued-skill replay (`run_queued_action`). Narrowing: no mute/sit/
@@ -170,7 +184,13 @@ pub(crate) fn use_magic_on(
     // to consult both: without the `OptionSkills` fallback an augment's active
     // skill appears on the bar (it is in the `SkillList`) and then answers
     // every click with `ActionFailed`.
-    let Some(skill_level) = known_skill_level(world, object_id, magic_id) else {
+    //
+    // Java lets two unknown ids through at level 1: the hair accessory
+    // toggle (17192) and the class-change skills 1566–1569, which the
+    // client's class panel casts without anyone learning them.
+    let Some(skill_level) = known_skill_level(world, object_id, magic_id)
+        .or((magic_id == HAIR_ACCESSORY_SET || (1566..=1569).contains(&magic_id)).then_some(1))
+    else {
         helpers::send_action_failed(world, client_id);
         return;
     };
@@ -192,11 +212,39 @@ pub(crate) fn use_magic_on(
         return;
     };
 
+    // `RequestMagicSkillUse`: "Avoid Use of Skills in AirShip."
+    if crate::game_loop::space::airships::in_air_ship(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::THIS_ACTION_IS_PROHIBITED_WHILE_MOUNTED_OR_ON_AN_AIRSHIP,
+            &[],
+        );
+        return;
+    }
     // Passive → ActionFailed (useMagic); toggles/unsupported targeting are
     // not castable yet and are consumed silently, same as before.
     if skill.operate_type == OperateType::Passive {
         helpers::send_action_failed(world, client_id);
         return;
+    }
+    // "If Alternate rule Karma punishment is set to true, forbid skill Return
+    // to player with Karma."
+    if karma_forbids_teleport(world, object_id) && skill.has_teleport_effect() {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `Player.useMagic`'s "Alter skills" step, right after the passive check:
+    // any cast withdraws a live chain-skill offer, a seated one included. A
+    // toggle switched off never gets here in Java (`RequestMagicSkillUse`
+    // turns it off first).
+    let toggling_off = skill.operate_type == OperateType::Toggle
+        && world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&object_id)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill.id));
+    if !toggling_off {
+        crate::game_loop::skills::alter::clear_on_use(world, object_id);
     }
     // `Player.useMagic`: "Check if the caster is sitting" — a seated player may
     // cast nothing at all, passive-or-not, toggle-or-not, and is told so.
@@ -269,6 +317,11 @@ pub(crate) fn use_magic_on(
         if !check_skill_reuse(world, client_id, object_id, &skill) {
             return;
         }
+        if refused_in_sayune_zone(world, client_id, object_id)
+            || refused_on_air_ship(world, client_id, object_id, &skill)
+        {
+            return;
+        }
         // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
         // animation without drawing a cast bar. The `TG`/`AU` variants are
         // `isNotBroadcastable()` and send nothing.
@@ -302,7 +355,10 @@ pub(crate) fn use_magic_on(
     }
     // The target handlers that return null with no message of their own;
     // `useMagic` answers `target == null` with a bare ActionFailed.
-    if skill.target_type.resolves_to_nothing() {
+    if skill.target_type.resolves_to_nothing()
+        || (skill.target_type == TargetType::MyMentor
+            && super::target::my_mentor(world, object_id).is_none())
+    {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -433,6 +489,12 @@ pub(crate) fn use_magic_on(
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: `BlockSkill`'s
+    // listener terminates the cast.
+    if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, &skill) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
 
     // MP/HP prechecks (`checkUseConditions`).
     // Java `checkUseConditions`: `getMpConsume(skill) + getMpInitialConsume(skill)`
@@ -472,6 +534,11 @@ pub(crate) fn use_magic_on(
             );
             return;
         }
+    }
+    if refused_in_sayune_zone(world, client_id, object_id)
+        || refused_on_air_ship(world, client_id, object_id, &skill)
+    {
+        return;
     }
 
     // Shift-click is Java's `dontMove`, and the target handlers test it with a
@@ -515,6 +582,7 @@ pub(crate) fn use_magic_on(
     // still in flight is superseded (Java: each accepted `useMagic` sets a
     // fresh CAST intention; a rejected one leaves the old intention running).
     crate::game_loop::combat::stop_follow(world, object_id);
+    crate::game_loop::social::couple_action::on_intention(world, object_id, true);
     if matches!(
         world
             .objects
@@ -544,4 +612,48 @@ pub(crate) fn use_magic_on(
     }
 
     start_casting(world, client_id, object_id, &skill, target_oid);
+}
+
+/// `checkUseConditions`' player block: no skill at all inside a Sayune zone
+/// (`isInsideZone(ZoneId.SAYUNE)`).
+/// `SkillCaster.checkUseConditions`: "Check if not in AirShip", which lets
+/// Refuel Airship through.
+pub(crate) fn refused_on_air_ship(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    let refuels = skill.effects.iter().any(|e| {
+        matches!(
+            e,
+            crate::model::skill::effects::SkillEffect::RefuelAirship { .. }
+        )
+    });
+    if refuels || !crate::game_loop::space::airships::in_air_ship(world, object_id) {
+        return false;
+    }
+    helpers::send_sm_and_action_failed(
+        world,
+        client_id,
+        server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+        &[server_packets::SmParam::SkillName {
+            id: skill.id,
+            level: skill.level,
+        }],
+    );
+    true
+}
+
+fn refused_in_sayune_zone(world: &World, client_id: u32, object_id: i32) -> bool {
+    if !crate::game_loop::space::sayune::in_sayune_zone(world, object_id) {
+        return false;
+    }
+    helpers::send_sm_and_action_failed(
+        world,
+        client_id,
+        server_packets::sm_ids::YOU_CANNOT_USE_SKILLS_IN_THE_CORRESPONDING_REGION,
+        &[],
+    );
+    true
 }

@@ -34,12 +34,12 @@ fn shadow_test_world() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// Talk the desk: `bypass -h npc_<oid>_Quest ShadowWeapons`.
+/// Talk the desk: `bypass -h npc_<oid>_Script ShadowWeapons`.
 fn talk_shadow_desk(world: &mut World) {
     handle_request_bypass_to_server(
         world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ShadowWeapons")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ShadowWeapons")),
     );
 }
 
@@ -381,7 +381,7 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     let mut w = PacketWriter::new();
     w.write_i32(item_oid);
     w.write_i64(1);
-    items::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
+    items::crystallize::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
 
     assert_eq!(
         item_count(&world, PLAYER_OID, BASTARD_SWORD),

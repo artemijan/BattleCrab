@@ -38,6 +38,12 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
 
+    // `readImpl`'s `attachCount > MAX_ITEM_IN_PACKET`: the read stops before
+    // the items, so the mail goes on with none and no payment request.
+    if pkt.attach_count > world.cfg.character.max_item_in_packet() {
+        pkt.items.clear();
+        pkt.req_adena = 0;
+    }
     // Java coerces rather than rejecting when attachments are switched off:
     // the message still goes, minus the items and the payment request.
     if !world.cfg.general.allow_attachments {
@@ -47,6 +53,14 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     }
 
     // --- guard chain, in Java's order ------------------------------------
+    if !crate::game_loop::helpers::allows_transaction(world, player) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "Transactions are disabled for your Access Level.",
+        );
+        return;
+    }
     if !pkt.items.is_empty() && !in_peace_zone(world, player) {
         send_sm_to_player(
             world,
@@ -56,11 +70,22 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if world.objects.has_component::<Trade>(&player) {
+    // `getActiveTradeList() != null`, then `isInventoryDisabled()` (a
+    // merchant's window just closed), both with the exchange message.
+    if world.objects.has_component::<Trade>(&player) || world.inventory_blocked.contains(&player) {
         send_sm_to_player(
             world,
             player,
             sm_ids::YOU_CANNOT_FORWARD_DURING_AN_EXCHANGE,
+            &[],
+        );
+        return;
+    }
+    if crate::game_loop::helpers::has_item_request(world, player) {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_SEND_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS,
             &[],
         );
         return;
@@ -109,7 +134,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if pkt.req_adena < 0 {
+    if pkt.req_adena < 0 || pkt.req_adena > world.cfg.character.max_adena {
         return;
     }
     if pkt.is_cod {
@@ -151,21 +176,34 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // A non-GM may not mail the GM staff.
-    let sender_is_gm = world
-        .objects
-        .get_component::<Player>(&player)
-        .is_some_and(|p| p.is_gm(&world.data));
-    let receiver_is_gm = world
-        .objects
-        .get_component::<Player>(&receiver_id)
-        .is_some_and(|p| p.is_gm(&world.data));
-    if receiver_is_gm && !sender_is_gm {
+    // A non-GM may not mail the GM staff; the addressee's level comes from
+    // `CharInfoTable`, so an offline GM counts.
+    if crate::game_loop::helpers::is_gm(world, receiver_id)
+        && !crate::game_loop::helpers::is_gm(world, player)
+    {
         send_sm_to_player(
             world,
             player,
             sm_ids::YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF,
             &[SmParam::Text(pkt.receiver.clone())],
+        );
+        return;
+    }
+    // `player.isJailed() && ((JAIL_DISABLE_TRANSACTION && _items != null) ||
+    // JAIL_DISABLE_CHAT)`.
+    let jailed = world
+        .objects
+        .get_component::<Player>(&player)
+        .is_some_and(|p| p.jailed);
+    if jailed
+        && ((world.cfg.general.jail_disable_transaction && !pkt.items.is_empty())
+            || world.cfg.general.jail_disable_chat)
+    {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::YOU_CANNOT_FORWARD_IN_A_NON_PEACE_ZONE_LOCATION,
+            &[],
         );
         return;
     }
@@ -197,6 +235,21 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    // `getFloodProtectors().canSendMail()`, charged only once every other
+    // check has passed.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::SendMail,
+    ) {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::THE_PREVIOUS_MAIL_WAS_FORWARDED_LESS_THAN_1_MIN_AGO_AND_THIS_CANNOT_BE_FORWARDED,
+            &[],
+        );
+        return;
+    }
 
     // --- fee + attachment transfer ---------------------------------------
     let Some(message_id) = world.alloc_object_id() else {
@@ -218,27 +271,21 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         .map(|(_, count)| *count)
         .sum();
 
-    // Every attachment must exist, be unequipped and be sendable — Java
-    // refuses the whole mail otherwise, before charging anything.
+    // `removeItems`' first pass: every attachment must pass
+    // `checkItemManipulation(objectId, count, "attach")`, be tradeable and be
+    // unequipped, or the whole mail is refused before anything is charged.
     for (object_id, count) in &pkt.items {
-        let ok = world
-            .objects
-            .get_component::<Inventory>(&player)
-            .is_some_and(|inv| {
-                inv.paperdoll_slot_of(*object_id).is_none()
-                    && inv
-                        .item_by_object_id(*object_id)
-                        .is_some_and(|(item_id, have)| {
-                            have >= *count
-                                && *count > 0
-                                // Java `RequestSendPost`: `!item.isTradeable()
-                                // || item.isEquipped()` refuses the whole mail.
-                                && world
-                                    .data
-                                    .item_data
-                                    .get(item_id)
-                                    .is_some_and(|t| !t.is_quest_item && t.is_tradable())
-                        })
+        let ok =
+            crate::game_loop::items::item_lock::check_item_manipulation(
+                world, player, *object_id, *count,
+            )
+            .is_some_and(|it| {
+                world.data.item_data.get(it.item_id).is_some_and(|t| {
+                    crate::game_loop::items::item_lock::is_tradeable(world, &it, t)
+                }) && world
+                    .objects
+                    .get_component::<Inventory>(&player)
+                    .is_some_and(|inv| inv.paperdoll_slot_of(*object_id).is_none())
             });
         if !ok {
             send_sm_to_player(
@@ -285,6 +332,10 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     for (object_id, count) in &pkt.items {
         move_to_attachments(world, player, message_id, *object_id, *count);
     }
+    // `player.setMultiSell(null)`: "Should not trade during mail."
+    world
+        .objects
+        .remove_component::<crate::model::components::commerce::ActiveMultisell>(&player);
 
     persist_message(world, message_id);
     if !pkt.items.is_empty() {
@@ -314,22 +365,18 @@ fn move_to_attachments(
     object_id: i32,
     count: i64,
 ) {
-    let Some((item_id, have)) = world
+    let Some(src) = world
         .objects
         .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.item_by_object_id(object_id))
+        .and_then(|inv| inv.by_object_id(object_id).copied())
     else {
         return;
     };
+    let have = src.count;
     let moved = count.min(have);
     if moved <= 0 {
         return;
     }
-    let enchant = world
-        .objects
-        .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.by_object_id(object_id).map(|it| it.enchant_level))
-        .unwrap_or(0);
     // A partial stack leaves the original id with the sender.
     let dst_oid = if moved < have {
         match world.alloc_object_id() {
@@ -348,7 +395,6 @@ fn move_to_attachments(
         .attachments
         .entry(message_id)
         .or_default()
-        // `mana` -1: mail attachments demand tradability, which no shadow
-        // item has.
-        .insert_instance(catalog, dst_oid, item_id, moved, enchant, -1);
+        // The item moves whole (Java `transferItem`).
+        .insert_moved(catalog, dst_oid, &src, moved);
 }

@@ -99,7 +99,7 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
             relation |= party_slot_bits(i);
         }
     }
-    relation
+    relation | crate::game_loop::events::block_checker::relation_bits(world, subject_oid)
 }
 
 /// Java `getRelation`'s party-index `switch` — the client reads the member's
@@ -150,11 +150,61 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
 /// window into one packet — which both spares onlookers a `CharInfo` per
 /// update in a burst and lands the packet *after* whatever actor swap (a
 /// `Ride`, a transform) preceded it.
+///
+/// Every stat recompute on this port ends here, so this also carries the tail
+/// of `PlayerStat.onRecalculateStats`: an owner under an `ABILITY_CHANGE`
+/// buff recomputes its servitors, whose share follows its stats.
+/// `HairAccessorySet.instant`: between live players, flip the effected's
+/// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
+/// which way it went.
+pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: i32) {
+    use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+    if !world.objects.has_component::<Player>(&effector)
+        || !world.objects.has_component::<Player>(&effected)
+        || crate::game_loop::helpers::is_alike_dead(world, effected)
+    {
+        return;
+    }
+    if !world.objects.has_component::<PlayerVariables>(&effected) {
+        world
+            .objects
+            .add_components(&effected, PlayerVariables::default());
+    }
+    let Some(enabled) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&effected)
+        .map(|vars| {
+            let enabled = !vars.get_bool(HAIR_ACCESSORY_ENABLED, true);
+            vars.set_bool(HAIR_ACCESSORY_ENABLED, enabled);
+            enabled
+        })
+    else {
+        return;
+    };
+    broadcast_user_info(world, effected);
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        effected,
+        if enabled {
+            server_packets::sm_ids::HAIR_ACCESSORIES_WILL_BE_DISPLAYED_FROM_NOW_ON
+        } else {
+            server_packets::sm_ids::HAIR_ACCESSORIES_WILL_NO_LONGER_BE_DISPLAYED
+        },
+    );
+}
+
 pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     let Some(pkt) = user_info_packet(world, object_id) else {
         return;
     };
     send_to_player(world, object_id, pkt);
+    if crate::game_loop::skills::effects::has_any_abnormal(
+        world,
+        object_id,
+        &["ABILITY_CHANGE".to_string()],
+    ) {
+        crate::game_loop::servitor::recompute_servitors(world, object_id);
+    }
     // `if (_broadcastCharInfoTask == null) { schedule(50ms) }`.
     let pending = world
         .objects
@@ -189,7 +239,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     // A hidden GM's CharInfo must not reach other players: Java's
     // `broadcastCharInfo` checks `isVisibleFor` per recipient; the port
     // suppresses wholesale, same as `visibility::send_char_info` (the
-    // SEE_ALL_PLAYERS cond-override isn't modeled). Without this gate any
+    // `isGM()` and same-party arms aren't modeled). Without this gate any
     // UserInfo-broadcasting action (transform, title, store, buff…) popped a
     // hidden GM back onto every nearby client.
     if world
@@ -239,5 +289,17 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .map(|f| (f.bait_x, f.bait_y, f.bait_z)),
         armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
+        visual_ids: world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .map(|inv| {
+                server_packets::CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID.map(|slot| {
+                    world
+                        .data
+                        .appearance
+                        .visual_id(&inv.paperdoll_appearance(slot), p.map_or(0, |p| p.race))
+                })
+            })
+            .unwrap_or_default(),
     }
 }

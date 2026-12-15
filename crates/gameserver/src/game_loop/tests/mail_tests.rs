@@ -298,9 +298,18 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
         1,
         ex_packet(cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]),
     );
-    let pkt = ex_body_of(&drain(&mut rx), opcodes::EX_REPLY_POST_ITEM_LIST).expect("item list");
-    let mut r = commons::network::PacketReader::new(&pkt[3..]);
-    assert!(r.read_i32().unwrap() >= 1, "adena is attachable");
+    let lists: Vec<_> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| is_ex(p, opcodes::EX_REPLY_POST_ITEM_LIST))
+        .collect();
+    assert_eq!(lists.len(), 2, "header then items");
+    assert_eq!(lists[0][3], 1);
+    assert_eq!(lists[0].len(), 8, "phase 1 is the count alone");
+    let mut r = commons::network::PacketReader::new(&lists[1][3..]);
+    assert_eq!(r.read_u8().unwrap(), 2);
+    let n = r.read_i32().unwrap();
+    assert!(n >= 1, "adena is attachable");
+    assert_eq!(r.read_i32().unwrap(), n);
 }
 
 #[test]
@@ -320,7 +329,7 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
             NOW,
         )],
         vec![(5, rows)],
-        vec![("Alice".to_lowercase(), 9001)],
+        vec![("Alice".to_lowercase(), 9001, 0)],
         Vec::new(),
     );
 
@@ -928,13 +937,14 @@ fn a_cod_receiver_who_cannot_pay_gets_nothing() {
 }
 
 #[test]
-fn an_offline_senders_cod_payment_is_delivered_by_mail() {
-    let (mut world, _a, mut b_rx, _db) = mail_world();
+fn an_offline_senders_cod_payment_goes_into_their_stored_inventory() {
+    let (mut world, _a, mut b_rx, mut db) = mail_world();
     // 4242 has a name but no session/inventory: an offline sender.
     crate::game_loop::mail::on_character_created(&mut world, "Ghost", 4242);
     mail_with_item(&mut world, 77, 4242, 3002, 1060, 1, 500);
     give_adena(&mut world, 3002, 1000);
     drain(&mut b_rx);
+    drain_db(&mut db);
 
     on_packet(
         &mut world,
@@ -943,12 +953,22 @@ fn an_offline_senders_cod_payment_is_delivered_by_mail() {
     );
 
     assert_eq!(adena_of(&world, 3002), 500);
-    let payout = world.mail.inbox(4242);
-    assert_eq!(payout.len(), 1, "the offline sender is paid by mail");
-    assert!(payout[0].has_attachments);
-    let attached = world.mail.attachments.get(&payout[0].id).unwrap();
-    assert_eq!(attached.items()[0].item_id, 57);
-    assert_eq!(attached.items()[0].count, 500);
+    // Java writes a new adena row owned by the sender at INVENTORY.
+    assert!(world.mail.inbox(4242).is_empty(), "no payout mail");
+    let rows: Vec<_> = drain_db(&mut db)
+        .into_iter()
+        .filter_map(|c| match c {
+            db::DbCommand::StoreOfflineItems {
+                owner_id: 4242,
+                loc: "INVENTORY",
+                items,
+            } => Some(items),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!((rows[0].item_id, rows[0].count), (57, 500));
 }
 
 #[test]
@@ -1302,4 +1322,234 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
             && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_NOTICE_POST_ARRIVED),
         "ExNoticePostArrived"
     );
+}
+
+// --- R12b: `RequestSendPost` re-ported -------------------------------------
+
+fn send(world: &mut World, body: Vec<u8>) {
+    on_packet(
+        world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &body),
+    );
+}
+
+#[test]
+fn a_malformed_attachment_list_still_sends_the_mail_bare() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    let sword = inventory::add_inventory_item(&mut world, 3001, 1, 1).unwrap()[0];
+    drain(&mut a_rx);
+    // An item line with count 0: Java stops the read, keeps the mail and
+    // never reads the payment request.
+    send(
+        &mut world,
+        send_post_body("P3002", false, "bare", "", &[(sword, 0)], 500),
+    );
+    let inbox = world.mail.inbox(3002);
+    assert_eq!(inbox.len(), 1);
+    assert!(!inbox[0].has_attachments);
+    assert_eq!(inbox[0].req_adena, 0);
+    assert_eq!(adena_of(&world, 3001), 10_000 - 100);
+}
+
+#[test]
+fn an_access_level_without_transactions_cannot_send() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    world
+        .data
+        .admin
+        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+            level: 30,
+            allow_transaction: false,
+            ..Default::default()
+        });
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .access_level = 30;
+    drain(&mut a_rx);
+    send(&mut world, send_post_body("P3002", false, "x", "", &[], 0));
+    assert!(world.mail.inbox(3002).is_empty());
+    assert!(
+        drain(&mut a_rx)
+            .iter()
+            .any(|p| contains_utf16(p, "Transactions are disabled for your Access Level."))
+    );
+}
+
+#[test]
+fn an_open_item_window_blocks_the_send() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    world.objects.add_components(
+        &3001,
+        crate::model::components::commerce::EnchantRequest::default(),
+    );
+    drain(&mut a_rx);
+    send(&mut world, send_post_body("P3002", false, "x", "", &[], 0));
+    assert!(world.mail.inbox(3002).is_empty());
+    assert!(ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
+        &sm_ids::YOU_CANNOT_SEND_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS
+    ));
+}
+
+#[test]
+fn an_offline_gm_cannot_be_mailed() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    world
+        .data
+        .admin
+        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+            level: 100,
+            is_gm: true,
+            ..Default::default()
+        });
+    crate::game_loop::mail::on_character_created(&mut world, "Boss", 4243);
+    world.char_access_levels.insert(4243, 100);
+    drain(&mut a_rx);
+    send(&mut world, send_post_body("Boss", false, "x", "", &[], 0));
+    assert!(world.mail.inbox(4243).is_empty());
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
+            .contains(&sm_ids::YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF)
+    );
+}
+
+#[test]
+fn a_tradable_quest_item_can_be_attached() {
+    // Rusted Bronze Sword (1141): a quest item without `is_tradable=false`.
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    let rusted = inventory::add_inventory_item(&mut world, 3001, 1141, 1).unwrap()[0];
+    drain(&mut a_rx);
+    send(
+        &mut world,
+        send_post_body("P3002", false, "x", "", &[(rusted, 1)], 0),
+    );
+    let inbox = world.mail.inbox(3002);
+    assert_eq!(inbox.len(), 1);
+    assert!(inbox[0].has_attachments);
+}
+
+#[test]
+fn the_mail_flood_window_counts_only_mail_that_passed_its_checks() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+        &commons::config::PropertiesParser::from_content(
+            "FloodProtector.ini",
+            "FloodProtectorSendMailInterval = 100\n",
+        ),
+    );
+    drain(&mut a_rx);
+    // Refused before the flood check: mailing yourself.
+    send(&mut world, send_post_body("P3001", false, "x", "", &[], 0));
+    send(
+        &mut world,
+        send_post_body("P3002", false, "first", "", &[], 0),
+    );
+    assert_eq!(world.mail.inbox(3002).len(), 1);
+    drain(&mut a_rx);
+    send(
+        &mut world,
+        send_post_body("P3002", false, "second", "", &[], 0),
+    );
+    assert_eq!(world.mail.inbox(3002).len(), 1);
+    assert!(ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
+        &sm_ids::THE_PREVIOUS_MAIL_WAS_FORWARDED_LESS_THAN_1_MIN_AGO_AND_THIS_CANNOT_BE_FORWARDED
+    ));
+}
+
+// --- R12b: the attachment flows re-ported ----------------------------------
+
+#[test]
+fn attachments_too_heavy_to_carry_stay_in_the_mail() {
+    let (mut world, _a, mut b_rx, _db) = mail_world();
+    // A million potions at weight 5: far past any weight limit.
+    mail_with_item(&mut world, 77, 3001, 3002, 1060, 1_000_000, 0);
+    drain(&mut b_rx);
+    on_packet(
+        &mut world,
+        2,
+        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+    );
+    assert_eq!(count_of(&world, 3002, 1060), 0);
+    assert!(world.mail.get(77).unwrap().has_attachments);
+    assert!(
+        ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE)
+            .contains(&sm_ids::YOU_COULD_NOT_RECEIVE_BECAUSE_YOUR_INVENTORY_IS_FULL)
+    );
+}
+
+#[test]
+fn an_open_item_window_blocks_taking_and_cancelling() {
+    let (mut world, mut a_rx, mut b_rx, _db) = mail_world();
+    mail_with_item(&mut world, 77, 3001, 3002, 1060, 3, 0);
+    for oid in [3001, 3002] {
+        world.objects.add_components(
+            &oid,
+            crate::model::components::commerce::EnchantRequest::default(),
+        );
+    }
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    on_packet(
+        &mut world,
+        2,
+        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+    );
+    assert!(ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE).contains(
+        &sm_ids::YOU_CANNOT_RECEIVE_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS
+    ));
+    world.tick += 20; // past the transaction flood protector
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
+            &int_body(77),
+        ),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
+            &sm_ids::YOU_CANNOT_CANCEL_DURING_AN_ITEM_ENHANCEMENT_OR_ATTRIBUTE_ENHANCEMENT
+        )
+    );
+    assert!(world.mail.get(77).unwrap().has_attachments);
+}
+
+#[test]
+fn taking_attachments_resends_the_inbox() {
+    let (mut world, _a, mut b_rx, _db) = mail_world();
+    mail_with_item(&mut world, 77, 3001, 3002, 1060, 3, 0);
+    drain(&mut b_rx);
+    on_packet(
+        &mut world,
+        2,
+        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+    );
+    assert_eq!(count_of(&world, 3002, 1060), 3);
+    assert!(ex_body_of(&drain(&mut b_rx), opcodes::EX_SHOW_RECEIVED_POST_LIST).is_some());
+}
+
+#[test]
+fn rejecting_chimes_the_online_sender() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    mail_with_item(&mut world, 77, 3001, 3002, 1060, 3, 0);
+    drain(&mut a_rx);
+    on_packet(
+        &mut world,
+        2,
+        ex_packet(
+            cp::ex_opcodes::REQUEST_REJECT_POST_ATTACHMENT,
+            &int_body(77),
+        ),
+    );
+    let out = drain(&mut a_rx);
+    assert!(ex_body_of(&out, opcodes::EX_NOTICE_POST_ARRIVED).is_some());
+    assert!(ex_body_of(&out, opcodes::EX_UN_READ_MAIL_COUNT).is_some());
 }

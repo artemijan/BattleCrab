@@ -17,9 +17,9 @@ fn quest_q00420_little_wing() {
     const MIMYU: i32 = 30747;
     const EXARION: i32 = 30748;
     // Materials
-    const COAL: i32 = 1870;
-    const CHARCOAL: i32 = 1871;
-    const SILVER_NUGGET: i32 = 1873;
+    const ACCESSORY_GEM: i32 = 36556;
+    const ARMOR_FRAGMENT: i32 = 36551;
+    const COKES: i32 = 36561;
     const GEMSTONE_D: i32 = 2130;
     const TOAD_SKIN: i32 = 3820;
     // Quest items
@@ -32,13 +32,13 @@ fn quest_q00420_little_wing() {
     const DRAGONFLUTE_OF_WIND: i32 = 3500;
     // Monsters
     const LETO_WARRIOR: i32 = 20580;
-    const FLINE: i32 = 20589; // a Deluxe-stone breaker
+    const NYMPH_ROSE: i32 = 23566; // a Deluxe-stone breaker
 
     let (mut world, _db, _l) = quest_test_world();
     let ids = [
-        COAL,
-        CHARCOAL,
-        SILVER_NUGGET,
+        ACCESSORY_GEM,
+        ARMOR_FRAGMENT,
+        COKES,
         GEMSTONE_D,
         TOAD_SKIN,
         FAIRY_STONE_LIST,
@@ -52,7 +52,7 @@ fn quest_q00420_little_wing() {
     let mut items: Vec<(i32, &str, bool)> = ids.iter().map(|&i| (i, "q", true)).collect();
     items.push((DRAGONFLUTE_OF_WIND, "flute", false));
     add_quest_items(&mut world, &items);
-    for id in [LETO_WARRIOR, FLINE] {
+    for id in [LETO_WARRIOR, NYMPH_ROSE] {
         register_npc_hp(&mut world, id, "Monster", 40, 100.0);
     }
     let cooper = NPC_OID;
@@ -79,10 +79,10 @@ fn quest_q00420_little_wing() {
         .level = 40;
     let q = "Q00420_LittleWing";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Quest {q} {e}")));
+        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Quest {q}")));
+        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
     };
     let cond = |w: &World| quest_cond(w, 3001, q);
 
@@ -99,10 +99,10 @@ fn quest_q00420_little_wing() {
     );
 
     // Gather the materials, then Maria forges the Fairy Stone (cond 3).
-    inject(&mut world, 3001, 0x0420_1000, COAL, 10);
-    inject(&mut world, 3001, 0x0420_2000, CHARCOAL, 10);
+    inject(&mut world, 3001, 0x0420_1000, ACCESSORY_GEM, 4);
+    inject(&mut world, 3001, 0x0420_2000, ARMOR_FRAGMENT, 2);
     inject(&mut world, 3001, 0x0420_3000, GEMSTONE_D, 1);
-    inject(&mut world, 3001, 0x0420_4000, SILVER_NUGGET, 3);
+    inject(&mut world, 3001, 0x0420_4000, COKES, 1);
     inject(&mut world, 3001, 0x0420_5000, TOAD_SKIN, 10);
     ev(&mut world, maria, "30608-03.html");
     assert_eq!(cond(&world), Some(3));
@@ -111,7 +111,11 @@ fn quest_q00420_little_wing() {
         1,
         "Fairy Stone forged"
     );
-    assert_eq!(item_count(&world, 3001, COAL), 0, "materials consumed");
+    assert_eq!(
+        item_count(&world, 3001, ACCESSORY_GEM),
+        0,
+        "materials consumed"
+    );
 
     // Byron → Mimyu accepts the stone (cond 5) and brews Monkshood Juice.
     ev(&mut world, byron, "30711-03.html");
@@ -170,7 +174,7 @@ fn quest_q00420_little_wing() {
     // --- Separately: a Deluxe Fairy Stone shatters when striking the fae. ---
     let (mut w2, _db2, _l2) = quest_test_world();
     add_quest_items(&mut w2, &[(DELUXE_FAIRY_STONE, "q", true)]);
-    add_test_npc(&mut w2, NPC_OID, FLINE, "Monster", 40, 110, 200, 0);
+    add_test_npc(&mut w2, NPC_OID, NYMPH_ROSE, "Monster", 40, 110, 200, 0);
     let _rx2 = ingame_player(&mut w2, 1, 3001, 100, 200, 0);
     w2.objects.get_component_mut::<Player>(&3001).unwrap().level = 40;
     {
@@ -183,13 +187,76 @@ fn quest_q00420_little_wing() {
         qs.vars.insert("cond".to_string(), "6".to_string());
     }
     inject(&mut w2, 3001, 0x0420_9000, DELUXE_FAIRY_STONE, 1);
-    w2.force_roll(0); // onAttack roll(100)==0 < 30 → shatter
-    combat::npc_receive_damage(&mut w2, NPC_OID, 3001, 1.0, false);
+    // `calcRealTargetBreak` (50, no break), then onAttack roll(100)==0 < 30 →
+    // shatter.
+    w2.force_rolls([50, 0]);
+    combat::npc_receive_damage(&mut w2, NPC_OID, 3001, 1.0, combat::DamageHit::SKILL);
     assert_eq!(
         item_count(&w2, 3001, DELUXE_FAIRY_STONE),
         0,
         "the Deluxe Fairy Stone shatters on the fae"
     );
+}
+
+/// Little Wing's last steps with a quest state planted at a given cond.
+fn little_wing_at(cond: i32, vars: &[(&str, &str)]) -> World {
+    let (mut world, _db, _l) = quest_test_world();
+    add_quest_items(
+        &mut world,
+        &[
+            (3499, "Fairy Dust", true),
+            (3830, "Shamhai Scale", true),
+            (3831, "Shamhai Egg", true),
+            (3500, "flute", false),
+            (3501, "flute", false),
+            (3502, "flute", false),
+        ],
+    );
+    add_test_npc(&mut world, NPC_OID, 30747, "Folk", 40, 100, 200, 0); // Mimyu
+    let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
+    let quests = world
+        .objects
+        .get_component_mut::<model::components::social::Quests>(&3001)
+        .unwrap();
+    let qs = quests.0.entry("Q00420_LittleWing".to_string()).or_default();
+    qs.state = model::quest::state::STARTED;
+    qs.vars.insert("cond".to_string(), cond.to_string());
+    for (k, v) in vars {
+        qs.vars.insert(k.to_string(), v.to_string());
+    }
+    world
+}
+
+/// With Fairy Dust the reward is still one Dragonflute (the port gave two).
+#[test]
+fn q00420_fairy_dust_reward_is_one_flute() {
+    let mut world = little_wing_at(8, &[("fairy_stone", "2")]);
+    inject(&mut world, 3001, 0x0420_a000, 3499, 1);
+    inject(&mut world, 3001, 0x0420_a001, 3831, 1);
+    world.force_roll(0);
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!(
+            "npc_{NPC_OID}_Script Q00420_LittleWing 30747-13.html"
+        )),
+    );
+    let flutes: i64 = [3500, 3501, 3502]
+        .iter()
+        .map(|&f| item_count(&world, 3001, f))
+        .sum();
+    assert_eq!(flutes, 1);
+}
+
+/// F69: a Shamhai hunt takes eggs from Basilisks as well as Lesser Basilisks.
+#[test]
+fn q00420_shamhai_eggs_drop_from_both_basilisks() {
+    let mut world = little_wing_at(6, &[("fairy_stone", "1"), ("drake_hunt", "20070")]);
+    for (n, id) in [20070, 20072].into_iter().enumerate() {
+        register_npc_hp(&mut world, id, "Monster", 40, 100.0);
+        kill_mob_at(&mut world, NPC_OID + 10 + n as i32, id, 40, 110, 200, 0);
+    }
+    assert_eq!(item_count(&world, 3001, 3831), 2);
 }
 
 /// Quest 421 — the full hatchling→strider arc, driven through the pet
@@ -271,10 +338,10 @@ fn quest_q00421_little_wings_big_adventure() {
             .insert("hits".into(), n.to_string());
     };
     let event = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Quest {q} {e}")));
+        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Quest {q}")));
+        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
     };
     let bind_pet = |w: &mut World, oid: i32, collar: i32| {
         add_test_npc(w, oid, HATCHLING, "Pet", 55, 130, 200, 0);
@@ -295,7 +362,7 @@ fn quest_q00421_little_wings_big_adventure() {
             None => w.objects.add_components(
                 &3001,
                 SummonRef {
-                    servitor: None,
+                    servitors: Vec::new(),
                     pet: Some(oid),
                 },
             ),
@@ -443,7 +510,7 @@ fn quest_q00421_guardian_ambush_despawns() {
     // registers both scripts on this kill), so 40 appear; theirs last 30 s,
     // this quest's 5 minutes.
     drain(&mut rx);
-    combat::npc_receive_damage(&mut world, tree, 3001, 10_000.0, false);
+    combat::npc_receive_damage(&mut world, tree, 3001, 10_000.0, combat::DamageHit::SKILL);
     assert_eq!(
         npcs_of(&mut world, GUARDIAN).len(),
         40,

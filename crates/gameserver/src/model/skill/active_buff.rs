@@ -23,6 +23,9 @@ pub struct ActiveBuff {
     /// Absolute tick the buff expires at (for `AbnormalStatusUpdate`'s
     /// remaining-time field).
     pub expires_at_tick: u64,
+    /// Java `BuffInfo._abnormalTime`, in seconds (0 for a permanent entry):
+    /// the duration it landed with, which a debuff refresh resets it to.
+    pub abnormal_time: i32,
     /// Java `BuffInfo.isDisplayedForEffected()`:
     /// `!isSelfContinuous() || (effected == effector) || !hasEffects(SELF)`.
     ///
@@ -41,7 +44,10 @@ pub struct ActiveBuff {
     /// OR of the [`super::effect_flag`] bits this buff's skill contributes (0 for the
     /// overwhelming majority). Stamped at creation so the creature's live mask
     /// is a fold over its buff list — see [`super::effect_flag`].
-    pub effect_flags: u32,
+    pub effect_flags: u64,
+    /// Java `BuffInfo._item` reduced to `isPotion() || isElixir()`: the
+    /// over-time heals add the `ADDITIONAL_POTION_*` bonus per tick.
+    pub item_potion: bool,
     /// Client ids of the visual effects this buff shows while up. Stamped at
     /// creation and folded over the buff list when a packet needs the creature's
     /// current look — same pattern as `effect_flags`.
@@ -75,8 +81,10 @@ impl ActiveBuff {
             abnormal_level: 0,
             slot: BuffSlot::Uncapped,
             expires_at_tick: u64::MAX,
+            abnormal_time: 0,
             passive: true,
             effect_flags: 0,
+            item_potion: false,
             blocked_abnormals: Vec::new(),
             abnormal_visuals: Vec::new(),
             effects,

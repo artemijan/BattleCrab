@@ -3,11 +3,11 @@
 //! A system message on the wire is an id plus a list of typed parameters. The
 //! client owns everything else — the wording, the colour, the font — looked up
 //! in its own `SystemMsg*.dat`. That is why nothing here sends text: changing
-//! a string in [`generated::ALL`] changes nothing until the client table is
-//! rebuilt from it with `l2r-tools client-dat sync-messages`.
+//! a string in [`generated::ALL`] changes nothing on the client.
 //!
-//! [`generated`] is produced by `l2r-tools gen-messages` (`tools::msg_gen`)
-//! from the Java reference plus the client table. Messages that take
+//! [`generated`] was produced from the Java reference plus the client table by
+//! a generator since removed with the client tooling; it is now kept by hand.
+//! Messages that take
 //! parameters are types whose constructor takes exactly the right number of
 //! arguments; the rest are constants.
 //!
@@ -51,10 +51,17 @@ pub enum SmParam {
     /// `TYPE_ZONE_NAME` (7) — the *client* resolves the region from the
     /// coordinates; there is no server-side lookup.
     ZoneName { x: i32, y: i32, z: i32 },
+    /// `TYPE_ELEMENT_NAME` (9) — an attribute's client id (`addAttribute`),
+    /// written as a byte.
+    ElementName(i32),
+    /// `TYPE_INSTANCE_NAME` (10) — an instance template id the client names.
+    InstanceName(i32),
     /// `TYPE_PLAYER_NAME` (12)
     PlayerName(String),
     /// `TYPE_SYSTEM_STRING` (13) — an id into `SysString*.dat`.
     SysString(i32),
+    /// `TYPE_CLASS_ID` (15) — the client names the class.
+    ClassId(i32),
     /// `TYPE_POPUP_ID` (16) — the floating damage number over a head.
     Popup {
         target: i32,

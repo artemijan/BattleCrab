@@ -162,106 +162,22 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         let (crit, damage, shield) = if miss {
             (false, 0, formulas::physical::SHIELD_NONE)
         } else {
-            // Shield block (`calcShldUse`): a back attack (attacker outside the
-            // 120° front arc) can't be blocked, and a **bow** attacker raises
-            // the block rate by 30 % (`attacker.getAttackType().isRanged()`).
-            // Java's `degreeside` is 360 rather than 120 while the defender is
-            // affected by `PHYSICAL_SHIELD_ANGLE_ALL` (Aegis), which makes every
-            // angle a front angle — so the back-attack exemption simply drops.
-            let from_behind = matches!(position, crate::model::movement::Position::Back)
-                && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
-            let shield = formulas::physical::calc_shield_use(
-                target.shield_rate,
-                target.con_bonus,
-                super::ranged::is_ranged(weapon_type),
-                from_behind,
-                world.roll(100),
-                world.roll(100),
-            );
-            let crit_roll = world.roll(100);
-            // `DEFENCE_CRITICAL_RATE`/`_ADD` are read off the **defender** — Light
-            // Armor Mastery 233 makes its wearer harder to crit, it does not make
-            // its wearer crit less.
-            let (def_crit_mul, def_crit_add) = defence_crit_rate(world, target_oid);
-            let crit = formulas::physical::calc_auto_attack_crit(
-                attacker.crit_stat,
-                def_crit_mul,
-                def_crit_add,
+            let (crit, dmg, shield) = roll_landed_hit(
+                world,
+                (attacker_oid, &attacker),
+                (target_oid, &target),
+                weapon_type,
                 position,
-                crit_rate_position_mul(world, attacker_oid, position),
-                attacker.z,
-                target.z,
-                // `calcCrit`'s level term fires when either side is 78+.
-                crate::game_loop::skills::effects::creature_level(world, attacker_oid),
-                crate::game_loop::skills::effects::creature_level(world, target_oid),
-                crit_roll,
+                ss,
+                shots_bonus,
             );
-            let r = attacker.random_dmg;
-            let rand_roll = if r > 0 { world.roll(2 * r + 1) - r } else { 0 };
-            // A normal block adds the shield's defence to pDef; a perfect block
-            // reduces the hit to 1 (Java `SHIELD_DEFENSE_PERFECT_BLOCK`).
-            let eff_pdef = target.p_def
-                + if shield == formulas::physical::SHIELD_SUCCEED {
-                    target.shield_def
-                } else {
-                    0.0
-                };
-            let dmg = if shield == formulas::physical::SHIELD_PERFECT {
-                1.0
-            } else {
-                // `calcAutoAttackDamage`'s own `damage *= calcAttackTraitBonus(...)`
-                // — the weapon trait plus every group-2 weakness, which is what
-                // makes the Hunter's "Detect … Weakness" line pay off.
-                formulas::physical::calc_auto_attack_damage(
-                    attacker.p_atk,
-                    formulas::physical::random_damage_multiplier(rand_roll),
-                    position,
-                    eff_pdef,
-                    crit,
-                    crit_damage_auto(world, attacker_oid, target_oid, position),
-                    ss,
-                    shots_bonus,
-                    // A bow/crossbow swings on Java's **154** weapon mod, and
-                    // its crits split across both halves of the expression.
-                    super::ranged::is_ranged(weapon_type),
-                    // `calcAutoAttackDamage`'s own `damage *= calcAttackTraitBonus(...)`
-                    // — the weapon trait plus every group-2 weakness, which is what
-                    // makes the Hunter's "Detect … Weakness" line pay off.
-                    crate::game_loop::skills::effects::calc_attack_trait_bonus(
-                        world,
-                        attacker_oid,
-                        target_oid,
-                    ),
-                    // `calcAttributeBonus(attacker, target, **null**)`: with no
-                    // skill to name an element the attacker's strongest POWER
-                    // stat elects one, so an elemental weapon buff reaches
-                    // plain swings too.
-                    crate::game_loop::skills::effects::attribute_mod_no_skill(
-                        world,
-                        attacker_oid,
-                        target_oid,
-                    ),
-                    // `calcAutoAttackDamage`'s own `pvpPveMod`, passed a **null
-                    // skill** — so an auto-attack reads the PHYSICAL_ATTACK pair,
-                    // never either skill pair.
-                    crate::game_loop::skills::effects::pvp_pve_bonus(
-                        world,
-                        attacker_oid,
-                        target_oid,
-                        None,
-                    ),
-                )
-            };
             // Java `generateHit`'s `halfDamage` — each dual hit is half a swing.
             let dmg = if is_dual { dmg / 2.0 } else { dmg };
             (crit, dmg as i32, shield)
         };
-        // Notify a shielding player their block landed (Interlude has only the
-        // "succeeded" message; the perfect block reuses it) — per hit, like
+        // Notify a shielding player their block landed — per hit, like
         // Java's `calcShldUse`.
-        if shield != formulas::physical::SHIELD_NONE {
-            helpers::send_sm_bare_to_player(world, target_oid, sm_ids::SHIELD_DEFENSE_SUCCEEDED);
-        }
+        super::send_shield_message(world, target_oid, shield);
         rolled.push((miss, crit, damage, ss, shield));
     }
     let (miss, crit, damage, ss, _shield) = rolled[0];
@@ -544,7 +460,16 @@ pub(crate) fn handle_attack_hit(
         .has_component::<crate::model::door::Door>(&target)
     {
         if crate::game_loop::siege::attackable_door(world, target) {
-            apply_door_damage(world, target, damage);
+            apply_door_damage(
+                world,
+                attacker,
+                target,
+                damage,
+                super::DamageHit {
+                    critical: crit,
+                    ..Default::default()
+                },
+            );
         }
         return;
     }
@@ -555,111 +480,33 @@ pub(crate) fn handle_attack_hit(
     }
 
     if miss {
-        // `sendDamageMessage(miss)` + `notifyAttackAvoid`.
-        if let Some(client_id) = helpers::client_for_player(world, attacker) {
-            let name = world
-                .objects
-                .get_component::<crate::model::Player>(&attacker)
-                .expect("player")
-                .name
-                .clone();
-            helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::system_message_with(
-                    sm_ids::C1_S_ATTACK_WENT_ASTRAY,
-                    &[SmParam::PlayerName(name)],
-                ),
-            );
-        }
-        if let Some(client_id) = helpers::client_for_player(world, target) {
-            let attacker_name = attacker_display_name(world, attacker);
-            helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::system_message_with(
-                    sm_ids::C1_HAS_EVADED_C2_S_ATTACK,
-                    &[
-                        SmParam::PlayerName(
-                            world
-                                .objects
-                                .get_component::<crate::model::Player>(&target)
-                                .expect("player")
-                                .name
-                                .clone(),
-                        ),
-                        attacker_name,
-                    ],
-                ),
-            );
+        // `notifyAttackAvoid` — no message: Salvation's callers never pass
+        // `sendDamageMessage` a miss.
+        if helpers::client_for_player(world, target).is_some() {
             refresh_attack_stance(world, target);
         }
+        crate::game_loop::skills::effects::fire_avoid_triggers(world, attacker, target);
         return;
-    }
-
-    // Crit + damage messages (`Player.sendDamageMessage`).
-    if let Some(client_id) = helpers::client_for_player(world, attacker) {
-        let attacker_name = world
-            .objects
-            .get_component::<crate::model::Player>(&attacker)
-            .expect("player")
-            .name
-            .clone();
-        // How the *target* shows up in the attacker's damage messages ($c2)
-        // — the same name rule the attacker gets in the target's messages.
-        let target_name = attacker_display_name(world, target);
-        // `Player.sendDamageMessage`: an invul / HP-blocked target silently
-        // absorbs the hit — the attacker is told "The attack has been blocked",
-        // NOT the damage line (which would falsely claim damage that never
-        // lands). Matches Java's `target.isInvul()` branch ahead of the
-        // `C1_HAS_INFLICTED` line.
-        let target_blocked = world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&target)
-            .is_some_and(|f| f.invul);
-        if crit {
-            helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::C1_LANDED_A_CRITICAL_HIT,
-                &[SmParam::PlayerName(attacker_name.clone())],
-            );
-        }
-        if target_blocked {
-            helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
-        } else {
-            helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
-                &[
-                    SmParam::PlayerName(attacker_name),
-                    target_name,
-                    SmParam::Int(damage),
-                    // `sendDamageMessage`'s `addPopup(target, attacker,
-                    // -damage)` — the on-screen floating damage number.
-                    SmParam::Popup {
-                        target,
-                        attacker,
-                        damage: -damage,
-                    },
-                ],
-            );
-        }
     }
 
     // The auto-attack path is `doAttack` proper: vampiric absorb + reflect ride
     // along (`skill_magic = None` — there is no skill).
-    apply_attack_damage(world, attacker, target, damage as f64, false, None);
+    let damage = super::do_attack_multipliers(world, attacker, target, damage as f64, false);
+    apply_attack_damage(world, attacker, target, damage, false, crit, None, 0);
 
-    // Java `OnCreatureDamageDealt` — the event `TriggerSkillByAttack` listens
-    // on. Fired after the damage lands, and only for a *normal* attack (this
-    // is the autoattack path; `allowSkillAttack` defaults to false, so skill
-    // hits would be rejected anyway).
-    crate::game_loop::skills::effects::fire_attack_triggers(world, attacker, target, damage, crit);
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.
     crate::game_loop::skills::effects::fire_option_attack_triggers(world, attacker, target, crit);
+    // Then the weapon's own `ON_CRITICAL_SKILL` procs on a crit.
+    if crit {
+        crate::game_loop::items::item_skills::apply_conditional_skills(
+            world,
+            attacker,
+            target,
+            None,
+            crate::data::item_data::template::ItemSkillType::OnCriticalSkill,
+        );
+    }
 }
 
 /// How an attacker shows up in the *victim's* damage messages ($c2).
@@ -674,4 +521,110 @@ pub(crate) fn attacker_display_name(world: &World, attacker: i32) -> SmParam {
     } else {
         SmParam::Text(String::new())
     }
+}
+
+/// `generateHit` past the miss roll: the shield, the crit and the damage of a
+/// hit that landed, rolled off `world`'s stream. No side effects beyond the
+/// rolls — the soulshot is spent and the block announced by the caller.
+pub(crate) fn roll_landed_hit(
+    world: &mut World,
+    (attacker_oid, attacker): (i32, &super::Combatant),
+    (target_oid, target): (i32, &super::Combatant),
+    weapon_type: crate::data::item_data::kinds::WeaponType,
+    position: crate::model::movement::Position,
+    ss: bool,
+    shots_bonus: f64,
+) -> (bool, f64, u8) {
+    // Shield block (`calcShldUse`): a back attack (attacker outside the
+    // 120° front arc) can't be blocked, and a **bow** attacker raises
+    // the block rate by 30 % (`attacker.getAttackType().isRanged()`).
+    // Java's `degreeside` is 360 rather than 120 while the defender is
+    // affected by `PHYSICAL_SHIELD_ANGLE_ALL` (Aegis), which makes every
+    // angle a front angle — so the back-attack exemption simply drops.
+    let from_behind = matches!(position, crate::model::movement::Position::Back)
+        && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
+    let shield = formulas::physical::calc_shield_use(
+        target.shield_rate,
+        target.con_bonus,
+        super::ranged::is_ranged(weapon_type),
+        from_behind,
+        world.roll(100),
+        world.roll(100),
+    );
+    let crit_roll = world.roll(1000);
+    // `DEFENCE_CRITICAL_RATE`/`_ADD` are read off the **defender** — Light
+    // Armor Mastery 233 makes its wearer harder to crit, it does not make
+    // its wearer crit less.
+    let (def_crit_rate, def_crit_add) = defence_crit_rate(world, target_oid);
+    let crit = formulas::physical::calc_auto_attack_crit(
+        attacker.crit_stat,
+        def_crit_rate,
+        def_crit_add,
+        position,
+        crit_rate_position_mul(world, attacker_oid, position),
+        attacker.z,
+        target.z,
+        // `calcCrit`'s level term fires when either side is 78+.
+        crate::game_loop::skills::effects::creature_level(world, attacker_oid),
+        crate::game_loop::skills::effects::creature_level(world, target_oid),
+        world.data.combat_caps.max_p_crit_rate,
+        crit_roll,
+    );
+    let r = attacker.random_dmg;
+    let rand_roll = if r > 0 { world.roll(2 * r + 1) - r } else { 0 };
+    // A normal block adds the shield's defence to pDef; a perfect block
+    // reduces the hit to 1 (Java `SHIELD_DEFENSE_PERFECT_BLOCK`).
+    let eff_pdef = target.p_def
+        + if shield == formulas::physical::SHIELD_SUCCEED {
+            target.shield_def
+        } else {
+            0.0
+        };
+    let dmg = if shield == formulas::physical::SHIELD_PERFECT {
+        1.0
+    } else {
+        // `calcAutoAttackDamage`'s own `damage *= calcAttackTraitBonus(...)`
+        // — the weapon trait plus every group-2 weakness, which is what
+        // makes the Hunter's "Detect … Weakness" line pay off.
+        formulas::physical::calc_auto_attack_damage(
+            attacker.p_atk,
+            formulas::physical::random_damage_multiplier(rand_roll),
+            position,
+            eff_pdef,
+            crit,
+            crit_damage_auto(world, attacker_oid, target_oid, position),
+            ss,
+            shots_bonus,
+            // A bow/crossbow swings on Java's **154** weapon mod, and
+            // its crits split across both halves of the expression.
+            super::ranged::is_ranged(weapon_type),
+            // `calcAutoAttackDamage`'s own `damage *= calcAttackTraitBonus(...)`
+            // — the weapon trait plus every group-2 weakness, which is what
+            // makes the Hunter's "Detect … Weakness" line pay off.
+            crate::game_loop::skills::effects::calc_attack_trait_bonus(
+                world,
+                attacker_oid,
+                target_oid,
+            ),
+            // `calcAttributeBonus(attacker, target, **null**)`: with no
+            // skill to name an element the attacker's strongest POWER
+            // stat elects one, so an elemental weapon buff reaches
+            // plain swings too.
+            crate::game_loop::skills::effects::attribute_mod_no_skill(
+                world,
+                attacker_oid,
+                target_oid,
+            ),
+            // `calcAutoAttackDamage`'s own `pvpPveMod`, passed a **null
+            // skill** — so an auto-attack reads the PHYSICAL_ATTACK pair,
+            // never either skill pair.
+            crate::game_loop::skills::effects::pvp_pve_bonus(world, attacker_oid, target_oid, None),
+            helpers::stat_mul(
+                world,
+                attacker_oid,
+                crate::model::stats::Stat::AutoAttackDamageBonus,
+            ),
+        )
+    };
+    (crit, dmg, shield)
 }

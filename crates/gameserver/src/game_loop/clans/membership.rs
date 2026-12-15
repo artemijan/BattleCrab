@@ -45,7 +45,7 @@ use tracing::warn;
 fn check_clan_join_condition(
     world: &World,
     requestor_oid: i32,
-    target_oid: i32,
+    target_oid: Option<i32>,
     pledge_type: i32,
 ) -> bool {
     let Some(req) = world.objects.get_component::<Player>(&requestor_oid) else {
@@ -65,6 +65,16 @@ fn check_clan_join_condition(
         );
         return false;
     }
+    // `RequestClanAskJoinByName` names a player who may not be online.
+    let Some(target_oid) = target_oid else {
+        send_sm_with(
+            world,
+            requestor_oid,
+            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+            &[],
+        );
+        return false;
+    };
     let Some(target) = world.objects.get_component::<Player>(&target_oid) else {
         send_sm_with(
             world,
@@ -110,7 +120,8 @@ fn check_clan_join_condition(
         );
         return false;
     }
-    if (target.level > 40 || class_level(world, target.class_id) >= 2) && pledge_type == -1 {
+    // Salvation's academy bound: Lv 75 / third class (Interlude's was 40 / second).
+    if (target.level > 75 || class_level(world, target.class_id) >= 3) && pledge_type == -1 {
         send_sm_with(
             world,
             requestor_oid,
@@ -125,17 +136,17 @@ fn check_clan_join_condition(
         );
         return false;
     }
-    if clan.sub_pledge_members_count(pledge_type) >= clan.max_members_of(pledge_type) {
-        if pledge_type == 0 {
-            send_sm_with(
-                world,
-                requestor_oid,
-                sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
-                &[SmParam::Text(clan.name.clone())],
-            );
-        } else {
-            send_sm_with(world, requestor_oid, sm_ids::THE_CLAN_IS_FULL, &[]);
-        }
+    // `ClanLevelData`'s cap for the type; Salvation sends the clan-name line
+    // for every pledge type (Interlude's sub-units got "The clan is full").
+    if clan.sub_pledge_members_count(pledge_type)
+        >= world.data.clan_levels.member_limit(clan.level, pledge_type)
+    {
+        send_sm_with(
+            world,
+            requestor_oid,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
+            &[SmParam::Text(clan.name.clone())],
+        );
         return false;
     }
     true
@@ -170,20 +181,43 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
         );
         return;
     }
-    if !check_clan_join_condition(world, player, target_oid, pledge_type) {
+    if !check_clan_join_condition(world, player, Some(target_oid), pledge_type) {
         return;
     }
-    if pledge_type != 0
-        && !world
-            .clans
-            .get(&clan_id)
-            .is_some_and(|c| c.sub_pledges.contains_key(&pledge_type))
-    {
-        // The client only ever offers real sub-units in the invite dialog; a
-        // request naming a pledge type the clan hasn't founded is dropped
-        // (Java trusts the client here too — this is the port's own guard
-        // against corrupting the roster on a malformed/hacked packet).
-        warn!("Clan invite with pledge type {pledge_type} refused — no such sub-unit.");
+    ask_join(world, player, target_oid, clan_id, pledge_type);
+}
+
+/// `RequestClanAskJoinByName`: [`handle_request_join_pledge`] by name, with
+/// no wrong-target check of its own (the join condition answers it).
+pub(crate) fn handle_request_clan_ask_join_by_name(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(body);
+    let (Some(name), Some(pledge_type)) = (r.read_string(), r.read_i32()) else {
+        return;
+    };
+    let clan_id = clan_of_or_zero(world, player);
+    if clan_id == 0 {
+        return;
+    }
+    let target = crate::game_loop::party::find_player_by_name(world, &name).map(|(_, oid)| oid);
+    if !check_clan_join_condition(world, player, target, pledge_type) {
+        return;
+    }
+    if let Some(target) = target {
+        ask_join(world, player, target, clan_id, pledge_type);
+    }
+}
+
+/// `setRequest` + `AskJoinPledge`: the invite both packets end in.
+fn ask_join(world: &mut World, player: i32, target_oid: i32, clan_id: i32, pledge_type: i32) {
+    if !crate::model::clan::is_known_pledge_type(pledge_type) {
+        // Java trusts the client's pledge type, and the accept founds a unit
+        // of whatever type it names (`Player.setPledgeType` →
+        // `createSubPledge`). The port's own guard drops a type that is no
+        // `Clan.SUBUNIT_*`, so a hacked packet can't found a bogus unit.
+        warn!("Clan invite with pledge type {pledge_type} refused — no such sub-unit type.");
         return;
     }
     // Java `player.getRequest().setRequest(target, this)` — busy targets answer
@@ -268,7 +302,7 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
     {
         return;
     }
-    if !check_clan_join_condition(world, requestor, player, pledge_type) {
+    if !check_clan_join_condition(world, requestor, Some(player), pledge_type) {
         return;
     }
     if clan_of_or_zero(world, player) != 0 {
@@ -283,6 +317,8 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
 /// table is a later slice — Java's fresh-clan `getRankPrivs(5)` is CP_NOTHING).
 pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, pledge_type: i32) {
     send_to_member(world, player_oid, server_packets::join_pledge(clan_id));
+    // `Player.setPledgeType`: joining a unit the clan lacks founds it.
+    super::ranks::found_sub_pledge(world, clan_id, pledge_type);
 
     // Java: academy members start at power grade 9, everyone else at 5
     // ("not confirmed" per Java's own comment, kept faithfully).
@@ -307,6 +343,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
             pledge_type,
             apprentice: 0,
             sponsor: 0,
+            contribution: Default::default(),
         }
     };
     let Some(clan) = world.clans.get_mut(&clan_id) else {
@@ -363,6 +400,8 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     // clan's castle residential skills, so a member who joins mid-ownership
     // gets them now rather than only at their next login.
     apply_clan_skills_to_member(world, clan_id, player_oid);
+    // Java sends these between `PledgeSkillList` and `addSkillEffects`.
+    super::mission::send_to_new_member(world, player_oid);
     // Clan Advent — Java fires ON_PLAYER_CLAN_JOIN, the ClanMaster script
     // lights the aura on the joiner when the leader is online.
     let leader_online = world
@@ -373,10 +412,14 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     if leader_online {
         apply_clan_advent(world, player_oid);
     }
+    // The join-clan daily mission, on the same event.
+    super::mission::on_clan_join(world, player_oid);
 
     let add = server_packets::pledge_show_member_list_add(&member);
-    let info =
-        server_packets::pledge_show_info_update(world.clans.get(&clan_id).expect("inserted above"));
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("inserted above"),
+        super::pledge_standing(world, clan_id),
+    );
     let count = server_packets::ex_pledge_count(
         world
             .clans
@@ -392,8 +435,9 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         send_to_member(world, oid, count.clone());
     }
     // "this activates the clan tab on the new member".
-    for pkt in server_packets::pledge_show_member_list_all_tabs(
+    for pkt in server_packets::pledge_show_member_list_send_all(
         world.clans.get(&clan_id).expect("inserted above"),
+        super::pledge_standing(world, clan_id),
         &world.objects,
     ) {
         send_to_member(world, player_oid, pkt);
@@ -493,6 +537,9 @@ pub(crate) fn remove_clan_member(
         });
     }
 
+    // `removeClanMember`'s contribution lines and `removeMemberInDatabase`'s
+    // two unfiltered deletes.
+    super::contribution::on_member_removed(world, member_oid);
     let online = world.objects.get_component::<Player>(&member_oid).is_some();
     if online {
         // Java: title cleared unless noble, clan skills + Clan Advent stripped,

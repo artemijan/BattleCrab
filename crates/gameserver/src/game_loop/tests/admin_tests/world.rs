@@ -42,7 +42,10 @@ fn admin_instance_detail_lists_live_instances() {
             max_worlds: -1,
             duration_min: 30,
             empty_destroy_min: 5,
-            enter: Some((100, 200, 300)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(100, 200, 300)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -101,9 +104,12 @@ fn admin_instancecreate_enters_the_gm() {
             id: 901,
             name: Some("Solo".into()),
             max_worlds: -1,
-            duration_min: 0,
+            duration_min: -1,
             empty_destroy_min: 0,
-            enter: Some((1000, 2000, 300)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(1000, 2000, 300)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -448,9 +454,10 @@ fn tradeoff_refuses_trade_requests() {
     body.extend_from_slice(&7901i32.to_le_bytes());
     crate::game_loop::commerce::trade::handle_request(&mut world, 2, &body);
     assert!(
-        !world
+        world
             .objects
-            .has_component::<model::components::commerce::PendingTrade>(&7901),
+            .get_component::<model::Player>(&7901)
+            .is_some_and(|p| p.active_requester.is_none()),
         "no trade request while refusing"
     );
     assert!(
@@ -827,7 +834,10 @@ fn admin_instancedestroy_warns_the_players_inside() {
             max_worlds: -1,
             duration_min: 60,
             empty_destroy_min: 5,
-            enter: Some((100, 200, 300)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(100, 200, 300)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -897,6 +907,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
     drain(&mut gm_rx);
 

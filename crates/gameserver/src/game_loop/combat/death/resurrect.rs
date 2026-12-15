@@ -293,7 +293,7 @@ pub(crate) fn do_revive_with(
     restore_percent: f64,
 ) {
     do_revive(world, player_oid);
-    {
+    let restored = {
         let Some((mut p, mut vitals, mut pvitals)) = revive_target(world, player_oid) else {
             return;
         };
@@ -305,11 +305,25 @@ pub(crate) fn do_revive_with(
             mp_percent as f64,
             cp_percent as f64,
         );
-        let restored = ((p.lost_exp_on_death as f64 * restore_percent) / 100.0).round() as i64;
-        p.exp += restored;
-        p.lost_exp_on_death = 0;
+        take_lost_exp(&mut p, restore_percent)
+    };
+    // `restoreExp`: `getStat().addExp(…)` when there was a loss — the
+    // exp-changed listeners, the karma it works off and any level regained.
+    if let Some(restored) = restored {
+        crate::game_loop::combat::death::progression::add_exp(world, player_oid, restored);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+}
+
+/// `restoreExp`'s amount: `percent` of what the death cost, consuming the
+/// record. `None` when nothing was lost.
+pub(crate) fn take_lost_exp(p: &mut Player, percent: f64) -> Option<i64> {
+    if p.lost_exp_on_death <= 0 {
+        return None;
+    }
+    let restored = ((p.lost_exp_on_death as f64 * percent) / 100.0).round() as i64;
+    p.lost_exp_on_death = 0;
+    Some(restored)
 }
 
 /// `Player.doRevive`: restore the configured percentages (`RespawnRestoreHP`
@@ -467,6 +481,10 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     // `Math.max(points / size, 1)` — a split never rounds anyone down to zero.
     let each = (total / members.len() as i32).max(1);
     for m in members {
+        // `× getValue(BONUS_RAID_POINTS, 1)`, each member's own.
+        let each = (f64::from(each)
+            * helpers::stat_value(world, m, crate::model::stats::Stat::BonusRaidPoints, 1.0))
+            as i32;
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
             p.raidboss_points += each;
         }
@@ -476,5 +494,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
             sm_ids::YOU_HAVE_EARNED_S1_RAID_POINTS,
             &[SmParam::Int(each)],
         );
+        let amount = world.cfg.feature.clan_contribution_reward_for_raid;
+        crate::game_loop::clans::contribution::increase(world, m, amount);
     }
 }

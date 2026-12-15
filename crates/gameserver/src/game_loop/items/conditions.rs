@@ -5,7 +5,7 @@
 //!
 //! Three gates and a loop, in this order:
 //!
-//! 1. a GM holding `PlayerCondOverride.ITEM_CONDITIONS` passes everything,
+//! 1. a GM passes everything,
 //!    unless `GMItemRestriction` (this dist: **True**) puts them back under the
 //!    rules — the key whose only job is this branch, and which had nothing to
 //!    gate until now;
@@ -61,20 +61,20 @@ pub(crate) fn check_condition(
 ) -> bool {
     let effector = Effector::of(world, object_id);
 
-    // "creature.canOverrideCond(ITEM_CONDITIONS) && !Config.GM_ITEM_RESTRICTION"
+    // "creature.isGM() && !Config.GM_ITEM_RESTRICTION"
     if !world.cfg.general.gm_item_restriction
         && world
             .objects
             .get_component::<Player>(&object_id)
-            .is_some_and(|p| p.can_override_cond(crate::game_loop::admin::ITEM_CONDITIONS_ORDINAL))
+            .is_some_and(|p| p.is_gm(&world.data))
     {
         return true;
     }
 
     // "Don't allow hero equipment and restricted items during Olympiad."
     // `isOlyRestrictedItem()` is the template flag OR'd with the (empty)
-    // `AltOlyRestrictedItems` list; `_heroItem` is an id range, not a flag.
-    if (is_oly_restricted(world, template) || is_hero_item(template.item_id))
+    // `OlympiadRestrictedItems` list; `_heroItem` is an id range, not a flag.
+    if (is_oly_restricted(world, template) || template.is_hero_item())
         && effector.player.is_some_and(|p| in_olympiad_mode(world, p))
     {
         send_sm(
@@ -201,7 +201,7 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
             // No clan: Java's answer is "the list is exactly [0]".
             None => halls.len() == 1 && halls[0] == 0,
             Some(clan_id) => {
-                let hideout = hideout_of(world, clan_id);
+                let hideout = clans::hideout_of(world, clan_id);
                 if halls.len() == 1 && halls[0] == -1 {
                     hideout > 0
                 } else {
@@ -248,9 +248,13 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
                 .get(instance_of(world, p))
                 .is_some_and(|i| template_ids.contains(&i.template_id)),
         },
-        // `PlayerStat._cloakSlot`, whose setter has no caller in the Java
-        // tree: false for everyone, on both sides.
-        Cond::CloakStatus(required) => who.player.is_some() && !*required,
+        // `effector.isPlayer()` — a summon is refused — then
+        // `PlayerStat.canEquipCloak()`, opened by `EnableCloak`.
+        Cond::CloakStatus(required) => {
+            who.player == Some(who.object_id)
+                && crate::game_loop::skills::effects::can_equip_cloak(world, who.object_id)
+                    == *required
+        }
         // Gated on there being an acting player, but read at the **effector's**
         // position (`ZoneManager.getZones(effector)`).
         Cond::InsideZoneId(zone_ids) => {
@@ -268,6 +272,9 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
         Cond::IsOnSide(side) => who.is_player() && side_of(world, who) == *side,
         Cond::MinimumVitalityPoints(min) => who
             .with_player(world, |p| p.vitality_points >= *min)
+            .unwrap_or(false),
+        Cond::MaximumVitalityPoints(max) => who
+            .with_player(world, |p| p.vitality_points < *max)
             .unwrap_or(false),
     }
 }
@@ -367,15 +374,6 @@ fn is_clan_leader(world: &World, player_oid: i32) -> bool {
         .is_some_and(|c| c.leader_id == player_oid)
 }
 
-fn hideout_of(world: &World, clan_id: i32) -> i32 {
-    world
-        .clan_halls
-        .values()
-        .find(|h| h.owner_id == clan_id)
-        .map(|h| h.id)
-        .unwrap_or(0)
-}
-
 fn castle_of(world: &World, clan_id: i32) -> i32 {
     world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0)
 }
@@ -427,13 +425,6 @@ fn is_oly_restricted(world: &World, template: &ItemTemplate) -> bool {
             .olympiad
             .restricted_items
             .contains(&template.item_id)
-}
-
-/// `ItemTemplate._heroItem` — an id range computed in the constructor, not a
-/// datapack flag: the Interlude hero weapons (6611-6621), the hero circlet
-/// (6842) and the three later hero accessories (9388-9390).
-fn is_hero_item(item_id: i32) -> bool {
-    (6611..=6621).contains(&item_id) || (9388..=9390).contains(&item_id) || item_id == 6842
 }
 
 fn in_olympiad_mode(world: &World, player_oid: i32) -> bool {
@@ -536,7 +527,7 @@ pub(crate) fn check_item_restriction(world: &mut World, player_oid: i32) {
             send_sm(
                 world,
                 player_oid,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+                sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED,
                 &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
             );
         } else {

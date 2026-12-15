@@ -197,47 +197,43 @@ impl CrystalType {
             CrystalType::B => 1460,
             CrystalType::A => 1461,
             CrystalType::S | CrystalType::S80 | CrystalType::S84 => 1462,
+            CrystalType::R | CrystalType::R95 | CrystalType::R99 => 17371,
             _ => return None,
         })
     }
 
     /// The minimum `CRYSTALLIZE` (skill 248) level needed to crystallize this
-    /// grade (Java's `RequestCrystallizeItem` per-grade gate): D→1 … S→5.
+    /// grade (Java's `RequestCrystallizeItem` per-grade gate): D→1 … S→5,
+    /// R→6; any other grade has no gate.
     pub fn required_crystallize_level(self) -> i32 {
-        self.plus().level().min(5)
+        match self.plus() {
+            CrystalType::D => 1,
+            CrystalType::C => 2,
+            CrystalType::B => 3,
+            CrystalType::A => 4,
+            CrystalType::S => 5,
+            CrystalType::R => 6,
+            _ => 0,
+        }
+    }
+
+    /// Java `CrystalType.getCrystalEnchantBonusArmor/Weapon`: crystals each
+    /// enchant past +3 adds.
+    pub fn crystal_enchant_bonus(self, weapon: bool) -> i32 {
+        let (armor, weapon_bonus) = match self {
+            CrystalType::D => (11, 90),
+            CrystalType::C => (6, 45),
+            CrystalType::B => (11, 67),
+            CrystalType::A => (20, 145),
+            CrystalType::S | CrystalType::S80 | CrystalType::S84 => (25, 250),
+            CrystalType::R | CrystalType::R95 | CrystalType::R99 => (30, 500),
+            CrystalType::None | CrystalType::Event => (0, 0),
+        };
+        if weapon { weapon_bonus } else { armor }
     }
 
     /// `<set name="crystal_type" val="..."/>` → variant (Java
     /// `CrystalType.valueOf(name.toUpperCase())`). Unknown/absent → `None`.
-    /// `Enum.valueOf(CrystalType.class, …)` for `Character.ini`'s
-    /// `MaxEquipableItemGrade`. Separate from [`Self::from_name`] because that
-    /// one reads a datapack attribute and answers `None` for anything it does
-    /// not know; an unreadable *config* value must not silently become "no
-    /// grade", which would filter the entire shop catalogue away. Java throws
-    /// here, so the port keeps the permissive end of the enum and says so.
-    pub fn from_config_name(name: &str) -> Self {
-        match name.trim().to_ascii_uppercase().as_str() {
-            "NONE" => CrystalType::None,
-            "D" => CrystalType::D,
-            "C" => CrystalType::C,
-            "B" => CrystalType::B,
-            "A" => CrystalType::A,
-            "S" => CrystalType::S,
-            "S80" => CrystalType::S80,
-            "S84" => CrystalType::S84,
-            "R" => CrystalType::R,
-            "R95" => CrystalType::R95,
-            "R99" => CrystalType::R99,
-            "EVENT" => CrystalType::Event,
-            other => {
-                tracing::warn!(
-                    "MaxEquipableItemGrade: unknown crystal type {other:?}; using EVENT (no filter)"
-                );
-                CrystalType::Event
-            }
-        }
-    }
-
     pub(crate) fn from_name(name: Option<&str>) -> Self {
         match name.map(|s| s.to_ascii_uppercase()).as_deref() {
             Some("D") => CrystalType::D,
@@ -269,11 +265,15 @@ pub enum ItemHandler {
     #[default]
     None,
     ExtractableItems,
-    /// `ItemSkills`/`ItemSkillsTemplate` — casts the item's `<skills>` list
-    /// (potions, buff scrolls, …) via `ItemTemplate::item_skills`. Both Java
-    /// classes collapse to one variant: the only difference between them is
-    /// an Olympiad-mode guard, and there's no Olympiad here.
+    /// `ItemSkills` — casts the item's `<skills>` list (potions, buff
+    /// scrolls, …) via `ItemTemplate::item_skills`, refused in an Olympiad
+    /// match.
     ItemSkills,
+    /// `ItemSkillsTemplate` — the same cast without the Olympiad guard (the
+    /// two Full Bottle of Souls items).
+    ItemSkillsTemplate,
+    /// `Elixir extends ItemSkills` — refused to pets.
+    Elixir,
     /// `handlers/itemhandlers/Seed` — sow a manor seed on a monster: flags the
     /// mob with the seed, then casts the item's `<skills>` (the Sow skill).
     Seed,
@@ -289,6 +289,15 @@ pub enum ItemHandler {
     /// `handlers/itemhandlers/EnchantScrolls` — opens the enchant window for an
     /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
+    /// `handlers/items/Appearance` — opens the shape-shifting window for an
+    /// appearance stone ([`crate::game_loop::items::appearance`]).
+    Appearance,
+    /// `handlers/items/EnchantAttribute` — opens an attribute stone's window
+    /// ([`crate::game_loop::items::attributes::open_stone`]).
+    EnchantAttribute,
+    /// `handlers/items/ChangeAttributeCrystal` — lists the weapons whose
+    /// attribute the crystal may change.
+    ChangeAttributeCrystal,
     /// `handlers/itemhandlers/Recipes` — registers the recipe the item teaches
     /// into the player's dwarven/common recipe book (G15.7).
     Recipes,
@@ -322,6 +331,24 @@ pub enum ItemHandler {
     /// (`RequestPetUseItem`, already ported); this arm is Java's other branch,
     /// where a mounted rider feeds the mount they are sitting on.
     PetFood,
+    NicknameColor,
+    /// `handlers/items/Bypass` — opens `data/html/item/<itemId>.htm`, whose
+    /// buttons send `item_<objectId>_…` bypasses (the Name Change Ticket).
+    Bypass,
+    /// `handlers/items/CharmOfCourage` — on-the-spot resurrection in a siege.
+    CharmOfCourage,
+    /// `handlers/items/FatedSupportBox` — opens into a class box (37314).
+    FatedSupportBox,
+    /// `handlers/items/PaulinasSupportBox` — the D to R gear sets.
+    PaulinasSupportBox,
+    /// `handlers/items/Harvester` — casts its skill on a dead monster.
+    Harvester,
+    /// `handlers/items/Maps` — `ShowMiniMap(itemId)`.
+    Maps,
+    /// `handlers/items/Calculator` — `ShowCalculator(itemId)`.
+    Calculator,
+    /// `handlers/items/SpecialXMas` — `ShowXMasSeal(itemId)`.
+    SpecialXMas,
 }
 
 impl ItemHandler {
@@ -357,11 +384,16 @@ impl ItemHandler {
 /// `<set name="default_action">` (Java `ActionType`), narrowed to the three
 /// values `ItemSkillsTemplate.checkConsume` branches on. Everything else —
 /// `EQUIP`, `PEEL`, `RECIPE`, … — collapses to [`ActionType::Other`], which
+/// (like [`ActionType::None`])
 /// takes `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
 /// Java's unlisted cases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ActionType {
+    /// Java `ActionType.NONE`: no `default_action`, or `NONE` named. `UseItem`
+    /// lets a quest item through only with this one.
     #[default]
+    None,
+    /// Any other action Java names; `checkConsume` treats them alike.
     Other,
     Capsule,
     SkillReduce,
@@ -384,6 +416,7 @@ impl ActionType {
             Some("SKILL_REDUCE_ON_SKILL_SUCCESS") => ActionType::SkillReduceOnSkillSuccess,
             Some("SUMMON_SOULSHOT") => ActionType::SummonSoulshot,
             Some("SUMMON_SPIRITSHOT") => ActionType::SummonSpiritshot,
+            None | Some("NONE") => ActionType::None,
             _ => ActionType::Other,
         }
     }
@@ -421,12 +454,26 @@ pub enum EtcItemType {
     GiantEnchtAttrIncPropEnchtAm,
     BlessedGiantEnchtAttrIncPropEnchtWp,
     BlessedGiantEnchtAttrIncPropEnchtAm,
+    /// `POTION` and `ELIXIR` — `ItemTemplate.isPotion()` / `isElixir()`. The
+    /// heal handlers add the `ADDITIONAL_POTION_*` bonuses for either.
+    Potion,
+    Elixir,
+    /// `SCROLL` — `ItemTemplate.isScroll()`, which lets `ItemSkillsTemplate`
+    /// use the item while its user is casting.
+    Scroll,
+    /// `ENCHT_ATTR_RUNE` — the runes whose passives work from the bag
+    /// (`Item.hasPassiveSkills`).
+    EnchtAttrRune,
 }
 
 impl EtcItemType {
     pub(super) fn from_name(name: Option<&str>) -> Self {
         match name {
             Some("ARROW") => EtcItemType::Arrow,
+            Some("POTION") => EtcItemType::Potion,
+            Some("ELIXIR") => EtcItemType::Elixir,
+            Some("SCROLL") => EtcItemType::Scroll,
+            Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
             Some("BOLT") => EtcItemType::Bolt,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,
@@ -467,7 +514,20 @@ impl EtcItemType {
     /// Any of the enchant-scroll kinds (Java `AbstractEnchantItem.isEnchantScroll`,
     /// narrowed to the scroll — not the support — types).
     pub fn is_enchant_scroll(self) -> bool {
-        self != EtcItemType::Other && !self.is_enchant_support()
+        matches!(
+            self,
+            EtcItemType::EnchtWp
+                | EtcItemType::EnchtAm
+                | EtcItemType::BlessEnchtWp
+                | EtcItemType::BlessEnchtAm
+                | EtcItemType::BlessEnchtAmDown
+                | EtcItemType::GiantEnchtWp
+                | EtcItemType::GiantEnchtAm
+                | EtcItemType::EnchtAttrCrystalEnchantWp
+                | EtcItemType::EnchtAttrCrystalEnchantAm
+                | EtcItemType::EnchtAttrAncientCrystalEnchantWp
+                | EtcItemType::EnchtAttrAncientCrystalEnchantAm
+        )
     }
 
     /// An `EnchantSupportItem` type (the `INC_PROP` family).
@@ -554,4 +614,75 @@ impl EtcItemType {
                 | EtcItemType::EnchtAttrAncientCrystalEnchantAm
         )
     }
+}
+
+/// Java `CommissionItemType.OTHER_ITEM`, the client id an item without a
+/// `commissionItemType` set gets.
+pub const COMMISSION_OTHER_ITEM: i32 = 59;
+
+/// Java `CommissionItemType` by name (`<set name="commissionItemType"/>`) to
+/// its client id, the number the auction house's category tree filters on.
+/// `None` for a name the enum does not have.
+pub fn commission_item_type_id(name: &str) -> Option<i32> {
+    Some(match name {
+        "ONE_HAND_SWORD" => 1,
+        "ONE_HAND_MAGIC_SWORD" => 2,
+        "DAGGER" => 3,
+        "RAPIER" => 4,
+        "TWO_HAND_SWORD" => 5,
+        "ANCIENT_SWORD" => 6,
+        "DUALSWORD" => 7,
+        "DUAL_DAGGER" => 8,
+        "BLUNT_WEAPON" => 9,
+        "ONE_HAND_MAGIC_BLUNT_WEAPON" => 10,
+        "TWO_HAND_BLUNT_WEAPON" => 11,
+        "TWO_HAND_MAGIC_BLUNT_WEAPON" => 12,
+        "DUAL_BLUNT_WEAPON" => 13,
+        "BOW" => 14,
+        "CROSSBOW" => 15,
+        "FIST_WEAPON" => 16,
+        "SPEAR" => 17,
+        "OTHER_WEAPON" => 18,
+        "HELMET" => 19,
+        "ARMOR_TOP" => 20,
+        "ARMOR_PANTS" => 21,
+        "FULL_BODY" => 22,
+        "GLOVES" => 23,
+        "FEET" => 24,
+        "SHIELD" => 25,
+        "SIGIL" => 26,
+        "UNDERWEAR" => 27,
+        "CLOAK" => 28,
+        "RING" => 29,
+        "EARRING" => 30,
+        "NECKLACE" => 31,
+        "BELT" => 32,
+        "BRACELET" => 33,
+        "HAIR_ACCESSORY" => 34,
+        "POTION" => 35,
+        "SCROLL_ENCHANT_WEAPON" => 36,
+        "SCROLL_ENCHANT_ARMOR" => 37,
+        "SCROLL_OTHER" => 38,
+        "SOULSHOT" => 39,
+        "SPIRITSHOT" => 40,
+        "PET_EQUIPMENT" => 42,
+        "PET_SUPPLIES" => 43,
+        "CRYSTAL" => 44,
+        "RECIPE" => 45,
+        "MAJOR_CRAFTING_INGREDIENTS" => 46,
+        "LIFE_STONE" => 47,
+        "SOUL_CRYSTAL" => 48,
+        "ATTRIBUTE_STONE" => 49,
+        "WEAPON_ENCHANT_STONE" => 50,
+        "ARMOR_ENCHANT_STONE" => 51,
+        "SPELLBOOK" => 52,
+        "GEMSTONE" => 53,
+        "POUCH" => 54,
+        "PIN" => 55,
+        "MAGIC_RUNE_CLIP" => 56,
+        "MAGIC_ORNAMENT" => 57,
+        "DYES" => 58,
+        "OTHER_ITEM" => 59,
+        _ => return None,
+    })
 }

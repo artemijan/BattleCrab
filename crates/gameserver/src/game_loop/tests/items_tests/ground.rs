@@ -410,6 +410,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
             no_bookmark: false,
         }),
         mother_tree: None,
+        sayune_map_id: -1,
     });
     let ground_oid = world.next_npc_object_id;
 
@@ -470,6 +471,7 @@ fn drop_while_casting_a_known_skill_is_refused_by_name() {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
     let ground_oid = world.next_npc_object_id;

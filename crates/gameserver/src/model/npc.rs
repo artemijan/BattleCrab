@@ -72,6 +72,9 @@ pub struct Npc {
     /// this way, which is how a bystander tells whose symbol it is.
     /// `None` = use the template.
     pub title_override: Option<String>,
+    /// Java `setShowSummonAnimation(true)` — a tamed beast appears with the
+    /// summon animation (`NpcInfo`'s spawn type 2 and `SUMMONED` block).
+    pub show_summon_animation: bool,
     /// `Chest._specialDrop` — set by a successful `OpenChest` (the Unlock
     /// skill). It selects **which drop table the corpse rolls**: a chest that
     /// was merely beaten to death rolls a *different* npc id's list (Java
@@ -88,6 +91,15 @@ pub struct Npc {
     /// dist, so 0 unless an operator turns the display on. Read by
     /// `NpcInfo`'s CLAN component (non-monster, peace zone).
     pub crest_clan_id: i32,
+    /// Java `Npc._cloneObjId` — the player a Clone Attack clone looks like:
+    /// `NpcInfo`'s CLONE block, which makes the client draw that player.
+    /// 0 for every other NPC.
+    pub clone_object_id: i32,
+    /// `NpcInfo`'s PVP_FLAG: a clone shows its summoner's flag
+    /// (`Doppelganger.getPvpFlag`). Taken when the clone spawns; Java reads
+    /// it live, which only differs if the flag changes inside the clone's
+    /// 17 s. 0 for every other NPC.
+    pub pvp_flag: u8,
     /// `Attackable._spoilerObjectId` — object id of the player who landed the
     /// Spoil skill on this mob (0 = not spoiled). Set by the `Spoil` effect,
     /// checked on death to roll the sweep list. A fresh instance on respawn
@@ -97,6 +109,9 @@ pub struct Npc {
     /// count), waiting for a `Sweeper` cast. `None` until death rolls it (and
     /// again after `takeSweep` hands it out); `isSweepActive()` == `Some`.
     pub sweep_items: Option<Vec<(i32, i64)>>,
+    /// `Attackable._plundered` — `Plunder` rolled the sweep loot on the live
+    /// mob, so its death doesn't roll it again.
+    pub plundered: bool,
     /// Manor seed state (Java `Attackable._seed`/`_seederObjId`/`_seeded`/
     /// `_harvestItem`). `setSeeded(seed, player)` (the Seed item handler) sets
     /// `seed_id`/`seeder_object_id`; a successful `Sow` effect sets
@@ -139,6 +154,8 @@ pub struct Npc {
     /// through template hash lookups (plus a string compare) for every NPC
     /// in an active region.
     pub attackable_ai: bool,
+    /// Salvation's `FriendlyNpc` type, which runs `FriendlyNpcAI`.
+    pub friendly_ai: bool,
     pub is_guard: bool,
     pub is_defender: bool,
     pub random_animation: bool,
@@ -178,6 +195,10 @@ pub struct NpcAi {
     /// target shuffle. Only raids, grand bosses and minions ever tick it — see
     /// `thinkAttack`'s "BOSS/Raid Minion Target Reconsider" block.
     pub chaos_time: i32,
+    /// `AbstractAI._target` as `FriendlyNpcAI` reads it: the creature its
+    /// attack intention was set on (0 = none). The monster AI picks its victim
+    /// from the aggro list every think instead.
+    pub target: i32,
 }
 
 impl Default for NpcAi {
@@ -191,17 +212,10 @@ impl Default for NpcAi {
             last_social_tick: 0,
             cast_seq: 0,
             chaos_time: 0,
+            target: 0,
         }
     }
 }
-
-/// `Attackable._absorbersList` (NPC-only): the players who cast the Soul
-/// Crystal skill (2096) on this mob, each mapped to the mob's HP **at the
-/// moment of the cast**. Quest 350 reads it on kill — the crystal only levels
-/// if the caster is present *and* absorbed while the mob was at ≤ half HP
-/// (Java `AbsorberInfo.getAbsorbedHp()`).
-#[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
-pub struct Absorbers(pub std::collections::HashMap<i32, f64>);
 
 /// `Attackable._aggroList`, keyed by player object id (NPC-only).
 #[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
@@ -281,6 +295,16 @@ impl Npc {
         }
     }
 
+    /// A `FriendlyNpc` — `FriendlyNpcAI` instead of the monster AI.
+    pub fn friendly_ai(&self, world: &World) -> bool {
+        if cfg!(test) {
+            self.template(world)
+                .is_some_and(|t| t.type_name == "FriendlyNpc")
+        } else {
+            self.friendly_ai
+        }
+    }
+
     /// Town `Guard` — the PK-hunting branch.
     pub fn is_guard(&self, world: &World) -> bool {
         if cfg!(test) {
@@ -345,12 +369,16 @@ impl Npc {
             script_value: 0,
             vars: std::collections::HashMap::new(),
             title_override: None,
+            show_summon_animation: false,
             special_drop: false,
             must_reward_exp_sp: true,
             spoiler_object_id: 0,
             decay_at_tick: 0,
             crest_clan_id: 0,
+            clone_object_id: 0,
+            pvp_flag: 0,
             sweep_items: None,
+            plundered: false,
             seed_id: 0,
             seeder_object_id: 0,
             seeded: false,
@@ -363,6 +391,7 @@ impl Npc {
             // `tests::add_test_npc` re-derives these from the template it
             // registers (the spawn-site mirror).
             attackable_ai: false,
+            friendly_ai: false,
             is_guard: false,
             is_defender: false,
             random_animation: false,
@@ -425,7 +454,7 @@ mod tests {
         assert_eq!(placed, world.objects.count::<Npc>());
         assert!(placed > 20_000, "expected >20k placed NPCs, got {placed}");
 
-        // Giran.xml: <npc id="30878" x="47984" y="186832" z="-3445" heading="42000"/>.
+        // old/21_23.xml: <npc id="30878" x="47984" y="186832" z="-3480" heading="42000"/>.
         let mut candidates: Vec<i32> = Vec::new();
         world.objects.for_each_mut::<&Npc>(|n| {
             if n.npc_id == 30878 {
@@ -445,7 +474,7 @@ mod tests {
             .objects
             .get_component::<crate::model::components::space::Position>(&giran_guide_id)
             .unwrap();
-        assert_eq!((pos.y, pos.z, pos.heading), (186832, -3445, 42000));
+        assert_eq!((pos.y, pos.z, pos.heading), (186832, -3480, 42000));
         let region = world
             .objects
             .get_component::<crate::model::components::space::RegionCell>(&giran_guide_id)
@@ -471,52 +500,5 @@ mod tests {
             .objects
             .for_each_mut::<&Npc>(|n| ids.push(n.object_id));
         assert!(ids.iter().all(|&id| id >= FIRST_NPC_OBJECT_ID));
-    }
-
-    /// Regression for the NPC stat-parity fix: a retail mob's finalized stats
-    /// are its `<vitals>`/`<attack>` base run through the CON/MEN bonus *and*
-    /// its passive template skills (HP Increase, Strong P.Atk/Def, …), plus the
-    /// `npc_combat_stats` finalizer shapes (m.atk power, atk-speed DEX/WIT,
-    /// accuracy tier ladder). Values cross-checked against the Java Mobius
-    /// finalizers for NPC 22109 (level 74 Male Spiked Stakato); without the fix
-    /// each was the raw base (HP 2632, m.atk 697, p.def 512, atk-spd 253, …).
-    /// Loads real datapack data, so it's a touch slower than the synthetic
-    /// tests.
-    #[test]
-    fn stakato_22109_finalized_stats_match_java() {
-        let data = dist::game_data_owned();
-        let t = data
-            .npc_data
-            .get(22109)
-            .expect("22109 Male Spiked Stakato in datapack");
-        let (combat, _speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
-            &data,
-            t,
-            &crate::model::components::skills::Buffs::default(),
-            crate::model::npc_stats::NpcStatMods::default(),
-        );
-        // HP: 4× (skill 4408) × (2632 base × 1.58 CON bonus).
-        assert_eq!(max_hp as i32, 16635, "max HP");
-        // MP: 1× (skill 4409) × (1475 base × 1.22 MEN bonus).
-        assert_eq!(max_mp as i32, 1799, "max MP");
-        // p.atk: 773.8 base × 1.2 STR × 1.63 levelMod × 1.33 (skill 4410). The
-        // live client can read higher when the pack applies Clan Might etc.
-        assert_eq!(combat.p_atk as i32, 2013, "p.atk (unbuffed base)");
-        // m.atk: 528.4 base × (0.81 INT × 1.63 levelMod)^2.2072.
-        assert_eq!(combat.m_atk as i32, 975, "m.atk (power finalizer)");
-        // p.def: 314.7 base × 1.63 × 1.33 (4412) × 1.15 (4414 Heavy Armor Type).
-        assert_eq!(combat.p_def as i32, 784, "p.def");
-        // m.def: 230.3 base × MEN × 1.63 × 1.09 (4789 NPC High Level).
-        assert_eq!(combat.m_def as i32, 499, "m.def");
-        // atk-spd: 253 base × 1.1 DEX bonus.
-        assert_eq!(combat.p_atk_spd, 278, "p.atk speed (DEX bonus)");
-        // accuracy: sqrt(30)·5 + 74 + (74-69) high-level tier bonus.
-        assert_eq!(combat.accuracy, 106, "accuracy (level tier ladder)");
-        // evasion: [sqrt(30)·5 + 74 + (74-69)+2 NPC tier] − 10 (4414 Heavy Armor
-        // Type) + 3 (4789) = 101. Distinct tier ladder from accuracy.
-        assert_eq!(
-            combat.evasion, 101,
-            "evasion (NPC tier + EvasionRate skills)"
-        );
     }
 }

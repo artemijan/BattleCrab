@@ -1,10 +1,16 @@
 mod ally;
+mod announce;
 mod clan_warehouse;
+mod contribution;
 mod crests;
+mod mastery;
 mod membership;
+mod mission;
+mod mission_handlers;
 mod ranks;
 mod recruit;
 mod residence;
+mod shop;
 mod skills;
 mod subunits;
 mod war;
@@ -57,6 +63,8 @@ fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32]) {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

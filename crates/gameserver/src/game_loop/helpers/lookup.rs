@@ -79,20 +79,17 @@ pub(crate) fn nth_arg<T: std::str::FromStr>(args: &[&str], n: usize) -> Option<T
     args.get(n).and_then(|s| s.parse().ok())
 }
 
-/// Java `CharInfoTable.getAccessLevelById(id) > 0` — whether a character is a
-/// GM.
-///
-/// Only answerable for someone **in the world**: the port's offline name→id
-/// table carries no access level, so an offline GM reads as `false`. That is
-/// load-bearing at exactly one call site — the block list, where the
-/// consequence is a block row against a GM that the chat filter then honours —
-/// and it is recorded here rather than papered over with a DB round-trip on a
-/// packet any client can spam.
+/// Whether a character, online or not, is a GM: the online player's own
+/// access level, else Java `CharInfoTable.getAccessLevelById(id)` resolved
+/// through `AdminData` (an unknown character reads as level 0).
 pub(crate) fn is_gm(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.is_gm(&world.data))
+    match world.objects.get_component::<Player>(&object_id) {
+        Some(p) => p.is_gm(&world.data),
+        None => world
+            .char_access_levels
+            .get(&object_id)
+            .is_some_and(|&level| world.data.admin.is_gm(level)),
+    }
 }
 
 /// Read-modify-write one object's [`AdminFlags`](model::components::player::AdminFlags),
@@ -205,6 +202,64 @@ pub(crate) fn set_player_var_int(world: &mut World, object_id: i32, key: &str, v
 
 /// Java `player.getVariables().remove(key)`. A no-op for a character who is
 /// not in the world, which no caller distinguishes from "the key was not set".
+/// `AccountVariables.set` + `storeMe`, written through.
+pub(crate) fn set_account_var(world: &mut World, object_id: i32, key: &str, value: String) {
+    let Some(account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    match world
+        .objects
+        .get_component_mut::<model::components::player::AccountVariables>(&object_id)
+    {
+        Some(v) => {
+            v.0.insert(key.to_string(), value.clone());
+        }
+        None => {
+            let mut v = model::components::player::AccountVariables::default();
+            v.0.insert(key.to_string(), value.clone());
+            world.objects.add_components(&object_id, v);
+        }
+    }
+    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
+        account_name: account,
+        var: key.to_string(),
+        value,
+    });
+}
+
+/// `AccountVariables.remove`, written through.
+pub(crate) fn unset_account_var(world: &mut World, object_id: i32, key: &str) {
+    let Some(account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    let removed = world
+        .objects
+        .get_component_mut::<model::components::player::AccountVariables>(&object_id)
+        .is_some_and(|v| v.0.remove(key).is_some());
+    if removed {
+        let _ = world.db.send(crate::db::DbCommand::DeleteAccountVar {
+            account_name: account,
+            var: key.to_string(),
+        });
+    }
+}
+
+/// An account variable's value (`AccountVariables.getString`).
+pub(crate) fn account_var(world: &World, object_id: i32, key: &str) -> Option<String> {
+    world
+        .objects
+        .get_component::<model::components::player::AccountVariables>(&object_id)
+        .and_then(|v| v.0.get(key).cloned())
+}
+
 pub(crate) fn unset_player_var(world: &mut World, object_id: i32, key: &str) {
     if let Some(v) = world
         .objects
@@ -229,6 +284,14 @@ pub(crate) fn is_playable(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<model::components::summons::ServitorOf>(&object_id)
+}
+
+/// Java `isNpc()`: an `Npc` — not a summon (a `Playable`) and not a door.
+pub(crate) fn is_npc(world: &World, oid: i32) -> bool {
+    world.objects.has_component::<Npc>(&oid)
+        && !world
+            .objects
+            .has_component::<model::components::summons::ServitorOf>(&oid)
 }
 
 /// A player's character name, or `None` once the object has left the world.
@@ -317,6 +380,30 @@ pub(crate) fn instance_of(world: &World, object_id: i32) -> i32 {
         .objects
         .get_component::<model::components::space::InstanceId>(&object_id)
         .map_or(0, |i| i.0)
+}
+
+/// Java `Player.hasItemRequest()`: an enchant, attribute, shape-shifting or
+/// compound window is open.
+pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
+    use crate::model::components::commerce::{
+        CompoundRequest, EnchantItemAttributeRequest, EnchantRequest, ShapeShiftRequest,
+    };
+    world.objects.has_component::<CompoundRequest>(&object_id)
+        || world.objects.has_component::<EnchantRequest>(&object_id)
+        || world
+            .objects
+            .has_component::<EnchantItemAttributeRequest>(&object_id)
+        || world.objects.has_component::<ShapeShiftRequest>(&object_id)
+}
+
+/// Java `player.getAccessLevel().allowTransaction()`: `false` for the banned
+/// level and the four GM levels `AccessLevels.xml` marks
+/// `allowTransaction="false"`.
+pub(crate) fn allows_transaction(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.access_level_def(&world.data).allow_transaction)
 }
 
 #[cfg(test)]

@@ -44,6 +44,16 @@ pub struct PremiumConfig {
     pub rate_drop_chance_by_id: std::collections::HashMap<i32, f64>,
     pub rate_drop_amount_by_id: std::collections::HashMap<i32, f64>,
 
+    // --- Premium henna slot ---------------------------------------------
+    /// `EnablePremiumHennaSlot` (True) — the 4th dye slot exists.
+    pub henna_slot_enabled: bool,
+    /// `EnablePremiumHennaSlotforNonPremium` (True) — and is open to every
+    /// account, premium or not.
+    pub henna_slot_for_all: bool,
+    /// `EnableAnyHennaAtPremiumSlot` (False, retail) — any dye may take the
+    /// 4th slot, and a premium dye the first three.
+    pub henna_slot_all_dyes: bool,
+
     // --- PC-café (PA) points -------------------------------------------
     /// `PcCafeEnabled` — master switch for earning PA points. **False on this
     /// dist**, so nothing below fires until an operator turns it on.
@@ -103,6 +113,9 @@ impl Default for PremiumConfig {
             rate_quest_sp: 1.0,
             rate_drop_chance_by_id: std::collections::HashMap::new(),
             rate_drop_amount_by_id: std::collections::HashMap::new(),
+            henna_slot_enabled: true,
+            henna_slot_for_all: true,
+            henna_slot_all_dyes: false,
             pc_cafe_enabled: false,
             pc_cafe_only_premium: false,
             pc_cafe_retail_like: true,
@@ -154,6 +167,10 @@ impl PremiumConfig {
             rate_drop_amount_by_id: super::rates::parse_id_multiplier_list(
                 &p.get_string("PremiumRateDropAmountByItemId", ""),
             ),
+            henna_slot_enabled: p.get_bool("EnablePremiumHennaSlot", d.henna_slot_enabled),
+            henna_slot_for_all: p
+                .get_bool("EnablePremiumHennaSlotforNonPremium", d.henna_slot_for_all),
+            henna_slot_all_dyes: p.get_bool("EnableAnyHennaAtPremiumSlot", d.henna_slot_all_dyes),
             pc_cafe_enabled: p.get_bool("PcCafeEnabled", d.pc_cafe_enabled),
             pc_cafe_only_premium: p.get_bool("PcCafeOnlyPremium", d.pc_cafe_only_premium),
             pc_cafe_retail_like: p.get_bool("PcCafeRetailLike", d.pc_cafe_retail_like),

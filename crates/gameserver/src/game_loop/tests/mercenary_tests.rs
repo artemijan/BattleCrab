@@ -44,6 +44,7 @@ fn siege_zone(castle_id: i32) -> Zone {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     }
 }
 
@@ -91,6 +92,8 @@ fn merc_world(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );

@@ -4,7 +4,6 @@ use crate::game_loop::antharas::ANTHARAS;
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
 use crate::game_loop::core_boss::CORE;
-use crate::game_loop::dr_chaos::CHAOS_GOLEM;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
@@ -12,8 +11,8 @@ use crate::game_loop::space::position::{maybe_position, region_cell_of, set_posi
 use crate::game_loop::space::visibility;
 use crate::game_loop::valakas::VALAKAS;
 use crate::game_loop::{
-    abnormal, antharas, boss_respawn, core_boss, dr_chaos, grand_boss, quests, sailren, servitor,
-    siege, valakas,
+    abnormal, antharas, boss_respawn, core_boss, grand_boss, quests, sailren, servitor, siege,
+    valakas,
 };
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
@@ -29,6 +28,7 @@ pub(crate) mod area;
 pub(crate) mod bosses;
 pub(crate) mod cast;
 pub(crate) mod doors;
+pub(crate) mod doppelganger;
 pub(crate) mod minions;
 pub(crate) mod say;
 pub(crate) mod spawn_scripts;
@@ -40,7 +40,7 @@ pub(crate) mod walkers;
 /// First object id handed to spawned NPCs. Java draws NPC ids from the same
 /// `IdManager` pool as characters/items; NPCs are transient here, so they get
 /// a dedicated base far above anything the DB thread's persistent-id counter
-/// (`db::FIRST_OID` + row count) can realistically reach instead of a
+/// (`FirstObjectId` + row count) can realistically reach instead of a
 /// cross-thread id round-trip.
 pub const FIRST_NPC_OBJECT_ID: i32 = 0x4000_0000;
 /// `Rnd.get(61794)` — Java's random-heading bound in `Spawn.initializeNpc`
@@ -63,6 +63,9 @@ pub(crate) fn recompute_npc_stats(
     npc_oid: i32,
     template: &crate::data::npc_data::NpcTemplate,
     mods: crate::model::npc_stats::NpcStatMods,
+    // A summon's share of its owner's `ABILITY_CHANGE` buff, folded with
+    // its own buffs.
+    shared: Option<crate::model::skill::active_buff::ActiveBuff>,
 ) {
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
         &crate::model::components::skills::Buffs,
@@ -71,6 +74,16 @@ pub(crate) fn recompute_npc_stats(
         &mut crate::model::components::stats::Vitals,
     )>(&npc_oid)
     {
+        let with_shared;
+        let buffs = match shared {
+            Some(pump) => {
+                with_shared = crate::model::components::skills::Buffs(
+                    buffs.0.iter().cloned().chain([pump]).collect(),
+                );
+                &with_shared
+            }
+            None => buffs,
+        };
         crate::model::npc_stats::recompute_npc_stats_from_buffs(
             data,
             template,
@@ -159,6 +172,15 @@ pub fn npc_combat_stats(
         m_atk_spd: (t.base_m_atk_spd as f64 * wit_bonus).round() as i32,
         crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
         m_crit_hit: 0.0,
+        // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
+        // `basePSkillCritRate` to 5 and `NpcData` never sets it, so every NPC
+        // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`).
+        p_skill_crit_rate: 5.0
+            * if t.base_str > 0 {
+                sb.bonus(BaseStat::Str, t.base_str)
+            } else {
+                1.0
+            },
         evasion,
         accuracy,
         magic_evasion: 0,
@@ -181,7 +203,6 @@ const SPAWNABLE_TYPES: &[&str] = &[
     "BroadcastingTower",
     "Chest",
     "CommissionManager",
-    "ControllableMob",
     "Doorman",
     "Doppelganger",
     "EffectPoint",
@@ -209,12 +230,6 @@ const SPAWNABLE_TYPES: &[&str] = &[
     "Teleporter",
     "TerrainObject",
     "VillageMaster",
-    "VillageMasterDElf",
-    "VillageMasterDwarf",
-    "VillageMasterFighter",
-    "VillageMasterMystic",
-    "VillageMasterOrc",
-    "VillageMasterPriest",
     "Warehouse",
 ];
 
@@ -226,8 +241,8 @@ pub fn spawn_all(world: &mut World) -> usize {
     // separately; here the second falls out of the first, because the `db_save`
     // lines `boss_respawn::resolve_boot` settles are collected by *this* pass
     // into `pending_boss_spawns`, which stays empty when it returns here.
-    if world.cfg.general.alt_dev_no_spawns {
-        tracing::info!("SpawnData: AltDevNoSpawns is set — no NPCs spawned.");
+    if world.cfg.general.no_spawns {
+        tracing::info!("SpawnData: NoSpawns is set — no NPCs spawned.");
         return 0;
     }
     let mut placed = 0usize;
@@ -348,6 +363,7 @@ pub(crate) fn spawn_one(
         respawn_random_secs,
         (spawn_idx, group_idx, npc_idx),
         chase_range,
+        None,
     )?;
     // `NpcSpawnTemplate.spawnNpc`: a leader brings its escort. Hooked here
     // rather than in `spawn_npc_entity` so a minion that itself declares
@@ -361,6 +377,8 @@ pub(crate) fn spawn_one(
     // The escort lands in `world.minions_placed` inside `spawn_minion_group`
     // (the script-chosen named groups count themselves the same way).
     minions::spawn_minions(world, oid);
+    // `NpcSpawnTemplate.spawnNpc`: a monster's spawn-line `<minions>` too.
+    minions::attach_spawn_line_minions(world, oid, spawn_idx, group_idx, npc_idx);
     announce_boss_spawn(world, oid);
     Some(oid)
 }
@@ -378,7 +396,37 @@ pub(crate) fn spawn_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0);
+    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None);
+    if let Some(oid) = oid {
+        announce_boss_spawn(world, oid);
+    }
+    oid
+}
+
+/// [`spawn_npc_at`] for an NPC a player summoned (`SummonNpc`): Java sets
+/// `npc.setSummoner(player)` before `spawnMe`, so the summoner is already
+/// there when the spawn scripts run (the Clan Flag and the Death Gates read
+/// it in `onSpawn`).
+pub(crate) fn spawn_summoned_npc_at(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+    summoner: i32,
+) -> Option<i32> {
+    let oid = spawn_npc_entity(
+        world,
+        npc_id,
+        x,
+        y,
+        z,
+        heading,
+        0,
+        0,
+        (0, 0, 0),
+        0,
+        Some(summoner),
+    );
     if let Some(oid) = oid {
         announce_boss_spawn(world, oid);
     }
@@ -399,7 +447,7 @@ pub(crate) fn spawn_minion_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0)
+    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None)
 }
 
 /// `Attackable.onRespawn`'s champion lottery — the whole of Java's guard chain
@@ -452,6 +500,7 @@ fn spawn_npc_entity(
     respawn_random_secs: i32,
     spawn_ref: (usize, usize, usize),
     chase_range: i32,
+    summoner: Option<i32>,
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
     // `initializeNpc`: monsters snap to the geodata surface unless it's more
@@ -471,7 +520,54 @@ fn spawn_npc_entity(
     // `Attackable.onRespawn`'s champion lottery. Rolled here, before the stats
     // are finalized, because it multiplies them.
     let champion = roll_champion(&world.cfg.champion, t);
+    let object_id = build_npc_entity(
+        world,
+        npc_id,
+        (x, y, z, heading),
+        (respawn_secs, respawn_random_secs),
+        spawn_ref,
+        chase_range,
+        champion,
+    )?;
+    world
+        .npc_regions
+        .entry(region_of(x, y))
+        .or_default()
+        .push(object_id);
+    if let Some(summoner) = summoner {
+        world.objects.add_components(
+            &object_id,
+            crate::model::components::summons::SummonerRef(summoner),
+        );
+    }
+    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
+    // the boot pass and every respawn alike.
+    quests::notify_spawn(world, object_id, npc_id);
+    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
+    Some(object_id)
+}
 
+/// Java `new Monster(template)` with nothing after it: an NPC entity at
+/// the world origin, never placed in a region, never announced, no champion
+/// roll and no spawn scripts. `//fight_calculator_show <id> <id>` fights two
+/// of these on paper; the caller removes them with `world.objects.despawn`.
+pub(crate) fn detached_npc(world: &mut World, npc_id: i32) -> Option<i32> {
+    build_npc_entity(world, npc_id, (0, 0, 0, 0), (0, 0), (0, 0, 0), 0, false)
+}
+
+/// The entity half of a spawn: finalized stats, the `Npc` row and its
+/// components, under a fresh object id. Registration (region index, id
+/// index, spawn scripts) is the caller's.
+fn build_npc_entity(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z, heading): (i32, i32, i32, i32),
+    (respawn_secs, respawn_random_secs): (i32, i32),
+    spawn_ref: (usize, usize, usize),
+    chase_range: i32,
+    champion: bool,
+) -> Option<i32> {
+    let t = world.data.npc_data.get(npc_id)?;
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
@@ -514,12 +610,16 @@ fn spawn_npc_entity(
         script_value: 0,
         vars: std::collections::HashMap::new(),
         title_override: None,
+        show_summon_animation: false,
         special_drop: false,
         must_reward_exp_sp: true,
         spoiler_object_id: 0,
         decay_at_tick: 0,
         crest_clan_id,
+        clone_object_id: 0,
+        pvp_flag: 0,
         sweep_items: None,
+        plundered: false,
         seed_id: 0,
         seeder_object_id: 0,
         seeded: false,
@@ -534,6 +634,7 @@ fn spawn_npc_entity(
         },
         champion,
         attackable_ai: t.is_monster() || t.is_guard(),
+        friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
         is_defender: t.type_name == "Defender",
         random_animation: t.random_animation,
@@ -542,7 +643,6 @@ fn spawn_npc_entity(
     let object_id = npc.object_id;
     let region = region_of(x, y);
     world.next_npc_object_id += 1;
-    world.npc_regions.entry(region).or_default().push(object_id);
     world.objects.spawn(
         object_id,
         (
@@ -573,17 +673,15 @@ fn spawn_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
-    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
-    // the boot pass and every respawn alike.
-    quests::notify_spawn(world, object_id, npc_id);
-    world.npcs_by_id.entry(npc_id).or_default().push(object_id);
     Some(object_id)
 }
 
-/// `NpcSpawnTemplate.getSpawnLocation`, minus the unused zone/banned-territory
-/// paths: fixed location if declared, else a random point in a group
-/// territory, else in a spawn-template territory. Returns `(x, y, z, heading)`
-/// with `heading == -1` meaning "randomize".
+/// `NpcSpawnTemplate.getSpawnLocation`, minus the unused `zone=` path: a fixed
+/// location if declared, else one of the line's `<locations>` by cumulative
+/// chance, else a random point in a group territory (avoiding the group's
+/// banned territories), else in a spawn-template territory (avoiding the
+/// template's). Returns `(x, y, z, heading)` with `heading == -1` meaning
+/// "randomize".
 fn resolve_location(
     rng: &mut rand::rngs::StdRng,
     geo: &crate::geo::GeoEngine,
@@ -594,17 +692,45 @@ fn resolve_location(
     if let Some(loc) = def.loc {
         return Some((loc.x, loc.y, loc.z, loc.heading));
     }
-    let territories = if !group.territories.is_empty() {
-        &group.territories
+    if !def.locations.is_empty() {
+        // `100 * Rnd.nextDouble()` against the running chance total; Java
+        // logs "Couldn't match location by chance" and spawns nothing when
+        // the chances fall short of the roll.
+        use rand::RngExt;
+        let roll = 100.0 * rng.random::<f64>();
+        let mut cumulative = 0.0;
+        for c in &def.locations {
+            cumulative += c.chance;
+            if roll <= cumulative {
+                return Some((c.loc.x, c.loc.y, c.loc.z, c.loc.heading));
+            }
+        }
+        return None;
+    }
+    let (territories, banned) = if !group.territories.is_empty() {
+        (&group.territories, &group.banned_territories)
     } else if !template.territories.is_empty() {
-        &template.territories
+        (&template.territories, &template.banned_territories)
     } else {
         return None;
     };
     let territory = &territories[rnd::get(territories.len() as i32) as usize];
-    let (x, y) = random_point_2d(rng, territory)?;
-    let z = geo.get_height(x, y, territory.mid_z());
-    Some((x, y, z, -1))
+    // Java tries 100 points for one outside every banned territory, then
+    // takes whatever the next roll gives.
+    let inside_banned = |x: i32, y: i32, z: i32| {
+        banned
+            .iter()
+            .any(|b| z >= b.min_z && z <= b.max_z && b.contains_2d(x, y))
+    };
+    let mut tries = if banned.is_empty() { 0 } else { 100 };
+    loop {
+        let (x, y) = random_point_2d(rng, territory)?;
+        let z = geo.get_height(x, y, territory.mid_z());
+        if tries == 0 || !inside_banned(x, y, z) {
+            return Some((x, y, z, -1));
+        }
+        tries -= 1;
+    }
 }
 
 /// `ZoneForm.getRandomPoint`: uniform in the bounding box, rejection-sampled
@@ -667,7 +793,7 @@ pub(crate) fn randomize_spawn_point(
         || t.is_quest_monster()
         || t.undying
         || t.is_raid()
-        || world.data.routes.route_for_npc(npc_id).is_some()
+        || world.data.routes.is_targeted(npc_id)
     {
         return (x, y);
     }
@@ -700,7 +826,7 @@ pub(crate) fn randomize_spawn_point(
 /// appears. Minions and raid minions are excluded, and an instanced spawn only
 /// counts under the matching `…InstanceAnnouncements` flag.
 ///
-/// Both defeat flags ship `false` here, so only the spawn arm exists. Java
+/// Every flag ships `false` here; only the spawn arm is ported. Java
 /// looks the name up through `NpcData` rather than using the instance's title,
 /// so a champion prefix or a script's `setTitle` never leaks into the line.
 fn announce_boss_spawn(world: &World, object_id: i32) {
@@ -738,8 +864,10 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
     // instead: minions spawn through [`spawn_minion_npc_at`], which does not
     // announce. Checking `MinionOf` here would be dead code — the tag is
     // attached after the entity exists.
-    if t.name.is_empty() {
-        return; // Java: `if (name != null)`.
+    // `(name != null) && !RAIDBOSSES_EXCLUDED_FROM_SPAWN_ANNOUNCEMENTS
+    // .contains(getId())`.
+    if t.name.is_empty() || cfg.excluded_from_spawn.contains(&t.id) {
+        return;
     }
     let text = format!("{} has spawned!", t.name);
     let say =
@@ -752,6 +880,10 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
 /// `Npc/Attackable.doDie`: mark dead, hand out rewards, broadcast `Die`,
 /// schedule the decay task.
 pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
+    // `Block.doDie`: a Block Checker block never dies.
+    if crate::game_loop::events::block_checker::is_block(world, npc_oid) {
+        return;
+    }
     let (corpse_secs, max_hp) = {
         let Some((npc, mut vitals)) = world
             .objects
@@ -782,6 +914,15 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         }
         (corpse_secs, max_hp)
     };
+    // `Creature.doDie`: the `ON_CREATURE_DEATH` listeners run right after the
+    // dead flag is set, ahead of the rewards and the kill notifications.
+    if let Some(npc_id) = npc_id_of(world, npc_oid) {
+        crate::game_loop::quests::dispatch::notify_creature_death(
+            world, npc_oid, npc_id, killer_oid,
+        );
+    }
+    // Then the killer's `ON_CREATURE_KILLED` listeners.
+    crate::game_loop::skills::effects::fire_kill_triggers(world, killer_oid, npc_oid);
     let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
@@ -800,11 +941,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             core_boss::on_core_killed(world);
         } else if core_boss::is_core_minion(npc_id) {
             core_boss::on_minion_killed(world, npc_id);
-        }
-        // The Gigantic Chaos Golem carries no config window, so the shared
-        // lifecycle no-ops for it — Dr. Chaos owns its death.
-        if npc_id == CHAOS_GOLEM {
-            dr_chaos::on_golem_killed(world, npc_oid);
         }
         // Sailren's wave ladder — only *tagged* mobs advance it (the same
         // dinosaurs also roam the open world).
@@ -871,6 +1007,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             // player themselves.
             let is_summon = quest_killer != killer_oid;
             quests::notify_kill(world, quest_killer, npc_oid, npc_id, is_summon);
+            // `BossDailyMissionHandler`, on `Containers.Monsters()`.
+            crate::game_loop::clans::mission::on_attackable_kill(world, quest_killer, npc_oid);
         }
     }
 
@@ -971,6 +1109,7 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
     // despawn below drops along with the entity — so read it first.
     let db_saved = boss_respawn::is_db_saved(world, npc.spawn_ref);
     let corpse_pos = maybe_position(world, npc_oid);
+    crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     despawn_npc(world, npc_oid, region);
 
     // `Spawn.decreaseCount`: respawn only when the spawn line asked for it
@@ -1022,6 +1161,8 @@ pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
     // instanced players who can see the NPC (G27).
     let instance = instance_of(world, npc_oid);
     let npc_id = npc_id_of(world, npc_oid);
+    // `Npc.onDecay` → `stopTimerHolders`.
+    crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
     world.objects.despawn(&npc_oid);
     if let Some(npc_id) = npc_id
         && let Some(ids) = world.npcs_by_id.get_mut(&npc_id)
@@ -1133,6 +1274,11 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     let visuals = abnormal::visual_effects(world, object_id);
     let clan = visibility::npc_clan_block(world, object_id);
     let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &visuals, clan);
+    if crate::game_loop::skills::trap::is_trap(world, object_id) {
+        // `Trap.broadcastPacket`: only to those it is shown to.
+        crate::game_loop::skills::trap::send_to_viewers(world, object_id, &pkt.into());
+        return;
+    }
     broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
 }
 

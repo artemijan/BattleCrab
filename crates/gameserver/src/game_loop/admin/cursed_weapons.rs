@@ -368,10 +368,7 @@ pub(crate) fn activate(world: &mut World, idx: usize, target: i32) {
         send_to_client(
             world,
             tc,
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_EQUIPPED_YOUR_S1,
-                &[SmParam::ItemName(item_id)],
-            ),
+            server_packets::system_message_with(sm_ids::EQUIPPED_S1, &[SmParam::ItemName(item_id)]),
         );
     }
 

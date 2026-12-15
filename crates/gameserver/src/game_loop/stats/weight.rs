@@ -12,7 +12,6 @@
 //! [`expertise::refresh_expertise_penalty`], and it is built the same
 //! way — swap a passive buff, then resend `EtcStatusUpdate` + `UserInfo`.
 
-use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
 use crate::model::components;
 
@@ -207,31 +206,8 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     );
 
     // Java: `sendPacket(new EtcStatusUpdate(this)); broadcastUserInfo();`
-    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
-        && let Some(view) = crate::model::PlayerView::of_world(world, object_id)
-    {
-        let flags = world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
-            .copied()
-            .unwrap_or_default();
-        let ep = world
-            .objects
-            .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
-            .copied()
-            .unwrap_or_default();
-        let charges = view.p.charges;
-        send_to_client(
-            world,
-            client_id,
-            crate::network::enter_world::etc_status_update(
-                charges,
-                level,
-                ep.weapon,
-                ep.armor,
-                flags.silence,
-            ),
-        );
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
+        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }
     // The weight bar itself rides in `ExUserInfoInvenWeight`, which the

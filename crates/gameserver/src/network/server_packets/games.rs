@@ -1,8 +1,127 @@
 //! Packets for the "games" managers — the Monster Race board/animation
 //! (`MonRaceInfo`, G26.5).
 
-use super::opcodes;
+use super::{ex, opcodes};
 use commons::network::PacketWriter;
+
+/// `ServerPackets.EX_BLOCK_UP_SET_LIST` — Handy's Block Checker lobby.
+const EX_BLOCK_UP_SET_LIST: i16 = 0x98;
+/// `ServerPackets.EX_BLOCK_UP_SET_STATE` — Handy's Block Checker match state.
+const EX_BLOCK_UP_SET_STATE: i16 = 0x99;
+
+/// `ExCubeGameTeamList`: the lobby's two rosters. The client numbers the
+/// arenas from -1, so the 0-based `arena` goes out as `arena - 1` (Java's
+/// `roomNumber - 1`).
+pub fn ex_cube_game_team_list(
+    arena: i32,
+    red: &[(i32, String)],
+    blue: &[(i32, String)],
+) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(0);
+    w.write_i32(arena - 1);
+    w.write_i32(-1);
+    for team in [blue, red] {
+        w.write_i32(team.len() as i32);
+        for (oid, name) in team {
+            w.write_i32(*oid);
+            w.write_string(name);
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExCubeGameAddPlayer`.
+pub fn ex_cube_game_add_player(oid: i32, name: &str, red: bool) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(1);
+    w.write_i32(-1);
+    w.write_i32(red as i32);
+    w.write_i32(oid);
+    w.write_string(name);
+    w.into_bytes()
+}
+
+/// `ExCubeGameRemovePlayer`.
+pub fn ex_cube_game_remove_player(oid: i32, red: bool) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(2);
+    w.write_i32(-1);
+    w.write_i32(red as i32);
+    w.write_i32(oid);
+    w.into_bytes()
+}
+
+/// `ExCubeGameChangeTimeToStart`.
+pub fn ex_cube_game_change_time_to_start(seconds: i32) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(3);
+    w.write_i32(seconds);
+    w.into_bytes()
+}
+
+/// `ExCubeGameRequestReady`.
+pub fn ex_cube_game_request_ready() -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(4);
+    w.into_bytes()
+}
+
+/// `ExCubeGameChangeTeam`.
+pub fn ex_cube_game_change_team(oid: i32, from_red: bool) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(5);
+    w.write_i32(oid);
+    w.write_i32(from_red as i32);
+    w.write_i32(!from_red as i32);
+    w.into_bytes()
+}
+
+/// `ExCubeGameCloseUI`.
+pub fn ex_cube_game_close_ui() -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    w.write_i32(-1);
+    w.into_bytes()
+}
+
+/// `ExCubeGameExtendedChangePoints`: the scores plus one player's own.
+pub fn ex_cube_game_extended_change_points(
+    time_left: i32,
+    blue_points: i32,
+    red_points: i32,
+    red: bool,
+    oid: i32,
+    player_points: i32,
+) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_STATE);
+    w.write_i32(0);
+    w.write_i32(time_left);
+    w.write_i32(blue_points);
+    w.write_i32(red_points);
+    w.write_i32(red as i32);
+    w.write_i32(oid);
+    w.write_i32(player_points);
+    w.into_bytes()
+}
+
+/// `ExCubeGameEnd`.
+pub fn ex_cube_game_end(red_won: bool) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_STATE);
+    w.write_i32(1);
+    w.write_i32(red_won as i32);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// `ExCubeGameChangePoints`.
+pub fn ex_cube_game_change_points(time_left: i32, blue_points: i32, red_points: i32) -> Vec<u8> {
+    let mut w = ex(EX_BLOCK_UP_SET_STATE);
+    w.write_i32(2);
+    w.write_i32(time_left);
+    w.write_i32(blue_points);
+    w.write_i32(red_points);
+    w.into_bytes()
+}
 
 /// `MonRaceInfo(code1, code2, monsters, speeds)` — the Derby Track board and
 /// race animation. `code1/code2` pick the phase (`(-1,0)` set up / `(0,15322)`

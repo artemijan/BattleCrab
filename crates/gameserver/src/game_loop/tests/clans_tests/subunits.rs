@@ -12,87 +12,22 @@ fn reorganize_body(member_name: &str, new_pledge_type: i32, selected_member: &st
     w.into_bytes()
 }
 
-fn create_academy_bypass(world: &mut World, client: u32, name: &str) {
-    handle_request_bypass_to_server(
-        world,
-        client,
-        &bypass_body(&format!("npc_{NPC_OID}_create_academy {name}")),
-    );
-}
-
-fn create_royal_bypass(world: &mut World, client: u32, name: &str, leader: &str) {
-    handle_request_bypass_to_server(
-        world,
-        client,
-        &bypass_body(&format!("npc_{NPC_OID}_create_royal {name} {leader}")),
-    );
-}
-
-fn create_knight_bypass(world: &mut World, client: u32, name: &str, leader: &str) {
-    handle_request_bypass_to_server(
-        world,
-        client,
-        &bypass_body(&format!("npc_{NPC_OID}_create_knight {name} {leader}")),
-    );
-}
-
-/// Academy creation + the invite/accept flow: the level-5 gate, name clash
-/// with an existing sub-unit, and a full accept — pledge type -1, power grade
-/// 9, pledge class 1, and the roster count now honoring the real per-type cap.
+/// Salvation founds a unit on the first join (`Player.setPledgeType` →
+/// `createSubPledge`): inviting into the academy creates an "ELITE" unit led
+/// by the clan leader. The accept gives pledge type -1, power grade 9 and
+/// pledge class 1 (the academy branch, from clan level 6). A type that is no `SUBUNIT_*` is dropped.
 #[test]
-fn academy_create_and_join() {
+fn academy_join_founds_the_unit() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);
+    world.clans.get_mut(&5000).unwrap().level = 6;
     drain_db(&mut db_rx);
 
-    // Below level 5.
-    create_academy_bypass(&mut world, 1, "YoungGuns");
-    assert!(ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-        &server_packets::sm_ids::TO_ESTABLISH_A_CLAN_ACADEMY_YOUR_CLAN_MUST_BE_LEVEL_5_OR_HIGHER
-    ));
-    world.clans.get_mut(&5000).unwrap().level = 5;
+    clans::handle_request_join_pledge(&mut world, 1, &invite_body(3003, 12345));
+    assert!(drain(&mut b_rx).is_empty(), "bogus type dropped");
 
-    // Success.
-    create_academy_bypass(&mut world, 1, "YoungGuns");
-    assert!(
-        world.clans[&5000]
-            .sub_pledges
-            .contains_key(&model::clan::SUBUNIT_ACADEMY)
-    );
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::CONGRATULATIONS_THE_S1_S_CLAN_ACADEMY_HAS_BEEN_CREATED
-        )
-    );
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::InsertSubPledge {
-            clan_id: 5000,
-            pledge_type: -1,
-            ..
-        }
-    )));
-
-    // A second academy is refused (already established).
-    create_academy_bypass(&mut world, 1, "Another");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOUR_CLAN_HAS_ALREADY_ESTABLISHED_A_CLAN_ACADEMY)
-    );
-
-    // A royal-guard name clash with the academy.
-    world.clans.get_mut(&5000).unwrap().level = 6;
-    create_royal_bypass(&mut world, 1, "YoungGuns", "P3001");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::ANOTHER_MILITARY_UNIT_ALREADY_USES_THAT_NAME)
-    );
-
-    // Invite into the academy, accept: pledge type -1, power grade 9, pledge
-    // class 1 (per the verified formula).
     clans::handle_request_join_pledge(
         &mut world,
         1,
@@ -100,184 +35,99 @@ fn academy_create_and_join() {
     );
     drain(&mut b_rx);
     clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(1));
+    let unit = &world.clans[&5000].sub_pledges[&model::clan::SUBUNIT_ACADEMY];
+    assert_eq!((unit.name.as_str(), unit.leader_id), ("ELITE", 3001));
     let b = world.objects.get_component::<Player>(&3003).unwrap();
     assert_eq!(
         (b.pledge_type, b.power_grade, b.pledge_class),
         (model::clan::SUBUNIT_ACADEMY, 9, 1)
     );
-    assert_eq!(
-        world.clans[&5000].member(3003).unwrap().pledge_type,
-        model::clan::SUBUNIT_ACADEMY
-    );
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+    let cmds = drain_db(&mut db_rx);
+    assert!(cmds.iter().any(|c| matches!(
+        c,
+        db::DbCommand::InsertSubPledge {
+            clan_id: 5000,
+            pledge_type: -1,
+            ..
+        }
+    )));
+    assert!(cmds.iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateCharPledgeType {
             char_id: 3003,
             pledge_type: -1
         }
     )));
-
-    // The academy's own 20-member cap is now real (not the main pledge's).
     assert_eq!(
         world.clans[&5000].sub_pledge_members_count(model::clan::SUBUNIT_ACADEMY),
         1
     );
 }
 
-/// Royal-guard and knight-order creation: leader-eligibility guard,
-/// reputation cost, the family-full reject (2 royal slots), and the pledge
-/// class a captain/member gets once joined.
+/// The Interlude village-master verbs are gone: Salvation's `VillageMaster`
+/// has no sub-unit creation, rename or captain assignment.
 #[test]
-fn royal_and_knight_creation_and_pledge_class() {
+fn village_master_has_no_sub_unit_verbs() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    let _c = ingame_player(&mut world, 3, 3005, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3003, 3005]);
-    world.clans.get_mut(&5000).unwrap().level = 7;
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    world.clans.get_mut(&5000).unwrap().level = 10;
+    world.clans.get_mut(&5000).unwrap().reputation_score = 100_000;
     drain_db(&mut db_rx);
-
-    // Insufficient reputation.
-    create_royal_bypass(&mut world, 1, "Vanguard", "P3003");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW)
-    );
-
-    world.clans.get_mut(&5000).unwrap().reputation_score = 20_000;
-    // Unknown / ineligible leader name.
-    create_royal_bypass(&mut world, 1, "Vanguard", "Nobody");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_ROYAL_GUARD_CAPTAIN_CANNOT_BE_APPOINTED)
-    );
-
-    // Success: reputation spent, captain wired.
-    create_royal_bypass(&mut world, 1, "Vanguard", "P3003");
-    assert_eq!(world.clans[&5000].reputation_score, 15_000);
-    assert_eq!(world.clans[&5000].sub_pledges[&100].leader_id, 3003);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .pledge_class,
-        6,
-        "royal captain at level 7"
-    );
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::UpdateClanReputation {
-            clan_id: 5000,
-            reputation: 15_000
-        }
-    )));
-
-    // A second royal unit succeeds (2 slots), a third is refused (family full).
-    create_royal_bypass(&mut world, 1, "Rearguard", "P3005");
-    assert_eq!(world.clans[&5000].reputation_score, 10_000);
-    drain(&mut a_rx);
-    create_royal_bypass(&mut world, 1, "Thirdguard", "P3001");
-    let a_sms = ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(
-        a_sms.contains(&server_packets::sm_ids::S1_TEXT),
-        "family-full plain message"
-    );
-    assert_eq!(
-        world.clans[&5000].reputation_score, 10_000,
-        "no charge on the refused attempt"
-    );
-
-    // Knight unit: captain must not already lead the royal unit.
-    create_knight_bypass(&mut world, 1, "Blades", "P3003");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_CAPTAIN_OF_THE_ORDER_OF_KNIGHTS_CANNOT_BE_APPOINTED
-        )
-    );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 40;
-    create_knight_bypass(&mut world, 1, "Blades", "P3001");
-    // P3001 is the clan leader — Java's `_leader.getObjectId() == leaderId` reject.
-    assert!(!world.clans[&5000].sub_pledges.contains_key(&1001));
+    for verb in [
+        "create_academy Young",
+        "create_royal Guard P3001",
+        "create_knight Blades P3001",
+    ] {
+        handle_request_bypass_to_server(
+            &mut world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_{verb}")),
+        );
+    }
+    assert!(world.clans[&5000].sub_pledges.is_empty());
+    assert_eq!(world.clans[&5000].reputation_score, 100_000);
 }
 
-/// Rename, leader assignment, and reorganize between units; a departing
+/// Reorganize moves one member, founding the unit it names; a departing
 /// captain vacates their unit's leader slot.
 #[test]
-fn rename_assign_reorganize_and_vacate_on_leave() {
+fn reorganize_founds_the_unit_and_a_leaving_captain_vacates_it() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 3003, 0, 0, 0);
     let _c = ingame_player(&mut world, 3, 3005, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001, 3003, 3005]);
     world.clans.get_mut(&5000).unwrap().level = 7;
-    world.clans.get_mut(&5000).unwrap().reputation_score = 20_000;
-    create_royal_bypass(&mut world, 1, "Vanguard", "P3003");
-    drain(&mut a_rx);
     drain_db(&mut db_rx);
 
-    // Rename.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_rename_pledge 100 Sentinels")),
-    );
-    assert_eq!(world.clans[&5000].sub_pledges[&100].name, "Sentinels");
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::UpdateSubPledge {
-            clan_id: 5000,
-            pledge_type: 100,
-            ..
-        }
-    )));
-
-    // Assign a new captain (P3003 steps down for P3005).
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_assign_subpl_leader Sentinels P3005"
-        )),
-    );
-    assert_eq!(world.clans[&5000].sub_pledges[&100].leader_id, 3005);
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::C1_HAS_BEEN_SELECTED_AS_THE_CAPTAIN_OF_S2)
-    );
-
-    // Reorganize: P3003 (main pledge) trades places with the royal unit's
-    // plain roster slot — captaincy (a separate `leader_id` lookup) stays with
-    // P3005 regardless of P3005's own `pledge_type`, matching Java where a
-    // captain's `pledge_type` never changes just because they lead a unit.
+    // Salvation moves only the named member (P3003 → 100); the selected
+    // member (P3005) keeps its type.
+    let p3005_type = world.clans[&5000].member(3005).unwrap().pledge_type;
     clans::handle_request_pledge_reorganize_member(
         &mut world,
         1,
         &reorganize_body("P3003", 100, "P3005"),
     );
     assert_eq!(world.clans[&5000].member(3003).unwrap().pledge_type, 100);
-    assert_eq!(world.clans[&5000].member(3005).unwrap().pledge_type, 0);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .pledge_type,
-        100
+        world.clans[&5000].member(3005).unwrap().pledge_type,
+        p3005_type
     );
-    assert_eq!(
-        world.clans[&5000].sub_pledges[&100].leader_id, 3005,
-        "captaincy untouched by the roster swap"
-    );
+    let unit = &world.clans[&5000].sub_pledges[&100];
+    assert_eq!((unit.name.as_str(), unit.leader_id), ("ELITE", 3001));
 
-    // The captain (P3005) leaves the clan — Java clears the vacated
-    // captaincy on departure.
+    // A captain (P3005) leaves the clan: Java clears the vacated captaincy.
+    world
+        .clans
+        .get_mut(&5000)
+        .unwrap()
+        .sub_pledges
+        .get_mut(&100)
+        .unwrap()
+        .leader_id = 3005;
+    drain_db(&mut db_rx);
     clans::handle_request_withdrawal_pledge(&mut world, 3);
     assert_eq!(
         world.clans[&5000].sub_pledges[&100].leader_id, 0,
@@ -322,7 +172,6 @@ fn joining_the_academy_records_the_joining_level() {
     let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);
     world.clans.get_mut(&5000).unwrap().level = 5;
-    create_academy_bypass(&mut world, 1, "YoungGuns");
     world
         .objects
         .get_component_mut::<Player>(&3003)

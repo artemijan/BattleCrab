@@ -49,10 +49,13 @@ pub(crate) fn handle_dam_over_time_tick(
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    chain: u64,
 ) {
-    // Buff gone (expired / removed / dispelled) → end the tick chain.
-    let buff_present = has_buff(world, target_oid, skill_id);
-    if !buff_present {
+    // Buff gone (expired / removed / dispelled), or landed again since this
+    // chain was armed → end the tick chain.
+    if !has_buff(world, target_oid, skill_id)
+        || !super::damage::tick_chain_live(world, target_oid, skill_id, chain)
+    {
         return;
     }
     // Dead target → stop (Java `onActionTime`: `isDead()` bails).
@@ -64,7 +67,6 @@ pub(crate) fn handle_dam_over_time_tick(
     };
     // Effector name for the damage message (`Player.sendDamageMessage`); empty
     // for an NPC effector (no client to message — the base no-op).
-    let caster_name = helpers::player_name_or_empty(world, caster_oid);
 
     let ratio_ms = world.cfg.character.effect_tick_ratio_ms;
     let mut interval = 0;
@@ -73,6 +75,13 @@ pub(crate) fn handle_dam_over_time_tick(
     let mut deactivate_toggle = false;
     let is_toggle = skill.operate_type == crate::model::skill::target::OperateType::Toggle;
 
+    // `BuffInfo._item` — whether a potion or elixir landed this buff, for the
+    // over-time heals' `ADDITIONAL_POTION_*` bonus.
+    let item_potion = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
+        .is_some_and(|b| b.item_potion);
     for effect in &skill.effects {
         match effect {
             // `HealOverTime.onActionTime`. `power` is negative for the upkeep
@@ -85,8 +94,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 // carriers, Noblesse Harmony (1326) and Noblesse Symphony
                 // (1327), are both learnable, so a regeneration running on a
                 // capped target has to stop at the cap like an instant heal
-                // does. (Its MP twin below keeps plain `maxMp`: `LimitMp`'s
-                // carriers, 1509 and 11603, are neither learnable nor reachable.)
+                // does.
                 let max_hp = crate::game_loop::skills::effects::max_recoverable(
                     world,
                     target_oid,
@@ -106,7 +114,15 @@ pub(crate) fn handle_dam_over_time_tick(
                     deactivate_toggle |= is_toggle;
                     continue;
                 }
-                let mut hp = v.cur_hp + dot_tick_damage(*power, *ticks, ratio_ms);
+                // A potion's `ADDITIONAL_POTION_HP / ticks`.
+                let tick_power = *power
+                    + super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionHp,
+                        item_potion,
+                    ) / f64::from(*ticks);
+                let mut hp = v.cur_hp + dot_tick_damage(tick_power, *ticks, ratio_ms);
                 // Cap at max when healing, floor at 1 when draining — a HoT
                 // upkeep never kills its owner.
                 hp = if *power > 0.0 { hp.min(max_hp) } else { hp.max(1.0) };
@@ -169,6 +185,74 @@ pub(crate) fn handle_dam_over_time_tick(
                 }
                 super::triggers::call_skill_on_action_time(world, caster_oid, *skill_id, *skill_level);
             }
+            // `Synergy.onActionTime`: `false` only for a dead effector, else
+            // `skill.isToggle()`.
+            SkillEffect::Synergy {
+                required_slots,
+                optional_slots,
+                party_buff_skill_id,
+                skill_level_scale_to,
+                min_slot,
+                ticks,
+            } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                let keep = super::triggers::synergy_tick(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    required_slots,
+                    optional_slots,
+                    *party_buff_skill_id,
+                    *skill_level_scale_to,
+                    *min_slot,
+                );
+                deactivate_toggle |= is_toggle && !keep;
+            }
+            // `SkillTurningOverTime.onActionTime` returns `false` every tick,
+            // which retires a toggle carrier after its first pulse — Java's
+            // shape, kept (no toggle carries it on this dist).
+            SkillEffect::SkillTurningOverTime {
+                chance,
+                static_chance,
+                ticks,
+            } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                // The same body as `SkillTurning.instant`.
+                super::control::skill_turning(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    &skill,
+                    *chance,
+                    *static_chance,
+                );
+                deactivate_toggle |= is_toggle;
+            }
+            // `RecoverVitalityInPeaceZone.onActionTime`: a living player in a
+            // peace zone gains `amount`, capped at the maximum and set quietly
+            // (`setVitalityPoints(v, true)`). Its `false` returns only stop a
+            // toggle, and every carrier is a timed buff, so a tick outside town
+            // just does nothing. Its `onExit` bonus (`amount × 100`) never
+            // fires: `EffectList.removeActive` drops the buff before `onExit`
+            // looks it up with `getBuffInfoBySkillId`.
+            SkillEffect::RecoverVitalityInPeaceZone { amount, ticks } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                    && !helpers::is_dead(world, target_oid)
+                    && crate::game_loop::mail::in_peace_zone(world, target_oid)
+                {
+                    let points = (f64::from(
+                        crate::game_loop::character::vitality::vitality_points(world, target_oid),
+                    ) + amount)
+                        .min(f64::from(crate::model::MAX_VITALITY_POINTS));
+                    crate::game_loop::character::vitality::set_vitality_points(
+                        world,
+                        target_oid,
+                        points as i32,
+                        true,
+                    );
+                }
+            }
             // `ManaHealOverTime.onActionTime` — the mirror of the drain arm
             // below. Java's two early-outs are asymmetric: a **positive** power
             // stops once MP is already full, a negative one stops when the tick
@@ -183,9 +267,12 @@ pub(crate) fn handle_dam_over_time_tick(
                     continue;
                 }
                 // `getMaxRecoverableMp()` — `MAX_RECOVERABLE_MP` over `maxMp`.
-                // `LimitMp`'s two carriers are unreachable here (see
-                // `restore_mp`), so the ceiling is plain `maxMp`.
-                let ceiling = v.max_mp as f64;
+                let ceiling = crate::game_loop::skills::effects::max_recoverable(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::MaxRecoverableMp,
+                    v.max_mp as f64,
+                );
                 if *power > 0.0 {
                     if v.cur_mp >= ceiling {
                         continue;
@@ -193,7 +280,14 @@ pub(crate) fn handle_dam_over_time_tick(
                 } else if v.cur_mp - *power <= 0.0 {
                     continue;
                 }
-                let delta = dot_tick_damage(*power, *ticks, ratio_ms);
+                let tick_power = *power
+                    + super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionMp,
+                        item_potion,
+                    ) / f64::from(*ticks);
+                let delta = dot_tick_damage(tick_power, *ticks, ratio_ms);
                 let restored = if *power > 0.0 {
                     (v.cur_mp + delta).min(ceiling)
                 } else {
@@ -267,30 +361,67 @@ pub(crate) fn handle_dam_over_time_tick(
             _ => {}
         }
 
-        let SkillEffect::DamOverTime {
-            power,
-            ticks,
-            can_kill,
-        } = effect
-        else {
-            continue;
+        // `DamOverTime`, `DamOverTimePercent` and `MagicalDamageOverTime`
+        // `.onActionTime`: the same body around three tick sizes — a flat
+        // power, a share of the current HP, a magic hit.
+        enum Tick {
+            Flat,
+            Percent,
+            Magic,
+        }
+        let (power, ticks, can_kill, kind) = match effect {
+            SkillEffect::DamOverTime {
+                power,
+                ticks,
+                can_kill,
+            } => (*power, *ticks, *can_kill, Tick::Flat),
+            SkillEffect::DamOverTimePercent {
+                power,
+                ticks,
+                can_kill,
+            } => (*power, *ticks, *can_kill, Tick::Percent),
+            SkillEffect::MagicalDamageOverTime {
+                power,
+                ticks,
+                can_kill,
+            } => (*power, *ticks, *can_kill, Tick::Magic),
+            _ => continue,
         };
-        if *ticks <= 0 {
+        if ticks <= 0 {
             continue;
         }
-        interval = dot_interval_ticks(*ticks, ratio_ms);
-        let mut damage = dot_tick_damage(*power, *ticks, ratio_ms);
-        // `!canKill`: a tick may never drop the target below 1 HP.
-        if !*can_kill {
-            let cur_hp = world
-                .objects
-                .get_component::<Vitals>(&target_oid)
-                .map(|v| v.cur_hp)
-                .unwrap_or(0.0);
-            if cur_hp <= 1.0 {
+        interval = dot_interval_ticks(ticks, ratio_ms);
+        let cur_hp = world
+            .objects
+            .get_component::<Vitals>(&target_oid)
+            .map(|v| v.cur_hp)
+            .unwrap_or(0.0);
+        let mut damage = match kind {
+            Tick::Flat => dot_tick_damage(power, ticks, ratio_ms),
+            Tick::Percent => dot_tick_damage(cur_hp * power, ticks, ratio_ms),
+            Tick::Magic => {
+                let hit = crate::game_loop::skills::instant::magical_dot_damage(
+                    world, caster_oid, target_oid, &skill, power,
+                );
+                dot_tick_damage(hit, ticks, ratio_ms)
+            }
+        };
+        if damage >= cur_hp - 1.0 {
+            // A toggle that would bleed its bearer out switches off instead.
+            if is_toggle {
+                helpers::send_sm_bare_to_player(
+                    world,
+                    target_oid,
+                    server_packets::sm_ids::YOUR_SKILL_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_HP,
+                );
+                deactivate_toggle = true;
                 continue;
             }
-            if damage >= cur_hp - 1.0 {
+            // `!canKill`: a tick may never drop the target below 1 HP.
+            if !can_kill {
+                if cur_hp <= 1.0 {
+                    continue;
+                }
                 damage = cur_hp - 1.0;
             }
         }
@@ -305,9 +436,9 @@ pub(crate) fn handle_dam_over_time_tick(
                 SkillHit {
                     damage,
                     is_magic: skill.magic_type == 1,
-                    caster_name: &caster_name,
                     is_dot: true,
                     skill_id: skill.id,
+                    cast_range: skill.cast_range,
                     ..Default::default()
                 },
             );
@@ -331,9 +462,53 @@ pub(crate) fn handle_dam_over_time_tick(
                 target: target_oid,
                 skill_id,
                 skill_level,
+                chain,
             },
         );
     }
+}
+
+/// Arm `GetMomentum`'s own fixed-rate tick (`BuffInfo.scheduleEffects` gives
+/// each ticking effect its own task, so it does not ride the skill's DoT
+/// interval). A `ticks` of 0 never ticks.
+pub(crate) fn schedule_get_momentum(world: &mut World, target_oid: i32, skill: &Skill, chain: u64) {
+    let Some(ticks) = skill.effects.iter().find_map(|e| match e {
+        SkillEffect::GetMomentum { ticks } if *ticks > 0 => Some(*ticks),
+        _ => None,
+    }) else {
+        return;
+    };
+    let interval = dot_interval_ticks(ticks, world.cfg.character.effect_tick_ratio_ms);
+    world.scheduler.schedule(
+        world.tick + interval,
+        ScheduledTask::GetMomentumTick {
+            target: target_oid,
+            skill_id: skill.id,
+            skill_level: skill.level,
+            chain,
+        },
+    );
+}
+
+/// `GetMomentum.onActionTime`, then the next tick while the buff lives. Its
+/// return value is `skill.isToggle()`, so it never cancels a toggle.
+pub(crate) fn handle_get_momentum_tick(
+    world: &mut World,
+    target_oid: i32,
+    skill_id: i32,
+    skill_level: i32,
+    chain: u64,
+) {
+    if !has_buff(world, target_oid, skill_id)
+        || !super::damage::tick_chain_live(world, target_oid, skill_id, chain)
+    {
+        return;
+    }
+    let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
+        return;
+    };
+    super::get_momentum(world, target_oid);
+    schedule_get_momentum(world, target_oid, &skill, chain);
 }
 
 /// Java `EffectList.stopEffects(Predicate)` — take off every buff the predicate
@@ -396,6 +571,9 @@ pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill
         .unwrap_or_default();
 
     handle_buff_expire_inner(world, player_object_id, skill_id);
+    if was_active {
+        crate::game_loop::skills::limits::on_removed(world, player_object_id, skill_id);
+    }
 
     // Anchor (1170) is the learnable carrier: its first stage holds the body
     // rigid and this fires skill 6091 for the paralysis its own description
@@ -431,6 +609,27 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Grow)))
     {
         set_collision_grown(world, player_object_id, false);
+    }
+    // `Distrust.onExit`.
+    if world
+        .data
+        .skill_data
+        .get(skill_id, expiring_level)
+        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Distrust)))
+    {
+        super::control::distrust_exit(world, player_object_id);
+    }
+    // `AirBind.onExit`: the bound mark goes. Its `notifyAction(THINK)` for an
+    // NPC is the AI's next tick.
+    if world
+        .data
+        .skill_data
+        .get(skill_id, expiring_level)
+        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::AirBind)))
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::AirBound>(&player_object_id);
     }
 
     // `ResurrectionSpecial.onExit` — the auto-resurrect. The buff does nothing
@@ -532,6 +731,18 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             }
         }
     }
+    // `GiveItemByExp.onExit` — `PLAYER_VALUES.remove(player)`.
+    if world.data.skill_data.get(skill_id, 1).is_some_and(|s| {
+        s.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::GiveItemByExp { .. }))
+    }) {
+        world
+            .objects
+            .remove_component::<crate::model::components::skills::GiveItemByExpProgress>(
+                &player_object_id,
+            );
+    }
     // `TargetMe.onExit` — `setLockedTarget(null)`. The lock is what stops the
     // victim clicking a different NPC ("Failed to change enmity"), so it must
     // go the moment the taunt does (G34 S4).
@@ -544,6 +755,19 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         world
             .objects
             .remove_component::<crate::model::components::combat::LockedTarget>(&player_object_id);
+    }
+    // `TransferDamageToPlayer.onExit` — `setTransferDamageTo(null)`, whoever
+    // set it.
+    if world.data.skill_data.get(skill_id, 1).is_some_and(|s| {
+        s.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::TransferDamageToPlayer))
+    }) {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::TransferDamageTo>(
+                &player_object_id,
+            );
     }
     // `DefenceTrait.onExit` — unmerge before the buff row goes, while the skill
     // is still resolvable. Covers the NPC branch below as well as the player
@@ -583,7 +807,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             b.0.iter()
                 .any(|x| x.skill_id == skill_id && !x.abnormal_visuals.is_empty())
         });
-    fn is_effect(world: &World, object_id: i32, skill_id: i32, effect: u32) -> bool {
+    fn is_effect(world: &World, object_id: i32, skill_id: i32, effect: u64) -> bool {
         world
             .objects
             .get_component::<Buffs>(&object_id)
@@ -600,12 +824,19 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         // before ever re-engaging. Reading the flag *before* the buff is
         // dropped is what makes this specific to fear rather than to any
         // expiring NPC buff.
+        // `Compelling.onExit` makes the same `notifyAction(THINK)` call.
         let was_afraid = is_effect(
             world,
             player_object_id,
             skill_id,
             crate::model::skill::effect_flag::FEAR,
-        );
+        ) || maybe_buff_level(world, player_object_id, skill_id)
+            .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+            .is_some_and(|s| {
+                s.effects
+                    .iter()
+                    .any(|e| matches!(e, SkillEffect::Compelling))
+            });
         if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id) {
             b.0.retain(|x| x.skill_id != skill_id);
         }
@@ -632,14 +863,78 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     let skill_level = maybe_buff_level(world, player_object_id, skill_id);
     let is_transform = skill_level.is_some_and(|lvl| {
         world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
-            s.effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::Transform { .. }))
+            s.effects.iter().any(|e| {
+                matches!(
+                    e,
+                    SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+                )
+            })
         })
     });
     if is_transform {
         crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
     }
+    let hides = skill_level.is_some_and(|lvl| {
+        world
+            .data
+            .skill_data
+            .get(skill_id, lvl)
+            .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Hide)))
+    });
+    // `BlockActions.onExit`: a player's intention goes to ACTIVE, so an attack
+    // order given before the stun is not carried out after it.
+    let blocked_actions = skill_level.is_some_and(|lvl| {
+        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::BlockActions { .. }))
+        })
+    });
+    // `DisableSkill.onExit` — the locks to lift.
+    let reenable: Vec<i32> = skill_level
+        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .map(|s| {
+            s.effects
+                .iter()
+                .filter_map(|e| match e {
+                    SkillEffect::DisableSkill { skill_ids } => Some(skill_ids.clone()),
+                    _ => None,
+                })
+                .flatten()
+                .collect()
+        })
+        .unwrap_or_default();
+    // `ReplaceSkillBySkill.onExit` — the swaps to undo.
+    let replacements = skill_level
+        .map(|lvl| crate::game_loop::skills::replace::effects_of(world, skill_id, lvl))
+        .unwrap_or_default();
+    // `Disarmor.onExit` — the slots to unblock and re-equip.
+    let disarmor_slots: Vec<i64> = skill_level
+        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .map(|s| {
+            s.effects
+                .iter()
+                .filter_map(|e| match e {
+                    SkillEffect::Disarmor { slot } => Some(*slot),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let disarms = skill_level.is_some_and(|lvl| {
+        world
+            .data
+            .skill_data
+            .get(skill_id, lvl)
+            .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Disarm)))
+    });
+    let shares_with_servitors = skill_level.is_some_and(|lvl| {
+        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::ServitorShare { .. }))
+        })
+    });
     // `FakeDeath.onExit` — stand back up. Read the flag off the *expiring buff*
     // (not the skill template) so this fires only for fake death, and keeps
     // working for a buff whose skill row is no longer loadable — the same
@@ -658,6 +953,35 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     });
     // Reverting a MaxHp/MaxMp/MaxCp buff shrinks the bar (and clamps current).
     recompute_max_vitals(world, player_object_id);
+    // `Hide.onExit`, once the buff and its STEALTH visual are gone.
+    if hides {
+        super::control::hide_exit(world, player_object_id);
+    }
+    if blocked_actions
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&player_object_id)
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::Intent>(&player_object_id);
+    }
+    // `ServitorShare.onExit`: the servitors give the share back.
+    if shares_with_servitors {
+        crate::game_loop::servitor::recompute_servitors(world, player_object_id);
+    }
+    if disarms {
+        crate::game_loop::items::disarm_exit(world, player_object_id);
+    }
+    for slot in disarmor_slots {
+        crate::game_loop::items::disarmor_exit(world, player_object_id, slot);
+    }
+    for effect in &replacements {
+        crate::game_loop::skills::replace::exit(world, player_object_id, effect);
+    }
+    if !reenable.is_empty() {
+        crate::game_loop::skills::cast::enable_known_skills(world, player_object_id, &reenable);
+    }
     let now = world.tick;
     // Removing the buff reverted its stat contribution — rebroadcast so the
     // client (and nearby players, for speed) see the stats return to normal.

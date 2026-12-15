@@ -7,9 +7,19 @@
 //! cards live in the `v1` variable (`i4·10⁶ + i3·10⁴ + i2·10² + i1`) and the
 //! fifth card + the reveal bitmask live in `ExMemoState` (`i9·100 + i5`, where
 //! `i9`'s low 5 bits mark which cards are face-up). The pair-scoring and the
-//! card-cell HTML templating are translated verbatim.
+//! card-cell HTML templating are translated verbatim. (Java packs the four
+//! cards into the quest's cond and the fifth into `ex`; the port keeps them in
+//! variables so the quest log's cond stays a real step.)
+//!
+//! F71: Java's Klump answers a just-accepted player (cond 1, no hand) with the
+//! no-quest page, and after a game (cond 0) always with `30845-04.html`,
+//! "you haven't collected 50 Red Gems", even holding 50; the play button is
+//! only on `30845-05.html`, reached through the rules pages' `return`. Here
+//! talking without a hand in play answers as `return` does: `30845-04` or
+//! `30845-05` by gem count.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::network::server_packets::quest_sounds;
 
 const KLUMP: i32 = 30845;
 const RED_GEM: i32 = 8765;
@@ -18,33 +28,39 @@ const MIN_LEVEL: i32 = 61;
 const REQUIRED_CHIP_COUNT: i64 = 50;
 
 /// Chip-drop mobs: `(npc_id, value)`. Java gates the drop on
-/// `value < getRandom(1000)` (so a *higher* value drops *less* often), then a
-/// second always-passing `giveItemRandomly` hands over the gem.
-const MONSTERS: [(i32, i32); 24] = [
-    (20672, 357),
-    (20673, 357),
-    (20674, 583),
-    (20677, 435),
-    (20955, 358),
-    (20958, 283),
-    (20959, 455),
-    (20961, 365),
-    (20962, 348),
-    (20965, 457),
-    (20966, 493),
-    (20968, 418),
-    (20972, 350),
-    (20973, 453),
-    (21002, 315),
-    (21004, 320),
-    (21006, 335),
-    (21008, 462),
-    (21010, 397),
-    (21109, 507),
-    (21112, 552),
-    (21114, 587),
-    (21116, 812),
-    (20142, 232),
+/// `value < getRandom(1000)`, so a *higher* value drops *more* rarely.
+const MONSTERS: [(i32, i32); 31] = [
+    (20672, 357), // Trives
+    (20673, 357), // Falibati
+    (20674, 583), // Doom Knight
+    (20955, 358), // Ghostly Warrior
+    (20958, 283), // Death Agent
+    (20959, 455), // Dark Guard
+    (20961, 365), // Bloody Knight
+    (20962, 348), // Bloody Priest
+    (20965, 457), // Chimera Piece
+    (20968, 418), // Forgotten Face
+    (20972, 350), // Shaman of Ancient Times
+    (20973, 453), // Forgotten Ancient People
+    (21002, 315), // Doom Scout
+    (21004, 320), // Dismal Pole
+    (21006, 335), // Doom Servant
+    (21008, 462), // Doom Archer
+    (21010, 397), // Doom Warrior
+    (21278, 483), // Antelope
+    (21279, 483),
+    (21280, 483),
+    (21286, 515), // Buffalo
+    (21287, 515),
+    (21288, 515),
+    (21508, 493), // Splinter Stakato
+    (21510, 527), // Splinter Stakato Soldier
+    (21513, 562), // Needle Stakato
+    (21515, 598), // Needle Stakato Soldier
+    (21520, 458), // Eye of Splendor
+    (21526, 552), // Wisdom of Splendor
+    (21530, 488), // Victory of Splendor
+    (21535, 573), // Signet of Splendor
 ];
 
 /// Java `strip suit`: fold a 1–70 draw down to a card value 1–14.
@@ -263,32 +279,32 @@ impl Q00662AGameOfCards {
         ctx.set_var("v1", "0");
         match i6 {
             40 => {
-                ctx.reward_items(ZIGGOS_GEMSTONE, 43);
-                ctx.reward_items(959, 3);
-                ctx.reward_items(729, 1);
+                ctx.give_items(ZIGGOS_GEMSTONE, 43);
+                ctx.give_items(959, 3);
+                ctx.give_items(729, 1);
                 "30845-13.html"
             }
             30 => {
-                ctx.reward_items(959, 2);
-                ctx.reward_items(951, 2);
+                ctx.give_items(959, 2);
+                ctx.give_items(951, 2);
                 "30845-14.html"
             }
             21 | 12 => {
-                ctx.reward_items(729, 1);
-                ctx.reward_items(947, 2);
-                ctx.reward_items(955, 1);
+                ctx.give_items(729, 1);
+                ctx.give_items(947, 2);
+                ctx.give_items(955, 1);
                 "30845-15.html"
             }
             20 => {
-                ctx.reward_items(951, 2);
+                ctx.give_items(951, 2);
                 "30845-16.html"
             }
             11 => {
-                ctx.reward_items(951, 1);
+                ctx.give_items(951, 1);
                 "30845-17.html"
             }
             10 => {
-                ctx.reward_items(956, 2);
+                ctx.give_items(956, 2);
                 "30845-18.html"
             }
             _ => "30845-19.html",
@@ -417,23 +433,37 @@ impl QuestScript for Q00662AGameOfCards {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Party sharing collapses to the killer (documented onKill deviation).
-        if !ctx.has_qs() || !ctx.is_started() {
-            return;
-        }
         let Some(&(_, value)) = MONSTERS.iter().find(|(id, _)| *id == ctx.npc_id) else {
             return;
         };
-        // Java: `if (value < getRandom(1000)) giveItemRandomly(…, value, …)` —
-        // the second roll always passes (value ≥ 1), so this is the whole gate.
-        if value < ctx.roll(1000) {
-            ctx.give_item_randomly(RED_GEM, 1, 0, value as f64, true);
+        // The killer twice, then every party member with a quest state (the
+        // killer again among them).
+        let killer = ctx.player;
+        let mut candidates = vec![killer, killer];
+        candidates.extend(ctx.party_members().into_iter().filter(|&m| {
+            ctx.world
+                .objects
+                .get_component::<crate::model::components::social::Quests>(&m)
+                .is_some_and(|q| q.0.contains_key(self.name()))
+        }));
+        let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
+        let range = f64::from(ctx.world.cfg.character.alt_party_range);
+        if !crate::geo::distance::within_2d(ctx.world, ctx.npc, pick, range)
+            || value >= ctx.roll(1000)
+        {
+            return;
+        }
+        ctx.retarget(pick);
+        if ctx.has_qs() {
+            ctx.give_items(RED_GEM, 1);
+            ctx.play_sound(quest_sounds::ITEMGET);
         }
     }
 }
 
 /// The chip-drop mob ids (`addKillId`), materialised for the registry.
-static MOB_IDS: [i32; 24] = [
-    20672, 20673, 20674, 20677, 20955, 20958, 20959, 20961, 20962, 20965, 20966, 20968, 20972,
-    20973, 21002, 21004, 21006, 21008, 21010, 21109, 21112, 21114, 21116, 20142,
+static MOB_IDS: [i32; 31] = [
+    20672, 20673, 20674, 20955, 20958, 20959, 20961, 20962, 20965, 20968, 20972, 20973, 21002,
+    21004, 21006, 21008, 21010, 21278, 21279, 21280, 21286, 21287, 21288, 21508, 21510, 21513,
+    21515, 21520, 21526, 21530, 21535,
 ];

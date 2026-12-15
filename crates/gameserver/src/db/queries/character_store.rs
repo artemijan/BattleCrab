@@ -40,7 +40,7 @@ fn shortcut_upsert(
         page: Set(page),
         r#type: Set(Some(kind)),
         shortcut_id: Set(Some(shortcut_id.into())),
-        level: Set(Some(level)),
+        level: Set(level),
         sub_level: Set(0),
         class_index: Set(class_index),
     })
@@ -280,6 +280,17 @@ pub(crate) async fn create_character(
     for m in &data.macros {
         upsert_macro(db, char_id as i32, m).await;
     }
+    for (var, val) in &data.variables {
+        insert_or_warn(
+            db,
+            entity::character_variables::Entity::insert(entity::character_variables::ActiveModel {
+                char_id: Set(char_id as i32),
+                var: Set(var.clone()),
+                val: Set(val.clone()),
+            }),
+        )
+        .await;
+    }
     info!(
         "Created character '{}' ({}) for account {} with {} initial skill(s), {} item(s).",
         data.name,
@@ -348,6 +359,10 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         base_class: Set(b.base_class_id),
         vitality_points: Set(b.vitality_points),
         pccafe_points: Set(b.pccafe_points),
+        bookmarkslot: Set(b.bookmark_slot),
+        title: Set(Some(b.title.clone())),
+        title_color: Set(b.title_color),
+        char_name: Set(b.name.clone()),
         exp_before_death: Set(Some(b.exp_before_death)),
         nobless: Set(if b.noble { 1 } else { 0 }),
         online: Set(Some(0)),
@@ -384,6 +399,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     if s.store_items {
         entity::items::Entity::delete_many()
             .filter(entity::items::Column::OwnerId.eq(char_id))
+            .filter(super::character_item_rows())
             .exec(&tx)
             .await?;
         for it in &s.items {
@@ -393,28 +409,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         }
     }
 
-    // Augmentations, keyed to the item rows just written (the old statement
-    // sub-selected the same set).
-    entity::item_variations::Entity::delete_many()
-        .filter(
-            entity::item_variations::Column::ItemId.is_in(s.items.iter().map(|it| it.object_id)),
-        )
-        .exec(&tx)
-        .await?;
-    for it in s
-        .items
-        .iter()
-        .filter(|it| it.augment_option1 != 0 || it.augment_option2 != 0)
-    {
-        entity::item_variations::Entity::insert(entity::item_variations::ActiveModel {
-            item_id: Set(it.object_id),
-            mineral_id: Set(it.augment_mineral),
-            option1: Set(it.augment_option1),
-            option2: Set(it.augment_option2),
-        })
-        .exec(&tx)
-        .await?;
-    }
+    super::store_item_extras(&tx, &s.items).await?;
 
     entity::character_skills::Entity::delete_many()
         .filter(entity::character_skills::Column::CharId.eq(char_id))
@@ -448,6 +443,39 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             .exec(&tx)
             .await?;
         }
+    }
+    // Java `storeCharSub`: `UPDATE character_subclasses SET exp, sp, level,
+    // vitality_points, class_id, dual_class WHERE charId AND class_index`.
+    for sub in &s.subclasses {
+        entity::character_subclasses::Entity::update_many()
+            .col_expr(
+                entity::character_subclasses::Column::Exp,
+                Expr::value(sub.exp),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::Sp,
+                Expr::value(sub.sp),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::Level,
+                Expr::value(sub.level),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::VitalityPoints,
+                Expr::value(sub.vitality_points),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::ClassId,
+                Expr::value(sub.class_id),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::DualClass,
+                Expr::value(i32::from(sub.dual)),
+            )
+            .filter(entity::character_subclasses::Column::CharId.eq(char_id))
+            .filter(entity::character_subclasses::Column::ClassIndex.eq(sub.class_index))
+            .exec(&tx)
+            .await?;
     }
     let mut per_index: Vec<(i32, &Vec<(i32, i32, i32)>)> =
         s.skills_by_index.iter().map(|(i, v)| (*i, v)).collect();
@@ -509,35 +537,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     }
 
     for pet in &s.pets {
-        entity::pets::Entity::insert(entity::pets::ActiveModel {
-            item_obj_id: Set(pet.collar_object_id),
-            name: Set(Some(pet.name.clone())),
-            level: Set(pet.level),
-            cur_hp: Set(Some(pet.cur_hp.into())),
-            cur_mp: Set(Some(pet.cur_mp.into())),
-            exp: Set(Some(pet.exp)),
-            sp: Set(Some(pet.sp)),
-            fed: Set(Some(pet.fed)),
-            owner_id: Set(char_id),
-            restore: Set(if pet.restore { "true" } else { "false" }.to_string()),
-        })
-        .on_conflict(
-            OnConflict::column(entity::pets::Column::ItemObjId)
-                .update_columns([
-                    entity::pets::Column::Name,
-                    entity::pets::Column::Level,
-                    entity::pets::Column::CurHp,
-                    entity::pets::Column::CurMp,
-                    entity::pets::Column::Exp,
-                    entity::pets::Column::Sp,
-                    entity::pets::Column::Fed,
-                    entity::pets::Column::OwnerId,
-                    entity::pets::Column::Restore,
-                ])
-                .to_owned(),
-        )
-        .exec(&tx)
-        .await?;
+        upsert_pet(&tx, char_id, pet).await?;
     }
 
     // Summons are best-effort, as they were before: a servitor that fails to
@@ -546,10 +546,13 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .filter(entity::character_summons::Column::OwnerId.eq(char_id))
         .exec(&tx)
         .await;
-    for summon in &s.summons {
+    // `summonId` is part of the key and Java stores the servitor's object
+    // id; the port rebuilds servitors by recasting, so the row's index keeps
+    // two servitors of one skill apart.
+    for (index, summon) in s.summons.iter().enumerate() {
         let _ = entity::character_summons::Entity::insert(entity::character_summons::ActiveModel {
             owner_id: Set(char_id),
-            summon_id: Set(0),
+            summon_id: Set(index as i32),
             summon_skill_id: Set(summon.summon_skill_id),
             cur_hp: Set(Some(summon.cur_hp)),
             cur_mp: Set(Some(summon.cur_mp)),
@@ -613,6 +616,25 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     for m in &s.macros {
         macro_upsert(char_id, m).exec(&tx).await?;
+    }
+
+    entity::character_tpbookmark::Entity::delete_many()
+        .filter(entity::character_tpbookmark::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for b in &s.bookmarks {
+        entity::character_tpbookmark::Entity::insert(entity::character_tpbookmark::ActiveModel {
+            char_id: Set(char_id),
+            id: Set(b.id),
+            x: Set(b.x),
+            y: Set(b.y),
+            z: Set(b.z),
+            icon: Set(b.icon),
+            tag: Set(Some(b.tag.clone())),
+            name: Set(b.name.clone()),
+        })
+        .exec(&tx)
+        .await?;
     }
 
     entity::character_quests::Entity::delete_many()
@@ -683,6 +705,25 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     }
 
+    // `storeItemReuseDelay`: replace the character's rows.
+    entity::character_item_reuse_save::Entity::delete_many()
+        .filter(entity::character_item_reuse_save::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for r in &s.item_reuses {
+        entity::character_item_reuse_save::Entity::insert(
+            entity::character_item_reuse_save::ActiveModel {
+                char_id: Set(char_id),
+                item_id: Set(r.item_id),
+                item_obj_id: Set(r.item_object_id),
+                reuse_delay: Set(r.reuse_delay),
+                systime: Set(r.systime_ms),
+            },
+        )
+        .exec(&tx)
+        .await?;
+    }
+
     tx.commit().await?;
     Ok(())
 }
@@ -713,11 +754,245 @@ pub(crate) async fn count_characters(db: &DatabaseConnection, account: &str) -> 
     }
     (count, del_times)
 }
+
+/// Java `GameClient.deleteCharByObjId`: the character's rows in every table
+/// Java clears, in Java's order, then the `characters` row. The tables have
+/// no foreign keys, so before this a deleted character left all of them
+/// behind.
+///
+/// Fixed (F15): `character_daily_rewards` goes too. Java leaves it, and a
+/// reused object id would inherit the completed missions. `mods_wedding` is
+/// skipped, as Java skips it with `AllowWedding` off (the port has no
+/// wedding mod).
 pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
-    if let Err(e) = entity::characters::Entity::delete_by_id(char_id)
+    use entity::*;
+    if let Err(e) = character_contacts::Entity::delete_many()
+        .filter(
+            character_contacts::Column::CharId
+                .eq(char_id)
+                .or(character_contacts::Column::ContactId.eq(char_id)),
+        )
         .exec(db)
         .await
     {
+        warn!("DB thread: delete_char character_contacts failed: {e}");
+    }
+    if let Err(e) = character_friends::Entity::delete_many()
+        .filter(
+            character_friends::Column::CharId
+                .eq(char_id)
+                .or(character_friends::Column::FriendId.eq(char_id)),
+        )
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_friends failed: {e}");
+    }
+    if let Err(e) = character_hennas::Entity::delete_many()
+        .filter(character_hennas::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_hennas failed: {e}");
+    }
+    if let Err(e) = character_macroses::Entity::delete_many()
+        .filter(character_macroses::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_macroses failed: {e}");
+    }
+    if let Err(e) = character_quests::Entity::delete_many()
+        .filter(character_quests::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_quests failed: {e}");
+    }
+    if let Err(e) = character_tpbookmark::Entity::delete_many()
+        .filter(character_tpbookmark::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_tpbookmark failed: {e}");
+    }
+    if let Err(e) = character_recipebook::Entity::delete_many()
+        .filter(character_recipebook::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_recipebook failed: {e}");
+    }
+    if let Err(e) = character_shortcuts::Entity::delete_many()
+        .filter(character_shortcuts::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_shortcuts failed: {e}");
+    }
+    if let Err(e) = character_skills::Entity::delete_many()
+        .filter(character_skills::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_skills failed: {e}");
+    }
+    if let Err(e) = character_skills_save::Entity::delete_many()
+        .filter(character_skills_save::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_skills_save failed: {e}");
+    }
+    if let Err(e) = character_subclasses::Entity::delete_many()
+        .filter(character_subclasses::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_subclasses failed: {e}");
+    }
+    if let Err(e) = heroes::Entity::delete_many()
+        .filter(heroes::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char heroes failed: {e}");
+    }
+    if let Err(e) = olympiad_nobles::Entity::delete_many()
+        .filter(olympiad_nobles::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char olympiad_nobles failed: {e}");
+    }
+    // Java's `IN (SELECT object_id FROM items WHERE owner_id=?)`, in two steps.
+    let item_ids: Vec<i32> = items::Entity::find()
+        .filter(items::Column::OwnerId.eq(char_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| i.object_id)
+        .collect();
+    if !item_ids.is_empty() {
+        if let Err(e) = pets::Entity::delete_many()
+            .filter(pets::Column::ItemObjId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char pets failed: {e}");
+        }
+        if let Err(e) = item_variations::Entity::delete_many()
+            .filter(item_variations::Column::ItemId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_variations failed: {e}");
+        }
+        if let Err(e) = item_special_abilities::Entity::delete_many()
+            .filter(item_special_abilities::Column::ObjectId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_special_abilities failed: {e}");
+        }
+        if let Err(e) = entity::item_elementals::Entity::delete_many()
+            .filter(entity::item_elementals::Column::ItemId.is_in(item_ids.clone()))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_elementals failed: {e}");
+        }
+        if let Err(e) = item_variables::Entity::delete_many()
+            .filter(item_variables::Column::Id.is_in(item_ids))
+            .exec(db)
+            .await
+        {
+            warn!("DB thread: delete_char item_variables failed: {e}");
+        }
+    }
+    if let Err(e) = items::Entity::delete_many()
+        .filter(items::Column::OwnerId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char items failed: {e}");
+    }
+    if let Err(e) = merchant_lease::Entity::delete_many()
+        .filter(merchant_lease::Column::PlayerId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char merchant_lease failed: {e}");
+    }
+    if let Err(e) = character_reco_bonus::Entity::delete_many()
+        .filter(character_reco_bonus::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_reco_bonus failed: {e}");
+    }
+    if let Err(e) = character_instance_time::Entity::delete_many()
+        .filter(character_instance_time::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_instance_time failed: {e}");
+    }
+    if let Err(e) = character_variables::Entity::delete_many()
+        .filter(character_variables::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_variables failed: {e}");
+    }
+    if let Err(e) = character_daily_rewards::Entity::delete_many()
+        .filter(character_daily_rewards::Column::CharId.eq(char_id))
+        .exec(db)
+        .await
+    {
+        warn!("DB thread: delete_char character_daily_rewards failed: {e}");
+    }
+    if let Err(e) = characters::Entity::delete_by_id(char_id).exec(db).await {
         warn!("DB thread: delete_char failed: {e}");
     }
+}
+
+/// One `pets` row, inserted or updated (Java `Pet.storeMe`).
+pub(crate) async fn upsert_pet<C: models::sea_orm::ConnectionTrait>(
+    c: &C,
+    char_id: i32,
+    pet: &crate::db::PetRow,
+) -> Result<(), DbErr> {
+    use models::sea_orm::sea_query::OnConflict;
+    entity::pets::Entity::insert(entity::pets::ActiveModel {
+        item_obj_id: Set(pet.collar_object_id),
+        name: Set(pet.name.clone()),
+        level: Set(pet.level),
+        cur_hp: Set(Some(pet.cur_hp.into())),
+        cur_mp: Set(Some(pet.cur_mp.into())),
+        exp: Set(Some(pet.exp)),
+        sp: Set(Some(pet.sp)),
+        fed: Set(Some(pet.fed)),
+        owner_id: Set(char_id),
+        restore: Set(if pet.restore { "true" } else { "false" }.to_string()),
+    })
+    .on_conflict(
+        OnConflict::column(entity::pets::Column::ItemObjId)
+            .update_columns([
+                entity::pets::Column::Name,
+                entity::pets::Column::Level,
+                entity::pets::Column::CurHp,
+                entity::pets::Column::CurMp,
+                entity::pets::Column::Exp,
+                entity::pets::Column::Sp,
+                entity::pets::Column::Fed,
+                entity::pets::Column::OwnerId,
+                entity::pets::Column::Restore,
+            ])
+            .to_owned(),
+    )
+    .exec(c)
+    .await?;
+    Ok(())
 }

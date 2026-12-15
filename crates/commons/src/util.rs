@@ -144,6 +144,18 @@ pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (year, month, day)
 }
 
+/// Days since 1970-01-01 for a proleptic Gregorian date — the inverse of
+/// [`civil_from_days`] (Howard Hinnant's `days_from_civil`).
+pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// Format epoch milliseconds as `YYYY-MM-DD` (Java `SimpleDateFormat
 /// ("yyyy-MM-dd")`).
 pub fn format_date(millis: i64) -> String {
@@ -172,6 +184,26 @@ pub fn civil_from_millis(millis: i64) -> (i64, i64, i64, i64, i64, i64) {
     (year, month, day, tod / 3600, (tod % 3600) / 60, tod % 60)
 }
 
+/// Format epoch milliseconds as `yyyy-MM-dd HH:mm:ss` (UTC) — the shape a SQL
+/// `TIMESTAMP`/`DATETIME` column holds, read back by [`parse_datetime`].
+pub fn format_datetime(millis: i64) -> String {
+    let (year, month, day, hour, minute, second) = civil_from_millis(millis);
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}")
+}
+
+/// The inverse of [`format_datetime`]: `yyyy-MM-dd HH:mm:ss` (UTC, a trailing
+/// fraction ignored) to epoch milliseconds. `None` when the text is not that
+/// shape.
+pub fn parse_datetime(text: &str) -> Option<i64> {
+    let (date, time) = text.trim().split_once([' ', 'T'])?;
+    let mut d = date.split('-').map(|v| v.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let time = time.split('.').next()?;
+    let mut t = time.split(':').map(|v| v.parse::<i64>().ok());
+    let (h, mi, s) = (t.next()??, t.next()??, t.next()??);
+    Some(((days_from_civil(y, m, day) * 86_400) + h * 3600 + mi * 60 + s) * 1000)
+}
+
 /// Format epoch milliseconds as `dd/MM HH:mm:ss` — Java
 /// `CastleManorManager.getNextModeChange`'s `SimpleDateFormat("dd/MM HH:mm:ss")`.
 /// No year, by Java's choice: the manor's next mode change is always within a
@@ -179,4 +211,17 @@ pub fn civil_from_millis(millis: i64) -> (i64, i64, i64, i64, i64, i64) {
 pub fn format_day_month_time(millis: i64) -> String {
     let (_, month, day, h, mi, s) = civil_from_millis(millis);
     format!("{day:02}/{month:02} {h:02}:{mi:02}:{s:02}")
+}
+
+#[cfg(test)]
+mod datetime_tests {
+    #[test]
+    fn a_datetime_round_trips() {
+        let millis = 1_765_000_123_000;
+        let text = super::format_datetime(millis);
+        assert_eq!(text, "2025-12-06 05:48:43");
+        assert_eq!(super::parse_datetime(&text), Some(millis));
+        assert_eq!(super::parse_datetime("2025-12-06 05:48:43.0"), Some(millis));
+        assert_eq!(super::parse_datetime("yesterday"), None);
+    }
 }

@@ -232,6 +232,7 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
             min: 5,
             max: 5,
             chance: 70.0,
+            lucky: false,
         });
         world.data.npc_data.insert_for_test(t);
     }

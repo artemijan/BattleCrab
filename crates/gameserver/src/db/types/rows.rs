@@ -50,7 +50,8 @@ pub struct SummonRow {
 #[derive(Debug, Clone)]
 pub struct PetRow {
     pub collar_object_id: i32,
-    pub name: String,
+    /// `pets.name`: `None` (NULL) until the owner names the pet.
+    pub name: Option<String>,
     pub level: i32,
     pub cur_hp: f64,
     pub cur_mp: f64,
@@ -78,6 +79,17 @@ pub struct SkillReuseRow {
     /// Full reuse duration ms (`reuse_delay` column / `SkillReuse::total_ms`).
     pub reuse_delay: i32,
     /// Absolute wall-clock instant the cooldown ends (`systime` column, ms).
+    pub systime_ms: i64,
+}
+
+/// One `character_item_reuse_save` row (Java `Player.storeItemReuseDelay`):
+/// `systime_ms` is the absolute end, like [`SkillReuseRow`]'s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuseRow {
+    pub item_id: i32,
+    pub item_object_id: i32,
+    /// Full reuse in ms.
+    pub reuse_delay: i32,
     pub systime_ms: i64,
 }
 
@@ -115,16 +127,10 @@ pub struct MailRow {
     pub deleted_by_receiver: bool,
     pub send_by_system: i32,
     pub returned: bool,
-}
-
-/// One freighted item destined for an **offline** character's `items` rows
-/// (`loc = FREIGHT`) — the cross-character package send.
-#[derive(Debug, Clone)]
-pub struct FreightItemRow {
-    pub object_id: i32,
+    /// The commission sale preview (`itemId`, `enchantLvl`, `elementals`).
     pub item_id: i32,
-    pub count: i64,
-    pub enchant_level: i32,
+    pub enchant_lvl: i32,
+    pub elementals: [i32; 6],
 }
 
 /// One `castle_manor_production` row — a seed the manor sells.
@@ -232,7 +238,7 @@ pub struct CustomMailRow {
 }
 
 /// One `olympiad_nobles_eom` row — the end-of-cycle snapshot the Grand Olympiad
-/// Manager's class leaderboard reads (`AltOlyShowMonthlyWinners = True` here, so
+/// Manager's class leaderboard reads (`OlympiadShowMonthlyWinners = True` here, so
 /// the board shows the *last completed* cycle rather than the live one). `name`
 /// comes from the `characters` join Java's query does.
 #[derive(Debug, Clone)]
@@ -274,4 +280,33 @@ pub struct CursedWeaponRow {
     pub player_pk_kills: i32,
     pub nb_kills: i32,
     pub end_time: i64,
+}
+
+/// One `commission_items` row with its item (`items`, `loc = COMMISSION`), as
+/// `ItemCommissionManager`'s constructor pairs them (R9).
+#[derive(Debug, Clone)]
+pub struct CommissionItemRow {
+    pub commission_id: i64,
+    /// The item's `owner_id`: the seller.
+    pub owner_id: i32,
+    pub item: crate::db::ItemRow,
+    pub price_per_unit: i64,
+    /// `start_time`, as epoch millis.
+    pub start_millis: i64,
+    pub duration_days: i32,
+    pub discount_percent: i32,
+}
+
+/// The character row behind an offline `ExFriendDetailInfo` (Java
+/// `CharInfoTable`'s level, class, clan, creation date and last access).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharDetailRow {
+    pub char_id: i32,
+    pub level: i32,
+    pub class_id: i32,
+    pub clan_id: i32,
+    /// `characters.create_date`, `YYYY-MM-DD`.
+    pub create_date: String,
+    /// `characters.lastAccess`, epoch milliseconds.
+    pub last_access: i64,
 }

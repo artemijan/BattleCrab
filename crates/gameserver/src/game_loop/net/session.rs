@@ -2,6 +2,7 @@
 //! restart/logout, the login-link handshake, character-list load and kick.
 
 use super::henna_rows;
+use super::item_reuses_to_save;
 use super::packets_handled;
 use super::reuses_to_save;
 use super::store_and_remove_player;
@@ -112,10 +113,8 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
 /// stance (`AttackStanceTaskManager.hasAttackStanceTask`) is the only guard.
 ///
 /// `GMRestartFighting` (**True** here, and Java's own default) is the exemption:
-/// `!(isGM() && Config.GM_RESTART_FIGHTING)`. It reads the access level rather
-/// than a condition override — Java does too at this site, which is why it is
-/// the one member of the GM-restriction family that is not about
-/// `PlayerCondOverride`.
+/// `!(isGM() && Config.GM_RESTART_FIGHTING)`, the access level like every other
+/// member of the GM-restriction family.
 fn can_logout(world: &World, object_id: i32) -> bool {
     if !crate::game_loop::combat::has_attack_stance(world, object_id) {
         return true;
@@ -299,7 +298,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     skills_by_index: Default::default(),
                     hennas_by_index: Default::default(),
                     shortcuts_by_index: Default::default(),
-                    class_index: 0,
+                    class_index: b.player.class_index,
+                    subclasses: b.player.live_subclasses(),
                     hennas: henna_rows(&b.henna),
                     recipe_book: b
                         .recipe_book
@@ -316,6 +316,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                         .collect(),
                     shortcuts: b.shortcuts.0.values().cloned().collect(),
                     macros: b.macros.entries.clone(),
+                    bookmarks: b.player.bookmarks.values().cloned().collect(),
                     quests: b.quests.0.clone(),
                     skill_reuses: reuses_to_save(world, Some(&b.reuses)),
                     // This character never spawned, so its buffs were never
@@ -325,6 +326,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     // component) would silently drop every buff of anyone who
                     // disconnects between char-select and enter-world.
                     skill_buffs: b.pending_buffs.clone(),
+                    item_reuses: item_reuses_to_save(world, Some(&b.item_reuses)),
                 }),
             });
         }
@@ -459,21 +461,41 @@ pub(crate) fn on_characters_loaded(
             s.play_ok1(),
             &s.state.chars,
             -1,
-            world.max_characters_per_account,
-            &world.data.experience,
-            &world.cursed_weapons,
+            &server_packets::CharSelectCtx {
+                max_characters: world.max_characters_per_account,
+                exp: &world.data.experience,
+                olympiad: &world.olympiad,
+                rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
+            },
         );
         s.send(body);
     }
     world.clients.insert(client_id, ClientSession::InLobby(s));
 }
 
-/// Port of `doKickPlayer`: disconnect the account's client and notify login.
+/// Port of `doKickPlayer`: the login server saw a second login for an
+/// account that is on this server. Java runs
+/// `Disconnection.storeAndDeleteWith("logged in to two places")` on the old
+/// client, so the character is saved and leaves the world
+/// before the new client can load it. Only dropping the session left the
+/// character in the world unsaved, and the new login read the last periodic
+/// save back from the database (issue #68).
+///
+/// Java's `isDetached()` arm (an offline trader) never applies here: a
+/// client going offline-trade leaves `accounts_in_gameserver`.
 pub(crate) fn handle_kick(world: &mut World, account: String) {
     if let Some(&client_id) = world.login.accounts_in_gameserver.get(&account) {
-        world.clients.remove(&client_id); // disconnect
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES,
+        );
+        info!("GameLoop: '{account}' kicked by login (second login).");
+        // Saves and removes the character, drops the session and the
+        // account entry, and sends `PlayerLogout`.
+        on_disconnect(world, client_id);
+        return;
     }
-    world.login.accounts_in_gameserver.remove(&account);
     world.login.waiting.remove(&account);
     let _ = world
         .login

@@ -100,9 +100,7 @@ pub(crate) fn start_casting(
     set_skill_reuse(world, object_id, skill);
 
     // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
-    // reagents (Java `defaultAction == NONE` — this port's `ActionType::Other`
-    // covers NONE plus values `checkConsume` never branches on) pay at cast
-    // start; usable items pay in their own handler, so scrolls don't consume
+    // reagents (Java `defaultAction == NONE`) pay at cast start; usable items pay in their own handler, so scrolls don't consume
     // twice. Volcano's Magic Symbol 8876 lands here.
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
         let is_reagent = skill.is_bad()
@@ -111,7 +109,7 @@ pub(crate) fn start_casting(
                 .item_data
                 .get(skill.item_consume_id)
                 .is_none_or(|t| {
-                    t.default_action == crate::data::item_data::kinds::ActionType::Other
+                    t.default_action == crate::data::item_data::kinds::ActionType::None
                 });
         if is_reagent {
             inventory::take_items(
@@ -192,7 +190,8 @@ pub(crate) fn start_casting(
         crate::game_loop::party::notify_party_vitals(world, object_id);
     }
 
-    // Broadcast the cast start, then the caster-only YOU_USE_S1 + cast bar.
+    // Broadcast the cast start — unless `isNotBroadcastable()` — then the
+    // caster-only YOU_USE_S1 + cast bar.
     {
         let Some((tx, ty, tz, _)) = target_state(world, target_oid) else {
             return;
@@ -204,20 +203,22 @@ pub(crate) fn start_casting(
         let Some(caster_pos) = world.objects.get_component::<Position>(&object_id) else {
             return;
         };
-        broadcast::broadcast_including_self(
-            world,
-            object_id,
-            &server_packets::magic_skill_use(
-                caster,
-                caster_pos,
-                (target_oid, tx, ty, tz),
-                skill.id,
-                skill.level,
-                displayed_cast_time,
-                skill.reuse_delay_group,
-                skill.reuse_delay,
-            ),
-        );
+        if !skill.not_broadcastable {
+            broadcast::broadcast_including_self(
+                world,
+                object_id,
+                &server_packets::magic_skill_use(
+                    caster,
+                    caster_pos,
+                    (target_oid, tx, ty, tz),
+                    skill.id,
+                    skill.level,
+                    displayed_cast_time,
+                    skill.reuse_delay_group,
+                    skill.reuse_delay,
+                ),
+            );
+        }
     }
     helpers::send_sm_to_client(
         world,
@@ -291,6 +292,7 @@ pub(crate) fn begin_cast(
             cancel_ms,
             cool_ms,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
     world.scheduler.schedule(
@@ -300,6 +302,17 @@ pub(crate) fn begin_cast(
             cast_seq: seq,
         },
     );
+    // "Trigger any skill cast start effects." — on a creature target only.
+    if !skill.start_effects.is_empty() && crate::game_loop::npc::is_creature(world, target_oid) {
+        let started = Skill {
+            effects: skill.start_effects.clone(),
+            self_continuous: false,
+            ..skill.clone()
+        };
+        crate::game_loop::skills::effects::apply_skill_effects(
+            world, caster_oid, target_oid, &started,
+        );
+    }
 }
 
 /// Every cast-stop path funnels here — Java `SkillCaster.stopCasting`: free
@@ -312,4 +325,5 @@ pub(crate) fn stop_casting(world: &mut World, object_id: i32) {
     // Java `stopChanneling()` runs off the same stop path.
     stop_channelizing(world, object_id);
     run_queued_action(world, object_id);
+    crate::game_loop::social::couple_action::on_finish_casting(world, object_id);
 }

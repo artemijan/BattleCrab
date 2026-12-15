@@ -77,31 +77,24 @@ fn return_to_warehouse(world: &mut World, sender_id: i32, container: Inventory) 
         .objects
         .has_component::<crate::model::inventory::Warehouse>(&sender_id)
     {
-        // Online: into the live container, persisted with the owner.
-        for r in &rows {
+        // Online: into the live container, persisted with the owner. Each
+        // item moves whole.
+        for src in container.items() {
             let catalog = &world.data.item_data;
             if let Some(wh) = world
                 .objects
                 .get_component_mut::<crate::model::inventory::Warehouse>(&sender_id)
             {
-                wh.0.insert_instance(
-                    catalog,
-                    r.object_id,
-                    r.item_id,
-                    r.count,
-                    r.enchant_level,
-                    r.mana_left,
-                );
+                wh.0.insert_moved(catalog, src.object_id, src, src.count);
             }
         }
         return;
     }
     // Offline: park the rows at the warehouse location directly. Additive, so
     // it cannot clobber the rest of their warehouse.
-    let _ = world
-        .db
-        .send(crate::db::DbCommand::StoreOfflineWarehouseItems {
-            owner_id: sender_id,
-            items: rows,
-        });
+    let _ = world.db.send(crate::db::DbCommand::StoreOfflineItems {
+        owner_id: sender_id,
+        loc: "WAREHOUSE",
+        items: rows,
+    });
 }

@@ -5,7 +5,7 @@ use super::LEASH_DISTANCE;
 use super::LIFE_TICK_SECS;
 use super::sync_pet_row;
 use super::sync_summon_row;
-use super::unsummon_servitor;
+use super::unsummon;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position;
 use crate::game_loop::{helpers, npc};
@@ -62,6 +62,17 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
     let betrayed = crate::game_loop::abnormal::flags_of(world, servitor_oid)
         & crate::model::skill::effect_flag::BETRAYED
         != 0;
+    let summon_name = crate::game_loop::servitor::pet::summon_pet_name(world, servitor_oid)
+        .unwrap_or_else(|| {
+            if world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(&servitor_oid)
+            {
+                String::new()
+            } else {
+                t.name.clone()
+            }
+        });
     let pkt = server_packets::summon_info(
         servitor_oid,
         t,
@@ -70,6 +81,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         speeds,
         combat,
         &owner_name,
+        &summon_name,
         0,
         summoned,
         betrayed,
@@ -116,7 +128,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     // 1. Lifetime.
     if world.tick >= link.expires_at_tick {
         notify_owner(world, owner, sm_ids::YOUR_SERVITOR_PASSED_AWAY, &[]);
-        unsummon_servitor(world, owner);
+        unsummon(world, servitor_oid);
         return;
     }
 
@@ -159,7 +171,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
                 sm_ids::NOT_ENOUGH_ITEMS_TO_MAINTAIN_SERVITOR,
                 &[],
             );
-            unsummon_servitor(world, owner);
+            unsummon(world, servitor_oid);
             return;
         }
     }
@@ -209,8 +221,13 @@ pub(super) fn notify_owner(
 /// persistence is a later slice, so this just removes it.
 pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
     // Capture the summon's state before the entity goes away — after
-    // `unsummon_servitor` there is nothing left to read it from.
+    // `unsummon` there is nothing left to read it from.
     sync_pet_row(world, owner_oid);
     sync_summon_row(world, owner_oid);
-    unsummon_servitor(world, owner_oid);
+    for summon in super::pet_of(world, owner_oid)
+        .into_iter()
+        .chain(super::servitors_of(world, owner_oid))
+    {
+        unsummon(world, summon);
+    }
 }

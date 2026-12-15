@@ -197,6 +197,23 @@ pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
+pub mod magic_attack_info {
+    pub const CRITICAL: i32 = 1;
+    pub const CRITICAL_HEAL: i32 = 2;
+    pub const OVERHIT: i32 = 3;
+    pub const RESISTED: i32 = 6;
+}
+
+/// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.
+pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_MAGIC_ATTACK_INFO);
+    w.write_i32(caster);
+    w.write_i32(target);
+    w.write_i32(kind);
+    w.into_bytes()
+}
+
 // ---------------------------------------------------------------------------
 // Duels (G20)
 // ---------------------------------------------------------------------------
@@ -262,5 +279,25 @@ pub fn ex_duel_update_user_info(
     w.write_i32(max_mp);
     w.write_i32(cur_cp);
     w.write_i32(max_cp);
+    w.into_bytes()
+}
+
+/// `ExAskCoupleAction`: `requester` asks for couple social `action_id`.
+pub fn ex_ask_couple_action(requester: i32, action_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ASK_COUPLE_ACTION);
+    w.write_i32(action_id);
+    w.write_i32(requester);
+    w.into_bytes()
+}
+
+/// `ExRotation`: the character turns to `heading`.
+pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ROTATION);
+    w.write_i32(object_id);
+    w.write_i32(heading);
     w.into_bytes()
 }

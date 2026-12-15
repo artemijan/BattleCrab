@@ -12,7 +12,7 @@ use crate::model::skill::effects::DispelSlot;
 use crate::world::World;
 /// `DispelBySlotMyself.instant` — same shape as `DispelBySlot` with two
 /// differences that both matter: the list carries **no levels** (every level
-/// of a listed abnormal goes), and an **`irreplacableBuff` is spared**, which
+/// of a listed abnormal goes), and an **`irreplaceableBuff` is spared**, which
 /// is what stops Flames of Invincibility from stripping the clan/transform
 /// buffs that `isStayAfterDeath()` also protects.
 pub(crate) fn dispel_by_slot_myself(world: &mut World, target_oid: i32, dispel: &[String]) {
@@ -41,7 +41,7 @@ pub(crate) fn dispel_by_slot_myself(world: &mut World, target_oid: i32, dispel: 
 /// Skill 4177 Cancellation, the raid-boss sweep.
 ///
 /// The predicate is `stay_after_death` for the same reason
-/// `dispel_by_slot_myself` uses it: this port folds `<irreplacableBuff>` into
+/// `dispel_by_slot_myself` uses it: this port folds `<irreplaceableBuff>` into
 /// that field (G34 S3) and cannot tell the three source tags apart. It spares
 /// marginally more than Java here — a skill with only `<stayAfterDeath>`
 /// survives a cancel it would lose upstream — which is the conservative
@@ -85,6 +85,26 @@ pub(crate) fn dispel_by_category(
     if is_dead(world, target_oid) {
         return;
     }
+    for skill_id in cancel_steal_effects(world, target_oid, skill, slot, rate, max) {
+        handle_buff_expire(world, target_oid, skill_id);
+    }
+}
+
+/// `Formulas.calcCancelStealEffects` — the buffs `DispelByCategory` cancels
+/// and `StealAbnormal` steals, as skill ids. Java collects first and checks
+/// `max` after, so a `max` of 0 still takes one; a negative one makes
+/// `new ArrayList<>(max)` throw, and nothing is taken.
+pub(crate) fn cancel_steal_effects(
+    world: &mut World,
+    target_oid: i32,
+    skill: &Skill,
+    slot: &DispelSlot,
+    rate: i32,
+    max: i32,
+) -> Vec<i32> {
+    if max < 0 {
+        return Vec::new();
+    }
     let mut candidates: Vec<(i32, i32, BuffSlot)> = buffs_snapshot(world, target_oid, |b| {
         Some((b.skill_id, b.skill_level, b.slot))
     });
@@ -107,11 +127,8 @@ pub(crate) fn dispel_by_category(
                     )
                 })
                 .unwrap_or(1.0);
-            for want in [BuffSlot::Dance, BuffSlot::Buff] {
+            'slots: for want in [BuffSlot::Dance, BuffSlot::Buff] {
                 for &(sid, slvl, _) in candidates.iter().filter(|&&(_, _, s)| s == want) {
-                    if to_dispel.len() >= max as usize {
-                        break;
-                    }
                     let Some(bs) = world.data.skill_data.get(sid, slvl) else {
                         continue;
                     };
@@ -130,15 +147,15 @@ pub(crate) fn dispel_by_category(
                     };
                     if hit {
                         to_dispel.push(sid);
+                        if to_dispel.len() >= max as usize {
+                            break 'slots;
+                        }
                     }
                 }
             }
         }
         DispelSlot::Debuff => {
             for &(sid, slvl, _) in &candidates {
-                if to_dispel.len() >= max as usize {
-                    break;
-                }
                 let Some(bs) = world.data.skill_data.get(sid, slvl) else {
                     continue;
                 };
@@ -147,12 +164,123 @@ pub(crate) fn dispel_by_category(
                 }
                 if world.roll(100) <= rate {
                     to_dispel.push(sid);
+                    if to_dispel.len() >= max as usize {
+                        break;
+                    }
                 }
             }
         }
         DispelSlot::All => {}
     }
-    for skill_id in to_dispel {
-        handle_buff_expire(world, target_oid, skill_id);
+    to_dispel
+}
+
+/// `StealAbnormal.instant` — only from another player: the
+/// `calcCancelStealEffects` picks move to the caster with their remaining
+/// time, through the skill's own effects.
+pub(crate) fn steal_abnormal(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    slot: &DispelSlot,
+    rate: i32,
+    max: i32,
+) {
+    if caster_oid == target_oid
+        || !world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
     }
+    let now = world.tick;
+    for skill_id in cancel_steal_effects(world, target_oid, skill, slot, rate, max) {
+        let Some((level, expires_at)) = buffs_snapshot(world, target_oid, |b| {
+            (b.skill_id == skill_id).then_some((b.skill_level, b.expires_at_tick))
+        })
+        .into_iter()
+        .next() else {
+            continue;
+        };
+        let Some(stolen) = world.data.skill_data.get(skill_id, level).cloned() else {
+            continue;
+        };
+        // `setAbnormalTime(infoToSteal.getTime())`: the seconds left.
+        let remaining =
+            (expires_at.saturating_sub(now) / crate::game_loop::time::TICKS_PER_SECOND) as i32;
+        handle_buff_expire(world, target_oid, skill_id);
+        // Java adds the stolen `BuffInfo` straight to the list, past any
+        // landing roll: the self-cast form skips it the same way.
+        super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining));
+    }
+}
+
+/// `AbnormalTimeChange.instant` — over the effected's dispellable effects
+/// (debuffs only in `DEBUFF` mode), of `slots` when listed: `resetAbnormalTime`
+/// to what is left plus `time` (`DIFF`) or to the full duration (`DEBUFF`).
+/// A permanent one is left alone. The icons are refreshed either way.
+///
+/// F28: Java's `DEBUFF` mode walks `getDebuffs()` only, so Beat Extension
+/// (19507) and Divine Meditation (19428), which name buff slots (the drums,
+/// `SONG_WEAPON`) and leave `mode` at its default, reset nothing. The port
+/// resets every effect of the listed slots in `DEBUFF` mode; with no slots
+/// (Reset, 11783) it stays debuffs-only.
+pub(super) fn abnormal_time_change(
+    world: &mut World,
+    target_oid: i32,
+    slots: &[String],
+    time: i32,
+    debuff: bool,
+) {
+    use crate::model::components::skills::Buffs;
+    let now = world.tick;
+    let picked: Vec<i32> = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .map(|b| {
+            b.0.iter()
+                .filter(|b| !b.passive && b.abnormal_time > 0)
+                .filter(|b| slots.is_empty() || slots.contains(&b.abnormal_type))
+                .filter(|b| {
+                    world
+                        .data
+                        .skill_data
+                        .get(b.skill_id, b.skill_level)
+                        .is_some_and(|s| {
+                            s.can_be_dispelled && (!debuff || s.is_debuff || !slots.is_empty())
+                        })
+                })
+                .map(|b| b.skill_id)
+                .collect()
+        })
+        .unwrap_or_default();
+    for skill_id in picked {
+        let Some(expires_at_tick) = world
+            .objects
+            .get_component_mut::<Buffs>(&target_oid)
+            .and_then(|b| b.0.iter_mut().find(|b| b.skill_id == skill_id))
+            .map(|b| {
+                // `getTime()`: whole seconds left.
+                let left = (b.expires_at_tick.saturating_sub(now) / 10) as i32;
+                b.abnormal_time = if debuff { b.abnormal_time } else { left + time };
+                b.expires_at_tick = now + b.abnormal_time.max(0) as u64 * 10;
+                b.expires_at_tick
+            })
+        else {
+            continue;
+        };
+        world.scheduler.schedule(
+            expires_at_tick,
+            crate::scheduler::ScheduledTask::BuffExpire {
+                player_object_id: target_oid,
+                skill_id,
+            },
+        );
+    }
+    if let Some(buffs) = world.objects.get_component::<Buffs>(&target_oid) {
+        let pkt = crate::network::enter_world::abnormal_status_update(buffs, now);
+        crate::game_loop::helpers::send_to_player(world, target_oid, pkt);
+    }
+    super::broadcast_target_buffs(world, target_oid);
 }

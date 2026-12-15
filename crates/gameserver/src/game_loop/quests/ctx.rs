@@ -95,6 +95,18 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
+    /// A context outside any event, for tests that drive the `QuestState`
+    /// API directly.
+    #[cfg(test)]
+    pub(crate) fn new_for_test(
+        world: &'w mut World,
+        client_id: u32,
+        player: i32,
+        script: Arc<dyn QuestScript>,
+    ) -> Self {
+        Self::new(world, client_id, player, 0, script)
+    }
+
     /// `Quest.onTalk(npc, player, true)`: a context whose writes are all
     /// suppressed, used by the quest-window filter to see *which html* a
     /// script would answer with without actually talking to it.
@@ -349,6 +361,46 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
+    /// `QuestState.exitQuest(QuestType, playExitQuest)`. `DAILY` exits as a
+    /// non-repeatable quest and stamps the restart time. Every kind then
+    /// raises `ON_PLAYER_QUEST_COMPLETE`, which only the quest daily mission
+    /// listens to, and which only counts `DAILY`.
+    pub fn exit_quest_type(&mut self, kind: super::QuestType, play_exit_quest: bool) {
+        if self.simulated {
+            return;
+        }
+        match kind {
+            super::QuestType::Daily => {
+                self.exit_quest(false, false);
+                self.set_restart_time();
+            }
+            _ => self.exit_quest(kind == super::QuestType::Repeatable, false),
+        }
+        crate::game_loop::clans::mission::on_quest_complete(self.world, self.player, kind);
+        if play_exit_quest {
+            self.play_sound(quest_sounds::FINISH);
+        }
+    }
+
+    /// `QuestState.setRestartTime`, with F116 fixed: the next 06:30 (UTC, as
+    /// every server clock here). Java compared the hour alone, so a quest
+    /// finished between 06:00 and 06:30 skipped that morning's reset.
+    pub fn set_restart_time(&mut self) {
+        if self.simulated {
+            return;
+        }
+        self.set_var(
+            crate::model::quest::RESTART_VAR,
+            next_daily_restart(commons::util::now_millis()).to_string(),
+        );
+    }
+
+    /// `QuestState.isNowAvailable`.
+    pub fn is_now_available(&self) -> bool {
+        self.qs()
+            .is_some_and(|qs| qs.is_now_available(commons::util::now_millis()))
+    }
+
     pub(super) fn send(&self, pkt: Vec<u8>) {
         // A simulated probe must stay invisible to the client: Java's
         // `_simulated` guards sit in front of the `QuestList` /
@@ -359,6 +411,26 @@ impl<'w> QuestCtx<'w> {
         send_to_client(self.world, self.client_id, pkt);
     }
 
+    /// An `ExQuestNpcLogList` of this quest with `log` (`(id, is_npc_string,
+    /// count)`), as a script builds by hand.
+    pub fn send_npc_log(&self, log: &[(i32, bool, i32)]) {
+        self.send(crate::network::server_packets::ex_quest_npc_log_list(
+            self.script.id(),
+            log,
+        ));
+    }
+
+    /// `Quest.sendNpcLogList(player)`: the quest's `getNpcLogList`, sent
+    /// (even empty) while the player holds the quest.
+    pub fn send_npc_log_list(&mut self) {
+        if !self.has_qs() {
+            return;
+        }
+        let script = self.script.clone();
+        let log = script.npc_log_list(self);
+        self.send_npc_log(&log);
+    }
+
     /// Push a fresh `QuestList` (Java sends it after every state/cond
     /// change).
     pub fn send_quest_list(&self) {
@@ -367,5 +439,38 @@ impl<'w> QuestCtx<'w> {
         };
         let pkt = ew::quest_list(quests, &self.world.quests);
         self.send(pkt);
+    }
+}
+
+/// The next 06:30 after `now` (`QuestState.RESET_HOUR`/`RESET_MINUTES`).
+fn next_daily_restart(now: i64) -> i64 {
+    use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
+    let reset = now - now.rem_euclid(MILLIS_PER_DAY) + 6 * MILLIS_PER_HOUR + 30 * MILLIS_PER_MINUTE;
+    if reset <= now {
+        reset + MILLIS_PER_DAY
+    } else {
+        reset
+    }
+}
+
+#[cfg(test)]
+mod restart_tests {
+    use super::next_daily_restart;
+
+    const DAY: i64 = 86_400_000;
+    const MIN: i64 = 60_000;
+
+    #[test]
+    fn the_next_half_past_six() {
+        let midnight = 20 * 365 * DAY;
+        let today = midnight + 390 * MIN;
+        assert_eq!(next_daily_restart(midnight + 360 * MIN), today, "06:00");
+        assert_eq!(next_daily_restart(midnight + 389 * MIN), today, "06:29");
+        assert_eq!(next_daily_restart(today), today + DAY, "06:30");
+        assert_eq!(
+            next_daily_restart(midnight + 23 * 60 * MIN),
+            today + DAY,
+            "23:00"
+        );
     }
 }

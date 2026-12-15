@@ -375,9 +375,8 @@ fn randomize_hate_ignores_a_player_target() {
 // Real dist data
 // ---------------------------------------------------------------------------
 
-/// The three skills that carry *only* one of these effects — the ones that were
-/// dropped whole. Confusion 2's chance is the real 80, and the Confuse skills
-/// default to 100 (they declare no `<chance>` at all).
+/// The skills that carry these effects, with their real chances. Curse
+/// Discord (1163) is a `Distrust` skill on Salvation (S7's unported effects).
 #[test]
 fn real_dist_skills_parse_with_their_chances() {
     let skills = dist::skills();
@@ -385,7 +384,7 @@ fn real_dist_skills_parse_with_their_chances() {
     // Every one of these declares a real `<chance>` — **none** falls back to
     // the parser's default of 100, so the default is exercised by no shipped
     // skill on this dist.
-    for (id, chance) in [(1105, 20), (1163, 20), (1213, 60)] {
+    for (id, chance) in [(1105, 20), (1213, 60)] {
         let skill = skills
             .get(id, 1)
             .unwrap_or_else(|| panic!("skill {id} loads"));
@@ -395,15 +394,13 @@ fn real_dist_skills_parse_with_their_chances() {
         });
         assert_eq!(got, Some(chance), "skill {id} carries Confuse at {chance}%");
     }
-    // Madness and Curse Discord carry *only* Confuse — the reason both were
-    // dropped whole before this slice.
-    for id in [1105, 1163] {
-        assert_eq!(
-            skills.get(id, 1).unwrap().effects.len(),
-            1,
-            "skill {id} has exactly one effect"
-        );
-    }
+    // Madness carries *only* Confuse — the reason it was dropped whole
+    // before this slice.
+    assert_eq!(
+        skills.get(1105, 1).unwrap().effects.len(),
+        1,
+        "skill 1105 has exactly one effect"
+    );
 
     let confusion = skills.get(2, 1).expect("Confusion loads");
     assert_eq!(
@@ -436,8 +433,8 @@ fn real_dist_skills_parse_with_their_chances() {
     );
 }
 
-/// The `abnormalTime="20"` **attribute** on Madness/Curse Discord/Seal of
-/// Mirage's `<effect>` element is dead data: Java's `parseNamedParamInfo` reads
+/// The `abnormalTime="20"` **attribute** on Madness/Seal of Mirage's
+/// `<effect>` element is dead data: Java's `parseNamedParamInfo` reads
 /// only `name`/`level`/`from|toLevel`/`sub*Level` off an effect, so the
 /// attribute is silently ignored — and none of these skills has an
 /// `<abnormalTime>` *child*, which is where a real duration would live.
@@ -447,7 +444,7 @@ fn real_dist_skills_parse_with_their_chances() {
 #[test]
 fn confuse_skills_have_no_real_abnormal_time() {
     let skills = dist::skills();
-    for id in [1105, 1163, 1213] {
+    for id in [1105, 1213] {
         assert_eq!(
             skills.get(id, 1).unwrap().abnormal_time,
             0,

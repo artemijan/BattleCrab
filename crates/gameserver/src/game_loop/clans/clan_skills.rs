@@ -28,7 +28,7 @@ pub(crate) fn online_members(world: &World, clan_id: i32) -> Vec<i32> {
 
 /// Java `ClanMaster`'s `CommonSkill.CLAN_ADVENT.getSkill().applyEffects(p, p)`:
 /// self-cast Clan Advent onto one online member. Skipped when already present —
-/// the buff is permanent and `irreplacableBuff` (a single abnormal slot), so a
+/// the buff is permanent and `irreplaceableBuff` (a single abnormal slot), so a
 /// re-trigger must not stack a second copy (Java's `EffectList` replaces in
 /// place; skipping the identical permanent buff is equivalent).
 pub(crate) fn apply_clan_advent(world: &mut World, object_id: i32) {
@@ -215,19 +215,24 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
 /// leader gets the siege/leader skills once the clan reaches this level.
 const SIEGE_CLAN_MIN_LEVEL: i32 = 5;
 
-/// Port of `SiegeManager.addSiegeSkills` — the clan-leader-only skills the
-/// client files under the "Clan" skill tab: Imprint of Light/Darkness and Build
-/// Headquarters, plus the two Outpost skills once the clan owns a castle. Java
-/// adds them with `addSkill(sk, false)` (transient, not persisted); we mirror
-/// that through the [`ClanSkills`] channel — they're active skills with no stat
-/// effects, so this only registers them for the merged `SkillList`.
+/// Java `SkillData.getSiegeSkills`: Imprint of Light, Imprint of Darkness and
+/// Build Headquarters, all level 1.
 ///
-/// Advanced Headquarters (326) is noble-only and comes from the *noble* skill
-/// tree (G17), not from this clan-siege set, so it is still skipped here.
-/// The cast behaviour behind them has since landed: Build Headquarters plants
-/// a siege flag (`siege::build_headquarters`, reached from the
-/// `CreateHeadquarter` effect) and the two Imprints engrave the throne-room
-/// artifact to take the castle (`siege::engrave`, reached from `TakeCastle`).
+/// Fixed (F13): Java adds Build Advanced Headquarters (326) too for a noble,
+/// and so `removeSiegeSkills` strips it from a noble ex-leader. But 326 is
+/// also an `autoGet` skill of the noble tree, which then stays lost until
+/// relog. The port leaves 326 to the noble tree.
+const SIEGE_SKILLS: [i32; 3] = [
+    19034, // Imprint of Light
+    19035, // Imprint of Darkness
+    247,   // Build Headquarters
+];
+
+/// Port of `SiegeManager.addSiegeSkills`, under its callers' gate: the clan
+/// leader at clan level 5 or more. Java adds them with `addSkill(sk, false)`
+/// (transient), so they go through the [`ClanSkills`] channel. Build
+/// Headquarters plants a siege flag (`siege::build_headquarters`) and the
+/// Imprints engrave the throne-room artifact (`siege::engrave`).
 pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, member_oid: i32) {
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
@@ -235,20 +240,25 @@ pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, memb
     if clan.leader_id != member_oid || clan.level < SIEGE_CLAN_MIN_LEVEL {
         return;
     }
-    let has_castle = clan.castle_id > 0;
-    let mut ids = vec![
-        19034, // Imprint of Light
-        19035, // Imprint of Darkness
-        247,   // Build Headquarters
-    ];
-    if has_castle {
-        ids.push(844); // Outpost Construction
-        ids.push(845); // Outpost Demolition
-    }
-    for id in ids {
+    for id in SIEGE_SKILLS {
         apply_clan_skill_to_member(world, member_oid, id, 1);
     }
     refresh_skill_list(world, member_oid);
+}
+
+/// Port of `SiegeManager.removeSiegeSkills`: an ex-leader or a leader whose
+/// clan fell below level 5 loses them.
+pub(crate) fn remove_siege_skills(world: &mut World, member_oid: i32) {
+    let Some(c) = world.objects.get_component_mut::<ClanSkills>(&member_oid) else {
+        return;
+    };
+    let mut removed = false;
+    for id in SIEGE_SKILLS {
+        removed |= c.0.remove(&id).is_some();
+    }
+    if removed {
+        refresh_skill_list(world, member_oid);
+    }
 }
 
 /// Java `Clan.removeSkillEffects(player)` — strip every clan skill from a member
@@ -374,6 +384,10 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
         clan_id,
         leader_id: new_leader,
     });
+    // `setNewLeader`: at the siege level the siege skills move from the
+    // ex-leader to the new one.
+    remove_siege_skills(world, old_leader);
+    apply_siege_skills_to_leader(world, clan_id, new_leader);
     for (oid, is_leader) in [(old_leader, false), (new_leader, true)] {
         // Java `Clan.setNewLeader` re-derives **both** ranks through
         // `setPledgeClass(calculatePledgeClass(...))` — the handover moves the
@@ -444,6 +458,33 @@ pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, lev
                 level,
             }],
         );
+        refresh_skill_list(world, oid);
+    }
+}
+
+/// Java `Clan.removeSkill(skill)`: drop the skill from the clan and its DB
+/// row, take it off every online member who has it, and resend each online
+/// member's skill list (Java resends it to all of them, holders or not).
+/// Java deletes only the row at the given level; the port keeps one row per
+/// skill id, so the id is enough.
+pub(crate) fn remove_clan_skill(world: &mut World, clan_id: i32, skill_id: i32) {
+    if let Some(c) = world.clans.get_mut(&clan_id) {
+        c.skills.remove(&skill_id);
+    }
+    let _ = world
+        .db
+        .send(DbCommand::DeleteClanSkill { clan_id, skill_id });
+    for oid in online_members(world, clan_id) {
+        if world
+            .objects
+            .get_component::<ClanSkills>(&oid)
+            .is_some_and(|c| c.0.contains_key(&skill_id))
+        {
+            crate::game_loop::skills::effects::handle_buff_expire(world, oid, skill_id);
+            if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&oid) {
+                c.0.remove(&skill_id);
+            }
+        }
         refresh_skill_list(world, oid);
     }
 }

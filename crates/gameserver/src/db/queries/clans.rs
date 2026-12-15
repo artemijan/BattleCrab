@@ -54,6 +54,51 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             .map(|r| (r.rank, r.privs))
             .filter(|&(rank, _)| rank != -1)
             .collect();
+        // Java `ClanMember`'s offline contribution reads (see
+        // `MemberContribution`).
+        let mut contributions: std::collections::HashMap<
+            i32,
+            crate::model::clan::MemberContribution,
+        > = std::collections::HashMap::new();
+        {
+            use crate::game_loop::clans::contribution as c;
+            for v in entity::character_variables::Entity::find()
+                .filter(
+                    entity::character_variables::Column::CharId
+                        .is_in(member_rows.iter().map(|m| m.char_id)),
+                )
+                .filter(entity::character_variables::Column::Var.is_in([
+                    c::CLAN_CONTRIBUTION,
+                    c::CLAN_CONTRIBUTION_TOTAL,
+                    c::CLAN_CONTRIBUTION_PREVIOUS,
+                    c::CLAN_CONTRIBUTION_TOTAL_PREVIOUS,
+                ]))
+                .all(db)
+                .await
+                .unwrap_or_default()
+            {
+                let Ok(val) = v.val.trim().parse::<i32>() else {
+                    continue;
+                };
+                let e = contributions.entry(v.char_id).or_default();
+                match v.var.as_str() {
+                    c::CLAN_CONTRIBUTION => e.current = val,
+                    c::CLAN_CONTRIBUTION_TOTAL => e.total = val,
+                    c::CLAN_CONTRIBUTION_PREVIOUS => e.previous = val,
+                    _ => e.total_previous = val,
+                }
+            }
+        }
+        // Java `ClanVariables.restoreMe`.
+        let variables = crate::model::clan::ClanVariables::from_rows(
+            entity::clan_variables::Entity::find()
+                .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+                .all(db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|r| (r.var, r.val)),
+        );
         // Sub-pledges (Java `Clan.restoreSubPledges`).
         let sub_pledges: std::collections::HashMap<i32, crate::model::clan::SubPledge> =
             entity::clan_subpledges::Entity::find()
@@ -93,6 +138,9 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             crest_id: row.crest_id.unwrap_or(0),
             crest_large_id: row.crest_large_id.unwrap_or(0),
             ally_crest_id: row.ally_crest_id.unwrap_or(0),
+            variables,
+            // Filled by `clans::mastery::restore_tasks` once the clans are in.
+            mastery_skill_tasks: Vec::new(),
             skills,
             warehouse: crate::model::inventory::Warehouse::from_rows(&wh_rows),
             members: member_rows
@@ -109,6 +157,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                     pledge_type: m.subpledge,
                     apprentice: m.apprentice,
                     sponsor: m.sponsor,
+                    contribution: contributions.get(&m.char_id).copied().unwrap_or_default(),
                 })
                 .collect(),
         });

@@ -99,8 +99,8 @@ impl FloodProtectors {
         }
     }
 
-    /// Java `FloodProtectorAction.canPerformAction`, minus the GM
-    /// cond-override test (the caller does that — it needs the world) and minus
+    /// Java `FloodProtectorAction.canPerformAction`, minus the `isGM()` test
+    /// (the caller does that — it needs the world) and minus
     /// applying the punishment (returned instead).
     ///
     /// `client` only labels log lines.
@@ -182,22 +182,12 @@ impl FloodProtectors {
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
     Some(match opcode {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
-        cop::REQUEST_BUY_ITEM
-        | cop::REQUEST_BUY_SEED
+        cop::REQUEST_BUY_SEED
         | cop::REQUEST_CRYSTALLIZE_ITEM
-        | cop::REQUEST_DESTROY_ITEM
-        | cop::REQUEST_GET_ITEM_FROM_PET
-        | cop::REQUEST_GIVE_ITEM_TO_PET
         | cop::REQUEST_HENNA_EQUIP
         | cop::REQUEST_HENNA_REMOVE
         | cop::REQUEST_PACKAGE_SEND
-        | cop::REQUEST_PRIVATE_STORE_BUY
-        | cop::REQUEST_PRIVATE_STORE_SELL
-        | cop::REQUEST_RECIPE_BOOK_DESTROY
-        | cop::REQUEST_SELL_ITEM
-        | cop::SEND_WARE_HOUSE_DEPOSIT_LIST
-        | cop::SEND_WARE_HOUSE_WITH_DRAW_LIST
-        | cop::TRADE_DONE => FloodAction::Transaction,
+        | cop::REQUEST_RECIPE_BOOK_DESTROY => FloodAction::Transaction,
 
         // --- PlayerAction ---------------------------------------------------
         // `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) share one handler here;
@@ -231,14 +221,15 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
 pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
     Some(match sub {
         exop::REQUEST_BID_ITEM_AUCTION
+        | exop::EX_PLEDGE_CONTRIBUTION_REWARD
         | exop::REQUEST_CANCEL_POST_ATTACHMENT
         | exop::REQUEST_POST_ATTACHMENT
-        | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
-        exop::REQUEST_EX_ENCHANT_SKILL => FloodAction::PlayerAction,
+        exop::REQUEST_EX_ENCHANT_SKILL | exop::EX_PLEDGE_MISSION_REWARD => {
+            FloodAction::PlayerAction
+        }
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
-        exop::REQUEST_SEND_POST => FloodAction::SendMail,
 
         _ => return None,
     })
@@ -246,10 +237,7 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
 
 /// The dispatch gate: `true` = run the handler, `false` = drop the packet.
 ///
-/// Java's `canPerformAction` opens with the GM escape hatch
-/// (`canOverrideCond(PlayerCondOverride.FLOOD_CONDITIONS)`); this port has no
-/// per-flag cond-override table, and `is_gm()` stands in for "all overrides
-/// enabled" everywhere else, so it stands in here too.
+/// Java's `canPerformAction` opens with the GM escape hatch, `isGM()`.
 pub(crate) fn gate(world: &mut World, client_id: u32, action: FloodAction) -> bool {
     // Java tests `_client.getPlayer() != null` first — a client with no player
     // attached is never exempt, however privileged the account.
@@ -364,7 +352,7 @@ fn apply_punishment(
 /// call sites for these live in the **datapack scripts**, not under `java/`
 /// (the same grep blind spot `game_loop::social::chat`'s module header describes).
 #[cfg(test)]
-const UNMAPPED_ACTIONS: [FloodAction; 5] = [
+const UNMAPPED_ACTIONS: [FloodAction; 6] = [
     // `handlers/itemhandlers/RollingDice.java` / `SummonItems.java` call these
     // two; the port's item handlers do not consult them yet.
     FloodAction::RollDice,
@@ -372,10 +360,14 @@ const UNMAPPED_ACTIONS: [FloodAction; 5] = [
     // `ChatShout`/`ChatTrade` call this only in their `GlobalChatAllowed =
     // global` branch; this dist ships `on`, so the slot is unreachable here.
     FloodAction::GlobalChat,
-    // Handler-driven, not packet-driven: `VillageMaster`'s subclass bypass and
-    // `ChatHeroVoice` (`game_loop::social::chat::hero_voice` calls `gate` directly).
+    // Salvation still loads `SubclassFloodProtector`, but nothing calls
+    // `canChangeSubclass` any more. `ChatHeroVoice` is handler-driven, not
+    // packet-driven (`game_loop::social::chat::hero_voice` calls `gate` directly).
     FloodAction::Subclass,
     FloodAction::HeroVoice,
+    // `RequestSendPost` asks `canSendMail` only after all its other checks,
+    // and answers a refusal with a message, so the handler calls `gate`.
+    FloodAction::SendMail,
 ];
 
 #[cfg(test)]
@@ -554,9 +546,12 @@ mod tests {
     #[test]
     fn opcodes_map_to_the_java_call_sites() {
         assert_eq!(
-            action_for_opcode(cop::TRADE_DONE),
+            action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM),
             Some(FloodAction::Transaction)
         );
+        // `RequestDestroyItem` charges `Transaction` itself, after its count
+        // check, with its own refusal text.
+        assert_eq!(action_for_opcode(cop::REQUEST_DESTROY_ITEM), None);
         assert_eq!(
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)
@@ -565,10 +560,8 @@ mod tests {
             action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER),
             Some(FloodAction::ServerBypass)
         );
-        assert_eq!(
-            action_for_ex_opcode(exop::REQUEST_SEND_POST),
-            Some(FloodAction::SendMail)
-        );
+        // `RequestSendPost` charges `SendMail` itself, after its own checks.
+        assert_eq!(action_for_ex_opcode(exop::REQUEST_SEND_POST), None);
         assert_eq!(
             action_for_ex_opcode(exop::REQUEST_INFO_ITEM_AUCTION),
             Some(FloodAction::ItemAuction)

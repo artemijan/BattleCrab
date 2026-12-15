@@ -118,12 +118,14 @@ impl QuestScript for Q00642APowerfulPrimevalCreature {
                 ctx.exit_quest(true, true);
                 Some(html.to_string())
             }
-            _ => None,
+            // Navigation pages (`32105-03.htm`, `-04.htm`, `-10.html`, …).
+            _ => Some(event.to_string()),
         }
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() {
+        // `getRandomPartyMemberState(killer, -1, 3, npc)`.
+        if !ctx.retarget_random_party_member(-1, 3) {
             return;
         }
         if let Some(chance) = tissue_chance(ctx.npc_id) {

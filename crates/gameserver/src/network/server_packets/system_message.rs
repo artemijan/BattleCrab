@@ -9,6 +9,9 @@ use super::opcodes;
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
 /// keeps using `enter_world::system_message`).
 pub mod sm_ids {
+    // Change Hair Accessory (17192).
+    pub const HAIR_ACCESSORIES_WILL_NO_LONGER_BE_DISPLAYED: i16 = 4167;
+    pub const HAIR_ACCESSORIES_WILL_BE_DISPLAYED_FROM_NOW_ON: i16 = 4168;
     /// `Clan leader privileges have been transferred to $c1.`
     pub const CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1: i16 = 1798;
     // Mounts / wyvern
@@ -16,8 +19,8 @@ pub mod sm_ids {
     pub const YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION: i16 = 1385;
     /// `$s1 has been unequipped.` — the mount disarm.
     pub const S1_HAS_BEEN_UNEQUIPPED: i16 = 417;
-    /// `The equipment, +$s1 $s2, has been removed.` — enchanted variant.
-    pub const THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED: i16 = 1064;
+    /// `+$s1 $s2 has been unequipped.` — enchanted variant.
+    pub const S1_S2_HAS_BEEN_UNEQUIPPED: i16 = 1064;
     pub const YOU_MAY_CREATE_UP_TO_48_MACROS: i16 = 797;
     pub const INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS: i16 = 810;
     pub const MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS: i16 = 837;
@@ -44,6 +47,12 @@ pub mod sm_ids {
     pub const ONLY_A_PARTY_LEADER_CAN_LEAVE_A_COMMAND_CHANNEL: i16 = 1683;
     pub const ONLY_A_NOBLE_CLAN_LEADER_CAN_VIEW_THE_SIEGE_STATUS: i16 = 1694;
     pub const COMMAND_AVAILABLE_AFTER_THE_2ND_CLASS_TRANSFER: i16 = 1674;
+    pub const THIS_DUNGEON_WILL_EXPIRE_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES: i16 = 2106;
+    // Awakening (`AwakeningMaster.onPlayerChangeToAwakenedClass`).
+    pub const CONGRATULATIONS_YOU_VE_COMPLETED_A_CLASS_TRANSFER: i16 = 1308;
+    pub const YOU_CANNOT_AWAKEN_DUE_TO_YOUR_CURRENT_INVENTORY_WEIGHT: i16 = 3652;
+    pub const YOU_CANNOT_AWAKEN_WHILE_YOU_RE_TRANSFORMED_OR_RIDING: i16 = 3655;
+    pub const YOU_CANNOT_AWAKEN_WHEN_YOU_ARE_A_HERO_OR_ON_THE_WAIT_LIST_FOR_HERO_STATUS: i16 = 4277;
     pub const FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED: i16 = 1673;
     pub const THE_MATCHES_THIS_WEEK_ARE_ALL_CLASS_BATTLES: i16 = 3261;
     pub const C1_S_BIRTHDAY_IS_S3_S4_S2: i16 = 2450;
@@ -89,10 +98,27 @@ pub mod sm_ids {
     pub const THIS_IS_NOT_A_SUITABLE_ITEM: i16 = 1960;
     /// `Augmentation removal can only be done on an augmented item.`
     pub const AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM: i16 = 1964;
+    pub const GEMSTONE_QUANTITY_IS_INCORRECT: i16 = 1961;
+    // `UseItem`'s gates.
+    pub const YOU_CANNOT_USE_QUEST_ITEMS: i16 = 148;
+    pub const YOU_MAY_NOT_USE_ITEMS_IN_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP: i16 = 1891;
+    pub const NO_EQUIPMENT_SLOT_AVAILABLE: i16 = 4218;
+    pub const YOU_CANNOT_EQUIP_S1_WITHOUT_EQUIPPING_A_BROOCH: i16 = 4237;
+    pub const ONCE_AN_ITEM_IS_AUGMENTED_IT_CANNOT_BE_AUGMENTED_AGAIN: i16 = 1970;
+    /// The `AbstractRefinePacket.isValid(player)` refusals.
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP_IS_IN_OPERATION:
+        i16 = 1972;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_DEAD: i16 = 1974;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_ENGAGED_IN_TRADE_ACTIVITIES: i16 = 1975;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_PARALYZED: i16 = 1976;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_FISHING: i16 = 1977;
+    pub const YOU_CANNOT_AUGMENT_ITEMS_WHILE_SITTING_DOWN: i16 = 1978;
+    pub const AUGMENTATION_FAILED_DUE_TO_INAPPROPRIATE_CONDITIONS: i16 = 2001;
     // Datapack transfer restrictions (`is_dropable` / `is_tradable` /
     // `is_destroyable`), the refusals Java's item handlers send.
     /// `That item cannot be discarded.` (Java `RequestDropItem`.)
     pub const THAT_ITEM_CANNOT_BE_DISCARDED: i16 = 729;
+    pub const THE_AUGMENTED_ITEM_CANNOT_BE_DISCARDED: i16 = 2011;
     /// `You cannot discard something that far away from you.` — the drop
     /// location the client asked for is outside `RequestDropItem`'s 150/50 box.
     pub const YOU_CANNOT_DISCARD_SOMETHING_THAT_FAR_AWAY_FROM_YOU: i16 = 151;
@@ -113,6 +139,13 @@ pub mod sm_ids {
     pub const THIS_ITEM_CANNOT_BE_TRADED_OR_SOLD: i16 = 99;
     /// `This item cannot be destroyed.` (Java `RequestDestroyItem`.)
     pub const THIS_ITEM_CANNOT_BE_DESTROYED: i16 = 98;
+    pub const YOUR_CLAN_HAS_ADDED_S1_POINT_S_TO_ITS_CLAN_REPUTATION: i16 = 1781;
+    pub const YOU_HAVE_ACQUIRED_50_CLAN_REPUTATION: i16 = 2326;
+    pub const THE_COLLECTION_HAS_FAILED: i16 = 2424;
+    pub const YOUR_COLLECTION_HAS_SUCCEEDED: i16 = 2500;
+    pub const YOU_CANNOT_DESTROY_IT_BECAUSE_THE_NUMBER_IS_INCORRECT: i16 = 163;
+    pub const AS_YOUR_PET_IS_CURRENTLY_OUT_ITS_SUMMONING_ITEM_CANNOT_BE_DESTROYED: i16 = 557;
+    pub const HERO_WEAPONS_CANNOT_BE_DESTROYED: i16 = 1845;
     // Gatekeeper teleports (G15.5 tail).
     pub const YOU_CANNOT_TELEPORT_TO_A_VILLAGE_THAT_IS_IN_A_SIEGE: i16 = 707;
     pub const YOU_CANNOT_TELEPORT_WHILE_IN_POSSESSION_OF_A_WARD: i16 = 2778;
@@ -126,6 +159,9 @@ pub mod sm_ids {
     pub const THIS_SEED_MAY_NOT_BE_SOWN_HERE: i16 = 872;
     /// `A manor cannot be set up between 4:30 am and 8 pm.`
     pub const A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM: i16 = 1675;
+    pub const THE_MANOR_SYSTEM_IS_CURRENTLY_UNDER_MAINTENANCE: i16 = 879;
+    /// `* Here, you can buy only seeds of $s1 Manor.`
+    pub const HERE_YOU_CAN_BUY_ONLY_SEEDS_OF_S1_MANOR: i16 = 1605;
     /// `Failed in trading $s2 of $s1 crops.`
     pub const FAILED_IN_TRADING_S2_OF_S1_CROPS: i16 = 1491;
     // Community board (G30)
@@ -142,7 +178,7 @@ pub mod sm_ids {
     // annotations — 1815 is the *drop* line and 1817 the *login* one; they are
     // easy to swap by counting up from 1816, which is what a first pass here
     // did (the drop announce rendered as "…'s owner has logged into…").
-    pub const YOU_HAVE_EQUIPPED_YOUR_S1: i16 = 49;
+    pub const EQUIPPED_S1: i16 = 49;
     /// `Equipped +$s1 $s2.` — the staged craft's per-grab line.
     pub const EQUIPPED_S1_S2: i16 = 368;
     /// `There are no communities in my clan. Clan communities are allowed for
@@ -170,14 +206,14 @@ pub mod sm_ids {
     // The registration-refusal block is contiguous (anchored by the already-
     // ported 638) in the Interlude systemmsg table.
     pub const ONLY_CLANS_OF_LEVEL_3_OR_ABOVE_MAY_REGISTER_FOR_A_CASTLE_SIEGE: i16 = 636;
-    pub const CASTLE_OWNING_CLANS_ARE_AUTOMATICALLY_REGISTERED_ON_THE_DEFENDING_SIDE: i16 = 637;
+    pub const CASTLE_OWNING_CLANS_ARE_AUTOMATICALLY_REGISTERED_ON_THE_DEFENDING_SIDE: i16 = 688;
     pub const YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE: i16 = 638;
-    pub const A_CLAN_THAT_OWNS_A_CASTLE_CANNOT_PARTICIPATE_IN_ANOTHER_SIEGE: i16 = 639;
-    pub const NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_ATTACKER_SIDE: i16 = 640;
-    pub const NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_DEFENDER_SIDE: i16 = 641;
+    pub const A_CLAN_THAT_OWNS_A_CASTLE_CANNOT_PARTICIPATE_IN_ANOTHER_SIEGE: i16 = 689;
+    pub const NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_ATTACKER_SIDE: i16 = 648;
+    pub const NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_DEFENDER_SIDE: i16 = 649;
     /// `S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME` — the Interlude id for the
     /// owner's `RequestSetCastleSiegeTime` announcement.
-    pub const S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME: i16 = 1104;
+    pub const S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME: i16 = 292;
     /// `THE_REGISTRATION_TERM_FOR_S1_HAS_ENDED` (`@ClientString(id = 293)`) —
     /// broadcast when the siege auto-task closes attacker/defender registration.
     pub const THE_REGISTRATION_TERM_FOR_S1_HAS_ENDED: i16 = 293;
@@ -199,6 +235,9 @@ pub mod sm_ids {
     pub const THE_CLAN_SKILL_S1_HAS_BEEN_ADDED: i16 = 1788;
     pub const CLAN_HAS_DISPERSED: i16 = 193;
     pub const YOUR_CLAN_S_LEVEL_HAS_INCREASED: i16 = 274;
+    pub const YOUR_CONTRIBUTION_SCORE_HAS_INCREASED_BY_S1: i16 = 1267;
+    pub const YOU_ACQUIRED_S1_INDIVIDUAL_FAME: i16 = 3764;
+    pub const YOU_EARNED_S1_CLAN_REPUTATION_POINTS_FOR_YOUR_CLAN: i16 = 4695;
     pub const NOW_THAT_YOUR_CLAN_LEVEL_IS_ABOVE_LEVEL_5_IT_CAN_ACCUMULATE_CLAN_REPUTATION: i16 =
         1771;
     // Quests (G11): "earned" for quest gives, vs the loot "obtained" trio.
@@ -231,6 +270,7 @@ pub mod sm_ids {
     // Item use (G14): `ExtractableItems` (pack/box unpacking).
     pub const THERE_WAS_NOTHING_FOUND_INSIDE: i16 = 1669;
     pub const YOUR_INVENTORY_IS_FULL: i16 = 129;
+    pub const YOU_CANNOT_USE_THE_BEAUTY_SHOP_WHILE_REGISTERED_IN_THE_OLYMPIAD: i16 = 4127;
     // Clan-hall lease (G24) — broadcast to the owning clan's online members.
     /// `Payment for your clan hall has not been made. Please make payment to
     /// your clan warehouse by $s1 tomorrow.` — takes the lease as an `Int`.
@@ -252,6 +292,7 @@ pub mod sm_ids {
     /// `The distance is too far and so the casting has been cancelled.`
     pub const THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED: i16 = 748;
     /// `You have exceeded the weight limit.` — the bulk-purchase weight refusal.
+    pub const YOU_ARE_LOGGED_IN_TO_TWO_PLACES: i16 = 421;
     pub const YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT: i16 = 422;
     pub const YOU_HAVE_AVOIDED_C1_S_ATTACK: i16 = 42;
     pub const YOU_HAVE_MISSED: i16 = 43;
@@ -263,6 +304,7 @@ pub mod sm_ids {
     /// "$c1 has resisted your $s2." — a debuff failed its landing roll
     /// (`Formulas.calcEffectSuccess`). Params: `[Text(targetName), SkillName]`.
     pub const C1_HAS_RESISTED_YOUR_S2: i16 = 139;
+    pub const THE_OPPOSING_CLAN_HAS_STARTED_S1: i16 = 287;
     /// "Drain was only 50% successful." — `calcMagicDam`'s half-damage branch
     /// on an HP-drain skill.
     pub const DRAIN_WAS_ONLY_50_SUCCESSFUL: i16 = 156;
@@ -276,6 +318,7 @@ pub mod sm_ids {
     /// an incoming spell. Params: `[Text(casterName)]`.
     pub const YOU_RESISTED_C1_S_MAGIC: i16 = 159;
     pub const YOU_HAVE_ACQUIRED_S1_SP: i16 = 331;
+    pub const YOU_HAVE_EARNED_S1_XP: i16 = 45;
     pub const YOUR_SP_HAS_DECREASED_BY_S1: i16 = 538;
     pub const YOUR_XP_HAS_DECREASED_BY_S1: i16 = 539;
     pub const C1_HAS_EVADED_C2_S_ATTACK: i16 = 2264;
@@ -287,6 +330,10 @@ pub mod sm_ids {
     /// `Player.sendDamageMessage`: the attacker's line against a door / control
     /// tower — a plain damage number with no target name.
     pub const YOU_HIT_FOR_S1_DAMAGE: i16 = 35;
+    /// `Summon.sendDamageMessage`'s crit line for a pet, sent to its owner.
+    pub const PET_S_CRITICAL_HIT: i16 = 1017;
+    /// `Summon.sendDamageMessage`'s crit line for a servitor.
+    pub const SUMMONED_MONSTER_S_CRITICAL_HIT: i16 = 1028;
     pub const YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4: i16 = 3259;
     pub const NOT_ENOUGH_HP: i16 = 23;
     pub const NOT_ENOUGH_MP: i16 = 24;
@@ -298,9 +345,36 @@ pub mod sm_ids {
     pub const YOUR_CREATE_ITEM_LEVEL_IS_TOO_LOW_TO_REGISTER_THIS_RECIPE: i16 = 404;
     pub const UP_TO_S1_RECIPES_CAN_BE_REGISTERED: i16 = 894;
     pub const YOU_MAY_NOT_ALTER_YOUR_RECIPE_BOOK_WHILE_ENGAGED_IN_MANUFACTURING: i16 = 853;
+    // The Salvation craft packets (`RequestRecipe*`, `RecipeHolder`,
+    // `Player.tryLuck`).
+    pub const THE_RECIPE_IS_INCORRECT: i16 = 852;
+    pub const NO_RECIPES_HAVE_BEEN_REGISTERED: i16 = 895;
+    pub const QUEST_RECIPES_CAN_NOT_BE_REGISTERED: i16 = 896;
+    pub const YOUR_RECIPE_BOOK_MAY_NOT_BE_ACCESSED_WHILE_USING_A_SKILL: i16 = 1124;
+    pub const A_PRIVATE_STORE_MAY_NOT_BE_OPENED_WHILE_USING_A_SKILL: i16 = 1128;
+    pub const YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1: i16 = 1282;
+    pub const YOU_CANNOT_OPEN_A_PRIVATE_WORKSHOP_HERE: i16 = 1297;
+    pub const ITEMS_ARE_NOT_AVAILABLE_FOR_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP: i16 = 1578;
+    pub const CRAFTING_CRITICAL: i16 = 4029;
+    pub const LADY_LUCK_SMILES_UPON_YOU: i16 = 4244;
+    pub const CURRENTLY_CRAFTING_AN_ITEM_PLEASE_WAIT: i16 = 7204;
     pub const YOU_NEED_S2_MORE_S1_S: i16 = 854;
     pub const YOU_FAILED_AT_MIXING_THE_ITEM: i16 = 719;
     pub const S1_DISAPPEARED: i16 = 302;
+    /// `Incorrect item count.` — two ids with the same text: 347 is the
+    /// soul crystal extraction's, 351 `Player.destroyItem`'s.
+    pub const INCORRECT_ITEM_COUNT: i16 = 347;
+    pub const INCORRECT_ITEM_COUNT_2: i16 = 351;
+    // Soul crystal system (`RequestItemEnsoul`).
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP: i16 = 4337;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_FROZEN: i16 = 4338;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_DEAD: i16 = 4339;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_TRADING: i16 = 4340;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_PETRIFIED: i16 = 4341;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_FISHING: i16 = 4342;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_SEATED: i16 = 4343;
+    pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_IN_BATTLE: i16 = 4344;
+    pub const INVALID_SOUL_CRYSTAL: i16 = 4349;
     /// "You have taken $s1 damage because you were unable to breathe." — the
     /// drowning beat (`WaterTask`).
     pub const YOU_HAVE_TAKEN_S1_DAMAGE_BECAUSE_YOU_WERE_UNABLE_TO_BREATHE: i16 = 297;
@@ -335,19 +409,92 @@ pub mod sm_ids {
     pub const YOU_USE_S1: i16 = 46;
     pub const S1_IS_NOT_AVAILABLE_REUSE: i16 = 48;
     pub const INVALID_TARGET: i16 = 109;
+    pub const THE_TRAP_DEVICE_HAS_BEEN_STOPPED: i16 = 715;
+    /// My Teleports (`Player.teleportBookmark*`, `AddTeleportBookmarkSlot`).
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_DURING_A_BATTLE: i16 = 2348;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_WHILE_PARTICIPATING_A_LARGE_SCALE_BATTLE_SUCH_AS_A_CASTLE_SIEGE_FORTRESS_SIEGE_OR_CLAN_HALL_SIEGE: i16 = 2349;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_DURING_A_DUEL: i16 = 2350;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_WHILE_FLYING: i16 = 2351;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_WHILE_PARTICIPATING_IN_AN_OLYMPIAD_MATCH: i16 = 2352;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_IN_A_PETRIFIED_OR_PARALYZED_STATE: i16 =
+        2353;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_DEAD: i16 = 2354;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_IN_THIS_AREA: i16 = 2355;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_UNDERWATER: i16 = 2356;
+    pub const YOU_HAVE_NO_SPACE_TO_SAVE_THE_TELEPORT_LOCATION: i16 = 2358;
+    pub const YOU_CANNOT_TELEPORT_BECAUSE_YOU_DO_NOT_HAVE_A_TELEPORT_ITEM: i16 = 2359;
+    pub const YOUR_NUMBER_OF_MY_TELEPORTS_SLOTS_HAS_REACHED_ITS_MAXIMUM_LIMIT: i16 = 2390;
+    pub const THE_NUMBER_OF_MY_TELEPORTS_SLOTS_HAS_BEEN_INCREASED: i16 = 2409;
+    pub const THE_MATCH_C1_PREVIOUSLY_PARTICIPATED_IN_SHOULD_END_BEFORE_YOU_APPLY_PLEASE_TRY_AGAIN_LATER: i16 = 1502;
+    pub const THE_MATCH_IS_BEING_PREPARED_PLEASE_TRY_AGAIN_LATER: i16 = 2701;
+    pub const TEAM_MEMBERS_WERE_MODIFIED_BECAUSE_THE_TEAMS_WERE_UNBALANCED: i16 = 2703;
+    pub const YOU_CANNOT_REGISTER_BECAUSE_CAPACITY_HAS_BEEN_EXCEEDED: i16 = 2704;
+    pub const YOU_MUST_WAIT_10_SEC_BEFORE_ATTEMPTING_TO_REGISTER_AGAIN: i16 = 2707;
+    pub const YOU_CANNOT_REGISTER_WHILE_IN_POSSESSION_OF_A_CURSED_WEAPON: i16 = 2708;
+    pub const APPLICANTS_FOR_THE_OLYMPIAD_UNDERGROUND_COLISEUM_OR_KRATEI_S_CUBE_MATCHES_CANNOT_REGISTER: i16 = 2709;
+    pub const THE_C1_TEAM_HAS_WON: i16 = 2928;
+    /// Airships (`AirShipGludioGracia.onEvent`, the summon conditions).
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_TRANSFORMED: i16 = 2247;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_PETRIFIED: i16 = 2248;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_DEAD: i16 = 2249;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_FISHING: i16 = 2250;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_IN_BATTLE: i16 = 2251;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_IN_A_DUEL: i16 = 2252;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_SITTING: i16 = 2253;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_CASTING: i16 = 2254;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHEN_A_CURSED_WEAPON_IS_EQUIPPED: i16 = 2255;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_HOLDING_A_FLAG: i16 = 2256;
+    pub const YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_A_PET_OR_A_SERVITOR_IS_SUMMONED: i16 = 2257;
+    pub const A_SERVITOR_OR_PET_CANNOT_BE_SUMMONED_WHILE_ON_AN_AIRSHIP: i16 = 2909;
+    pub const THIS_ACTION_IS_PROHIBITED_WHILE_MOUNTED_OR_ON_AN_AIRSHIP: i16 = 2728;
+    /// Clan airships (`AirShipController`, `ControllableAirShip`,
+    /// `MoveToLocationAirShip`).
+    pub const IN_ORDER_TO_ACQUIRE_AN_AIRSHIP_THE_CLAN_S_LEVEL_MUST_BE_LEVEL_5_OR_ABOVE: i16 = 2456;
+    pub const AN_AIRSHIP_CANNOT_BE_SUMMONED_BECAUSE_EITHER_YOU_HAVE_NOT_REGISTERED_YOUR_AIRSHIP_LICENSE_OR_THE_AIRSHIP_HAS_NOT_YET_BEEN_SUMMONED: i16 = 2457;
+    pub const YOUR_CLAN_S_AIRSHIP_IS_ALREADY_BEING_USED_BY_ANOTHER_CLAN_MEMBER: i16 = 2458;
+    pub const THE_AIRSHIP_SUMMON_LICENSE_HAS_ALREADY_BEEN_ACQUIRED: i16 = 2459;
+    pub const THE_CLAN_OWNED_AIRSHIP_ALREADY_EXISTS: i16 = 2460;
+    pub const AIRSHIP_SUMMON_LICENSE_REGISTRATION_CAN_ONLY_BE_DONE_BY_THE_CLAN_LEADER: i16 = 2461;
+    pub const AN_AIRSHIP_CANNOT_BE_SUMMONED_BECAUSE_YOU_DON_T_HAVE_ENOUGH_S1: i16 = 2462;
+    pub const THE_AIRSHIP_S_FUEL_EP_WILL_SOON_RUN_OUT: i16 = 2463;
+    pub const THE_AIRSHIP_S_FUEL_EP_HAS_RUN_OUT_THE_AIRSHIP_S_SPEED_WILL_BE_GREATLY_DECREASED_IN_THIS_CONDITION: i16 = 2464;
+    pub const YOUR_AIRSHIP_CANNOT_TELEPORT_BECAUSE_DUE_TO_LOW_FUEL: i16 = 2491;
+    pub const ANOTHER_AIRSHIP_HAS_ALREADY_BEEN_SUMMONED_PLEASE_TRY_AGAIN_LATER: i16 = 2722;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_TRANSFORMED: i16 = 2729;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_YOU_ARE_PETRIFIED: i16 = 2730;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHEN_YOU_ARE_DEAD: i16 = 2731;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_FISHING: i16 = 2732;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_IN_A_BATTLE: i16 = 2733;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_IN_A_DUEL: i16 = 2734;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_IN_A_SITTING_POSITION: i16 = 2735;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_USING_A_SKILL: i16 = 2736;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_A_CURSED_WEAPON_IS_EQUIPPED: i16 = 2737;
+    pub const YOU_CANNOT_CONTROL_THE_HELM_WHILE_HOLDING_A_FLAG: i16 = 2738;
+    pub const YOU_CANNOT_CONTROL_BECAUSE_YOU_ARE_TOO_FAR: i16 = 2762;
+    pub const THE_AIRSHIP_SUMMON_LICENSE_HAS_BEEN_ENTERED_YOUR_CLAN_CAN_NOW_SUMMON_THE_AIRSHIP:
+        i16 = 2777;
+    pub const YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA: i16 = 2410;
+    pub const YOU_CANNOT_BOOKMARK_THIS_LOCATION_BECAUSE_YOU_DO_NOT_HAVE_A_MY_TELEPORT_FLAG: i16 =
+        6501;
     /// Spoil / Sweeper (`Spoil`/`Sweeper` effects, `ConditionPlayerCanSweep`).
     pub const SWEEPER_FAILED_TARGET_NOT_SPOILED: i16 = 343;
     pub const IT_HAS_ALREADY_BEEN_SPOILED: i16 = 357;
     pub const THE_SPOIL_CONDITION_HAS_BEEN_ACTIVATED: i16 = 612;
+    pub const PLUNDER_SKILL_HAS_BEEN_ALREADY_USED_ON_THIS_TARGET: i16 = 3712;
     /// `ItemAction`'s mercenary-ticket pickup refusal.
     pub const YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING: i16 = 654;
     pub const THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER: i16 = 683;
     pub const THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED: i16 = 1247;
+    /// `checkInventorySlotsAndWeight(…, true, true)`'s skill line after
+    /// YOUR_INVENTORY_IS_FULL — the `OpSweeper` refusal.
+    pub const WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE: i16 =
+        1123;
     /// `Player.onActionRequest` — the spawn-protection window ending.
     pub const YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS: i16 = 3108;
     /// "Your shield defense has succeeded." (Interlude has no separate perfect-
     /// block message; the perfect block reuses this.)
     pub const SHIELD_DEFENSE_SUCCEEDED: i16 = 111;
+    pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
     pub const CANNOT_SEE_TARGET: i16 = 181;
     /// "There are not enough necessary items to use the skill." — the reagent
@@ -391,9 +538,6 @@ pub mod sm_ids {
     // Offline shops (G33)
     pub const DO_YOU_WISH_TO_EXIT_THE_GAME: i16 = 125;
     pub const PRIVATE_STORE_ALREADY_CLOSED: i16 = 349;
-    // Lucky Lottery (G26.5)
-    pub const TICKETS_FOR_THE_CURRENT_LOTTERY_ARE_NO_LONGER_AVAILABLE: i16 = 784;
-    pub const LOTTERY_TICKETS_ARE_NOT_CURRENTLY_BEING_SOLD: i16 = 930;
     // Monster Race (G26.5). Reuses `ACQUIRED_S1_S2` (371) above for the ticket
     // buy, with params `[Int(raceNum), ItemName]`.
     pub const MONSTER_RACE_PAYOUT_INFORMATION_IS_NOT_AVAILABLE_WHILE_TICKETS_ARE_BEING_SOLD: i16 =
@@ -424,18 +568,63 @@ pub mod sm_ids {
     /// no `locId` message.
     pub const CURRENT_LOCATION_S1: i16 = 2361;
     pub const YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED: i16 = 1036;
-    pub const EXCHANGE_IS_SUCCESSFUL: i16 = 4358;
+    pub const YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT: i16 = 403;
+    pub const C1_PURCHASED_S2: i16 = 378;
+    pub const YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING: i16 = 149;
+    pub const A_USER_CURRENTLY_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_SEND_PARTY_AND_FRIEND_INVITATIONS:
+        i16 = 3094;
+    pub const C1_S_PARTY_HAS_BEEN_CHALLENGED_TO_A_DUEL: i16 = 1928;
+    pub const C1_HAS_ACCEPTED_YOUR_CHALLENGE_TO_A_DUEL_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS: i16 =
+        1929;
+    pub const YOU_HAVE_ACCEPTED_C1_S_CHALLENGE_A_DUEL_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS: i16 =
+        1930;
+    pub const YOU_HAVE_ACCEPTED_C1_S_CHALLENGE_TO_A_PARTY_DUEL_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS:
+        i16 = 1933;
+    pub const S1_HAS_ACCEPTED_YOUR_CHALLENGE_TO_DUEL_AGAINST_THEIR_PARTY_THE_DUEL_WILL_BEGIN_IN_A_FEW_MOMENTS:
+        i16 = 1934;
+    pub const THE_OPPOSING_PARTY_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL: i16 = 1936;
+    pub const SINCE_THE_PERSON_YOU_CHALLENGED_IS_NOT_CURRENTLY_IN_A_PARTY_THEY_CANNOT_DUEL_AGAINST_YOUR_PARTY:
+        i16 = 1937;
+    pub const C1_HAS_CHALLENGED_YOU_TO_A_DUEL: i16 = 1938;
+    pub const C1_S_PARTY_HAS_CHALLENGED_YOUR_PARTY_TO_A_DUEL: i16 = 1939;
+    pub const THE_OPPOSING_PARTY_IS_CURRENTLY_UNABLE_TO_ACCEPT_A_CHALLENGE_TO_A_DUEL: i16 = 1942;
+    pub const C1_IS_SET_TO_REFUSE_DUEL_REQUESTS_AND_CANNOT_RECEIVE_A_DUEL_REQUEST: i16 = 3169;
+    pub const YOU_HAVE_REQUESTED_A_TRADE_WITH_C1: i16 = 118;
+    pub const C1_HAS_DENIED_YOUR_REQUEST_TO_TRADE: i16 = 119;
+    pub const YOU_BEGIN_TRADING_WITH_C1: i16 = 120;
+    pub const C1_HAS_CONFIRMED_THE_TRADE: i16 = 121;
+    pub const YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED:
+        i16 = 122;
+    pub const YOUR_TRADE_WAS_SUCCESSFUL: i16 = 123;
+    pub const C1_HAS_CANCELLED_THE_TRADE: i16 = 124;
+    pub const YOU_ARE_ALREADY_TRADING_WITH_SOMEONE: i16 = 142;
+    pub const C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER: i16 = 143;
+    pub const C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_IS_CURRENTLY_BEING_INVESTIGATED:
+        i16 = 2481;
+    pub const YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS_2: i16 = 546;
+    pub const YOUR_PET_IS_DEAD_AND_ANY_ATTEMPT_YOU_MAKE_TO_GIVE_IT_SOMETHING_GOES_UNRECOGNIZED:
+        i16 = 590;
+    pub const C1_PURCHASED_S3_S2_S: i16 = 380;
+    pub const YOU_HAVE_PURCHASED_S2_FROM_C1: i16 = 559;
+    pub const YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1: i16 = 561;
+    pub const THE_TRADE_WAS_SUCCESSFUL: i16 = 4358;
     pub const DISTANCE_TOO_FAR_CASTING_CANCELLED: i16 = 748;
     pub const YOUR_TARGET_IS_OUT_OF_RANGE: i16 = 22;
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
+    pub const S1_CP_HAS_BEEN_RESTORED: i16 = 1405;
+    pub const S2_CP_HAS_BEEN_RESTORED_BY_C1: i16 = 1406;
+    pub const YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM: i16 = 1518;
+    pub const YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE: i16 = 1521;
+    pub const ARCANE_SHIELD_DECREASED_YOUR_MP_BY_S1_INSTEAD_OF_HP: i16 = 3255;
+    pub const MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING: i16 = 3256;
     pub const M_CRITICAL: i16 = 1280;
     /// "Congratulations. Your raid was successful."
     pub const CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL: i16 = 1209;
     /// "You have earned $s1 raid point(s)."
     pub const YOU_HAVE_EARNED_S1_RAID_POINTS: i16 = 1725;
     /// "You already have a pet."
-    pub const YOU_ALREADY_HAVE_A_PET: i16 = 542;
+    pub const YOU_ALREADY_HAVE_A_PET: i16 = 543;
     /// "You cannot summon during combat." — `SummonItems`' attacking guard.
     pub const YOU_CANNOT_SUMMON_DURING_COMBAT: i16 = 578;
     /// `CanSummonPet`'s first two refusals.
@@ -468,12 +657,12 @@ pub mod sm_ids {
     /// slice 1, so an expiring servitor showed *this* text instead.
     pub const THE_PET_HAS_BEEN_KILLED: i16 = 1519;
     /// "A summoned monster uses $s1." — the periodic upkeep item.
-    pub const A_SUMMONED_MONSTER_USES_S1: i16 = 1027;
+    pub const A_SUMMONED_MONSTER_USES_S1: i16 = 1029;
     /// "Since you do not have enough items to maintain the servitor's stay, the
     /// servitor has disappeared."
     pub const NOT_ENOUGH_ITEMS_TO_MAINTAIN_SERVITOR: i16 = 1142;
     /// "You do not have a servitor."
-    pub const YOU_DO_NOT_HAVE_A_SERVITOR: i16 = 2310;
+    pub const YOU_DO_NOT_HAVE_A_SERVITOR: i16 = 2311;
     // Mercenary posting (`handlers/itemhandlers/MercTicket`).
     /// "Place $s1 in the current location and direction. Do you wish to continue?"
     pub const PLACE_S1_IN_THE_CURRENT_LOCATION_AND_DIRECTION_DO_YOU_WISH_TO_CONTINUE: i16 = 651;
@@ -513,9 +702,14 @@ pub mod sm_ids {
     /// "A servitor whom is engaged in battle cannot be de-activated."
     pub const A_SERVITOR_WHOM_IS_ENGAGED_IN_BATTLE_CANNOT_BE_DE_ACTIVATED: i16 = 1724;
     /// "Resurrection has already been proposed."
-    pub const RESURRECTION_HAS_ALREADY_BEEN_PROPOSED: i16 = 1512;
+    pub const RESURRECTION_HAS_ALREADY_BEEN_PROPOSED: i16 = 1513;
     /// "$s1 cannot be used due to unsuitable terms."
     pub const S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS: i16 = 113;
+    pub const YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW:
+        i16 = 2306;
+    pub const YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK: i16 = 104;
+    pub const THAT_ITEM_CANNOT_BE_TAKEN_OFF: i16 = 2065;
+    pub const YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY: i16 = 7452;
     // Item conditions (`ItemTemplate.checkCondition`) — the two Olympiad
     // refusals it picks between by whether the item is equippable.
     pub const YOU_CANNOT_EQUIP_THAT_ITEM_IN_A_OLYMPIAD_MATCH: i16 = 1507;
@@ -533,9 +727,9 @@ pub mod sm_ids {
     /// taking place."
     pub const IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS: i16 = 1053;
     /// "$s1 MP has been restored." — a self-cast recharge.
-    pub const S1_MP_HAS_BEEN_RESTORED: i16 = 1067;
+    pub const S1_MP_HAS_BEEN_RESTORED: i16 = 1068;
     /// "$s2 MP has been restored by $c1." — someone else recharged you.
-    pub const S2_MP_HAS_BEEN_RESTORED_BY_C1: i16 = 1068;
+    pub const S2_MP_HAS_BEEN_RESTORED_BY_C1: i16 = 1069;
     /// "$s2's MP has been drained by $c1." — the drain victim's notice.
     pub const S2_S_MP_HAS_BEEN_DRAINED_BY_C1: i16 = 970;
     /// "Your opponent's MP was reduced by $s1." — the caster's own.
@@ -694,13 +888,21 @@ pub mod sm_ids {
     pub const THE_MAIL_LIMIT_240_HAS_BEEN_EXCEEDED_AND_THIS_CANNOT_BE_FORWARDED: i16 = 2968;
     pub const YOU_CANNOT_FORWARD_IN_A_NON_PEACE_ZONE_LOCATION: i16 = 2970;
     pub const YOU_CANNOT_FORWARD_DURING_AN_EXCHANGE: i16 = 2971;
+    pub const YOU_CANNOT_SEND_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS: i16 = 2973;
+    pub const THE_PREVIOUS_MAIL_WAS_FORWARDED_LESS_THAN_1_MIN_AGO_AND_THIS_CANNOT_BE_FORWARDED:
+        i16 = 2969;
     pub const YOU_CANNOT_FORWARD_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS: i16 = 2972;
     pub const THE_ITEM_THAT_YOU_RE_TRYING_TO_SEND_CANNOT_BE_FORWARDED: i16 = 2974;
     pub const YOU_CANNOT_FORWARD_BECAUSE_YOU_DON_T_HAVE_ENOUGH_ADENA: i16 = 2975;
     pub const YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION: i16 = 2976;
     pub const YOU_CANNOT_RECEIVE_DURING_AN_EXCHANGE: i16 = 2977;
     pub const YOU_CANNOT_RECEIVE_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS: i16 = 2978;
+    pub const YOU_FAILED_AT_SENDING_THE_PACKAGE_BECAUSE_YOU_ARE_TOO_FAR_FROM_THE_WAREHOUSE: i16 =
+        763;
+    pub const ITEMS_LEFT_AT_THE_CLAN_HALL_WAREHOUSE_CAN_ONLY_BE_RETRIEVED_BY_THE_CLAN_LEADER_DO_YOU_WANT_TO_CONTINUE: i16 = 1039;
+    pub const YOU_CANNOT_RECEIVE_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS: i16 = 2979;
     pub const YOU_CANNOT_RECEIVE_BECAUSE_YOU_DON_T_HAVE_ENOUGH_ADENA: i16 = 2980;
+    pub const YOU_CANNOT_CANCEL_DURING_AN_ITEM_ENHANCEMENT_OR_ATTRIBUTE_ENHANCEMENT: i16 = 2985;
     pub const YOU_COULD_NOT_RECEIVE_BECAUSE_YOUR_INVENTORY_IS_FULL: i16 = 2981;
     pub const YOU_CANNOT_CANCEL_IN_A_NON_PEACE_ZONE_LOCATION: i16 = 2982;
     pub const YOU_CANNOT_CANCEL_DURING_AN_EXCHANGE: i16 = 2983;
@@ -841,7 +1043,7 @@ pub mod sm_ids {
     pub const YOU_HAVE_BLOCKED_C1: i16 = 2057;
     pub const C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1: i16 = 1228;
     // Punishment / moderation (G31)
-    pub const CHATTING_IS_CURRENTLY_PROHIBITED: i16 = 966;
+    pub const CHATTING_IS_CURRENTLY_PROHIBITED: i16 = 147;
     // Petitions (G31)
     pub const THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_PETITION_SERVER: i16 = 381;
     pub const THIS_ENDS_THE_GM_PETITION_CONSULTATION: i16 = 387;
@@ -911,6 +1113,22 @@ pub mod sm_ids {
     pub const YOU_ARE_CURRENTLY_REGISTERED_FOR_A_1V1_CLASS_IRRELEVANT_MATCH: i16 = 1504;
     pub const YOU_HAVE_BEEN_REMOVED_FROM_THE_OLYMPIAD_WAITING_LIST: i16 = 1505;
     pub const YOU_ARE_NOT_CURRENTLY_REGISTERED_FOR_THE_OLYMPIAD: i16 = 1506;
+    pub const THE_NEW_SUBCLASS_HAS_BEEN_ADDED: i16 = 1269;
+    pub const CANNOT_USE_THIS_FUNCTION_WHILE_CASTING_A_SKILL: i16 = 4690;
+    pub const YOU_CANNOT_USE_THE_SKILL_ENHANCING_FUNCTION_IN_THIS_STATE_YOU_CAN_ENHANCE_SKILLS_WHEN_NOT_IN_BATTLE_AND_CANNOT_USE_THE_FUNCTION_WHILE_TRANSFORMED_IN_BATTLE_ON_A_MOUNT_OR_WHILE_THE_SKILL_IS_ON_COOLDOWN: i16 = 3028;
+    pub const YOU_MUST_LEARN_THE_ONYX_BEAST_SKILL_BEFORE_YOU_CAN_LEARN_FURTHER_SKILLS: i16 = 2211;
+    pub const THIS_SKILL_CANNOT_BE_LEARNED_WHILE_IN_THE_SUBCLASS_STATE_PLEASE_TRY_AGAIN_AFTER_CHANGING_TO_THE_MAIN_CLASS: i16 = 2273;
+    pub const THERE_ARE_NO_OTHER_SKILLS_TO_LEARN: i16 = 750;
+    pub const REACH_LEVEL_85_TO_USE_THE_ABILITY: i16 = 4195;
+    pub const YOU_CANNOT_USE_OR_RESET_ABILITY_POINTS_WHILE_PARTICIPATING_IN_THE_OLYMPIAD_OR_CEREMONY_OF_CHAOS: i16 = 4296;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_SP_FOR_THIS: i16 = 93;
+    pub const YOU_HAVE_EARNED_S1_2: i16 = 277;
+    pub const YOU_CANNOT_RESET_THE_SKILL_LINK_BECAUSE_THERE_IS_NOT_ENOUGH_ADENA: i16 = 3080;
+    pub const YOU_HAVE_NOT_COMPLETED_THE_NECESSARY_QUEST_FOR_SKILL_ACQUISITION: i16 = 2212;
+    pub const THERE_ARE_NO_OTHER_SKILLS_TO_LEARN_PLEASE_COME_BACK_AFTER_S1ND_CLASS_CHANGE: i16 =
+        2225;
+    pub const YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2: i16 = 1270;
+    pub const SUBCLASS_S1_HAS_BEEN_UPGRADED_TO_DUEL_CLASS_S2_CONGRATULATIONS: i16 = 3279;
     pub const C1_IS_ALREADY_REGISTERED_ON_THE_CLASS_MATCH_WAITING_LIST: i16 = 1689;
     pub const C1_IS_ALREADY_REGISTERED_ON_THE_WAITING_LIST_FOR_THE_ALL_CLASS_BATTLE: i16 = 1690;
     pub const CONGRATULATIONS_C1_YOU_WIN_THE_MATCH: i16 = 1497;
@@ -926,6 +1144,7 @@ pub mod sm_ids {
     pub const YOU_MAY_NOT_USE_SPIRITSHOTS: i16 = 532;
     pub const YOUR_SPIRITSHOT_HAS_BEEN_ENABLED: i16 = 533;
     pub const THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_ACTIVATED: i16 = 1433;
+    pub const S1_HAS_BEEN_ACTIVATED: i16 = 2012;
     /// "You do not have a servitor and therefore cannot use the
     /// automatic-use function."
     pub const YOU_DO_NOT_HAVE_A_SERVITOR_FOR_AUTO_USE: i16 = 1676;
@@ -960,6 +1179,8 @@ pub mod sm_ids {
     pub const YOU_OBTAINED_S1_RECOMMENDATION_S: i16 = 3207;
     /// "You earned $s1 PA Point(s)."
     pub const YOU_EARNED_S1_PA_POINT_S: i16 = 1707;
+    pub const YOU_VE_BEEN_AFFLICTED_BY_SHILEN_S_BREATH_LEVEL_S1: i16 = 1916;
+    pub const SHILEN_S_BREATH_HAS_BEEN_PURIFIED: i16 = 1917;
     /// "Double points! You earned $s1 PA Point(s)."
     pub const DOUBLE_POINTS_YOU_EARNED_S1_PA_POINT_S: i16 = 1708;
     /// "You have earned the maximum number of PA Points."
@@ -967,6 +1188,9 @@ pub mod sm_ids {
     /// "Your skill was deactivated due to lack of MP." — a toggle's MP upkeep
     /// tick failing (`ManaDamOverTime`).
     pub const YOUR_SKILL_WAS_DEACTIVATED_DUE_TO_LACK_OF_MP: i16 = 140;
+    /// `Your skill has been canceled due to lack of HP.` — a damage-over-time
+    /// toggle about to bleed its bearer out.
+    pub const YOUR_SKILL_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_HP: i16 = 610;
     /// `THAT_SKILL_HAS_BEEN_DE_ACTIVATED_AS_HP_WAS_FULLY_RECOVERED`
     /// (`@ClientString(id = 175)`) — Relax switching itself off at full HP.
     pub const THAT_SKILL_HAS_BEEN_DE_ACTIVATED_AS_HP_WAS_FULLY_RECOVERED: i16 = 175;
@@ -1009,6 +1233,10 @@ pub mod sm_ids {
     // Force/charges (G19): `FocusMomentum`/`GetMomentum`.
     pub const YOUR_FORCE_HAS_INCREASED_TO_LEVEL_S1: i16 = 323;
     pub const YOUR_FORCE_HAS_REACHED_MAXIMUM_CAPACITY: i16 = 324;
+    // Souls (S7): `Player.increaseSouls`, `FocusSouls`, `SoulEating`.
+    pub const YOUR_SOUL_COUNT_HAS_INCREASED_BY_S1_IT_IS_NOW_AT_S2: i16 = 2162;
+    pub const SOUL_CANNOT_BE_INCREASED_ANYMORE: i16 = 2163;
+    pub const SOUL_CANNOT_BE_ABSORBED_ANYMORE: i16 = 2186;
     /// "A skill is ready to be used again." — the Skill Mastery proc.
     pub const A_SKILL_IS_READY_TO_BE_USED_AGAIN: i16 = 2015;
     /// "$c1 is performing a counterattack." / "You countered $c1's attack." —
@@ -1047,6 +1275,171 @@ pub mod sm_ids {
     pub const HIT_WITH_LETHAL_STRIKE: i16 = 1668;
     pub const HALF_KILL: i16 = 2336;
     pub const YOUR_CP_WAS_DRAINED_BECAUSE_YOU_WERE_HIT_WITH_A_HALF_KILL_SKILL: i16 = 2337;
+    // Sayune (`RequestFlyMoveStart`, `SkillCaster.checkUseConditions`).
+    pub const YOU_MAY_NOT_USE_SAYUNE_WHILE_PET_OR_SUMMONED_PET_IS_OUT: i16 = 3625;
+    pub const YOU_CANNOT_USE_SKILLS_IN_THE_CORRESPONDING_REGION: i16 = 3648;
+    pub const YOU_CANNOT_USE_SAYUNE_WHILE_IN_A_CHAOTIC_STATE: i16 = 3654;
+    pub const SAYUNE_CANNOT_BE_USED_WHILE_TAKING_OTHER_ACTIONS: i16 = 4205;
+    // Instance entry and lifetime (`InstanceScript.enterInstance`, `Instance`).
+    pub const C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY: i16 = 2097;
+    pub const YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON: i16 = 2105;
+    pub const THIS_INSTANT_ZONE_WILL_BE_TERMINATED_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES: i16 = 2107;
+    pub const THE_NUMBER_OF_INSTANT_ZONES_THAT_CAN_BE_CREATED_HAS_BEEN_EXCEEDED_PLEASE_TRY_AGAIN_LATER: i16 = 3148;
+    pub const C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED: i16 = 2098;
+    pub const C1_MAY_NOT_RE_ENTER_YET: i16 = 2100;
+    pub const INSTANT_ZONE_S1_S_ENTRY_HAS_BEEN_RESTRICTED_YOU_CAN_CHECK_THE_NEXT_POSSIBLE_ENTRY_TIME_BY_USING_THE_COMMAND_INSTANCEZONE: i16 = 2720;
+    // Appearance stones (`AppearanceStone.checkConditions`, the four
+    // shape-shifting packets, `Item.onVisualLifeTimeEnd`).
+    pub const YOUR_PET_CANNOT_CARRY_THIS_ITEM: i16 = 544;
+
+    // Elemental attributes (`RequestExEnchantItemAttribute`,
+    // `RequestExRemoveItemAttribute`, `RequestChangeAttributeItem`, the
+    // `EnchantAttribute` and `ChangeAttributeCrystal` handlers).
+    pub const YOU_CANNOT_ADD_ELEMENTAL_POWER_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP:
+        i16 = 2143;
+    pub const ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED: i16 = 2145;
+    pub const ELEMENTAL_POWER_ENHANCER_USAGE_REQUIREMENT_IS_NOT_SUFFICIENT: i16 = 2146;
+    pub const S2_ELEMENTAL_POWER_HAS_BEEN_ADDED_SUCCESSFULLY_TO_S1: i16 = 2147;
+    pub const S3_ELEMENTAL_POWER_HAS_BEEN_ADDED_SUCCESSFULLY_TO_S1_S2: i16 = 2148;
+    pub const YOU_HAVE_FAILED_TO_ADD_ELEMENTAL_POWER: i16 = 2149;
+    pub const ANOTHER_ELEMENTAL_POWER_HAS_ALREADY_BEEN_ADDED_THIS_ELEMENTAL_POWER_CANNOT_BE_ADDED:
+        i16 = 2150;
+    pub const S1_S_S2_ATTRIBUTE_HAS_BEEN_REMOVED: i16 = 2176;
+    pub const S1_S2_S_S3_ATTRIBUTE_HAS_BEEN_REMOVED: i16 = 2177;
+    pub const ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN:
+        i16 = 2188;
+    pub const THE_S2_S_ATTRIBUTE_WAS_SUCCESSFULLY_BESTOWED_ON_S1_AND_RESISTANCE_TO_S3_WAS_INCREASED:
+        i16 = 3144;
+    pub const S1_S_S2_ATTRIBUTE_WAS_REMOVED_AND_RESISTANCE_TO_S3_WAS_DECREASED: i16 = 3152;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_FUNDS_TO_CANCEL_THIS_ATTRIBUTE: i16 = 3156;
+    pub const S1_S2_S_S3_ATTRIBUTE_WAS_REMOVED_SO_RESISTANCE_TO_S4_WAS_DECREASED: i16 = 3160;
+    pub const THE_S3_S_ATTRIBUTE_WAS_SUCCESSFULLY_BESTOWED_ON_S1_S2_AND_RESISTANCE_TO_S4_WAS_INCREASED:
+        i16 = 3163;
+    pub const YOU_CANNOT_CHANGE_AN_ATTRIBUTE_WHILE_USING_A_PRIVATE_STORE_OR_WORKSHOP: i16 = 3659;
+    pub const S1_S_S2_ATTRIBUTE_HAS_SUCCESSFULLY_CHANGED_TO_S3_ATTRIBUTE: i16 = 3668;
+    pub const THE_ITEM_FOR_CHANGING_AN_ATTRIBUTE_DOES_NOT_EXIST: i16 = 3669;
+    pub const YOU_CANNOT_DO_THAT_WHILE_TRADING: i16 = 4223;
+    // Mentoring (R7).
+    pub const THE_MENTORING_RELATIONSHIP_WITH_S1_HAS_BEEN_CANCELED_THE_MENTOR_CANNOT_OBTAIN_ANOTHER_MENTEE_FOR_TWO_DAYS: i16 = 3689;
+    pub const FROM_NOW_ON_S1_WILL_BE_YOUR_MENTOR: i16 = 3691;
+    pub const FROM_NOW_ON_S1_WILL_BE_YOUR_MENTEE: i16 = 3692;
+    pub const A_MENTOR_CAN_HAVE_UP_TO_3_MENTEES_AT_THE_SAME_TIME: i16 = 3693;
+    pub const YOU_MUST_AWAKEN_IN_ORDER_TO_BECOME_A_MENTOR: i16 = 3694;
+    pub const YOUR_MENTEE_S1_HAS_CONNECTED: i16 = 3695;
+    pub const YOUR_MENTOR_S1_HAS_CONNECTED: i16 = 3696;
+    pub const YOUR_MENTEE_S1_HAS_DISCONNECTED: i16 = 3697;
+    pub const YOUR_MENTOR_S1_HAS_DISCONNECTED: i16 = 3698;
+    pub const S1_HAS_DECLINED_BECOMING_YOUR_MENTEE: i16 = 3699;
+    pub const YOU_HAVE_DECLINED_S1_S_MENTORING_OFFER: i16 = 3700;
+    pub const YOU_CANNOT_BECOME_YOUR_OWN_MENTEE: i16 = 3701;
+    pub const S1_ALREADY_HAS_A_MENTOR: i16 = 3702;
+    pub const S1_IS_ABOVE_LEVEL_85_AND_CANNOT_BECOME_A_MENTEE: i16 = 3703;
+    pub const S1_HAS_AWAKENED_AND_THE_MENTOR_MENTEE_RELATIONSHIP_HAS_ENDED_THE_MENTOR_CANNOT_OBTAIN_ANOTHER_MENTEE_FOR_ONE_DAY_AFTER_THE_MENTEE_S_GRADUATION: i16 = 3705;
+    pub const YOUR_MENTOR_MENTEE_RELATIONSHIP_WITH_YOUR_MENTOR_S1_HAS_ENDED_AS_YOU_ARE_AN_AWAKENED_CHARACTER_OF_LV_85_OR_ABOVE_YOU_CAN_NO_LONGER_BE_PAIRED_WITH_A_MENTOR: i16 = 3706;
+    pub const YOU_HAVE_OFFERED_TO_BECOME_S1_S_MENTOR: i16 = 3707;
+    pub const INVITATION_CAN_OCCUR_ONLY_WHEN_THE_MENTEE_IS_IN_MAIN_CLASS_STATUS: i16 = 3710;
+    pub const YOU_CAN_BOND_WITH_A_NEW_MENTEE_IN_S1_D_S2_HR_S3_MIN: i16 = 3713;
+    // The auction house (R9).
+    pub const THE_ITEM_CANNOT_BE_REGISTERED_BECAUSE_REQUIREMENTS_ARE_NOT_MET: i16 = 3363;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA_TO_REGISTER_THE_ITEM: i16 = 3364;
+    pub const THE_ITEM_HAS_FAILED_TO_BE_REGISTERED: i16 = 3365;
+    pub const CANCELLATION_OF_SALE_HAS_FAILED_BECAUSE_REQUIREMENTS_ARE_NOT_MET: i16 = 3366;
+    pub const ITEM_PURCHASE_IS_NOT_AVAILABLE_BECAUSE_THE_CORRESPONDING_ITEM_DOES_NOT_EXIST: i16 =
+        3370;
+    pub const ITEM_PURCHASE_HAS_FAILED: i16 = 3371;
+    pub const THE_MAXIMUM_NUMBER_OF_AUCTION_HOUSE_ITEMS_FOR_REGISTRATION_IS_10: i16 = 3414;
+    pub const IF_THE_WEIGHT_IS_80_OR_MORE_AND_THE_INVENTORY_NUMBER_IS_90_OR_MORE_PURCHASE_CANCELLATION_IS_NOT_POSSIBLE: i16 = 3481;
+    pub const THE_ITEM_HAS_BEEN_SUCCESSFULLY_REGISTERED: i16 = 3484;
+    pub const CANCELLATION_OF_SALE_FOR_THE_ITEM_IS_SUCCESSFUL: i16 = 3485;
+    pub const THE_ITEM_YOU_REGISTERED_HAS_BEEN_SOLD: i16 = 3490;
+    pub const S1_HAS_BEEN_SOLD: i16 = 3491;
+    pub const THE_REGISTRATION_PERIOD_FOR_THE_ITEM_YOU_REGISTERED_HAS_EXPIRED: i16 = 3492;
+    pub const THE_AUCTION_HOUSE_REGISTRATION_PERIOD_HAS_EXPIRED_AND_THE_CORRESPONDING_ITEM_IS_BEING_FORWARDED: i16 = 3493;
+    // Royal Training Camp.
+    pub const YOU_HAVE_COMPLETED_TRAINING_IN_THE_ROYAL_TRAINING_CAMP_AND_OBTAINED_S1_XP_AND_S2_SP: i16 = 6138;
+    pub const YOU_CANNOT_RECEIVE_REWARDS_FOR_TRAINING_IF_YOU_HAVE_TRAINED_FOR_LESS_THAN_1_MIN: i16 =
+        6154;
+    pub const CALCULATING_XP_AND_SP_OBTAINED_FROM_TRAINING: i16 = 6161;
+    pub const YOU_CAN_ONLY_BE_REWARDED_AS_THE_CLASS_IN_WHICH_YOU_ENTERED_THE_TRAINING_CAMP: i16 =
+        6163;
+    pub const ONLY_ONE_CHARACTER_PER_ACCOUNT_MAY_ENTER_AT_ANY_TIME: i16 = 6166;
+    pub const YOU_CANNOT_ENTER_THE_TRAINING_CAMP_WHILE_IN_A_PARTY_OR_USING_THE_AUTOMATIC_REPLACEMENT_SYSTEM: i16 = 6167;
+    pub const YOU_CANNOT_ENTER_THE_TRAINING_CAMP_WITH_A_MOUNT_OR_IN_A_TRANSFORMED_STATE: i16 = 6168;
+    pub const YOU_HAVE_COMPLETED_THE_DAY_S_TRAINING: i16 = 6169;
+    pub const LV_S1_OR_ABOVE: i16 = 6170;
+    pub const LV_S1_OR_BELOW: i16 = 6171;
+    // R12: adena distribution.
+    pub const ADENA_DISTRIBUTION_HAS_STARTED: i16 = 4150;
+    pub const ADENA_DISTRIBUTION_HAS_BEEN_CANCELLED: i16 = 4151;
+    pub const THE_ADENA_IN_POSSESSION_HAS_BEEN_DECREASED_ADENA_DISTRIBUTION_HAS_BEEN_CANCELLED:
+        i16 = 4152;
+    pub const THE_DISTRIBUTION_PARTICIPANTS_HAVE_CHANGED_ADENA_DISTRIBUTION_HAS_BEEN_CANCELLED:
+        i16 = 4153;
+    pub const YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_IN_AN_ALLIANCE_OR_PARTY: i16 = 4154;
+    pub const YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_AN_ALLIANCE_LEADER_OR_PARTY_LEADER: i16 = 4155;
+    pub const YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_A_PARTY_LEADER: i16 = 4156;
+    pub const YOU_CANNOT_PROCEED_AS_THERE_IS_INSUFFICIENT_ADENA: i16 = 4157;
+    pub const DISTRIBUTION_CANNOT_PROCEED_AS_THERE_IS_INSUFFICIENT_ADENA_FOR_DISTRIBUTION: i16 =
+        4161;
+    // R12: crystallization, contacts, pet names, couple actions, dimensional items.
+    pub const YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW: i16 =
+        562;
+    pub const S1_HAS_BEEN_CRYSTALLIZED: i16 = 1258;
+    pub const THIS_ITEM_CANNOT_BE_CRYSTALLIZED: i16 = 2171;
+    pub const CRYSTALLIZATION_CANNOT_BE_PROCEEDED_BECAUSE_THERE_ARE_NO_ITEMS_REGISTERED: i16 = 3276;
+    pub const S1_WAS_SUCCESSFULLY_ADDED_TO_YOUR_CONTACT_LIST: i16 = 3214;
+    pub const THE_NAME_S1_DOESN_T_EXIST_PLEASE_TRY_ANOTHER_NAME: i16 = 3215;
+    pub const THE_NAME_ALREADY_EXISTS_ON_THE_ADDED_LIST: i16 = 3216;
+    pub const THE_NAME_IS_NOT_CURRENTLY_REGISTERED: i16 = 3217;
+    pub const S1_WAS_SUCCESSFULLY_DELETED_FROM_YOUR_CONTACT_LIST: i16 = 3219;
+    pub const YOU_CANNOT_ADD_YOUR_OWN_NAME: i16 = 3221;
+    pub const THE_MAXIMUM_NUMBER_OF_NAMES_100_HAS_BEEN_REACHED_YOU_CANNOT_REGISTER_ANY_MORE: i16 =
+        3222;
+    pub const THERE_IS_A_SPACE_IN_THE_NAME: i16 = 581;
+    pub const THIS_IS_ALREADY_IN_USE_BY_ANOTHER_PET: i16 = 584;
+    pub const AN_INVALID_CHARACTER_IS_INCLUDED_IN_THE_PET_S_NAME: i16 = 591;
+    pub const YOU_CANNOT_SET_THE_NAME_OF_THE_PET: i16 = 695;
+    pub const THE_COUPLE_ACTION_WAS_DENIED: i16 = 3119;
+    pub const THE_COUPLE_ACTION_WAS_CANCELLED: i16 = 3121;
+    pub const C1_IS_IN_PRIVATE_STORE_MODE_OR_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3123;
+    pub const C1_IS_FISHING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3124;
+    pub const C1_IS_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3125;
+    pub const C1_IS_ALREADY_PARTICIPATING_IN_A_COUPLE_ACTION_AND_CANNOT_BE_REQUESTED_FOR_ANOTHER_COUPLE_ACTION: i16 = 3126;
+    pub const C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3127;
+    pub const C1_IS_PARTICIPATING_IN_THE_OLYMPIAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 =
+        3128;
+    pub const C1_IS_IN_A_CASTLE_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3130;
+    pub const C1_IS_RIDING_A_SHIP_STEED_OR_STRIDER_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION:
+        i16 = 3131;
+    pub const C1_IS_CURRENTLY_TELEPORTING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3132;
+    pub const C1_IS_CURRENTLY_TRANSFORMING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3133;
+    pub const C1_IS_CURRENTLY_DEAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 = 3139;
+    pub const YOU_HAVE_REQUESTED_A_COUPLE_ACTION_WITH_C1: i16 = 3150;
+    pub const THE_REQUEST_CANNOT_BE_COMPLETED_BECAUSE_THE_TARGET_DOES_NOT_MEET_LOCATION_REQUIREMENTS: i16 = 3120;
+    pub const C1_IS_SET_TO_REFUSE_COUPLE_ACTIONS_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION: i16 =
+        3164;
+    pub const YOU_CANNOT_RECEIVE_THE_DIMENSIONAL_ITEM_BECAUSE_YOU_HAVE_EXCEED_YOUR_INVENTORY_WEIGHT_QUANTITY_LIMIT: i16 = 2333;
+    pub const THERE_ARE_NO_MORE_DIMENSIONAL_ITEMS_TO_BE_FOUND: i16 = 2335;
+    pub const YOU_CANNOT_RECEIVE_A_DIMENSIONAL_ITEM_DURING_AN_EXCHANGE: i16 = 2376;
+    pub const S1_HAS_BEEN_RESTORED_TO_ITS_PREVIOUS_APPEARANCE_AS_ITS_TEMPORARY_MODIFICATION_HAS_EXPIRED: i16 = 4113;
+    pub const S1_S2_HAS_BEEN_RESTORED_TO_ITS_PREVIOUS_APPEARANCE_AS_ITS_TEMPORARY_MODIFICATION_HAS_EXPIRED: i16 = 4117;
+    pub const YOU_CANNOT_DO_THAT_WHILE_IN_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP: i16 = 4217;
+    pub const YOU_CANNOT_USE_THIS_SYSTEM_DURING_TRADING_PRIVATE_STORE_AND_WORKSHOP_SETUP: i16 =
+        6083;
+    pub const APPEARANCE_MODIFICATION_OR_RESTORATION_IN_PROGRESS_PLEASE_TRY_AGAIN_AFTER_COMPLETING_THIS_TASK: i16 = 6084;
+    pub const THIS_ITEM_CANNOT_BE_MODIFIED_OR_RESTORED: i16 = 6092;
+    pub const THIS_ITEM_CANNOT_BE_USED_AS_AN_APPEARANCE_WEAPON: i16 = 6093;
+    pub const THIS_ITEM_DOES_NOT_MEET_REQUIREMENTS: i16 = 6094;
+    pub const YOU_CANNOT_MODIFY_AS_YOU_DO_NOT_HAVE_ENOUGH_ADENA: i16 = 6099;
+    pub const YOU_CANNOT_EXTRACT_FROM_ITEMS_THAT_ARE_HIGHER_GRADE_THAN_ITEMS_TO_BE_MODIFIED: i16 =
+        6102;
+    pub const YOU_CANNOT_MODIFY_OR_RESTORE_NO_GRADE_ITEMS: i16 = 6103;
+    pub const WEAPONS_ONLY: i16 = 6104;
+    pub const ARMOR_ONLY: i16 = 6105;
+    pub const YOU_CANNOT_EXTRACT_FROM_A_MODIFIED_ITEM: i16 = 6106;
+    pub const HAIR_ACCESSORIES_ONLY: i16 = 6110;
+    pub const YOU_CANNOT_RESTORE_ITEMS_THAT_HAVE_NOT_BEEN_MODIFIED: i16 = 6112;
+    pub const YOU_CANNOT_MODIFY_AN_EQUIPPED_ITEM_INTO_THE_APPEARANCE_OF_AN_UNEQUIPPABLE_ITEM_PLEASE_CHECK_RACE_GENDER_RESTRICTIONS_YOU_CAN_MODIFY_THE_APPEARANCE_IF_YOU_UNEQUIP_THE_ITEM: i16 = 6128;
 }
 
 // The parameter type now lives in `commons` alongside the generated message
@@ -1109,9 +1502,12 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
                 w.write_u8(3);
                 w.write_i32(*item_id);
             }
+            // Salvation writes the castle, system-string and class ids as
+            // shorts; the Interlude layout had them as ints, which shifted
+            // every parameter after one.
             SmParam::CastleName(castle_id) => {
                 w.write_u8(5);
-                w.write_i32(*castle_id);
+                w.write_i16(*castle_id as i16);
             }
             SmParam::Long(v) => {
                 w.write_u8(6);
@@ -1129,7 +1525,19 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::SysString(id) => {
                 w.write_u8(13);
-                w.write_i32(*id);
+                w.write_i16(*id as i16);
+            }
+            SmParam::ElementName(id) => {
+                w.write_u8(9);
+                w.write_u8(*id as u8);
+            }
+            SmParam::InstanceName(id) => {
+                w.write_u8(10);
+                w.write_i16(*id as i16);
+            }
+            SmParam::ClassId(id) => {
+                w.write_u8(15);
+                w.write_i16(*id as i16);
             }
             SmParam::Popup {
                 target,

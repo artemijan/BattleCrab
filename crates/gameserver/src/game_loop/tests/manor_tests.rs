@@ -11,6 +11,7 @@ use crate::data::manor_data::Seed;
 use crate::model::Player;
 use crate::model::components::player::LastFolkNpc;
 use crate::model::manor::{CropProcure, ManorMode, SeedProduction};
+use crate::network::server_packets::sm_ids;
 
 /// Register + place a Manor Manager (a Merchant with a `manor_id` param) and
 /// make it the player's last folk NPC (so the trader gate passes).
@@ -492,7 +493,7 @@ fn manor_button_gates_on_ownership() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest CastleChamberlain manor"),
+        &bypass_body("npc_701_Script CastleChamberlain manor"),
     );
     let html = served_html(&mut rx).expect("a page is served to a non-owner");
     assert!(
@@ -506,7 +507,7 @@ fn manor_button_gates_on_ownership() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest CastleChamberlain manor"),
+        &bypass_body("npc_701_Script CastleChamberlain manor"),
     );
     let html = served_html(&mut rx).expect("a page is served to the owner");
     assert!(
@@ -531,7 +532,7 @@ fn manor_button_gates_on_privilege() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest CastleChamberlain manor"),
+        &bypass_body("npc_701_Script CastleChamberlain manor"),
     );
     let html = served_html(&mut rx).expect("a page is served");
     assert!(
@@ -551,7 +552,7 @@ fn manor_button_deactivated_when_disabled() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body("npc_701_Quest CastleChamberlain manor"),
+        &bypass_body("npc_701_Script CastleChamberlain manor"),
     );
     // No manor/console html is served — the manor branch returns nothing.
     assert!(
@@ -566,6 +567,7 @@ fn manor_button_deactivated_when_disabled() {
 #[test]
 fn manor_menu_select_request5_sends_default_info() {
     let (mut world, mut rx) = chamberlain_world();
+    own_castle(&mut world, 1); // Java's `isOwner` gate on the chamberlain's manor bypass
     world.cfg.general.allow_manor = true;
     // Two distinct crops (5073, 5074) plus a duplicate of 5073 in another
     // castle — the reference table dedupes by crop id.
@@ -613,6 +615,7 @@ fn manor_menu_select_gated_when_disabled() {
 #[test]
 fn manor_menu_select_requests_3_and_4_send_live_state() {
     let (mut world, mut rx) = chamberlain_world();
+    own_castle(&mut world, 1); // Java's `isOwner` gate on the chamberlain's manor bypass
     world.cfg.general.allow_manor = true;
     // Catalogue (for level/reward resolution) + live state for Gludio.
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
@@ -842,6 +845,7 @@ fn seed_full(
 #[test]
 fn manor_setup_views_gated_by_period() {
     let (mut world, mut rx) = chamberlain_world();
+    own_castle(&mut world, 1); // Java's `isOwner` gate on the chamberlain's manor bypass
     world.cfg.general.allow_manor = true;
     // Seed id 90001 is not a real item ⇒ reference price defaults to 1.
     world
@@ -1031,6 +1035,7 @@ fn insert_tax_zone_for(world: &mut World, castle_id: i32) {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
 }
 
@@ -1455,4 +1460,162 @@ fn manor_autosave_is_armed_only_when_per_action_saving_is_off() {
             .any(|t| matches!(t, ScheduledTask::ManorAutosave)),
         "per-action saving replaces the timer, as in Java's load()"
     );
+}
+
+/// The packet whose first byte is `opcode` (a non-EX packet).
+fn plain_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> Option<Vec<u8>> {
+    drain(rx).into_iter().find(|p| p.first() == Some(&opcode))
+}
+
+fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = chamberlain_world();
+    world.cfg.general.allow_manor = true;
+    add_gludio(&mut world);
+    add_manor_manager(&mut world, 702, 35103, 1);
+    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
+    world.manor.set_seed_production(
+        1,
+        false,
+        vec![
+            SeedProduction {
+                seed_id: 5016,
+                amount: 500,
+                price: 10,
+                start_amount: 500,
+            },
+            // Sold out: not on the shelf.
+            SeedProduction {
+                seed_id: 5017,
+                amount: 0,
+                price: 10,
+                start_amount: 500,
+            },
+        ],
+    );
+    (world, rx)
+}
+
+/// The Manor Manager's seed shop lists its castle's seeds in stock.
+#[test]
+fn the_manor_manager_sells_its_castles_seeds() {
+    let (mut world, mut rx) = manager_world();
+    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 777);
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body("manor_menu_select?ask=1&state=-1&time=0"),
+    );
+    let pkt = plain_packet(&mut rx, 0xE9).expect("BuyListSeed");
+    assert_eq!(i64::from_le_bytes(pkt[1..9].try_into().unwrap()), 777);
+    assert_eq!(i32::from_le_bytes(pkt[13..17].try_into().unwrap()), 1);
+    assert_eq!(
+        i16::from_le_bytes(pkt[17..19].try_into().unwrap()),
+        1,
+        "one seed in stock"
+    );
+}
+
+/// Another castle's seeds are refused with its own manor named.
+#[test]
+fn the_manor_manager_sells_only_its_own_seeds() {
+    let (mut world, mut rx) = manager_world();
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body("manor_menu_select?ask=1&state=2&time=0"),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::HERE_YOU_CAN_BUY_ONLY_SEEDS_OF_S1_MANOR
+    ));
+}
+
+/// The crop sale lists the crops in the bag, with this manor's offer.
+#[test]
+fn the_manor_manager_lists_the_players_crops() {
+    let (mut world, mut rx) = manager_world();
+    world.manor.set_crop_procure(
+        1,
+        false,
+        vec![CropProcure {
+            crop_id: 5073,
+            amount: 100,
+            price: 30,
+            start_amount: 100,
+            reward_type: 1,
+        }],
+    );
+    inventory::add_inventory_item(&mut world, 100, 5073, 7);
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body("manor_menu_select?ask=2&state=-1&time=0"),
+    );
+    let pkt = ex_packet(&mut rx, 0x2C).expect("ExShowSellCropList");
+    assert_eq!(
+        i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
+        1,
+        "one crop"
+    );
+    // …crop id, then the manor's offer and, last, the count of the first
+    // instance in the bag (`getItemByItemId`).
+    let first = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&100)
+        .and_then(|i| i.first_of_item(5073).map(|it| (it.object_id, it.count)))
+        .unwrap();
+    assert_eq!(i32::from_le_bytes(pkt[11..15].try_into().unwrap()), first.0);
+    assert_eq!(i32::from_le_bytes(pkt[15..19].try_into().unwrap()), 5073);
+    assert_eq!(
+        i64::from_le_bytes(pkt[pkt.len() - 8..].try_into().unwrap()),
+        first.1
+    );
+    assert_eq!(
+        i32::from_le_bytes(pkt[33..37].try_into().unwrap()),
+        1,
+        "this manor"
+    );
+    assert_eq!(
+        i64::from_le_bytes(pkt[37..45].try_into().unwrap()),
+        100,
+        "buy residual"
+    );
+}
+
+/// Under maintenance the manager answers with the maintenance message only.
+#[test]
+fn the_manor_manager_is_closed_for_maintenance() {
+    let (mut world, mut rx) = manager_world();
+    world.manor.set_mode(ManorMode::Maintenance);
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body("manor_menu_select?ask=1&state=-1&time=0"),
+    );
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        sm_ids::THE_MANOR_SYSTEM_IS_CURRENTLY_UNDER_MAINTENANCE
+    ));
+    assert!(!out.iter().any(|p| p.first() == Some(&0xE9)));
+}
+
+/// The castle lord is greeted with the lord's page; anyone else with the
+/// plain one.
+#[test]
+fn the_manor_manager_greets_its_lord() {
+    let (mut world, mut rx) = manager_world();
+    world.data.root = crate::data::dist::game_data().root.clone();
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("npc_702_Chat 0"));
+    let plain = served_html(&mut rx).expect("greeting");
+    own_castle(&mut world, 1);
+    world
+        .objects
+        .get_component_mut::<Player>(&100)
+        .unwrap()
+        .clan_leader = true;
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("npc_702_Chat 0"));
+    let lord = served_html(&mut rx).expect("lord's greeting");
+    assert!(!plain.contains("manor_menu_select?ask=9"), "{plain}");
+    assert_ne!(plain, lord);
 }

@@ -1,7 +1,7 @@
 use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::admin::refresh_skill_list;
+use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
-use crate::game_loop::{clans, helpers};
 use crate::model::components;
 
 use crate::model::Player;
@@ -23,7 +23,9 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     let Some(oh) = world.objects.get_component::<Overhit>(&npc_oid).copied() else {
         return 0.0;
     };
-    if oh.attacker != attacker_oid {
+    // `overhitAttacker.asPlayer() == attacker`: a summon's blow is its owner's.
+    let player = crate::game_loop::servitor::owner_of(world, oh.attacker).unwrap_or(oh.attacker);
+    if player != attacker_oid {
         return 0.0;
     }
     let max_hp = world
@@ -37,6 +39,15 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     world.objects.remove_component::<Overhit>(&npc_oid);
     let percentage = ((oh.damage * 100.0) / max_hp).min(25.0);
     helpers::send_sm_bare_to_player(world, attacker_oid, sm_ids::OVER_HIT);
+    helpers::send_to_player(
+        world,
+        attacker_oid,
+        crate::network::server_packets::ex_magic_attack_info(
+            oh.attacker,
+            npc_oid,
+            crate::network::server_packets::magic_attack_info::OVERHIT,
+        ),
+    );
     (percentage / 100.0) * exp
 }
 
@@ -96,12 +107,14 @@ pub(crate) fn add_exp_and_sp(
     sp: f64,
     use_bonuses: bool,
 ) {
+    // "Allowed to gain exp/sp?"
+    if !can_gain_exp(world, player_oid) {
+        return;
+    }
     let (bonus_exp, bonus_sp) = if use_bonuses {
-        // Java reads the exp and sp multipliers separately; with BONUS_EXP /
-        // BONUS_SP unmodelled they are the same value today.
         (
             crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
-            crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
+            crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
         )
     } else {
         (1.0, 1.0)
@@ -122,45 +135,52 @@ pub(crate) fn add_exp_and_sp(
 
     let (exp, sp) = (add_exp.round() as i64, add_sp.round() as i64);
 
+    // `PlayableStat.addExp`: `.expoff`'s listener terminates the gain before
+    // anything else hears of it.
+    let exp_added = !exp_gain_off(world, player_oid);
+    if exp_added {
+        // `ON_PLAYABLE_EXP_CHANGED`, with the full `finalExp` before any level
+        // cap trims it — `SoulEating`'s hook.
+        crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, exp);
+        crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, exp);
+    }
+
     let max_level = world.data.experience.max_level as i32;
-    // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
-    // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
-    // class's. The port had none, so a subclass levelled all the way to the
-    // table maximum. Applied as an exp cap, the same way the table cap is:
-    // stop the bar one point short of the next level and the level never
-    // follows.
-    //
-    // The bound below is the level the character may *reach*; the cap is the
-    // exp one point short of the level above it, because `exp_for_level(N) - 1`
-    // stops you at `N - 1`.
-    let reachable = if world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.class_index != 0)
-    {
-        world
-            .cfg
-            .character
-            .max_subclass_level
-            .clamp(1, max_level - 1)
-    } else {
-        max_level - 1
-    };
-    let cap = world.data.experience.exp_for_level(reachable + 1) - 1;
+    let cap = exp_cap(world, player_oid);
     let sp_ceiling = world.cfg.character.sp_ceiling();
-    let (old_level, new_exp) = {
+    let (old_level, new_exp, sp_added) = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return;
         };
-        p.exp = (p.exp + exp.max(0)).min(cap);
-        // `PlayableStat.addExpAndSp`'s SP ceiling: at `MAX_SP` the gain is
-        // dropped, and a gain that would cross it is trimmed to land exactly
-        // on it. A negative `MaxSp` is Java's "unlimited" sentinel, which
+        if exp_added {
+            p.exp = (p.exp + exp.max(0)).min(cap);
+        }
+        // `PlayableStat.addSp`: false for a negative amount or at `MAX_SP`;
+        // a gain that would cross it is trimmed to land exactly on it. A
+        // negative `MaxSp` is Java's "unlimited" sentinel, which
         // `sp_ceiling` has already turned into `i64::MAX`.
-        p.sp = p.sp.saturating_add(sp.max(0)).min(sp_ceiling);
-        (p.level, p.exp)
+        let sp_added = sp >= 0 && p.sp < sp_ceiling;
+        if sp_added {
+            p.sp = p.sp.saturating_add(sp).min(sp_ceiling);
+        }
+        (p.level, p.exp, sp_added)
     };
-    if exp > 0 || sp > 0 {
+    // The three-way message: SP only, XP only, or both with their bonuses.
+    if !exp_added && sp_added {
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOU_HAVE_ACQUIRED_S1_SP,
+            &[SmParam::Long(sp)],
+        );
+    } else if exp_added && !sp_added {
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOU_HAVE_EARNED_S1_XP,
+            &[SmParam::Long(exp)],
+        );
+    } else if exp > 0 || sp > 0 {
         helpers::send_sm_to_player(
             world,
             player_oid,
@@ -174,10 +194,90 @@ pub(crate) fn add_exp_and_sp(
         );
     }
 
+    if !exp_added {
+        return;
+    }
     // `PlayerStat.addExp`'s "Set new karma" block, which runs on the **uncapped**
     // amount that was asked for, not on what the level cap let through.
     reduce_karma_for_exp(world, player_oid, exp);
 
+    let new_level = level_for_exp(world, new_exp, max_level);
+    apply_level_change(world, player_oid, old_level, new_level);
+}
+
+/// The `EXPOFF` variable `.expoff` sets (`voiced/ExperienceGain`). Java
+/// arms a listener that terminates every exp change while the player is
+/// alive; the dead still take the death penalty.
+pub(crate) fn exp_gain_off(world: &World, player_oid: i32) -> bool {
+    helpers::player_var(world, player_oid, "EXPOFF") == Some("true")
+        && world
+            .objects
+            .get_component::<components::stats::Vitals>(&player_oid)
+            .is_none_or(|v| !v.dead)
+}
+
+/// `AccessLevel.canGainExp()`: the Banned and the GM levels 20–50 earn none.
+fn can_gain_exp(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_none_or(|p| p.access_level_def(&world.data).gain_exp)
+}
+
+/// The most exp the player may hold: one point short of the level above the
+/// highest one they may reach.
+fn exp_cap(world: &World, player_oid: i32) -> i64 {
+    let max_level = world.data.experience.max_level as i32;
+    // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
+    // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
+    // class's. The port had none, so a subclass levelled all the way to the
+    // table maximum. Applied as an exp cap, the same way the table cap is:
+    // stop the bar one point short of the next level and the level never
+    // follows.
+    //
+    // The bound below is the level the character may *reach*; the cap is the
+    // exp one point short of the level above it, because `exp_for_level(N) - 1`
+    // stops you at `N - 1`.
+    // `SubClassHolder.setExp`: a dual class is not held to the cap.
+    let reachable = if world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_subclass_active() && !p.is_dual_class_active())
+    {
+        world
+            .cfg
+            .character
+            .max_subclass_level
+            .clamp(1, max_level - 1)
+    } else {
+        max_level - 1
+    };
+    world.data.experience.exp_for_level(reachable + 1) - 1
+}
+
+/// `PlayerStat.addExp(value)`, the exp-only gain (`restoreExp`): the
+/// exp-changed listeners with the full amount, the cap, the karma it works
+/// off, then the level or the exp bar.
+pub(crate) fn add_exp(world: &mut World, player_oid: i32, value: i64) {
+    if !can_gain_exp(world, player_oid) || exp_gain_off(world, player_oid) {
+        return;
+    }
+    crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, value);
+    crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, value);
+    let cap = exp_cap(world, player_oid);
+    let (old_level, new_exp) = {
+        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+            return;
+        };
+        // `(getExp() + amount) < 0` changes nothing.
+        if p.exp + value < 0 {
+            return;
+        }
+        p.exp = (p.exp + value).min(cap.max(p.exp));
+        (p.level, p.exp)
+    };
+    reduce_karma_for_exp(world, player_oid, value);
+    let max_level = world.data.experience.max_level as i32;
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
 }
@@ -220,11 +320,12 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
     if karma_lost <= 0 {
         return;
     }
-    // `Player.setReputation`'s ceiling (`Config.MAX_REPUTATION`, 0 here) — a
-    // PK working their karma off stops at it rather than going positive.
+    // `setReputation(Math.min(getReputation() + karmaLost, 0))` — a PK working
+    // their karma off stops at clean rather than going positive; the setter's
+    // own `MAX_REPUTATION` ceiling sits above it.
     let max_reputation = world.cfg.pvp.max_reputation;
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
-        p.reputation = (p.reputation + karma_lost).min(max_reputation);
+        p.reputation = (p.reputation + karma_lost).min(0).min(max_reputation);
     }
     // The karma flag and name colour other clients draw come off the
     // reputation sign, so a PK crossing back to 0 has to be redrawn.
@@ -235,9 +336,9 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
 /// Java `Formulas.calculateKarmaLost(player, finalExp)`:
 ///
 /// ```java
-/// final double karmaLooseMul = KarmaData.getInstance().getMultiplier(player.getLevel());
-/// if (finalExp > 0) return (int) ((Math.abs(finalExp / Config.RATE_KARMA_LOST) / karmaLooseMul) / 30);
-/// return (int) ((Math.abs(finalExp) / karmaLooseMul) / 30);
+/// final double karmaLossMod = KarmaLossData.getInstance().getModifier(player.getLevel());
+/// if (finalExp > 0) return (int) ((Math.abs(finalExp / RatesConfig.RATE_KARMA_LOST) / karmaLossMod) / 30);
+/// return (int) ((Math.abs(finalExp) / karmaLossMod) / 30);
 /// ```
 ///
 /// The rate divides the experience *before* the per-level divisor, so raising
@@ -250,9 +351,7 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
 /// where `finalExp` is the experience *lost*; nothing in this port reaches it
 /// yet, and it is ported for shape rather than left to surprise the next caller.
 pub(crate) fn calculate_karma_lost(world: &World, level: i32, final_exp: f64) -> i32 {
-    let Some(mul) = world.data.karma.multiplier(level) else {
-        return 0;
-    };
+    let mul = world.data.karma.modifier(level);
     if mul <= 0.0 {
         return 0;
     }
@@ -288,65 +387,10 @@ pub(crate) fn remove_exp_and_sp(world: &mut World, player_oid: i32, exp: i64, sp
 /// no-level-change path.
 fn apply_level_change(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
     if new_level != old_level {
-        set_level(world, player_oid, new_level);
-        if new_level > old_level {
-            add_reputation_to_clan_for_levels(world, player_oid, new_level);
-        }
+        add_level(world, player_oid, old_level, new_level);
         return;
     }
     crate::game_loop::character::player_info::send_user_info(world, player_oid);
-}
-
-/// `PlayableStat.LAST_PLEDGE_REPUTATION_LEVEL` — the highest level this
-/// character has already been paid clan reputation for.
-const LAST_PLEDGE_REPUTATION_LEVEL: &str = "LAST_PLEDGE_REPUTATION_LEVEL";
-
-/// `PlayableStat.addReputationToClanBasedOnLevel` — a member levelling up
-/// earns their clan reputation, scaled by the level band they reached.
-///
-/// Two guards carry the weight:
-///
-/// - **Clan level 3 or above**, else nothing is paid at all.
-/// - **`LAST_PLEDGE_REPUTATION_LEVEL`**, which is the anti-farm: the grant
-///   covers only levels *above* the highest already paid for, so dying back
-///   down and re-levelling earns nothing the second time. Skipping it would
-///   turn a delevel loop into an infinite reputation source.
-///
-/// Every band is **0 on this dist**, so the whole function pays nothing today
-/// — including the `reputation == 0` early return, which is why no message
-/// goes out either. It is implemented rather than stubbed because the config
-/// is the only thing making it inert.
-fn add_reputation_to_clan_for_levels(world: &mut World, player_oid: i32, new_level: i32) {
-    let Some(clan_id) = clans::clan_of(world, player_oid) else {
-        return;
-    };
-    // "When a character from clan level 3 or above increases its level, CRP
-    // are added".
-    if world.clans.get(&clan_id).is_none_or(|c| c.level < 3) {
-        return;
-    }
-    let last_paid = helpers::player_var_int(world, player_oid, LAST_PLEDGE_REPUTATION_LEVEL, 0);
-    if last_paid >= new_level {
-        return;
-    }
-    let f = &world.cfg.feature;
-    // One band lookup per level gained, counting down from the new level.
-    let raw: i32 = ((last_paid + 1)..=new_level)
-        .map(|level| f.reputation_for_level(level))
-        .sum();
-    let multiplier = f.level_obtained_reputation_multiplier;
-    helpers::set_player_var_int(world, player_oid, LAST_PLEDGE_REPUTATION_LEVEL, new_level);
-    if raw == 0 {
-        return;
-    }
-    let reputation = (f64::from(raw) * multiplier).ceil() as i32;
-    crate::game_loop::clans::add_clan_reputation(world, clan_id, reputation);
-    // Java tells every online member what the clan just earned.
-    let msg = server_packets::system_message_with(
-        sm_ids::YOUR_CLAN_HAS_ADDED_S1_POINTS_TO_ITS_CLAN_REPUTATION,
-        &[SmParam::Int(reputation)],
-    );
-    crate::game_loop::clans::broadcast_to_clan(world, clan_id, &msg);
 }
 
 /// The `PlayableStat.addExp` level scan: highest level whose threshold the
@@ -385,6 +429,19 @@ pub(crate) fn cap_level(world: &World, level: i32) -> i32 {
 
 /// `PlayerStat.addLevel` (up or down): recompute vitals/stats, grant new
 /// autoGet skills, broadcast the level-up flourish.
+/// `PlayerStat.addLevel`: [`set_level`], then the `ON_PLAYER_LEVEL_CHANGED`
+/// notification. The exp paths (`addExp` / `removeExp`) level through here;
+/// a class or subclass switch sets the level without the event.
+pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
+    set_level(world, player_oid, new_level);
+    let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
+    crate::game_loop::quests::dispatch::notify_level_changed(world, player_oid, old_level, level);
+    // `LevelDailyMissionHandler`'s `ON_PLAYER_LEVEL_CHANGED` listener.
+    crate::game_loop::clans::mission::on_level_changed(world, player_oid);
+    // MentorGuide's `ON_PLAYER_LEVEL_CHANGED` listener.
+    crate::game_loop::social::mentoring::on_level_changed(world, player_oid);
+}
+
 pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
     let new_level = cap_level(world, new_level);
     let leveled_up = {
@@ -418,21 +475,21 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
             .cloned()
             .unwrap_or_default();
         vitals.max_hp =
-            crate::model::max_vitals::calc_max_hp(data, &t, p.level, Some(inventory), mods) as i32;
+            crate::model::max_vitals::calc_max_hp(data, &t, base, p.level, Some(inventory), mods)
+                as i32;
         vitals.max_mp =
-            crate::model::max_vitals::calc_max_mp(data, &t, p.level, Some(inventory), mods) as i32;
-        pvitals.max_cp = crate::model::max_vitals::calc_max_cp(data, &t, p.level, mods) as i32;
-        if leveled_up {
-            // Classic level-up: all vitals refill (Mobius Java only refills
-            // CP here, but retail Classic restores HP/MP too).
-            vitals.cur_hp = vitals.max_hp as f64;
-            vitals.cur_mp = vitals.max_mp as f64;
-            pvitals.cur_cp = pvitals.max_cp as f64;
+            crate::model::max_vitals::calc_max_mp(data, &t, base, p.level, Some(inventory), mods)
+                as i32;
+        pvitals.max_cp =
+            crate::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
+        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
+        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+        // `PlayerStat.addLevel`: a level gained refills CP only.
+        pvitals.cur_cp = if leveled_up {
+            pvitals.max_cp as f64
         } else {
-            vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-            vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
-            pvitals.cur_cp = pvitals.cur_cp.min(pvitals.max_cp as f64);
-        }
+            pvitals.cur_cp.min(pvitals.max_cp as f64)
+        };
         p.recalculate_stats(data, base, mods, inventory, &mut speeds, &mut combat);
     }
 
@@ -546,7 +603,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .unwrap_or_default();
         (p.class_id, p.level, skills.0, p.is_gm(&world.data))
     };
-    let granted = reward_skill_grants(
+    let mut granted = reward_skill_grants(
         &world.data,
         &world.cfg.character,
         class_id,
@@ -554,6 +611,15 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         &known,
         is_gm,
     );
+    // `getAvailableSkills` / `getAvailableAutoGetSkills` skip a skill a
+    // `ReplaceSkillBySkill` has swapped out: it is not in the book, but it is
+    // not lost either.
+    if let Some(r) = world
+        .objects
+        .get_component::<components::skills::ReplacedSkills>(&player_oid)
+    {
+        granted.retain(|(id, _)| !r.replaced.contains_key(id));
+    }
     // Java's `rewardSkills` ends with `checkItemRestriction()` — **before**
     // any early exit, since a level or class change can invalidate worn gear
     // whether or not it also granted a skill. It is placed here rather than at
@@ -589,7 +655,16 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .objects
             .get_component::<crate::model::components::player::Shortcuts>(&player_oid)
         {
-            helpers::send_to_client(world, client_id, server_packets::shortcut_init(shortcuts));
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::shortcut_init(
+                    shortcuts,
+                    crate::game_loop::items::appearance::player_shortcut_item_tail(
+                        world, player_oid,
+                    ),
+                ),
+            );
         }
         helpers::send_sm_to_client(
             world,
@@ -604,7 +679,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
 
 /// Java `Player.checkPlayerSkills` + `deacreaseSkillLevel`, as a reusable
 /// filter: downgrade or remove the entries in `skills` that the character's
-/// `level` no longer supports (config `StrictDelevelSkillRemoval` grace),
+/// `level` no longer supports (Java's 9-level grace),
 /// persisting each change to `character_skills`. Mutates `skills` in place and
 /// returns the applied `(skill_id, Some(new_level) | None)` changes so the
 /// caller can sync panel shortcuts and — for a live player — recompute passive
@@ -623,12 +698,10 @@ pub(crate) fn maybe_skill_remove_on_delevel(
     if !world.cfg.character.decrease_skill_level {
         return Vec::new();
     }
-    let changes = world.data.skill_trees.delevel_skill_changes(
-        class_id,
-        level,
-        skills,
-        world.cfg.character.strict_delevel_skill_removal,
-    );
+    let changes = world
+        .data
+        .skill_trees
+        .delevel_skill_changes(class_id, level, skills);
     let _ = char_id; // memory-first: the changes below persist on the next flush.
     for &(skill_id, action) in &changes {
         match action {

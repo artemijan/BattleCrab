@@ -43,6 +43,8 @@ fn mk_clan(id: i32, level: i32, castle_id: i32, ally_id: i32) -> Clan {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }
@@ -830,6 +832,7 @@ fn a_headquarters_needs_an_hq_zone() {
             swamp: None,
             condition: None,
             mother_tree: None,
+            sayune_map_id: -1,
         }
     }
 

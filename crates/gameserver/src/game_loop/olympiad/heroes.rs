@@ -296,6 +296,32 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
     send_to_client(world, client_id, sp::ex_hero_list(&rows));
 }
 
+/// `RequestWriteHeroWords`: a hero sets the words atop their diary, up to
+/// 300 characters. Java keeps them in `HERO_MESSAGE` and writes the
+/// `heroes` row at shutdown; this writes it at once.
+pub(crate) fn handle_request_write_hero_words(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(words) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    let is_hero = world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .is_some_and(|p| p.is_hero);
+    if !is_hero || words.encode_utf16().count() > 300 {
+        return;
+    }
+    if let Some(info) = world.olympiad.hero_info.get_mut(&player) {
+        info.message = words.clone();
+    }
+    let _ = world.db.send(crate::db::DbCommand::UpdateHeroMessage {
+        char_id: player,
+        message: words,
+    });
+}
+
 #[cfg(test)]
 mod diary_tests {
     use super::{diary_date, query_param};

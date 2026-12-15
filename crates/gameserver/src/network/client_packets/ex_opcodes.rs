@@ -13,7 +13,10 @@ pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `ExRpItemLink`, without which the link stays a bare "?".
 pub const REQUEST_EX_RQ_ITEM_LINK: u16 = 0x1E;
 pub const REQUEST_CHARACTER_NAME_CREATABLE: u16 = 0xA9;
-pub const REQUEST_USER_BAN_INFO: u16 = 0x138;
+/// `RequestChangeToAwakenedClass` — the answer to `ExChangeToAwakenedClass`:
+/// 1 accepts the awakening.
+pub const REQUEST_CHANGE_TO_AWAKENED_CLASS: u16 = 0xA2;
+pub const REQUEST_USER_BAN_INFO: u16 = 0x15E;
 /// `ExSendClientIni` — the client reports its `client.ini` after auth.
 /// Mobius registers a `null` handler (no packet class), so it is consumed
 /// and ignored.
@@ -21,12 +24,24 @@ pub const EX_SEND_CLIENT_INI: u16 = 0x104;
 /// `RequestHardWareInfo` (G31) — the client's hardware fingerprint (MAC,
 /// CPU, VGA, Windows build). Sendable at any connection state.
 pub const REQUEST_HARDWARE_INFO: u16 = 0xAE;
+/// `RequestFlyMove` — the next Sayune hop (the chosen location id).
+pub const REQUEST_FLY_MOVE: u16 = 0x91;
+/// `RequestFlyMoveStart` — the Sayune jump button was pressed.
+pub const REQUEST_FLY_MOVE_START: u16 = 0xAD;
+/// The My Teleports family: one Ex id whose first int picks the request
+/// (`GamePacketHandler`'s special case — `ExClientPackets` lists 0x4E with a
+/// null factory). 0 info, 1 save, 2 modify, 3 delete, 4 teleport, 5 change.
+pub const EX_BOOKMARK_PACKET: u16 = 0x4E;
 /// `RequestExMagicSkillUseGround` — a GROUND-target cast aimed at a world
 /// position (G19, PLAN_G19_GROUND_CHANNELING.md).
 pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
 /// `EndScenePlayer` — the client's notice that a cinematic finished; the
 /// body echoes the movie's client id.
+pub const MOVE_TO_LOCATION_IN_AIR_SHIP: u16 = 0x20;
+pub const MOVE_TO_LOCATION_AIR_SHIP: u16 = 0x35;
+pub const REQUEST_EX_CUBE_GAME_CHANGE_TEAM: u16 = 0x57;
 pub const END_SCENE_PLAYER: u16 = 0x58;
+pub const REQUEST_EX_CUBE_GAME_READY_ANSWER: u16 = 0x59;
 /// `RequestExEscapeScene` — the player pressed Esc during an escapable
 /// cinematic (empty body).
 pub const REQUEST_EX_ESCAPE_SCENE: u16 = 0x90;
@@ -114,6 +129,48 @@ pub const EX_SEND_SELECTED_QUEST_ZONE_ID: u16 = 0xFF;
 pub const REQUEST_AUTO_SOULSHOT: u16 = 0x0D;
 /// `ExRequestAutoFish` — toggle the auto-fishing loop (G32).
 pub const REQUEST_EX_AUTO_FISH: u16 = 0x105;
+/// `RequestExTryToPutShapeShiftingTargetItem` — the item to restyle.
+pub const REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM: u16 = 0xC4;
+/// `RequestExTryToPutShapeShiftingEnchantSupportItem` — the item to copy.
+pub const REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_ENCHANT_SUPPORT_ITEM: u16 = 0xC5;
+/// `RequestExCancelShape_Shifting_Item` — close the window.
+pub const REQUEST_EX_CANCEL_SHAPE_SHIFTING_ITEM: u16 = 0xC6;
+/// `RequestShapeShiftingItem` — apply the stone.
+pub const REQUEST_SHAPE_SHIFTING_ITEM: u16 = 0xC7;
+/// `RequestItemEnsoul` — insert soul crystals into a weapon.
+pub const REQUEST_ITEM_ENSOUL: u16 = 0x108;
+/// `RequestTryEnSoulExtraction` — take one soul crystal option back out.
+pub const REQUEST_TRY_EN_SOUL_EXTRACTION: u16 = 0x128;
+/// `RequestExPledgeContributionRank` — every member's contribution.
+pub const EX_PLEDGE_CONTRIBUTION_RANK: u16 = 0x13E;
+/// `RequestExPledgeContributionInfo` — the player's own contribution.
+pub const EX_PLEDGE_CONTRIBUTION_INFO: u16 = 0x13F;
+/// `RequestExPledgeContributionReward` — claim the contribution fame.
+pub const EX_PLEDGE_CONTRIBUTION_REWARD: u16 = 0x140;
+/// `RequestExPledgeLevelUp` — the clan window's level-up button.
+pub const EX_PLEDGE_LEVEL_UP: u16 = 0x141;
+/// `RequestExPledgeMissionInfo` — open the clan mission window.
+pub const EX_PLEDGE_MISSION_INFO: u16 = 0x142;
+/// `RequestExPledgeMissionReward` — claim a clan mission.
+pub const EX_PLEDGE_MISSION_REWARD: u16 = 0x143;
+/// `RequestExPledgeMasteryInfo` — open the mastery tree.
+pub const EX_PLEDGE_MASTERY_INFO: u16 = 0x144;
+/// `RequestExPledgeMasterySet` — learn a mastery node.
+pub const EX_PLEDGE_MASTERY_SET: u16 = 0x145;
+/// `RequestExPledgeMasteryReset` — clear the tree.
+pub const EX_PLEDGE_MASTERY_RESET: u16 = 0x146;
+/// `RequestExPledgeSkillInfo` — one timed mastery skill's state.
+pub const EX_PLEDGE_SKILL_INFO: u16 = 0x147;
+/// `RequestExPledgeSkillActivate` — switch a timed mastery skill.
+pub const EX_PLEDGE_SKILL_ACTIVATE: u16 = 0x148;
+/// `RequestExPledgeItemList` — open the clan shop.
+pub const EX_PLEDGE_ITEM_LIST: u16 = 0x149;
+/// `RequestExPledgeAnnounce` — read the clan notice.
+pub const EX_PLEDGE_ANNOUNCE: u16 = 0x14B;
+/// `RequestExPledgeAnnounceSet` — write the clan notice.
+pub const EX_PLEDGE_ANNOUNCE_SET: u16 = 0x14C;
+/// `RequestExPledgeItemBuy` — buy from the clan shop.
+pub const EX_PLEDGE_ITEM_BUY: u16 = 0x14F;
 /// Item auction (G30.5): bid on / request info about an auctioneer's auction.
 pub const REQUEST_BID_ITEM_AUCTION: u16 = 0x36;
 pub const REQUEST_INFO_ITEM_AUCTION: u16 = 0x37;
@@ -178,3 +235,80 @@ pub const REQUEST_PLEDGE_WAITING_USER_ACCEPT: u16 = 0xDB;
 pub const REQUEST_PLEDGE_DRAFT_LIST_SEARCH: u16 = 0xDC;
 pub const REQUEST_PLEDGE_DRAFT_LIST_APPLY: u16 = 0xDD;
 pub const REQUEST_PLEDGE_SIGN_IN_FOR_OPEN_JOINING_METHOD: u16 = 0x111;
+/// The Beauty Shop.
+pub const REQUEST_SHOW_BEAUTY_LIST: u16 = 0xCA;
+pub const REQUEST_REGIST_BEAUTY: u16 = 0xCB;
+pub const REQUEST_SHOW_RESET_SHOP_LIST: u16 = 0xCD;
+pub const NOTIFY_EXIT_BEAUTY_SHOP: u16 = 0xE1;
+/// The ability tree (`clientpackets/ability`).
+pub const REQUEST_ACQUIRE_ABILITY_LIST: u16 = 0xE9;
+pub const REQUEST_ABILITY_LIST: u16 = 0xEA;
+pub const REQUEST_RESET_ABILITY_POINT: u16 = 0xEB;
+pub const REQUEST_CHANGE_ABILITY_POINT: u16 = 0xEC;
+pub const REQUEST_ABILITY_WND_OPEN: u16 = 0xEE;
+pub const REQUEST_ABILITY_WND_CLOSE: u16 = 0xEF;
+/// Elemental attributes.
+pub const REQUEST_EX_REMOVE_ITEM_ATTRIBUTE: u16 = 0x23;
+pub const REQUEST_EX_ENCHANT_ITEM_ATTRIBUTE: u16 = 0x32;
+pub const SEND_CHANGE_ATTRIBUTE_TARGET_ITEM: u16 = 0xB0;
+pub const REQUEST_CHANGE_ATTRIBUTE_ITEM: u16 = 0xB1;
+pub const REQUEST_CHANGE_ATTRIBUTE_CANCEL: u16 = 0xB2;
+/// Mentoring (`clientpackets/mentoring`).
+pub const CONFIRM_MENTEE_ADD: u16 = 0xB4;
+pub const REQUEST_MENTOR_CANCEL: u16 = 0xB5;
+pub const REQUEST_MENTOR_LIST: u16 = 0xB6;
+pub const REQUEST_MENTEE_ADD: u16 = 0xB7;
+pub const REQUEST_MENTEE_WAITING_LIST: u16 = 0xB8;
+/// `clientpackets/training/NotifyTrainingRoomEnd`.
+pub const NOTIFY_TRAINING_ROOM_END: u16 = 0xF3;
+/// Compound (`clientpackets/compound`).
+pub const REQUEST_NEW_ENCHANT_PUSH_ONE: u16 = 0xF4;
+pub const REQUEST_NEW_ENCHANT_REMOVE_ONE: u16 = 0xF5;
+pub const REQUEST_NEW_ENCHANT_PUSH_TWO: u16 = 0xF6;
+pub const REQUEST_NEW_ENCHANT_REMOVE_TWO: u16 = 0xF7;
+pub const REQUEST_NEW_ENCHANT_CLOSE: u16 = 0xF8;
+pub const REQUEST_NEW_ENCHANT_TRY: u16 = 0xF9;
+pub const REQUEST_NEW_ENCHANT_RETRY_TO_PUT_ITEMS: u16 = 0xFA;
+/// Commission / auction house (`clientpackets/commission`).
+pub const REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST: u16 = 0x98;
+pub const REQUEST_COMMISSION_INFO: u16 = 0x99;
+pub const REQUEST_COMMISSION_REGISTER: u16 = 0x9A;
+pub const REQUEST_COMMISSION_CANCEL: u16 = 0x9B;
+pub const REQUEST_COMMISSION_DELETE: u16 = 0x9C;
+pub const REQUEST_COMMISSION_LIST: u16 = 0x9D;
+pub const REQUEST_COMMISSION_BUY_INFO: u16 = 0x9E;
+pub const REQUEST_COMMISSION_BUY_ITEM: u16 = 0x9F;
+pub const REQUEST_COMMISSION_REGISTERED_ITEM: u16 = 0xA0;
+// R12: the smaller client packets.
+pub const REQUEST_WRITE_HERO_WORDS: u16 = 0x05;
+pub const REQUEST_EX_FISH_RANKING: u16 = 0x18;
+pub const REQUEST_EX_CHANGE_NAME: u16 = 0x38;
+pub const REQUEST_ALL_AGIT_INFO: u16 = 0x3B;
+pub const REQUEST_GET_BOSS_RECORD: u16 = 0x3D;
+pub const REQUEST_PVP_MATCH_RECORD: u16 = 0x46;
+pub const REQUEST_CHANGE_NICKNAME_COLOR: u16 = 0x4C;
+pub const REQUEST_RESET_NICKNAME: u16 = 0x4D;
+pub const REQUEST_WITHDRAW_PREMIUM_ITEM: u16 = 0x4F;
+pub const REQUEST_SEED_PHASE: u16 = 0x60;
+pub const ANSWER_COUPLE_ACTION: u16 = 0x77;
+pub const REQUEST_ADD_EXPAND_QUEST_ALARM: u16 = 0x7A;
+pub const REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST: u16 = 0x81;
+pub const REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST: u16 = 0x82;
+pub const REQUEST_EX_SHOW_CONTACT_LIST: u16 = 0x83;
+pub const REQUEST_EX_FRIEND_LIST_EXTENDED: u16 = 0x84;
+pub const REQUEST_CRYSTALLIZE_ESTIMATE: u16 = 0x8E;
+pub const REQUEST_CRYSTALLIZE_ITEM_CANCEL: u16 = 0x8F;
+pub const REQUEST_FRIEND_DETAIL_INFO: u16 = 0x94;
+pub const REQUEST_UPDATE_FRIEND_MEMO: u16 = 0x95;
+pub const REQUEST_UPDATE_BLOCK_MEMO: u16 = 0x96;
+pub const REQUEST_CLAN_ASK_JOIN_BY_NAME: u16 = 0xB9;
+pub const REQUEST_IN_ZONE_WAITING_TIME: u16 = 0xBA;
+pub const REQUEST_DIVIDE_ADENA_START: u16 = 0xE6;
+pub const REQUEST_DIVIDE_ADENA_CANCEL: u16 = 0xE7;
+pub const REQUEST_DIVIDE_ADENA: u16 = 0xE8;
+pub const REQUEST_TARGET_ACTION_MENU: u16 = 0xFE;
+pub const REQUEST_PARTY_MATCHING_HISTORY: u16 = 0x11C;
+pub const REQUEST_BLOCK_MEMO_INFO: u16 = 0x127;
+pub const REQUEST_RAIDBOSS_SPAWN_INFO: u16 = 0x129;
+pub const REQUEST_RAID_SERVER_INFO: u16 = 0x12A;
+pub const REQUEST_ITEM_AUCTION_STATUS: u16 = 0x12C;

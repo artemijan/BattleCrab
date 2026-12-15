@@ -16,28 +16,38 @@ pub struct BuyLine {
 /// fails to parse, same net effect as the guards re-run in the handler).
 pub struct RequestBuyItem {
     pub list_id: i32,
-    pub items: Vec<BuyLine>,
+    /// `None` is Java's `_items == null` (a bad size or line), which the
+    /// handler answers with `ActionFailed` after the flood check. The
+    /// `MAX_ITEM_IN_PACKET` cap needs the config, so the handler applies it.
+    pub items: Option<Vec<BuyLine>>,
 }
 
 impl RequestBuyItem {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
+        const BATCH_LENGTH: usize = 12;
         let mut r = PacketReader::new(body_after_opcode);
         let list_id = r.read_i32()?;
         let size = r.read_i32()?;
-        // Java: `(size > 500) || ((size * 12) != remaining)` drops the packet.
-        if size <= 0 || size > 500 {
-            return None;
+        let refused = Some(Self {
+            list_id,
+            items: None,
+        });
+        if size <= 0 || size as usize * BATCH_LENGTH != r.remaining() {
+            return refused;
         }
         let mut items = Vec::with_capacity(size as usize);
         for _ in 0..size {
             let item_id = r.read_i32()?;
             let count = r.read_i64()?;
             if item_id < 1 || count < 1 {
-                return None;
+                return refused;
             }
             items.push(BuyLine { item_id, count });
         }
-        Some(Self { list_id, items })
+        Some(Self {
+            list_id,
+            items: Some(items),
+        })
     }
 }
 
@@ -49,10 +59,16 @@ pub struct WarehouseItemList {
 }
 
 impl WarehouseItemList {
+    /// `SendWareHouseDepositList` / `SendWareHouseWithDrawList` `readImpl`: a
+    /// count that is not positive or does not match the bytes left, or a line
+    /// with an object id below 1 or a negative count, leaves `_items` null.
+    /// The `MAX_ITEM_IN_PACKET` cap needs the config, and deposit also
+    /// refuses a zero count, so the handlers apply those.
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
+        const BATCH_LENGTH: usize = 12;
         let mut r = PacketReader::new(body_after_opcode);
         let count = r.read_i32()?;
-        if count <= 0 || count > 500 {
+        if count <= 0 || count as usize * BATCH_LENGTH != r.remaining() {
             return None;
         }
         let items = read_item_lines(&mut r, count)?;
@@ -89,9 +105,19 @@ pub struct StoreSellLine {
 }
 
 /// `RequestPrivateStoreSell` — a customer filling someone's buy store.
+/// `items` is `None` for Java's `_items == null` (a bad count or line); the
+/// handler applies the `MAX_ITEM_IN_PACKET` cap. `object_id` on a line is the
+/// 1-based slot in the store's wanted list.
 pub struct StoreSellRequest {
     pub store_player: i32,
-    pub items: Vec<StoreSellLine>,
+    pub items: Option<Vec<StoreSellLine>>,
+}
+
+/// `RequestPrivateStoreBuy`: the seller and `(object id, count, price)` per
+/// line; `items` is `None` for Java's `_items == null`.
+pub struct StoreBuyRequest {
+    pub store_player: i32,
+    pub items: Option<Vec<(i32, i64, i64)>>,
 }
 
 /// One line of a buy store's wanted list (`SetPrivateStoreListBuy`).
@@ -102,39 +128,80 @@ pub struct WantedLine {
     pub price: i64,
 }
 
-pub struct PrivateStoreItemList {
-    /// `RequestPrivateStoreBuy` only: the seller's object id (`0` for a set-list).
-    pub target_object_id: i32,
-    pub items: Vec<(i32, i64, i64)>,
-}
+/// The private store packets' item-list readers.
+pub struct PrivateStoreItemList;
 
 impl PrivateStoreItemList {
     /// `SetPrivateStoreListSell`: `packageSale(int)` then the item lines.
     /// Returns the leading **package-sale** flag alongside the lines: `1` opens
     /// a `PACKAGE_SELL` store (Java `SetPrivateStoreListSell._packageSale`).
-    pub fn read_set_list(body_after_opcode: &[u8]) -> Option<(bool, Self)> {
+    ///
+    /// The lines are `None` (Java `_items == null`) for a count under 1, lines
+    /// that do not fill the rest of the packet (20 bytes each), or a bad
+    /// line. The `MAX_ITEM_IN_PACKET` cap needs the config; the handler
+    /// applies it.
+    pub fn read_set_list(body_after_opcode: &[u8]) -> Option<(bool, Option<Vec<(i32, i64, i64)>>)> {
+        const BATCH_LENGTH: usize = 20;
         let mut r = PacketReader::new(body_after_opcode);
         let packaged = r.read_i32()? == 1;
-        Self::read_lines(&mut r, 0).map(|lines| (packaged, lines))
+        let count = r.read_i32()?;
+        if count < 1 || count as usize * BATCH_LENGTH != r.remaining() {
+            return Some((packaged, None));
+        }
+        let mut items = Vec::with_capacity(count as usize);
+        for _ in 0..count {
+            let object_id = r.read_i32()?;
+            let cnt = r.read_i64()?;
+            let price = r.read_i64()?;
+            if object_id < 1 || cnt < 1 || price < 0 {
+                return Some((packaged, None));
+            }
+            items.push((object_id, cnt, price));
+        }
+        Some((packaged, Some(items)))
     }
 
-    /// `RequestPrivateStoreBuy`: `storePlayerId(int)` then the item lines.
-    pub fn read_buy(body_after_opcode: &[u8]) -> Option<Self> {
+    /// `RequestPrivateStoreBuy`: `storePlayerId(int)` then the item lines,
+    /// 20 bytes each, which must fill the rest of the packet.
+    pub fn read_buy(body_after_opcode: &[u8]) -> Option<StoreBuyRequest> {
+        const BATCH_LENGTH: usize = 20;
         let mut r = PacketReader::new(body_after_opcode);
-        let seller = r.read_i32()?;
-        Self::read_lines(&mut r, seller)
+        let store_player = r.read_i32()?;
+        let count = r.read_i32()?;
+        let refused = Some(StoreBuyRequest {
+            store_player,
+            items: None,
+        });
+        if count <= 0 || count as usize * BATCH_LENGTH != r.remaining() {
+            return refused;
+        }
+        let mut items = Vec::with_capacity(count as usize);
+        for _ in 0..count {
+            let object_id = r.read_i32()?;
+            let cnt = r.read_i64()?;
+            let price = r.read_i64()?;
+            if object_id < 1 || cnt < 1 || price < 0 {
+                return refused;
+            }
+            items.push((object_id, cnt, price));
+        }
+        Some(StoreBuyRequest {
+            store_player,
+            items: Some(items),
+        })
     }
 
     /// `SetPrivateStoreListBuy`: the wanted lines, keyed by **item id** (the
-    /// owner doesn't own them yet) with the client's enchant/augment/element
-    /// tail that this port ignores.
+    /// owner doesn't own them yet) with the client's enchant/augment/element/
+    /// ensoul tail that this port ignores. The two ensoul arrays are p140's:
+    /// without them every line after the first is misread.
     pub fn read_set_list_buy(body_after_opcode: &[u8]) -> Option<Vec<WantedLine>> {
         let mut r = PacketReader::new(body_after_opcode);
         let count = r.read_i32()?;
-        if !(1..=500).contains(&count) {
+        if count < 1 {
             return None;
         }
-        let mut items = Vec::with_capacity(count as usize);
+        let mut items = Vec::with_capacity(count.min(500) as usize);
         for _ in 0..count {
             let item_id = r.read_i32()?;
             let enchant = r.read_i16()? as i32;
@@ -148,6 +215,13 @@ impl PrivateStoreItemList {
                 r.read_i16()?;
             }
             let _visual_id = r.read_i32()?;
+            // Regular then special soul-crystal option ids.
+            for _ in 0..2 {
+                let options = r.read_u8()?;
+                for _ in 0..options {
+                    r.read_i32()?;
+                }
+            }
             if item_id < 1 || cnt < 1 || price < 0 {
                 return None;
             }
@@ -169,8 +243,12 @@ impl PrivateStoreItemList {
         let mut r = PacketReader::new(body_after_opcode);
         let store_player = r.read_i32()?;
         let count = r.read_i32()?;
-        if !(1..=500).contains(&count) {
-            return None;
+        let refused = Some(StoreSellRequest {
+            store_player,
+            items: None,
+        });
+        if count <= 0 {
+            return refused;
         }
         let mut items = Vec::with_capacity(count as usize);
         for _ in 0..count {
@@ -191,7 +269,7 @@ impl PrivateStoreItemList {
                 }
             }
             if item_id < 1 || cnt < 1 || price < 0 {
-                return None;
+                return refused;
             }
             items.push(StoreSellLine {
                 object_id,
@@ -202,28 +280,7 @@ impl PrivateStoreItemList {
         }
         Some(StoreSellRequest {
             store_player,
-            items,
-        })
-    }
-
-    fn read_lines(r: &mut PacketReader, target: i32) -> Option<Self> {
-        let count = r.read_i32()?;
-        if !(1..=500).contains(&count) {
-            return None;
-        }
-        let mut items = Vec::with_capacity(count as usize);
-        for _ in 0..count {
-            let object_id = r.read_i32()?;
-            let cnt = r.read_i64()?;
-            let price = r.read_i64()?;
-            if object_id < 1 || cnt < 1 || price < 0 {
-                return None;
-            }
-            items.push((object_id, cnt, price));
-        }
-        Some(Self {
-            target_object_id: target,
-            items,
+            items: Some(items),
         })
     }
 }
@@ -232,16 +289,24 @@ impl PrivateStoreItemList {
 /// entry): the buy-list id and the items to sell — `(object_id, item_id, count)`.
 pub struct RequestSellItem {
     pub list_id: i32,
-    pub items: Vec<(i32, i32, i64)>,
+    /// `(object id, item id, count)` per line; `None` is Java's `_items ==
+    /// null`, which the handler answers with `ActionFailed` (after the flood
+    /// check). The `MAX_ITEM_IN_PACKET` cap needs the config, so the handler
+    /// applies it.
+    pub items: Option<Vec<(i32, i32, i64)>>,
 }
 
 impl RequestSellItem {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
+        const BATCH_LENGTH: usize = 16;
         let mut r = PacketReader::new(body_after_opcode);
         let list_id = r.read_i32()?;
         let size = r.read_i32()?;
-        if size <= 0 || size > 500 {
-            return None;
+        if size <= 0 || size as usize * BATCH_LENGTH != r.remaining() {
+            return Some(Self {
+                list_id,
+                items: None,
+            });
         }
         let mut items = Vec::with_capacity(size as usize);
         for _ in 0..size {
@@ -249,35 +314,49 @@ impl RequestSellItem {
             let item_id = r.read_i32()?;
             let count = r.read_i64()?;
             if object_id < 1 || item_id < 1 || count < 1 {
-                return None;
+                return Some(Self {
+                    list_id,
+                    items: None,
+                });
             }
             items.push((object_id, item_id, count));
         }
-        Some(Self { list_id, items })
+        Some(Self {
+            list_id,
+            items: Some(items),
+        })
     }
 }
 
 /// Port of `clientpackets/RequestRefundItem` (ex 0x72): buy back items from
 /// the refund tab — the buy-list id and the refund-list positions to reclaim.
 pub struct RequestRefundItem {
-    #[allow(dead_code)] // Java validates it against BuyListData; we don't (yet).
     pub list_id: i32,
-    pub indexes: Vec<i32>,
+    /// `None` is Java's `_items == null` (a bad count); the handler applies
+    /// the `MAX_ITEM_IN_PACKET` cap.
+    pub indexes: Option<Vec<i32>>,
 }
 
 impl RequestRefundItem {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
+        const BATCH_LENGTH: usize = 4;
         let mut r = PacketReader::new(body_after_opcode);
         let list_id = r.read_i32()?;
         let count = r.read_i32()?;
-        if count <= 0 || count > 500 {
-            return None;
+        if count <= 0 || count as usize * BATCH_LENGTH != r.remaining() {
+            return Some(Self {
+                list_id,
+                indexes: None,
+            });
         }
         let mut indexes = Vec::with_capacity(count as usize);
         for _ in 0..count {
             indexes.push(r.read_i32()?);
         }
-        Some(Self { list_id, indexes })
+        Some(Self {
+            list_id,
+            indexes: Some(indexes),
+        })
     }
 }
 
@@ -290,12 +369,17 @@ pub struct ManufactureLine {
 }
 
 /// `RequestRecipeShopListSet` (0xBB): the manufacture recipes + prices the
-/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`; a
-/// negative cost aborts the whole read (Java nulls `_items`).
+/// seller set. Java: `count(int)` then `count × (id:int, cost:long)`.
+///
+/// `None` is Java's `_manufactureRecipes == null`, which the handler answers
+/// rather than drops: a count that is not positive or does not match the
+/// bytes left, or any negative cost. The `MAX_ITEM_IN_PACKET` cap needs the
+/// config, so the handler applies it.
 pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
+    const BATCH_LENGTH: usize = 12;
     let mut r = PacketReader::new(body);
     let count = r.read_i32()?;
-    if !(0..=500).contains(&count) {
+    if count <= 0 || count as usize * BATCH_LENGTH != r.remaining() {
         return None;
     }
     let mut items = Vec::with_capacity(count as usize);
@@ -310,14 +394,44 @@ pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
     Some(items)
 }
 
-/// `RequestRecipeShopMakeItem` (0xBF): `manufacturerId(int)`, `recipeId(int)`,
-/// then an unused long.
-pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<(i32, i32)> {
+/// The trailing `offeringsCount(int), {objectId(int), count(long)}[]` of the
+/// two craft requests: items given up for a better success chance. Java reads
+/// nothing past a count that is not positive.
+fn read_offerings(r: &mut PacketReader) -> Option<Vec<(i32, i64)>> {
+    let count = r.read_i32()?;
+    let mut offerings = Vec::new();
+    for _ in 0..count.max(0) {
+        offerings.push((r.read_i32()?, r.read_i64()?));
+    }
+    Some(offerings)
+}
+
+/// `RequestRecipeItemMakeSelf` (0xB8): `recipeId(int)` and the offerings.
+pub fn read_recipe_item_make_self(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     let mut r = PacketReader::new(body);
-    let manufacturer = r.read_i32()?;
-    let recipe_id = r.read_i32()?;
-    let _unknown = r.read_i64()?;
-    Some((manufacturer, recipe_id))
+    let id = r.read_i32()?;
+    Some((id, read_offerings(&mut r)?))
+}
+
+/// `RequestRecipeShopMakeItem` (0xBF).
+#[derive(Debug, Clone)]
+pub struct RecipeShopMakeItem {
+    pub manufacturer: i32,
+    pub recipe_id: i32,
+    /// The price the buyer saw; the craft is refused when it no longer
+    /// matches the shop's.
+    pub price: i64,
+    pub offerings: Vec<(i32, i64)>,
+}
+
+pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<RecipeShopMakeItem> {
+    let mut r = PacketReader::new(body);
+    Some(RecipeShopMakeItem {
+        manufacturer: r.read_i32()?,
+        recipe_id: r.read_i32()?,
+        price: r.read_i64()?,
+        offerings: read_offerings(&mut r)?,
+    })
 }
 
 /// `RequestRecipeShopMakeInfo` (0xBE): `playerObjectId(int)`, `recipeId(int)`.
@@ -327,7 +441,7 @@ pub fn read_recipe_shop_make_info(body: &[u8]) -> Option<(i32, i32)> {
 }
 
 /// The single-int recipe packets (`RequestRecipeBookDestroy` 0xB6,
-/// `RequestRecipeItemMakeInfo` 0xB7, `RequestRecipeItemMakeSelf` 0xB8): one int.
+/// `RequestRecipeItemMakeInfo` 0xB7): one int.
 pub fn read_recipe_single_int(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
 }
@@ -335,4 +449,45 @@ pub fn read_recipe_single_int(body: &[u8]) -> Option<i32> {
 /// `RequestRecipeShopMessageSet` (0xBA): the store title string.
 pub fn read_recipe_shop_message_set(body: &[u8]) -> Option<String> {
     PacketReader::new(body).read_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use commons::network::PacketWriter;
+
+    /// Two wanted lines, the first carrying soul-crystal options: the second
+    /// line still reads correctly because both ensoul arrays are consumed.
+    #[test]
+    fn buy_list_lines_skip_their_ensoul_arrays() {
+        let mut w = PacketWriter::new();
+        w.write_i32(2);
+        for (item_id, regular, special) in [(1458, 2, 1), (1459, 0, 0)] {
+            w.write_i32(item_id);
+            w.write_i16(0);
+            w.write_i16(0);
+            w.write_i64(3);
+            w.write_i64(100);
+            w.write_i32(0);
+            w.write_i32(0);
+            for _ in 0..8 {
+                w.write_i16(0);
+            }
+            w.write_i32(0);
+            w.write_u8(regular);
+            for _ in 0..regular {
+                w.write_i32(7);
+            }
+            w.write_u8(special);
+            for _ in 0..special {
+                w.write_i32(8);
+            }
+        }
+        let lines = PrivateStoreItemList::read_set_list_buy(&w.into_bytes()).unwrap();
+        assert_eq!(
+            lines.iter().map(|l| l.item_id).collect::<Vec<_>>(),
+            [1458, 1459]
+        );
+        assert!(lines.iter().all(|l| l.count == 3 && l.price == 100));
+    }
 }

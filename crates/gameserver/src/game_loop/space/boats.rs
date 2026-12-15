@@ -4,10 +4,12 @@
 //! interpolates) / `VehicleInfo` (its authoritative position). At a dock it
 //! anchors for a dwell — a staged schedule (`DockSchedule`) of `CreatureSay`
 //! announcements ending in departure — during which players can board/disembark
-//! and ride along. All four Interlude ferries (`BoatTalkingGludin`,
-//! `BoatGiranTalking`, `BoatInnadrilTour`, `BoatRunePrimeval`) run with their
-//! real announced cadences (the three point-to-point routes anchor 10 minutes;
-//! Rune↔Primeval anchors 3). On departure each harbor collects the boat-ticket
+//! and ride along. Salvation's three ferries (`BoatGludinRune`,
+//! `BoatInnadrilTour`, `BoatRunePrimeval`) run with their real announced
+//! cadences (Gludin↔Rune and the Innadril tour anchor 10 minutes;
+//! Rune↔Primeval anchors 3). Ferries are part of the visibility system: a
+//! player sees one on login and on changing region, and one crossing regions
+//! is introduced to and removed from players as it comes and goes. On departure each harbor collects the boat-ticket
 //! fare (`payForRide`): riders holding the ticket have one consumed, ticketless
 //! stowaways are told so and put ashore. Riders can walk around on deck
 //! (`MoveToLocationInVehicle`), staying at their relative seat as the boat sails.
@@ -47,8 +49,7 @@ fn vp(x: i32, y: i32, z: i32, move_speed: i32, rotation_speed: i32) -> boat::Veh
 }
 
 /// A harbor waypoint with a staged departure-announcement schedule, by index
-/// into the route's `schedules`. (Every harbor on the four Interlude ferries
-/// has one; a dock without a schedule would fall back to a silent `DWELL_MS`
+/// into the route's `schedules`. (Every harbor on the three ferries has one; a dock without a schedule would fall back to a silent `DWELL_MS`
 /// dwell.)
 fn dka(
     x: i32,
@@ -69,8 +70,8 @@ fn dka(
     }
 }
 
-/// Fallback dwell for a harbor with no announcement schedule. Every Interlude
-/// ferry dock has one, so this only applies to synthetic/test routes.
+/// Fallback dwell for a harbor with no announcement schedule. Every ferry
+/// dock has one, so this only applies to synthetic/test routes.
 const DWELL_MS: u64 = 60_000;
 
 /// The `CreatureSay` sender id every ferry uses for its announcements (Java
@@ -92,7 +93,7 @@ fn shouts(list: &[(u64, &[u32])]) -> Vec<(u64, Vec<u32>)> {
         .collect()
 }
 
-/// The standard 10-minute harbor dwell shared by the Talking/Gludin/Giran
+/// The standard 10-minute harbor dwell of the Gludin/Rune and Innadril
 /// ferries (Java `case` cadence 5 min → 4 min → 40 s → 20 s): the "arrived"
 /// lines, then the 5-minute / 1-minute / "leaving soon" warnings, then the
 /// "leaving now" shout after which the ferry departs.
@@ -141,22 +142,17 @@ const fn fare(ticket_item_id: i32, oust_x: i32, oust_y: i32, oust_z: i32) -> boa
 }
 
 // In-transit "arriving in ~N minutes" shouts, `(delay_from_departure, [ids])`.
-const V_TALKING_TO_GLUDIN: &[(u64, &[u32])] =
-    &[(300_000, &[1159]), (600_000, &[1160]), (840_000, &[1161])];
-const V_GLUDIN_TO_TALKING: &[(u64, &[u32])] =
-    &[(150_000, &[1191]), (450_000, &[1192]), (690_000, &[1193])];
-const V_GIRAN_TO_TALKING: &[(u64, &[u32])] = &[
-    (0, &[1162]),
-    (250_000, &[1163]),
-    (550_000, &[1164]),
-    (790_000, &[1165]),
+const V_GLUDIN_TO_RUNE: &[(u64, &[u32])] = &[
+    (250_000, &[1634]),
+    (550_000, &[1635]),
+    (850_000, &[1636]),
+    (1_090_000, &[1637]),
 ];
-const V_TALKING_TO_GIRAN: &[(u64, &[u32])] = &[
-    (200_000, &[1166]),
-    (500_000, &[1167]),
-    (800_000, &[1168]),
-    (1_100_000, &[1169]),
-    (1_340_000, &[1170]),
+const V_RUNE_TO_GLUDIN: &[(u64, &[u32])] = &[
+    (60_000, &[1630]),
+    (360_000, &[1631]),
+    (660_000, &[1632]),
+    (900_000, &[1633]),
 ];
 const V_INNADRIL_TOUR: &[(u64, &[u32])] = &[
     (650_000, &[1171]),
@@ -166,118 +162,87 @@ const V_INNADRIL_TOUR: &[(u64, &[u32])] = &[
     (1_790_000, &[1175]),
 ];
 
-/// The Talking Island ↔ Gludin ferry (Java `BoatTalkingGludin`), all legs
-/// flattened into one cycle: Talking → Gludin dock → Gludin → Talking dock.
-/// 983 = "make haste to board".
-fn talking_gludin() -> boat::RouteDef {
+/// The Gludin ↔ Rune ferry (Java `BoatGludinRune`), both legs flattened
+/// into one cycle: Gludin → Rune dock → Rune → Gludin dock.
+///
+/// **F166:** Java's "now departing" shout at Gludin is 1624, "We are now
+/// departing for Gludin Harbor", on the ferry leaving Gludin *for Rune*;
+/// 1629 says Rune and is used here. The "make haste" line at Gludin (1628)
+/// stays: the client gives it Gludin's text too, and there is no Rune one.
+fn gludin_rune() -> boat::RouteDef {
     let gludin = ten_minute_dwell(
-        fare(1075, -90015, 150422, -3610),
-        V_GLUDIN_TO_TALKING,
-        &[986, 987],
-        &[988],
-        &[989, 983],
-        &[990],
-        &[991],
-    ); // leaves for Talking
-    let talking = ten_minute_dwell(
-        fare(1074, -96777, 258970, -3623),
-        V_TALKING_TO_GLUDIN,
-        &[979, 980],
-        &[981],
-        &[982, 983],
-        &[984],
-        &[985],
+        fare(7905, -90015, 150422, -3610),
+        V_GLUDIN_TO_RUNE,
+        &[986, 1625],
+        &[1626],
+        &[1627],
+        &[1628],
+        &[1629],
+    ); // leaves for Rune
+    let rune = ten_minute_dwell(
+        fare(7904, 34513, -38009, -3640),
+        V_RUNE_TO_GLUDIN,
+        &[1620, 980],
+        &[1621],
+        &[1622],
+        &[1623],
+        &[1624],
     ); // leaves for Gludin
     boat::RouteDef {
         waypoints: vec![
-            vp(-121385, 261660, -3610, 180, 800),
-            vp(-127694, 253312, -3610, 200, 800),
-            vp(-129274, 237060, -3610, 250, 800),
-            vp(-114688, 139040, -3610, 200, 800),
-            vp(-109663, 135704, -3610, 180, 800),
-            vp(-102151, 135704, -3610, 180, 800),
-            vp(-96686, 140595, -3610, 180, 800),
-            vp(-95686, 147718, -3610, 180, 800),
-            vp(-95686, 148718, -3610, 180, 800),
-            vp(-95686, 149718, -3610, 150, 800),
-            dka(-95686, 150514, -3610, 150, 800, 0), // Gludin dock
-            vp(-95686, 155514, -3610, 180, 800),
-            vp(-95686, 185514, -3610, 250, 800),
-            vp(-60136, 238816, -3610, 200, 800),
-            vp(-60520, 259609, -3610, 180, 1800),
-            vp(-65344, 261460, -3610, 180, 1800),
-            vp(-83344, 261560, -3610, 180, 1800),
-            vp(-88344, 261660, -3610, 180, 1800),
-            vp(-92344, 261660, -3610, 150, 1800),
-            vp(-94242, 261659, -3610, 150, 1800),
-            dka(-96622, 261660, -3610, 150, 1800, 1), // Talking dock
+            vp(-95686, 155514, -3610, 150, 800),
+            vp(-98112, 159040, -3610, 150, 800),
+            vp(-104192, 160608, -3610, 200, 1800),
+            vp(-109952, 159616, -3610, 250, 1800),
+            vp(-112768, 154784, -3610, 290, 1800),
+            vp(-114688, 139040, -3610, 290, 1800),
+            vp(-115232, 134368, -3610, 290, 1800),
+            vp(-113888, 121696, -3610, 290, 1800),
+            vp(-107808, 104928, -3610, 290, 1800),
+            vp(-97152, 75520, -3610, 290, 800),
+            vp(-85536, 67264, -3610, 290, 1800),
+            vp(-64640, 55840, -3610, 290, 1800),
+            vp(-60096, 44672, -3610, 290, 1800),
+            vp(-52672, 37440, -3610, 290, 1800),
+            vp(-46144, 33184, -3610, 290, 1800),
+            vp(-36096, 24928, -3610, 290, 1800),
+            vp(-33792, 8448, -3610, 290, 1800),
+            vp(-23776, 3424, -3610, 290, 1000),
+            vp(-12000, -1760, -3610, 290, 1000),
+            vp(672, 480, -3610, 290, 1800),
+            vp(15488, 200, -3610, 290, 1000),
+            vp(24736, 164, -3610, 290, 1000),
+            vp(32192, -1156, -3610, 290, 1000),
+            vp(39200, -8032, -3610, 270, 1000),
+            vp(44320, -25152, -3610, 270, 1000),
+            vp(40576, -31616, -3610, 250, 800),
+            vp(36819, -35315, -3610, 220, 800),
+            dka(34381, -37680, -3610, 200, 800, 1), // Rune dock (→ Gludin)
+            vp(32750, -39300, -3610, 150, 800),
+            vp(27440, -39328, -3610, 180, 1000),
+            vp(21456, -34272, -3610, 200, 1000),
+            vp(6608, -29520, -3610, 250, 800),
+            vp(4160, -27828, -3610, 270, 800),
+            vp(2432, -25472, -3610, 270, 1000),
+            vp(-8000, -16272, -3610, 220, 1000),
+            vp(-18976, -9760, -3610, 290, 800),
+            vp(-23776, 3408, -3610, 290, 800),
+            vp(-33792, 8432, -3610, 290, 800),
+            vp(-36096, 24912, -3610, 290, 800),
+            vp(-46144, 33184, -3610, 290, 800),
+            vp(-52688, 37440, -3610, 290, 800),
+            vp(-60096, 44672, -3610, 290, 800),
+            vp(-64640, 55840, -3610, 290, 800),
+            vp(-85552, 67248, -3610, 290, 800),
+            vp(-97168, 85264, -3610, 290, 800),
+            vp(-107824, 104912, -3610, 290, 800),
+            vp(-102151, 135704, -3610, 290, 800),
+            vp(-96686, 140595, -3610, 290, 800),
+            vp(-95686, 147717, -3610, 250, 800),
+            vp(-95686, 148218, -3610, 200, 800),
+            dka(-95686, 150514, -3610, 150, 800, 0), // Gludin dock (→ Rune)
         ],
-        schedules: vec![gludin, talking],
-    }
-}
-
-/// Giran <-> Talking Island ferry (`BoatGiranTalking`) — no "make haste" line.
-fn giran_talking() -> boat::RouteDef {
-    let talking = ten_minute_dwell(
-        fare(3945, -96777, 258970, -3623),
-        V_TALKING_TO_GIRAN,
-        &[979, 993],
-        &[994],
-        &[995],
-        &[996],
-        &[997],
-    ); // leaves for Giran
-    let giran = ten_minute_dwell(
-        fare(3946, 46763, 187041, -3451),
-        V_GIRAN_TO_TALKING,
-        &[992, 987],
-        &[988],
-        &[989],
-        &[990],
-        &[991],
-    ); // leaves for Talking
-    boat::RouteDef {
-        waypoints: vec![
-            vp(51914, 189023, -3610, 150, 800),
-            vp(60567, 189789, -3610, 150, 800),
-            vp(63732, 197457, -3610, 200, 800),
-            vp(63732, 219946, -3610, 250, 800),
-            vp(62008, 222240, -3610, 250, 1200),
-            vp(56115, 226791, -3610, 250, 1200),
-            vp(40384, 226432, -3610, 300, 800),
-            vp(37760, 226432, -3610, 300, 800),
-            vp(27153, 226791, -3610, 300, 800),
-            vp(12672, 227535, -3610, 300, 800),
-            vp(-1808, 228280, -3610, 300, 800),
-            vp(-22165, 230542, -3610, 300, 800),
-            vp(-42523, 235205, -3610, 300, 800),
-            vp(-68451, 259560, -3610, 250, 800),
-            vp(-70848, 261696, -3610, 200, 800),
-            vp(-83344, 261610, -3610, 200, 800),
-            vp(-88344, 261660, -3610, 180, 800),
-            vp(-92344, 261660, -3610, 180, 800),
-            vp(-94242, 261659, -3610, 150, 800),
-            dka(-96622, 261660, -3610, 150, 800, 0), // Talking dock (→ Giran)
-            vp(-113925, 261660, -3610, 150, 800),
-            vp(-126107, 249116, -3610, 180, 800),
-            vp(-126107, 234499, -3610, 180, 800),
-            vp(-126107, 219882, -3610, 180, 800),
-            vp(-109414, 204914, -3610, 180, 800),
-            vp(-92807, 204914, -3610, 180, 800),
-            vp(-80425, 216450, -3610, 250, 800),
-            vp(-68043, 227987, -3610, 250, 800),
-            vp(-63744, 231168, -3610, 250, 800),
-            vp(-60844, 231369, -3610, 250, 1800),
-            vp(-44915, 231369, -3610, 200, 800),
-            vp(-28986, 231369, -3610, 200, 800),
-            vp(8233, 207624, -3610, 200, 800),
-            vp(21470, 201503, -3610, 180, 800),
-            vp(40058, 195383, -3610, 180, 800),
-            vp(43022, 193793, -3610, 150, 800),
-            vp(45986, 192203, -3610, 150, 800),
-            dka(48950, 190613, -3610, 150, 800, 1), // Giran dock (→ Talking)
-        ],
-        schedules: vec![talking, giran],
+        schedules: vec![gludin, rune],
     }
 }
 
@@ -333,10 +298,12 @@ fn innadril_tour() -> boat::RouteDef {
 }
 
 /// Rune <-> Primeval Isle ferry (`BoatRunePrimeval`). 1620 = "Welcome to Rune
-/// Harbor".
+/// Harbor"; each harbor's second arrival line names the *other* harbor
+/// (1989 "will leave for Rune Harbor" at Primeval, 1991 "for Primeval Isle"
+/// at Rune).
 fn rune_primeval() -> boat::RouteDef {
-    let primeval = three_minute_dwell(fare(8924, 10447, -24982, -3664), &[1988, 1991], &[1990]); // leaves for Rune
-    let rune = three_minute_dwell(fare(8925, 34513, -38009, -3640), &[1620, 1989], &[1992]); // leaves for Primeval
+    let primeval = three_minute_dwell(fare(8924, 10447, -24982, -3664), &[1988, 1989], &[1990]); // leaves for Rune
+    let rune = three_minute_dwell(fare(8925, 34513, -38009, -3640), &[1620, 1991], &[1992]); // leaves for Primeval
     boat::RouteDef {
         waypoints: vec![
             vp(32750, -39300, -3610, 180, 800),
@@ -365,7 +332,7 @@ fn rune_primeval() -> boat::RouteDef {
     }
 }
 
-/// `BoatManager.load` — spawn the four Interlude ferries at boot and set them
+/// `BoatManager.load` — spawn Salvation's three ferries at boot and set them
 /// on their routes.
 pub(crate) fn spawn_boats(world: &mut World) {
     // `BoatManager.load()` opens with `if (!Config.ALLOW_BOAT) return;` — the
@@ -375,12 +342,7 @@ pub(crate) fn spawn_boats(world: &mut World) {
         tracing::info!("BoatManager: disabled by AllowBoat.");
         return;
     }
-    for def in [
-        talking_gludin(),
-        giran_talking(),
-        innadril_tour(),
-        rune_primeval(),
-    ] {
+    for def in [gludin_rune(), innadril_tour(), rune_primeval()] {
         let route = world.boat_routes.register(def);
         spawn_boat(world, route);
     }
@@ -416,6 +378,7 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
             RegionCell(region_of(start.x, start.y)),
         ),
     );
+    world.boats.push(oid);
     let info = sp::vehicle_info(oid, start.x, start.y, start.z, 0);
     broadcast::broadcast_near_region(world, region_of(start.x, start.y), &info);
     // Anchored at a harbor → dwell (boardable); otherwise set sail at once.
@@ -425,6 +388,48 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
         move_to_next(world, oid);
     }
     oid
+}
+
+/// The ferries a player in `region` sees.
+pub(crate) fn visible_from(world: &World, region: (i32, i32)) -> Vec<i32> {
+    world
+        .boats
+        .iter()
+        .copied()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<RegionCell>(oid)
+                .is_some_and(|c| crate::world::regions_adjacent(c.0, region))
+        })
+        .collect()
+}
+
+/// `Boat.sendInfo`: the ferry's `VehicleInfo`. Java's ferry position moves
+/// continuously, so that is enough there; the port's snaps waypoint to
+/// waypoint, so a ferry under way also gets its `VehicleDeparture` toward
+/// the next one, or a player who meets it mid-leg would see it parked.
+pub(crate) fn description(world: &World, boat_oid: i32) -> Vec<Vec<u8>> {
+    let (Some(pos), Some(b)) = (
+        maybe_position(world, boat_oid),
+        world.objects.get_component::<boat::Boat>(&boat_oid),
+    ) else {
+        return Vec::new();
+    };
+    let mut out = vec![sp::vehicle_info(boat_oid, pos.x, pos.y, pos.z, b.heading)];
+    if b.moving
+        && let Some(t) = target_of(world, boat_oid)
+    {
+        out.push(sp::vehicle_departure(
+            boat_oid,
+            t.move_speed,
+            t.rotation_speed,
+            t.x,
+            t.y,
+            t.z,
+        ));
+    }
+    out
 }
 
 /// The waypoint the ferry is currently sailing toward (or anchored at).
@@ -705,8 +710,21 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
         .map(|b| b.heading)
         .unwrap_or(0);
     set_position(world, boat_oid, (target.x, target.y, target.z));
-    if let Some(cell) = world.objects.get_component_mut::<RegionCell>(&boat_oid) {
-        cell.0 = region_of(target.x, target.y);
+    let new = region_of(target.x, target.y);
+    let old = world
+        .objects
+        .get_component_mut::<RegionCell>(&boat_oid)
+        .map(|cell| std::mem::replace(&mut cell.0, new));
+    if let Some(old) = old.filter(|&old| old != new) {
+        let aboard = collect_riders(world, boat_oid);
+        let packets = description(world, boat_oid);
+        crate::game_loop::space::visibility::vehicle_changed_region(
+            world,
+            boat_oid,
+            (old, new),
+            &aboard,
+            &packets,
+        );
     }
     let info = sp::vehicle_info(boat_oid, target.x, target.y, target.z, heading);
     broadcast::broadcast_near_region(world, region_of(target.x, target.y), &info);
@@ -790,10 +808,11 @@ pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i3
     else {
         return;
     };
-    if iv.boat_object_id != boat_oid {
-        return;
-    }
-    if boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| moving) {
+    // `!isInBoat() || getBoat().getObjectId() != _boatId ||
+    // getBoat().isMoving()`: an airship rider is not in a boat.
+    if iv.boat_object_id != boat_oid
+        || !boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| !moving)
+    {
         return;
     }
     world.objects.remove_component::<boat::InVehicle>(&player);
@@ -823,7 +842,7 @@ pub(crate) fn move_in_vehicle(
     else {
         return;
     };
-    if iv.boat_object_id != boat_oid {
+    if iv.boat_object_id != boat_oid || boat_state(world, boat_oid).is_none() {
         return;
     }
 
@@ -865,7 +884,7 @@ fn boat_state(world: &World, boat_oid: i32) -> Option<(i32, i32, i32, bool)> {
 }
 
 /// L2 heading (`0..65536`) from `(x1,y1)` toward `(x2,y2)`.
-fn heading_toward(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
+pub(crate) fn heading_toward(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
     let angle = ((y2 - y1) as f64).atan2((x2 - x1) as f64); // -π..π
     let units = angle / std::f64::consts::TAU * 65536.0;
     (units as i32).rem_euclid(65536)

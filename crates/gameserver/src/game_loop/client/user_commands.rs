@@ -326,14 +326,15 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 }
 
 /// Port of `usercommandhandlers/InstanceZone.java` — `ExInzoneWaiting`, the
-/// instance re-enter window. The penalty list is empty, and that is exact
-/// parity: the only template with a `<reenter>` block on this dist
-/// (LastImperialTomb 136) declares no `apply` attribute, which Java parses as
-/// `InstanceReenterType.NONE` — so `setReenterTime` never fires anywhere,
-/// `character_instance_time` stays empty, and Java's own list is permanently
-/// empty too (verified 2026-08-06). The current instance's template id is
-/// real.
-fn instance_zone(world: &World, client_id: u32, object_id: i32) {
+/// instance re-enter window: the current instance's template id and every
+/// running re-entry penalty, in seconds left.
+fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
+    send_inzone_waiting(world, client_id, object_id, false);
+}
+
+/// `ExInzoneWaiting(player, hide)`: the user command and
+/// `RequestInzoneWaitingTime` both send it.
+pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
     // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
     // -1 when the player is in the overworld.
     let instance_id = helpers::instance_of(world, object_id);
@@ -343,10 +344,16 @@ fn instance_zone(world: &World, client_id: u32, object_id: i32) {
         .map(|i| i.template_id)
         .filter(|&id| id >= 0)
         .unwrap_or(-1);
+    let now = world.now_millis();
+    let reuse: Vec<(i32, i32)> =
+        crate::game_loop::space::instances::all_instance_times(world, object_id)
+            .into_iter()
+            .map(|(id, end)| (id, ((end - now) / 1000) as i32))
+            .collect();
     helpers::send_to_client(
         world,
         client_id,
-        server_packets::ex_inzone_waiting(template_id, &[]),
+        server_packets::ex_inzone_waiting(!hide, template_id, &reuse),
     );
 }
 
@@ -721,7 +728,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pet_npc_id) = npc::npc_id_of(world, pet) else {
         return;
     };
-    let Some(mount_type) = mount_type_of(world, pet_npc_id) else {
+    let Some(mount_type) = crate::game_loop::admin::mounts::mount_type_of(world, pet_npc_id) else {
         return; // `!pet.isMountable()`
     };
 
@@ -784,22 +791,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         // other unsummon site — without this the ride dropped the pet's
         // hp/exp/fed deltas since its summon.
         crate::game_loop::servitor::sync_pet_row(world, object_id);
-        crate::game_loop::servitor::unsummon_servitor(world, object_id);
-    }
-}
-
-/// Java `MountType.findByNpcId` — the pet template's mount category
-/// (`STRIDER` / `WYVERN_GROUP` / `WOLF_GROUP`), `None` for an unrideable pet.
-fn mount_type_of(world: &World, npc_id: i32) -> Option<u8> {
-    let c = &world.data.categories;
-    if c.contains("STRIDER", npc_id) {
-        Some(1)
-    } else if c.contains("WYVERN_GROUP", npc_id) {
-        Some(2)
-    } else if c.contains("WOLF_GROUP", npc_id) {
-        Some(3)
-    } else {
-        None
+        crate::game_loop::servitor::unsummon(world, pet);
     }
 }
 

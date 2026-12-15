@@ -185,8 +185,6 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
     save_after_action(world, manor_id);
 }
 
-const MAX_ADENA: i64 = 99_999_999_999;
-
 /// The Manor Manager's `manor_id` NPC parameter, if the player's last folk NPC
 /// is a Merchant in interaction range whose `manor_id` matches (Java's
 /// `manager instanceof Merchant && canInteract && getParameters().getInt(...)`).
@@ -246,7 +244,9 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         let ok = world
             .manor
             .seed_product(manor_id, item_id, false)
-            .is_some_and(|sp| sp.price > 0 && sp.amount >= cnt && MAX_ADENA / cnt >= sp.price);
+            .is_some_and(|sp| {
+                sp.price > 0 && sp.amount >= cnt && world.cfg.character.max_adena / cnt >= sp.price
+            });
         if !ok {
             send_action_failed(world, client_id);
             return;
@@ -256,12 +256,13 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
             .seed_product(manor_id, item_id, false)
             .map_or(0, |sp| sp.price);
         total_price += price * cnt;
-        if total_price > MAX_ADENA {
+        if total_price > world.cfg.character.max_adena {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
                 player_oid,
                 &format!(
-                    "Player {player_oid} tried to purchase over {MAX_ADENA} adena worth of goods."
+                    "Player {player_oid} tried to purchase over {max_adena} adena worth of goods.",
+                    max_adena = world.cfg.character.max_adena
                 ),
             );
             return;

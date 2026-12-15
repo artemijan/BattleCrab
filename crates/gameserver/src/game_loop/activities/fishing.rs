@@ -34,6 +34,14 @@ const REASON_WIN: u8 = 0;
 const REASON_LOSE: u8 = 1;
 const REASON_STOP: u8 = 2;
 
+/// `Player.isFishing()`.
+pub(crate) fn is_fishing(world: &World, player: i32) -> bool {
+    world
+        .objects
+        .get_component::<FishingSession>(&player)
+        .is_some_and(|f| f.is_fishing)
+}
+
 /// `ExRequestAutoFish`: toggle the auto-fishing loop.
 pub(crate) fn toggle_fishing(world: &mut World, player: i32) {
     let fishing = world
@@ -123,14 +131,14 @@ fn can_fish(world: &World, player: i32) -> bool {
 
 fn cast_line(world: &mut World, player: i32) {
     // `Config.ALLOW_FISHING` gates the **cast**, not the rod or the zone, and
-    // it is paired with `ZONE_CONDITIONS` so a GM can still fish with the
+    // it is paired with `!isGM()` so a GM can still fish with the
     // subsystem off. Java sends a plain message and an ActionFailed, then ends
     // the session with `FishingEndType.ERROR`.
     if !world.cfg.general.allow_fishing
         && !world
             .objects
             .get_component::<crate::model::Player>(&player)
-            .is_some_and(|p| p.can_override_cond(crate::game_loop::admin::ZONE_CONDITIONS_ORDINAL))
+            .is_some_and(|p| p.is_gm(&world.data))
     {
         if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player) {
             crate::game_loop::helpers::send_message(world, cid, "Fishing is disabled.");
@@ -298,9 +306,15 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
             let fd = &world.data.fishing_data;
             match fd.bait(bait).and_then(|b| b.pick_catch(roll)) {
                 Some(c) => {
+                    // `× getMul(FISHING_EXP_SP_BONUS, 1)` on both.
                     let lvl_mod = (level as f64).powf(2.2) * c.multiplier as f64;
-                    let xp = (fd.xp_rate_min * lvl_mod) as i64;
-                    let sp = (fd.sp_rate_min * lvl_mod) as i64;
+                    let bonus = crate::game_loop::helpers::stat_mul(
+                        world,
+                        player,
+                        crate::model::stats::Stat::FishingExpSpBonus,
+                    );
+                    let xp = (fd.xp_rate_min * lvl_mod * bonus) as i64;
+                    let sp = (fd.sp_rate_min * lvl_mod * bonus) as i64;
                     (c.item_id, xp, sp)
                 }
                 None => (0, 0, 0),
@@ -334,6 +348,11 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
         }
     }
     broadcast_end(world, player, reason);
+    // `ON_PLAYER_FISHING`, raised only when bait was spent; Java's reason is
+    // still WIN when a bait had no catch table, so `win` is what it reports.
+    if consume_bait {
+        crate::game_loop::clans::mission::on_fishing(world, player, win);
+    }
 }
 
 pub(crate) fn stop_fishing(world: &mut World, player: i32, reason: u8) {

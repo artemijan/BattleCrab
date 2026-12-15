@@ -97,8 +97,12 @@ pub(crate) fn prepare_ranged_shot(
         },
     };
 
-    // 3. MP for the shot.
-    let mp_cost = shot_mp_cost(world, attacker_oid);
+    // 3. MP for the shot; `CHEAPSHOT` makes it free.
+    let mp_cost = if crate::game_loop::skills::effects::is_cheap_shot(world, attacker_oid) {
+        0.0
+    } else {
+        shot_mp_cost(world, attacker_oid)
+    };
     if mp_cost > 0.0 {
         let cur_mp = world
             .objects

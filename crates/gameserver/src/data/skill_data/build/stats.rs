@@ -30,6 +30,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     );
     let param = |key: &str| cx.param(key);
     let stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);
+    let flat_add = |stat: Stat, amount: f64| match cx.stat_mod(stat, amount) {
+        skill::effects::SkillEffect::StatModifier(m) => {
+            skill::effects::SkillEffect::StatModifier(skill::effects::StatModifierEffect {
+                mode: StatModifierType::Diff,
+                ..m
+            })
+        }
+        other => other,
+    };
 
     Some(match xml_name.as_str() {
         // Vital Force (148), Esprit (171), Acrobatic Move (225),
@@ -99,6 +108,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect()
         }
+        // `InstantKillResist.pump`: `mergeAdd(INSTANT_KILL_RESIST, amount)`
+        // whatever the `<mode>`.
+        "InstantKillResist" => vec![flat_add(
+            Stat::InstantKillResist,
+            param("amount").unwrap_or(0.0),
+        )],
         // `EnlargeAbnormalSlot` reads `<slots>`, not the
         // `<amount>` the generic registry expects, so it needs
         // its own arm to become a stat modifier.
@@ -147,6 +162,44 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // magnitude — `calcSkillMastery` reads it back through
         // `BaseStat.values()[val]` to pick which stat's bonus
         // drives the proc chance.
+        // `pump`: `mergeAdd` onto the element stat the effected is strongest
+        // in — one qualified contribution per element, of which the fold
+        // keeps exactly one (see `StatQualifier::StrongestAttackAttribute`).
+        "AttackAttributeAdd" => crate::model::stats::Element::ALL
+            .into_iter()
+            .map(|el| {
+                cx.fixed_stat_mod(
+                    el.attribute_stat(false),
+                    StatModifierType::Diff,
+                    param("amount").unwrap_or(0.0),
+                    Some(crate::model::stats::StatQualifier::StrongestAttackAttribute(el)),
+                )
+            })
+            .collect(),
+        // `mergeAdd(STAT_BONUS_SKILL_CRITICAL, stat.ordinal())`, Java's
+        // ordinal (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`), default DEX;
+        // the `armorType` condition rides the usual armor mask.
+        // `StatBonusSpeed` is the same shape: a Java `BaseStat` ordinal,
+        // DEX by default, merged as a flat add under the armor condition.
+        "StatBonusSkillCritical" | "StatBonusSpeed" => {
+            let ordinal = match value_at(params, "stat", level).unwrap_or("DEX") {
+                "STR" => 0.0,
+                "INT" => 1.0,
+                "DEX" => 2.0,
+                "WIT" => 3.0,
+                "CON" => 4.0,
+                "MEN" => 5.0,
+                "CHA" => 6.0,
+                "LUC" => 7.0,
+                _ => return Some(Vec::new()),
+            };
+            let stat = if xml_name == "StatBonusSpeed" {
+                Stat::StatBonusSpeed
+            } else {
+                Stat::StatBonusSkillCritical
+            };
+            vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal, None)]
+        }
         "SkillMastery" => vec![skill::effects::SkillEffect::StatModifier(
             skill::effects::StatModifierEffect {
                 stat: Stat::SkillMastery,
@@ -229,6 +282,46 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .map(|el| stat_mod(el.attribute_stat(defence), amount))
                 .collect()
         }
+        // The equipment-slot counters: `AgathionSlot` and `JewelSlot` are
+        // `AbstractStatAddEffect`s, which add whatever `<mode>` says;
+        // `TalismanSlot` adds its `slots` to a counter. The bracelet and
+        // brooch item skills carry them.
+        "TalismanSlot" => param("slots")
+            .map(|n| flat_add(Stat::TalismanSlots, n))
+            .into_iter()
+            .collect(),
+        // `CraftRate` / `CraftingCritical`: `AbstractStatAddEffect`s too.
+        "CraftRate" => param("amount")
+            .map(|n| flat_add(Stat::CraftRate, n))
+            .into_iter()
+            .collect(),
+        "CraftingCritical" => param("amount")
+            .map(|n| flat_add(Stat::CraftingCritical, n))
+            .into_iter()
+            .collect(),
+        "AgathionSlot" => param("amount")
+            .map(|n| flat_add(Stat::AgathionSlots, n))
+            .into_iter()
+            .collect(),
+        "JewelSlot" => param("amount")
+            .map(|n| flat_add(Stat::BroochJewels, n))
+            .into_iter()
+            .collect(),
+        // `DamageByAttack` adds its `amount` to the damage-taken stat its
+        // `type` names; `NONE` (the default) pumps nothing.
+        "DamageByAttack" => {
+            let stat = match value_at(params, "type", level) {
+                Some("PK") => Stat::PvpDamageTaken,
+                Some("ENEMY_ALL") => Stat::PveDamageTaken,
+                Some("MOB") => Stat::PveDamageTakenMonster,
+                Some("BOSS") => Stat::PveDamageTakenRaid,
+                _ => return Some(Vec::new()),
+            };
+            param("amount")
+                .map(|n| flat_add(stat, n))
+                .into_iter()
+                .collect()
+        }
         // Polearm Mastery 216: `HitNumber` is a plain
         // AbstractStatEffect over ATTACK_COUNT_MAX (amount 5).
         "HitNumber" => param("amount")
@@ -301,21 +394,28 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "DefenceCriticalDamage" => {
             cx.stat_mod_by_mode(Stat::DefenceCriticalDamage, Stat::DefenceCriticalDamageAdd)
         }
-        // Prophecy of Wind (1357), Victories of Pa'agrio (1414).
-        // Java's `MAGIC_CRITICAL_DAMAGE_ADD` half is dropped: the
-        // magic branch of `calcCritDamage` reads only the
-        // multiplier, and `calcCritDamageAdd`'s magic result is
-        // never applied (`Formulas.calcMagicDam` says as much in its own comment).
-        "MagicCriticalDamage" => param("amount")
-            .filter(|_| modifier_mode == StatModifierType::Per)
-            .map(|amount| stat_mod(Stat::MagicCriticalDamage, amount))
-            .into_iter()
-            .collect(),
-        "DefenceMagicCriticalDamage" => param("amount")
-            .filter(|_| modifier_mode == StatModifierType::Per)
-            .map(|amount| stat_mod(Stat::DefenceMagicCriticalDamage, amount))
-            .into_iter()
-            .collect(),
+        // Prophecy of Wind (1357), Victories of Pa'agrio (1414). The
+        // `_ADD` halves are read by `calcCritDamageAdd`, which Salvation's
+        // `calcMagicDam` and `PhysicalDamage` add to a critical hit.
+        "MagicCriticalDamage" => {
+            cx.stat_mod_by_mode(Stat::MagicCriticalDamage, Stat::MagicCriticalDamageAdd)
+        }
+        "DefenceMagicCriticalDamage" => cx.stat_mod_by_mode(
+            Stat::DefenceMagicCriticalDamage,
+            Stat::DefenceMagicCriticalDamageAdd,
+        ),
+        "PhysicalSkillCriticalDamage" => cx.stat_mod_by_mode(
+            Stat::PhysicalSkillCriticalDamage,
+            Stat::PhysicalSkillCriticalDamageAdd,
+        ),
+        "DefencePhysicalSkillCriticalDamage" => cx.stat_mod_by_mode(
+            Stat::DefencePhysicalSkillCriticalDamage,
+            Stat::DefencePhysicalSkillCriticalDamageAdd,
+        ),
+        "DefenceMagicCriticalRate" => cx.stat_mod_by_mode(
+            Stat::DefenceMagicCriticalRate,
+            Stat::DefenceMagicCriticalRateAdd,
+        ),
         // Focus Death (355), Focus Power (357): a crit-damage
         // multiplier that applies only from a given attack
         // position. Java merges `(amount/100)+1` multiplicatively
@@ -356,7 +456,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // ones any reachable skill sets are `pAtk` and
         // `pAccuracy`, so those two are read and the rest keep
         // their zero default (the same
-        // scope-to-what-the-dist-reaches call `TriggerSkillByAttack`
+        // scope-to-what-the-dist-reaches call `TriggerSkillByDamageDealt`
         // made).
         //
         // Two conditions, both from Java's static fields:
@@ -468,11 +568,18 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // lives in `Player.isLucky()`, which asks whether the
         // *buff* is present, so all this has to do is land.
         "Lucky" => vec![skill::effects::SkillEffect::Lucky],
+        // `params.getEnum("grade", ItemGrade.class)`.
+        "Crystallize" => vec![skill::effects::SkillEffect::Crystallize {
+            grade: crate::data::item_data::kinds::CrystalType::from_name(value_at(
+                params, "grade", level,
+            )),
+        }],
         "ReduceDropPenalty" => {
             use crate::model::skill::ReduceDropKind;
             vec![skill::effects::SkillEffect::ReduceDropPenalty {
                 // Java `mergeMul(stat, amount/100 + 1)`.
                 exp_mul: param("exp").unwrap_or(0.0) / 100.0 + 1.0,
+                death_penalty_mul: param("deathPenalty").unwrap_or(0.0) / 100.0 + 1.0,
                 kind: match value_at(params, "type", level) {
                     Some("PK") => ReduceDropKind::Pk,
                     Some("RAID") => ReduceDropKind::Raid,
@@ -488,6 +595,36 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             amount: param("amount").unwrap_or(1.0) as i32,
             max_charges: param("maxCharges").unwrap_or(0.0) as i32,
         }],
+        "FocusMaxMomentum" => vec![skill::effects::SkillEffect::FocusMaxMomentum],
+        "GetMomentum" => vec![skill::effects::SkillEffect::GetMomentum {
+            ticks: cx.int_param("ticks", 0),
+        }],
+        // `AbstractStatAddEffect`s: always additive, whatever `<mode>` says.
+        "ExpModify" | "SpModify" => vec![cx.fixed_stat_mod(
+            if xml_name == "ExpModify" {
+                Stat::BonusExp
+            } else {
+                Stat::BonusSp
+            },
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
+        "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
+            charge: cx.int_param("charge", 0),
+        }],
+        // `pump` merges `maxSouls` into `MAX_SOULS`; the marker keeps the
+        // `ON_PLAYABLE_EXP_CHANGED` listener's threshold.
+        "SoulEating" => {
+            let mut effects: Vec<_> = param("maxSouls")
+                .map(|n| flat_add(Stat::MaxSouls, n))
+                .into_iter()
+                .collect();
+            effects.push(skill::effects::SkillEffect::SoulEating {
+                exp_needed: param("expNeeded").unwrap_or(0.0) as i64,
+            });
+            effects
+        }
         // Blessing of Protection (5182): PK-damage immunity
         // (`pvp::protection_blessing_blocks`). No stat
         // modifier, so it would otherwise fall through to an empty
@@ -507,6 +644,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // (like `VampiricAttack`) rather than dropping the buff
         // whole at the empty-effects guard — it must still show
         // and expire.
+        "SphericBarrier" => vec![skill::effects::SkillEffect::SphericBarrier {
+            amount: param("amount").unwrap_or(0.0),
+        }],
         "DamageShield" => vec![skill::effects::SkillEffect::DamageShield {
             amount: param("amount").unwrap_or(0.0),
         }],
@@ -547,6 +687,71 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::PolearmSingleTarget]
         }
         "Passive" => vec![skill::effects::SkillEffect::Passive],
+        // `AbstractStatEffect(params, mulStat, SKILL_POWER_ADD)`: `PER`
+        // multiplies the skill-power stat (the registry path), `DIFF` adds to
+        // `SKILL_POWER_ADD` instead.
+        "PhysicalSkillPower" | "MagicalSkillPower"
+            if cx.modifier_mode == StatModifierType::Diff =>
+        {
+            param("amount")
+                .map(|amount| stat_mod(Stat::SkillPowerAdd, amount))
+                .into_iter()
+                .collect()
+        }
+        // `StatUp.pump`: `mergeAdd(STAT_<stat>, amount)` for each listed
+        // stat, whatever the `<mode>`; an unknown name fails `Stat.valueOf`.
+        "StatUp" => {
+            let names = value_at(params, "stat", level).unwrap_or("STR");
+            let stats = super::super::stat_up_stats(names);
+            let amount = param("amount").unwrap_or(0.0);
+            stats
+                .unwrap_or_default()
+                .into_iter()
+                .map(|stat| {
+                    cx.fixed_stat_mod(
+                        stat,
+                        crate::model::stats::StatModifierType::Diff,
+                        amount,
+                        None,
+                    )
+                })
+                .collect()
+        }
+        // Every param is `Stat.valueOf(name)` → percent; an unknown stat
+        // throws and the effect doesn't load.
+        "ServitorShare" => {
+            let mut shares = Vec::new();
+            for key in params.keys() {
+                let (Some(stat), Some(percent)) = (Stat::from_xml(key), param(key)) else {
+                    return Some(Vec::new());
+                };
+                shares.push((stat, percent / 100.0));
+            }
+            shares.sort_by_key(|&(stat, _)| stat as u32);
+            vec![skill::effects::SkillEffect::ServitorShare { shares }]
+        }
+        // `AbstractStatAddEffect`s.
+        "SummonPoints" => vec![cx.fixed_stat_mod(
+            Stat::MaxSummonPoints,
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
+        "MpShield" => vec![cx.fixed_stat_mod(
+            Stat::ManaShieldPercent,
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
+        "TransferDamageToPlayer" => vec![
+            cx.fixed_stat_mod(
+                Stat::TransferDamageToPlayer,
+                crate::model::stats::StatModifierType::Diff,
+                param("amount").unwrap_or(0.0),
+                None,
+            ),
+            skill::effects::SkillEffect::TransferDamageToPlayer,
+        ],
         _ => return None,
     })
 }

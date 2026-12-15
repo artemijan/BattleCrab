@@ -376,7 +376,7 @@ fn a_summoned_pet_sheds_gear_that_belonged_to_another_species() {
 
     // The wolf stops being a strider — as it would be by putting the saddle on
     // a wolf after a strider took it off — and is summoned again.
-    unsummon_servitor(&mut world, OWNER);
+    unsummon(&mut world, pet_oid);
     world.data.categories.insert_for_test("STRIDER_GROUP", &[]);
     let collar = crate::game_loop::servitor::active_pet_collar(&world, OWNER)
         .or_else(|| {

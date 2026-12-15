@@ -131,22 +131,18 @@ pub(super) async fn wipe_subclass_slot(
 pub(super) async fn store_sub_class(
     db: &DatabaseConnection,
     char_id: i32,
-    class_id: i32,
-    class_index: i32,
-    level: i32,
-    exp: i64,
-    sp: i64,
+    slot: crate::model::SubClass,
 ) {
     warn_err(
         entity::character_subclasses::Entity::insert(entity::character_subclasses::ActiveModel {
             char_id: Set(char_id),
-            class_id: Set(class_id),
-            exp: Set(exp),
-            sp: Set(sp),
-            level: Set(level),
-            vitality_points: Set(0),
-            class_index: Set(class_index),
-            dual_class: Set(0),
+            class_id: Set(slot.class_id),
+            exp: Set(slot.exp),
+            sp: Set(slot.sp),
+            level: Set(slot.level),
+            vitality_points: Set(slot.vitality_points),
+            class_index: Set(slot.class_index),
+            dual_class: Set(i32::from(slot.dual)),
         })
         .on_conflict(
             OnConflict::columns([
@@ -158,6 +154,8 @@ pub(super) async fn store_sub_class(
                 entity::character_subclasses::Column::Sp,
                 entity::character_subclasses::Column::Level,
                 entity::character_subclasses::Column::ClassIndex,
+                entity::character_subclasses::Column::VitalityPoints,
+                entity::character_subclasses::Column::DualClass,
             ])
             .to_owned(),
         )
@@ -357,6 +355,78 @@ pub(super) async fn reset_recommends(db: &DatabaseConnection) {
     );
 }
 
+pub(super) async fn store_daily_mission(
+    db: &DatabaseConnection,
+    char_id: i32,
+    reward_id: i32,
+    status: i32,
+    progress: i32,
+    last_completed: i64,
+) {
+    use entity::character_daily_rewards as t;
+    warn_err(
+        t::Entity::insert(t::ActiveModel {
+            char_id: Set(char_id),
+            reward_id: Set(reward_id),
+            status: Set(status),
+            progress: Set(progress),
+            last_completed: Set(last_completed),
+        })
+        .on_conflict(
+            models::sea_orm::sea_query::OnConflict::columns([
+                t::Column::CharId,
+                t::Column::RewardId,
+            ])
+            .update_columns([
+                t::Column::Status,
+                t::Column::Progress,
+                t::Column::LastCompleted,
+            ])
+            .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_account_var(db: &DatabaseConnection, account_name: String, var: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::AccountName.eq(account_name))
+            .filter(entity::account_gsdata::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_account_var_for_all(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::character_variables::Entity::delete_many()
+            .filter(entity::character_variables::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_char_var(db: &DatabaseConnection, char_id: i32, var: String) {
+    warn_err(
+        entity::character_variables::Entity::delete_many()
+            .filter(entity::character_variables::Column::CharId.eq(char_id))
+            .filter(entity::character_variables::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
     // Java `resetWorldChatPoints`:
     // `UPDATE character_variables SET val = 0 WHERE var = ?`,
@@ -368,6 +438,33 @@ pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
                 entity::character_variables::Column::Var
                     .eq(crate::model::components::player::WORLD_CHAT_USED),
             )
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_character_variable_everywhere(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::character_variables::Entity::delete_many()
+            .filter(entity::character_variables::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn reset_daily_skill_reuse(db: &DatabaseConnection, skill_ids: Vec<i32>) {
+    warn_err(
+        entity::character_skills_save::Entity::delete_many()
+            .filter(entity::character_skills_save::Column::SkillId.is_in(skill_ids))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn reset_daily_item_reuse(db: &DatabaseConnection, item_ids: Vec<i32>) {
+    warn_err(
+        entity::character_item_reuse_save::Entity::delete_many()
+            .filter(entity::character_item_reuse_save::Column::ItemId.is_in(item_ids))
             .exec(db)
             .await,
     );

@@ -4,7 +4,8 @@
 //! selection-testing target types that share its resolver.
 
 use super::*;
-use crate::game_loop::skills::cast::{resolve_cast_target, selection_fits, use_magic_on};
+use crate::game_loop::skills::cast::target::selection_fits;
+use crate::game_loop::skills::cast::{resolve_cast_target, use_magic_on};
 use crate::model::castle::CastleSide;
 use crate::model::siege::{Siege, SiegeClanType};
 use crate::model::skill::target::TargetType;
@@ -303,12 +304,42 @@ fn the_remaining_narrow_target_types() {
         "a destroyed outpost"
     );
 
-    for t in [
-        TargetType::Item,
-        TargetType::MyMentor,
-        TargetType::WyvernTarget,
-    ] {
+    for t in [TargetType::Item, TargetType::WyvernTarget] {
         assert!(t.resolves_to_nothing());
     }
     assert!(!TargetType::HolyThing.resolves_to_nothing());
+}
+
+/// The Imprint's `<startEffects>`: as the cast begins, the castle's defenders
+/// (the owner here) hear "The opposing clan has started Imprint of Light".
+/// The attackers do not.
+#[test]
+fn starting_an_imprint_warns_the_defenders() {
+    let (mut world, mut rx) = engrave_world();
+    let mut owner_rx = ingame_caster(&mut world, 2, 8002, 100, 100);
+    world
+        .objects
+        .get_component_mut::<Player>(&8002)
+        .unwrap()
+        .clan_id = 500;
+    world.clans.get_mut(&500).unwrap().members = vec![clan_leader(8002)];
+    drain(&mut rx);
+    drain(&mut owner_rx);
+    use_magic_on(
+        &mut world,
+        CID,
+        LEADER,
+        IMPRINT_OF_LIGHT,
+        false,
+        false,
+        Some(ARTIFACT),
+    );
+    let warned = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx).iter().any(|p| {
+            p.first() == Some(&0x62) && sm_id(p) == sm_ids::THE_OPPOSING_CLAN_HAS_STARTED_S1
+        })
+    };
+    assert!(warned(&mut owner_rx), "the defender is told at the start");
+    assert!(!warned(&mut rx), "the attacker is not");
+    assert!(world.clans[&700].castle_id != 3, "nothing engraved yet");
 }

@@ -14,18 +14,20 @@ use super::components::stats::{CombatStats, PlayerVitals, Speeds, StatModifiers,
 use super::equip_conditions::conditioned_passive_buffs;
 use super::inventory::{self, Inventory};
 use super::max_vitals::{calc_max_cp, calc_max_hp, calc_max_mp, hp_percent_of};
-use super::{DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData, SkillReuse};
+use super::{
+    APPEARANCE_DEFAULT_TITLE_COLOR, DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData,
+    SkillReuse,
+};
 use super::{components, shortcut};
 
 /// Java `Player.restoreSkills`' skill check, factored out of
 /// [`Player::from_char`] so it can be read (and tested) as the one thing it is.
 ///
 /// Java's guard is
-/// `SKILL_CHECK_ENABLE && (!canOverrideCond(SKILL_CONDITIONS) || SKILL_CHECK_GM)
-/// && !isSkillAllowed(...)`, evaluated per restored row. The middle clause is
-/// the one worth reading twice: with `SkillCheckGM = False` — this dist — a
-/// character holding the `SKILL_CONDITIONS` override is **skipped entirely**,
-/// so the key named "check GMs" turns checking GMs off.
+/// `SKILL_CHECK_ENABLE && (!isGM() || SKILL_CHECK_GM) && !isSkillAllowed(...)`,
+/// evaluated per restored row. The middle clause is the one worth reading
+/// twice: with `SkillCheckGM = False` — this dist — a GM is **skipped
+/// entirely**, so the key named "check GMs" turns checking GMs off.
 ///
 /// Returns the book to keep and everything that failed. Failures are reported
 /// whether or not `SkillCheckRemove` takes them out: an operator running the
@@ -33,22 +35,18 @@ use super::{components, shortcut};
 fn check_restored_skills(
     data: &GameData,
     c: &CharData,
-    cond_overrides: u64,
     skills: SkillBook,
 ) -> (SkillBook, Vec<(i32, i32)>) {
     if !data.skill_check.enable {
-        return (skills, Vec::new());
-    }
-    // `canOverrideCond(PlayerCondOverride.SKILL_CONDITIONS)`.
-    let overrides_skill_conditions =
-        cond_overrides & (1u64 << crate::game_loop::admin::SKILL_CONDITIONS_ORDINAL) != 0;
-    if overrides_skill_conditions && !data.skill_check.gm {
         return (skills, Vec::new());
     }
     let is_gm = data.admin.is_gm(
         data.admin
             .effective_access_level(c.access_level, data.default_access_level),
     );
+    if is_gm && !data.skill_check.gm {
+        return (skills, Vec::new());
+    }
     let race = crate::enums::Race::from_ordinal(c.race);
     let mut illegal: Vec<(i32, i32)> = Vec::new();
     let mut kept = SkillBook::default();
@@ -104,6 +102,53 @@ impl PlayerData {
         }
     }
 
+    /// Java `restoreItemReuse`: each row re-arms the stamp of the first item of
+    /// its id in the inventory, else the warehouse, when the item still has a
+    /// reuse and more than 10 ms are left. The group packets Java means to send
+    /// here go out at enter-world instead (F135).
+    pub fn restore_item_reuses(
+        &mut self,
+        data: &crate::data::GameData,
+        c: &CharData,
+        now_tick: u64,
+        now_wallclock_ms: i64,
+    ) {
+        for r in &c.item_reuses {
+            let item = c
+                .items
+                .iter()
+                .find(|i| i.item_id == r.item_id && (i.loc == "INVENTORY" || i.loc == "PAPERDOLL"))
+                .or_else(|| {
+                    c.items
+                        .iter()
+                        .find(|i| i.item_id == r.item_id && i.loc == "WAREHOUSE")
+                });
+            let Some(item) = item else {
+                continue;
+            };
+            let Some(t) = data
+                .item_data
+                .get(item.item_id)
+                .filter(|t| t.reuse_delay > 0)
+            else {
+                continue;
+            };
+            let remaining_ms = r.systime_ms - now_wallclock_ms;
+            if remaining_ms <= 10 {
+                continue;
+            }
+            self.item_reuses.0.insert(
+                item.object_id,
+                components::skills::ItemReuse {
+                    item_id: item.item_id,
+                    until_tick: now_tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                    total_ms: r.reuse_delay,
+                    group: t.shared_reuse_group,
+                },
+            );
+        }
+    }
+
     /// Java `restoreEffects` (buff half), staging step: carry the loaded buff
     /// rows on the bundle so enter-world can re-apply them after the character
     /// spawns. No time arithmetic happens here — unlike a cooldown, a buff's
@@ -147,7 +192,7 @@ impl PlayerData {
                     ClientPos::default(),
                     self.buffs,
                     self.stat_modifiers,
-                    self.reuses,
+                    (self.reuses, self.item_reuses),
                     components::space::ZoneFlags::default(),
                     components::stats::ExpertisePenalty::default(),
                     components::combat::PvpState::default(),
@@ -162,6 +207,9 @@ impl PlayerData {
                     self.henna,
                     self.recipe_book,
                     self.variables,
+                    self.daily_missions,
+                    self.account_variables,
+                    (self.friend_memos, self.contacts, self.premium_items),
                     self.pets,
                     self.pet_inventory,
                     self.summons,
@@ -182,26 +230,39 @@ impl Player {
         // promotes a level-0 character. 0 on this dist, so it is the identity —
         // but every access-level read below has to see the promoted value, not
         // the stored one, or an operator who sets the key gets GMs whose
-        // condition overrides and skill-check exemption do not match their tier.
+        // skill-check exemption does not match their tier.
         let access_level = data
             .admin
             .effective_access_level(c.access_level, data.default_access_level);
-        let cond_overrides = if data.admin.is_gm(access_level) {
-            crate::game_loop::admin::all_exceptions_mask()
-        } else {
-            0
-        };
         // The active class's template (base classes only in G4).
         let t = data
             .player_templates
             .get_or_base(c.class_id, c.base_class_id)
             .cloned()
             .unwrap_or_default();
+        // Java `restore`: the `classid` column names the active class; when it
+        // is not the base class, the subclass holding it becomes active.
+        let active = (c.class_id != c.base_class_id)
+            .then(|| c.subclasses.iter().find(|s| s.class_id == c.class_id))
+            .flatten();
 
         // Split stored items by location: warehouse / freight rows go to their
         // own containers, everything else (inventory + paperdoll) to inventory.
-        let (wh_rows, rest): (Vec<_>, Vec<_>) =
-            c.items.iter().cloned().partition(|r| r.loc == "WAREHOUSE");
+        // Each row first goes through the soul crystal half of Java's item
+        // restore, which needs the data `load_items` does not have.
+        // The appearance half (`scheduleVisualLifeTime`) drops a timed
+        // modification that ran out while the player was away.
+        let now_ms = commons::util::now_millis();
+        let (wh_rows, rest): (Vec<_>, Vec<_>) = c
+            .items
+            .iter()
+            .cloned()
+            .map(|mut r| {
+                game_loop::items::ensoul::restore(data, &mut r);
+                game_loop::items::appearance::restore(&mut r, now_ms);
+                r
+            })
+            .partition(|r| r.loc == "WAREHOUSE");
         let (freight_rows, rest): (Vec<_>, Vec<_>) =
             rest.into_iter().partition(|r| r.loc == "FREIGHT");
         // Pet-held items (Java `ItemLocation.PET`) are stored against the
@@ -216,23 +277,16 @@ impl Player {
         // Built early so equipped gear feeds every finalizer below — max HP/MP
         // (item +MP jewelry) as well as the combat recompute further down.
         let inventory = Inventory::from_rows(&inv_rows);
-        // No buffs are active at load; the enter-world clan-skill / passive
-        // pass recomputes these through `recompute_max_vitals` once buffs land.
-        let no_mods = StatModifiers::default();
-        let max_hp = calc_max_hp(data, &t, c.level, Some(&inventory), &no_mods);
-        let max_mp = calc_max_mp(data, &t, c.level, Some(&inventory), &no_mods);
-        let max_cp = calc_max_cp(data, &t, c.level, &no_mods);
-
         // Restored henna dyes (Java `restoreHenna`): their base-stat bonuses are
         // folded straight into `BaseStats` — henna is a permanent base modifier,
         // exactly like the template, so every downstream reader (finalizers,
         // UserInfo STR/…) picks it up with no special-casing.
-        let mut henna_slots = [None; 3];
-        for &(slot, dye_id) in &c.hennas {
-            if (1..=3).contains(&slot) {
-                henna_slots[(slot - 1) as usize] = Some(dye_id);
-            }
-        }
+        let henna_slots = game_loop::character::henna::restore_slots(
+            &data.hennas,
+            &c.hennas,
+            &components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            commons::util::now_millis(),
+        );
         let henna = components::skills::HennaSlots(henna_slots);
         let hs = data.hennas.stat_sums(&henna_slots);
         // A complete worn armor set adds flat base stats exactly as a dye does
@@ -240,7 +294,13 @@ impl Player {
         // `UserInfo` already carries them; `compose_base_stats` is the same
         // sum for every later recompute.
         let sets = game_loop::items::armor_sets::set_stat_sums_for(&data.armor_sets, &inventory);
-        let base_stats = crate::model::stat_finalize::compose_base_stats_from(&t, &hs, &sets);
+        let mut base_stats = crate::model::stat_finalize::compose_base_stats_from(&t, &hs, &sets);
+        // No buffs are active at load; the enter-world clan-skill / passive
+        // pass recomputes these through `recompute_max_vitals` once buffs land.
+        let no_mods = StatModifiers::default();
+        let max_hp = calc_max_hp(data, &t, &base_stats, c.level, Some(&inventory), &no_mods);
+        let max_mp = calc_max_mp(data, &t, &base_stats, c.level, Some(&inventory), &no_mods);
+        let max_cp = calc_max_cp(data, &t, &base_stats, c.level, &no_mods);
         let mut vitals = Vitals {
             max_hp: max_hp as i32,
             cur_hp: c.cur_hp.min(max_hp),
@@ -269,9 +329,19 @@ impl Player {
             swimming: false,
             swamp_multiplier: 1.0,
         };
-        // Java `PlayerTemplate.getCollisionRadius()` picks the box by
-        // `appearance.isFemale()`; the two differ for every class on this dist.
-        let (radius, height) = t.collision(c.sex != 0);
+        // Java `getBaseTemplate()`: the original class Hardin recorded, else
+        // the base class. Its box, picked by `appearance.isFemale()`, is the
+        // collision (the two differ for every class on this dist).
+        let original_class_id = c
+            .variables
+            .iter()
+            .find(|(k, _)| k == super::ORIGINAL_CLASS_VAR)
+            .and_then(|(_, v)| super::class_names::class_id_by_name(v));
+        let base_template = data
+            .player_templates
+            .get(original_class_id.unwrap_or(c.base_class_id))
+            .unwrap_or(&t);
+        let (radius, height) = base_template.collision(c.sex != 0);
         let collision = Collision { radius, height };
         // Java `setAccessLevel` folds the tier's name/title color into the
         // appearance; a level-0 player keeps the client defaults (see
@@ -290,40 +360,45 @@ impl Player {
             object_id: c.object_id,
             name: c.name.clone(),
             account: c.account_name.clone(),
-            title: String::new(),
+            title: c.title.clone(),
             access_level,
             name_color,
-            title_color,
+            title_color: if c.title_color != APPEARANCE_DEFAULT_TITLE_COLOR {
+                c.title_color
+            } else {
+                title_color
+            },
             hero_aura,
             is_noble: c.noble,
-            class_index: c
-                .subclasses
-                .iter()
-                .find(|s| s.class_id == c.class_id)
-                .map(|s| s.class_index)
-                .unwrap_or(0),
+            class_index: active.map_or(0, |s| s.class_index),
             subclasses: c.subclasses.clone(),
             skills_by_index: c.skills_by_index.clone(),
             team: 0,
             on_event: false,
             registered_on_event: false,
+            active_requester: None,
+            request_expire_tick: 0,
             hennas_by_index: c.hennas_by_index.clone(),
             shortcuts_by_index: c.shortcuts_by_index.clone(),
             base_level: c.level,
             base_exp: c.exp,
             base_sp: c.sp,
+            base_vitality_points: c.vitality_points,
+            original_class_id,
             is_hero: false,
             true_hero: false,
             tele_mode: crate::enums::AdminTeleportType::Normal,
             blink_active: false,
             falling_until_tick: 0,
-            level: c.level,
+            // Java keeps the base class's progress in the `characters` row and
+            // reads a subclass's from its holder (`PlayerStat.getLevel`).
+            level: active.map_or(c.level, |s| s.level),
             class_id: c.class_id,
             base_class_id: c.base_class_id,
             race: c.race,
             is_female: c.sex != 0,
-            exp: c.exp,
-            sp: c.sp,
+            exp: active.map_or(c.exp, |s| s.exp),
+            sp: active.map_or(c.sp, |s| s.sp),
             reputation: c.reputation,
             pk_kills: c.pk_kills,
             raidboss_points: c.raidboss_points,
@@ -331,10 +406,15 @@ impl Player {
             // A fresh session starts unowned; `cursed_weapon::on_enter_world`
             // (G28) restores it for a player who logged out still cursed.
             cursed_weapon_equipped_id: 0,
+            entered_world: false,
             charges: 0,
             charges_seq: 0,
-            vitality_points: c.vitality_points,
+            souls: 0,
+            souls_seq: 0,
+            vitality_points: active.map_or(c.vitality_points, |s| s.vitality_points),
             pccafe_points: c.pccafe_points,
+            bookmark_slot: c.bookmark_slot,
+            bookmarks: c.bookmarks.iter().map(|b| (b.id, b.clone())).collect(),
             prime_points: c.prime_points,
             fame: 0,
             // `character_reco_bonus` row (Java `Player.loadRecommendations`).
@@ -393,29 +473,20 @@ impl Player {
             mount_collar_object_id: 0,
             char_info_pending: false,
             trade_refusal: false,
-            // Java `Player.restore`: `if (player.isGM())
-            // setOverrideCond(variables.getLong(COND_OVERRIDE_KEY,
-            // PlayerCondOverride.getAllExceptionsMask()))` — a GM who has never
-            // touched `//set_exception` overrides **everything** by default.
-            // The port used to start every character at 0, which left
-            // `//exceptions` showing a GM as overriding nothing and made
-            // `SkillCheckGM` unreachable (nothing ever held the override at
-            // load, so the key it gates could not matter). The variable itself
-            // is still not persisted here, so this is the default arm only.
-            cond_overrides: if data.admin.is_gm(c.access_level) {
-                crate::game_loop::admin::all_exceptions_mask()
-            } else {
-                0
-            },
             transform_id: 0,
             transform_display_id: 0,
+            agathion_id: 0,
             store_type: 0,
             spawn_protect_end_tick: 0,
+            teleport_protect_end_tick: 0,
         };
         // Filled in by `recalculate_stats` (incl. atk_range/random_dmg, which it
         // sets from the equipped weapon or the class template).
         let mut combat = CombatStats::default();
-        let mut mods = StatModifiers::default();
+        let mut mods = StatModifiers {
+            item_elements: crate::model::attributes::ItemElementBase::of(data, &inventory),
+            ..StatModifiers::default()
+        };
         let mut buffs = Buffs::default();
         p.recalculate_stats(
             data,
@@ -455,7 +526,7 @@ impl Player {
         // is never a candidate. Check the book instead and the armour-set and
         // noble grants — which are in no allow-list arm, correctly — get eaten
         // the moment they are added.
-        let (skills, illegal_skills) = check_restored_skills(data, c, cond_overrides, skills);
+        let (skills, illegal_skills) = check_restored_skills(data, c, skills);
 
         // Re-grant whatever the gear the character logged out wearing entitles
         // them to. The rows themselves were just filtered out above, so this is
@@ -463,9 +534,12 @@ impl Player {
         // silently drop every armor-set passive, which is precisely how the
         // augment options regressed before they were re-derived here too.
         let mut skills = skills;
-        for (id, level) in
-            game_loop::items::armor_sets::granted_skills_for(&data.armor_sets, &inventory)
-        {
+        for (id, level) in game_loop::items::armor_sets::granted_skills_for(
+            &data.armor_sets,
+            &inventory,
+            &data.appearance,
+            c.race,
+        ) {
             skills.0.insert(id, level);
         }
         // Java `Player.restore`: `player.setNoble(rset.getInt("nobless") == 1)`,
@@ -497,7 +571,7 @@ impl Player {
         let mut recipe_book = components::commerce::RecipeBook::default();
         for &list_id in &c.recipe_book {
             match data.recipes.get(list_id) {
-                Some(r) if r.is_dwarven => recipe_book.dwarven.push(list_id),
+                Some(r) if r.is_dwarven() => recipe_book.dwarven.push(list_id),
                 Some(_) => recipe_book.common.push(list_id),
                 None => {}
             }
@@ -509,12 +583,14 @@ impl Player {
         for buff in conditioned_passive_buffs(
             data,
             &skills,
+            // Empty until enter-world grants them (`ensoul::apply_equipped`).
+            &components::skills::OptionSkills::default(),
             &inventory,
             hp_percent_of(vitals.cur_hp, vitals.max_hp),
         ) {
             p.apply_buff(
                 data,
-                &base_stats,
+                &mut base_stats,
                 &mut mods,
                 &inventory,
                 &mut buffs,
@@ -529,9 +605,9 @@ impl Player {
         // pass — recompute them now so the enter-world `UserInfo` carries the
         // boosted maxima. Java's Max{Hp,Mp,Cp}Finalizer run inside the same
         // `recalculateStats`; keep current values (clamp only on shrink).
-        vitals.max_hp = calc_max_hp(data, &t, c.level, Some(&inventory), &mods) as i32;
-        vitals.max_mp = calc_max_mp(data, &t, c.level, Some(&inventory), &mods) as i32;
-        player_vitals.max_cp = calc_max_cp(data, &t, c.level, &mods) as i32;
+        vitals.max_hp = calc_max_hp(data, &t, &base_stats, c.level, Some(&inventory), &mods) as i32;
+        vitals.max_mp = calc_max_mp(data, &t, &base_stats, c.level, Some(&inventory), &mods) as i32;
+        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, c.level, &mods) as i32;
         vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
         vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
         player_vitals.cur_cp = player_vitals.cur_cp.min(player_vitals.max_cp as f64);
@@ -553,16 +629,15 @@ impl Player {
             .map(|sc| {
                 let mut sc = *sc;
                 if sc.kind == shortcut::ShortcutType::Item {
-                    let is_etc = c
+                    // `item.getEtcItem().getSharedReuseGroup()`, etc items only.
+                    if let Some(t) = c
                         .items
                         .iter()
                         .find(|i| i.object_id == sc.id)
                         .and_then(|i| data.item_data.get(i.item_id))
-                        .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc);
-                    if is_etc {
-                        // `shared_reuse_group` template default (never set in
-                        // this dist's item XMLs).
-                        sc.shared_reuse_group = 0;
+                        .filter(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc)
+                    {
+                        sc.shared_reuse_group = t.shared_reuse_group;
                     }
                 }
                 sc
@@ -594,6 +669,25 @@ impl Player {
             henna,
             recipe_book,
             variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            account_variables: components::player::AccountVariables(
+                c.account_vars.iter().cloned().collect(),
+            ),
+            daily_missions: components::player::DailyMissionEntries(
+                c.daily_missions
+                    .iter()
+                    .map(|&(id, status, progress, last_completed)| {
+                        (
+                            id,
+                            components::player::MissionEntry {
+                                status: components::player::MissionStatus::from_client_id(status),
+                                progress,
+                                last_completed,
+                                recently_completed: false,
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
             pets: components::summons::PlayerPets(
                 c.pets
                     .iter()
@@ -605,10 +699,28 @@ impl Player {
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),
             friends: components::social::Friends(c.friends.clone()),
+            friend_memos: components::social::FriendMemos(c.friend_memos.iter().cloned().collect()),
+            premium_items: components::social::PremiumItems(
+                c.premium_items
+                    .iter()
+                    .map(|(num, item_id, count, sender)| {
+                        (
+                            *num,
+                            components::social::PremiumItem {
+                                item_id: *item_id,
+                                count: *count,
+                                sender: sender.clone(),
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
+            contacts: components::social::Contacts(c.contacts.clone()),
             quests: components::social::Quests(c.quests.clone()),
             // Filled by the select path via `restore_reuses` (needs the game
             // tick); empty here keeps the many test callers unchanged.
             reuses: Reuses::default(),
+            item_reuses: Default::default(),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             illegal_skills,

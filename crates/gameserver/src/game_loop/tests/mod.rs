@@ -1,12 +1,12 @@
 //! Game-loop integration tests. Shared fixtures/helpers live here; the
 //! `#[test]` cases are split into topical submodules that `use super::*`.
 
-use super::client::bypass::handle_request_bypass_to_server;
 use super::client::dispatch::*;
 use super::client::lobby::*;
 use super::combat::handle_attack_request;
 use super::combat::target::*;
 use super::net::*;
+use super::skills::acquire::handle_request_acquire_skill;
 use super::skills::cast::*;
 use super::skills::*;
 use super::space::position::*;
@@ -53,9 +53,15 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
+mod ability_tests;
 mod abnormal_tests;
+mod abnormal_time_change_tests;
+mod absorb_damage_tests;
 mod admin_tests;
 mod affect_tests;
+mod ai_others_tests;
+mod airship_tests;
+mod alter_skill_tests;
 mod antharas_tests;
 mod area_scripts_tests;
 mod armor_set_tests;
@@ -64,49 +70,74 @@ mod augment_skill_tests;
 mod auth_guard_tests;
 mod auto_play_tests;
 mod auto_potions_tests;
+mod awakening_tests;
 mod baby_pets_tests;
 mod baium_tests;
 mod basic_property_tests;
+mod block_checker_tests;
 mod block_list_tests;
 mod boats_tests;
+mod bookmark_tests;
 mod boss_respawn_tests;
 mod boss_zone_tests;
 mod bot_report_tests;
+mod breath_and_guide_tests;
 mod bypass_verb_case_tests;
 mod castle_treasury_tests;
 mod champion_tests;
+mod change_body_tests;
 mod character_config_tests;
 mod chase_parity_tests;
 mod chat_guard_tests;
+mod clan_airship_tests;
 mod clan_hall_tests;
 mod clans_tests;
+mod client_requests_tests;
 mod combat_tests;
 mod command_channel_tests;
+mod commission_tests;
 mod community_board_tests;
+mod compound_tests;
 mod confuse_tests;
 mod core_boss_tests;
 mod crafting_tests;
 mod crit_damage_tests;
-mod cruma_tower_tests;
+mod crystallize_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;
 mod custom_loader_tests;
 mod daily_tasks_tests;
+mod damage_message_tests;
+mod damage_share_tests;
 mod damage_swamp_tests;
+mod death_blow_teleport_tests;
 mod death_buff_tests;
 mod death_drop_tests;
 mod defence_crit_tests;
 mod dev_grid_config_tests;
-mod dr_chaos_tests;
+mod dimensional_merchant_tests;
+mod disarm_tests;
+mod distrust_tests;
+mod doppelganger_tests;
 mod drop_parity_tests;
 mod duel_tests;
+mod duelist_fury_tests;
 mod effect_level_tests;
 mod effect_scope_tests;
 mod effect_zone_tests;
+mod ensoul_tests;
+mod equip_effect_tests;
+mod ertheia_newbie_tests;
+mod ertheia_tests;
+mod exp_bonus_tests;
 mod falling_tests;
+mod fame_vitality_speed_save_hp_tests;
 mod fear_tests;
 mod feature_gate_tests;
+mod first_class_transfer_tests;
 mod flood_tests;
+mod friendly_npc_tests;
+mod friends_and_titles_tests;
 mod frintezza_tests;
 mod geo_editor_tests;
 mod geo_vertical_tests;
@@ -117,26 +148,36 @@ mod grand_boss_tests;
 mod ground_channeling_tests;
 mod ground_persistence_tests;
 mod guard_aggro_tests;
+mod hardin_tests;
 mod henna_tests;
 mod hero_voice_tests;
+mod hide_tests;
 mod hwid_tests;
+mod instance_script_tests;
 mod instance_tests;
 mod instance_zone_config_tests;
+mod item_attribute_tests;
 mod item_auction_tests;
 mod item_condition_tests;
 mod item_link_tests;
+mod item_lock_tests;
+mod item_moving_tests;
 mod items_tests;
+mod limit_mp_tests;
+mod limit_skill_tests;
 mod live_gap_tests;
 mod lobby_tests;
-mod lottery_tests;
+mod magic_dot_and_expertise_tests;
 mod magic_resist_tests;
 mod mail_tests;
 mod mana_drain_tests;
 mod mana_restore_tests;
 mod manor_tests;
 mod melee_variants_tests;
+mod mentoring_tests;
 mod mercenary_tests;
 mod minion_tests;
+mod misc_effect_tests;
 mod misc_tests;
 mod mob_leash_tests;
 mod moderation_ip_tests;
@@ -164,22 +205,38 @@ mod party_room_tests;
 mod pc_cafe_tests;
 mod periodic_tests;
 mod petition_tests;
+mod pk_karma_xp_reuse_tests;
 mod player_actions_tests;
+mod potion_bonus_tests;
 mod premium_rates_tests;
+mod private_store_setup_tests;
 mod punishment_tests;
 mod pvp_kill_tests;
 mod queen_ant_tests;
 mod quest_config_tests;
 mod quests_tests;
 mod raid_curse_tests;
+mod raina_tests;
 mod ranged_tests;
+mod real_damage_tests;
+mod reduce_current_hp_tests;
 mod reflect_tests;
+mod replace_skill_tests;
+mod reset_and_vitality_effect_tests;
+mod resist_and_hp_trigger_tests;
+mod resist_death_fly_tests;
 mod resist_tests;
 mod resurrection_tests;
+mod ride_effect_tests;
 mod sailren_tests;
+mod sakum_tests;
+mod sayune_tests;
+mod script_hook_tests;
+mod second_class_transfer_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
 mod shadow_weapons_tests;
+mod shilens_breath_tests;
 mod shop_stock_tests;
 mod shortcuts_tests;
 mod siege_registration_tests;
@@ -187,19 +244,35 @@ mod siege_schedule_tests;
 mod skill_check_tests;
 mod skill_condition_narrow_tests;
 mod skill_condition_tests;
+mod skill_control_tests;
 mod skill_enchant_tests;
+mod skill_learn_npc_tests;
 mod skill_rate_tests;
 mod skill_shield_tests;
 mod skills_tests;
 mod snoop_tests;
+mod social_requests_tests;
 mod social_tests;
 mod special_camera_tests;
+mod spheric_barrier_tests;
+mod stat_bonus_effect_tests;
+mod stat_up_tests;
 mod stealth_tests;
 mod subclass_tests;
+mod support_item_tests;
+mod sweeper_condition_tests;
 mod symbol_tests;
+mod synergy_tests;
+mod talking_island_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
+mod teleport_to_summon_tests;
+mod third_class_transfer_tests;
+mod trade_request_tests;
+mod training_camp_tests;
 mod trait_damage_tests;
+mod trap_tests;
+mod trigger_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;
 mod two_handed_tests;
@@ -209,6 +282,7 @@ mod visibility_tests;
 mod vitality_tests;
 mod walker_tests;
 mod water_tests;
+mod weapon_proc_tests;
 mod weight_tests;
 mod world_chat_tests;
 mod wyvern_tests;
@@ -329,6 +403,25 @@ fn connect(world: &mut World, id: u32) -> UnboundedReceiver<bytes::Bytes> {
     out_rx
 }
 
+/// A hall owned by `owner_id`, restarting at `owner_restart`.
+fn hall(id: i32, owner_id: i32, owner_restart: (i32, i32, i32)) -> model::clan_hall::ClanHall {
+    model::clan_hall::ClanHall {
+        id,
+        name: format!("Hall {id}"),
+        grade: model::clan_hall::ClanHallGrade::None,
+        hall_type: model::clan_hall::ClanHallType::Auctionable,
+        min_bid: 0,
+        lease: 0,
+        deposit: 0,
+        npcs: Vec::new(),
+        doors: Vec::new(),
+        owner_restart,
+        banish: (0, 0, 0),
+        owner_id,
+        paid_until: 0,
+    }
+}
+
 fn auth_login_body(name: &str, key: SessionKey) -> Vec<u8> {
     // readImpl order: name, playKey2, playKey1, loginKey1, loginKey2.
     let mut w = PacketWriter::new();
@@ -364,6 +457,8 @@ fn test_clan(id: i32, leader_id: i32) -> Clan {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }
@@ -380,6 +475,23 @@ fn has_clan_skill(world: &World, oid: i32, id: i32) -> bool {
 }
 
 /// Component peek helpers for assertions (stage-2 shape).
+/// A damage trigger with Java's constructor defaults, firing `skill_id` at
+/// level 1.
+fn damage_trigger(skill_id: i32) -> model::skill::effects::DamageTrigger {
+    model::skill::effects::DamageTrigger {
+        min_attacker_level: 1,
+        max_attacker_level: i32::MAX,
+        min_damage: 1,
+        chance: 100,
+        skill_id,
+        skill_level: 1,
+        target_type: model::skill::target::TargetType::Self_,
+        attacker_type: model::skill::effects::AttackerType::Creature,
+        skill_level_scale_to: 0,
+        trigger_skills: Vec::new(),
+    }
+}
+
 fn pvit(world: &World, oid: i32) -> Vitals {
     *world.objects.get_component::<Vitals>(&oid).unwrap()
 }
@@ -469,6 +581,16 @@ fn find_npc_object_id(world: &mut World, npc_id: i32) -> Option<i32> {
 /// A `SkillLearn` row: `skill_id` at `skill_level`, learnable from character
 /// level `get_level` for `level_up_sp` SP. Not auto-granted and with no item
 /// requirement — the two fields a test overrides when it is testing them.
+/// A bare skill-data entry, so a made-up tree entry names a skill that
+/// exists (`RequestAcquireSkill` drops a learn of an unknown skill).
+fn stub_skill(world: &mut World, id: i32, level: i32) {
+    world.data.skill_data.insert_for_test(Skill {
+        id,
+        level,
+        ..Default::default()
+    });
+}
+
 fn skill_learn(
     skill_id: i32,
     skill_level: i32,
@@ -484,6 +606,7 @@ fn skill_learn(
         level_up_sp,
         auto_get: false,
         required_items: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -512,6 +635,10 @@ fn item_row_at(
         augment_mineral: 0,
         augment_option1: 0,
         augment_option2: 0,
+        ensoul_options: [0; 2],
+        ensoul_special_option: 0,
+        appearance: Default::default(),
+        attributes: Default::default(),
     }
 }
 
@@ -572,9 +699,15 @@ fn multisell_choose_body(list_id: i32, entry_id: i32, amount: i64) -> Vec<u8> {
     w.write_i16(0);
     w.write_i32(0);
     w.write_i32(0);
-    for _ in 0..8 {
+    // What the window shows for an item with no attack attribute: Java's
+    // `AttributeType.NONE` client id, -2. An unpaired row is never checked.
+    w.write_i16(-2);
+    for _ in 0..7 {
         w.write_i16(0);
     }
+    // No soul crystal options, regular or special.
+    w.write_u8(0);
+    w.write_u8(0);
     w.into_bytes()
 }
 
@@ -635,11 +768,31 @@ fn own_castle(world: &mut World, castle_id: i32) {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
-    let p = world.objects.get_component_mut::<Player>(&100).unwrap();
-    p.clan_id = clan_id;
+    if let Some(p) = world.objects.get_component_mut::<Player>(&100) {
+        p.clan_id = clan_id;
+    }
+}
+/// The lines a refused cast condition sends of its own, in order — empty for
+/// a pass or a silent refusal. A plain-text line counts as `S1_TEXT`.
+fn refusal_sms(r: &Result<(), crate::game_loop::skills::conditions::Refusal>) -> Vec<i16> {
+    use crate::game_loop::skills::conditions::RefusalLine;
+    fn flat(line: &RefusalLine, out: &mut Vec<i16>) {
+        match line {
+            RefusalLine::Sm(id) => out.push(*id),
+            RefusalLine::Text(_) => out.push(server_packets::sm_ids::S1_TEXT),
+            RefusalLine::Lines(lines) => lines.iter().for_each(|l| flat(l, out)),
+        }
+    }
+    let mut out = Vec::new();
+    if let Err(crate::game_loop::skills::conditions::Refusal(Some(line))) = r {
+        flat(line, &mut out);
+    }
+    out
 }
 /// Whether any packet is a `SystemMessage` with the given id.
 fn has_sm(out: &[Vec<u8>], id: i16) -> bool {
@@ -741,7 +894,15 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         last_access: 0,
         vitality_points: 0,
         pccafe_points: 0,
+        bookmark_slot: 0,
+        bookmarks: Vec::new(),
         prime_points: 0,
+        account_vars: Vec::new(),
+        title: String::new(),
+        title_color: crate::model::APPEARANCE_DEFAULT_TITLE_COLOR,
+        friend_memos: Vec::new(),
+        premium_items: Vec::new(),
+        contacts: Vec::new(),
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
@@ -757,6 +918,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         hennas: vec![],
         recipe_book: vec![],
         variables: vec![],
+        daily_missions: vec![],
         pets: vec![],
         summons: vec![],
         shortcuts: vec![],
@@ -765,6 +927,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         quests: Default::default(),
         skill_reuses: vec![],
         skill_buffs: vec![],
+        item_reuses: vec![],
     }
 }
 
@@ -826,7 +989,7 @@ async fn character_create_inserts_into_real_schema() {
         url,
         1,
         7,
-        false,
+        db::IdManagerBoot::dist(false),
         db::GroundItemBootConfig {
             save_dropped_item: false,
             clear_dropped_item_table: false,
@@ -843,6 +1006,7 @@ async fn character_create_inserts_into_real_schema() {
         player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]),
         skill_trees: crate::data::SkillTreeData::empty(),
         sell_buff_data: crate::data::sell_buff_data::SellBuffData::default(),
+        beauty_shop: Default::default(),
         pledge_skill_trees: crate::data::PledgeSkillTreeData::empty(),
         stat_bonus: crate::data::StatBonus::empty(),
         action_data: crate::data::ActionData::empty(),
@@ -853,14 +1017,24 @@ async fn character_create_inserts_into_real_schema() {
         npc_data: crate::data::NpcData::empty(),
         cubic_data: crate::data::CubicData::empty(),
         fishing_data: crate::data::FishingData::empty(),
-        soul_crystal_data: crate::data::SoulCrystalData::empty(),
         pet_data: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),
-        karma: crate::data::KarmaData::empty(),
+        karma: crate::data::KarmaLossData::empty(),
         enchant_hp_bonus: crate::data::EnchantHpBonusData::empty(),
-        xp_lost: crate::data::PlayerXpPercentLostData::empty(),
+        ensoul: crate::data::EnsoulData::empty(),
+        elemental_items: Default::default(),
+        mentor_coins: Default::default(),
+        combination_items: Default::default(),
+        appearance: Default::default(),
+        item_crystallization: Default::default(),
+        clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
+        clan_masteries: Default::default(),
+        clan_shop: Default::default(),
+        daily_missions: Default::default(),
+        agathions: crate::data::AgathionData::empty(),
+        experience_loss: crate::data::ExperienceLossData::empty(),
         map_region: crate::data::MapRegionData::empty(),
         zone_data: crate::data::ZoneData::empty(),
         door_data: crate::data::DoorData::empty(),
@@ -874,7 +1048,9 @@ async fn character_create_inserts_into_real_schema() {
         manor: crate::data::manor_data::ManorData::empty(),
         recipes: crate::data::RecipeData::empty(),
         routes: Default::default(),
+        sayune: Default::default(),
         categories: crate::data::CategoryData::empty(),
+        class_list: crate::data::class_list_data::ClassListData::load_from(crate::data::DIST_GAME),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         four_sepulchers: crate::data::FourSepulchersData::empty(),
         siege_towers: std::collections::HashMap::new(),
@@ -886,7 +1062,7 @@ async fn character_create_inserts_into_real_schema() {
         teleporters: crate::data::TeleporterData::empty(),
         transforms: crate::data::TransformData::empty(),
         armor_sets: crate::data::armor_set_data::ArmorSetData::empty(),
-        enchant: crate::data::EnchantData::empty(),
+        enchant: crate::data::EnchantData::for_test(),
         enchant_skill_groups: crate::data::EnchantSkillGroups::empty(),
         variations: crate::data::VariationData::empty(),
         options: crate::data::OptionData::empty(),
@@ -908,7 +1084,7 @@ async fn character_create_inserts_into_real_schema() {
     handle_character_create(&mut world, 1, &character_create_body(&name, 0));
 
     // The DB thread pushes its boot-time loads first (id block, clans, mail,
-    // lottery, …). That list grows with every milestone — enumerating it here
+    // …). That list grows with every milestone — enumerating it here
     // rotted more than once — so instead skip everything that is not an event
     // this test asserts on. A create that never answers still fails via the
     // recv timeout.
@@ -920,7 +1096,16 @@ async fn character_create_inserts_into_real_schema() {
             _ => continue,
         }
     };
-    // The DB thread must report a successful insert, then the reloaded list.
+    // The DB thread sends the reloaded list, then reports the insert.
+    match next_event() {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert_eq!(chars.len(), 1);
+            assert_eq!(chars[0].name, name);
+            assert_eq!(chars[0].class_id, 0);
+            assert_eq!(chars[0].x, -71338);
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
     match next_event() {
         DbEvent::CharacterCreated { result, .. } => {
             assert_eq!(
@@ -930,15 +1115,6 @@ async fn character_create_inserts_into_real_schema() {
             );
         }
         _ => panic!("expected CharacterCreated"),
-    }
-    match next_event() {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars.len(), 1);
-            assert_eq!(chars[0].name, name);
-            assert_eq!(chars[0].class_id, 0);
-            assert_eq!(chars[0].x, -71338);
-        }
-        _ => panic!("expected CharactersLoaded"),
     }
 
     // Clean up the copied database.
@@ -1022,7 +1198,9 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]);
 
     let base = Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -1032,6 +1210,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -1064,6 +1243,9 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -1075,6 +1257,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -1085,6 +1268,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -1097,7 +1281,12 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         target_type: TargetType::EnemyOnly,
         effect_point: -92,
         reuse_delay: 10_000,
-        effects: vec![SkillEffect::MagicalAttack { power: 12.0 }],
+        effects: vec![SkillEffect::MagicalDamage {
+            power: 12.0,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+        }],
         ..base.clone()
     });
     data.skill_data.insert_for_test(Skill {
@@ -1140,12 +1329,17 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         effect_point: -52,
         hit_time: 1000,
         reuse_delay: 3000,
-        effects: vec![SkillEffect::PhysicalAttack {
+        effects: vec![SkillEffect::PhysicalDamage {
             power: 30.0,
             p_atk_mod: 1.0,
             p_def_mod: 1.0,
             critical_chance: 10.0,
             ignore_shield_defence: false,
+            abnormals: Vec::new(),
+            abnormal_damage_mod: 1.0,
+            abnormal_power_mod: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
         }],
         ..base.clone()
     });
@@ -1213,6 +1407,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
             chance_boost: 400.0,
             critical_chance: Some(5.0),
             backstab: true,
+            abnormals: Vec::new(),
+            abnormal_power: 0.0,
         }],
         ..base.clone()
     });
@@ -1230,6 +1426,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
             chance_boost: 200.0,
             critical_chance: Some(0.0),
             backstab: false,
+            abnormals: Vec::new(),
+            abnormal_power: 0.0,
         }],
         ..base.clone()
     });
@@ -1404,8 +1602,10 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         abnormal_level: 0,
         slot: model::skill::BuffSlot::Buff,
         expires_at_tick: u64::MAX,
+        abnormal_time: 0,
         passive: false,
         effect_flags: 0,
+        item_potion: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects: Vec::new(),
@@ -1418,7 +1618,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
 ///
 /// The creature must already carry `Buffs`; a target that does not (a pet, a
 /// freshly spawned mob) needs `add_components` with a built list instead.
-fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u32) {
+fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u64) {
     world
         .objects
         .get_component_mut::<Buffs>(&oid)
@@ -1621,23 +1821,18 @@ fn kill_mob(world: &mut World, mob_oid: i32, npc_id: i32, level: i32, roll: i32)
     kill_mob_at(world, mob_oid, npc_id, level, 30, 0, roll);
 }
 
-/// A quest-kill beat: every call spawns a fresh `npc_id` mob at `level`,
-/// standing at `(x, y, 0)`, and kills it for `killer_oid`. Object ids are
-/// handed out from `first_mob_oid` upward, because a corpse stays in the world
-/// — reusing one id would have the second kill land on the first carcass.
-fn mob_killer(
-    first_mob_oid: i32,
-    level: i32,
-    killer_oid: i32,
-    x: i32,
-    y: i32,
-) -> impl FnMut(&mut World, i32) {
-    let mut mob_oid = first_mob_oid;
-    move |world: &mut World, npc_id: i32| {
-        mob_oid += 1;
-        add_test_npc(world, mob_oid, npc_id, "Monster", level, x, y, 0);
-        game_loop::npc::npc_do_die(world, mob_oid, killer_oid);
-    }
+/// Stand `player` beside a warehouse keeper (object `oid`, a made-up npc id
+/// of type `Warehouse`) and make it their last folk NPC, as talking to one
+/// does: Java's warehouse packets refuse anyone not at a keeper.
+fn stand_at_warehouse_keeper(world: &mut World, player: i32, oid: i32) {
+    let p = *world
+        .objects
+        .get_component::<model::components::space::Position>(&player)
+        .unwrap();
+    add_test_npc(world, oid, 99_301, "Warehouse", 1, p.x + 30, p.y, p.z);
+    world
+        .objects
+        .add_components(&player, model::components::player::LastFolkNpc(oid));
 }
 
 fn add_test_npc(
@@ -1678,6 +1873,25 @@ fn add_test_npc(
 }
 
 const NPC_OID: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID;
+
+/// `RequestBypassToServer` as the client sends it. A client only holds an
+/// `npc_<objectId>_…` button after clicking that NPC, which records it as the
+/// last folk NPC (`NpcClick`); the tests skip the click, so this records it
+/// for them before routing — `processScriptEvent` resolves its NPC from it.
+fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8]) {
+    if let Some(npc) = crate::network::client_packets::social::read_bypass_command(body)
+        .as_deref()
+        .and_then(|command| command.strip_prefix("npc_"))
+        .and_then(|rest| rest.split_once('_'))
+        .and_then(|(id, _)| id.parse::<i32>().ok())
+        && let Some(player) = world.player_oid(client_id)
+    {
+        world
+            .objects
+            .add_components(&player, model::components::player::LastFolkNpc(npc));
+    }
+    super::client::bypass::handle_request_bypass_to_server(world, client_id, body);
+}
 
 fn bypass_body(command: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -1857,6 +2071,7 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
         min: 5,
         max: 5,
         chance: 70.0,
+        lucky: false,
     });
     world.data.npc_data.insert_for_test(t);
     // Loot needs a runtime id block (normally pushed by the DB thread at boot).
@@ -2219,9 +2434,7 @@ fn seed_friendship(world: &mut World, a: i32, b: i32) {
         .push(ia);
 }
 
-/// `combat_test_world` + the real dist html root and the item/NPC templates
-/// the two shipped quests touch (pelts/bones as stackable quest items, the
-/// Q00258 reward gear, the quest NPCs and their monsters).
+/// `combat_test_world` + the real dist html root, for the quest tests.
 fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db_rx, link_rx) = combat_test_world();
     world.data.root = crate::data::DIST_GAME.to_string();
@@ -2288,7 +2501,9 @@ fn passive_clan_test_skill(id: i32) -> Skill {
     use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
     use crate::model::stats::{Stat, StatModifierType};
     Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -2298,6 +2513,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -2330,6 +2546,9 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -2341,6 +2560,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -2351,6 +2571,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -2377,7 +2598,9 @@ fn clan_advent_test_skill() -> Skill {
     use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
     use crate::model::stats::{Stat, StatModifierType};
     Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -2387,6 +2610,7 @@ fn clan_advent_test_skill() -> Skill {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -2419,6 +2643,9 @@ fn clan_advent_test_skill() -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -2430,6 +2657,7 @@ fn clan_advent_test_skill() -> Skill {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -2440,6 +2668,7 @@ fn clan_advent_test_skill() -> Skill {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -2507,16 +2736,7 @@ fn decode_quest_html(pkt: &[u8]) -> Option<String> {
 /// `(sub-opcode, npc oid, string)`, which is what the call sites this replaced
 /// did; [`decode_quest_html`] is the strict form that checks the sub-opcode.
 fn decode_any_html(pkt: &[u8]) -> Option<String> {
-    if pkt[0] == server_packets::opcodes::NPC_HTML_MESSAGE {
-        return decode_npc_html(pkt);
-    }
-    if pkt[0] != server_packets::opcodes::EX {
-        return None;
-    }
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    r.read_i16()?; // ex sub-opcode
-    r.read_i32()?; // npc oid
-    r.read_string()
+    decode_npc_html(pkt).or_else(|| decode_quest_html(pkt))
 }
 
 /// The first html of either kind waiting on `rx` — [`served_html`] that also
@@ -2584,6 +2804,7 @@ fn insert_zone(
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
 }
 
@@ -2687,6 +2908,7 @@ fn clan_member(char_id: i32, name: &str) -> model::clan::ClanMember {
         pledge_type: 0,
         apprentice: 0,
         sponsor: 0,
+        contribution: Default::default(),
     }
 }
 
@@ -2741,6 +2963,7 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
 }
 
@@ -2763,6 +2986,7 @@ fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, 
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
     });
 }
 
@@ -3056,6 +3280,12 @@ fn shot_template(
         is_quest_item: false,
         handler,
         item_skills: vec![(skill_id, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         ..crate::data::item_data::template::ItemTemplate::for_test()
     }
 }
@@ -3302,6 +3532,9 @@ fn day_night_test_template(day_npc: i32, night_npc: i32) -> SpawnTemplate {
         respawn_random_secs: 0,
         chase_range: 0,
         db_save: false,
+        locations: Vec::new(),
+        minions: Vec::new(),
+        parameters: Default::default(),
     };
     SpawnTemplate {
         file: "test/day-night.xml".to_string(),
@@ -3309,17 +3542,20 @@ fn day_night_test_template(day_npc: i32, night_npc: i32) -> SpawnTemplate {
         ai: Some("DayNightSpawns".to_string()),
         parameters: Default::default(),
         territories: Vec::new(),
+        banned_territories: Vec::new(),
         groups: vec![
             SpawnGroup {
                 name: Some("dayTime".to_string()),
                 spawn_by_default: false,
                 territories: Vec::new(),
+                banned_territories: Vec::new(),
                 npcs: vec![line(day_npc)],
             },
             SpawnGroup {
                 name: Some("nightTime".to_string()),
                 spawn_by_default: false,
                 territories: Vec::new(),
+                banned_territories: Vec::new(),
                 npcs: vec![line(night_npc)],
             },
         ],

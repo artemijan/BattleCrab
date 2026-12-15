@@ -1,0 +1,121 @@
+//! `Hide` and `Detection`, from the Essence branch.
+//!
+//! Hide (922) makes a player invisible while its `HIDE` buff is up and shakes
+//! off whoever had them targeted; Detection (933) strips `HIDE` off a hidden
+//! player outside the caster's party, clan and alliance.
+
+use super::*;
+use crate::model::components::combat::TargetRef;
+use crate::model::skill::effects::SkillEffect;
+
+const PLAYER: i32 = 3001;
+const OTHER: i32 = 3002;
+const MOB: i32 = NPC_OID;
+
+fn world() -> World {
+    let (mut world, ..) = cast_test_world();
+    let skills = dist::skills();
+    for id in [922, 933] {
+        world
+            .data
+            .skill_data
+            .insert_for_test(skills.get(id, 1).unwrap().clone());
+    }
+    let _ = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    let _ = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    world
+}
+
+fn hidden(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .is_some_and(|f| f.hidden)
+}
+
+fn land(world: &mut World, caster: i32, target: i32, id: i32) {
+    let skill = skill_by_id(world, id, 1).unwrap();
+    effects::apply_skill_effects(world, caster, target, &skill);
+}
+
+/// Hide: invisible while it is up; a player targeting the hider loses the
+/// selection and a monster hating them forgets. Visible again at the end.
+#[test]
+fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
+    let mut world = world();
+    add_test_npc(&mut world, MOB, 20001, "Monster", 5, 50, 0, 0);
+    world
+        .objects
+        .add_components(&OTHER, TargetRef(Some(PLAYER)));
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::AggroList>(&MOB)
+        .unwrap()
+        .0
+        .insert(
+            PLAYER,
+            crate::model::npc::AggroInfo {
+                hate: 100.0,
+                damage: 0.0,
+            },
+        );
+    assert!(
+        skill_by_id(&world, 922, 1)
+            .unwrap()
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::Hide))
+    );
+
+    land(&mut world, PLAYER, PLAYER, 922);
+    assert!(hidden(&world, PLAYER));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<TargetRef>(&OTHER)
+            .and_then(|t| t.0),
+        None
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&MOB)
+            .unwrap()
+            .0
+            .is_empty()
+    );
+
+    effects::handle_buff_expire(&mut world, PLAYER, 922);
+    assert!(!hidden(&world, PLAYER));
+}
+
+/// Detection strips `HIDE` off a hidden stranger, not off a clanmate.
+#[test]
+fn detection_reveals_a_hidden_stranger_only() {
+    let mut world = world();
+    assert!(matches!(
+        skill_by_id(&world, 933, 1).unwrap().effects.as_slice(),
+        [SkillEffect::Detection]
+    ));
+    land(&mut world, OTHER, OTHER, 922);
+    assert!(hidden(&world, OTHER));
+
+    for oid in [PLAYER, OTHER] {
+        world
+            .objects
+            .get_component_mut::<crate::model::Player>(&oid)
+            .unwrap()
+            .clan_id = 7;
+    }
+    land(&mut world, PLAYER, OTHER, 933);
+    assert!(hidden(&world, OTHER));
+
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&OTHER)
+        .unwrap()
+        .clan_id = 8;
+    land(&mut world, PLAYER, OTHER, 933);
+    assert!(!hidden(&world, OTHER));
+    assert!(!crate::game_loop::abnormal::has_buff(&world, OTHER, 922));
+}

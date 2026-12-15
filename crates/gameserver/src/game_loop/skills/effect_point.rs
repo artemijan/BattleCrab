@@ -7,7 +7,6 @@
 
 use crate::game_loop::skills::skill_by_id;
 use crate::model::components::stats::Vitals;
-use crate::model::components::summons::SummonerRef;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
@@ -29,12 +28,11 @@ pub(crate) fn spawn_effect_point(
     z: i32,
     effect_despawn_ms: i32,
 ) {
-    let Some(npc_oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0) else {
+    let Some(npc_oid) =
+        crate::game_loop::npc::spawn_summoned_npc_at(world, npc_id, (x, y, z), 0, owner_oid)
+    else {
         return;
     };
-    world
-        .objects
-        .add_components(&npc_oid, SummonerRef(owner_oid));
     // `effectPoint.setTitle(player.getName())` — the seal shows whose it is,
     // which is the only way a bystander can tell one totem from another.
     let owner_name = world
@@ -97,12 +95,11 @@ pub(crate) fn spawn_plain_summon(
         .objects
         .get_component::<crate::model::components::space::Position>(&owner_oid)
         .map_or(0, |p| p.heading);
-    let Some(npc_oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading) else {
+    let Some(npc_oid) =
+        crate::game_loop::npc::spawn_summoned_npc_at(world, npc_id, (x, y, z), heading, owner_oid)
+    else {
         return;
     };
-    world
-        .objects
-        .add_components(&npc_oid, SummonerRef(owner_oid));
     // `player.addSummonedNpc(npc)` — the same registry the quest engine's
     // NPC-side summons use; a corpse still counts until decay, as in Java.
     {
