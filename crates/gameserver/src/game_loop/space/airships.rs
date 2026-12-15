@@ -631,22 +631,14 @@ fn place(world: &mut World, ship: i32, to: (i32, i32, i32)) {
         .map(|cell| std::mem::replace(&mut cell.0, new));
     if let Some(old) = old.filter(|&old| old != new) {
         let aboard = riders(world, ship);
-        let seen_now: Vec<i32> = world
-            .in_game_players_visible_from(new)
-            .filter(|p| !aboard.contains(p))
-            .collect();
-        let seen_before: Vec<i32> = world.in_game_players_visible_from(old).collect();
-        for &p in seen_now.iter().filter(|p| !seen_before.contains(p)) {
-            for pkt in description(world, ship) {
-                helpers::send_to_player(world, p, pkt);
-            }
-        }
-        for p in seen_before
-            .into_iter()
-            .filter(|p| !seen_now.contains(p) && !aboard.contains(p))
-        {
-            helpers::send_to_player(world, p, sp::delete_object(ship));
-        }
+        let packets = description(world, ship);
+        crate::game_loop::space::visibility::vehicle_changed_region(
+            world,
+            ship,
+            (old, new),
+            &aboard,
+            &packets,
+        );
     }
     for rider in riders(world, ship) {
         set_position(world, rider, to);

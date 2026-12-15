@@ -1136,6 +1136,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F163 The `//*olypoints` commands read their number with a bare `nextToken()` and throw when none is typed. `//olympiad_game` also pulls in a player who is already fighting in another stadium. The port prints the syntax line and refuses the fighter.
 - [x] F164 `//setolypoints N` stores the old points minus N, and its range check `(points < 1) && (points > 1000)` can never hold. The port sets N and refuses anything above 1000.
 - [x] F165 `//fcs` adds the first side's random damage multiplier to its pAtk where the second side multiplies by it, and a template id that doesn't exist throws on `new Monster(null)`. The port multiplies on both sides and shows nothing for an unknown id.
+- [x] F166 `BoatGludinRune` announces the departure from Gludin for Rune with 1624, "We are now departing for Gludin Harbor", although 1629 says Rune Harbor. The port uses 1629. The "make haste" line at Gludin (1628) stays, because the client also gives it Gludin's text and there is no Rune version.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -2297,9 +2298,22 @@ D7 systems come last.
       `new Monster(template)`: an entity that is never registered or
       announced), and `stats::regen::hp_regen_rate`, backed by the
       `npc_regen` and `player_hp_regen` pieces the regen ticks now share.
-- **R15. Salvation's ferries.** `BoatGludinRune`, `BoatInnadrilTour` and
-  `BoatRunePrimeval` replace the Interlude routes. Ferries also join the
-  visibility system.
+- [x] **R15. Salvation's ferries.**
+  - `BoatGludinRune` (F166) replaces Talking↔Gludin and Giran↔Talking:
+    tickets 7905 and 7904, the ten-minute dwells, and the 15/10/5/1-minute
+    shouts on both legs.
+  - `BoatInnadrilTour` and `BoatRunePrimeval` already matched Salvation's
+    waypoints, fares and timings. One port slip was fixed: Rune↔Primeval
+    had its two "will leave for …" arrival lines (1989 and 1991) swapped
+    between the harbors.
+  - Ferries now join the visibility system. `World::boats` lists them, and
+    `boats::visible_from` and `boats::description` serve the login sweep
+    and the region-change sweep beside the airships. A ferry crossing
+    regions at a waypoint goes through
+    `visibility::vehicle_changed_region`, which the airships now share, so
+    players it leaves behind get a `DeleteObject`. Because the port snaps a
+    ferry from waypoint to waypoint, a ferry under way is described with
+    its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
 - **R16. Quests.** 490 to go, by start-level band:

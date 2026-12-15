@@ -287,6 +287,8 @@ pub struct World {
     /// `boats::spawn_boats` at boot (tests register synthetic routes). `Boat`
     /// components and boat scheduler tasks refer to these by `RouteId`.
     pub boat_routes: crate::model::boat::BoatRoutes,
+    /// Every ferry in the world (`BoatManager._boats`), by object id.
+    pub boats: Vec<i32>,
     /// Every airship in the world (`AirShipManager`'s ships), by object id.
     pub air_ships: Vec<i32>,
     /// `AirShipManager._airShipsInfo`: clan (or player) id → fuel, one per
@@ -702,6 +704,7 @@ impl World {
             starting_adena,
             data,
             boat_routes: Default::default(),
+            boats: Vec::new(),
             air_ships: Vec::new(),
             air_ship_licenses: Default::default(),
             air_ship_docks: Default::default(),

@@ -400,8 +400,8 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
         }
         send_static_object_info(world, my_session, so_id);
     }
-    for ship in crate::game_loop::space::airships::visible_from(world, my_region) {
-        for pkt in crate::game_loop::space::airships::description(world, ship) {
+    for (_, packets) in vehicles_visible_from(world, my_region) {
+        for pkt in packets {
             my_session.send(pkt);
         }
     }
@@ -558,19 +558,19 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
                 cs.send(server_packets::delete_object(door_id));
             }
         }
-        // Airships, the same way.
-        for ship in crate::game_loop::space::airships::visible_from(world, new) {
+        // Ships (airships and ferries), the same way.
+        for (ship, packets) in vehicles_visible_from(world, new) {
             if world
                 .objects
                 .get_component::<RegionCell>(&ship)
                 .is_some_and(|c| !regions_adjacent(old, c.0))
             {
-                for pkt in crate::game_loop::space::airships::description(world, ship) {
+                for pkt in packets {
                     cs.send(pkt);
                 }
             }
         }
-        for ship in crate::game_loop::space::airships::visible_from(world, old) {
+        for (ship, _) in vehicles_visible_from(world, old) {
             if world
                 .objects
                 .get_component::<RegionCell>(&ship)
@@ -932,4 +932,47 @@ pub(crate) fn visible_creatures(world: &mut World, origin_object_id: i32) -> Vec
     // pick a *known* creature instead of whatever the ECS happened to yield.
     out.sort_unstable();
     out
+}
+
+/// A ship (airship or ferry) moved from region `old` to `new`: players who
+/// see it now and didn't before get `packets` (its `sendInfo`), players who
+/// no longer see it get a `DeleteObject`. Its riders are left alone.
+pub(crate) fn vehicle_changed_region(
+    world: &World,
+    vehicle: i32,
+    (old, new): ((i32, i32), (i32, i32)),
+    aboard: &[i32],
+    packets: &[Vec<u8>],
+) {
+    let seen_now: Vec<i32> = world
+        .in_game_players_visible_from(new)
+        .filter(|p| !aboard.contains(p))
+        .collect();
+    let seen_before: Vec<i32> = world.in_game_players_visible_from(old).collect();
+    for &p in seen_now.iter().filter(|p| !seen_before.contains(p)) {
+        for pkt in packets {
+            crate::game_loop::helpers::send_to_player(world, p, pkt.clone());
+        }
+    }
+    for p in seen_before
+        .into_iter()
+        .filter(|p| !seen_now.contains(p) && !aboard.contains(p))
+    {
+        crate::game_loop::helpers::send_to_player(world, p, server_packets::delete_object(vehicle));
+    }
+}
+
+/// The ships a player in `region` sees, each with its `sendInfo` packets:
+/// airships and ferries alike.
+fn vehicles_visible_from(world: &World, region: (i32, i32)) -> Vec<(i32, Vec<Vec<u8>>)> {
+    use crate::game_loop::space::{airships, boats};
+    airships::visible_from(world, region)
+        .into_iter()
+        .map(|s| (s, airships::description(world, s)))
+        .chain(
+            boats::visible_from(world, region)
+                .into_iter()
+                .map(|b| (b, boats::description(world, b))),
+        )
+        .collect()
 }
