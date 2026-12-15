@@ -212,3 +212,82 @@ fn q141_shadow_fox_part3() {
     event(&mut world, natools, Q141, "30894-21.html");
     assert!(quest_completed(&world, PLAYER, Q141));
 }
+
+const Q134: &str = "Q00134_TempleMissionary";
+const Q135: &str = "Q00135_TempleExecutor";
+
+/// Glyvka and Rouke: fragments make tools, a tool draws out a traitor,
+/// three reports earn the badge. F170: no badge before Rouke's report.
+#[test]
+fn q134_temple_missionary() {
+    let (mut world, _rx) = ti_world(35);
+    let glyvka = npc_here(&mut world, 30067);
+    let rouke = npc_here(&mut world, 31418);
+    talk(&mut world, glyvka, Q134);
+    event(&mut world, glyvka, Q134, "30067-03.htm");
+    event(&mut world, glyvka, Q134, "30067-10.html");
+    assert!(!quest_completed(&world, PLAYER, Q134), "F170");
+    event(&mut world, glyvka, Q134, "30067-06.html");
+    event(&mut world, rouke, Q134, "31418-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q134), Some(3));
+    while item_count(&world, PLAYER, 10335) < 30 {
+        kill(&mut world, 20234);
+    }
+    talk(&mut world, rouke, Q134);
+    assert_eq!(item_count(&world, PLAYER, 10336), 3, "three tools");
+    for _ in 0..50 {
+        if quest_cond(&world, PLAYER, Q134) == Some(4) {
+            break;
+        }
+        if item_count(&world, PLAYER, 10336) == 0 {
+            give_item(&mut world, PLAYER, 990_501, 10336, 1);
+        }
+        kill(&mut world, 20234);
+        // The traitor a tool drew out.
+        if let Some(&traitor) = world.npcs_by_id.get(&27339).and_then(|v| v.last()) {
+            game_loop::npc::npc_do_die(&mut world, traitor, PLAYER);
+        }
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q134), Some(4));
+    talk(&mut world, rouke, Q134);
+    event(&mut world, rouke, Q134, "31418-08.html");
+    talk(&mut world, glyvka, Q134);
+    event(&mut world, glyvka, Q134, "30067-10.html");
+    assert!(quest_completed(&world, PLAYER, Q134));
+    assert_eq!(item_count(&world, PLAYER, 10339), 1, "the badge");
+}
+
+/// Shegfield, Alex, then cargo for Sonin, crystals for Pano and maps for
+/// Alex; Shegfield's badge.
+#[test]
+fn q135_temple_executor() {
+    let (mut world, _rx) = ti_world(35);
+    let shegfield = npc_here(&mut world, 30068);
+    let alex = npc_here(&mut world, 30291);
+    let pano = npc_here(&mut world, 30078);
+    let sonin = npc_here(&mut world, 31773);
+    talk(&mut world, shegfield, Q135);
+    event(&mut world, shegfield, Q135, "30068-03.htm");
+    talk(&mut world, shegfield, Q135);
+    assert_eq!(quest_cond(&world, PLAYER, Q135), Some(2));
+    talk(&mut world, alex, Q135);
+    event(&mut world, alex, Q135, "30291-07.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q135), Some(3));
+    for _ in 0..200 {
+        if quest_cond(&world, PLAYER, Q135) == Some(4) {
+            break;
+        }
+        kill(&mut world, 21107);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q135), Some(4));
+    talk(&mut world, sonin, Q135);
+    talk(&mut world, pano, Q135);
+    talk(&mut world, alex, Q135);
+    assert_eq!(quest_cond(&world, PLAYER, Q135), Some(5));
+    event(&mut world, shegfield, Q135, "30068-11.html");
+    assert!(!quest_completed(&world, PLAYER, Q135), "F170");
+    talk(&mut world, shegfield, Q135);
+    event(&mut world, shegfield, Q135, "30068-11.html");
+    assert!(quest_completed(&world, PLAYER, Q135));
+    assert_eq!(item_count(&world, PLAYER, 10334), 1, "the badge");
+}

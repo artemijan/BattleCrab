@@ -106,6 +106,8 @@ pub mod q00111_elrokian_hunters_proof;
 pub mod q00124_meeting_the_elroki;
 pub mod q00125_the_name_of_evil_1;
 pub mod q00126_the_name_of_evil_2;
+pub mod q00134_temple_missionary;
+pub mod q00135_temple_executor;
 pub mod q00137_temple_champion_part1;
 pub mod q00138_temple_champion_part2;
 pub mod q00139_shadow_fox_part1;
@@ -124,6 +126,7 @@ pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
 pub mod q00662_a_game_of_cards;
 pub mod q00688_defeat_the_elrokian_raiders;
+pub mod q00744_the_alligator_hunter_returns;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -143,6 +146,10 @@ pub mod q10363_request_of_the_seeker;
 pub mod q10364_obligations_of_the_seeker;
 pub mod q10365_for_the_searchdog_king;
 pub mod q10366_report_on_the_situation_at_the_ruins;
+pub mod q10390_kekropus_letter;
+pub mod q10391_a_suspicious_helper;
+pub mod q10392_failure_and_its_consequences;
+pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
@@ -173,6 +180,8 @@ pub mod q10761_an_orc_in_love;
 pub mod q10762_marionette_spirit;
 pub mod q10763_terrifying_chertuba;
 pub mod q10764_free_spirit;
+pub mod q10769_letters_from_the_queen_cruma_tower_part1;
+pub mod q10770_in_search_of_the_grail;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -228,6 +237,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00124_meeting_the_elroki::Q00124MeetingTheElroki),
         Arc::new(q00125_the_name_of_evil_1::Q00125TheNameOfEvil1),
         Arc::new(q00126_the_name_of_evil_2::Q00126TheNameOfEvil2),
+        Arc::new(q00134_temple_missionary::Q00134TempleMissionary),
+        Arc::new(q00135_temple_executor::Q00135TempleExecutor),
         Arc::new(q00137_temple_champion_part1::Q00137TempleChampionPart1),
         Arc::new(q00138_temple_champion_part2::Q00138TempleChampionPart2),
         Arc::new(q00139_shadow_fox_part1::Q00139ShadowFoxPart1),
@@ -253,6 +264,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10337_sakums_impact::Q10337SakumsImpact),
         Arc::new(q10358_divided_sakum_poslof::Q10358DividedSakumPoslof),
         Arc::new(q10359_traces_of_evil::Q10359TracesOfEvil),
+        Arc::new(q10390_kekropus_letter::Q10390KekropusLetter),
+        Arc::new(q10391_a_suspicious_helper::Q10391ASuspiciousHelper),
+        Arc::new(q10392_failure_and_its_consequences::Q10392FailureAndItsConsequences),
+        Arc::new(q10460_return_of_the_alligator_hunter::Q10460ReturnOfTheAlligatorHunter),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
         Arc::new(q10320_lets_go_to_the_central_square::Q10320LetsGoToTheCentralSquare),
         Arc::new(q10321_qualifications_of_the_seeker::Q10321QualificationsOfTheSeeker),
@@ -361,6 +376,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10762_marionette_spirit::Q10762MarionetteSpirit),
         Arc::new(q10763_terrifying_chertuba::Q10763TerrifyingChertuba),
         Arc::new(q10764_free_spirit::Q10764FreeSpirit),
+        Arc::new(q10769_letters_from_the_queen_cruma_tower_part1::Q10769LettersFromTheQueenCrumaTowerPart1),
+        Arc::new(q10770_in_search_of_the_grail::Q10770InSearchOfTheGrail),
+        Arc::new(q00744_the_alligator_hunter_returns::Q00744TheAlligatorHunterReturns),
         Arc::new(chamber_of_prophecies::ChamberOfProphecies),
         Arc::new(wyvern_manager::WyvernManager),
         Arc::new(oly_buffer::OlyBuffer),

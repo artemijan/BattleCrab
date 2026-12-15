@@ -261,3 +261,46 @@ fn q10761_to_q10764_vorbos() {
     assert!(any_html(&mut hrx).contains("Vorbos"));
     assert_eq!(quest_cond(&human, PLAYER, Q10761), None);
 }
+
+const Q10769: &str = "Q10769_LettersFromTheQueenCrumaTowerPart1";
+const Q10770: &str = "Q10770_InSearchOfTheGrail";
+
+/// Navari's level-40 letter: Sylvain, then Lorain pays with two C-grade
+/// enchant scrolls; Lorain's grail hunt for Janssen follows.
+#[test]
+fn q10769_and_q10770_cruma_tower() {
+    let (mut world, mut rx) = ertheia_world(40, ERTHEIA_FIGHTER);
+    drain(&mut rx);
+    dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10769);
+    assert_eq!(item_count(&world, PLAYER, 39593), 1, "the Dion scroll");
+    dispatch::handle_tutorial_bypass(&mut world, 1, "Q10769_teleport", true);
+    assert_eq!(pos_of(&world, PLAYER).map(|p| p.0), Some(16014), "in Dion");
+    let sylvain = npc_here(&mut world, 30070);
+    let lorain = npc_here(&mut world, 30673);
+    let janssen = npc_here(&mut world, 30484);
+    event(&mut world, sylvain, Q10769, "30070-03.html");
+    assert_eq!(item_count(&world, PLAYER, 39594), 1, "the Cruma scroll");
+    event(&mut world, lorain, Q10769, "30673-03.html");
+    assert!(quest_completed(&world, PLAYER, Q10769));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 951),
+            item_count(&world, PLAYER, 952)
+        ),
+        (1, 1)
+    );
+
+    set_level(&mut world, PLAYER, 40);
+    talk(&mut world, lorain, Q10770);
+    event(&mut world, lorain, Q10770, "30673-05.htm");
+    for _ in 0..500 {
+        if quest_cond(&world, PLAYER, Q10770) == Some(2) {
+            break;
+        }
+        kill(&mut world, 20213);
+    }
+    assert_eq!(item_count(&world, PLAYER, 39711), 20);
+    event(&mut world, janssen, Q10770, "30484-02.html");
+    event(&mut world, janssen, Q10770, "30484-04.html");
+    assert!(quest_completed(&world, PLAYER, Q10770));
+}

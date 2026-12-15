@@ -61,6 +61,7 @@ mod admin_tests;
 mod affect_tests;
 mod ai_others_tests;
 mod airship_tests;
+mod alligator_island_tests;
 mod alter_skill_tests;
 mod antharas_tests;
 mod area_scripts_tests;

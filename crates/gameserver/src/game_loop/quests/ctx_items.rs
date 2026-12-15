@@ -126,6 +126,21 @@ impl<'w> QuestCtx<'w> {
         chance: f64,
         play_sound: bool,
     ) -> bool {
+        self.give_item_randomly_range(item_id, amount, amount, limit, chance, play_sound)
+    }
+
+    /// The `minAmount, maxAmount` overload of [`Self::give_item_randomly`]:
+    /// the amount is rolled in `min..=max` (both ×`RateQuestDrop` and the
+    /// champion amount) before the chance roll, unless the two are equal.
+    pub fn give_item_randomly_range(
+        &mut self,
+        item_id: i32,
+        min: i64,
+        max: i64,
+        limit: i64,
+        chance: f64,
+        play_sound: bool,
+    ) -> bool {
         if self.simulated {
             return false;
         }
@@ -138,12 +153,20 @@ impl<'w> QuestCtx<'w> {
         // after (`long *= double` is a narrowing compound assignment), so the
         // two casts below are both load-bearing for byte-parity on the amount.
         // The multiplier scales the amount only; the chance is the script's.
-        let mut amount_to_give = (amount as f64 * rate) as i64;
+        let mut min = (min as f64 * rate) as i64;
+        let mut max = (max as f64 * rate) as i64;
         let mut chance_with_bonus = chance;
         // `(npc != null) && Config.CHAMPION_ENABLE && npc.isChampion()`.
         let (champ_chance, champ_amount) = self.champion_quest_drop_mods(item_id);
         chance_with_bonus *= champ_chance;
-        amount_to_give = (amount_to_give as f64 * champ_amount) as i64;
+        min = (min as f64 * champ_amount) as i64;
+        max = (max as f64 * champ_amount) as i64;
+        // `Rnd.get(min, max)`, inclusive.
+        let mut amount_to_give = if min == max {
+            min
+        } else {
+            min + i64::from(self.world.roll((max - min + 1) as i32))
+        };
         let random = self.world.roll_f64();
         if chance_with_bonus >= random && amount_to_give > 0 {
             if limit > 0 && current + amount_to_give > limit {

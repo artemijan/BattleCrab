@@ -1139,8 +1139,10 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F166 `BoatGludinRune` announces the departure from Gludin for Rune with 1624, "We are now departing for Gludin Harbor", although 1629 says Rune Harbor. The port uses 1629. The "make haste" line at Gludin (1628) stays, because the client also gives it Gludin's text and there is no Rune version.
 - [x] F167 Q10758's "Summon it, and do it right." button spawns another Windima (3 min) on every press, so a player can farm as many as they like. The port spawns one only when the player's last Windima is gone.
 - [x] F168 Q10358's kill handler counts a Poslof as a Veelan Bugbear Warrior at cond 1, and at cond 3 sets cond 4 on any of the three monsters, so a Zombie Warrior stands in for Poslof. The port counts only the two hunts at cond 1 and only Poslof at cond 3.
-- [x] F169 Q139 and Q141 credit a kill to a random party member on the right cond, then give the drop to the killer, who may not be on the quest; Q141 also moves the member's cond by the killer's report count. The port gives the drop to the member and counts the member's reports.
-- [x] F170 Reward and step buttons that check no step: Q138's reward (any cond), Q139's chest and reward, Q140's crystal exchange and reward, Q141's hunt-skipping report and reward. A crafted bypass paid the reward right after the start. The port checks the step each button belongs to.
+- [x] F169 Q134, Q135, Q139 and Q141 credit a kill to a random party member on the right cond, then give the drop to the killer, who may not be on the quest; Q134, Q135 and Q141 also move the member's cond by the killer's item count. The port gives the drop to the member and counts the member's reports.
+- [x] F170 Reward and step buttons that check no step: Q134's report and reward, Q135's reward, Q138's reward (any cond), Q139's chest and reward, Q140's crystal exchange and reward, Q141's hunt-skipping report and reward. A crafted bypass paid the reward right after the start. The port checks the step each button belongs to.
+- [x] F171 Q10390's eight start buttons start the quest at any level, although the masters' pages refuse outside 40–45. The port refuses the start outside the range.
+- [x] F172 Q744's start button and Enron's go-ahead button return no page, so the dialog closes without a word. The port shows the pages the buttons name.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1646,6 +1648,13 @@ not hand-kept. The second is the 28 re-checks.
 - **10358:** Lef's Divided Sakum, Poslof, the last of the Sakum line (F168). **10359:** Traces of Evil, the Guildsman and Fred, then one of eight masters by race and class; Java's eight race switches are kept as one table.
 - **137, 138:** Sylvain's Temple Champion. 137 waits for 134 and 135 (level 41, not yet ported). **139–141:** Shadow Fox: Mia, Kluck and Xenovia, Natools (F169, F170).
 - Census: 89 ported. By start level: 1–19 21/21, 20–39 28/28.
+
+**New quests, batch 11 (40–41: 10390–10392, 10460, 744, 10769, 10770, 134, 135) — done 2026-12-15.**
+- **10390:** Kekropus' Letter, from the player's own class master (by race and fighter or mage; the NPC's template race), with Bathis's tutorial-window letter and an Alligator Island hint from the invisible watchers (`onCreatureSee`) (F171). **10391, 10392:** Eli, Chel and Iason. **10460, 744:** Enron's leather hunts; 744 repeats (F172).
+- **10769:** the third `LetterQuest` (Sylvain, Lorain). **10770:** Lorain's grail hunt for Janssen.
+- **134, 135:** Temple Missionary and Executor, whose badges unlock 137 (F169, F170). Their real start level is 35; the census reads 41 off `MAX_REWARD_LEVEL`.
+- Engine: `QuestCtx::give_item_randomly_range`, Java's `giveItemRandomly(…, minAmount, maxAmount, …)`; the single-amount form now calls it.
+- Census: 98 ported; 40–59 12/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2339,13 +2348,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 468 to go (batches 8–10 done), by start-level band:
+- **R16. Quests.** 459 to go (batches 8–11 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 54 |
+  | 40–59 | 45 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |
