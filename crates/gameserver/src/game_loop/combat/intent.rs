@@ -491,6 +491,15 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     {
         return; // casting pauses the loop (Java: CAST intention), death ends it via do_die.
     }
+    // Stunned, asleep or paralyzed: no think at all. Java's AI is event-driven
+    // — `startParalyze` aborts the swing, so no attack-finish event comes to
+    // think again, and `doAutoAttack` does not gate a playable
+    // (`!isPlayable() && isAttackDisabled()`). The port thinks every tick, so
+    // without this a player kept swinging through a stun (issue #65).
+    // `BlockActions.onExit` then sets the intention to ACTIVE.
+    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
+        return;
+    }
     // Target gone or dead → drop the intent (Java `checkTargetLostOrDead` →
     // ACTIVE intention). A breached siege gate counts as dead.
     if target_is_dead(world, target_object_id) {

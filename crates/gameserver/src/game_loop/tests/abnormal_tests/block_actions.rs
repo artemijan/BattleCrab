@@ -748,3 +748,50 @@ fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
         "a sleep is not a stun and must not be shaken off"
     );
 }
+
+/// Issue #65: a player already in an attack loop stops swinging when a stun
+/// lands, and the stun's end (`BlockActions.onExit` → ACTIVE intention) drops
+/// the attack order, as Salvation does.
+#[test]
+fn a_stun_stops_a_running_attack_loop() {
+    use crate::model::components::combat::Intent;
+    let (mut world, _db, _l) = cc_world();
+    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 5, 0, 0);
+    world.objects.add_components(
+        &VICTIM,
+        Intent(model::PlayerIntent::Attack {
+            target_object_id: NPC_OID,
+        }),
+    );
+    advance_world(&mut world, 1);
+    assert!(
+        drain(&mut vout)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        "baseline: the loop swings"
+    );
+
+    land(&mut world, STUN_ID, VICTIM);
+    drain(&mut vout);
+    advance_world(&mut world, 30);
+    assert!(
+        !drain(&mut vout)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        "no swing while stunned"
+    );
+
+    effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
+    assert!(
+        !world.objects.has_component::<Intent>(&VICTIM),
+        "the stun's end drops the attack order"
+    );
+    advance_world(&mut world, 30);
+    assert!(
+        !drain(&mut vout)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        "and the player does not swing on their own"
+    );
+}

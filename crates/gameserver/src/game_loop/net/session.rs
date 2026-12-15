@@ -473,12 +473,29 @@ pub(crate) fn on_characters_loaded(
     world.clients.insert(client_id, ClientSession::InLobby(s));
 }
 
-/// Port of `doKickPlayer`: disconnect the account's client and notify login.
+/// Port of `doKickPlayer`: the login server saw a second login for an
+/// account that is on this server. Java runs
+/// `Disconnection.storeAndDeleteWith("logged in to two places")` on the old
+/// client, so the character is saved and leaves the world
+/// before the new client can load it. Only dropping the session left the
+/// character in the world unsaved, and the new login read the last periodic
+/// save back from the database (issue #68).
+///
+/// Java's `isDetached()` arm (an offline trader) never applies here: a
+/// client going offline-trade leaves `accounts_in_gameserver`.
 pub(crate) fn handle_kick(world: &mut World, account: String) {
     if let Some(&client_id) = world.login.accounts_in_gameserver.get(&account) {
-        world.clients.remove(&client_id); // disconnect
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES,
+        );
+        info!("GameLoop: '{account}' kicked by login (second login).");
+        // Saves and removes the character, drops the session and the
+        // account entry, and sends `PlayerLogout`.
+        on_disconnect(world, client_id);
+        return;
     }
-    world.login.accounts_in_gameserver.remove(&account);
     world.login.waiting.remove(&account);
     let _ = world
         .login

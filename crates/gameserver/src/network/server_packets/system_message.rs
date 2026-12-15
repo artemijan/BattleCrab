@@ -292,6 +292,7 @@ pub mod sm_ids {
     /// `The distance is too far and so the casting has been cancelled.`
     pub const THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED: i16 = 748;
     /// `You have exceeded the weight limit.` — the bulk-purchase weight refusal.
+    pub const YOU_ARE_LOGGED_IN_TO_TWO_PLACES: i16 = 421;
     pub const YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT: i16 = 422;
     pub const YOU_HAVE_AVOIDED_C1_S_ATTACK: i16 = 42;
     pub const YOU_HAVE_MISSED: i16 = 43;

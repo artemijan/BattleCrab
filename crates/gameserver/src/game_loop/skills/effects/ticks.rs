@@ -881,6 +881,15 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             .get(skill_id, lvl)
             .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Hide)))
     });
+    // `BlockActions.onExit`: a player's intention goes to ACTIVE, so an attack
+    // order given before the stun is not carried out after it.
+    let blocked_actions = skill_level.is_some_and(|lvl| {
+        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::BlockActions { .. }))
+        })
+    });
     // `DisableSkill.onExit` — the locks to lift.
     let reenable: Vec<i32> = skill_level
         .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
@@ -947,6 +956,15 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // `Hide.onExit`, once the buff and its STEALTH visual are gone.
     if hides {
         super::control::hide_exit(world, player_object_id);
+    }
+    if blocked_actions
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&player_object_id)
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::Intent>(&player_object_id);
     }
     // `ServitorShare.onExit`: the servitors give the share back.
     if shares_with_servitors {
