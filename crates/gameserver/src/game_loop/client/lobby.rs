@@ -771,7 +771,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Initial burst carries 0 charges/souls/0/0; a fresh login never has Force
     // or souls built up. `refresh_expertise_penalty` (after the player is registered below)
     // recomputes and resends if any gear is over-grade.
-    session.send(ew::etc_status_update(0, 0, 0, 0, 0, false));
+    session.send(ew::etc_status_update(0, 0, 0, 0, 0, 0));
     session.send(ew::ex_pledge_waiting_list_alarm());
     session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
@@ -1005,6 +1005,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
     // tutorial window's entry point (it queues its own 26 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    // `EnterWorld`'s `.expoff` notice.
+    if crate::game_loop::helpers::player_var(world, object_id, "EXPOFF") == Some("true") {
+        crate::game_loop::helpers::send_message(world, client_id, "Experience gain is disabled.");
+    }
+    // SkillTransfer's login listener (with `SkillCheckEnable`).
+    crate::game_loop::character::skill_transfer::on_enter_world(world, object_id);
     // The `loginmonth` and `loginweekend` daily missions, on the same event.
     crate::game_loop::clans::mission::on_login(world, object_id);
     // `OnPlayerMenteeStatus` / `OnPlayerMentorStatus`, right after the login

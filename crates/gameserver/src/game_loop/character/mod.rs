@@ -19,6 +19,7 @@ pub(in crate::game_loop) mod reco;
 pub(crate) mod rename;
 pub(crate) mod requests;
 pub(in crate::game_loop) mod sit_stand;
+pub(crate) mod skill_transfer;
 pub(crate) mod subclass;
 pub(crate) mod training_camp;
 pub(in crate::game_loop) mod vitality;

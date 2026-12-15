@@ -88,6 +88,7 @@ pub mod pantheon;
 mod plains_of_dion;
 pub mod primeval_isle;
 mod proclaimer;
+mod proof_of_courage;
 pub(crate) mod provisional_halls;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
@@ -212,6 +213,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00662_a_game_of_cards::Q00662AGameOfCards),
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
+        Arc::new(proof_of_courage::ProofOfCourage),
+        Arc::new(proof_of_courage::ProofOfJustice),
         Arc::new(tutorial::Tutorial),
         Arc::new(q10331_start_of_fate::Q10331StartOfFate),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),

@@ -152,9 +152,14 @@ pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i
         .objects
         .get_component::<model::components::stats::WeightPenalty>(&object_id)
         .map_or(0, |w| w.level);
+    // Bit 0x04: the Charm of Courage is held.
+    let charm = world
+        .objects
+        .has_component::<model::components::player::CharmOfCourage>(&object_id);
+    let mask = u8::from(silence) | if charm { 0x04 } else { 0 };
     if let Some(cs) = world.clients.get(&client_id) {
         cs.send(crate::network::enter_world::etc_status_update(
-            charges, souls, wp, ep.weapon, ep.armor, silence,
+            charges, souls, wp, ep.weapon, ep.armor, mask,
         ));
     }
 }

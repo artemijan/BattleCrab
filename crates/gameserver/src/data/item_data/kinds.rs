@@ -335,6 +335,20 @@ pub enum ItemHandler {
     /// `handlers/items/Bypass` — opens `data/html/item/<itemId>.htm`, whose
     /// buttons send `item_<objectId>_…` bypasses (the Name Change Ticket).
     Bypass,
+    /// `handlers/items/CharmOfCourage` — on-the-spot resurrection in a siege.
+    CharmOfCourage,
+    /// `handlers/items/FatedSupportBox` — opens into a class box (37314).
+    FatedSupportBox,
+    /// `handlers/items/PaulinasSupportBox` — the D to R gear sets.
+    PaulinasSupportBox,
+    /// `handlers/items/Harvester` — casts its skill on a dead monster.
+    Harvester,
+    /// `handlers/items/Maps` — `ShowMiniMap(itemId)`.
+    Maps,
+    /// `handlers/items/Calculator` — `ShowCalculator(itemId)`.
+    Calculator,
+    /// `handlers/items/SpecialXMas` — `ShowXMasSeal(itemId)`.
+    SpecialXMas,
 }
 
 impl ItemHandler {

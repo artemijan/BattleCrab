@@ -413,6 +413,22 @@ pub fn show_mini_map(map_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `serverpackets/ShowCalculator` — opens the calculator window.
+pub fn show_calculator(calculator_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_CALC);
+    w.write_i32(calculator_id);
+    w.into_bytes()
+}
+
+/// `serverpackets/ShowXMasSeal` — opens the Christmas seal window.
+pub fn show_xmas_seal(item_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_XMAS_SEAL);
+    w.write_i32(item_id);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExAutoSoulShot`: acks a `RequestAutoSoulShot`
 /// toggle so the client updates the shortcut's auto-use glow (`itemId`,
 /// `enable` 1/0, `type`).

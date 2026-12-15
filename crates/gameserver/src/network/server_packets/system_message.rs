@@ -317,6 +317,7 @@ pub mod sm_ids {
     /// an incoming spell. Params: `[Text(casterName)]`.
     pub const YOU_RESISTED_C1_S_MAGIC: i16 = 159;
     pub const YOU_HAVE_ACQUIRED_S1_SP: i16 = 331;
+    pub const YOU_HAVE_EARNED_S1_XP: i16 = 45;
     pub const YOUR_SP_HAS_DECREASED_BY_S1: i16 = 538;
     pub const YOUR_XP_HAS_DECREASED_BY_S1: i16 = 539;
     pub const C1_HAS_EVADED_C2_S_ATTACK: i16 = 2264;
@@ -703,6 +704,8 @@ pub mod sm_ids {
     pub const RESURRECTION_HAS_ALREADY_BEEN_PROPOSED: i16 = 1513;
     /// "$s1 cannot be used due to unsuitable terms."
     pub const S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS: i16 = 113;
+    pub const YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW:
+        i16 = 2306;
     pub const YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK: i16 = 104;
     pub const THAT_ITEM_CANNOT_BE_TAKEN_OFF: i16 = 2065;
     pub const YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY: i16 = 7452;

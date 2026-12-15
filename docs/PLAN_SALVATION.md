@@ -1125,6 +1125,9 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F134 `RequestPetUseItem` checks the **pet's** item reuse but stamps the **owner** after a successful use, so a pet item's reuse never holds. The port stamps the pet (R12f).
 - [x] F135 `restoreItemReuse` sends `ExUseSharedGroupItem` for restored group items, but it runs inside `client.load` before `setClient`, and `Player.sendPacket` drops packets with no client: the client shows no group cooldown after a relog. The port sends them at enter-world (R12f).
 - [x] F154 `RequestRegistBeauty` skips the hair's price when the hair is unchanged but charges the colour whenever one is sent, so a player changing only the face pays again for the colour they already wear. The port charges the colour only when the hair or the colour changes.
+- [x] F155 `PaulinasSupportBox` destroys the box before it looks at the class, so a class no branch names (the D box's six base classes, an un-awakened Orc with the R box) loses the box and gets nothing. The port picks the rewards first and refuses the use, box kept, when there are none.
+- [x] F156 `PaulinasSupportBox`'s C-grade branch gives an Orc mystic the light armor box with the staff, where D, A and S all give the robe. The port gives the robe.
+- [x] F157 `SkillTransfer.onProfessionCancel` picks the pomander by the player's current class, not the cancelled one, so replacing a subclass took a Cardinal's own pomanders and left a cancelled Cardinal subclass's pomanders in the bag. The port uses the cancelled class.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -2236,6 +2239,34 @@ D7 systems come last.
   AdminZoneBuild. Voiced commands CastleHandler, ClanHandler, ExperienceGain.
   Spot checks found several of these ported under other names, so each is
   checked first.
+  - [x] **R14a. Items, scripts, voiced.**
+    - Item handlers CharmOfCourage, FatedSupportBox, PaulinasSupportBox
+      (F155, F156), Harvester, SpecialXMas, plus Maps and Calculator, two
+      more handler names the datapack uses that had no port. The charm is
+      the `CharmOfCourage` marker, drawn as bit 0x04 of `EtcStatusUpdate`;
+      a death spends it, and a death in a siege first offers the charm's
+      resurrection dialog. Every `EtcStatusUpdate` now goes through
+      `helpers::send_etc_status_update`, so the weight and grade-penalty
+      refreshes carry the chat-ban and charm bits too.
+    - BlessedSoulShots and EventItem are registered in Java but no item
+      in this datapack names them; ChangeCharacterNameItem (23623) has no
+      Java handler at all. Nothing to port.
+    - `features/SkillTransfer` as `character::skill_transfer` (F157): the
+      Holy Pomanders on reaching Cardinal, Eva's Saint or Shillien Saint,
+      taken back with the class, and the login count check under
+      `SkillCheckEnable`.
+    - ProofOfCourage and ProofOfJustice (multisells 717, 718).
+    - The NPC `handlers/conditions`: Java registers the factories but
+      nothing ever asks `ConditionHandler` for one. Dead in Java, nothing
+      to port.
+    - ExperienceGain: `.expoff` / `.expon`, the `EXPOFF` variable and the
+      login notice. `addExpAndSp` now sends Java's three messages (SP only,
+      XP only, both).
+    - CastleHandler and ClanHandler are commented out of Java's
+      `MasterHandler`, so never registered. Not ported.
+  - [ ] **R14b. Admin commands.** AdminAugment, AdminCamera, AdminEvents,
+    AdminFightCalculator, AdminGoto, AdminHelp, AdminOlympiad,
+    AdminRegions, AdminZoneBuild: none ported yet.
 - **R15. Salvation's ferries.** `BoatGludinRune`, `BoatInnadrilTour` and
   `BoatRunePrimeval` replace the Interlude routes. Ferries also join the
   visibility system.

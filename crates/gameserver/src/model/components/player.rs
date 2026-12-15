@@ -187,6 +187,11 @@ pub const VITALITY_ITEMS_USED: &str = "VITALITY_ITEMS_USED";
 /// accessory is drawn (absent = shown). Read by `CharSelectionInfo`.
 pub const HAIR_ACCESSORY_ENABLED: &str = "HAIR_ACCESSORY_ENABLED";
 
+/// Java `Player._hasCharmOfCourage`: a Charm of Courage is held. Not
+/// stored, as in Java; dying ends it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CharmOfCourage;
+
 /// `Player.setVisualHair`/`setVisualHairColor`/`setVisualFace`: the Beauty
 /// Shop's look, over the character's own while set.
 pub const VISUAL_HAIR_ID: &str = "visualHairId";

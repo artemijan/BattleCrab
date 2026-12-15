@@ -168,9 +168,102 @@ pub(crate) fn use_etc_item(
             }
             true
         }
+        ItemHandler::CharmOfCourage => {
+            use_charm_of_courage(world, client_id, object_id, item_object_id)
+        }
+        ItemHandler::FatedSupportBox => {
+            super::support_boxes::use_fated_box(world, client_id, object_id, item_object_id)
+        }
+        ItemHandler::PaulinasSupportBox => {
+            super::support_boxes::use_paulinas_box(world, client_id, object_id, item_object_id)
+        }
+        ItemHandler::Harvester => use_harvester(world, client_id, object_id, item_object_id),
+        // `Maps`, `Calculator` and `SpecialXMas`: open a client window keyed
+        // by the item's id.
+        ItemHandler::Maps | ItemHandler::Calculator | ItemHandler::SpecialXMas => {
+            let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
+                return false;
+            };
+            let packet = match handler {
+                ItemHandler::Maps => server_packets::show_mini_map(item_id),
+                ItemHandler::Calculator => server_packets::show_calculator(item_id),
+                _ => server_packets::show_xmas_seal(item_id),
+            };
+            helpers::send_to_client(world, client_id, packet);
+            true
+        }
         // No handler: Java's `handler == null` branch, nothing used.
         ItemHandler::None => false,
     }
+}
+
+/// `CharmOfCourage.onItemUse`: the charm's grade must reach the user's level
+/// band; then it is spent and the charm flag set until the next death.
+fn use_charm_of_courage(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+) -> bool {
+    let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
+        return false;
+    };
+    let item_level = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or(0, |t| t.crystal_type.level());
+    let level = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map_or(0, |p| p.level);
+    let band = match level {
+        ..20 => 0,
+        20..40 => 1,
+        40..52 => 2,
+        52..61 => 3,
+        61..76 => 4,
+        _ => 5,
+    };
+    if item_level < band {
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+                &[SmParam::ItemName(item_id)],
+            ),
+        );
+        return false;
+    }
+    destroy_used_item(world, object_id, item_object_id);
+    world
+        .objects
+        .add_components(&object_id, crate::model::components::player::CharmOfCourage);
+    helpers::send_etc_status_update(world, client_id, object_id);
+    true
+}
+
+/// `Harvester.onItemUse`: manor on, and the target a dead monster; then the
+/// item's skill (Harvesting, 2098) is cast like any item skill.
+fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
+    if !world.cfg.general.allow_manor {
+        return false;
+    }
+    let dead_monster =
+        crate::game_loop::combat::target::current(world, object_id).is_some_and(|target| {
+            npc::npc_template(world, target).is_some_and(|t| t.is_monster())
+                && world
+                    .objects
+                    .get_component::<crate::model::components::stats::Vitals>(&target)
+                    .is_some_and(|v| v.dead)
+        });
+    if !dead_monster {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        helpers::send_action_failed(world, client_id);
+        return false;
+    }
+    use_item_skills(world, client_id, object_id, item_object_id)
 }
 
 /// `handlers/itemhandlers/SummonItems`' guard block, in Java's order.
@@ -701,7 +794,7 @@ pub(crate) fn check_consume(
 
 /// Destroys one unit of a used etc item and notifies the client — the
 /// consume tail shared by `ExtractableItems` and `ItemSkills`.
-fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
+pub(super) fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
     let Some(destroyed) = ({
         let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
             return;

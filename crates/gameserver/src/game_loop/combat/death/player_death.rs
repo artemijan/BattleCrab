@@ -4,6 +4,7 @@ use super::level_for_exp;
 use super::on_die_drop_item;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::clans::clan_of_or_zero;
+use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::model::Player;
@@ -66,6 +67,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // `Playable.doDie`'s buff block: death normally strips everything, unless
     // Noblesse Blessing is up — then only the blessing goes.
     stop_effects_on_death(world, player_oid);
+    charm_of_courage_on_death(world, player_oid);
 
     // `Player.doDie`'s Doppelganger loop (F46: Java's list never holds them).
     crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
@@ -198,6 +200,55 @@ fn stop_effects_on_death(world: &mut World, player_oid: i32) {
                     .is_some_and(|s| s.stay_after_death)
             }
     });
+}
+
+/// `Playable.doDie`'s Charm of Courage block: the charm is spent by any
+/// death, and a death in a siege first offers the on-the-spot resurrection.
+///
+/// Java routes the offer through `reviveRequest(self, false, 0, 0, 0, 0)`,
+/// which sees the charm still set and sends the charm's own dialog with a
+/// 60 s timer. Power 0 restores no XP; the answer takes the plain revive.
+fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
+    use crate::model::components::player::CharmOfCourage;
+    if world
+        .objects
+        .remove_component::<CharmOfCourage>(&player_oid)
+        .is_none()
+    {
+        return;
+    }
+    let offer = crate::game_loop::combat::pvp::is_in_siege(world, player_oid)
+        // `isResurrectionBlocked()`.
+        && crate::game_loop::abnormal::flags_of(world, player_oid)
+            & crate::model::skill::effect_flag::BLOCK_RESURRECTION
+            == 0;
+    if offer
+        && let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
+        && p.revive_request.is_none()
+    {
+        p.revive_request = Some(crate::model::ReviveRequest {
+            reviver: player_oid,
+            restore_percent: 0.0,
+            hp_percent: 0,
+            mp_percent: 0,
+            cp_percent: 0,
+            is_pet: false,
+        });
+        helpers::send_to_player(
+            world,
+            player_oid,
+            server_packets::confirm_dlg_with(
+                sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
+                    as i32,
+                &[],
+                60_000,
+                0,
+            ),
+        );
+    }
+    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
+        helpers::send_etc_status_update(world, client_id, player_oid);
+    }
 }
 
 /// Java `Player.isLucky()` — `getLevel() <= 9 && isAffectedBySkill(194)`.

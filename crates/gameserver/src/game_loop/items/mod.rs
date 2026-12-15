@@ -24,6 +24,7 @@ pub(crate) mod item_reuse;
 pub(crate) mod item_skills;
 pub(crate) mod premium_items;
 mod shots;
+mod support_boxes;
 
 pub(crate) use conditions::{check_condition, check_item_restriction, is_condition_attached};
 

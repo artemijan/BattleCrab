@@ -1137,3 +1137,55 @@ fn a_kamael_woman_has_no_beauty_list() {
     beauty_send(&mut world, exop::REQUEST_REGIST_BEAUTY, &[10001, 0, 0]);
     assert_eq!(beauty_result(&drain(&mut rx)), Some(0));
 }
+
+fn talk_script(world: &mut World, npc: i32, script: &str) {
+    handle_request_bypass_to_server(
+        world,
+        1,
+        &bypass_body(&format!("npc_{npc}_Script {script}")),
+    );
+}
+
+/// R14: the Proof of Courage master (Gludio's 32153) turns away a base class
+/// and a class it doesn't serve, and opens multisell 717 to a Warrior.
+#[test]
+fn proof_of_courage_serves_its_classes() {
+    let (mut world, mut rx) = others_world();
+    let npc = npc_here(&mut world, 32153);
+    set_level_class(&mut world, PLAYER, 20, 0);
+    drain(&mut rx);
+    talk_script(&mut world, npc, "ProofOfCourage");
+    assert!(
+        any_html(&mut rx).contains("1st class transfer"),
+        "noclass page"
+    );
+
+    set_level_class(&mut world, PLAYER, 20, 19);
+    drain(&mut rx);
+    talk_script(&mut world, npc, "ProofOfCourage");
+    let out = drain(&mut rx);
+    assert!(
+        !out.iter().any(|p| p[0] == 0xD0),
+        "Elven Knight goes elsewhere"
+    );
+
+    set_level_class(&mut world, PLAYER, 20, 1);
+    talk_script(&mut world, npc, "ProofOfCourage");
+    assert!(drain(&mut rx).iter().any(|p| p[0] == 0xD0), "multisell");
+}
+
+/// R14: the Proof of Justice master wants the proof in the bag as well as a
+/// second-transfer class it serves.
+#[test]
+fn proof_of_justice_wants_the_proof() {
+    let (mut world, mut rx) = others_world();
+    let npc = npc_here(&mut world, 30288);
+    set_level_class(&mut world, PLAYER, 40, 2);
+    drain(&mut rx);
+    talk_script(&mut world, npc, "ProofOfJustice");
+    assert!(!drain(&mut rx).iter().any(|p| p[0] == 0xD0), "no proof");
+
+    give_item(&mut world, PLAYER, 0x4000_1000, 17822, 1);
+    talk_script(&mut world, npc, "ProofOfJustice");
+    assert!(drain(&mut rx).iter().any(|p| p[0] == 0xD0), "multisell");
+}

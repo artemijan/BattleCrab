@@ -508,7 +508,7 @@ pub fn etc_status_update(
     weight_penalty: i32,
     weapon_grade_penalty: i32,
     armor_grade_penalty: i32,
-    message_refusal: bool,
+    mask: u8,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0xF9);
@@ -519,9 +519,8 @@ pub fn etc_status_update(
     w.write_u8(0); // death penalty
     w.write_u8(souls as u8);
     // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
-    // / chat-ban, 0x02 = danger area, 0x04 = charm of courage. Only silence is
-    // modeled; this is what draws the chat-block icon.
-    w.write_u8(if message_refusal { 1 } else { 0 });
+    // / chat-ban, 0x02 = danger area, 0x04 = charm of courage.
+    w.write_u8(mask);
     w.into_bytes()
 }
 

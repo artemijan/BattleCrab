@@ -324,6 +324,13 @@ fn make_template(
         Some("Bypass") => ItemHandler::Bypass,
         Some("MercTicket") => ItemHandler::MercTicket,
         Some("Elixir") => ItemHandler::Elixir,
+        Some("CharmOfCourage") => ItemHandler::CharmOfCourage,
+        Some("FatedSupportBox") => ItemHandler::FatedSupportBox,
+        Some("PaulinasSupportBox") => ItemHandler::PaulinasSupportBox,
+        Some("Harvester") => ItemHandler::Harvester,
+        Some("Maps") => ItemHandler::Maps,
+        Some("Calculator") => ItemHandler::Calculator,
+        Some("SpecialXMas") => ItemHandler::SpecialXMas,
         _ => ItemHandler::None,
     };
 

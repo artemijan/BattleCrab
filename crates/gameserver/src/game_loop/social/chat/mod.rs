@@ -274,6 +274,30 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     {
         let command = rest.split_whitespace().next().unwrap_or("");
         match command {
+            // `voiced/ExperienceGain`, registered unconditionally.
+            "expoff" | "expon" => {
+                let off = command == "expoff";
+                let was_off = crate::game_loop::helpers::player_var(world, sender_oid, "EXPOFF")
+                    == Some("true");
+                if off != was_off {
+                    crate::game_loop::helpers::set_player_var(
+                        world,
+                        sender_oid,
+                        "EXPOFF",
+                        if off { "true" } else { "false" },
+                    );
+                    crate::game_loop::helpers::send_message(
+                        world,
+                        client_id,
+                        if off {
+                            "Experience gain is disabled."
+                        } else {
+                            "Experience gain is enabled."
+                        },
+                    );
+                }
+                return;
+            }
             "offline" => {
                 super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
                 return;

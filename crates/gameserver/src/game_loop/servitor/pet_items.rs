@@ -40,6 +40,20 @@ pub(super) fn use_item(
             }
             use_item_skills(world, owner, pet_oid, item_object_id)
         }
+        // The handlers that open with `if (!playable.isPlayer())` and the
+        // "cannot carry" line. Harvester checks `ALLOW_MANOR` first.
+        ItemHandler::Harvester if !world.cfg.general.allow_manor => false,
+        ItemHandler::FatedSupportBox
+        | ItemHandler::PaulinasSupportBox
+        | ItemHandler::Harvester
+        | ItemHandler::Maps
+        | ItemHandler::Calculator
+        | ItemHandler::SpecialXMas => {
+            helpers::send_sm_to_player(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
+            false
+        }
+        // `CharmOfCourage`: `if (!playable.isPlayer()) return false;`, silent.
+        ItemHandler::CharmOfCourage => false,
         _ => use_item_skills(world, owner, pet_oid, item_object_id),
     }
 }

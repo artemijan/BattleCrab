@@ -359,10 +359,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.sp = new_sp;
     }
     // `setClassTemplate`'s `OnPlayerProfessionChange`, which Java fires on a
-    // class switch as on a class change: ClanMaster's and MentorGuide's
-    // listeners.
+    // class switch as on a class change: ClanMaster's, MentorGuide's and
+    // SkillTransfer's listeners.
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
+    super::skill_transfer::on_profession_change(world, player_oid);
     super::player_info::broadcast_user_info(world, player_oid);
     true
 }
@@ -495,6 +496,8 @@ pub(crate) fn modify_subclass(
     else {
         return false;
     };
+    // `OnPlayerProfessionCancel`, before the class goes: SkillTransfer.
+    super::skill_transfer::on_profession_cancel(world, player_oid, old_class_id);
     // A dual class takes its ability points and revelation skills with it.
     if old_dual {
         drop_dual_class_progress(world, player_oid);
@@ -659,8 +662,10 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     // back rather than silently vanishing for every clan member who changes
     // profession.
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
-    // MentorGuide's `ON_PLAYER_PROFESSION_CHANGE` listener.
+    // MentorGuide's and SkillTransfer's `ON_PLAYER_PROFESSION_CHANGE`
+    // listeners.
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
+    super::skill_transfer::on_profession_change(world, player_oid);
 
     // The class-change flash, to everyone nearby including the player.
     if let Some(pos) = maybe_position(world, player_oid)
