@@ -188,6 +188,7 @@ mod monitor_clients_tests;
 mod monster_race_tests;
 mod move_type_tests;
 mod movement_tests;
+mod nikola_tests;
 mod noble_tests;
 mod npc_arrival_tests;
 mod npc_cast_tests;

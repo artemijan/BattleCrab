@@ -1145,6 +1145,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F172 Q744's start button and Enron's go-ahead button return no page, so the dialog closes without a word. The port shows the pages the buttons name.
 - [x] F173 Q10771's hidden crusher keeps grinding until it vanishes five seconds later, so clicking it again ground more fragments and called three more Fragment Eaters from the one crusher. The port's crusher works once.
 - [x] F174 Q10776's destroyed device wakes Narsides for anyone holding the quest at any step, and Narsides's two buttons answer any player, not only the one who woke him. When the enraged Narsides dies, his two-minute despawn timer still fires and clears the device's claim, even if another player has claimed it since. The port wakes him at cond 1–3, answers only his owner, and stops the timer at the kill.
+- [x] F175 The choice of 184 or 185 at the end of 183 is broken both ways: Nikola's two buttons ask 184/185 to run an event for a player with no state, which their handlers drop, so nothing happens; and Nikola offers each only when *both* already have a state, so the talk never offers them either — while nothing stops a player from doing both. The Giant's alarm answers its first passcode page only to its owner and the other four to anyone on the step; its crushed recorder moves 184 whenever the player has any 184 state (a finished 184 leaves 185 stuck); its siren never plays (it looks up the player before it is set); and 184's Lorain names a broken-pieces page that does not exist (`30673-10.htm`, the file is `.html`). The port offers 184 or 185 after 183 while the other was never taken, opens its start page from the buttons, answers only the alarm's owner, moves the quest at memo 3, plays the siren from the device and shows the `.html` page.
+- [x] F176 The start buttons of 183–191 check only that the quest is new (186 also the level and certificate), so a crafted bypass starts 186 without 184, 187 without the certificate, 188–191 without their prerequisite quests, and any of them under level. The port's buttons check what the start NPC's offer checks.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1662,6 +1664,11 @@ not hand-kept. The second is the 28 re-checks.
 - **10393:** Kekropus's second letter, the first non-Ertheia `LetterQuest` (Fluter in Oren, Kelios in the Outlaw Forest, the watchers' hunting tip). **10394, 10395:** Kelios's three hunts; Leo's fifty Oel Mahums.
 - **10771:** Janssen's fragments ground in Cruma Tower's hidden crushers (F173); a crusher removed by the script respawns through batch 9's `onDecay`. **10772, 10777:** the magic owl reports. **10774:** the fourth Ertheia letter. **10775:** Rombel's forty energies. **10776:** Narsides woken at the destroyed device, his minions and his enraged form (F174).
 - Census: 107 ported; 40–59 21/57.
+
+**New quests, batch 13 (40–42: 183–191, the Cruma Tower alarm) — done 2026-12-16.**
+- **183:** Kusto, Lorain and Nikola, whose reward page offers **184** (the contract) or **185** (the consideration) (F175). The two are one copy in `nikola_contract.rs`; the destroyed device sets off the Giant's alarm (`cruma_alarm.rs`, `ai/areas/CrumaTower/Alarm`), whose passcode gives the metallograph and Lorain's certificate, or whose two-minute countdown crushes the recorder.
+- **186 → 189:** the certificate, the Leto Lizardman accessory for Luka, then Luka's scroll of decoding. **187 → 190:** the metallograph for Nikola and Kusto, then Juris's lost dream. **188 → 191:** the broken pieces for Dorothy, then her repaired metallograph. All starts check their offers (F176).
+- Census: 116 ported; 40–59 30/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2355,13 +2362,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 450 to go (batches 8–12 done), by start-level band:
+- **R16. Quests.** 441 to go (batches 8–13 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 36 |
+  | 40–59 | 27 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |

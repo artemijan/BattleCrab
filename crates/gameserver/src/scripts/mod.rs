@@ -43,6 +43,7 @@ pub mod clan_hall_manager;
 pub mod clan_master;
 mod clan_trader;
 mod combat_npcs;
+mod cruma_alarm;
 mod delusion_teleport;
 mod den_of_evil;
 pub mod dimensional_merchant;
@@ -77,6 +78,7 @@ pub mod monument_of_heroes;
 pub mod museum_dungeon;
 mod mysterious_wizard;
 mod name_change_ticket;
+mod nikola_contract;
 pub mod nobless_master;
 mod nornil_teleport_device;
 mod nottingale;
@@ -113,6 +115,15 @@ pub mod q00138_temple_champion_part2;
 pub mod q00139_shadow_fox_part1;
 pub mod q00140_shadow_fox_part2;
 pub mod q00141_shadow_fox_part3;
+pub mod q00183_relic_exploration;
+pub mod q00184_art_of_persuasion;
+pub mod q00185_nikolas_cooperation;
+pub mod q00186_contract_execution;
+pub mod q00187_nikolas_heart;
+pub mod q00188_seal_removal;
+pub mod q00189_contract_completion;
+pub mod q00190_lost_dream;
+pub mod q00191_vain_conclusion;
 pub mod q00210_obtain_a_wolf_pet;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00420_little_wing;
@@ -253,6 +264,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00139_shadow_fox_part1::Q00139ShadowFoxPart1),
         Arc::new(q00140_shadow_fox_part2::Q00140ShadowFoxPart2),
         Arc::new(q00141_shadow_fox_part3::Q00141ShadowFoxPart3),
+        Arc::new(q00183_relic_exploration::Q00183RelicExploration),
+        Arc::new(q00184_art_of_persuasion::Q00184ArtOfPersuasion),
+        Arc::new(q00185_nikolas_cooperation::Q00185NikolasCooperation),
+        Arc::new(q00186_contract_execution::Q00186ContractExecution),
+        Arc::new(q00187_nikolas_heart::Q00187NikolasHeart),
+        Arc::new(q00188_seal_removal::Q00188SealRemoval),
+        Arc::new(q00189_contract_completion::Q00189ContractCompletion),
+        Arc::new(q00190_lost_dream::Q00190LostDream),
+        Arc::new(q00191_vain_conclusion::Q00191VainConclusion),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
@@ -364,6 +384,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(evil_incubator::EvilIncubator),
         Arc::new(q10338_seize_your_destiny::Q10338SeizeYourDestiny),
         Arc::new(harnak_underground_ruins::HarnakUndergroundRuins),
+        Arc::new(cruma_alarm::CrumaAlarm),
         Arc::new(awakening_master::AwakeningMaster),
         // Salvation S8 — the Ertheia class transfers and their instances.
         Arc::new(q10751_winds_of_fate_encounters::Q10751WindsOfFateEncounters),

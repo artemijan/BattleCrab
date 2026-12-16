@@ -73,6 +73,8 @@ pub mod quest_sounds {
     /// `QuestSound.ETCSOUND_ELROKI_SONG_FULL` — the Elroki flute cue (quest
     /// 111). The client sound name has the "elcroki" spelling; keep it.
     pub const ELROKI_SONG_FULL: &str = "EtcSound.elcroki_song_full";
+    /// `QuestSound.ITEMSOUND_SIREN` — the Cruma Tower alarm (quests 184, 185).
+    pub const SIREN: &str = "ItemSound3.sys_siren";
 }
 
 /// Port of the tutorial-voice `PlaySound` shape (`new PlaySound(2, voice, 0,
