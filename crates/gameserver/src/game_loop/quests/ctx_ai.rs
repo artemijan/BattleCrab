@@ -57,6 +57,14 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `Quest.addAttackPlayerDesire(npc, playable)`: 999 hate on the target
+    /// (the monster AI attacks from its hate list), then
+    /// [`Self::npc_attack_desire`].
+    pub fn npc_attack_player_desire(&mut self, npc: i32, target: i32) {
+        self.npc_add_damage_hate(npc, target, 0.0, 999.0);
+        self.npc_attack_desire(npc, target);
+    }
+
     /// `npc.teleToLocation(new Location(x, y, z))`, heading 0.
     pub fn npc_teleport(&mut self, npc: i32, (x, y, z): (i32, i32, i32)) {
         if self.simulated {

@@ -301,7 +301,7 @@ impl QuestScript for MuseumDungeon {
             "SPAWN_THIEFS_STAGE_1" => {
                 for thief in ctx.spawn_instance_group(world, "thiefs") {
                     ctx.npc_set_running(thief);
-                    ctx.npc_attack_desire(thief, player);
+                    ctx.npc_attack_player_desire(thief, player);
                     let shout = THIEF_SHOUT[ctx.roll(2) as usize];
                     ctx.npc_say_of(thief, shout);
                 }

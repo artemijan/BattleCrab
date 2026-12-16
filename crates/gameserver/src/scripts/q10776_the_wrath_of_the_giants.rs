@@ -175,7 +175,7 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
                 if ctx.player != 0 {
                     for loc in MINIONS_LOC {
                         if let Some(mob) = ctx.add_spawn(GIANT_MINION, loc, false, 120000, 0) {
-                            ctx.npc_attack_desire(mob, ctx.player);
+                            ctx.npc_attack_player_desire(mob, ctx.player);
                         }
                     }
                     ctx.add_timer("SPAWN_MASTER", 2000, npc, ctx.player);
@@ -188,7 +188,7 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
                     let device = ctx.npc_summoner(npc);
                     ctx.set_npc_summoner(master, device);
                     if ctx.player != 0 {
-                        ctx.npc_attack_desire(master, ctx.player);
+                        ctx.npc_attack_player_desire(master, ctx.player);
                     }
                     ctx.add_timer("MASTER_DESPAWN", 120000, master, 0);
                 }

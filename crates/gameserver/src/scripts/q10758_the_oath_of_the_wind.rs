@@ -72,7 +72,7 @@ impl QuestScript for Q10758TheOathOfTheWind {
                     if let Some(mob) = mob {
                         ctx.set_var(WINDIMA_VAR, mob.to_string());
                         let player = ctx.player;
-                        ctx.npc_attack_desire(mob, player);
+                        ctx.npc_attack_player_desire(mob, player);
                     }
                 }
                 return None;

@@ -90,7 +90,7 @@ impl QuestScript for Q10707FlamesOfSorrow {
                 ctx.delete_npc_of(fire);
                 let at = ctx.npc_location(ctx.player)?;
                 if let Some(spirit) = ctx.add_spawn(VENGEFUL_SPIRIT, at, true, 60000, 0) {
-                    ctx.npc_attack_desire(spirit, ctx.player);
+                    ctx.npc_attack_player_desire(spirit, ctx.player);
                     let say = if ctx.roll(2) == 0 {
                         WE_WILL_NOT_TURN_BACK
                     } else {

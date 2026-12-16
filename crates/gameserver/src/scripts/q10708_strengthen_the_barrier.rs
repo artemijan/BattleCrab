@@ -64,7 +64,7 @@ impl QuestScript for Q10708StrengthenTheBarrier {
             let at = ctx.npc_location(ctx.npc)?;
             for id in [LAIKEL, LAIKEL, LAIKEL, SEALBREAKER, SEALBREAKER] {
                 if let Some(mob) = ctx.add_spawn(id, at, true, 120000, 0) {
-                    ctx.npc_attack_desire(mob, ctx.player);
+                    ctx.npc_attack_player_desire(mob, ctx.player);
                 }
             }
             ctx.take_items(KEY, -1);

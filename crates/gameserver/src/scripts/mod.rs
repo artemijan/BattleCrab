@@ -139,6 +139,7 @@ pub mod q00662_a_game_of_cards;
 pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
+pub mod q00747_defending_the_forsaken_plains;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -167,6 +168,9 @@ pub mod q10395_not_a_traitor;
 pub mod q10397_kekropus_letter_a_suspicious_badge;
 pub mod q10398_a_suspicious_badge;
 pub mod q10399_the_alphabet_of_the_giants;
+pub mod q10401_kekropus_letter_decoding_the_badge;
+pub mod q10402_nowhere_to_turn;
+pub mod q10403_the_guardian_giant;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
@@ -174,6 +178,7 @@ pub mod q10543_shedding_weight;
 pub mod q10544_seeker_supplies;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
+pub mod q10709_the_stolen_seed;
 pub mod q10732_a_foreign_land;
 pub mod q10733_the_test_for_survival;
 pub mod q10734_do_or_die;
@@ -211,6 +216,9 @@ pub mod q10777_reports_from_cruma_tower_part2;
 pub mod q10779_letters_from_the_queen_sea_of_spores;
 pub mod q10780_a_weakened_barrier;
 pub mod q10781_ingredients_to_enforcements;
+pub mod q10782_letters_from_the_queen_forsaken_plains;
+pub mod q10783_traces_of_an_ambush;
+pub mod q10784_the_broken_device;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -291,6 +299,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10779_letters_from_the_queen_sea_of_spores::Q10779LettersFromTheQueenSeaOfSpores),
         Arc::new(q10780_a_weakened_barrier::Q10780AWeakenedBarrier),
         Arc::new(q10781_ingredients_to_enforcements::Q10781IngredientsToEnforcements),
+        Arc::new(q00747_defending_the_forsaken_plains::Q00747DefendingTheForsakenPlains),
+        Arc::new(q10401_kekropus_letter_decoding_the_badge::Q10401KekropusLetterDecodingTheBadge),
+        Arc::new(q10402_nowhere_to_turn::Q10402NowhereToTurn),
+        Arc::new(q10403_the_guardian_giant::Q10403TheGuardianGiant),
+        Arc::new(q10709_the_stolen_seed::Q10709TheStolenSeed),
+        Arc::new(q10782_letters_from_the_queen_forsaken_plains::Q10782LettersFromTheQueenForsakenPlains),
+        Arc::new(q10783_traces_of_an_ambush::Q10783TracesOfAnAmbush),
+        Arc::new(q10784_the_broken_device::Q10784TheBrokenDevice),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

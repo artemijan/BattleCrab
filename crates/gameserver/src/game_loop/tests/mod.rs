@@ -138,6 +138,7 @@ mod fear_tests;
 mod feature_gate_tests;
 mod first_class_transfer_tests;
 mod flood_tests;
+mod forsaken_plains_tests;
 mod friendly_npc_tests;
 mod friends_and_titles_tests;
 mod frintezza_tests;

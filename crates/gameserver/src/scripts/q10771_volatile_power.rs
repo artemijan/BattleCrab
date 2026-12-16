@@ -123,7 +123,7 @@ impl QuestScript for Q10771VolatilePower {
             for _ in 0..3 {
                 if let Some(mob) = ctx.add_spawn(FRAGMENT_EATER, at, true, 70000, 0) {
                     ctx.npc_say_of(mob, KILL_THEM_DONT_LET_THEM_GET_AWAY);
-                    ctx.npc_attack_desire(mob, ctx.player);
+                    ctx.npc_attack_player_desire(mob, ctx.player);
                 }
             }
         }
