@@ -149,6 +149,9 @@ pub mod q10366_report_on_the_situation_at_the_ruins;
 pub mod q10390_kekropus_letter;
 pub mod q10391_a_suspicious_helper;
 pub mod q10392_failure_and_its_consequences;
+pub mod q10393_kekropus_letter_a_clue_completed;
+pub mod q10394_mutual_benefit;
+pub mod q10395_not_a_traitor;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
@@ -182,6 +185,12 @@ pub mod q10763_terrifying_chertuba;
 pub mod q10764_free_spirit;
 pub mod q10769_letters_from_the_queen_cruma_tower_part1;
 pub mod q10770_in_search_of_the_grail;
+pub mod q10771_volatile_power;
+pub mod q10772_reports_from_cruma_tower_part1;
+pub mod q10774_letters_from_the_queen_cruma_tower_part2;
+pub mod q10775_in_search_of_an_ancient_giant;
+pub mod q10776_the_wrath_of_the_giants;
+pub mod q10777_reports_from_cruma_tower_part2;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -267,6 +276,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10390_kekropus_letter::Q10390KekropusLetter),
         Arc::new(q10391_a_suspicious_helper::Q10391ASuspiciousHelper),
         Arc::new(q10392_failure_and_its_consequences::Q10392FailureAndItsConsequences),
+        Arc::new(q10393_kekropus_letter_a_clue_completed::Q10393KekropusLetterAClueCompleted),
+        Arc::new(q10394_mutual_benefit::Q10394MutualBenefit),
+        Arc::new(q10395_not_a_traitor::Q10395NotATraitor),
         Arc::new(q10460_return_of_the_alligator_hunter::Q10460ReturnOfTheAlligatorHunter),
         Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
         Arc::new(q10320_lets_go_to_the_central_square::Q10320LetsGoToTheCentralSquare),
@@ -378,6 +390,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10764_free_spirit::Q10764FreeSpirit),
         Arc::new(q10769_letters_from_the_queen_cruma_tower_part1::Q10769LettersFromTheQueenCrumaTowerPart1),
         Arc::new(q10770_in_search_of_the_grail::Q10770InSearchOfTheGrail),
+        Arc::new(q10771_volatile_power::Q10771VolatilePower),
+        Arc::new(q10772_reports_from_cruma_tower_part1::Q10772ReportsFromCrumaTowerPart1),
+        Arc::new(q10774_letters_from_the_queen_cruma_tower_part2::Q10774LettersFromTheQueenCrumaTowerPart2),
+        Arc::new(q10775_in_search_of_an_ancient_giant::Q10775InSearchOfAnAncientGiant),
+        Arc::new(q10776_the_wrath_of_the_giants::Q10776TheWrathOfTheGiants),
+        Arc::new(q10777_reports_from_cruma_tower_part2::Q10777ReportsFromCrumaTowerPart2),
         Arc::new(q00744_the_alligator_hunter_returns::Q00744TheAlligatorHunterReturns),
         Arc::new(chamber_of_prophecies::ChamberOfProphecies),
         Arc::new(wyvern_manager::WyvernManager),

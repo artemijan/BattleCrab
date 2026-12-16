@@ -2,7 +2,9 @@
 //! on the ported `LetterQuest` base), Pio's Windy Hill line (10756–10758)
 //! and Vorbos's line (10761–10764).
 
-use super::ertheia_newbie_tests::{ERTHEIA_FIGHTER, PLAYER, ertheia_world, event, npc_here, talk};
+use super::ertheia_newbie_tests::{
+    ERTHEIA_FIGHTER, PLAYER, complete, ertheia_world, event, npc_here, talk,
+};
 use super::*;
 use crate::game_loop::quests::dispatch;
 use crate::game_loop::space::position::pos_of;
@@ -303,4 +305,152 @@ fn q10769_and_q10770_cruma_tower() {
     event(&mut world, janssen, Q10770, "30484-02.html");
     event(&mut world, janssen, Q10770, "30484-04.html");
     assert!(quest_completed(&world, PLAYER, Q10770));
+}
+
+const Q10771: &str = "Q10771_VolatilePower";
+const Q10772: &str = "Q10772_ReportsFromCrumaTowerPart1";
+const Q10774: &str = "Q10774_LettersFromTheQueenCrumaTowerPart2";
+const Q10775: &str = "Q10775_InSearchOfAnAncientGiant";
+const Q10776: &str = "Q10776_TheWrathOfTheGiants";
+const Q10777: &str = "Q10777_ReportsFromCrumaTowerPart2";
+
+/// Put the player at `oid`'s spot (the letters teleport them away, and the
+/// owls appear at fixed spots).
+fn stand_at(world: &mut World, oid: i32) {
+    let (x, y, z) = pos_of(world, oid).unwrap();
+    let me = world
+        .objects
+        .get_component_mut::<Position>(&PLAYER)
+        .unwrap();
+    (me.x, me.y, me.z) = (x, y, z);
+}
+
+fn live(world: &World, npc_id: i32) -> Vec<i32> {
+    world.npcs_by_id.get(&npc_id).cloned().unwrap_or_default()
+}
+
+/// Janssen's fragments ground in the hidden crushers: each grinds one to
+/// three, calls three eaters and burns out (F173: once per crusher); then
+/// the owl carries the report (10772).
+#[test]
+fn q10771_and_q10772_crushers_and_the_owl() {
+    let (mut world, mut rx) = ertheia_world(45, ERTHEIA_FIGHTER);
+    complete(&mut world, Q10770);
+    let janssen = npc_here(&mut world, 30484);
+    talk(&mut world, janssen, Q10771);
+    event(&mut world, janssen, Q10771, "30484-05.htm");
+    assert_eq!(item_count(&world, PLAYER, 39713), 20);
+
+    let crusher = npc_here(&mut world, 33990);
+    talk(&mut world, crusher, Q10771);
+    let ground = item_count(&world, PLAYER, 39714);
+    assert!((1..=3).contains(&ground), "{ground}");
+    assert_eq!(live(&world, 27533).len(), 3, "three Fragment Eaters");
+    talk(&mut world, crusher, Q10771);
+    assert_eq!(item_count(&world, PLAYER, 39714), ground, "F173: once");
+    assert_eq!(live(&world, 27533).len(), 3);
+    advance_ticks(&mut world, 60);
+    assert!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&crusher)
+            .is_none(),
+        "the crusher burns out"
+    );
+    while quest_cond(&world, PLAYER, Q10771) == Some(1) {
+        let c = npc_here(&mut world, 33990);
+        talk(&mut world, c, Q10771);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10771), Some(3));
+    event(&mut world, janssen, Q10771, "30484-08.html");
+    assert!(quest_completed(&world, PLAYER, Q10771));
+
+    set_level(&mut world, PLAYER, 45);
+    talk(&mut world, janssen, Q10772);
+    event(&mut world, janssen, Q10772, "30484-06.htm");
+    event(&mut world, janssen, Q10772, "spawn_owl");
+    let owls = live(&world, 33991);
+    assert_eq!(owls.len(), 1);
+    drain(&mut rx);
+    stand_at(&mut world, owls[0]);
+    event(&mut world, owls[0], Q10772, "despawn_owl");
+    assert_eq!(quest_cond(&world, PLAYER, Q10772), Some(2));
+    advance_ticks(&mut world, 50);
+    assert!(live(&world, 33991).is_empty(), "the owl flies off");
+    stand_at(&mut world, janssen);
+    event(&mut world, janssen, Q10772, "30484-09.html");
+    assert!(quest_completed(&world, PLAYER, Q10772));
+}
+
+/// Navari's level-46 letter (Sylvain, Rombel), Rombel's forty energies,
+/// Narsides woken and put down (F174), and Belkadhi's owl.
+#[test]
+fn q10774_to_q10777_the_giants() {
+    let (mut world, mut rx) = ertheia_world(46, ERTHEIA_FIGHTER);
+    drain(&mut rx);
+    dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10774);
+    dispatch::handle_tutorial_bypass(&mut world, 1, "Q10774_teleport", true);
+    let sylvain = npc_here(&mut world, 30070);
+    stand_at(&mut world, sylvain);
+    let rombel = npc_here(&mut world, 30487);
+    let belkadhi = npc_here(&mut world, 30485);
+    event(&mut world, sylvain, Q10774, "30070-03.html");
+    event(&mut world, rombel, Q10774, "30487-03.html");
+    assert!(quest_completed(&world, PLAYER, Q10774));
+
+    set_level(&mut world, PLAYER, 46);
+    talk(&mut world, rombel, Q10775);
+    event(&mut world, rombel, Q10775, "30487-05.htm");
+    for _ in 0..40 {
+        kill(&mut world, 20221);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10775), Some(2));
+    event(&mut world, belkadhi, Q10775, "30485-04.html");
+    assert!(quest_completed(&world, PLAYER, Q10775));
+
+    set_level(&mut world, PLAYER, 46);
+    talk(&mut world, belkadhi, Q10776);
+    event(&mut world, belkadhi, Q10776, "30485-03.htm");
+    let device = npc_here(&mut world, 32366);
+    event(&mut world, device, Q10776, "spawn_narsides");
+    assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(2));
+    let narsides = live(&world, 33992);
+    assert_eq!(narsides.len(), 1);
+    event(&mut world, device, Q10776, "spawn_narsides");
+    assert_eq!(live(&world, 33992).len(), 1, "the device is claimed");
+    stand_at(&mut world, narsides[0]);
+    event(&mut world, narsides[0], Q10776, "33992-04.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(3));
+    event(&mut world, narsides[0], Q10776, "spawn_mob");
+    advance_ticks(&mut world, 70);
+    assert_eq!(live(&world, 27535).len(), 2, "two minions");
+    let master = live(&world, 27534);
+    assert_eq!(master.len(), 1, "the enraged Narsides");
+    assert!(live(&world, 33992).is_empty());
+    game_loop::npc::npc_do_die(&mut world, master[0], PLAYER);
+    assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(4));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&device)
+            .map(|n| n.script_value),
+        Some(0),
+        "the device is free again"
+    );
+    stand_at(&mut world, belkadhi);
+    event(&mut world, belkadhi, Q10776, "30485-08.html");
+    assert!(quest_completed(&world, PLAYER, Q10776));
+
+    set_level(&mut world, PLAYER, 46);
+    talk(&mut world, belkadhi, Q10777);
+    event(&mut world, belkadhi, Q10777, "30485-06.htm");
+    event(&mut world, belkadhi, Q10777, "summon");
+    let owls = live(&world, 33991);
+    assert_eq!(owls.len(), 1);
+    stand_at(&mut world, owls[0]);
+    event(&mut world, owls[0], Q10777, "despawn");
+    assert_eq!(quest_cond(&world, PLAYER, Q10777), Some(2));
+    stand_at(&mut world, belkadhi);
+    event(&mut world, belkadhi, Q10777, "30485-09.html");
+    assert!(quest_completed(&world, PLAYER, Q10777));
 }

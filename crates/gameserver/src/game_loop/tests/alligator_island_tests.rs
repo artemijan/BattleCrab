@@ -169,3 +169,75 @@ fn q744_repeats() {
         set_level(&mut world, PLAYER, 40);
     }
 }
+
+const Q10393: &str = "Q10393_KekropusLetterAClueCompleted";
+const Q10394: &str = "Q10394_MutualBenefit";
+const Q10395: &str = "Q10395_NotATraitor";
+const KELIOS: i32 = 33862;
+
+/// Kekropus's level-46 letter (non-Ertheia), Fluter and Kelios; Kelios's
+/// three hunts; Leo's fifty Oel Mahums.
+#[test]
+fn q10393_to_q10395_outlaw_forest() {
+    let (mut world, mut rx) = ti_world(46);
+    drain(&mut rx);
+    crate::game_loop::quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10393);
+    assert_eq!(quest_cond(&world, PLAYER, Q10393), Some(1));
+    assert_eq!(item_count(&world, PLAYER, 37113), 1, "the Oren scroll");
+    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
+        &mut world,
+        1,
+        "Q10393_teleport",
+        true,
+    );
+    assert_eq!(quest_cond(&world, PLAYER, Q10393), Some(2));
+    let fluter = npc_here(&mut world, FLUTTER);
+    // The letter took the player to Oren; back to the test NPCs.
+    let (x, y, z) = crate::game_loop::space::position::pos_of(&world, fluter).unwrap();
+    let me = world
+        .objects
+        .get_component_mut::<Position>(&PLAYER)
+        .unwrap();
+    (me.x, me.y, me.z) = (x, y, z);
+    let kelios = npc_here(&mut world, KELIOS);
+    let leo = npc_here(&mut world, 33863);
+    event(&mut world, fluter, Q10393, "30677-03.html");
+    assert_eq!(
+        item_count(&world, PLAYER, 37026),
+        1,
+        "the Outlaw Forest scroll"
+    );
+    event(&mut world, kelios, Q10393, "33862-02.html");
+    assert!(quest_completed(&world, PLAYER, Q10393));
+
+    set_level(&mut world, PLAYER, 46);
+    talk(&mut world, kelios, Q10394);
+    event(&mut world, kelios, Q10394, "33862-04.htm");
+    for _ in 0..15 {
+        kill(&mut world, 20241);
+    }
+    for _ in 0..20 {
+        kill(&mut world, 20573);
+    }
+    for _ in 0..19 {
+        kill(&mut world, 20574);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10394), Some(1));
+    kill(&mut world, 20574);
+    assert_eq!(quest_cond(&world, PLAYER, Q10394), Some(2));
+    event(&mut world, kelios, Q10394, "33862-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10394));
+
+    set_level(&mut world, PLAYER, 46);
+    talk(&mut world, leo, Q10395);
+    event(&mut world, leo, Q10395, "33863-04.htm");
+    for _ in 0..500 {
+        if quest_cond(&world, PLAYER, Q10395) == Some(2) {
+            break;
+        }
+        kill(&mut world, 20161);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10395), Some(2));
+    event(&mut world, kelios, Q10395, "33862-03.html");
+    assert!(quest_completed(&world, PLAYER, Q10395));
+}

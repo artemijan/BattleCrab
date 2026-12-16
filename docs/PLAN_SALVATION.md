@@ -1143,6 +1143,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F170 Reward and step buttons that check no step: Q134's report and reward, Q135's reward, Q138's reward (any cond), Q139's chest and reward, Q140's crystal exchange and reward, Q141's hunt-skipping report and reward. A crafted bypass paid the reward right after the start. The port checks the step each button belongs to.
 - [x] F171 Q10390's eight start buttons start the quest at any level, although the masters' pages refuse outside 40–45. The port refuses the start outside the range.
 - [x] F172 Q744's start button and Enron's go-ahead button return no page, so the dialog closes without a word. The port shows the pages the buttons name.
+- [x] F173 Q10771's hidden crusher keeps grinding until it vanishes five seconds later, so clicking it again ground more fragments and called three more Fragment Eaters from the one crusher. The port's crusher works once.
+- [x] F174 Q10776's destroyed device wakes Narsides for anyone holding the quest at any step, and Narsides's two buttons answer any player, not only the one who woke him. When the enraged Narsides dies, his two-minute despawn timer still fires and clears the device's claim, even if another player has claimed it since. The port wakes him at cond 1–3, answers only his owner, and stops the timer at the kill.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1655,6 +1657,11 @@ not hand-kept. The second is the 28 re-checks.
 - **134, 135:** Temple Missionary and Executor, whose badges unlock 137 (F169, F170). Their real start level is 35; the census reads 41 off `MAX_REWARD_LEVEL`.
 - Engine: `QuestCtx::give_item_randomly_range`, Java's `giveItemRandomly(…, minAmount, maxAmount, …)`; the single-amount form now calls it.
 - Census: 98 ported; 40–59 12/57.
+
+**New quests, batch 12 (44–46: 10393–10395, 10771, 10772, 10774–10777) — done 2026-12-15.**
+- **10393:** Kekropus's second letter, the first non-Ertheia `LetterQuest` (Fluter in Oren, Kelios in the Outlaw Forest, the watchers' hunting tip). **10394, 10395:** Kelios's three hunts; Leo's fifty Oel Mahums.
+- **10771:** Janssen's fragments ground in Cruma Tower's hidden crushers (F173); a crusher removed by the script respawns through batch 9's `onDecay`. **10772, 10777:** the magic owl reports. **10774:** the fourth Ertheia letter. **10775:** Rombel's forty energies. **10776:** Narsides woken at the destroyed device, his minions and his enraged form (F174).
+- Census: 107 ported; 40–59 21/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2348,13 +2355,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 459 to go (batches 8–11 done), by start-level band:
+- **R16. Quests.** 450 to go (batches 8–12 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 45 |
+  | 40–59 | 36 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |
