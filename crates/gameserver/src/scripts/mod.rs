@@ -138,6 +138,7 @@ pub mod q00643_rise_and_fall_of_the_elroki_tribe;
 pub mod q00662_a_game_of_cards;
 pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q00744_the_alligator_hunter_returns;
+pub mod q00745_the_outlaws_are_incoming;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -163,11 +164,16 @@ pub mod q10392_failure_and_its_consequences;
 pub mod q10393_kekropus_letter_a_clue_completed;
 pub mod q10394_mutual_benefit;
 pub mod q10395_not_a_traitor;
+pub mod q10397_kekropus_letter_a_suspicious_badge;
+pub mod q10398_a_suspicious_badge;
+pub mod q10399_the_alphabet_of_the_giants;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
 pub mod q10544_seeker_supplies;
+pub mod q10707_flames_of_sorrow;
+pub mod q10708_strengthen_the_barrier;
 pub mod q10732_a_foreign_land;
 pub mod q10733_the_test_for_survival;
 pub mod q10734_do_or_die;
@@ -202,6 +208,9 @@ pub mod q10774_letters_from_the_queen_cruma_tower_part2;
 pub mod q10775_in_search_of_an_ancient_giant;
 pub mod q10776_the_wrath_of_the_giants;
 pub mod q10777_reports_from_cruma_tower_part2;
+pub mod q10779_letters_from_the_queen_sea_of_spores;
+pub mod q10780_a_weakened_barrier;
+pub mod q10781_ingredients_to_enforcements;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -273,6 +282,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00189_contract_completion::Q00189ContractCompletion),
         Arc::new(q00190_lost_dream::Q00190LostDream),
         Arc::new(q00191_vain_conclusion::Q00191VainConclusion),
+        Arc::new(q00745_the_outlaws_are_incoming::Q00745TheOutlawsAreIncoming),
+        Arc::new(q10397_kekropus_letter_a_suspicious_badge::Q10397KekropusLetterASuspiciousBadge),
+        Arc::new(q10398_a_suspicious_badge::Q10398ASuspiciousBadge),
+        Arc::new(q10399_the_alphabet_of_the_giants::Q10399TheAlphabetOfTheGiants),
+        Arc::new(q10707_flames_of_sorrow::Q10707FlamesOfSorrow),
+        Arc::new(q10708_strengthen_the_barrier::Q10708StrengthenTheBarrier),
+        Arc::new(q10779_letters_from_the_queen_sea_of_spores::Q10779LettersFromTheQueenSeaOfSpores),
+        Arc::new(q10780_a_weakened_barrier::Q10780AWeakenedBarrier),
+        Arc::new(q10781_ingredients_to_enforcements::Q10781IngredientsToEnforcements),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

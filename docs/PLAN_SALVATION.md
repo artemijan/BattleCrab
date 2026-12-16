@@ -1146,7 +1146,9 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F173 Q10771's hidden crusher keeps grinding until it vanishes five seconds later, so clicking it again ground more fragments and called three more Fragment Eaters from the one crusher. The port's crusher works once.
 - [x] F174 Q10776's destroyed device wakes Narsides for anyone holding the quest at any step, and Narsides's two buttons answer any player, not only the one who woke him. When the enraged Narsides dies, his two-minute despawn timer still fires and clears the device's claim, even if another player has claimed it since. The port wakes him at cond 1–3, answers only his owner, and stops the timer at the kill.
 - [x] F175 The choice of 184 or 185 at the end of 183 is broken both ways: Nikola's two buttons ask 184/185 to run an event for a player with no state, which their handlers drop, so nothing happens; and Nikola offers each only when *both* already have a state, so the talk never offers them either — while nothing stops a player from doing both. The Giant's alarm answers its first passcode page only to its owner and the other four to anyone on the step; its crushed recorder moves 184 whenever the player has any 184 state (a finished 184 leaves 185 stuck); its siren never plays (it looks up the player before it is set); and 184's Lorain names a broken-pieces page that does not exist (`30673-10.htm`, the file is `.html`). The port offers 184 or 185 after 183 while the other was never taken, opens its start page from the buttons, answers only the alarm's owner, moves the quest at memo 3, plays the siren from the device and shows the `.html` page.
-- [x] F176 The start buttons of 183–191 check only that the quest is new (186 also the level and certificate), so a crafted bypass starts 186 without 184, 187 without the certificate, 188–191 without their prerequisite quests, and any of them under level. The port's buttons check what the start NPC's offer checks.
+- [x] F176 The start buttons of 183–191 check only that the quest is new (186 also the level and certificate), so a crafted bypass starts 186 without 184, 187 without the certificate, 188–191 without their prerequisite quests, and any of them under level. The port's buttons check what the start NPC's offer checks. The same holds from batch 14 on (745, 10398, 10399, 10707, 10708, 10780, 10781).
+- [x] F177 Q745's Kelios answers his go-ahead button at any step, so pressed again at the last step it sends the quest back to the hunt. The port takes it at the first step only.
+- [x] F178 Two buttons that live on a field NPC act on whatever NPC the player last talked to: Q10707's warning-fire button deletes that NPC (Leo, if sent by hand next to him) and calls a vengeful spirit, and Q10708's Barrier Enforcer key wakes the five monsters at it (Bacon, say). The port answers each only at its own NPC.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1669,6 +1671,12 @@ not hand-kept. The second is the 28 re-checks.
 - **183:** Kusto, Lorain and Nikola, whose reward page offers **184** (the contract) or **185** (the consideration) (F175). The two are one copy in `nikola_contract.rs`; the destroyed device sets off the Giant's alarm (`cruma_alarm.rs`, `ai/areas/CrumaTower/Alarm`), whose passcode gives the metallograph and Lorain's certificate, or whose two-minute countdown crushes the recorder.
 - **186 → 189:** the certificate, the Leto Lizardman accessory for Luka, then Luka's scroll of decoding. **187 → 190:** the metallograph for Nikola and Kusto, then Juris's lost dream. **188 → 191:** the broken pieces for Dorothy, then her repaired metallograph. All starts check their offers (F176).
 - Census: 116 ported; 40–59 30/57.
+
+**New quests, batch 14 (46–52: 745, 10397–10399, 10707, 10708, 10779–10781) — done 2026-12-16.**
+- **745:** Fluter's subclass hunt for Kelios and Mouen (F177). **10707:** Leo's warning fires and their vengeful spirits (F178).
+- **10397, 10779:** Kekropus's and Navari's letters to Andy in the Sea of Spores (`LetterQuest`). **10398 → 10399 → 10708:** Andy's badges, Bacon's alphabet tablets and the Barrier Enforcer key (F178). **10780 → 10781:** the Ertheia side, eighty kills and eighty wind spirit fragments. Their starts check their offers (F176).
+- 10709 waits for 10403 (level 58), its prerequisite.
+- Census: 125 ported; 40–59 39/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2362,13 +2370,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 441 to go (batches 8–13 done), by start-level band:
+- **R16. Quests.** 432 to go (batches 8–14 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 27 |
+  | 40–59 | 18 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |

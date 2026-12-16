@@ -235,6 +235,7 @@ mod sailren_tests;
 mod sakum_tests;
 mod sayune_tests;
 mod script_hook_tests;
+mod sea_of_spores_tests;
 mod second_class_transfer_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
