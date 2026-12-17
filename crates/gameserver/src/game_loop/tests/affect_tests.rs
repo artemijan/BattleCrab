@@ -226,7 +226,7 @@ fn dead_creatures_are_skipped() {
 
 /// Drop two players into one party directly — the invite/accept packet dance
 /// is exercised in `social_tests`; here only the resulting state matters.
-fn put_in_party(world: &mut World, leader: i32, member: i32) {
+pub(super) fn put_in_party(world: &mut World, leader: i32, member: i32) {
     use crate::model::components::social::PartyRef;
     use crate::model::party::{LootRule, Party};
 

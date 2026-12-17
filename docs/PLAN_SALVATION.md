@@ -1172,6 +1172,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F199 Q10527: a player under 76 or over 80, or who had not finished 10526, is turned away with `33852-00a.html`, but the folder has only `33852-00a.htm`, so the dialog came up blank; the port shows `33852-00a.htm`, as 10528 does for the same refusal.
 - [x] F200 Q10370, Q10371, Q10372, Q491: buttons with no state check. 10370's Andrei and Gerkenshtein buttons move the quest on from any step, so a player could skip from the master straight to the ashes. 10371's and 491's reward buttons pay from any state, and pay again on every press once the quest is done. 10372's report button skips the essences, and its `giveReward_<id>` gives fifteen of whatever item id the bypass names. The port takes each button at its own step and pays 10372 only in the six stones its page offers. 10371, 10372 and 491 also refuse low levels with `no_level.html`, which their folders lack (`no_level.htm`).
 - [x] F201 Q61, Q764, Q765, Q901: 61's Eindburgh makes whatever class is active a Judicator, so a player who switched to a subclass after starting lost that class; the port transfers only an active Inspector. 764's and 765's first talk after the daily reset sets the quest back to created and then shows the no-quest page, so it could only be taken on a second talk; the port offers it at once. 901's four totem buttons pay from any state, and again on every press after the day's run; the port pays once, at step 2. After 901's reset an under-level player is sent to `32049-02.html`, which the folder lacks (`32049-02.htm`).
+- [x] F202 Q254, Q455, Q492, Q645, Q902: who gets a kill. 254 gives a dragon's skull to every party member on the quest wherever they stand; the port, like the other party quests, takes those in `AltPartyRange`. 455 drops its baby dragons for anyone holding the quest in any state, finished ones included, and moves their cond; the port gives them only while the quest runs. 645 picks a party member on the quest but gives the item to the killer, who might not hold it, and moves the member's cond on the killer's count; the port gives it to the member picked (as F58). 902 counts any of its seven bosses for any route, or before one is chosen, so the dearest pay comes from the cheapest pick; the port counts the chosen route's bosses only. 492 ends as a daily, but Zenya never sets it back to created, so it can be done once; the port offers it again after the reset, as the other dailies do.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1778,6 +1779,12 @@ not hand-kept. The second is the 28 re-checks.
 - **61:** the Kamael Inspector's transfer to Judicator, through Liane, Pantheon's museum teleport, Kekropus and Eindburgh. **764, 765:** Hansen's and Lugonnes' dailies for fighters and mages; the General's Badges set a reward tier of one to ten (one formula for Java's ten branches). **901:** Rooney's lavasaurus daily; the count closes on the kill after the fortieth fragment, as written. F176 on the four start buttons; F201.
 - Level 76 is done but for 10800, which waits for 10799.
 - Census: 215 ported; 76–84 35/94.
+
+**New quests, batch 32 (78–80: 254, 450, 451, 455, 492, 645, 902, 10501, 10503) — done 2026-12-18.**
+- **10501, 10503:** Olf Adams' soul cloaks, one to three fragments for each player of the command channel or party in range when Zaken or Scarlet van Halisha dies; `QuestCtx::players_for_each` ports `executeForEachPlayer`. **254:** Gilmore's seven Dragon Valley dragons for a Vesper weapon. **450:** the grave robber warriors, who walk off with a quest timer keyed by the warrior or turn on the player. **451:** Lucien's five altars. **455:** the Separated Souls' baby dragons, a roll on the reward table each. **492:** Zenya's relics (`QuestCtx::is_dual_class_active`). **645:** Karuda's burial items, with the old Cursed Grave Goods payout kept. **902:** Mathias' three routes. F176 on the start buttons; F202.
+- New test module `level_80_tests`; `affect_tests::put_in_party` is shared with it.
+- Left at 78–80: the Seven Signs series (192–198; 198 has an instance), 10374–10376 and 177 and 456 (instances).
+- Census: 224 ported; 76–84 44/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2471,7 +2478,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 342 to go (batches 8–31 done), by start-level band:
+- **R16. Quests.** 333 to go (batches 8–32 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2479,7 +2486,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 59 |
+  | 76–84 | 50 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |

@@ -191,6 +191,14 @@ impl<'w> QuestCtx<'w> {
             .is_some_and(|p| p.class_index != 0)
     }
 
+    /// `player.isDualClassActive()`.
+    pub fn is_dual_class_active(&self) -> bool {
+        self.world
+            .objects
+            .get_component::<crate::model::Player>(&self.player)
+            .is_some_and(|p| p.is_dual_class_active())
+    }
+
     /// `Player.isMageClass()`: the active class's `PlayerClass.isMage`.
     pub fn is_mage_class(&self) -> bool {
         crate::model::class_names::is_mage(self.player_class_id())
@@ -316,6 +324,26 @@ impl<'w> QuestCtx<'w> {
     /// `player.getParty().getMembers()`, empty when not in a party.
     pub fn party_members(&self) -> Vec<i32> {
         crate::game_loop::party::party_members(self.world, self.player).unwrap_or_default()
+    }
+
+    /// The players `Quest.executeForEachPlayer(player, npc, isSummon,
+    /// includeParty, includeCommandChannel)` hands to `actionForEachPlayer`:
+    /// the whole command channel when the party is in one and it is
+    /// included, else the party when that is included, else the player.
+    pub fn players_for_each(&self, include_party: bool, include_command_channel: bool) -> Vec<i32> {
+        use crate::game_loop::party::command_channel::{cc_id_of_party, cc_members, party_id_of};
+        if (include_party || include_command_channel)
+            && let Some(party) = party_id_of(self.world, self.player)
+        {
+            if include_command_channel && let Some(cc) = cc_id_of_party(self.world, party) {
+                return cc_members(self.world, cc);
+            }
+            if include_party {
+                return self.party_members();
+            }
+            return Vec::new();
+        }
+        vec![self.player]
     }
 
     /// `AttackStanceTaskManager.hasAttackStanceTask(player)`.

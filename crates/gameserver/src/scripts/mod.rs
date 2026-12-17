@@ -134,11 +134,15 @@ pub mod q00189_contract_completion;
 pub mod q00190_lost_dream;
 pub mod q00191_vain_conclusion;
 pub mod q00210_obtain_a_wolf_pet;
+pub mod q00254_legendary_tales;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00371_shrieks_of_ghosts;
 pub mod q00386_stolen_dignity;
 pub mod q00420_little_wing;
 pub mod q00421_little_wings_big_adventure;
+pub mod q00450_grave_robber_rescue;
+pub mod q00451_luciens_altar;
+pub mod q00455_wings_of_sand;
 pub mod q00470_divinity_protector;
 pub mod q00474_waiting_for_the_summer;
 pub mod q00476_plain_mission;
@@ -148,6 +152,7 @@ pub mod q00485_hot_spring_water;
 pub mod q00488_wonders_of_caring;
 pub mod q00489_in_this_quiet_place;
 pub mod q00491_in_nomine_patris;
+pub mod q00492_tomb_raiders;
 pub mod q00551_olympiad_starter;
 pub mod q00553_olympiad_undefeated;
 pub mod q00617_gather_the_flames;
@@ -160,6 +165,7 @@ pub mod q00627_heart_in_search_of_power;
 pub mod q00641_attack_sailren;
 pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
+pub mod q00645_ghosts_of_batur;
 pub mod q00648_an_ice_merchants_dream;
 pub mod q00662_a_game_of_cards;
 pub mod q00663_seductive_whispers;
@@ -174,6 +180,7 @@ pub mod q00763_a_daunting_task;
 pub mod q00764_weakening_the_varka_silenos_forces;
 pub mod q00765_weakening_the_ketra_orc_forces;
 pub mod q00901_how_lavasauruses_are_made;
+pub mod q00902_reclaim_our_era;
 pub mod q10273_good_day_to_fly;
 pub mod q10274_collecting_in_the_air;
 pub mod q10320_lets_go_to_the_central_square;
@@ -233,6 +240,8 @@ pub mod q10425_the_ketra_orc_supporters;
 pub mod q10426_assassination_of_the_ketra_orc_commander;
 pub mod q10427_assassination_of_the_ketra_orc_chief;
 pub mod q10460_return_of_the_alligator_hunter;
+pub mod q10501_zaken_embroidered_soul_cloak;
+pub mod q10503_frintezza_embroidered_soul_cloak;
 pub mod q10521_queen_navaris_letter_varka_silenos_barracks;
 pub mod q10522_the_dark_secret_of_varka_silenos;
 pub mod q10523_the_assassination_of_the_varka_silenos_commander;
@@ -471,6 +480,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00764_weakening_the_varka_silenos_forces::Q00764WeakeningTheVarkaSilenosForces),
         Arc::new(q00765_weakening_the_ketra_orc_forces::Q00765WeakeningTheKetraOrcForces),
         Arc::new(q00901_how_lavasauruses_are_made::Q00901HowLavasaurusesAreMade),
+        Arc::new(q00254_legendary_tales::Q00254LegendaryTales),
+        Arc::new(q00450_grave_robber_rescue::Q00450GraveRobberRescue),
+        Arc::new(q00451_luciens_altar::Q00451LuciensAltar),
+        Arc::new(q00455_wings_of_sand::Q00455WingsOfSand),
+        Arc::new(q00492_tomb_raiders::Q00492TombRaiders),
+        Arc::new(q00645_ghosts_of_batur::Q00645GhostsOfBatur),
+        Arc::new(q00902_reclaim_our_era::Q00902ReclaimOurEra),
+        Arc::new(q10501_zaken_embroidered_soul_cloak::Q10501ZakenEmbroideredSoulCloak),
+        Arc::new(q10503_frintezza_embroidered_soul_cloak::Q10503FrintezzaEmbroideredSoulCloak),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
