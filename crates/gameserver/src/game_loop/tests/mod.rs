@@ -294,6 +294,7 @@ mod valakas_tests;
 mod visibility_tests;
 mod vitality_tests;
 mod walker_tests;
+mod wall_of_argos_tests;
 mod water_tests;
 mod weapon_proc_tests;
 mod weight_tests;

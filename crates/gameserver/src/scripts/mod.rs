@@ -197,6 +197,10 @@ pub mod q10410_embryo_in_the_swamp_of_screams;
 pub mod q10411_kekropus_letter_the_forest_of_the_dead;
 pub mod q10412_a_suspicious_vagabond_in_the_forest;
 pub mod q10413_embryo_in_the_forest_of_the_dead;
+pub mod q10414_kekropus_letter_with_courage;
+pub mod q10415_kekropus_letter_with_wisdom;
+pub mod q10416_in_search_of_the_eye_of_argos;
+pub mod q10417_daimon_the_white_eyed;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
@@ -255,6 +259,9 @@ pub mod q10791_the_man_of_mystery;
 pub mod q10792_letters_from_the_queen_forest_of_the_dead;
 pub mod q10793_save_the_souls;
 pub mod q10794_investigate_the_forest;
+pub mod q10795_letters_from_the_queen_wall_of_agros;
+pub mod q10796_the_eye_that_defied_the_gods;
+pub mod q10797_crossing_fate;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -379,6 +386,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10792_letters_from_the_queen_forest_of_the_dead::Q10792LettersFromTheQueenForestOfTheDead),
         Arc::new(q10793_save_the_souls::Q10793SaveTheSouls),
         Arc::new(q10794_investigate_the_forest::Q10794InvestigateTheForest),
+        Arc::new(q10414_kekropus_letter_with_courage::Q10414KekropusLetterWithCourage),
+        Arc::new(q10415_kekropus_letter_with_wisdom::Q10415KekropusLetterWithWisdom),
+        Arc::new(q10416_in_search_of_the_eye_of_argos::Q10416InSearchOfTheEyeOfArgos),
+        Arc::new(q10417_daimon_the_white_eyed::Q10417DaimonTheWhiteEyed),
+        Arc::new(q10795_letters_from_the_queen_wall_of_agros::Q10795LettersFromTheQueenWallOfAgros),
+        Arc::new(q10796_the_eye_that_defied_the_gods::Q10796TheEyeThatDefiedTheGods),
+        Arc::new(q10797_crossing_fate::Q10797CrossingFate),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

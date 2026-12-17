@@ -148,6 +148,15 @@ fn ready_for_the_incubator() -> (World, UnboundedReceiver<bytes::Bytes>) {
 #[test]
 fn mark_101_shows_from_level_76() {
     let (mut world, mut rx) = destiny_world();
+    // Kekropus's 70–75 letters mark too; only 101 is under test.
+    let mut done = model::components::social::Quests::default();
+    for letter in [
+        "Q10414_KekropusLetterWithCourage",
+        "Q10415_KekropusLetterWithWisdom",
+    ] {
+        done.0.entry(letter.to_string()).or_default().state = model::quest::state::COMPLETED;
+    }
+    world.objects.add_components(&PLAYER, done);
     set_level(&mut world, PLAYER, 75);
     drain(&mut rx);
     quests::notify_login(&mut world, 1, PLAYER);

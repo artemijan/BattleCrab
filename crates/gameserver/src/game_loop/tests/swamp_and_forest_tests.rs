@@ -31,7 +31,7 @@ const CLOUD_BREAKER: i32 = 185;
 const FIGHTER: i32 = 88;
 const MAGE: i32 = 94;
 
-fn letter(world: &mut World, id: i32) {
+pub(super) fn letter(world: &mut World, id: i32) {
     crate::game_loop::quests::dispatch::notify_tutorial_mark(world, 1, PLAYER, id);
     crate::game_loop::quests::dispatch::handle_tutorial_bypass(
         world,
