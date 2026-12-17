@@ -155,3 +155,39 @@ fn q10785_to_q10787_a_spy_mission() {
     event(&mut world, shuvann, Q10787, "33867-08.html");
     assert!(quest_completed(&world, PLAYER, Q10787));
 }
+
+const Q748: &str = "Q00748_EndlessRevenge";
+
+/// Paterson, Shuvann, 200 marks, Mathias; repeatable. F193: the accept
+/// button shows its page. F176: no start on a subclass or past 64.
+#[test]
+fn q748_endless_revenge() {
+    let (mut world, mut rx) = ti_world(65);
+    let paterson = npc_here(&mut world, PATERSON);
+    let shuvann = npc_here(&mut world, SHUVANN);
+    let mathias = npc_here(&mut world, 31340);
+    talk(&mut world, paterson, Q748);
+    event(&mut world, paterson, Q748, "petterzan_q0748_06.htm");
+    assert!(!quest_started(&world, PLAYER, Q748), "F176: 61–64");
+    set_level(&mut world, PLAYER, 64);
+    talk(&mut world, paterson, Q748);
+    drain(&mut rx);
+    event(&mut world, paterson, Q748, "petterzan_q0748_06.htm");
+    assert!(
+        any_html(&mut rx).contains("Shuvann"),
+        "F193: the page shows"
+    );
+    event(&mut world, shuvann, Q748, "schwann_q0748_03.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q748), Some(2));
+    for _ in 0..200 {
+        kill(&mut world, 21001);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q748), Some(3));
+    event(&mut world, mathias, Q748, "captain_mathias_q0748_03.htm");
+    assert_eq!(item_count(&world, PLAYER, 47053), 0);
+    assert!(!quest_started(&world, PLAYER, Q748));
+    set_level(&mut world, PLAYER, 64);
+    talk(&mut world, paterson, Q748);
+    event(&mut world, paterson, Q748, "petterzan_q0748_06.htm");
+    assert!(quest_started(&world, PLAYER, Q748), "repeatable");
+}

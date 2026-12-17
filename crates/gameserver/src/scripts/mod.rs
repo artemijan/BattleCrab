@@ -94,6 +94,8 @@ mod proclaimer;
 mod proof_of_courage;
 pub(crate) mod provisional_halls;
 pub mod q00015_sweet_whispers;
+pub mod q00016_the_coming_darkness;
+pub mod q00017_light_and_darkness;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
 pub mod q00034_in_search_of_cloth;
@@ -153,6 +155,7 @@ pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
 pub mod q00747_defending_the_forsaken_plains;
+pub mod q00748_endless_revenge;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -349,6 +352,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10785_letters_from_the_queen_fields_of_massacre::Q10785LettersFromTheQueenFieldsOfMassacre),
         Arc::new(q10786_resident_problem_solver::Q10786ResidentProblemSolver),
         Arc::new(q10787_a_spy_mission::Q10787ASpyMission),
+        Arc::new(q00016_the_coming_darkness::Q00016TheComingDarkness),
+        Arc::new(q00017_light_and_darkness::Q00017LightAndDarkness),
+        Arc::new(q00748_endless_revenge::Q00748EndlessRevenge),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

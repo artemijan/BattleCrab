@@ -5,6 +5,8 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
+pub const QUEST_NAME: &str = "Q00015_SweetWhispers";
+
 const VLADIMIR: i32 = 31302;
 const HIERARCH: i32 = 31517;
 const M_NECROMANCER: i32 = 31518;
@@ -17,7 +19,7 @@ impl QuestScript for Q00015SweetWhispers {
         15
     }
     fn name(&self) -> &'static str {
-        "Q00015_SweetWhispers"
+        QUEST_NAME
     }
     fn html_dir(&self) -> &'static str {
         "quests/Q00015_SweetWhispers"

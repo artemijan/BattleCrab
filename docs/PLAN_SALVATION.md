@@ -1162,6 +1162,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F189 Q627: the Mysterious Necromancer's two reward buttons check neither the cond nor the Gem of Saints and end the quest, so a player could start, press one for 6,400 adena and 28 cokes (or a low-grade armor piece), start again and repeat without end; the seal button skipped the cond too. The port pays only on cond 4 with the gem and seals only on cond 2.
 - [x] F190 Q10710: Java names the Life Energy Repository 33961, which is 10709's Magic Circle Control Device; the repository is 33962, whose page carries the quest's "action" button. So the repository was not the quest's NPC and the control device listed a quest it had nothing for. The port uses 33962 and takes "action" only from it.
 - [x] F191 Q10787: the suspicious box's search button checks nothing about where it is pressed, so a player could press it at Shuvann again and again, each press a 30% chance at the missive, without going near a box. The port searches only at a box.
+- [x] F192 Q17, Q16: three of 17's four altars answer a missing Blood of Saint with 16's page (`31512-03.html`), which is not in 17's folder, so the dialog went blank; and both quests' start buttons give the bloods or crystals on every press, checking nothing. The port shows each altar's own page, checks level and the previous quest (15, 17), and gives the items once.
+- [x] F193 Q748: Paterson's accept button and Shuvann's go-ahead button do their work but return no page, so the dialog just closed. The port shows the pages the buttons name; the start checks 61–64 and the main class (F176).
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1717,6 +1719,10 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 20 (61: 10404–10406, 10710, 10785–10787) — done 2026-12-17.**
 - **10404, 10785:** Kekropus's and Navari's letters to Shuvann in the Fields of Massacre (letter templates). **10405, 10406, 10710:** the seeds, the flowers and the repository with its five embryos (F190). **10786, 10787:** the Ertheia line, 150 kills and the suspicious boxes (F191); `QuestCtx::npcs_near` ports `getVisibleObjectsInRange` for the box's purifiers. F176 on the five start buttons.
 - Census: 154 ported; 60–75 12/57.
+
+**New quests, batch 21 (61–62: 17, 16, 748) — done 2026-12-17.**
+- **17, 16:** the Hierarch's altar rounds after 15, four saints' altars then five evil ones; each quest writes the altar step once, by the altar's place in the round, where Java writes it per altar (F192). **748:** Paterson's repeatable 200 Slaughterer's Marks, paid by Mathias (F193).
+- Census: 157 ported; 60–75 15/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2410,14 +2416,14 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 403 to go (batches 8–20 done), by start-level band:
+- **R16. Quests.** 400 to go (batches 8–21 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
   | 40–59 | 1 |
-  | 60–75 | 40 |
+  | 60–75 | 37 |
   | 76–84 | 83 |
   | 85–99 | 188 |
   | 100+ | 79 |

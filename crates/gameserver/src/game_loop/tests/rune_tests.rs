@@ -140,3 +140,55 @@ fn q627_heart_in_search_of_power() {
     assert!(item_count(&world, PLAYER, 57) >= adena + 6400);
     assert!(!quest_started(&world, PLAYER, Q627));
 }
+
+const Q16: &str = "Q00016_TheComingDarkness";
+const Q17: &str = "Q00017_LightAndDarkness";
+const HIERARCH: i32 = 31517;
+
+/// The four saints' altars, then the five evil altars. F192: an altar
+/// without blood shows its own page, and the start gives the items once.
+#[test]
+fn q17_and_q16_the_altars() {
+    let (mut world, mut rx) = ti_world(61);
+    let hierarch = npc_here(&mut world, HIERARCH);
+    super::talking_island_tests::complete(&mut world, Q15);
+    talk(&mut world, hierarch, Q17);
+    event(&mut world, hierarch, Q17, "31517-03.htm");
+    event(&mut world, hierarch, Q17, "31517-03.htm");
+    assert_eq!(
+        item_count(&world, PLAYER, 7168),
+        4,
+        "F192: four bloods, once"
+    );
+    let saints: Vec<i32> = [31508, 31509, 31510, 31511]
+        .iter()
+        .map(|&id| npc_here(&mut world, id))
+        .collect();
+    event(&mut world, saints[0], Q17, "31508-02.htm");
+    event(&mut world, saints[1], Q17, "31509-02.htm");
+    crate::game_loop::character::inventory::take_items(&mut world, 1, PLAYER, 7168, -1);
+    drain(&mut rx);
+    event(&mut world, saints[2], Q17, "31510-02.htm");
+    assert!(
+        any_html(&mut rx).contains("Blood of Saint is gone"),
+        "F192: the altar's own page"
+    );
+    assert_eq!(quest_cond(&world, PLAYER, Q17), Some(3));
+    give_item(&mut world, PLAYER, 900_010, 7168, 2);
+    event(&mut world, saints[2], Q17, "31510-02.htm");
+    event(&mut world, saints[3], Q17, "31511-02.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q17), Some(5));
+    talk(&mut world, hierarch, Q17);
+    assert!(quest_completed(&world, PLAYER, Q17));
+
+    set_level(&mut world, PLAYER, 62);
+    talk(&mut world, hierarch, Q16);
+    event(&mut world, hierarch, Q16, "31517-03.htm");
+    for id in 31512..=31516 {
+        let altar = npc_here(&mut world, id);
+        event(&mut world, altar, Q16, &format!("{id}-02.htm"));
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q16), Some(6));
+    talk(&mut world, hierarch, Q16);
+    assert!(quest_completed(&world, PLAYER, Q16));
+}
