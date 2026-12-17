@@ -1168,6 +1168,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F195 Q10417: the reward pays exp only when `getLevel() > MIN_LEVEL`, so a level 70 player, inside the quest's own 70–75 range, finished it with no exp; every sibling quest uses `>=`. The port pays from 70.
 - [x] F196 Q762, Q763: 762 lists the Requiem Priest (21599) twice in its kill ids, and Java registers one kill listener per listed id, so each Requiem Priest killed ran `onKill` twice: two 15% rolls for a Monster Bone or Blood. In 763, Janitt's go-ahead button (`33851-03.html`) sets cond 2 with no check of the NPC or the step, so pressing it with both bags full set the quest back from cond 3; and Andrei answers a quest in progress with `31292-04.html`, which does not exist (the reminder is `31292-04.htm`), so the dialog went blank. The port lists the priest once, takes Janitt's button only at Janitt at cond 1, and shows `31292-04.htm`.
 - [x] F197 Q119, Q488, Q10273: in 119, coming back to the Nameless Spirit without the Antique Brooch ends the quest with `exitQuest(false)`, which marks it completed, so it can never be taken again, though the page says to try again once the brooch is found; the port drops the quest (`exitQuest(true)`). 488's Adventurer answers cond 2 with the hunting reminder (`32327-05.html`) instead of the "take them to Dolphren" page (`32327-06.html`) that 476, 485 and 489 show. 10273's falcon and owl buttons apply the bird form with no state check, so a player could take either form at will after the quest was done; the port offers them only while the quest runs.
+- [x] F198 Q10427: a player who had not finished 10426 is turned away with `33853-09.htm`, Hansen's page from the Varka chain, which is not in 10427's folder, so the dialog came up blank; the port shows Lugonnes' own `33852-09.htm`.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1752,6 +1753,12 @@ not hand-kept. The second is the 28 re-checks.
 - **551, 553:** the Grand Olympiad Manager's dailies for nobles: ten matches fought, and ten won in a row. `QuestScript::on_olympiad_match_result` ports `addOlympiadMatchFinishId`, fired beside the clan-mission hook wherever the Olympiad raises `ON_OLYMPIAD_MATCH_RESULT`; `QuestCtx::is_noble`. 551's `onOlympiadLose` is never raised in Java and is not ported. F176 on both start buttons, which also restarted the quest when pressed again.
 - **10369** (Noblesse Soul Testing) is deferred to R17 with EvasHiddenSpace: at cond 14 Cerenas sends the player into that instance, and the quest cannot be finished without it. The 60–75 band's other two, 129 and 144, wait on their Pailaka instances.
 - Census: 191 ported; 60–75 49/57.
+
+**New quests, batch 28 (76: 10419–10422, 10424–10427) — done 2026-12-17.**
+- **10419, 10424:** Kekropus' letters, fighters to Hansen at the Varka Silenos Barracks and mages to Lugonnes at the Ketra Orc Outpost, generated from 10414.
+- **10420, 10425:** a hundred each of Embryo's backup shooters and wizards; every Varka or Ketra killed calls one up until that hundred is in. 10425 is the Varka script with Ketra's ids, Lugonnes' pages, the wizard group and a level cap of 80.
+- **10421, 10426:** the commanders, paid in fifteen of the attribute stone the player picks (`reward_<id>`, one helper for all four assassinations). **10422, 10427:** the chiefs, with Kampf turning up for a minute (F198 for 10427). F176 on the eight start buttons.
+- Census: 199 ported; 76–84 19/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2445,7 +2452,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 366 to go (batches 8–27 done), by start-level band:
+- **R16. Quests.** 358 to go (batches 8–28 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2453,7 +2460,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 83 |
+  | 76–84 | 75 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |

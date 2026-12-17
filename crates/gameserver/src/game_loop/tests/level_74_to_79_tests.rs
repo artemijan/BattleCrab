@@ -1,7 +1,10 @@
 //! Levels 74–79: the Antique Brooch's lullaby (119), Fundin's parcel (13),
 //! Lekon's flying lessons (10273, 10274), and the Adventurer's dailies for
-//! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553).
+//! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553); and
+//! Kekropus's war on Varka and Ketra (10419–10422, 10424–10427).
 
+use super::forsaken_plains_tests::stand_at;
+use super::swamp_and_forest_tests::letter;
 use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
 use super::*;
 
@@ -263,4 +266,156 @@ fn q553_counts_a_won_olympiad_match() {
         .0[Q553]
         .get_int("undefeatable");
     assert_eq!(streak, 1);
+}
+
+const Q10419: &str = "Q10419_KekropusLetterKampfsWhereabouts";
+const Q10420: &str = "Q10420_TheVarkaSilenosSupporters";
+const Q10421: &str = "Q10421_AssassinationOfTheVarkaSilenosCommander";
+const Q10422: &str = "Q10422_AssassinationOfTheVarkaSilenosChief";
+const Q10424: &str = "Q10424_KekropusLetterBelosWhereabouts";
+const Q10425: &str = "Q10425_TheKetraOrcSupporters";
+const Q10426: &str = "Q10426_AssassinationOfTheKetraOrcCommander";
+const Q10427: &str = "Q10427_AssassinationOfTheKetraOrcChief";
+const ANDREI: i32 = 31292;
+const HANSEN: i32 = 33853;
+const LUGONNES: i32 = 33852;
+const KAMPF: i32 = 27516;
+
+/// Kekropus's letter for one class and not the other, from Andrei on to
+/// the giant's minion at the front.
+fn front_letter(
+    world: &mut World,
+    class: i32,
+    (id, quest): (i32, &str),
+    other: (i32, &str),
+    (minion, ext): (i32, &str),
+) {
+    set_level_race_class(world, PLAYER, 76, 0, class);
+    letter(world, other.0);
+    assert_eq!(quest_cond(world, PLAYER, other.1), None, "the other letter");
+    letter(world, id);
+    assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
+    let andrei = npc_here(world, ANDREI);
+    stand_at(world, andrei);
+    let npc = npc_here(world, minion);
+    event(world, andrei, quest, &format!("31292-03.{ext}"));
+    assert_eq!(quest_cond(world, PLAYER, quest), Some(3));
+    event(world, npc, quest, &format!("{minion}-02.{ext}"));
+    assert!(quest_completed(world, PLAYER, quest));
+}
+
+/// A hundred each of the two embryos; every other kill calls one up, a
+/// wizard for the casters, until that hundred is in.
+fn embryos(
+    world: &mut World,
+    quest: &str,
+    (shooter, wizard): (i32, i32),
+    (soldier, caster): (i32, i32),
+) {
+    kill(world, caster);
+    assert_eq!(npc_count(world, wizard), 1, "a caster calls a wizard");
+    kill(world, soldier);
+    assert_eq!(npc_count(world, shooter), 1, "a soldier calls a shooter");
+    for _ in 0..100 {
+        kill(world, shooter);
+    }
+    let before = npc_count(world, shooter);
+    kill(world, soldier);
+    assert_eq!(npc_count(world, shooter), before, "the shooters are done");
+    assert_eq!(quest_cond(world, PLAYER, quest), Some(1));
+    for _ in 0..100 {
+        kill(world, wizard);
+    }
+    assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
+}
+
+/// 10419 → 10420 → 10421 → 10422 for a fighter, paid in the stone of his
+/// choice.
+#[test]
+fn q10419_to_q10422_the_varka_silenos() {
+    let (mut world, _rx) = ti_world(76);
+    front_letter(
+        &mut world,
+        88,
+        (10419, Q10419),
+        (10424, Q10424),
+        (HANSEN, "html"),
+    );
+    let hansen = npc_here(&mut world, HANSEN);
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, hansen, Q10420);
+    event(&mut world, hansen, Q10420, "33853-04.htm");
+    embryos(&mut world, Q10420, (27514, 27515), (21350, 21355));
+    event(&mut world, hansen, Q10420, "33853-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10420));
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, hansen, Q10421);
+    event(&mut world, hansen, Q10421, "33853-04.htm");
+    kill(&mut world, 27502);
+    assert_eq!(quest_cond(&world, PLAYER, Q10421), Some(2));
+    event(&mut world, hansen, Q10421, "reward_9552");
+    assert_eq!(quest_cond(&world, PLAYER, Q10421), Some(2), "not a stone");
+    event(&mut world, hansen, Q10421, "reward_9546");
+    assert!(quest_completed(&world, PLAYER, Q10421));
+    assert_eq!(item_count(&world, PLAYER, 9546), 15);
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, hansen, Q10422);
+    event(&mut world, hansen, Q10422, "33853-03.htm");
+    kill(&mut world, 27503);
+    assert_eq!(quest_cond(&world, PLAYER, Q10422), Some(2));
+    assert_eq!(npc_count(&mut world, KAMPF), 1, "Kampf turns up");
+    event(&mut world, hansen, Q10422, "reward_9547");
+    assert!(quest_completed(&world, PLAYER, Q10422));
+    assert_eq!(item_count(&world, PLAYER, 9547), 15);
+}
+
+/// 10424 → 10425 → 10426 → 10427 for a wizard. F198: 10427 turned away a
+/// player who skipped 10426 with Hansen's page, missing from its folder.
+#[test]
+fn q10424_to_q10427_the_ketra_orcs() {
+    let (mut world, mut rx) = ti_world(76);
+    front_letter(
+        &mut world,
+        94,
+        (10424, Q10424),
+        (10419, Q10419),
+        (LUGONNES, "htm"),
+    );
+    let lugonnes = npc_here(&mut world, LUGONNES);
+
+    set_level(&mut world, PLAYER, 81);
+    talk(&mut world, lugonnes, Q10425);
+    event(&mut world, lugonnes, Q10425, "33852-04.htm");
+    assert_ne!(quest_cond(&world, PLAYER, Q10425), Some(1), "over 80");
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, lugonnes, Q10425);
+    event(&mut world, lugonnes, Q10425, "33852-04.htm");
+    embryos(&mut world, Q10425, (27511, 27512), (21327, 21334));
+    event(&mut world, lugonnes, Q10425, "33852-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10425));
+
+    set_level(&mut world, PLAYER, 76);
+    drain(&mut rx);
+    talk(&mut world, lugonnes, Q10427);
+    assert!(
+        any_html(&mut rx).contains("Assassination Of The Ketra Orc Commander"),
+        "F198"
+    );
+    talk(&mut world, lugonnes, Q10426);
+    event(&mut world, lugonnes, Q10426, "33852-04.htm");
+    kill(&mut world, 27500);
+    event(&mut world, lugonnes, Q10426, "reward_9551");
+    assert!(quest_completed(&world, PLAYER, Q10426));
+    assert_eq!(item_count(&world, PLAYER, 9551), 15);
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, lugonnes, Q10427);
+    event(&mut world, lugonnes, Q10427, "33852-03.htm");
+    kill(&mut world, 27501);
+    assert_eq!(npc_count(&mut world, KAMPF), 1, "Kampf turns up");
+    event(&mut world, lugonnes, Q10427, "reward_9548");
+    assert!(quest_completed(&world, PLAYER, Q10427));
 }

@@ -216,6 +216,14 @@ pub mod q10414_kekropus_letter_with_courage;
 pub mod q10415_kekropus_letter_with_wisdom;
 pub mod q10416_in_search_of_the_eye_of_argos;
 pub mod q10417_daimon_the_white_eyed;
+pub mod q10419_kekropus_letter_kampfs_whereabouts;
+pub mod q10420_the_varka_silenos_supporters;
+pub mod q10421_assassination_of_the_varka_silenos_commander;
+pub mod q10422_assassination_of_the_varka_silenos_chief;
+pub mod q10424_kekropus_letter_belos_whereabouts;
+pub mod q10425_the_ketra_orc_supporters;
+pub mod q10426_assassination_of_the_ketra_orc_commander;
+pub mod q10427_assassination_of_the_ketra_orc_chief;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
@@ -423,6 +431,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10274_collecting_in_the_air::Q10274CollectingInTheAir),
         Arc::new(q00551_olympiad_starter::Q00551OlympiadStarter),
         Arc::new(q00553_olympiad_undefeated::Q00553OlympiadUndefeated),
+        Arc::new(q10419_kekropus_letter_kampfs_whereabouts::Q10419KekropusLetterKampfsWhereabouts),
+        Arc::new(q10420_the_varka_silenos_supporters::Q10420TheVarkaSilenosSupporters),
+        Arc::new(q10421_assassination_of_the_varka_silenos_commander::Q10421AssassinationOfTheVarkaSilenosCommander),
+        Arc::new(q10422_assassination_of_the_varka_silenos_chief::Q10422AssassinationOfTheVarkaSilenosChief),
+        Arc::new(q10424_kekropus_letter_belos_whereabouts::Q10424KekropusLetterBelosWhereabouts),
+        Arc::new(q10425_the_ketra_orc_supporters::Q10425TheKetraOrcSupporters),
+        Arc::new(q10426_assassination_of_the_ketra_orc_commander::Q10426AssassinationOfTheKetraOrcCommander),
+        Arc::new(q10427_assassination_of_the_ketra_orc_chief::Q10427AssassinationOfTheKetraOrcChief),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
