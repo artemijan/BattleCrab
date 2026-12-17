@@ -1158,6 +1158,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F185 Q648: Rafforty's start button checks nothing (his page asks for level 53), and his "ask" and "later" buttons read a player who never took 115 as one who finished it, unlike his talk and the rest. The port checks the level and reads 115 one way.
 - [x] F186 Q386: Romp's start button checks nothing (his page asks for level 58); the board buttons read a board never dealt, which throws; two of his pages are named with the wrong extension (`30843-09a.html`, `30843-09.htm`), and the rules page's back button names a page that does not exist, so the dialog went blank. The port checks the level, ignores board buttons without a board, and shows the pages the files hold.
 - [x] F187 Q663: Java keeps Wilbert's card game — both cards and the win streak — in fields of the one quest object, so every player on the server shares one game: one player's wins count for another's prize. The draw buttons never check that the game was paid for, so the real game and the 800-adena practice game could be played for nothing. The port keeps each player's game in their quest state and deals only in a paid game; the start button checks level 50 (F176).
+- [x] F188 Q618: a kill gives the vacualite ore to a party member on cond 2 but checks the killer's ore count against the fifty, so a member could gather past fifty while the killer had fewer — and Hilda, who smelts exactly fifty, then never would — while a killer holding fifty stopped everyone's ore. The port counts the member's own ore.
+- [x] F189 Q627: the Mysterious Necromancer's two reward buttons check neither the cond nor the Gem of Saints and end the quest, so a player could start, press one for 6,400 adena and 28 cokes (or a low-grade armor piece), start again and repeat without end; the seal button skipped the cond too. The port pays only on cond 4 with the gem and seals only on cond 2.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1705,6 +1707,10 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 18 (386, 663) — done 2026-12-17.**
 - **386:** Romp's bingo for stolen Infernium ore (F186); the Crimson Drake's 2.1% ore chance is Java's in every chronicle and is kept. **663:** Wilbert's sun-and-moon cards for spirit beads (F187).
 - Census: 142 ported; 40–59 56/57 (128, the Pailaka instance quest, is left).
+
+**New quests, batch 19 (60: 15, 470, 474, 618, 627) — done 2026-12-17.**
+- **15:** Vladimir's errand to the necromancer and the Hierarch. **470, 474:** the Adventurers' Guide's 60–64 dailies, Agripel's ashes and Vishotsky's meat. **618:** Klein's vacualite (F188). **627:** the necromancer's beads, seal and gem (F189). F176 on all five start buttons.
+- Census: 147 ported; 60–75 5/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2398,14 +2404,14 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 415 to go (batches 8–18 done), by start-level band:
+- **R16. Quests.** 410 to go (batches 8–19 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
   | 40–59 | 1 |
-  | 60–75 | 52 |
+  | 60–75 | 47 |
   | 76–84 | 83 |
   | 85–99 | 188 |
   | 100+ | 79 |

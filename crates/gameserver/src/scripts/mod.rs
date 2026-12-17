@@ -93,6 +93,7 @@ pub mod primeval_isle;
 mod proclaimer;
 mod proof_of_courage;
 pub(crate) mod provisional_halls;
+pub mod q00015_sweet_whispers;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
 pub mod q00034_in_search_of_cloth;
@@ -132,12 +133,16 @@ pub mod q00371_shrieks_of_ghosts;
 pub mod q00386_stolen_dignity;
 pub mod q00420_little_wing;
 pub mod q00421_little_wings_big_adventure;
+pub mod q00470_divinity_protector;
+pub mod q00474_waiting_for_the_summer;
 pub mod q00482_recertification_of_value;
 pub mod q00483_intended_tactic;
 pub mod q00617_gather_the_flames;
+pub mod q00618_into_the_flame;
 pub mod q00620_four_goblets;
 pub mod q00622_specialty_liquor_delivery;
 pub mod q00623_the_finest_food;
+pub mod q00627_heart_in_search_of_power;
 pub mod q00641_attack_sailren;
 pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
@@ -325,6 +330,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00648_an_ice_merchants_dream::Q00648AnIceMerchantsDream),
         Arc::new(q00386_stolen_dignity::Q00386StolenDignity),
         Arc::new(q00663_seductive_whispers::Q00663SeductiveWhispers),
+        Arc::new(q00015_sweet_whispers::Q00015SweetWhispers),
+        Arc::new(q00470_divinity_protector::Q00470DivinityProtector),
+        Arc::new(q00474_waiting_for_the_summer::Q00474WaitingForTheSummer),
+        Arc::new(q00618_into_the_flame::Q00618IntoTheFlame),
+        Arc::new(q00627_heart_in_search_of_power::Q00627HeartInSearchOfPower),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
