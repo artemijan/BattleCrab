@@ -6,7 +6,7 @@
 //!
 //! [`LetterQuest`]: super::letter_quest
 
-use super::letter_quest::Letter;
+use super::letter_quest::{Letter, Mark};
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -27,7 +27,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.serenia_quest_10",
     min_level: 70,
     max_level: 75,
-    mage: None,
+    mark: Mark::Anyone,
 };
 const GROW_STRONGER_UNTIL_NAVARI_AT_LV_76: i32 = 1802677;
 

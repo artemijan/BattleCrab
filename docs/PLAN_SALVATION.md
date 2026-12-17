@@ -1169,6 +1169,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F196 Q762, Q763: 762 lists the Requiem Priest (21599) twice in its kill ids, and Java registers one kill listener per listed id, so each Requiem Priest killed ran `onKill` twice: two 15% rolls for a Monster Bone or Blood. In 763, Janitt's go-ahead button (`33851-03.html`) sets cond 2 with no check of the NPC or the step, so pressing it with both bags full set the quest back from cond 3; and Andrei answers a quest in progress with `31292-04.html`, which does not exist (the reminder is `31292-04.htm`), so the dialog went blank. The port lists the priest once, takes Janitt's button only at Janitt at cond 1, and shows `31292-04.htm`.
 - [x] F197 Q119, Q488, Q10273: in 119, coming back to the Nameless Spirit without the Antique Brooch ends the quest with `exitQuest(false)`, which marks it completed, so it can never be taken again, though the page says to try again once the brooch is found; the port drops the quest (`exitQuest(true)`). 488's Adventurer answers cond 2 with the hunting reminder (`32327-05.html`) instead of the "take them to Dolphren" page (`32327-06.html`) that 476, 485 and 489 show. 10273's falcon and owl buttons apply the bird form with no state check, so a player could take either form at will after the quest was done; the port offers them only while the quest runs.
 - [x] F198 Q10427: a player who had not finished 10426 is turned away with `33853-09.htm`, Hansen's page from the Varka chain, which is not in 10427's folder, so the dialog came up blank; the port shows Lugonnes' own `33852-09.htm`.
+- [x] F199 Q10527: a player under 76 or over 80, or who had not finished 10526, is turned away with `33852-00a.html`, but the folder has only `33852-00a.htm`, so the dialog came up blank; the port shows `33852-00a.htm`, as 10528 does for the same refusal.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1759,6 +1760,12 @@ not hand-kept. The second is the 28 re-checks.
 - **10420, 10425:** a hundred each of Embryo's backup shooters and wizards; every Varka or Ketra killed calls one up until that hundred is in. 10425 is the Varka script with Ketra's ids, Lugonnes' pages, the wizard group and a level cap of 80.
 - **10421, 10426:** the commanders, paid in fifteen of the attribute stone the player picks (`reward_<id>`, one helper for all four assassinations). **10422, 10427:** the chiefs, with Kampf turning up for a minute (F198 for 10427). F176 on the eight start buttons.
 - Census: 199 ported; 76–84 19/94.
+
+**New quests, batch 29 (76: 10521–10528) — done 2026-12-17.**
+- **10521, 10525:** Queen Navari's letters to the same fronts, for Rippers (Varka) and Stratomancers (Ketra). Their `canShowTutorialMark` names one class, so the letter's mage/fighter flag became `letter_quest::Mark`, which adds `Mark::Class`.
+- **10522, 10526:** the Ertheia Embryo hunts, a hundred of each; unlike 10420 and 10425, every Varka or Ketra killed still calls an embryo after the count is full, as written.
+- **10523, 10527:** the commanders (F199 for 10527). **10524, 10528:** the chiefs, who call Kampf or Belos as they fall. The Ertheia versions pay exp only, with no attribute stone. F176 on the six start buttons.
+- Census: 207 ported; 76–84 27/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2452,7 +2459,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 358 to go (batches 8–28 done), by start-level band:
+- **R16. Quests.** 350 to go (batches 8–29 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2460,7 +2467,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 75 |
+  | 76–84 | 67 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |

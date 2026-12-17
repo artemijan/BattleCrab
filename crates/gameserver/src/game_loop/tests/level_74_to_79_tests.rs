@@ -1,7 +1,8 @@
 //! Levels 74–79: the Antique Brooch's lullaby (119), Fundin's parcel (13),
 //! Lekon's flying lessons (10273, 10274), and the Adventurer's dailies for
 //! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553); and
-//! Kekropus's war on Varka and Ketra (10419–10422, 10424–10427).
+//! the war on Varka and Ketra, Kekropus' (10419–10422, 10424–10427) and
+//! Navari's (10521–10528).
 
 use super::forsaken_plains_tests::stand_at;
 use super::swamp_and_forest_tests::letter;
@@ -281,36 +282,38 @@ const HANSEN: i32 = 33853;
 const LUGONNES: i32 = 33852;
 const KAMPF: i32 = 27516;
 
-/// Kekropus's letter for one class and not the other, from Andrei on to
-/// the giant's minion at the front.
+/// The letter for one class and not the other, from Andrei or Gregory on
+/// to the giant's minion at the front.
 fn front_letter(
     world: &mut World,
-    class: i32,
+    (race, class, giver): (i32, i32, i32),
     (id, quest): (i32, &str),
     other: (i32, &str),
     (minion, ext): (i32, &str),
 ) {
-    set_level_race_class(world, PLAYER, 76, 0, class);
+    set_level_race_class(world, PLAYER, 76, race, class);
     letter(world, other.0);
     assert_eq!(quest_cond(world, PLAYER, other.1), None, "the other letter");
     letter(world, id);
     assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
-    let andrei = npc_here(world, ANDREI);
-    stand_at(world, andrei);
+    let giver_npc = npc_here(world, giver);
+    stand_at(world, giver_npc);
     let npc = npc_here(world, minion);
-    event(world, andrei, quest, &format!("31292-03.{ext}"));
+    event(world, giver_npc, quest, &format!("{giver}-03.{ext}"));
     assert_eq!(quest_cond(world, PLAYER, quest), Some(3));
     event(world, npc, quest, &format!("{minion}-02.{ext}"));
     assert!(quest_completed(world, PLAYER, quest));
 }
 
 /// A hundred each of the two embryos; every other kill calls one up, a
-/// wizard for the casters, until that hundred is in.
+/// wizard for the casters, until that hundred is in (Kekropus') or for good
+/// (Navari's: `keep_coming`).
 fn embryos(
     world: &mut World,
     quest: &str,
     (shooter, wizard): (i32, i32),
     (soldier, caster): (i32, i32),
+    keep_coming: bool,
 ) {
     kill(world, caster);
     assert_eq!(npc_count(world, wizard), 1, "a caster calls a wizard");
@@ -321,7 +324,12 @@ fn embryos(
     }
     let before = npc_count(world, shooter);
     kill(world, soldier);
-    assert_eq!(npc_count(world, shooter), before, "the shooters are done");
+    let more = usize::from(keep_coming);
+    assert_eq!(
+        npc_count(world, shooter),
+        before + more,
+        "after the hundred"
+    );
     assert_eq!(quest_cond(world, PLAYER, quest), Some(1));
     for _ in 0..100 {
         kill(world, wizard);
@@ -336,7 +344,7 @@ fn q10419_to_q10422_the_varka_silenos() {
     let (mut world, _rx) = ti_world(76);
     front_letter(
         &mut world,
-        88,
+        (0, 88, ANDREI),
         (10419, Q10419),
         (10424, Q10424),
         (HANSEN, "html"),
@@ -346,7 +354,7 @@ fn q10419_to_q10422_the_varka_silenos() {
     set_level(&mut world, PLAYER, 76);
     talk(&mut world, hansen, Q10420);
     event(&mut world, hansen, Q10420, "33853-04.htm");
-    embryos(&mut world, Q10420, (27514, 27515), (21350, 21355));
+    embryos(&mut world, Q10420, (27514, 27515), (21350, 21355), false);
     event(&mut world, hansen, Q10420, "33853-07.html");
     assert!(quest_completed(&world, PLAYER, Q10420));
 
@@ -379,7 +387,7 @@ fn q10424_to_q10427_the_ketra_orcs() {
     let (mut world, mut rx) = ti_world(76);
     front_letter(
         &mut world,
-        94,
+        (0, 94, ANDREI),
         (10424, Q10424),
         (10419, Q10419),
         (LUGONNES, "htm"),
@@ -393,7 +401,7 @@ fn q10424_to_q10427_the_ketra_orcs() {
     set_level(&mut world, PLAYER, 76);
     talk(&mut world, lugonnes, Q10425);
     event(&mut world, lugonnes, Q10425, "33852-04.htm");
-    embryos(&mut world, Q10425, (27511, 27512), (21327, 21334));
+    embryos(&mut world, Q10425, (27511, 27512), (21327, 21334), false);
     event(&mut world, lugonnes, Q10425, "33852-07.html");
     assert!(quest_completed(&world, PLAYER, Q10425));
 
@@ -418,4 +426,97 @@ fn q10424_to_q10427_the_ketra_orcs() {
     assert_eq!(npc_count(&mut world, KAMPF), 1, "Kampf turns up");
     event(&mut world, lugonnes, Q10427, "reward_9548");
     assert!(quest_completed(&world, PLAYER, Q10427));
+}
+
+const Q10521: &str = "Q10521_QueenNavarisLetterVarkaSilenosBarracks";
+const Q10522: &str = "Q10522_TheDarkSecretOfVarkaSilenos";
+const Q10523: &str = "Q10523_TheAssassinationOfTheVarkaSilenosCommander";
+const Q10524: &str = "Q10524_TheAssassinationOfTheVarkaSilenosCommanderChief";
+const Q10525: &str = "Q10525_QueenNavarisLetterKetraOrcOutpost";
+const Q10526: &str = "Q10526_TheDarkSecretOfTheKetraOrcs";
+const Q10527: &str = "Q10527_TheAssassinationOfTheKetraOrcCommander";
+const Q10528: &str = "Q10528_TheAssassinationOfTheKetraOrcChief";
+const GREGORY: i32 = 31279;
+const ERTHEIA: i32 = 6;
+
+/// Navari's 10521 → 10522 → 10523 → 10524 for a Ripper; Horus calls Kampf
+/// as he falls.
+#[test]
+fn q10521_to_q10524_the_ertheia_at_varka() {
+    let (mut world, _rx) = ti_world(76);
+    front_letter(
+        &mut world,
+        (ERTHEIA, 186, GREGORY),
+        (10521, Q10521),
+        (10525, Q10525),
+        (HANSEN, "htm"),
+    );
+    let hansen = npc_here(&mut world, HANSEN);
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, hansen, Q10522);
+    event(&mut world, hansen, Q10522, "33853-04.htm");
+    embryos(&mut world, Q10522, (27514, 27515), (21350, 21357), true);
+    event(&mut world, hansen, Q10522, "33853-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10522));
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, hansen, Q10523);
+    event(&mut world, hansen, Q10523, "33853-04.htm");
+    kill(&mut world, 27502);
+    event(&mut world, hansen, Q10523, "33853-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10523));
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, hansen, Q10524);
+    event(&mut world, hansen, Q10524, "33853-04.htm");
+    kill(&mut world, 27503);
+    assert_eq!(quest_cond(&world, PLAYER, Q10524), Some(2));
+    assert_eq!(npc_count(&mut world, KAMPF), 1, "Kampf answers");
+    event(&mut world, hansen, Q10524, "33853-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10524));
+}
+
+/// Navari's 10525 → 10526 → 10527 → 10528 for a Stratomancer; Brakki calls
+/// Belos. F199: 10527 turned away a player who skipped 10526 with a page
+/// missing from its folder.
+#[test]
+fn q10525_to_q10528_the_ertheia_at_ketra() {
+    let (mut world, mut rx) = ti_world(76);
+    front_letter(
+        &mut world,
+        (ERTHEIA, 187, GREGORY),
+        (10525, Q10525),
+        (10521, Q10521),
+        (LUGONNES, "htm"),
+    );
+    let lugonnes = npc_here(&mut world, LUGONNES);
+
+    set_level(&mut world, PLAYER, 76);
+    drain(&mut rx);
+    talk(&mut world, lugonnes, Q10527);
+    assert!(
+        any_html(&mut rx).contains("The Dark Secret of the Ketra Orcs"),
+        "F199"
+    );
+    talk(&mut world, lugonnes, Q10526);
+    event(&mut world, lugonnes, Q10526, "33852-04.htm");
+    embryos(&mut world, Q10526, (27511, 27512), (21327, 21329), true);
+    event(&mut world, lugonnes, Q10526, "33852-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10526));
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, lugonnes, Q10527);
+    event(&mut world, lugonnes, Q10527, "33852-04.htm");
+    kill(&mut world, 27500);
+    event(&mut world, lugonnes, Q10527, "33852-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10527));
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, lugonnes, Q10528);
+    event(&mut world, lugonnes, Q10528, "33852-04.htm");
+    kill(&mut world, 27501);
+    assert_eq!(npc_count(&mut world, 27513), 1, "Belos answers");
+    event(&mut world, lugonnes, Q10528, "33852-07.html");
+    assert!(quest_completed(&world, PLAYER, Q10528));
 }

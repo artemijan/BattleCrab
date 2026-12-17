@@ -33,10 +33,22 @@ pub(super) struct Letter {
     /// `setLevel(min, max)`.
     pub min_level: i32,
     pub max_level: i32,
-    /// `canShowTutorialMark`: `None` for everyone (the base class), or only
-    /// mages (`Some(true)`) / only fighters (`Some(false)`), as the Swamp of
-    /// Screams and Forest of the Dead letters split them.
-    pub mage: Option<bool>,
+    /// `canShowTutorialMark`.
+    pub mark: Mark,
+}
+
+/// Who a letter's `canShowTutorialMark` lets through.
+pub(super) enum Mark {
+    /// The base class: everyone.
+    Anyone,
+    /// Only mages, as the Swamp of Screams and Forest of the Dead letters
+    /// split them.
+    Mages,
+    /// Only fighters.
+    Fighters,
+    /// Only this class, as Navari's Varka and Ketra letters pick Ripper and
+    /// Stratomancer.
+    Class(i32),
 }
 
 impl Letter {
@@ -51,8 +63,13 @@ impl Letter {
 
     /// `canStartQuest`: `canShowTutorialMark` and the start conditions.
     fn can_start(&self, ctx: &QuestCtx) -> bool {
-        self.mage.is_none_or(|mage| ctx.is_mage_class() == mage)
-            && self.start_condition_html(ctx).is_none()
+        let marked = match self.mark {
+            Mark::Anyone => true,
+            Mark::Mages => ctx.is_mage_class(),
+            Mark::Fighters => !ctx.is_mage_class(),
+            Mark::Class(class) => ctx.player_class_id() == class,
+        };
+        marked && self.start_condition_html(ctx).is_none()
     }
 
     fn teleport_command(&self) -> String {

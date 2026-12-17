@@ -225,6 +225,14 @@ pub mod q10425_the_ketra_orc_supporters;
 pub mod q10426_assassination_of_the_ketra_orc_commander;
 pub mod q10427_assassination_of_the_ketra_orc_chief;
 pub mod q10460_return_of_the_alligator_hunter;
+pub mod q10521_queen_navaris_letter_varka_silenos_barracks;
+pub mod q10522_the_dark_secret_of_varka_silenos;
+pub mod q10523_the_assassination_of_the_varka_silenos_commander;
+pub mod q10524_the_assassination_of_the_varka_silenos_commander_chief;
+pub mod q10525_queen_navaris_letter_ketra_orc_outpost;
+pub mod q10526_the_dark_secret_of_the_ketra_orcs;
+pub mod q10527_the_assassination_of_the_ketra_orc_commander;
+pub mod q10528_the_assassination_of_the_ketra_orc_chief;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
@@ -439,6 +447,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10425_the_ketra_orc_supporters::Q10425TheKetraOrcSupporters),
         Arc::new(q10426_assassination_of_the_ketra_orc_commander::Q10426AssassinationOfTheKetraOrcCommander),
         Arc::new(q10427_assassination_of_the_ketra_orc_chief::Q10427AssassinationOfTheKetraOrcChief),
+        Arc::new(q10521_queen_navaris_letter_varka_silenos_barracks::Q10521QueenNavarisLetterVarkaSilenosBarracks),
+        Arc::new(q10522_the_dark_secret_of_varka_silenos::Q10522TheDarkSecretOfVarkaSilenos),
+        Arc::new(q10523_the_assassination_of_the_varka_silenos_commander::Q10523TheAssassinationOfTheVarkaSilenosCommander),
+        Arc::new(q10524_the_assassination_of_the_varka_silenos_commander_chief::Q10524TheAssassinationOfTheVarkaSilenosCommanderChief),
+        Arc::new(q10525_queen_navaris_letter_ketra_orc_outpost::Q10525QueenNavarisLetterKetraOrcOutpost),
+        Arc::new(q10526_the_dark_secret_of_the_ketra_orcs::Q10526TheDarkSecretOfTheKetraOrcs),
+        Arc::new(q10527_the_assassination_of_the_ketra_orc_commander::Q10527TheAssassinationOfTheKetraOrcCommander),
+        Arc::new(q10528_the_assassination_of_the_ketra_orc_chief::Q10528TheAssassinationOfTheKetraOrcChief),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
