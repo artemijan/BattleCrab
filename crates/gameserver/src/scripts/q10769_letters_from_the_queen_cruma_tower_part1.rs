@@ -28,6 +28,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.serenia_quest_3",
     min_level: 40,
     max_level: 45,
+    mage: None,
 };
 const TRY_USING_THE_TELEPORT_SCROLL_SYLVAIN_GAVE_YOU: i32 = 1802591;
 const GROW_STRONGER_UNTIL_NAVARI_AT_LV_46: i32 = 1802671;

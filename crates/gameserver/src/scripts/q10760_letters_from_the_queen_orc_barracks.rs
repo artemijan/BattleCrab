@@ -26,6 +26,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.serenia_quest_2",
     min_level: 30,
     max_level: 39,
+    mage: None,
 };
 const TRY_USING_THE_TELEPORT_SCROLL_TO_GO_TO_ORC_BARRACKS: i32 = 1802590;
 const TRY_TALKING_TO_VORBOS_BY_THE_WELL: i32 = 1802615;

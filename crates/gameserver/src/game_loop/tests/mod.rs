@@ -271,6 +271,7 @@ mod stat_up_tests;
 mod stealth_tests;
 mod subclass_tests;
 mod support_item_tests;
+mod swamp_and_forest_tests;
 mod sweeper_condition_tests;
 mod symbol_tests;
 mod synergy_tests;

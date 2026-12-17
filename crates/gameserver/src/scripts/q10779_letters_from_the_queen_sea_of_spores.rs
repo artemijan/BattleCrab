@@ -26,6 +26,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.serenia_quest_5",
     min_level: 52,
     max_level: 57,
+    mage: None,
 };
 const GROW_STRONGER_UNTIL_NAVARI_AT_LV_58: i32 = 1802673;
 

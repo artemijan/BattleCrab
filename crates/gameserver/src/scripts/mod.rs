@@ -191,6 +191,12 @@ pub mod q10403_the_guardian_giant;
 pub mod q10404_kekropus_letter_a_hidden_meaning;
 pub mod q10405_kartias_seed;
 pub mod q10406_before_darkness_bears_fruit;
+pub mod q10408_kekropus_letter_the_swamp_of_screams;
+pub mod q10409_a_suspicious_vagabond_in_the_swamp;
+pub mod q10410_embryo_in_the_swamp_of_screams;
+pub mod q10411_kekropus_letter_the_forest_of_the_dead;
+pub mod q10412_a_suspicious_vagabond_in_the_forest;
+pub mod q10413_embryo_in_the_forest_of_the_dead;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
@@ -355,6 +361,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00016_the_coming_darkness::Q00016TheComingDarkness),
         Arc::new(q00017_light_and_darkness::Q00017LightAndDarkness),
         Arc::new(q00748_endless_revenge::Q00748EndlessRevenge),
+        Arc::new(q10408_kekropus_letter_the_swamp_of_screams::Q10408KekropusLetterTheSwampOfScreams),
+        Arc::new(q10409_a_suspicious_vagabond_in_the_swamp::Q10409ASuspiciousVagabondInTheSwamp),
+        Arc::new(q10410_embryo_in_the_swamp_of_screams::Q10410EmbryoInTheSwampOfScreams),
+        Arc::new(q10411_kekropus_letter_the_forest_of_the_dead::Q10411KekropusLetterTheForestOfTheDead),
+        Arc::new(q10412_a_suspicious_vagabond_in_the_forest::Q10412ASuspiciousVagabondInTheForest),
+        Arc::new(q10413_embryo_in_the_forest_of_the_dead::Q10413EmbryoInTheForestOfTheDead),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

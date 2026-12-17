@@ -33,6 +33,10 @@ pub(super) struct Letter {
     /// `setLevel(min, max)`.
     pub min_level: i32,
     pub max_level: i32,
+    /// `canShowTutorialMark`: `None` for everyone (the base class), or only
+    /// mages (`Some(true)`) / only fighters (`Some(false)`), as the Swamp of
+    /// Screams and Forest of the Dead letters split them.
+    pub mage: Option<bool>,
 }
 
 impl Letter {
@@ -45,10 +49,10 @@ impl Letter {
         ctx.cond_level(self.min_level, self.max_level, "")
     }
 
-    /// `canStartQuest` (`canShowTutorialMark` is `true` for every quest
-    /// ported so far).
+    /// `canStartQuest`: `canShowTutorialMark` and the start conditions.
     fn can_start(&self, ctx: &QuestCtx) -> bool {
-        self.start_condition_html(ctx).is_none()
+        self.mage.is_none_or(|mage| ctx.is_mage_class() == mage)
+            && self.start_condition_html(ctx).is_none()
     }
 
     fn teleport_command(&self) -> String {

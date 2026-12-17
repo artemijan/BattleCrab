@@ -1724,6 +1724,10 @@ not hand-kept. The second is the 28 re-checks.
 - **17, 16:** the Hierarch's altar rounds after 15, four saints' altars then five evil ones; each quest writes the altar step once, by the altar's place in the round, where Java writes it per altar (F192). **748:** Paterson's repeatable 200 Slaughterer's Marks, paid by Mathias (F193).
 - Census: 157 ported; 60–75 15/57.
 
+**New quests, batch 22 (65: 10408–10413) — done 2026-12-17.**
+- **10408–10410:** Kekropus's letter to Dokara in the Swamp of Screams, the wounded vagabond, and 300 embryos that rise from the stakato a player on the quest kills — fighters only. **10411–10413:** the same through Hatuba in the Forest of the Dead, for mages. `Letter` gains `mage` for Java's `canShowTutorialMark`, which these two letters override (every earlier letter keeps the base `true`). F176 on the four start buttons; no other Java bugs.
+- Census: 163 ported; 60–75 21/57.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2416,14 +2420,14 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 400 to go (batches 8–21 done), by start-level band:
+- **R16. Quests.** 394 to go (batches 8–22 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
   | 40–59 | 1 |
-  | 60–75 | 37 |
+  | 60–75 | 31 |
   | 76–84 | 83 |
   | 85–99 | 188 |
   | 100+ | 79 |

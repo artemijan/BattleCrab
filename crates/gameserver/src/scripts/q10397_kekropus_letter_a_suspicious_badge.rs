@@ -29,6 +29,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.kekrops_quest_3",
     min_level: MIN_LEVEL,
     max_level: 57,
+    mage: None,
 };
 const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_58: i32 = 1802568;
 const SEA_OF_SPORES_IS_A_GOOD_HUNTING_ZONE: i32 = 1802554;

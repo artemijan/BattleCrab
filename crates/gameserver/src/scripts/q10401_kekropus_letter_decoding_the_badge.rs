@@ -29,6 +29,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.kekrops_quest_4",
     min_level: MIN_LEVEL,
     max_level: 60,
+    mage: None,
 };
 const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_61: i32 = 1802569;
 const FORSAKEN_PLAINS_IS_A_GOOD_HUNTING_ZONE: i32 = 1802555;

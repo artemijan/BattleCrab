@@ -28,6 +28,7 @@ const LETTER: Letter = Letter {
     start_sound: "Npcdialog1.kekrops_quest_2",
     min_level: 46,
     max_level: 51,
+    mage: None,
 };
 const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_52: i32 = 1802567;
 const OUTLAW_FOREST_IS_A_GOOD_HUNTING_ZONE: i32 = 1802553;
