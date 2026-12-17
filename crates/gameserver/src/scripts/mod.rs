@@ -249,6 +249,12 @@ pub mod q10784_the_broken_device;
 pub mod q10785_letters_from_the_queen_fields_of_massacre;
 pub mod q10786_resident_problem_solver;
 pub mod q10787_a_spy_mission;
+pub mod q10789_letters_from_the_queen_swamp_of_screams;
+pub mod q10790_a_mercenary_helper;
+pub mod q10791_the_man_of_mystery;
+pub mod q10792_letters_from_the_queen_forest_of_the_dead;
+pub mod q10793_save_the_souls;
+pub mod q10794_investigate_the_forest;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -367,6 +373,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10411_kekropus_letter_the_forest_of_the_dead::Q10411KekropusLetterTheForestOfTheDead),
         Arc::new(q10412_a_suspicious_vagabond_in_the_forest::Q10412ASuspiciousVagabondInTheForest),
         Arc::new(q10413_embryo_in_the_forest_of_the_dead::Q10413EmbryoInTheForestOfTheDead),
+        Arc::new(q10789_letters_from_the_queen_swamp_of_screams::Q10789LettersFromTheQueenSwampOfScreams),
+        Arc::new(q10790_a_mercenary_helper::Q10790AMercenaryHelper),
+        Arc::new(q10791_the_man_of_mystery::Q10791TheManOfMystery),
+        Arc::new(q10792_letters_from_the_queen_forest_of_the_dead::Q10792LettersFromTheQueenForestOfTheDead),
+        Arc::new(q10793_save_the_souls::Q10793SaveTheSouls),
+        Arc::new(q10794_investigate_the_forest::Q10794InvestigateTheForest),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

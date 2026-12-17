@@ -1164,6 +1164,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F191 Q10787: the suspicious box's search button checks nothing about where it is pressed, so a player could press it at Shuvann again and again, each press a 30% chance at the missive, without going near a box. The port searches only at a box.
 - [x] F192 Q17, Q16: three of 17's four altars answer a missing Blood of Saint with 16's page (`31512-03.html`), which is not in 17's folder, so the dialog went blank; and both quests' start buttons give the bloods or crystals on every press, checking nothing. The port shows each altar's own page, checks level and the previous quest (15, 17), and gives the items once.
 - [x] F193 Q748: Paterson's accept button and Shuvann's go-ahead button do their work but return no page, so the dialog just closed. The port shows the pages the buttons name; the start checks 61–64 and the main class (F176).
+- [x] F194 Q10790, Q10791, Q10792, Q10794: buttons that act without checking where or when. 10790 and 10791 pay out on any button at the last step and 10790 shows the reward page at any other step. In 10791, a Suspicious Cocoon broken after the captain fell sets the quest back to cond 2 and calls another captain and Kain, even after the quest is done, and "thank" deletes whatever NPC the player is talking to. 10792 shows its scroll and reward pages at the wrong step without doing anything. In 10794, the Tombstone's button gives the Old Jewelry Box and moves the quest to cond 4 at any time and from any NPC. The port pays only on the reward button, calls the captain only before it falls, deletes only Kain, shows no page at the wrong step (as 10789 does), and gives the box only at the Tombstone, after the hundred kills, once. The starts check level, race, class and the previous quest (F176).
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1727,6 +1728,10 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 22 (65: 10408–10413) — done 2026-12-17.**
 - **10408–10410:** Kekropus's letter to Dokara in the Swamp of Screams, the wounded vagabond, and 300 embryos that rise from the stakato a player on the quest kills — fighters only. **10411–10413:** the same through Hatuba in the Forest of the Dead, for mages. `Letter` gains `mage` for Java's `canShowTutorialMark`, which these two letters override (every earlier letter keeps the base `true`). F176 on the four start buttons; no other Java bugs.
 - Census: 163 ported; 60–75 21/57.
+
+**New quests, batch 23 (65: 10789–10794) — done 2026-12-17.**
+- **10789, 10792:** Navari's letters to Dokara (fighters) and Hatuba (mages), from Innocentin in Rune — letter templates with `mage`. **10790, 10791:** the Marauder's 300 stakatos, then five Suspicious Cocoons whose last calls up the Needle Stakato Captain, with Kain van Halter as an invulnerable friendly NPC fighting it. **10793, 10794:** the Cloud Breaker's 200 undead, then 100 near the Cursed Village and the Tombstone's Old Jewelry Box. F194; F176 on the four start buttons.
+- Census: 169 ported; 60–75 27/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2420,14 +2425,14 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 394 to go (batches 8–22 done), by start-level band:
+- **R16. Quests.** 388 to go (batches 8–23 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
   | 40–59 | 1 |
-  | 60–75 | 31 |
+  | 60–75 | 25 |
   | 76–84 | 83 |
   | 85–99 | 188 |
   | 100+ | 79 |
