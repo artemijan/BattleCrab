@@ -344,6 +344,11 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
                 Some(*winner),
                 Some(*loser),
             );
+            crate::game_loop::quests::notify_olympiad_match_result(
+                world,
+                Some(*winner),
+                Some(*loser),
+            );
         }
         MatchResult::Draw => {
             update_noble(world, m.player_a, |n| n.comp_drawn += 1);
@@ -352,6 +357,7 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
             // no winner.
             for side in [m.player_a, m.player_b] {
                 crate::game_loop::clans::mission::on_olympiad_result(world, None, Some(side));
+                crate::game_loop::quests::notify_olympiad_match_result(world, None, Some(side));
             }
         }
     }

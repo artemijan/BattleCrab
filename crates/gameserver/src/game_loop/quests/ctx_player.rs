@@ -165,6 +165,14 @@ impl<'w> QuestCtx<'w> {
             .is_some_and(|p| p.clan_leader)
     }
 
+    /// `player.getNobleLevel() != 0`.
+    pub fn is_noble(&self) -> bool {
+        self.world
+            .objects
+            .get_component::<crate::model::Player>(&self.player)
+            .is_some_and(|p| p.is_noble)
+    }
+
     pub fn player_class_id(&self) -> i32 {
         self.world
             .objects

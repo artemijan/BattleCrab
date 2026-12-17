@@ -32,6 +32,8 @@ pub struct QuestRegistry {
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
+    /// Scripts with `handles_olympiad_results()`.
+    olympiad_results: Vec<usize>,
 }
 
 impl QuestRegistry {
@@ -61,10 +63,14 @@ impl QuestRegistry {
         // `ChamberOfProphecies`), whose pages never apply at the same time.
         let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
+        let mut olympiad_results: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {
             by_name.insert(s.name(), idx);
             if s.handles_global_events() {
                 global_events.push(idx);
+            }
+            if s.handles_olympiad_results() {
+                olympiad_results.push(idx);
             }
             for &id in s.start_npcs() {
                 start.entry(id).or_default().push(idx);
@@ -151,7 +157,16 @@ impl QuestRegistry {
             spell_finished,
             first_talk,
             global_events,
+            olympiad_results,
         }
+    }
+
+    /// Scripts listening to Olympiad match results.
+    pub fn olympiad_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
+        self.olympiad_results
+            .iter()
+            .map(|&i| self.scripts[i].clone())
+            .collect()
     }
 
     /// Scripts subscribed to the GLOBAL_PLAYERS event stream.

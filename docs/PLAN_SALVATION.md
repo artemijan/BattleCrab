@@ -1748,6 +1748,11 @@ not hand-kept. The second is the 28 re-checks.
 - **13:** Fundin's parcel to Vulcan. **119:** the Nameless Spirit's lullaby, for holders of the Antique Brooch (F197). **488, 489:** the Adventurer's dailies for Dolphren and Bestian (F197 for 488). **10273, 10274:** Lekon's falcon-or-owl Vulture Rider hunt (F197), then the Star Stone scrolls, whose skill breaks the stone (`onSkillSee`). F176 on the six start buttons; 13's and 10274's also gave their items on every press.
 - Census: 189 ported; 60–75 47/57.
 
+**New quests, batch 27 (75: 551, 553) — done 2026-12-17.**
+- **551, 553:** the Grand Olympiad Manager's dailies for nobles: ten matches fought, and ten won in a row. `QuestScript::on_olympiad_match_result` ports `addOlympiadMatchFinishId`, fired beside the clan-mission hook wherever the Olympiad raises `ON_OLYMPIAD_MATCH_RESULT`; `QuestCtx::is_noble`. 551's `onOlympiadLose` is never raised in Java and is not ported. F176 on both start buttons, which also restarted the quest when pressed again.
+- **10369** (Noblesse Soul Testing) is deferred to R17 with EvasHiddenSpace: at cond 14 Cerenas sends the player into that instance, and the quest cannot be finished without it. The 60–75 band's other two, 129 and 144, wait on their Pailaka instances.
+- Census: 191 ported; 60–75 49/57.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2440,14 +2445,14 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 368 to go (batches 8–26 done), by start-level band:
+- **R16. Quests.** 366 to go (batches 8–27 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
   | 40–59 | 1 |
-  | 60–75 | 5 |
+  | 60–75 | 3 |
   | 76–84 | 83 |
   | 85–99 | 188 |
   | 100+ | 79 |
@@ -2462,7 +2467,7 @@ D7 systems come last.
   NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
   PrisonOfDarkness, KartiasLabyrinth, AshenShadowRevolutionaries,
   AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
-  EvasHiddenSpace, Fortuna, JiniaGuildHideout1–4, MemoryOfDisaster (with
+  EvasHiddenSpace (with Q10369), Fortuna, JiniaGuildHideout1–4, MemoryOfDisaster (with
   `RequestCallToChangeClass`, the awakening's entry), `RequestSeedPhase`
   (moved from R12: it needs the Gracia seeds state),
   MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,

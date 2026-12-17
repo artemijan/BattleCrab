@@ -271,6 +271,17 @@ pub trait QuestScript: Send + Sync {
     fn handles_global_events(&self) -> bool {
         false
     }
+    /// Whether this script listens to `ON_OLYMPIAD_MATCH_RESULT` (Java's
+    /// `addOlympiadMatchFinishId`).
+    fn handles_olympiad_results(&self) -> bool {
+        false
+    }
+    /// `onOlympiadMatchFinish(winner, looser, type)`, once per participant
+    /// with a client: the winner first (`won`), then the loser. A tie has no
+    /// winner and reports each side as a loser.
+    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: bool) {
+        let _ = (ctx, won);
+    }
     /// `ON_PLAYER_LOGIN` — fired at the end of the enter-world burst.
     /// `ctx.npc` is 0.
     fn on_login(&self, ctx: &mut QuestCtx) {
@@ -341,9 +352,9 @@ pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
     handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
     handle_request_quest_list, handle_tutorial_bypass, notify_aggro_range_enter, notify_attack,
-    notify_first_talk, notify_item_pickup, notify_kill, notify_login, notify_skill_see,
-    notify_spawn, notify_spell_finished, notify_tutorial_mark, process_script_event, quest_link,
-    send_npc_log_list,
+    notify_first_talk, notify_item_pickup, notify_kill, notify_login, notify_olympiad_match_result,
+    notify_skill_see, notify_spawn, notify_spell_finished, notify_tutorial_mark,
+    process_script_event, quest_link, send_npc_log_list,
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};

@@ -1,6 +1,6 @@
 //! Levels 74–79: the Antique Brooch's lullaby (119), Fundin's parcel (13),
 //! Lekon's flying lessons (10273, 10274), and the Adventurer's dailies for
-//! Dolphren and Bestian (488, 489).
+//! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553).
 
 use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
 use super::*;
@@ -143,4 +143,124 @@ fn q488_wonders_of_caring() {
 #[test]
 fn q489_in_this_quiet_place() {
     adventurer_daily(Q489, 31280, 21646, (19501, 77));
+}
+
+const Q551: &str = "Q00551_OlympiadStarter";
+const Q553: &str = "Q00553_OlympiadUndefeated";
+const MANAGER: i32 = 31688;
+
+fn ennoble(world: &mut World) {
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .is_noble = true;
+}
+
+fn match_result(world: &mut World, won: bool) {
+    let (winner, loser) = if won {
+        (Some(PLAYER), None)
+    } else {
+        (None, Some(PLAYER))
+    };
+    crate::game_loop::quests::notify_olympiad_match_result(world, winner, loser);
+}
+
+/// 551: ten matches, won or lost, bring the three certificates; the full
+/// reward ends it for the day. F176: only a noble starts it.
+#[test]
+fn q551_olympiad_starter() {
+    let (mut world, _rx) = ti_world(76);
+    let manager = npc_here(&mut world, MANAGER);
+    talk(&mut world, manager, Q551);
+    event(&mut world, manager, Q551, "31688-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q551), Some(0), "F176: not noble");
+    ennoble(&mut world);
+    talk(&mut world, manager, Q551);
+    event(&mut world, manager, Q551, "31688-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q551), Some(1));
+    for i in 0..10 {
+        match_result(&mut world, i % 2 == 0);
+    }
+    for cert in [17238, 17239, 17240] {
+        assert_eq!(item_count(&world, PLAYER, cert), 1);
+    }
+    talk(&mut world, manager, Q551);
+    assert!(quest_completed(&world, PLAYER, Q551));
+    assert_eq!(item_count(&world, PLAYER, 17169), 4);
+    assert_eq!(item_count(&world, PLAYER, 21874), 5);
+}
+
+/// 553: a loss takes the streak back; ten wins in a row pay in full.
+#[test]
+fn q553_olympiad_undefeated() {
+    let (mut world, _rx) = ti_world(76);
+    ennoble(&mut world);
+    let manager = npc_here(&mut world, MANAGER);
+    talk(&mut world, manager, Q553);
+    event(&mut world, manager, Q553, "31688-03.html");
+    for _ in 0..4 {
+        match_result(&mut world, true);
+    }
+    assert_eq!(item_count(&world, PLAYER, 17244), 1);
+    match_result(&mut world, false);
+    assert_eq!(item_count(&world, PLAYER, 17244), 0, "the streak is lost");
+    for _ in 0..10 {
+        match_result(&mut world, true);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q553), Some(2));
+    talk(&mut world, manager, Q553);
+    assert!(quest_completed(&world, PLAYER, Q553));
+    assert_eq!(item_count(&world, PLAYER, 17169), 4);
+}
+
+/// The hook fires from a real match: the opponent falls, the match
+/// resolves, and 553 counts the win.
+#[test]
+fn q553_counts_a_won_olympiad_match() {
+    use crate::model::olympiad::{DEFAULT_POINTS, NobleStats, OlympiadMatch};
+    const RIVAL: i32 = 7402;
+    let (mut world, _rx) = ti_world(76);
+    ennoble(&mut world);
+    let manager = npc_here(&mut world, MANAGER);
+    talk(&mut world, manager, Q553);
+    event(&mut world, manager, Q553, "31688-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q553), Some(1));
+
+    let _rival_rx = ingame_player(&mut world, 2, RIVAL, 600, 600, 0);
+    world.olympiad.in_comp_period = true;
+    for oid in [PLAYER, RIVAL] {
+        world
+            .olympiad
+            .nobles
+            .insert(oid, NobleStats::fresh(2, "N".into(), DEFAULT_POINTS));
+        world.olympiad.in_competition.insert(oid);
+    }
+    world.olympiad.matches.push(OlympiadMatch {
+        arena: 0,
+        player_a: PLAYER,
+        player_b: RIVAL,
+        instance_id: 0,
+        deadline_tick: world.tick + 100_000,
+        return_a: (500, 500, 0),
+        return_b: (600, 600, 0),
+    });
+    world
+        .objects
+        .get_component_mut::<model::components::stats::Vitals>(&RIVAL)
+        .unwrap()
+        .dead = true;
+    world.scheduler.schedule(
+        world.tick + 1,
+        crate::scheduler::ScheduledTask::OlympiadMatchTick { arena: 0 },
+    );
+    advance_ticks(&mut world, 5);
+    assert!(world.olympiad.matches.is_empty(), "match resolved");
+    let streak = world
+        .objects
+        .get_component::<model::components::social::Quests>(&PLAYER)
+        .unwrap()
+        .0[Q553]
+        .get_int("undefeatable");
+    assert_eq!(streak, 1);
 }

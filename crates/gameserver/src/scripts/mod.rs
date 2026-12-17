@@ -146,6 +146,8 @@ pub mod q00483_intended_tactic;
 pub mod q00485_hot_spring_water;
 pub mod q00488_wonders_of_caring;
 pub mod q00489_in_this_quiet_place;
+pub mod q00551_olympiad_starter;
+pub mod q00553_olympiad_undefeated;
 pub mod q00617_gather_the_flames;
 pub mod q00618_into_the_flame;
 pub mod q00620_four_goblets;
@@ -419,6 +421,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00489_in_this_quiet_place::Q00489InThisQuietPlace),
         Arc::new(q10273_good_day_to_fly::Q10273GoodDayToFly),
         Arc::new(q10274_collecting_in_the_air::Q10274CollectingInTheAir),
+        Arc::new(q00551_olympiad_starter::Q00551OlympiadStarter),
+        Arc::new(q00553_olympiad_undefeated::Q00553OlympiadUndefeated),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
