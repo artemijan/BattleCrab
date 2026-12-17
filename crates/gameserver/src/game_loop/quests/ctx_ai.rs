@@ -278,13 +278,19 @@ impl QuestCtx<'_> {
 
     /// `SkillCaster.triggerCast(npc, player, skill)`.
     pub fn npc_trigger_cast_on_player(&mut self, skill_id: i32, level: i32) {
+        self.npc_trigger_cast(self.player, skill_id, level);
+    }
+
+    /// `SkillCaster.triggerCast(npc, target, skill)`: the in-context NPC
+    /// applies the skill at once, no cast time.
+    pub fn npc_trigger_cast(&mut self, target: i32, skill_id: i32, level: i32) {
         if self.simulated {
             return;
         }
         let Some(skill) = crate::game_loop::skills::skill_by_id(self.world, skill_id, level) else {
             return;
         };
-        crate::game_loop::skills::cast::trigger_cast(self.world, self.npc, self.player, skill);
+        crate::game_loop::skills::cast::trigger_cast(self.world, self.npc, target, skill);
     }
 
     /// `giveStoryQuestReward(npc, player)`: with `StoryQuestRewardBuff`, the

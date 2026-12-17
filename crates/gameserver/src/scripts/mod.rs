@@ -110,6 +110,7 @@ pub mod q00125_the_name_of_evil_1;
 pub mod q00126_the_name_of_evil_2;
 pub mod q00134_temple_missionary;
 pub mod q00135_temple_executor;
+pub mod q00136_more_than_meets_the_eye;
 pub mod q00137_temple_champion_part1;
 pub mod q00138_temple_champion_part2;
 pub mod q00139_shadow_fox_part1;
@@ -126,8 +127,11 @@ pub mod q00190_lost_dream;
 pub mod q00191_vain_conclusion;
 pub mod q00210_obtain_a_wolf_pet;
 pub mod q00344_1000_years_the_end_of_lamentation;
+pub mod q00371_shrieks_of_ghosts;
 pub mod q00420_little_wing;
 pub mod q00421_little_wings_big_adventure;
+pub mod q00482_recertification_of_value;
+pub mod q00483_intended_tactic;
 pub mod q00617_gather_the_flames;
 pub mod q00620_four_goblets;
 pub mod q00622_specialty_liquor_delivery;
@@ -151,6 +155,7 @@ pub mod q10335_request_to_find_sakum;
 pub mod q10336_divided_sakum_kanilov;
 pub mod q10337_sakums_impact;
 pub mod q10338_seize_your_destiny;
+pub mod q10353_certification_of_value;
 pub mod q10358_divided_sakum_poslof;
 pub mod q10359_traces_of_evil;
 pub mod q10360_certification_of_fate;
@@ -307,6 +312,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10782_letters_from_the_queen_forsaken_plains::Q10782LettersFromTheQueenForsakenPlains),
         Arc::new(q10783_traces_of_an_ambush::Q10783TracesOfAnAmbush),
         Arc::new(q10784_the_broken_device::Q10784TheBrokenDevice),
+        Arc::new(q00482_recertification_of_value::Q00482RecertificationOfValue),
+        Arc::new(q00483_intended_tactic::Q00483IntendedTactic),
+        Arc::new(q10353_certification_of_value::Q10353CertificationOfValue),
+        Arc::new(q00136_more_than_meets_the_eye::Q00136MoreThanMeetsTheEye),
+        Arc::new(q00371_shrieks_of_ghosts::Q00371ShrieksOfGhosts),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -1150,6 +1150,10 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F177 Q745's Kelios answers his go-ahead button at any step, so pressed again at the last step it sends the quest back to the hunt. The port takes it at the first step only.
 - [x] F178 Two buttons that live on a field NPC act on whatever NPC the player last talked to: Q10707's warning-fire button deletes that NPC (Leo, if sent by hand next to him) and calls a vengeful spirit, and Q10708's Barrier Enforcer key wakes the five monsters at it (Bacon, say). The port answers each only at its own NPC. Q10709's magic circle control device does the same (it replays Akum's memory at whatever NPC the player last talked to).
 - [x] F179 Q10783's reward button checks no step, so Novian pays right after the start. The port pays at the second step.
+- [x] F180 Q482 cannot be finished. Rieyi offers nothing to a player without a state; the hunt counts only before Kyuori's go-ahead, each monster kind on its own, and never reaches its last step (the check for ten sits inside the branch for fewer than ten); Kyuori's waiting page reads one kind's count; at the last step her talk shows the reward page without the reward, and her reward button checks no step. Rieyi's "once a day" and offer pages are swapped, and her buffs land on herself. The port: Rieyi offers the quest, ten kills of any kind count after the go-ahead, Kyuori pays at the last step only, and the buffs go to the player and their summons.
+- [x] F181 Reward and step buttons that check no step: Q10353's Kyuori pays right after the start and her go-ahead sends a finished hunt back; Q483's Ende pays the experience right after the start. The port takes each at its own step.
+- [x] F182 Q371: Reva's start button checks nothing, Patrin offers the quest too, and the ghosts drop urns and porcelain for a player who only opened the offer. The port starts at Reva from level 59 and drops for a started quest only.
+- [x] F183 Q136: every step button checks no step — Hardin's last button pays the transformation book and adena right after the start, his order button hands out orders at any step, and the go-ahead buttons of Hardin, Errickin and Clayton move the quest from anywhere. The port takes each at its own step.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1683,6 +1687,12 @@ not hand-kept. The second is the 28 re-checks.
 - **10401, 10782:** Kekropus's and Navari's letters to the Forsaken Plains (`LetterQuest`). **10402 → 10403 → 10709:** Eblune's hundred kills, Novian's Guardian Giant Akum, and Akum's memory at the control device (F178). **10783 → 10784:** the Ertheia side, the embryo predators' scraps (F179) and the broken device. **747:** Paterson's repeatable main-class hunt (F172 as in 744). Their starts check their offers (F176).
 - Engine: `QuestCtx::npc_attack_player_desire`, Java's `addAttackPlayerDesire` — 999 hate, then the attack order. The port's quests used `npc_attack_desire`, which orders only a friendly NPC, so the monsters they called up (10707, 10708, 10758, 10771, 10776, the Museum Dungeon thief) ran but never attacked; they use the new call now.
 - Census: 133 ported; 40–59 47/57.
+
+**New quests, batch 16 (48–59: 10353, 482, 483, 136, 371) — done 2026-12-17.**
+- **10353, 482, 483:** the Krasis in the Tower of Insolence — Rieyi's certification, its daily repeat, Ende's daily blood hunt (F180, F181). **Gap:** none of their NPCs (Rieyi 33155 and 33406, Kyuori 33358, Ende 33357) spawn anywhere in Salvation's data, so the three run only where a GM places them; Rieyi's buff and teleport buttons in 10353 name a `Rieye` script that does not exist.
+- **136:** Hardin's ectoplasm, crystals and seal, for a transformation book (F183). **371:** Reva's urns and Patrin's porcelain appraisal, repeatable (F182).
+- Engine: `QuestCtx::npc_trigger_cast(target, …)`, Java's `SkillCaster.triggerCast` on any target; the player-only form calls it.
+- Census: 138 ported; 40–59 52/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2376,13 +2386,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 424 to go (batches 8–15 done), by start-level band:
+- **R16. Quests.** 419 to go (batches 8–16 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 10 |
+  | 40–59 | 5 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |
