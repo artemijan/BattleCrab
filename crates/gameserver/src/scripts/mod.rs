@@ -105,6 +105,7 @@ pub mod q00044_help_the_son;
 pub mod q00109_in_search_of_the_nest;
 pub mod q00110_to_the_primeval_isle;
 pub mod q00111_elrokian_hunters_proof;
+pub mod q00115_the_other_side_of_truth;
 pub mod q00124_meeting_the_elroki;
 pub mod q00125_the_name_of_evil_1;
 pub mod q00126_the_name_of_evil_2;
@@ -139,6 +140,7 @@ pub mod q00623_the_finest_food;
 pub mod q00641_attack_sailren;
 pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
+pub mod q00648_an_ice_merchants_dream;
 pub mod q00662_a_game_of_cards;
 pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q00744_the_alligator_hunter_returns;
@@ -317,6 +319,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10353_certification_of_value::Q10353CertificationOfValue),
         Arc::new(q00136_more_than_meets_the_eye::Q00136MoreThanMeetsTheEye),
         Arc::new(q00371_shrieks_of_ghosts::Q00371ShrieksOfGhosts),
+        Arc::new(q00115_the_other_side_of_truth::Q00115TheOtherSideOfTruth),
+        Arc::new(q00648_an_ice_merchants_dream::Q00648AnIceMerchantsDream),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

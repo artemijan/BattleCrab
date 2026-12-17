@@ -142,6 +142,7 @@ mod forsaken_plains_tests;
 mod friendly_npc_tests;
 mod friends_and_titles_tests;
 mod frintezza_tests;
+mod frozen_labyrinth_tests;
 mod geo_editor_tests;
 mod geo_vertical_tests;
 mod geometric_scope_tests;

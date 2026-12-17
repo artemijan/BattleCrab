@@ -75,6 +75,14 @@ pub mod quest_sounds {
     pub const ELROKI_SONG_FULL: &str = "EtcSound.elcroki_song_full";
     /// `QuestSound.ITEMSOUND_SIREN` — the Cruma Tower alarm (quests 184, 185).
     pub const SIREN: &str = "ItemSound3.sys_siren";
+    /// `QuestSound.AMBSOUND_WINGFLAP` / `AMBSOUND_THUNDER` — quest 115.
+    pub const WINGFLAP: &str = "AmbSound.t_wingflap_04";
+    pub const THUNDER: &str = "AmbSound.thunder_02";
+    /// `QuestSound.ITEMSOUND_BROKEN_KEY` / `ITEMSOUND_ENCHANT_SUCCESS` /
+    /// `ITEMSOUND_ENCHANT_FAILED` — quest 648's ice shelf.
+    pub const BROKEN_KEY: &str = "ItemSound2.broken_key";
+    pub const ENCHANT_SUCCESS: &str = "ItemSound3.sys_enchant_success";
+    pub const ENCHANT_FAILED: &str = "ItemSound3.sys_enchant_failed";
 }
 
 /// Port of the tutorial-voice `PlaySound` shape (`new PlaySound(2, voice, 0,

@@ -1154,6 +1154,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F181 Reward and step buttons that check no step: Q10353's Kyuori pays right after the start and her go-ahead sends a finished hunt back; Q483's Ende pays the experience right after the start. The port takes each at its own step.
 - [x] F182 Q371: Reva's start button checks nothing, Patrin offers the quest too, and the ghosts drop urns and porcelain for a player who only opened the offer. The port starts at Reva from level 59 and drops for a started quest only.
 - [x] F183 Q136: every step button checks no step — Hardin's last button pays the transformation book and adena right after the start, his order button hands out orders at any step, and the go-ahead buttons of Hardin, Errickin and Clayton move the quest from anywhere. The port takes each at its own step.
+- [x] F184 Q115's ice sculptures: the first one's "already visited" check is always true (`ex % 2 <= 1`), so a second talk marked it again and the record read as if another sculpture had been seen; the third one's "leave the piece" button checks a different pair from its page (12 for 10), doing nothing for one pair and marking the sculpture twice for another; and Misa, Kier and the sculptures offer Rafforty's start page, whose button then starts the quest there. The port checks each sculpture's own bit, takes the pairs its page offers, and starts at Rafforty only.
+- [x] F185 Q648: Rafforty's start button checks nothing (his page asks for level 53), and his "ask" and "later" buttons read a player who never took 115 as one who finished it, unlike his talk and the rest. The port checks the level and reads 115 one way.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1693,6 +1695,10 @@ not hand-kept. The second is the 28 re-checks.
 - **136:** Hardin's ectoplasm, crystals and seal, for a transformation book (F183). **371:** Reva's urns and Patrin's porcelain appraisal, repeatable (F182).
 - Engine: `QuestCtx::npc_trigger_cast(target, …)`, Java's `SkillCaster.triggerCast` on any target; the player-only form calls it.
 - Census: 138 ported; 40–59 52/57.
+
+**New quests, batch 17 (53: 115, 648) — done 2026-12-17.**
+- **115:** Rafforty, Misa's letter, the four ice sculptures and Kier's report (F184); the sculptures' four copies of the same rules are one rule by bit. **648:** Rafforty's ice crystals and hemocytes, and the ice shelf's guessing game; repeatable (F185).
+- Census: 140 ported; 40–59 54/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2386,13 +2392,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 419 to go (batches 8–16 done), by start-level band:
+- **R16. Quests.** 417 to go (batches 8–17 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 5 |
+  | 40–59 | 3 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |
