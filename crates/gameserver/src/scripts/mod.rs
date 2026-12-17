@@ -107,6 +107,7 @@ pub mod q00037_make_formal_wear;
 pub mod q00042_help_the_uncle;
 pub mod q00043_help_the_sister;
 pub mod q00044_help_the_son;
+pub mod q00061_law_enforcement;
 pub mod q00109_in_search_of_the_nest;
 pub mod q00110_to_the_primeval_isle;
 pub mod q00111_elrokian_hunters_proof;
@@ -170,6 +171,9 @@ pub mod q00748_endless_revenge;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
+pub mod q00764_weakening_the_varka_silenos_forces;
+pub mod q00765_weakening_the_ketra_orc_forces;
+pub mod q00901_how_lavasauruses_are_made;
 pub mod q10273_good_day_to_fly;
 pub mod q10274_collecting_in_the_air;
 pub mod q10320_lets_go_to_the_central_square;
@@ -463,6 +467,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10370_menacing_times::Q10370MenacingTimes),
         Arc::new(q10371_grasp_thy_power::Q10371GraspThyPower),
         Arc::new(q10372_purgatory_volvere::Q10372PurgatoryVolvere),
+        Arc::new(q00061_law_enforcement::Q00061LawEnforcement),
+        Arc::new(q00764_weakening_the_varka_silenos_forces::Q00764WeakeningTheVarkaSilenosForces),
+        Arc::new(q00765_weakening_the_ketra_orc_forces::Q00765WeakeningTheKetraOrcForces),
+        Arc::new(q00901_how_lavasauruses_are_made::Q00901HowLavasaurusesAreMade),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -3,7 +3,8 @@
 //! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553); and
 //! the war on Varka and Ketra, Kekropus' (10419–10422, 10424–10427) and
 //! Navari's (10521–10528); Gerkenshtein's succubi (10370–10372) and Sirik's
-//! daily (491).
+//! daily (491); the Judicator transfer (61), the Varka and Ketra dailies
+//! (764, 765) and Rooney's lavasauruses (901).
 
 use super::forsaken_plains_tests::stand_at;
 use super::swamp_and_forest_tests::letter;
@@ -622,4 +623,120 @@ fn q491_in_nomine_patris() {
     event(&mut world, sirik, Q491, "33649-06.html");
     let again = world.objects.get_component::<Player>(&PLAYER).unwrap().sp;
     assert_eq!(again, sp, "F200: once a day");
+}
+
+const Q61: &str = "Q00061_LawEnforcement";
+const Q764: &str = "Q00764_WeakeningTheVarkaSilenosForces";
+const Q765: &str = "Q00765_WeakeningTheKetraOrcForces";
+const Q901: &str = "Q00901_HowLavasaurusesAreMade";
+
+/// The day is over: the daily may be taken again.
+fn new_day(world: &mut World, quest: &str) {
+    world
+        .objects
+        .get_component_mut::<model::components::social::Quests>(&PLAYER)
+        .unwrap()
+        .0
+        .get_mut(quest)
+        .unwrap()
+        .vars
+        .insert(crate::model::quest::RESTART_VAR.into(), "0".into());
+}
+
+/// 61: Liane, Pantheon's museum, Kekropus, then Eindburgh makes the
+/// Inspector a Judicator. F201: not while another class is active.
+#[test]
+fn q61_law_enforcement() {
+    let (mut world, _rx) = ti_world(76);
+    set_level_race_class(&mut world, PLAYER, 76, 5, 135);
+    let liane = npc_here(&mut world, 32222);
+    let pantheon = npc_here(&mut world, 32972);
+    let kekropus = npc_here(&mut world, 32138);
+    let eindburgh = npc_here(&mut world, 32469);
+    talk(&mut world, liane, Q61);
+    event(&mut world, liane, Q61, "32222-05.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q61), Some(1));
+    event(&mut world, pantheon, Q61, "teleport");
+    assert_eq!(quest_cond(&world, PLAYER, Q61), Some(2));
+    stand_at(&mut world, kekropus);
+    event(&mut world, kekropus, Q61, "32138-09.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q61), Some(3));
+    stand_at(&mut world, eindburgh);
+    set_level_race_class(&mut world, PLAYER, 76, 5, 131);
+    event(&mut world, eindburgh, Q61, "32469-08.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q61), Some(3), "F201");
+    set_level_race_class(&mut world, PLAYER, 76, 5, 135);
+    event(&mut world, eindburgh, Q61, "32469-08.html");
+    assert!(quest_completed(&world, PLAYER, Q61));
+    let class = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    assert_eq!(class.class_id, 136, "a Judicator");
+}
+
+/// 764 for a fighter: 150 General's Badges make tier 2. F201: after the
+/// reset, the first talk offers it again.
+#[test]
+fn q764_weakening_the_varka_silenos_forces() {
+    let (mut world, mut rx) = ti_world(76);
+    set_level_race_class(&mut world, PLAYER, 76, 0, 88);
+    let hansen = npc_here(&mut world, HANSEN);
+    talk(&mut world, hansen, Q764);
+    event(&mut world, hansen, Q764, "33853-04.htm");
+    kill_until(&mut world, Q764, 21350, 1);
+    assert_eq!(item_count(&world, PLAYER, 36674), 50);
+    let have = item_count(&world, PLAYER, 36675);
+    give_item(&mut world, PLAYER, 990_001, 36675, 150 - have);
+    event(&mut world, hansen, Q764, "33853-06a.html");
+    assert!(quest_completed(&world, PLAYER, Q764));
+    assert_eq!(item_count(&world, PLAYER, 37393), 2, "tier 2");
+    new_day(&mut world, Q764);
+    drain(&mut rx);
+    talk(&mut world, hansen, Q764);
+    assert!(
+        any_html(&mut rx).contains("33853-02.htm"),
+        "F201: offered at once"
+    );
+}
+
+/// 765 is the mages' Ketra daily; a fighter is sent away.
+#[test]
+fn q765_weakening_the_ketra_orc_forces() {
+    let (mut world, _rx) = ti_world(76);
+    set_level_race_class(&mut world, PLAYER, 76, 0, 88);
+    let lugonnes = npc_here(&mut world, LUGONNES);
+    talk(&mut world, lugonnes, Q765);
+    event(&mut world, lugonnes, Q765, "33852-04.htm");
+    assert_ne!(quest_cond(&world, PLAYER, Q765), Some(1), "a fighter");
+    set_level_race_class(&mut world, PLAYER, 76, 0, 94);
+    talk(&mut world, lugonnes, Q765);
+    event(&mut world, lugonnes, Q765, "33852-04.htm");
+    kill_until(&mut world, Q765, 21324, 1);
+    event(&mut world, lugonnes, Q765, "33852-06a.html");
+    assert!(quest_completed(&world, PLAYER, Q765));
+    assert_eq!(item_count(&world, PLAYER, 37393), 1);
+}
+
+/// 901: ten of each fragment, one totem a day. F201: the totem buttons pay
+/// once.
+#[test]
+fn q901_how_lavasauruses_are_made() {
+    let (mut world, _rx) = ti_world(76);
+    let rooney = npc_here(&mut world, 32049);
+    talk(&mut world, rooney, Q901);
+    event(&mut world, rooney, Q901, "32049-12.html");
+    assert_eq!(item_count(&world, PLAYER, 21899), 0, "F201: not yet");
+    event(&mut world, rooney, Q901, "32049-04.htm");
+    for lavasaurus in [18799, 18800, 18801, 18802] {
+        for _ in 0..10 {
+            kill(&mut world, lavasaurus);
+        }
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q901), Some(1), "one kill more");
+    kill(&mut world, 18799);
+    assert_eq!(quest_cond(&world, PLAYER, Q901), Some(2));
+    talk(&mut world, rooney, Q901);
+    assert_eq!(item_count(&world, PLAYER, 21909), 0, "fragments taken");
+    event(&mut world, rooney, Q901, "32049-12.html");
+    assert!(quest_completed(&world, PLAYER, Q901));
+    event(&mut world, rooney, Q901, "32049-12.html");
+    assert_eq!(item_count(&world, PLAYER, 21899), 1, "F201: once");
 }
