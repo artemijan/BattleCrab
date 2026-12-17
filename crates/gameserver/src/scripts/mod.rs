@@ -146,6 +146,7 @@ pub mod q00483_intended_tactic;
 pub mod q00485_hot_spring_water;
 pub mod q00488_wonders_of_caring;
 pub mod q00489_in_this_quiet_place;
+pub mod q00491_in_nomine_patris;
 pub mod q00551_olympiad_starter;
 pub mod q00553_olympiad_undefeated;
 pub mod q00617_gather_the_flames;
@@ -191,6 +192,9 @@ pub mod q10363_request_of_the_seeker;
 pub mod q10364_obligations_of_the_seeker;
 pub mod q10365_for_the_searchdog_king;
 pub mod q10366_report_on_the_situation_at_the_ruins;
+pub mod q10370_menacing_times;
+pub mod q10371_grasp_thy_power;
+pub mod q10372_purgatory_volvere;
 pub mod q10390_kekropus_letter;
 pub mod q10391_a_suspicious_helper;
 pub mod q10392_failure_and_its_consequences;
@@ -455,6 +459,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10526_the_dark_secret_of_the_ketra_orcs::Q10526TheDarkSecretOfTheKetraOrcs),
         Arc::new(q10527_the_assassination_of_the_ketra_orc_commander::Q10527TheAssassinationOfTheKetraOrcCommander),
         Arc::new(q10528_the_assassination_of_the_ketra_orc_chief::Q10528TheAssassinationOfTheKetraOrcChief),
+        Arc::new(q00491_in_nomine_patris::Q00491InNominePatris),
+        Arc::new(q10370_menacing_times::Q10370MenacingTimes),
+        Arc::new(q10371_grasp_thy_power::Q10371GraspThyPower),
+        Arc::new(q10372_purgatory_volvere::Q10372PurgatoryVolvere),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

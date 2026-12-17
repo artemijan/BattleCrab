@@ -2,7 +2,8 @@
 //! Lekon's flying lessons (10273, 10274), and the Adventurer's dailies for
 //! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553); and
 //! the war on Varka and Ketra, Kekropus' (10419–10422, 10424–10427) and
-//! Navari's (10521–10528).
+//! Navari's (10521–10528); Gerkenshtein's succubi (10370–10372) and Sirik's
+//! daily (491).
 
 use super::forsaken_plains_tests::stand_at;
 use super::swamp_and_forest_tests::letter;
@@ -519,4 +520,106 @@ fn q10525_to_q10528_the_ertheia_at_ketra() {
     assert_eq!(npc_count(&mut world, 27513), 1, "Belos answers");
     event(&mut world, lugonnes, Q10528, "33852-07.html");
     assert!(quest_completed(&world, PLAYER, Q10528));
+}
+
+const Q491: &str = "Q00491_InNominePatris";
+const Q10370: &str = "Q10370_MenacingTimes";
+const Q10371: &str = "Q10371_GraspThyPower";
+const Q10372: &str = "Q10372_PurgatoryVolvere";
+const GERKENSHTEIN: i32 = 33648;
+
+/// Kills `npc_id` until the quest leaves `cond` (the drops are rolled).
+fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
+    for _ in 0..2000 {
+        if quest_cond(world, PLAYER, quest) != Some(cond) {
+            return;
+        }
+        kill(world, npc_id);
+    }
+    panic!("{quest} stuck at cond {cond}");
+}
+
+/// 10370 → 10371 → 10372 for a human Duelist. F200: no step is skipped,
+/// the 10371 reward is paid once, and Andrei pays only the stones offered.
+#[test]
+fn q10370_to_q10372_gerkenshtein() {
+    let (mut world, _rx) = ti_world(76);
+    set_level_race_class(&mut world, PLAYER, 76, 0, 88);
+    let orven = npc_here(&mut world, 30857);
+    let winonin = npc_here(&mut world, 30856);
+    let andrei = npc_here(&mut world, ANDREI);
+    let gerkenshtein = npc_here(&mut world, GERKENSHTEIN);
+
+    talk(&mut world, winonin, Q10370);
+    event(&mut world, winonin, Q10370, "30856-03.htm");
+    assert_ne!(quest_cond(&world, PLAYER, Q10370), Some(1), "not an elf");
+    talk(&mut world, orven, Q10370);
+    event(&mut world, orven, Q10370, "30857-03.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10370), Some(1));
+    event(&mut world, gerkenshtein, Q10370, "33648-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10370), Some(1), "F200");
+    event(&mut world, andrei, Q10370, "31292-03.html");
+    event(&mut world, gerkenshtein, Q10370, "33648-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10370), Some(3));
+    kill_until(&mut world, Q10370, 21646, 3);
+    assert_eq!(item_count(&world, PLAYER, 34765), 30);
+    talk(&mut world, gerkenshtein, Q10370);
+    assert!(quest_completed(&world, PLAYER, Q10370));
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, gerkenshtein, Q10371);
+    let adena = item_count(&world, PLAYER, 57);
+    event(&mut world, gerkenshtein, Q10371, "33648-08.html");
+    assert_eq!(item_count(&world, PLAYER, 57), adena, "F200: not yet");
+    event(&mut world, gerkenshtein, Q10371, "33648-04.htm");
+    for (id, n) in [(23181, 12), (23182, 12), (23183, 8), (23184, 8), (23185, 5)] {
+        for _ in 0..n {
+            kill(&mut world, id);
+        }
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10371), Some(2));
+    let adena = item_count(&world, PLAYER, 57);
+    event(&mut world, gerkenshtein, Q10371, "33648-08.html");
+    assert!(quest_completed(&world, PLAYER, Q10371));
+    let paid = item_count(&world, PLAYER, 57);
+    assert_eq!(paid, adena + 484990);
+    event(&mut world, gerkenshtein, Q10371, "33648-08.html");
+    assert_eq!(item_count(&world, PLAYER, 57), paid, "F200: once");
+
+    set_level(&mut world, PLAYER, 76);
+    talk(&mut world, gerkenshtein, Q10372);
+    event(&mut world, gerkenshtein, Q10372, "33648-04.htm");
+    event(&mut world, gerkenshtein, Q10372, "33648-07.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10372), Some(1), "F200");
+    kill_until(&mut world, Q10372, 23185, 1);
+    event(&mut world, gerkenshtein, Q10372, "33648-07.html");
+    assert_eq!(item_count(&world, PLAYER, 34767), 1, "the report");
+    event(&mut world, andrei, Q10372, "giveReward_57");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10372),
+        Some(3),
+        "F200: not a stone"
+    );
+    event(&mut world, andrei, Q10372, "giveReward_9552");
+    assert!(quest_completed(&world, PLAYER, Q10372));
+    assert_eq!(item_count(&world, PLAYER, 9552), 15);
+}
+
+/// 491: fifty fragments a day for the awakened, paid once. F200.
+#[test]
+fn q491_in_nomine_patris() {
+    let (mut world, _rx) = ti_world(76);
+    set_level_race_class(&mut world, PLAYER, 76, 0, 148);
+    let sirik = npc_here(&mut world, 33649);
+    talk(&mut world, sirik, Q491);
+    event(&mut world, sirik, Q491, "33649-04.htm");
+    kill_until(&mut world, Q491, 23181, 1);
+    assert_eq!(item_count(&world, PLAYER, 34768), 50);
+    set_level(&mut world, PLAYER, 76);
+    event(&mut world, sirik, Q491, "33649-06.html");
+    assert!(quest_completed(&world, PLAYER, Q491));
+    let sp = world.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    event(&mut world, sirik, Q491, "33649-06.html");
+    let again = world.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    assert_eq!(again, sp, "F200: once a day");
 }
