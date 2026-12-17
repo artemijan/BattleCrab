@@ -129,6 +129,7 @@ pub mod q00191_vain_conclusion;
 pub mod q00210_obtain_a_wolf_pet;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00371_shrieks_of_ghosts;
+pub mod q00386_stolen_dignity;
 pub mod q00420_little_wing;
 pub mod q00421_little_wings_big_adventure;
 pub mod q00482_recertification_of_value;
@@ -142,6 +143,7 @@ pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
 pub mod q00648_an_ice_merchants_dream;
 pub mod q00662_a_game_of_cards;
+pub mod q00663_seductive_whispers;
 pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
@@ -321,6 +323,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00371_shrieks_of_ghosts::Q00371ShrieksOfGhosts),
         Arc::new(q00115_the_other_side_of_truth::Q00115TheOtherSideOfTruth),
         Arc::new(q00648_an_ice_merchants_dream::Q00648AnIceMerchantsDream),
+        Arc::new(q00386_stolen_dignity::Q00386StolenDignity),
+        Arc::new(q00663_seductive_whispers::Q00663SeductiveWhispers),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

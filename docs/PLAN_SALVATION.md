@@ -1156,6 +1156,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F183 Q136: every step button checks no step — Hardin's last button pays the transformation book and adena right after the start, his order button hands out orders at any step, and the go-ahead buttons of Hardin, Errickin and Clayton move the quest from anywhere. The port takes each at its own step.
 - [x] F184 Q115's ice sculptures: the first one's "already visited" check is always true (`ex % 2 <= 1`), so a second talk marked it again and the record read as if another sculpture had been seen; the third one's "leave the piece" button checks a different pair from its page (12 for 10), doing nothing for one pair and marking the sculpture twice for another; and Misa, Kier and the sculptures offer Rafforty's start page, whose button then starts the quest there. The port checks each sculpture's own bit, takes the pairs its page offers, and starts at Rafforty only.
 - [x] F185 Q648: Rafforty's start button checks nothing (his page asks for level 53), and his "ask" and "later" buttons read a player who never took 115 as one who finished it, unlike his talk and the rest. The port checks the level and reads 115 one way.
+- [x] F186 Q386: Romp's start button checks nothing (his page asks for level 58); the board buttons read a board never dealt, which throws; two of his pages are named with the wrong extension (`30843-09a.html`, `30843-09.htm`), and the rules page's back button names a page that does not exist, so the dialog went blank. The port checks the level, ignores board buttons without a board, and shows the pages the files hold.
+- [x] F187 Q663: Java keeps Wilbert's card game — both cards and the win streak — in fields of the one quest object, so every player on the server shares one game: one player's wins count for another's prize. The draw buttons never check that the game was paid for, so the real game and the 800-adena practice game could be played for nothing. The port keeps each player's game in their quest state and deals only in a paid game; the start button checks level 50 (F176).
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1699,6 +1701,10 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 17 (53: 115, 648) — done 2026-12-17.**
 - **115:** Rafforty, Misa's letter, the four ice sculptures and Kier's report (F184); the sculptures' four copies of the same rules are one rule by bit. **648:** Rafforty's ice crystals and hemocytes, and the ice shelf's guessing game; repeatable (F185).
 - Census: 140 ported; 40–59 54/57.
+
+**New quests, batch 18 (386, 663) — done 2026-12-17.**
+- **386:** Romp's bingo for stolen Infernium ore (F186); the Crimson Drake's 2.1% ore chance is Java's in every chronicle and is kept. **663:** Wilbert's sun-and-moon cards for spirit beads (F187).
+- Census: 142 ported; 40–59 56/57 (128, the Pailaka instance quest, is left).
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2392,13 +2398,13 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 417 to go (batches 8–17 done), by start-level band:
+- **R16. Quests.** 415 to go (batches 8–18 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
-  | 40–59 | 3 |
+  | 40–59 | 1 |
   | 60–75 | 52 |
   | 76–84 | 83 |
   | 85–99 | 188 |
