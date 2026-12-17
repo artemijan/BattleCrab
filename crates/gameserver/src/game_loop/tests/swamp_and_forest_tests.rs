@@ -1,6 +1,6 @@
 //! Level 65 in the Swamp of Screams (fighters: 10408–10410; Ertheia:
 //! 10789–10791) and the Forest of the Dead (mages: 10411–10413; Ertheia:
-//! 10792–10794).
+//! 10792–10794), with 31, 761 and 762.
 
 use super::forsaken_plains_tests::{first_of, stand_at};
 use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
@@ -297,4 +297,92 @@ fn q10792_to_q10794_the_cloud_breaker_in_the_forest() {
     event(&mut world, hatuba, Q10794, "33849-08.html");
     assert!(quest_completed(&world, PLAYER, Q10794));
     assert_eq!(item_count(&world, PLAYER, 39725), 0);
+}
+
+const Q31: &str = "Q00031_SecretBuriedInTheSwamp";
+const Q761: &str = "Q00761_AssistingTheGoldenRamArmy";
+const Q762: &str = "Q00762_AnOminousRequest";
+
+/// 31: the corpse's journal, then the four monuments in order.
+#[test]
+fn q31_secret_buried_in_the_swamp() {
+    let (mut world, _rx) = ti_world(66);
+    let abercrombie = npc_here(&mut world, 31555);
+    let corpse = npc_here(&mut world, 31665);
+    let monuments: Vec<i32> = [31661, 31662, 31663, 31664]
+        .iter()
+        .map(|&m| npc_here(&mut world, m))
+        .collect();
+    talk(&mut world, abercrombie, Q31);
+    event(&mut world, abercrombie, Q31, "31555-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q31), Some(1));
+    event(&mut world, corpse, Q31, "31665-02.html");
+    assert_eq!(item_count(&world, PLAYER, 7252), 1);
+    event(&mut world, abercrombie, Q31, "31555-05.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q31), Some(3));
+    event(&mut world, monuments[1], Q31, "31662-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q31), Some(3), "out of order");
+    for (i, &m) in monuments.iter().enumerate() {
+        event(&mut world, m, Q31, &format!("{}-02.html", 31661 + i));
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q31), Some(7));
+    event(&mut world, abercrombie, Q31, "31555-08.html");
+    assert!(quest_completed(&world, PLAYER, Q31));
+}
+
+/// 761 and 762: fifty shells (bones) open the hand-in, talons (blood) set
+/// the pay, and the quest is done for the day. The other class group is
+/// turned away.
+fn golden_ram_daily(
+    quest: &str,
+    class: i32,
+    other_class: i32,
+    giver: i32,
+    monster: i32,
+    (first, extra): (i32, i32),
+) {
+    let (mut world, _rx) = ti_world(65);
+    let giver_oid = npc_here(&mut world, giver);
+    set_level_race_class(&mut world, PLAYER, 65, 0, other_class);
+    talk(&mut world, giver_oid, quest);
+    event(&mut world, giver_oid, quest, &format!("{giver}-04.htm"));
+    assert_eq!(
+        quest_cond(&world, PLAYER, quest),
+        None,
+        "the other class group"
+    );
+
+    set_level_race_class(&mut world, PLAYER, 65, 0, class);
+    talk(&mut world, giver_oid, quest);
+    event(&mut world, giver_oid, quest, &format!("{giver}-04.htm"));
+    assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
+    for _ in 0..3000 {
+        if quest_cond(&world, PLAYER, quest) == Some(2) {
+            break;
+        }
+        kill(&mut world, monster);
+    }
+    assert_eq!(item_count(&world, PLAYER, first), 50);
+    assert_eq!(quest_cond(&world, PLAYER, quest), Some(2));
+    let have = item_count(&world, PLAYER, extra);
+    give_item(&mut world, PLAYER, 990_001, extra, 250 - have);
+    event(&mut world, giver_oid, quest, &format!("{giver}-09.html"));
+    assert!(quest_completed(&world, PLAYER, quest));
+    assert_eq!(item_count(&world, PLAYER, 37391), 3, "250 pays three boxes");
+    talk(&mut world, giver_oid, quest);
+    assert!(quest_completed(&world, PLAYER, quest), "done for today");
+}
+
+#[test]
+fn q761_assisting_the_golden_ram_army() {
+    golden_ram_daily(Q761, FIGHTER, MAGE, 31553, 21508, (36668, 36669));
+}
+
+/// F196: the Requiem Priest is listed once.
+#[test]
+fn q762_an_ominous_request() {
+    golden_ram_daily(Q762, MAGE, FIGHTER, 31522, 21599, (36670, 36671));
+    let (world, _rx) = ti_world(65);
+    let scripts = world.quests.kill_quests(21599);
+    assert_eq!(scripts.iter().filter(|s| s.id() == 762).count(), 1);
 }

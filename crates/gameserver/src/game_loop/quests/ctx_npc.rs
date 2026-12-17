@@ -774,6 +774,20 @@ impl<'w> QuestCtx<'w> {
         })
     }
 
+    /// `Quest.getAlreadyCompletedMsg(player, DAILY)`
+    /// (`data/html/alreadyCompletedDaily.html`): done for today.
+    pub fn already_completed_daily_html(&self) -> String {
+        crate::data::htm_cache::read_htm_for(
+            self.world,
+            self.player,
+            format!(
+                "{}data/html/alreadyCompletedDaily.html",
+                self.world.data.root
+            ),
+        )
+        .unwrap_or_else(|| self.already_completed_html())
+    }
+
     /// `Quest.getHtm(player, filename)` — the raw html content of one of the
     /// script's files, for scripts that must substitute a placeholder before
     /// returning it (e.g. quest 234's `%weaponname%`). Returning the result to

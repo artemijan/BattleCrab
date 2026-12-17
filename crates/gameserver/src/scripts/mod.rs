@@ -96,6 +96,7 @@ pub(crate) mod provisional_halls;
 pub mod q00015_sweet_whispers;
 pub mod q00016_the_coming_darkness;
 pub mod q00017_light_and_darkness;
+pub mod q00031_secret_buried_in_the_swamp;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
 pub mod q00034_in_search_of_cloth;
@@ -137,11 +138,14 @@ pub mod q00420_little_wing;
 pub mod q00421_little_wings_big_adventure;
 pub mod q00470_divinity_protector;
 pub mod q00474_waiting_for_the_summer;
+pub mod q00476_plain_mission;
 pub mod q00482_recertification_of_value;
 pub mod q00483_intended_tactic;
+pub mod q00485_hot_spring_water;
 pub mod q00617_gather_the_flames;
 pub mod q00618_into_the_flame;
 pub mod q00620_four_goblets;
+pub mod q00621_egg_delivery;
 pub mod q00622_specialty_liquor_delivery;
 pub mod q00623_the_finest_food;
 pub mod q00627_heart_in_search_of_power;
@@ -156,6 +160,9 @@ pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
 pub mod q00747_defending_the_forsaken_plains;
 pub mod q00748_endless_revenge;
+pub mod q00761_assisting_the_golden_ram_army;
+pub mod q00762_an_ominous_request;
+pub mod q00763_a_daunting_task;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -393,6 +400,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10795_letters_from_the_queen_wall_of_agros::Q10795LettersFromTheQueenWallOfAgros),
         Arc::new(q10796_the_eye_that_defied_the_gods::Q10796TheEyeThatDefiedTheGods),
         Arc::new(q10797_crossing_fate::Q10797CrossingFate),
+        Arc::new(q00031_secret_buried_in_the_swamp::Q00031SecretBuriedInTheSwamp),
+        Arc::new(q00476_plain_mission::Q00476PlainMission),
+        Arc::new(q00485_hot_spring_water::Q00485HotSpringWater),
+        Arc::new(q00621_egg_delivery::Q00621EggDelivery),
+        Arc::new(q00761_assisting_the_golden_ram_army::Q00761AssistingTheGoldenRamArmy),
+        Arc::new(q00762_an_ominous_request::Q00762AnOminousRequest),
+        Arc::new(q00763_a_daunting_task::Q00763ADauntingTask),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

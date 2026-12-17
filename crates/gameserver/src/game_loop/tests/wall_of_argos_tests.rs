@@ -1,6 +1,7 @@
 //! Levels 70–75 at the Wall of Argos: Kekropus's letters (10414 fighters,
 //! 10415 mages), the Eye of Argos and Daimon (10416, 10417), and the Ertheia
-//! line (10795–10797).
+//! line (10795–10797); and the Goddard-side dailies and repeatables (476,
+//! 485, 621, 763).
 
 use super::forsaken_plains_tests::stand_at;
 use super::swamp_and_forest_tests::letter;
@@ -136,4 +137,120 @@ fn q10795_to_q10797_the_ertheia_at_the_wall_of_argos() {
     assert_eq!(quest_cond(&world, PLAYER, Q10797), Some(3));
     event(&mut world, eye, Q10797, "31683-07.html");
     assert!(quest_completed(&world, PLAYER, Q10797));
+}
+
+const Q476: &str = "Q00476_PlainMission";
+const Q485: &str = "Q00485_HotSpringWater";
+const Q621: &str = "Q00621_EggDelivery";
+const Q763: &str = "Q00763_ADauntingTask";
+const ADVENTURER: i32 = 32327;
+
+/// 476: forty-five of each beast, Andrei pays, and he has no more work
+/// today.
+#[test]
+fn q476_plain_mission() {
+    let (mut world, mut rx) = ti_world(65);
+    let adventurer = npc_here(&mut world, ADVENTURER);
+    let andrei = npc_here(&mut world, ANDREI);
+    talk(&mut world, adventurer, Q476);
+    event(&mut world, adventurer, Q476, "32327-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q476), Some(1));
+    for monster in [21278, 21283, 21288, 21290] {
+        for _ in 0..50 {
+            kill(&mut world, monster);
+        }
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q476), Some(2));
+    talk(&mut world, andrei, Q476);
+    assert!(quest_completed(&world, PLAYER, Q476));
+    drain(&mut rx);
+    talk(&mut world, andrei, Q476);
+    assert!(any_html(&mut rx).contains("three times a day"));
+}
+
+/// 485: forty samples, then Walderal pays.
+#[test]
+fn q485_hot_spring_water() {
+    let (mut world, _rx) = ti_world(70);
+    let adventurer = npc_here(&mut world, ADVENTURER);
+    let walderal = npc_here(&mut world, 30844);
+    talk(&mut world, adventurer, Q485);
+    event(&mut world, adventurer, Q485, "32327-04.htm");
+    for _ in 0..1000 {
+        if quest_cond(&world, PLAYER, Q485) == Some(2) {
+            break;
+        }
+        kill(&mut world, 21314);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q485), Some(2));
+    assert_eq!(item_count(&world, PLAYER, 19497), 40);
+    talk(&mut world, walderal, Q485);
+    assert!(quest_completed(&world, PLAYER, Q485));
+    assert_eq!(item_count(&world, PLAYER, 19497), 0);
+}
+
+/// 621: five eggs out, five prices back, and Valentine's reward.
+#[test]
+fn q621_egg_delivery() {
+    let (mut world, _rx) = ti_world(67);
+    let jeremy = npc_here(&mut world, 31521);
+    talk(&mut world, jeremy, Q621);
+    event(&mut world, jeremy, Q621, "31521-03.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q621), Some(0), "F176: level 68");
+    set_level(&mut world, PLAYER, 68);
+    talk(&mut world, jeremy, Q621);
+    event(&mut world, jeremy, Q621, "31521-03.htm");
+    assert_eq!(item_count(&world, PLAYER, 7195), 5);
+    for (npc, cond) in [(31543, 2), (31544, 3), (31545, 4), (31546, 5), (31547, 6)] {
+        let oid = npc_here(&mut world, npc);
+        event(&mut world, oid, Q621, &format!("{npc}-02.html"));
+        assert_eq!(quest_cond(&world, PLAYER, Q621), Some(cond));
+    }
+    assert_eq!(item_count(&world, PLAYER, 7196), 5);
+    event(&mut world, jeremy, Q621, "31521-06.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q621), Some(7));
+    let valentine = npc_here(&mut world, 31584);
+    event(&mut world, valentine, Q621, "31584-02.html");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q621),
+        None,
+        "repeatable: the state is dropped"
+    );
+}
+
+/// 763, F196: Janitt's button works only at Janitt and only before the
+/// hunt, and Andrei's reminder page exists.
+#[test]
+fn q763_a_daunting_task() {
+    let (mut world, mut rx) = ti_world(70);
+    let andrei = npc_here(&mut world, ANDREI);
+    let janitt = npc_here(&mut world, JANITT);
+    talk(&mut world, andrei, Q763);
+    event(&mut world, andrei, Q763, "31292-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q763), Some(1));
+    drain(&mut rx);
+    talk(&mut world, andrei, Q763);
+    assert!(any_html(&mut rx).contains("I will tell you again"));
+    event(&mut world, andrei, Q763, "33851-03.html");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q763),
+        Some(1),
+        "F196: not at Andrei"
+    );
+    event(&mut world, janitt, Q763, "33851-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q763), Some(2));
+    for _ in 0..200 {
+        kill(&mut world, 21295);
+        kill(&mut world, 21294);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q763), Some(3));
+    event(&mut world, janitt, Q763, "33851-03.html");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q763),
+        Some(3),
+        "F196: no step back"
+    );
+    event(&mut world, andrei, Q763, "31292-06.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q763), None, "repeatable");
+    assert_eq!(item_count(&world, PLAYER, 36672), 0);
 }

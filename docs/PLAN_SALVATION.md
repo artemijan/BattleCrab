@@ -1166,6 +1166,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F193 Q748: Paterson's accept button and Shuvann's go-ahead button do their work but return no page, so the dialog just closed. The port shows the pages the buttons name; the start checks 61–64 and the main class (F176).
 - [x] F194 Q10790, Q10791, Q10792, Q10794: buttons that act without checking where or when. 10790 and 10791 pay out on any button at the last step and 10790 shows the reward page at any other step. In 10791, a Suspicious Cocoon broken after the captain fell sets the quest back to cond 2 and calls another captain and Kain, even after the quest is done, and "thank" deletes whatever NPC the player is talking to. 10792 shows its scroll and reward pages at the wrong step without doing anything. In 10794, the Tombstone's button gives the Old Jewelry Box and moves the quest to cond 4 at any time and from any NPC. The port pays only on the reward button, calls the captain only before it falls, deletes only Kain, shows no page at the wrong step (as 10789 does), and gives the box only at the Tombstone, after the hundred kills, once. The starts check level, race, class and the previous quest (F176).
 - [x] F195 Q10417: the reward pays exp only when `getLevel() > MIN_LEVEL`, so a level 70 player, inside the quest's own 70–75 range, finished it with no exp; every sibling quest uses `>=`. The port pays from 70.
+- [x] F196 Q762, Q763: 762 lists the Requiem Priest (21599) twice in its kill ids, and Java registers one kill listener per listed id, so each Requiem Priest killed ran `onKill` twice: two 15% rolls for a Monster Bone or Blood. In 763, Janitt's go-ahead button (`33851-03.html`) sets cond 2 with no check of the NPC or the step, so pressing it with both bags full set the quest back from cond 3; and Andrei answers a quest in progress with `31292-04.html`, which does not exist (the reminder is `31292-04.htm`), so the dialog went blank. The port lists the priest once, takes Janitt's button only at Janitt at cond 1, and shows `31292-04.htm`.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1737,6 +1738,10 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 24 (70: 10414–10417, 10795–10797) — done 2026-12-17.**
 - **10414, 10415:** Kekropus's letters to Janitt at the Wall of Argos through Andrei in Goddard, fighters and mages. **10416, 10417:** 200 beasts of the valley and the Eye of Argos, then Daimon the White-Eyed and the Eye's message back to Janitt (F195). **10795–10797:** the Ertheia line through Gregory and the Hermit: 200 beasts, then 100 more and Daimon. F176 on the four start buttons.
 - Census: 176 ported; 60–75 34/57.
+
+**New quests, batch 25 (65–70: 31, 476, 485, 621, 761, 762, 763) — done 2026-12-17.**
+- **476, 485:** the Adventurer's dailies for Andrei (four beasts of the Garden of Beasts) and Walderal (Hot Springs water). **761, 762:** Pierce's and the Mysterious Wizard's dailies, fighters and mages, paid by the talon or blood count (F196 for 762). **763:** Andrei's repeatable Malice-and-Eye hunt at the Wall of Argos (F196). **31:** Abercrombie's journal and the four Forgotten Monuments. **621:** Jeremy's egg round. `QuestCtx::already_completed_daily_html` ports `getAlreadyCompletedMsg(player, DAILY)`. F176 on the seven start buttons.
+- Census: 183 ported; 60–75 41/57.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2430,14 +2435,14 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 381 to go (batches 8–24 done), by start-level band:
+- **R16. Quests.** 374 to go (batches 8–25 done), by start-level band:
 
   | Band | To do |
   |---|---|
   | 1–19 | 0 |
   | 20–39 | 0 |
   | 40–59 | 1 |
-  | 60–75 | 18 |
+  | 60–75 | 11 |
   | 76–84 | 83 |
   | 85–99 | 188 |
   | 100+ | 79 |
