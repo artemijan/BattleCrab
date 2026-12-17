@@ -170,6 +170,7 @@ mod item_lock_tests;
 mod item_moving_tests;
 mod items_tests;
 mod krasis_tests;
+mod level_74_to_79_tests;
 mod limit_mp_tests;
 mod limit_skill_tests;
 mod live_gap_tests;

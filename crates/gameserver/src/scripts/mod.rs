@@ -93,6 +93,7 @@ pub mod primeval_isle;
 mod proclaimer;
 mod proof_of_courage;
 pub(crate) mod provisional_halls;
+pub mod q00013_parcel_delivery;
 pub mod q00015_sweet_whispers;
 pub mod q00016_the_coming_darkness;
 pub mod q00017_light_and_darkness;
@@ -110,6 +111,7 @@ pub mod q00109_in_search_of_the_nest;
 pub mod q00110_to_the_primeval_isle;
 pub mod q00111_elrokian_hunters_proof;
 pub mod q00115_the_other_side_of_truth;
+pub mod q00119_last_imperial_prince;
 pub mod q00124_meeting_the_elroki;
 pub mod q00125_the_name_of_evil_1;
 pub mod q00126_the_name_of_evil_2;
@@ -142,6 +144,8 @@ pub mod q00476_plain_mission;
 pub mod q00482_recertification_of_value;
 pub mod q00483_intended_tactic;
 pub mod q00485_hot_spring_water;
+pub mod q00488_wonders_of_caring;
+pub mod q00489_in_this_quiet_place;
 pub mod q00617_gather_the_flames;
 pub mod q00618_into_the_flame;
 pub mod q00620_four_goblets;
@@ -163,6 +167,8 @@ pub mod q00748_endless_revenge;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
+pub mod q10273_good_day_to_fly;
+pub mod q10274_collecting_in_the_air;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -407,6 +413,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00761_assisting_the_golden_ram_army::Q00761AssistingTheGoldenRamArmy),
         Arc::new(q00762_an_ominous_request::Q00762AnOminousRequest),
         Arc::new(q00763_a_daunting_task::Q00763ADauntingTask),
+        Arc::new(q00013_parcel_delivery::Q00013ParcelDelivery),
+        Arc::new(q00119_last_imperial_prince::Q00119LastImperialPrince),
+        Arc::new(q00488_wonders_of_caring::Q00488WondersOfCaring),
+        Arc::new(q00489_in_this_quiet_place::Q00489InThisQuietPlace),
+        Arc::new(q10273_good_day_to_fly::Q10273GoodDayToFly),
+        Arc::new(q10274_collecting_in_the_air::Q10274CollectingInTheAir),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
