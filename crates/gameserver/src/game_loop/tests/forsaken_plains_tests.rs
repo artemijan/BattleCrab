@@ -23,7 +23,7 @@ const AKUM: i32 = 27504;
 const CURSED_AKUM: i32 = 27520;
 const EMBRYO_PREDATOR: i32 = 27539;
 
-fn stand_at(world: &mut World, npc: i32) {
+pub(super) fn stand_at(world: &mut World, npc: i32) {
     let (x, y, z) = crate::game_loop::space::position::pos_of(world, npc).unwrap();
     let me = world
         .objects
@@ -32,7 +32,7 @@ fn stand_at(world: &mut World, npc: i32) {
     (me.x, me.y, me.z) = (x, y, z);
 }
 
-fn first_of(world: &World, id: i32) -> Option<i32> {
+pub(super) fn first_of(world: &World, id: i32) -> Option<i32> {
     world.npcs_by_id.get(&id).and_then(|v| v.first().copied())
 }
 

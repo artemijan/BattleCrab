@@ -171,6 +171,24 @@ impl<'w> QuestCtx<'w> {
         d2 <= (range as f64).powi(2)
     }
 
+    /// `World.getVisibleObjectsInRange(npc, Npc.class, range)` filtered to one
+    /// NPC id: the living NPCs of `npc_id` within `range` of the involved NPC,
+    /// measured as [`Self::in_range_of_npc`] does, with z.
+    pub fn npcs_near(&self, npc_id: i32, range: i32) -> Vec<i32> {
+        self.world
+            .npcs_by_id
+            .get(&npc_id)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|&oid| {
+                oid != self.npc
+                    && !crate::game_loop::helpers::is_dead(self.world, oid)
+                    && self.in_range_of_npc(oid, range, true)
+            })
+            .collect()
+    }
+
     pub fn schedule_despawn(&mut self, npc_oid: i32, delay_ms: u64) {
         if self.simulated {
             return;

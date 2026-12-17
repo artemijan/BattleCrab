@@ -185,6 +185,9 @@ pub mod q10399_the_alphabet_of_the_giants;
 pub mod q10401_kekropus_letter_decoding_the_badge;
 pub mod q10402_nowhere_to_turn;
 pub mod q10403_the_guardian_giant;
+pub mod q10404_kekropus_letter_a_hidden_meaning;
+pub mod q10405_kartias_seed;
+pub mod q10406_before_darkness_bears_fruit;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
@@ -193,6 +196,7 @@ pub mod q10544_seeker_supplies;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
 pub mod q10709_the_stolen_seed;
+pub mod q10710_life_energy_repository;
 pub mod q10732_a_foreign_land;
 pub mod q10733_the_test_for_survival;
 pub mod q10734_do_or_die;
@@ -233,6 +237,9 @@ pub mod q10781_ingredients_to_enforcements;
 pub mod q10782_letters_from_the_queen_forsaken_plains;
 pub mod q10783_traces_of_an_ambush;
 pub mod q10784_the_broken_device;
+pub mod q10785_letters_from_the_queen_fields_of_massacre;
+pub mod q10786_resident_problem_solver;
+pub mod q10787_a_spy_mission;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -335,6 +342,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00474_waiting_for_the_summer::Q00474WaitingForTheSummer),
         Arc::new(q00618_into_the_flame::Q00618IntoTheFlame),
         Arc::new(q00627_heart_in_search_of_power::Q00627HeartInSearchOfPower),
+        Arc::new(q10404_kekropus_letter_a_hidden_meaning::Q10404KekropusLetterAHiddenMeaning),
+        Arc::new(q10405_kartias_seed::Q10405KartiasSeed),
+        Arc::new(q10406_before_darkness_bears_fruit::Q10406BeforeDarknessBearsFruit),
+        Arc::new(q10710_life_energy_repository::Q10710LifeEnergyRepository),
+        Arc::new(q10785_letters_from_the_queen_fields_of_massacre::Q10785LettersFromTheQueenFieldsOfMassacre),
+        Arc::new(q10786_resident_problem_solver::Q10786ResidentProblemSolver),
+        Arc::new(q10787_a_spy_mission::Q10787ASpyMission),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -136,6 +136,7 @@ mod falling_tests;
 mod fame_vitality_speed_save_hp_tests;
 mod fear_tests;
 mod feature_gate_tests;
+mod fields_of_massacre_tests;
 mod first_class_transfer_tests;
 mod flood_tests;
 mod forsaken_plains_tests;
