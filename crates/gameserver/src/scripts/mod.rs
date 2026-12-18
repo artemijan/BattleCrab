@@ -28,6 +28,7 @@ pub mod alchemist_manager;
 pub mod alliance_master;
 pub mod altar_and_fairy_missions;
 pub mod antharas_heart;
+pub mod apherus;
 pub mod avant_garde;
 pub mod awakening_master;
 pub mod baby_pets;
@@ -78,6 +79,7 @@ pub mod kartia_helpers;
 pub mod kartia_incarnations;
 pub mod kartia_missions;
 pub mod kartias_labyrinth;
+pub mod kimerian;
 mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
 pub mod large_cocoon;
@@ -715,6 +717,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10316_undecaying_memory_of_the_past::Q10316UndecayingMemoryOfThePast),
         Arc::new(q10317_orbis_witch::Q10317OrbisWitch),
         Arc::new(q10318_decaying_darkness::Q10318DecayingDarkness),
+        // Garden of Genesis and Fairy Settlement bosses (R18, R19).
+        Arc::new(apherus::Apherus),
+        Arc::new(apherus::ApherusLookout),
+        Arc::new(kimerian::KimerianCommon),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

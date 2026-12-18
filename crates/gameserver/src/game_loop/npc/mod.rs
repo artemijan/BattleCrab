@@ -714,6 +714,20 @@ fn resolve_location(
     } else {
         return None;
     };
+    let (x, y, z) = random_territory_point(rng, geo, territories, banned)?;
+    Some((x, y, z, -1))
+}
+
+/// `getRandomPoint` of one of the `territories`, outside every `banned` one.
+pub(crate) fn random_territory_point(
+    rng: &mut rand::rngs::StdRng,
+    geo: &crate::geo::GeoEngine,
+    territories: &[Territory],
+    banned: &[Territory],
+) -> Option<(i32, i32, i32)> {
+    if territories.is_empty() {
+        return None;
+    }
     let territory = &territories[rnd::get(territories.len() as i32) as usize];
     // Java tries 100 points for one outside every banned territory, then
     // takes whatever the next roll gives.
@@ -727,7 +741,7 @@ fn resolve_location(
         let (x, y) = random_point_2d(rng, territory)?;
         let z = geo.get_height(x, y, territory.mid_z());
         if tries == 0 || !inside_banned(x, y, z) {
-            return Some((x, y, z, -1));
+            return Some((x, y, z));
         }
         tries -= 1;
     }

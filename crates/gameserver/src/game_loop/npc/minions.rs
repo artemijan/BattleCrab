@@ -186,6 +186,15 @@ fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> b
     ) {
         Some(oid) => {
             world.objects.add_components(&oid, MinionOf(master_oid));
+            // `initializeNpc`: in its master's instance.
+            let instance = crate::game_loop::helpers::instance_of(world, master_oid);
+            if instance != 0 {
+                world
+                    .objects
+                    .add_components(&oid, crate::model::components::space::InstanceId(instance));
+                world.instances.record_npc(instance, oid);
+                crate::game_loop::npc::introduce_npc(world, oid);
+            }
             clear_champion_for_raid_minion(world, master_oid, oid);
             // Keep the leader's roster in step (Java `onMinionSpawn`).
             match world.objects.get_component_mut::<Minions>(&master_oid) {

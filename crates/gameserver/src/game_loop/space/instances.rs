@@ -56,14 +56,24 @@ pub(crate) fn spawn_template_npc(
         .npcs
         .get(npc_idx)?
         .clone();
-    let oid = crate::game_loop::npc::spawn_npc_at(
-        world,
-        spawn.npc_id,
-        spawn.x,
-        spawn.y,
-        spawn.z,
-        spawn.heading,
-    )?;
+    let (x, y, z, heading) = if spawn.in_territory {
+        let group = world
+            .data
+            .instance_templates
+            .get(template_id)?
+            .groups
+            .get(group_idx)?;
+        let (x, y, z) = crate::game_loop::npc::random_territory_point(
+            &mut world.rng.borrow_mut(),
+            &world.geo,
+            &group.territories,
+            &group.banned_territories,
+        )?;
+        (x, y, z, -1)
+    } else {
+        (spawn.x, spawn.y, spawn.z, spawn.heading)
+    };
+    let oid = crate::game_loop::npc::spawn_npc_at(world, spawn.npc_id, x, y, z, heading)?;
     world.objects.add_components(&oid, InstanceId(instance_id));
     world
         .objects
@@ -71,6 +81,8 @@ pub(crate) fn spawn_template_npc(
     world.instances.record_npc(instance_id, oid);
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
+    // `Monster.onSpawn`: a leader brings its escort.
+    crate::game_loop::npc::minions::spawn_minions(world, oid);
     Some(oid)
 }
 
@@ -83,19 +95,25 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     else {
         return;
     };
-    let Some(respawn_secs) = world
+    let Some((respawn_secs, random_secs)) = world
         .instances
         .get(instance_id)
         .and_then(|i| world.data.instance_templates.get(i.template_id))
         .and_then(|t| t.groups.get(group_idx))
         .and_then(|g| g.npcs.get(npc_idx))
-        .map(|n| n.respawn_secs)
-        .filter(|&s| s > 0)
+        .map(|n| (n.respawn_secs, n.respawn_random_secs))
+        .filter(|&(secs, _)| secs > 0)
     else {
         return;
     };
+    let delay = if random_secs > 0 {
+        let earliest = (respawn_secs - random_secs).max(0);
+        commons::util::rnd::get_range(earliest, respawn_secs + random_secs)
+    } else {
+        respawn_secs
+    };
     world.scheduler.schedule(
-        world.tick + respawn_secs as u64 * 10,
+        world.tick + delay as u64 * 10,
         ScheduledTask::InstanceNpcRespawn {
             instance_id,
             group_idx,
@@ -807,6 +825,14 @@ fn validate_conditions(
 ) -> bool {
     use server_packets::{SmParam, sm_ids};
     for c in &template.conditions {
+        // `ConditionNoParty` has a page and no message.
+        if c.kind == "NoParty" {
+            if crate::game_loop::party::command_channel::party_id_of(world, group[0]).is_none() {
+                continue;
+            }
+            refuse_with_html(world, template.id, c, group[0], npc);
+            return false;
+        }
         let group_failure = match c.kind.as_str() {
             "Party" => Some((sm_ids::YOU_ARE_NOT_CURRENTLY_IN_A_PARTY_SO_YOU_CANNOT_ENTER, None)),
             "CommandChannel" => Some((

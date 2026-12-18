@@ -64,6 +64,8 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
     let room = |name: &str| SpawnGroup {
         name: name.to_string(),
         spawn_by_default: false,
+        territories: Vec::new(),
+        banned_territories: Vec::new(),
         npcs: (0..room_size)
             .map(|_| TemplateSpawn {
                 npc_id: TRASH,
@@ -73,6 +75,9 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 heading: 0,
                 count: 1,
                 respawn_secs: 0,
+                respawn_random_secs: 0,
+                in_territory: false,
+                parameters: Default::default(),
             })
             .collect(),
     };
@@ -101,6 +106,8 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 SpawnGroup {
                     name: "default".into(),
                     spawn_by_default: true,
+                    territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: vec![TemplateSpawn {
                         npc_id: HALL_ALARM,
                         x: -87904,
@@ -109,6 +116,9 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                         heading: 0,
                         count: 1,
                         respawn_secs: 0,
+                        respawn_random_secs: 0,
+                        in_territory: false,
+                        parameters: Default::default(),
                     }],
                 },
                 room("room1"),

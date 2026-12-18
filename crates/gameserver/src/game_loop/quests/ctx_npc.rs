@@ -469,7 +469,26 @@ impl<'w> QuestCtx<'w> {
                     && d.loc
                         .is_none_or(|p| (p.x, p.y) == (n.spawn_loc.0, n.spawn_loc.1))
             });
+        let instance_line = || {
+            let spawn = self
+                .world
+                .objects
+                .get_component::<crate::model::components::space::InstanceSpawn>(&npc)?;
+            let instance = crate::game_loop::helpers::instance_of(self.world, npc);
+            let template = self.world.instances.get(instance)?.template_id;
+            self.world
+                .data
+                .instance_templates
+                .get(template)?
+                .groups
+                .get(spawn.group_idx)?
+                .npcs
+                .get(spawn.npc_idx)?
+                .parameters
+                .get(name)
+        };
         line.and_then(|d| d.parameters.get(name))
+            .or_else(instance_line)
             .or_else(|| {
                 self.world
                     .data

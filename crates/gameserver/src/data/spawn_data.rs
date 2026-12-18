@@ -11,7 +11,7 @@
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use tracing::info;
 
 pub const SPAWNS_DIR: &str = "data/spawns";
@@ -116,7 +116,7 @@ pub struct FixedLoc {
 }
 
 /// Java `SpawnTerritory` wrapping a `ZoneForm`.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Territory {
     pub form: ZoneForm,
     pub min_z: i32,
@@ -124,7 +124,7 @@ pub struct Territory {
 }
 
 /// The three `ZoneForm` shapes (`ZoneNPoly`/`ZoneCuboid`/`ZoneCylinder`).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum ZoneForm {
     NPoly { xs: Vec<i32>, ys: Vec<i32> },
     Cuboid { x1: i32, x2: i32, y1: i32, y2: i32 },
@@ -391,15 +391,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                 });
             }
             "territory" | "banned_territory" => {
-                cur_territory = Some(PendingTerritory {
-                    banned: e.name().as_ref() == "banned_territory",
-                    shape: attr_str(&e, "shape").unwrap_or_else(|| "NPoly".to_string()),
-                    min_z: attr_i32(&e, "minZ").unwrap_or(0),
-                    max_z: attr_i32(&e, "maxZ").unwrap_or(0),
-                    rad: attr_i32(&e, "rad"),
-                    xs: Vec::new(),
-                    ys: Vec::new(),
-                });
+                cur_territory = Some(PendingTerritory::open(&e));
                 if self_closing {
                     finish_territory(&mut cur_territory, &mut cur_spawn, &mut cur_group, in_group);
                 }
@@ -426,8 +418,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
             }
             "node" => {
                 if let Some(t) = cur_territory.as_mut() {
-                    t.xs.push(attr_i32(&e, "x").unwrap_or(0));
-                    t.ys.push(attr_i32(&e, "y").unwrap_or(0));
+                    t.add_node(&e);
                 }
             }
             // `<npc><locations><location …/>` — `parseLocations`. (A
@@ -533,7 +524,7 @@ fn last_npc<'a>(
 
 /// A `<territory>` (or `<banned_territory>`) mid-parse, before its `<node>`
 /// children are complete.
-struct PendingTerritory {
+pub(crate) struct PendingTerritory {
     banned: bool,
     shape: String,
     min_z: i32,
@@ -543,29 +534,46 @@ struct PendingTerritory {
     ys: Vec<i32>,
 }
 
+impl PendingTerritory {
+    pub(crate) fn open(e: &BytesStart) -> Self {
+        Self {
+            banned: e.name().as_ref() == "banned_territory",
+            shape: attr_str(e, "shape").unwrap_or_else(|| "NPoly".to_string()),
+            min_z: attr_i32(e, "minZ").unwrap_or(0),
+            max_z: attr_i32(e, "maxZ").unwrap_or(0),
+            rad: attr_i32(e, "rad"),
+            xs: Vec::new(),
+            ys: Vec::new(),
+        }
+    }
+
+    pub(crate) fn add_node(&mut self, e: &BytesStart) {
+        self.xs.push(attr_i32(e, "x").unwrap_or(0));
+        self.ys.push(attr_i32(e, "y").unwrap_or(0));
+    }
+
+    /// The territory, and whether it is a banned one. `None` for a
+    /// degenerate shape: nothing sane to randomize inside, so it is dropped.
+    pub(crate) fn finish(self) -> Option<(bool, Territory)> {
+        let form = build_zone_form(&self.shape, self.xs, self.ys, self.rad)?;
+        let territory = Territory {
+            form,
+            min_z: self.min_z,
+            max_z: self.max_z,
+        };
+        Some((self.banned, territory))
+    }
+}
+
 fn finish_territory(
     cur: &mut Option<PendingTerritory>,
     spawn: &mut Option<SpawnTemplate>,
     group: &mut Option<SpawnGroup>,
     in_group: bool,
 ) {
-    let Some(PendingTerritory {
-        banned,
-        shape,
-        min_z,
-        max_z,
-        rad,
-        xs,
-        ys,
-    }) = cur.take()
-    else {
+    let Some((banned, territory)) = cur.take().and_then(PendingTerritory::finish) else {
         return;
     };
-    // Degenerate shape — nothing sane to randomize inside, so drop it.
-    let Some(form) = build_zone_form(&shape, xs, ys, rad) else {
-        return;
-    };
-    let territory = Territory { form, min_z, max_z };
     if in_group {
         if let Some(g) = group.as_mut() {
             if banned {

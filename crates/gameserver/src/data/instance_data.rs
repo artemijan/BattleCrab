@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use crate::data::spawn_data::{PendingTerritory, Territory, parse_duration_secs};
 use crate::data::xml;
 use crate::data::xml::{attr_i32_trimmed as attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
@@ -25,6 +26,12 @@ pub struct TemplateSpawn {
     pub count: i32,
     /// `respawnTime`, in seconds (0 = no respawn), for each of them.
     pub respawn_secs: i32,
+    /// `respawnRandom`: up to so many seconds sooner or later.
+    pub respawn_random_secs: i32,
+    /// No coordinates: each one stands at random in the group's territories.
+    pub in_territory: bool,
+    /// The line's own `<parameters>`.
+    pub parameters: HashMap<String, String>,
 }
 
 /// A named spawn group (`<group>`); `spawn_by_default` groups populate on
@@ -33,6 +40,8 @@ pub struct TemplateSpawn {
 pub struct SpawnGroup {
     pub name: String,
     pub spawn_by_default: bool,
+    pub territories: Vec<Territory>,
+    pub banned_territories: Vec<Territory>,
     pub npcs: Vec<TemplateSpawn>,
 }
 
@@ -327,10 +336,14 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
+    let mut in_npc = false;
+    let mut territory = None;
 
     for event in xml::events(content) {
+        let open_npc = matches!(&event, Event::Start(e) if e.name().as_ref() == "npc");
         match event {
             Event::Start(e) | Event::Empty(e) => {
+                in_npc |= open_npc;
                 handle_open(
                     &e,
                     &mut Parsed {
@@ -353,11 +366,26 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
+                        in_npc,
+                        territory: &mut territory,
                     },
                 );
             }
             Event::End(e) => match e.name().as_ref() {
                 "condition" => in_condition = false,
+                "npc" => in_npc = false,
+                "territory" | "banned_territory" => {
+                    if let (Some(g), Some((banned, territory))) = (
+                        group.as_mut(),
+                        territory.take().and_then(PendingTerritory::finish),
+                    ) {
+                        if banned {
+                            g.banned_territories.push(territory);
+                        } else {
+                            g.territories.push(territory);
+                        }
+                    }
+                }
                 "parameters" => in_params = false,
                 "enter" => in_enter = false,
                 "exit" => in_exit = false,
@@ -411,6 +439,8 @@ struct Parsed<'a> {
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
+    in_npc: bool,
+    territory: &'a mut Option<PendingTerritory>,
 }
 
 fn handle_open(e: &BytesStart, p: &mut Parsed) {
@@ -478,6 +508,21 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             }
         }
         "parameters" => *p.in_params = true,
+        "param" if *p.in_params && p.in_npc => {
+            if let (Some(line), Some(name), Some(value)) = (
+                p.group.as_mut().and_then(|g| g.npcs.last_mut()),
+                attr_str(e, "name"),
+                attr_str(e, "value"),
+            ) {
+                line.parameters.insert(name, value);
+            }
+        }
+        "territory" | "banned_territory" => *p.territory = Some(PendingTerritory::open(e)),
+        "node" => {
+            if let Some(t) = p.territory.as_mut() {
+                t.add_node(e);
+            }
+        }
         "param" | "skill" | "location" if *p.in_params => {
             let int = |key| attr_i32(e, key).unwrap_or(0);
             let value = match e.name().as_ref() {
@@ -536,6 +581,8 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                 name: attr_str(e, "name").unwrap_or_default(),
                 // Java defaults `spawnByDefault` to true.
                 spawn_by_default: attr_str(e, "spawnByDefault").as_deref() != Some("false"),
+                territories: Vec::new(),
+                banned_territories: Vec::new(),
                 npcs: Vec::new(),
             });
         }
@@ -549,8 +596,13 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                     heading: attr_i32(e, "heading").unwrap_or(0),
                     count: attr_i32(e, "count").unwrap_or(1),
                     respawn_secs: attr_str(e, "respawnTime")
-                        .and_then(|v| crate::data::spawn_data::parse_duration_secs(&v))
+                        .and_then(|v| parse_duration_secs(&v))
                         .unwrap_or(0),
+                    respawn_random_secs: attr_str(e, "respawnRandom")
+                        .and_then(|v| parse_duration_secs(&v))
+                        .unwrap_or(0),
+                    in_territory: attr_i32(e, "x").is_none(),
+                    parameters: HashMap::new(),
                 });
             }
         }
@@ -625,5 +677,19 @@ mod tests {
             .find(|g| g.name == "solina_trap")
             .expect("the trap");
         assert_eq!(trap.npcs.iter().map(|n| n.count).sum::<i32>(), 28);
+
+        // Kimerian (161): territories, a random respawn, and a parameter of
+        // one NPC that is not the template's.
+        let kimerian = data.get(161).expect("kimerian");
+        let group = |name: &str| kimerian.groups.iter().find(|g| g.name == name).unwrap();
+        let fairies = group("2620_fairy_id_1m1");
+        assert_eq!(fairies.territories.len(), 1);
+        assert!(fairies.npcs.iter().all(|n| n.in_territory));
+        let wisp = &group("2620_indun1_wisp1m1").npcs[0];
+        assert_eq!((wisp.respawn_secs, wisp.respawn_random_secs), (90, 60));
+        let trap = &group("2620_indun1_kimerian_trap2m1").npcs[0];
+        assert!(!trap.in_territory);
+        assert_eq!(trap.parameters["trap"], "2");
+        assert!(kimerian.params.is_empty());
     }
 }

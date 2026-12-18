@@ -116,6 +116,8 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                 SpawnGroup {
                     name: "default".into(),
                     spawn_by_default: true,
+                    territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: vec![TemplateSpawn {
                         npc_id,
                         x: 5000,
@@ -124,11 +126,16 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                         heading: 0,
                         count: 1,
                         respawn_secs: 0,
+                        respawn_random_secs: 0,
+                        in_territory: false,
+                        parameters: Default::default(),
                     }],
                 },
                 SpawnGroup {
                     name: "onDemand".into(),
                     spawn_by_default: false,
+                    territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: vec![TemplateSpawn {
                         npc_id,
                         x: 5100,
@@ -137,6 +144,9 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                         heading: 0,
                         count: 1,
                         respawn_secs: 0,
+                        respawn_random_secs: 0,
+                        in_territory: false,
+                        parameters: Default::default(),
                     }],
                 },
             ],
