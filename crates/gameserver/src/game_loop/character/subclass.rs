@@ -20,7 +20,6 @@
 use crate::game_loop::clans::clan_skills;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::skills::SkillBook;
 use crate::model::{Player, SubClass};
 use crate::world::World;
@@ -668,12 +667,10 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     super::skill_transfer::on_profession_change(world, player_oid);
 
     // The class-change flash, to everyone nearby including the player.
-    if let Some(pos) = maybe_position(world, player_oid)
-        && let Some(region) = region_cell_of(world, player_oid)
-    {
-        broadcast::broadcast_near_region(
+    if let Some(pos) = maybe_position(world, player_oid) {
+        broadcast::broadcast_from(
             world,
-            region,
+            player_oid,
             &crate::network::server_packets::magic_skill_use_raw(
                 (player_oid, pos.x, pos.y, pos.z),
                 (player_oid, pos.x, pos.y, pos.z),

@@ -14,7 +14,6 @@
 		</condition>
 		<condition type="Quest">
 			<param name="id" value="10284" />
-			<param name="cond" value="1" />
 		</condition>
 	</conditions>
 	<spawnlist>

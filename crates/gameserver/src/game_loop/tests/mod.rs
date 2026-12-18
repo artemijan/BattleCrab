@@ -141,6 +141,7 @@ mod fields_of_massacre_tests;
 mod first_class_transfer_tests;
 mod flood_tests;
 mod forsaken_plains_tests;
+mod freya_line_tests;
 mod friendly_npc_tests;
 mod friends_and_titles_tests;
 mod frintezza_tests;

@@ -6,7 +6,6 @@ use crate::game_loop::admin::{find_online_player, target_player};
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
-use crate::game_loop::space::position::region_cell_of;
 use crate::model::Player;
 use crate::model::components::stats::{PlayerVitals, Vitals};
 use crate::model::npc::Npc;
@@ -137,9 +136,7 @@ fn res_creature(world: &mut World, target: i32) {
     if world.objects.has_component::<Player>(&target) {
         super::death::do_revive(world, target);
         full_restore(world, target);
-    } else if world.objects.has_component::<Npc>(&target)
-        && let Some(region) = region_cell_of(world, target)
-    {
+    } else if world.objects.has_component::<Npc>(&target) {
         let max_hp = {
             let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
                 return;
@@ -148,10 +145,10 @@ fn res_creature(world: &mut World, target: i32) {
             v.cur_hp = v.max_hp as f64;
             v.max_hp
         };
-        broadcast::broadcast_near_region(world, region, &server_packets::revive(target));
-        broadcast::broadcast_near_region(
+        broadcast::broadcast_from(world, target, &server_packets::revive(target));
+        broadcast::broadcast_from(
             world,
-            region,
+            target,
             &server_packets::status_update(target, &[(sut::MAX_HP, max_hp), (sut::CUR_HP, max_hp)]),
         );
     }

@@ -304,16 +304,8 @@ impl<'w> QuestCtx<'w> {
         let (Some(caster), Some(target)) = (at(caster_oid), at(target_oid)) else {
             return;
         };
-        let Some(region) = self
-            .world
-            .objects
-            .get_component::<crate::model::components::space::RegionCell>(&caster_oid)
-            .map(|r| r.0)
-        else {
-            return;
-        };
         let pkt = server_packets::magic_skill_use_raw(caster, target, skill_id, level, hit_time);
-        broadcast::broadcast_near_region(self.world, region, &pkt);
+        broadcast::broadcast_from(self.world, caster_oid, &pkt);
     }
 
     /// L2J's `Cast(npc, player, skillId, level)` — a purely visual self-cast
@@ -326,12 +318,7 @@ impl<'w> QuestCtx<'w> {
         }
         for oid in [self.player, self.npc] {
             let pos = maybe_position(self.world, oid);
-            let region = self
-                .world
-                .objects
-                .get_component::<crate::model::components::space::RegionCell>(&oid)
-                .map(|r| r.0);
-            if let (Some(pos), Some(region)) = (pos, region) {
+            if let Some(pos) = pos {
                 let pkt = server_packets::magic_skill_use_raw(
                     (oid, pos.x, pos.y, pos.z),
                     (oid, pos.x, pos.y, pos.z),
@@ -339,7 +326,7 @@ impl<'w> QuestCtx<'w> {
                     level,
                     6000,
                 );
-                broadcast::broadcast_near_region(self.world, region, &pkt);
+                broadcast::broadcast_from(self.world, oid, &pkt);
             }
         }
     }

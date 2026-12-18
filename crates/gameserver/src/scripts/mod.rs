@@ -54,6 +54,8 @@ mod fame_manager;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
 pub mod four_sepulchers;
+pub mod freya_jinia;
+pub mod freyas_steward;
 mod frozen_labyrinth;
 mod handys_block_checker;
 pub mod hardin;
@@ -61,6 +63,8 @@ mod harnak_underground_ruins;
 pub mod healer_trainer;
 mod hermuncus_minion;
 mod hot_springs;
+pub mod ice_queens_castle;
+pub mod jinia_guild_hideout;
 mod karaphon_habitat;
 mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
@@ -72,6 +76,7 @@ mod manor_manager;
 pub mod mentor_guide;
 mod minigame;
 mod misc_npcs;
+pub mod mithril_mine;
 mod mob_behaviours;
 pub mod monk_of_chaos;
 pub mod monument_of_heroes;
@@ -204,7 +209,11 @@ pub mod q00901_how_lavasauruses_are_made;
 pub mod q00902_reclaim_our_era;
 pub mod q10273_good_day_to_fly;
 pub mod q10274_collecting_in_the_air;
+pub mod q10283_request_of_ice_merchant;
+pub mod q10284_acquisition_of_divine_sword;
+pub mod q10285_meeting_sirra;
 pub mod q10288_secret_mission;
+pub mod q10289_fade_to_black;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -553,6 +562,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00464_oath::Q00464Oath),
         Arc::new(q10288_secret_mission::Q10288SecretMission),
         Arc::new(q10418_the_immortal_pirate_king::Q10418TheImmortalPirateKing),
+        Arc::new(q10283_request_of_ice_merchant::Q10283RequestOfIceMerchant),
+        Arc::new(q10284_acquisition_of_divine_sword::Q10284AcquisitionOfDivineSword),
+        Arc::new(q10285_meeting_sirra::Q10285MeetingSirra),
+        Arc::new(q10289_fade_to_black::Q10289FadeToBlack),
+        Arc::new(jinia_guild_hideout::HIDEOUT_1),
+        Arc::new(jinia_guild_hideout::HIDEOUT_2),
+        Arc::new(mithril_mine::MithrilMine),
+        Arc::new(ice_queens_castle::IceQueensCastle),
+        Arc::new(freyas_steward::FreyasSteward),
+        Arc::new(freya_jinia::FreyaJinia),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -5,7 +5,6 @@ use crate::data::GameData;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
-use crate::game_loop::space::position::region_cell_of;
 use crate::model::Player;
 use crate::model::components::stats::{BaseStats, PlayerVitals, StatModifiers, Vitals};
 use crate::model::stats::{BaseStat, MoveType, Stat};
@@ -491,10 +490,10 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
 
         // `broadcastStatusUpdate` — refresh the HP bar for anyone targeting it.
         // Only on an actual HP change, so a full-HP/low-MP mob doesn't spam.
-        if changed && let Some(region) = region_cell_of(world, oid) {
-            broadcast::broadcast_near_region(
+        if changed {
+            broadcast::broadcast_from(
                 world,
-                region,
+                oid,
                 &server_packets::status_update(
                     oid,
                     &[

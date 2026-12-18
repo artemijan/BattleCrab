@@ -9,7 +9,6 @@
 use super::effects;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::is_chest;
-use crate::game_loop::space::position;
 use crate::game_loop::{helpers, npc};
 use crate::model::components::skills::Buffs;
 use crate::model::components::stats::{CombatStats, Vitals};
@@ -1197,12 +1196,9 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
     else {
         return;
     };
-    let Some(region) = position::region_cell_of(world, target_oid) else {
-        return;
-    };
-    broadcast::broadcast_near_region(
+    broadcast::broadcast_from(
         world,
-        region,
+        target_oid,
         &server_packets::status_update(
             target_oid,
             &[

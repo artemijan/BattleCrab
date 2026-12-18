@@ -389,12 +389,10 @@ pub(crate) fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) 
         world
             .objects
             .remove_component::<crate::model::components::space::Movement>(&target_oid);
-        if let Some(pos) = maybe_position(world, target_oid)
-            && let Some(region) = position::region_cell_of(world, target_oid)
-        {
-            broadcast::broadcast_near_region(
+        if let Some(pos) = maybe_position(world, target_oid) {
+            broadcast::broadcast_from(
                 world,
-                region,
+                target_oid,
                 &server_packets::stop_move(target_oid, pos.x, pos.y, pos.z, pos.heading),
             );
         }
@@ -467,13 +465,11 @@ pub(crate) fn bluff(
         .get_component::<crate::model::components::space::Position>(&target_oid)
         .map(|p| p.heading)
         .unwrap_or(0);
-    if let Some(region) = position::region_cell_of(world, target_oid) {
-        for pkt in [
-            server_packets::start_rotation(target_oid, target_heading, 1, 65535),
-            server_packets::stop_rotation(target_oid, caster_heading, 65535),
-        ] {
-            broadcast::broadcast_near_region(world, region, &pkt);
-        }
+    for pkt in [
+        server_packets::start_rotation(target_oid, target_heading, 1, 65535),
+        server_packets::stop_rotation(target_oid, caster_heading, 65535),
+    ] {
+        broadcast::broadcast_from(world, target_oid, &pkt);
     }
     if let Some(p) = world
         .objects
