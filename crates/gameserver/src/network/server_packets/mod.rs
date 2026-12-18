@@ -216,7 +216,8 @@ pub use quest::{
     ex_change_to_awakened_class, ex_npc_quest_html_message, ex_quest_npc_log_list,
     ex_send_ui_event, ex_show_quest_info, ex_show_quest_mark, ex_show_usm, ex_tutorial_show_id,
     play_music, play_sound, play_sound_at, play_tutorial_voice, play_voice, quest_sounds,
-    tutorial_close_html, tutorial_show_html, tutorial_show_question_mark,
+    tutorial_close_html, tutorial_show_client_page, tutorial_show_html,
+    tutorial_show_question_mark,
 };
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,

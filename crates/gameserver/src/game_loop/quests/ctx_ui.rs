@@ -119,6 +119,11 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::tutorial_show_html(html));
     }
 
+    /// `TutorialShowHtml` with `LARGE_WINDOW` and a page of the client's.
+    pub fn tutorial_show_client_page(&mut self, path: &str) {
+        self.send(server_packets::tutorial_show_client_page(path));
+    }
+
     /// `new TutorialShowQuestionMark(markId, markType)`.
     pub fn tutorial_show_question_mark(&mut self, mark_id: i32, mark_type: u8) {
         self.send(server_packets::tutorial_show_question_mark(

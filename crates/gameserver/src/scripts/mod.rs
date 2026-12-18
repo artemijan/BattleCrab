@@ -184,6 +184,10 @@ pub mod q00491_in_nomine_patris;
 pub mod q00492_tomb_raiders;
 pub mod q00551_olympiad_starter;
 pub mod q00553_olympiad_undefeated;
+pub mod q00561_basic_mission_harnak_underground_ruins;
+pub mod q00562_basic_mission_altar_of_evil;
+pub mod q00563_basic_mission_bloody_swampland;
+pub mod q00580_beyond_the_memories;
 pub mod q00617_gather_the_flames;
 pub mod q00618_into_the_flame;
 pub mod q00620_four_goblets;
@@ -377,6 +381,7 @@ pub mod ssq_hideout_of_the_dawn;
 pub mod ssq_library_of_sages;
 pub mod ssq_monastery_of_silence;
 mod star_stones;
+pub mod swampland_dailies;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
@@ -616,6 +621,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(hunter_guild_hunts::Q00671),
         Arc::new(hunter_guild_hunts::Q00672),
         Arc::new(hunter_guild_hunts::Q00673),
+        Arc::new(
+            q00561_basic_mission_harnak_underground_ruins::Q00561BasicMissionHarnakUndergroundRuins,
+        ),
+        Arc::new(q00562_basic_mission_altar_of_evil::Q00562BasicMissionAltarOfEvil),
+        Arc::new(q00563_basic_mission_bloody_swampland::Q00563BasicMissionBloodySwampland),
+        Arc::new(q00580_beyond_the_memories::Q00580BeyondTheMemories),
+        Arc::new(swampland_dailies::Q00581),
+        Arc::new(swampland_dailies::Q00582),
+        Arc::new(swampland_dailies::Q00583),
+        Arc::new(swampland_dailies::Q00584),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

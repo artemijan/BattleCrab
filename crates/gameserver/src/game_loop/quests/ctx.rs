@@ -209,6 +209,18 @@ impl<'w> QuestCtx<'w> {
             .is_some_and(|qs| qs.state == state::COMPLETED)
     }
 
+    /// Whether a *different* daily quest was finished since its last reset. A
+    /// daily stays COMPLETED overnight, until it is next talked about.
+    pub fn other_quest_done_today(&self, quest_name: &str) -> bool {
+        self.world
+            .objects
+            .get_component::<Quests>(&self.player)
+            .and_then(|q| q.0.get(quest_name))
+            .is_some_and(|qs| {
+                qs.state == state::COMPLETED && !qs.is_now_available(commons::util::now_millis())
+            })
+    }
+
     pub fn is_cond(&self, cond: i32) -> bool {
         self.cond() == cond
     }

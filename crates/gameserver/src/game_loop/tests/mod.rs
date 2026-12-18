@@ -219,6 +219,7 @@ mod overhit_tests;
 mod packet_gap_tests;
 mod party_room_tests;
 mod pc_cafe_tests;
+mod penny_missions_tests;
 mod periodic_tests;
 mod petition_tests;
 mod pk_karma_xp_reuse_tests;

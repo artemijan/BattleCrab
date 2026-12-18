@@ -103,12 +103,22 @@ pub fn play_tutorial_voice(voice: &str, x: i32, y: i32, z: i32) -> Vec<u8> {
 }
 
 /// Port of `serverpackets/TutorialShowHtml` (0xA6): the tutorial window.
-/// `type` is 1 (NORMAL_WINDOW), the only shape the scripts use.
+/// `type` is 1 (NORMAL_WINDOW).
 pub fn tutorial_show_html(html: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::TUTORIAL_SHOW_HTML);
     w.write_i32(1); // NORMAL_WINDOW
     w.write_string(super::npc::clip_html(html));
+    w.into_bytes()
+}
+
+/// `TutorialShowHtml` with `LARGE_WINDOW`: a help page out of the client's
+/// own files (`..\\L2Text\\…`).
+pub fn tutorial_show_client_page(path: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::TUTORIAL_SHOW_HTML);
+    w.write_i32(2); // LARGE_WINDOW
+    w.write_string(path);
     w.into_bytes()
 }
 

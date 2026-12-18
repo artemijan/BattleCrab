@@ -11,7 +11,7 @@ use crate::model::components::space::Position;
 use crate::network::client_packets::ex_opcodes as exop;
 use crate::network::server_packets::sm_ids;
 
-const MATE: i32 = 7402;
+pub(super) const MATE: i32 = 7402;
 const ARCTURUS: i32 = 34267;
 const COLIN: i32 = 30703;
 const POINTS: &str = "HUNTERS_GUILD";
@@ -25,7 +25,7 @@ fn set_points(world: &mut World, points: i32) {
 }
 
 /// A party mate holding `quest` at `cond`, standing `offset` from the player.
-fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
+pub(super) fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
     let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
     let (x, y, z) = (p.x + offset, p.y, p.z);
     let _rx = ingame_player(world, 2, MATE, x, y, z);
