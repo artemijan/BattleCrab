@@ -26,6 +26,7 @@ mod air_ship_controller;
 mod air_ship_gludio_gracia;
 pub mod alchemist_manager;
 pub mod alliance_master;
+pub mod altar_and_fairy_missions;
 pub mod antharas_heart;
 pub mod avant_garde;
 pub mod awakening_master;
@@ -50,6 +51,7 @@ pub mod dimensional_merchant;
 mod elroki_teleporters;
 mod evil_incubator;
 pub mod faeron_training_grounds;
+pub mod fairy_settlement_dailies;
 mod fame_manager;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
@@ -71,6 +73,7 @@ pub mod jinia_guild_hideout;
 mod karaphon_habitat;
 mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
+pub mod large_cocoon;
 pub mod last_imperial_tomb;
 mod lekon;
 mod letter_quest;
@@ -185,7 +188,6 @@ pub mod q00492_tomb_raiders;
 pub mod q00551_olympiad_starter;
 pub mod q00553_olympiad_undefeated;
 pub mod q00561_basic_mission_harnak_underground_ruins;
-pub mod q00562_basic_mission_altar_of_evil;
 pub mod q00563_basic_mission_bloody_swampland;
 pub mod q00580_beyond_the_memories;
 pub mod q00617_gather_the_flames;
@@ -376,6 +378,7 @@ pub mod sailren_altar;
 mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
+pub mod special_boss_missions;
 pub mod ssq_elcadias_tent;
 pub mod ssq_hideout_of_the_dawn;
 pub mod ssq_library_of_sages;
@@ -624,13 +627,25 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(
             q00561_basic_mission_harnak_underground_ruins::Q00561BasicMissionHarnakUndergroundRuins,
         ),
-        Arc::new(q00562_basic_mission_altar_of_evil::Q00562BasicMissionAltarOfEvil),
+        Arc::new(altar_and_fairy_missions::Q00562),
         Arc::new(q00563_basic_mission_bloody_swampland::Q00563BasicMissionBloodySwampland),
         Arc::new(q00580_beyond_the_memories::Q00580BeyondTheMemories),
         Arc::new(swampland_dailies::Q00581),
         Arc::new(swampland_dailies::Q00582),
         Arc::new(swampland_dailies::Q00583),
         Arc::new(swampland_dailies::Q00584),
+        Arc::new(altar_and_fairy_missions::Q00565),
+        Arc::new(altar_and_fairy_missions::Q00566),
+        Arc::new(special_boss_missions::Q00571),
+        Arc::new(special_boss_missions::Q00572),
+        Arc::new(special_boss_missions::Q00573),
+        Arc::new(special_boss_missions::Q00574),
+        Arc::new(special_boss_missions::Q00576),
+        Arc::new(fairy_settlement_dailies::Q00585),
+        Arc::new(fairy_settlement_dailies::Q00586),
+        Arc::new(fairy_settlement_dailies::Q00773ToCalmTheFlood),
+        Arc::new(fairy_settlement_dailies::Q00774),
+        Arc::new(large_cocoon::LargeCocoon),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

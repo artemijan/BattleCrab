@@ -7,11 +7,11 @@ use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world}
 use super::*;
 use crate::model::components::space::Position;
 
-const PENNY: i32 = 34413;
+pub(super) const PENNY: i32 = 34413;
 const LAPATHIA: i32 = 34414;
 const VOLLODOS: i32 = 30137;
 const HADEL: i32 = 33344;
-const ADEN_SCROLL: i32 = 48413;
+pub(super) const ADEN_SCROLL: i32 = 48413;
 const SWAMPLAND_SCROLL: i32 = 39494;
 
 const Q561: &str = "Q00561_BasicMissionHarnakUndergroundRuins";
@@ -23,12 +23,12 @@ const Q582: &str = "Q00582_WashBloodWithBlood";
 const Q583: &str = "Q00583_MeaningOfSurvival";
 const Q584: &str = "Q00584_NeverSayGoodBye";
 
-fn guild_points(world: &World) -> i32 {
+pub(super) fn guild_points(world: &World) -> i32 {
     game_loop::helpers::player_var_int(world, PLAYER, "ADVENTURE_GUILD", 0)
 }
 
 /// The page `quest` answers a talk with.
-fn page(
+pub(super) fn page(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     npc: i32,

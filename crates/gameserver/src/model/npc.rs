@@ -451,7 +451,19 @@ mod tests {
         let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
 
         let placed = spawn_all(&mut world);
-        assert_eq!(placed, world.objects.count::<Npc>());
+        // Scripts add their own as the lines go in: each cocoon of the Fairy
+        // Settlement its six guards, and some a Cocoon Destroyer (19294).
+        let (mut cocoons, mut destroyers) = (0, 0);
+        world.objects.for_each_mut::<&Npc>(|n| match n.npc_id {
+            32919 | 32920 => cocoons += 1,
+            19294 => destroyers += 1,
+            _ => {}
+        });
+        assert!(cocoons > 0);
+        assert_eq!(
+            placed + 6 * cocoons + destroyers,
+            world.objects.count::<Npc>()
+        );
         assert!(placed > 20_000, "expected >20k placed NPCs, got {placed}");
 
         // old/21_23.xml: <npc id="30878" x="47984" y="186832" z="-3480" heading="42000"/>.
@@ -483,7 +495,7 @@ mod tests {
 
         // Region index covers every NPC exactly once.
         let indexed: usize = world.npc_regions.values().map(Vec::len).sum();
-        assert_eq!(indexed, placed);
+        assert_eq!(indexed, world.objects.count::<Npc>());
         for (region, ids) in &world.npc_regions {
             for id in ids {
                 let cell = world

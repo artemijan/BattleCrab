@@ -1180,6 +1180,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F210 Q10293–Q10296, the Library of Sages and the Monastery of Silence. Dead clicks: the instance scripts took over the first talk of Sophia, Elcadia, the piles of books, Eris and the teleport devices and said nothing, so nobody could change rooms or leave. Open buttons: 10293's reward paid at any cond, 10294's right books opened from anywhere and over and over, 10295's barriers fell without their relics and its trap could be sprung again and again, and 10296's way out worked with Etis alive. 10294: Elcadia's blessing fell on herself, the reward button ignored the subclass rule, and the Odd Globe would not take back a player at cond 3. 10295: Solina's page set the quest back to cond 2, Eris never offered the way past dead guardians, a beaten tomb still said it was full, and a new monastery did not fit what was done in the old one (with all four relics in hand the walls stayed shut), so the tomb now starts over with it. 10296: the quest went back to cond 2 with each fight, and a player who left after Etis fell never saw Elcadia again. 10295 and 10296: a refused player was shown nothing. The library had one Elcadia more each time the player came back.
 - [x] F211 Factions and Q00665–Q00673. Factions: the window's progress bar ran from the end of the last level to the end of the *next* one, so it fell back long before it was full; it now covers the level the player is in. 665: the amity test was the wrong way round (the two-boss mission went to new members and was refused to members of level 4), its refusal button answered nothing, two buttons on its confirmation page lacked `Script`, the mission could be chosen again at any step, and a party's kill could fall to a member with nothing to hunt. 666 and 668–673: the reward button paid at any cond. 666, 668 and 669: the next day's first click said "no quest". 667: a player under 85 was shown nothing, and its Anakim and Lilith (25915, 25919) are spawned by nothing, so the grand bosses (25286, 25283) count too. 672 went by 673's id.
 - [x] F212 Penny's missions (Q00561–Q00563) and their dailies (Q00580–Q00584). The missions took yesterday's dailies for today's, as a daily stays "completed" until it is next talked about; 561 paid at any step but the first two. 561 and 562: the buttons and NPCs of the way worked at any step and could set the quest back, and Penny's reminder at cond 2 was a page that does not exist. 562: Lapathia's page gave a scroll of escape with every click, and using hers took all the player had. 580: its way into the ruins was open to anyone who had talked to Hadel once. 581–584: "I'll check the Adventure Guild's mission" answered nothing. 580–584: the reward page thanked at any step, and a party's kill could fall to a member who had finished.
+- [x] F213 Q00565, Q00566, Q00571–Q00574, Q00576, Q00585, Q00586, Q00774. 565 and 566 have 562's faults (F212), and its pages: they send the player to the Altar of Evil by a gatekeeper who is not in the quest, so the Fairy Citizen and Nerupa now take a player who has skipped the rest of the way. 571–576, 585, 586 and 774: the reward button paid at any step. 571 and 572 showed a player with more amity than they were written for the refusal, and started all the same; they now show the mission. 574's first click on the next day said "no quest".
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1859,8 +1860,15 @@ not hand-kept. The second is the 28 re-checks.
 
 **New quests, batch 43 (85–86: Penny's basic missions) — done 2026-12-18.**
 - **561:** the way to Harnak's ruins by Elisa and Milia, then Hadel's 580 (200 ghosts). **562:** Lapathia's 581 and 582. **563:** Vollodos's 583 and 584. All three pay Adventure Guild points. 581–584 are one script. F176 on the start buttons; F212.
-- 565–574 and 576 are the same kind of mission, over later areas and instances, and are still to do.
 - Census: 286 ported; 85–99 17 more.
+
+**New quests, batch 44 (86–93: the Fairy Settlement and the boss missions) — done 2026-12-18.**
+- **565, 566:** the Fairy Citizen's 585 and 773, Nerupa's 586 and 774; one script with 562. **571–573:** five field raid bosses by the player's own hand. **574, 576:** Spicula Zero and Spezion, with the party. F176 on the start buttons; F213.
+- **LargeCocoon** (from R19): the cocoons, their guards and what is inside; 586 hunts what it spawns. 466 and 10305 will count the cocoons broken.
+- Open: 574 and 576 can be finished once Nornil's Garden (R17) and Spezion (R18) are ported. A cocoon's guards stay until killed and come again with every respawn of it, as in Java.
+- Datapack text left as it is: 565 and 566 talk of Lapathia, Bella and the Altar of Evil throughout, and refuse with the Blackbird Clan's amity.
+- Still to do of Penny's missions: 564 and 570 (Kartia's Labyrinth), 567–569 (Isle of Souls, Nornil's Cave, Seal of Shilen).
+- Census: 297 ported; 85–99 28 more.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2554,7 +2562,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 271 to go (batches 8–43 done), by start-level band:
+- **R16. Quests.** 260 to go (batches 8–44 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2563,7 +2571,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 171 |
+  | 85–99 | 160 |
   | 100+ | 79 |
   | unknown | 12 |
 

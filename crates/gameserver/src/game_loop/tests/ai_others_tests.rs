@@ -98,7 +98,7 @@ fn aden_reconstructor_calls_for_donations() {
     assert!(says(&drain(&mut rx), 1811315));
 }
 
-fn first_talk(world: &mut World, npc: i32) {
+pub(super) fn first_talk(world: &mut World, npc: i32) {
     handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Chat 0")));
 }
 

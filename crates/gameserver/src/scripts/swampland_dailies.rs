@@ -12,7 +12,7 @@
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
-use crate::scripts::{q00562_basic_mission_altar_of_evil, q00563_basic_mission_bloody_swampland};
+use crate::scripts::{altar_and_fairy_missions, q00563_basic_mission_bloody_swampland};
 
 const LAPATHIA: i32 = 34414;
 const VOLLODOS: i32 = 30137;
@@ -52,7 +52,7 @@ pub const Q00581: SwamplandDaily = SwamplandDaily {
     trophy: [48377], // Traces of Evil Spirit
     levels: (85, 95),
     after: None,
-    mission: q00562_basic_mission_altar_of_evil::QUEST_NAME,
+    mission: altar_and_fairy_missions::ALTAR_OF_EVIL,
     exp: 231_860_550,
     sp: 231_840,
     adena: 505_080,
@@ -73,7 +73,7 @@ pub const Q00582: SwamplandDaily = SwamplandDaily {
     trophy: [48378], // Monster Fragment
     levels: (85, 95),
     after: Some(Q00581.name),
-    mission: q00562_basic_mission_altar_of_evil::QUEST_NAME,
+    mission: altar_and_fairy_missions::ALTAR_OF_EVIL,
     exp: 231_860_550,
     sp: 231_840,
     adena: 505_080,
