@@ -25,7 +25,7 @@ fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
 }
 
 /// Kills `npc_id` until the quest leaves `cond` (the drops are rolled).
-fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
+pub(super) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
     for _ in 0..2000 {
         if quest_cond(world, PLAYER, quest) != Some(cond) {
             return;

@@ -120,6 +120,7 @@ mod dimensional_merchant_tests;
 mod disarm_tests;
 mod distrust_tests;
 mod doppelganger_tests;
+mod dragon_valley_tests;
 mod drop_parity_tests;
 mod duel_tests;
 mod duelist_fury_tests;

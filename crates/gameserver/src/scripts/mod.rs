@@ -245,6 +245,7 @@ pub mod q10424_kekropus_letter_belos_whereabouts;
 pub mod q10425_the_ketra_orc_supporters;
 pub mod q10426_assassination_of_the_ketra_orc_commander;
 pub mod q10427_assassination_of_the_ketra_orc_chief;
+pub mod q10452_is_it_edible;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10501_zaken_embroidered_soul_cloak;
 pub mod q10503_frintezza_embroidered_soul_cloak;
@@ -256,6 +257,10 @@ pub mod q10525_queen_navaris_letter_ketra_orc_outpost;
 pub mod q10526_the_dark_secret_of_the_ketra_orcs;
 pub mod q10527_the_assassination_of_the_ketra_orc_commander;
 pub mod q10528_the_assassination_of_the_ketra_orc_chief;
+pub mod q10530_kekropus_letter_the_dragons_transition;
+pub mod q10531_odd_happenings_at_dragon_valley;
+pub mod q10532_uncovering_the_conspiracy;
+pub mod q10534_hatchling_research;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
@@ -316,6 +321,9 @@ pub mod q10794_investigate_the_forest;
 pub mod q10795_letters_from_the_queen_wall_of_agros;
 pub mod q10796_the_eye_that_defied_the_gods;
 pub mod q10797_crossing_fate;
+pub mod q10798_letters_from_the_queen_dragon_valley;
+pub mod q10799_strange_things_afoot_in_the_valley;
+pub mod q10800_reconnaissance_at_dragon_valley;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -501,6 +509,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00195_seven_signs_secret_ritual_of_the_priests::Q00195SevenSignsSecretRitualOfThePriests),
         Arc::new(q00196_seven_signs_seal_of_the_emperor::Q00196SevenSignsSealOfTheEmperor),
         Arc::new(q00197_seven_signs_the_sacred_book_of_seal::Q00197SevenSignsTheSacredBookOfSeal),
+        Arc::new(q10452_is_it_edible::Q10452IsItEdible),
+        Arc::new(q10530_kekropus_letter_the_dragons_transition::Q10530KekropusLetterTheDragonsTransition),
+        Arc::new(q10531_odd_happenings_at_dragon_valley::Q10531OddHappeningsAtDragonValley),
+        Arc::new(q10532_uncovering_the_conspiracy::Q10532UncoveringTheConspiracy),
+        Arc::new(q10534_hatchling_research::Q10534HatchlingResearch),
+        Arc::new(q10798_letters_from_the_queen_dragon_valley::Q10798LettersFromTheQueenDragonValley),
+        Arc::new(q10799_strange_things_afoot_in_the_valley::Q10799StrangeThingsAfootInTheValley),
+        Arc::new(q10800_reconnaissance_at_dragon_valley::Q10800ReconnaissanceAtDragonValley),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

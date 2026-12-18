@@ -1174,6 +1174,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F201 Q61, Q764, Q765, Q901: 61's Eindburgh makes whatever class is active a Judicator, so a player who switched to a subclass after starting lost that class; the port transfers only an active Inspector. 764's and 765's first talk after the daily reset sets the quest back to created and then shows the no-quest page, so it could only be taken on a second talk; the port offers it at once. 901's four totem buttons pay from any state, and again on every press after the day's run; the port pays once, at step 2. After 901's reset an under-level player is sent to `32049-02.html`, which the folder lacks (`32049-02.htm`).
 - [x] F202 Q254, Q455, Q492, Q645, Q902: who gets a kill. 254 gives a dragon's skull to every party member on the quest wherever they stand; the port, like the other party quests, takes those in `AltPartyRange`. 455 drops its baby dragons for anyone holding the quest in any state, finished ones included, and moves their cond; the port gives them only while the quest runs. 645 picks a party member on the quest but gives the item to the killer, who might not hold it, and moves the member's cond on the killer's count; the port gives it to the member picked (as F58). 902 counts any of its seven bosses for any route, or before one is chosen, so the dearest pay comes from the cheapest pick; the port counts the chosen route's bosses only. 492 ends as a daily, but Zenya never sets it back to created, so it can be done once; the port offers it again after the reset, as the other dailies do.
 - [x] F203 Q192–Q197: plain events and repeat presses. 192's `back` teleport, 193's `heal` and `despawn`, 196's `DESPAWN` and 197's `despawn` were plain events, so a hand-made bypass teleported the player to Giran from anywhere or deleted NPCs; the port runs them only as timers. 193 and 197 spawned another Shilen's Evil Thoughts on every press of the fight button (only the talk asked whether a fight was on), and in 193 each came with a heal loop of its own that went on for good when the monster left without dying; the port runs one fight at a time and ends the heals with it. 194's frog, Tess and Kuta handed over their items to a player out of disguise (their talk asks for the disguise, their buttons did not); the port asks it there too. 196's merchant buttons worked from any NPC, so `32584-05.html` pressed at Iason deleted Iason, and they worked for any player on the step, not only the one the merchant spoke to; the port takes them from the merchant and his player only. 196's Court Magician gave another staff on every press; the port gives one at a time.
+- [x] F204 Q10452, Q10531, Q10532, Q10799, Q10800: wrong lists and open buttons. 10531's kill list has the level-50 Headless Knight (20146) where Dragon Valley's (23440) belongs, and 10532's has the northern Emerald Dragon (23426) where its comment names the Vampiric Drake (23433); the port counts the valley's monsters. 10799's start showed no page; the port shows it. 10799's and 10800's `giveReward_<id>` paid 30 of any item id a hand-made bypass named; the port pays only the six stones Namo offers. 10452's reward button paid at any step, from the moment the quest began, and a kill whose item was already held fell through Java's switch to the next kind's, so a Fantasy Mushroom gave a Sticky Mushroom's spore; the port pays at the last step and each kind gives its own item.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1792,6 +1793,11 @@ not hand-kept. The second is the 28 re-checks.
 - New test module `seven_signs_tests`.
 - 198 waits for its instance, with 10374–10376, 177 and 456.
 - Census: 230 ported; 76–84 50/94.
+
+**New quests, batch 34 (81: the Dragon Valley line, 10452; and 10800 at 76) — done 2026-12-18.**
+- **10530, 10798:** Kekropus' and Navari's letters on to Namo in Dragon Valley (10530's hint names the Den of Evil, as written: the client has no Dragon Valley line). **10531, 10532:** Namo's 200 kills in the northern and southern valley. **10799, 10800:** the Ertheia pair, 200 kills each, for 30 of one of six stones; 10800 (level 76) waited for 10799. **10534:** Stena's 50 hatchling flashes. **10452:** Sally's mushroom spores. F176 on the start buttons; F204.
+- New test module `dragon_valley_tests`; `level_80_tests::kill_until` is shared with it.
+- Census: 238 ported; 76–84 58/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2485,7 +2491,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 327 to go (batches 8–33 done), by start-level band:
+- **R16. Quests.** 319 to go (batches 8–34 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2493,7 +2499,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 44 |
+  | 76–84 | 36 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |
