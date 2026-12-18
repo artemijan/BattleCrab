@@ -602,6 +602,20 @@ pub(crate) fn notify_item_pickup(world: &mut World, client_id: u32, player: i32,
     }
 }
 
+/// `Item.onBypassFeedback` without an event (`item_<objectId>_Script <Name>`):
+/// the item template's `ON_ITEM_TALK` listeners, whatever name the link
+/// carries, as in Java.
+pub(crate) fn notify_item_talk(world: &mut World, client_id: u32, player: i32, item_id: i32) {
+    let registry = world.quests.clone();
+    for script in registry.item_talk_quests(item_id) {
+        let res = {
+            let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+            script.on_item_talk(&mut ctx, item_id)
+        };
+        show_result(world, client_id, 0, &script, res);
+    }
+}
+
 /// The tutorial window's `bypass`/`link` press (`RequestTutorialPassCmdToServer`
 /// / `RequestTutorialLinkHtml`). Both run the command the way Java's handlers
 /// do with no NPC behind it: `admin_` goes to the admin handler,

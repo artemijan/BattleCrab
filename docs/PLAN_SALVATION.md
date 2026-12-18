@@ -1176,6 +1176,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F203 Q192–Q197: plain events and repeat presses. 192's `back` teleport, 193's `heal` and `despawn`, 196's `DESPAWN` and 197's `despawn` were plain events, so a hand-made bypass teleported the player to Giran from anywhere or deleted NPCs; the port runs them only as timers. 193 and 197 spawned another Shilen's Evil Thoughts on every press of the fight button (only the talk asked whether a fight was on), and in 193 each came with a heal loop of its own that went on for good when the monster left without dying; the port runs one fight at a time and ends the heals with it. 194's frog, Tess and Kuta handed over their items to a player out of disguise (their talk asks for the disguise, their buttons did not); the port asks it there too. 196's merchant buttons worked from any NPC, so `32584-05.html` pressed at Iason deleted Iason, and they worked for any player on the step, not only the one the merchant spoke to; the port takes them from the merchant and his player only. 196's Court Magician gave another staff on every press; the port gives one at a time.
 - [x] F204 Q10452, Q10531, Q10532, Q10799, Q10800: wrong lists and open buttons. 10531's kill list has the level-50 Headless Knight (20146) where Dragon Valley's (23440) belongs, and 10532's has the northern Emerald Dragon (23426) where its comment names the Vampiric Drake (23433); the port counts the valley's monsters. 10799's start showed no page; the port shows it. 10799's and 10800's `giveReward_<id>` paid 30 of any item id a hand-made bypass named; the port pays only the six stones Namo offers. 10452's reward button paid at any step, from the moment the quest began, and a kill whose item was already held fell through Java's switch to the next kind's, so a Fantasy Mushroom gave a Sticky Mushroom's spore; the port pays at the last step and each kind gives its own item.
 - [x] F205 Q00019, Q00237, Q00238, Q00239: open reward buttons and a stranding talk. 19's Tunatun button paid whoever held the quest's veal, started or not; 237's Helvetica and Athenia buttons paid at any step, and again after the quest was done. The port pays only a player on the quest, and at 237 only the one carrying that NPC's letter (cond 5 or 6). 238's and 239's talks took the ten pieces before the button that moves the quest on, so a player who closed that page was stuck at cond 2 for good; the port takes them at the button.
+- [x] F206 Q00278, Q00452, Q00457, Q00464, Q10418: rewards for nothing, and a quest nobody could start. 278's and 10418's reward buttons paid at any step, 10418's again after the quest was done; the port pays for the 300 manes and the dead Zaken. 452's corpse with no tag still finished the search and Jakan paid; the port sends the player to another corpse. 464's book paid at any of the eight friends; the port pays at the one Sophia named. 457's Gumiel appeared only when `isNowAvailable` held, which is false until the quest has been finished once, so nobody could take it a first time; his three lines went through `Npc.sendPacket`, which does nothing; and a logout left the quest running with no escort. The port shows him to anyone who may take the quest, broadcasts the lines, and ends the day's escort at the next login.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1809,6 +1810,12 @@ not hand-kept. The second is the 28 re-checks.
 - **19:** Vladimir's veal to Tunatun. **20:** Tunatun's Jewel of Innocence, which taming a Beast Farm animal gives 5% of the time: `beast_farm` now calls the quest, as Java's `BeastFarm` does. **631:** Tunatun's repeatable 120 Prime Meat for a random Icarus recipe, pieces or spice. **237:** Flauen's letter to Iason Heine, errands to Roman and Morelyn, and Iason's choice of Helvetica or Athenia. **238, 239:** Helvetica's and Athenia's sequels; each one closes the other. F176 on the start buttons (631's accept restarted a quest under way); F205.
 - New test module `level_82_tests`; the taming hook is tested with the Beast Farm in `area_scripts_tests`.
 - Census: 249 ported; 76–84 69/94.
+
+**New quests, batch 37 (82–84: the Monastery of Silence, 278, 452, 10418) — done 2026-12-18.**
+- **10288:** Dominic's letter by Aquilani to Greymore, and Aquilani's teleport to him afterwards. **270:** Greymore's Tattered Monk Clothes, traded by the hundred; it needs 10288. **457:** Gumiel, led out of the monastery in ten minutes. **464:** the Strongbox of Promise and Sophia's eight friends. **278:** Tunatun's 300 Sel Mahum Manes. **452:** Jakan's lost soldiers. **10418:** Jeronin's Zaken. F176 on the start buttons; F206.
+- `addItemTalkId`: `QuestScript::item_talk_items` and `on_item_talk`, reached from an item page's `item_<objectId>_Script <Name>` link. 756, 10301, 10303 and 10304 use it too. `QuestCtx::npc_stop_follow`.
+- New test module `monastery_tests`.
+- Census: 256 ported; 76–84 76/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2502,7 +2509,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 308 to go (batches 8–36 done), by start-level band:
+- **R16. Quests.** 301 to go (batches 8–37 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2510,7 +2517,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 25 |
+  | 76–84 | 18 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |

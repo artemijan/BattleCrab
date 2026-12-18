@@ -107,7 +107,7 @@ fn follow(world: &mut World, npc_oid: i32) {
 }
 
 /// `ai.setIntention(IDLE)`, which also stops the follow.
-fn give_up(world: &mut World, npc_oid: i32) {
+pub(crate) fn give_up(world: &mut World, npc_oid: i32) {
     stop_follow(world, npc_oid);
     super::set_active_intention(world, npc_oid);
 }

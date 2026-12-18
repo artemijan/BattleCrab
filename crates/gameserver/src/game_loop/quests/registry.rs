@@ -29,6 +29,7 @@ pub struct QuestRegistry {
     damage_received: HashMap<i32, Vec<usize>>,
     instance_enter: HashMap<i32, Vec<usize>>,
     first_talk: HashMap<i32, Vec<usize>>,
+    item_talk: HashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
@@ -62,6 +63,7 @@ impl QuestRegistry {
         // page. Only the Mysterious Wizard (33980) has two (its AI and
         // `ChamberOfProphecies`), whose pages never apply at the same time.
         let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut item_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
         let mut olympiad_results: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {
@@ -126,6 +128,9 @@ impl QuestRegistry {
             for &id in s.first_talk_npcs() {
                 first_talk.entry(id).or_default().push(idx);
             }
+            for &id in s.item_talk_items() {
+                item_talk.entry(id).or_default().push(idx);
+            }
             for &id in s.damage_received_npcs() {
                 damage_received.entry(id).or_default().push(idx);
             }
@@ -156,6 +161,7 @@ impl QuestRegistry {
             instance_enter,
             spell_finished,
             first_talk,
+            item_talk,
             global_events,
             olympiad_results,
         }
@@ -182,6 +188,14 @@ impl QuestRegistry {
     pub fn first_talk_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.first_talk
             .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_ITEM_TALK` listener on item `id`.
+    pub fn item_talk_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.item_talk
+            .get(&id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()
     }

@@ -28,7 +28,7 @@ fn near(world: &World, (x, y, _): (i32, i32, i32), radius: i32) -> bool {
     (px - x).abs() <= radius && (py - y).abs() <= radius
 }
 
-fn says(out: &[Vec<u8>], npc_string: i32) -> bool {
+pub(super) fn says(out: &[Vec<u8>], npc_string: i32) -> bool {
     let id = npc_string.to_le_bytes();
     out.iter().any(|p| p.windows(4).any(|w| w == id))
 }

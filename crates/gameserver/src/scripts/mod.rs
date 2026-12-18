@@ -148,6 +148,8 @@ pub mod q00238_success_failure_of_business;
 pub mod q00239_wont_you_join_us;
 pub mod q00240_im_the_only_one_you_can_trust;
 pub mod q00254_legendary_tales;
+pub mod q00270_the_one_who_ends_silence;
+pub mod q00278_home_security;
 pub mod q00310_only_what_remains;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00371_shrieks_of_ghosts;
@@ -156,7 +158,10 @@ pub mod q00420_little_wing;
 pub mod q00421_little_wings_big_adventure;
 pub mod q00450_grave_robber_rescue;
 pub mod q00451_luciens_altar;
+pub mod q00452_finding_the_lost_soldiers;
 pub mod q00455_wings_of_sand;
+pub mod q00457_lost_and_found;
+pub mod q00464_oath;
 pub mod q00470_divinity_protector;
 pub mod q00474_waiting_for_the_summer;
 pub mod q00476_plain_mission;
@@ -199,6 +204,7 @@ pub mod q00901_how_lavasauruses_are_made;
 pub mod q00902_reclaim_our_era;
 pub mod q10273_good_day_to_fly;
 pub mod q10274_collecting_in_the_air;
+pub mod q10288_secret_mission;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -247,6 +253,7 @@ pub mod q10414_kekropus_letter_with_courage;
 pub mod q10415_kekropus_letter_with_wisdom;
 pub mod q10416_in_search_of_the_eye_of_argos;
 pub mod q10417_daimon_the_white_eyed;
+pub mod q10418_the_immortal_pirate_king;
 pub mod q10419_kekropus_letter_kampfs_whereabouts;
 pub mod q10420_the_varka_silenos_supporters;
 pub mod q10421_assassination_of_the_varka_silenos_commander;
@@ -539,6 +546,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00238_success_failure_of_business::Q00238SuccessFailureOfBusiness),
         Arc::new(q00239_wont_you_join_us::Q00239WontYouJoinUs),
         Arc::new(q00631_delicious_top_choice_meat::Q00631DeliciousTopChoiceMeat),
+        Arc::new(q00270_the_one_who_ends_silence::Q00270TheOneWhoEndsSilence),
+        Arc::new(q00278_home_security::Q00278HomeSecurity),
+        Arc::new(q00452_finding_the_lost_soldiers::Q00452FindingTheLostSoldiers),
+        Arc::new(q00457_lost_and_found::Q00457LostAndFound),
+        Arc::new(q00464_oath::Q00464Oath),
+        Arc::new(q10288_secret_mission::Q10288SecretMission),
+        Arc::new(q10418_the_immortal_pirate_king::Q10418TheImmortalPirateKing),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

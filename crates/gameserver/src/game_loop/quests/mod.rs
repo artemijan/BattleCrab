@@ -297,6 +297,16 @@ pub trait QuestScript: Send + Sync {
     fn on_item_pickup(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
     }
+    /// Items whose page opens this script's talk (`addItemTalkId`).
+    fn item_talk_items(&self) -> &[i32] {
+        &[]
+    }
+    /// `onItemTalk` — the script link on a registered item's page, pressed by
+    /// a player holding it. `ctx.npc` is 0.
+    fn on_item_talk(&self, ctx: &mut QuestCtx, item_id: i32) -> Option<String> {
+        let _ = (ctx, item_id);
+        None
+    }
     /// `ON_PLAYER_LEVEL_CHANGED` (global): `old_level` → `ctx.player`'s
     /// current level.
     fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {

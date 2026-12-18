@@ -20,6 +20,14 @@ impl QuestCtx<'_> {
         ai::follow::start_follow(self.world, npc, target);
     }
 
+    /// `npc.getAI().stopFollow()` and `setIntention(Intention.IDLE)`.
+    pub fn npc_stop_follow(&mut self, npc: i32) {
+        if self.simulated {
+            return;
+        }
+        ai::follow::give_up(self.world, npc);
+    }
+
     /// `npc.getAI().setIntention(Intention.MOVE_TO, loc)`: refused while the
     /// NPC casts or cannot act, else the swing is aborted and the walk starts.
     pub fn npc_move_to(&mut self, npc: i32, (x, y, z): (i32, i32, i32)) {

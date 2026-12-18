@@ -59,11 +59,26 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             npc_bypass(world, client_id, object_id, npc_object_id, npc_command);
         }
         send_action_failed(world, client_id);
-    } else if command.starts_with("item_") {
-        // `item_<objectId>_Script <Name> <event>` → `Item.onBypassFeedback`,
-        // which notifies the template's `ON_ITEM_BYPASS_EVENT` listeners.
-        // Salvation ships none: the Name Change Ticket acts through
-        // `ON_PLAYER_BYPASS` above. What is left is Java's terminator.
+    } else if let Some(rest) = command.strip_prefix("item_") {
+        // `item_<objectId>_Script <Name> [<event>]` → `Item.onBypassFeedback`
+        // on an item of the player's. Without an event it is the template's
+        // `ON_ITEM_TALK`; with one, `ON_ITEM_BYPASS_EVENT`, for which
+        // Salvation ships no listener (the Name Change Ticket acts through
+        // `ON_PLAYER_BYPASS` above).
+        if let Some((id, tail)) = rest.split_once('_')
+            && let Some(name) = tail.strip_prefix("Script")
+            && !name.trim().contains(' ')
+            && let Ok(item_oid) = id.parse::<i32>()
+            && let Some(item_id) = world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&object_id)
+                .and_then(|inv| inv.items().iter().find(|i| i.object_id == item_oid))
+                .map(|i| i.item_id)
+        {
+            crate::game_loop::quests::dispatch::notify_item_talk(
+                world, client_id, object_id, item_id,
+            );
+        }
         send_action_failed(world, client_id);
     } else if command == "Script" || command.starts_with("Script ") {
         // Bare script link (`bypass -h Script <Name> [<event>]`) — the form
