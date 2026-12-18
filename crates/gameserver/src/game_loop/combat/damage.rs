@@ -737,14 +737,12 @@ pub(crate) fn npc_receive_damage(
         // `Attackable.reduceCurrentHp` calls `addDamageHate` before delegating
         // the HP cut to `super`.
         if !blocked {
-            vitals.cur_hp -= hp_damage / champion_divisor;
-            if vitals.cur_hp <= 0.0 {
-                if undying {
-                    vitals.cur_hp = 1.0;
-                } else {
-                    vitals.cur_hp = 0.0;
-                    died = true;
-                }
+            let floor = if undying { 1.0 } else { 0.0 };
+            vitals.cur_hp = (vitals.cur_hp - hp_damage / champion_divisor).max(floor);
+            // `if (getCurrentHp() < 0.5) doDie()`.
+            if vitals.cur_hp < 0.5 {
+                vitals.cur_hp = 0.0;
+                died = true;
             }
         }
         (vitals.cur_hp as i32, vitals.max_hp)
@@ -1219,14 +1217,11 @@ pub(crate) fn player_receive_damage_ex(
             // `ON_PLAYER_CHEAT_DEATH`: `reduceHp` returns with HP as it was.
             cheated_death = true;
         } else {
-            vitals.cur_hp -= remaining;
-            if vitals.cur_hp <= 0.0 {
-                if undying {
-                    vitals.cur_hp = 1.0;
-                } else {
-                    vitals.cur_hp = 0.0;
-                    died = true;
-                }
+            let floor = if undying { 1.0 } else { 0.0 };
+            vitals.cur_hp = (vitals.cur_hp - remaining).max(floor);
+            if vitals.cur_hp < 0.5 {
+                vitals.cur_hp = 0.0;
+                died = true;
             }
         }
         (pvitals.cur_cp as i32, vitals.cur_hp as i32)

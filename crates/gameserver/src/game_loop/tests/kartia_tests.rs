@@ -580,7 +580,7 @@ fn q570_kartias_labyrinth_party() {
 }
 
 /// `quest` finished today.
-fn done_today(world: &mut World, quest: &str) {
+pub(super) fn done_today(world: &mut World, quest: &str) {
     let script = world.quests.by_name(quest).unwrap().clone();
     complete(world, quest);
     game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script).set_restart_time();

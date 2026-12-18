@@ -69,6 +69,8 @@ mod hot_springs;
 pub mod hunter_guild_hunts;
 pub mod ice_queens_castle;
 pub mod ice_queens_castle_battle;
+pub mod isle_of_souls_dailies;
+pub mod isle_of_souls_missions;
 pub mod jinia_guild_hideout;
 mod karaphon_habitat;
 pub mod kartia_helpers;
@@ -261,6 +263,8 @@ pub mod q10366_report_on_the_situation_at_the_ruins;
 pub mod q10370_menacing_times;
 pub mod q10371_grasp_thy_power;
 pub mod q10372_purgatory_volvere;
+pub mod q10386_mysterious_journey;
+pub mod q10387_soulless_one;
 pub mod q10390_kekropus_letter;
 pub mod q10391_a_suspicious_helper;
 pub mod q10392_failure_and_its_consequences;
@@ -379,6 +383,7 @@ pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
 pub mod sailren_altar;
+pub mod seal_of_shilen_missions;
 mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
@@ -661,6 +666,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(kartia_helpers::KartiaHelpers),
         Arc::new(kartia_missions::Q00564),
         Arc::new(kartia_missions::Q00570),
+        Arc::new(isle_of_souls_dailies::Q00587MoreAggressiveOperation),
+        Arc::new(isle_of_souls_dailies::Q00588HeadOnCrash),
+        Arc::new(isle_of_souls_dailies::Q00752UncoverTheSecret),
+        Arc::new(isle_of_souls_dailies::Q00753ReactingToACrisis),
+        Arc::new(isle_of_souls_missions::Q00567),
+        Arc::new(isle_of_souls_missions::Q00568),
+        Arc::new(seal_of_shilen_missions::Q00493KickingOutUnwelcomeGuests),
+        Arc::new(seal_of_shilen_missions::Q00569BasicMissionSealOfShilen),
+        Arc::new(q10386_mysterious_journey::Q10386MysteriousJourney),
+        Arc::new(q10387_soulless_one::Q10387SoullessOne),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

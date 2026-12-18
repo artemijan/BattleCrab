@@ -166,6 +166,7 @@ mod hwid_tests;
 mod instance_script_tests;
 mod instance_tests;
 mod instance_zone_config_tests;
+mod isle_of_souls_tests;
 mod item_attribute_tests;
 mod item_auction_tests;
 mod item_condition_tests;

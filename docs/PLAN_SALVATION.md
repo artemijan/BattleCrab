@@ -1182,6 +1182,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F212 Penny's missions (Q00561–Q00563) and their dailies (Q00580–Q00584). The missions took yesterday's dailies for today's, as a daily stays "completed" until it is next talked about; 561 paid at any step but the first two. 561 and 562: the buttons and NPCs of the way worked at any step and could set the quest back, and Penny's reminder at cond 2 was a page that does not exist. 562: Lapathia's page gave a scroll of escape with every click, and using hers took all the player had. 580: its way into the ruins was open to anyone who had talked to Hadel once. 581–584: "I'll check the Adventure Guild's mission" answered nothing. 580–584: the reward page thanked at any step, and a party's kill could fall to a member who had finished.
 - [x] F213 Q00565, Q00566, Q00571–Q00574, Q00576, Q00585, Q00586, Q00774. 565 and 566 have 562's faults (F212), and its pages: they send the player to the Altar of Evil by a gatekeeper who is not in the quest, so the Fairy Citizen and Nerupa now take a player who has skipped the rest of the way. 571–576, 585, 586 and 774: the reward button paid at any step. 571 and 572 showed a player with more amity than they were written for the refusal, and started all the same; they now show the mission. 574's first click on the next day said "no quest".
 - [x] F214 `KartiasLabyrinth` cannot be finished: its monsters spawn untargetable and invulnerable, and wake when they see somebody only with a script value that nothing sets. Also: timers without an instance in their key, so two labyrinths at once cancelled each other's; `MONITOR_WAVE` outlived room 1 and opened room 2 by itself; the Life Plunderer stayed after "has disappeared", and one blow could kill it with no step at all; the party's last wave of room 1 did not move, and its fifth stage of room 3 spawned the fourth's monsters again; a room 1 or 2 Watchman could reopen the third door; `TELEPORT_2/3_ENABLED` were set and never read, so who was late for a door stayed behind it. Q00494–Q00499: no credit when a helper struck the last blow; the reward was refused above the level range, though the page speaks of a level too low. Q00564, Q00570: yesterday's dailies counted; the reward was paid without the Researcher; the talk's buttons set the quest back at any step; Penny's reminder was the reward's page; the first click on the next day said "no quest".
+- [x] F215 Q00567–Q00569, Q00588, Q00752, Q00753, Q10387. 588, 752 and 753 paid at any step, and 569 without its daily; 753 finished again at every kill after the last. 567 and 568: the button that takes the mission led nowhere, Hesed gave a scroll of escape with every click, and Penny had nothing to say at conds 3 to 5. 567–569: yesterday's dailies counted, the buttons of the way set the quest back at any step, and the NPC who sends the player on said nothing. The first click on the next day said "no quest" (588), or a guide offered Penny's mission (567–569). 10387's third reward is four pouches on the page and was one in the hand. And `UseItem` refuses a quest item with an action unless it is `is_questusable`, which no item is: Verna's Vaccine (753) could not be used, nor can 89 others in later quests (the Pailakas', 901, 905). The port lets those through that are there to cast their skill (`ItemSkills`, `SKILL_REDUCE`).
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1868,7 +1869,6 @@ not hand-kept. The second is the 28 re-checks.
 - **LargeCocoon** (from R19): the cocoons, their guards and what is inside; 586 hunts what it spawns. 466 and 10305 will count the cocoons broken.
 - Open: 574 and 576 can be finished once Nornil's Garden (R17) and Spezion (R18) are ported. A cocoon's guards stay until killed and come again with every respawn of it, as in Java.
 - Datapack text left as it is: 565 and 566 talk of Lapathia, Bella and the Altar of Evil throughout, and refuse with the Blackbird Clan's amity.
-- Still to do of Penny's missions: 567–569 (Isle of Souls, Nornil's Cave, Seal of Shilen).
 - Census: 297 ported; 85–99 28 more.
 
 **New quests, batch 45 (85–99: Kartia's Labyrinth) — done 2026-12-18.**
@@ -1878,6 +1878,13 @@ not hand-kept. The second is the 28 re-checks.
 - Engine: instance template `<parameters>` (values, skills, places), the `PartyLeader` entry condition, a refusal's own page, zone bounds given the wrong way round, starting and stopping a walking route from a script, NPCs that stay where a script leaves them.
 - Not ported: the Watchman who flees at half HP (dead code in Java). Detection zone 1's teleport (12022, 12027, 12032) has no flag in Java; nothing happens there.
 - Census: 305 ported; 85–99 36 more.
+
+**New quests, batch 46 (93–95: the Isle of Souls and the Seal of Shilen) — done 2026-12-18.**
+- **10386, 10387:** Mysterious Journey and Soulless One. **587, 588, 752, 753:** Hesed's and Verna's dailies. **493:** Georgio's. **567–569:** Penny's last three missions, paid by those dailies. F176 on the start buttons; F215.
+- Engine: a creature dies below half a point of HP, as in Java's `CreatureStatus` and `PlayerStatus`; the port waited for 0, and Verna's Vaccine (twice half a Golem Generator's HP) left one alive with a billionth of a point.
+- Open: 588, and 568 which wants it, cannot be finished: nothing spawns the Spicula Larva (23304), in this chronicle's datapack or any other of Java's. 10387 waits for Nornil's Garden (R17).
+- Datapack text left as it is: 567–569 and 587 are told in the Altar of Evil mission's words (Lapathia, Bella, Devianne).
+- Census: 315 ported; 85–99 46 more.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2571,7 +2578,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 252 to go (batches 8–45 done), by start-level band:
+- **R16. Quests.** 242 to go (batches 8–46 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2580,12 +2587,12 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 152 |
+  | 85–99 | 142 |
   | 100+ | 79 |
   | unknown | 12 |
 
   They are interleaved with the instances and areas below, a band at a time.
-- **R17. Instances, 31 to go** (20 ported): TalkingIslandPast, NornilsGarden,
+- **R17. Instances, 30 to go** (21 ported): TalkingIslandPast, NornilsGarden,
   Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
   PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
   (SSQDisciplesNecropolisPast, SSQSanctumOftheLordsOfDawn),

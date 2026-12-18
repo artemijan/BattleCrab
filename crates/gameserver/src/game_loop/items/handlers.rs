@@ -107,8 +107,12 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     // `isQuestItem() && !isQuestUsableItem() && getDefaultAction() != NONE`.
-    // No Salvation item sets `is_questusable`.
-    if template.is_quest_item && template.default_action != ActionType::None {
+    // F215: no item in Java's datapack sets `is_questusable`, so a quest item
+    // that is there to cast its skill, as Verna's Vaccine, was refused too.
+    let casts_its_skill = template.handler
+        == crate::data::item_data::kinds::ItemHandler::ItemSkills
+        && template.default_action == ActionType::SkillReduce;
+    if template.is_quest_item && !casts_its_skill && template.default_action != ActionType::None {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_QUEST_ITEMS);
         return;
     }
