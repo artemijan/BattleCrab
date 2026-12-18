@@ -217,6 +217,7 @@ mod observation_tests;
 mod offline_trade_tests;
 mod olympiad_tests;
 mod onhit_tests;
+mod orbis_story_tests;
 mod orfen_tests;
 mod others_scripts_tests;
 mod overhit_tests;

@@ -489,6 +489,15 @@ impl<'w> QuestCtx<'w> {
             .map_or(0, |s| s.0)
     }
 
+    /// The title [`Self::set_npc_title`] gave the NPC; empty with its own.
+    pub fn npc_title(&self, npc: i32) -> String {
+        self.world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc)
+            .and_then(|n| n.title_override.clone())
+            .unwrap_or_default()
+    }
+
     /// `npc.setTitle(title)`; [`Self::npc_broadcast_info`] shows it.
     pub fn set_npc_title(&mut self, npc: i32, title: String) {
         if self.simulated {

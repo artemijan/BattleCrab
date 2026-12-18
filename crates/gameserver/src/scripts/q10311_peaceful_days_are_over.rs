@@ -5,7 +5,7 @@
 use super::q10312_abandoned_gods_creature::QUEST_NAME as GODS_CREATURE;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-const QUEST_NAME: &str = "Q10311_PeacefulDaysAreOver";
+pub const QUEST_NAME: &str = "Q10311_PeacefulDaysAreOver";
 
 const SELINA: i32 = 33032;
 const SLASKI: i32 = 32893;

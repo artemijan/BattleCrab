@@ -6,7 +6,7 @@
 use super::q10306_the_corrupted_leader::QUEST_NAME as CORRUPTED_LEADER;
 use crate::game_loop::quests::{QuestCtx, QuestScript, process_script_event};
 
-const QUEST_NAME: &str = "Q10307_TheCorruptedLeaderHisTruth";
+pub const QUEST_NAME: &str = "Q10307_TheCorruptedLeaderHisTruth";
 
 const NOETI_MIMILEAD: i32 = 32895;
 const NAOMI_KASHERON: i32 = 32896;

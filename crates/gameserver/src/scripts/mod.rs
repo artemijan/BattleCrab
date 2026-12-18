@@ -60,6 +60,7 @@ pub mod freya_jinia;
 pub mod freya_sirra;
 pub mod freyas_steward;
 mod frozen_labyrinth;
+pub mod garden_of_genesis_dailies;
 mod handys_block_checker;
 pub mod hardin;
 mod harnak_underground_ruins;
@@ -180,7 +181,9 @@ pub mod q00452_finding_the_lost_soldiers;
 pub mod q00454_completely_lost;
 pub mod q00455_wings_of_sand;
 pub mod q00457_lost_and_found;
+pub mod q00462_stuffed_ancient_heroes;
 pub mod q00464_oath;
+pub mod q00465_we_are_friends;
 pub mod q00466_placing_my_small_power;
 pub mod q00470_divinity_protector;
 pub mod q00474_waiting_for_the_summer;
@@ -219,6 +222,7 @@ pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
 pub mod q00747_defending_the_forsaken_plains;
 pub mod q00748_endless_revenge;
+pub mod q00749_ties_with_the_guardians;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
@@ -251,6 +255,10 @@ pub mod q10307_the_corrupted_leader_his_truth;
 pub mod q10310_twisted_creation_tree;
 pub mod q10311_peaceful_days_are_over;
 pub mod q10312_abandoned_gods_creature;
+pub mod q10315_to_the_prison_of_darkness;
+pub mod q10316_undecaying_memory_of_the_past;
+pub mod q10317_orbis_witch;
+pub mod q10318_decaying_darkness;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -698,6 +706,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10310_twisted_creation_tree::Q10310TwistedCreationTree),
         Arc::new(q10311_peaceful_days_are_over::Q10311PeacefulDaysAreOver),
         Arc::new(q10312_abandoned_gods_creature::Q10312AbandonedGodsCreature),
+        Arc::new(garden_of_genesis_dailies::Q00468),
+        Arc::new(garden_of_genesis_dailies::Q00469),
+        Arc::new(q00462_stuffed_ancient_heroes::Q00462StuffedAncientHeroes),
+        Arc::new(q00465_we_are_friends::Q00465WeAreFriends),
+        Arc::new(q00749_ties_with_the_guardians::Q00749TiesWithTheGuardians),
+        Arc::new(q10315_to_the_prison_of_darkness::Q10315ToThePrisonOfDarkness),
+        Arc::new(q10316_undecaying_memory_of_the_past::Q10316UndecayingMemoryOfThePast),
+        Arc::new(q10317_orbis_witch::Q10317OrbisWitch),
+        Arc::new(q10318_decaying_darkness::Q10318DecayingDarkness),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

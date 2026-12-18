@@ -6,6 +6,7 @@
 //!
 //! F176 on the start buttons. F213: 585, 586 and 774 paid at any step.
 
+use super::q00749_ties_with_the_guardians as q749;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;
@@ -138,6 +139,10 @@ impl QuestScript for FairyDaily {
                 ctx.give_adena(self.adena, true);
                 ctx.add_exp_and_sp(self.exp, self.sp);
                 ctx.exit_quest_type(QuestType::Daily, true);
+                // F217: Rafini's pages name 774 too.
+                if self.id == 774 {
+                    ctx.with_other_quest(q749::QUEST_NAME, q749::issue_solved);
+                }
             }
             _ => return None,
         }
@@ -258,6 +263,7 @@ impl QuestScript for Q00773ToCalmTheFlood {
                 ctx.exit_quest_type(QuestType::Daily, true);
                 ctx.give_adena(1_448_604, true);
                 ctx.add_exp_and_sp(429_526_470, 429_510);
+                ctx.with_other_quest(q749::QUEST_NAME, q749::issue_solved);
             }
             _ => return None,
         }
