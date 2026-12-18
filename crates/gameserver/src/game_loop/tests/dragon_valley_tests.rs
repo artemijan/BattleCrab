@@ -1,8 +1,9 @@
 //! Levels 81–84: the Dragon Valley letters and hunts (10530–10532, 10534,
-//! 10798–10800) and Sally's mushrooms (10452).
+//! 10798–10800), Namo's daily (787) and Sally's mushrooms (10452).
 
 use super::forsaken_plains_tests::stand_at;
-use super::level_80_tests::kill_until;
+use super::level_80_tests::{kill_until, new_day};
+use super::level_81_tests::created;
 use super::swamp_and_forest_tests::letter;
 use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
 use super::*;
@@ -171,4 +172,46 @@ fn q10452_is_it_edible() {
     assert_eq!(item_count(&world, PLAYER, 36690), 0, "taken");
     event(&mut world, sally, Q10452, "32743-07.html");
     assert!(quest_completed(&world, PLAYER, Q10452));
+}
+
+const Q787: &str = "Q00787_TheRoleOfAWatcher";
+
+/// Namo's Ertheia daily: 50 dust, then every hundred fragments adds a box.
+/// F176: the start button does nothing for other races.
+#[test]
+fn q787_the_role_of_a_watcher() {
+    let (mut world, _rx) = ti_world(81);
+    let namo = npc_here(&mut world, NAMO);
+    as_(&mut world, HUMAN_DUELIST, 81);
+    created(&mut world, Q787);
+    event(&mut world, namo, Q787, "33973-04.htm");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q787),
+        Some(0),
+        "F176: Ertheia only"
+    );
+    as_(&mut world, ERTHEIA_FIGHTER, 81);
+    talk(&mut world, namo, Q787);
+    event(&mut world, namo, Q787, "33973-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q787), Some(1));
+    kill_until(&mut world, Q787, 23443, 1);
+    assert_eq!(item_count(&world, PLAYER, 39736), 50);
+    let fragments = item_count(&world, PLAYER, 39737);
+    give_item(&mut world, PLAYER, 9_000_002, 39737, 250 - fragments);
+    event(&mut world, namo, Q787, "33973-09.html");
+    assert!(quest_completed(&world, PLAYER, Q787));
+    assert_eq!(
+        item_count(&world, PLAYER, 39728),
+        3,
+        "three hundreds' worth"
+    );
+    assert_eq!(item_count(&world, PLAYER, 39737), 0);
+    set_level(&mut world, PLAYER, 81);
+    talk(&mut world, namo, Q787);
+    event(&mut world, namo, Q787, "33973-04.htm");
+    assert!(quest_completed(&world, PLAYER, Q787), "once a day");
+    new_day(&mut world, Q787);
+    talk(&mut world, namo, Q787);
+    event(&mut world, namo, Q787, "33973-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q787), Some(1));
 }

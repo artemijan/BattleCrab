@@ -35,7 +35,7 @@ pub(super) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32)
     panic!("{quest} stuck at cond {cond}");
 }
 
-fn new_day(world: &mut World, quest: &str) {
+pub(super) fn new_day(world: &mut World, quest: &str) {
     world
         .objects
         .get_component_mut::<Quests>(&PLAYER)

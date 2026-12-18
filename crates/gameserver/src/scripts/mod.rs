@@ -124,6 +124,7 @@ pub mod q00138_temple_champion_part2;
 pub mod q00139_shadow_fox_part1;
 pub mod q00140_shadow_fox_part2;
 pub mod q00141_shadow_fox_part3;
+pub mod q00146_the_zero_hour;
 pub mod q00183_relic_exploration;
 pub mod q00184_art_of_persuasion;
 pub mod q00185_nikolas_cooperation;
@@ -140,7 +141,9 @@ pub mod q00195_seven_signs_secret_ritual_of_the_priests;
 pub mod q00196_seven_signs_seal_of_the_emperor;
 pub mod q00197_seven_signs_the_sacred_book_of_seal;
 pub mod q00210_obtain_a_wolf_pet;
+pub mod q00240_im_the_only_one_you_can_trust;
 pub mod q00254_legendary_tales;
+pub mod q00310_only_what_remains;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00371_shrieks_of_ghosts;
 pub mod q00386_stolen_dignity;
@@ -185,6 +188,7 @@ pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
 pub mod q00764_weakening_the_varka_silenos_forces;
 pub mod q00765_weakening_the_ketra_orc_forces;
+pub mod q00787_the_role_of_a_watcher;
 pub mod q00901_how_lavasauruses_are_made;
 pub mod q00902_reclaim_our_era;
 pub mod q10273_good_day_to_fly;
@@ -248,6 +252,7 @@ pub mod q10427_assassination_of_the_ketra_orc_chief;
 pub mod q10452_is_it_edible;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10501_zaken_embroidered_soul_cloak;
+pub mod q10502_freya_embroidered_soul_cloak;
 pub mod q10503_frintezza_embroidered_soul_cloak;
 pub mod q10521_queen_navaris_letter_varka_silenos_barracks;
 pub mod q10522_the_dark_secret_of_varka_silenos;
@@ -517,6 +522,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10798_letters_from_the_queen_dragon_valley::Q10798LettersFromTheQueenDragonValley),
         Arc::new(q10799_strange_things_afoot_in_the_valley::Q10799StrangeThingsAfootInTheValley),
         Arc::new(q10800_reconnaissance_at_dragon_valley::Q10800ReconnaissanceAtDragonValley),
+        Arc::new(q00146_the_zero_hour::Q00146TheZeroHour),
+        Arc::new(q00240_im_the_only_one_you_can_trust::Q00240ImTheOnlyOneYouCanTrust),
+        Arc::new(q00310_only_what_remains::Q00310OnlyWhatRemains),
+        Arc::new(q00787_the_role_of_a_watcher::Q00787TheRoleOfAWatcher),
+        Arc::new(q10502_freya_embroidered_soul_cloak::Q10502FreyaEmbroideredSoulCloak),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

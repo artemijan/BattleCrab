@@ -1799,6 +1799,11 @@ not hand-kept. The second is the 28 re-checks.
 - New test module `dragon_valley_tests`; `level_80_tests::kill_until` is shared with it.
 - Census: 238 ported; 76–84 58/94.
 
+**New quests, batch 35 (81–82: Queen Shyeed, the Stakato Nest, Namo's daily, Freya's cloak) — done 2026-12-18.**
+- **146:** Kahman's fang of Queen Shyeed after In Search of the Nest (109). **240, 310:** Kintaijin's 25 Stakato Fangs, then the repeatable 500 Dirty Beads for an accelerator and a jewel. **787:** Namo's Ertheia daily, 50 Dragon Bone Dust and then a box and a share of exp per hundred fragments, up to ten. **10502:** Freya's soul cloak, made from 10501; either mode of Freya counts. F176 on the start buttons.
+- New test module `level_81_tests`; its `created` helper gives a quest a CREATED state, so a start-button test reaches the script's own checks rather than stopping at the missing state. `level_80_tests::new_day` is shared.
+- Census: 243 ported; 76–84 63/94.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2491,7 +2496,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 319 to go (batches 8–34 done), by start-level band:
+- **R16. Quests.** 314 to go (batches 8–35 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2499,7 +2504,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 36 |
+  | 76–84 | 31 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |

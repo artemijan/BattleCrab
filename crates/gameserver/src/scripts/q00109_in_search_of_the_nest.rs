@@ -9,6 +9,8 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
+pub const QUEST_NAME: &str = "Q00109_InSearchOfTheNest";
+
 const PIERCE: i32 = 31553;
 const SCOUTS_CORPSE: i32 = 32015;
 const KAHMAN: i32 = 31554;
@@ -22,7 +24,7 @@ impl QuestScript for Q00109InSearchOfTheNest {
         109
     }
     fn name(&self) -> &'static str {
-        "Q00109_InSearchOfTheNest"
+        QUEST_NAME
     }
     fn html_dir(&self) -> &'static str {
         "quests/Q00109_InSearchOfTheNest"
