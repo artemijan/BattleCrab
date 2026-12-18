@@ -1,8 +1,7 @@
 //! Jinia at the gate of the Ice Queen's Castle — port of
 //! `dist/game/data/scripts/ai/bosses/Freya/Jinia/`: her pages before the
-//! fight with Freya, and one Frozen Core for a player who has none. The
-//! fight itself (`IceQueensCastleBattle`) is not ported, so its two buttons
-//! do nothing yet.
+//! fight with Freya ([`super::ice_queens_castle_battle`]), and one Frozen
+//! Core for a player who has none.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

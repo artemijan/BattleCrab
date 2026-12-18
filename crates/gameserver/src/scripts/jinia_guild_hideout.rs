@@ -1,17 +1,19 @@
-//! Jinia Guild Hideouts 1 and 2 (instance templates 140 and 141) — port of
-//! `dist/game/data/scripts/instances/JiniaGuildHideout1/` and `…2/`, the
-//! same script for two quests: Rafforty lets the player into a hideout of
-//! their own, and the first entry makes the quest's cond 2. Hideouts 3 and 4
-//! come with 10286 and 10287.
+//! Jinia Guild Hideouts 1 to 4 (instance templates 140, 141, 145, 146) — port of
+//! `dist/game/data/scripts/instances/JiniaGuildHideout1/` to `…4/`, the same
+//! script for 10284 to 10287: Rafforty lets the player into a hideout of
+//! their own, and the first entry makes the quest's cond 2.
 //!
 //! F207: the world closes when the player leaves, and hideout 1 took only
-//! cond 1, so whoever left before Jinia's last page could never go back;
-//! hideout 2 put the quest back to cond 2 on every return and had no Sirra
-//! for a player who had already called her. The port lets the player back in
+//! cond 1, so whoever left before Jinia's last page could never go back; the
+//! others put the quest back to cond 2 on every return, and 2 and 3 had no
+//! Sirra for a player who had already called her. The port lets the player back in
 //! while the quest's hideout talk is on, sets cond 2 only once and brings
 //! Sirra again.
 
-use super::{q10284_acquisition_of_divine_sword as q10284, q10285_meeting_sirra as q10285};
+use super::{
+    q10284_acquisition_of_divine_sword as q10284, q10285_meeting_sirra as q10285,
+    q10286_reunion_with_sirra as q10286, q10287_story_of_those_left as q10287,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const RAFFORTY: i32 = 32020;
@@ -31,6 +33,16 @@ pub const HIDEOUT_2: JiniaGuildHideout = JiniaGuildHideout {
     name: "JiniaGuildHideout2",
     quest: q10285::QUEST_NAME,
     template: [141],
+};
+pub const HIDEOUT_3: JiniaGuildHideout = JiniaGuildHideout {
+    name: "JiniaGuildHideout3",
+    quest: q10286::QUEST_NAME,
+    template: [145],
+};
+pub const HIDEOUT_4: JiniaGuildHideout = JiniaGuildHideout {
+    name: "JiniaGuildHideout4",
+    quest: q10287::QUEST_NAME,
+    template: [146],
 };
 
 impl QuestScript for JiniaGuildHideout {
@@ -79,12 +91,14 @@ impl QuestScript for JiniaGuildHideout {
                 qs.set_cond(2, true);
             }
         });
-        if self.quest == q10285::QUEST_NAME {
-            ctx.with_other_quest(self.quest, |qs| {
-                if q10285::hideout_step(qs) == q10285::SIRRA_WAITS {
-                    q10285::bring_sirra(qs, world);
-                }
-            });
-        }
+        ctx.with_other_quest(self.quest, |qs| match self.quest {
+            q10285::QUEST_NAME if q10285::hideout_step(qs) == q10285::SIRRA_WAITS => {
+                q10285::bring_sirra(qs, world);
+            }
+            q10286::QUEST_NAME if q10286::hideout_step(qs) == q10286::SIRRA_WAITS => {
+                q10286::bring_sirra(qs, world);
+            }
+            _ => {}
+        });
     }
 }

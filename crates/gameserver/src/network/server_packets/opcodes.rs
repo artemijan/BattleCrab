@@ -339,6 +339,8 @@ pub const EX_TELEPORT_TO_LOCATION_ACTIVATE: i16 = 0x14A;
 pub const EX_FLY_MOVE: i16 = 0xE8;
 /// `ExFlyMoveBroadcast` — the Sayune jump as the onlookers see it.
 pub const EX_FLY_MOVE_BROADCAST: i16 = 0x108;
+/// `ExChangeClientEffectInfo` — a zone's look, fog or post effects.
+pub const EX_CHANGE_CLIENT_EFFECT_INFO: i16 = 0xC3;
 /// `ExShowUsm` — plays a client USM video.
 pub const EX_SHOW_USM: i16 = 0x109;
 pub const EX_TUTORIAL_SHOW_ID: i16 = 0x1E5;

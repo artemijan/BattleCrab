@@ -209,6 +209,54 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `npc.disableCoreAI(false)`.
+    pub fn npc_enable_core_ai(&mut self, npc: i32) {
+        if !self.simulated {
+            self.world
+                .objects
+                .remove_component::<crate::model::components::combat::CoreAiDisabled>(&npc);
+        }
+    }
+
+    /// `npc.isCoreAIDisabled()`.
+    pub fn npc_core_ai_disabled(&self, npc: i32) -> bool {
+        self.world
+            .objects
+            .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc)
+    }
+
+    /// `npc.setImmobilized(value)`.
+    pub fn npc_set_immobilized(&mut self, npc: i32, value: bool) {
+        use crate::model::components::combat::Immobilized;
+        if self.simulated {
+            return;
+        }
+        if value {
+            self.world.objects.add_components(&npc, Immobilized);
+        } else {
+            self.world.objects.remove_component::<Immobilized>(&npc);
+        }
+    }
+
+    /// `DecayTaskManager.cancel(npc)`: the corpse stays until a script
+    /// removes it.
+    pub fn npc_cancel_decay(&mut self, npc: i32) {
+        if self.simulated {
+            return;
+        }
+        if let Some(n) = self.world.objects.get_component_mut::<Npc>(&npc) {
+            n.decay_at_tick = crate::game_loop::npc::NO_DECAY;
+        }
+    }
+
+    /// `npc.asAttackable().getMostHated()`.
+    pub fn npc_most_hated(&self, npc: i32) -> Option<i32> {
+        self.world
+            .objects
+            .get_component::<AggroList>(&npc)
+            .and_then(AggroList::most_hated)
+    }
+
     /// `npc.setInvul(value)`.
     pub fn npc_set_invul(&mut self, npc: i32, value: bool) {
         use crate::model::components::player::AdminFlags;
@@ -221,6 +269,24 @@ impl QuestCtx<'_> {
                 &npc,
                 AdminFlags {
                     invul: value,
+                    ..Default::default()
+                },
+            ),
+        }
+    }
+
+    /// `npc.setUndying(value)`.
+    pub fn npc_set_undying(&mut self, npc: i32, value: bool) {
+        use crate::model::components::player::AdminFlags;
+        if self.simulated {
+            return;
+        }
+        match self.world.objects.get_component_mut::<AdminFlags>(&npc) {
+            Some(f) => f.undying = value,
+            None => self.world.objects.add_components(
+                &npc,
+                AdminFlags {
+                    undying: value,
                     ..Default::default()
                 },
             ),

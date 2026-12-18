@@ -55,6 +55,7 @@ mod forge_of_the_gods;
 mod fortress_of_the_dead;
 pub mod four_sepulchers;
 pub mod freya_jinia;
+pub mod freya_sirra;
 pub mod freyas_steward;
 mod frozen_labyrinth;
 mod handys_block_checker;
@@ -64,6 +65,7 @@ pub mod healer_trainer;
 mod hermuncus_minion;
 mod hot_springs;
 pub mod ice_queens_castle;
+pub mod ice_queens_castle_battle;
 pub mod jinia_guild_hideout;
 mod karaphon_habitat;
 mod la_vie_en_rose;
@@ -212,6 +214,8 @@ pub mod q10274_collecting_in_the_air;
 pub mod q10283_request_of_ice_merchant;
 pub mod q10284_acquisition_of_divine_sword;
 pub mod q10285_meeting_sirra;
+pub mod q10286_reunion_with_sirra;
+pub mod q10287_story_of_those_left;
 pub mod q10288_secret_mission;
 pub mod q10289_fade_to_black;
 pub mod q10320_lets_go_to_the_central_square;
@@ -572,6 +576,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ice_queens_castle::IceQueensCastle),
         Arc::new(freyas_steward::FreyasSteward),
         Arc::new(freya_jinia::FreyaJinia),
+        Arc::new(q10286_reunion_with_sirra::Q10286ReunionWithSirra),
+        Arc::new(q10287_story_of_those_left::Q10287StoryOfThoseLeft),
+        Arc::new(jinia_guild_hideout::HIDEOUT_3),
+        Arc::new(jinia_guild_hideout::HIDEOUT_4),
+        Arc::new(ice_queens_castle_battle::IceQueensCastleBattle),
+        Arc::new(freya_sirra::FreyaSirra),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -291,15 +291,19 @@ pub(crate) fn check_use_conditions_for_test(world: &World, npc_oid: i32, skill: 
     check_use_conditions(world, npc_oid, skill)
 }
 
-/// `SkillCaster.checkUseConditions`, narrowed to what an NPC can trip: MP and
-/// the reuse timer. (No shield/weapon conditions — those are item-gated player
-/// checks — and no `isSkillDisabled` silence handling beyond the abnormal
-/// flags below.)
+/// `SkillCaster.checkUseConditions`, narrowed to what an NPC can trip: a
+/// running cast, MP and the reuse timer. (No shield/weapon conditions — those
+/// are item-gated player checks — and no `isSkillDisabled` silence handling
+/// beyond the abnormal flags below.)
 fn check_use_conditions(world: &World, npc_oid: i32, skill: &Skill) -> bool {
     let Some(vitals) = world.objects.get_component::<Vitals>(&npc_oid) else {
         return false;
     };
     if vitals.dead || vitals.cur_mp < skill.mp_consume as f64 {
+        return false;
+    }
+    // `caster.isCastingNow(castingType)`: one cast at a time.
+    if world.objects.has_component::<Casting>(&npc_oid) {
         return false;
     }
     // A muted NPC can't cast — the same abnormal gate players go through.

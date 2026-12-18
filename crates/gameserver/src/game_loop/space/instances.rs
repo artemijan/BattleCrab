@@ -3,7 +3,7 @@
 //! `Instance` (create → spawn groups; addPlayer → enter location; on the last
 //! player leaving, the `<time empty>` grace period, then destroy).
 
-use crate::data::instance_data::ExitType;
+use crate::data::instance_data::{ExitType, ReenterType};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::pos_of;
@@ -181,11 +181,21 @@ fn send_world_destroy_message(world: &World, instance_id: i32, minutes: i32) {
     broadcast_to_instance(world, instance_id, &packet);
 }
 
-/// `Instance.finishInstance(delay)`. Java's `ON_FINISH` re-entry stamp is not
-/// ported: the ten templates that declare `apply="ON_ENTER"` or `ON_FINISH`
-/// (Altar of Shilen, the Crystal Caverns, Nornils Garden, …) have no ported
-/// script yet. A script's own [`set_reenter_time`] is.
+/// `Template.getReenterType()` of a live instance.
+fn reenter_type(world: &World, instance_id: i32) -> ReenterType {
+    world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .map_or(ReenterType::None, |t| t.reenter_type)
+}
+
+/// `Instance.finishInstance(delay)`: the `ON_FINISH` re-entry penalty, then
+/// the new duration.
 pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i32) {
+    if reenter_type(world, instance_id) == ReenterType::OnFinish {
+        set_reenter_time(world, instance_id);
+    }
     set_duration(world, instance_id, delay_min);
 }
 
@@ -356,6 +366,14 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     world
         .objects
         .add_components(&player, InstanceId(instance_id));
+    if world
+        .data
+        .instance_templates
+        .get(template_id)
+        .is_some_and(|t| t.remove_buffs)
+    {
+        remove_player_buffs(world, player);
+    }
     let loc = world
         .data
         .instance_templates
@@ -364,6 +382,17 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
         .and_then(|t| t.enter_location(|n| world.roll(n)));
     if let Some(loc) = loc {
         crate::game_loop::death::teleport_player(world, player, loc.0, loc.1, loc.2);
+    }
+}
+
+/// `InstanceTemplate.removePlayerBuff`, type `ALL`: the player, their
+/// servitors and their pet lose every effect that does not outlast death.
+fn remove_player_buffs(world: &mut World, player: i32) {
+    let mut affected = vec![player];
+    affected.extend(crate::game_loop::servitor::servitors_of(world, player));
+    affected.extend(crate::game_loop::servitor::pet_of(world, player));
+    for oid in affected {
+        crate::game_loop::skills::effects::dispel_all(world, oid);
     }
 }
 
@@ -449,6 +478,16 @@ pub(crate) fn handle_empty_check(world: &mut World, instance_id: i32) {
 /// Tear an instance down: oust any members still inside, despawn its NPCs, and
 /// drop its bookkeeping (Java `Instance.destroy` teleports players out first).
 pub(crate) fn destroy(world: &mut World, instance_id: i32) {
+    // `Instance.destroy`: an instance that may stand empty a while counts as
+    // finished however it ends.
+    let lingers = world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .is_some_and(|t| t.empty_destroy_min > 0);
+    if lingers && reenter_type(world, instance_id) == ReenterType::OnFinish {
+        set_reenter_time(world, instance_id);
+    }
     let members: Vec<i32> = world
         .instances
         .get(instance_id)
@@ -751,21 +790,53 @@ fn enter_group(
 }
 
 /// `InstanceTemplate.validateConditions` for the condition types the ported
-/// instances declare: `Level`, `Quest` and `Reenter`. A failing member's name
-/// goes in the condition's SM to the whole group (to that member alone for
-/// an `onlyLeader` one). Any other type refuses entry: its Java test is not
-/// ported, and letting the group through would skip it.
+/// instances declare. The group types ask the requester alone and answer
+/// them; the others ask each member and put the failing one's name in the SM
+/// to the whole group (to that member alone for an `onlyLeader` one). Any
+/// other type refuses entry: its Java test is not ported, and letting the
+/// group through would skip it.
 fn validate_conditions(
     world: &mut World,
     template: &crate::data::instance_data::InstanceTemplate,
     group: &[i32],
+    npc: i32,
 ) -> bool {
+    use server_packets::{SmParam, sm_ids};
     for c in &template.conditions {
+        let group_failure = match c.kind.as_str() {
+            "Party" => Some((sm_ids::YOU_ARE_NOT_CURRENTLY_IN_A_PARTY_SO_YOU_CANNOT_ENTER, None)),
+            "CommandChannel" => Some((
+                sm_ids::YOU_CANNOT_ENTER_BECAUSE_YOU_ARE_NOT_ASSOCIATED_WITH_THE_CURRENT_COMMAND_CHANNEL,
+                None,
+            )),
+            "CommandChannelLeader" => {
+                Some((sm_ids::ONLY_A_PARTY_LEADER_CAN_MAKE_THE_REQUEST_TO_ENTER, None))
+            }
+            "GroupMin" => Some((
+                sm_ids::YOU_MUST_HAVE_A_MINIMUM_OF_S1_PEOPLE_TO_ENTER_THIS_INSTANCE_ZONE,
+                c.int_param("limit"),
+            )),
+            "GroupMax" => Some((
+                sm_ids::YOU_CANNOT_ENTER_DUE_TO_THE_PARTY_HAVING_EXCEEDED_THE_LIMIT,
+                None,
+            )),
+            _ => None,
+        };
+        if let Some((sm, limit)) = group_failure {
+            if group_condition_holds(world, c, group) {
+                continue;
+            }
+            let params: Vec<SmParam> = limit.map(SmParam::Int).into_iter().collect();
+            crate::game_loop::helpers::send_sm_to_player(world, group[0], sm, &params);
+            return false;
+        }
         let sm = match c.kind.as_str() {
-            "Level" => server_packets::sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
-            "Quest" => server_packets::sm_ids::C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
-            "Reenter" => server_packets::sm_ids::C1_MAY_NOT_RE_ENTER_YET,
-            // Read by `group_mask`; their own tests are not ported.
+            "Level" => sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
+            "Quest" => sm_ids::C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
+            "Reenter" => sm_ids::C1_MAY_NOT_RE_ENTER_YET,
+            "Distance" => {
+                sm_ids::C1_IS_IN_A_LOCATION_WHICH_CANNOT_BE_ENTERED_THEREFORE_IT_CANNOT_BE_PROCESSED
+            }
             other => {
                 tracing::warn!(
                     "Instance {}: entry condition {other} is not ported; entry refused.",
@@ -780,7 +851,7 @@ fn validate_conditions(
             group.to_vec()
         };
         for member in members {
-            if condition_holds(world, template, c, member) {
+            if condition_holds(world, template, c, member, npc) {
                 continue;
             }
             let name = crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
@@ -799,12 +870,35 @@ fn validate_conditions(
     true
 }
 
+/// A group condition's test, `group[0]` being the requester.
+fn group_condition_holds(
+    world: &World,
+    c: &crate::data::instance_data::EnterCondition,
+    group: &[i32],
+) -> bool {
+    use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
+    let party = party_id_of(world, group[0]);
+    let channel = || party.and_then(|p| cc_id_of_party(world, p));
+    let size = group.len() as i32;
+    match c.kind.as_str() {
+        "Party" => party.is_some(),
+        "CommandChannel" => channel().is_some(),
+        "CommandChannelLeader" => channel()
+            .and_then(|cc| world.command_channels.get(&cc))
+            .is_some_and(|cc| cc.leader == group[0]),
+        "GroupMin" => c.int_param("limit").is_some_and(|limit| size >= limit),
+        "GroupMax" => c.int_param("limit").is_some_and(|limit| size <= limit),
+        _ => false,
+    }
+}
+
 /// One condition's `test(player, npc)`.
 fn condition_holds(
     world: &mut World,
     template: &crate::data::instance_data::InstanceTemplate,
     c: &crate::data::instance_data::EnterCondition,
     member: i32,
+    npc: i32,
 ) -> bool {
     match c.kind.as_str() {
         "Level" => {
@@ -832,6 +926,12 @@ fn condition_holds(
             let id = c.int_param("instanceId").unwrap_or(template.id);
             instance_time(world, member, id).is_none()
         }
+        "Distance" => crate::geo::distance::within_3d(
+            world,
+            member,
+            npc,
+            f64::from(c.int_param("distance").unwrap_or(1000)),
+        ),
         _ => false,
     }
 }
@@ -930,7 +1030,12 @@ pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
 /// and move them all in. Returns the instance entered.
 ///
 /// None of the ported templates' conditions has a success effect to apply.
-pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -> Option<i32> {
+pub(crate) fn enter_instance(
+    world: &mut World,
+    player: i32,
+    npc: i32,
+    template_id: i32,
+) -> Option<i32> {
     use server_packets::sm_ids;
     if let Some(instance_id) = world.instances.allowed_instance_of(player) {
         if world.instances.get(instance_id).map(|i| i.template_id) != Some(template_id) {
@@ -962,7 +1067,7 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
         return None;
     };
     if !crate::game_loop::helpers::is_gm(world, player)
-        && !validate_conditions(world, &template, &group)
+        && !validate_conditions(world, &template, &group, npc)
     {
         return None;
     }
@@ -996,6 +1101,9 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
         world.instances.add_allowed(instance_id, member);
         teleport_in(world, member, instance_id);
         crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
+    }
+    if template.reenter_type == ReenterType::OnEnter {
+        set_reenter_time(world, instance_id);
     }
     Some(instance_id)
 }

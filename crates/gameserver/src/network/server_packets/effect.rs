@@ -39,6 +39,18 @@ pub fn ex_red_sky(duration: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExChangeClientEffectInfo`: `kind` 0 is the zone's
+/// state (the Ice Queen's throne hall whole, 1, or in ruins, 2).
+pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGE_CLIENT_EFFECT_INFO);
+    w.write_i32(kind);
+    w.write_i32(key);
+    w.write_i32(value);
+    w.into_bytes()
+}
+
 /// `ExShowScreenMessage(String text, int position, int time)` — an on-screen
 /// banner of free text for `time` ms at `position` (`TOP_CENTER = 2`).
 ///

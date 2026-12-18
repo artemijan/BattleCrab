@@ -1177,6 +1177,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F204 Q10452, Q10531, Q10532, Q10799, Q10800: wrong lists and open buttons. 10531's kill list has the level-50 Headless Knight (20146) where Dragon Valley's (23440) belongs, and 10532's has the northern Emerald Dragon (23426) where its comment names the Vampiric Drake (23433); the port counts the valley's monsters. 10799's start showed no page; the port shows it. 10799's and 10800's `giveReward_<id>` paid 30 of any item id a hand-made bypass named; the port pays only the six stones Namo offers. 10452's reward button paid at any step, from the moment the quest began, and a kill whose item was already held fell through Java's switch to the next kind's, so a Fantasy Mushroom gave a Sticky Mushroom's spore; the port pays at the last step and each kind gives its own item.
 - [x] F205 Q00019, Q00237, Q00238, Q00239: open reward buttons and a stranding talk. 19's Tunatun button paid whoever held the quest's veal, started or not; 237's Helvetica and Athenia buttons paid at any step, and again after the quest was done. The port pays only a player on the quest, and at 237 only the one carrying that NPC's letter (cond 5 or 6). 238's and 239's talks took the ten pieces before the button that moves the quest on, so a player who closed that page was stuck at cond 2 for good; the port takes them at the button.
 - [x] F206 Q00278, Q00452, Q00457, Q00464, Q10418: rewards for nothing, and a quest nobody could start. 278's and 10418's reward buttons paid at any step, 10418's again after the quest was done; the port pays for the 300 manes and the dead Zaken. 452's corpse with no tag still finished the search and Jakan paid; the port sends the player to another corpse. 464's book paid at any of the eight friends; the port pays at the one Sophia named. 457's Gumiel appeared only when `isNowAvailable` held, which is false until the quest has been finished once, so nobody could take it a first time; his three lines went through `Npc.sendPacket`, which does nothing; and a logout left the quest running with no escort. The port shows him to anyone who may take the quest, broadcasts the lines, and ends the day's escort at the next login.
+- [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
@@ -1825,6 +1826,13 @@ not hand-kept. The second is the 28 re-checks.
 - Open: ground items carry no instance, so loot dropped inside one is announced only outside it.
 - New test module `freya_line_tests`.
 - Census: 260 ported; 76–84 80/94.
+
+**New quests, batch 39 (82: the fight with Freya) — done 2026-12-18.**
+- **10286:** Jinia and Sirra in the hideout, then Freya's fall. **10287:** Jinia and Kegor, for a Forgotten Scroll. F176 on the start buttons; F208.
+- Instances: JiniaGuildHideout3 and 4 (145, 146, from R17); IceQueensCastleBattle (139 easy, 144 hard) and Sirra's page, which ends R18's Freya. Both need a command channel of level 90: 7–21 people on easy, 14–21 on hard.
+- Engine: instance re-entry stamps (ON_ENTER, ON_FINISH), `removeBuffs`, and the Party, CommandChannel, CommandChannelLeader, GroupMin, GroupMax and Distance entry conditions, so every template that has them is now gated as in Java.
+- Engine: an NPC or pet that is casting refuses a second cast, as `SkillCaster.checkUseConditions` does. A baby pet's second heal no longer replaces its first; the old test had recorded that.
+- Census: 262 ported; 76–84 82/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2518,7 +2526,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 297 to go (batches 8–38 done), by start-level band:
+- **R16. Quests.** 295 to go (batches 8–39 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2526,13 +2534,13 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 14 |
+  | 76–84 | 12 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |
 
   They are interleaved with the instances and areas below, a band at a time.
-- **R17. Instances, 37 to go** (14 ported): TalkingIslandPast, NornilsGarden,
+- **R17. Instances, 35 to go** (16 ported): TalkingIslandPast, NornilsGarden,
   Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
   PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
   (SSQElcadiasTent, SSQLibraryOfSages, SSQDisciplesNecropolisPast,
@@ -2540,7 +2548,7 @@ D7 systems come last.
   NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
   PrisonOfDarkness, KartiasLabyrinth, AshenShadowRevolutionaries,
   AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
-  EvasHiddenSpace (with Q10369), Fortuna, JiniaGuildHideout3 and 4, MemoryOfDisaster (with
+  EvasHiddenSpace (with Q10369), Fortuna, MemoryOfDisaster (with
   `RequestCallToChangeClass`, the awakening's entry), `RequestSeedPhase`
   (moved from R12: it needs the Gracia seeds state),
   MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
@@ -2548,7 +2556,7 @@ D7 systems come last.
   R20, CeremonyOfChaos for R21. Gracia's seeds (`GraciaSeedsManager`, the
   SoD/SoI controllers, the Seed of Annihilation and Hellbound areas, and
   `ai/others/EnergySeeds`) are one sub-slice.
-- **R18. Bosses, 18 to go:** Zaken, Freya (prologue done), Tiat, Beleth, Baylor, Balok,
+- **R18. Bosses, 17 to go:** Zaken, Tiat, Beleth, Baylor, Balok,
   Istina, Octavis, Spezion, Teredor, Tauti, Trasken, Lindvior, Helios, Ramona,
   Kimerian, QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 144 scripts in 51 areas.** The biggest are

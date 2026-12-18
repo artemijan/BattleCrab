@@ -45,7 +45,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return None;
         }
-        instances::enter_instance(self.world, self.player, template_id)
+        instances::enter_instance(self.world, self.player, self.npc, template_id)
     }
 
     /// `Instance.getStatus`.
@@ -91,6 +91,25 @@ impl QuestCtx<'_> {
     /// `Instance.finishInstance(delay)`.
     pub fn finish_instance(&mut self, instance_id: i32, delay_min: i32) {
         instances::finish_instance(self.world, instance_id, delay_min);
+    }
+
+    /// `Instance.destroy()`.
+    pub fn destroy_instance(&mut self, instance_id: i32) {
+        if self.simulated {
+            return;
+        }
+        instances::destroy(self.world, instance_id);
+    }
+
+    /// The button that shows a player out of a solo hideout: it closes, and
+    /// they stand at `loc`.
+    pub fn leave_instance_to(&mut self, loc: (i32, i32, i32)) {
+        let world = self.player_instance();
+        if self.simulated || world == 0 {
+            return;
+        }
+        self.finish_instance(world, 0);
+        self.teleport_to(loc.0, loc.1, loc.2);
     }
 
     /// `Instance.setReenterTime()`: the template's re-entry penalty for
@@ -187,6 +206,18 @@ impl QuestCtx<'_> {
             .unwrap_or_default()
     }
 
+    /// `Instance.getPlayers()`, by object id.
+    pub fn instance_players(&self, instance_id: i32) -> Vec<i32> {
+        let mut players: Vec<i32> = self
+            .world
+            .instances
+            .get(instance_id)
+            .map(|i| i.members.keys().copied().collect())
+            .unwrap_or_default();
+        players.sort_unstable();
+        players
+    }
+
     /// `Instance.getFirstPlayer()`: the world's player, for the solo
     /// instances that call it. Several members resolve to the lowest id.
     pub fn instance_first_player(&self, instance_id: i32) -> Option<i32> {
@@ -216,6 +247,35 @@ impl QuestCtx<'_> {
             show_effect,
             &[],
         );
+        instances::broadcast_to_instance(self.world, instance_id, &pkt);
+    }
+
+    /// `new ExSendUIEvent(player, false, false, seconds, 0, npcString)` to
+    /// every player in the world: a countdown.
+    pub fn instance_countdown(&self, instance_id: i32, seconds: i32, npc_string_id: i32) {
+        for player in self.instance_players(instance_id) {
+            let pkt = crate::network::server_packets::ex_send_ui_event(
+                player,
+                false,
+                false,
+                seconds,
+                0,
+                npc_string_id,
+            );
+            crate::game_loop::helpers::send_to_player(self.world, player, pkt);
+        }
+    }
+
+    /// `ExChangeClientEffectInfo(0, 0, state)` to every player in the world:
+    /// the look of the client's zone.
+    pub fn instance_zone_state(&self, instance_id: i32, state: i32) {
+        let pkt = crate::network::server_packets::ex_change_client_effect_info(0, 0, state);
+        instances::broadcast_to_instance(self.world, instance_id, &pkt);
+    }
+
+    /// `OnEventTrigger(emitterId, enabled)` to every player in the world.
+    pub fn instance_event_trigger(&self, instance_id: i32, emitter_id: i32, enabled: bool) {
+        let pkt = crate::network::enter_world::event_trigger(emitter_id, enabled);
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 

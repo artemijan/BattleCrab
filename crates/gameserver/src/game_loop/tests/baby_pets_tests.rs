@@ -133,9 +133,9 @@ fn a_baby_pet_heals_its_wounded_owner() {
         .objects
         .get_component::<Casting>(&pet)
         .expect("the pet started a heal");
-    // At 10 % both fire; the second overwrites the first, so the live cast is
-    // Greater Heal Trick — the emergency one.
-    assert_eq!(cast.0.skill_id, 4718, "Greater Heal Trick");
+    // At 10 % both are ordered, but `checkUseConditions` refuses a pet that is
+    // casting already: the first stands.
+    assert_eq!(cast.0.skill_id, 4717, "Heal Trick");
     assert_eq!(cast.0.target_object_id, OWNER, "aimed at the owner");
     // `getHealLv(55)` = 5.
     assert_eq!(cast.0.skill_level, 5, "scaled off the pet's level");

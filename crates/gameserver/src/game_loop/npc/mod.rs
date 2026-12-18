@@ -1074,6 +1074,9 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     );
 }
 
+/// `Npc::decay_at_tick` of a corpse whose decay a script called off.
+pub(crate) const NO_DECAY: u64 = u64::MAX;
+
 /// `DecayTaskManager` firing → `Npc.onDecay` + `Spawn.decreaseCount`: remove
 /// the corpse from the world and schedule the respawn.
 pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
@@ -1084,6 +1087,10 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
         .objects
         .get_component::<Vitals>(&npc_oid)
         .is_some_and(|v| !v.dead)
+        || world
+            .objects
+            .get_component::<Npc>(&npc_oid)
+            .is_some_and(|n| n.decay_at_tick == NO_DECAY)
     {
         return;
     }

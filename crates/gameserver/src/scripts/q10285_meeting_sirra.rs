@@ -5,7 +5,8 @@
 //! Steward sends the player to Jinia at the castle gate (memo state 2) and
 //! through the Ice Queen's Castle ([`super::ice_queens_castle`], which makes
 //! memo state 3). F176 on the start button; F207 on the steward's teleport,
-//! which asked only for the level.
+//! which asked only for the level. F208: Jinia's last page closed the
+//! hideout, so its "Leave the Hall" button had no Jinia left to answer it.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -119,13 +120,12 @@ impl QuestScript for Q10285MeetingSirra {
             "32760-13.html" if step == 5 => {
                 ctx.unset(STEP);
                 ctx.set_memo_state(2);
-                let world = ctx.player_instance();
-                if world != 0 {
-                    ctx.finish_instance(world, 0);
-                }
             }
-            "32760-14.html" if ctx.is_memo_state(2) => {
-                ctx.teleport_to(EXIT_LOC.0, EXIT_LOC.1, EXIT_LOC.2);
+            "32760-14.html" => {
+                if ctx.npc_id == JINIA && ctx.is_memo_state(2) {
+                    ctx.leave_instance_to(EXIT_LOC);
+                }
+                return None;
             }
             "32781-02.html" | "32781-03.html" if ctx.is_memo_state(2) => {}
             "TELEPORT" => {
@@ -169,6 +169,7 @@ impl QuestScript for Q10285MeetingSirra {
             (JINIA, 1, 3) => "32760-07.html",
             (JINIA, 1, 4) => "32760-08.html",
             (JINIA, 1, 5) => "32760-15.html",
+            (JINIA, 2, _) => "32760-13.html",
             (KEGOR, 1, 1) => "32761-01.html",
             (KEGOR, 1, 2) => "32761-03.html",
             (KEGOR, 1, 3) => "32761-04.html",

@@ -86,6 +86,18 @@ pub enum ReenterReset {
     },
 }
 
+/// `InstanceReenterType`: when the re-entry penalty is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum ReenterType {
+    /// Only by a script's `setReenterTime()`.
+    #[default]
+    None,
+    /// As the group goes in.
+    OnEnter,
+    /// By `Instance.finishInstance`.
+    OnFinish,
+}
+
 /// A door in the template's `<doorlist>`, with its `<openStatus default>`
 /// override (Java merges the instance node over the door template).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -117,10 +129,13 @@ pub struct InstanceTemplate {
     pub doors: Vec<TemplateDoor>,
     pub groups: Vec<SpawnGroup>,
     pub conditions: Vec<EnterCondition>,
-    /// `<reenter><reset …/>` (Java `_reenterData`). The `apply` type is not
-    /// kept: no template on this dist declares one, so Java's is always
-    /// `NONE` and only a script's `setReenterTime()` uses these.
+    /// `<reenter><reset …/>` (Java `_reenterData`).
     pub reenter: Vec<ReenterReset>,
+    /// `<reenter apply>`.
+    pub reenter_type: ReenterType,
+    /// `<removeBuffs type="ALL">`, the only type this dist has: a player
+    /// coming in loses their buffs.
+    pub remove_buffs: bool,
 }
 
 impl InstanceTemplate {
@@ -290,6 +305,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut group: Option<SpawnGroup> = None;
     let mut conditions: Vec<EnterCondition> = Vec::new();
     let mut reenter: Vec<ReenterReset> = Vec::new();
+    let mut reenter_type = ReenterType::None;
+    let mut remove_buffs = false;
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
@@ -312,6 +329,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         group: &mut group,
                         conditions: &mut conditions,
                         reenter: &mut reenter,
+                        reenter_type: &mut reenter_type,
+                        remove_buffs: &mut remove_buffs,
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
@@ -345,6 +364,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         groups,
         conditions,
         reenter,
+        reenter_type,
+        remove_buffs,
     })
 }
 
@@ -362,6 +383,8 @@ struct Parsed<'a> {
     group: &'a mut Option<SpawnGroup>,
     conditions: &'a mut Vec<EnterCondition>,
     reenter: &'a mut Vec<ReenterReset>,
+    reenter_type: &'a mut ReenterType,
+    remove_buffs: &'a mut bool,
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
@@ -380,6 +403,16 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
                 *p.empty_destroy_min = empty;
             }
+        }
+        "removeBuffs" => {
+            *p.remove_buffs = attr_str(e, "type").as_deref() == Some("ALL");
+        }
+        "reenter" => {
+            *p.reenter_type = match attr_str(e, "apply").as_deref() {
+                Some("ON_ENTER") => ReenterType::OnEnter,
+                Some("ON_FINISH") => ReenterType::OnFinish,
+                _ => ReenterType::None,
+            };
         }
         "reset" => {
             if let Some(time) = attr_i32(e, "time").filter(|&t| t > 0) {
