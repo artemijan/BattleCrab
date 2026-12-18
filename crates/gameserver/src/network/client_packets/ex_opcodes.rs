@@ -137,6 +137,8 @@ pub const REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_ENCHANT_SUPPORT_ITEM: u16 = 0xC5;
 pub const REQUEST_EX_CANCEL_SHAPE_SHIFTING_ITEM: u16 = 0xC6;
 /// `RequestShapeShiftingItem` — apply the stone.
 pub const REQUEST_SHAPE_SHIFTING_ITEM: u16 = 0xC7;
+/// `RequestUserFactionInfo` — the factions window.
+pub const REQUEST_USER_FACTION_INFO: u16 = 0x119;
 /// `RequestItemEnsoul` — insert soul crystals into a weapon.
 pub const REQUEST_ITEM_ENSOUL: u16 = 0x108;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.

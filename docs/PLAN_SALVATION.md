@@ -1178,6 +1178,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F205 Q00019, Q00237, Q00238, Q00239: open reward buttons and a stranding talk. 19's Tunatun button paid whoever held the quest's veal, started or not; 237's Helvetica and Athenia buttons paid at any step, and again after the quest was done. The port pays only a player on the quest, and at 237 only the one carrying that NPC's letter (cond 5 or 6). 238's and 239's talks took the ten pieces before the button that moves the quest on, so a player who closed that page was stuck at cond 2 for good; the port takes them at the button.
 - [x] F206 Q00278, Q00452, Q00457, Q00464, Q10418: rewards for nothing, and a quest nobody could start. 278's and 10418's reward buttons paid at any step, 10418's again after the quest was done; the port pays for the 300 manes and the dead Zaken. 452's corpse with no tag still finished the search and Jakan paid; the port sends the player to another corpse. 464's book paid at any of the eight friends; the port pays at the one Sophia named. 457's Gumiel appeared only when `isNowAvailable` held, which is false until the quest has been finished once, so nobody could take it a first time; his three lines went through `Npc.sendPacket`, which does nothing; and a logout left the quest running with no escort. The port shows him to anyone who may take the quest, broadcasts the lines, and ends the day's escort at the next login.
 - [x] F210 Q10293–Q10296, the Library of Sages and the Monastery of Silence. Dead clicks: the instance scripts took over the first talk of Sophia, Elcadia, the piles of books, Eris and the teleport devices and said nothing, so nobody could change rooms or leave. Open buttons: 10293's reward paid at any cond, 10294's right books opened from anywhere and over and over, 10295's barriers fell without their relics and its trap could be sprung again and again, and 10296's way out worked with Etis alive. 10294: Elcadia's blessing fell on herself, the reward button ignored the subclass rule, and the Odd Globe would not take back a player at cond 3. 10295: Solina's page set the quest back to cond 2, Eris never offered the way past dead guardians, a beaten tomb still said it was full, and a new monastery did not fit what was done in the old one (with all four relics in hand the walls stayed shut), so the tomb now starts over with it. 10296: the quest went back to cond 2 with each fight, and a player who left after Etis fell never saw Elcadia again. 10295 and 10296: a refused player was shown nothing. The library had one Elcadia more each time the player came back.
+- [x] F211 Factions and Q00665–Q00673. Factions: the window's progress bar ran from the end of the last level to the end of the *next* one, so it fell back long before it was full; it now covers the level the player is in. 665: the amity test was the wrong way round (the two-boss mission went to new members and was refused to members of level 4), its refusal button answered nothing, two buttons on its confirmation page lacked `Script`, the mission could be chosen again at any step, and a party's kill could fall to a member with nothing to hunt. 666 and 668–673: the reward button paid at any cond. 666, 668 and 669: the next day's first click said "no quest". 667: a player under 85 was shown nothing, and its Anakim and Lilith (25915, 25919) are spawned by nothing, so the grand bosses (25286, 25283) count too. 672 went by 673's id.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1847,6 +1848,13 @@ not hand-kept. The second is the 28 re-checks.
 - Engine: an instance spawn line places all of its `count` (it placed one; the 1,368 lines that have it are in 23 templates, of which only the monastery is in use yet). An NPC teleported in mid-walk stops first, as in `teleToLocation`; it used to walk on from where it had been.
 - Open: instance `<territories>` are not read, so a line without coordinates is placed at 0, 0, 0. None of the ported instances has one; the 14 templates that do are listed under R17.
 - Census: 269 ported; 76–84 89/94.
+
+**Factions, and new quests, batch 42 (85: the Hunters Guild's dailies) — done 2026-12-18.**
+- **Factions** (`character/faction.rs`): the eight factions' points, levels and messages, `RateQuestRewardFP` and the factions window (`RequestUserFactionInfo` 0x119, `ExFactionInfo` 0x199). About 70 quests pay or ask for them.
+- **665:** Arcturus's bosses, one for a new member, one or two from amity level 4. **667:** Anakim or Lilith, and a Faction Amity Token doubles the points. **666, 668–673:** one script for seven lists of bosses, with Arcturus or Colin. F176 on the start buttons; F211.
+- Datapack text left as it is: 665's pages call Arcturus "Truth Seeker Devianne" and its refusal names the Unworldly Visitors, copied from another quest.
+- Open: 667 can be finished once the Anakim and Lilith boss scripts are ported (R18); they spawn the two.
+- Census: 278 ported; 85–99 9 more.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2540,7 +2548,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 288 to go (batches 8–41 done), by start-level band:
+- **R16. Quests.** 279 to go (batches 8–42 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2549,7 +2557,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 188 |
+  | 85–99 | 179 |
   | 100+ | 79 |
   | unknown | 12 |
 
@@ -2572,7 +2580,7 @@ D7 systems come last.
   `<territories>`: templates 45, 159, 160, 161, 163, 164, 165, 171, 200, 250,
   259, 265 and BalthusKnights' 269 and 270 have spawn lines without
   coordinates.
-- **R18. Bosses, 17 to go:** Zaken, Tiat, Beleth, Baylor, Balok,
+- **R18. Bosses, 19 to go:** Anakim, Lilith, Zaken, Tiat, Beleth, Baylor, Balok,
   Istina, Octavis, Spezion, Teredor, Tauti, Trasken, Lindvior, Helios, Ramona,
   Kimerian, QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 144 scripts in 51 areas.** The biggest are
@@ -2608,7 +2616,8 @@ D7 systems come last.
   seasonal events with `EventShrines` and `EventDropManager`.
 - **Stay out** because the config disables them: Wedding, Captcha, the
   secondary password (`RequestEx2ndPassword*`), PC Café, Prime Shop
-  (`RequestBR*`), Lucky Game, VIP attendance, the faction system,
+  (`RequestBR*`), Lucky Game, VIP attendance, the good/evil
+  `FactionSystem.ini` (not the amity factions, which are ported),
   fake players, offline play and `custom/*`. `SellBuffs.ini` is enabled, and
   sell-buff is already ported. Wedding and Captcha would come back only if
   their ini is turned on.

@@ -4,6 +4,7 @@
 use super::QuestCtx;
 use super::add_quest_exp_and_sp;
 use crate::data::item_data::ADENA_ID;
+use crate::game_loop::character::faction::Faction;
 use crate::game_loop::character::inventory::give_item_with_earned_message;
 use crate::game_loop::character::inventory::take_items;
 use crate::model::inventory::Inventory;
@@ -209,6 +210,21 @@ impl<'w> QuestCtx<'w> {
             return;
         }
         add_quest_exp_and_sp(self.world, self.player, exp, sp);
+    }
+
+    /// `player.getFactionLevel(faction)`.
+    pub fn faction_level(&self, faction: Faction) -> i32 {
+        crate::game_loop::character::faction::level(self.world, self.player, faction)
+    }
+
+    /// `Quest.addFactionPoints(player, faction, points)`, with the
+    /// `RateQuestRewardFP` multiplier.
+    pub fn add_faction_points(&mut self, faction: Faction, points: i32) {
+        if self.simulated {
+            return;
+        }
+        let points = (f64::from(points) * self.world.cfg.rates.rate_quest_reward_fp) as i32;
+        crate::game_loop::character::faction::add_points(self.world, self.player, faction, points);
     }
 
     // --- misc --------------------------------------------------------------

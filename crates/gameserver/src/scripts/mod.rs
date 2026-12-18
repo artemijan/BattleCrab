@@ -64,6 +64,7 @@ mod harnak_underground_ruins;
 pub mod healer_trainer;
 mod hermuncus_minion;
 mod hot_springs;
+pub mod hunter_guild_hunts;
 pub mod ice_queens_castle;
 pub mod ice_queens_castle_battle;
 pub mod jinia_guild_hideout;
@@ -198,6 +199,8 @@ pub mod q00645_ghosts_of_batur;
 pub mod q00648_an_ice_merchants_dream;
 pub mod q00662_a_game_of_cards;
 pub mod q00663_seductive_whispers;
+pub mod q00665_basic_training_for_hunter_guild_member;
+pub mod q00667_how_to_cover_shilens_eyes;
 pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
@@ -604,6 +607,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10295_seven_signs_solinas_tomb::Q10295SevenSignsSolinasTomb),
         Arc::new(q10296_seven_signs_power_of_the_seal::Q10296SevenSignsPowerOfTheSeal),
         Arc::new(ssq_monastery_of_silence::SsqMonasteryOfSilence),
+        Arc::new(q00665_basic_training_for_hunter_guild_member::Q00665BasicTraining),
+        Arc::new(hunter_guild_hunts::Q00666),
+        Arc::new(q00667_how_to_cover_shilens_eyes::Q00667HowToCoverShilensEyes),
+        Arc::new(hunter_guild_hunts::Q00668),
+        Arc::new(hunter_guild_hunts::Q00669),
+        Arc::new(hunter_guild_hunts::Q00670),
+        Arc::new(hunter_guild_hunts::Q00671),
+        Arc::new(hunter_guild_hunts::Q00672),
+        Arc::new(hunter_guild_hunts::Q00673),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

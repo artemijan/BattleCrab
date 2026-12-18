@@ -62,6 +62,8 @@ pub enum SmParam {
     SysString(i32),
     /// `TYPE_CLASS_ID` (15) — the client names the class.
     ClassId(i32),
+    /// `addFactionName` — type 24 (c), a faction id.
+    FactionName(i32),
     /// `TYPE_POPUP_ID` (16) — the floating damage number over a head.
     Popup {
         target: i32,

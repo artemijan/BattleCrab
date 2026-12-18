@@ -96,6 +96,16 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
+    /// `Quest.showHtmlFile(player, file)`, for a script that is not asked for
+    /// a page (`on_menu_select`).
+    pub fn show_html_file(&mut self, filename: &str) {
+        if self.simulated {
+            return;
+        }
+        let script = self.script.clone();
+        super::render::show_html_file(self.world, self.client_id, self.npc, &script, filename);
+    }
+
     /// `TutorialShowHtml` with the content of a file from the script's html
     /// dir (Java `showTutorialHtml(getHtm(player, file))`).
     pub fn tutorial_show_html_file(&mut self, filename: &str) {

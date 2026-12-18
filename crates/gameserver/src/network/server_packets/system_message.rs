@@ -609,6 +609,8 @@ pub mod sm_ids {
     pub const YOU_HAVE_PURCHASED_S2_FROM_C1: i16 = 559;
     pub const YOU_HAVE_PURCHASED_S3_S2_S_FROM_C1: i16 = 561;
     pub const THE_TRADE_WAS_SUCCESSFUL: i16 = 4358;
+    pub const THE_AMITY_LEVEL_OF_S1_HAS_INCREASED_OPEN_THE_FACTIONS_WINDOW_TO_CHECK: i16 = 4423;
+    pub const YOU_OBTAINED_S1_FACTION_POINTS_FOR_S2: i16 = 4451;
     pub const DISTANCE_TOO_FAR_CASTING_CANCELLED: i16 = 748;
     pub const YOUR_TARGET_IS_OUT_OF_RANGE: i16 = 22;
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
@@ -1553,6 +1555,10 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             SmParam::ClassId(id) => {
                 w.write_u8(15);
                 w.write_i16(*id as i16);
+            }
+            SmParam::FactionName(id) => {
+                w.write_u8(24);
+                w.write_u8(*id as u8);
             }
             SmParam::Popup {
                 target,

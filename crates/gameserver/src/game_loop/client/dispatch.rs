@@ -938,6 +938,9 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
             ability::handle_request_acquire_ability_list(world, client_id, ex_body)
         }
         exop::REQUEST_ABILITY_LIST => ability::handle_request_ability_list(world, client_id),
+        exop::REQUEST_USER_FACTION_INFO => {
+            crate::game_loop::character::faction::handle_request_info(world, client_id, ex_body)
+        }
         exop::REQUEST_SHOW_BEAUTY_LIST => {
             crate::game_loop::character::beauty_shop::handle_show_list(world, client_id, ex_body)
         }

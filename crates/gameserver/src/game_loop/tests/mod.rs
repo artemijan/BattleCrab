@@ -160,6 +160,7 @@ mod hardin_tests;
 mod henna_tests;
 mod hero_voice_tests;
 mod hide_tests;
+mod hunters_guild_tests;
 mod hwid_tests;
 mod instance_script_tests;
 mod instance_tests;

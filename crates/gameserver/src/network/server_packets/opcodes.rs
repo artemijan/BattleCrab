@@ -211,6 +211,8 @@ pub const EX_RESPONSE_BEAUTY_LIST: i16 = 0x135;
 pub const EX_RESPONSE_BEAUTY_REGIST_RESET: i16 = 0x136;
 pub const EX_RESPONSE_RESET_LIST: i16 = 0x137;
 pub const EX_BEAUTY_ITEM_LIST: i16 = 0x179;
+/// The factions window.
+pub const EX_FACTION_INFO: i16 = 0x199;
 /// Mail / post (G30). `EX_REPLY_WRITE_POST` is what Java's `ExNoticePostSent`
 /// writes — the id name is Java's, the packet is the sent-confirmation.
 pub const EX_NOTICE_POST_ARRIVED: i16 = 0xAA;

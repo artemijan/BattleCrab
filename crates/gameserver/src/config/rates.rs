@@ -128,6 +128,8 @@ pub struct RatesConfig {
     /// multipliers. Both **10**.
     pub rate_quest_reward_xp: f64,
     pub rate_quest_reward_sp: f64,
+    /// `RateQuestRewardFP` — quest `addFactionPoints` multiplier. 1 here.
+    pub rate_quest_reward_fp: f64,
 
     /// The level-gap gates: full drop chance while `mobLevel - playerLevel >=
     /// -minDiff`, scaling linearly down to `minGapChance`% at `-maxDiff`.
@@ -226,6 +228,7 @@ impl Default for RatesConfig {
             rate_quest_reward_adena: 1.0,
             rate_quest_reward_xp: 1.0,
             rate_quest_reward_sp: 1.0,
+            rate_quest_reward_fp: 1.0,
             drop_adena_min_level_difference: 8,
             drop_adena_max_level_difference: 15,
             drop_adena_min_level_gap_chance: 10.0,
@@ -346,6 +349,7 @@ impl RatesConfig {
             rate_quest_reward_adena: p.get_float("RateQuestRewardAdena", 1.0) as f64,
             rate_quest_reward_xp: p.get_float("RateQuestRewardXP", 1.0) as f64,
             rate_quest_reward_sp: p.get_float("RateQuestRewardSP", 1.0) as f64,
+            rate_quest_reward_fp: p.get_float("RateQuestRewardFP", 1.0) as f64,
             drop_adena_min_level_difference: p.get_int("DropAdenaMinLevelDifference", 8),
             drop_adena_max_level_difference: p.get_int("DropAdenaMaxLevelDifference", 15),
             drop_adena_min_level_gap_chance: p.get_float("DropAdenaMinLevelGapChance", 10.0) as f64,

@@ -25,6 +25,7 @@ mod door;
 mod effect;
 mod enchant;
 mod ensoul;
+mod faction;
 mod fishing;
 mod friend;
 mod games;
@@ -130,6 +131,7 @@ pub use ensoul::{
     ex_ensoul_extraction_result, ex_ensoul_result, ex_show_ensoul_extraction_window,
     ex_show_ensoul_window,
 };
+pub use faction::ex_faction_info;
 pub use fishing::{ex_auto_fish_available, ex_fishing_end, ex_fishing_start, ex_user_info_fishing};
 pub use friend::{
     FriendDetail, FriendEntry, block_list, ex_confirm_adding_contact, ex_friend_detail_info,
