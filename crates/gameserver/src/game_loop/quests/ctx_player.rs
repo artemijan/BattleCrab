@@ -316,6 +316,23 @@ impl<'w> QuestCtx<'w> {
             .is_some_and(|p| p.transform_id != 0)
     }
 
+    /// `player.getTransformationId()`: 0 when not transformed.
+    pub fn transform_id(&self) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::Player>(&self.player)
+            .map_or(0, |p| p.transform_id)
+    }
+
+    /// `player.stopAllEffects()`: every timed effect ends, a transformation
+    /// with it.
+    pub fn stop_all_effects(&mut self) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::skills::effects::expire_active_buffs(self.world, self.player);
+    }
+
     /// `player.isInParty()`.
     pub fn is_in_party(&self) -> bool {
         crate::game_loop::party::command_channel::party_id_of(self.world, self.player).is_some()

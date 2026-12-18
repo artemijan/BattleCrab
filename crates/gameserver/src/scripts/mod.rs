@@ -133,6 +133,12 @@ pub mod q00188_seal_removal;
 pub mod q00189_contract_completion;
 pub mod q00190_lost_dream;
 pub mod q00191_vain_conclusion;
+pub mod q00192_seven_signs_series_of_doubt;
+pub mod q00193_seven_signs_dying_message;
+pub mod q00194_seven_signs_mammons_contract;
+pub mod q00195_seven_signs_secret_ritual_of_the_priests;
+pub mod q00196_seven_signs_seal_of_the_emperor;
+pub mod q00197_seven_signs_the_sacred_book_of_seal;
 pub mod q00210_obtain_a_wolf_pet;
 pub mod q00254_legendary_tales;
 pub mod q00344_1000_years_the_end_of_lamentation;
@@ -489,6 +495,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00902_reclaim_our_era::Q00902ReclaimOurEra),
         Arc::new(q10501_zaken_embroidered_soul_cloak::Q10501ZakenEmbroideredSoulCloak),
         Arc::new(q10503_frintezza_embroidered_soul_cloak::Q10503FrintezzaEmbroideredSoulCloak),
+        Arc::new(q00192_seven_signs_series_of_doubt::Q00192SevenSignsSeriesOfDoubt),
+        Arc::new(q00193_seven_signs_dying_message::Q00193SevenSignsDyingMessage),
+        Arc::new(q00194_seven_signs_mammons_contract::Q00194SevenSignsMammonsContract),
+        Arc::new(q00195_seven_signs_secret_ritual_of_the_priests::Q00195SevenSignsSecretRitualOfThePriests),
+        Arc::new(q00196_seven_signs_seal_of_the_emperor::Q00196SevenSignsSealOfTheEmperor),
+        Arc::new(q00197_seven_signs_the_sacred_book_of_seal::Q00197SevenSignsTheSacredBookOfSeal),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

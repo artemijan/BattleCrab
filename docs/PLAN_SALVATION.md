@@ -1173,6 +1173,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F200 Q10370, Q10371, Q10372, Q491: buttons with no state check. 10370's Andrei and Gerkenshtein buttons move the quest on from any step, so a player could skip from the master straight to the ashes. 10371's and 491's reward buttons pay from any state, and pay again on every press once the quest is done. 10372's report button skips the essences, and its `giveReward_<id>` gives fifteen of whatever item id the bypass names. The port takes each button at its own step and pays 10372 only in the six stones its page offers. 10371, 10372 and 491 also refuse low levels with `no_level.html`, which their folders lack (`no_level.htm`).
 - [x] F201 Q61, Q764, Q765, Q901: 61's Eindburgh makes whatever class is active a Judicator, so a player who switched to a subclass after starting lost that class; the port transfers only an active Inspector. 764's and 765's first talk after the daily reset sets the quest back to created and then shows the no-quest page, so it could only be taken on a second talk; the port offers it at once. 901's four totem buttons pay from any state, and again on every press after the day's run; the port pays once, at step 2. After 901's reset an under-level player is sent to `32049-02.html`, which the folder lacks (`32049-02.htm`).
 - [x] F202 Q254, Q455, Q492, Q645, Q902: who gets a kill. 254 gives a dragon's skull to every party member on the quest wherever they stand; the port, like the other party quests, takes those in `AltPartyRange`. 455 drops its baby dragons for anyone holding the quest in any state, finished ones included, and moves their cond; the port gives them only while the quest runs. 645 picks a party member on the quest but gives the item to the killer, who might not hold it, and moves the member's cond on the killer's count; the port gives it to the member picked (as F58). 902 counts any of its seven bosses for any route, or before one is chosen, so the dearest pay comes from the cheapest pick; the port counts the chosen route's bosses only. 492 ends as a daily, but Zenya never sets it back to created, so it can be done once; the port offers it again after the reset, as the other dailies do.
+- [x] F203 Q192–Q197: plain events and repeat presses. 192's `back` teleport, 193's `heal` and `despawn`, 196's `DESPAWN` and 197's `despawn` were plain events, so a hand-made bypass teleported the player to Giran from anywhere or deleted NPCs; the port runs them only as timers. 193 and 197 spawned another Shilen's Evil Thoughts on every press of the fight button (only the talk asked whether a fight was on), and in 193 each came with a heal loop of its own that went on for good when the monster left without dying; the port runs one fight at a time and ends the heals with it. 194's frog, Tess and Kuta handed over their items to a player out of disguise (their talk asks for the disguise, their buttons did not); the port asks it there too. 196's merchant buttons worked from any NPC, so `32584-05.html` pressed at Iason deleted Iason, and they worked for any player on the step, not only the one the merchant spoke to; the port takes them from the merchant and his player only. 196's Court Magician gave another staff on every press; the port gives one at a time.
 - [x] F153 `BeautyShopData` files every race's sexes into one shared map, so each race ends up with the last race's list for each sex: Human females get the Ertheia female list, Kamael females a list the file never gives them, and a race and sex with no list throws in every Beauty Shop packet. The port keeps each race's lists and refuses a race and sex without one.
 - [x] F152 A furnace lit in Sumiel's game calls `doCast(Mirage)` with no target, and the `ENEMY` handler returns nothing for a null target, so Mirage (`TargetCancel`) never lands. The port puts it on the player who lit the furnace.
 - [x] F151 Sumiel's `restart` leaves `currentPot` where the last miss left it, so a retry's pattern shows only from that pot on. The port shows it from the first.
@@ -1785,6 +1786,12 @@ not hand-kept. The second is the 28 re-checks.
 - New test module `level_80_tests`; `affect_tests::put_in_party` is shared with it.
 - Left at 78–80: the Seven Signs series (192–198; 198 has an instance), 10374–10376 and 177 and 456 (instances).
 - Census: 224 ported; 76–84 44/94.
+
+**New quests, batch 33 (79: the Seven Signs, 192–197) — done 2026-12-18.**
+- **192:** Croop's inquiry, the suspicious-deaths movie and the teleport home after it. **193:** Jacob's necklace for Cain, Eric's herb, and Shilen's Evil Thoughts fought with Cain healing from the side. **194:** Colin's three disguises, as frog, child and native, for the Frog King's bead, Granny Tess' candy and Kuta's glove. **195:** John's identity card, Raymond's disguise, the password device's teleport and Shunaiman's contract on the shelf. **196:** Iason's Merchant of Mammon, who serves the player he speaks to first, and Shunaiman's four Seals of Binding. **197:** Lawrence's fight and Sophia's handwritten text. Java's script-wide busy flags (193, 196, 197) belong to the NPC that called the monster or merchant: busy while it stands. `QuestCtx::transform_id` and `stop_all_effects`. F176 on the start buttons; F203.
+- New test module `seven_signs_tests`.
+- 198 waits for its instance, with 10374–10376, 177 and 456.
+- Census: 230 ported; 76–84 50/94.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2478,7 +2485,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 333 to go (batches 8–32 done), by start-level band:
+- **R16. Quests.** 327 to go (batches 8–33 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2486,7 +2493,7 @@ D7 systems come last.
   | 20–39 | 0 |
   | 40–59 | 1 |
   | 60–75 | 3 |
-  | 76–84 | 50 |
+  | 76–84 | 44 |
   | 85–99 | 188 |
   | 100+ | 79 |
   | unknown | 12 |

@@ -248,6 +248,7 @@ mod sea_of_spores_tests;
 mod second_class_transfer_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
+mod seven_signs_tests;
 mod shadow_weapons_tests;
 mod shilens_breath_tests;
 mod shop_stock_tests;
