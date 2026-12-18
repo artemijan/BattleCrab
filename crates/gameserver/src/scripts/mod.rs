@@ -149,6 +149,7 @@ pub mod q00194_seven_signs_mammons_contract;
 pub mod q00195_seven_signs_secret_ritual_of_the_priests;
 pub mod q00196_seven_signs_seal_of_the_emperor;
 pub mod q00197_seven_signs_the_sacred_book_of_seal;
+pub mod q00198_seven_signs_embryo;
 pub mod q00210_obtain_a_wolf_pet;
 pub mod q00237_winds_of_change;
 pub mod q00238_success_failure_of_business;
@@ -166,6 +167,7 @@ pub mod q00421_little_wings_big_adventure;
 pub mod q00450_grave_robber_rescue;
 pub mod q00451_luciens_altar;
 pub mod q00452_finding_the_lost_soldiers;
+pub mod q00454_completely_lost;
 pub mod q00455_wings_of_sand;
 pub mod q00457_lost_and_found;
 pub mod q00464_oath;
@@ -218,6 +220,7 @@ pub mod q10286_reunion_with_sirra;
 pub mod q10287_story_of_those_left;
 pub mod q10288_secret_mission;
 pub mod q10289_fade_to_black;
+pub mod q10292_seven_signs_girl_of_doubt;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -362,6 +365,8 @@ pub mod sailren_altar;
 mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
+pub mod ssq_elcadias_tent;
+pub mod ssq_hideout_of_the_dawn;
 mod star_stones;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
@@ -582,6 +587,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(jinia_guild_hideout::HIDEOUT_4),
         Arc::new(ice_queens_castle_battle::IceQueensCastleBattle),
         Arc::new(freya_sirra::FreyaSirra),
+        Arc::new(q00454_completely_lost::Q00454CompletelyLost),
+        Arc::new(q00198_seven_signs_embryo::Q00198SevenSignsEmbryo),
+        Arc::new(q10292_seven_signs_girl_of_doubt::Q10292SevenSignsGirlOfDoubt),
+        Arc::new(ssq_hideout_of_the_dawn::SsqHideoutOfTheDawn),
+        Arc::new(ssq_elcadias_tent::SsqElcadiasTent),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

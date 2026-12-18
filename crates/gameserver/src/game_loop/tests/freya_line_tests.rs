@@ -28,27 +28,27 @@ fn at(world: &World, oid: i32) -> (i32, i32, i32) {
 }
 
 /// A new NPC wherever the player now stands.
-fn beside(world: &mut World, npc_id: i32) -> i32 {
+pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = at(world, PLAYER);
     game_loop::npc::spawn_npc_at(world, npc_id, x + 30, y, z, 0).expect("spawned")
 }
 
-fn stand_by(world: &mut World, npc: i32) {
+pub(super) fn stand_by(world: &mut World, npc: i32) {
     let (x, y, z) = at(world, npc);
     game_loop::death::teleport_player(world, PLAYER, x + 30, y, z);
 }
 
-fn seconds(world: &mut World, s: u64) {
+pub(super) fn seconds(world: &mut World, s: u64) {
     advance_ticks(world, crate::scheduler::ms_to_ticks(s * 1000));
 }
 
 /// The player's instance, 0 outside.
-fn inside(world: &World) -> i32 {
+pub(super) fn inside(world: &World) -> i32 {
     game_loop::helpers::instance_of(world, PLAYER)
 }
 
 /// The live NPCs of `npc_id` in the player's instance.
-fn inner(world: &World, npc_id: i32) -> Vec<i32> {
+pub(super) fn inner(world: &World, npc_id: i32) -> Vec<i32> {
     let Some(instance) = world.instances.get(inside(world)) else {
         return Vec::new();
     };
@@ -69,7 +69,7 @@ fn inner(world: &World, npc_id: i32) -> Vec<i32> {
 }
 
 /// Walks up to the instance's `npc_id` and opens `script` there.
-fn inner_talk(world: &mut World, npc_id: i32, script: &str) -> i32 {
+pub(super) fn inner_talk(world: &mut World, npc_id: i32, script: &str) -> i32 {
     let npc = inner(world, npc_id)[0];
     stand_by(world, npc);
     talk(world, npc, script);

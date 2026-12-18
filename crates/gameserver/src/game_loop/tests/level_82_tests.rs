@@ -1,6 +1,9 @@
 //! Level 82: the Beast Farm (19, 20, 631) and Winds of Change with its
-//! two sequels (237–239).
+//! two sequels (237–239). Level 84: Completely Lost (454).
 
+use super::ai_others_tests::says;
+use super::freya_line_tests::{beside, seconds};
+use super::level_80_tests::new_day;
 use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
 use super::*;
@@ -214,4 +217,193 @@ fn q239_wont_you_join_us() {
     talk(&mut world, athenia, Q239);
     assert!(quest_completed(&world, PLAYER, Q239));
     assert_eq!(item_count(&world, PLAYER, 14866), 0);
+}
+
+const Q454: &str = "Q00454_CompletelyLost";
+const SOLDIER: i32 = 32738;
+const ERMIAN: i32 = 32736;
+
+type Outbox = tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>;
+
+/// `player`'s memo state, -1 when the quest is not under way.
+fn memo(world: &World, player: i32) -> i32 {
+    world
+        .objects
+        .get_component::<model::components::social::Quests>(&player)
+        .and_then(|q| q.0.get(Q454))
+        .filter(|q| q.is_started())
+        .map_or(-1, |q| q.get_int(model::quest::MEMO_VAR))
+}
+
+/// `player` presses `button` on `npc`'s page, or opens the quest with "".
+fn press(world: &mut World, player: i32, npc: i32, button: &str) {
+    let client = game_loop::helpers::client_for_player(world, player).unwrap();
+    let script = format!("npc_{npc}_Script {Q454} {button}");
+    handle_request_bypass_to_server(world, client, &bypass_body(script.trim_end()));
+}
+
+/// `size` players of 84 beside an Injured Soldier.
+fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
+    let (mut world, rx) = ti_world(84);
+    let mut rxs = vec![rx];
+    let soldier = beside(&mut world, SOLDIER);
+    let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
+    for i in 1..size {
+        rxs.push(ingame_player(&mut world, 1 + i as u32, PLAYER + i, x, y, z));
+        set_level(&mut world, PLAYER + i, 84);
+    }
+    (world, soldier, rxs)
+}
+
+fn take_up(world: &mut World, player: i32, soldier: i32) {
+    press(world, player, soldier, "");
+    press(world, player, soldier, "32738-04.htm");
+}
+
+/// The soldier is told of a party made after he asked for one, all of it
+/// comes along, and he thanks Ermian's rescuers. F176, F209.
+#[test]
+fn q454_the_soldier_is_saved() {
+    let (mut world, soldier, mut rxs) = by_the_soldier(3);
+    set_level(&mut world, PLAYER, 83);
+    take_up(&mut world, PLAYER, soldier);
+    assert_eq!(memo(&world, PLAYER), -1, "F176: 84 first");
+    set_level(&mut world, PLAYER, 84);
+    take_up(&mut world, PLAYER, soldier);
+    assert_eq!(memo(&world, PLAYER), 1);
+    take_up(&mut world, PLAYER + 1, soldier);
+    assert_eq!(memo(&world, PLAYER + 1), -1, "he is promised to another");
+    press(&mut world, PLAYER, soldier, "agree1");
+    assert_eq!(memo(&world, PLAYER), 1, "not alone");
+    make_party(
+        &mut world,
+        &[PLAYER, PLAYER + 1, PLAYER + 2],
+        LootRule::FindersKeepers,
+    );
+    take_up(&mut world, PLAYER + 1, soldier);
+    press(&mut world, PLAYER, soldier, "agree2");
+    assert_eq!(memo(&world, PLAYER), 2);
+    assert_eq!(memo(&world, PLAYER + 1), 2, "F209: the late party too");
+    assert_eq!(memo(&world, PLAYER + 2), -1, "who never asked");
+
+    drain(&mut rxs[0]);
+    seconds(&mut world, 61);
+    assert!(says(&drain(&mut rxs[0]), 1801169), "Is it still long off?");
+    let ermian = beside(&mut world, ERMIAN);
+    seconds(&mut world, 3);
+    assert_eq!((memo(&world, PLAYER), memo(&world, PLAYER + 1)), (4, 4));
+    seconds(&mut world, 5);
+    assert!(says(&drain(&mut rxs[0]), 1801177), "Sob~");
+    assert!(npcs_of(&mut world, SOLDIER).is_empty(), "he goes home");
+    for player in [PLAYER, PLAYER + 1] {
+        press(&mut world, player, ermian, "");
+        assert!(quest_completed(&world, player, Q454));
+        let prizes = (15660..=15811)
+            .map(|item| item_count(&world, player, item))
+            .sum::<i64>();
+        assert!(prizes == 1 || prizes == 3, "{prizes}");
+    }
+}
+
+/// Every prize of Java's lists comes up, the second of each as often as the
+/// rest. F209.
+#[test]
+fn q454_the_second_prize_is_not_rare() {
+    let (mut world, soldier, _rxs) = by_the_soldier(1);
+    let ermian = beside(&mut world, ERMIAN);
+    let mut second = 0;
+    // Group, chance, recipe or pieces: each chance once, heavy recipes.
+    for chance in 0..100 {
+        new_run(&mut world, soldier, chance > 0);
+        world.force_rolls([0, chance, 0]);
+        press(&mut world, PLAYER, ermian, "");
+        assert!(quest_completed(&world, PLAYER, Q454));
+        second = item_count(&world, PLAYER, 15798);
+    }
+    assert_eq!(second, 11, "F209");
+    assert_eq!(item_count(&world, PLAYER, 15792), 11);
+    assert_eq!(item_count(&world, PLAYER, 15811), 12);
+}
+
+/// The quest at its end, on a new day after the first.
+fn new_run(world: &mut World, soldier: i32, again: bool) {
+    if again {
+        new_day(world, Q454);
+    }
+    take_up(world, PLAYER, soldier);
+    let script = world.quests.by_name(Q454).unwrap().clone();
+    game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script).set_memo_state(4);
+}
+
+/// Left behind for three checks, he gives up, and Ermian has only thanks.
+#[test]
+fn q454_the_soldier_is_lost() {
+    let (mut world, soldier, mut rxs) = by_the_soldier(1);
+    take_up(&mut world, PLAYER, soldier);
+    press(&mut world, PLAYER, soldier, "agree2");
+    let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
+    // Through one of the seed's teleports he comes along.
+    game_loop::death::teleport_player(&mut world, PLAYER, x + 6000, y, z);
+    seconds(&mut world, 3);
+    assert_eq!(
+        game_loop::space::position::pos_of(&world, soldier).map(|p| p.0),
+        game_loop::space::position::pos_of(&world, PLAYER).map(|p| p.0),
+        "through after the leader"
+    );
+    game_loop::death::teleport_player(&mut world, PLAYER, x, y + 10_000, z);
+    drain(&mut rxs[0]);
+    seconds(&mut world, 7);
+    let out = drain(&mut rxs[0]);
+    assert!([1801174, 1801175, 1801176].iter().all(|l| says(&out, *l)));
+    assert!(npcs_of(&mut world, SOLDIER).is_empty());
+    assert_eq!(memo(&world, PLAYER), 3);
+    let ermian = beside(&mut world, ERMIAN);
+    press(&mut world, PLAYER, ermian, "");
+    assert!(quest_completed(&world, PLAYER, Q454));
+}
+
+/// Eleven minutes are all he has; a second party member's "Agree" does not
+/// start them again. F209.
+#[test]
+fn q454_the_soldier_runs_out_of_time() {
+    let (mut world, soldier, _rxs) = by_the_soldier(2);
+    make_party(&mut world, &[PLAYER, PLAYER + 1], LootRule::FindersKeepers);
+    take_up(&mut world, PLAYER, soldier);
+    take_up(&mut world, PLAYER + 1, soldier);
+    press(&mut world, PLAYER, soldier, "agree1");
+    seconds(&mut world, 50);
+    press(&mut world, PLAYER + 1, soldier, "agree1");
+    assert_eq!(memo(&world, PLAYER + 1), 2);
+    seconds(&mut world, 605);
+    assert_eq!(npcs_of(&mut world, SOLDIER).len(), 1);
+    seconds(&mut world, 10);
+    assert!(npcs_of(&mut world, SOLDIER).is_empty());
+    assert_eq!((memo(&world, PLAYER), memo(&world, PLAYER + 1)), (3, 3));
+}
+
+/// A soldier whose leader is gone is anyone's again; one on his way gives
+/// up, and those left with the quest are not stuck with it. F209.
+#[test]
+fn q454_the_leader_leaves() {
+    let (mut world, soldier, _rxs) = by_the_soldier(3);
+    take_up(&mut world, PLAYER + 2, soldier);
+    despawn(&mut world, PLAYER + 2);
+    take_up(&mut world, PLAYER, soldier);
+    assert_eq!(memo(&world, PLAYER), 1, "F209: free again");
+    make_party(&mut world, &[PLAYER, PLAYER + 1], LootRule::FindersKeepers);
+    take_up(&mut world, PLAYER + 1, soldier);
+    press(&mut world, PLAYER, soldier, "agree2");
+    assert_eq!(memo(&world, PLAYER + 1), 2);
+    despawn(&mut world, PLAYER);
+    seconds(&mut world, 3);
+    assert!(npcs_of(&mut world, SOLDIER).is_empty());
+    let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER + 1).unwrap();
+    let ermian = game_loop::npc::spawn_npc_at(&mut world, ERMIAN, x + 30, y, z, 0).unwrap();
+    press(&mut world, PLAYER + 1, ermian, "");
+    assert!(quest_completed(&world, PLAYER + 1, Q454), "F209: not stuck");
+}
+
+fn despawn(world: &mut World, player: i32) {
+    let client = game_loop::helpers::client_for_player(world, player).unwrap();
+    game_loop::net::on_disconnect(world, client);
 }

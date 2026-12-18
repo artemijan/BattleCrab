@@ -1,6 +1,9 @@
-//! Level 79: the Seven Signs story, 192–197.
+//! The Seven Signs story: 192–198 from level 79, 10292 from 81, and the
+//! instances they pass through.
 
 use super::forsaken_plains_tests::stand_at;
+use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_by};
+use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
 use super::*;
 use crate::model::components::space::Position;
@@ -272,4 +275,170 @@ fn q197_the_sacred_book_of_seal() {
     event(&mut world, sophia, Q197, "32596-04.html");
     event(&mut world, wood, Q197, "32593-09.html");
     assert!(quest_completed(&world, PLAYER, Q197));
+}
+
+const Q198: &str = "Q00198_SevenSignsEmbryo";
+const HIDEOUT: &str = "SSQHideoutOfTheDawn";
+const EVIL_THOUGHTS: i32 = 27346;
+
+fn die(world: &mut World, npc: i32) {
+    game_loop::npc::npc_do_die(world, npc, PLAYER);
+}
+
+/// Wood's hideout, Franz, the monster, and its sculpture read. F176, F209.
+#[test]
+fn q198_embryo() {
+    let (mut world, _rx) = ti_world(79);
+    let wood = beside(&mut world, 32593);
+    created(&mut world, Q198);
+    event(&mut world, wood, Q198, "32593-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q198), Some(0), "F176: 197");
+    complete(&mut world, Q197);
+    event(&mut world, wood, Q198, "32593-02.html");
+    talk(&mut world, wood, HIDEOUT);
+    let franz = inner_talk(&mut world, 32597, Q198);
+    event(&mut world, franz, Q198, "fight");
+    event(&mut world, franz, Q198, "fight");
+    assert_eq!(inner(&world, EVIL_THOUGHTS).len(), 1, "F209: one at a time");
+
+    // F209: whoever's hideout closed on the fight finds Franz ready again.
+    let instance = inside(&world);
+    game_loop::space::instances::destroy(&mut world, instance);
+    stand_by(&mut world, wood);
+    talk(&mut world, wood, HIDEOUT);
+    let franz = inner_talk(&mut world, 32597, Q198);
+    event(&mut world, franz, Q198, "fight");
+    let monster = inner(&world, EVIL_THOUGHTS)[0];
+    stand_by(&mut world, monster);
+    die(&mut world, monster);
+    assert_eq!(quest_cond(&world, PLAYER, Q198), Some(2));
+    let franz = inner_talk(&mut world, 32597, Q198);
+    event(&mut world, franz, Q198, "32597-11.html");
+    assert_eq!(item_count(&world, PLAYER, 14355), 0);
+    inner_talk(&mut world, 32617, HIDEOUT);
+    assert_eq!(inside(&world), 0, "Jeina lets the player out");
+    stand_by(&mut world, wood);
+    talk(&mut world, wood, Q198);
+    assert!(quest_completed(&world, PLAYER, Q198));
+    assert_eq!(item_count(&world, PLAYER, 15312), 1);
+}
+
+/// Franz heals the fighter while the monster lives, which leaves after five
+/// minutes; he does not go on without it. F209.
+#[test]
+fn q198_franz_stands_by() {
+    let (mut world, _rx) = ti_world(79);
+    let wood = beside(&mut world, 32593);
+    complete(&mut world, Q197);
+    talk(&mut world, wood, Q198);
+    event(&mut world, wood, Q198, "32593-02.html");
+    talk(&mut world, wood, HIDEOUT);
+    let franz = inner_talk(&mut world, 32597, Q198);
+    event(&mut world, franz, Q198, "fight");
+    let heals = |world: &mut World, s: u64| {
+        let mut heals = false;
+        for _ in 0..s * 2 {
+            advance_ticks(world, ms_to_ticks(500u64));
+            heals |= world
+                .objects
+                .get_component::<crate::model::components::combat::Casting>(&franz)
+                .is_some_and(|c| c.0.skill_id == 4065);
+        }
+        heals
+    };
+    assert!(heals(&mut world, 31), "a heal within half a minute");
+    seconds(&mut world, 270);
+    assert!(inner(&world, EVIL_THOUGHTS).is_empty(), "it has left");
+    assert!(!heals(&mut world, 60), "F209: and Franz rests");
+    assert_eq!(quest_cond(&world, PLAYER, Q198), Some(1));
+}
+
+const Q10292: &str = "Q10292_SevenSignsGirlOfDoubt";
+const TENT: &str = "SSQElcadiasTent";
+
+/// Franz, Elcadia's two tests and Hardin. F176, F209.
+#[test]
+fn q10292_girl_of_doubt() {
+    let (mut world, mut rx) = ti_world(81);
+    let man = beside(&mut world, 32862);
+    drain(&mut rx);
+    game_loop::quests::dispatch::notify_first_talk(&mut world, 1, PLAYER, man, 32862);
+    assert!(any_html(&mut rx).contains(TENT), "F209: he answers");
+    talk(&mut world, man, TENT);
+    assert_eq!(inside(&world), 0, "no business there");
+
+    let wood = beside(&mut world, 32593);
+    created(&mut world, Q10292);
+    event(&mut world, wood, Q10292, "32593-05.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(0), "F176: 198");
+    complete(&mut world, Q198);
+    event(&mut world, wood, Q10292, "32593-05.htm");
+    talk(&mut world, wood, HIDEOUT);
+    let franz = inner_talk(&mut world, 32597, Q10292);
+    event(&mut world, franz, Q10292, "32597-07.html");
+    event(&mut world, franz, Q10292, "32597-07.html");
+    inner_talk(&mut world, 32617, HIDEOUT);
+
+    stand_by(&mut world, man);
+    talk(&mut world, man, TENT);
+    let elcadia = inner_talk(&mut world, 32784, Q10292);
+    event(&mut world, elcadia, Q10292, "32784-03.html");
+    talk(&mut world, elcadia, TENT);
+    assert_eq!(inside(&world), 0, "Elcadia lets the player out");
+    for _ in 0..10 {
+        let bandit = beside(&mut world, 18906);
+        die(&mut world, bandit);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(4));
+    stand_by(&mut world, man);
+    talk(&mut world, man, TENT);
+    let elcadia = inner_talk(&mut world, 32784, Q10292);
+    event(&mut world, elcadia, Q10292, "32784-08.html");
+
+    event(&mut world, elcadia, Q10292, "SPAWN");
+    event(&mut world, elcadia, Q10292, "SPAWN");
+    assert_eq!(inner(&world, 27422).len(), 1, "one pair at a time");
+    let first = inner(&world, 27422)[0];
+    die(&mut world, first);
+    seconds(&mut world, 61);
+    assert!(inner(&world, 27424).is_empty(), "time is up");
+    event(&mut world, elcadia, Q10292, "SPAWN");
+    let second = inner(&world, 27424)[0];
+    die(&mut world, second);
+    assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(5), "both at once");
+    let first = inner(&world, 27422)[0];
+    die(&mut world, first);
+    let elcadia = inner_talk(&mut world, 32784, Q10292);
+    event(&mut world, elcadia, Q10292, "32784-14.html");
+    talk(&mut world, elcadia, TENT);
+
+    let hardin = beside(&mut world, 30832);
+    event(&mut world, hardin, Q10292, "30832-02.html");
+    stand_by(&mut world, man);
+    talk(&mut world, man, TENT);
+    inner_talk(&mut world, 32784, Q10292);
+    assert!(quest_completed(&world, PLAYER, Q10292));
+    let elcadia = inner(&world, 32784)[0];
+    talk(&mut world, elcadia, TENT);
+    // F209: a look at the next quest does not shut the tent.
+    stand_by(&mut world, man);
+    talk(&mut world, man, TENT);
+    assert_ne!(inside(&world), 0, "the next quest starts there");
+}
+
+/// Franz's button only sends on a player he has not sent yet. F209.
+#[test]
+fn q10292_franz_does_not_turn_the_quest_back() {
+    let (mut world, _rx) = ti_world(81);
+    complete(&mut world, Q198);
+    let wood = beside(&mut world, 32593);
+    talk(&mut world, wood, Q10292);
+    event(&mut world, wood, Q10292, "32593-05.htm");
+    talk(&mut world, wood, HIDEOUT);
+    let franz = inner_talk(&mut world, 32597, Q10292);
+    event(&mut world, franz, Q10292, "32597-07.html");
+    let script = world.quests.by_name(Q10292).unwrap().clone();
+    game_loop::quests::QuestCtx::new_for_test(&mut world, 1, PLAYER, script).set_cond(5, false);
+    event(&mut world, franz, Q10292, "32597-07.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(5), "F209");
 }
