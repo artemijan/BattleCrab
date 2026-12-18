@@ -818,12 +818,16 @@ fn parse_file(
         };
         match e.name().as_ref() {
             "zone" => {
+                let min_z = attr_i32(&e, "minZ").unwrap_or(i32::MIN);
+                let max_z = attr_i32(&e, "maxZ").unwrap_or(i32::MAX);
                 cur = Some(Pending {
                     id: attr_i32(&e, "id").unwrap_or(0),
                     name: attr_str(&e, "name").unwrap_or_default(),
                     shape: attr_str(&e, "shape").unwrap_or_else(|| "NPoly".to_string()),
-                    min_z: attr_i32(&e, "minZ").unwrap_or(i32::MIN),
-                    max_z: attr_i32(&e, "maxZ").unwrap_or(i32::MAX),
+                    // Some zones have the two the wrong way round; every
+                    // Java zone form sorts them.
+                    min_z: min_z.min(max_z),
+                    max_z: min_z.max(max_z),
                     rad: attr_i32(&e, "rad"),
                     xs: Vec::new(),
                     ys: Vec::new(),

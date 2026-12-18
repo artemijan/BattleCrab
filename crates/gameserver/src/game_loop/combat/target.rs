@@ -1021,7 +1021,7 @@ pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u3
 
 /// Java `WorldObject.isTargetable()`: the `//settargetable` flag, the
 /// `UNTARGETABLE` effect, and an NPC template's `targetable`.
-fn is_targetable(world: &World, object_id: i32) -> bool {
+pub(crate) fn is_targetable(world: &World, object_id: i32) -> bool {
     let flagged = world
         .objects
         .get_component::<components::player::AdminFlags>(&object_id)

@@ -907,6 +907,25 @@ pub(crate) fn notify_instance_enter(
     }
 }
 
+/// `InstanceScript.showHtmlFile(player, html)` for an entry refused: the page
+/// comes from the script that handles the template.
+pub(crate) fn show_instance_html(
+    world: &mut World,
+    player: i32,
+    npc: i32,
+    template_id: i32,
+    html: &str,
+) {
+    let scripts = world.quests.instance_enter_quests(template_id);
+    let (Some(script), Some(client_id)) = (
+        scripts.into_iter().next(),
+        helpers::client_for_player(world, player),
+    ) else {
+        return;
+    };
+    QuestCtx::new(world, client_id, player, npc, script).show_html_file(html);
+}
+
 /// `ON_CREATURE_DEATH` on an NPC (`Creature.doDie`, right after the dead
 /// flag is set), whatever the killer. The killer is the in-context player
 /// when it is one.

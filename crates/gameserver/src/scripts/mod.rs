@@ -71,6 +71,10 @@ pub mod ice_queens_castle;
 pub mod ice_queens_castle_battle;
 pub mod jinia_guild_hideout;
 mod karaphon_habitat;
+pub mod kartia_helpers;
+pub mod kartia_incarnations;
+pub mod kartia_missions;
+pub mod kartias_labyrinth;
 mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
 pub mod large_cocoon;
@@ -646,6 +650,17 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(fairy_settlement_dailies::Q00773ToCalmTheFlood),
         Arc::new(fairy_settlement_dailies::Q00774),
         Arc::new(large_cocoon::LargeCocoon),
+        // Before the labyrinth, whose script may close it on the boss's death.
+        Arc::new(kartia_incarnations::Q00494),
+        Arc::new(kartia_incarnations::Q00495),
+        Arc::new(kartia_incarnations::Q00496),
+        Arc::new(kartia_incarnations::Q00497),
+        Arc::new(kartia_incarnations::Q00498),
+        Arc::new(kartia_incarnations::Q00499),
+        Arc::new(kartias_labyrinth::KartiasLabyrinth),
+        Arc::new(kartia_helpers::KartiaHelpers),
+        Arc::new(kartia_missions::Q00564),
+        Arc::new(kartia_missions::Q00570),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

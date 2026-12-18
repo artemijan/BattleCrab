@@ -212,6 +212,20 @@ impl<'w> QuestCtx<'w> {
         add_quest_exp_and_sp(self.world, self.player, exp, sp);
     }
 
+    /// `player.addExpAndSp(exp, sp)`: as they are, without the quest rates.
+    pub fn add_plain_exp_and_sp(&mut self, exp: i64, sp: i64) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::death::add_exp_and_sp(
+            self.world,
+            self.player,
+            exp as f64,
+            sp as f64,
+            false,
+        );
+    }
+
     /// `player.getFactionLevel(faction)`.
     pub fn faction_level(&self, faction: Faction) -> i32 {
         crate::game_loop::character::faction::level(self.world, self.player, faction)

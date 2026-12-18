@@ -65,6 +65,41 @@ pub(crate) fn on_npc_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     );
 }
 
+/// `WalkingManager.startMoving(npc, routeName)`: off to the route's first
+/// node, then along it.
+pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
+    let Some(route_idx) = world
+        .data
+        .routes
+        .routes
+        .iter()
+        .position(|r| r.name == route)
+    else {
+        tracing::warn!("Walking route {route} does not exist.");
+        return;
+    };
+    let Some(first) = world.data.routes.routes[route_idx].nodes.first() else {
+        return;
+    };
+    let (x, y, z) = (first.x, first.y, first.z);
+    world.objects.add_components(
+        &npc_oid,
+        WalkState {
+            route_idx,
+            node: 0,
+            forward: true,
+            travelling: true,
+            resume_at: 0,
+        },
+    );
+    super::ai::move_npc_to(world, npc_oid, x, y, z);
+}
+
+/// `WalkingManager.cancelMoving(npc)`.
+pub(crate) fn cancel_route(world: &mut World, npc_oid: i32) {
+    world.objects.remove_component::<WalkState>(&npc_oid);
+}
+
 /// One sweep over every NPC on a route.
 pub(crate) fn walker_tick(world: &mut World) {
     let mut walkers: Vec<(i32, WalkState)> = Vec::new();

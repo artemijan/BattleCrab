@@ -187,7 +187,7 @@ fn seconds(ctx: &QuestCtx, min: i32, max: i32) -> u64 {
 }
 
 fn screen_message(ctx: &QuestCtx, world: i32, npc_string_id: i32) {
-    ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 6000, false);
+    ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 6000, false, &[]);
 }
 
 fn movie(ctx: &mut QuestCtx, world: i32, movie: i32) {

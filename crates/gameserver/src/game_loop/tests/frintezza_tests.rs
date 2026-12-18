@@ -91,6 +91,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             reenter: Vec::new(),
             reenter_type: Default::default(),
             remove_buffs: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![crate::data::instance_data::TemplateDoor {
                 id: FIRST_ROOM_DOOR,

@@ -109,6 +109,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             reenter: Vec::new(),
             reenter_type: Default::default(),
             remove_buffs: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![
@@ -187,6 +188,7 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
         reenter: Vec::new(),
         reenter_type: Default::default(),
         remove_buffs: false,
+        params: Default::default(),
         exit: ExitType::Origin,
         doors: vec![crate::data::instance_data::TemplateDoor {
             id: TEST_DOOR_ID,

@@ -35,6 +35,7 @@ fn register_coliseum_template(world: &mut World) {
             reenter: Vec::new(),
             reenter_type: Default::default(),
             remove_buffs: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],

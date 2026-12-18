@@ -3,6 +3,7 @@
 //! doors, and finishing it. Thin wrappers over [`crate::game_loop::space::instances`].
 
 use super::QuestCtx;
+use crate::data::instance_data::TemplateParam;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::instances;
@@ -227,8 +228,53 @@ impl QuestCtx<'_> {
             .and_then(|i| i.members.keys().min().copied())
     }
 
+    fn instance_template_param(&self, instance_id: i32, key: &str) -> Option<&TemplateParam> {
+        let template = self.instance_template(instance_id);
+        self.world
+            .data
+            .instance_templates
+            .get(template)?
+            .params
+            .get(key)
+    }
+
+    /// `Instance.getTemplateParameters().getString(key)`.
+    pub fn instance_template_str(&self, instance_id: i32, key: &str) -> Option<String> {
+        match self.instance_template_param(instance_id, key)? {
+            TemplateParam::Value(v) => Some(v.clone()),
+            _ => None,
+        }
+    }
+
+    /// `Instance.getTemplateParameters().getInt(key)`, 0 without one.
+    pub fn instance_template_int(&self, instance_id: i32, key: &str) -> i32 {
+        self.instance_template_str(instance_id, key)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+    }
+
+    /// `Instance.getTemplateParameters().getSkillHolder(key)`.
+    pub fn instance_template_skill(&self, instance_id: i32, key: &str) -> Option<(i32, i32)> {
+        match self.instance_template_param(instance_id, key)? {
+            TemplateParam::Skill(id, level) => Some((*id, *level)),
+            _ => None,
+        }
+    }
+
+    /// `Instance.getTemplateParameters().getLocation(key)`: x, y, z, heading.
+    pub fn instance_template_location(
+        &self,
+        instance_id: i32,
+        key: &str,
+    ) -> Option<(i32, i32, i32, i32)> {
+        match self.instance_template_param(instance_id, key)? {
+            TemplateParam::Location(x, y, z, heading) => Some((*x, *y, *z, *heading)),
+            _ => None,
+        }
+    }
+
     /// `InstanceScript.showOnScreenMsg(instance, npcStringId, position, time,
-    /// showEffect)`: the banner to every player in the world.
+    /// showEffect, params)`: the banner to every player in the world.
     pub fn instance_screen_message_npc_string(
         &self,
         instance_id: i32,
@@ -236,6 +282,7 @@ impl QuestCtx<'_> {
         position: i32,
         time: i32,
         show_effect: bool,
+        params: &[&str],
     ) {
         if self.simulated {
             return;
@@ -245,7 +292,7 @@ impl QuestCtx<'_> {
             position,
             time,
             show_effect,
-            &[],
+            params,
         );
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }

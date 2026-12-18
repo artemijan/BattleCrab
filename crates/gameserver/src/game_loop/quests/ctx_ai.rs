@@ -294,6 +294,141 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `npc.setTargetable(value)`.
+    pub fn npc_set_targetable(&mut self, npc: i32, value: bool) {
+        use crate::model::components::player::AdminFlags;
+        if self.simulated {
+            return;
+        }
+        match self.world.objects.get_component_mut::<AdminFlags>(&npc) {
+            Some(f) => f.untargetable = !value,
+            None => self.world.objects.add_components(
+                &npc,
+                AdminFlags {
+                    untargetable: !value,
+                    ..Default::default()
+                },
+            ),
+        }
+    }
+
+    /// `object.isTargetable()`.
+    pub fn is_targetable(&self, oid: i32) -> bool {
+        crate::game_loop::combat::target::is_targetable(self.world, oid)
+    }
+
+    /// `npc.setRandomWalking(false)` and
+    /// `npc.asAttackable().setCanReturnToSpawnPoint(false)`: it goes where the
+    /// script sends it, and stays there.
+    pub fn npc_stay_put(&mut self, npc: i32) {
+        use crate::game_loop::npc::spawn_scripts::SpawnActivity;
+        if self.simulated {
+            return;
+        }
+        let random_animation = self
+            .world
+            .objects
+            .get_component::<SpawnActivity>(&npc)
+            .is_none_or(|a| a.random_animation);
+        self.world.objects.add_components(
+            &npc,
+            SpawnActivity {
+                random_walk: false,
+                random_animation,
+                return_home: false,
+            },
+        );
+    }
+
+    /// `WalkingManager.getInstance().startMoving(npc, route)`.
+    pub fn npc_start_route(&mut self, npc: i32, route: &str) {
+        if !self.simulated {
+            crate::game_loop::npc::walkers::start_route(self.world, npc, route);
+        }
+    }
+
+    /// `WalkingManager.getInstance().cancelMoving(npc)`.
+    pub fn npc_cancel_route(&mut self, npc: i32) {
+        if !self.simulated {
+            crate::game_loop::npc::walkers::cancel_route(self.world, npc);
+        }
+    }
+
+    /// Whom a `FriendlyNpc` is fighting: the target of its ATTACK intention.
+    pub fn npc_prey(&self, npc: i32) -> Option<i32> {
+        self.world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&npc)
+            .filter(|ai| ai.intention == crate::model::npc::NpcIntention::Attack && ai.target != 0)
+            .map(|ai| ai.target)
+    }
+
+    /// `creature.stopSkillEffects(skill)`.
+    pub fn stop_skill_effects(&mut self, oid: i32, skill_id: i32) {
+        if !self.simulated {
+            crate::game_loop::skills::effects::handle_buff_expire(self.world, oid, skill_id);
+        }
+    }
+
+    /// `creature.isAffectedBySkill(skillId)`.
+    pub fn is_affected_by_skill(&self, oid: i32, skill_id: i32) -> bool {
+        self.world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
+    }
+
+    /// `creature.getCurrentHpPercent()` as a fraction; 0 for one that has
+    /// left the world.
+    pub fn hp_fraction_of(&self, oid: i32) -> f64 {
+        helpers::hp_fraction(self.world, oid).unwrap_or(0.0)
+    }
+
+    /// `creature.getCurrentMpPercent()` as a fraction.
+    pub fn mp_fraction_of(&self, oid: i32) -> f64 {
+        self.world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .filter(|v| v.max_mp > 0)
+            .map_or(0.0, |v| v.cur_mp / f64::from(v.max_mp))
+    }
+
+    /// `creature.setCurrentHp(maxHp * fraction + currentHp)`, up to the
+    /// maximum.
+    pub fn restore_hp_fraction(&mut self, oid: i32, fraction: f64) {
+        use crate::model::components::stats::Vitals;
+        if self.simulated {
+            return;
+        }
+        let Some(v) = self
+            .world
+            .objects
+            .get_component_mut::<Vitals>(&oid)
+            .filter(|v| !v.dead)
+        else {
+            return;
+        };
+        let max = f64::from(v.max_hp);
+        v.cur_hp = (v.cur_hp + max * fraction).min(max);
+        if helpers::is_playable(self.world, oid) {
+            crate::game_loop::skills::effects::broadcast_vitals(self.world, oid);
+        } else {
+            crate::game_loop::skills::instant::broadcast_hp_bar(self.world, oid);
+        }
+    }
+
+    /// `npc.doCast(skill)`: on the NPC itself for a `SELF` skill, else on
+    /// `target`.
+    pub fn npc_do_cast(&mut self, npc: i32, target: i32, (id, level): (i32, i32)) -> bool {
+        let on_self = self
+            .world
+            .data
+            .skill_data
+            .get(id, level)
+            .is_some_and(|s| s.target_type == crate::model::skill::target::TargetType::Self_);
+        self.npc_cast(npc, if on_self { npc } else { target }, id, level)
+    }
+
     /// `npc.setUndying(value)`.
     pub fn npc_set_undying(&mut self, npc: i32, value: bool) {
         use crate::model::components::player::AdminFlags;

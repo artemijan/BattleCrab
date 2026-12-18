@@ -108,6 +108,17 @@ pub struct TemplateDoor {
     pub open_by_default: Option<bool>,
 }
 
+/// One entry of a template's `<parameters>` (`Instance.getTemplateParameters`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum TemplateParam {
+    /// `<param name value/>`.
+    Value(String),
+    /// `<skill name id level/>`.
+    Skill(i32, i32),
+    /// `<location name x y z heading/>`.
+    Location(i32, i32, i32, i32),
+}
+
 /// A parsed instance template (Java `InstanceTemplate`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceTemplate {
@@ -138,6 +149,8 @@ pub struct InstanceTemplate {
     /// `<removeBuffs type="ALL">`, the only type this dist has: a player
     /// coming in loses their buffs.
     pub remove_buffs: bool,
+    /// `<parameters>`, read by the instance's script.
+    pub params: HashMap<String, TemplateParam>,
 }
 
 impl InstanceTemplate {
@@ -309,6 +322,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut reenter: Vec<ReenterReset> = Vec::new();
     let mut reenter_type = ReenterType::None;
     let mut remove_buffs = false;
+    let mut params = HashMap::new();
+    let mut in_params = false;
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
@@ -333,6 +348,8 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         reenter: &mut reenter,
                         reenter_type: &mut reenter_type,
                         remove_buffs: &mut remove_buffs,
+                        params: &mut params,
+                        in_params: &mut in_params,
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
@@ -341,6 +358,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
             }
             Event::End(e) => match e.name().as_ref() {
                 "condition" => in_condition = false,
+                "parameters" => in_params = false,
                 "enter" => in_enter = false,
                 "exit" => in_exit = false,
                 "group" => {
@@ -368,6 +386,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         reenter,
         reenter_type,
         remove_buffs,
+        params,
     })
 }
 
@@ -387,6 +406,8 @@ struct Parsed<'a> {
     reenter: &'a mut Vec<ReenterReset>,
     reenter_type: &'a mut ReenterType,
     remove_buffs: &'a mut bool,
+    params: &'a mut HashMap<String, TemplateParam>,
+    in_params: &'a mut bool,
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
@@ -454,6 +475,18 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             // A self-closing `<exit type="ORIGIN"/>` has no location child.
             if attr_str(e, "type").as_deref() == Some("ORIGIN") {
                 *p.exit = ExitType::Origin;
+            }
+        }
+        "parameters" => *p.in_params = true,
+        "param" | "skill" | "location" if *p.in_params => {
+            let int = |key| attr_i32(e, key).unwrap_or(0);
+            let value = match e.name().as_ref() {
+                "skill" => TemplateParam::Skill(int("id"), int("level")),
+                "location" => TemplateParam::Location(int("x"), int("y"), int("z"), int("heading")),
+                _ => TemplateParam::Value(attr_str(e, "value").unwrap_or_default()),
+            };
+            if let Some(name) = attr_str(e, "name") {
+                p.params.insert(name, value);
             }
         }
         "location" => {

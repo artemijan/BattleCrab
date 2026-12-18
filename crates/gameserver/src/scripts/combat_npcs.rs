@@ -411,6 +411,7 @@ impl QuestScript for PrisonGuards {
                 crate::game_loop::npc::spawn_scripts::SpawnActivity {
                     random_walk: true,
                     random_animation,
+                    return_home: true,
                 },
             );
             ctx.cancel_timer("CHECK_HOME", npc, 0);

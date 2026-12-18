@@ -189,6 +189,9 @@ const NO_RANDOM_ACTIVITY_AI: &str = "NoRandomActivity";
 pub struct SpawnActivity {
     pub random_walk: bool,
     pub random_animation: bool,
+    /// `Attackable.canReturnToSpawnPoint`: an idle monster that has strayed
+    /// walks home.
+    pub return_home: bool,
 }
 
 /// Apply the spawn template's `ai=` script to a freshly placed NPC. Called
@@ -211,6 +214,7 @@ pub(crate) fn apply_spawn_ai(world: &mut World, npc_oid: i32, spawn_idx: usize) 
     let activity = SpawnActivity {
         random_walk: !flag("disableRandomWalk"),
         random_animation: !flag("disableRandomAnimation"),
+        return_home: true,
     };
     world.objects.add_components(&npc_oid, activity);
 }
@@ -222,6 +226,14 @@ pub(crate) fn random_walk_enabled(world: &World, npc_oid: i32, template_flag: bo
         .objects
         .get_component::<SpawnActivity>(&npc_oid)
         .map_or(template_flag, |a| a.random_walk)
+}
+
+/// `Attackable.canReturnToSpawnPoint()`.
+pub(crate) fn returns_home(world: &World, npc_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<SpawnActivity>(&npc_oid)
+        .is_none_or(|a| a.return_home)
 }
 
 /// `Npc.hasRandomAnimation()`'s per-NPC half.

@@ -173,6 +173,7 @@ mod item_link_tests;
 mod item_lock_tests;
 mod item_moving_tests;
 mod items_tests;
+mod kartia_tests;
 mod krasis_tests;
 mod level_74_to_79_tests;
 mod level_80_tests;

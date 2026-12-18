@@ -813,7 +813,7 @@ fn validate_conditions(
                 sm_ids::YOU_CANNOT_ENTER_BECAUSE_YOU_ARE_NOT_ASSOCIATED_WITH_THE_CURRENT_COMMAND_CHANNEL,
                 None,
             )),
-            "CommandChannelLeader" => {
+            "CommandChannelLeader" | "PartyLeader" => {
                 Some((sm_ids::ONLY_A_PARTY_LEADER_CAN_MAKE_THE_REQUEST_TO_ENTER, None))
             }
             "GroupMin" => Some((
@@ -829,6 +829,9 @@ fn validate_conditions(
         if let Some((sm, limit)) = group_failure {
             if group_condition_holds(world, c, group) {
                 continue;
+            }
+            if refuse_with_html(world, template.id, c, group[0], npc) {
+                return false;
             }
             let params: Vec<SmParam> = limit.map(SmParam::Int).into_iter().collect();
             crate::game_loop::helpers::send_sm_to_player(world, group[0], sm, &params);
@@ -858,6 +861,9 @@ fn validate_conditions(
             if condition_holds(world, template, c, member, npc) {
                 continue;
             }
+            if refuse_with_html(world, template.id, c, group[0], npc) {
+                return false;
+            }
             let name = crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
             let to: &[i32] = if c.only_leader { &[member] } else { group };
             for &p in to {
@@ -874,6 +880,29 @@ fn validate_conditions(
     true
 }
 
+/// The HTML half of `Condition.sendMessage`: the condition's page, from the
+/// instance script's directory, to the player who asked. `true` when that is
+/// all the answer there is.
+fn refuse_with_html(
+    world: &mut World,
+    template_id: i32,
+    c: &crate::data::instance_data::EnterCondition,
+    requester: i32,
+    npc: i32,
+) -> bool {
+    let Some(html) = c.params.get("html") else {
+        return false;
+    };
+    crate::game_loop::quests::dispatch::show_instance_html(
+        world,
+        requester,
+        npc,
+        template_id,
+        html,
+    );
+    !c.show_message_and_html
+}
+
 /// A group condition's test, `group[0]` being the requester.
 fn group_condition_holds(
     world: &World,
@@ -887,6 +916,9 @@ fn group_condition_holds(
     match c.kind.as_str() {
         "Party" => party.is_some(),
         "CommandChannel" => channel().is_some(),
+        "PartyLeader" => party
+            .and_then(|p| world.parties.get(&p))
+            .is_some_and(|p| p.leader() == group[0]),
         "CommandChannelLeader" => channel()
             .and_then(|cc| world.command_channels.get(&cc))
             .is_some_and(|cc| cc.leader == group[0]),
