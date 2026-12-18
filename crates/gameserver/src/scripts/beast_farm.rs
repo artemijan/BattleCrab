@@ -13,7 +13,7 @@
 //! animal. Here a raised animal keeps its feeder: another player's spice is
 //! eaten without effect.
 //!
-//! The `Q00020_BringUpWithLove` hook on taming waits for the quest port.
+//! Taming gives Bring Up With Love (20) its chance at a Jewel of Innocence.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -252,6 +252,10 @@ fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
         // `getRandomEntry(TAMED_BEAST_DATA)` picks the name and skills; the
         // client never shows the name and the skills are never cast.
         ctx.roll(6);
+        ctx.with_other_quest(
+            super::q00020_bring_up_with_love::QUEST_NAME,
+            super::q00020_bring_up_with_love::check_jewel_of_innocence,
+        );
         return;
     }
     let Some(next) =

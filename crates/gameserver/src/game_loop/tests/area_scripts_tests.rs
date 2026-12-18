@@ -1297,3 +1297,32 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
     quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false);
     assert_eq!(var(&world, "SELFBUFF_USED"), 1);
 }
+
+/// Taming gives Bring Up With Love (20) its 5% chance at a Jewel of
+/// Innocence, which moves the quest on.
+#[test]
+fn taming_gives_bring_up_with_love_its_jewel() {
+    const Q20: &str = "Q00020_BringUpWithLove";
+    const JEWEL: i32 = 15533;
+    for (jewel_roll, jewels, cond) in [(5, 0, "1"), (4, 1, "2")] {
+        let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
+        let mut quests = model::components::social::Quests::default();
+        let qs = quests.0.entry(Q20.to_string()).or_default();
+        qs.state = model::quest::state::STARTED;
+        qs.vars.insert("cond".into(), "1".into());
+        world.objects.add_components(&5001, quests);
+        add_quest_items(&mut world, &[(JEWEL, "Jewel of Innocence", true)]);
+        world.force_rolls([0, 0, jewel_roll]); // tame, name, jewel
+        feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+        assert!(find_npc_object_id(&mut world, TAMED_KOOKABURRA).is_some());
+        assert_eq!(item_count(&world, 5001, JEWEL), jewels, "roll {jewel_roll}");
+        let quests = world
+            .objects
+            .get_component::<model::components::social::Quests>(&5001)
+            .unwrap();
+        assert_eq!(
+            quests.0[Q20].vars.get("cond").map(String::as_str),
+            Some(cond)
+        );
+    }
+}

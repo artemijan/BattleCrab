@@ -174,6 +174,7 @@ mod krasis_tests;
 mod level_74_to_79_tests;
 mod level_80_tests;
 mod level_81_tests;
+mod level_82_tests;
 mod limit_mp_tests;
 mod limit_skill_tests;
 mod live_gap_tests;

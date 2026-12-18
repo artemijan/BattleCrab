@@ -97,6 +97,8 @@ pub mod q00013_parcel_delivery;
 pub mod q00015_sweet_whispers;
 pub mod q00016_the_coming_darkness;
 pub mod q00017_light_and_darkness;
+pub mod q00019_go_to_the_pastureland;
+pub mod q00020_bring_up_with_love;
 pub mod q00031_secret_buried_in_the_swamp;
 pub mod q00032_an_obvious_lie;
 pub mod q00033_make_a_pair_of_dress_shoes;
@@ -141,6 +143,9 @@ pub mod q00195_seven_signs_secret_ritual_of_the_priests;
 pub mod q00196_seven_signs_seal_of_the_emperor;
 pub mod q00197_seven_signs_the_sacred_book_of_seal;
 pub mod q00210_obtain_a_wolf_pet;
+pub mod q00237_winds_of_change;
+pub mod q00238_success_failure_of_business;
+pub mod q00239_wont_you_join_us;
 pub mod q00240_im_the_only_one_you_can_trust;
 pub mod q00254_legendary_tales;
 pub mod q00310_only_what_remains;
@@ -171,6 +176,7 @@ pub mod q00621_egg_delivery;
 pub mod q00622_specialty_liquor_delivery;
 pub mod q00623_the_finest_food;
 pub mod q00627_heart_in_search_of_power;
+pub mod q00631_delicious_top_choice_meat;
 pub mod q00641_attack_sailren;
 pub mod q00642_a_powerful_primeval_creature;
 pub mod q00643_rise_and_fall_of_the_elroki_tribe;
@@ -527,6 +533,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00310_only_what_remains::Q00310OnlyWhatRemains),
         Arc::new(q00787_the_role_of_a_watcher::Q00787TheRoleOfAWatcher),
         Arc::new(q10502_freya_embroidered_soul_cloak::Q10502FreyaEmbroideredSoulCloak),
+        Arc::new(q00019_go_to_the_pastureland::Q00019GoToThePastureland),
+        Arc::new(q00020_bring_up_with_love::Q00020BringUpWithLove),
+        Arc::new(q00237_winds_of_change::Q00237WindsOfChange),
+        Arc::new(q00238_success_failure_of_business::Q00238SuccessFailureOfBusiness),
+        Arc::new(q00239_wont_you_join_us::Q00239WontYouJoinUs),
+        Arc::new(q00631_delicious_top_choice_meat::Q00631DeliciousTopChoiceMeat),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
