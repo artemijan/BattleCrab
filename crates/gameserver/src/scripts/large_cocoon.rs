@@ -2,8 +2,9 @@
 //! `dist/game/data/scripts/ai/areas/FairySettlement/LargeCocoon/`. Each is
 //! spawned with its violent guards around it, and breaking it lets out a
 //! Contaminated Cocoon or three more, the enraged kind after a powerful
-//! attack. Quests 466 and 10305 will count the cocoons broken.
+//! attack. Quest 10305 counts the cocoons broken.
 
+use super::q10305_unstoppable_futile_efforts as q10305;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const COCOON: i32 = 32919;
@@ -54,6 +55,7 @@ fn break_open(ctx: &mut QuestCtx, attacker: i32, powerful: bool) {
     let Some(place) = ctx.npc_location(cocoon) else {
         return;
     };
+    ctx.with_player_quest(attacker, q10305::QUEST_NAME, q10305::cocoon_broken);
     if ctx.roll(3) < 1 {
         ctx.add_spawn(LARGE_CONTAMINATED_COCOON, place, false, 30_000, 0);
     } else {

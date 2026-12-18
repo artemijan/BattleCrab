@@ -134,6 +134,7 @@ mod ertheia_tests;
 mod ertheia_wind_tests;
 mod exp_bonus_tests;
 mod fairy_settlement_tests;
+mod fairy_story_tests;
 mod falling_tests;
 mod fame_vitality_speed_save_hp_tests;
 mod fear_tests;

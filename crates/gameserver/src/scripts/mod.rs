@@ -181,6 +181,7 @@ pub mod q00454_completely_lost;
 pub mod q00455_wings_of_sand;
 pub mod q00457_lost_and_found;
 pub mod q00464_oath;
+pub mod q00466_placing_my_small_power;
 pub mod q00470_divinity_protector;
 pub mod q00474_waiting_for_the_summer;
 pub mod q00476_plain_mission;
@@ -240,6 +241,16 @@ pub mod q10293_seven_signs_forbidden_book;
 pub mod q10294_seven_signs_to_the_monastery;
 pub mod q10295_seven_signs_solinas_tomb;
 pub mod q10296_seven_signs_power_of_the_seal;
+pub mod q10301_shadow_of_terror_blackish_red_fog;
+pub mod q10302_unsettling_shadow_and_rumors;
+pub mod q10303_crossroads_between_light_and_darkness;
+pub mod q10304_for_forgotten_heroes;
+pub mod q10305_unstoppable_futile_efforts;
+pub mod q10306_the_corrupted_leader;
+pub mod q10307_the_corrupted_leader_his_truth;
+pub mod q10310_twisted_creation_tree;
+pub mod q10311_peaceful_days_are_over;
+pub mod q10312_abandoned_gods_creature;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -676,6 +687,17 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(seal_of_shilen_missions::Q00569BasicMissionSealOfShilen),
         Arc::new(q10386_mysterious_journey::Q10386MysteriousJourney),
         Arc::new(q10387_soulless_one::Q10387SoullessOne),
+        Arc::new(q00466_placing_my_small_power::Q00466PlacingMySmallPower),
+        Arc::new(q10301_shadow_of_terror_blackish_red_fog::Q10301ShadowOfTerrorBlackishRedFog),
+        Arc::new(q10302_unsettling_shadow_and_rumors::Q10302UnsettlingShadowAndRumors),
+        Arc::new(q10303_crossroads_between_light_and_darkness::Q10303CrossroadsBetweenLightAndDarkness),
+        Arc::new(q10304_for_forgotten_heroes::Q10304ForForgottenHeroes),
+        Arc::new(q10305_unstoppable_futile_efforts::Q10305UnstoppableFutileEfforts),
+        Arc::new(q10306_the_corrupted_leader::Q10306TheCorruptedLeader),
+        Arc::new(q10307_the_corrupted_leader_his_truth::Q10307TheCorruptedLeaderHisTruth),
+        Arc::new(q10310_twisted_creation_tree::Q10310TwistedCreationTree),
+        Arc::new(q10311_peaceful_days_are_over::Q10311PeacefulDaysAreOver),
+        Arc::new(q10312_abandoned_gods_creature::Q10312AbandonedGodsCreature),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

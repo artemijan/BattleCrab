@@ -406,6 +406,8 @@ pub enum ActionType {
     /// carry no `default_action` of this kind.
     SummonSoulshot,
     SummonSpiritshot,
+    /// `START_QUEST`: a double click begins the item's quest.
+    StartQuest,
 }
 
 impl ActionType {
@@ -416,6 +418,7 @@ impl ActionType {
             Some("SKILL_REDUCE_ON_SKILL_SUCCESS") => ActionType::SkillReduceOnSkillSuccess,
             Some("SUMMON_SOULSHOT") => ActionType::SummonSoulshot,
             Some("SUMMON_SPIRITSHOT") => ActionType::SummonSpiritshot,
+            Some("START_QUEST") => ActionType::StartQuest,
             None | Some("NONE") => ActionType::None,
             _ => ActionType::Other,
         }

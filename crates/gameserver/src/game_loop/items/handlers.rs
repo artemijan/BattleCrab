@@ -112,7 +112,11 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     let casts_its_skill = template.handler
         == crate::data::item_data::kinds::ItemHandler::ItemSkills
         && template.default_action == ActionType::SkillReduce;
-    if template.is_quest_item && !casts_its_skill && template.default_action != ActionType::None {
+    if template.is_quest_item
+        && !casts_its_skill
+        // F216: the Old Roll of Paper (10304).
+        && !matches!(template.default_action, ActionType::None | ActionType::StartQuest)
+    {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_QUEST_ITEMS);
         return;
     }

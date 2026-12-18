@@ -4,7 +4,7 @@
 use super::charge_fish_shot;
 use super::charge_shot;
 use super::destroy_item_by_id;
-use crate::data::item_data::kinds::ItemHandler;
+use crate::data::item_data::kinds::{ActionType, ItemHandler};
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
@@ -192,8 +192,23 @@ pub(crate) fn use_etc_item(
             helpers::send_to_client(world, client_id, packet);
             true
         }
-        // No handler: Java's `handler == null` branch, nothing used.
-        ItemHandler::None => false,
+        // No handler: Java's `handler == null` branch, nothing used. F216: an
+        // item that starts a quest and has no page for its link (17747, 34033
+        // and 35702) starts it at once.
+        ItemHandler::None => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id)
+                && world
+                    .data
+                    .item_data
+                    .get(item_id)
+                    .is_some_and(|t| t.default_action == ActionType::StartQuest)
+            {
+                crate::game_loop::quests::dispatch::notify_item_talk(
+                    world, client_id, object_id, item_id,
+                );
+            }
+            false
+        }
     }
 }
 
@@ -752,9 +767,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             // Java `SkillCaster(caster, target, skill, item, …)`: a
             // `SKILL_REDUCE_ON_SKILL_SUCCESS` item rides the cast and is spent
             // by `finishSkill` only if it lands.
-            if default_action
-                == crate::data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess
-            {
+            if default_action == ActionType::SkillReduceOnSkillSuccess {
                 skills::cast::set_cast_trigger_item(world, object_id, item_object_id);
             }
         }
@@ -770,11 +783,10 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
 /// Port of `ItemSkillsTemplate.checkConsume`: whether the *item handler* is
 /// the one that destroys the item.
 pub(crate) fn check_consume(
-    default_action: crate::data::item_data::kinds::ActionType,
+    default_action: ActionType,
     has_consume_skill: bool,
     immediate_effect: bool,
 ) -> bool {
-    use crate::data::item_data::kinds::ActionType;
     match default_action {
         // Java: `if (!hasConsumeSkill && hasImmediateEffect()) return true;`
         // then falls out of the switch to `return hasConsumeSkill`.
@@ -788,7 +800,7 @@ pub(crate) fn check_consume(
         // by `servitor::recharge_shots` when the summon swings, in the count
         // the pet's level demands. Using one by hand does nothing.
         ActionType::SummonSoulshot | ActionType::SummonSpiritshot => false,
-        ActionType::None | ActionType::Other => has_consume_skill,
+        ActionType::None | ActionType::Other | ActionType::StartQuest => has_consume_skill,
     }
 }
 

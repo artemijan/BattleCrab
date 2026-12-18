@@ -38,7 +38,7 @@ fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
 }
 
 /// A kill where every roll comes out as `roll`.
-fn kill_rolling(world: &mut World, npc_id: i32, roll: i32) {
+pub(super) fn kill_rolling(world: &mut World, npc_id: i32, roll: i32) {
     let mob = npc_here(world, npc_id);
     world.force_rolls([roll; 200]);
     game_loop::npc::npc_do_die(world, mob, PLAYER);
