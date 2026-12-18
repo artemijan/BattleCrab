@@ -21,7 +21,7 @@ fn belis_world() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) 
     (world, rx)
 }
 
-fn door_open(world: &World, instance_id: i32, door_id: i32) -> bool {
+pub(super) fn door_open(world: &World, instance_id: i32, door_id: i32) -> bool {
     let inst = world.instances.get(instance_id).expect("instance");
     let oid = *inst
         .doors

@@ -8,15 +8,15 @@
 //! nobody could get in. And a player who had finished a quest and looked at
 //! the next one without taking it was no longer let in to start it.
 
-use super::q10292_seven_signs_girl_of_doubt as q10292;
+use super::q10292_seven_signs_girl_of_doubt::QUEST_NAME as GIRL_OF_DOUBT;
+use super::q10293_seven_signs_forbidden_book::QUEST_NAME as FORBIDDEN_BOOK;
+use super::q10294_seven_signs_to_the_monastery::QUEST_NAME as MONASTERY;
+use super::q10296_seven_signs_power_of_the_seal::QUEST_NAME as POWER_OF_THE_SEAL;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ELCADIA: i32 = 32784;
 const GRUFF_LOOKING_MAN: i32 = 32862;
 const TEMPLATE_ID: i32 = 158;
-const FORBIDDEN_BOOK: &str = "Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom";
-const MONASTERY: &str = "Q10294_SevenSignsToTheMonasteryOfSilence";
-const POWER_OF_THE_SEAL: &str = "Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal";
 
 pub struct SsqElcadiasTent;
 
@@ -25,8 +25,8 @@ fn expected(ctx: &QuestCtx) -> bool {
     let started = |quest| ctx.other_quest_cond(quest) > 0;
     let done = |quest| ctx.other_quest_completed(quest);
     let between = |last, next| done(last) && !started(next) && !done(next);
-    started(q10292::QUEST_NAME)
-        || between(q10292::QUEST_NAME, FORBIDDEN_BOOK)
+    started(GIRL_OF_DOUBT)
+        || between(GIRL_OF_DOUBT, FORBIDDEN_BOOK)
         || started(FORBIDDEN_BOOK)
         || between(FORBIDDEN_BOOK, MONASTERY)
         || started(POWER_OF_THE_SEAL)

@@ -221,6 +221,10 @@ pub mod q10287_story_of_those_left;
 pub mod q10288_secret_mission;
 pub mod q10289_fade_to_black;
 pub mod q10292_seven_signs_girl_of_doubt;
+pub mod q10293_seven_signs_forbidden_book;
+pub mod q10294_seven_signs_to_the_monastery;
+pub mod q10295_seven_signs_solinas_tomb;
+pub mod q10296_seven_signs_power_of_the_seal;
 pub mod q10320_lets_go_to_the_central_square;
 pub mod q10321_qualifications_of_the_seeker;
 pub mod q10330_to_the_ruins_of_ye_sagira;
@@ -367,6 +371,8 @@ pub mod shadow_weapons;
 pub(crate) mod sin_eater;
 pub mod ssq_elcadias_tent;
 pub mod ssq_hideout_of_the_dawn;
+pub mod ssq_library_of_sages;
+pub mod ssq_monastery_of_silence;
 mod star_stones;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
@@ -592,6 +598,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10292_seven_signs_girl_of_doubt::Q10292SevenSignsGirlOfDoubt),
         Arc::new(ssq_hideout_of_the_dawn::SsqHideoutOfTheDawn),
         Arc::new(ssq_elcadias_tent::SsqElcadiasTent),
+        Arc::new(q10293_seven_signs_forbidden_book::Q10293SevenSignsForbiddenBook),
+        Arc::new(ssq_library_of_sages::SsqLibraryOfSages),
+        Arc::new(q10294_seven_signs_to_the_monastery::Q10294SevenSignsToTheMonastery),
+        Arc::new(q10295_seven_signs_solinas_tomb::Q10295SevenSignsSolinasTomb),
+        Arc::new(q10296_seven_signs_power_of_the_seal::Q10296SevenSignsPowerOfTheSeal),
+        Arc::new(ssq_monastery_of_silence::SsqMonasteryOfSilence),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

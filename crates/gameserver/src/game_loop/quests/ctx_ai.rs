@@ -257,6 +257,25 @@ impl QuestCtx<'_> {
             .and_then(AggroList::most_hated)
     }
 
+    /// `npc.getEffectList().startAbnormalVisualEffect(visual)`, or
+    /// `stopAbnormalVisualEffect`; `visual` is the client id.
+    pub fn npc_set_abnormal_visual(&mut self, npc: i32, visual: i16, on: bool) {
+        use crate::model::components::player::AdminVisuals;
+        if self.simulated {
+            return;
+        }
+        let objects = &mut self.world.objects;
+        let mut pinned = objects
+            .get_component::<AdminVisuals>(&npc)
+            .map_or_else(Vec::new, |v| v.0.clone());
+        pinned.retain(|&v| v != visual);
+        if on {
+            pinned.push(visual);
+        }
+        objects.add_components(&npc, AdminVisuals(pinned));
+        crate::game_loop::npc::introduce_npc(self.world, npc);
+    }
+
     /// `npc.setInvul(value)`.
     pub fn npc_set_invul(&mut self, npc: i32, value: bool) {
         use crate::model::components::player::AdminFlags;

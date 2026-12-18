@@ -294,7 +294,7 @@ pub struct Macros {
 }
 
 /// Abnormal visual effects a GM pinned on this creature with `//ave_abnormal`,
-/// independent of any buff. Java has no such component — it calls
+/// or a script on an NPC, independent of any buff. Java has no such component — it calls
 /// `startAbnormalVisualEffect` directly, which mutates the same
 /// `EffectList._abnormalVisualEffects` set the buffs feed. This port keeps the
 /// buff-derived set computed (a fold, never stored), so the manual ones need

@@ -272,6 +272,7 @@ mod skills_tests;
 mod snoop_tests;
 mod social_requests_tests;
 mod social_tests;
+mod solinas_tomb_tests;
 mod special_camera_tests;
 mod spheric_barrier_tests;
 mod stat_bonus_effect_tests;

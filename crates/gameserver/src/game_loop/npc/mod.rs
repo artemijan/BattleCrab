@@ -1248,6 +1248,8 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
         return;
     };
     let new_region = region_of(x, y);
+    // `stopMove(null)`, or it would walk on from where it was.
+    crate::game_loop::space::position::stop_movement(world, npc_oid);
     // `decayMe()`: release every holder's selection, then un-spawn the NPC for
     // the players around its old position. NPCs hold no `TargetRef` here (an
     // NPC's "target" is its aggro list), so only players need the packet.

@@ -71,6 +71,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 y: -141000,
                 z: -9168,
                 heading: 0,
+                count: 1,
                 respawn_secs: 0,
             })
             .collect(),
@@ -105,6 +106,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                         y: -141296,
                         z: -9168,
                         heading: 0,
+                        count: 1,
                         respawn_secs: 0,
                     }],
                 },

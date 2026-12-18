@@ -29,14 +29,16 @@ pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Optio
         if !group.spawn_by_default {
             continue;
         }
-        for npc_idx in 0..group.npcs.len() {
-            spawn_template_npc(world, instance_id, group_idx, npc_idx);
+        for (npc_idx, line) in group.npcs.iter().enumerate() {
+            for _ in 0..line.count {
+                spawn_template_npc(world, instance_id, group_idx, npc_idx);
+            }
         }
     }
     Some(instance_id)
 }
 
-/// One template spawn line into a live instance, tagged with its line so a
+/// One NPC of a template spawn line into a live instance, tagged with its line so a
 /// `respawnTime` brings it back here. A no-op once the instance is gone.
 pub(crate) fn spawn_template_npc(
     world: &mut World,
@@ -317,8 +319,10 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
         if group.name != group_name {
             continue;
         }
-        for npc_idx in 0..group.npcs.len() {
-            spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
+        for (npc_idx, line) in group.npcs.iter().enumerate() {
+            for _ in 0..line.count {
+                spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
+            }
         }
     }
     spawned

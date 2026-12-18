@@ -21,7 +21,9 @@ pub struct TemplateSpawn {
     pub y: i32,
     pub z: i32,
     pub heading: i32,
-    /// `respawnTime`, in seconds (0 = no respawn).
+    /// How many of them the line places (`count`, 1 by default).
+    pub count: i32,
+    /// `respawnTime`, in seconds (0 = no respawn), for each of them.
     pub respawn_secs: i32,
 }
 
@@ -512,6 +514,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                     y: attr_i32(e, "y").unwrap_or(0),
                     z: attr_i32(e, "z").unwrap_or(0),
                     heading: attr_i32(e, "heading").unwrap_or(0),
+                    count: attr_i32(e, "count").unwrap_or(1),
                     respawn_secs: attr_str(e, "respawnTime")
                         .and_then(|v| crate::data::spawn_data::parse_duration_secs(&v))
                         .unwrap_or(0),
@@ -579,5 +582,15 @@ mod tests {
             .find(|n| n.npc_id == 22997)
             .expect("handyman");
         assert_eq!(handyman.respawn_secs, 15);
+        assert_eq!(handyman.count, 1);
+
+        // The Monastery of Silence (151): one line of the trap, four monsters.
+        let monastery = data.get(151).expect("monastery of silence");
+        let trap = monastery
+            .groups
+            .iter()
+            .find(|g| g.name == "solina_trap")
+            .expect("the trap");
+        assert_eq!(trap.npcs.iter().map(|n| n.count).sum::<i32>(), 28);
     }
 }
