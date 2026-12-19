@@ -63,7 +63,7 @@ pub(super) fn shuffle_off_a_stacked_mob(world: &mut World, npc_oid: i32, target_
     if dx * dx + dy * dy > collision * collision {
         let new_z = me.z + 30;
         let (vx, vy, vz) = world
-            .geo
+            .geo_of(npc_oid)
             .get_valid_location(me.x, me.y, me.z, new_x, new_y, new_z);
         move_npc_to(world, npc_oid, vx, vy, vz);
     }
@@ -170,7 +170,7 @@ pub(super) fn archer_backs_off(world: &mut World, npc_oid: i32, target_oid: i32)
     };
     let pos_z = me.z + 30;
     if world
-        .geo
+        .geo_of(npc_oid)
         .can_move_to_target(me.x, me.y, me.z, pos_x, pos_y, pos_z)
     {
         move_npc_to(world, npc_oid, pos_x, pos_y, pos_z);

@@ -506,7 +506,7 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     let x = (to.x as f64 + 25.0 * radians.cos()) as i32;
     let y = (to.y as f64 + 25.0 * radians.sin()) as i32;
     let dest = world
-        .geo
+        .geo_of(caster_oid)
         .get_valid_location(from.x, from.y, from.z, x, y, to.z);
     blink_to(world, caster_oid, from, dest);
 }

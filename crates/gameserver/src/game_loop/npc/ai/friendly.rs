@@ -141,7 +141,7 @@ fn think_attack(world: &mut World, npc_oid: i32) {
         if dx * dx + dy * dy > collision * collision {
             let new_z = me.z + 30;
             if world
-                .geo
+                .geo_of(npc_oid)
                 .can_move_to_target(me.x, me.y, me.z, new_x, new_y, new_z)
             {
                 super::move_npc_to(world, npc_oid, new_x, new_y, new_z);
@@ -169,7 +169,7 @@ fn think_attack(world: &mut World, npc_oid: i32) {
             };
             let pos_z = me.z + 30;
             if world
-                .geo
+                .geo_of(npc_oid)
                 .can_move_to_target(me.x, me.y, me.z, pos_x, pos_y, pos_z)
             {
                 super::set_move_to_intention(world, npc_oid, pos_x, pos_y, pos_z);
@@ -189,7 +189,7 @@ fn think_attack(world: &mut World, npc_oid: i32) {
         }
     }
     let can_see = world
-        .geo
+        .geo_of(npc_oid)
         .can_see_target(me.x, me.y, me.z, target.x, target.y, target.z);
     if dist2 > range || !can_see {
         if target_moving {

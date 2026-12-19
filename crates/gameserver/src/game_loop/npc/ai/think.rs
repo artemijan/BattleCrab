@@ -387,7 +387,7 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
     let z1 = cur.2; // Java uses the NPC's current z, not the spawn z.
 
     let (vx, vy, vz) = world
-        .geo
+        .geo_of(npc_oid)
         .get_valid_location(cur.0, cur.1, cur.2, x1, y1, z1);
     // `Util.calculateDistance(spawn, moveLoc) <= MAX_DRIFT_RANGE`.
     let from_spawn_sq = ((vx - spawn.0) as f64).powi(2) + ((vy - spawn.1) as f64).powi(2);
@@ -434,7 +434,7 @@ fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
         return;
     }
     if !world
-        .geo
+        .geo_of(npc_oid)
         .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
     {
         return;
@@ -589,7 +589,7 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             return;
         };
         if !world
-            .geo
+            .geo_of(npc_oid)
             .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
         {
             let can_move = npc::npc_template(world, npc_oid).is_some_and(|t| t.can_move);

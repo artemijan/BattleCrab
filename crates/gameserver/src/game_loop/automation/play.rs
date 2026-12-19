@@ -369,7 +369,7 @@ fn find_target(world: &World, player_oid: i32, s: &AutoPlaySettings) -> Option<i
             continue;
         }
         if !world
-            .geo
+            .geo_of(player_oid)
             .can_see_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
         {
             continue;

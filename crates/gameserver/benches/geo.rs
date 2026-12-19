@@ -87,7 +87,15 @@ fn bench(c: &mut Criterion) {
 
     let cfg = PathConfig::default();
     c.bench_function("find_path_giran", |b| {
-        b.iter(|| black_box(find_path(&g, &cfg, (AX, AY, az), (BX, BY, bz), true)))
+        b.iter(|| {
+            black_box(find_path(
+                g.within(0),
+                &cfg,
+                (AX, AY, az),
+                (BX, BY, bz),
+                true,
+            ))
+        })
     });
 
     // Same search with the LOS post-filter off, to price that stage.
@@ -96,7 +104,7 @@ fn bench(c: &mut Criterion) {
     c.bench_function("find_path_giran_no_postfilter", |b| {
         b.iter(|| {
             black_box(find_path(
-                &g,
+                g.within(0),
                 &cfg_nofilter,
                 (AX, AY, az),
                 (BX, BY, bz),

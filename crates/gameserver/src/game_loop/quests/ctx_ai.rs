@@ -235,6 +235,15 @@ impl QuestCtx<'_> {
         crate::game_loop::admin::effects::set_display_effect(self.world, npc, state);
     }
 
+    /// `npc.setSeeThroughSilentMove(true)`.
+    pub fn npc_sees_silent_move(&mut self, npc: i32) {
+        if !self.simulated {
+            self.world
+                .objects
+                .add_components(&npc, crate::model::components::combat::SeesSilentMove);
+        }
+    }
+
     /// `npc.setAutoAttackable(true)`.
     pub fn npc_set_auto_attackable(&mut self, npc: i32) {
         if !self.simulated {
@@ -553,7 +562,7 @@ impl QuestCtx<'_> {
         let (Some((x, y, z)), Some((tx, ty, tz))) = (pos(a), pos(b)) else {
             return false;
         };
-        self.world.geo.can_see_target(x, y, z, tx, ty, tz)
+        self.world.geo_of(a).can_see_target(x, y, z, tx, ty, tz)
     }
 
     /// `SkillCaster.triggerCast(npc, player, skill)`.

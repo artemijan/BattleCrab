@@ -368,7 +368,9 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
     ) else {
         return;
     };
-    let visible = world.geo.can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
+    let visible = world
+        .geo_of(object_id)
+        .can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
     send_message(
         world,
         client_id,
@@ -430,7 +432,7 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
         return;
     };
     let path = crate::geo::path::find_path(
-        &world.geo,
+        world.geo_of(object_id),
         &world.path_cfg,
         (from.x, from.y, from.z),
         (to.x, to.y, to.z),

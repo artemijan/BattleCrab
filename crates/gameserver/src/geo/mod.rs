@@ -351,12 +351,64 @@ impl GeoEngine {
         }
     }
 
+    /// The geodata as it is in `instance` (0: the world), whose doors block
+    /// there and no others.
+    pub fn within(&self, instance: i32) -> GeoView<'_> {
+        GeoView {
+            geo: self,
+            instance,
+        }
+    }
+
+    /// [`GeoView::can_see_target`] in the world.
+    pub fn can_see_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
+        self.within(0).can_see_target(x, y, z, tx, ty, tz)
+    }
+
+    /// [`GeoView::get_valid_location`] in the world.
+    pub fn get_valid_location(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        tx: i32,
+        ty: i32,
+        tz: i32,
+    ) -> (i32, i32, i32) {
+        self.within(0).get_valid_location(x, y, z, tx, ty, tz)
+    }
+
+    /// [`GeoView::can_move_to_target`] in the world.
+    pub fn can_move_to_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
+        self.within(0).can_move_to_target(x, y, z, tx, ty, tz)
+    }
+}
+
+/// The geodata with one instance's doors ([`GeoEngine::within`]).
+#[derive(Clone, Copy)]
+pub struct GeoView<'a> {
+    geo: &'a GeoEngine,
+    instance: i32,
+}
+
+impl std::ops::Deref for GeoView<'_> {
+    type Target = GeoEngine;
+
+    fn deref(&self) -> &GeoEngine {
+        self.geo
+    }
+}
+
+impl GeoView<'_> {
     /// Java `canSeeTarget(x, y, z, tx, ty, tz)` — line of sight along the
     /// geo-cell bee line, allowing sight over obstacles up to 48 units above
     /// the line. Closed doors occlude first (`checkIfDoorsBetween`, the
     /// double-face variant); fence checks are not ported (none exist yet).
     pub fn can_see_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
-        if self.doors.check_doors_between(x, y, z, tx, ty, tz, true) {
+        if self
+            .doors
+            .check_doors_between(self.instance, (x, y, z), (tx, ty, tz), true)
+        {
             return false;
         }
         let mut geo_x = self.get_geo_x(x);
@@ -527,10 +579,12 @@ impl GeoEngine {
         let t_geo_y = self.get_geo_y(ty);
         let nearest_to_z = self.get_nearest_z(t_geo_x, t_geo_y, tz);
 
-        if self
-            .doors
-            .check_doors_between(x, y, nearest_from_z, tx, ty, nearest_to_z, false)
-        {
+        if self.doors.check_doors_between(
+            self.instance,
+            (x, y, nearest_from_z),
+            (tx, ty, nearest_to_z),
+            false,
+        ) {
             return (x, y, self.get_height(x, y, nearest_from_z));
         }
 
@@ -579,10 +633,12 @@ impl GeoEngine {
         let t_geo_y = self.get_geo_y(ty);
         let nearest_to_z = self.get_nearest_z(t_geo_x, t_geo_y, tz);
 
-        if self
-            .doors
-            .check_doors_between(x, y, nearest_from_z, tx, ty, nearest_to_z, false)
-        {
+        if self.doors.check_doors_between(
+            self.instance,
+            (x, y, nearest_from_z),
+            (tx, ty, nearest_to_z),
+            false,
+        ) {
             return false;
         }
 

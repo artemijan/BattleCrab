@@ -100,7 +100,7 @@ pub(crate) fn damage_taken(
             position::maybe_position(world, target),
         )
         && !world
-            .geo
+            .geo_of(attacker)
             .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
     {
         amount = 0.0;

@@ -55,6 +55,7 @@ mod den_of_evil;
 pub mod dimensional_merchant;
 mod elroki_teleporters;
 pub mod endrigos_hunts;
+pub(crate) mod energy_seeds;
 mod evil_incubator;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
@@ -251,6 +252,8 @@ pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
 pub mod q00764_weakening_the_varka_silenos_forces;
 pub mod q00765_weakening_the_ketra_orc_forces;
+mod q00777_slay_dark_lord_tiat;
+mod q00779_utilize_the_darkness_seed_of_destruction;
 mod q00782_utilize_the_darkness_seed_of_hellfire;
 pub mod q00787_the_role_of_a_watcher;
 pub mod q00901_how_lavasauruses_are_made;
@@ -447,6 +450,7 @@ pub mod remembrance_tower;
 mod ruine;
 pub mod sailren_altar;
 pub mod seal_of_shilen_missions;
+mod seed_of_destruction;
 mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
@@ -825,6 +829,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),
+        // 777 counts who is in reach of Tiat before her fortress is emptied.
+        Arc::new(q00777_slay_dark_lord_tiat::Q00777SlayDarkLordTiat),
+        Arc::new(q00779_utilize_the_darkness_seed_of_destruction::Q00779UtilizeTheDarknessSeedOfDestruction),
+        Arc::new(seed_of_destruction::SeedOfDestruction),
+        Arc::new(energy_seeds::EnergySeeds),
         Arc::new(cavern_of_the_pirate_captain::CavernOfThePirateCaptain),
         Arc::new(beleth::Wormhole),
         Arc::new(q10455_elikias_letter::Q10455ElikiasLetter),

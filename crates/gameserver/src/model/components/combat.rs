@@ -170,6 +170,11 @@ pub struct AutoAttackableNpc;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct CoreAiDisabled;
 
+/// Java `Attackable.setSeeThroughSilentMove(true)`: silent movement does not
+/// hide anyone from it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SeesSilentMove;
+
 /// An instant `KnockBack` push's hold on its victim (Java's
 /// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
 /// animationSpeed + 200)` ms): no second throw lands before `until_tick`.

@@ -133,6 +133,44 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     }
 }
 
+/// `Script.addTrap(trapId, x, y, z, heading, instanceId)`: a trap of nobody's,
+/// which waits for good and hides from everyone.
+pub(crate) fn lay(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z, heading): (i32, i32, i32, i32),
+    instance: i32,
+) -> Option<i32> {
+    let template = world.data.npc_data.get(npc_id)?;
+    let skill = template.ai_skill_params.get("trap_skill").copied();
+    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading)?;
+    world.objects.add_components(
+        &oid,
+        (
+            Trap {
+                skill,
+                ..Default::default()
+            },
+            crate::model::components::combat::TargetRef(None),
+            AdminFlags {
+                invul: true,
+                ..Default::default()
+            },
+        ),
+    );
+    if instance != 0 {
+        world
+            .objects
+            .add_components(&oid, crate::model::components::space::InstanceId(instance));
+        world.instances.record_npc(instance, oid);
+    }
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(TICK_MS),
+        ScheduledTask::TrapTick { npc_oid: oid },
+    );
+    Some(oid)
+}
+
 /// `Trap.canBeSeen(creature)`.
 pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
     let Some(trap) = world.objects.get_component::<Trap>(&trap_oid) else {
@@ -234,7 +272,19 @@ pub(crate) fn handle_tick(world: &mut World, trap_oid: i32) {
 /// always answers with the trap, so they went off a second after being laid
 /// and their `ENEMY` cast at themselves failed. Here they wait for the nearest
 /// non-friend within the template's aggro range and are cast at it.
+///
+/// F235: a trap of nobody's goes off for players and their summons alone. In
+/// Java a monster sets it off too, and the fortresses' traps lie among theirs;
+/// and one without a skill, which calls monsters instead, never went off.
 fn trigger_target(world: &mut World, trap_oid: i32) -> Option<i32> {
+    if world
+        .objects
+        .get_component::<Trap>(&trap_oid)?
+        .owner
+        .is_none()
+    {
+        return intruder(world, trap_oid);
+    }
     let (skill_id, level) = world.objects.get_component::<Trap>(&trap_oid)?.skill?;
     let skill = crate::game_loop::skills::skill_by_id(world, skill_id, level)?;
     if skill.affect_scope != AffectScope::Single {
@@ -262,6 +312,45 @@ fn trigger_target(world: &mut World, trap_oid: i32) -> Option<i32> {
         .map(|(_, oid)| oid)
 }
 
+/// The nearest living player or summon within reach of a trap of nobody's: its
+/// skill's affect range, or its template's aggro range without one.
+fn intruder(world: &World, trap_oid: i32) -> Option<i32> {
+    let trap = world.objects.get_component::<Trap>(&trap_oid)?;
+    let skill = trap
+        .skill
+        .and_then(|(id, level)| crate::game_loop::skills::skill_by_id(world, id, level));
+    let range = match &skill {
+        Some(s) if s.affect_scope != AffectScope::Single => s.affect_range,
+        _ => crate::game_loop::npc::npc_template(world, trap_oid)?.aggro_range,
+    };
+    let me = *world.objects.get_component::<Position>(&trap_oid)?;
+    let region = world.objects.get_component::<RegionCell>(&trap_oid)?.0;
+    let instance = helpers::instance_of(world, trap_oid);
+    let (_, target) = world
+        .players_visible_from(region)
+        .flat_map(|p| {
+            let summons = crate::game_loop::servitor::servitors_of(world, p);
+            let pet = crate::game_loop::servitor::pet_of(world, p);
+            std::iter::once(p).chain(summons).chain(pet)
+        })
+        .filter(|&oid| helpers::instance_of(world, oid) == instance)
+        .filter(|&oid| !helpers::is_dead(world, oid))
+        .filter(|oid| {
+            let flags = world.objects.get_component::<AdminFlags>(oid);
+            !flags.is_some_and(|f| f.hidden)
+        })
+        .filter_map(|oid| {
+            let p = world.objects.get_component::<Position>(&oid)?;
+            let d = crate::geo::distance::dist3d_xyz(me.x, me.y, me.z, p.x, p.y, p.z);
+            (d <= f64::from(range)).then_some((d as i32, oid))
+        })
+        .min()?;
+    Some(match &skill {
+        Some(s) if s.affect_scope != AffectScope::Single => trap_oid,
+        _ => target,
+    })
+}
+
 /// `Trap.triggerTrap(target)`: shown to everyone, aimed, cast in 500 ms.
 pub(crate) fn trigger(world: &mut World, trap_oid: i32, target: i32) {
     let Some(t) = world.objects.get_component_mut::<Trap>(&trap_oid) else {
@@ -272,6 +361,7 @@ pub(crate) fn trigger(world: &mut World, trap_oid: i32, target: i32) {
         send_to_viewers(world, trap_oid, &info);
     }
     crate::game_loop::combat::target::set_ref(world, trap_oid, Some(target));
+    crate::game_loop::quests::dispatch::notify_trap_triggered(world, trap_oid);
     world.scheduler.schedule(
         world.tick + ms_to_ticks(500),
         ScheduledTask::TrapTrigger { npc_oid: trap_oid },

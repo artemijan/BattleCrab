@@ -203,6 +203,20 @@ pub fn ex_send_ui_event(
     ex_send_ui_event_of_type(object_id, i32::from(hide), values, npc_string_id)
 }
 
+/// `ExShowSeedMapInfo`: the seeds and the system message that names the state
+/// of each. The Seed of Infinity has none.
+pub fn ex_show_seed_map_info(sod_state: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SEED_MAP_INFO);
+    w.write_i32(2);
+    w.write_i32(1);
+    w.write_i32(2770 + sod_state);
+    w.write_i32(2);
+    w.write_i32(2766);
+    w.into_bytes()
+}
+
 /// `ExSendUIEvent` with its type and its five values as they are: each type
 /// but the timers reads them in its own way.
 pub fn ex_send_ui_event_of_type(

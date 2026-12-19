@@ -281,7 +281,7 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
     let dest_y = (pos.y as f64 + FEAR_RANGE * radians.sin()) as i32;
     // Java projects at the victim's *own* z and lets geodata correct it.
     let (vx, vy, vz) = world
-        .geo
+        .geo_of(effected)
         .get_valid_location(pos.x, pos.y, pos.z, dest_x, dest_y, pos.z);
 
     // `getAI().setIntention(AI_INTENTION_MOVE_TO, destination)` — the player and
@@ -696,7 +696,9 @@ pub(crate) fn knock_back(
     let radians = ((at.y - from.y) as f64).atan2((at.x - from.x) as f64);
     let x = (at.x as f64 + distance as f64 * radians.cos()) as i32;
     let y = (at.y as f64 + distance as f64 * radians.sin()) as i32;
-    let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, at.z);
+    let dest = world
+        .geo_of(effected_oid)
+        .get_valid_location(at.x, at.y, at.z, x, y, at.z);
     if knock_down {
         // `setHeading(Util.calculateHeadingFrom(effected, effector))`.
         let heading = crate::model::movement::calculate_heading(
@@ -749,7 +751,9 @@ pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, 
     let n_radius = collision(effector_oid) + collision(effected_oid) + f64::from(radius);
     let x = (f64::from(from.x) - n_radius * (dx / distance)) as i32;
     let y = (f64::from(from.y) - n_radius * (dy / distance)) as i32;
-    let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, from.z);
+    let dest = world
+        .geo_of(effected_oid)
+        .get_valid_location(at.x, at.y, at.z, x, y, from.z);
     fly_to(
         world,
         effected_oid,
@@ -798,7 +802,7 @@ pub(crate) fn pull_back(
         return;
     };
     if !world
-        .geo
+        .geo_of(effected_oid)
         .can_move_to_target(at.x, at.y, at.z, to.x, to.y, to.z)
     {
         return;
@@ -940,7 +944,9 @@ pub(crate) fn blink(
     };
     let (x, y, z) =
         position::heading_offset(&at, at.heading, (angle as f64).to_radians(), range as f64);
-    let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, z);
+    let dest = world
+        .geo_of(effected_oid)
+        .get_valid_location(at.x, at.y, at.z, x, y, z);
     fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
 }
 

@@ -89,6 +89,27 @@ impl QuestCtx<'_> {
         instances::open_close_door(self.world, instance_id, door_id, open);
     }
 
+    /// `Instance.getDoor(doorId)`.
+    pub fn instance_door(&self, instance_id: i32, door_id: i32) -> Option<i32> {
+        let doors = &self.world.instances.get(instance_id)?.doors;
+        let is_it = |oid: &&i32| {
+            self.world
+                .objects
+                .get_component::<crate::model::door::Door>(oid)
+                .is_some_and(|d| d.door_id == door_id)
+        };
+        doors.iter().find(is_it).copied()
+    }
+
+    /// `door.setIsAttackableDoor(true)`.
+    pub fn instance_door_attackable(&mut self, instance_id: i32, door_id: i32) {
+        if let Some(door) = self.instance_door(instance_id, door_id) {
+            self.world
+                .objects
+                .add_components(&door, crate::model::door::AttackableDoor);
+        }
+    }
+
     /// `Instance.finishInstance(delay)`.
     pub fn finish_instance(&mut self, instance_id: i32, delay_min: i32) {
         instances::finish_instance(self.world, instance_id, delay_min);

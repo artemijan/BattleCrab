@@ -820,6 +820,18 @@ pub(crate) fn notify_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     }
 }
 
+/// `ON_TRAP_ACTION`, `TRAP_TRIGGERED`.
+pub(crate) fn notify_trap_triggered(world: &mut World, trap_oid: i32) {
+    let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, trap_oid) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.trap_quests(npc_id) {
+        let mut ctx = QuestCtx::new(world, 0, 0, trap_oid, script.clone());
+        script.on_trap_triggered(&mut ctx);
+    }
+}
+
 /// `ON_NPC_MOVE_FINISHED` (`CreatureAI.onActionArrived`): a registered NPC
 /// reached its move-to destination. No player is involved.
 pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, npc_id: i32) {

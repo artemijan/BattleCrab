@@ -941,6 +941,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_USER_FACTION_INFO => {
             crate::game_loop::character::faction::handle_request_info(world, client_id, ex_body)
         }
+        // `RequestSeedPhase`.
+        exop::REQUEST_SEED_PHASE => {
+            let state = crate::scripts::energy_seeds::sod_state(world);
+            let packet = crate::network::server_packets::ex_show_seed_map_info(state);
+            crate::game_loop::helpers::send_to_client(world, client_id, packet);
+        }
         exop::REQUEST_SHOW_BEAUTY_LIST => {
             crate::game_loop::character::beauty_shop::handle_show_list(world, client_id, ex_body)
         }

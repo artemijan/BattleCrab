@@ -33,6 +33,7 @@ mod fight_calculator;
 mod flags;
 mod geo_editor;
 mod gm_util;
+mod gracia_seeds;
 mod grand_boss;
 mod guard;
 pub(crate) mod hero;
@@ -65,6 +66,7 @@ use editchar::*;
 use effects::*;
 use flags::*;
 use gm_util::*;
+use gracia_seeds::*;
 use grand_boss::*;
 use hero::*;
 use menu::*;
@@ -755,6 +757,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // display is live; the skip/respawn/minions/abort actions await the
         // grand-boss AI (G21).
         "admin_grandboss" => admin_grandboss(world, client_id, &args),
+        "admin_gracia_seeds" | "admin_kill_tiat" | "admin_set_sodstate" => {
+            admin_gracia_seeds(world, client_id, command, &args);
+        }
         "admin_grandboss_skip"
         | "admin_grandboss_respawn"
         | "admin_grandboss_minions"

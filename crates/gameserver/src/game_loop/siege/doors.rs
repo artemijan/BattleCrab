@@ -70,10 +70,30 @@ pub(super) fn spawn_castle_doors(world: &mut World, castle_id: i32, weak: bool) 
     }
 }
 
+/// `door.getCurrentHp() < door.getMaxHp()`.
+pub(crate) fn is_damaged(world: &World, door_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Door>(&door_oid)
+        .is_some_and(|d| {
+            let template = world.data.door_data.get(d.door_id);
+            template.is_some_and(|t| d.current_hp < t.hp_max)
+        })
+}
+
 /// Whether `door_oid` is a castle door standing in a siege zone whose siege is
 /// in progress — i.e. currently attackable/breachable (Java `Door.isAttackable`
-/// during a siege).
+/// during a siege) — or one a script has opened to attack.
 pub(crate) fn attackable_door(world: &World, door_oid: i32) -> bool {
+    if world
+        .objects
+        .has_component::<crate::model::door::AttackableDoor>(&door_oid)
+    {
+        return world
+            .objects
+            .get_component::<Door>(&door_oid)
+            .is_some_and(|d| d.current_hp > 0);
+    }
     world.objects.has_component::<Door>(&door_oid)
         && crate::game_loop::combat::pvp::active_siege_castle(world, door_oid).is_some()
 }
@@ -92,7 +112,13 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         d.current_hp = (d.current_hp - damage).max(0);
         d.current_hp == 0
     };
-    if breached {
+    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+    if breached && instance != 0 {
+        let door_id = world.objects.get_component::<Door>(&door_oid);
+        if let Some(door_id) = door_id.map(|d| d.door_id) {
+            crate::game_loop::space::instances::open_close_door(world, instance, door_id, true);
+        }
+    } else if breached {
         // `open_door` broadcasts the new state itself, HP included.
         crate::game_loop::npc::doors::open_door(world, door_oid); // breach — the gate swings open
     } else {

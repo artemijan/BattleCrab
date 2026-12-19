@@ -52,15 +52,18 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     let Some(region) = world.objects.get_component::<RegionCell>(&door_oid) else {
         return;
     };
-    let open = world.geo.doors.is_open(door.door_id);
-    broadcast::broadcast_near_region(
+    let open = door_open_state(world, door_oid, door.door_id);
+    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+    broadcast::broadcast_near_region_in(
         world,
         region.0,
+        instance,
         &server_packets::static_object_info_door(door, t, open),
     );
-    broadcast::broadcast_near_region(
+    broadcast::broadcast_near_region_in(
         world,
         region.0,
+        instance,
         &server_packets::door_status_update(door, t, open),
     );
 }

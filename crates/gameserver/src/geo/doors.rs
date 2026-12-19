@@ -10,6 +10,7 @@
 //! game thread flips through the shared handle (`set_open`).
 
 use std::collections::HashMap;
+use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One door's collision state (Java `Door`'s geometry accessors + `_open`).
@@ -32,6 +33,9 @@ pub struct DoorGrid {
     /// region's `_doors`), so a lookup at a segment's start cell finds every
     /// door near it.
     by_region: HashMap<(i32, i32), Vec<u32>>,
+    /// Per live instance, its own doors (by index) and whether each is open:
+    /// inside, these block and the world's do not (`instance.getDoors()`).
+    instances: RwLock<HashMap<i32, HashMap<u32, bool>>>,
 }
 
 impl DoorGrid {
@@ -81,6 +85,20 @@ impl DoorGrid {
         }
     }
 
+    /// An instance's own copy of a door opens or closes, or comes to be.
+    pub fn set_open_in(&self, instance: i32, door_id: i32, open: bool) {
+        if let (Some(&idx), Ok(mut all)) = (self.by_id.get(&door_id), self.instances.write()) {
+            all.entry(instance).or_default().insert(idx, open);
+        }
+    }
+
+    /// The instance is gone, and its doors with it.
+    pub fn forget_instance(&self, instance: i32) {
+        if let Ok(mut all) = self.instances.write() {
+            all.remove(&instance);
+        }
+    }
+
     pub fn is_open(&self, door_id: i32) -> bool {
         self.by_id
             .get(&door_id)
@@ -91,18 +109,25 @@ impl DoorGrid {
     /// *closed* door's collision polygon within its z band? With
     /// `double_face_check` (the LOS variant) a single face crossing is
     /// tolerated — you can see "into" a doorway but not through both faces.
+    /// `instance` is whose doors count: 0 is the world's.
     pub fn check_doors_between(
         &self,
-        x: i32,
-        y: i32,
-        z: i32,
-        tx: i32,
-        ty: i32,
-        tz: i32,
+        instance: i32,
+        (x, y, z): (i32, i32, i32),
+        (tx, ty, tz): (i32, i32, i32),
         double_face_check: bool,
     ) -> bool {
         if self.doors.is_empty() {
             return false;
+        }
+        let crosses = |idx: u32| {
+            self.doors[idx as usize].crossed_by((x, y, z), (tx, ty, tz), double_face_check)
+        };
+        if instance != 0 {
+            return self.instances.read().is_ok_and(|all| {
+                all.get(&instance)
+                    .is_some_and(|doors| doors.iter().any(|(&idx, &open)| !open && crosses(idx)))
+            });
         }
         let region = (
             x >> crate::world::REGION_SHIFT,
@@ -112,38 +137,46 @@ impl DoorGrid {
             return false;
         };
 
-        for &idx in nearby {
-            let door = &self.doors[idx as usize];
-            if door.open.load(Ordering::Relaxed) {
+        nearby
+            .iter()
+            .any(|&idx| !self.doors[idx as usize].open.load(Ordering::Relaxed) && crosses(idx))
+    }
+}
+
+impl DoorShape {
+    /// Whether the segment crosses the door's polygon within its z band.
+    fn crossed_by(
+        &self,
+        (x, y, z): (i32, i32, i32),
+        (tx, ty, tz): (i32, i32, i32),
+        double_face_check: bool,
+    ) -> bool {
+        let mut intersect_face = false;
+        for i in 0..4usize {
+            let j = (i + 1) % 4;
+            // Segment-segment intersection via the two line-equation
+            // multipliers (integer denominator like Java — 0 = parallel).
+            let denominator = ((ty - y) as i64 * (self.node_x[i] - self.node_x[j]) as i64)
+                - ((tx - x) as i64 * (self.node_y[i] - self.node_y[j]) as i64);
+            if denominator == 0 {
                 continue;
             }
-            let mut intersect_face = false;
-            for i in 0..4usize {
-                let j = (i + 1) % 4;
-                // Segment-segment intersection via the two line-equation
-                // multipliers (integer denominator like Java — 0 = parallel).
-                let denominator = ((ty - y) as i64 * (door.node_x[i] - door.node_x[j]) as i64)
-                    - ((tx - x) as i64 * (door.node_y[i] - door.node_y[j]) as i64);
-                if denominator == 0 {
-                    continue;
-                }
-                let multiplier1 = (((door.node_x[j] - door.node_x[i]) as i64
-                    * (y - door.node_y[i]) as i64)
-                    - ((door.node_y[j] - door.node_y[i]) as i64 * (x - door.node_x[i]) as i64))
-                    as f64
-                    / denominator as f64;
-                let multiplier2 = (((tx - x) as i64 * (y - door.node_y[i]) as i64)
-                    - ((ty - y) as i64 * (x - door.node_x[i]) as i64))
-                    as f64
-                    / denominator as f64;
-                if (0.0..=1.0).contains(&multiplier1) && (0.0..=1.0).contains(&multiplier2) {
-                    let intersect_z = (z as f64 + (multiplier1 * (tz - z) as f64)).round() as i32;
-                    if intersect_z > door.z_min && intersect_z < door.z_max {
-                        if !double_face_check || intersect_face {
-                            return true;
-                        }
-                        intersect_face = true;
+            let multiplier1 = (((self.node_x[j] - self.node_x[i]) as i64
+                * (y - self.node_y[i]) as i64)
+                - ((self.node_y[j] - self.node_y[i]) as i64 * (x - self.node_x[i]) as i64))
+                as f64
+                / denominator as f64;
+            let multiplier2 = (((tx - x) as i64 * (y - self.node_y[i]) as i64)
+                - ((ty - y) as i64 * (x - self.node_x[i]) as i64))
+                as f64
+                / denominator as f64;
+            if (0.0..=1.0).contains(&multiplier1) && (0.0..=1.0).contains(&multiplier2) {
+                let intersect_z = (z as f64 + (multiplier1 * (tz - z) as f64)).round() as i32;
+                if intersect_z > self.z_min && intersect_z < self.z_max {
+                    if !double_face_check || intersect_face {
+                        return true;
                     }
+                    intersect_face = true;
                 }
             }
         }
@@ -167,24 +200,24 @@ mod tests {
     fn closed_door_blocks_crossing_segment() {
         let g = grid_with_door(false);
         // Straight through the door plane (crosses both faces).
-        assert!(g.check_doors_between(0, 0, 0, 200, 0, 0, false));
-        assert!(g.check_doors_between(0, 0, 0, 200, 0, 0, true));
+        assert!(g.check_doors_between(0, (0, 0, 0), (200, 0, 0), false));
+        assert!(g.check_doors_between(0, (0, 0, 0), (200, 0, 0), true));
         // Segment ending before the door.
-        assert!(!g.check_doors_between(0, 0, 0, 90, 0, 0, false));
+        assert!(!g.check_doors_between(0, (0, 0, 0), (90, 0, 0), false));
         // Segment passing beside the door.
-        assert!(!g.check_doors_between(0, 100, 0, 200, 100, 0, false));
+        assert!(!g.check_doors_between(0, (0, 100, 0), (200, 100, 0), false));
         // Above the door's z band.
-        assert!(!g.check_doors_between(0, 0, 500, 200, 0, 500, false));
+        assert!(!g.check_doors_between(0, (0, 0, 500), (200, 0, 500), false));
     }
 
     #[test]
     fn open_door_blocks_nothing_and_flag_flips() {
         let g = grid_with_door(true);
-        assert!(!g.check_doors_between(0, 0, 0, 200, 0, 0, false));
+        assert!(!g.check_doors_between(0, (0, 0, 0), (200, 0, 0), false));
         assert!(g.is_open(1));
         g.set_open(1, false);
         assert!(!g.is_open(1));
-        assert!(g.check_doors_between(0, 0, 0, 200, 0, 0, false));
+        assert!(g.check_doors_between(0, (0, 0, 0), (200, 0, 0), false));
     }
 
     #[test]
@@ -192,8 +225,8 @@ mod tests {
         let g = grid_with_door(false);
         // A segment ending *inside* the door box crosses only one face:
         // the movement variant blocks, the LOS variant does not.
-        assert!(g.check_doors_between(0, 0, 0, 100, 0, 0, false));
-        assert!(!g.check_doors_between(0, 0, 0, 100, 0, 0, true));
+        assert!(g.check_doors_between(0, (0, 0, 0), (100, 0, 0), false));
+        assert!(!g.check_doors_between(0, (0, 0, 0), (100, 0, 0), true));
     }
 
     /// The engine-level wiring: a closed door blocks `can_see_target` /

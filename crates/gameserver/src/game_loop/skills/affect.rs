@@ -269,7 +269,7 @@ fn sweep_radius(
         }
         if let Some(from) = los_from
             && !world
-                .geo
+                .geo_of(caster_oid)
                 .can_see_target(from.x, from.y, from.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -625,7 +625,7 @@ fn sweep_ground(world: &World, caster_oid: i32, skill: &Skill, limit: i32) -> Ve
         if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
             continue;
         }
-        if !world.geo.can_see_target(
+        if !world.geo_of(caster_oid).can_see_target(
             caster_pos.x,
             caster_pos.y,
             caster_pos.z,
@@ -712,7 +712,7 @@ fn sweep_fan(
             continue;
         }
         if !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(origin.x, origin.y, origin.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -789,7 +789,7 @@ fn sweep_square(
             continue;
         }
         if !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(origin.x, origin.y, origin.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -847,7 +847,7 @@ fn sweep_ring(
             continue;
         }
         if !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(centre.x, centre.y, centre.z, pos.x, pos.y, pos.z)
         {
             continue;

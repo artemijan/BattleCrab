@@ -42,7 +42,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     }
 
     // GeoData LOS check (`doAutoAttack`).
-    if !world.geo.can_see_target(
+    if !world.geo_of(attacker_oid).can_see_target(
         attacker.x, attacker.y, attacker.z, target.x, target.y, target.z,
     ) {
         if let Some(client_id) = helpers::client_for_player(world, attacker_oid) {

@@ -21,6 +21,7 @@ pub struct QuestRegistry {
     spell_finished: HashMap<i32, Vec<usize>>,
     creature_see: HashMap<i32, Vec<usize>>,
     move_finished: HashMap<i32, Vec<usize>>,
+    traps: HashMap<i32, Vec<usize>>,
     route_finished: HashMap<i32, Vec<usize>>,
     menu_select: HashMap<i32, Vec<usize>>,
     enter_zone: HashMap<i32, Vec<usize>>,
@@ -52,6 +53,7 @@ impl QuestRegistry {
         let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut traps: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut route_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut menu_select: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -107,6 +109,9 @@ impl QuestRegistry {
             for &id in s.creature_see_npcs() {
                 creature_see.entry(id).or_default().push(idx);
             }
+            for &id in s.trap_npcs() {
+                traps.entry(id).or_default().push(idx);
+            }
             for &id in s.move_finished_npcs() {
                 move_finished.entry(id).or_default().push(idx);
             }
@@ -152,6 +157,7 @@ impl QuestRegistry {
             summon_spawn,
             creature_see,
             move_finished,
+            traps,
             route_finished,
             menu_select,
             enter_zone,
@@ -315,6 +321,13 @@ impl QuestRegistry {
     }
 
     /// Scripts listing `npc_id` as a move-finished NPC.
+    pub fn trap_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.traps
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
     pub fn move_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.move_finished
             .get(&id)

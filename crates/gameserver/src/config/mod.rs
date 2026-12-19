@@ -56,10 +56,12 @@ pub use premium::PremiumConfig;
 pub use sell_buffs::SellBuffsConfig;
 pub use training_camp::TrainingCampConfig;
 mod common;
+pub mod gracia_seeds;
 pub mod grand_boss;
 pub mod olympiad;
 pub mod pvp;
 
+pub use gracia_seeds::GraciaSeedsConfig;
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
 pub use pvp::PvpConfig;
@@ -84,6 +86,7 @@ pub struct CombatConfig {
     pub olympiad: OlympiadConfig,
     /// `GrandBoss.ini` respawn windows, read by the grand-boss lifecycle.
     pub grand_boss: GrandBossConfig,
+    pub gracia_seeds: GraciaSeedsConfig,
     /// General.ini runtime keys the game thread reads (ground-item auto-destroy,
     /// …). The GM-startup keys of `GeneralConfig` travel separately via
     /// `data.gm`; this carries the rest.
@@ -153,6 +156,7 @@ pub struct Config {
     pub pvp: PvpConfig,
     pub olympiad: OlympiadConfig,
     pub grand_boss: GrandBossConfig,
+    pub gracia_seeds: GraciaSeedsConfig,
     pub community_board: CommunityBoardConfig,
     pub premium: PremiumConfig,
     pub offline_trade: OfflineTradeConfig,
@@ -243,6 +247,7 @@ impl Config {
         let pvp = PvpConfig::load_from(root);
         let olympiad = OlympiadConfig::load_from(root);
         let grand_boss = GrandBossConfig::load_from(root);
+        let gracia_seeds = GraciaSeedsConfig::load_from(root);
         let community_board = CommunityBoardConfig::load_from(root);
         let premium = PremiumConfig::load_from(root);
         let offline_trade = OfflineTradeConfig::load_from(root);
@@ -280,6 +285,7 @@ impl Config {
             pvp,
             olympiad,
             grand_boss,
+            gracia_seeds,
             community_board,
             premium,
             offline_trade,
@@ -327,6 +333,7 @@ impl Config {
             pvp: self.pvp,
             olympiad: self.olympiad.clone(),
             grand_boss: self.grand_boss.clone(),
+            gracia_seeds: self.gracia_seeds.clone(),
             general: self.general.clone(),
             community_board: self.community_board.clone(),
             premium: self.premium.clone(),

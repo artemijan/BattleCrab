@@ -44,10 +44,10 @@ pub fn static_object_info_door(
     w.write_i32(1); // mesh index
     w.write_i32(!open as i32); // isClosed
     w.write_i32(0); // isEnemy
-    w.write_i32(t.hp_max); // current HP
+    w.write_i32(door.current_hp);
     w.write_i32(t.hp_max); // max HP
     w.write_i32(t.show_hp as i32);
-    w.write_i32(0); // damage grade
+    w.write_i32(damage_grade(door.current_hp, t.hp_max));
     w.into_bytes()
 }
 

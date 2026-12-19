@@ -265,6 +265,10 @@ fn spawn_instance_doors(
             .or_default()
             .push(object_id);
         world.instances.record_door(instance_id, object_id);
+        world
+            .geo
+            .doors
+            .set_open_in(instance_id, door_id, default_open);
     }
 }
 
@@ -293,6 +297,7 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
     {
         state.0 = open;
     }
+    world.geo.doors.set_open_in(instance_id, door_id, open);
     broadcast_instance_door(world, instance_id, door_oid);
 }
 
@@ -361,6 +366,8 @@ pub(crate) fn spawn_npc(
     world.objects.add_components(&oid, InstanceId(instance_id));
     world.instances.record_npc(instance_id, oid);
     crate::game_loop::npc::introduce_npc(world, oid);
+    // `Spawn.initializeNpc`: its escort comes with it.
+    crate::game_loop::npc::minions::spawn_minions(world, oid);
     Some(oid)
 }
 
@@ -540,6 +547,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
     for door_oid in doors {
         despawn_instance_door(world, instance_id, door_oid);
     }
+    world.geo.doors.forget_instance(instance_id);
     world.instances.destroy(instance_id);
 }
 

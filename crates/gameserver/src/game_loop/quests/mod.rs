@@ -137,6 +137,15 @@ pub trait QuestScript: Send + Sync {
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         let _ = (ctx, event);
     }
+    /// The traps whose going off fires `on_trap_triggered`
+    /// (`addTrapActionId`).
+    fn trap_npcs(&self) -> &[i32] {
+        &[]
+    }
+    /// `onTrapAction(trap, trigger, TRAP_TRIGGERED)`: `ctx.npc` is the trap.
+    fn on_trap_triggered(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// NPCs whose scripted movement ending fires `on_move_finished`
     /// (`addMoveFinishedId`).
     fn move_finished_npcs(&self) -> &[i32] {

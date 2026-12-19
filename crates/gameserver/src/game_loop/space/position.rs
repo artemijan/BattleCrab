@@ -521,7 +521,7 @@ pub(crate) fn intention_move_to(
         && !(cur.z - target_z > 300 && distance < 300.0)
     {
         let (vx, vy, _vz) = world
-            .geo
+            .geo_of(object_id)
             .get_valid_location(cur.x, cur.y, cur.z, target_x, target_y, target_z);
         // Players keep the client-requested z (Java: `if (!isPlayer()) z = destiny.getZ()`).
         target_x = vx;
@@ -546,6 +546,7 @@ pub(crate) fn intention_move_to(
             from: (cur.x, cur.y, cur.z),
             to: (original_x, original_y, original_z),
             playable: true,
+            instance: crate::game_loop::helpers::instance_of(world, object_id),
         });
         return;
     }

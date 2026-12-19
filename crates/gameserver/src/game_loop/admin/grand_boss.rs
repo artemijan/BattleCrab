@@ -257,7 +257,7 @@ fn exec_exception_nfe(world: &World, client_id: u32, command: &str, args: &[&str
 /// matching the port's convention (Java uses the server-local zone; the port is
 /// UTC throughout — see `reco`'s daily-reset note). Civil date via Hinnant's
 /// days-from-epoch algorithm.
-fn format_epoch_millis(ms: i64) -> String {
+pub(super) fn format_epoch_millis(ms: i64) -> String {
     let (y, m, d, hh, mm, ss) = commons::util::civil_from_millis(ms);
     format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}:{ss:02}")
 }

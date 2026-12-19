@@ -255,6 +255,8 @@ pub struct World {
     pub mammon_spawns: Vec<i32>,
     /// The fight in Trasken's cave, while there is one.
     pub trasken: Option<crate::scripts::trasken::Fight>,
+    /// What `EnergySeeds` has out, and the place in its list of each.
+    pub energy_seeds: HashMap<i32, usize>,
     /// The raids on Anakim and on Lilith, while there are any.
     pub necropolis: [Option<crate::scripts::anakim_and_lilith::Raid>; 2],
     /// What goes on in Beleth's chamber.
@@ -697,6 +699,7 @@ impl World {
             fog_kill_count: 0,
             mammon_spawns: Vec::new(),
             trasken: None,
+            energy_seeds: Default::default(),
             necropolis: Default::default(),
             beleth: Default::default(),
             four_sepulchers: Default::default(),
@@ -1176,6 +1179,12 @@ impl World {
     /// which fifteen call sites re-derived with a linear find.
     pub fn castle(&self, castle_id: i32) -> Option<&crate::model::castle::Castle> {
         self.castles.iter().find(|c| c.id == castle_id)
+    }
+
+    /// The geodata with the doors of the instance `oid` is in.
+    pub(crate) fn geo_of(&self, oid: i32) -> crate::geo::GeoView<'_> {
+        self.geo
+            .within(crate::game_loop::helpers::instance_of(self, oid))
     }
 
     /// The live NPCs carrying template id `npc_id` — spawned, possibly dead

@@ -418,7 +418,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     let x = pos.x + ((std::f64::consts::PI + radian + course).cos() * 40.0) as i32;
     let y = pos.y + ((std::f64::consts::PI + radian + course).sin() * 40.0) as i32;
     let (dx, dy, dz) = world
-        .geo
+        .geo_of(object_id)
         .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z);
 
     broadcast::broadcast_including_self(

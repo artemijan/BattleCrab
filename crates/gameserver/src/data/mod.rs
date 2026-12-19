@@ -62,6 +62,7 @@ pub mod residence_function_data;
 pub mod route_data;
 pub mod sayune_data;
 pub mod scheme_buffer;
+pub mod seed_of_destruction;
 pub mod sell_buff_data;
 pub mod siege_data;
 pub mod skill_data;
@@ -243,6 +244,7 @@ pub struct GameData {
     pub sell_buff_data: sell_buff_data::SellBuffData,
     /// `BeautyShop.xml`.
     pub beauty_shop: beauty_shop::BeautyShopData,
+    pub seed_of_destruction: seed_of_destruction::SeedOfDestructionData,
     /// Clan (pledge/sub-pledge) skill trees — see [`PledgeSkillTreeData`].
     pub pledge_skill_trees: PledgeSkillTreeData,
     pub stat_bonus: StatBonus,
@@ -463,6 +465,7 @@ impl GameData {
             skill_trees: SkillTreeData::load_from(file_path),
             sell_buff_data: sell_buff_data::SellBuffData::load_from(file_path),
             beauty_shop: beauty_shop::BeautyShopData::load_from(file_path),
+            seed_of_destruction: seed_of_destruction::SeedOfDestructionData::load_from(file_path),
             pledge_skill_trees: PledgeSkillTreeData::load_from(file_path),
             stat_bonus: StatBonus::load_from(file_path),
             action_data: ActionData::load_from(file_path),
@@ -558,6 +561,7 @@ impl GameData {
             skill_trees: SkillTreeData::empty(),
             sell_buff_data: sell_buff_data::SellBuffData::default(),
             beauty_shop: beauty_shop::BeautyShopData::default(),
+            seed_of_destruction: Default::default(),
             pledge_skill_trees: PledgeSkillTreeData::empty(),
             stat_bonus: StatBonus::empty(),
             action_data: ActionData::empty(),

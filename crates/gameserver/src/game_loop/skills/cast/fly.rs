@@ -80,7 +80,7 @@ pub(super) fn handle_skill_fly(
         (x, y, z)
     } else {
         world
-            .geo
+            .geo_of(caster_oid)
             .get_valid_location(from.x, from.y, from.z, x, y, z)
     };
 

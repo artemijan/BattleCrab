@@ -271,6 +271,7 @@ mod sayune_tests;
 mod script_hook_tests;
 mod sea_of_spores_tests;
 mod second_class_transfer_tests;
+mod seed_of_destruction_tests;
 mod seed_of_hellfire_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
@@ -1054,6 +1055,7 @@ async fn character_create_inserts_into_real_schema() {
         skill_trees: crate::data::SkillTreeData::empty(),
         sell_buff_data: crate::data::sell_buff_data::SellBuffData::default(),
         beauty_shop: Default::default(),
+        seed_of_destruction: Default::default(),
         pledge_skill_trees: crate::data::PledgeSkillTreeData::empty(),
         stat_bonus: crate::data::StatBonus::empty(),
         action_data: crate::data::ActionData::empty(),

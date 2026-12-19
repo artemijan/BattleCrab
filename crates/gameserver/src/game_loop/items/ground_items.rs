@@ -658,7 +658,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // walkable cell, so the item lands short of a wall/closed door rather than
     // on the far side of it.
     let (dx, dy, dz) = world
-        .geo
+        .geo_of(player_oid)
         .get_valid_location(ppos.x, ppos.y, ppos.z, pkt.x, pkt.y, pkt.z);
     let ground_oid = spawn_ground_item(
         world,

@@ -1202,6 +1202,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F232 Beleth, Wormhole, Q10455, Q10459, `SpecialCamera`. No blow was ever noted, so the fight was called off a quarter of an hour after it began, struck or not; a fight called off left the way in shut until a restart, and its pending scenes and likenesses came into the next one. Beleth's statuses were a row of their own, so the administrator's page showed him dead as fighting. Whoever left during a scene stayed spellbound, and an administrator lost their own invulnerability in it. The priestess answered with the coffin's page and gave its ring. Too many at the Wormhole were told that they were too few. 10459 could not be finished: the Leona who pays (33899) stands nowhere, so the one in the camp (31595) pays too; and only the killer's party counted. 10455: Devianne's button set the quest on at any time. The shorter `SpecialCamera` constructor handed its numbers on one place off: turns were lost, rises went out as turns and the wide-screen mark as a rise, in Beleth's scenes and in all 38 of Frintezza's shots.
 - [x] F233 Anakim, Lilith, Q00667. The floor of both chambers (-5520) lies below their zones (from -5500), so whoever struck the boss on foot counted as outside and fell dead, and nobody in there was sent out at the end. The way to the chamber left from a fight called off let the next raid past the remnants. A boss killed shortly before his day came back while the old raid was still inside, whose end then threw out the new one. Too many players were told that they were too few. 667 counted only the killer's party, though the two take 98 players at the least.
 - [x] F234 CavernOfThePirateCaptain. The difficult Zaken never spoke when he showed himself: the script compared the instance's template (135) with his own id. Two blue candles lit within half a second of one another, as the last two, called his crew twice.
+- [x] F235 Stage1 (Tiat), EnergySeeds, `GraciaSeedsManager`, Q00777, Q00779. The four traps that call the garrison never went off, having no skill to reach anyone with, and ownerless traps answered to monsters as well, among whom they lie. A spawn device went on sending monsters after it was destroyed, until its wreck was gone, and those it sent turned back when they had come to the door. Every one of Tiat's deaths opened the seed's doors, not only the tenth; a state set by an administrator opened and closed nothing; energy seeds still due when the half day ended came twice in the next; and what burst from a seed left after 30 seconds even in a fight. 777 counted only the killer's party, though Tiat takes a command channel. 779's reward button ended the quest for the day, unpaid, at any step.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -2026,6 +2027,17 @@ not hand-kept. The second is the 28 re-checks.
 - **The port's own:** Zaken comes when he shows himself. Java puts him there at once, unseen and unable to act.
 - **Open, in the datapack:** the Pathfinder Worker says that one to three parties may enter, but both instances ask for a command channel, so a single full party is refused; and his page on the nighttime Zaken leads nowhere, for that instance does not exist.
 
+**Tiat and the Seed of Destruction (R18, R17) and his quests (93) — done 2026-12-19.**
+- **The fortress** (`seed_of_destruction.rs`, Java's `Stage1`), instance 110 for a command channel of 7 to 35 from 93: the garrison, the square, the obelisk, three devices, the throne's two, and Tiat. Who stands where comes from `SeedOfDestruction.xml` (`data/seed_of_destruction.rs`).
+- **The seed's state** (`energy_seeds.rs`, the half of `GraciaSeedsManager` that does something; `GraciaSeeds.ini`): ten dead Tiats open the Seed of Destruction to all for twelve hours. `//gracia_seeds`, `//kill_tiat`, `//set_sodstate`, and `RequestSeedPhase` → `ExShowSeedMapInfo`.
+- **EnergySeeds**: 301 places in the Seeds of Destruction and Annihilation.
+- **New quests:** 777, 779 (Sergeant Allenos); F235.
+- **Doors inside instances block.** They opened and shut to the eye only: walking, sight and path-finding went by the world's own door of that id. This holds for every instance with doors. `GeoEngine::within(instance)`, `World::geo_of(oid)`. An instance's door can be broken down too (`setIsAttackableDoor`), and a door's packet carries its true HP.
+- **New for scripts:** `on_trap_triggered` and ownerless traps (`trap::lay`), `npc_sees_silent_move`.
+- **The port's own:** what a device sends holds the door or the throne instead of walking home.
+- **Open, as in Java:** state 3, the seed's defence, was never written; and the Seed of Infinity has no state.
+- Census: 377 ported; 85–99 34 more.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2740,16 +2752,14 @@ D7 systems come last.
   AshenShadowRevolutionaries,
   AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
   EvasHiddenSpace (with Q10369), MemoryOfDisaster (with
-  `RequestCallToChangeClass`, the awakening's entry), `RequestSeedPhase`
-  (moved from R12: it needs the Gracia seeds state),
-  MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
+  `RequestCallToChangeClass`, the awakening's entry), MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
   CastleDungeon, and BalthusKnights (partly ported). FortressDungeon waits for
-  R20, CeremonyOfChaos for R21. Gracia's seeds (`GraciaSeedsManager`, the
-  SoD/SoI controllers, the Seed of Annihilation and Hellbound areas, and
-  `ai/others/EnergySeeds`) are one sub-slice. The loader reads
+  R20, CeremonyOfChaos for R21. Of Gracia's seeds, `GraciaSeedsManager`,
+  `RequestSeedPhase` and `EnergySeeds` came with Tiat; the SoI controllers and
+  the Seed of Annihilation and Hellbound areas are to come. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` since
   2026-12-19; a line's own `<minions>` (NightmareKamaloka) is still to come.
-- **R18. Bosses, 8 to go:** Tiat, Baylor, Balok, Lindvior, Helios, Ramona,
+- **R18. Bosses, 7 to go:** Baylor, Balok, Lindvior, Helios, Ramona,
   QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 140 scripts in 50 areas.** The biggest are
   TalkingIsland (42, mostly flavor), DragonValley (9), GardenOfSpirits (7),

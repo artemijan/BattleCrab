@@ -66,10 +66,14 @@ pub(crate) fn resolve_cast_target(
                     return Err(sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED);
                 }
             }
-            if !world
-                .geo
-                .can_see_target(caster_pos.x, caster_pos.y, caster_pos.z, gp.x, gp.y, gp.z)
-            {
+            if !world.geo_of(caster.object_id).can_see_target(
+                caster_pos.x,
+                caster_pos.y,
+                caster_pos.z,
+                gp.x,
+                gp.y,
+                gp.z,
+            ) {
                 return Err(sm_ids::CANNOT_SEE_TARGET);
             }
             // `ZoneRegion.checkEffectRangeInsidePeaceZone`: a bad ground cast
@@ -576,7 +580,7 @@ pub(crate) fn finalize_target(
         && matches!(target_type, TargetType::Target | TargetType::EnemyNot)
         && resolved != caster_oid
         && !world
-            .geo
+            .geo_of(caster_oid)
             .can_move_to_target(from.x, from.y, from.z, to.x, to.y, to.z)
     {
         return Err(sm_ids::THE_TARGET_IS_LOCATED_WHERE_YOU_CANNOT_CHARGE);
@@ -586,7 +590,7 @@ pub(crate) fn finalize_target(
         .has_component::<crate::model::door::Door>(&resolved);
     if !target_is_door
         && !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
     {
         return Err(sm_ids::CANNOT_SEE_TARGET);
