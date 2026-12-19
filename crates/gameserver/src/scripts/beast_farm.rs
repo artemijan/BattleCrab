@@ -191,11 +191,7 @@ impl QuestScript for BeastFarm {
             ctx.set_npc_var_int(FEEDER, ctx.player);
         }
         let npc = ctx.npc;
-        crate::game_loop::net::broadcast::broadcast_from(
-            ctx.world,
-            npc,
-            &crate::network::server_packets::social_action(npc, 2),
-        );
+        ctx.npc_social_action(npc, 2);
 
         let food = match skill_id {
             SKILL_GOLDEN_SPICE | SKILL_BLESSED_GOLDEN_SPICE => GOLDEN_SPICE,

@@ -132,7 +132,7 @@ fn walk_off(ctx: &mut QuestCtx) {
     ctx.npc_abort_cast(npc);
     ctx.npc_clear_aggro(npc);
     ctx.npc_set_active(npc);
-    ctx.broadcast_social_action(4);
+    ctx.npc_social_action(npc, 4);
     ctx.set_npc_var_int(CLOUDS_LEFT, CLOUDS);
     ctx.add_timer(TEREDOR_CLOUD, 2000, npc, 0);
     ctx.add_timer(RUN_OVER, 30_000, npc, 0);
@@ -289,7 +289,7 @@ impl QuestScript for TeredorWarzone {
             RUN_OVER => {
                 ctx.npc_enable_core_ai(npc);
                 ctx.npc_set_targetable(npc, true);
-                ctx.broadcast_social_action(3);
+                ctx.npc_social_action(npc, 3);
             }
             _ => {}
         }

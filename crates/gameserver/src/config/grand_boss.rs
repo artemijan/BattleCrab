@@ -37,6 +37,12 @@ pub struct GrandBossConfig {
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
+    pub beleth: RespawnWindow,
+    /// Minutes from the first player in his chamber to Beleth.
+    pub beleth_wait_minutes: i32,
+    /// How many the Wormhole takes.
+    pub beleth_min_players: i32,
+    pub beleth_max_players: i32,
     pub trasken: RespawnWindow,
     /// How many Daichir lets in, and from what level.
     pub trasken_min_players: i32,
@@ -79,6 +85,13 @@ impl Default for GrandBossConfig {
                 interval_hours: 36,
                 random_hours: 17,
             },
+            beleth: RespawnWindow {
+                interval_hours: 192,
+                random_hours: 148,
+            },
+            beleth_wait_minutes: 5,
+            beleth_min_players: 49,
+            beleth_max_players: 350,
             trasken: RespawnWindow {
                 interval_hours: 264,
                 random_hours: 72,
@@ -113,6 +126,10 @@ impl GrandBossConfig {
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
+            beleth: w("Beleth", d.beleth),
+            beleth_wait_minutes: p.get_int("BelethWaitTime", d.beleth_wait_minutes),
+            beleth_min_players: p.get_int("BelethMinPlayers", d.beleth_min_players),
+            beleth_max_players: p.get_int("BelethMaxPlayers", d.beleth_max_players),
             trasken: w("Trasken", d.trasken),
             trasken_min_players: p.get_int("TraskenMinPlayers", d.trasken_min_players),
             trasken_max_players: p.get_int("TraskenMaxPlayers", d.trasken_max_players),
@@ -137,6 +154,7 @@ impl GrandBossConfig {
             29006 => self.core,
             29014 => self.orfen,
             29001 => self.queen_ant,
+            29118 => self.beleth,
             29197 => self.trasken,
             _ => return None,
         })

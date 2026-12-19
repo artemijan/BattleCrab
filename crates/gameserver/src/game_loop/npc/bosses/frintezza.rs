@@ -159,10 +159,9 @@ fn set_monsters_count(world: &mut World, instance_id: i32, spawned: usize) {
 // Scarlet → portraits), all 20 `SpecialCamera` shots, the prelude skill and
 // social beats, and the hand-back that starts the fight.
 //
-// Two things to know before touching the shots: they use Java's *11-argument*
-// `SpecialCamera` overload, which swaps two of its own parameters (see
-// [`camera`]), and most of them are anchored on invisible `DUMMY` actors that
-// are deleted the moment their last shot lands.
+// Two things to know before touching the shots: their numbers are in the wire's
+// order (see [`camera`]), and most of them are anchored on invisible `DUMMY`
+// actors that are deleted the moment their last shot lands.
 // ---------------------------------------------------------------------------
 
 const FRINTEZZA: i32 = 29045;
@@ -748,24 +747,14 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
     }
 }
 
-/// One `SpecialCamera` shot to the instance, transcribing Java's **11-argument**
-/// `new SpecialCamera(target, force, angle1, angle2, time, range, duration,
-/// relYaw, relPitch, isWide, relAngle)` literally.
+/// One `SpecialCamera` shot to the instance, its numbers in the order the
+/// script writes them, which is the order the client reads them in: force, two
+/// angles, time, duration, turn, rise, wide screen, relative angle, and one
+/// nobody knows.
 ///
-/// **That overload swaps two of its own parameters**, and every shot in this
-/// script uses it. It forwards to the canonical constructor as
-/// `this(creature, force, angle1, angle2, time, duration, range, …)` — so the
-/// argument a caller writes as *range* is the one that lands in `_duration` and
-/// goes out on the wire, while the argument written as *duration* is dropped
-/// (the canonical `range` is stored nowhere). Reading the 6th number as the
-/// real duration is the only way these shots make sense: `(…, 6500, 7000, 0,
-/// …)` is a 7 s hold, not a 0 s one.
-///
-/// So the parameters here are named as the script writes them and the swap
-/// happens at the call to `special_camera`, which takes the canonical order.
-/// All 38 of the datapack's 11-arg call sites are in this file; the other
-/// ported bosses (Antharas, Valakas, Dr. Chaos) use the 12-arg form and are
-/// unaffected.
+/// F232. Java's overload for these ten names the fifth `range` and the sixth
+/// `duration`, and hands them on one place off: the turn was lost, the rise
+/// went out as the turn and the wide-screen mark as the rise.
 #[allow(clippy::too_many_arguments)]
 fn camera(
     world: &World,
@@ -775,17 +764,19 @@ fn camera(
     a1: i32,
     a2: i32,
     time: i32,
-    range: i32,
-    dur: i32,
-    ry: i32,
-    rp: i32,
+    lasts: i32,
+    turn: i32,
+    rise: i32,
     wide: i32,
     rangle: i32,
+    unk: i32,
 ) {
     instances::broadcast_to_instance(
         world,
         instance_id,
-        &camera_packet(oid, force, a1, a2, time, range, dur, ry, rp, wide, rangle),
+        &camera_packet(
+            oid, force, a1, a2, time, lasts, turn, rise, wide, rangle, unk,
+        ),
     );
 }
 
@@ -797,16 +788,15 @@ fn camera_packet(
     a1: i32,
     a2: i32,
     time: i32,
-    range: i32,
-    dur: i32,
-    ry: i32,
-    rp: i32,
+    lasts: i32,
+    turn: i32,
+    rise: i32,
     wide: i32,
     rangle: i32,
+    unk: i32,
 ) -> Vec<u8> {
-    // `range` and `dur` cross over here — see [`camera`].
     server_packets::special_camera(
-        oid, force, a1, a2, time, dur, range, ry, rp, wide, rangle, 0,
+        oid, force, a1, a2, time, 0, lasts, turn, rise, wide, rangle, unk,
     )
 }
 

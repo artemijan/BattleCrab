@@ -1199,6 +1199,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F229 IstinaCavern, Q00149, Q00150, Q10703. The ballista's charge overflowed above 21.4 million points (71% of the common one, 7% of the extreme one), an uncharged one still hit once in a hundred, and an Istina it had missed died and paid all the same, though Rumiese says she got away. If whoever had done the most damage had left, nobody could kill her. Her reflection was announced but lost when it fell due during another cast, as the first one did, or while she walked. The quests counted only the killer's party, though the cavern takes a command channel, and 149's reward buttons answered as if they had paid when they had not. 10703: the page that takes the quest never showed.
 - [x] F230 TeredorWarzone, Q00459, Q00460. A blow that took Teredor past a whole stage of his HP ended his walks for good; every blow of a beetle hatched the eggs around it, not only its incubation; a dead egg could still hatch. 459 could be taken again on the same day after one look at its "once a day" page, and the next day's first question said "no quest"; someone who had it was shown the page that offers it. 460: Filaur's button paid at any step, without the fragments, and a fragment for a party member's quest went to whoever broke the egg.
 - [x] F231 Trasken, Daichir, Q00759. The fight could not be finished: nobody was ever taken to the heart, and whoever got there was moved out at once (the two places were swapped); a Trasken killed by plain blows left the fight on for ever. Everyone who came in brought all his monsters again and set the fight back to its start. Kills were counted over the server's whole run, so a second fight stuck at the tentacles. The end of a fight deleted the cave's own people too, with the device that leads out. A raid that left kept the cave shut until a restart. The heart took one player, whatever the raid's size. The stomach glands never came back, and a raid above 102 counted as a small one. 759 waited for the death of Istina (29195), not Trasken's, its paying page never showed, and those who had just destroyed the heart could be left out.
+- [x] F232 Beleth, Wormhole, Q10455, Q10459, `SpecialCamera`. No blow was ever noted, so the fight was called off a quarter of an hour after it began, struck or not; a fight called off left the way in shut until a restart, and its pending scenes and likenesses came into the next one. Beleth's statuses were a row of their own, so the administrator's page showed him dead as fighting. Whoever left during a scene stayed spellbound, and an administrator lost their own invulnerability in it. The priestess answered with the coffin's page and gave its ring. Too many at the Wormhole were told that they were too few. 10459 could not be finished: the Leona who pays (33899) stands nowhere, so the one in the camp (31595) pays too; and only the killer's party counted. 10455: Devianne's button set the quest on at any time. The shorter `SpecialCamera` constructor handed its numbers on one place off: turns were lost, rises went out as turns and the wide-screen mark as a rise, in Beleth's scenes and in all 38 of Frintezza's shots.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -2002,6 +2003,14 @@ not hand-kept. The second is the 28 re-checks.
 - **Open:** 10818 (99), which counts Trasken, needs 10817 (100+) and goes with it; it asks for Ekimus where its pages say Beleth.
 - Census: 373 ported; 85–99 38 more.
 
+**Beleth (R18) and his quests (99) — done 2026-12-19.**
+- **His chamber** in the open world and the Wormhole that leads there: a party or command channel of 49–350 (`GrandBoss.ini`). Five minutes after the first player is in, the scene; then 32 likenesses a minute apart, of which one is the right one; after the fifth, Beleth. Then the second scene, the priestess, and the coffin, whose ring is for the raid's leader. What lasts from one moment to the next is `World::beleth`.
+- **10455, 10459:** Elikia's letter to Leona Blackbird, then Beleth or Darion for her. F176 on both start buttons; F232.
+- **The port's own:** his statuses are those of the other bosses (1 waiting, 2 fighting, 3 dead; Java has 1 and 2), as the administrator's page reads them.
+- **Port faults fixed:** Teredor's gestures were sent as a player's, so nobody saw his.
+- **Open:** Darion (25603) has no spawn in the data, so 10459 needs Beleth. The coffin forgets its heir at a restart, as in Java.
+- Census: 375 ported; 85–99 36 more.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2694,7 +2703,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 184 to go (batches 8–54, Octavis, Istina, Teredor and Trasken done), by start-level band:
+- **R16. Quests.** 182 to go (batches 8–54, Octavis, Istina, Teredor, Trasken and Beleth done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2703,7 +2712,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 84 |
+  | 85–99 | 82 |
   | 100+ | 79 |
   | unknown | 12 |
 
@@ -2725,7 +2734,7 @@ D7 systems come last.
   `ai/others/EnergySeeds`) are one sub-slice. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` since
   2026-12-19; a line's own `<minions>` (NightmareKamaloka) is still to come.
-- **R18. Bosses, 12 to go:** Anakim, Lilith, Zaken, Tiat, Beleth, Baylor, Balok, Lindvior, Helios, Ramona,
+- **R18. Bosses, 11 to go:** Anakim, Lilith, Zaken, Tiat, Baylor, Balok, Lindvior, Helios, Ramona,
   QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 140 scripts in 50 areas.** The biggest are
   TalkingIsland (42, mostly flavor), DragonValley (9), GardenOfSpirits (7),

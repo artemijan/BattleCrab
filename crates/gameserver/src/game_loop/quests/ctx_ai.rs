@@ -162,6 +162,14 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `npc.broadcastSocialAction(id)`.
+    pub fn npc_social_action(&mut self, npc: i32, action_id: i32) {
+        if !self.simulated {
+            let pkt = crate::network::server_packets::social_action(npc, action_id);
+            crate::game_loop::net::broadcast::broadcast_from(self.world, npc, &pkt);
+        }
+    }
+
     /// `npc.stopMove(null)`.
     pub fn npc_stop_move(&mut self, npc: i32) {
         if !self.simulated {

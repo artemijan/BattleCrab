@@ -343,17 +343,20 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::party::party_members(self.world, self.player).unwrap_or_default()
     }
 
-    /// Whether the player leads their party, or the command channel it is in.
-    pub fn leads_group(&self) -> bool {
+    /// Who leads the player's command channel, or else their party; `None`
+    /// without a party.
+    pub fn group_leader(&self) -> Option<i32> {
         use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
-        let Some(party) = party_id_of(self.world, self.player) else {
-            return false;
-        };
-        let leader = match cc_id_of_party(self.world, party) {
+        let party = party_id_of(self.world, self.player)?;
+        match cc_id_of_party(self.world, party) {
             Some(channel) => self.world.command_channels.get(&channel).map(|c| c.leader),
             None => self.world.parties.get(&party).map(|p| p.leader()),
-        };
-        leader == Some(self.player)
+        }
+    }
+
+    /// Whether the player leads their party, or the command channel it is in.
+    pub fn leads_group(&self) -> bool {
+        self.group_leader() == Some(self.player)
     }
 
     /// The players `Quest.executeForEachPlayer(player, npc, isSummon,

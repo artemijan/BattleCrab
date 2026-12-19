@@ -253,10 +253,12 @@ pub struct World {
     /// The Mammons' script-owned spawns (`ai/others/Mammons`, Java's
     /// `_mammons`): the copies the script placed and deletes on its next beat.
     pub mammon_spawns: Vec<i32>,
-    /// Four Sepulchers per-hall run state (progress, entry clock, tracked
-    /// wave spawns).
     /// The fight in Trasken's cave, while there is one.
     pub trasken: Option<crate::scripts::trasken::Fight>,
+    /// What goes on in Beleth's chamber.
+    pub beleth: crate::scripts::beleth::Chamber,
+    /// Four Sepulchers per-hall run state (progress, entry clock, tracked
+    /// wave spawns).
     pub four_sepulchers: crate::game_loop::activities::four_sepulchers::FsState,
     pub pending_boss_spawns: Vec<(usize, usize, usize)>,
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
@@ -693,6 +695,7 @@ impl World {
             fog_kill_count: 0,
             mammon_spawns: Vec::new(),
             trasken: None,
+            beleth: Default::default(),
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),

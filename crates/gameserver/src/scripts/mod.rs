@@ -34,6 +34,7 @@ pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
 mod beast_farm;
+pub(crate) mod beleth;
 pub mod best_choice_missions;
 pub mod black_judge;
 mod black_marketeer_of_mammon;
@@ -348,6 +349,8 @@ pub mod q10425_the_ketra_orc_supporters;
 pub mod q10426_assassination_of_the_ketra_orc_commander;
 pub mod q10427_assassination_of_the_ketra_orc_chief;
 pub mod q10452_is_it_edible;
+mod q10455_elikias_letter;
+mod q10459_a_sick_ambition;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10501_zaken_embroidered_soul_cloak;
 pub mod q10502_freya_embroidered_soul_cloak;
@@ -817,6 +820,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00759_the_dwarven_nightmare_continues::Q00759TheDwarvenNightmareContinues),
         Arc::new(trasken::Trasken),
         Arc::new(trasken::Daichir),
+        Arc::new(beleth::Beleth),
+        Arc::new(beleth::Wormhole),
+        Arc::new(q10455_elikias_letter::Q10455ElikiasLetter),
+        Arc::new(q10459_a_sick_ambition::Q10459ASickAmbition),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -55,6 +55,7 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
         || boss_id == crate::game_loop::valakas::VALAKAS
         || boss_id == crate::game_loop::baium::BAIUM
         || boss_id == crate::scripts::trasken::TRASKEN
+        || boss_id == crate::scripts::beleth::BELETH
     {
         3
     } else {
@@ -146,6 +147,10 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     let Some(window) = world.cfg.grand_boss.window_for(boss_id) else {
         return;
     };
+    // His body shown after the fight dies too, for the client's sake.
+    if boss_id == crate::scripts::beleth::BELETH && status(world, boss_id) == Some(3) {
+        return;
+    }
     // The stock death roar, first thing in every simple script's `onKill`.
     if plays_stock_roars(boss_id)
         && let Some(oid) = find_by_npc_id(world, boss_id)
@@ -259,6 +264,11 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
         }
+        return;
+    }
+    // Beleth neither; his chamber opens instead.
+    if boss_id == crate::scripts::beleth::BELETH {
+        crate::scripts::beleth::reset(world);
         return;
     }
     let Some(oid) =

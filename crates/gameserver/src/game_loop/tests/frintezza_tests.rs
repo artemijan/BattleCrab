@@ -677,12 +677,9 @@ fn cameras(pkts: &[Vec<u8>]) -> Vec<(i32, i32, i32, i32, i32, i32)> {
 /// off five invisible dummy actors; the port used to send two and skip the
 /// dummies entirely, so the camera sat on Frintezza throughout.
 ///
-/// The assertion that matters is the **duration**: every shot in this script
-/// uses Java's 11-argument `SpecialCamera` overload, which forwards `duration`
-/// and `range` into each other's slots — so the argument the script writes as
-/// *range* is the one that reaches the wire. Transcribing the literals into the
-/// canonical 12-arg order instead would put a 0 there and the client would cut
-/// each shot instantly.
+/// The assertion that matters is the **duration**, the fifth number a shot is
+/// written with: a 0 there and the client would cut the shot instantly. The
+/// numbers after it keep their places too (F232): every shot is wide-screen.
 #[test]
 fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -711,16 +708,21 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     let overhead = world.instances.get_var(iid, "overheadDummy") as i32;
 
     // INTRO_2's own two shots, both anchored on the overhead dummy. The second
-    // is the swap's witness: written `(…, 6500, 7000, 0, …)`, it must reach the
+    // is the order's witness: written `(…, 6500, 7000, 0, …)`, it must reach the
     // wire as time 6500 / duration 7000, not duration 0.
-    let shots = cameras(&drain(&mut rx));
+    let pkts = drain(&mut rx);
+    for shot in pkts.iter().filter(|p| p[0] == 0xD6) {
+        let wide = i32::from_le_bytes(shot[1 + 8 * 4..5 + 8 * 4].try_into().unwrap());
+        assert_eq!(wide, 1, "F232");
+    }
+    let shots = cameras(&pkts);
     assert!(
         shots.contains(&(overhead, 0, 75, -89, 0, 100)),
         "the snap-in shot, duration 100 (its `range` argument): {shots:?}"
     );
     assert!(
         shots.contains(&(overhead, 300, 90, -10, 6500, 7000)),
-        "the 7 s hold — a 0 here means the 11-arg swap was missed: {shots:?}"
+        "the 7 s hold — a 0 here means the order was missed: {shots:?}"
     );
 
     // Run the rest, counting per step against Java's own tally. Written out
