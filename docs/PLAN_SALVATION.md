@@ -1187,6 +1187,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F217 Q00465, Q00468, Q00469, Q00749, Q10315–Q10318. 749 could not be taken or finished: its maximum level was given as a minimum of 100, the page of the missions was named after another quest, the event 773 sends it had another name, 774 sent none though the pages ask for either, the intermediate mission's button had the wrong number, and the points went to the Giant Trackers. 465, 469, 10315, 10316 and 10317 paid at any step, and Spezion's death set 10316 back to step 2. 10318 gave the killer the residue of a party member's quest. 468 named a page for the low level that is not there; the port shows the plain refusal.
 - [x] F218 Apherus and KimerianCommon. Apherus: that the gates were open was never noted, so whoever went in was sent to town and each click took another key; the package's button deleted whatever NPC the player last spoke to. Kimerian: the deaths of his five ghosts ended the ghost's illusion, not his; ghosts killed within six seconds would have left him invincible; the third trap's watcher (33396) was not listened to; Noeti's last page was named with a space before it, and its button lacked the word `Script`.
 - [x] F219 PrisonOfDarkness. Spezion's death ended nothing: the instance ran out its time and set no re-entry time, Josephina's page with the way out never showed, and its button would have left the player in the instance. A time bomb called its guards again at every click; a second first bomb was put 1000 under the floor; whoever left the garden without a record held all the others in it; Josephina could be asked for Spezion twice. And a watcher (`addCreatureSeeId`) never forgot whom it had seen, in the port only: the portal would have sent each player on once. One who teleports or leaves the block is forgotten now, as in Java, and one still teleporting is not seen.
+- [x] F220 NornilsGarden. It could not be finished: the checks that open the second and third doors run every 15 and 10 seconds on a destroyed generator, whose timers stop when its remains go after 7; the port hangs them on Spicula Zero. The first generator could be destroyed from afar before it had seen anybody; now nobody can target it until its first clones are dead.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1871,7 +1872,7 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 44 (86–93: the Fairy Settlement and the boss missions) — done 2026-12-18.**
 - **565, 566:** the Fairy Citizen's 585 and 773, Nerupa's 586 and 774; one script with 562. **571–573:** five field raid bosses by the player's own hand. **574, 576:** Spicula Zero and Spezion, with the party. F176 on the start buttons; F213.
 - **LargeCocoon** (from R19): the cocoons, their guards and what is inside; 586 hunts what it spawns. 466 and 10305 will count the cocoons broken.
-- Open: 574 can be finished once Nornil's Garden (R17) is ported; 576 can since 2026-12-19. A cocoon's guards stay until killed and come again with every respawn of it, as in Java.
+- 574 and 576 can be finished since Nornil's Garden and Spezion (2026-12-19). A cocoon's guards stay until killed and come again with every respawn of it, as in Java.
 - Datapack text left as it is: 565 and 566 talk of Lapathia, Bella and the Altar of Evil throughout, and refuse with the Blackbird Clan's amity.
 - Census: 297 ported; 85–99 28 more.
 
@@ -1886,7 +1887,7 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 46 (93–95: the Isle of Souls and the Seal of Shilen) — done 2026-12-18.**
 - **10386, 10387:** Mysterious Journey and Soulless One. **587, 588, 752, 753:** Hesed's and Verna's dailies. **493:** Georgio's. **567–569:** Penny's last three missions, paid by those dailies. F176 on the start buttons; F215.
 - Engine: a creature dies below half a point of HP, as in Java's `CreatureStatus` and `PlayerStatus`; the port waited for 0, and Verna's Vaccine (twice half a Golem Generator's HP) left one alive with a billionth of a point.
-- Open: 588, and 568 which wants it, cannot be finished: nothing spawns the Spicula Larva (23304), in this chronicle's datapack or any other of Java's. 10387 waits for Nornil's Garden (R17).
+- Open: 588, and 568 which wants it, cannot be finished: nothing spawns the Spicula Larva (23304), in this chronicle's datapack or any other of Java's. 10387 can be finished since Nornil's Garden (2026-12-19).
 - Datapack text left as it is: 567–569 and 587 are told in the Altar of Evil mission's words (Lapathia, Bella, Devianne).
 - Census: 315 ported; 85–99 46 more.
 
@@ -1913,6 +1914,10 @@ not hand-kept. The second is the 28 re-checks.
 - **Cannon, PresentSpezion:** the four cannons before the Headstone, their light, and the memory fragments that open the prison.
 - **Entry condition `Item`,** which takes the item from each member once they are in.
 - As in Java: the Headstone's epic battle (Frightening Memory Fragment) has no instance; the four cannons in the lair (33288–33291) do nothing, though the line on the screen says Spezion changes only in the light; the Escort Warriors have no AI of their own.
+
+**Nornil's Garden (R17) — done 2026-12-19.**
+- **NornilsGarden (231):** for a party of 2 to 7 of levels 93–99, by its leader: three halls of Boz generators, their clones and doors, and Spicula Zero with his five skills. It ends 574 and 10387. F220.
+- As in Java: the door that shuts at the first blow to Spicula Zero does not open again, so a party that falls there has to let the garden close and start anew (no re-entry time is set before his death); his death brings six more clones; Dark Breath (15238) has no effects.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2620,7 +2625,7 @@ D7 systems come last.
   | unknown | 12 |
 
   They are interleaved with the instances and areas below, a band at a time.
-- **R17. Instances, 29 to go** (22 ported): TalkingIslandPast, NornilsGarden,
+- **R17. Instances, 28 to go** (23 ported): TalkingIslandPast,
   Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
   PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
   (SSQDisciplesNecropolisPast, SSQSanctumOftheLordsOfDawn),

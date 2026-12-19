@@ -101,6 +101,7 @@ mod name_change_ticket;
 mod nikola_contract;
 pub mod nobless_master;
 mod nornil_teleport_device;
+mod nornils_garden;
 mod nottingale;
 mod npc_buffers;
 pub mod oly_buffer;
@@ -726,6 +727,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(prison_of_darkness::PrisonOfDarkness),
         Arc::new(spezion_cannons::Cannon),
         Arc::new(spezion_cannons::PresentSpezion),
+        Arc::new(nornils_garden::NornilsGarden),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

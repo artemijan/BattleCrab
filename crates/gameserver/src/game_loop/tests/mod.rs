@@ -208,6 +208,7 @@ mod move_type_tests;
 mod movement_tests;
 mod nikola_tests;
 mod noble_tests;
+mod nornils_garden_tests;
 mod npc_arrival_tests;
 mod npc_cast_tests;
 mod npc_config_tests;
