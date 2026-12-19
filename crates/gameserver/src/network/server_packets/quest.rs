@@ -161,6 +161,18 @@ pub fn ex_show_usm(video_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExShowChannelingEffect`: the chain between two
+/// creatures.
+pub fn ex_show_channeling_effect(caster: i32, target: i32, state: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_CHANNELING_EFFECT);
+    w.write_i32(caster);
+    w.write_i32(target);
+    w.write_i32(state);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExChangeToAwakenedClass`.
 pub fn ex_change_to_awakened_class(class_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();

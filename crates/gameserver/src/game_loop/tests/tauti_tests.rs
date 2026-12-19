@@ -26,7 +26,7 @@ const Q10382: &str = "Q10382_DayOfLiberation";
 const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
 /// Two parties of seven, the least the extreme temple takes.
-const RAID: [i32; 14] = [
+pub(super) const RAID: [i32; 14] = [
     PLAYER, 7_901, 7_902, 7_903, 7_904, 7_905, 7_906, 7_911, 7_912, 7_913, 7_914, 7_915, 7_916,
     7_917,
 ];
@@ -35,13 +35,13 @@ fn cond(world: &World, quest: &str) -> Option<i32> {
     quest_cond(world, PLAYER, quest)
 }
 
-fn pass(world: &mut World, seconds: u64) {
+pub(super) fn pass(world: &mut World, seconds: u64) {
     for _ in 0..seconds {
         advance_world(world, 10);
     }
 }
 
-fn alive(world: &World, id: i32, npc: i32) -> Vec<i32> {
+pub(super) fn alive(world: &World, id: i32, npc: i32) -> Vec<i32> {
     let inst = world.instances.get(id).unwrap();
     inst.npcs
         .iter()
@@ -54,7 +54,7 @@ fn alive(world: &World, id: i32, npc: i32) -> Vec<i32> {
 }
 
 /// A command channel of fourteen before Sizrak, none of whom can be hurt.
-fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+pub(super) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(97);
     world.cfg.general.instance_finish_time_min = 5;
     let p = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
@@ -80,13 +80,13 @@ fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, sizrak)
 }
 
-fn appear(world: &mut World) {
+pub(super) fn appear(world: &mut World) {
     for client in 1..=RAID.len() as u32 {
         game_loop::death::handle_appearing(world, client);
     }
 }
 
-fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str) {
+pub(super) fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str) {
     let mut quests = Quests::default();
     let qs = quests.0.entry(quest.to_string()).or_default();
     qs.state = model::quest::state::STARTED;
@@ -95,7 +95,7 @@ fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str) {
 }
 
 /// The player's blow that leaves `ratio` of the HP.
-fn strike(world: &mut World, npc: i32, ratio: f64) {
+pub(super) fn strike(world: &mut World, npc: i32, ratio: f64) {
     let vitals = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
     vitals.cur_hp = f64::from(vitals.max_hp) * ratio;
     combat::npc_receive_damage(world, npc, PLAYER, 1.0, combat::DamageHit::SKILL);
@@ -130,21 +130,24 @@ fn enter(
     assert_eq!(item_count(world, last, mark), 0);
 }
 
-/// Tauti's casts over `seconds` with the raid `off` from him.
-fn casts(world: &mut World, tauti: i32, off: i32, seconds: u64) -> Vec<i32> {
+/// The boss's casts over `seconds`, the raid keeping `off` from him, or
+/// standing where it is.
+pub(super) fn casts(world: &mut World, boss: i32, off: Option<i32>, seconds: u64) -> Vec<i32> {
     let mut seen = Vec::new();
     let casting_now = |world: &World| {
         world
             .objects
-            .get_component::<model::components::combat::Casting>(&tauti)
+            .get_component::<model::components::combat::Casting>(&boss)
             .map(|c| c.0.skill_id)
     };
     // One begun before does not count.
     let mut casting = casting_now(world);
     for _ in 0..seconds * 10 {
-        let (x, y, z) = game_loop::space::position::pos_of(world, tauti).unwrap();
-        for member in RAID {
-            game_loop::space::position::set_position(world, member, (x + off, y, z));
+        if let Some(off) = off {
+            let (x, y, z) = game_loop::space::position::pos_of(world, boss).unwrap();
+            for member in RAID {
+                game_loop::space::position::set_position(world, member, (x + off, y, z));
+            }
         }
         advance_world(world, 1);
         let now = casting_now(world);
@@ -223,7 +226,7 @@ fn storm(
     assert!(!door_open(world, id, 15240001) && !door_open(world, id, 15240002));
     strike(world, tauti, 0.2);
     assert_eq!(world.instances.status(id), 5);
-    let cast = casts(world, tauti, 100, 60);
+    let cast = casts(world, tauti, Some(100), 60);
     let set = [15042, 15044, 15046, 15047, 15048, 15050];
     assert!(
         cast.len() >= 3 && cast.iter().all(|s| set.contains(s)),
@@ -240,13 +243,13 @@ fn storm(
         game_loop::space::position::set_position(world, member, p);
     }
     combat::npc_receive_damage(world, axe[0], PLAYER, 1.0, combat::DamageHit::SKILL);
-    let near = casts(world, axe[0], 100, 60);
+    let near = casts(world, axe[0], Some(100), 60);
     let set = [15165, 15167, 15169];
     assert!(
         near.len() >= 3 && near.iter().all(|s| set.contains(s)),
         "{near:?}"
     );
-    let far = casts(world, axe[0], 900, 60);
+    let far = casts(world, axe[0], Some(900), 60);
     let set = [15163, 15168, 15169];
     assert!(
         far.len() >= 3 && far.iter().all(|s| set.contains(s)),

@@ -132,6 +132,21 @@ impl QuestCtx<'_> {
         );
     }
 
+    /// `npc.sendChannelingEffect(target, state)`.
+    pub fn npc_send_channeling_effect(&mut self, npc: i32, target: i32, state: i32) {
+        if self.simulated {
+            return;
+        }
+        let Some(region) = region_cell_of(self.world, npc) else {
+            return;
+        };
+        let pkt = crate::network::server_packets::ex_show_channeling_effect(npc, target, state);
+        let instance = helpers::instance_of(self.world, npc);
+        crate::game_loop::net::broadcast::broadcast_near_region_in(
+            self.world, region, instance, &pkt,
+        );
+    }
+
     /// `npc.abortAttack()`.
     pub fn npc_abort_attack(&mut self, npc: i32) {
         if self.simulated {

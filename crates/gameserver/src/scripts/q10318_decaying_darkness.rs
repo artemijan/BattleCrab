@@ -6,7 +6,7 @@
 use super::q10317_orbis_witch::QUEST_NAME as ORBIS_WITCH;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-const QUEST_NAME: &str = "Q10318_DecayingDarkness";
+pub const QUEST_NAME: &str = "Q10318_DecayingDarkness";
 
 const LYDIA: i32 = 32892;
 /// Victim, Guard, Thrower, Curator, Ancient Hero and Chief Curator; their

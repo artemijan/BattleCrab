@@ -44,7 +44,7 @@ const MOVIE_PHASE: i32 = 71;
 const MOVIE_ENDING: i32 = 72;
 
 /// A skill, and how near and how far whom he hates most must be.
-type Attack = (i32, f64, f64);
+pub type Attack = (i32, f64, f64);
 const ATTACKS: [Attack; 6] = [
     (15042, 0.0, 150.0),   // Tauti Push
     (15044, 0.0, 400.0),   // Tauti Whirlwind
@@ -88,26 +88,26 @@ fn play_to_all(ctx: &mut QuestCtx, world: i32, movie: i32) {
     }
 }
 
-/// One of `attacks` that reaches whom Tauti hates most.
-fn cast_something(ctx: &mut QuestCtx, attacks: &[Attack]) {
-    let tauti = ctx.npc;
-    if ctx.is_oid_dead(tauti) {
+/// One of `attacks` that reaches whom the NPC in context hates most.
+pub fn cast_something(ctx: &mut QuestCtx, attacks: &[Attack]) {
+    let npc = ctx.npc;
+    if ctx.is_oid_dead(npc) {
         return;
     }
-    let Some(target) = ctx.npc_most_hated(tauti) else {
+    let Some(target) = ctx.npc_most_hated(npc) else {
         return;
     };
     let mut reaching: Vec<i32> = attacks
         .iter()
         .filter(|&&(_, near, far)| {
-            within_3d(ctx.world, tauti, target, far)
-                && (near == 0.0 || !within_3d(ctx.world, tauti, target, near))
+            within_3d(ctx.world, npc, target, far)
+                && (near == 0.0 || !within_3d(ctx.world, npc, target, near))
         })
         .map(|&(skill, ..)| skill)
         .collect();
     while !reaching.is_empty() {
         let skill = reaching.swap_remove(ctx.roll(reaching.len() as i32) as usize);
-        if ctx.npc_do_cast(tauti, target, (skill, 1)) {
+        if ctx.npc_do_cast(npc, target, (skill, 1)) {
             return;
         }
     }

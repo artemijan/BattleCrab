@@ -345,6 +345,7 @@ pub const EX_FLY_MOVE_BROADCAST: i16 = 0x108;
 pub const EX_CHANGE_CLIENT_EFFECT_INFO: i16 = 0xC3;
 /// `ExShowUsm` — plays a client USM video.
 pub const EX_SHOW_USM: i16 = 0x109;
+pub const EX_SHOW_CHANNELING_EFFECT: i16 = 0xE0;
 pub const EX_TUTORIAL_SHOW_ID: i16 = 0x1E5;
 /// `ExAlterSkillRequest` — offers a chain skill on the shortcut bar for
 /// `alter_time` seconds; `(-1, -1, -1)` withdraws it.

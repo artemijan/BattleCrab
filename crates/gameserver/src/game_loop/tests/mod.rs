@@ -221,6 +221,7 @@ mod npc_path_tests;
 mod npc_regen_tests;
 mod npc_tests;
 mod observation_tests;
+mod octavis_tests;
 mod offline_trade_tests;
 mod olympiad_tests;
 mod onhit_tests;

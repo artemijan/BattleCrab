@@ -109,6 +109,7 @@ mod nornil_teleport_device;
 mod nornils_garden;
 mod nottingale;
 mod npc_buffers;
+mod octavis_warzone;
 pub mod oly_buffer;
 mod oly_manager;
 mod pagan_keys;
@@ -284,7 +285,9 @@ pub mod q10335_request_to_find_sakum;
 pub mod q10336_divided_sakum_kanilov;
 pub mod q10337_sakums_impact;
 pub mod q10338_seize_your_destiny;
+mod q10351_owner_of_hall;
 pub mod q10353_certification_of_value;
+mod q10354_resurrected_owner_of_hall;
 pub mod q10358_divided_sakum_poslof;
 pub mod q10359_traces_of_evil;
 pub mod q10360_certification_of_fate;
@@ -365,6 +368,7 @@ pub mod q10562_take_up_arms;
 pub mod q10566_best_choice;
 mod q10571_strategic_reconciliation;
 mod q10594_fergasons_scheme;
+mod q10704_bottle_of_octavis_soul;
 mod q10705_bottle_of_tautis_soul;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
@@ -787,6 +791,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00756_top_quality_petra::Q00756TopQualityPetra),
         Arc::new(q00782_utilize_the_darkness_seed_of_hellfire::Q00782UtilizeTheDarknessSeedOfHellfire),
         Arc::new(q10705_bottle_of_tautis_soul::Q10705BottleOfTautisSoul),
+        Arc::new(q10351_owner_of_hall::Q10351OwnerOfHall),
+        Arc::new(q10354_resurrected_owner_of_hall::Q10354ResurrectedOwnerOfHall),
+        Arc::new(q10704_bottle_of_octavis_soul::Q10704BottleOfOctavisSoul),
+        Arc::new(octavis_warzone::OctavisWarzone),
+        Arc::new(octavis_warzone::Lydia),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
