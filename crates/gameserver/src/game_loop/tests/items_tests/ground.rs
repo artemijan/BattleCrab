@@ -411,6 +411,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
         }),
         mother_tree: None,
         sayune_map_id: -1,
+        sayune_shut: false,
         teleport: None,
     });
     let ground_oid = world.next_npc_object_id;

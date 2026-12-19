@@ -46,6 +46,7 @@ pub mod best_choice_missions;
 pub mod black_judge;
 mod black_marketeer_of_mammon;
 pub mod castle_chamberlain;
+mod castle_dungeon;
 mod castle_services;
 pub mod cavern_of_the_pirate_captain;
 pub mod chamber_of_delusion;
@@ -118,6 +119,7 @@ pub(crate) mod lindvior;
 mod mammons;
 mod manor_manager;
 pub mod mentor_guide;
+mod messiah_outer;
 mod minigame;
 mod misc_npcs;
 pub mod mithril_mine;
@@ -921,6 +923,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(dimensional_wrap::DimensionalArchon),
         Arc::new(dimension_makkum::DimensionMakkum),
         Arc::new(tainted_dimension::TaintedDimension),
+        Arc::new(castle_dungeon::CastleDungeon),
+        Arc::new(messiah_outer::MessiahOuter),
         Arc::new(crystal_caverns::EntrancePortalToCrystalCaverns),
         Arc::new(crystal_caverns_coral_garden::CoralGarden),
         Arc::new(crystal_caverns_emerald_square::EmeraldSquare),

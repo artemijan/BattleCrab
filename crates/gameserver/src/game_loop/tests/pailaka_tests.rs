@@ -19,7 +19,7 @@ const Q128: &str = "Q00128_PailakaSongOfIceAndFire";
 const Q129: &str = "Q00129_PailakaDevilsLegacy";
 const Q144: &str = "Q00144_PailakaInjuredDragon";
 const Q727: &str = "Q00727_HopeWithinTheDarkness";
-const MATE: i32 = 7_902;
+pub(super) const MATE: i32 = 7_902;
 const SPECIAL_CAMERA: u8 = 0xD6;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
@@ -454,7 +454,7 @@ fn latana_again_for_one_who_killed_her() {
 }
 
 /// A party of two of the clan that holds Gludio, before its warden.
-fn lords() -> (World, Rx, i32) {
+pub(super) fn lords() -> (World, Rx, i32) {
     let (mut world, rx) = hardy(95);
     let _mate = ingame_player(&mut world, 2, MATE, SPOT.0, SPOT.1, SPOT.2);
     set_level(&mut world, MATE, 95);

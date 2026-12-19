@@ -45,6 +45,7 @@ fn siege_zone(castle_id: i32) -> Zone {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        sayune_shut: false,
         teleport: None,
     }
 }

@@ -39,6 +39,7 @@ fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone
         condition: None,
         mother_tree,
         sayune_map_id: -1,
+        sayune_shut: false,
         teleport: None,
     }
 }

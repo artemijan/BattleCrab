@@ -24,6 +24,17 @@ const NOTIFY_PERIOD_MS: u64 = 1000;
 /// `Broadcast.toKnownPlayersInRadius(player, …, 1000)` in `SayuneRequest.move`.
 const BROADCAST_RADIUS: f64 = 1000.0;
 
+/// The Sayune zone `object_id` stands in, if it takes off there.
+pub(crate) fn zone_of(world: &World, object_id: i32) -> Option<usize> {
+    let pos = maybe_position(world, object_id)?;
+    let instance = helpers::instance_of(world, object_id);
+    world
+        .data
+        .zone_data
+        .sayune_zone_at(pos.x, pos.y, pos.z)
+        .filter(|&zone| super::zones::sayune_enabled(world, instance, zone))
+}
+
 /// `SayuneZone.onEnter` / `onExit`, edge-triggered from `revalidate_zone` off
 /// the Sayune zone the player was listed in before and stands in now.
 pub(crate) fn on_zone_change(

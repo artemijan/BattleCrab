@@ -174,7 +174,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
 
     // SayuneZone.onEnter/onExit, edge-triggered off the zone the player was
     // listed in.
-    let sayune_zone = world.data.zone_data.sayune_zone_at(pos.x, pos.y, pos.z);
+    let sayune_zone = super::sayune::zone_of(world, object_id);
     super::sayune::on_zone_change(world, object_id, flags.sayune_zone, sayune_zone);
 
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
@@ -222,6 +222,29 @@ pub(crate) fn set_teleport_zone_enabled(
     world
         .instances
         .set_var(instance_id, &teleport_zone_off_key(name), off);
+}
+
+fn sayune_on_key(name: &str) -> String {
+    format!("zone_on {name}")
+}
+
+/// `zone.setEnabled(enabled, instanceId)` for the `SayuneZone` of that name.
+pub(crate) fn set_sayune_enabled(world: &mut World, instance_id: i32, name: &str, enabled: bool) {
+    world
+        .instances
+        .set_var(instance_id, &sayune_on_key(name), i64::from(enabled));
+}
+
+/// Whether the `SayuneZone` takes off here: one shut by default only where a
+/// script has opened it.
+pub(crate) fn sayune_enabled(world: &World, instance_id: i32, zone: usize) -> bool {
+    let zone = &world.data.zone_data.zones[zone];
+    !zone.sayune_shut
+        || (instance_id != 0
+            && world
+                .instances
+                .get_var(instance_id, &sayune_on_key(&zone.name))
+                != 0)
 }
 
 /// `TeleportZone.onEnter`: off with whoever steps in. One that names an

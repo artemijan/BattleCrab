@@ -213,6 +213,9 @@ pub struct Zone {
     pub mother_tree: Option<MotherTreeParams>,
     /// `SayuneZone`'s `mapId` (`-1` unset, Java's default).
     pub sayune_map_id: i32,
+    /// `default_enabled` false on a `SayuneZone`: shut until a script opens it
+    /// in its instance.
+    pub sayune_shut: bool,
     /// `TeleportZone` parameters; `None` for every other kind.
     pub teleport: Option<TeleportZoneParams>,
 }
@@ -830,6 +833,7 @@ fn parse_file(
                         condition,
                         mother_tree,
                         sayune_map_id: p.sayune_map_id,
+                        sayune_shut: p.kind == ZoneKind::Sayune && !p.enabled,
                         teleport: (p.kind == ZoneKind::Teleport).then_some(TeleportZoneParams {
                             to: p.oust,
                             template_id: p.template_id,
@@ -1140,6 +1144,7 @@ mod tests {
             condition: None,
             mother_tree: None,
             sayune_map_id: -1,
+            sayune_shut: false,
             teleport: None,
         });
         assert_eq!(data.mask_at(500, 500, 0), ZoneKind::Peace.bit());
