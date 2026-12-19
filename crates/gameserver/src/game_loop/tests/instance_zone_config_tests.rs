@@ -36,6 +36,7 @@ fn instance_world() -> (
             reenter: Vec::new(),
             reenter_type: Default::default(),
             remove_buffs: false,
+            is_pvp: false,
             params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],

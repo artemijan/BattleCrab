@@ -33,6 +33,7 @@ mod anais;
 pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
 pub mod apherus;
+mod ashen_shadow_revolutionaries;
 pub mod avant_garde;
 pub mod awakening_master;
 pub mod baby_pets;
@@ -55,6 +56,7 @@ pub mod clan_hall_manager;
 pub mod clan_master;
 mod clan_trader;
 mod combat_npcs;
+mod command_post;
 mod cruma_alarm;
 pub mod crystal_caverns;
 mod crystal_caverns_coral_garden;
@@ -909,6 +911,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(chamber_of_delusion::TOWER),
         Arc::new(dark_cloud_mansion::DarkCloudMansion),
         Arc::new(altar_of_shilen::AltarOfShilen),
+        Arc::new(ashen_shadow_revolutionaries::AshenShadowRevolutionaries),
+        Arc::new(command_post::CommandPost),
         Arc::new(crystal_caverns::EntrancePortalToCrystalCaverns),
         Arc::new(crystal_caverns_coral_garden::CoralGarden),
         Arc::new(crystal_caverns_emerald_square::EmeraldSquare),

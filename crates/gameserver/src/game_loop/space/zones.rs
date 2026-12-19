@@ -373,7 +373,20 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
     if world.cfg.general.jail_is_pvp && world.data.zone_data.in_jail_zone(pos.0, pos.1, pos.2) {
         mask |= ZoneKind::Pvp.bit();
     }
+    if in_pvp_instance(world, object_id) {
+        mask = (mask & !peace_bit) | ZoneKind::Pvp.bit();
+    }
     mask
+}
+
+/// `getInstanceWorld().isPvP()`.
+fn in_pvp_instance(world: &World, object_id: i32) -> bool {
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    world
+        .instances
+        .get(instance)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .is_some_and(|t| t.is_pvp)
 }
 
 /// `SiegeZone.onEnter/onExit` for one player: a siege zone is a combat zone only
@@ -518,6 +531,9 @@ pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bo
 /// the "am I in *a* water/peace/fishing zone?" checks that don't have a
 /// particular zone in hand. `false` for an object that has left the world.
 pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> bool {
+    if matches!(zone_kind, ZoneKind::Peace | ZoneKind::Pvp) && in_pvp_instance(world, object_id) {
+        return zone_kind == ZoneKind::Pvp;
+    }
     maybe_position(world, object_id).is_some_and(|p| {
         world
             .data

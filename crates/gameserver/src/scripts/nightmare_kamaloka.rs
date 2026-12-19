@@ -27,8 +27,17 @@ const GUARDIANS: [(i32, Option<i32>); 5] = [
 
 pub struct NightmareKamaloka;
 
-/// What the template's own conditions do not ask of a party.
-fn may_enter(ctx: &mut QuestCtx) -> bool {
+/// What the template's own conditions do not ask of a party. Whoever has the
+/// instance already comes back as they please.
+pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32) -> bool {
+    let inside = ctx
+        .world
+        .instances
+        .allowed_instance_of(ctx.player)
+        .is_some_and(|id| ctx.instance_template(id) == template_id);
+    if inside {
+        return true;
+    }
     if !ctx.is_in_party() {
         let gm = is_gm(ctx.world, ctx.player);
         if !gm {
@@ -53,7 +62,7 @@ fn may_enter(ctx: &mut QuestCtx) -> bool {
             return false;
         }
         let now = ctx.world.now_millis();
-        if instances::instance_time(ctx.world, member, TEMPLATE_ID).is_some_and(|t| now < t) {
+        if instances::instance_time(ctx.world, member, template_id).is_some_and(|t| now < t) {
             for &to in &members {
                 let name = SmParam::Text(name.clone());
                 send_sm_to_player(ctx.world, to, sm_ids::C1_MAY_NOT_RE_ENTER_YET, &[name]);
@@ -96,12 +105,7 @@ impl QuestScript for NightmareKamaloka {
         if event != "enterInstance" || ctx.npc_id != KURTIZ {
             return None;
         }
-        let inside = ctx
-            .world
-            .instances
-            .allowed_instance_of(ctx.player)
-            .is_some_and(|id| ctx.instance_template(id) == TEMPLATE_ID);
-        if inside || may_enter(ctx) {
+        if may_enter(ctx, TEMPLATE_ID) {
             ctx.enter_instance(TEMPLATE_ID);
         }
         None

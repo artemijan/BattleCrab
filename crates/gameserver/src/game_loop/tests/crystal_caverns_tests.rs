@@ -16,12 +16,12 @@ use crate::scripts::crystal_caverns::{CORAL_GARDEN, EMERALD_SQUARE, STEAM_CORRID
 
 const PORTAL: &str = "EntrancePortalToCrystalCaverns";
 const ALTAR: &str = "AltarOfShilen";
-const MATE: i32 = 7_901;
+pub(super) const MATE: i32 = 7_901;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
 /// Seven whom nothing can hurt, led by the first.
-fn seven(level: i32) -> (World, Vec<Rx>) {
+pub(super) fn seven(level: i32) -> (World, Vec<Rx>) {
     let (mut world, rx) = ti_world(level);
     world.cfg.general.instance_finish_time_min = 5;
     world.cfg.character.maximum_player_level = 110;
@@ -52,7 +52,7 @@ fn seven(level: i32) -> (World, Vec<Rx>) {
 }
 
 /// `n` seconds with the sweeps the server runs: sight and routes.
-fn pass(world: &mut World, seconds: u64) {
+pub(super) fn pass(world: &mut World, seconds: u64) {
     for _ in 0..seconds {
         advance_world(world, 10);
         game_loop::npc::walkers::walker_tick(world);
@@ -60,7 +60,7 @@ fn pass(world: &mut World, seconds: u64) {
     }
 }
 
-fn arrive(world: &mut World) -> i32 {
+pub(super) fn arrive(world: &mut World) -> i32 {
     for client in 1..=7 {
         game_loop::death::handle_appearing(world, client);
     }
@@ -81,12 +81,12 @@ fn enter(world: &mut World, cavern: i32) -> i32 {
     id
 }
 
-fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
+pub(super) fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
     set_position(world, player, at);
     world.set_player_region(player, crate::world::region_of(at.0, at.1));
 }
 
-fn step_to(world: &mut World, npc: i32) {
+pub(super) fn step_to(world: &mut World, npc: i32) {
     let at = pos_of(world, npc).unwrap();
     stand(world, PLAYER, at);
 }
@@ -116,7 +116,7 @@ fn param(world: &World, npc: i32, name: &str) -> Option<String> {
     line.parameters.get(name).cloned()
 }
 
-fn targetable(world: &World, npc: i32) -> bool {
+pub(super) fn targetable(world: &World, npc: i32) -> bool {
     game_loop::combat::target::is_targetable(world, npc)
 }
 

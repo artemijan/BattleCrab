@@ -160,6 +160,9 @@ pub struct InstanceTemplate {
     /// `<removeBuffs type="ALL">`, the only type this dist has: a player
     /// coming in loses their buffs.
     pub remove_buffs: bool,
+    /// `<misc isPvP>`: inside, every place is a PvP zone and none a peace
+    /// zone (`Creature.isInsideZone`).
+    pub is_pvp: bool,
     /// `<parameters>`, read by the instance's script.
     pub params: HashMap<String, TemplateParam>,
 }
@@ -357,6 +360,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut reenter: Vec<ReenterReset> = Vec::new();
     let mut reenter_type = ReenterType::None;
     let mut remove_buffs = false;
+    let mut is_pvp = false;
     let mut params = HashMap::new();
     let mut in_params = false;
     let mut in_enter = false;
@@ -387,6 +391,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         reenter: &mut reenter,
                         reenter_type: &mut reenter_type,
                         remove_buffs: &mut remove_buffs,
+                        is_pvp: &mut is_pvp,
                         params: &mut params,
                         in_params: &mut in_params,
                         in_enter: &mut in_enter,
@@ -440,6 +445,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         reenter,
         reenter_type,
         remove_buffs,
+        is_pvp,
         params,
     })
 }
@@ -460,6 +466,7 @@ struct Parsed<'a> {
     reenter: &'a mut Vec<ReenterReset>,
     reenter_type: &'a mut ReenterType,
     remove_buffs: &'a mut bool,
+    is_pvp: &'a mut bool,
     params: &'a mut HashMap<String, TemplateParam>,
     in_params: &'a mut bool,
     in_enter: &'a mut bool,
@@ -482,6 +489,9 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
                 *p.empty_destroy_min = empty;
             }
+        }
+        "misc" => {
+            *p.is_pvp = attr_str(e, "isPvP").as_deref() == Some("true");
         }
         "removeBuffs" => {
             *p.remove_buffs = attr_str(e, "type").as_deref() == Some("ALL");
