@@ -28,6 +28,7 @@ mod air_ship_gludio_gracia;
 pub mod alchemist_manager;
 pub mod alliance_master;
 pub mod altar_and_fairy_missions;
+mod anais;
 pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
 pub mod apherus;
@@ -629,6 +630,7 @@ mod q10880_the_last_one_standing;
 mod q10881_for_the_pride;
 mod q10882_victory_collection;
 mod q10883_immortal_honor;
+pub(crate) mod queen_shyeed;
 pub mod quest_common;
 pub mod raina;
 pub(crate) mod ramona;
@@ -1199,6 +1201,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(helios::Helios),
         Arc::new(helios::Kekropus),
         Arc::new(ramona::Ramona),
+        Arc::new(anais::Anais),
+        Arc::new(queen_shyeed::QueenShyeed),
         Arc::new(kelbim::Kelbim),
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),

@@ -78,6 +78,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             crate::scripts::provisional_halls::restore_resets(world);
             crate::scripts::energy_seeds::start(world);
             crate::scripts::ramona::start(world);
+            crate::scripts::queen_shyeed::start(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
             // (the doors spawned before this table landed) — Java's
             // `loadDoorUpgrade` at castle load.

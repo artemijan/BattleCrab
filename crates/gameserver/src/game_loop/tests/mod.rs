@@ -63,6 +63,7 @@ mod ai_others_tests;
 mod airship_tests;
 mod alligator_island_tests;
 mod alter_skill_tests;
+mod anais_and_shyeed_tests;
 mod anakim_and_lilith_tests;
 mod antharas_tests;
 mod area_scripts_tests;
