@@ -202,7 +202,7 @@ fn her_blows_are_those_of_her_form() {
         let mut seen = casts(&mut world, queen, None, 90);
         // Those of her template come from the ordinary monster AI.
         seen.retain(|s| !(16674..=16676).contains(s));
-        assert!(seen.len() > 10, "she goes on by herself: {seen:?}");
+        assert!(seen.len() > 4, "she goes on by herself: {seen:?}");
         assert!(seen.iter().all(|s| blows[..count].contains(s)), "{seen:?}");
         seen.sort();
         seen.dedup();

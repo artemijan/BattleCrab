@@ -297,6 +297,7 @@ fn bring_escort(ctx: &mut QuestCtx) {
             continue;
         };
         ctx.npc_set_running(guard);
+        ctx.npc_set_raid_minion(guard);
         if !players.is_empty() {
             let pick = ctx.roll(players.len() as i32) as usize;
             ctx.npc_attack_player_desire(guard, players[pick]);

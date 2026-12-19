@@ -278,6 +278,14 @@ impl QuestCtx<'_> {
             .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc)
     }
 
+    /// `npc.asAttackable().setIsRaidMinion(true)`.
+    pub fn npc_set_raid_minion(&mut self, npc: i32) {
+        if !self.simulated {
+            let flag = crate::game_loop::npc::minions::RaidMinion;
+            self.world.objects.add_components(&npc, flag);
+        }
+    }
+
     /// `npc.setImmobilized(value)`.
     pub fn npc_set_immobilized(&mut self, npc: i32, value: bool) {
         use crate::model::components::combat::Immobilized;

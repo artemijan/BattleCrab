@@ -94,6 +94,7 @@ pub mod kartia_helpers;
 pub mod kartia_incarnations;
 pub mod kartia_missions;
 pub mod kartias_labyrinth;
+pub(crate) mod kelbim;
 pub mod kimerian;
 mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
@@ -1198,6 +1199,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(helios::Helios),
         Arc::new(helios::Kekropus),
         Arc::new(ramona::Ramona),
+        Arc::new(kelbim::Kelbim),
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),

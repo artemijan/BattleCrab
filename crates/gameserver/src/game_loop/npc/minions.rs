@@ -472,13 +472,21 @@ pub struct Minions(pub Vec<i32>);
 #[derive(Clone, bevy_ecs::component::Component)]
 pub struct SpawnLineMinions(pub Vec<crate::data::spawn_data::SpawnMinion>);
 
-/// Java `Attackable.isRaidMinion()` — set by `Monster.onSpawn` as
-/// `setIsRaidMinion(_master.isRaid())`, so it is simply "my master is a raid".
+/// `setIsRaidMinion(true)` by a script, on one of a raid's guards that has no
+/// master.
+#[derive(Clone, Copy, bevy_ecs::component::Component)]
+pub struct RaidMinion;
+
+/// Java `Attackable.isRaidMinion()` — a script's [`RaidMinion`], or set by `Monster.onSpawn` as
+/// `setIsRaidMinion(_master.isRaid())`, which is "my master is a raid".
 ///
 /// The port has no separate minion NPC type; the link is the `MinionOf`
 /// component written when the master spawns its group, which is why this is a
 /// lookup rather than a template flag.
 pub(crate) fn is_raid_minion(world: &World, npc_oid: i32) -> bool {
+    if world.objects.has_component::<RaidMinion>(&npc_oid) {
+        return true;
+    }
     let Some(MinionOf(master)) = world.objects.get_component::<MinionOf>(&npc_oid).copied() else {
         return false;
     };

@@ -25,10 +25,11 @@ const BELETH: i32 = crate::scripts::beleth::BELETH;
 const TRASKEN: i32 = crate::scripts::trasken::TRASKEN;
 const LINDVIOR: i32 = crate::scripts::lindvior::LINDVIOR;
 const HELIOS: i32 = crate::scripts::helios::HELIOS;
+const KELBIM: i32 = crate::scripts::kelbim::KELBIM;
 
 /// The bosses the panel knows (Java `Arrays.asList(...)` in `manageHtml`).
-const PANEL_BOSSES: [i32; 10] = [
-    ANTHARAS, VALAKAS, BAIUM, QUEENANT, ORFEN, CORE, TRASKEN, BELETH, LINDVIOR, HELIOS,
+const PANEL_BOSSES: [i32; 11] = [
+    ANTHARAS, VALAKAS, BAIUM, QUEENANT, ORFEN, CORE, TRASKEN, BELETH, LINDVIOR, HELIOS, KELBIM,
 ];
 
 /// `//grandboss` — no arg opens the boss list; `//grandboss <id>` shows one
@@ -74,45 +75,49 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
         BELETH => "grandboss/grandboss_beleth.htm",
         LINDVIOR => "grandboss/grandboss_lindvior.htm",
         HELIOS => "grandboss/grandboss_helios.htm",
+        KELBIM => "grandboss/grandboss_kelbim.htm",
         _ => unreachable!(),
     };
 
-    // Antharas/Valakas/Baium/Trasken/Beleth/Lindvior/Helios have a 4-state lifecycle (dead == 3); the others
+    // Antharas/Valakas/Baium/Trasken/Beleth/Lindvior/Helios/Kelbim have a 4-state lifecycle (dead == 3); the others
     // are alive/dead (dead == 1). Java's default text is "Unk <status>".
-    let (text, color, dead_status) =
-        if [ANTHARAS, VALAKAS, BAIUM, TRASKEN, BELETH, LINDVIOR, HELIOS].contains(&boss_id) {
-            let (t, c) = match status {
-                0 => ("Alive", "00FF00"),
-                1 => ("Waiting", "FFFF00"),
-                2 => ("In Fight", "FF9900"),
-                3 => ("Dead", "FF0000"),
-                _ => ("", "FFFFFF"),
-            };
-            (
-                if t.is_empty() {
-                    format!("Unk {status}")
-                } else {
-                    t.to_string()
-                },
-                c,
-                3,
-            )
-        } else {
-            let (t, c) = match status {
-                0 => ("Alive", "00FF00"),
-                1 => ("Dead", "FF0000"),
-                _ => ("", "FFFFFF"),
-            };
-            (
-                if t.is_empty() {
-                    format!("Unk {status}")
-                } else {
-                    t.to_string()
-                },
-                c,
-                1,
-            )
+    let (text, color, dead_status) = if [
+        ANTHARAS, VALAKAS, BAIUM, TRASKEN, BELETH, LINDVIOR, HELIOS, KELBIM,
+    ]
+    .contains(&boss_id)
+    {
+        let (t, c) = match status {
+            0 => ("Alive", "00FF00"),
+            1 => ("Waiting", "FFFF00"),
+            2 => ("In Fight", "FF9900"),
+            3 => ("Dead", "FF0000"),
+            _ => ("", "FFFFFF"),
         };
+        (
+            if t.is_empty() {
+                format!("Unk {status}")
+            } else {
+                t.to_string()
+            },
+            c,
+            3,
+        )
+    } else {
+        let (t, c) = match status {
+            0 => ("Alive", "00FF00"),
+            1 => ("Dead", "FF0000"),
+            _ => ("", "FFFFFF"),
+        };
+        (
+            if t.is_empty() {
+                format!("Unk {status}")
+            } else {
+                t.to_string()
+            },
+            c,
+            1,
+        )
+    };
 
     let respawn_str = if status == dead_status {
         format_epoch_millis(respawn)
@@ -121,7 +126,7 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
     };
 
     // `bossZone != null ? bossZone.getPlayersInside().size() : "Zone not found!"`
-    // — only Antharas, Baium, Trasken, Beleth, Lindvior and Helios have a nest zone in Java's table, so every
+    // — only Antharas, Baium, Trasken, Beleth, Lindvior, Helios and Kelbim have a nest zone in Java's table, so every
     // other boss shows the fallback string, which is Java's behaviour and not a
     // gap.
     let players_inside = match boss_zone_id(boss_id) {
@@ -140,7 +145,7 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
 
 /// The `NoRestartZone` Java pairs with a boss on this panel (`ANTHARAS_ZONE` /
 /// `BAIUM_ZONE` / `TRASKEN_ZONE` / `BELETH_ZONE` / `LINDVIOR_ZONE` /
-/// `HELIOS_ZONE`). The other four panel bosses have none.
+/// `HELIOS_ZONE` / `KELBIM_ZONE`). The other four panel bosses have none.
 fn boss_zone_id(boss_id: i32) -> Option<i32> {
     match boss_id {
         ANTHARAS => Some(ANTHARAS_ZONE),
@@ -149,6 +154,7 @@ fn boss_zone_id(boss_id: i32) -> Option<i32> {
         BELETH => Some(crate::scripts::beleth::CHAMBER),
         LINDVIOR => Some(crate::scripts::lindvior::LAIR),
         HELIOS => Some(crate::scripts::helios::THRONE),
+        KELBIM => Some(crate::scripts::kelbim::CASTLE),
         _ => None,
     }
 }

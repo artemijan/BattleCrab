@@ -73,6 +73,11 @@ pub struct GrandBossConfig {
     pub ramona: RespawnWindow,
     /// How many must be in her room before she can be fought.
     pub ramona_min_players: i32,
+    pub kelbim: RespawnWindow,
+    /// How long after a raid is in the castle Kelbim comes.
+    pub kelbim_wait_minutes: i32,
+    pub kelbim_min_players: i32,
+    pub kelbim_max_players: i32,
 }
 
 impl Default for GrandBossConfig {
@@ -155,6 +160,13 @@ impl Default for GrandBossConfig {
                 random_hours: 48,
             },
             ramona_min_players: 7,
+            kelbim: RespawnWindow {
+                interval_hours: 48,
+                random_hours: 24,
+            },
+            kelbim_wait_minutes: 5,
+            kelbim_min_players: 21,
+            kelbim_max_players: 35,
         }
     }
 }
@@ -212,6 +224,10 @@ impl GrandBossConfig {
             helios_min_level: p.get_int("HeliosMinPlayerLvl", d.helios_min_level),
             ramona: w("Ramona", d.ramona),
             ramona_min_players: p.get_int("RamonaMinPlayers", d.ramona_min_players),
+            kelbim: w("Kelbim", d.kelbim),
+            kelbim_wait_minutes: p.get_int("KelbimWaitTime", d.kelbim_wait_minutes),
+            kelbim_min_players: p.get_int("KelbimMinPlayers", d.kelbim_min_players),
+            kelbim_max_players: p.get_int("KelbimMaxPlayers", d.kelbim_max_players),
         }
     }
 
@@ -236,6 +252,7 @@ impl GrandBossConfig {
             29197 => self.trasken,
             29240 => self.lindvior,
             29305 => self.helios,
+            26124 => self.kelbim,
             _ => return None,
         })
     }

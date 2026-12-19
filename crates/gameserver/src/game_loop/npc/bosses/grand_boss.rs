@@ -58,6 +58,7 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
         || boss_id == crate::scripts::beleth::BELETH
         || boss_id == crate::scripts::lindvior::LINDVIOR
         || boss_id == crate::scripts::helios::HELIOS
+        || boss_id == crate::scripts::kelbim::KELBIM
         || boss_id == crate::scripts::anakim_and_lilith::ANAKIM
         || boss_id == crate::scripts::anakim_and_lilith::LILITH
     {
@@ -294,6 +295,11 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
         }
+        return;
+    }
+    // Nor does Kelbim; the doors to him open.
+    if boss_id == crate::scripts::kelbim::KELBIM {
+        crate::scripts::kelbim::reset(world);
         return;
     }
     // Nor do Anakim and Lilith.

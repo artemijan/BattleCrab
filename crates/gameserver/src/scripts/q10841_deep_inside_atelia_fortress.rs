@@ -1,8 +1,8 @@
 //! Deep Inside Atelia Fortress (10841) — port of
 //! `dist/game/data/scripts/quests/Q10841_DeepInsideAteliaFortress/`: a piece
 //! of Kelbim's armour, for Elikia and Kaysia, once, from 101. F176 on the
-//! start button. F237: the last button paid at any step. Waits for Kelbim's
-//! own fight: he stands nowhere yet.
+//! start button. F237: the last button paid at any step. Kelbim's
+//! own fight is in `kelbim.rs`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
