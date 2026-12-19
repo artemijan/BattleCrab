@@ -88,6 +88,9 @@ fn param(world: &World, id: i32, key: &str) -> i64 {
 
 fn place(world: &mut World, oid: i32, (x, y, z): (i32, i32, i32)) {
     game_loop::death::teleport_player(world, oid, x, y, z);
+    if let Some(client) = game_loop::helpers::client_for_player(world, oid) {
+        game_loop::death::handle_appearing(world, client);
+    }
 }
 
 fn set_hp(world: &mut World, oid: i32, fraction: f64) {

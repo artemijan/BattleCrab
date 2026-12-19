@@ -401,6 +401,7 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // `decayMe`: DeleteObject to everyone who could see the old position
     // (also drops their dangling targets).
     crate::game_loop::space::visibility::on_leave_world(world, player_oid);
+    crate::game_loop::quests::dispatch::forget_seen_creature(world, player_oid);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.teleporting = true;
     }

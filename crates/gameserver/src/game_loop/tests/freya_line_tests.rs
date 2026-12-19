@@ -36,6 +36,7 @@ pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
 pub(super) fn stand_by(world: &mut World, npc: i32) {
     let (x, y, z) = at(world, npc);
     game_loop::death::teleport_player(world, PLAYER, x + 30, y, z);
+    game_loop::death::handle_appearing(world, 1);
 }
 
 pub(super) fn seconds(world: &mut World, s: u64) {

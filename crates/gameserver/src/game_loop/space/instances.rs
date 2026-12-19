@@ -866,6 +866,7 @@ fn validate_conditions(
         let sm = match c.kind.as_str() {
             "Level" => sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
             "Quest" => sm_ids::C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
+            "Item" => sm_ids::C1_S_ITEM_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
             "Reenter" => sm_ids::C1_MAY_NOT_RE_ENTER_YET,
             "Distance" => {
                 sm_ids::C1_IS_IN_A_LOCATION_WHICH_CANNOT_BE_ENTERED_THEREFORE_IT_CANNOT_BE_PROCESSED
@@ -982,6 +983,14 @@ fn condition_holds(
                 .and_then(|q| q.0.get(quest.name()))
                 .is_some_and(|qs| cond == -1 || qs.is_cond(cond))
         }
+        // `ConditionItem`: `count` of item `id`.
+        "Item" => c.int_param("id").is_some_and(|id| {
+            world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&member)
+                .map_or(0, |i| i.count_of(id))
+                >= i64::from(c.int_param("count").unwrap_or(1))
+        }),
         // `ConditionReenter`: no running penalty for `instanceId` (this
         // template by default).
         "Reenter" => {
@@ -1090,8 +1099,6 @@ pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
 /// `InstanceScript.enterInstance`: re-enter the instance that already lets the
 /// player in, or create one from `template_id` for the player's enter group
 /// and move them all in. Returns the instance entered.
-///
-/// None of the ported templates' conditions has a success effect to apply.
 pub(crate) fn enter_instance(
     world: &mut World,
     player: i32,
@@ -1164,10 +1171,35 @@ pub(crate) fn enter_instance(
         teleport_in(world, member, instance_id);
         crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
     }
+    apply_condition_effects(world, &template, &group);
     if template.reenter_type == ReenterType::OnEnter {
         set_reenter_time(world, instance_id);
     }
     Some(instance_id)
+}
+
+/// `InstanceTemplate.applyConditionEffects`: an `Item` condition with `take`
+/// costs each member the items, the only success effect there is.
+fn apply_condition_effects(
+    world: &mut World,
+    template: &crate::data::instance_data::InstanceTemplate,
+    group: &[i32],
+) {
+    for c in &template.conditions {
+        let (Some(id), "Item", Some("true")) = (
+            c.int_param("id"),
+            c.kind.as_str(),
+            c.params.get("take").map(String::as_str),
+        ) else {
+            continue;
+        };
+        let count = i64::from(c.int_param("count").unwrap_or(1));
+        for &member in if c.only_leader { &group[..1] } else { group } {
+            let client_id =
+                crate::game_loop::helpers::client_for_player(world, member).unwrap_or(0);
+            crate::game_loop::character::inventory::take_items(world, client_id, member, id, count);
+        }
+    }
 }
 
 /// `InstanceScript.onEnter` → `teleportPlayerIn`. A player already inside

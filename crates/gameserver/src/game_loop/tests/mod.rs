@@ -232,6 +232,7 @@ mod pk_karma_xp_reuse_tests;
 mod player_actions_tests;
 mod potion_bonus_tests;
 mod premium_rates_tests;
+mod prison_of_darkness_tests;
 mod private_store_setup_tests;
 mod punishment_tests;
 mod pvp_kill_tests;

@@ -110,6 +110,7 @@ mod pagan_teleporters;
 pub mod pantheon;
 mod plains_of_dion;
 pub mod primeval_isle;
+pub mod prison_of_darkness;
 mod proclaimer;
 mod proof_of_courage;
 pub(crate) mod provisional_halls;
@@ -409,6 +410,7 @@ mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
 pub mod special_boss_missions;
+pub mod spezion_cannons;
 pub mod ssq_elcadias_tent;
 pub mod ssq_hideout_of_the_dawn;
 pub mod ssq_library_of_sages;
@@ -721,6 +723,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(apherus::Apherus),
         Arc::new(apherus::ApherusLookout),
         Arc::new(kimerian::KimerianCommon),
+        Arc::new(prison_of_darkness::PrisonOfDarkness),
+        Arc::new(spezion_cannons::Cannon),
+        Arc::new(spezion_cannons::PresentSpezion),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

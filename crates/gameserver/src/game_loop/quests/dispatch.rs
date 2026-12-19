@@ -648,14 +648,30 @@ pub(crate) fn handle_tutorial_bypass(
 
 /// The `onSpawn` notification: a registered NPC just (re)spawned. No player
 /// is involved — the ctx carries player/client 0 (see `QuestScript::on_spawn`).
+/// `decayMe` on a teleport: every watcher forgets the creature
+/// (`FORGET_OBJECT` → `removeSeenCreature`) and sees it anew where it lands.
+pub(crate) fn forget_seen_creature(world: &mut World, creature: i32) {
+    world
+        .objects
+        .for_each_mut::<&mut crate::model::components::space::SeenCreatures>(|mut seen| {
+            seen.0.remove(&creature);
+        });
+}
+
 /// Java `CreatureSeeTaskManager.run` — the once-per-second sweep behind
 /// `addCreatureSeeId`. Every live watcher NPC scans the 3×3 region block
 /// around it for creatures (players and NPCs) within its sight range — the
 /// template's aggro range, or `AltPartyRange` when the template has none
 /// (Java `initSeenCreatures`) — and fires `on_creature_see` once per newly
-/// seen creature. The seen-set persists until the watcher despawns (a fresh
-/// spawn starts blank), exactly like Java's per-creature `_seenCreatures`.
+/// seen creature. One that leaves the block is forgotten and seen anew when it
+/// comes back, like one that teleports ([`forget_seen_creature`]).
 pub(crate) fn handle_creature_see_sweep(world: &mut World) {
+    let is_teleporting = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::Player>(&oid)
+            .is_some_and(|p| p.teleporting)
+    };
     let registry = world.quests.clone();
     let mut watchers: Vec<(
         i32,
@@ -699,7 +715,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
                 .objects
                 .get_component::<crate::model::components::player::AdminFlags>(&pid)
                 .is_some_and(|f| f.hidden);
-            if !hidden && in_sight(world, pid) {
+            if !hidden && !is_teleporting(world, pid) && in_sight(world, pid) {
                 fresh.push(pid);
             }
         }
@@ -725,6 +741,19 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
                 crate::model::components::space::SeenCreatures::default(),
             );
         }
+        let gone: Vec<i32> = world
+            .objects
+            .get_component::<crate::model::components::space::SeenCreatures>(&npc_oid)
+            .map(|seen| seen.0.iter().copied())
+            .into_iter()
+            .flatten()
+            .filter(|&c| {
+                crate::game_loop::helpers::instance_of(world, c) != instance
+                    || crate::game_loop::space::position::region_cell_of(world, c).is_none_or(
+                        |cell| (cell.0 - region.0).abs() > 1 || (cell.1 - region.1).abs() > 1,
+                    )
+            })
+            .collect();
         let newly: Vec<i32> = {
             let Some(seen) = world
                 .objects
@@ -732,6 +761,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
             else {
                 continue;
             };
+            seen.0.retain(|c| !gone.contains(c));
             fresh.into_iter().filter(|&c| seen.0.insert(c)).collect()
         };
         for creature in newly {
