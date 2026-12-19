@@ -56,6 +56,8 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
         || boss_id == crate::game_loop::baium::BAIUM
         || boss_id == crate::scripts::trasken::TRASKEN
         || boss_id == crate::scripts::beleth::BELETH
+        || boss_id == crate::scripts::anakim_and_lilith::ANAKIM
+        || boss_id == crate::scripts::anakim_and_lilith::LILITH
     {
         3
     } else {
@@ -138,13 +140,31 @@ pub(crate) fn leash_to_home(
     true
 }
 
+/// How long a boss stays dead: until his day of the week, or as long as his
+/// window says. `None` for one this module does not drive.
+fn roll_respawn(world: &World, boss_id: i32) -> Option<i64> {
+    let returns = crate::scripts::anakim_and_lilith::returns_in(boss_id, now_millis());
+    if returns.is_some() {
+        return returns;
+    }
+    let window = world.cfg.grand_boss.window_for(boss_id)?;
+    // `getRandom(-r, r)` is inclusive on both ends.
+    let spread = if window.random_hours > 0 {
+        world.roll(window.random_hours * 2 + 1) - window.random_hours
+    } else {
+        0
+    };
+    let hours = (window.interval_hours + spread).max(1);
+    Some(hours as i64 * MILLIS_PER_HOUR)
+}
+
 /// A grand boss died: mark it dead, roll the respawn window, persist, and arm
 /// the timer.
 ///
 /// The window is Java's `(interval + getRandom(-random, random)) * 3600000`, so
 /// a boss is never up at a predictable hour — the whole point of the spread.
 pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
-    let Some(window) = world.cfg.grand_boss.window_for(boss_id) else {
+    let Some(respawn_millis) = roll_respawn(world, boss_id) else {
         return;
     };
     // His body shown after the fight dies too, for the client's sake.
@@ -157,15 +177,6 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     {
         roar(world, oid, "BS02_D");
     }
-    // `getRandom(-r, r)` is inclusive on both ends.
-    let spread = if window.random_hours > 0 {
-        world.roll(window.random_hours * 2 + 1) - window.random_hours
-    } else {
-        0
-    };
-    let hours = (window.interval_hours + spread).max(1);
-    let respawn_millis = hours as i64 * MILLIS_PER_HOUR;
-
     let dead = dead_status(boss_id);
     if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
         b.status = dead;
@@ -220,7 +231,8 @@ pub(crate) fn handle_grand_boss_respawn(world: &mut World, boss_id: i32) {
 pub(crate) fn resolve_at_boot(world: &mut World) {
     let ids: Vec<i32> = world.grand_bosses.keys().copied().collect();
     for boss_id in ids {
-        if world.cfg.grand_boss.window_for(boss_id).is_none() {
+        let weekly = crate::scripts::anakim_and_lilith::returns_in(boss_id, 0).is_some();
+        if !weekly && world.cfg.grand_boss.window_for(boss_id).is_none() {
             continue; // not a boss this slice drives
         }
         match status(world, boss_id) {
@@ -264,6 +276,11 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
         }
+        return;
+    }
+    // Nor do Anakim and Lilith.
+    if crate::scripts::anakim_and_lilith::returns_in(boss_id, 0).is_some() {
+        crate::scripts::anakim_and_lilith::reset(world, boss_id);
         return;
     }
     // Beleth neither; his chamber opens instead.

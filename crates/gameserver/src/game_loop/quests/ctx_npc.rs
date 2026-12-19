@@ -415,6 +415,8 @@ impl<'w> QuestCtx<'w> {
             // `WalkingManager.onSpawn` runs for every spawn: a quest NPC
             // placed on a route's spawn point walks it (10742's Ricky).
             crate::game_loop::walkers::on_npc_spawn(self.world, oid, npc_id);
+            // `Spawn.initializeNpc`: its escort comes with it.
+            crate::game_loop::npc::minions::spawn_minions(self.world, oid);
             oid
         };
         if despawn_ms > 0 {

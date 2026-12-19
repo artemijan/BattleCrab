@@ -276,7 +276,10 @@ fn apherus_prison() {
         .iter()
         .map(|&id| npc_count(&mut world, id))
         .sum();
-    assert_eq!((guards, item_count(&world, PLAYER, KEY)), (4, 2));
+    // A royal guard brings four of his own.
+    let royal = npc_count(&mut world, 25776);
+    assert_eq!(guards, 4 + 4 * royal);
+    assert_eq!(item_count(&world, PLAYER, KEY), 2);
     assert!(!door_is_open(&world));
     let at = game_loop::space::position::pos_of(&world, PLAYER);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, ZONE);

@@ -23,8 +23,20 @@ pub struct RespawnWindow {
     pub random_hours: i32,
 }
 
+/// Whom a gatekeeper lets through: how many, and of what levels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EntryLimits {
+    pub min_players: i32,
+    pub max_players: i32,
+    pub min_level: i32,
+    pub max_level: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GrandBossConfig {
+    /// These two return on days of the week, not after a window.
+    pub anakim: EntryLimits,
+    pub lilith: EntryLimits,
     pub antharas: RespawnWindow,
     /// `AntharasWaitTime` — minutes between the first group entering the lair
     /// (WAITING) and Antharas teleporting in (`SPAWN_ANTHARAS`).
@@ -59,6 +71,18 @@ impl Default for GrandBossConfig {
         // Zaken's whole window had both drifted off the shipped values while
         // this comment went on asserting they had not.
         Self {
+            anakim: EntryLimits {
+                min_players: 98,
+                max_players: 120,
+                min_level: 90,
+                max_level: 94,
+            },
+            lilith: EntryLimits {
+                min_players: 98,
+                max_players: 120,
+                min_level: 85,
+                max_level: 89,
+            },
             antharas: RespawnWindow {
                 interval_hours: 264,
                 random_hours: 72,
@@ -118,6 +142,18 @@ impl GrandBossConfig {
                 .unwrap_or(def.random_hours),
         };
         Self {
+            anakim: EntryLimits {
+                min_players: p.get_int("AnakimMinPlayers", d.anakim.min_players),
+                max_players: p.get_int("AnakimMaxPlayers", d.anakim.max_players),
+                min_level: p.get_int("AnakimMinPlayerLvl", d.anakim.min_level),
+                max_level: p.get_int("AnakimMaxPlayerLvl", d.anakim.max_level),
+            },
+            lilith: EntryLimits {
+                min_players: p.get_int("LilithMinPlayers", d.lilith.min_players),
+                max_players: p.get_int("LilithMaxPlayers", d.lilith.max_players),
+                min_level: p.get_int("LilithMinPlayerLvl", d.lilith.min_level),
+                max_level: p.get_int("LilithMaxPlayerLvl", d.lilith.max_level),
+            },
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
             valakas: w("Valakas", d.valakas),

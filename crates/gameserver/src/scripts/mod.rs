@@ -27,6 +27,7 @@ mod air_ship_gludio_gracia;
 pub mod alchemist_manager;
 pub mod alliance_master;
 pub mod altar_and_fairy_missions;
+pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
 pub mod apherus;
 pub mod avant_garde;
@@ -820,6 +821,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00759_the_dwarven_nightmare_continues::Q00759TheDwarvenNightmareContinues),
         Arc::new(trasken::Trasken),
         Arc::new(trasken::Daichir),
+        Arc::new(anakim_and_lilith::Necropolis::anakim()),
+        Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),
         Arc::new(beleth::Wormhole),
         Arc::new(q10455_elikias_letter::Q10455ElikiasLetter),

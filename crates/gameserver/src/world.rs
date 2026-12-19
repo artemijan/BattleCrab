@@ -255,6 +255,8 @@ pub struct World {
     pub mammon_spawns: Vec<i32>,
     /// The fight in Trasken's cave, while there is one.
     pub trasken: Option<crate::scripts::trasken::Fight>,
+    /// The raids on Anakim and on Lilith, while there are any.
+    pub necropolis: [Option<crate::scripts::anakim_and_lilith::Raid>; 2],
     /// What goes on in Beleth's chamber.
     pub beleth: crate::scripts::beleth::Chamber,
     /// Four Sepulchers per-hall run state (progress, entry clock, tracked
@@ -695,6 +697,7 @@ impl World {
             fog_kill_count: 0,
             mammon_spawns: Vec::new(),
             trasken: None,
+            necropolis: Default::default(),
             beleth: Default::default(),
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),

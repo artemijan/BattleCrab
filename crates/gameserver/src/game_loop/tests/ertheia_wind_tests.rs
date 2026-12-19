@@ -423,7 +423,11 @@ fn q10774_to_q10777_the_giants() {
     assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(3));
     event(&mut world, narsides[0], Q10776, "spawn_mob");
     advance_ticks(&mut world, 70);
-    assert_eq!(live(&world, 27535).len(), 2, "two minions");
+    assert_eq!(
+        live(&world, 27535).len(),
+        4,
+        "two called, and two of his own"
+    );
     let master = live(&world, 27534);
     assert_eq!(master.len(), 1, "the enraged Narsides");
     assert!(live(&world, 33992).is_empty());

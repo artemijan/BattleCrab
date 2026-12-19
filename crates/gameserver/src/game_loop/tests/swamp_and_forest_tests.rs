@@ -214,8 +214,8 @@ fn q10789_to_q10791_the_marauder_in_the_swamp() {
     );
     assert_eq!(
         world.npcs_by_id.get(&27543).map_or(0, Vec::len),
-        5,
-        "five stakatos, once"
+        8,
+        "five stakatos, once, and the captain's own three"
     );
 
     game_loop::npc::npc_do_die(&mut world, captain, PLAYER);

@@ -5,7 +5,8 @@
 //!
 //! F176 on the start button. F211: Java's level condition had no page, so a
 //! player under 85 was shown nothing; and it asked for an Anakim and a Lilith
-//! that nothing spawns, so the grand bosses count too.
+//! that nothing spawns, so the grand bosses count too. F233: the whole command
+//! channel gets credit, for those two take 98 players at the least.
 
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -115,7 +116,7 @@ impl QuestScript for Q00667HowToCoverShilensEyes {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        for player in ctx.players_for_each(true, false) {
+        for player in ctx.players_for_each(true, true) {
             ctx.retarget(player);
             if ctx.is_cond(1) && ctx.in_range_of_npc(player, CREDIT_RANGE, true) {
                 ctx.set_cond(2, true);
