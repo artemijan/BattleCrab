@@ -294,6 +294,10 @@ pub mod q10371_grasp_thy_power;
 pub mod q10372_purgatory_volvere;
 pub mod q10377_the_invaded_execution_grounds;
 pub mod q10378_weeding_work;
+mod q10381_to_the_seed_of_hellfire;
+mod q10382_day_of_liberation;
+mod q10383_fergasons_offer;
+mod q10384_an_audience_with_tauti;
 pub mod q10386_mysterious_journey;
 pub mod q10387_soulless_one;
 pub mod q10390_kekropus_letter;
@@ -433,6 +437,7 @@ pub mod ssq_library_of_sages;
 pub mod ssq_monastery_of_silence;
 mod star_stones;
 pub mod swampland_dailies;
+mod tauti_warzone;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
@@ -767,6 +772,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10571_strategic_reconciliation::Q10571StrategicReconciliation),
         Arc::new(q10594_fergasons_scheme::Q10594FergasonsScheme),
         Arc::new(ruine::Ruine),
+        Arc::new(q10381_to_the_seed_of_hellfire::Q10381ToTheSeedOfHellfire),
+        Arc::new(q10382_day_of_liberation::Q10382DayOfLiberation),
+        Arc::new(q10383_fergasons_offer::Q10383FergasonsOffer),
+        Arc::new(q10384_an_audience_with_tauti::Q10384AnAudienceWithTauti),
+        Arc::new(tauti_warzone::TautiWarzone),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

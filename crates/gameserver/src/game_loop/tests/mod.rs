@@ -301,6 +301,7 @@ mod symbol_tests;
 mod synergy_tests;
 mod talking_island_tests;
 mod target_reconsider_tests;
+mod tauti_tests;
 mod teleport_cmds_tests;
 mod teleport_to_summon_tests;
 mod temple_fox_tests;

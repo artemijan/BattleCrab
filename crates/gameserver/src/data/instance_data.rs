@@ -236,8 +236,9 @@ impl InstanceData {
         let mut templates = Vec::new();
         for path in crate::data::xml::xml_files_under(format!("{root}{INSTANCE_DIR}")) {
             if let Ok(content) = std::fs::read_to_string(&path)
-                && let Some(t) = parse(&content)
+                && let Some(mut t) = parse(&content)
             {
+                correct_tauti(&mut t);
                 templates.push(t);
             }
         }
@@ -313,6 +314,29 @@ impl InstanceData {
     pub fn insert_for_test(&mut self, t: InstanceTemplate) {
         self.by_id.insert(t.id, t);
     }
+}
+
+/// What the templates of the Temple of Tauti (218, 219) lack (F226). The pages
+/// and the items' own texts say the Mark of the Resistance is needed to enter
+/// and, for the extreme temple, Aku's Mark, but no condition asks for them; and
+/// each of the two names the other's page for a low level.
+fn correct_tauti(template: &mut InstanceTemplate) {
+    let (mark, page) = match template.id {
+        218 => ("34909", "condNoLevelCommon.html"),
+        219 => ("34910", "condNoLevelExtreme.html"),
+        _ => return,
+    };
+    for c in &mut template.conditions {
+        if c.kind == "Level" {
+            c.params.insert("html".into(), page.into());
+        }
+    }
+    let params = [("id", mark), ("count", "1"), ("take", "true")];
+    template.conditions.push(EnterCondition {
+        kind: "Item".into(),
+        params: params.map(|(k, v)| (k.into(), v.into())).into(),
+        ..Default::default()
+    });
 }
 
 fn parse(content: &str) -> Option<InstanceTemplate> {
