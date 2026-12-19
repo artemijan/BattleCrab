@@ -92,6 +92,7 @@ pub mod garden_of_genesis_dailies;
 pub mod guillotine_fortress;
 mod handys_block_checker;
 pub mod hardin;
+pub(crate) mod harnak_ruins;
 mod harnak_underground_ruins;
 mod hatchling_nests;
 pub mod healer_trainer;
@@ -682,6 +683,7 @@ mod story_of_freya;
 mod story_of_tauti;
 pub mod swampland_dailies;
 mod tainted_dimension;
+mod talking_island_folk;
 pub mod talking_island_past;
 mod tarti_friend;
 mod tauti_warzone;
@@ -1382,6 +1384,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(alchemist_manager::AlchemistManager),
         Arc::new(healer_trainer::HealerTrainer),
         Arc::new(toyron::Toyron),
+        Arc::new(talking_island_folk::TalkingIslandFolk),
+        Arc::new(talking_island_folk::Milia),
+        Arc::new(talking_island_folk::Apprentice),
+        Arc::new(talking_island_folk::GiantSoldiers),
+        Arc::new(talking_island_folk::Hadel),
+        Arc::new(harnak_ruins::HarnakUndergroundRuinsZone),
+        Arc::new(harnak_ruins::HurnakMobMsg),
         Arc::new(q10330_to_the_ruins_of_ye_sagira::Q10330ToTheRuinsOfYeSagira),
         Arc::new(q10362_certification_of_the_seeker::Q10362CertificationOfTheSeeker),
         Arc::new(q10363_request_of_the_seeker::Q10363RequestOfTheSeeker),

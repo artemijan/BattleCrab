@@ -269,6 +269,8 @@ pub struct World {
     pub necropolis: [Option<crate::scripts::anakim_and_lilith::Raid>; 2],
     /// What goes on in Beleth's chamber.
     pub beleth: crate::scripts::beleth::Chamber,
+    /// The alarm in the rooms of the Harnak Underground Ruins.
+    pub harnak_rooms: crate::scripts::harnak_ruins::Rooms,
     /// Four Sepulchers per-hall run state (progress, entry clock, tracked
     /// wave spawns).
     pub four_sepulchers: crate::game_loop::activities::four_sepulchers::FsState,
@@ -714,6 +716,7 @@ impl World {
             energy_seeds: Default::default(),
             necropolis: Default::default(),
             beleth: Default::default(),
+            harnak_rooms: Default::default(),
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),

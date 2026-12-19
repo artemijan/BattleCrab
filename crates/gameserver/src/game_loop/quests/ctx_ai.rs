@@ -88,6 +88,13 @@ impl QuestCtx<'_> {
         ai::set_running(self.world, npc);
     }
 
+    /// `npc.setWalking()`.
+    pub fn npc_set_walking(&mut self, npc: i32) {
+        if !self.simulated {
+            ai::set_walking(self.world, npc);
+        }
+    }
+
     /// `Quest.addAttackDesire(npc, target)`: run, then the ATTACK intention
     /// on `target`. Only a `FriendlyNpc` takes the order; the monster AI
     /// reads its victim from the hate list, which callers seed instead.
@@ -464,6 +471,30 @@ impl QuestCtx<'_> {
                 random_walk: false,
                 random_animation,
                 return_home: false,
+            },
+        );
+    }
+
+    /// `npc.setRandomAnimation(false)`.
+    pub fn npc_no_random_animation(&mut self, npc: i32) {
+        use crate::game_loop::npc::spawn_scripts::SpawnActivity;
+        if self.simulated {
+            return;
+        }
+        let was = self.world.objects.get_component::<SpawnActivity>(&npc);
+        let random_walk = match was {
+            Some(activity) => activity.random_walk,
+            None => {
+                crate::game_loop::npc::npc_template(self.world, npc).is_some_and(|t| t.random_walk)
+            }
+        };
+        let return_home = was.is_none_or(|a| a.return_home);
+        self.world.objects.add_components(
+            &npc,
+            SpawnActivity {
+                random_walk,
+                random_animation: false,
+                return_home,
             },
         );
     }

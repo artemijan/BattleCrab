@@ -350,6 +350,8 @@ pub(crate) fn spawn_one(
         )
     };
     let (x, y, z, heading) = loc?;
+    let group = &world.data.spawn_data.spawns[spawn_idx].groups[group_idx];
+    let npc_id = crate::scripts::harnak_ruins::who_spawns(world, group.name.as_deref(), npc_id);
     // `Spawn.initializeNpc`'s `ENABLE_RANDOM_MONSTER_SPAWNS` jitter.
     let (x, y) = randomize_spawn_point(world, npc_id, x, y, z, heading);
     let oid = spawn_npc_entity(

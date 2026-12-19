@@ -324,6 +324,7 @@ mod swamp_and_forest_tests;
 mod sweeper_condition_tests;
 mod symbol_tests;
 mod synergy_tests;
+mod talking_island_folk_tests;
 mod talking_island_tests;
 mod target_reconsider_tests;
 mod tauti_tests;

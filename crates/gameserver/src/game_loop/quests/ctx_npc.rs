@@ -425,6 +425,14 @@ impl<'w> QuestCtx<'w> {
         Some(spawned)
     }
 
+    /// `npc.getSpawn()`'s place.
+    pub fn npc_spawn_point(&self, npc: i32) -> Option<(i32, i32, i32)> {
+        self.world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc)
+            .map(|npc| npc.spawn_loc)
+    }
+
     /// An NPC's `Location` (x, y, z, heading), `None` once it has left the
     /// world.
     pub fn npc_location(&self, npc: i32) -> Option<(i32, i32, i32, i32)> {
