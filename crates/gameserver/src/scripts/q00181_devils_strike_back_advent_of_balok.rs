@@ -1,6 +1,6 @@
 //! Devil's Strike Back, Advent of Balok (181) — port of
 //! `dist/game/data/scripts/quests/Q00181_DevilsStrikeBackAdventOfBalok/`:
-//! Balok's death for Fioren of Parnassus, once, from 97. He comes with R18.
+//! Balok's death for Fioren of Parnassus, once, from 97.
 //! F176 on the start button. F237: the reward button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};

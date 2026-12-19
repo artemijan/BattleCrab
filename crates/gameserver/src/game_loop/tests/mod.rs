@@ -75,6 +75,7 @@ mod auto_potions_tests;
 mod awakening_tests;
 mod baby_pets_tests;
 mod baium_tests;
+mod balok_tests;
 mod basic_property_tests;
 mod baylor_tests;
 mod beleth_tests;

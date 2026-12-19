@@ -35,6 +35,7 @@ pub mod avant_garde;
 pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
+mod balok_warzone;
 mod baylor_warzone;
 mod beast_farm;
 pub(crate) mod beleth;
@@ -1197,6 +1198,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(energy_seeds::EnergySeeds),
         Arc::new(cavern_of_the_pirate_captain::CavernOfThePirateCaptain),
         Arc::new(beleth::Wormhole),
+        Arc::new(balok_warzone::BalokWarzone),
         Arc::new(baylor_warzone::BaylorWarzone),
         Arc::new(q00180_infernal_flames_burning_in_crystal_prison::Q00180InfernalFlamesBurningInCrystalPrison),
         Arc::new(q10455_elikias_letter::Q10455ElikiasLetter),
