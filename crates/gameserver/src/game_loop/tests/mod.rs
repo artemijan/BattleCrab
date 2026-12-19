@@ -75,6 +75,7 @@ mod awakening_tests;
 mod baby_pets_tests;
 mod baium_tests;
 mod basic_property_tests;
+mod best_choice_tests;
 mod block_checker_tests;
 mod block_list_tests;
 mod boats_tests;

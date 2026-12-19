@@ -407,6 +407,16 @@ impl ItemTemplate {
         self.kind != ItemKind::Etc && self.body_part != SLOT_NONE
     }
 
+    /// Whether using the item puts it on. Java's `UseItem` asks
+    /// `Item.isEquipable()`, any item with a body part; of the `Etc` ones only
+    /// bait is let through here, and not the coupons and pendants that name the
+    /// part they are for.
+    pub fn is_worn_by_use(&self) -> bool {
+        self.is_equipable()
+            || (self.etc_item_type == super::kinds::EtcItemType::Lure
+                && self.body_part != SLOT_NONE)
+    }
+
     /// `ItemTemplate._heroItem` — an id range computed in the constructor, not a
     /// datapack flag: the Interlude hero weapons (6611-6621), the hero circlet
     /// (6842) and the three later hero accessories (9388-9390).

@@ -393,6 +393,14 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     );
     refresh(world, player);
     inventory::send_inventory_update(world, player, changes);
+    if successes > 0 {
+        crate::game_loop::quests::notify_item_improved(
+            world,
+            client_id,
+            player,
+            target.item.item_id,
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

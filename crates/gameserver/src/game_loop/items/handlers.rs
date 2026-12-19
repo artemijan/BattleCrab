@@ -159,7 +159,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
-    let equipable = template.is_equipable();
+    let equipable = template.is_worn_by_use();
     if super::item_reuse::refuses_use(world, client_id, object_id, pkt.object_id, item.item_id) {
         return;
     }

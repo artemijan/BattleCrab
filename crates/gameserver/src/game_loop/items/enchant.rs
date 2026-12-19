@@ -591,6 +591,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             step,
             cap,
         );
+        crate::game_loop::quests::notify_item_improved(world, client_id, player, item_id);
     } else {
         apply_failure(
             world,

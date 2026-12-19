@@ -256,7 +256,7 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_equipable())
+        .is_some_and(|t| t.is_worn_by_use())
     {
         crate::game_loop::items::use_equippable_item_now(world, owner_client, owner, item_oid);
     } else {

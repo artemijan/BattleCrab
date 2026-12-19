@@ -297,6 +297,16 @@ pub trait QuestScript: Send + Sync {
     fn on_item_pickup(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
     }
+    /// `ON_ITEM_ENCHANT_ADD`, `ON_PLAYER_AUGMENT`, `ON_ITEM_SOUL_CRYSTAL_ADD`
+    /// and `ON_ITEM_ATTRIBUTE_ADD`: the player has made an `item_id` of theirs
+    /// better in one of the four ways. `ctx.npc` is 0.
+    fn on_item_improved(&self, ctx: &mut QuestCtx, item_id: i32) {
+        let _ = (ctx, item_id);
+    }
+    /// `ON_PLAYER_FISHING`: a cast that spent bait is over. `ctx.npc` is 0.
+    fn on_fishing(&self, ctx: &mut QuestCtx, win: bool) {
+        let _ = (ctx, win);
+    }
     /// Items whose page opens this script's talk (`addItemTalkId`).
     fn item_talk_items(&self) -> &[i32] {
         &[]
@@ -362,9 +372,10 @@ pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
     handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
     handle_request_quest_list, handle_tutorial_bypass, notify_aggro_range_enter, notify_attack,
-    notify_first_talk, notify_item_pickup, notify_kill, notify_login, notify_olympiad_match_result,
-    notify_skill_see, notify_spawn, notify_spell_finished, notify_tutorial_mark,
-    process_script_event, quest_link, send_npc_log_list,
+    notify_first_talk, notify_fishing, notify_item_improved, notify_item_pickup, notify_kill,
+    notify_login, notify_olympiad_match_result, notify_skill_see, notify_spawn,
+    notify_spell_finished, notify_tutorial_mark, process_script_event, quest_link,
+    send_npc_log_list,
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};

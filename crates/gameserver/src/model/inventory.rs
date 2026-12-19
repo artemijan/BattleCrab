@@ -3,7 +3,7 @@
 //! resolution ordinary gear exercises. Warehouse/trade/pickup/enchant/
 //! augmentation arrive with later milestones.
 
-use crate::data::item_data::kinds::ItemKind;
+use crate::data::item_data::kinds::{EtcItemType, WeaponType};
 use crate::data::item_data::{self, ItemData};
 use crate::db::ItemRow;
 
@@ -1080,7 +1080,7 @@ impl Inventory {
         let Some(template) = catalog.get(item_id) else {
             return Vec::new();
         };
-        if template.kind == ItemKind::Etc || !template.is_equipable() {
+        if !template.is_worn_by_use() {
             return Vec::new();
         }
         let body_part = template.body_part;
@@ -1116,10 +1116,13 @@ impl Inventory {
             }
             item_data::SLOT_L_HAND => {
                 // A two-handed weapon is displaced by an off-hand item. Java
-                // spares a bow from its arrows (and crossbow/bolts, rod/lure),
-                // but those are `Etc` items and never get this far: arrows go
-                // through `equip_ammunition`.
-                if body_part_in(self, P::RHand) == Some(item_data::SLOT_LR_HAND) {
+                // spares a rod from its bait (and a bow from its arrows and a
+                // crossbow from its bolts, which never get this far: they go
+                // through `equip_ammunition`).
+                let baits_rod = template.etc_item_type == EtcItemType::Lure
+                    && catalog.weapon_type(self.paperdoll_item_id(P::RHand))
+                        == WeaponType::FishingRod;
+                if !baits_rod && body_part_in(self, P::RHand) == Some(item_data::SLOT_LR_HAND) {
                     changed.extend(self.clear(P::RHand));
                 }
                 changed.extend(self.put(P::LHand, object_id));
@@ -1468,6 +1471,7 @@ impl Inventory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::item_data::kinds::ItemKind;
     use crate::data::item_data::template::ItemTemplate;
 
     fn armor(id: i32, body_part: i64) -> ItemTemplate {

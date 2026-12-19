@@ -34,6 +34,7 @@ pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
 mod beast_farm;
+pub mod best_choice_missions;
 pub mod black_judge;
 mod black_marketeer_of_mammon;
 pub mod castle_chamberlain;
@@ -353,6 +354,7 @@ pub mod q10544_seeker_supplies;
 pub mod q10560_way_of_wandering_knight;
 pub mod q10561_across_the_death_line;
 pub mod q10562_take_up_arms;
+pub mod q10566_best_choice;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
 pub mod q10709_the_stolen_seed;
@@ -752,6 +754,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(herphahs_last_lessons::Q10563),
         Arc::new(herphahs_last_lessons::Q10564),
         Arc::new(herphahs_last_lessons::Q10565),
+        Arc::new(q10566_best_choice::Q10566BestChoice),
+        Arc::new(best_choice_missions::Q10575),
+        Arc::new(best_choice_missions::Q10576),
+        Arc::new(best_choice_missions::Q10577),
+        Arc::new(best_choice_missions::Q10578),
+        Arc::new(best_choice_missions::Q10579),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

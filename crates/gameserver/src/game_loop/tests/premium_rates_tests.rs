@@ -14,7 +14,7 @@ const CID: u32 = 1;
 const ADENA: i32 = 57;
 const DIST: &str = crate::data::DIST_GAME;
 
-fn grant_premium(world: &mut World, oid: i32) {
+pub(super) fn grant_premium(world: &mut World, oid: i32) {
     world.cfg.premium.enabled = true;
     let account = world
         .objects

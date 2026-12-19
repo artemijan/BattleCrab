@@ -352,6 +352,7 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
     // still WIN when a bait had no catch table, so `win` is what it reports.
     if consume_bait {
         crate::game_loop::clans::mission::on_fishing(world, player, win);
+        crate::game_loop::quests::notify_fishing(world, player, win);
     }
 }
 

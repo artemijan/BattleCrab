@@ -377,6 +377,7 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
     );
     let changes = inventory::modified_changes(world, player, &[target_obj]);
     inventory::send_inventory_update(world, player, changes);
+    crate::game_loop::quests::notify_item_improved(world, client_id, player, target.item_id);
 }
 
 /// `RequestConfirmCancelItem` (Ex 0x3F): the augmented item put into the

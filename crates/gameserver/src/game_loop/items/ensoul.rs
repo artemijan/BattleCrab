@@ -613,6 +613,9 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         client_id,
         sp::ex_ensoul_result(success, &regular, &special),
     );
+    if success {
+        crate::game_loop::quests::notify_item_improved(world, client_id, player_oid, item.item_id);
+    }
 }
 
 /// `RequestTryEnSoulExtraction` (0xD0 0x128) — take one option back out as

@@ -602,6 +602,28 @@ pub(crate) fn notify_item_pickup(world: &mut World, client_id: u32, player: i32,
     }
 }
 
+/// The player has enchanted, augmented, ensouled or given an attribute to an
+/// `item_id` of theirs.
+pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i32, item_id: i32) {
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_item_improved(&mut ctx, item_id);
+    }
+}
+
+/// The `ON_PLAYER_FISHING` notification, for a player with a client.
+pub(crate) fn notify_fishing(world: &mut World, player: i32, win: bool) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_fishing(&mut ctx, win);
+    }
+}
+
 /// `Item.onBypassFeedback` without an event (`item_<objectId>_Script <Name>`):
 /// the item template's `ON_ITEM_TALK` listeners, whatever name the link
 /// carries, as in Java.

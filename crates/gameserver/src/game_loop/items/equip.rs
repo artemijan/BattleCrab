@@ -32,7 +32,7 @@ pub(crate) fn use_equipable_item(
         let Some(template) = catalog.get(item.item_id) else {
             return;
         };
-        template.is_equipable()
+        template.is_worn_by_use()
     };
     if !is_equipable {
         use_etc_item(world, client_id, object_id, item_object_id);
@@ -145,6 +145,9 @@ pub(crate) fn finish_equip_change(
     if changed.is_empty() {
         return;
     }
+    let mut changed = changed.to_vec();
+    changed.extend(take_off_loose_bait(world, object_id, &changed));
+    let changed = &changed[..];
     apply_paperdoll_change(world, client_id, object_id, changed);
 
     // …and finally Java's `sendInventoryUpdate` — the `InventoryUpdate` plus the
@@ -160,6 +163,35 @@ pub(crate) fn finish_equip_change(
     // shadow weapon die early for reasons Java never charges for; the call
     // lives at the `use_equipable_item` equip branch instead. See
     // [`super::item_mana`].
+}
+
+/// `BowCrossRodListener.notifyUnequiped` for a fishing rod: its bait comes off
+/// with it. Bait just hooked, with no rod yet, stays.
+fn take_off_loose_bait(world: &mut World, object_id: i32, changed: &[i32]) -> Vec<i32> {
+    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
+    use crate::model::inventory::PaperdollSlot;
+
+    let World { data, objects, .. } = world;
+    let Some(inv) = objects.get_component_mut::<Inventory>(&object_id) else {
+        return Vec::new();
+    };
+    let bait = inv
+        .paperdoll_item(PaperdollSlot::LHand)
+        .filter(|i| {
+            !changed.contains(&i.object_id)
+                && data
+                    .item_data
+                    .get(i.item_id)
+                    .is_some_and(|t| t.etc_item_type == EtcItemType::Lure)
+        })
+        .map(|i| i.object_id);
+    let rod = inv.paperdoll_item_id(PaperdollSlot::RHand);
+    match bait {
+        Some(bait) if data.item_data.weapon_type(rod) != WeaponType::FishingRod => {
+            inv.unequip_item(bait)
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// Java `AdminEnchant`'s `unEquipItemInSlot` → `setEnchantLevel` →

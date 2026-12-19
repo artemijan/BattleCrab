@@ -218,7 +218,7 @@ const HELIOS_SHAPER: i32 = 17416;
 
 /// `RequestItemEnsoul` body: item, count, then `(type, position, crystal,
 /// option)` per entry.
-fn ensoul_body(item_oid: i32, entries: &[(u8, u8, i32, i32)]) -> Vec<u8> {
+pub(super) fn ensoul_body(item_oid: i32, entries: &[(u8, u8, i32, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(item_oid);
     w.write_u8(entries.len() as u8);
