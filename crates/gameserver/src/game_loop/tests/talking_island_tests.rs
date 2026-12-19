@@ -7,7 +7,7 @@ use crate::game_loop::quests;
 use crate::model::components::space::InMovie;
 
 pub(super) const PLAYER: i32 = 7401;
-const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
+pub(super) const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
 
 const PANTHEON: i32 = 32972;
 const THEODORE: i32 = 32975;

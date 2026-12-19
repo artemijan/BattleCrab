@@ -242,6 +242,7 @@ pub mod q00751_liberating_the_spirits;
 mod q00754_assisting_the_rebel_forces;
 mod q00755_in_need_of_petras;
 mod q00756_top_quality_petra;
+mod q00759_the_dwarven_nightmare_continues;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
@@ -462,6 +463,7 @@ pub mod third_class_transfer_quest;
 pub mod toyron;
 pub(crate) mod training_camp;
 pub mod trandon;
+pub(crate) mod trasken;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
@@ -811,6 +813,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00459_the_villain_of_the_underground_mine_teredor::Q00459TheVillainOfTheUndergroundMineTeredor),
         Arc::new(q00460_precious_research_material::Q00460PreciousResearchMaterial),
         Arc::new(teredor_warzone::TeredorWarzone),
+        // 759 counts who is in the cave before the raid is moved about.
+        Arc::new(q00759_the_dwarven_nightmare_continues::Q00759TheDwarvenNightmareContinues),
+        Arc::new(trasken::Trasken),
+        Arc::new(trasken::Daichir),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

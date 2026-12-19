@@ -314,6 +314,7 @@ mod trade_request_tests;
 mod training_camp_tests;
 mod trait_damage_tests;
 mod trap_tests;
+mod trasken_tests;
 mod trigger_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;

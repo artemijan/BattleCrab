@@ -255,6 +255,8 @@ pub struct World {
     pub mammon_spawns: Vec<i32>,
     /// Four Sepulchers per-hall run state (progress, entry clock, tracked
     /// wave spawns).
+    /// The fight in Trasken's cave, while there is one.
+    pub trasken: Option<crate::scripts::trasken::Fight>,
     pub four_sepulchers: crate::game_loop::activities::four_sepulchers::FsState,
     pub pending_boss_spawns: Vec<(usize, usize, usize)>,
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
@@ -690,6 +692,7 @@ impl World {
             minions_placed: 0,
             fog_kill_count: 0,
             mammon_spawns: Vec::new(),
+            trasken: None,
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),

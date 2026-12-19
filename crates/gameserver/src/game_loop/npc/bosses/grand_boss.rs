@@ -54,6 +54,7 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
     if boss_id == crate::game_loop::antharas::ANTHARAS
         || boss_id == crate::game_loop::valakas::VALAKAS
         || boss_id == crate::game_loop::baium::BAIUM
+        || boss_id == crate::scripts::trasken::TRASKEN
     {
         3
     } else {
@@ -249,6 +250,15 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     // the whole spawn, so hand off before the generic live-NPC spawn below.
     if boss_id == crate::game_loop::baium::BAIUM {
         crate::game_loop::baium::spawn_from_record(world, &b);
+        return;
+    }
+    // Trasken comes only in the course of a fight, and a fight does not outlast
+    // the server's run.
+    if boss_id == crate::scripts::trasken::TRASKEN {
+        world.trasken = None;
+        if b.status != ALIVE {
+            set_status(world, boss_id, ALIVE);
+        }
         return;
     }
     let Some(oid) =
