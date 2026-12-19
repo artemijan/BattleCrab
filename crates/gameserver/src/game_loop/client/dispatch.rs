@@ -750,6 +750,11 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_FLY_MOVE => {
             crate::game_loop::space::sayune::handle_request_fly_move(world, client_id, ex_body);
         }
+        exop::REQUEST_CALL_TO_CHANGE_CLASS => {
+            crate::game_loop::quests::dispatch::handle_request_call_to_change_class(
+                world, client_id,
+            );
+        }
         // RequestChangeToAwakenedClass (IN_GAME): the awakening dialog's answer.
         exop::REQUEST_CHANGE_TO_AWAKENED_CLASS => {
             crate::game_loop::quests::dispatch::handle_request_change_to_awakened_class(

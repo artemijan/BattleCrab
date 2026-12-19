@@ -526,10 +526,7 @@ fn take_form(
 ) -> Option<()> {
     let (npc_id, share) = FORMS[(stage - FALLEN) as usize];
     let dragon = ctx.add_spawn(npc_id, place, false, 0, 0)?;
-    if let Some(v) = ctx.world.objects.get_component_mut::<Vitals>(&dragon) {
-        v.cur_hp = f64::from(v.max_hp) * share;
-    }
-    crate::game_loop::skills::instant::broadcast_hp_bar(ctx.world, dragon);
+    ctx.npc_set_hp_share(dragon, share);
     let fight = ctx.world.lindvior.as_mut()?;
     fight.stage = stage;
     fight.dragon = dragon;

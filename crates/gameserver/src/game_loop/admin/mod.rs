@@ -30,7 +30,7 @@ mod editchar;
 pub(crate) mod effects;
 mod events;
 mod fight_calculator;
-mod flags;
+pub(crate) mod flags;
 mod geo_editor;
 mod gm_util;
 mod gracia_seeds;

@@ -367,7 +367,8 @@ impl QuestCtx<'_> {
     }
 
     /// `npc.getEffectList().startAbnormalVisualEffect(visual)`, or
-    /// `stopAbnormalVisualEffect`; `visual` is the client id.
+    /// `stopAbnormalVisualEffect`; `visual` is the client id. A player does as
+    /// well as an NPC.
     pub fn npc_set_abnormal_visual(&mut self, npc: i32, visual: i16, on: bool) {
         use crate::model::components::player::AdminVisuals;
         if self.simulated {
@@ -382,7 +383,11 @@ impl QuestCtx<'_> {
             pinned.push(visual);
         }
         objects.add_components(&npc, AdminVisuals(pinned));
-        crate::game_loop::npc::introduce_npc(self.world, npc);
+        if helpers::is_playable(self.world, npc) {
+            crate::game_loop::admin::flags::push_admin_visuals(self.world, npc);
+        } else {
+            crate::game_loop::npc::introduce_npc(self.world, npc);
+        }
     }
 
     /// `npc.setInvul(value)`.
@@ -540,6 +545,15 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `npc.setCurrentHp(npc.getMaxHp() * share)`.
+    pub fn npc_set_hp_share(&mut self, npc: i32, share: f64) {
+        use crate::model::components::stats::Vitals;
+        if let Some(v) = self.world.objects.get_component_mut::<Vitals>(&npc) {
+            v.cur_hp = f64::from(v.max_hp) * share;
+        }
+        crate::game_loop::skills::instant::broadcast_hp_bar(self.world, npc);
+    }
+
     /// `npc.doCast(skill)`: on the NPC itself for a `SELF` skill, else on
     /// `target`.
     pub fn npc_do_cast(&mut self, npc: i32, target: i32, (id, level): (i32, i32)) -> bool {
@@ -568,6 +582,14 @@ impl QuestCtx<'_> {
                 },
             ),
         }
+    }
+
+    /// `npc.doAutoAttack(target)`: one blow from where it stands.
+    pub fn npc_do_auto_attack(&mut self, npc: i32, target: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::combat::attack::do_auto_attack(self.world, npc, target);
     }
 
     /// `npc.getMaxHp()`, 0 without vitals.

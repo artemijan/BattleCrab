@@ -118,6 +118,7 @@ mod letter_quest;
 pub(crate) mod lindvior;
 mod mammons;
 mod manor_manager;
+mod memory_of_disaster;
 pub mod mentor_guide;
 mod messiah_outer;
 mod minigame;
@@ -128,6 +129,7 @@ pub mod monk_of_chaos;
 pub mod monument_of_heroes;
 pub mod museum_dungeon;
 mod mysterious_wizard;
+mod mystic_tavern;
 mod name_change_ticket;
 pub mod nightmare_kamaloka;
 mod nikola_contract;
@@ -672,6 +674,8 @@ pub mod ssq_library_of_sages;
 pub mod ssq_monastery_of_silence;
 pub mod ssq_sanctum_of_the_lords_of_dawn;
 mod star_stones;
+mod story_of_freya;
+mod story_of_tauti;
 pub mod swampland_dailies;
 mod tainted_dimension;
 pub mod talking_island_past;
@@ -925,6 +929,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(tainted_dimension::TaintedDimension),
         Arc::new(castle_dungeon::CastleDungeon),
         Arc::new(messiah_outer::MessiahOuter),
+        Arc::new(memory_of_disaster::MemoryOfDisaster),
+        Arc::new(mystic_tavern::MysticTavern),
+        Arc::new(story_of_freya::StoryOfFreya),
+        Arc::new(story_of_tauti::StoryOfTauti),
         Arc::new(crystal_caverns::EntrancePortalToCrystalCaverns),
         Arc::new(crystal_caverns_coral_garden::CoralGarden),
         Arc::new(crystal_caverns_emerald_square::EmeraldSquare),

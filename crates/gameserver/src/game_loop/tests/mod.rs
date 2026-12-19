@@ -224,6 +224,7 @@ mod monitor_clients_tests;
 mod monster_race_tests;
 mod move_type_tests;
 mod movement_tests;
+mod mystic_tavern_tests;
 mod nikola_tests;
 mod noble_tests;
 mod nornils_garden_tests;

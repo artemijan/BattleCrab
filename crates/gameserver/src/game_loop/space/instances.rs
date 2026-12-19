@@ -1236,6 +1236,18 @@ pub(crate) fn enter_instance(
     Some(instance_id)
 }
 
+/// `instance.addPlayer(member)` and `addAllowed(member)` for someone brought
+/// in after the one who opened it; refused while another instance still lets
+/// them in.
+pub(crate) fn bring_in(world: &mut World, member: i32, instance_id: i32) {
+    if world.instances.allowed_instance_of(member).is_some() {
+        return;
+    }
+    world.instances.add_allowed(instance_id, member);
+    teleport_in(world, member, instance_id);
+    crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
+}
+
 /// `InstanceTemplate.applyConditionEffects`: an `Item` condition with `take`
 /// costs each member the items, the only success effect there is.
 fn apply_condition_effects(

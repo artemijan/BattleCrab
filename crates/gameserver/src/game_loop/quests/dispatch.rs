@@ -1106,6 +1106,24 @@ pub(crate) fn notify_level_changed(world: &mut World, player: i32, old_level: i3
     }
 }
 
+/// `RequestCallToChangeClass`: the player answers the call to awaken.
+pub(crate) fn handle_request_call_to_change_class(world: &mut World, client_id: u32) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    if helpers::is_dead(world, player) || helpers::level_of(world, player).unwrap_or(0) < 85 {
+        return;
+    }
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        if ctx.is_in_party() || !ctx.is_in_category("FOURTH_CLASS_GROUP") {
+            return;
+        }
+        script.on_call_to_change_class(&mut ctx);
+    }
+}
+
 /// `RequestChangeToAwakenedClass` (ex 0xA2): an accepted awakening fires
 /// `ON_PLAYER_CHANGE_TO_AWAKENED_CLASS` at the global listeners, a refusal
 /// answers `ActionFailed`.

@@ -613,6 +613,7 @@ fn build_npc_entity(
         name_string: 0,
         title_string: 0,
         rhand_override: None,
+        lhand_override: None,
         show_summon_animation: false,
         special_drop: false,
         must_reward_exp_sp: true,

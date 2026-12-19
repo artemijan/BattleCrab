@@ -26,7 +26,6 @@ use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
 use crate::game_loop::upkeep::global_vars;
 use crate::model::components::combat::Casting;
 use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
 use crate::network::enter_world;
 use crate::world::World;
 
@@ -257,10 +256,7 @@ fn appear(ctx: &mut QuestCtx) {
     let Some(queen) = ctx.add_spawn(npc_id, PLACE, false, FORM_MS, 0) else {
         return;
     };
-    if let Some(v) = ctx.world.objects.get_component_mut::<Vitals>(&queen) {
-        v.cur_hp = f64::from(v.max_hp) * share;
-    }
-    crate::game_loop::skills::instant::broadcast_hp_bar(ctx.world, queen);
+    ctx.npc_set_hp_share(queen, share);
     if let Some(fight) = &mut ctx.world.ramona {
         fight.queen = queen;
         fight.idle = 0;

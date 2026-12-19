@@ -352,6 +352,7 @@ pub const EX_TUTORIAL_SHOW_ID: i16 = 0x1E5;
 pub const EX_ALTER_SKILL_REQUEST: i16 = 0x10F;
 /// `ExChangeToAwakenedClass` — the awakening confirmation dialog for one
 /// class id; the client answers with `RequestChangeToAwakenedClass`.
+pub const EX_CALL_TO_CHANGE_CLASS: i16 = 0xFE;
 pub const EX_CHANGE_TO_AWAKENED_CLASS: i16 = 0xFF;
 /// `ExSendUIEvent` — the on-screen countdown / counter widget.
 pub const EX_SEND_UI_EVENT: i16 = 0x8F;

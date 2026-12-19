@@ -78,6 +78,8 @@ pub struct Npc {
     pub title_string: i32,
     /// `Npc.setRHandId`: shown in place of the template's weapon.
     pub rhand_override: Option<i32>,
+    /// `Npc.setLHandId`, likewise.
+    pub lhand_override: Option<i32>,
     /// Java `setShowSummonAnimation(true)` — a tamed beast appears with the
     /// summon animation (`NpcInfo`'s spawn type 2 and `SUMMONED` block).
     pub show_summon_animation: bool,
@@ -383,6 +385,7 @@ impl Npc {
             name_string: 0,
             title_string: 0,
             rhand_override: None,
+            lhand_override: None,
             show_summon_animation: false,
             special_drop: false,
             must_reward_exp_sp: true,

@@ -4,8 +4,7 @@
 //! while Lionel's fifth test is on. F176 on the start button. F237: the start
 //! button names a page that does not exist, so the quest could not be taken;
 //! the pages that count the stories are an item (48930) that does not exist,
-//! so they are counted here; the last button paid without the books. Waits for
-//! the tavern's stories (R17) to give the books.
+//! so they are counted here; the last button paid without the books.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;

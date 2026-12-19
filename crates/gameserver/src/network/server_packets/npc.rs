@@ -274,7 +274,8 @@ pub fn npc_info(
         b.add(T::SpeedMultiplier);
     }
     let rhand = npc.rhand_override.unwrap_or(t.rhand);
-    if rhand > 0 || t.lhand > 0 {
+    let lhand = npc.lhand_override.unwrap_or(t.lhand);
+    if rhand > 0 || lhand > 0 {
         b.add(T::Equipped);
     }
     if vitals.max_hp > 0 {
@@ -399,7 +400,7 @@ pub fn npc_info(
     if b.contains(T::Equipped) {
         w.write_i32(rhand);
         w.write_i32(0); // armor id (Java writes 0)
-        w.write_i32(t.lhand);
+        w.write_i32(lhand);
     }
     w.write_u8(1); // STOP_MODE: !isDead
     w.write_u8(speeds.running as u8); // MOVE_MODE

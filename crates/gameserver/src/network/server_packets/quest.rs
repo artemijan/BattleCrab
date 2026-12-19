@@ -42,6 +42,18 @@ pub fn play_music(sound_file: &str) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `new PlaySound(3, soundFile, 0, 0, 0, 0, 0)`: an NPC's spoken line.
+pub fn play_npc_voice(voice: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PLAY_SOUND);
+    w.write_i32(3);
+    w.write_string(voice);
+    for _ in 0..6 {
+        w.write_i32(0);
+    }
+    w.into_bytes()
+}
+
 /// Port of the positioned `PlaySound` shape (`new PlaySound(1, soundFile, 1,
 /// objectId, x, y, z)`) — the grand-boss roars are anchored to the boss so the
 /// client attenuates them by distance instead of playing them flat.
@@ -172,6 +184,18 @@ pub fn ex_show_channeling_effect(caster: i32, target: i32, state: i32) -> Vec<u8
     w.write_i32(caster);
     w.write_i32(target);
     w.write_i32(state);
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExCallToChangeClass`: the call to awaken as
+/// `class_id`. The last number is Java's own "1 it's optional".
+pub fn ex_call_to_change_class(class_id: i32, show_message: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CALL_TO_CHANGE_CLASS);
+    w.write_i32(class_id);
+    w.write_i32(i32::from(show_message));
+    w.write_i32(1);
     w.into_bytes()
 }
 

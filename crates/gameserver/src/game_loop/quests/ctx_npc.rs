@@ -520,6 +520,21 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::npc::introduce_npc(self.world, npc);
     }
 
+    /// `npc.setLHandId(itemId)`.
+    pub fn npc_set_lhand(&mut self, npc: i32, item_id: i32) {
+        if self.simulated {
+            return;
+        }
+        if let Some(n) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&npc)
+        {
+            n.lhand_override = Some(item_id);
+        }
+        crate::game_loop::npc::introduce_npc(self.world, npc);
+    }
+
     /// `npc.getSummoner()`'s object id, 0 for none.
     pub fn npc_summoner(&self, npc: i32) -> i32 {
         self.world

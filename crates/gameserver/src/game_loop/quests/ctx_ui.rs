@@ -157,6 +157,11 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::ex_show_usm(video_id));
     }
 
+    /// `player.sendPacket(new ExCallToChangeClass(classId, false))`.
+    pub fn send_call_to_change_class(&mut self, class_id: i32) {
+        self.send(server_packets::ex_call_to_change_class(class_id, false));
+    }
+
     /// `player.sendPacket(new ExChangeToAwakenedClass(classId))`.
     pub fn send_change_to_awakened_class(&mut self, class_id: i32) {
         self.send(server_packets::ex_change_to_awakened_class(class_id));
