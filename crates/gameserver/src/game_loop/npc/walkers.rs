@@ -17,6 +17,7 @@
 use crate::data::route_data::RepeatStyle;
 use crate::game_loop::helpers::is_dead;
 use crate::model::components::space::Movement;
+use crate::model::npc::{NpcAi, NpcIntention};
 use crate::world::World;
 use commons::util::rnd;
 
@@ -35,6 +36,9 @@ pub struct WalkState {
     pub travelling: bool,
     /// Absolute tick the node's `delay` expires at.
     pub resume_at: u64,
+    /// `WalkInfo._stoppedByAttack`: a fight keeps the NPC from its way to
+    /// `node`.
+    pub fought: bool,
 }
 
 /// `WalkingManager.onSpawn`: attach the route a target names for this NPC
@@ -61,6 +65,7 @@ pub(crate) fn on_npc_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
             forward: true,
             travelling: false,
             resume_at: 0,
+            fought: false,
         },
     );
 }
@@ -82,6 +87,10 @@ pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
         return;
     };
     let (x, y, z) = (first.x, first.y, first.z);
+    // `!npc.isInsideRadius3D(node, 3000)`.
+    if !crate::geo::distance::within_3d_xyz(world, npc_oid, x, y, z, 3000.0) {
+        super::relocate_npc(world, npc_oid, x, y, z, 0);
+    }
     world.objects.add_components(
         &npc_oid,
         WalkState {
@@ -90,9 +99,40 @@ pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
             forward: true,
             travelling: true,
             resume_at: 0,
+            fought: false,
         },
     );
+    go_to_node(world, npc_oid, route_idx, 0);
+}
+
+/// Off to a node, at the pace the route gives for it.
+fn go_to_node(world: &mut World, npc_oid: i32, route_idx: usize, node: usize) {
+    let Some((x, y, z, run)) = world
+        .data
+        .routes
+        .get(route_idx)
+        .and_then(|r| r.nodes.get(node))
+        .map(|n| (n.x, n.y, n.z, n.run))
+    else {
+        return;
+    };
+    if run {
+        super::ai::set_running(world, npc_oid);
+    } else {
+        super::ai::set_walking(world, npc_oid);
+    }
     super::ai::move_npc_to(world, npc_oid, x, y, z);
+}
+
+/// Whether a fight keeps the NPC from its route. One without its own AI goes
+/// on.
+fn fights(world: &World, npc_oid: i32) -> bool {
+    use crate::model::components::combat::CoreAiDisabled;
+    world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .is_some_and(|ai| ai.intention == NpcIntention::Attack)
+        && !world.objects.has_component::<CoreAiDisabled>(&npc_oid)
 }
 
 /// `WalkingManager.cancelMoving(npc)`.
@@ -115,6 +155,13 @@ pub(crate) fn walker_tick(world: &mut World) {
             world.objects.remove_component::<WalkState>(&oid);
             continue;
         }
+        if fights(world, oid) {
+            if !state.fought {
+                state.fought = true;
+                world.objects.add_components(&oid, state);
+            }
+            continue;
+        }
         // Still walking this leg.
         if world.objects.has_component::<Movement>(&oid) {
             continue;
@@ -125,6 +172,15 @@ pub(crate) fn walker_tick(world: &mut World) {
         if world.data.routes.get(state.route_idx).is_none() {
             world.objects.remove_component::<WalkState>(&oid);
             continue;
+        }
+
+        if state.fought {
+            state.fought = false;
+            world.objects.add_components(&oid, state);
+            if state.travelling {
+                go_to_node(world, oid, state.route_idx, state.node);
+                continue;
+            }
         }
 
         if state.travelling {
@@ -165,15 +221,7 @@ pub(crate) fn walker_tick(world: &mut World) {
         state.travelling = true;
         world.objects.add_components(&oid, state);
 
-        let dest = world
-            .data
-            .routes
-            .get(state.route_idx)
-            .and_then(|r| r.nodes.get(next))
-            .map(|n| (n.x, n.y, n.z));
-        if let Some((x, y, z)) = dest {
-            super::ai::move_npc_to(world, oid, x, y, z);
-        }
+        go_to_node(world, oid, state.route_idx, next);
     }
 }
 

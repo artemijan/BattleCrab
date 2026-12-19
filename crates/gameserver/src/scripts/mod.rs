@@ -194,6 +194,8 @@ pub mod q00452_finding_the_lost_soldiers;
 pub mod q00454_completely_lost;
 pub mod q00455_wings_of_sand;
 pub mod q00457_lost_and_found;
+mod q00459_the_villain_of_the_underground_mine_teredor;
+mod q00460_precious_research_material;
 pub mod q00462_stuffed_ancient_heroes;
 pub mod q00464_oath;
 pub mod q00465_we_are_friends;
@@ -454,6 +456,7 @@ mod tauti_warzone;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
+mod teredor_warzone;
 mod tersis_herald;
 pub mod third_class_transfer_quest;
 pub mod toyron;
@@ -805,6 +808,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10703_bottle_of_istinas_soul::Q10703BottleOfIstinasSoul),
         Arc::new(istina_cavern::IstinaCavern),
         Arc::new(istina_cavern::Rumiese),
+        Arc::new(q00459_the_villain_of_the_underground_mine_teredor::Q00459TheVillainOfTheUndergroundMineTeredor),
+        Arc::new(q00460_precious_research_material::Q00460PreciousResearchMaterial),
+        Arc::new(teredor_warzone::TeredorWarzone),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

@@ -228,3 +228,38 @@ fn a_targeted_npc_off_its_spawn_point_gets_no_route() {
 
     assert!(state(&world).is_none());
 }
+
+/// `WalkInfo._stoppedByAttack`: a fight halts the walk, and after it the NPC
+/// goes on to the node it was bound for; `run` is the route's own pace.
+#[test]
+fn a_fight_halts_the_walk_and_the_route_sets_the_pace() {
+    use crate::game_loop::npc::ai::{set_active, set_attack_intention};
+    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
+    world.data.routes.routes[0].nodes[1].run = true;
+    place(&mut world);
+    crate::game_loop::walkers::walker_tick(&mut world);
+    let runs = |world: &World| {
+        let speeds = world
+            .objects
+            .get_component::<crate::model::components::stats::Speeds>(&WALKER);
+        speeds.unwrap().running
+    };
+    assert!(runs(&world));
+
+    set_attack_intention(&mut world, WALKER);
+    world.objects.remove_component::<Movement>(&WALKER);
+    for _ in 0..3 {
+        world.tick += crate::game_loop::walkers::WALKER_PERIOD;
+        crate::game_loop::walkers::walker_tick(&mut world);
+        assert!(!world.objects.has_component::<Movement>(&WALKER));
+    }
+    set_active(&mut world, WALKER);
+    crate::game_loop::walkers::walker_tick(&mut world);
+    let mv = world.objects.get_component::<Movement>(&WALKER).unwrap();
+    assert_eq!(mv.0.dest_x, 100, "still for node 1");
+    set_position(&mut world, WALKER, (100, 0, 0));
+    world.objects.remove_component::<Movement>(&WALKER);
+    walk_one_leg(&mut world);
+    walk_one_leg(&mut world);
+    assert!(!runs(&world), "node 2 is walked to");
+}

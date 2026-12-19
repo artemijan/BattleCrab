@@ -1197,6 +1197,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F227 Q00754–Q00756, Q10705. The dailies 754 and 755 could be done once and never again. 755: Aku's minions did not take the Petras though he says they do, and the Petras beyond the fifty, which 782 pays in, were taken too, as they were on giving up. 756: Aku's button paid without the Petra, and a second one on the same day said "no quest". 10705: the page that takes the quest never showed.
 - [x] F228 OctavisWarzone, Q10351, Q10354, Q10704. The timers between the stages hung on whoever struck the last blow, and stopped with them if they left. Those between the two doors when these closed were shut in. Gladiators still to come, or waiting to respawn, when the second Octavis fell joined the last stage. The quests counted only the killer's party, though the arena takes a command channel of two or more. 10704: the page that takes the quest never showed, and 10354 paid everything again after it, though the page says the bottle alone.
 - [x] F229 IstinaCavern, Q00149, Q00150, Q10703. The ballista's charge overflowed above 21.4 million points (71% of the common one, 7% of the extreme one), an uncharged one still hit once in a hundred, and an Istina it had missed died and paid all the same, though Rumiese says she got away. If whoever had done the most damage had left, nobody could kill her. Her reflection was announced but lost when it fell due during another cast, as the first one did, or while she walked. The quests counted only the killer's party, though the cavern takes a command channel, and 149's reward buttons answered as if they had paid when they had not. 10703: the page that takes the quest never showed.
+- [x] F230 TeredorWarzone, Q00459, Q00460. A blow that took Teredor past a whole stage of his HP ended his walks for good; every blow of a beetle hatched the eggs around it, not only its incubation; a dead egg could still hatch. 459 could be taken again on the same day after one look at its "once a day" page, and the next day's first question said "no quest"; someone who had it was shown the page that offers it. 460: Filaur's button paid at any step, without the fragments, and a fragment for a party member's quest went to whoever broke the egg.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1984,6 +1985,14 @@ not hand-kept. The second is the 28 re-checks.
 - **Open:** nobody of level 96 can enter either cavern, as in the data.
 - Census: 370 ported; 85–99 41 more.
 
+**Teredor (R18) and his quests (85) — done 2026-12-19.**
+- **Teredor's dwelling** (template 160) for a party of 5–7: the eggs that hatch when somebody comes near, the beetles that hatch them sooner, the Teredor who is not the real one, and the real one, who walks off in poison at 80, 60, 40 and 20%.
+- **459, 460:** Teredor himself, and twenty fragments of his eggs, each once a day. F176 on 459's start button; F230.
+- **Port faults fixed, for every walker:** a fight now halts a route, which goes on to the same node afterwards (`WalkingManager.stopMoving`); a node's `run` flag is honoured (969 nodes have it, and everybody walked); an NPC more than 3000 from its route starts at the first node.
+- **Port faults fixed, in every fight:** an NPC made untargetable is let go by whoever had it targeted, and their attack and cast stop. A monster whose own harmful skill landed on it hated itself and struck itself; the eggs killed themselves so. A monster's area skill no longer takes other monsters for enemies when the caster is a plain NPC, such as the poison cloud.
+- **Open:** his shields (14114, 14115), his rage (14116) and further orders to the eggs are in Java's comments alone.
+- Census: 372 ported; 85–99 39 more.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2676,7 +2685,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 187 to go (batches 8–54, Octavis and Istina done), by start-level band:
+- **R16. Quests.** 185 to go (batches 8–54, Octavis, Istina and Teredor done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2685,7 +2694,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 87 |
+  | 85–99 | 85 |
   | 100+ | 79 |
   | unknown | 12 |
 
@@ -2707,7 +2716,7 @@ D7 systems come last.
   `ai/others/EnergySeeds`) are one sub-slice. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` since
   2026-12-19; a line's own `<minions>` (NightmareKamaloka) is still to come.
-- **R18. Bosses, 14 to go:** Anakim, Lilith, Zaken, Tiat, Beleth, Baylor, Balok, Teredor, Trasken, Lindvior, Helios, Ramona,
+- **R18. Bosses, 13 to go:** Anakim, Lilith, Zaken, Tiat, Beleth, Baylor, Balok, Trasken, Lindvior, Helios, Ramona,
   QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 140 scripts in 50 areas.** The biggest are
   TalkingIsland (42, mostly flavor), DragonValley (9), GardenOfSpirits (7),

@@ -610,6 +610,7 @@ fn build_npc_entity(
         script_value: 0,
         vars: std::collections::HashMap::new(),
         title_override: None,
+        rhand_override: None,
         show_summon_animation: false,
         special_drop: false,
         must_reward_exp_sp: true,

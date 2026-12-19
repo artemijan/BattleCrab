@@ -441,20 +441,17 @@ impl<'w> QuestCtx<'w> {
         );
     }
 
-    /// `npc.getParameters().getInt(name, default)`: the NPC's spawn line's
+    /// `npc.getParameters().getString(name)`: the NPC's spawn line's
     /// own `<parameters>` over its template's, as Java merges them.
     ///
     /// A runtime spawn carries the placeholder `spawn_ref` (0, 0, 0), so the
     /// line counts only when it names this NPC's id and spawn point (x and
     /// y: a fixed point's z may be settled on the ground).
-    pub fn npc_param_int(&self, npc: i32, name: &str, default: i32) -> i32 {
-        let Some(n) = self
+    pub fn npc_param(&self, npc: i32, name: &str) -> Option<String> {
+        let n = self
             .world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
-        else {
-            return default;
-        };
+            .get_component::<crate::model::npc::Npc>(&npc)?;
         let (t, g, l) = n.spawn_ref;
         let line = self
             .world
@@ -496,8 +493,29 @@ impl<'w> QuestCtx<'w> {
                     .get(n.npc_id)
                     .and_then(|t| t.ai_params.get(name))
             })
+            .cloned()
+    }
+
+    /// `npc.getParameters().getInt(name, default)`.
+    pub fn npc_param_int(&self, npc: i32, name: &str, default: i32) -> i32 {
+        self.npc_param(npc, name)
             .and_then(|v| v.parse().ok())
             .unwrap_or(default)
+    }
+
+    /// `npc.setRHandId(itemId)`.
+    pub fn npc_set_rhand(&mut self, npc: i32, item_id: i32) {
+        if self.simulated {
+            return;
+        }
+        if let Some(n) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&npc)
+        {
+            n.rhand_override = Some(item_id);
+        }
+        crate::game_loop::npc::introduce_npc(self.world, npc);
     }
 
     /// `npc.getSummoner()`'s object id, 0 for none.

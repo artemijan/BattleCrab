@@ -90,7 +90,16 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .objects
             .has_component::<components::summons::PetOf>(&attacker_oid);
 
+    // "Anything considers monsters friendly except Players, Attackables (Guards,
+    // Friendly NPC), Traps and EffectPoints."
+    let bystander = npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && npc_template(world, attacker_oid)
+            .is_some_and(|t| !t.is_attackable_class() && t.type_name != "EffectPoint")
+        && !helpers::is_playable(world, attacker_oid)
+        && !crate::game_loop::skills::trap::is_trap(world, attacker_oid);
+
     (!attacker_is_wild_monster
+        && !bystander
         && (npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable())
             || world
                 .objects
@@ -739,7 +748,7 @@ pub(crate) fn drop_target_notify(world: &mut World, holder_object_id: i32) {
 /// [`drop_target_notify`]'s contract. Shared by corpse decay / `//delete`
 /// ([`npc::despawn_npc`]), NPC teleports ([`npc::relocate_npc`])
 /// and `//invis`.
-pub(crate) fn release_target_holders(world: &mut World, object_id: i32) {
+pub(crate) fn release_target_holders(world: &mut World, object_id: i32) -> Vec<i32> {
     let mut holders: Vec<i32> = Vec::new();
     world
         .objects
@@ -748,9 +757,10 @@ pub(crate) fn release_target_holders(world: &mut World, object_id: i32) {
                 holders.push(p.object_id);
             }
         });
-    for holder_oid in holders {
+    for &holder_oid in &holders {
         drop_target_notify(world, holder_oid);
     }
+    holders
 }
 
 /// The `NpcAction` interact branch (second click on the current NPC target):

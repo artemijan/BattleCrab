@@ -213,6 +213,7 @@ fn a_route_walker_is_never_leashed() {
             forward: true,
             travelling: false,
             resume_at: 0,
+            fought: false,
         },
     );
     drain(&mut rx);

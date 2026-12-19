@@ -253,7 +253,8 @@ pub fn npc_info(
     if t.base_run_spd > 0.0 {
         b.add(T::SpeedMultiplier);
     }
-    if t.rhand > 0 || t.lhand > 0 {
+    let rhand = npc.rhand_override.unwrap_or(t.rhand);
+    if rhand > 0 || t.lhand > 0 {
         b.add(T::Equipped);
     }
     if vitals.max_hp > 0 {
@@ -370,7 +371,7 @@ pub fn npc_info(
         w.write_f32(1.0); // attack speed multiplier
     }
     if b.contains(T::Equipped) {
-        w.write_i32(t.rhand);
+        w.write_i32(rhand);
         w.write_i32(0); // armor id (Java writes 0)
         w.write_i32(t.lhand);
     }

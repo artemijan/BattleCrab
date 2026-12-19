@@ -123,7 +123,10 @@ pub(super) fn apply_cast_consequences(
                 crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, player_object_id);
             }
             let hate = (-skill.effect_point) as f64;
+            // `addDamageHate` refuses itself: a monster's harmful skill on
+            // itself (an egg of Teredor's poison) is no reason to strike itself.
             if hate != 0.0
+                && target_oid != player_object_id
                 && !crate::game_loop::skills::trap::is_triggered_trap(world, player_object_id)
                 && let Some(aggro) = world
                     .objects

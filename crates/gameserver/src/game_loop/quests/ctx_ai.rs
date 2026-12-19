@@ -155,6 +155,27 @@ impl QuestCtx<'_> {
         crate::game_loop::combat::abort_attack(self.world, npc);
     }
 
+    /// `npc.abortCast()`.
+    pub fn npc_abort_cast(&mut self, npc: i32) {
+        if !self.simulated {
+            crate::game_loop::skills::cast::abort_cast(self.world, npc);
+        }
+    }
+
+    /// `npc.stopMove(null)`.
+    pub fn npc_stop_move(&mut self, npc: i32) {
+        if !self.simulated {
+            ai::stop_npc(self.world, npc);
+        }
+    }
+
+    /// `npc.asAttackable().clearAggroList()`.
+    pub fn npc_clear_aggro(&mut self, npc: i32) {
+        if !self.simulated {
+            ai::clear_aggro(self.world, npc);
+        }
+    }
+
     /// `npc.asAttackable().addDamageHate(attacker, damage, hate)`. A
     /// `FriendlyNpc` takes none from a playable or another friendly; a zero
     /// hate from a non-player still counts as 1.
@@ -309,11 +330,19 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.setTargetable(value)`.
+    /// `npc.setTargetable(value)`: whoever had it as their target lets it go
+    /// and stops their blow or cast.
     pub fn npc_set_targetable(&mut self, npc: i32, value: bool) {
         use crate::model::components::player::AdminFlags;
         if self.simulated {
             return;
+        }
+        if !value && crate::game_loop::combat::target::is_targetable(self.world, npc) {
+            for holder in crate::game_loop::combat::target::release_target_holders(self.world, npc)
+            {
+                crate::game_loop::combat::abort_attack(self.world, holder);
+                crate::game_loop::skills::cast::abort_cast(self.world, holder);
+            }
         }
         match self.world.objects.get_component_mut::<AdminFlags>(&npc) {
             Some(f) => f.untargetable = !value,

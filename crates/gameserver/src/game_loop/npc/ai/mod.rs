@@ -360,11 +360,16 @@ pub(crate) fn set_running(world: &mut World, npc_oid: i32) {
 /// disengage a target's AI the same way Java's handlers do.
 pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
     follow::stop_follow(world, npc_oid);
+    let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
+        return;
+    };
+    ai.intention = NpcIntention::Active;
+    set_walking(world, npc_oid);
+}
+
+/// `Creature.setWalking()`.
+pub(crate) fn set_walking(world: &mut World, npc_oid: i32) {
     let was_running = {
-        let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
-            return;
-        };
-        ai.intention = NpcIntention::Active;
         let Some(speeds) = world.objects.get_component_mut::<Speeds>(&npc_oid) else {
             return;
         };

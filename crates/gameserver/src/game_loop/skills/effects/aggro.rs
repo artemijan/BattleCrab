@@ -100,6 +100,9 @@ pub(crate) fn target_me(
 /// [`transfer_hate`]. Porting the tail onto this branch's reduce semantics
 /// would invent a 25 s stand-down Java never produces.
 pub(crate) fn add_hate(world: &mut World, caster_oid: i32, target_oid: i32, power: f64) {
+    if caster_oid == target_oid {
+        return;
+    }
     let Some(aggro) = world
         .objects
         .get_component_mut::<crate::model::npc::AggroList>(&target_oid)

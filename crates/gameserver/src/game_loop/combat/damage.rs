@@ -643,7 +643,9 @@ pub(crate) fn npc_receive_damage(
                 .get_component::<Npc>(&attacker_oid)
                 .is_some_and(|n| n.friendly_ai(world)));
     let trap_hit = crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid);
-    if !attacker_ignored {
+    // `addDamageHate`: `if (attacker == this) return;`. A monster whose own
+    // poison ticked on it turned on itself.
+    if !attacker_ignored && attacker_oid != npc_oid {
         let (mut aggro, mut ai, mut speeds) =
             world
                 .objects
@@ -851,7 +853,7 @@ pub(crate) const ATTACK_TIMEOUT_TICKS: u64 = 1200;
 /// (hate += 1), reset the calm-after-spawn counter, arm the timeout, run, and
 /// switch to the attack intention. No StatusUpdate — HP didn't move.
 pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid: i32) {
-    if helpers::is_dead(world, npc_oid) {
+    if helpers::is_dead(world, npc_oid) || npc_oid == attacker_oid {
         return;
     }
     // `Attackable.addDamageHate` → `MinionList.onAssist`: hitting one member of

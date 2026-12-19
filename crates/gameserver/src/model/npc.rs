@@ -72,6 +72,8 @@ pub struct Npc {
     /// this way, which is how a bystander tells whose symbol it is.
     /// `None` = use the template.
     pub title_override: Option<String>,
+    /// `Npc.setRHandId`: shown in place of the template's weapon.
+    pub rhand_override: Option<i32>,
     /// Java `setShowSummonAnimation(true)` — a tamed beast appears with the
     /// summon animation (`NpcInfo`'s spawn type 2 and `SUMMONED` block).
     pub show_summon_animation: bool,
@@ -369,6 +371,7 @@ impl Npc {
             script_value: 0,
             vars: std::collections::HashMap::new(),
             title_override: None,
+            rhand_override: None,
             show_summon_animation: false,
             special_drop: false,
             must_reward_exp_sp: true,
