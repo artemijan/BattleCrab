@@ -195,6 +195,7 @@ mod level_82_tests;
 mod level_95_tests;
 mod limit_mp_tests;
 mod limit_skill_tests;
+mod lindvior_tests;
 mod live_gap_tests;
 mod lobby_tests;
 mod magic_dot_and_expertise_tests;

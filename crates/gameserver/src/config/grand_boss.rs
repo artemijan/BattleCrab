@@ -60,6 +60,11 @@ pub struct GrandBossConfig {
     pub trasken_min_players: i32,
     pub trasken_max_players: i32,
     pub trasken_min_level: i32,
+    pub lindvior: RespawnWindow,
+    /// How many Kato Sicanus lets in, and from what level.
+    pub lindvior_min_players: i32,
+    pub lindvior_max_players: i32,
+    pub lindvior_min_level: i32,
 }
 
 impl Default for GrandBossConfig {
@@ -123,6 +128,13 @@ impl Default for GrandBossConfig {
             trasken_min_players: 49,
             trasken_max_players: 112,
             trasken_min_level: 85,
+            lindvior: RespawnWindow {
+                interval_hours: 264,
+                random_hours: 72,
+            },
+            lindvior_min_players: 49,
+            lindvior_max_players: 112,
+            lindvior_min_level: 99,
         }
     }
 }
@@ -170,6 +182,10 @@ impl GrandBossConfig {
             trasken_min_players: p.get_int("TraskenMinPlayers", d.trasken_min_players),
             trasken_max_players: p.get_int("TraskenMaxPlayers", d.trasken_max_players),
             trasken_min_level: p.get_int("TraskenMinPlayerLvl", d.trasken_min_level),
+            lindvior: w("Lindvior", d.lindvior),
+            lindvior_min_players: p.get_int("LindviorMinPlayers", d.lindvior_min_players),
+            lindvior_max_players: p.get_int("LindviorMaxPlayers", d.lindvior_max_players),
+            lindvior_min_level: p.get_int("LindviorMinPlayerLvl", d.lindvior_min_level),
         }
     }
 
@@ -192,6 +208,7 @@ impl GrandBossConfig {
             29001 => self.queen_ant,
             29118 => self.beleth,
             29197 => self.trasken,
+            29240 => self.lindvior,
             _ => return None,
         })
     }

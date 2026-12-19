@@ -100,6 +100,7 @@ pub mod large_cocoon;
 pub mod last_imperial_tomb;
 mod lekon;
 mod letter_quest;
+pub(crate) mod lindvior;
 mod mammons;
 mod manor_manager;
 pub mod mentor_guide;
@@ -1188,6 +1189,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00759_the_dwarven_nightmare_continues::Q00759TheDwarvenNightmareContinues),
         Arc::new(trasken::Trasken),
         Arc::new(trasken::Daichir),
+        Arc::new(lindvior::Lindvior),
+        Arc::new(lindvior::KatoSicanus),
+        Arc::new(lindvior::LindviorHerald),
+        Arc::new(lindvior::Vortex),
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),

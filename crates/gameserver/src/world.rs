@@ -255,6 +255,8 @@ pub struct World {
     pub mammon_spawns: Vec<i32>,
     /// The fight in Trasken's cave, while there is one.
     pub trasken: Option<crate::scripts::trasken::Fight>,
+    /// The fight at the Altar of Sacrifice, while there is one.
+    pub lindvior: Option<crate::scripts::lindvior::Fight>,
     /// What `EnergySeeds` has out, and the place in its list of each.
     pub energy_seeds: HashMap<i32, usize>,
     /// The raids on Anakim and on Lilith, while there are any.
@@ -699,6 +701,7 @@ impl World {
             fog_kill_count: 0,
             mammon_spawns: Vec::new(),
             trasken: None,
+            lindvior: None,
             energy_seeds: Default::default(),
             necropolis: Default::default(),
             beleth: Default::default(),

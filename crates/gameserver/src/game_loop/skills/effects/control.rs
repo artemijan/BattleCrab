@@ -615,7 +615,7 @@ pub(crate) fn try_break_real_target(world: &mut World, object_id: i32) {
 
 /// The shared tail of `KnockBack.knockBack` and `Blink.instant`:
 /// `setIntention(AI_INTENTION_IDLE)`, then [`fly_to`].
-fn fly_creature_to(
+pub(crate) fn fly_creature_to(
     world: &mut World,
     object_id: i32,
     dest: (i32, i32, i32),

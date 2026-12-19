@@ -24,6 +24,11 @@ type TimerKey = (&'static str, String, i32, i32);
 pub struct ScriptTimers(HashMap<TimerKey, u64>);
 
 impl ScriptTimers {
+    /// `cancelTimer(event, null, null)` from outside a script's context.
+    pub(crate) fn cancel(&mut self, script: &'static str, event: &str) {
+        self.0.remove(&(script, event.to_string(), 0, 0));
+    }
+
     /// Holders in the executor, live or stopped.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {

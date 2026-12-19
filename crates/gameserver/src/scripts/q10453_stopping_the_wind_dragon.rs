@@ -1,8 +1,7 @@
 //! Stopping The Wind Dragon (10453) — port of
 //! `dist/game/data/scripts/quests/Q10453_StoppingTheWindDragon/`: Lindvior's
 //! death for Jenna, for the one who strikes last, once, from 95. F176 on the
-//! start button. F237: the pay was there for the button alone. Lindvior's raid
-//! waits for R18.
+//! start button. F237: the pay was there for the button alone.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
