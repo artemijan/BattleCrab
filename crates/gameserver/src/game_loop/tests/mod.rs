@@ -88,6 +88,7 @@ mod bot_report_tests;
 mod breath_and_guide_tests;
 mod bypass_verb_case_tests;
 mod castle_treasury_tests;
+mod cavern_of_the_pirate_captain_tests;
 mod champion_tests;
 mod change_body_tests;
 mod character_config_tests;

@@ -220,7 +220,13 @@ pub trait QuestScript: Send + Sync {
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, first_enter: bool) {
         let _ = (ctx, instance_id, first_enter);
     }
-    /// The instance templates whose `onEnter` this script handles.
+    /// `InstanceScript.onInstanceLeave(player, instance)` for the same
+    /// templates: `ctx.player` has just been sent out.
+    fn on_instance_leave(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// The instance templates whose `onEnter` and `onInstanceLeave` this
+    /// script handles.
     fn instance_templates(&self) -> &[i32] {
         &[]
     }

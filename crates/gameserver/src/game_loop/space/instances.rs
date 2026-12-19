@@ -460,6 +460,12 @@ pub(crate) fn exit(world: &mut World, player: i32) {
         return;
     }
     let (template_id, dest) = leave_instance(world, player, instance_id);
+    crate::game_loop::quests::dispatch::notify_instance_leave(
+        world,
+        player,
+        instance_id,
+        template_id,
+    );
     if let Some((x, y, z)) = dest {
         crate::game_loop::death::teleport_player(world, player, x, y, z);
     }

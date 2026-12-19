@@ -185,6 +185,17 @@ fn the_two_raids() {
         let now = commons::util::now_millis();
         let back = world.grand_bosses[&case.boss].respawn_time - now;
         assert!(back > 0 && back <= 7 * 24 * HOUR);
+        // His day may be minutes away by the wall clock; it comes below.
+        let pending = world.scheduler.pending_for_test();
+        world.scheduler = Default::default();
+        for (tick, task) in pending {
+            if !matches!(
+                task,
+                crate::scheduler::ScheduledTask::GrandBossRespawn { .. }
+            ) {
+                world.scheduler.schedule(tick, task);
+            }
+        }
         assert_eq!(living(&world, case.cubics[1]).len(), 1);
         pass(&mut world, 880);
         assert!(world.necropolis[case.index].is_some());

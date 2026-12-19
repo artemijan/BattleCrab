@@ -961,6 +961,21 @@ pub(crate) fn notify_instance_enter(
     }
 }
 
+/// `InstanceScript.onInstanceLeave` for a player just out of `instance_id`.
+pub(crate) fn notify_instance_leave(
+    world: &mut World,
+    player: i32,
+    instance_id: i32,
+    template_id: i32,
+) {
+    let registry = world.quests.clone();
+    let (player, client_id) = ctx_player_of(world, player);
+    for script in registry.instance_enter_quests(template_id) {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_instance_leave(&mut ctx, instance_id);
+    }
+}
+
 /// `InstanceScript.showHtmlFile(player, html)` for an entry refused: the page
 /// comes from the script that handles the template.
 pub(crate) fn show_instance_html(

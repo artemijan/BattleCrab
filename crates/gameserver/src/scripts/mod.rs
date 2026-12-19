@@ -41,6 +41,7 @@ pub mod black_judge;
 mod black_marketeer_of_mammon;
 pub mod castle_chamberlain;
 mod castle_services;
+pub mod cavern_of_the_pirate_captain;
 mod chamber_of_prophecies;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
@@ -824,6 +825,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),
+        Arc::new(cavern_of_the_pirate_captain::CavernOfThePirateCaptain),
         Arc::new(beleth::Wormhole),
         Arc::new(q10455_elikias_letter::Q10455ElikiasLetter),
         Arc::new(q10459_a_sick_ambition::Q10459ASickAmbition),
