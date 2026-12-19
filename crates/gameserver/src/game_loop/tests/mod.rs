@@ -158,6 +158,7 @@ mod grand_boss_tests;
 mod ground_channeling_tests;
 mod ground_persistence_tests;
 mod guard_aggro_tests;
+mod guillotine_fortress_tests;
 mod hardin_reva_tests;
 mod hardin_tests;
 mod henna_tests;

@@ -62,7 +62,7 @@ fn untargetable(world: &World, npc: i32) -> bool {
         .is_some_and(|f| f.untargetable)
 }
 
-fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
+pub(super) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&oid)

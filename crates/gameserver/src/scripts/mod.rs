@@ -50,6 +50,7 @@ mod delusion_teleport;
 mod den_of_evil;
 pub mod dimensional_merchant;
 mod elroki_teleporters;
+pub mod endrigos_hunts;
 mod evil_incubator;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
@@ -63,6 +64,7 @@ pub mod freya_sirra;
 pub mod freyas_steward;
 mod frozen_labyrinth;
 pub mod garden_of_genesis_dailies;
+pub mod guillotine_fortress;
 mod handys_block_checker;
 pub mod hardin;
 mod harnak_underground_ruins;
@@ -228,6 +230,7 @@ pub mod q00745_the_outlaws_are_incoming;
 pub mod q00747_defending_the_forsaken_plains;
 pub mod q00748_endless_revenge;
 pub mod q00749_ties_with_the_guardians;
+pub mod q00751_liberating_the_spirits;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
@@ -287,6 +290,8 @@ pub mod q10366_report_on_the_situation_at_the_ruins;
 pub mod q10370_menacing_times;
 pub mod q10371_grasp_thy_power;
 pub mod q10372_purgatory_volvere;
+pub mod q10377_the_invaded_execution_grounds;
+pub mod q10378_weeding_work;
 pub mod q10386_mysterious_journey;
 pub mod q10387_soulless_one;
 pub mod q10390_kekropus_letter;
@@ -730,6 +735,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(spezion_cannons::PresentSpezion),
         Arc::new(nornils_garden::NornilsGarden),
         Arc::new(fortuna::Fortuna),
+        Arc::new(guillotine_fortress::GuillotineFortress),
+        Arc::new(guillotine_fortress::Spirit),
+        Arc::new(q00751_liberating_the_spirits::Q00751LiberatingTheSpirits),
+        Arc::new(q10377_the_invaded_execution_grounds::Q10377TheInvadedExecutionGrounds),
+        Arc::new(q10378_weeding_work::Q10378WeedingWork),
+        Arc::new(endrigos_hunts::Q10379),
+        Arc::new(endrigos_hunts::Q10380),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
