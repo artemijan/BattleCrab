@@ -65,7 +65,9 @@ mod crystal_caverns_steam_corridor;
 pub mod dark_cloud_mansion;
 mod delusion_teleport;
 mod den_of_evil;
+mod dimension_makkum;
 pub mod dimensional_merchant;
+mod dimensional_wrap;
 mod elroki_teleporters;
 pub mod endrigos_hunts;
 pub(crate) mod energy_seeds;
@@ -669,6 +671,7 @@ pub mod ssq_monastery_of_silence;
 pub mod ssq_sanctum_of_the_lords_of_dawn;
 mod star_stones;
 pub mod swampland_dailies;
+mod tainted_dimension;
 pub mod talking_island_past;
 mod tauti_warzone;
 mod teleport_to_fantasy;
@@ -913,6 +916,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(altar_of_shilen::AltarOfShilen),
         Arc::new(ashen_shadow_revolutionaries::AshenShadowRevolutionaries),
         Arc::new(command_post::CommandPost),
+        Arc::new(dimensional_wrap::DimensionalWrap),
+        Arc::new(dimensional_wrap::DimensionalTrap),
+        Arc::new(dimensional_wrap::DimensionalArchon),
+        Arc::new(dimension_makkum::DimensionMakkum),
+        Arc::new(tainted_dimension::TaintedDimension),
         Arc::new(crystal_caverns::EntrancePortalToCrystalCaverns),
         Arc::new(crystal_caverns_coral_garden::CoralGarden),
         Arc::new(crystal_caverns_emerald_square::EmeraldSquare),

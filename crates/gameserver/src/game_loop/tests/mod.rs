@@ -124,6 +124,7 @@ mod death_buff_tests;
 mod death_drop_tests;
 mod defence_crit_tests;
 mod dev_grid_config_tests;
+mod dimension_tests;
 mod dimensional_merchant_tests;
 mod disarm_tests;
 mod distrust_tests;

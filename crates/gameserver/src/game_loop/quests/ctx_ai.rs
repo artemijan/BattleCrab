@@ -206,6 +206,18 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `npc.setShowSummonAnimation(true)`, from `on_spawn`: those near see the
+    /// NPC appear as one summoned.
+    pub fn npc_show_summon_animation(&mut self) {
+        if let Some(npc) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&self.npc)
+        {
+            npc.show_summon_animation = true;
+        }
+    }
+
     /// `npc.stopMove(null)`.
     pub fn npc_stop_move(&mut self, npc: i32) {
         if !self.simulated {

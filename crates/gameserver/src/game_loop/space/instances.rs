@@ -136,22 +136,35 @@ pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
         }
         return;
     }
+    end_in(world, instance_id, minutes as u64 * 600);
+}
+
+/// `minutes` more than the time left: Java's
+/// `setDuration(getRemainingTime() / 60000 + minutes)`, which lost the seconds.
+pub(crate) fn add_time(world: &mut World, instance_id: i32, minutes: i32) {
+    if let Some(end) = world.instances.get(instance_id).and_then(|i| i.end_tick) {
+        let left = end.saturating_sub(world.tick);
+        end_in(world, instance_id, left + minutes as u64 * 600);
+    }
+}
+
+fn end_in(world: &mut World, instance_id: i32, ticks: u64) {
     let tick = world.tick;
     let Some(seq) = world.instances.get_mut(instance_id).map(|inst| {
         inst.cleanup_seq += 1;
-        inst.end_tick = Some(tick + minutes as u64 * 600);
+        inst.end_tick = Some(tick + ticks);
         inst.cleanup_seq
     }) else {
         return;
     };
-    if minutes < 1 {
+    if ticks < 600 {
         destroy(world, instance_id);
         return;
     }
-    send_world_destroy_message(world, instance_id, minutes);
-    let lead = if minutes <= 5 { 1 } else { 5 };
+    send_world_destroy_message(world, instance_id, ticks.div_ceil(600) as i32);
+    let lead = if ticks <= 5 * 600 { 600 } else { 5 * 600 };
     world.scheduler.schedule(
-        tick + (minutes - lead) as u64 * 600,
+        tick + ticks - lead,
         ScheduledTask::InstanceCleanUp { instance_id, seq },
     );
 }

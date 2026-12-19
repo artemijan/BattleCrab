@@ -3,8 +3,8 @@
 //! death in the Dimensional Rift for Lias, for one of six pieces of a set,
 //! once, from 100 after "100 Day Subjugation Operation" with a hundred traces
 //! of the dimension. F176 on the start button. F237: the reward was named by
-//! the client and could be any item. Waits for the instance: `DimensionMakkum`
-//! (R17) moves the quest on.
+//! the client and could be any item. The instance (`dimension_makkum`) moves
+//! the quest on.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
