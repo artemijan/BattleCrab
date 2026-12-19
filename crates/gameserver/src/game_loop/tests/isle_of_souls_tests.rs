@@ -1,5 +1,5 @@
 //! The Isle of Souls and the Seal of Shilen: quests 493, 567–569, 587, 588,
-//! 752, 753, 10386 and 10387.
+//! 752, 753, 10386, 10387 and 10567.
 
 use super::hunters_guild_tests::{MATE, mate_on};
 use super::kartia_tests::done_today;
@@ -25,6 +25,7 @@ const Q752: &str = "Q00752_UncoverTheSecret";
 const Q753: &str = "Q00753_ReactingToACrisis";
 const Q10386: &str = "Q10386_MysteriousJourney";
 const Q10387: &str = "Q10387_SoullessOne";
+const Q10567: &str = "Q10567_SpecialMissionNornilsGarden";
 
 fn exp(world: &World) -> i64 {
     let player = world.objects.get_component::<model::Player>(&PLAYER);
@@ -345,6 +346,42 @@ fn q568_special_mission_nornils_cave() {
     event(&mut world, penny, Q568, "34413-10.html");
     assert!(quest_completed(&world, PLAYER, Q568));
     assert_eq!(item_count(&world, PLAYER, 39503), 1);
+}
+
+/// 10567: the same way, but once, and Soulless One done whenever.
+#[test]
+fn q10567_special_mission_nornils_garden() {
+    let (mut world, mut rx) = ti_world(96);
+    let [penny, tapoy, hesed] = [PENNY, TAPOY, HESED].map(|n| npc_here(&mut world, n));
+    game_loop::helpers::set_player_var_int(&mut world, PLAYER, "ADVENTURE_GUILD", 40000);
+    let points = guild_points(&world);
+    talk(&mut world, penny, Q10567);
+    event(&mut world, penny, Q10567, "34413-04.htm");
+    event(&mut world, penny, Q10567, "34413-10.html");
+    assert_eq!(cond(&world, Q10567), Some(1));
+    drain(&mut rx);
+    event(&mut world, penny, Q10567, "34413-05.html");
+    assert!(any_html(&mut rx).contains("34413-06.html"));
+    event(&mut world, penny, Q10567, "34413-08.html");
+    event(&mut world, tapoy, Q10567, "30499-03.html");
+    complete(&mut world, Q10386);
+    assert!(page(&mut world, &mut rx, tapoy, Q10567).contains("Soulless One"));
+    event(&mut world, hesed, Q10567, "33780-03.html");
+    talk(&mut world, hesed, Q10567);
+    assert_eq!(cond(&world, Q10567), Some(5));
+    complete(&mut world, Q10387);
+    new_day(&mut world, Q10387);
+    assert!(page(&mut world, &mut rx, hesed, Q10567).contains("33780-05.html"));
+    event(&mut world, hesed, Q10567, "33780-05.html");
+    event(&mut world, hesed, Q10567, "33780-05.html");
+    assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 1);
+    event(&mut world, penny, Q10567, "34413-10.html");
+    assert!(quest_completed(&world, PLAYER, Q10567));
+    assert_eq!(guild_points(&world), points + 130);
+    assert_eq!(item_count(&world, PLAYER, 39503), 1);
+    set_level(&mut world, PLAYER, 96);
+    new_day(&mut world, Q10567);
+    assert!(!page(&mut world, &mut rx, penny, Q10567).contains("34413-02.htm"));
 }
 
 /// 493: fifty of each, for the party too. 569 sends the player there.

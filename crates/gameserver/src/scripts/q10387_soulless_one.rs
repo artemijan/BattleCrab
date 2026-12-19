@@ -8,6 +8,8 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
 
+pub const SOULLESS_ONE: &str = "Q10387_SoullessOne";
+
 const HESED: i32 = 33780;
 const VERNA: i32 = 33796;
 const SPICULA_ZERO: i32 = 25901;
@@ -26,7 +28,7 @@ impl QuestScript for Q10387SoullessOne {
         10387
     }
     fn name(&self) -> &'static str {
-        "Q10387_SoullessOne"
+        SOULLESS_ONE
     }
     fn html_dir(&self) -> &'static str {
         "quests/Q10387_SoullessOne"

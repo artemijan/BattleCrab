@@ -1,14 +1,17 @@
-//! Penny's missions to the Isle of Souls (567, 568) — port of
-//! `Q00567_BasicMissionIsleOfSouls` and `Q00568_SpecialMissionNornilsCave` in
-//! `dist/game/data/scripts/quests/`, one script twice: by Tapoy, whose
-//! Mysterious Journey (10386) must be done, to Hesed, and two dailies.
+//! Penny's missions to the Isle of Souls (567, 568, 10567) — port of
+//! `Q00567_BasicMissionIsleOfSouls`, `Q00568_SpecialMissionNornilsCave` and
+//! `Q10567_SpecialMissionNornilsGarden` in `dist/game/data/scripts/quests/`,
+//! one script three times: by Tapoy, whose Mysterious Journey (10386) must be
+//! done, to Hesed, and two dailies. 10567 is done once, and wants Soulless One
+//! (10387) instead of the dailies.
 //!
 //! F176 on the start buttons. F215: the button that takes the mission led
 //! nowhere; yesterday's dailies counted for today; the buttons of the way set
 //! the quest back at any step, and Hesed's gave a scroll of escape with every
 //! click, while using it took the player's own as well; Penny had nothing to
 //! say at conds 3 to 5, nor Tapoy on sending the player on; and the first
-//! click on the next day said "no quest".
+//! click on the next day said "no quest". F225: 10567 has all but the dailies'
+//! faults, and paid at any step.
 //!
 //! The pages are the Altar of Evil mission's (562), down to the names.
 
@@ -17,6 +20,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::scripts::isle_of_souls_dailies as dailies;
 use crate::scripts::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
+use crate::scripts::q10387_soulless_one::SOULLESS_ONE;
 
 const PENNY: i32 = 34413;
 const HESED: i32 = 33780;
@@ -31,11 +35,14 @@ pub struct IsleOfSoulsMission {
     name: &'static str,
     html_dir: &'static str,
     levels: (i32, i32),
-    dailies: [&'static str; 2],
+    /// What Hesed wants done today; for 10567, done at all.
+    wanted: &'static [&'static str],
+    daily: bool,
     /// The scroll of escape to the place.
     scroll: i32,
     exp: i64,
     sp: i64,
+    guild_points: i32,
 }
 
 pub const Q00567: IsleOfSoulsMission = IsleOfSoulsMission {
@@ -43,13 +50,15 @@ pub const Q00567: IsleOfSoulsMission = IsleOfSoulsMission {
     name: "Q00567_BasicMissionIsleOfSouls",
     html_dir: "quests/Q00567_BasicMissionIsleOfSouls",
     levels: (93, 94),
-    dailies: [
+    wanted: &[
         dailies::UNCOVER_THE_SECRET,
         dailies::MORE_AGGRESSIVE_OPERATION,
     ],
+    daily: true,
     scroll: 47059,
     exp: 973_202_790,
     sp: 973_200,
+    guild_points: 260,
 };
 
 pub const Q00568: IsleOfSoulsMission = IsleOfSoulsMission {
@@ -57,11 +66,38 @@ pub const Q00568: IsleOfSoulsMission = IsleOfSoulsMission {
     name: "Q00568_SpecialMissionNornilsCave",
     html_dir: "quests/Q00568_SpecialMissionNornilsCave",
     levels: (93, 95),
-    dailies: [dailies::REACTING_TO_A_CRISIS, dailies::HEAD_ON_CRASH],
+    wanted: &[dailies::REACTING_TO_A_CRISIS, dailies::HEAD_ON_CRASH],
+    daily: true,
     scroll: 39503,
     exp: 2_386_605_060,
     sp: 2_386_560,
+    guild_points: 260,
 };
+
+pub const Q10567: IsleOfSoulsMission = IsleOfSoulsMission {
+    id: 10567,
+    name: "Q10567_SpecialMissionNornilsGarden",
+    html_dir: "quests/Q10567_SpecialMissionNornilsGarden",
+    levels: (93, 96),
+    wanted: &[SOULLESS_ONE],
+    daily: false,
+    scroll: 39503,
+    exp: 1_193_302_530,
+    sp: 1_193_280,
+    guild_points: 130,
+};
+
+impl IsleOfSoulsMission {
+    fn wanted_done(&self, ctx: &QuestCtx) -> bool {
+        self.wanted.iter().all(|quest| {
+            if self.daily {
+                ctx.other_quest_done_today(quest)
+            } else {
+                ctx.other_quest_completed(quest)
+            }
+        })
+    }
+}
 
 impl QuestScript for IsleOfSoulsMission {
     fn id(&self) -> i32 {
@@ -127,8 +163,12 @@ impl QuestScript for IsleOfSoulsMission {
             "34413-10.html" if ctx.is_cond(6) => {
                 ctx.give_items(self.scroll, 1);
                 ctx.add_exp_and_sp(self.exp, self.sp);
-                ctx.add_faction_points(Faction::AdventureGuild, 260);
-                ctx.exit_quest_type(QuestType::Daily, true);
+                ctx.add_faction_points(Faction::AdventureGuild, self.guild_points);
+                if self.daily {
+                    ctx.exit_quest_type(QuestType::Daily, true);
+                } else {
+                    ctx.exit_quest(false, true);
+                }
             }
             _ => return None,
         }
@@ -137,6 +177,9 @@ impl QuestScript for IsleOfSoulsMission {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
+        if ctx.is_completed() && !self.daily {
+            return Some(ctx.already_completed_html());
+        }
         if ctx.is_completed() && ctx.npc_id == PENNY {
             if !ctx.is_now_available() {
                 return Some(ctx.already_completed_daily_html());
@@ -160,7 +203,7 @@ impl QuestScript for IsleOfSoulsMission {
             (TAPOY, 3) => "30499-03.html",
             (TAPOY, 4) => "30499-04.html",
             (HESED, 4) => "33780-01.html",
-            (HESED, 5) if self.dailies.iter().all(|q| ctx.other_quest_done_today(q)) => {
+            (HESED, 5) if self.wanted_done(ctx) => {
                 ctx.set_cond(6, true);
                 "33780-04.html"
             }

@@ -355,6 +355,8 @@ pub mod q10560_way_of_wandering_knight;
 pub mod q10561_across_the_death_line;
 pub mod q10562_take_up_arms;
 pub mod q10566_best_choice;
+mod q10571_strategic_reconciliation;
+mod q10594_fergasons_scheme;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
 pub mod q10709_the_stolen_seed;
@@ -417,6 +419,7 @@ pub mod q10800_reconnaissance_at_dragon_valley;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
+mod ruine;
 pub mod sailren_altar;
 pub mod seal_of_shilen_missions;
 mod servitor_npcs;
@@ -760,6 +763,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(best_choice_missions::Q10577),
         Arc::new(best_choice_missions::Q10578),
         Arc::new(best_choice_missions::Q10579),
+        Arc::new(isle_of_souls_missions::Q10567),
+        Arc::new(q10571_strategic_reconciliation::Q10571StrategicReconciliation),
+        Arc::new(q10594_fergasons_scheme::Q10594FergasonsScheme),
+        Arc::new(ruine::Ruine),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
