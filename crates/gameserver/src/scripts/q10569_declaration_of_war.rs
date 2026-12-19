@@ -4,7 +4,7 @@
 //! twenty hunters, with the party, once, from 102 with the Giant Trackers'
 //! highest trust. F176 on the start button. F237: any kill stood for Ramona's,
 //! and the hunters were counted on from the soldiers, so one was enough.
-//! Ramona waits for her raid (R18). F237: it asked for faction level 10, where
+//! Ramona's fight is in `ramona.rs`. F237: it asked for faction level 10, where
 //! that faction ends at 6.
 
 use crate::game_loop::character::faction::Faction;

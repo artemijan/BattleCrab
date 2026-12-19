@@ -259,6 +259,8 @@ pub struct World {
     pub lindvior: Option<crate::scripts::lindvior::Fight>,
     /// The fight at Helios's throne, while there is one.
     pub helios: Option<crate::scripts::helios::Fight>,
+    /// The fight in Queen Ramona's room, while there is one.
+    pub ramona: Option<crate::scripts::ramona::Fight>,
     /// What `EnergySeeds` has out, and the place in its list of each.
     pub energy_seeds: HashMap<i32, usize>,
     /// The raids on Anakim and on Lilith, while there are any.
@@ -705,6 +707,7 @@ impl World {
             trasken: None,
             lindvior: None,
             helios: None,
+            ramona: None,
             energy_seeds: Default::default(),
             necropolis: Default::default(),
             beleth: Default::default(),

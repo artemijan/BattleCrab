@@ -70,6 +70,9 @@ pub struct GrandBossConfig {
     pub helios_wait_minutes: i32,
     pub helios_min_players: i32,
     pub helios_min_level: i32,
+    pub ramona: RespawnWindow,
+    /// How many must be in her room before she can be fought.
+    pub ramona_min_players: i32,
 }
 
 impl Default for GrandBossConfig {
@@ -147,6 +150,11 @@ impl Default for GrandBossConfig {
             helios_wait_minutes: 10,
             helios_min_players: 70,
             helios_min_level: 99,
+            ramona: RespawnWindow {
+                interval_hours: 72,
+                random_hours: 48,
+            },
+            ramona_min_players: 7,
         }
     }
 }
@@ -202,6 +210,8 @@ impl GrandBossConfig {
             helios_wait_minutes: p.get_int("HeliosWaitTime", d.helios_wait_minutes),
             helios_min_players: p.get_int("HeliosMinPlayers", d.helios_min_players),
             helios_min_level: p.get_int("HeliosMinPlayerLvl", d.helios_min_level),
+            ramona: w("Ramona", d.ramona),
+            ramona_min_players: p.get_int("RamonaMinPlayers", d.ramona_min_players),
         }
     }
 

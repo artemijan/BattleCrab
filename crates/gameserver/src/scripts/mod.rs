@@ -630,6 +630,7 @@ mod q10882_victory_collection;
 mod q10883_immortal_honor;
 pub mod quest_common;
 pub mod raina;
+pub(crate) mod ramona;
 pub mod remembrance_tower;
 mod ruine;
 pub mod sailren_altar;
@@ -1196,6 +1197,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(lindvior::Vortex),
         Arc::new(helios::Helios),
         Arc::new(helios::Kekropus),
+        Arc::new(ramona::Ramona),
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),

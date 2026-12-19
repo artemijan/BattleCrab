@@ -258,6 +258,7 @@ mod quest_robot_tests;
 mod quests_tests;
 mod raid_curse_tests;
 mod raina_tests;
+mod ramona_tests;
 mod ranged_tests;
 mod real_damage_tests;
 mod reduce_current_hp_tests;
