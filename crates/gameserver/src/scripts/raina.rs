@@ -32,10 +32,6 @@ const SUBCLASS_CERTIFICATE: i32 = 30433;
 const CHAOS_POMANDER: i32 = 37375;
 const ADENA: i32 = 57;
 
-// Quests
-const Q10385_RED_THREAD_OF_FATE: &str = "Q10385_RedThreadOfFate";
-const Q10472_WINDS_OF_FATE_ENCROACHING_SHADOWS: &str = "Q10472_WindsOfFateEncroachingShadows";
-
 /// `SocialAction.LEVEL_UP`.
 const LEVEL_UP: i32 = 2122;
 
@@ -338,8 +334,9 @@ impl QuestScript for Raina {
                 if ctx.is_transformed() || ctx.has_summon() || has_dual {
                     return;
                 }
-                if !ctx.other_quest_completed(Q10472_WINDS_OF_FATE_ENCROACHING_SHADOWS)
-                    && !ctx.world.cfg.character.alt_sub_class_without_quests
+                if !ctx.other_quest_completed(
+                    super::q10472_winds_of_fate_encroaching_shadows::QUEST_NAME,
+                ) && !ctx.world.cfg.character.alt_sub_class_without_quests
                 {
                     return;
                 }
@@ -576,9 +573,9 @@ fn reawaken_price(ctx: &QuestCtx) -> i64 {
 /// `AltSubClassWithoutQuests`.
 fn have_done_quest(ctx: &QuestCtx, ertheia: bool) -> bool {
     let quest = if ertheia {
-        Q10472_WINDS_OF_FATE_ENCROACHING_SHADOWS
+        super::q10472_winds_of_fate_encroaching_shadows::QUEST_NAME
     } else {
-        Q10385_RED_THREAD_OF_FATE
+        super::q10385_red_thread_of_fate::QUEST_NAME
     };
     ctx.other_quest_completed(quest) || ctx.world.cfg.character.alt_sub_class_without_quests
 }

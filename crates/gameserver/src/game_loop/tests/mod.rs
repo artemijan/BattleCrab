@@ -242,6 +242,7 @@ mod overhit_tests;
 mod packet_gap_tests;
 mod pailaka_tests;
 mod party_room_tests;
+mod past_instances_tests;
 mod pc_cafe_tests;
 mod penny_missions_tests;
 mod periodic_tests;

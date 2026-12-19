@@ -663,6 +663,18 @@ pub(crate) fn notify_world_chat(world: &mut World, player: i32) {
     }
 }
 
+/// `ON_PLAYER_SOCIAL_ACTION`.
+pub(crate) fn notify_social_action(world: &mut World, player: i32, action_id: i32) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_social_action(&mut ctx, action_id);
+    }
+}
+
 /// `ON_PLAYER_ABILITY_POINTS_CHANGED`.
 pub(crate) fn notify_ability_points_changed(world: &mut World, player: i32) {
     let Some(client_id) = helpers::client_for_player(world, player) else {

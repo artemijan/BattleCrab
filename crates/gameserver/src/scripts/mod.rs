@@ -122,6 +122,7 @@ mod nornil_teleport_device;
 mod nornils_garden;
 mod nottingale;
 mod npc_buffers;
+pub(crate) mod nursery;
 mod octavis_warzone;
 pub mod oly_buffer;
 mod oly_manager;
@@ -409,6 +410,7 @@ mod q10381_to_the_seed_of_hellfire;
 mod q10382_day_of_liberation;
 mod q10383_fergasons_offer;
 mod q10384_an_audience_with_tauti;
+pub mod q10385_red_thread_of_fate;
 pub mod q10386_mysterious_journey;
 pub mod q10387_soulless_one;
 mod q10388_conspiracy_behind_door;
@@ -463,6 +465,7 @@ mod q10456_operation_rescue;
 mod q10457_kefensis_illusion;
 mod q10459_a_sick_ambition;
 pub mod q10460_return_of_the_alligator_hunter;
+pub mod q10472_winds_of_fate_encroaching_shadows;
 pub mod q10501_zaken_embroidered_soul_cloak;
 pub mod q10502_freya_embroidered_soul_cloak;
 pub mod q10503_frintezza_embroidered_soul_cloak;
@@ -648,12 +651,15 @@ pub mod shadow_weapons;
 pub(crate) mod sin_eater;
 pub mod special_boss_missions;
 pub mod spezion_cannons;
+pub mod ssq_disciples_necropolis_past;
 pub mod ssq_elcadias_tent;
 pub mod ssq_hideout_of_the_dawn;
 pub mod ssq_library_of_sages;
 pub mod ssq_monastery_of_silence;
+pub mod ssq_sanctum_of_the_lords_of_dawn;
 mod star_stones;
 pub mod swampland_dailies;
+pub mod talking_island_past;
 mod tauti_warzone;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
@@ -883,6 +889,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ssq_elcadias_tent::SsqElcadiasTent),
         Arc::new(q10293_seven_signs_forbidden_book::Q10293SevenSignsForbiddenBook),
         Arc::new(ssq_library_of_sages::SsqLibraryOfSages),
+        Arc::new(ssq_disciples_necropolis_past::SsqDisciplesNecropolisPast),
+        Arc::new(ssq_sanctum_of_the_lords_of_dawn::SsqSanctumOfTheLordsOfDawn),
+        Arc::new(talking_island_past::TalkingIslandPast),
+        Arc::new(nursery::Nursery),
         Arc::new(q10294_seven_signs_to_the_monastery::Q10294SevenSignsToTheMonastery),
         Arc::new(q10295_seven_signs_solinas_tomb::Q10295SevenSignsSolinasTomb),
         Arc::new(q10296_seven_signs_power_of_the_seal::Q10296SevenSignsPowerOfTheSeal),
@@ -1117,7 +1127,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(isle_of_souls_missions::Q00568),
         Arc::new(seal_of_shilen_missions::Q00493KickingOutUnwelcomeGuests),
         Arc::new(seal_of_shilen_missions::Q00569BasicMissionSealOfShilen),
+        Arc::new(q10385_red_thread_of_fate::Q10385RedThreadOfFate),
         Arc::new(q10386_mysterious_journey::Q10386MysteriousJourney),
+        Arc::new(
+            q10472_winds_of_fate_encroaching_shadows::Q10472WindsOfFateEncroachingShadows,
+        ),
         Arc::new(q10387_soulless_one::Q10387SoullessOne),
         Arc::new(q00466_placing_my_small_power::Q00466PlacingMySmallPower),
         Arc::new(q10301_shadow_of_terror_blackish_red_fog::Q10301ShadowOfTerrorBlackishRedFog),

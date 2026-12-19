@@ -20,8 +20,6 @@ const CHAOS_ESSENCE_DUAL_CLASS: i32 = 37494;
 const CHAOS_POMANDER: i32 = 37374;
 const CHAOS_POMANDER_DUAL_CLASS: i32 = 37375;
 
-const Q10472_WINDS_OF_FATE_ENCROACHING_SHADOWS: &str = "Q10472_WindsOfFateEncroachingShadows";
-
 const DWARF: i32 = 4;
 const ORC: i32 = 3;
 const ERTHEIA: i32 = 6;
@@ -57,7 +55,8 @@ fn state(ctx: &QuestCtx) -> Option<State> {
 fn refusal(ctx: &QuestCtx, s: &State) -> Option<&'static str> {
     let cfg = &ctx.world.cfg.character;
     if s.race == ERTHEIA {
-        let cond = ctx.other_quest_cond(Q10472_WINDS_OF_FATE_ENCROACHING_SHADOWS);
+        let cond =
+            ctx.other_quest_cond(super::q10472_winds_of_fate_encroaching_shadows::QUEST_NAME);
         if (7..=17).contains(&cond) {
             return Some("33870-03.html");
         }

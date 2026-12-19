@@ -285,9 +285,7 @@ fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32)
     }
     let pkt = server_packets::social_action(object_id, social_id);
     broadcast::broadcast_including_self(world, object_id, &pkt);
-    // Java also fires `ON_PLAYER_SOCIAL_ACTION` here. Nothing on this dist
-    // listens for it — `SocialAction.java` is the only file in the datapack
-    // that names the event — so there is no listener list to notify.
+    crate::game_loop::quests::notify_social_action(world, object_id, social_id);
     true
 }
 

@@ -333,6 +333,11 @@ pub trait QuestScript: Send + Sync {
     fn on_world_chat(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// `ON_PLAYER_SOCIAL_ACTION`: the player has made the emote `action_id`.
+    /// `ctx.npc` is 0.
+    fn on_social_action(&self, ctx: &mut QuestCtx, action_id: i32) {
+        let _ = (ctx, action_id);
+    }
     /// `ON_PLAYER_ABILITY_POINTS_CHANGED`: the player has spent some.
     /// `ctx.npc` is 0.
     fn on_ability_points_changed(&self, ctx: &mut QuestCtx) {
@@ -415,8 +420,8 @@ pub(crate) use dispatch::{
     notify_agathion, notify_aggro_range_enter, notify_attack, notify_castle_siege_finish,
     notify_first_talk, notify_fishing, notify_item_improved, notify_item_pickup, notify_kill,
     notify_login, notify_monster_kill, notify_olympiad_match_result, notify_skill_see,
-    notify_spawn, notify_spell_finished, notify_tutorial_mark, notify_world_chat,
-    process_script_event, quest_link, send_npc_log_list,
+    notify_social_action, notify_spawn, notify_spell_finished, notify_tutorial_mark,
+    notify_world_chat, process_script_event, quest_link, send_npc_log_list,
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};

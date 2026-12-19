@@ -963,7 +963,7 @@ pub(super) fn open_door(
         effects::send_sm(world, caster_oid, sm_ids::THIS_DOOR_CANNOT_BE_UNLOCKED);
         return;
     }
-    let already_open = world.geo.doors.is_open(door_id);
+    let already_open = crate::game_loop::npc::doors::door_open_state(world, target_oid, door_id);
     if world.roll(100) < chance && !already_open {
         crate::game_loop::npc::doors::open_door(world, target_oid);
     } else {

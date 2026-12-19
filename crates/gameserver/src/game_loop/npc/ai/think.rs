@@ -361,7 +361,12 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     }
     let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
     if dist_sq > max_drift * max_drift {
-        if !npc::spawn_scripts::returns_home(world, npc_oid) {
+        // `onIntentionMoveTo` refuses a caster.
+        if !npc::spawn_scripts::returns_home(world, npc_oid)
+            || world
+                .objects
+                .has_component::<components::combat::Casting>(&npc_oid)
+        {
             return;
         }
         // Drifted out of range with nothing to chase: walk back home.

@@ -134,6 +134,18 @@ pub(crate) fn set_door_by_id(world: &mut World, door_id: i32, open: bool) {
     }
 }
 
+/// Flips this very door, the shared one or an instance's own copy, and shows
+/// it.
+fn set_open_state(world: &mut World, door_oid: i32, door_id: i32, open: bool) {
+    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+    if instance != 0 {
+        crate::game_loop::space::instances::open_close_door(world, instance, door_id, open);
+        return;
+    }
+    world.geo.doors.set_open(door_id, open);
+    broadcast_status(world, door_oid);
+}
+
 pub(crate) fn open_door(world: &mut World, door_oid: i32) {
     let Some((door_id, seq)) = world.objects.get_component_mut::<Door>(&door_oid).map(|d| {
         d.auto_close_seq += 1;
@@ -141,11 +153,10 @@ pub(crate) fn open_door(world: &mut World, door_oid: i32) {
     }) else {
         return;
     };
-    if world.geo.doors.is_open(door_id) {
+    if door_open_state(world, door_oid, door_id) {
         return;
     }
-    world.geo.doors.set_open(door_id, true);
-    broadcast_status(world, door_oid);
+    set_open_state(world, door_oid, door_id, true);
 
     let Some((close_time, method)) = world
         .data
@@ -176,11 +187,10 @@ pub(crate) fn close_door(world: &mut World, door_oid: i32) {
     }) else {
         return;
     };
-    if !world.geo.doors.is_open(door_id) {
+    if !door_open_state(world, door_oid, door_id) {
         return;
     }
-    world.geo.doors.set_open(door_id, false);
-    broadcast_status(world, door_oid);
+    set_open_state(world, door_oid, door_id, false);
 }
 
 /// The `AutoClose` task: shut the door unless a newer open/close superseded

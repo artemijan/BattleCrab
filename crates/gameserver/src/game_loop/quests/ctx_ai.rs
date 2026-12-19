@@ -72,6 +72,14 @@ impl QuestCtx<'_> {
             .has_component::<crate::model::components::space::HiddenNpc>(&npc)
     }
 
+    /// `npc.removeSeenCreature(creature)`: the sweep takes it for new again.
+    pub fn npc_forget_seen(&mut self, npc: i32, creature: i32) {
+        use crate::model::components::space::SeenCreatures;
+        if let Some(seen) = self.world.objects.get_component_mut::<SeenCreatures>(&npc) {
+            seen.0.remove(&creature);
+        }
+    }
+
     /// `npc.setRunning()`.
     pub fn npc_set_running(&mut self, npc: i32) {
         if self.simulated {

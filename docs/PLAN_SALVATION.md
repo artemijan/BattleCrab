@@ -926,7 +926,7 @@ Sub-slices, in order:
   - On failure: `removeNpcs`, movie 48 and `finishInstance(0)`. On success: movie 47 and Hermuncus 25 s later.
   - Java's timers key on name, NPC and player. The port's quest timers key on name per player, so the NPC id goes into the name (`event#npc`).
 - **`AwakeningMaster`:**
-  - `awakening` checks the scroll, level above 84 and `FOURTH_CLASS_GROUP` (`-no.htm`), then the master's category (`-no_class.htm`), then sends `ExChangeToAwakenedClass` (a Female Soul Hound gets Feoh Soul Hound). An Ertheia's first talk is `ertheia.html`; Q10472's branch is not ported.
+  - `awakening` checks the scroll, level above 84 and `FOURTH_CLASS_GROUP` (`-no.htm`), then the master's category (`-no_class.htm`), then sends `ExChangeToAwakenedClass` (a Female Soul Hound gets Feoh Soul Hound). An Ertheia's first talk is `ertheia.html`; Q10472's branch came with the quest (2026-12-19).
   - The client's `RequestChangeToAwakenedClass` (ex 0xA2) fires a new global hook, `on_change_to_awakened_class`. It applies Java's gates (subclass, level, hero or unclaimed hero, inventory under 80%, mounted or transformed), spends the scroll and moves the class.
   - Payout: SM 1308, social action 20, the `SIXTH_*_GROUP` power item and two Chaos Pomanders.
   - Skills: `cleanSkillUponAwakening` keeps the class's own max-level entries, `removeSkill` and awakening-save ids, alchemy skills and any inventory item's skill, and removes the rest with their shortcuts. The race skill tree is added, and `ExShowUsm` 10 follows 10 s later.
@@ -1213,6 +1213,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F243 Anais. His furnaces were lit once in a server's run, so a second Anais had none. A ward that ended put out whichever furnace was lit last, not its own, and all wards turned to whomever the last of them was sent after. It died in the same moment as it began its last burst, which therefore never came. If he was after a summon, the ward stopped before it began.
 - [x] F244 Queen Shyeed. The blessing she leaves was gone after a server restart, with her still dead (a second server variable, `QueenShyeedKilled`, keeps it). A death that was not by a player's hand was followed by nothing: no return, no blessing.
 - [x] F245 The Pailakas. Lematan never boarded his ship: Java compared places by reference, and he stood at the gangway with his mind off. A powder keg that killed one of quest 129's three took its scroll or step with it; a player who strayed into the sea after Lematan was gone was not fetched; everyone's tigress in sight went when one player left Devil's Isle. Entry to 43 and 44 asked for no quest. 144's second step came even when entry was refused; Latana and the wizards acted on the player they saw first and stopped when that one left; a cleared room with nobody inside never opened; cameras, target and flames were never removed; a wizard hated whom it had healed. Under the castles the waves hung on the party's leader and stopped without them, a wave that came early counted as one won, and the castle's day was forgotten with every restart.
+- [x] F246 The past and the Nursery. **Sanctum of Dawn:** no guard ever noticed anybody (Java waits for an aggression none of them has), and nothing called the six priests of the ritual; the Light of Dawn confirmed those the instance refused. **Necropolis:** Anakim and Lilith spoke each other's lines; their fight ran on whoever opened the gate, anew with every press, and stopped when that player left; the gatekeeper opened and then said there was no quest. **Talking Island Past:** whoever passed the temple's watchers on the way to Biotin met no knight on the way back, and each return brought another. **10385:** the five places had no quest button, so they said nothing and a player who left the past had no way back; a lost messenger of Shilen could not be called again. **10472:** the marketeer drained the player at any step; an event no page has took anyone to Talking Island. **Nursery:** a Maguen with one stolen piece could not be caught; residue in the bag of a player who was away at the end was not counted; the counter stayed on the screen.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -2064,7 +2065,7 @@ not hand-kept. The second is the 28 re-checks.
   - instances (R17): 10456 the enchanted megaliths, 10555–10557 the Balthus Knights, 10658 DimensionMakkum, 833, 835 and 10882 the Mystic Tavern, 512 the castle dungeon;
   - 10748 and 10749 the Ceremony of Chaos (R21); 10766 and 10767 alchemy; 10877 the Monster Book (D7); 511 and 726 the fortresses (R20), which Java cannot begin either.
 - **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
-- Census: 555 of 557 registered by number; the other two are ported inside a group file. **No quest is left to port.**
+- Census: 555 of 557. This said that the other two were ported inside a group file. They were not: 10385 and 10472 were missing, and came with the instances of the past (below). **557 of 557 since.**
 
 **Balok (R18) — done 2026-12-19.**
 - **His prison** (`balok_warzone.rs`), instance 167 for a party of seven from 97 to 99, through the same portal as Baylor's: two films, his eight wardens at 85% of his health, whom he calls up one by one from 50% and feeds on, the cells he throws people into (a warden's key opens them), and Hell's gate with four disciples at 25%. 181 can be finished now; F238.
@@ -2104,6 +2105,12 @@ not hand-kept. The second is the 28 re-checks.
 - **Engine:** `TeleportZone` (`teleportzones.xml`, 36 zones): 14 are the Injured Dragon's and six another instance's; the 16 of the open world (Orbis, Gainak underground, Superion) work now too. An NPC can be out of sight (`npc_set_invisible`), shown to GMs alone. Entry condition `HasResidence`, for castles. What falls in an instance lies in it.
 - **Not ported:** the Varka's guard against blows from afar, whose rate none of these Varka has in the data.
 - **Open, in the datapack:** Latana's Fire Breath (5717), her rage (5719) and the keg's own Boom Up (5714) have no effects, so they only show.
+
+#### The past and the Nursery (R17) — done (2026-12-19)
+
+- **Talking Island Past** (241, `talking_island_past.rs`), **Sanctum of the Lords of Dawn** (111, `ssq_sanctum_of_the_lords_of_dawn.rs`), **Disciples' Necropolis Past** (112, `ssq_disciples_necropolis_past.rs`) and the **Nursery** (171, `nursery.rs`); F246. 195 and 196 can be finished.
+- **The two quests R16 missed:** Red Thread of Fate (10385), which opens the subclasses, and Winds of Fate: Encroaching Shadows (10472), an Ertheia's way to a dual class, with the round of the eight Awakening Masters. Every quest script of Salvation's is registered now, 557 of 557.
+- **Engine:** the hook `on_social_action` (a bow before Lanya). A door opened by a skill or an item inside an instance opens there; it used to open the world's own copy. An NPC does not walk home in the middle of a cast.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2178,7 +2185,7 @@ D7 systems come last.
     were missing from `class_names`. F94.
   - **Moved on:** `RequestCallToChangeClass` (ex 0xA1) has one listener,
     the MemoryOfDisaster instance, and comes with it (R17). Q10385 and
-    Q10472, which open Raina without the config switches, are quests (R16).
+    Q10472, which open Raina without the config switches, are ported.
     The alchemy system behind the alchemists (cube mixing, its requests)
     belongs to R12. **R1 is done.**
   - **Interlude leftover to remove:** the clan's PLEDGE learn through
@@ -2801,10 +2808,7 @@ D7 systems come last.
   ported. Some cannot be finished yet, for want of a boss or an instance: the
   list is under "The remaining 177 quests" in S12, and each comes with its
   boss (R18), instance (R17) or system.
-- **R17. Instances, 21 to go** (30 ported): TalkingIslandPast,
-  Nursery, the Seven Signs instances
-  (SSQDisciplesNecropolisPast, SSQSanctumOftheLordsOfDawn),
-  NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
+- **R17. Instances, 17 to go** (34 ported): NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
   AshenShadowRevolutionaries,
   AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
   MemoryOfDisaster (with

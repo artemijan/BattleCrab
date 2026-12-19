@@ -8,8 +8,9 @@
 //! (`RequestChangeToAwakenedClass`) fires `ON_PLAYER_CHANGE_TO_AWAKENED_CLASS`,
 //! where the class changes, the old class skills go and the race skills come.
 //!
-//! The Ertheia branch of `onFirstTalk` belongs to Q10472 (Winds of Fate:
-//! Encroaching Shadows), which is not ported: an Ertheia gets `ertheia.html`.
+//! An Ertheia on her round of the eight masters
+//! ([`super::q10472_winds_of_fate_encroaching_shadows`]) gets each one's power
+//! in turn; any other gets `ertheia.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::sm_ids;
@@ -57,6 +58,19 @@ const AWAKENING_END: i32 = 10;
 const AWAKENING_END_EVENT: &str = "AWAKENING_END";
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
+
+/// `onFirstTalk`'s Ertheia branch: the order of the masters from cond 8 on,
+/// and the power each lends.
+const ERTHEIA_ROUND: [(i32, i32); 8] = [
+    (WYNN_MASTER, 16390),
+    (FEOH_MASTER, 16391),
+    (TYRR_MASTER, 16392),
+    (OTHELL_MASTER, 16393),
+    (ISS_MASTER, 16394),
+    (YUL_MASTER, 16395),
+    (SIGEL_MASTER, 16396),
+    (AEORE_MASTER, 16397),
+];
 
 pub struct AwakeningMaster;
 
@@ -142,6 +156,19 @@ impl QuestScript for AwakeningMaster {
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if ctx.player_race() == ERTHEIA {
+            let quest = super::q10472_winds_of_fate_encroaching_shadows::QUEST_NAME;
+            let step = ctx.other_quest_cond(quest) - 8;
+            let next = usize::try_from(step)
+                .ok()
+                .and_then(|i| ERTHEIA_ROUND.get(i));
+            if let Some(&(master, power)) = next
+                && master == ctx.npc_id
+            {
+                let (npc, player) = (ctx.npc, ctx.player);
+                ctx.npc_cast(npc, player, power, 1);
+                ctx.with_other_quest(quest, |q| q.set_cond(step + 9, true));
+                return Some(format!("{master}-01.html"));
+            }
             return Some("ertheia.html".to_string());
         }
         Some(format!("{}.html", ctx.npc_id))
