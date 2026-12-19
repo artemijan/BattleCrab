@@ -41,7 +41,16 @@ const SPAWN_OFFSET: i32 = 200;
 /// generic escort path asks for by name. Named groups (the Ragna Orc leaders'
 /// `Privates1`/`2`/`3`) are chosen by their scripts via
 /// [`spawn_minion_group`]; spawning them all would over-escort the leader.
+///
+/// `Spawn.initializeNpc` asks `isMonster()` and `getMasterMonsterIDs()`: no
+/// other NPC brings one, nor a monster with a `SummonPrivateRate`, whose script
+/// calls them in one by one.
 pub(crate) fn spawn_minions(world: &mut World, master_oid: i32) -> usize {
+    if !npc_template(world, master_oid)
+        .is_some_and(|t| t.is_monster() && !t.ai_params.contains_key("SummonPrivateRate"))
+    {
+        return 0;
+    }
     spawn_minion_group(world, master_oid, "Privates")
 }
 
@@ -323,6 +332,16 @@ pub(crate) fn attach_spawn_line_minions(
     else {
         return 0;
     };
+    attach_minions(world, master_oid, list)
+}
+
+/// [`attach_spawn_line_minions`] for a list from elsewhere: an instance's
+/// spawn line has one too.
+pub(crate) fn attach_minions(
+    world: &mut World,
+    master_oid: i32,
+    list: Vec<crate::data::spawn_data::SpawnMinion>,
+) -> usize {
     if !npc_template(world, master_oid).is_some_and(|t| t.is_monster()) {
         return 0;
     }

@@ -148,6 +148,15 @@ impl QuestCtx<'_> {
         self.instance_npcs(instance_id, npc_id).into_iter().next()
     }
 
+    /// `Instance.getRemainingTime()`, in milliseconds; -1 without an end.
+    pub fn instance_remaining_ms(&self, instance_id: i32) -> i64 {
+        self.world
+            .instances
+            .get(instance_id)
+            .and_then(|i| i.end_tick)
+            .map_or(-1, |end| end.saturating_sub(self.world.tick) as i64 * 100)
+    }
+
     /// `Instance.getAliveNpcs(id)`.
     pub fn instance_alive_npcs(&self, instance_id: i32, npc_id: i32) -> Vec<i32> {
         self.instance_npcs(instance_id, npc_id)

@@ -46,6 +46,7 @@ mod black_marketeer_of_mammon;
 pub mod castle_chamberlain;
 mod castle_services;
 pub mod cavern_of_the_pirate_captain;
+pub mod chamber_of_delusion;
 mod chamber_of_prophecies;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
@@ -54,6 +55,7 @@ pub mod clan_master;
 mod clan_trader;
 mod combat_npcs;
 mod cruma_alarm;
+pub mod dark_cloud_mansion;
 mod delusion_teleport;
 mod den_of_evil;
 pub mod dimensional_merchant;
@@ -116,6 +118,7 @@ pub mod monument_of_heroes;
 pub mod museum_dungeon;
 mod mysterious_wizard;
 mod name_change_ticket;
+pub mod nightmare_kamaloka;
 mod nikola_contract;
 pub mod nobless_master;
 mod nornil_teleport_device;
@@ -893,6 +896,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ssq_sanctum_of_the_lords_of_dawn::SsqSanctumOfTheLordsOfDawn),
         Arc::new(talking_island_past::TalkingIslandPast),
         Arc::new(nursery::Nursery),
+        Arc::new(chamber_of_delusion::EAST),
+        Arc::new(chamber_of_delusion::WEST),
+        Arc::new(chamber_of_delusion::SOUTH),
+        Arc::new(chamber_of_delusion::NORTH),
+        Arc::new(chamber_of_delusion::SQUARE),
+        Arc::new(chamber_of_delusion::TOWER),
+        Arc::new(dark_cloud_mansion::DarkCloudMansion),
+        Arc::new(nightmare_kamaloka::NightmareKamaloka),
         Arc::new(q10294_seven_signs_to_the_monastery::Q10294SevenSignsToTheMonastery),
         Arc::new(q10295_seven_signs_solinas_tomb::Q10295SevenSignsSolinasTomb),
         Arc::new(q10296_seven_signs_power_of_the_seal::Q10296SevenSignsPowerOfTheSeal),

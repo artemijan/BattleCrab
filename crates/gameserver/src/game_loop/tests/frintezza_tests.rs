@@ -78,6 +78,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 respawn_random_secs: 0,
                 in_territory: false,
                 parameters: Default::default(),
+                minions: Vec::new(),
             })
             .collect(),
     };
@@ -119,6 +120,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                         respawn_random_secs: 0,
                         in_territory: false,
                         parameters: Default::default(),
+                        minions: Vec::new(),
                     }],
                 },
                 room("room1"),

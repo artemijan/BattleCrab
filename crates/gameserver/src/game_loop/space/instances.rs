@@ -81,8 +81,11 @@ pub(crate) fn spawn_template_npc(
     world.instances.record_npc(instance_id, oid);
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
-    // `Monster.onSpawn`: a leader brings its escort.
+    // `Monster.onSpawn`: a leader brings its escort, and the line's own.
     crate::game_loop::npc::minions::spawn_minions(world, oid);
+    if !spawn.minions.is_empty() {
+        crate::game_loop::npc::minions::attach_minions(world, oid, spawn.minions);
+    }
     Some(oid)
 }
 

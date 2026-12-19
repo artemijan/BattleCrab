@@ -101,7 +101,7 @@ pub struct ChanceLoc {
 /// Java `MinionHolder(StatSet)` as a spawn line declares it: `id`, `count`
 /// (default 1). Its `respawnTime` is not read — the minion respawn path here
 /// resolves delays from `NpcConfig`, as it does for template escorts.
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct SpawnMinion {
     pub npc_id: i32,
     pub count: i32,

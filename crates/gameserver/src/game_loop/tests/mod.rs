@@ -241,6 +241,7 @@ mod others_scripts_tests;
 mod overhit_tests;
 mod packet_gap_tests;
 mod pailaka_tests;
+mod party_chambers_tests;
 mod party_room_tests;
 mod past_instances_tests;
 mod pc_cafe_tests;

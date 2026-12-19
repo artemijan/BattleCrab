@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::data::spawn_data::{PendingTerritory, Territory, parse_duration_secs};
+use crate::data::spawn_data::{PendingTerritory, SpawnMinion, Territory, parse_duration_secs};
 use crate::data::xml;
 use crate::data::xml::{attr_i32_trimmed as attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
@@ -32,6 +32,8 @@ pub struct TemplateSpawn {
     pub in_territory: bool,
     /// The line's own `<parameters>`.
     pub parameters: HashMap<String, String>,
+    /// The line's own `<minions>`.
+    pub minions: Vec<SpawnMinion>,
 }
 
 /// A named spawn group (`<group>`); `spawn_by_default` groups populate on
@@ -627,6 +629,18 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                         .unwrap_or(0),
                     in_territory: attr_i32(e, "x").is_none(),
                     parameters: HashMap::new(),
+                    minions: Vec::new(),
+                });
+            }
+        }
+        "minion" if p.in_npc => {
+            if let (Some(line), Some(npc_id)) = (
+                p.group.as_mut().and_then(|g| g.npcs.last_mut()),
+                attr_i32(e, "id"),
+            ) {
+                line.minions.push(SpawnMinion {
+                    npc_id,
+                    count: attr_i32(e, "count").unwrap_or(1),
                 });
             }
         }

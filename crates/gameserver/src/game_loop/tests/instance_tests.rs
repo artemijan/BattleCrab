@@ -129,6 +129,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                         respawn_random_secs: 0,
                         in_territory: false,
                         parameters: Default::default(),
+                        minions: Vec::new(),
                     }],
                 },
                 SpawnGroup {
@@ -147,6 +148,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                         respawn_random_secs: 0,
                         in_territory: false,
                         parameters: Default::default(),
+                        minions: Vec::new(),
                     }],
                 },
             ],
