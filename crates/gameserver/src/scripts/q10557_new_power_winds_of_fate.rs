@@ -2,8 +2,7 @@
 //! `dist/game/data/scripts/quests/Q10557_NewPowerWindsOfFate/`: an Ertheia of
 //! the Balthus Knights awakened by Serenia in Faeron, once after "Charge at
 //! Antharas". F176 on the start button. F237: Serenia changed anyone, into
-//! either class. Waits for the instance: `FaeronVillage` (R17) is told to let
-//! the player in.
+//! either class.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

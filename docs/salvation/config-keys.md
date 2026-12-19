@@ -25,7 +25,7 @@ already present on `interlude`. Files whose keys are built at run time (the
 | `General.ini` | `ExaltedForGloryItemMax`, `ExaltedForHonorItemMax`, `MultisellAmountLimit` | Unread. Port `MultisellAmountLimit` with the multisell rework, and the Exalted caps with their quests. | S10 / S12 |
 | `General.ini` | `AllowPartyInSameEvent`, `EnableBlockCheckerEvent`, `BlockCheckerMinTeamMembers`, `HBCEFairPlay` | Deferred. These are the Block Checker minigame. | D7 |
 | `GrandBoss.ini` | `*RecognizeHero`, and the Beleth, Kelbim, Anakim, Lilith, Trasken, Lindvior, Ramona and Helios windows and caps (39) | Unread. Each boss's keys arrive with its AI. | S12 |
-| `BalthusKnights.ini` | `BalthusKnightsEnabled`, `BalthusKnightsLevel` | Deferred. This is the Balthus Knights start. | S12 |
+| `BalthusKnights.ini` | `BalthusKnightsEnabled`, `BalthusKnightsLevel` | **Read** since 2026-12-20 (S12, R17): the Balthus Knights start. | S12 |
 | `CeremonyOfChaos.ini` | `CoC*` (10) | Deferred. | D7 |
 | `UndergroundColiseum.ini` | 5 keys | Deferred. | D7 |
 

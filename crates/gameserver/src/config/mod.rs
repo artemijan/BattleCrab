@@ -7,6 +7,7 @@
 pub mod attribute_system;
 pub mod auto_play;
 pub mod auto_potions;
+pub mod balthus_knights;
 pub mod bot_report;
 pub mod champion;
 pub mod character;
@@ -61,6 +62,7 @@ pub mod grand_boss;
 pub mod olympiad;
 pub mod pvp;
 
+pub use balthus_knights::BalthusKnightsConfig;
 pub use gracia_seeds::GraciaSeedsConfig;
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
@@ -87,6 +89,8 @@ pub struct CombatConfig {
     /// `GrandBoss.ini` respawn windows, read by the grand-boss lifecycle.
     pub grand_boss: GrandBossConfig,
     pub gracia_seeds: GraciaSeedsConfig,
+    /// `BalthusKnights.ini` — who may start as a Balthus Knight.
+    pub balthus_knights: BalthusKnightsConfig,
     /// General.ini runtime keys the game thread reads (ground-item auto-destroy,
     /// …). The GM-startup keys of `GeneralConfig` travel separately via
     /// `data.gm`; this carries the rest.
@@ -157,6 +161,8 @@ pub struct Config {
     pub olympiad: OlympiadConfig,
     pub grand_boss: GrandBossConfig,
     pub gracia_seeds: GraciaSeedsConfig,
+    /// `BalthusKnights.ini` — who may start as a Balthus Knight.
+    pub balthus_knights: BalthusKnightsConfig,
     pub community_board: CommunityBoardConfig,
     pub premium: PremiumConfig,
     pub offline_trade: OfflineTradeConfig,
@@ -248,6 +254,7 @@ impl Config {
         let olympiad = OlympiadConfig::load_from(root);
         let grand_boss = GrandBossConfig::load_from(root);
         let gracia_seeds = GraciaSeedsConfig::load_from(root);
+        let balthus_knights = BalthusKnightsConfig::load_from(root);
         let community_board = CommunityBoardConfig::load_from(root);
         let premium = PremiumConfig::load_from(root);
         let offline_trade = OfflineTradeConfig::load_from(root);
@@ -286,6 +293,7 @@ impl Config {
             olympiad,
             grand_boss,
             gracia_seeds,
+            balthus_knights,
             community_board,
             premium,
             offline_trade,
@@ -334,6 +342,7 @@ impl Config {
             olympiad: self.olympiad.clone(),
             grand_boss: self.grand_boss.clone(),
             gracia_seeds: self.gracia_seeds.clone(),
+            balthus_knights: self.balthus_knights.clone(),
             general: self.general.clone(),
             community_board: self.community_board.clone(),
             premium: self.premium.clone(),

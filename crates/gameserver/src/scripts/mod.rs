@@ -32,6 +32,7 @@ mod altar_of_shilen;
 mod anais;
 pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
+mod antharas_nest;
 pub mod apherus;
 mod ashen_shadow_revolutionaries;
 pub mod avant_garde;
@@ -39,6 +40,8 @@ pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
 mod balok_warzone;
+mod balthus_npcs;
+mod balthus_powers;
 mod baylor_warzone;
 mod beast_farm;
 pub(crate) mod beleth;
@@ -90,6 +93,7 @@ pub mod guillotine_fortress;
 mod handys_block_checker;
 pub mod hardin;
 mod harnak_underground_ruins;
+mod hatchling_nests;
 pub mod healer_trainer;
 pub(crate) mod helios;
 mod hermuncus_minion;
@@ -679,6 +683,7 @@ mod story_of_tauti;
 pub mod swampland_dailies;
 mod tainted_dimension;
 pub mod talking_island_past;
+mod tarti_friend;
 mod tauti_warzone;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
@@ -930,6 +935,21 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(castle_dungeon::CastleDungeon),
         Arc::new(messiah_outer::MessiahOuter),
         Arc::new(memory_of_disaster::MemoryOfDisaster),
+        Arc::new(hatchling_nests::HatchlingNest),
+        Arc::new(hatchling_nests::HatchlingCage),
+        Arc::new(antharas_nest::AntharasNest),
+        Arc::new(tarti_friend::TartiFriend),
+        Arc::new(balthus_npcs::BalthusStigMach),
+        Arc::new(balthus_npcs::BalthusTarti),
+        Arc::new(balthus_powers::HALLS[0]),
+        Arc::new(balthus_powers::HALLS[1]),
+        Arc::new(balthus_powers::HALLS[2]),
+        Arc::new(balthus_powers::HALLS[3]),
+        Arc::new(balthus_powers::HALLS[4]),
+        Arc::new(balthus_powers::HALLS[5]),
+        Arc::new(balthus_powers::HALLS[6]),
+        Arc::new(balthus_powers::HALLS[7]),
+        Arc::new(balthus_powers::FaeronVillage),
         Arc::new(mystic_tavern::MysticTavern),
         Arc::new(story_of_freya::StoryOfFreya),
         Arc::new(story_of_tauti::StoryOfTauti),

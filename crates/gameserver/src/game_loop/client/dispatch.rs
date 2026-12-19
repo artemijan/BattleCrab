@@ -1342,6 +1342,10 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                         exp: &world.data.experience,
                         olympiad: &world.olympiad,
                         rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
+                        balthus_knights: crate::game_loop::admin::premium::may_start_balthus_knight(
+                            world,
+                            &session.state.account,
+                        ),
                     },
                 );
                 session.send(body);

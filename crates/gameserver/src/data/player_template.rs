@@ -44,6 +44,25 @@ pub fn creatable_race(class_id: i32) -> Option<Race> {
         .map(|(_, r, _)| *r)
 }
 
+/// The race of a new Balthus Knight: the Ertheia of 190 and 191, else the one
+/// they chose, as those classes have none of their own.
+///
+/// F253: Java takes any race with any class, and an Orc archer would find no
+/// way on in the halls of the powers.
+pub fn balthus_race(class_id: i32, chosen: i32) -> Option<Race> {
+    use Race::*;
+    let races: &[Race] = match class_id {
+        139 | 145 | 146 => &[Human, Elf, DarkElf],
+        140 => &[Human, Orc, Dwarf, Kamael],
+        141 => &[Human, Elf, DarkElf, Dwarf],
+        142 | 143 => &[Human, Elf, DarkElf, Kamael],
+        144 => &[Human, Elf, DarkElf, Orc],
+        190 | 191 => &[Ertheia],
+        _ => &[],
+    };
+    races.iter().copied().find(|r| r.ordinal() == chosen)
+}
+
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PlayerTemplate {
     pub class_id: i32,

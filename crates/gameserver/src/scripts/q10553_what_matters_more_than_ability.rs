@@ -1,9 +1,8 @@
 //! What Matters More Than Ability (10553) — port of
 //! `dist/game/data/scripts/quests/Q10553_WhatMattersMoreThanAbility/`: five
 //! hatchlings and four gem dragons of McCoy's cage, for a Balthus Knight, once
-//! after "Challenge! Balthus Knight". F176 on the start button. Waits for the
-//! instance: `HatchlingCage` (R17) is told to let the player in, and nobody
-//! answers yet.
+//! after "Challenge! Balthus Knight". F176 on the start button. The cage is
+//! `HatchlingCage`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;

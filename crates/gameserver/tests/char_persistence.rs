@@ -30,6 +30,8 @@ fn new_char(name: &str) -> NewCharacter {
         x: -71338,
         y: 258271,
         z: -3104,
+        level: 1,
+        exp: 0,
         max_hp: 80,
         max_mp: 30,
         skills: vec![(1177, 1)],

@@ -3,8 +3,8 @@
 //! Knights' charge at Antharas in his nest, once after "Gift for You": gem
 //! dragons first, then the dragon, with a weapon from the ten who fight beside
 //! the player. F176 on the start button. F237: the weapons and the start of
-//! the fight were there for the asking at any step. Waits for the instance:
-//! `AntharasNest` (R17) and its Antharas carry the quest from step 3 to 16.
+//! the fight were there for the asking at any step. `AntharasNest` and its
+//! Antharas carry the quest from step 3 to 16.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -35,64 +35,75 @@ const EQUIP_AN_ANTHARAS_THROWER: i32 = 1718003;
 const NEST: &str = "AntharasNest";
 const GEM_DRAGONS: i32 = 5;
 const LEAVE: &str = "despawn_me";
-/// Who stands by the player, the weapon they give, their voice, and the words on the screen.
-const FRIENDS: [(i32, i32, &str, i32); 10] = [
+/// Who stands by the player, the step at which they call, the weapon they
+/// give, their voice, and the words on the screen.
+const FRIENDS: [(i32, i32, i32, &str, i32); 10] = [
     (
         ROIEN,
+        4,
         48198,
         "Npcdialog1.roien_ep50_battle_5",
         EQUIP_AN_ANTHARAS_CUTTER,
     ),
     (
         BROME,
+        5,
         48195,
         "Npcdialog1.brome_ep50_battle_5",
         EQUIP_AN_ANTHARAS_SLASHER,
     ),
     (
         MION,
+        6,
         48194,
         "Npcdialog1.mion_ep50_battle_5",
         EQUIP_AN_ANTHARAS_SHAPER,
     ),
     (
         TAKHUN,
+        9,
         48201,
         "Npcdialog1.takun_ep50_battle_5",
         EQUIP_AN_ANTHARAS_DUALSWORD,
     ),
     (
         TARIAH,
+        12,
         48200,
         "Npcdialog1.taria_ep50_battle_5",
         EQUIP_AN_ANTHARAS_FIGHTER,
     ),
     (
         ELIAS,
+        8,
         48197,
         "Npcdialog1.elias_ep50_battle_5",
         EQUIP_AN_ANTHARAS_BUSTER,
     ),
     (
         ELENA,
+        10,
         48197,
         "Npcdialog1.elena_ep50_battle_5",
         EQUIP_AN_ANTHARAS_BUSTER,
     ),
     (
         ULTRIAN,
+        11,
         48199,
         "Npcdialog1.oltrian_ep50_battle_5",
         EQUIP_AN_ANTHARAS_STORMER,
     ),
     (
         NARITA,
+        13,
         48199,
         "Npcdialog1.narita_ep50_battle_5",
         EQUIP_AN_ANTHARAS_STORMER,
     ),
     (
         KAYLEEN,
+        7,
         48196,
         "Npcdialog1.cairin2_ep50_battle_5",
         EQUIP_AN_ANTHARAS_THROWER,
@@ -229,9 +240,10 @@ impl QuestScript for Q10555ChargeAtAntharas {
                 ctx.set_player_var_int("BALTHUS_PHASE", 3);
                 ctx.show_html_file("stig_friend002.htm");
             }
-            (_, 1) if ctx.is_cond(13) => {
-                let Some(&(_, weapon, voice, words)) =
-                    FRIENDS.iter().find(|(friend, ..)| *friend == id)
+            (_, 1) => {
+                let Some(&(_, _, weapon, voice, words)) = FRIENDS
+                    .iter()
+                    .find(|(friend, step, ..)| *friend == id && ctx.is_cond(*step))
                 else {
                     return;
                 };

@@ -466,6 +466,9 @@ pub(crate) fn on_characters_loaded(
                 exp: &world.data.experience,
                 olympiad: &world.olympiad,
                 rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
+                balthus_knights: crate::game_loop::admin::premium::may_start_balthus_knight(
+                    world, &account,
+                ),
             },
         );
         s.send(body);

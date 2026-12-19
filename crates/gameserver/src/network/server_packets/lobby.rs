@@ -134,6 +134,8 @@ pub struct CharSelectCtx<'a> {
     pub olympiad: &'a crate::model::olympiad::OlympiadState,
     /// `RatesConfig.RATE_VITALITY_EXP_MULTIPLIER`.
     pub rate_vitality_exp_multiplier: f64,
+    /// Whether the account may start a Balthus Knight.
+    pub balthus_knights: bool,
 }
 
 /// `AbstractVariables.getBoolean`: `Boolean.parseBoolean` of the stored value.
@@ -172,9 +174,7 @@ pub fn char_selection_info(
     w.write_u8(1); // 1 = can play free until level 85
     w.write_i32(2); // client region flag
     w.write_u8(0); // gift message for inactive accounts
-    // Balthus Knights: `BalthusKnightsEnabled` ships 0, which writes 0. The
-    // premium branches arrive with the Balthus start (S12).
-    w.write_u8(0);
+    w.write_u8(ctx.balthus_knights as u8);
 
     let active_id = if active_id == -1 {
         lobby_active_id(chars)
@@ -480,6 +480,7 @@ mod tests {
             exp: &exp,
             olympiad: &olympiad,
             rate_vitality_exp_multiplier: 2.5,
+            balthus_knights: true,
         };
         let pkt = super::char_selection_info("acct", 9, &[banned_hero], -1, &ctx);
 
@@ -490,7 +491,7 @@ mod tests {
         assert_eq!(r.read_u8(), Some(1));
         assert_eq!(r.read_i32(), Some(2));
         assert_eq!(r.read_u8(), Some(0), "gift message");
-        assert_eq!(r.read_u8(), Some(0), "Balthus Knights");
+        assert_eq!(r.read_u8(), Some(1), "Balthus Knights");
 
         assert_eq!(r.read_string().as_deref(), Some("Hero"));
         r.read_i32(); // object id

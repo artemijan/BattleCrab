@@ -121,8 +121,26 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     if !(0..=6).contains(&pkt.race) {
         return send(world, fail(0));
     }
-    // Only base (creatable) classes; template must exist.
-    let Some(race) = crate::data::player_template::creatable_race(pkt.class_id) else {
+    let account = match world.clients.get(&client_id) {
+        Some(ClientSession::InLobby(s)) => s.account().to_string(),
+        _ => return,
+    };
+    // Only base (creatable) classes; template must exist. F253: Java asks for
+    // the premium account of `BalthusKnightsEnabled = 1` on the selection
+    // screen alone.
+    let balthus = world
+        .data
+        .categories
+        .contains("ALLOWED_BALTHUS_CLASSES", pkt.class_id);
+    if balthus && !crate::game_loop::admin::premium::may_start_balthus_knight(world, &account) {
+        return send(world, fail(0));
+    }
+    let race = if balthus {
+        crate::data::player_template::balthus_race(pkt.class_id, pkt.race)
+    } else {
+        crate::data::player_template::creatable_race(pkt.class_id)
+    };
+    let Some(race) = race else {
         return send(world, fail(0));
     };
     // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
@@ -141,9 +159,10 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .first()
         .copied()
         .unwrap_or((0, 0, 0));
-    let account = match world.clients.get(&client_id) {
-        Some(ClientSession::InLobby(s)) => s.account().to_string(),
-        _ => return,
+    let level = if balthus {
+        world.cfg.balthus_knights.level
+    } else {
+        1
     };
     // Created character starts at full HP/MP (Java: setCurrentHp(getMaxHp())).
     // No equipped gear yet (initial items are added below, then equipped at
@@ -151,12 +170,12 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let no_mods = crate::model::components::stats::StatModifiers::default();
     let stats = crate::model::components::stats::BaseStats::from_template(template);
     let max_hp =
-        crate::model::max_vitals::calc_max_hp(&world.data, template, &stats, 1, None, &no_mods)
+        crate::model::max_vitals::calc_max_hp(&world.data, template, &stats, level, None, &no_mods)
             as i32;
     let max_mp =
-        crate::model::max_vitals::calc_max_mp(&world.data, template, &stats, 1, None, &no_mods)
+        crate::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
             as i32;
-    // Initial skills for the class (Java: getAvailableSkills at level 1).
+    // Initial skills for the class (Java: getAvailableSkills at its level).
     let skills = world.data.skill_trees.initial_skills(pkt.class_id);
     let items = resolve_initial_items(world, pkt.class_id);
     let (shortcuts, macros) = resolve_initial_shortcuts(world, pkt.class_id, &skills);
@@ -172,6 +191,8 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         x: spawn.0,
         y: spawn.1,
         z: spawn.2,
+        level,
+        exp: world.data.experience.exp_for_level(level),
         max_hp,
         max_mp,
         skills,

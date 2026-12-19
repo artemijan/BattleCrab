@@ -5,8 +5,7 @@
 //! after "Charge at Antharas", for all but the Ertheia. F176 on the start
 //! button. F237: the keepers changed anyone into any class, at any step. Java
 //! calls the first gift a griffin agathion, but its number is the chaos
-//! pomander's. Waits for the instances of the eight powers (R17), which are
-//! told to let the player in.
+//! pomander's. The eight places are those of `balthus_powers.rs`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

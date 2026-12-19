@@ -42,6 +42,9 @@ pub struct NewCharacter {
     pub x: i32,
     pub y: i32,
     pub z: i32,
+    /// 1, but for a Balthus Knight.
+    pub level: i32,
+    pub exp: i64,
     pub max_hp: i32,
     pub max_mp: i32,
     /// Initial `(skill_id, skill_level)` from the class skill tree.

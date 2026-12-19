@@ -124,6 +124,9 @@ pub enum ZoneKind {
     /// Java `SayuneZone` (`sayune_zones.xml`): a Sayune jump point. Its
     /// `<stat name="mapId">` is held in [`Zone::sayune_map_id`].
     Sayune,
+    /// Java `BalthusKnightZone` (`balthus_knight.xml`): a Balthus Knight who
+    /// logs in here wakes in the camp instead.
+    BalthusKnight,
     /// Java `TeleportZone` (`teleportzones.xml`): sends whoever steps in to a
     /// point of its own, held in [`Zone::teleport`].
     Teleport,
@@ -149,7 +152,7 @@ impl ZoneKind {
             // `ZoneId.SWAMP` — read by the speed finalizer.
             ZoneKind::Swamp => 128,
             // Queried by geometry, not membership — no bit (like `Script`).
-            ZoneKind::Fishing => 0,
+            ZoneKind::Fishing | ZoneKind::BalthusKnight => 0,
             // Same: the dismount gate asks "is this point inside one", and the
             // u8 mask has no free bit left anyway.
             ZoneKind::NoLanding => 0,
@@ -402,6 +405,7 @@ impl ZoneData {
             ("landing.xml", ZoneKind::Landing),
             ("sayune_zones.xml", ZoneKind::Sayune),
             ("teleportzones.xml", ZoneKind::Teleport),
+            ("balthus_knight.xml", ZoneKind::BalthusKnight),
         ] {
             let before = zones.len();
             parse_file(
@@ -700,6 +704,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "LandingZone" => ZoneKind::Landing,
         "SayuneZone" => ZoneKind::Sayune,
         "TeleportZone" => ZoneKind::Teleport,
+        "BalthusKnightZone" => ZoneKind::BalthusKnight,
         _ => return None,
     })
 }
@@ -1015,7 +1020,8 @@ mod tests {
         // 1460 → 1544: `sayune_zones.xml`'s 84 `SayuneZone`s.
         // 1544 → 2618: `no_bookmark.xml`'s 1074 `ConditionZone`s (My Teleports).
         // 2618 → 2654: `teleportzones.xml`'s 36 `TeleportZone`s.
-        assert_eq!(data.zones.len(), 2654);
+        // 2654 → 2659: `balthus_knight.xml`'s 5 `BalthusKnightZone`s.
+        assert_eq!(data.zones.len(), 2659);
         assert_eq!(
             data.zones
                 .iter()
@@ -1205,6 +1211,7 @@ mod effect_zone_tests {
                 matches!(
                     z.kind,
                     ZoneKind::Script
+                        | ZoneKind::BalthusKnight
                         | ZoneKind::Peace
                         | ZoneKind::Water
                         | ZoneKind::NoRestart
