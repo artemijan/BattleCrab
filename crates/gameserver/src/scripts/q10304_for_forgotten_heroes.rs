@@ -1,7 +1,8 @@
 //! For Forgotten Heroes (10304) — port of
 //! `dist/game/data/scripts/quests/Q10304_ForForgottenHeroes/`: the Old Roll
 //! of Paper starts it from 90, and Izael sends a party of seven into Fortuna
-//! against Ron and those who serve him. F216.
+//! against Ron and those who serve him. F216; F221: the Konyar it waited for
+//! (25845) is not the one who stands in Fortuna (25843).
 
 use super::q10302_unsettling_shadow_and_rumors::QUEST_NAME as SHADOW_AND_RUMORS;
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
@@ -13,7 +14,10 @@ const QUEST_NAME: &str = "Q10304_ForForgottenHeroes";
 const IZAEL: i32 = 32894;
 const YUI: i32 = 25837;
 const KINEN: i32 = 25840;
-const KONYAR: i32 = 25845;
+/// Magical Warrior Konyar, in each of his shapes.
+const KONYAR_1: i32 = 25843;
+const KONYAR_2: i32 = 25844;
+const KONYAR_3: i32 = 25845;
 const LESYINDA: i32 = 25841;
 const MUKSHU: i32 = 25838;
 const HORNAFI: i32 = 25839;
@@ -59,7 +63,7 @@ impl QuestScript for Q10304ForForgottenHeroes {
     }
     fn kill_npcs(&self) -> &[i32] {
         &[
-            YUI, KINEN, KONYAR, LESYINDA, MUKSHU, HORNAFI, YOENTUMAK, RON,
+            YUI, KINEN, KONYAR_1, KONYAR_2, KONYAR_3, LESYINDA, MUKSHU, HORNAFI, YOENTUMAK, RON,
         ]
     }
     fn item_talk_items(&self) -> &[i32] {
@@ -148,7 +152,7 @@ impl QuestScript for Q10304ForForgottenHeroes {
             match (ctx.npc_id, ctx.cond()) {
                 (YUI, 2) => ctx.set_cond(3, true),
                 (KINEN, 3) => ctx.set_cond(4, true),
-                (KONYAR, 4) => ctx.set_cond(5, true),
+                (KONYAR_1 | KONYAR_2 | KONYAR_3, 4) => ctx.set_cond(5, true),
                 (LESYINDA, 5) => ctx.set_cond(6, true),
                 (MUKSHU | HORNAFI, 6) => {
                     ctx.set_var(&ctx.npc_id.to_string(), "1");

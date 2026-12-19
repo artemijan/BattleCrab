@@ -1188,6 +1188,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F218 Apherus and KimerianCommon. Apherus: that the gates were open was never noted, so whoever went in was sent to town and each click took another key; the package's button deleted whatever NPC the player last spoke to. Kimerian: the deaths of his five ghosts ended the ghost's illusion, not his; ghosts killed within six seconds would have left him invincible; the third trap's watcher (33396) was not listened to; Noeti's last page was named with a space before it, and its button lacked the word `Script`.
 - [x] F219 PrisonOfDarkness. Spezion's death ended nothing: the instance ran out its time and set no re-entry time, Josephina's page with the way out never showed, and its button would have left the player in the instance. A time bomb called its guards again at every click; a second first bomb was put 1000 under the floor; whoever left the garden without a record held all the others in it; Josephina could be asked for Spezion twice. And a watcher (`addCreatureSeeId`) never forgot whom it had seen, in the port only: the portal would have sent each player on once. One who teleports or leaves the block is forgotten now, as in Java, and one still teleporting is not seen.
 - [x] F220 NornilsGarden. It could not be finished: the checks that open the second and third doors run every 15 and 10 seconds on a destroyed generator, whose timers stop when its remains go after 7; the port hangs them on Spicula Zero. The first generator could be destroyed from afar before it had seen anybody; now nobody can target it until its first clones are dead.
+- [x] F221 Fortuna and Q10304. The quest could not be finished: it waits for a Konyar (25845) other than the one in Fortuna (25843), and Mukshu (25838) is announced with Hornafi but no template or script spawns him. The quest takes any of Konyar's three shapes now, and the script brings Mukshu. A player who left and came back through the button that enters set a second count of the waves going, which called some twice.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1894,7 +1895,7 @@ not hand-kept. The second is the 28 re-checks.
 **New quests, batch 47 (88–90: the Ancient City of Arcan's story) — done 2026-12-18.**
 - **10301, 10302:** Blackish Red Fog, by Lada's letter, and the rumors of Arcan. **10303:** the Trace of Decaying Darkness, for Jonah or the Mysterious Priest. **10304:** For Forgotten Heroes. **10305–10307:** the fairies' cocoons (`LargeCocoon` counts them) and Kimerian. **10310–10312:** the Garden of Genesis. **466:** Asterios' daily. F176 on the start buttons; F216.
 - Engine: `ActionType::StartQuest`; an item with it and no handler fires `on_item_talk`.
-- Waiting: 10304 for Fortuna (R17); 10306, 10307, 10311 and 10312 no longer wait (Kimerian and Apherus, 2026-12-19). 10301's step 3 plays a scene on the way into Arcan (`AncientArcanCity`, TaintedDimension; R17, R19), which the quest does not need.
+- 10304 can be finished since Fortuna (2026-12-19); 10306, 10307, 10311 and 10312 no longer wait (Kimerian and Apherus, 2026-12-19). 10301's step 3 plays a scene on the way into Arcan (`AncientArcanCity`, TaintedDimension; R17, R19), which the quest does not need.
 - Census: 326 ported; 85–99 57 more.
 
 **New quests, batch 48 (88–95: the Garden of Genesis, Spezion's prison and the Orbis Temple) — done 2026-12-18.**
@@ -1918,6 +1919,10 @@ not hand-kept. The second is the 28 re-checks.
 **Nornil's Garden (R17) — done 2026-12-19.**
 - **NornilsGarden (231):** for a party of 2 to 7 of levels 93–99, by its leader: three halls of Boz generators, their clones and doors, and Spicula Zero with his five skills. It ends 574 and 10387. F220.
 - As in Java: the door that shuts at the first blow to Spicula Zero does not open again, so a party that falls there has to let the garden close and start anew (no re-entry time is set before his death); his death brings six more clones; Dark Breath (15238) has no effects.
+
+**Fortuna (R17) — done 2026-12-19.**
+- **Fortuna (179):** for a party of seven of levels 90–95: twenty-seven waves, the bosses Yui, Kinen, Konyar, Lesyinda, Mukshu and Hornafi, Yoentumak, and Ron. It ends 10304. F221.
+- Mukshu's place, beside Hornafi, is ours. As in Java: the button for coming back lets in any party member while fewer than seven are inside, whatever their level, and the instance closes as soon as nobody is in it. Konyar keeps one shape.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2625,14 +2630,14 @@ D7 systems come last.
   | unknown | 12 |
 
   They are interleaved with the instances and areas below, a band at a time.
-- **R17. Instances, 28 to go** (23 ported): TalkingIslandPast,
+- **R17. Instances, 27 to go** (24 ported): TalkingIslandPast,
   Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
   PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
   (SSQDisciplesNecropolisPast, SSQSanctumOftheLordsOfDawn),
   NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
   AshenShadowRevolutionaries,
   AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
-  EvasHiddenSpace (with Q10369), Fortuna, MemoryOfDisaster (with
+  EvasHiddenSpace (with Q10369), MemoryOfDisaster (with
   `RequestCallToChangeClass`, the awakening's entry), `RequestSeedPhase`
   (moved from R12: it needs the Gracia seeds state),
   MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
