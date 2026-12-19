@@ -65,6 +65,11 @@ pub struct GrandBossConfig {
     pub lindvior_min_players: i32,
     pub lindvior_max_players: i32,
     pub lindvior_min_level: i32,
+    pub helios: RespawnWindow,
+    /// How long after Kekropus lets a raid up Helios shows himself.
+    pub helios_wait_minutes: i32,
+    pub helios_min_players: i32,
+    pub helios_min_level: i32,
 }
 
 impl Default for GrandBossConfig {
@@ -135,6 +140,13 @@ impl Default for GrandBossConfig {
             lindvior_min_players: 49,
             lindvior_max_players: 112,
             lindvior_min_level: 99,
+            helios: RespawnWindow {
+                interval_hours: 264,
+                random_hours: 72,
+            },
+            helios_wait_minutes: 10,
+            helios_min_players: 70,
+            helios_min_level: 99,
         }
     }
 }
@@ -186,6 +198,10 @@ impl GrandBossConfig {
             lindvior_min_players: p.get_int("LindviorMinPlayers", d.lindvior_min_players),
             lindvior_max_players: p.get_int("LindviorMaxPlayers", d.lindvior_max_players),
             lindvior_min_level: p.get_int("LindviorMinPlayerLvl", d.lindvior_min_level),
+            helios: w("Helios", d.helios),
+            helios_wait_minutes: p.get_int("HeliosWaitTime", d.helios_wait_minutes),
+            helios_min_players: p.get_int("HeliosMinPlayers", d.helios_min_players),
+            helios_min_level: p.get_int("HeliosMinPlayerLvl", d.helios_min_level),
         }
     }
 
@@ -209,6 +225,7 @@ impl GrandBossConfig {
             29118 => self.beleth,
             29197 => self.trasken,
             29240 => self.lindvior,
+            29305 => self.helios,
             _ => return None,
         })
     }

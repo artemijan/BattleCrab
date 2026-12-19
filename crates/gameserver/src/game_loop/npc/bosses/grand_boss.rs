@@ -57,6 +57,7 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
         || boss_id == crate::scripts::trasken::TRASKEN
         || boss_id == crate::scripts::beleth::BELETH
         || boss_id == crate::scripts::lindvior::LINDVIOR
+        || boss_id == crate::scripts::helios::HELIOS
         || boss_id == crate::scripts::anakim_and_lilith::ANAKIM
         || boss_id == crate::scripts::anakim_and_lilith::LILITH
     {
@@ -282,6 +283,14 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     // Nor does Lindvior.
     if boss_id == crate::scripts::lindvior::LINDVIOR {
         world.lindvior = None;
+        if b.status != ALIVE {
+            set_status(world, boss_id, ALIVE);
+        }
+        return;
+    }
+    // Nor does Helios.
+    if boss_id == crate::scripts::helios::HELIOS {
+        crate::scripts::helios::reset(world);
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
         }

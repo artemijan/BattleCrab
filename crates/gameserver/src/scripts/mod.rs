@@ -78,6 +78,7 @@ mod handys_block_checker;
 pub mod hardin;
 mod harnak_underground_ruins;
 pub mod healer_trainer;
+pub(crate) mod helios;
 mod hermuncus_minion;
 pub mod herphahs_last_lessons;
 mod hot_springs;
@@ -1193,6 +1194,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(lindvior::KatoSicanus),
         Arc::new(lindvior::LindviorHerald),
         Arc::new(lindvior::Vortex),
+        Arc::new(helios::Helios),
+        Arc::new(helios::Kekropus),
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),
         Arc::new(beleth::Beleth),

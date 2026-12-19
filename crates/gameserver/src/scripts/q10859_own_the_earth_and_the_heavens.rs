@@ -1,7 +1,7 @@
 //! Own The Earth And The Heavens (10859) — port of
 //! `dist/game/data/scripts/quests/Q10859_OwnTheEarthAndTheHeavens/`: Helios
 //! felled, with a party near, for Kekropus, once, from 102 after "Superion
-//! Appears". F176 on the start button. Waits for the fight (R18).
+//! Appears". F176 on the start button. The fight is in `helios.rs`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

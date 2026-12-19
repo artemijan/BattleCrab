@@ -167,6 +167,7 @@ mod guard_aggro_tests;
 mod guillotine_fortress_tests;
 mod hardin_reva_tests;
 mod hardin_tests;
+mod helios_tests;
 mod henna_tests;
 mod hero_voice_tests;
 mod herphah_lessons_tests;
