@@ -1190,6 +1190,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F220 NornilsGarden. It could not be finished: the checks that open the second and third doors run every 15 and 10 seconds on a destroyed generator, whose timers stop when its remains go after 7; the port hangs them on Spicula Zero. The first generator could be destroyed from afar before it had seen anybody; now nobody can target it until its first clones are dead.
 - [x] F221 Fortuna and Q10304. The quest could not be finished: it waits for a Konyar (25845) other than the one in Fortuna (25843), and Mukshu (25838) is announced with Hornafi but no template or script spawns him. The quest takes any of Konyar's three shapes now, and the script brings Mukshu. A player who left and came back through the button that enters set a second count of the waves going, which called some twice.
 - [x] F222 Q00751, Q10377, Q10378, Q10380 and the GuillotineFortress AI. 751, 10378 and 10380 paid at any step, and 10377's buttons set it back. The tombstones of 10377 showed nothing when clicked, quest or not. 751 gave the flesh of a party member's quest to whoever struck the last blow. 10379's and 10380's counts were always sent as none. Two lines with a name in them were sent without it. And "Chaos Shield breakthrough" came again at every blow after the shield broke, to everyone around each party member.
+- [x] F223 Q10560–Q10565. The buttons of all six worked at any step, the rewards among them, and those of 10560 and 10563–10565 without the amity asked for. In 10561 Penny gave 200 amity points at every word; they now come once to each character. 10560 had no page at four steps, so a window closed at the wrong moment left nothing but to abort it, and no buff for a Sword Muse or a Spectral Dancer (they get the Warrior's). 10562 was open without 10561. 10561 and 10562 named a refusal page in the wrong case. 10565 told who had not done 10564 that the quest was over.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1931,6 +1932,11 @@ not hand-kept. The second is the 28 re-checks.
 - As in Java: in 10380 every party member at cond 1 has his own chance in twenty to call the Guillotine of Death, so several may come. The Tombstone of the Guillotine (33717) has no page in the datapack and opens no window.
 - Census: 340 ported; 85–99 71 more.
 
+**New quests, batch 50 (85: Herphah's lessons) — done 2026-12-19.**
+- **10560–10565:** clans, the guide's buffs, the death penalty, and the first six amity levels with Penny's Adventure Guild. F176 on the start buttons; F223.
+- 10562's need of 10561 is ours, after its pages; Java asks for the level alone. As in Java: the pages that refuse Ertheia are never shown.
+- Census: 346 ported; 85–99 65 more.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2623,7 +2629,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 217 to go (batches 8–49 done), by start-level band:
+- **R16. Quests.** 211 to go (batches 8–50 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2632,7 +2638,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 117 |
+  | 85–99 | 111 |
   | 100+ | 79 |
   | unknown | 12 |
 

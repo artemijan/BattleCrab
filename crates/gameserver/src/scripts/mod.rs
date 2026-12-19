@@ -70,6 +70,7 @@ pub mod hardin;
 mod harnak_underground_ruins;
 pub mod healer_trainer;
 mod hermuncus_minion;
+pub mod herphahs_last_lessons;
 mod hot_springs;
 pub mod hunter_guild_hunts;
 pub mod ice_queens_castle;
@@ -349,6 +350,9 @@ pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
 pub mod q10544_seeker_supplies;
+pub mod q10560_way_of_wandering_knight;
+pub mod q10561_across_the_death_line;
+pub mod q10562_take_up_arms;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
 pub mod q10709_the_stolen_seed;
@@ -742,6 +746,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10378_weeding_work::Q10378WeedingWork),
         Arc::new(endrigos_hunts::Q10379),
         Arc::new(endrigos_hunts::Q10380),
+        Arc::new(q10560_way_of_wandering_knight::Q10560WayOfWanderingKnight),
+        Arc::new(q10561_across_the_death_line::Q10561AcrossTheDeathLine),
+        Arc::new(q10562_take_up_arms::Q10562TakeUpArms),
+        Arc::new(herphahs_last_lessons::Q10563),
+        Arc::new(herphahs_last_lessons::Q10564),
+        Arc::new(herphahs_last_lessons::Q10565),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

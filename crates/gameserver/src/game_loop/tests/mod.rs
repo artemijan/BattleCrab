@@ -163,6 +163,7 @@ mod hardin_reva_tests;
 mod hardin_tests;
 mod henna_tests;
 mod hero_voice_tests;
+mod herphah_lessons_tests;
 mod hide_tests;
 mod hunters_guild_tests;
 mod hwid_tests;
