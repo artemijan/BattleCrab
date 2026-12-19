@@ -383,7 +383,9 @@ fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     assert_eq!(
         html(&mut rx),
         format!(
-            "<html><body><font color=\"787878\"><button icon=\"quest\" align=\"left\" \
+            "<html><body><font color=\"a62f31\"><button icon=\"quest\" align=\"left\" \
+             action=\"bypass npc_{katalin}_Script Q10766_ANewCraft\"><fstring>1076601</fstring>\
+             </button></font><font color=\"787878\"><button icon=\"quest\" align=\"left\" \
              action=\"bypass npc_{katalin}_Script {Q10752}\"><fstring>1075203</fstring>\
              </button></font></body></html>"
         )

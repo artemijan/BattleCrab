@@ -313,7 +313,7 @@ pub fn user_info(
     w.write_i16(UserInfoType::Social.block_length() as i16);
     w.write_u8(v.pvp_flag); // pvp flag
     w.write_i32(p.reputation);
-    w.write_u8(p.is_noble as u8); // noble (Java isNoble) — the nobless sparkle
+    w.write_u8(p.is_noble as u8 + p.is_exalted as u8); // Java getNobleLevel — the nobless sparkle
     w.write_u8(p.hero_aura as u8); // hero (isHero || (isGM && GMHeroAura))
     w.write_u8(p.pledge_class); // clan rank → on-head crown (calculatePledgeClass)
     w.write_i32(p.pk_kills);

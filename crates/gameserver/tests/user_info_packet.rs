@@ -27,6 +27,7 @@ async fn user_info_test() {
         hero_aura: false,
 
         is_noble: false,
+        is_exalted: false,
 
         class_index: 0,
 

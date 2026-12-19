@@ -318,6 +318,31 @@ pub trait QuestScript: Send + Sync {
     fn on_item_improved(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
     }
+    /// `ON_ATTACKABLE_KILL` on `GLOBAL_MONSTERS`: the player has killed a
+    /// monster, whichever it is.
+    fn on_monster_kill(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// `ON_PLAYER_SUMMON_AGATHION` / `ON_PLAYER_UNSUMMON_AGATHION`. `ctx.npc`
+    /// is 0.
+    fn on_agathion(&self, ctx: &mut QuestCtx, agathion_id: i32, summoned: bool) {
+        let _ = (ctx, agathion_id, summoned);
+    }
+    /// `ON_PLAYER_CHAT` on the world channel: the player's line went out.
+    /// `ctx.npc` is 0.
+    fn on_world_chat(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// `ON_PLAYER_ABILITY_POINTS_CHANGED`: the player has spent some.
+    /// `ctx.npc` is 0.
+    fn on_ability_points_changed(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// `ON_CASTLE_SIEGE_FINISH`, once for each player on the battlefield.
+    /// `ctx.npc` is 0.
+    fn on_castle_siege_finish(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// `ON_PLAYER_FISHING`: a cast that spent bait is over. `ctx.npc` is 0.
     fn on_fishing(&self, ctx: &mut QuestCtx, win: bool) {
         let _ = (ctx, win);
@@ -386,11 +411,12 @@ pub(crate) mod timers;
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
     handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
-    handle_request_quest_list, handle_tutorial_bypass, notify_aggro_range_enter, notify_attack,
+    handle_request_quest_list, handle_tutorial_bypass, notify_ability_points_changed,
+    notify_agathion, notify_aggro_range_enter, notify_attack, notify_castle_siege_finish,
     notify_first_talk, notify_fishing, notify_item_improved, notify_item_pickup, notify_kill,
-    notify_login, notify_olympiad_match_result, notify_skill_see, notify_spawn,
-    notify_spell_finished, notify_tutorial_mark, process_script_event, quest_link,
-    send_npc_log_list,
+    notify_login, notify_monster_kill, notify_olympiad_match_result, notify_skill_see,
+    notify_spawn, notify_spell_finished, notify_tutorial_mark, notify_world_chat,
+    process_script_event, quest_link, send_npc_log_list,
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};

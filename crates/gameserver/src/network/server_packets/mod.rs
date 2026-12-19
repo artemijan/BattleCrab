@@ -184,8 +184,9 @@ pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{
     ex_change_nickname_ncolor, ex_get_crystalizing_estimation, ex_get_premium_item_list,
     ex_raid_boss_spawn_info, nickname_changed, npc_html_message, npc_html_message_item, npc_info,
-    npc_say, npc_say_param, npc_say_param_typed, npc_say_text, npc_say_typed, npc_title,
-    pet_item_list, set_summon_remain_time, shop_preview_info, special_camera, summon_info,
+    npc_say, npc_say_param, npc_say_param_typed, npc_say_params, npc_say_text, npc_say_typed,
+    npc_title, pet_item_list, set_summon_remain_time, shop_preview_info, special_camera,
+    summon_info,
 };
 pub use olympiad::{
     HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_match_list, ex_olympiad_mode,

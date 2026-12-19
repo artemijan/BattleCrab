@@ -251,6 +251,9 @@ pub struct Player {
     /// Java `Player._noble` — Olympiad nobless. Grants the noble skill tree,
     /// unlocks the noblesse teleport lists and Advanced Headquarters (326).
     pub is_noble: bool,
+    /// Java `getNobleLevel() == 2`: one of the Exalted (quest 10823), which
+    /// every noble right goes with.
+    pub is_exalted: bool,
     /// Java `Player._classIndex` — 0 is the base class, 1..=`MaxSubclass` are
     /// the subclass slots. Everything the character *is* right now (class_id,
     /// level, exp, sp, learned skills) belongs to this slot.

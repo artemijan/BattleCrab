@@ -800,6 +800,7 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
             .world_chat_reuse
             .insert(sender_oid, now + interval_secs * 1000);
     }
+    crate::game_loop::quests::notify_world_chat(world, sender_oid);
 }
 
 /// Port of `handlers/chathandlers/ChatHeroVoice` — the hero channel (`%`):

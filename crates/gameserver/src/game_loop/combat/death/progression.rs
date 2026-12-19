@@ -16,8 +16,8 @@ use crate::world::World;
 ///
 /// The bonus is the excess damage as a share of the victim's **max** HP,
 /// **capped at 25 %**, applied to that attacker's exp share. Returns 0 for
-/// anyone who didn't land the over-hit blow, and clears the record so a single
-/// kill pays it once.
+/// anyone who didn't land the over-hit blow. The record stays for the quest
+/// scripts, and is cleared once they have heard of the kill.
 pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, exp: f64) -> f64 {
     use crate::model::components::combat::Overhit;
     let Some(oh) = world.objects.get_component::<Overhit>(&npc_oid).copied() else {
@@ -36,7 +36,6 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     if max_hp <= 0.0 {
         return 0.0;
     }
-    world.objects.remove_component::<Overhit>(&npc_oid);
     let percentage = ((oh.damage * 100.0) / max_hp).min(25.0);
     helpers::send_sm_bare_to_player(world, attacker_oid, sm_ids::OVER_HIT);
     helpers::send_to_player(

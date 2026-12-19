@@ -1203,6 +1203,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F233 Anakim, Lilith, Q00667. The floor of both chambers (-5520) lies below their zones (from -5500), so whoever struck the boss on foot counted as outside and fell dead, and nobody in there was sent out at the end. The way to the chamber left from a fight called off let the next raid past the remnants. A boss killed shortly before his day came back while the old raid was still inside, whose end then threw out the new one. Too many players were told that they were too few. 667 counted only the killer's party, though the two take 98 players at the least.
 - [x] F234 CavernOfThePirateCaptain. The difficult Zaken never spoke when he showed himself: the script compared the instance's template (135) with his own id. Two blue candles lit within half a second of one another, as the last two, called his crew twice.
 - [x] F235 Stage1 (Tiat), EnergySeeds, `GraciaSeedsManager`, Q00777, Q00779. The four traps that call the garrison never went off, having no skill to reach anyone with, and ownerless traps answered to monsters as well, among whom they lie. A spawn device went on sending monsters after it was destroyed, until its wreck was gone, and those it sent turned back when they had come to the door. Every one of Tiat's deaths opened the seed's doors, not only the tenth; a state set by an administrator opened and closed nothing; energy seeds still due when the half day ended came twice in the next; and what burst from a seed left after 30 seconds even in a fight. 777 counted only the killer's party, though Tiat takes a command channel. 779's reward button ended the quest for the day, unpaid, at any step.
+- [x] F236 BaylorWarzone, Q00180. Only the party's leader could ask to be let back in, and whoever came back stood behind the door that had shut; each may return alone now and is brought to the fight like the rest. The prison guards all saluted at one time, for their delays were asked for in the wrong order. The entrance lost its last shots: the eye they are seen from was removed before them. 180: a Baylor killed after the quest was done gave another mark and set it going again, and each of the two Baylors gave a mark.
+- [x] F237 The last 177 quests, in one block. The same few faults again and again, each noted at its quest: a button that pays or moves the quest at any step, without its items; a kill counted for the killer's party only, or several times for one member; a step that is never set. **Quests nobody could take or finish in Java:** 10539, 10873 and 10882 (the buttons of their pages name another quest, or a page that does not exist), 10568, 10569, 10598 and 10599 (they ask for faction level 7 or 10, where those two factions end at 6), 10825 (its captain is not the one its script answers for, and it never hears of a siege's end), 10836 (the seal is never given), 10845 (the captives have neither page nor button), 10853 (its kills are written under another monster's number), 10854 (one player's reports were everyone's), 10875 (its certificates do not exist; the factions' levels count instead), 10882 (its pages are an item that does not exist) and 10883. 10827 made its taker Exalted, 10826 gave out free knives, 10876 took every gemstone of the player's, 10814 took the same hat twice.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1788,7 +1790,7 @@ not hand-kept. The second is the 28 re-checks.
 
 **New quests, batch 27 (75: 551, 553) — done 2026-12-17.**
 - **551, 553:** the Grand Olympiad Manager's dailies for nobles: ten matches fought, and ten won in a row. `QuestScript::on_olympiad_match_result` ports `addOlympiadMatchFinishId`, fired beside the clan-mission hook wherever the Olympiad raises `ON_OLYMPIAD_MATCH_RESULT`; `QuestCtx::is_noble`. 551's `onOlympiadLose` is never raised in Java and is not ported. F176 on both start buttons, which also restarted the quest when pressed again.
-- **10369** (Noblesse Soul Testing) is deferred to R17 with EvasHiddenSpace: at cond 14 Cerenas sends the player into that instance, and the quest cannot be finished without it. The 60–75 band's other two, 129 and 144, wait on their Pailaka instances.
+- **10369** (Noblesse Soul Testing) was deferred, and came 2026-12-19 with EvasHiddenSpace: at cond 14 Cerenas sends the player into that instance, and the quest cannot be finished without it. The 60–75 band's other two, 129 and 144, wait on their Pailaka instances.
 - Census: 191 ported; 60–75 49/57.
 
 **New quests, batch 28 (76: 10419–10422, 10424–10427) — done 2026-12-17.**
@@ -2003,7 +2005,7 @@ not hand-kept. The second is the 28 re-checks.
 - **759:** Trasken, once a day. F176 on the start button; F231.
 - **The port's own:** Java has the hall, the limit (7, 14 or 21 by the raid's size) and the messages, but no way in. Here the fainted wyrm swallows whoever is alive within 700 of him (he measures 500).
 - **Open:** his body strikes (14337–14339) have no effect in the data and are only shown. The tail first moves after 50 minutes and he after 150, as in Java, then every 30 and 70 s; the first two look like a slip of the pen there.
-- **Open:** 10818 (99), which counts Trasken, needs 10817 (100+) and goes with it; it asks for Ekimus where its pages say Beleth.
+- **Open:** 10818 (99), which counts Trasken, came with 10817; it asks for Ekimus where its pages say Beleth.
 - Census: 373 ported; 85–99 38 more.
 
 **Beleth (R18) and his quests (99) — done 2026-12-19.**
@@ -2037,6 +2039,25 @@ not hand-kept. The second is the 28 re-checks.
 - **The port's own:** what a device sends holds the door or the throne instead of walking home.
 - **Open, as in Java:** state 3, the seed's defence, was never written; and the Seed of Infinity has no state.
 - Census: 377 ported; 85–99 34 more.
+
+**Baylor (R18) and his quest (97) — done 2026-12-19.**
+- **Baylor's prison** (`baylor_warzone.rs`), instance 166 for one party of seven from 97 to 99, through the Crystal Prison Entrance Portal of Parnassus: whoever comes to the middle of the hall sets off the entrance, and after it two Baylors fight at once. One dead Baylor closes the prison to the party until the next morning.
+- **New quest:** 180 (Fioren of Parnassus); F236.
+- **Open, in the datapack:** the instance allows 21 players, but asks for a party and the script refuses a command channel, so it is always exactly one full party. The portal's other button waits for Balok.
+- Census: 378 ported; 85–99 33 more.
+
+**The remaining 177 quests (R16) — done 2026-12-19, in one block.**
+- Every quest of Salvation's that has a script and was not ported yet, from 40 to 10883: the faction dailies (Mother Tree Guardians, Giant Trackers, Blackbird Clan, Unworldly Visitors, Kingdom Royal Guards, Hunters' and Fishing Guild), the dragons' callings, the Blacksmith's Soul, the Exalted's road (10811–10827, 10873–10883) and what hangs on them. F176 on the start buttons; F237. `Q00837`–`Q00840` and `Q10558` are empty shells in Java and are not quests.
+- **Instances:** EvasHiddenSpace (10369) and AdventOfDelusion (10376).
+- **The Exalted rank** (Java's noble level 2): `Player::is_exalted`, kept as `characters.nobless` 2, shown in UserInfo, CharInfo and the administrator's view; 20 clan-mission points. 10823 gives it.
+- **New hooks:** `on_world_chat`, `on_ability_points_changed`, `on_castle_siege_finish`, `on_monster_kill`, `on_agathion`.
+- **The robot** (`tests/quest_robot_tests.rs`) takes each of the 177, presses every button of its pages, hunts its monsters and must finish it; `STUCK` lists the 20 it cannot, with the reason. `tests/quest_block_tests.rs` covers those that need an instance, a skill, an agathion or a raid.
+- **Waiting on what is not ported.** In the game these cannot be finished yet:
+  - bosses (R18): 181 Balok, 10453 Lindvior, 10569 and 10858 Ramona, 10859 Helios;
+  - instances (R17): 129 and 144 (and 128's) Pailakas, 10456 the enchanted megaliths, 10555–10557 the Balthus Knights, 10658 DimensionMakkum, 833, 835 and 10882 the Mystic Tavern, 512 and 727 the castle dungeon;
+  - 10748 and 10749 the Ceremony of Chaos (R21); 10766 and 10767 alchemy; 10877 the Monster Book (D7); 511 and 726 the fortresses (R20), which Java cannot begin either.
+- **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Kelbim 26124 (10841), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
+- Census: 555 of 557 registered by number; the other two are ported inside a group file. **No quest is left to port.**
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2126,7 +2147,7 @@ D7 systems come last.
   login and class-switch count check, and the community board delevel's
   `DelevelRemoveAbilities` (with its "Your level is set to" line, which was
   missing). `MaximumPlayerLevel`'s defaults were Interlude's 80; Java's is 99.
-  F95. Q10811's points listener and Q10556 / Q10557's resets come with their
+  F95. Q10811's points listener and Q10556 / Q10557's resets came with their
   quests (R16).
 - **R3. Equipped-item skills, the rest.**
   - **Done 2026-12-14:**
@@ -2730,36 +2751,26 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 182 to go (batches 8–54, Octavis, Istina, Teredor, Trasken and Beleth done), by start-level band:
-
-  | Band | To do |
-  |---|---|
-  | 1–19 | 0 |
-  | 20–39 | 0 |
-  | 40–59 | 1 |
-  | 60–75 | 3 |
-  | 76–84 | 5 |
-  | 85–99 | 82 |
-  | 100+ | 79 |
-  | unknown | 12 |
-
-  They are interleaved with the instances and areas below, a band at a time.
-- **R17. Instances, 27 to go** (24 ported): TalkingIslandPast,
+- **R16. Quests, done 2026-12-19.** Every quest script of Salvation's is
+  ported. Some cannot be finished yet, for want of a boss or an instance: the
+  list is under "The remaining 177 quests" in S12, and each comes with its
+  boss (R18), instance (R17) or system.
+- **R17. Instances, 25 to go** (26 ported): TalkingIslandPast,
   Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
   PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
   (SSQDisciplesNecropolisPast, SSQSanctumOftheLordsOfDawn),
   NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
   AshenShadowRevolutionaries,
   AltarOfShilen, CommandPost, DimensionalWrap, DimensionMakkum,
-  EvasHiddenSpace (with Q10369), MemoryOfDisaster (with
-  `RequestCallToChangeClass`, the awakening's entry), MessiahOuter, MysticTavern, TaintedDimension, AdventOfDelusion,
+  MemoryOfDisaster (with
+  `RequestCallToChangeClass`, the awakening's entry), MessiahOuter, MysticTavern, TaintedDimension,
   CastleDungeon, and BalthusKnights (partly ported). FortressDungeon waits for
   R20, CeremonyOfChaos for R21. Of Gracia's seeds, `GraciaSeedsManager`,
   `RequestSeedPhase` and `EnergySeeds` came with Tiat; the SoI controllers and
   the Seed of Annihilation and Hellbound areas are to come. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` since
   2026-12-19; a line's own `<minions>` (NightmareKamaloka) is still to come.
-- **R18. Bosses, 7 to go:** Baylor, Balok, Lindvior, Helios, Ramona,
+- **R18. Bosses, 6 to go:** Balok, Lindvior, Helios, Ramona,
   QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 140 scripts in 50 areas.** The biggest are
   TalkingIsland (42, mostly flavor), DragonValley (9), GardenOfSpirits (7),

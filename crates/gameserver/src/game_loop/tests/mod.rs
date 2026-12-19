@@ -76,6 +76,7 @@ mod awakening_tests;
 mod baby_pets_tests;
 mod baium_tests;
 mod basic_property_tests;
+mod baylor_tests;
 mod beleth_tests;
 mod best_choice_tests;
 mod block_checker_tests;
@@ -248,7 +249,9 @@ mod private_store_setup_tests;
 mod punishment_tests;
 mod pvp_kill_tests;
 mod queen_ant_tests;
+mod quest_block_tests;
 mod quest_config_tests;
+mod quest_robot_tests;
 mod quests_tests;
 mod raid_curse_tests;
 mod raina_tests;
@@ -953,6 +956,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         contacts: Vec::new(),
         access_level: 0,
         noble: false,
+        exalted: false,
         subclasses: Vec::new(),
         lvl_joined_academy: 0,
         apprentice: 0,

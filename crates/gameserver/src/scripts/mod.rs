@@ -20,6 +20,7 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
 mod aden_reconstructor_manager;
+mod advent_of_delusion;
 pub(crate) mod adventure_guildsman;
 pub mod adventurers_guide;
 mod air_ship_controller;
@@ -34,6 +35,7 @@ pub mod avant_garde;
 pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
+mod baylor_warzone;
 mod beast_farm;
 pub(crate) mod beleth;
 pub mod best_choice_missions;
@@ -56,6 +58,7 @@ pub mod dimensional_merchant;
 mod elroki_teleporters;
 pub mod endrigos_hunts;
 pub(crate) mod energy_seeds;
+mod evas_hidden_space;
 mod evil_incubator;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
@@ -139,6 +142,7 @@ pub mod q00034_in_search_of_cloth;
 pub mod q00035_find_glittering_jewelry;
 pub mod q00036_make_a_sewing_kit;
 pub mod q00037_make_formal_wear;
+mod q00040_a_special_order;
 pub mod q00042_help_the_uncle;
 pub mod q00043_help_the_sister;
 pub mod q00044_help_the_son;
@@ -151,6 +155,8 @@ pub mod q00119_last_imperial_prince;
 pub mod q00124_meeting_the_elroki;
 pub mod q00125_the_name_of_evil_1;
 pub mod q00126_the_name_of_evil_2;
+mod q00128_pailaka_song_of_ice_and_fire;
+mod q00129_pailaka_devils_legacy;
 pub mod q00134_temple_missionary;
 pub mod q00135_temple_executor;
 pub mod q00136_more_than_meets_the_eye;
@@ -159,9 +165,15 @@ pub mod q00138_temple_champion_part2;
 pub mod q00139_shadow_fox_part1;
 pub mod q00140_shadow_fox_part2;
 pub mod q00141_shadow_fox_part3;
+mod q00142_fallen_angel_request_of_dawn;
+mod q00143_fallen_angel_request_of_dusk;
+mod q00144_pailaka_injured_dragon;
 pub mod q00146_the_zero_hour;
 mod q00149_primal_mother_istina;
 mod q00150_extreme_challenge_primal_mother_resurrected;
+mod q00177_split_destiny;
+mod q00180_infernal_flames_burning_in_crystal_prison;
+mod q00181_devils_strike_back_advent_of_balok;
 pub mod q00183_relic_exploration;
 pub mod q00184_art_of_persuasion;
 pub mod q00185_nikolas_cooperation;
@@ -187,6 +199,7 @@ pub mod q00254_legendary_tales;
 pub mod q00270_the_one_who_ends_silence;
 pub mod q00278_home_security;
 pub mod q00310_only_what_remains;
+mod q00337_audience_with_the_land_dragon;
 pub mod q00344_1000_years_the_end_of_lamentation;
 pub mod q00371_shrieks_of_ghosts;
 pub mod q00386_stolen_dignity;
@@ -195,9 +208,12 @@ pub mod q00421_little_wings_big_adventure;
 pub mod q00450_grave_robber_rescue;
 pub mod q00451_luciens_altar;
 pub mod q00452_finding_the_lost_soldiers;
+mod q00453_not_strong_enough_alone;
 pub mod q00454_completely_lost;
 pub mod q00455_wings_of_sand;
+mod q00456_dont_know_dont_care;
 pub mod q00457_lost_and_found;
+mod q00458_perfect_form;
 mod q00459_the_villain_of_the_underground_mine_teredor;
 mod q00460_precious_research_material;
 pub mod q00462_stuffed_ancient_heroes;
@@ -205,6 +221,9 @@ pub mod q00464_oath;
 pub mod q00465_we_are_friends;
 pub mod q00466_placing_my_small_power;
 pub mod q00470_divinity_protector;
+mod q00471_breaking_through_the_emerald_square;
+mod q00472_challenge_steam_corridor;
+mod q00473_in_the_coral_garden;
 pub mod q00474_waiting_for_the_summer;
 pub mod q00476_plain_mission;
 pub mod q00482_recertification_of_value;
@@ -214,6 +233,9 @@ pub mod q00488_wonders_of_caring;
 pub mod q00489_in_this_quiet_place;
 pub mod q00491_in_nomine_patris;
 pub mod q00492_tomb_raiders;
+mod q00500_brothers_bound_in_chains;
+mod q00511_awl_under_foot;
+mod q00512_blade_under_foot;
 pub mod q00551_olympiad_starter;
 pub mod q00553_olympiad_undefeated;
 pub mod q00561_basic_mission_harnak_underground_ruins;
@@ -236,7 +258,14 @@ pub mod q00662_a_game_of_cards;
 pub mod q00663_seductive_whispers;
 pub mod q00665_basic_training_for_hunter_guild_member;
 pub mod q00667_how_to_cover_shilens_eyes;
+mod q00674_changes_in_the_shadow_of_the_mother_tree;
+mod q00675_what_the_thread_of_the_past_shows;
 pub mod q00688_defeat_the_elrokian_raiders;
+mod q00726_light_within_the_darkness;
+mod q00727_hope_within_the_darkness;
+mod q00737_a_sword_hidden_in_a_smile;
+mod q00738_dimensional_exploration_of_the_unworldly_visitors;
+mod q00743_at_the_altar_of_oblivion;
 pub mod q00744_the_alligator_hunter_returns;
 pub mod q00745_the_outlaws_are_incoming;
 pub mod q00747_defending_the_forsaken_plains;
@@ -246,20 +275,64 @@ pub mod q00751_liberating_the_spirits;
 mod q00754_assisting_the_rebel_forces;
 mod q00755_in_need_of_petras;
 mod q00756_top_quality_petra;
+mod q00757_triols_movement;
+mod q00758_the_fallen_kings_men;
 mod q00759_the_dwarven_nightmare_continues;
+mod q00760_block_the_exit;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
 pub mod q00764_weakening_the_varka_silenos_forces;
 pub mod q00765_weakening_the_ketra_orc_forces;
+mod q00772_purifying_souls;
+mod q00775_retrieving_the_chaos_fragment;
+mod q00776_slay_dark_lord_ekimus;
 mod q00777_slay_dark_lord_tiat;
+mod q00778_operation_roaring_flame;
 mod q00779_utilize_the_darkness_seed_of_destruction;
+mod q00780_utilize_the_darkness_seed_of_infinity;
+mod q00781_utilize_the_darkness_seed_of_annihilation;
 mod q00782_utilize_the_darkness_seed_of_hellfire;
+mod q00783_vestige_of_the_magic_power;
 pub mod q00787_the_role_of_a_watcher;
+mod q00789_waiting_for_paagrio;
+mod q00790_obtaining_ferins_trust;
+mod q00792_the_superion_giants;
+mod q00816_plans_to_repair_the_stronghold;
+mod q00817_black_atelia_research;
+mod q00823_disappeared_race_new_fairy;
+mod q00824_attack_the_command_post;
+mod q00826_in_search_of_the_secret_weapon;
+mod q00827_einhasads_order;
+mod q00828_evas_blessing;
+mod q00829_maphrs_salvation;
+mod q00830_the_way_of_the_giants_pawn;
+mod q00831_sayhas_scheme;
+mod q00833_devils_treasure_tauti;
+mod q00835_pitiable_melisa;
+mod q00841_contamination_containment;
+mod q00842_captive_demons;
+mod q00843_giant_evolution_control;
+mod q00844_giants_treasure;
+mod q00845_sabotage_the_embryo_supplies;
+mod q00846_building_up_strength;
 pub mod q00901_how_lavasauruses_are_made;
 pub mod q00902_reclaim_our_era;
+mod q00903_the_call_of_antharas;
+mod q00905_refined_dragon_blood;
+mod q00906_the_call_of_valakas;
+mod q00923_shinedust_extraction;
+mod q00924_giant_of_the_restoration_room;
+mod q00926_30_day_search_operation;
+mod q00928_100_day_subjugation_operation;
+mod q00930_disparaging_the_phantoms;
+mod q00931_memories_of_the_wind;
+mod q00932_sayhas_energy;
+mod q00937_to_revive_the_fishing_guild;
+mod q00938_the_fishermans_other_hobby;
 pub mod q10273_good_day_to_fly;
 pub mod q10274_collecting_in_the_air;
+mod q10282_to_the_seed_of_annihilation;
 pub mod q10283_request_of_ice_merchant;
 pub mod q10284_acquisition_of_divine_sword;
 pub mod q10285_meeting_sirra;
@@ -267,11 +340,14 @@ pub mod q10286_reunion_with_sirra;
 pub mod q10287_story_of_those_left;
 pub mod q10288_secret_mission;
 pub mod q10289_fade_to_black;
+mod q10290_land_dragon_conqueror;
+mod q10291_fire_dragon_destroyer;
 pub mod q10292_seven_signs_girl_of_doubt;
 pub mod q10293_seven_signs_forbidden_book;
 pub mod q10294_seven_signs_to_the_monastery;
 pub mod q10295_seven_signs_solinas_tomb;
 pub mod q10296_seven_signs_power_of_the_seal;
+mod q10297_grand_opening_come_to_our_pub;
 pub mod q10301_shadow_of_terror_blackish_red_fog;
 pub mod q10302_unsettling_shadow_and_rumors;
 pub mod q10303_crossroads_between_light_and_darkness;
@@ -300,6 +376,8 @@ pub mod q10338_seize_your_destiny;
 mod q10351_owner_of_hall;
 pub mod q10353_certification_of_value;
 mod q10354_resurrected_owner_of_hall;
+mod q10355_blacksmiths_soul_1;
+mod q10356_blacksmiths_soul_2;
 pub mod q10358_divided_sakum_poslof;
 pub mod q10359_traces_of_evil;
 pub mod q10360_certification_of_fate;
@@ -308,9 +386,14 @@ pub mod q10363_request_of_the_seeker;
 pub mod q10364_obligations_of_the_seeker;
 pub mod q10365_for_the_searchdog_king;
 pub mod q10366_report_on_the_situation_at_the_ruins;
+mod q10369_noblesse_soul_testing;
 pub mod q10370_menacing_times;
 pub mod q10371_grasp_thy_power;
 pub mod q10372_purgatory_volvere;
+mod q10373_exploring_the_dimension_sealing_the_dimension;
+mod q10374_that_place_succubus;
+mod q10375_succubus_disciples;
+mod q10376_bloody_good_time;
 pub mod q10377_the_invaded_execution_grounds;
 pub mod q10378_weeding_work;
 mod q10381_to_the_seed_of_hellfire;
@@ -319,6 +402,8 @@ mod q10383_fergasons_offer;
 mod q10384_an_audience_with_tauti;
 pub mod q10386_mysterious_journey;
 pub mod q10387_soulless_one;
+mod q10388_conspiracy_behind_door;
+mod q10389_the_voice_of_authority;
 pub mod q10390_kekropus_letter;
 pub mod q10391_a_suspicious_helper;
 pub mod q10392_failure_and_its_consequences;
@@ -349,17 +434,31 @@ pub mod q10419_kekropus_letter_kampfs_whereabouts;
 pub mod q10420_the_varka_silenos_supporters;
 pub mod q10421_assassination_of_the_varka_silenos_commander;
 pub mod q10422_assassination_of_the_varka_silenos_chief;
+mod q10423_embryo_stronghold_raid;
 pub mod q10424_kekropus_letter_belos_whereabouts;
 pub mod q10425_the_ketra_orc_supporters;
 pub mod q10426_assassination_of_the_ketra_orc_commander;
 pub mod q10427_assassination_of_the_ketra_orc_chief;
+mod q10442_the_annihilated_plains_1;
+mod q10443_the_annihilated_plains_2;
+mod q10444_the_origin_of_monsters;
+mod q10445_an_impending_threat;
+mod q10446_hit_and_run;
+mod q10447_timing_is_everything;
+mod q10450_a_dark_ambition;
 pub mod q10452_is_it_edible;
+mod q10453_stopping_the_wind_dragon;
+mod q10454_final_embryo_apostle;
 mod q10455_elikias_letter;
+mod q10456_operation_rescue;
+mod q10457_kefensis_illusion;
 mod q10459_a_sick_ambition;
 pub mod q10460_return_of_the_alligator_hunter;
 pub mod q10501_zaken_embroidered_soul_cloak;
 pub mod q10502_freya_embroidered_soul_cloak;
 pub mod q10503_frintezza_embroidered_soul_cloak;
+mod q10504_jewel_of_antharas;
+mod q10505_jewel_of_valakas;
 pub mod q10521_queen_navaris_letter_varka_silenos_barracks;
 pub mod q10522_the_dark_secret_of_varka_silenos;
 pub mod q10523_the_assassination_of_the_varka_silenos_commander;
@@ -368,20 +467,41 @@ pub mod q10525_queen_navaris_letter_ketra_orc_outpost;
 pub mod q10526_the_dark_secret_of_the_ketra_orcs;
 pub mod q10527_the_assassination_of_the_ketra_orc_commander;
 pub mod q10528_the_assassination_of_the_ketra_orc_chief;
+mod q10529_ivory_towers_research_sea_of_spores_journal;
 pub mod q10530_kekropus_letter_the_dragons_transition;
 pub mod q10531_odd_happenings_at_dragon_valley;
 pub mod q10532_uncovering_the_conspiracy;
 pub mod q10534_hatchling_research;
+mod q10535_blacksmiths_soul_3;
+mod q10537_kamael_disarray;
+mod q10538_giants_evolution;
+mod q10539_energy_supply_cutoff_plan;
+mod q10540_thwarting_mimirs_plan;
 pub mod q10541_train_like_the_real_thing;
 pub mod q10542_searching_for_new_power;
 pub mod q10543_shedding_weight;
 pub mod q10544_seeker_supplies;
+mod q10552_challenge_balthus_knight;
+mod q10553_what_matters_more_than_ability;
+mod q10554_gift_for_you;
+mod q10555_charge_at_antharas;
+mod q10556_forgotten_power_start_of_fate;
+mod q10557_new_power_winds_of_fate;
+mod q10559_before_the_guide;
 pub mod q10560_way_of_wandering_knight;
 pub mod q10561_across_the_death_line;
 pub mod q10562_take_up_arms;
 pub mod q10566_best_choice;
+mod q10568_kamaels_technological_advancement;
+mod q10569_declaration_of_war;
 mod q10571_strategic_reconciliation;
 mod q10594_fergasons_scheme;
+mod q10597_escape_to_the_shadow_of_the_mother_tree;
+mod q10598_with_all_your_might;
+mod q10599_thread_of_fate_hanging_on_the_mother_tree;
+mod q10658_makkum_in_the_dimension;
+mod q10701_the_road_to_destruction;
+mod q10702_the_road_to_infinity;
 mod q10703_bottle_of_istinas_soul;
 mod q10704_bottle_of_octavis_soul;
 mod q10705_bottle_of_tautis_soul;
@@ -403,6 +523,8 @@ pub mod q10743_strange_fungus;
 pub mod q10744_stronger_than_steel;
 pub mod q10745_the_secret_ingredients;
 pub mod q10746_see_the_world;
+mod q10748_mysterious_suggestion_1;
+mod q10749_mysterious_suggestion_2;
 pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
@@ -415,6 +537,8 @@ pub mod q10761_an_orc_in_love;
 pub mod q10762_marionette_spirit;
 pub mod q10763_terrifying_chertuba;
 pub mod q10764_free_spirit;
+mod q10766_a_new_craft;
+mod q10767_a_whole_new_level_of_alchemy;
 pub mod q10769_letters_from_the_queen_cruma_tower_part1;
 pub mod q10770_in_search_of_the_grail;
 pub mod q10771_volatile_power;
@@ -444,6 +568,63 @@ pub mod q10797_crossing_fate;
 pub mod q10798_letters_from_the_queen_dragon_valley;
 pub mod q10799_strange_things_afoot_in_the_valley;
 pub mod q10800_reconnaissance_at_dragon_valley;
+mod q10801_the_dimensional_warp_part_1;
+mod q10802_the_dimensional_warp_part_2;
+mod q10803_the_dimensional_warp_part_3;
+mod q10804_the_dimensional_warp_part_4;
+mod q10805_the_dimensional_warp_part_5;
+mod q10806_the_dimensional_warp_part_6;
+mod q10807_the_dimensional_warp_part_7;
+mod q10811_exalted_one_who_faces_the_limit;
+mod q10812_facing_sadness;
+mod q10813_for_glory;
+mod q10814_befitting_of_the_status;
+mod q10815_step_up;
+mod q10817_exalted_one_who_overcomes_the_limit;
+mod q10818_confronting_a_giant_monster;
+mod q10819_for_honor;
+mod q10820_relationships_befitting_of_the_status;
+mod q10821_helping_others;
+mod q10823_exalted_one_who_shatters_the_limit;
+mod q10824_confronting_the_greatest_danger;
+mod q10825_for_victory;
+mod q10826_luck_befitting_of_the_status;
+mod q10827_step_up_to_lead;
+mod q10829_in_search_of_the_cause;
+mod q10830_the_lost_garden_of_spirits;
+mod q10831_unbelievable_sight;
+mod q10832_energy_of_sadness_and_anger;
+mod q10833_put_the_queen_of_spirits_to_sleep;
+mod q10836_disappeared_clan_member;
+mod q10837_looking_for_the_blackbird_clan_member;
+mod q10838_the_reason_for_not_being_able_to_get_out;
+mod q10839_blackbirds_name_value;
+mod q10840_time_to_recover;
+mod q10841_deep_inside_atelia_fortress;
+mod q10843_anomaly_in_the_enchanted_valley;
+mod q10844_bloody_battle_seizing_supplies;
+mod q10845_bloody_battle_rescue_the_smiths;
+mod q10846_bloody_battle_meeting_the_commander;
+mod q10848_trials_before_the_battle;
+mod q10849_trials_for_adaptation;
+mod q10851_elven_botany;
+mod q10852_the_mother_tree_revival_project;
+mod q10853_to_weaken_the_giants;
+mod q10854_to_seize_the_fortress;
+mod q10856_superion_appears;
+mod q10857_secret_teleport;
+mod q10858_queen_ramona_controller_of_the_vessel;
+mod q10859_own_the_earth_and_the_heavens;
+mod q10873_exalted_reaching_another_level;
+mod q10874_against_the_new_enemy;
+mod q10875_for_reputation;
+mod q10876_leaders_grace;
+mod q10877_break_through_crisis;
+mod q10879_exalted_guide_to_power;
+mod q10880_the_last_one_standing;
+mod q10881_for_the_pride;
+mod q10882_victory_collection;
+mod q10883_immortal_honor;
 pub mod quest_common;
 pub mod raina;
 pub mod remembrance_tower;
@@ -727,6 +908,186 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(fairy_settlement_dailies::Q00774),
         Arc::new(large_cocoon::LargeCocoon),
         // Before the labyrinth, whose script may close it on the boss's death.
+        // Ahead of the fights below, whose end clears the field they count in.
+        Arc::new(q00040_a_special_order::Q00040ASpecialOrder),
+        Arc::new(q00128_pailaka_song_of_ice_and_fire::Q00128PailakaSongOfIceAndFire),
+        Arc::new(q00129_pailaka_devils_legacy::Q00129PailakaDevilsLegacy),
+        Arc::new(q00142_fallen_angel_request_of_dawn::Q00142FallenAngelRequestOfDawn),
+        Arc::new(q00143_fallen_angel_request_of_dusk::Q00143FallenAngelRequestOfDusk),
+        Arc::new(q00144_pailaka_injured_dragon::Q00144PailakaInjuredDragon),
+        Arc::new(q00177_split_destiny::Q00177SplitDestiny),
+        Arc::new(q00181_devils_strike_back_advent_of_balok::Q00181DevilsStrikeBackAdventOfBalok),
+        Arc::new(q00337_audience_with_the_land_dragon::Q00337AudienceWithTheLandDragon),
+        Arc::new(q00453_not_strong_enough_alone::Q00453NotStrongEnoughAlone),
+        Arc::new(q00456_dont_know_dont_care::Q00456DontKnowDontCare),
+        Arc::new(q00458_perfect_form::Q00458PerfectForm),
+        Arc::new(q00471_breaking_through_the_emerald_square::Q00471BreakingThroughTheEmeraldSquare),
+        Arc::new(q00472_challenge_steam_corridor::Q00472ChallengeSteamCorridor),
+        Arc::new(q00473_in_the_coral_garden::Q00473InTheCoralGarden),
+        Arc::new(q00500_brothers_bound_in_chains::Q00500BrothersBoundInChains),
+        Arc::new(q00511_awl_under_foot::Q00511AwlUnderFoot),
+        Arc::new(q00512_blade_under_foot::Q00512BladeUnderFoot),
+        Arc::new(q00674_changes_in_the_shadow_of_the_mother_tree::Q00674ChangesInTheShadowOfTheMotherTree),
+        Arc::new(q00675_what_the_thread_of_the_past_shows::Q00675WhatTheThreadOfThePastShows),
+        Arc::new(q00726_light_within_the_darkness::Q00726LightWithinTheDarkness),
+        Arc::new(q00727_hope_within_the_darkness::Q00727HopeWithinTheDarkness),
+        Arc::new(q00737_a_sword_hidden_in_a_smile::Q00737ASwordHiddenInASmile),
+        Arc::new(q00738_dimensional_exploration_of_the_unworldly_visitors::Q00738DimensionalExplorationOfTheUnworldlyVisitors),
+        Arc::new(q00743_at_the_altar_of_oblivion::Q00743AtTheAltarOfOblivion),
+        Arc::new(q00757_triols_movement::Q00757TriolsMovement),
+        Arc::new(q00758_the_fallen_kings_men::Q00758TheFallenKingsMen),
+        Arc::new(q00760_block_the_exit::Q00760BlockTheExit),
+        Arc::new(q00772_purifying_souls::Q00772PurifyingSouls),
+        Arc::new(q00775_retrieving_the_chaos_fragment::Q00775RetrievingTheChaosFragment),
+        Arc::new(q00776_slay_dark_lord_ekimus::Q00776SlayDarkLordEkimus),
+        Arc::new(q00778_operation_roaring_flame::Q00778OperationRoaringFlame),
+        Arc::new(q00780_utilize_the_darkness_seed_of_infinity::Q00780UtilizeTheDarknessSeedOfInfinity),
+        Arc::new(q00781_utilize_the_darkness_seed_of_annihilation::Q00781UtilizeTheDarknessSeedOfAnnihilation),
+        Arc::new(q00783_vestige_of_the_magic_power::Q00783VestigeOfTheMagicPower),
+        Arc::new(q00789_waiting_for_paagrio::Q00789WaitingForPaagrio),
+        Arc::new(q00790_obtaining_ferins_trust::Q00790ObtainingFerinsTrust),
+        Arc::new(q00792_the_superion_giants::Q00792TheSuperionGiants),
+        Arc::new(q00816_plans_to_repair_the_stronghold::Q00816PlansToRepairTheStronghold),
+        Arc::new(q00817_black_atelia_research::Q00817BlackAteliaResearch),
+        Arc::new(q00823_disappeared_race_new_fairy::Q00823DisappearedRaceNewFairy),
+        Arc::new(q00824_attack_the_command_post::Q00824AttackTheCommandPost),
+        Arc::new(q00826_in_search_of_the_secret_weapon::Q00826InSearchOfTheSecretWeapon),
+        Arc::new(q00827_einhasads_order::Q00827EinhasadsOrder),
+        Arc::new(q00828_evas_blessing::Q00828EvasBlessing),
+        Arc::new(q00829_maphrs_salvation::Q00829MaphrsSalvation),
+        Arc::new(q00830_the_way_of_the_giants_pawn::Q00830TheWayOfTheGiantsPawn),
+        Arc::new(q00831_sayhas_scheme::Q00831SayhasScheme),
+        Arc::new(q00833_devils_treasure_tauti::Q00833DevilsTreasureTauti),
+        Arc::new(q00835_pitiable_melisa::Q00835PitiableMelisa),
+        Arc::new(q00841_contamination_containment::Q00841ContaminationContainment),
+        Arc::new(q00842_captive_demons::Q00842CaptiveDemons),
+        Arc::new(q00843_giant_evolution_control::Q00843GiantEvolutionControl),
+        Arc::new(q00844_giants_treasure::Q00844GiantsTreasure),
+        Arc::new(q00845_sabotage_the_embryo_supplies::Q00845SabotageTheEmbryoSupplies),
+        Arc::new(q00846_building_up_strength::Q00846BuildingUpStrength),
+        Arc::new(q00903_the_call_of_antharas::Q00903TheCallOfAntharas),
+        Arc::new(q00905_refined_dragon_blood::Q00905RefinedDragonBlood),
+        Arc::new(q00906_the_call_of_valakas::Q00906TheCallOfValakas),
+        Arc::new(q00923_shinedust_extraction::Q00923ShinedustExtraction),
+        Arc::new(q00924_giant_of_the_restoration_room::Q00924GiantOfTheRestorationRoom),
+        Arc::new(q00926_30_day_search_operation::Q0092630DaySearchOperation),
+        Arc::new(q00928_100_day_subjugation_operation::Q00928100DaySubjugationOperation),
+        Arc::new(q00930_disparaging_the_phantoms::Q00930DisparagingThePhantoms),
+        Arc::new(q00931_memories_of_the_wind::Q00931MemoriesOfTheWind),
+        Arc::new(q00932_sayhas_energy::Q00932SayhasEnergy),
+        Arc::new(q00937_to_revive_the_fishing_guild::Q00937ToReviveTheFishingGuild),
+        Arc::new(q00938_the_fishermans_other_hobby::Q00938TheFishermansOtherHobby),
+        Arc::new(q10282_to_the_seed_of_annihilation::Q10282ToTheSeedOfAnnihilation),
+        Arc::new(q10290_land_dragon_conqueror::Q10290LandDragonConqueror),
+        Arc::new(q10291_fire_dragon_destroyer::Q10291FireDragonDestroyer),
+        Arc::new(q10297_grand_opening_come_to_our_pub::Q10297GrandOpeningComeToOurPub),
+        Arc::new(q10355_blacksmiths_soul_1::Q10355BlacksmithsSoul1),
+        Arc::new(q10356_blacksmiths_soul_2::Q10356BlacksmithsSoul2),
+        Arc::new(q10369_noblesse_soul_testing::Q10369NoblesseSoulTesting),
+        Arc::new(q10373_exploring_the_dimension_sealing_the_dimension::Q10373ExploringTheDimensionSealingTheDimension),
+        Arc::new(q10374_that_place_succubus::Q10374ThatPlaceSuccubus),
+        Arc::new(q10375_succubus_disciples::Q10375SuccubusDisciples),
+        Arc::new(q10376_bloody_good_time::Q10376BloodyGoodTime),
+        Arc::new(q10388_conspiracy_behind_door::Q10388ConspiracyBehindDoor),
+        Arc::new(q10389_the_voice_of_authority::Q10389TheVoiceOfAuthority),
+        Arc::new(q10423_embryo_stronghold_raid::Q10423EmbryoStrongholdRaid),
+        Arc::new(q10442_the_annihilated_plains_1::Q10442TheAnnihilatedPlains1),
+        Arc::new(q10443_the_annihilated_plains_2::Q10443TheAnnihilatedPlains2),
+        Arc::new(q10444_the_origin_of_monsters::Q10444TheOriginOfMonsters),
+        Arc::new(q10445_an_impending_threat::Q10445AnImpendingThreat),
+        Arc::new(q10446_hit_and_run::Q10446HitAndRun),
+        Arc::new(q10447_timing_is_everything::Q10447TimingIsEverything),
+        Arc::new(q10450_a_dark_ambition::Q10450ADarkAmbition),
+        Arc::new(q10453_stopping_the_wind_dragon::Q10453StoppingTheWindDragon),
+        Arc::new(q10454_final_embryo_apostle::Q10454FinalEmbryoApostle),
+        Arc::new(q10456_operation_rescue::Q10456OperationRescue),
+        Arc::new(q10457_kefensis_illusion::Q10457KefensisIllusion),
+        Arc::new(q10504_jewel_of_antharas::Q10504JewelOfAntharas),
+        Arc::new(q10505_jewel_of_valakas::Q10505JewelOfValakas),
+        Arc::new(q10529_ivory_towers_research_sea_of_spores_journal::Q10529IvoryTowersResearchSeaOfSporesJournal),
+        Arc::new(q10535_blacksmiths_soul_3::Q10535BlacksmithsSoul3),
+        Arc::new(q10537_kamael_disarray::Q10537KamaelDisarray),
+        Arc::new(q10538_giants_evolution::Q10538GiantsEvolution),
+        Arc::new(q10539_energy_supply_cutoff_plan::Q10539EnergySupplyCutoffPlan),
+        Arc::new(q10540_thwarting_mimirs_plan::Q10540ThwartingMimirsPlan),
+        Arc::new(q10552_challenge_balthus_knight::Q10552ChallengeBalthusKnight),
+        Arc::new(q10553_what_matters_more_than_ability::Q10553WhatMattersMoreThanAbility),
+        Arc::new(q10554_gift_for_you::Q10554GiftForYou),
+        Arc::new(q10555_charge_at_antharas::Q10555ChargeAtAntharas),
+        Arc::new(q10556_forgotten_power_start_of_fate::Q10556ForgottenPowerStartOfFate),
+        Arc::new(q10557_new_power_winds_of_fate::Q10557NewPowerWindsOfFate),
+        Arc::new(q10559_before_the_guide::Q10559BeforeTheGuide),
+        Arc::new(q10568_kamaels_technological_advancement::Q10568KamaelsTechnologicalAdvancement),
+        Arc::new(q10569_declaration_of_war::Q10569DeclarationOfWar),
+        Arc::new(q10597_escape_to_the_shadow_of_the_mother_tree::Q10597EscapeToTheShadowOfTheMotherTree),
+        Arc::new(q10598_with_all_your_might::Q10598WithAllYourMight),
+        Arc::new(q10599_thread_of_fate_hanging_on_the_mother_tree::Q10599ThreadOfFateHangingOnTheMotherTree),
+        Arc::new(q10658_makkum_in_the_dimension::Q10658MakkumInTheDimension),
+        Arc::new(q10701_the_road_to_destruction::Q10701TheRoadToDestruction),
+        Arc::new(q10702_the_road_to_infinity::Q10702TheRoadToInfinity),
+        Arc::new(q10748_mysterious_suggestion_1::Q10748MysteriousSuggestion1),
+        Arc::new(q10749_mysterious_suggestion_2::Q10749MysteriousSuggestion2),
+        Arc::new(q10766_a_new_craft::Q10766ANewCraft),
+        Arc::new(q10767_a_whole_new_level_of_alchemy::Q10767AWholeNewLevelOfAlchemy),
+        Arc::new(q10801_the_dimensional_warp_part_1::Q10801TheDimensionalWarpPart1),
+        Arc::new(q10802_the_dimensional_warp_part_2::Q10802TheDimensionalWarpPart2),
+        Arc::new(q10803_the_dimensional_warp_part_3::Q10803TheDimensionalWarpPart3),
+        Arc::new(q10804_the_dimensional_warp_part_4::Q10804TheDimensionalWarpPart4),
+        Arc::new(q10805_the_dimensional_warp_part_5::Q10805TheDimensionalWarpPart5),
+        Arc::new(q10806_the_dimensional_warp_part_6::Q10806TheDimensionalWarpPart6),
+        Arc::new(q10807_the_dimensional_warp_part_7::Q10807TheDimensionalWarpPart7),
+        Arc::new(q10811_exalted_one_who_faces_the_limit::Q10811ExaltedOneWhoFacesTheLimit),
+        Arc::new(q10812_facing_sadness::Q10812FacingSadness),
+        Arc::new(q10813_for_glory::Q10813ForGlory),
+        Arc::new(q10814_befitting_of_the_status::Q10814BefittingOfTheStatus),
+        Arc::new(q10815_step_up::Q10815StepUp),
+        Arc::new(q10817_exalted_one_who_overcomes_the_limit::Q10817ExaltedOneWhoOvercomesTheLimit),
+        Arc::new(q10818_confronting_a_giant_monster::Q10818ConfrontingAGiantMonster),
+        Arc::new(q10819_for_honor::Q10819ForHonor),
+        Arc::new(q10820_relationships_befitting_of_the_status::Q10820RelationshipsBefittingOfTheStatus),
+        Arc::new(q10821_helping_others::Q10821HelpingOthers),
+        Arc::new(q10823_exalted_one_who_shatters_the_limit::Q10823ExaltedOneWhoShattersTheLimit),
+        Arc::new(q10824_confronting_the_greatest_danger::Q10824ConfrontingTheGreatestDanger),
+        Arc::new(q10825_for_victory::Q10825ForVictory),
+        Arc::new(q10826_luck_befitting_of_the_status::Q10826LuckBefittingOfTheStatus),
+        Arc::new(q10827_step_up_to_lead::Q10827StepUpToLead),
+        Arc::new(q10829_in_search_of_the_cause::Q10829InSearchOfTheCause),
+        Arc::new(q10830_the_lost_garden_of_spirits::Q10830TheLostGardenOfSpirits),
+        Arc::new(q10831_unbelievable_sight::Q10831UnbelievableSight),
+        Arc::new(q10832_energy_of_sadness_and_anger::Q10832EnergyOfSadnessAndAnger),
+        Arc::new(q10833_put_the_queen_of_spirits_to_sleep::Q10833PutTheQueenOfSpiritsToSleep),
+        Arc::new(q10836_disappeared_clan_member::Q10836DisappearedClanMember),
+        Arc::new(q10837_looking_for_the_blackbird_clan_member::Q10837LookingForTheBlackbirdClanMember),
+        Arc::new(q10838_the_reason_for_not_being_able_to_get_out::Q10838TheReasonForNotBeingAbleToGetOut),
+        Arc::new(q10839_blackbirds_name_value::Q10839BlackbirdsNameValue),
+        Arc::new(q10840_time_to_recover::Q10840TimeToRecover),
+        Arc::new(q10841_deep_inside_atelia_fortress::Q10841DeepInsideAteliaFortress),
+        Arc::new(q10843_anomaly_in_the_enchanted_valley::Q10843AnomalyInTheEnchantedValley),
+        Arc::new(q10844_bloody_battle_seizing_supplies::Q10844BloodyBattleSeizingSupplies),
+        Arc::new(q10845_bloody_battle_rescue_the_smiths::Q10845BloodyBattleRescueTheSmiths),
+        Arc::new(q10846_bloody_battle_meeting_the_commander::Q10846BloodyBattleMeetingTheCommander),
+        Arc::new(q10848_trials_before_the_battle::Q10848TrialsBeforeTheBattle),
+        Arc::new(q10849_trials_for_adaptation::Q10849TrialsForAdaptation),
+        Arc::new(q10851_elven_botany::Q10851ElvenBotany),
+        Arc::new(q10852_the_mother_tree_revival_project::Q10852TheMotherTreeRevivalProject),
+        Arc::new(q10853_to_weaken_the_giants::Q10853ToWeakenTheGiants),
+        Arc::new(q10854_to_seize_the_fortress::Q10854ToSeizeTheFortress),
+        Arc::new(q10856_superion_appears::Q10856SuperionAppears),
+        Arc::new(q10857_secret_teleport::Q10857SecretTeleport),
+        Arc::new(q10858_queen_ramona_controller_of_the_vessel::Q10858QueenRamonaControllerOfTheVessel),
+        Arc::new(q10859_own_the_earth_and_the_heavens::Q10859OwnTheEarthAndTheHeavens),
+        Arc::new(q10873_exalted_reaching_another_level::Q10873ExaltedReachingAnotherLevel),
+        Arc::new(q10874_against_the_new_enemy::Q10874AgainstTheNewEnemy),
+        Arc::new(q10875_for_reputation::Q10875ForReputation),
+        Arc::new(q10876_leaders_grace::Q10876LeadersGrace),
+        Arc::new(q10877_break_through_crisis::Q10877BreakThroughCrisis),
+        Arc::new(q10879_exalted_guide_to_power::Q10879ExaltedGuideToPower),
+        Arc::new(q10880_the_last_one_standing::Q10880TheLastOneStanding),
+        Arc::new(q10881_for_the_pride::Q10881ForThePride),
+        Arc::new(q10882_victory_collection::Q10882VictoryCollection),
+        Arc::new(q10883_immortal_honor::Q10883ImmortalHonor),
+        Arc::new(evas_hidden_space::EvasHiddenSpace),
+        Arc::new(advent_of_delusion::AdventOfDelusion),
         Arc::new(kartia_incarnations::Q00494),
         Arc::new(kartia_incarnations::Q00495),
         Arc::new(kartia_incarnations::Q00496),
@@ -836,6 +1197,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(energy_seeds::EnergySeeds),
         Arc::new(cavern_of_the_pirate_captain::CavernOfThePirateCaptain),
         Arc::new(beleth::Wormhole),
+        Arc::new(baylor_warzone::BaylorWarzone),
+        Arc::new(q00180_infernal_flames_burning_in_crystal_prison::Q00180InfernalFlamesBurningInCrystalPrison),
         Arc::new(q10455_elikias_letter::Q10455ElikiasLetter),
         Arc::new(q10459_a_sick_ambition::Q10459ASickAmbition),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),

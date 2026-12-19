@@ -342,6 +342,7 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
         let used = ability_points_used(world, oid);
         set_ability_points_used(world, oid, used + cost);
     }
+    crate::game_loop::quests::notify_ability_points_changed(world, oid);
 
     send_ap_skill_list(world, oid);
     world.scheduler.schedule(

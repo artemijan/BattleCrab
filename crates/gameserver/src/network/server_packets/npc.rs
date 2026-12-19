@@ -39,6 +39,25 @@ pub fn npc_say_param(npc_object_id: i32, npc_id: i32, npc_string_id: i32, param:
     npc_say_param_typed(npc_object_id, npc_id, 22, npc_string_id, param)
 }
 
+/// [`npc_say`] with several `$s` parameters.
+pub fn npc_say_params(
+    npc_object_id: i32,
+    npc_id: i32,
+    npc_string_id: i32,
+    params: &[&str],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NPC_SAY);
+    w.write_i32(npc_object_id);
+    w.write_i32(22); // ChatType.NPC_GENERAL
+    w.write_i32(1_000_000 + npc_id);
+    w.write_i32(npc_string_id);
+    for param in params {
+        w.write_string(param);
+    }
+    w.into_bytes()
+}
+
 /// [`npc_say_param`] with an explicit `ChatType` client id — the castle mass
 /// gatekeeper shouts (`NPC_SHOUT`, 23) rather than talking.
 pub fn npc_say_param_typed(

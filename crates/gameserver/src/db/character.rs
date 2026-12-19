@@ -124,6 +124,8 @@ pub struct CharData {
     pub account_vars: Vec<(String, String)>,
     pub access_level: i32,
     pub noble: bool,
+    /// `nobless` is 2: one of the Exalted.
+    pub exalted: bool,
     /// `character_subclasses` rows for this character (class index 1..N).
     pub subclasses: Vec<crate::model::SubClass>,
     pub char_slot: i32,

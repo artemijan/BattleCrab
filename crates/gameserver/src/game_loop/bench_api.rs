@@ -250,6 +250,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         contacts: Vec::new(),
         access_level: 0,
         noble: false,
+        exalted: false,
         subclasses: Vec::new(),
         lvl_joined_academy: 0,
         apprentice: 0,

@@ -364,7 +364,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         title_color: Set(b.title_color),
         char_name: Set(b.name.clone()),
         exp_before_death: Set(Some(b.exp_before_death)),
-        nobless: Set(if b.noble { 1 } else { 0 }),
+        nobless: Set(i32::from(b.noble) + i32::from(b.exalted)),
         online: Set(Some(0)),
         last_access: Set(now_millis()),
         ..Default::default()

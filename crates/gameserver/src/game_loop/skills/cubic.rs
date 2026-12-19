@@ -487,12 +487,11 @@ fn set_agathion(world: &mut World, player_oid: i32, npc_id: i32) -> bool {
 }
 
 /// `effects/SummonAgathion.instant`: a player target gets the agathion, and
-/// is shown it with `ExUserInfoCubic` and `broadcastCharInfo`. The
-/// `ON_PLAYER_SUMMON_AGATHION` event is not dispatched: its only listeners
-/// are a seasonal event and Q500, neither ported.
+/// is shown it with `ExUserInfoCubic` and `broadcastCharInfo`.
 pub(crate) fn summon_agathion(world: &mut World, player_oid: i32, npc_id: i32) {
     if set_agathion(world, player_oid, npc_id) {
         broadcast_cubic_change(world, player_oid);
+        crate::game_loop::quests::notify_agathion(world, player_oid, npc_id, true);
     }
 }
 
@@ -501,9 +500,10 @@ pub(crate) fn unsummon_agathion(world: &mut World, player_oid: i32) {
     let out = world
         .objects
         .get_component::<crate::model::Player>(&player_oid)
-        .is_some_and(|p| p.agathion_id > 0);
-    if out && set_agathion(world, player_oid, 0) {
+        .map_or(0, |p| p.agathion_id);
+    if out > 0 && set_agathion(world, player_oid, 0) {
         broadcast_cubic_change(world, player_oid);
+        crate::game_loop::quests::notify_agathion(world, player_oid, out, false);
     }
 }
 

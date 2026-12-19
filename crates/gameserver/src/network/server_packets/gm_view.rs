@@ -147,7 +147,7 @@ pub fn gm_view_character_info(
     w.write_u8(speeds.running as u8);
     w.write_u8(321u32 as u8); // Java's literal 321, truncated to a byte
     w.write_i32(i32::from(p.pledge_class));
-    w.write_u8(u8::from(p.is_noble));
+    w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted));
     w.write_u8(u8::from(p.is_hero));
     w.write_i32(p.name_color);
     w.write_i32(p.title_color);

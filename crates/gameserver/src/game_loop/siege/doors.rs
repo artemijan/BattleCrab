@@ -238,6 +238,15 @@ pub(crate) fn announce_engraving_start(
     }
 }
 
+/// `player` stands on the castle's battlefield.
+pub(super) fn on_battlefield(world: &World, player: i32, castle_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Position>(&player)
+        .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
+        == Some(castle_id)
+}
+
 /// `Siege.teleportPlayer(NotOwner, TOWN)`: send every player standing in the
 /// castle's siege zone who isn't in the owning clan (nor a GM) to their nearest
 /// town.
@@ -259,11 +268,7 @@ pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
             if (owner_clan_id != 0 && p.clan_id == owner_clan_id) || p.is_gm(&world.data) {
                 return false;
             }
-            world
-                .objects
-                .get_component::<Position>(&oid)
-                .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
-                == Some(castle_id)
+            on_battlefield(world, oid, castle_id)
         })
         .collect();
 

@@ -1022,6 +1022,10 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             // player themselves.
             let is_summon = quest_killer != killer_oid;
             quests::notify_kill(world, quest_killer, npc_oid, npc_id, is_summon);
+            quests::notify_monster_kill(world, quest_killer, npc_oid);
+            world
+                .objects
+                .remove_component::<crate::model::components::combat::Overhit>(&npc_oid);
             // `BossDailyMissionHandler`, on `Containers.Monsters()`.
             crate::game_loop::clans::mission::on_attackable_kill(world, quest_killer, npc_oid);
         }

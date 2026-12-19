@@ -626,6 +626,67 @@ pub(crate) fn notify_fishing(world: &mut World, player: i32, win: bool) {
     }
 }
 
+/// `ON_ATTACKABLE_KILL` on `GLOBAL_MONSTERS`: `killer` has killed a monster,
+/// whichever it is.
+pub(crate) fn notify_monster_kill(world: &mut World, killer: i32, npc: i32) {
+    let Some(client_id) = helpers::client_for_player(world, killer) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, killer, npc, script.clone());
+        script.on_monster_kill(&mut ctx);
+    }
+}
+
+/// `ON_PLAYER_SUMMON_AGATHION` and `ON_PLAYER_UNSUMMON_AGATHION`.
+pub(crate) fn notify_agathion(world: &mut World, player: i32, agathion_id: i32, summoned: bool) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_agathion(&mut ctx, agathion_id, summoned);
+    }
+}
+
+/// `ON_PLAYER_CHAT` for a line on the world channel.
+pub(crate) fn notify_world_chat(world: &mut World, player: i32) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_world_chat(&mut ctx);
+    }
+}
+
+/// `ON_PLAYER_ABILITY_POINTS_CHANGED`.
+pub(crate) fn notify_ability_points_changed(world: &mut World, player: i32) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_ability_points_changed(&mut ctx);
+    }
+}
+
+/// `ON_CASTLE_SIEGE_FINISH`, for one `player` on the battlefield.
+pub(crate) fn notify_castle_siege_finish(world: &mut World, player: i32) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_castle_siege_finish(&mut ctx);
+    }
+}
+
 /// `Item.onBypassFeedback` without an event (`item_<objectId>_Script <Name>`):
 /// the item template's `ON_ITEM_TALK` listeners, whatever name the link
 /// carries, as in Java.

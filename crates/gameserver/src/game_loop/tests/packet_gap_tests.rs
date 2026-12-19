@@ -55,7 +55,7 @@ fn a_skill_list_request_for_another_player_is_refused() {
     );
 }
 
-fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
+pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {

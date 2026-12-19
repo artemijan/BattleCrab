@@ -41,7 +41,7 @@ pub(crate) mod net;
 pub use net::register_metrics;
 pub mod npc;
 pub(crate) mod olympiad;
-mod party;
+pub(crate) mod party;
 pub mod quests;
 pub(crate) mod servitor;
 pub(crate) mod siege;

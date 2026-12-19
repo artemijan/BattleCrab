@@ -757,6 +757,45 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::npc::say::npc_say_typed(self.world, npc, chat_type, npc_string_id);
     }
 
+    /// `isOverhit` with `getOverhitDamage()`: the excess of the killing blow,
+    /// if it was an over-hit. Known in `on_kill` only.
+    pub fn npc_overhit_damage(&self) -> Option<f64> {
+        self.world
+            .objects
+            .get_component::<crate::model::components::combat::Overhit>(&self.npc)
+            .map(|o| o.damage)
+    }
+
+    /// The players on the NPC's `getAggroList()`.
+    pub fn npc_attackers(&self) -> Vec<i32> {
+        let Some(list) = self
+            .world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&self.npc)
+        else {
+            return Vec::new();
+        };
+        list.0
+            .keys()
+            .copied()
+            .filter(|oid| {
+                self.world
+                    .objects
+                    .get_component::<crate::model::Player>(oid)
+                    .is_some()
+            })
+            .collect()
+    }
+
+    /// `npc.broadcastSay(NPC_GENERAL, npcStringId, params…)`.
+    pub fn npc_say_params(&mut self, npc_string_id: i32, params: &[&str]) {
+        if self.simulated {
+            return;
+        }
+        let pkt = server_packets::npc_say_params(self.npc, self.npc_id, npc_string_id, params);
+        broadcast::broadcast_from(self.world, self.npc, &pkt);
+    }
+
     /// `attacker.sendPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` — the
     /// same line as [`Self::npc_say`] but delivered to the acting player only.
     /// Quest 403's Cat's Eye Bandit taunts its attacker this way while its

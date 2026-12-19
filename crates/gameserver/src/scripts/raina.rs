@@ -453,7 +453,7 @@ fn refresh_dual_skills(ctx: &mut QuestCtx) {
 }
 
 /// `upgradeSubClassToDualClass`: the active subclass becomes the dual class.
-fn upgrade_to_dual(ctx: &mut QuestCtx) {
+pub(super) fn upgrade_to_dual(ctx: &mut QuestCtx) {
     let class_id = ctx.player_class_id();
     if let Some(p) = ctx
         .world

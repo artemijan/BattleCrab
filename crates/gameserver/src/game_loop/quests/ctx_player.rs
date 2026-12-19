@@ -17,6 +17,29 @@ impl<'w> QuestCtx<'w> {
                 .is_some_and(|p| p.clan_id == owner_id)
     }
 
+    /// `player.setPkKills(max(0, getPkKills() - count))`.
+    pub fn forgive_pk_kills(&mut self, count: i32) {
+        if self.simulated {
+            return;
+        }
+        if let Some(p) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::Player>(&self.player)
+        {
+            p.pk_kills = (p.pk_kills - count).max(0);
+        }
+        crate::game_loop::space::visibility::refresh_char_info(self.world, self.player);
+    }
+
+    /// `player.getAgathionId()`.
+    pub fn agathion_id(&self) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::Player>(&self.player)
+            .map_or(0, |p| p.agathion_id)
+    }
+
     /// Java `player.hasClanPrivilege(...)`: the leader holds every privilege,
     /// otherwise the member's rank privilege mask must carry the bit.
     ///
@@ -189,6 +212,36 @@ impl<'w> QuestCtx<'w> {
             .objects
             .get_component::<crate::model::Player>(&self.player)
             .is_some_and(|p| p.class_index != 0)
+    }
+
+    /// `player.setNobleLevel(2)` and `broadcastUserInfo()`: the player is one
+    /// of the Exalted.
+    pub fn set_exalted(&mut self) {
+        if self.simulated {
+            return;
+        }
+        if let Some(p) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::Player>(&self.player)
+        {
+            p.is_noble = true;
+            p.is_exalted = true;
+        }
+        crate::game_loop::admin::hero::set_noble(self.world, self.player, true);
+    }
+
+    /// `player.getDualClass().getLevel()`, 0 without a dual class.
+    pub fn dual_class_level(&self) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::Player>(&self.player)
+            .map_or(0, |p| {
+                if p.is_dual_class_active() {
+                    return p.level;
+                }
+                p.subclasses.iter().find(|s| s.dual).map_or(0, |s| s.level)
+            })
     }
 
     /// `player.isDualClassActive()`.

@@ -51,7 +51,7 @@ fn at_the_wormhole() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, wormhole)
 }
 
-fn living(world: &World, npc: i32) -> Vec<i32> {
+pub(super) fn living(world: &World, npc: i32) -> Vec<i32> {
     let mut all = world.npcs_with_id(npc).to_vec();
     all.retain(|&o| !game_loop::helpers::is_dead(world, o));
     all

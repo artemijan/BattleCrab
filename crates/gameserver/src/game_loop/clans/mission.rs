@@ -191,14 +191,10 @@ fn send_reward_count(world: &World, oid: i32) {
         .objects
         .get_component::<PlayerVariables>(&oid)
         .map_or(0, |v| v.get_int(DAILY_MISSION_COUNT, 0));
-    let available = if world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.is_noble)
-    {
-        18
-    } else {
-        16
+    let available = match world.objects.get_component::<Player>(&oid) {
+        Some(p) if p.is_exalted => 20,
+        Some(p) if p.is_noble => 18,
+        _ => 16,
     };
     helpers::send_to_player(
         world,

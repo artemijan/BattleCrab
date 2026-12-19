@@ -173,6 +173,7 @@ pub(crate) fn set_noble(world: &mut World, target: i32, noble: bool) {
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.is_noble = noble;
+        p.is_exalted &= noble;
     }
     super::skills::refresh_skill_list(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);

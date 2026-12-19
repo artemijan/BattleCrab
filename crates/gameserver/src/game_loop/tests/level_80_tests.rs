@@ -108,6 +108,8 @@ fn q450_grave_robber_rescue() {
     let kanemika = npc_here(&mut world, 32650);
     talk(&mut world, kanemika, Q450);
     event(&mut world, kanemika, Q450, "32650-07.htm");
+    // The first of them turns hostile; the rest as chance has it.
+    world.force_rolls([99, 0]);
     for _ in 0..500 {
         if quest_cond(&world, PLAYER, Q450) == Some(2) {
             break;

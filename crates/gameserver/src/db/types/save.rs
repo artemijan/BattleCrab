@@ -116,6 +116,7 @@ pub struct PlayerSnapshot {
     pub exp_before_death: i64,
     /// `characters.nobless` — Olympiad nobless, toggled by `//setnoble`.
     pub noble: bool,
+    pub exalted: bool,
     /// `characters.title` / `title_color`.
     pub title: String,
     pub title_color: i32,
@@ -183,6 +184,7 @@ impl PlayerSnapshot {
                 0
             },
             noble: p.is_noble,
+            exalted: p.is_exalted,
         }
     }
 }

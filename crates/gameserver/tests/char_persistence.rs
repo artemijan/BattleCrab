@@ -83,6 +83,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             pccafe_points: c.pccafe_points,
             bookmark_slot: c.bookmark_slot,
             noble: false,
+            exalted: false,
             title: c.title.clone(),
             title_color: c.title_color,
             name: c.name.clone(),
@@ -1524,6 +1525,9 @@ async fn current_cp_persists() {
     save.base.cur_cp = 137.5;
     // …and a new name (a Name Change Ticket): `UPDATE_CHARACTER` writes it.
     save.base.name = "Renamed".into();
+    // …and the Exalted rank, kept as `nobless` 2.
+    save.base.noble = true;
+    save.base.exalted = true;
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1540,6 +1544,7 @@ async fn current_cp_persists() {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert_eq!(chars[0].cur_cp, 137.5, "flushed CP survives the reload");
             assert_eq!(chars[0].name, "Renamed", "so does a new name");
+            assert!(chars[0].noble && chars[0].exalted, "and the rank");
         }
         _ => panic!("expected CharactersLoaded"),
     }

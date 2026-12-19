@@ -245,7 +245,7 @@ pub fn char_info(
     } else {
         state.clan_crest_large_id
     });
-    w.write_u8(p.is_noble as u8); // noble (Java isNoble) — the nobless sparkle
+    w.write_u8(p.is_noble as u8 + p.is_exalted as u8); // Java getNobleLevel — the nobless sparkle
     w.write_u8(p.hero_aura as u8); // hero (isHero || (isGM && GMHeroAura))
     let (bait_x, bait_y, bait_z) = state.fishing_bait.unwrap_or((0, 0, 0));
     w.write_u8(state.fishing_bait.is_some() as u8); // Java isFishing

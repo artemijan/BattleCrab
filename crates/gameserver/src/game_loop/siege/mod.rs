@@ -368,6 +368,16 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
         }
     }
 
+    // `ON_CASTLE_SIEGE_FINISH`, heard by 10825 while everyone who fought is
+    // still on the field (F237: Java sends the losers off first).
+    let fighters: Vec<i32> = world
+        .in_game_player_oids()
+        .filter(|&oid| doors::on_battlefield(world, oid, castle_id))
+        .collect();
+    for fighter in fighters {
+        crate::game_loop::quests::notify_castle_siege_finish(world, fighter);
+    }
+
     // `teleportPlayer(NotOwner, TOWN)` — clear the battlefield at the end too.
     teleport_non_owners(world, castle_id);
     // `_castle.spawnDoor()` — restore the gates to full HP + closed.
