@@ -233,11 +233,15 @@ pub mod q00747_defending_the_forsaken_plains;
 pub mod q00748_endless_revenge;
 pub mod q00749_ties_with_the_guardians;
 pub mod q00751_liberating_the_spirits;
+mod q00754_assisting_the_rebel_forces;
+mod q00755_in_need_of_petras;
+mod q00756_top_quality_petra;
 pub mod q00761_assisting_the_golden_ram_army;
 pub mod q00762_an_ominous_request;
 pub mod q00763_a_daunting_task;
 pub mod q00764_weakening_the_varka_silenos_forces;
 pub mod q00765_weakening_the_ketra_orc_forces;
+mod q00782_utilize_the_darkness_seed_of_hellfire;
 pub mod q00787_the_role_of_a_watcher;
 pub mod q00901_how_lavasauruses_are_made;
 pub mod q00902_reclaim_our_era;
@@ -361,6 +365,7 @@ pub mod q10562_take_up_arms;
 pub mod q10566_best_choice;
 mod q10571_strategic_reconciliation;
 mod q10594_fergasons_scheme;
+mod q10705_bottle_of_tautis_soul;
 pub mod q10707_flames_of_sorrow;
 pub mod q10708_strengthen_the_barrier;
 pub mod q10709_the_stolen_seed;
@@ -777,6 +782,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10383_fergasons_offer::Q10383FergasonsOffer),
         Arc::new(q10384_an_audience_with_tauti::Q10384AnAudienceWithTauti),
         Arc::new(tauti_warzone::TautiWarzone),
+        Arc::new(q00754_assisting_the_rebel_forces::Q00754AssistingTheRebelForces),
+        Arc::new(q00755_in_need_of_petras::Q00755InNeedOfPetras),
+        Arc::new(q00756_top_quality_petra::Q00756TopQualityPetra),
+        Arc::new(q00782_utilize_the_darkness_seed_of_hellfire::Q00782UtilizeTheDarknessSeedOfHellfire),
+        Arc::new(q10705_bottle_of_tautis_soul::Q10705BottleOfTautisSoul),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

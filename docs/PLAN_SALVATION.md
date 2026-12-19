@@ -1194,6 +1194,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F224 Q10566, Q10575–Q10579. 10566, 10576–10579 paid at any step, and the buttons that hand out practice gear did so as often as pressed. 10566 hid two of its pages, had none for a window closed on the last one, and whoever gave it up lost certificates that cannot be earned twice: it now counts the missions done. 10575–10577 sent a closed window at the first step nowhere, and 10575 never gave the bait then. One button of 10579 did nothing, and its three stones could all fail (one time in eight) with no way on: Ferris gives three more.
 - [x] F225 Q10567, Q10571, Q10594. 10567 is 567 and 568 over again: paid at any step, the button that takes the mission led nowhere, the buttons of the way set the quest back, Hesed gave a scroll of escape with every click, and Tapoy, Hesed and Penny were silent at some steps. 10594 asks for any 200 monsters in the Seed of Hellfire, but the two plain Kundas (23235, 23236) did not count. 10571: the reward button of a player fallen below 95 did nothing; it now says why.
 - [x] F226 Q10381–Q10384 and the Temple of Tauti. 10381 could not go on: Kbaldir's and Sizrak's first buttons did nothing; two of its pages were never shown. 10382–10384 paid at any step. 10382 told one player of the whole channel of Tauti's death, and 10384 gave the killer alone a fragment; now everyone of the channel in range. 10383: the Zofan of the southern district, where Fergason sends the player, had no petra. The temple: the revolutionaries, whom Finaria asks to help, had to be killed too; the device's buttons set the fight back at any stage, and in the common temple each click of "Go upstairs" moved everyone and called one more Tauti; the axe did not come if whoever struck the blow had left. The marks needed to enter were not asked for, the level pages were swapped, and Tauti had no skills.
+- [x] F227 Q00754–Q00756, Q10705. The dailies 754 and 755 could be done once and never again. 755: Aku's minions did not take the Petras though he says they do, and the Petras beyond the fifty, which 782 pays in, were taken too, as they were on giving up. 756: Aku's button paid without the Petra, and a second one on the same day said "no quest". 10705: the page that takes the quest never showed.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1959,6 +1960,11 @@ not hand-kept. The second is the 28 re-checks.
 - **Not from Java:** Tauti casts. Java leaves both forms without skills; here one of the set in the data, every ten seconds, at whom he hates most. Which and how often is the port's choice.
 - Census: 359 ported; 85–99 52 more.
 
+**New quests, batch 54 (97: the Seed of Hellfire, second part) — done 2026-12-19.**
+- **754, 755, 756, 782, 10705:** Sizrak's and Aku's dailies, Zahak's Petra, Sizrak's trade, and the second audience with Tauti. F176 on the start buttons; F227. The marks for the Temple of Tauti come from 754 and 756.
+- **Not from Java:** nothing there drops Zahak's Petra (35702), so 756 could not begin. The Lesser Zahaks (19270) have it here: 50%, for each of the party of 97+ who has none and has not done 756 today.
+- Census: 364 ported; 85–99 47 more.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2651,7 +2657,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 198 to go (batches 8–53 done), by start-level band:
+- **R16. Quests.** 193 to go (batches 8–54 done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2660,7 +2666,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 98 |
+  | 85–99 | 93 |
   | 100+ | 79 |
   | unknown | 12 |
 

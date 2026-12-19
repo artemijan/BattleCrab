@@ -266,6 +266,7 @@ mod sayune_tests;
 mod script_hook_tests;
 mod sea_of_spores_tests;
 mod second_class_transfer_tests;
+mod seed_of_hellfire_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
 mod seven_signs_tests;

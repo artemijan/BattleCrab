@@ -6,7 +6,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::q10383_fergasons_offer;
 
-const QUEST_NAME: &str = "Q10384_AnAudienceWithTauti";
+pub const QUEST_NAME: &str = "Q10384_AnAudienceWithTauti";
 
 const FERGASON: i32 = 33681;
 const AKU: i32 = 33671;
@@ -71,8 +71,11 @@ impl QuestScript for Q10384AnAudienceWithTauti {
                 }
             }
             "maestro_ferguson_q10384_11.html" if ctx.is_cond(3) => {
-                ctx.add_exp_and_sp(951_127_800, 435_041_400);
-                ctx.give_adena(3_256_740, true);
+                // 10705 gives the quest again for the bottle alone.
+                if ctx.memo_state() < 1 {
+                    ctx.add_exp_and_sp(951_127_800, 435_041_400);
+                    ctx.give_adena(3_256_740, true);
+                }
                 ctx.give_items(BOTTLE_OF_TAUTIS_SOUL, 1);
                 ctx.exit_quest(false, true);
             }
