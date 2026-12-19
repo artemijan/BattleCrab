@@ -36,6 +36,8 @@ pub struct QuestCtx<'w> {
     /// `onAttack` only: whether the blow came from the player's servitor/pet
     /// (Java's `boolean isSummon`). `false` in every other callback.
     pub(super) attack_is_summon: bool,
+    /// The damage of the blow `on_attack` is told of.
+    pub(super) attack_damage: f64,
     /// Java's `QuestState.setSimulated` / `Player.setSimulatedTalking`: this
     /// context only *probes* what a callback would return — the quest-window
     /// filter runs `on_talk` purely to learn whether the quest has anything
@@ -91,6 +93,7 @@ impl<'w> QuestCtx<'w> {
             script,
             attack_skill_id: None,
             attack_is_summon: false,
+            attack_damage: 0.0,
             simulated: false,
         }
     }
@@ -144,6 +147,12 @@ impl<'w> QuestCtx<'w> {
     /// [`QuestScript::on_attack`].
     pub fn attack_is_summon(&self) -> bool {
         self.attack_is_summon
+    }
+
+    /// `onAttack` context: Java's `int damage`. Meaningful only inside
+    /// [`QuestScript::on_attack`].
+    pub fn attack_damage(&self) -> f64 {
+        self.attack_damage
     }
 
     pub fn quest_id(&self) -> i32 {

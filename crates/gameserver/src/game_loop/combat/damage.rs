@@ -803,7 +803,7 @@ pub(crate) fn npc_receive_damage(
         let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
         let skill_id = world.quest_attack_skill;
         crate::game_loop::quests::notify_attack(
-            world, player_oid, npc_oid, npc_id, skill_id, is_summon,
+            world, player_oid, npc_oid, npc_id, skill_id, is_summon, damage,
         );
     }
     let Some(region) = position::region_cell_of(world, npc_oid) else {

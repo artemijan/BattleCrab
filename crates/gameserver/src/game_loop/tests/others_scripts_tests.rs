@@ -733,7 +733,7 @@ fn a_wounded_mob_polymorphs_into_its_next_form() {
 
     // 20% chance → a roll of 0 fires it; the bark group rolls next.
     world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false);
+    quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false, 1.0);
 
     assert_eq!(
         npc_count(&mut world, TRANSCENDER_1),
@@ -772,7 +772,7 @@ fn a_failed_chance_roll_leaves_the_mob_alone() {
 
     // chance is 20 — a roll of 20 misses.
     world.force_roll(20);
-    quests::notify_attack(&mut world, 8831, NPC_OID, TRANSCENDER_1, None, false);
+    quests::notify_attack(&mut world, 8831, NPC_OID, TRANSCENDER_1, None, false, 1.0);
 
     assert_eq!(
         npc_count(&mut world, TRANSCENDER_1),
@@ -829,7 +829,7 @@ fn timak_leader_calls_privates_one_at_a_time() {
 
     // rate 100 always passes; the second roll picks the bark.
     world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false);
+    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false, 1.0);
     assert_eq!(npc_count(&mut world, PRIVATE_A), 1, "one private answered");
     assert_eq!(
         npc_count(&mut world, PRIVATE_B),
@@ -838,7 +838,7 @@ fn timak_leader_calls_privates_one_at_a_time() {
     );
 
     world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false);
+    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false, 1.0);
     assert_eq!(
         npc_count(&mut world, PRIVATE_B),
         1,
@@ -856,7 +856,7 @@ fn an_elpy_flees_from_its_attacker() {
     // The attacker stands to the west, so the mob should run east.
     let _rx = ingame_player(&mut world, 1, 8834, -100, 0, 0);
 
-    quests::notify_attack(&mut world, 8834, NPC_OID, ELPY, None, false);
+    quests::notify_attack(&mut world, 8834, NPC_OID, ELPY, None, false, 1.0);
 
     let intention = world
         .objects

@@ -313,6 +313,12 @@ impl QuestCtx<'_> {
         }
     }
 
+    /// `instance.broadcastPacket(new PlaySound(1, sound, 0, 0, 0, 0, 0))`.
+    pub fn instance_play_music(&self, instance_id: i32, sound: &str) {
+        let pkt = crate::network::server_packets::play_music(sound);
+        instances::broadcast_to_instance(self.world, instance_id, &pkt);
+    }
+
     /// `ExChangeClientEffectInfo(0, 0, state)` to every player in the world:
     /// the look of the client's zone.
     pub fn instance_zone_state(&self, instance_id: i32, state: i32) {

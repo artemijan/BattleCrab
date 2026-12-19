@@ -206,7 +206,7 @@ fn q10318_decaying_darkness() {
         let monster = npc_here(&mut world, orbis);
         for (roll, turned) in [(5, 0), (4, 1)] {
             world.force_rolls([roll]);
-            quests::notify_attack(&mut world, PLAYER, monster, orbis, None, false);
+            quests::notify_attack(&mut world, PLAYER, monster, orbis, None, false, 1.0);
             world.clear_forced_rolls();
             assert_eq!(npc_count(&mut world, cursed), turned, "{cursed}");
         }

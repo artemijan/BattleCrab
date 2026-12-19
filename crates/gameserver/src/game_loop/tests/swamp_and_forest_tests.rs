@@ -207,10 +207,10 @@ fn q10789_to_q10791_the_marauder_in_the_swamp() {
     let kain = first_of(&world, 33993).expect("Kain comes to help");
 
     crate::game_loop::quests::dispatch::notify_attack(
-        &mut world, PLAYER, captain, 27542, None, false,
+        &mut world, PLAYER, captain, 27542, None, false, 1.0,
     );
     crate::game_loop::quests::dispatch::notify_attack(
-        &mut world, PLAYER, captain, 27542, None, false,
+        &mut world, PLAYER, captain, 27542, None, false, 1.0,
     );
     assert_eq!(
         world.npcs_by_id.get(&27543).map_or(0, Vec::len),

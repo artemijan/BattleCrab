@@ -188,7 +188,7 @@ fn kimerian_illusion_and_flight() {
             .unwrap();
         vitals.cur_hp = f64::from(vitals.max_hp) * 0.4;
         for _ in 0..2 {
-            quests::notify_attack(&mut world, PLAYER, kimerian, KIMERIAN, None, false);
+            quests::notify_attack(&mut world, PLAYER, kimerian, KIMERIAN, None, false, 1.0);
         }
         let ghosts: Vec<i32> = here(&world, GHOST)
             .into_iter()
@@ -307,7 +307,7 @@ fn apherus_prison() {
     assert!(at(&mut world, 215_500, 115_261), "outside");
     assert!(!at(&mut world, 213_715, 115_261), "inside");
     world.force_rolls([0]);
-    quests::notify_attack(&mut world, PLAYER, boss, APHERUS, None, false);
+    quests::notify_attack(&mut world, PLAYER, boss, APHERUS, None, false, 1.0);
     world.clear_forced_rolls();
     assert_eq!(npc_count(&mut world, 25865), 1);
     slay(&mut world, boss);

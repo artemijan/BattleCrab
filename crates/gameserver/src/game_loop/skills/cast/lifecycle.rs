@@ -253,10 +253,16 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // happened to satisfy quest 350 (a single-target cast on the mob it
     // watches) and so looked correct.
     const SKILL_SEE_RANGE: f64 = 1000.0;
+    // `if (player != null)`: only a player's cast, or their summon's, is seen.
+    // An NPC that cast a beneficial skill on itself came to hate itself here.
+    let by_player = world
+        .objects
+        .has_component::<crate::model::Player>(&player_object_id)
+        || crate::game_loop::servitor::owner_of(world, player_object_id).is_some();
     let caster_pos = maybe_position(world, player_object_id);
     let caster_region = position::region_cell_of(world, player_object_id);
     let skill_see_witnesses: Vec<i32> = match (caster_pos, caster_region) {
-        (Some(pos), Some(region)) => world
+        (Some(pos), Some(region)) if by_player => world
             .npcs_visible_from(region)
             .into_iter()
             .filter(|oid| {

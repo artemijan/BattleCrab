@@ -424,7 +424,7 @@ fn quest_q00421_little_wings_big_adventure() {
     assert_eq!(memo(&world), 0, "memoState reset to the 4-bit drink field");
 
     // --- The player's own blow does not count. ---
-    quests::notify_attack(&mut world, 3001, tree_oids[0], TREES[0].0, None, false);
+    quests::notify_attack(&mut world, 3001, tree_oids[0], TREES[0].0, None, false, 1.0);
     assert_eq!(memo(&world), 0, "a player blow drinks nothing");
     assert_eq!(
         item_count(&world, 3001, LEAF),
@@ -433,7 +433,7 @@ fn quest_q00421_little_wings_big_adventure() {
     );
 
     // A pet blow below the hit threshold drinks nothing either.
-    quests::notify_attack(&mut world, 3001, tree_oids[0], TREES[0].0, None, true);
+    quests::notify_attack(&mut world, 3001, tree_oids[0], TREES[0].0, None, true, 1.0);
     assert_eq!(memo(&world), 0, "below the threshold, no essence taken");
     assert_eq!(
         item_count(&world, 3001, LEAF),
@@ -446,7 +446,7 @@ fn quest_q00421_little_wings_big_adventure() {
         set_hits(&mut world, min_hits - 1); // next blow reaches the threshold
         world.force_roll(0); // the 2% essence roll → success
         let before = memo(&world);
-        quests::notify_attack(&mut world, 3001, tree_oids[i], *id, None, true);
+        quests::notify_attack(&mut world, 3001, tree_oids[i], *id, None, true, 1.0);
         assert_eq!(memo(&world), before + value, "tree {id} sets its memo bit");
     }
     assert_eq!(memo(&world), 15, "all four essences drunk");

@@ -148,7 +148,7 @@ fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
         .unwrap();
     v.cur_hp = v.max_hp as f64 * hp_percent / 100.0;
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
-    quests::notify_attack(world, PLAYER, npc, npc_id, None, false);
+    quests::notify_attack(world, PLAYER, npc, npc_id, None, false, 1.0);
 }
 
 /// Q10338 at cond 2: Cellphine's start and Hadel's errand.

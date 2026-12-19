@@ -149,7 +149,7 @@ fn three_halls_and_spicula_zero() {
 
     let zero = alive(&world, ZERO..=ZERO)[0];
     stand_at(&mut world, zero);
-    quests::notify_attack(&mut world, PLAYER, zero, ZERO, None, false);
+    quests::notify_attack(&mut world, PLAYER, zero, ZERO, None, false, 1.0);
     assert_eq!(doors(&world), [true, true, false], "shut in");
     drain(&mut rx);
     let (x, y, z) = pos_of(&world, zero).unwrap();
@@ -189,7 +189,7 @@ fn spicula_zeros_skills() {
             .objects
             .remove_component::<model::components::combat::Casting>(&zero);
         world.force_rolls(rolls);
-        quests::notify_attack(&mut world, PLAYER, zero, ZERO, None, false);
+        quests::notify_attack(&mut world, PLAYER, zero, ZERO, None, false, 1.0);
         world.clear_forced_rolls();
         let cast = world
             .objects

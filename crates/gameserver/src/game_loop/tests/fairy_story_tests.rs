@@ -67,7 +67,7 @@ fn q10301_shadow_of_terror() {
     assert_eq!(have(&world, 9546), 0, "no wisp yet");
     for (roll, caught) in [(300, 0), (299, 1)] {
         world.force_rolls([roll]);
-        quests::notify_attack(&mut world, PLAYER, wisps[0], 27456, None, false);
+        quests::notify_attack(&mut world, PLAYER, wisps[0], 27456, None, false, 1.0);
         world.clear_forced_rolls();
         assert_eq!(have(&world, 17588), caught);
     }

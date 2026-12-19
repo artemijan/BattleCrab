@@ -294,7 +294,7 @@ fn npc_east(world: &mut World, npc_id: i32, dist: i32) -> i32 {
 
 fn attack(world: &mut World, npc: i32) {
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
-    crate::game_loop::quests::notify_attack(world, PLAYER, npc, npc_id, None, false);
+    crate::game_loop::quests::notify_attack(world, PLAYER, npc, npc_id, None, false, 1.0);
 }
 
 fn alive(world: &World, oid: i32) -> bool {

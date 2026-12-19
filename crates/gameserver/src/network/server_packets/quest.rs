@@ -193,18 +193,34 @@ pub fn ex_send_ui_event(
     end_time: i32,
     npc_string_id: i32,
 ) -> Vec<u8> {
+    let values = [
+        i32::from(count_up),
+        start_time / 60,
+        start_time % 60,
+        end_time / 60,
+        end_time % 60,
+    ];
+    ex_send_ui_event_of_type(object_id, i32::from(hide), values, npc_string_id)
+}
+
+/// `ExSendUIEvent` with its type and its five values as they are: each type
+/// but the timers reads them in its own way.
+pub fn ex_send_ui_event_of_type(
+    object_id: i32,
+    kind: i32,
+    values: [i32; 5],
+    npc_string_id: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SEND_UI_EVENT);
     w.write_i32(object_id);
-    w.write_i32(i32::from(hide));
+    w.write_i32(kind);
     w.write_i32(0);
     w.write_i32(0);
-    w.write_string(&i32::from(count_up).to_string());
-    w.write_string(&(start_time / 60).to_string());
-    w.write_string(&(start_time % 60).to_string());
-    w.write_string(&(end_time / 60).to_string());
-    w.write_string(&(end_time % 60).to_string());
+    for value in values {
+        w.write_string(&value.to_string());
+    }
     w.write_i32(npc_string_id);
     w.into_bytes()
 }

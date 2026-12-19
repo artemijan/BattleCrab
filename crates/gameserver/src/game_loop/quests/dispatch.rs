@@ -507,6 +507,7 @@ pub(crate) fn notify_attack(
     npc_id: i32,
     skill_id: Option<i32>,
     is_summon: bool,
+    damage: f64,
 ) {
     let registry = world.quests.clone();
     let scripts = registry.attack_quests(npc_id);
@@ -520,6 +521,7 @@ pub(crate) fn notify_attack(
         let mut ctx = QuestCtx::new(world, client_id, player_oid, npc_oid, script.clone());
         ctx.attack_skill_id = skill_id;
         ctx.attack_is_summon = is_summon;
+        ctx.attack_damage = damage;
         script.on_attack(&mut ctx);
     }
 }

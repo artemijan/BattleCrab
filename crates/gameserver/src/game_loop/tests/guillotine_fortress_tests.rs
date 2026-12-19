@@ -186,7 +186,7 @@ fn shields_and_proofs() {
         v.cur_hp = f64::from(v.max_hp) * hp;
         drain(&mut rx);
         world.force_rolls([roll; 8]);
-        quests::notify_attack(world, PLAYER, sadiac, SADIAC, None, false);
+        quests::notify_attack(world, PLAYER, sadiac, SADIAC, None, false, 1.0);
         world.clear_forced_rolls();
         advance_world(world, 5);
         drain(&mut rx)

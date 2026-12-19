@@ -78,6 +78,7 @@ pub mod ice_queens_castle;
 pub mod ice_queens_castle_battle;
 pub mod isle_of_souls_dailies;
 pub mod isle_of_souls_missions;
+mod istina_cavern;
 pub mod jinia_guild_hideout;
 mod karaphon_habitat;
 pub mod kartia_helpers;
@@ -155,6 +156,8 @@ pub mod q00139_shadow_fox_part1;
 pub mod q00140_shadow_fox_part2;
 pub mod q00141_shadow_fox_part3;
 pub mod q00146_the_zero_hour;
+mod q00149_primal_mother_istina;
+mod q00150_extreme_challenge_primal_mother_resurrected;
 pub mod q00183_relic_exploration;
 pub mod q00184_art_of_persuasion;
 pub mod q00185_nikolas_cooperation;
@@ -368,6 +371,7 @@ pub mod q10562_take_up_arms;
 pub mod q10566_best_choice;
 mod q10571_strategic_reconciliation;
 mod q10594_fergasons_scheme;
+mod q10703_bottle_of_istinas_soul;
 mod q10704_bottle_of_octavis_soul;
 mod q10705_bottle_of_tautis_soul;
 pub mod q10707_flames_of_sorrow;
@@ -796,6 +800,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10704_bottle_of_octavis_soul::Q10704BottleOfOctavisSoul),
         Arc::new(octavis_warzone::OctavisWarzone),
         Arc::new(octavis_warzone::Lydia),
+        Arc::new(q00149_primal_mother_istina::Q00149PrimalMotherIstina),
+        Arc::new(q00150_extreme_challenge_primal_mother_resurrected::Q00150ExtremeChallengePrimalMotherResurrected),
+        Arc::new(q10703_bottle_of_istinas_soul::Q10703BottleOfIstinasSoul),
+        Arc::new(istina_cavern::IstinaCavern),
+        Arc::new(istina_cavern::Rumiese),
         Arc::new(q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe),
         Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
         Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),

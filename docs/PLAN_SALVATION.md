@@ -1196,6 +1196,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F226 Q10381–Q10384 and the Temple of Tauti. 10381 could not go on: Kbaldir's and Sizrak's first buttons did nothing; two of its pages were never shown. 10382–10384 paid at any step. 10382 told one player of the whole channel of Tauti's death, and 10384 gave the killer alone a fragment; now everyone of the channel in range. 10383: the Zofan of the southern district, where Fergason sends the player, had no petra. The temple: the revolutionaries, whom Finaria asks to help, had to be killed too; the device's buttons set the fight back at any stage, and in the common temple each click of "Go upstairs" moved everyone and called one more Tauti; the axe did not come if whoever struck the blow had left. The marks needed to enter were not asked for, the level pages were swapped, and Tauti had no skills.
 - [x] F227 Q00754–Q00756, Q10705. The dailies 754 and 755 could be done once and never again. 755: Aku's minions did not take the Petras though he says they do, and the Petras beyond the fifty, which 782 pays in, were taken too, as they were on giving up. 756: Aku's button paid without the Petra, and a second one on the same day said "no quest". 10705: the page that takes the quest never showed.
 - [x] F228 OctavisWarzone, Q10351, Q10354, Q10704. The timers between the stages hung on whoever struck the last blow, and stopped with them if they left. Those between the two doors when these closed were shut in. Gladiators still to come, or waiting to respawn, when the second Octavis fell joined the last stage. The quests counted only the killer's party, though the arena takes a command channel of two or more. 10704: the page that takes the quest never showed, and 10354 paid everything again after it, though the page says the bottle alone.
+- [x] F229 IstinaCavern, Q00149, Q00150, Q10703. The ballista's charge overflowed above 21.4 million points (71% of the common one, 7% of the extreme one), an uncharged one still hit once in a hundred, and an Istina it had missed died and paid all the same, though Rumiese says she got away. If whoever had done the most damage had left, nobody could kill her. Her reflection was announced but lost when it fell due during another cast, as the first one did, or while she walked. The quests counted only the killer's party, though the cavern takes a command channel, and 149's reward buttons answered as if they had paid when they had not. 10703: the page that takes the quest never showed.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1974,6 +1975,15 @@ not hand-kept. The second is the 28 re-checks.
 - **Open:** the last Octavis picks three of his five skills (14279–14281, "Octavis' Influence") as often as the other two, and these are casts of 5 to 12 s with no effect in the data. The arena's Influence (18984) has three heavy area skills (14028, 14029, 14243) that nothing in Java uses; they may belong together.
 - Census: 367 ported; 85–99 44 more.
 
+**Istina (R18) and her quests (90, 97) — done 2026-12-19.**
+- **Istina's Cavern** (templates 169 common, 170 extreme) and Rumiese at its door: the mark on a tank and the death blow, the reflection, the acid (and her creations in the extreme cavern), and at her last percent the ballista, which the raid has half a minute to charge. A command channel of 90–95 (7–35) or 97–99 (14–35).
+- **149, 150, 10703:** the common Istina, the extreme one, and her soul again. F176 on the start buttons; F229.
+- **Port fault fixed, in every fight:** a monster that cast a beneficial skill on itself in battle came to hate itself and could turn its blows on itself. Java gives that hate, and `onSkillSee`, only for a player's or a summon's cast; now so does the port.
+- `QuestCtx::attack_damage` is the `damage` of Java's `onAttack`.
+- **Open:** Java never finished her. The three zones of her Authority are not in the data, so it only warns; her frenzy (14220), the seal (14216), which the Energy Control Device (17608) is for, and her orders are named in comments alone. The device can be had and used, and does nothing.
+- **Open:** nobody of level 96 can enter either cavern, as in the data.
+- Census: 370 ported; 85–99 41 more.
+
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
 2. **Core instances:** extend `instance_data.rs` to the full Salvation instance XML (6 → 175 templates), then Kamaloka, Pailakas and the level-band instances.
@@ -2666,7 +2676,7 @@ D7 systems come last.
     its `VehicleDeparture` as well as its `VehicleInfo`.
 
 **Content**
-- **R16. Quests.** 190 to go (batches 8–54 and Octavis done), by start-level band:
+- **R16. Quests.** 187 to go (batches 8–54, Octavis and Istina done), by start-level band:
 
   | Band | To do |
   |---|---|
@@ -2675,7 +2685,7 @@ D7 systems come last.
   | 40–59 | 1 |
   | 60–75 | 3 |
   | 76–84 | 5 |
-  | 85–99 | 90 |
+  | 85–99 | 87 |
   | 100+ | 79 |
   | unknown | 12 |
 
@@ -2697,8 +2707,7 @@ D7 systems come last.
   `ai/others/EnergySeeds`) are one sub-slice. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` since
   2026-12-19; a line's own `<minions>` (NightmareKamaloka) is still to come.
-- **R18. Bosses, 15 to go:** Anakim, Lilith, Zaken, Tiat, Beleth, Baylor, Balok,
-  Istina, Teredor, Trasken, Lindvior, Helios, Ramona,
+- **R18. Bosses, 14 to go:** Anakim, Lilith, Zaken, Tiat, Beleth, Baylor, Balok, Teredor, Trasken, Lindvior, Helios, Ramona,
   QueenShyeed and LimitBarrier.
 - **R19. Area AI, about 140 scripts in 50 areas.** The biggest are
   TalkingIsland (42, mostly flavor), DragonValley (9), GardenOfSpirits (7),

@@ -205,11 +205,11 @@ fn frozen_labyrinth_shatters_on_physical_skill_only() {
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
     // Magic skill: nothing happens.
-    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9002), false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9002), false, 1.0);
     assert_eq!(npc_count(&mut world, SPIRIT), 0, "magic does not shatter");
 
     // Physical skill: six spirits, original gone.
-    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9001), false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9001), false, 1.0);
     assert_eq!(npc_count(&mut world, SPIRIT), 6, "six spirits");
     assert_eq!(npc_count(&mut world, PRONGHORN), 0, "pronghorn gone");
 }
@@ -275,7 +275,7 @@ fn plains_of_dion_calls_the_clan() {
     add_test_npc(&mut world, NPC_OID + 1, SUPPLIER, "Monster", 40, 300, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false, 1.0);
     let helper_hates = world
         .objects
         .get_component::<AggroList>(&(NPC_OID + 1))
@@ -354,7 +354,7 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     // First proc (malaria roll hits, type roll misses): level 1.
     world.force_roll(5);
     world.force_roll(50);
-    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false, 1.0);
     let cast = world
         .objects
         .get_component::<Casting>(&NPC_OID)
@@ -373,7 +373,7 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     world.objects.add_components(&5001, buffs);
     world.force_roll(5);
     world.force_roll(50);
-    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false, 1.0);
     let cast = world
         .objects
         .get_component::<Casting>(&NPC_OID)
@@ -439,14 +439,14 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
     // First hit: he starts whimpering (script value 1).
-    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false, 1.0);
     // Low HP + second hit: the bribe (script value 2) and the 10 s reward.
     world
         .objects
         .get_component_mut::<Vitals>(&NPC_OID)
         .unwrap()
         .cur_hp = 1.0;
-    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false, 1.0);
 
     // Jackpot roll (10-in-100 000) + message coin flip.
     world.force_roll(5);
@@ -873,7 +873,7 @@ fn ancient_egg_wakes_the_jungle() {
     // range entirely.
     world.force_roll(10);
     world.force_roll(0);
-    quests::notify_attack(&mut world, 5001, NPC_OID + 700, EGG, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID + 700, EGG, None, false, 1.0);
     let hates = |world: &World, oid: i32| {
         world
             .objects
@@ -1276,7 +1276,7 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
     // Both specials miss their rolls (99 > prob × 2).
     world.force_roll(99);
     world.force_roll(99);
-    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false, 1.0);
 
     let var = |world: &World, name: &str| {
         world
@@ -1294,7 +1294,7 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
 
     // A second hit must not re-pop the one-shot buff (no specials roll either
     // — Java only rolls them on the hit that popped the buff).
-    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false, 1.0);
     assert_eq!(var(&world, "SELFBUFF_USED"), 1);
 }
 

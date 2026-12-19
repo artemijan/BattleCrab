@@ -161,7 +161,7 @@ fn solo_labyrinth() {
     set_hp(&mut world, mirror, 0.05);
     let hit = combat::DamageHit::default();
     combat::npc_receive_damage(&mut world, mirror, PLAYER, 1e6, hit);
-    quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false);
+    quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false, 1.0);
     assert!(!game_loop::helpers::is_dead(&world, mirror), "undying");
     assert!(door_open(&world, id, DOORS[1]));
     pass(&mut world, 6);
@@ -719,7 +719,7 @@ fn no_timer_is_left_over() {
     let mirror = in_world(&world, id, MIRROR)[0];
     pass(&mut world, 157);
     set_hp(&mut world, mirror, 0.05);
-    quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false);
+    quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false, 1.0);
     pass(&mut world, 10);
     assert!(in_world(&world, id, MIRROR).is_empty());
     let next = (param(&world, id, "ROOM"), param(&world, id, "STAGE"));
