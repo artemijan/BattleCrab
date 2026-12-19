@@ -917,6 +917,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        teleport: None,
     });
     drain(&mut gm_rx);
 

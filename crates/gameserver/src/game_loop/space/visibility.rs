@@ -790,7 +790,9 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
             crate::game_loop::helpers::instance_of(world, player_id) == npc_instance;
         let was = regions_adjacent(old, player_region) && same_instance;
         let now = regions_adjacent(new, player_region) && same_instance;
-        if was != now {
+        if was != now
+            && (!now || crate::game_loop::skills::trap::shown_to(world, npc_object_id, player_id))
+        {
             deltas.push((cid, player_id, now));
         }
     }

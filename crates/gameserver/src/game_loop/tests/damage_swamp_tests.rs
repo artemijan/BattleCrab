@@ -50,6 +50,7 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        teleport: None,
     });
     refresh_zone_masks(world);
 }
@@ -68,6 +69,7 @@ fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        teleport: None,
     });
 }
 

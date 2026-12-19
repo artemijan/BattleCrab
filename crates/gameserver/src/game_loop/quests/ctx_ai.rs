@@ -44,6 +44,34 @@ impl QuestCtx<'_> {
         ai::set_move_to_intention(self.world, npc, x, y, z);
     }
 
+    /// `npc.setInvisible(value)`.
+    pub fn npc_set_invisible(&mut self, npc: i32, value: bool) {
+        use crate::model::components::space::HiddenNpc;
+        if self.simulated {
+            return;
+        }
+        if value {
+            self.world.objects.add_components(&npc, HiddenNpc);
+            crate::game_loop::combat::target::release_target_holders(self.world, npc);
+            let gone = crate::network::server_packets::delete_object(npc);
+            for player in self.visible_players(npc, i32::MAX) {
+                if !helpers::is_gm(self.world, player) {
+                    helpers::send_to_player(self.world, player, gone.clone());
+                }
+            }
+        } else {
+            self.world.objects.remove_component::<HiddenNpc>(&npc);
+            crate::game_loop::npc::introduce_npc(self.world, npc);
+        }
+    }
+
+    /// `npc.isInvisible()`.
+    pub fn npc_is_invisible(&self, npc: i32) -> bool {
+        self.world
+            .objects
+            .has_component::<crate::model::components::space::HiddenNpc>(&npc)
+    }
+
     /// `npc.setRunning()`.
     pub fn npc_set_running(&mut self, npc: i32) {
         if self.simulated {

@@ -947,6 +947,7 @@ fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        teleport: None,
     });
     for id in [
         crate::game_loop::activities::four_sepulchers::CONQUEROR_MANAGER,

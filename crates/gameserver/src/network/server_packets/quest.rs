@@ -83,6 +83,8 @@ pub mod quest_sounds {
     pub const BROKEN_KEY: &str = "ItemSound2.broken_key";
     pub const ENCHANT_SUCCESS: &str = "ItemSound3.sys_enchant_success";
     pub const ENCHANT_FAILED: &str = "ItemSound3.sys_enchant_failed";
+    /// `QuestSound.BS08_A` — Latana wakes.
+    pub const BS08_A: &str = "BS08_A";
 }
 
 /// Port of the tutorial-voice `PlaySound` shape (`new PlaySound(2, voice, 0,

@@ -127,6 +127,10 @@ pub mod oly_buffer;
 mod oly_manager;
 mod pagan_keys;
 mod pagan_teleporters;
+pub(crate) mod pailaka_devils_legacy;
+pub(crate) mod pailaka_injured_dragon;
+pub(crate) mod pailaka_rune_castle;
+pub(crate) mod pailaka_song_of_ice_and_fire;
 pub mod pantheon;
 mod plains_of_dion;
 pub mod primeval_isle;
@@ -1203,6 +1207,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ramona::Ramona),
         Arc::new(anais::Anais),
         Arc::new(queen_shyeed::QueenShyeed),
+        // The Pailakas (R17).
+        Arc::new(pailaka_song_of_ice_and_fire::PailakaSongOfIceAndFire),
+        Arc::new(pailaka_devils_legacy::PailakaDevilsLegacy),
+        Arc::new(pailaka_injured_dragon::PailakaInjuredDragon),
+        Arc::new(pailaka_rune_castle::PailakaRuneCastle),
         Arc::new(kelbim::Kelbim),
         Arc::new(anakim_and_lilith::Necropolis::anakim()),
         Arc::new(anakim_and_lilith::Necropolis::lilith()),

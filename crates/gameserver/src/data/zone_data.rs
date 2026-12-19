@@ -124,6 +124,9 @@ pub enum ZoneKind {
     /// Java `SayuneZone` (`sayune_zones.xml`): a Sayune jump point. Its
     /// `<stat name="mapId">` is held in [`Zone::sayune_map_id`].
     Sayune,
+    /// Java `TeleportZone` (`teleportzones.xml`): sends whoever steps in to a
+    /// point of its own, held in [`Zone::teleport`].
+    Teleport,
 }
 
 impl ZoneKind {
@@ -179,6 +182,8 @@ impl ZoneKind {
             // `ZoneId.SAYUNE` is set only for a player who qualified on entry,
             // so it lives on `ZoneFlags::sayune`, not in the geometry mask.
             ZoneKind::Sayune => 0,
+            // Its members are on `TeleportZones`.
+            ZoneKind::Teleport => 0,
         }
     }
 }
@@ -208,6 +213,17 @@ pub struct Zone {
     pub mother_tree: Option<MotherTreeParams>,
     /// `SayuneZone`'s `mapId` (`-1` unset, Java's default).
     pub sayune_map_id: i32,
+    /// `TeleportZone` parameters; `None` for every other kind.
+    pub teleport: Option<TeleportZoneParams>,
+}
+
+/// Java `TeleportZone`'s `<stat>`s.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct TeleportZoneParams {
+    /// `oustX`, `oustY`, `oustZ`.
+    pub to: (i32, i32, i32),
+    /// `instanceId`: the instance template it works in, 0 for the open world.
+    pub template_id: i32,
 }
 
 /// Java `MotherTreeZone`'s four `<stat>`s. The regen pair is what the HP/MP
@@ -382,6 +398,7 @@ impl ZoneData {
             ("no_summon_friend.xml", ZoneKind::NoSummonFriend),
             ("landing.xml", ZoneKind::Landing),
             ("sayune_zones.xml", ZoneKind::Sayune),
+            ("teleportzones.xml", ZoneKind::Teleport),
         ] {
             let before = zones.len();
             parse_file(
@@ -679,6 +696,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "NoSummonFriendZone" => ZoneKind::NoSummonFriend,
         "LandingZone" => ZoneKind::Landing,
         "SayuneZone" => ZoneKind::Sayune,
+        "TeleportZone" => ZoneKind::Teleport,
         _ => return None,
     })
 }
@@ -735,6 +753,8 @@ fn parse_file(
         enter_msg_id: i32,
         leave_msg_id: i32,
         sayune_map_id: i32,
+        oust: (i32, i32, i32),
+        template_id: i32,
     }
     let mut cur: Option<Pending> = None;
 
@@ -810,6 +830,10 @@ fn parse_file(
                         condition,
                         mother_tree,
                         sayune_map_id: p.sayune_map_id,
+                        teleport: (p.kind == ZoneKind::Teleport).then_some(TeleportZoneParams {
+                            to: p.oust,
+                            template_id: p.template_id,
+                        }),
                     });
                 }
                 continue;
@@ -857,6 +881,8 @@ fn parse_file(
                     enter_msg_id: 0,
                     leave_msg_id: 0,
                     sayune_map_id: -1,
+                    oust: (-1, -1, -1),
+                    template_id: 0,
                 });
                 // A zone whose `type=` names a kind we don't port yet is
                 // skipped outright rather than mis-filed under the fallback.
@@ -921,6 +947,10 @@ fn parse_file(
                     // `ConditionZone.setParameter` compares case-insensitively.
                     "NoItemDrop" => p.no_item_drop = val.eq_ignore_ascii_case("true"),
                     "NoBookmark" => p.no_bookmark = val.eq_ignore_ascii_case("true"),
+                    "oustX" => p.oust.0 = val.parse().unwrap_or(-1),
+                    "oustY" => p.oust.1 = val.parse().unwrap_or(-1),
+                    "oustZ" => p.oust.2 = val.parse().unwrap_or(-1),
+                    "instanceId" => p.template_id = val.parse().unwrap_or(0),
                     "mapId" if p.kind == ZoneKind::Sayune => {
                         p.sayune_map_id = val.parse().unwrap_or(-1);
                     }
@@ -980,7 +1010,15 @@ mod tests {
         // 13 → 21, NoSummonFriend 27 → 32, NoRestart 47 → 48, Damage 35 → 36.
         // 1460 → 1544: `sayune_zones.xml`'s 84 `SayuneZone`s.
         // 1544 → 2618: `no_bookmark.xml`'s 1074 `ConditionZone`s (My Teleports).
-        assert_eq!(data.zones.len(), 2618);
+        // 2618 → 2654: `teleportzones.xml`'s 36 `TeleportZone`s.
+        assert_eq!(data.zones.len(), 2654);
+        assert_eq!(
+            data.zones
+                .iter()
+                .filter(|z| z.teleport.is_some_and(|t| t.to.0 != -1))
+                .count(),
+            36
+        );
         let count = |k: ZoneKind| data.zones.iter().filter(|z| z.kind == k).count();
         assert_eq!(count(ZoneKind::MotherTree), 6);
         assert_eq!(count(ZoneKind::NoStore), 18);
@@ -1102,6 +1140,7 @@ mod tests {
             condition: None,
             mother_tree: None,
             sayune_map_id: -1,
+            teleport: None,
         });
         assert_eq!(data.mask_at(500, 500, 0), ZoneKind::Peace.bit());
         assert_eq!(data.mask_at(1500, 500, 0), 0);
@@ -1170,6 +1209,7 @@ mod effect_zone_tests {
                         | ZoneKind::NoSummonFriend
                         | ZoneKind::Landing
                         | ZoneKind::Sayune
+                        | ZoneKind::Teleport
                         | ZoneKind::Hq
                         | ZoneKind::Pvp
                         | ZoneKind::Siege

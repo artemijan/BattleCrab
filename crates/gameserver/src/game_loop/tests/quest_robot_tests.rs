@@ -29,14 +29,14 @@ const BLOCK: [i32; 177] = [
 
 /// What the robot cannot finish by buttons and kills alone.
 const STUCK: &[(i32, &str)] = &[
-    (129, "the Pailaka instances are not ported"),
-    (144, "the Pailaka instances are not ported"),
+    (129, "goes through its instance; has its own test"),
+    (144, "goes through its instance; has its own test"),
     (500, "takes an agathion at work; has its own test"),
     (456, "takes a channel of eighteen; has its own test"),
     (511, "Java has no way to take it: fortresses"),
     (512, "the castle dungeon is not ported"),
     (726, "Java has no way to take it: fortresses"),
-    (727, "the castle dungeon is not ported"),
+    (727, "takes a party through its Pailaka; has its own test"),
     (833, "begins before Deton, in the Mystic Tavern"),
     (835, "begins before Kanna, in the Mystic Tavern"),
     (10369, "takes skills at work; has its own test"),

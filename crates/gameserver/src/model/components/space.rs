@@ -66,6 +66,16 @@ pub struct SeenCreatures(pub rustc_hash::FxHashSet<i32>);
 #[derive(Component, Debug, Default)]
 pub struct ScriptZones(pub Vec<i32>);
 
+/// `npc.setInvisible(true)`: the NPC is in the world and acts, but is shown
+/// to a GM alone.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct HiddenNpc;
+
+/// The `TeleportZone`s (indices into `ZoneData::zones`) a player is listed
+/// in: each sends them off once, on the way in.
+#[derive(Component, Debug, Default)]
+pub struct TeleportZones(pub Vec<usize>);
+
 /// Collision cylinder (template `collision_radius`/`collision_height`) —
 /// reach/range gates and packet fields.
 #[derive(Component, Debug, Clone, Copy)]

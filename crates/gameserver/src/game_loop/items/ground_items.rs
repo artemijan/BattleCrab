@@ -8,6 +8,7 @@
 use super::cursed_weapon;
 use crate::data::item_data::kinds::ActionType;
 use crate::game_loop::character::{inventory, sit_stand};
+use crate::game_loop::helpers::instance_of;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
@@ -18,7 +19,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::{items, quests};
 use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::{Position, RegionCell};
+use crate::model::components::space::{InstanceId, Position, RegionCell};
 use crate::model::inventory::Inventory;
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, GroundItemView};
@@ -197,10 +198,18 @@ pub(crate) fn spawn_ground_item(
             RegionCell(region),
         ),
     );
+    // `Item.dropMe`: it lies in its dropper's instance.
+    let instance = instance_of(world, dropper_oid);
+    if instance != 0 {
+        world
+            .objects
+            .add_components(&object_id, InstanceId(instance));
+    }
     if let Some(view) = ground_item_view(world, object_id) {
-        broadcast::broadcast_near_region(
+        broadcast::broadcast_near_region_in(
             world,
             region,
+            instance,
             &server_packets::drop_item(dropper_oid, &view),
         );
     }
@@ -233,11 +242,32 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 /// Remove a ground item from the world (despawn + drop from the region index +
 /// `DeleteObject` to nearby).
 pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: (i32, i32)) {
+    let instance = instance_of(world, item_oid);
     world.objects.despawn(&item_oid);
     if let Some(ids) = world.ground_item_regions.get_mut(&region) {
         ids.retain(|&id| id != item_oid);
     }
-    broadcast::broadcast_near_region(world, region, &server_packets::delete_object(item_oid));
+    broadcast::broadcast_near_region_in(
+        world,
+        region,
+        instance,
+        &server_packets::delete_object(item_oid),
+    );
+}
+
+/// What lies in an instance goes with it.
+pub(crate) fn remove_of_instance(world: &mut World, instance_id: i32) {
+    let mut items = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&GroundItem, &InstanceId, &RegionCell)>(|(g, instance, region)| {
+            if instance.0 == instance_id {
+                items.push((g.object_id, region.0));
+            }
+        });
+    for (item, region) in items {
+        despawn_ground_item(world, item, region);
+    }
 }
 
 /// `Player.doPickupItem`: pick a ground item up into `player_oid`'s inventory —
@@ -324,9 +354,10 @@ pub(crate) fn pickup_ground_item(
         send_to_client(world, client_id, sm);
         return;
     }
-    broadcast::broadcast_near_region(
+    broadcast::broadcast_near_region_in(
         world,
         region,
+        instance_of(world, item_oid),
         &server_packets::get_item(player_oid, item_oid, pos.x, pos.y, pos.z),
     );
     despawn_ground_item(world, item_oid, region);
@@ -790,6 +821,8 @@ pub(crate) fn store_all(world: &mut World) {
                 equipable: false,
             });
         });
+    // An instance does not outlive the server, nor does what lies in it.
+    items.retain(|row| instance_of(world, row.object_id) == 0);
     // Java skips cursed weapons: `CursedWeaponsManager` owns their row and
     // would otherwise write a second one. Also fills in `equipable`, which the
     // loader uses only for the `DestroyEquipableItem` recycle sweep.

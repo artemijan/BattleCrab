@@ -1212,6 +1212,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F242 Kelbim. Three of the four spells that shake the place were each one number off in the list, so his Ultimate Protection was cast on the raid's side in place of the Tornado Shackle, and Storm Rage in place of the Flame Thrower. How many guards come was drawn anew for each of them, so there were hardly ever the many that are meant. Members too far from the device were answered with a page whose number was missing. After a server start the doors on the way to him stayed shut while he was there. A death that was not by a player's hand was followed by nothing.
 - [x] F243 Anais. His furnaces were lit once in a server's run, so a second Anais had none. A ward that ended put out whichever furnace was lit last, not its own, and all wards turned to whomever the last of them was sent after. It died in the same moment as it began its last burst, which therefore never came. If he was after a summon, the ward stopped before it began.
 - [x] F244 Queen Shyeed. The blessing she leaves was gone after a server restart, with her still dead (a second server variable, `QueenShyeedKilled`, keeps it). A death that was not by a player's hand was followed by nothing: no return, no blessing.
+- [x] F245 The Pailakas. Lematan never boarded his ship: Java compared places by reference, and he stood at the gangway with his mind off. A powder keg that killed one of quest 129's three took its scroll or step with it; a player who strayed into the sea after Lematan was gone was not fetched; everyone's tigress in sight went when one player left Devil's Isle. Entry to 43 and 44 asked for no quest. 144's second step came even when entry was refused; Latana and the wizards acted on the player they saw first and stopped when that one left; a cleared room with nobody inside never opened; cameras, target and flames were never removed; a wizard hated whom it had healed. Under the castles the waves hung on the party's leader and stopped without them, a wave that came early counted as one won, and the castle's day was forgotten with every restart.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
 - [x] F207 Q10283–Q10285, Q10289 and their instances: dead ends on the way to Freya. Jinia's first hideout closes when the player leaves and let in only cond 1, which the first entry ends, so whoever left early was stuck for good (the port drops `cond` from `JiniaGuildHideout1.xml` and asks for the quest's step in the script); the second put 10285 back to cond 2 on every return and had no Sirra for a player who had already called her. In the Mithril Mine only a millipede the player killed counted, so one that fell to Kegor left the fight without an end; the port counts every death. In the Ice Queen's Castle Freya walked back to her spawn point before her line and lost the blizzard, and the way out with it, when she was casting; anyone of 82 could get in by a hand-made bypass. 10289: a party member given a Mark of Darkness could never earn the Splendor one, the Leather Boots button gave the Boots recipe, and the Ring, Earring and Necklace buttons gave Vesper helmets. 10283: Jinia's and Rafforty's buttons worked at any step, after the quest was done too; the sculpture stayed busy for three minutes after Jinia had gone; she vanished instead of walking off.
@@ -1859,7 +1860,7 @@ not hand-kept. The second is the 28 re-checks.
 - **10283:** Rafforty, Kier's sculpture, Jinia. **10284:** Jinia's three stories, then Kegor in the Mithril Mine. **10285:** Jinia, Kegor and Sirra, then the Ice Queen's Castle. **10289:** Greymore's Anays, for a Moirai recipe. F176 on the start buttons; F207.
 - Instances (from R17): JiniaGuildHideout1 and 2 (templates 140, 141), MithrilMine (138). From R18's Freya: IceQueensCastle (137, the prologue), FreyasSteward, and Jinia at the gate, whose two fight buttons wait for IceQueensCastleBattle. 10286 and 10287 wait for that fight too, with hideouts 3 and 4.
 - Engine: `broadcast_from` sent only to the open world, so an NPC's line inside an instance was heard by nobody in it and by anyone on the same ground outside. It now keeps to the object's instance, and the HP bar, movement stops, turns, NPC regeneration, visual casts and the class-change flash go through it.
-- Open: ground items carry no instance, so loot dropped inside one is announced only outside it.
+- Ground items carry their dropper's instance since the Pailakas (R17): seen, picked up and removed with it.
 - New test module `freya_line_tests`.
 - Census: 260 ported; 76–84 80/94.
 
@@ -2060,7 +2061,7 @@ not hand-kept. The second is the 28 re-checks.
 - **New hooks:** `on_world_chat`, `on_ability_points_changed`, `on_castle_siege_finish`, `on_monster_kill`, `on_agathion`.
 - **The robot** (`tests/quest_robot_tests.rs`) takes each of the 177, presses every button of its pages, hunts its monsters and must finish it; `STUCK` lists the 20 it cannot, with the reason. `tests/quest_block_tests.rs` covers those that need an instance, a skill, an agathion or a raid.
 - **Waiting on what is not ported.** In the game these cannot be finished yet:
-  - instances (R17): 129 and 144 (and 128's) Pailakas, 10456 the enchanted megaliths, 10555–10557 the Balthus Knights, 10658 DimensionMakkum, 833, 835 and 10882 the Mystic Tavern, 512 and 727 the castle dungeon;
+  - instances (R17): 10456 the enchanted megaliths, 10555–10557 the Balthus Knights, 10658 DimensionMakkum, 833, 835 and 10882 the Mystic Tavern, 512 the castle dungeon;
   - 10748 and 10749 the Ceremony of Chaos (R21); 10766 and 10767 alchemy; 10877 the Monster Book (D7); 511 and 726 the fortresses (R20), which Java cannot begin either.
 - **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
 - Census: 555 of 557 registered by number; the other two are ported inside a group file. **No quest is left to port.**
@@ -2096,6 +2097,13 @@ not hand-kept. The second is the 28 re-checks.
 - **Queen Shyeed** (`queen_shyeed.rs`): in the Stakato Nest for three hours, then back 12 to 24 hours after her death or her leaving, kept as a server variable as in Java. Killed, she leaves Full Authority (6171) to everyone in the nest until she returns. 146 can be finished now; F244.
 - **LimitBarrier is not ported:** Java marks it `@Disabled`, and its script loader passes over it.
 - **Open, in the datapack:** Anais stands nowhere there, nor does any script bring him, so 10289 and his part of 902 cannot be finished unless an administrator spawns him. The zone that strengthens the nest's monsters while Shyeed is there (200103) is commented out in Java.
+
+#### The Pailakas (R17) — done (2026-12-19)
+
+- **Song of Ice and Fire** (43, `pailaka_song_of_ice_and_fire.rs`), **Devil's Legacy** (44, `pailaka_devils_legacy.rs`), **Injured Dragon** (45, `pailaka_injured_dragon.rs`) and the castles' **Pailaka** (80–88, `pailaka_rune_castle.rs`); F245. Quests 128, 129, 144 and 727 can be finished. The fortress half (89–109, quest 726) is out of scope.
+- **Engine:** `TeleportZone` (`teleportzones.xml`, 36 zones): 14 are the Injured Dragon's and six another instance's; the 16 of the open world (Orbis, Gainak underground, Superion) work now too. An NPC can be out of sight (`npc_set_invisible`), shown to GMs alone. Entry condition `HasResidence`, for castles. What falls in an instance lies in it.
+- **Not ported:** the Varka's guard against blows from afar, whose rate none of these Varka has in the data.
+- **Open, in the datapack:** Latana's Fire Breath (5717), her rage (5719) and the keg's own Boom Up (5714) have no effects, so they only show.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2793,9 +2801,8 @@ D7 systems come last.
   ported. Some cannot be finished yet, for want of a boss or an instance: the
   list is under "The remaining 177 quests" in S12, and each comes with its
   boss (R18), instance (R17) or system.
-- **R17. Instances, 25 to go** (26 ported): TalkingIslandPast,
-  Nursery, PailakaSongOfIceAndFire, PailakaDevilsLegacy,
-  PailakaInjuredDragon, PailakaRuneCastle, the Seven Signs instances
+- **R17. Instances, 21 to go** (30 ported): TalkingIslandPast,
+  Nursery, the Seven Signs instances
   (SSQDisciplesNecropolisPast, SSQSanctumOftheLordsOfDawn),
   NightmareKamaloka, ChambersOfDelusion, DarkCloudMansion, CrystalCaverns,
   AshenShadowRevolutionaries,

@@ -547,6 +547,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
     for door_oid in doors {
         despawn_instance_door(world, instance_id, door_oid);
     }
+    crate::game_loop::items::ground_items::remove_of_instance(world, instance_id);
     world.geo.doors.forget_instance(instance_id);
     world.instances.destroy(instance_id);
 }
@@ -847,6 +848,15 @@ fn validate_conditions(
             refuse_with_html(world, template.id, c, group[0], npc);
             return false;
         }
+        // `ConditionHasResidence` too.
+        if c.kind == "HasResidence" {
+            let asked = if c.only_leader { &group[..1] } else { group };
+            if asked.iter().all(|&m| holds_residence(world, c, m)) {
+                continue;
+            }
+            refuse_with_html(world, template.id, c, group[0], npc);
+            return false;
+        }
         let group_failure = match c.kind.as_str() {
             "Party" => Some((sm_ids::YOU_ARE_NOT_CURRENTLY_IN_A_PARTY_SO_YOU_CANNOT_ENTER, None)),
             "CommandChannel" => Some((
@@ -942,6 +952,24 @@ fn refuse_with_html(
         html,
     );
     !c.show_message_and_html
+}
+
+/// `ConditionHasResidence`: the member's clan holds castle `id`. Fortresses
+/// are not played here, and no template asks for a clan hall.
+fn holds_residence(
+    world: &World,
+    c: &crate::data::instance_data::EnterCondition,
+    member: i32,
+) -> bool {
+    c.params.get("type").map(String::as_str) == Some("CASTLE")
+        && c.int_param("id")
+            .and_then(|id| crate::game_loop::manor::castle_owner_clan_id(world, id))
+            .is_some_and(|clan| {
+                world
+                    .objects
+                    .get_component::<crate::model::Player>(&member)
+                    .is_some_and(|p| p.clan_id == clan)
+            })
 }
 
 /// A group condition's test, `group[0]` being the requester.

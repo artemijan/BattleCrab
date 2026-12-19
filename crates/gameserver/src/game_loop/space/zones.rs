@@ -12,7 +12,7 @@
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::{ScriptZones, ZoneFlags};
+use crate::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
 use crate::model::components::stats::Speeds;
 use crate::network::server_packets::{self, compass_zone};
 use crate::world::World;
@@ -203,6 +203,68 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     crate::game_loop::moderation::punishment::enforce_jail_keep_in(world, object_id);
 
     revalidate_script_zones(world, object_id, (pos.x, pos.y, pos.z));
+    revalidate_teleport_zones(world, object_id, (pos.x, pos.y, pos.z));
+}
+
+/// The instance variable that says zone `name` is off in that instance.
+fn teleport_zone_off_key(name: &str) -> String {
+    format!("zone_off {name}")
+}
+
+/// `zone.setEnabled(false, instanceId)` for the `TeleportZone` of that name.
+pub(crate) fn disable_teleport_zone(world: &mut World, instance_id: i32, name: &str) {
+    world
+        .instances
+        .set_var(instance_id, &teleport_zone_off_key(name), 1);
+}
+
+/// `TeleportZone.onEnter`: off with whoever steps in. One that names an
+/// instance template works there alone, and while it is on; the others in the
+/// open world alone (`ZoneType.isAffected`).
+fn revalidate_teleport_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) {
+    let inside: Vec<usize> = world
+        .data
+        .zone_data
+        .zone_indices_at(pos.0, pos.1, pos.2)
+        .filter(|&i| world.data.zone_data.zones[i].kind == ZoneKind::Teleport)
+        .collect();
+    let before = world
+        .objects
+        .get_component::<TeleportZones>(&object_id)
+        .map(|z| z.0.clone())
+        .unwrap_or_default();
+    if inside.is_empty() && before.is_empty() {
+        return;
+    }
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    let template = world.instances.get(instance).map_or(0, |i| i.template_id);
+    let mut listed: Vec<usize> = before
+        .iter()
+        .copied()
+        .filter(|i| inside.contains(i))
+        .collect();
+    let mut to = None;
+    for i in inside {
+        let zone = &world.data.zone_data.zones[i];
+        let Some(teleport) = zone.teleport.filter(|t| t.template_id == template) else {
+            continue;
+        };
+        let off = instance != 0
+            && world
+                .instances
+                .get_var(instance, &teleport_zone_off_key(&zone.name))
+                != 0;
+        if !off && !listed.contains(&i) {
+            listed.push(i);
+            to = Some(teleport.to);
+        }
+    }
+    world
+        .objects
+        .add_components(&object_id, TeleportZones(listed));
+    if let Some((x, y, z)) = to {
+        crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+    }
 }
 
 /// `ZoneType.revalidateInZone` for the zones a script listens on: enter

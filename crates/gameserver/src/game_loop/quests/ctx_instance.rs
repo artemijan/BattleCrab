@@ -186,6 +186,24 @@ impl QuestCtx<'_> {
             .collect()
     }
 
+    /// `Instance.getNpcsOfGroup(name, npc -> !npc.isDead())`: whether any NPC
+    /// the named group spawned still lives.
+    pub fn instance_group_lives(&self, instance_id: i32, name: &str) -> bool {
+        let template = self.instance_template(instance_id);
+        let Some(template) = self.world.data.instance_templates.get(template) else {
+            return false;
+        };
+        self.instance_all_alive_npcs(instance_id)
+            .into_iter()
+            .any(|oid| {
+                self.world
+                    .objects
+                    .get_component::<crate::model::components::space::InstanceSpawn>(&oid)
+                    .and_then(|s| template.groups.get(s.group_idx))
+                    .is_some_and(|g| g.name == name)
+            })
+    }
+
     /// `Instance.despawnGroup(name)`: delete every NPC the named group
     /// spawned.
     pub fn despawn_instance_group(&mut self, instance_id: i32, name: &str) {

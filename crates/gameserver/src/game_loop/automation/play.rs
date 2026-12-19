@@ -6,6 +6,7 @@
 //! loop below drives the ordinary target/attack/pickup paths on the player's
 //! behalf. See `PLAN_G33_AUTO_PLAY.md`.
 
+use crate::game_loop::helpers::instance_of;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
@@ -303,6 +304,9 @@ fn try_pickup(world: &mut World, player_oid: i32) -> bool {
         .into_iter()
         .filter_map(|oid| {
             let g = world.objects.get_component::<GroundItem>(&oid)?;
+            if instance_of(world, oid) != instance_of(world, player_oid) {
+                return None;
+            }
             // `IGNORED_AUTO_PICK_ITEMS.contains(droppedItem.getId())`.
             if ignored.contains(&g.item_id) {
                 return None;

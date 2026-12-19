@@ -200,8 +200,16 @@ pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
 }
 
 /// Whether `npc_oid` is described to `viewer` at all: every NPC is, a trap
-/// only once triggered or to those who can see it (`Trap.sendInfo`).
+/// only once triggered or to those who can see it (`Trap.sendInfo`), and one
+/// made invisible to GMs alone (`WorldObject.isVisibleFor`).
 pub(crate) fn shown_to(world: &World, npc_oid: i32, viewer: i32) -> bool {
+    if world
+        .objects
+        .has_component::<crate::model::components::space::HiddenNpc>(&npc_oid)
+        && !helpers::is_gm(world, viewer)
+    {
+        return false;
+    }
     world
         .objects
         .get_component::<Trap>(&npc_oid)
