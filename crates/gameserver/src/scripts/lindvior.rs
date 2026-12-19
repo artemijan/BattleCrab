@@ -743,7 +743,7 @@ impl QuestScript for Lindvior {
         for player in ctx.visible_players(generator, 3000) {
             send_to_player(ctx.world, player, told.clone());
             let values = [-1, now, CHARGES, -1, -1];
-            let bar = sp::ex_send_ui_event_of_type(player, CHARGE_BAR, values, CHARGING);
+            let bar = sp::ex_send_ui_event_of_type(player, CHARGE_BAR, values, CHARGING, &[]);
             send_to_player(ctx.world, player, bar);
         }
         if all {

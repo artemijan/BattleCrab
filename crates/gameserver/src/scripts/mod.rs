@@ -28,6 +28,7 @@ mod air_ship_gludio_gracia;
 pub mod alchemist_manager;
 pub mod alliance_master;
 pub mod altar_and_fairy_missions;
+mod altar_of_shilen;
 mod anais;
 pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
@@ -55,6 +56,10 @@ pub mod clan_master;
 mod clan_trader;
 mod combat_npcs;
 mod cruma_alarm;
+pub mod crystal_caverns;
+mod crystal_caverns_coral_garden;
+mod crystal_caverns_emerald_square;
+mod crystal_caverns_steam_corridor;
 pub mod dark_cloud_mansion;
 mod delusion_teleport;
 mod den_of_evil;
@@ -903,6 +908,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(chamber_of_delusion::SQUARE),
         Arc::new(chamber_of_delusion::TOWER),
         Arc::new(dark_cloud_mansion::DarkCloudMansion),
+        Arc::new(altar_of_shilen::AltarOfShilen),
+        Arc::new(crystal_caverns::EntrancePortalToCrystalCaverns),
+        Arc::new(crystal_caverns_coral_garden::CoralGarden),
+        Arc::new(crystal_caverns_emerald_square::EmeraldSquare),
+        Arc::new(crystal_caverns_steam_corridor::SteamCorridor),
         Arc::new(nightmare_kamaloka::NightmareKamaloka),
         Arc::new(q10294_seven_signs_to_the_monastery::Q10294SevenSignsToTheMonastery),
         Arc::new(q10295_seven_signs_solinas_tomb::Q10295SevenSignsSolinasTomb),

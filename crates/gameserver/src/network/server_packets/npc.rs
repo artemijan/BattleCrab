@@ -231,6 +231,7 @@ pub fn npc_info(
         pos,
         vitals,
         speeds,
+        untargetable,
     } = v;
     use NpcInfoType as T;
 
@@ -304,6 +305,12 @@ pub fn npc_info(
     {
         b.add(T::Title);
     }
+    if npc.name_string > 0 {
+        b.add(T::NameNpcStringId);
+    }
+    if npc.title_string > 0 {
+        b.add(T::TitleNpcStringId);
+    }
     // Java `if (npc.getEnchantEffect() > 0)` — the weapon glow. Rolled per
     // instance at spawn (`EnableRandomEnchantEffect`), so it rides along on
     // every `NpcInfo` for this NPC's whole life.
@@ -337,7 +344,7 @@ pub fn npc_info(
     }
     // Status mask: 0x01 in combat, 0x02 dead, 0x04 targetable, 0x08 show name.
     let mut status_mask = 0u8;
-    if t.targetable {
+    if t.targetable && !untargetable {
         status_mask |= 0x04;
     }
     if t.show_name {
@@ -430,6 +437,12 @@ pub fn npc_info(
     }
     if b.contains(T::Name) {
         w.write_string(&t.name);
+    }
+    if b.contains(T::NameNpcStringId) {
+        w.write_i32(npc.name_string);
+    }
+    if b.contains(T::TitleNpcStringId) {
+        w.write_i32(npc.title_string);
     }
     if b.contains(T::PvpFlag) {
         w.write_u8(npc.pvp_flag);
@@ -849,6 +862,7 @@ mod tests {
             pos: &pos,
             vitals: &vitals,
             speeds: &speeds,
+            untargetable: false,
         };
 
         let mut w = PacketWriter::new();
@@ -919,6 +933,7 @@ mod tests {
             pos: &pos,
             vitals: &vitals,
             speeds: &speeds,
+            untargetable: false,
         };
 
         let mut w = PacketWriter::new();

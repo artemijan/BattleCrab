@@ -110,6 +110,7 @@ mod confuse_tests;
 mod core_boss_tests;
 mod crafting_tests;
 mod crit_damage_tests;
+mod crystal_caverns_tests;
 mod crystallize_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;

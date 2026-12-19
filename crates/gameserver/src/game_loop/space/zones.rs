@@ -211,11 +211,17 @@ fn teleport_zone_off_key(name: &str) -> String {
     format!("zone_off {name}")
 }
 
-/// `zone.setEnabled(false, instanceId)` for the `TeleportZone` of that name.
-pub(crate) fn disable_teleport_zone(world: &mut World, instance_id: i32, name: &str) {
+/// `zone.setEnabled(enabled, instanceId)` for the `TeleportZone` of that name.
+pub(crate) fn set_teleport_zone_enabled(
+    world: &mut World,
+    instance_id: i32,
+    name: &str,
+    enabled: bool,
+) {
+    let off = i64::from(!enabled);
     world
         .instances
-        .set_var(instance_id, &teleport_zone_off_key(name), 1);
+        .set_var(instance_id, &teleport_zone_off_key(name), off);
 }
 
 /// `TeleportZone.onEnter`: off with whoever steps in. One that names an

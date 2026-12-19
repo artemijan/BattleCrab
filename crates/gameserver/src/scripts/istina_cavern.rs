@@ -590,6 +590,7 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
                         UI_ISTINA,
                         [seconds, charged, 0, 2042, 0],
                         REPLENISH_BALLISTA,
+                        &[],
                     );
                     crate::game_loop::helpers::send_to_player(ctx.world, player, pkt);
                 }

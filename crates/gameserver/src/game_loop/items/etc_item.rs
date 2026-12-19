@@ -743,6 +743,20 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             apply_skill_effects(world, object_id, target_oid, &skill);
             world.skill_item_potion = false;
             set_skill_reuse(world, object_id, &skill);
+            // Java's `triggerCast` tells no NPC of the skill, so one that
+            // waits for an item used on it (the cannons of the Emerald
+            // Square) never learnt of it. F248: the one aimed at does.
+            if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, target_oid) {
+                crate::game_loop::quests::notify_skill_see(
+                    world,
+                    object_id,
+                    target_oid,
+                    npc_id,
+                    skill_id,
+                    skill_level,
+                    &[target_oid],
+                );
+            }
         } else {
             if world.objects.has_component::<Casting>(&object_id) {
                 // Java's `useMagic` queues the skill that loses this race

@@ -219,7 +219,7 @@ fn clear_room(ctx: &mut QuestCtx) {
         return;
     }
     if let Some(area) = ctx.npc_param(trap, "AreaName") {
-        zones::disable_teleport_zone(ctx.world, world, &area);
+        zones::set_teleport_zone_enabled(ctx.world, world, &area, false);
     }
     for item in [SHIELD, HEALING_POTION] {
         let count = i64::from(ctx.roll(10) + 1);

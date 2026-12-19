@@ -148,12 +148,14 @@ fn a_back_route_retraces_its_steps() {
 #[test]
 fn a_non_repeating_route_stops_at_the_last_node() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::None, false);
+    // The last node's own pause does not hold the end back: Java looks for
+    // the next node on arrival (`onArrived` → `calculateNextNode`).
+    world.data.routes.routes[0].nodes[2].delay = 10_000;
     place(&mut world);
 
     walk_one_leg(&mut world); // → node 1
+    assert_eq!(state(&world).map(|s| s.node), Some(1));
     walk_one_leg(&mut world); // → node 2 (last)
-    assert_eq!(state(&world).map(|s| s.node), Some(2));
-    walk_one_leg(&mut world); // would overrun
 
     assert!(
         state(&world).is_none(),

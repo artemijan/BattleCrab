@@ -195,8 +195,19 @@ pub(crate) fn walker_tick(world: &mut World) {
                 .map_or(0, |n| n.delay.max(0) as u64 * 10);
             state.travelling = false;
             state.resume_at = world.tick + delay_ticks;
-            world.objects.add_components(&oid, state);
-            continue;
+            // `calculateNextNode` runs on arrival: a route that has run out
+            // ends there, whatever its last node's delay.
+            let mut forward = state.forward;
+            let over = world
+                .data
+                .routes
+                .get(state.route_idx)
+                .is_some_and(|r| advance(r, state.node, &mut forward).is_none());
+            if !over {
+                world.objects.add_components(&oid, state);
+                continue;
+            }
+            state.resume_at = world.tick;
         }
 
         if world.tick < state.resume_at {

@@ -202,7 +202,7 @@ pub fn ex_send_ui_event(
         end_time / 60,
         end_time % 60,
     ];
-    ex_send_ui_event_of_type(object_id, i32::from(hide), values, npc_string_id)
+    ex_send_ui_event_of_type(object_id, i32::from(hide), values, npc_string_id, &[])
 }
 
 /// `ExShowSeedMapInfo`: the seeds and the system message that names the state
@@ -226,6 +226,7 @@ pub fn ex_send_ui_event_of_type(
     kind: i32,
     values: [i32; 5],
     npc_string_id: i32,
+    params: &[&str],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
@@ -238,6 +239,9 @@ pub fn ex_send_ui_event_of_type(
         w.write_string(&value.to_string());
     }
     w.write_i32(npc_string_id);
+    for param in params {
+        w.write_string(param);
+    }
     w.into_bytes()
 }
 

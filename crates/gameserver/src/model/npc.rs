@@ -72,6 +72,10 @@ pub struct Npc {
     /// this way, which is how a bystander tells whose symbol it is.
     /// `None` = use the template.
     pub title_override: Option<String>,
+    /// `Npc.setNameString` / `setTitleString`: the client's own text in place
+    /// of the name and of the title, whose `$s1` is the title. 0 for none.
+    pub name_string: i32,
+    pub title_string: i32,
     /// `Npc.setRHandId`: shown in place of the template's weapon.
     pub rhand_override: Option<i32>,
     /// Java `setShowSummonAnimation(true)` — a tamed beast appears with the
@@ -247,6 +251,8 @@ pub struct NpcView<'a> {
     pub pos: &'a crate::model::components::space::Position,
     pub vitals: &'a crate::model::components::stats::Vitals,
     pub speeds: &'a crate::model::components::stats::Speeds,
+    /// `npc.isTargetable()`, as far as this one NPC says otherwise.
+    pub untargetable: bool,
 }
 
 impl<'a> NpcView<'a> {
@@ -256,6 +262,9 @@ impl<'a> NpcView<'a> {
             pos: objects.get_component::<crate::model::components::space::Position>(&object_id)?,
             vitals: objects.get_component::<crate::model::components::stats::Vitals>(&object_id)?,
             speeds: objects.get_component::<crate::model::components::stats::Speeds>(&object_id)?,
+            untargetable: objects
+                .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+                .is_some_and(|f| f.untargetable),
         })
     }
 }
@@ -371,6 +380,8 @@ impl Npc {
             script_value: 0,
             vars: std::collections::HashMap::new(),
             title_override: None,
+            name_string: 0,
+            title_string: 0,
             rhand_override: None,
             show_summon_animation: false,
             special_drop: false,

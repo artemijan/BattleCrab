@@ -392,13 +392,16 @@ impl QuestCtx<'_> {
     }
 
     /// `npc.setTargetable(value)`: whoever had it as their target lets it go
-    /// and stops their blow or cast.
+    /// and stops their blow or cast. The client has the state from `NpcInfo`
+    /// alone, so a change goes out to all around (Java tells only those who
+    /// come later).
     pub fn npc_set_targetable(&mut self, npc: i32, value: bool) {
         use crate::model::components::player::AdminFlags;
         if self.simulated {
             return;
         }
-        if !value && crate::game_loop::combat::target::is_targetable(self.world, npc) {
+        let before = crate::game_loop::combat::target::is_targetable(self.world, npc);
+        if !value && before {
             for holder in crate::game_loop::combat::target::release_target_holders(self.world, npc)
             {
                 crate::game_loop::combat::abort_attack(self.world, holder);
@@ -414,6 +417,9 @@ impl QuestCtx<'_> {
                     ..Default::default()
                 },
             ),
+        }
+        if crate::game_loop::combat::target::is_targetable(self.world, npc) != before {
+            crate::game_loop::npc::introduce_npc(self.world, npc);
         }
     }
 

@@ -537,6 +537,24 @@ impl<'w> QuestCtx<'w> {
             .unwrap_or_default()
     }
 
+    /// `npc.setNameString`, `setTitleString` and `setTitle` (`None` for its
+    /// own), shown to all around.
+    pub fn npc_set_strings(&mut self, npc: i32, name: i32, title: i32, text: Option<String>) {
+        if self.simulated {
+            return;
+        }
+        if let Some(n) = self
+            .world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&npc)
+        {
+            n.name_string = name;
+            n.title_string = title;
+            n.title_override = text;
+        }
+        self.npc_broadcast_info(npc);
+    }
+
     /// `npc.setTitle(title)`; [`Self::npc_broadcast_info`] shows it.
     pub fn set_npc_title(&mut self, npc: i32, title: String) {
         if self.simulated {

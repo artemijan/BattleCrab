@@ -106,7 +106,7 @@ fn hand_in(ctx: &mut QuestCtx, tie: i32) {
 
 fn counter(ctx: &QuestCtx, world: i32, kind: i32, values: [i32; 5]) {
     for player in ctx.instance_players(world) {
-        let pkt = ex_send_ui_event_of_type(player, kind, values, ELAPSED_TIME);
+        let pkt = ex_send_ui_event_of_type(player, kind, values, ELAPSED_TIME, &[]);
         send_to_player(ctx.world, player, pkt);
     }
 }
