@@ -236,7 +236,7 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
     }
     // Java refuses unless both stand on one side of one Olympiad game; a
     // game here is one player a side, so any Olympiad fighter is refused.
-    if world.olympiad.is_in_competition(target) || world.olympiad.is_in_competition(requestor) {
+    if world.olympiad.is_in_mode(target) || world.olympiad.is_in_mode(requestor) {
         send_sm_to_player(
             world,
             requestor,

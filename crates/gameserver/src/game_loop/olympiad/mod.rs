@@ -1,27 +1,26 @@
-//! Grand Olympiad (G25) — registration, persistence and the period state
-//! machine. Java `model/olympiad/{Olympiad, OlympiadManager}`.
+//! Grand Olympiad (G25, Salvation R22) — Java
+//! `model/olympiad/{Olympiad, OlympiadManager, OlympiadGameManager,
+//! OlympiadGameTask, AbstractOlympiadGame, OlympiadGameNormal, Hero}`.
 //!
-//! Covers: `register`/`unregister` into the waiting lists with the eligibility
-//! and timing gates; boot load / shutdown save of `olympiad_data` +
-//! `olympiad_nobles`; the competition-window schedule (18:00 for 6 h on the
-//! weekend competition days) plus the weekly point/match refresh; and the
-//! match-making sweep that pairs waiting nobles into stadium matches; and the
-//! match run itself — the fighters are ported to the arena, the bout is polled
-//! to a result, points transferred and win/loss/draw recorded, and everyone
-//! ported back; and the monthly round transitions — at the month end the
-//! period flips to validation, the class leaders are crowned heroes, and after
-//! the validation day a fresh cycle begins with a clean noble table. The crown
-//! persists to the `heroes` table and re-applies on login (so it survives relogs
-//! and reaches offline heroes). A match runs the full pre-fight ceremony (the
-//! teleport + battle countdowns with their announcements), strips the fighters'
-//! buffs on entry, and announces the round's end to everyone online. Only the
-//! stadium instancing (needs G27) remains a follow-up.
+//! This file is the calendar: boot load and shutdown save of `olympiad_data` +
+//! `olympiad_nobles`, the competition window, and the weekly refresh. The rest
+//! is one module each:
+//!
+//! * [`registration`]: the waiting lists;
+//! * [`matches`]: drawing the bouts and running a stadium's clock;
+//! * [`stadium`]: the eighty stadiums, their doors, buffers and audience;
+//! * [`verdict`]: who won, and the points, rewards and records of it;
+//! * [`observer`]: the spectators;
+//! * [`season`]: the round's end, the validation day and the leaderboards;
+//! * [`heroes`]: the crown, the diary and the fight history.
 
 use crate::config::OlympiadConfig;
 use crate::config::olympiad::OlympiadPeriod;
 use crate::db::{DbCommand, OlympiadEomRow, OlympiadNobleRow};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::model::olympiad::NobleStats;
+use crate::network::server_packets as sp;
+use crate::network::server_packets::sm_ids;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
 
@@ -30,9 +29,10 @@ use crate::world::World;
 /// How often the match-making sweep runs while the window is open (Java
 /// `OlympiadGameManager` fixed rate).
 const GAME_MANAGER_PERIOD_MS: i64 = 30_000;
-/// Stadiums available for concurrent matches (Java one `OlympiadGameTask` per
-/// `OlympiadStadiumZone`; `zones/olympiad_stadium.xml` defines four).
-pub(crate) const NUM_ARENAS: usize = 4;
+/// The waiting lists are announced shut this long before the window closes.
+const REGISTRATION_END_BEFORE_CLOSE_MS: i64 = 600_000;
+/// How long the window's end waits for the bouts still running.
+const PENDING_GAMES_WAIT_MS: i64 = 60_000;
 
 /// Java's `LIMIT 10` on every class-leaderboard query. The page has fifteen
 /// rows; the rest are blanked.
@@ -177,35 +177,68 @@ fn arm_comp_schedule(world: &mut World, now: i64) {
 /// Open the window: registration/matches are allowed until it closes.
 fn open_comp_window(world: &mut World, now: i64) {
     world.olympiad.in_comp_period = true;
-    world.olympiad.comp_end_tick = fire_at(world, window_end(&world.cfg.olympiad, now) - now);
+    let left = window_end(&world.cfg.olympiad, now) - now;
+    world.olympiad.comp_end_tick = fire_at(world, left);
     world
         .scheduler
         .schedule(world.olympiad.comp_end_tick, ScheduledTask::OlympiadCompEnd);
+    world.broadcast_to_all_online(&sp::system_message_with(sm_ids::SHARPEN_YOUR_SWORDS, &[]));
     tracing::info!("Olympiad: competition window open.");
     // `OlympiadGameManager` starts sweeping for matches (Java scheduleAtFixedRate).
     world.scheduler.schedule(
         fire_at(world, GAME_MANAGER_PERIOD_MS),
         ScheduledTask::OlympiadGameManager,
     );
+    if left > REGISTRATION_END_BEFORE_CLOSE_MS {
+        world.scheduler.schedule(
+            fire_at(world, left - REGISTRATION_END_BEFORE_CLOSE_MS),
+            ScheduledTask::OlympiadRegistrationEnd,
+        );
+    }
+}
+
+/// "The Olympiad registration period has ended."
+pub(crate) fn handle_registration_end(world: &World) {
+    world.broadcast_to_all_online(&sp::system_message_with(
+        sm_ids::THE_OLYMPIAD_REGISTRATION_PERIOD_HAS_ENDED,
+        &[],
+    ));
 }
 
 /// `OlympiadCompStart`: begin the day's competition window.
 pub(crate) fn handle_comp_start(world: &mut World) {
-    if world.olympiad.period != 0 {
+    if world.olympiad.period != 0 || world.olympiad.in_comp_period {
         return;
     }
     open_comp_window(world, commons::util::now_millis());
 }
 
-/// `OlympiadCompEnd`: close the window and schedule the next one.
+/// `OlympiadCompEnd`: close the window, let the bouts still running end, and
+/// schedule the next window. A round that ended meanwhile leaves the last part
+/// to the validation's end.
 pub(crate) fn handle_comp_end(world: &mut World) {
-    world.olympiad.in_comp_period = false;
-    // Java also clears the waiting lists (and any lingering games) at comp end.
+    if world.olympiad.in_comp_period {
+        world.olympiad.in_comp_period = false;
+        world.broadcast_to_all_online(&sp::system_message_with(
+            sm_ids::MUCH_CARNAGE_HAS_BEEN_LEFT,
+            &[],
+        ));
+        tracing::info!("Olympiad: competition window closed.");
+    }
+    if !world.olympiad.matches.is_empty() {
+        world.scheduler.schedule(
+            fire_at(world, PENDING_GAMES_WAIT_MS),
+            ScheduledTask::OlympiadCompEnd,
+        );
+        return;
+    }
     world.olympiad.non_class_registers.clear();
     world.olympiad.class_registers.clear();
-    world.olympiad.matches.clear();
-    world.olympiad.in_competition.clear();
-    tracing::info!("Olympiad: competition window closed.");
+    world.olympiad.delayed_sweeps = 0;
+    save_all(world);
+    if world.olympiad.period != 0 {
+        return;
+    }
     let now = commons::util::now_millis();
     world.scheduler.schedule(
         fire_at(world, next_comp_start_delay_ms(&world.cfg.olympiad, now)),
@@ -213,25 +246,53 @@ pub(crate) fn handle_comp_end(world: &mut World) {
     );
 }
 
+/// The most points a noble may hold: what their bouts could have brought and
+/// four weeks' allowance.
+fn clamp_points(cfg: &OlympiadConfig, points: i32, comp_done: i32) -> i32 {
+    points.clamp(0, cfg.max_points * comp_done + cfg.weekly_points * 4)
+}
+
 /// `OlympiadWeeklyChange`: add the weekly points, reset the weekly match
 /// counters (both skipped during the validation period), and reschedule.
 pub(crate) fn handle_weekly_change(world: &mut World) {
-    let (weekly_points, weekly_period) = (
-        world.cfg.olympiad.weekly_points,
-        world.cfg.olympiad.weekly_period_ms,
-    );
+    let now = commons::util::now_millis();
+    // A new round has moved the refresh on, with a task of its own.
+    if now + 1000 < world.olympiad.next_weekly_change {
+        return;
+    }
     if world.olympiad.period == 0 {
+        let cfg = &world.cfg.olympiad;
         for noble in world.olympiad.nobles.values_mut() {
-            noble.points += weekly_points;
+            noble.points = clamp_points(cfg, noble.points + cfg.weekly_points, noble.comp_done);
             noble.comp_done_week = 0;
         }
     }
-    let now = commons::util::now_millis();
-    world.olympiad.next_weekly_change = now + weekly_period;
-    world.scheduler.schedule(
-        fire_at(world, weekly_period),
-        ScheduledTask::OlympiadWeeklyChange,
-    );
+    arm_weekly_change(world, now, world.cfg.olympiad.weekly_period_ms);
+}
+
+fn arm_weekly_change(world: &mut World, now: i64, delay: i64) {
+    world.olympiad.next_weekly_change = now + delay;
+    world
+        .scheduler
+        .schedule(fire_at(world, delay), ScheduledTask::OlympiadWeeklyChange);
+}
+
+/// `setNewOlympiadEnd`: the new round's end and its first weekly refresh,
+/// which comes after half a period in a round too short for two.
+fn begin_round(world: &mut World, now: i64) {
+    world.broadcast_to_all_online(&sp::system_message_with(
+        sm_ids::ROUND_S1_OF_THE_OLYMPIAD_GAMES_HAS_STARTED,
+        &[sp::SmParam::Int(world.olympiad.current_cycle)],
+    ));
+    let cfg = &world.cfg.olympiad;
+    let short = match cfg.period {
+        OlympiadPeriod::Day => cfg.period_multiplier < 14,
+        OlympiadPeriod::Week => cfg.period_multiplier <= 1,
+        _ => false,
+    };
+    let delay = cfg.weekly_period_ms / if short { 2 } else { 1 };
+    world.olympiad.olympiad_end = next_olympiad_end(cfg, now);
+    arm_weekly_change(world, now, delay);
 }
 
 mod heroes;
@@ -239,21 +300,25 @@ pub(crate) mod matches;
 mod observer;
 pub(crate) mod registration;
 mod season;
+pub(crate) mod stadium;
+mod verdict;
 
 pub(crate) use heroes::{
-    apply_heroes_loaded, claim_hero, compute_heroes, handle_request_write_hero_words,
-    on_enter_world, send_hero_list, show_hero_diary,
+    apply_hero_fights, apply_heroes_loaded, claim_hero, compute_heroes,
+    handle_request_write_hero_words, on_enter_world, send_hero_list, show_hero_diary,
+    show_hero_fights,
 };
 use matches::is_online;
+pub(crate) use matches::{handle_game_manager, handle_game_task, in_match};
 #[cfg(test)]
-pub(crate) use matches::start_match;
-pub(crate) use matches::{
-    handle_countdown, handle_game_manager, handle_match_tick, in_match, strip_buffs,
+pub(crate) use observer::enter_observer;
+pub(crate) use observer::{
+    change_arena, is_observing, leave_observer, send_match_list, watch_match,
 };
-pub(crate) use observer::{enter_observer, is_observing, leave_observer, send_match_list};
 use registration::send_sm_int;
 pub(crate) use registration::{register, unregister};
 pub(crate) use season::{class_leader_board, handle_olympiad_end, handle_validation_end};
+pub(crate) use stadium::announce_next;
 
 /// Apply the boot-loaded `olympiad_data` + `olympiad_nobles` (Java
 /// `Olympiad.load` / `loadNoblesRank`) into the live state.
@@ -267,6 +332,7 @@ pub(crate) fn apply_loaded(
     nobles: Vec<OlympiadNobleRow>,
     eom: Vec<OlympiadEomRow>,
 ) {
+    let cfg = &world.cfg.olympiad;
     let oly = &mut world.olympiad;
     oly.eom_nobles = eom;
     oly.current_cycle = current_cycle;
@@ -281,10 +347,8 @@ pub(crate) fn apply_loaded(
                 n.char_id,
                 NobleStats {
                     class_id: n.class_id,
-                    // The saved name isn't in `olympiad_nobles`; it is filled in
-                    // when the noble next registers (Java reads it via a join).
-                    name: String::new(),
-                    points: n.points,
+                    name: n.name,
+                    points: clamp_points(cfg, n.points, n.comp_done),
                     comp_done: n.comp_done,
                     comp_won: n.comp_won,
                     comp_lost: n.comp_lost,
@@ -310,6 +374,7 @@ pub(crate) fn save_all(world: &World) {
         .map(|(&char_id, n)| OlympiadNobleRow {
             char_id,
             class_id: n.class_id,
+            name: n.name.clone(),
             points: n.points,
             comp_done: n.comp_done,
             comp_won: n.comp_won,

@@ -567,7 +567,7 @@ pub(crate) fn apply_skill_effects(
                 crate::game_loop::skills::cubic::unsummon_agathion(world, caster_oid);
             }
             SkillEffect::SummonCubic { cubic_id, cubic_level } => {
-                crate::game_loop::skills::cubic::summon_cubic(world, target_oid, *cubic_id, *cubic_level);
+                crate::game_loop::skills::cubic::summon_cubic(world, caster_oid, target_oid, *cubic_id, *cubic_level);
             }
             SkillEffect::SummonHallucination {
                 npc_id,

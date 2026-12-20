@@ -485,6 +485,7 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // character too: the destination's zone membership is what later decides
     // whether the shop is still allowed to be there.
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
+    crate::game_loop::olympiad::stadium::on_arrival(world, object_id);
     // `checkItemRestriction()`, immediately after the revalidation Java pairs
     // it with: this is how the zone- and instance-gated items come off when a
     // teleport takes the wearer out of the place that allowed them.

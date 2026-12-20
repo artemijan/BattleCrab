@@ -35,10 +35,10 @@ use crate::model::components::summons::ServitorOf;
 use crate::network::server_packets;
 use crate::world::World;
 pub(crate) use ai::{
-    handle_pet_action, handle_servitor_action, servitor_follow_tick, summon_attack,
+    handle_pet_action, handle_servitor_action, servitor_follow_tick, summon_attack, summon_stop,
 };
 #[cfg(test)]
-pub(crate) use ai::{summon_stop, summon_toggle_follow, use_servitor_skill};
+pub(crate) use ai::{summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
 pub(crate) use death::{pet_decay, pet_do_die, pet_restore_exp};
 pub(crate) use exp::{add_pet_exp, split_exp_with_pet, sync_collar_enchant};

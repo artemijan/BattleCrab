@@ -184,6 +184,12 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if combat::is_npc_oid(attacker_oid) {
         return true;
     }
+    // "Check if the attacker is in olympia and olympia start": the opponent
+    // once the battle is on, and nobody else.
+    if crate::game_loop::olympiad::in_match(world, attacker_oid) {
+        return crate::game_loop::olympiad::matches::is_fighting(world, target_oid)
+            && crate::game_loop::olympiad::matches::same_match(world, attacker_oid, target_oid);
+    }
     // A target standing in a peace zone is never auto-attackable.
     if in_peace(world, target_oid) {
         return false;

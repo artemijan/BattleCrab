@@ -998,5 +998,6 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             player_object_id,
             crate::network::enter_world::abnormal_status_update(buffs, now),
         );
+        crate::game_loop::olympiad::stadium::send_effects_to_observers(world, player_object_id);
     }
 }

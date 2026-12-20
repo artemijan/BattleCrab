@@ -145,18 +145,26 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         crate::game_loop::community_board::handle_parse_command(world, client_id, &command);
     } else if command == "watchmatch" {
         // Olympiad spectate: the OlyManager's "watch a match" → the arena list.
-        crate::game_loop::olympiad::send_match_list(world, client_id);
+        crate::game_loop::olympiad::watch_match(world, client_id);
     } else if let Some(arg) = command.strip_prefix("arenachange ") {
         // Jump to (or between) an arena's spectator stand.
-        if let Ok(arena) = arg.trim().parse::<i32>() {
-            crate::game_loop::olympiad::enter_observer(world, client_id, object_id, arena);
+        if let Ok(arena) = arg.trim().parse::<usize>() {
+            crate::game_loop::olympiad::change_arena(world, client_id, object_id, arena);
         }
     } else if let Some(field) = command.strip_prefix("_olympiad?command=move_op_field&field=") {
         // The match-list window's arena buttons (Java translates `field N` to
         // `arenachange N-1`).
-        if let Ok(n) = field.trim().parse::<i32>() {
-            crate::game_loop::olympiad::enter_observer(world, client_id, object_id, n - 1);
+        if let Some(arena) = field
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+        {
+            crate::game_loop::olympiad::change_arena(world, client_id, object_id, arena);
         }
+    } else if let Some(args) = command.strip_prefix("_match") {
+        // The hero's bouts (Java `Hero.showHeroFights`).
+        crate::game_loop::olympiad::show_hero_fights(world, client_id, args);
     } else if let Some(args) = command.strip_prefix("_diary") {
         // The hero-diary window (Java `Hero.showHeroDiary`): a hero-list link
         // `_diary?class=<classId>&page=<n>`.

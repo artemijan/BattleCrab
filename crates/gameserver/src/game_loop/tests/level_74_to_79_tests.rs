@@ -164,12 +164,7 @@ fn ennoble(world: &mut World) {
 }
 
 fn match_result(world: &mut World, won: bool) {
-    let (winner, loser) = if won {
-        (Some(PLAYER), None)
-    } else {
-        (None, Some(PLAYER))
-    };
-    crate::game_loop::quests::notify_olympiad_match_result(world, winner, loser);
+    crate::game_loop::quests::notify_olympiad_match_result(world, PLAYER, Some(won));
 }
 
 /// 551: ten matches, won or lost, bring the three certificates; the full
@@ -224,7 +219,7 @@ fn q553_olympiad_undefeated() {
 /// resolves, and 553 counts the win.
 #[test]
 fn q553_counts_a_won_olympiad_match() {
-    use crate::model::olympiad::{DEFAULT_POINTS, NobleStats, OlympiadMatch};
+    use crate::model::olympiad::{DEFAULT_POINTS, MatchState, NobleStats};
     const RIVAL: i32 = 7402;
     let (mut world, _rx) = ti_world(76);
     ennoble(&mut world);
@@ -240,17 +235,9 @@ fn q553_counts_a_won_olympiad_match() {
             .olympiad
             .nobles
             .insert(oid, NobleStats::fresh(2, "N".into(), DEFAULT_POINTS));
-        world.olympiad.in_competition.insert(oid);
     }
-    world.olympiad.matches.push(OlympiadMatch {
-        arena: 0,
-        player_a: PLAYER,
-        player_b: RIVAL,
-        instance_id: 0,
-        deadline_tick: world.tick + 100_000,
-        return_a: (500, 500, 0),
-        return_b: (600, 600, 0),
-    });
+    start_olympiad_match(&mut world, PLAYER, RIVAL);
+    world.olympiad.matches[0].state = MatchState::BattleInProgress;
     world
         .objects
         .get_component_mut::<model::components::stats::Vitals>(&RIVAL)
@@ -258,10 +245,13 @@ fn q553_counts_a_won_olympiad_match() {
         .dead = true;
     world.scheduler.schedule(
         world.tick + 1,
-        crate::scheduler::ScheduledTask::OlympiadMatchTick { arena: 0 },
+        crate::scheduler::ScheduledTask::OlympiadGameTask { arena: 0 },
     );
-    advance_ticks(&mut world, 5);
-    assert!(world.olympiad.matches.is_empty(), "match resolved");
+    advance_ticks(&mut world, 25);
+    assert!(
+        world.olympiad.matches[0].state > MatchState::GameStopped,
+        "match resolved"
+    );
     let streak = world
         .objects
         .get_component::<model::components::social::Quests>(&PLAYER)

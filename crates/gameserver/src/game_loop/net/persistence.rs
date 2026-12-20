@@ -15,6 +15,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // `deleteMe` → `getVehicle().oustPlayer(this)`: an airship rider wakes up
     // at its oust point.
     crate::game_loop::space::airships::on_logout(world, player_object_id);
+    // `OlympiadManager.removeDisconnectedCompetitor` and the end of observer
+    // mode, also before the position is saved.
+    crate::game_loop::olympiad::matches::on_leave_world(world, player_object_id);
     // `Instance.onPlayerLogout`: with `RestorePlayerInstance` on, remember the
     // instance in a player variable so the next login puts them back in it;
     // with it off, Java moves them to the instance's exit location instead so

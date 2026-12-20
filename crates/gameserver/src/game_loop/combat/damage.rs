@@ -525,6 +525,7 @@ pub(crate) fn apply_physical_damage(
     };
     if let Some(amount) = landed {
         super::send_damage_message(world, attacker, target, amount as i32, hit);
+        crate::game_loop::olympiad::matches::add_damage(world, attacker, target, amount as i32);
     }
     if hit.overload {
         super::damage_message::creature_received_damage(world, target, attacker, damage as i32);

@@ -91,6 +91,7 @@ fn synthetic_buff(
         activate_rate: -1,
         lvl_bonus_rate: 0,
         effect_point: 100, // >= 0 → not a debuff
+        blocked_in_olympiad: false,
         cast_range: 0,
         effect_range: 0,
         hit_time: 0,

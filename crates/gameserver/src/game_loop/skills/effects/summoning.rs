@@ -271,7 +271,7 @@ pub(crate) fn check_summon_target_status(
     if world
         .objects
         .has_component::<crate::model::components::player::OlympiadObserver>(&member)
-        || world.olympiad.is_registered(member)
+        || crate::game_loop::olympiad::registration::is_registered_in_comp(world, member)
     {
         return Some((
             sm_ids::C1_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING_OR_TELEPORTING_2,

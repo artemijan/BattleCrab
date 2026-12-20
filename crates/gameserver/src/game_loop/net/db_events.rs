@@ -448,8 +448,15 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // weekly-refresh schedules now the persisted state is in place.
             crate::game_loop::olympiad::schedule_at_boot(world);
         }
-        DbEvent::HeroesLoaded { heroes, diary } => {
-            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, diary);
+        DbEvent::HeroesLoaded {
+            heroes,
+            diary,
+            fights,
+        } => {
+            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, diary, fights);
+        }
+        DbEvent::HeroFightsLoaded { fights } => {
+            crate::game_loop::olympiad::apply_hero_fights(world, fights);
         }
         // `BuyListData.load`'s restore loop and both its guards: a row whose
         // list or product the datapack no longer declares is warned about and

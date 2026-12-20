@@ -73,7 +73,7 @@ pub(crate) fn tick(world: &mut World) {
             .get_component::<Vitals>(&player_oid)
             .is_some_and(|v| !v.dead);
         let online = client_for_player(world, player_oid).is_some();
-        let in_oly = world.olympiad.in_competition.contains(&player_oid);
+        let in_oly = world.olympiad.in_mode.contains(&player_oid);
         if !alive || !online || (!world.cfg.auto_potions.in_olympiad && in_oly) {
             world.auto_potion_players.remove(&player_oid);
             continue;

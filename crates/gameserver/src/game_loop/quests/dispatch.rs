@@ -551,25 +551,16 @@ pub(crate) fn notify_skill_see(
     }
 }
 
-/// The `ON_OLYMPIAD_MATCH_RESULT` notification: each listening script hears
-/// the winner (if any), then the loser (if any), each as its own player.
-pub(crate) fn notify_olympiad_match_result(
-    world: &mut World,
-    winner: Option<i32>,
-    loser: Option<i32>,
-) {
+/// The `ON_OLYMPIAD_MATCH_RESULT` notification to one fighter: won, lost, or
+/// `None` for a tie.
+pub(crate) fn notify_olympiad_match_result(world: &mut World, player: i32, won: Option<bool>) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
     let registry = world.quests.clone();
     for script in registry.olympiad_result_quests() {
-        for (player, won) in [(winner, true), (loser, false)] {
-            let Some(player) = player else {
-                continue;
-            };
-            let Some(client_id) = helpers::client_for_player(world, player) else {
-                continue;
-            };
-            let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-            script.on_olympiad_match_result(&mut ctx, won);
-        }
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_olympiad_match_result(&mut ctx, won);
     }
 }
 

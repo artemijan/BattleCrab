@@ -20,6 +20,7 @@ use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
 use super::load_hero_diary;
+use super::load_hero_fights;
 use super::load_heroes;
 use super::load_hired_siege_guards;
 use super::load_instance_times;
@@ -242,9 +243,12 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(load_olympiad(db).await);
 
     // `Hero.init` — the currently-crowned heroes (`played = 1`) + their diaries.
+    let heroes = load_heroes(db).await;
+    let ids: Vec<i32> = heroes.iter().map(|h| h.char_id).collect();
     let _ = event_tx.send(DbEvent::HeroesLoaded {
-        heroes: load_heroes(db).await,
+        heroes,
         diary: load_hero_diary(db).await,
+        fights: load_hero_fights(db, &ids).await,
     });
 
     // `BuyListData.load`'s second half: the merchant stock that survived the

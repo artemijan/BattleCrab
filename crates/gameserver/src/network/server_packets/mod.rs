@@ -189,7 +189,9 @@ pub use npc::{
     summon_info,
 };
 pub use olympiad::{
-    HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_match_list, ex_olympiad_mode,
+    HeroListRow, OlympiadMatchRow, OlympiadResultRow, ex_hero_list, ex_olympiad_match_end,
+    ex_olympiad_match_list, ex_olympiad_match_result, ex_olympiad_mode, ex_olympiad_spelled_info,
+    ex_olympiad_user_info,
 };
 pub use party::{
     PartyMemberView, PartySummonView, ask_join_party, ex_ask_modify_party_looting,

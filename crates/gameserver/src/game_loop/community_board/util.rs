@@ -95,7 +95,7 @@ pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
     let is_in_combat = in_combat(world, object_id);
     let in_duel = crate::game_loop::combat::duel::is_in_duel(world, object_id);
     // `isInOlympiadMode()` — the set the match runner maintains.
-    let in_olympiad = world.olympiad.in_competition.contains(&object_id);
+    let in_olympiad = world.olympiad.in_mode.contains(&object_id);
     // `isInsideZone(SIEGE) || isInsideZone(PVP)` — the zones, which is wider
     // than `is_in_siege` (that one asks whether a *siege* is running).
     let in_pvp_zone = crate::game_loop::combat::pvp::is_in_siege(world, object_id)

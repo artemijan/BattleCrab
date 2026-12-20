@@ -109,8 +109,9 @@ impl QuestScript for Q10819ForHonor {
         true
     }
 
-    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, _won: bool) {
-        if !ctx.has_qs() || !ctx.is_cond(1) {
+    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
+        // A tie earns no proof (`rewardQuests`).
+        if won.is_none() || !ctx.has_qs() || !ctx.is_cond(1) {
             return;
         }
         ctx.give_items(PROOF_OF_BATTLE, 1);

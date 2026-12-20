@@ -81,7 +81,7 @@ impl QuestScript for Q00551OlympiadStarter {
         Some(event.to_string())
     }
 
-    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, _won: bool) {
+    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, _won: Option<bool>) {
         if !ctx.has_qs() || !ctx.is_started() {
             return;
         }

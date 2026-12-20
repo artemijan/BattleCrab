@@ -173,7 +173,7 @@ pub(crate) fn handle_manage_sell(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    if is_alike_dead(world, owner) || world.olympiad.is_in_competition(owner) {
+    if is_alike_dead(world, owner) || world.olympiad.is_in_mode(owner) {
         send_to_client(world, client_id, sp::action_failed());
     }
 }
@@ -836,7 +836,7 @@ pub(crate) fn open_manage_buy(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    if is_alike_dead(world, owner) || world.olympiad.is_in_competition(owner) {
+    if is_alike_dead(world, owner) || world.olympiad.is_in_mode(owner) {
         return;
     }
     if !can_open_private_store(world, client_id, owner) {
@@ -1404,7 +1404,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             .objects
             .get_component::<crate::model::Player>(&owner)
             .is_some_and(crate::model::Player::is_mounted)
-        && !world.olympiad.in_competition.contains(&owner)
+        && !world.olympiad.in_mode.contains(&owner)
         && !world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&owner)

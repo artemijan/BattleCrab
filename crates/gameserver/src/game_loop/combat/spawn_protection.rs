@@ -43,7 +43,7 @@ pub(crate) fn arm(world: &mut World, player_oid: i32) {
 /// !_inOlympiadMode) setTeleportProtection(true)`.
 pub(crate) fn arm_teleport(world: &mut World, player_oid: i32) {
     let secs = world.cfg.character.player_teleport_protection;
-    if secs <= 0 || world.olympiad.is_in_competition(player_oid) {
+    if secs <= 0 || world.olympiad.is_in_mode(player_oid) {
         return;
     }
     let until = world.tick + secs as u64 * crate::game_loop::time::TICKS_PER_SECOND;

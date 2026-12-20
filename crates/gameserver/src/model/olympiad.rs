@@ -18,22 +18,120 @@ pub enum CompetitionType {
     NonClassed,
 }
 
-/// A running 1v1 match (Java an `OlympiadGameNormal` attached to a stadium).
+/// `OlympiadGameTask.OlympiadGameState`, without `IDLE`: an idle stadium has no
+/// [`OlympiadMatch`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MatchState {
+    Begin,
+    TeleportToArena,
+    GameStarted,
+    BattleCountdownFirst,
+    BattleCountdownSecond,
+    BattleStarted,
+    BattleInProgress,
+    GameStopped,
+    TeleportToTown,
+    Cleanup,
+}
+
+/// One side of a bout (Java `Participant`). The name, class and clan are the
+/// ones it was drawn with; they outlive a disconnect.
+#[derive(Debug, Clone)]
+pub struct Fighter {
+    pub object_id: i32,
+    pub name: String,
+    pub base_class: i32,
+    pub clan_name: String,
+    pub clan_id: i32,
+    /// `_damageP1` / `_damageP2`: what this side dealt, the tie-break of a
+    /// bout nobody lost.
+    pub damage: i32,
+    /// Failed `checkDefaulted` when the arena was ready.
+    pub defaulted: bool,
+    /// Left the world after the game had started (`handleDisconnect`). A
+    /// relog does not take it back.
+    pub disconnected: bool,
+    /// `_lastLoc`: where it stood before the port to the arena.
+    pub return_pos: Option<(i32, i32, i32)>,
+}
+
+impl Fighter {
+    pub fn new(object_id: i32, name: String, base_class: i32) -> Self {
+        Self {
+            object_id,
+            name,
+            base_class,
+            clan_name: String::new(),
+            clan_id: 0,
+            damage: 0,
+            defaulted: false,
+            disconnected: false,
+            return_pos: None,
+        }
+    }
+}
+
+/// A 1v1 bout attached to a stadium (Java an `OlympiadGameNormal` in its
+/// `OlympiadGameTask`).
 #[derive(Debug, Clone)]
 pub struct OlympiadMatch {
-    /// The stadium index the match runs in (Java the `OlympiadGameTask` slot).
+    /// The stadium id, 0 to 79.
     pub arena: usize,
-    pub player_a: i32,
-    pub player_b: i32,
-    /// The private instance this bout runs in (G27), so concurrent matches at
-    /// the same arena coordinates don't see each other.
-    pub instance_id: i32,
-    /// Game tick at which an undecided battle is called a draw (Java
-    /// `ALT_OLY_BATTLE`).
-    pub deadline_tick: u64,
-    /// Where each fighter was before the match, to port them back afterward.
-    pub return_a: (i32, i32, i32),
-    pub return_b: (i32, i32, i32),
+    pub kind: CompetitionType,
+    pub state: MatchState,
+    /// `_countDown`: seconds in the countdowns, milliseconds fought in
+    /// [`MatchState::BattleInProgress`].
+    pub countdown: i64,
+    /// `_startTime`: epoch millis of the start of the battle.
+    pub start_time: i64,
+    /// Sides 1 and 2, in that order.
+    pub fighters: [Fighter; 2],
+}
+
+impl OlympiadMatch {
+    pub fn new(arena: usize, kind: CompetitionType, one: Fighter, two: Fighter) -> Self {
+        Self {
+            arena,
+            kind,
+            state: MatchState::Begin,
+            countdown: 0,
+            start_time: 0,
+            fighters: [one, two],
+        }
+    }
+
+    /// `containsParticipant`.
+    pub fn contains(&self, object_id: i32) -> bool {
+        self.side_of(object_id).is_some()
+    }
+
+    /// The index of `object_id` in [`Self::fighters`].
+    pub fn side_of(&self, object_id: i32) -> Option<usize> {
+        self.fighters.iter().position(|f| f.object_id == object_id)
+    }
+
+    /// `OlympiadGameTask.isGameStarted`.
+    pub fn is_game_started(&self) -> bool {
+        self.state >= MatchState::GameStarted
+    }
+
+    /// `OlympiadGameTask.isBattleStarted`, which is also each fighter's
+    /// `isOlympiadStart()`.
+    pub fn is_battle_started(&self) -> bool {
+        self.state == MatchState::BattleInProgress
+    }
+}
+
+/// One `olympiad_fights` row as the hero's fight history shows it.
+#[derive(Debug, Clone)]
+pub struct FightRecord {
+    pub opponent: String,
+    pub opponent_class: i32,
+    pub start: i64,
+    pub time: i64,
+    pub classed: bool,
+    /// `Some(true)` won, `Some(false)` lost, `None` a draw.
+    pub won: Option<bool>,
 }
 
 /// A noble's persistent Olympiad record (Java `Olympiad.NOBLES` `StatSet`).
@@ -76,11 +174,6 @@ pub const OLYMPIAD_ENABLED: bool = true;
 /// `OlympiadStartPoints`'s shipped value, kept for the tests that assert a fresh
 /// noble's balance without loading a config.
 pub const DEFAULT_POINTS: i32 = 10;
-/// `OlympiadMaxWeeklyMatches` — matches a noble may enter per week.
-/// `OlympiadClassedParticipants` — cap per class-based queue.
-pub const CLASSED_PARTICIPANTS: usize = 20;
-/// `OlympiadNonClassedParticipants` — cap on the non-class queue.
-pub const NONCLASSED_PARTICIPANTS: usize = 20;
 /// Registration closes this long before the competition window ends (Java
 /// `getMillisToCompEnd() < 1_200_000`, i.e. 20 minutes).
 pub const REG_CLOSE_BEFORE_END_MS: u64 = 1_200_000;
@@ -117,9 +210,17 @@ pub struct OlympiadState {
     /// The matches currently running, one per busy stadium (Java the
     /// `OlympiadGameManager._tasks` with an attached game).
     pub matches: Vec<OlympiadMatch>,
-    /// Everyone currently in a running match (Java `isInCompetition`): they
-    /// can't register or unregister while fighting.
-    pub in_competition: HashSet<i32>,
+    /// Each stadium's instance, made the first time it is needed and kept:
+    /// spectators stay in it between two bouts (Java `OlympiadStadium._instance`).
+    pub stadiums: HashMap<usize, i32>,
+    /// Stadiums whose bout the Olympiad Managers have still to announce
+    /// (`OlympiadGameTask._needAnnounce`).
+    pub to_announce: std::collections::VecDeque<usize>,
+    /// `OlympiadGameManager._delay`: sweeps in a row with too few waiting.
+    pub delayed_sweeps: u32,
+    /// Everyone in Olympiad mode (Java `Player.isInOlympiadMode`): from the
+    /// port into the arena to the port back.
+    pub in_mode: HashSet<i32>,
     /// The **previous** cycle's noble snapshot (`olympiad_nobles_eom`), which is
     /// what the Olympiad Manager's class leaderboard shows —
     /// `OlympiadShowMonthlyWinners = True` on this dist, so the board is the last
@@ -143,6 +244,8 @@ pub struct OlympiadState {
     /// Each hero's diary entries by char id (Java `Hero.HERO_DIARY`), oldest
     /// first — the notable-deeds log shown in the hero-diary window.
     pub hero_diary: HashMap<i32, Vec<DiaryEntry>>,
+    /// Each hero's bouts by char id (Java `Hero.HERO_FIGHTS`), oldest first.
+    pub hero_fights: HashMap<i32, Vec<FightRecord>>,
 }
 
 /// The `ExHeroList` display fields for one hero (Java's per-hero `StatSet`).
@@ -187,11 +290,27 @@ impl OlympiadState {
 
 impl OlympiadState {
     /// The class-group key a player competes within (Java
-    /// `OlympiadManager.getClassGroup`). The later-chronicle `SIXTH_*` /
-    /// `ERTHEIA_*` category branches are unreachable in Interlude, so this is
-    /// always the base class id.
-    pub fn class_group(base_class_id: i32) -> i32 {
-        base_class_id
+    /// `OlympiadManager.getClassGroup`, by the class played).
+    pub fn class_group(
+        categories: &crate::data::category_data::CategoryData,
+        class_id: i32,
+        base_class_id: i32,
+    ) -> i32 {
+        const GROUPS: [(&str, i32); 9] = [
+            ("SIXTH_TIR_GROUP", 1001),
+            ("SIXTH_SIGEL_GROUP", 1002),
+            ("SIXTH_OTHEL_GROUP", 1003),
+            ("SIXTH_FEOH_GROUP", 1004),
+            ("SIXTH_IS_GROUP", 1005),
+            ("SIXTH_EOLH_GROUP", 1006),
+            ("SIXTH_WYNN_GROUP", 1007),
+            ("SIXTH_YR_GROUP", 1008),
+            ("ERTHEIA_FOURTH_CLASS_GROUP", 1009),
+        ];
+        GROUPS
+            .iter()
+            .find(|(name, _)| categories.contains(name, class_id))
+            .map_or(base_class_id, |&(_, group)| group)
     }
 
     /// A noble's points, creating the record with the starting points if this
@@ -212,8 +331,7 @@ impl OlympiadState {
     }
 
     /// Java `OlympiadManager.getCountOpponents` — the non-class registrants plus
-    /// the number of populated class groups (Java sums a Set size and a Map size;
-    /// this build only uses the non-class list, so it is that count).
+    /// the number of populated class groups (Java sums a Set size and a Map size).
     pub fn count_opponents(&self) -> usize {
         self.non_class_registers.len() + self.class_registers.len()
     }
@@ -226,10 +344,25 @@ impl OlympiadState {
         (max - done).max(0)
     }
 
-    /// Whether `object_id` is currently fighting a match (Java
-    /// `OlympiadManager.isInCompetition`).
+    /// Whether `object_id` has been drawn for a match that is not over yet
+    /// (Java `OlympiadManager.isInCompetition`).
     pub fn is_in_competition(&self, object_id: i32) -> bool {
-        self.in_competition.contains(&object_id)
+        self.matches.iter().any(|m| m.contains(object_id))
+    }
+
+    /// `Player.isInOlympiadMode()`.
+    pub fn is_in_mode(&self, object_id: i32) -> bool {
+        self.in_mode.contains(&object_id)
+    }
+
+    /// The match `object_id` is drawn for.
+    pub fn match_of(&self, object_id: i32) -> Option<&OlympiadMatch> {
+        self.matches.iter().find(|m| m.contains(object_id))
+    }
+
+    /// The match running in a stadium.
+    pub fn match_in(&self, arena: usize) -> Option<&OlympiadMatch> {
+        self.matches.iter().find(|m| m.arena == arena)
     }
 
     /// Whether `object_id` sits in either registration queue (Java

@@ -17,6 +17,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::olympiad;
 use crate::model::Player;
+use crate::model::olympiad::CompetitionType;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
@@ -74,8 +75,7 @@ fn check_player(world: &mut World, client_id: u32, object_id: i32) -> bool {
         Some(format!(
             "Player {who} has 0 oly points (add them with (//addolypoints)."
         ))
-    } else if world.olympiad.is_registered(object_id) || world.olympiad.is_in_competition(object_id)
-    {
+    } else if olympiad::registration::is_registered_in_comp(world, object_id) {
         Some(format!("Player {who} registered to oly."))
     } else {
         None
@@ -107,13 +107,12 @@ fn olympiad_game(world: &mut World, client_id: u32, object_id: i32, args: &[&str
     if !check_player(world, client_id, player) || !check_player(world, client_id, object_id) {
         return;
     }
-    let busy: Vec<usize> = world.olympiad.matches.iter().map(|m| m.arena).collect();
-    let Some(arena) = (0..olympiad::NUM_ARENAS).find(|a| !busy.contains(a)) else {
+    let Some(arena) =
+        (0..olympiad::stadium::STADIUM_COUNT).find(|&a| world.olympiad.match_in(a).is_none())
+    else {
         return;
     };
-    world.olympiad.in_competition.insert(object_id);
-    world.olympiad.in_competition.insert(player);
-    olympiad::matches::start_match(world, arena, object_id, player);
+    olympiad::matches::start_match(world, arena, CompetitionType::NonClassed, object_id, player);
 }
 
 /// The targeted player for the points commands (`target.asPlayer()`).

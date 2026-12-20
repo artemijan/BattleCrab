@@ -84,6 +84,11 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
     let Some(owner_oid) = super::owner_of(world, summon_oid) else {
         return false;
     };
+    // `Summon.canAttack`: the owner waits for the battle to begin.
+    if crate::game_loop::olympiad::matches::is_held_back(world, owner_oid) {
+        send_action_failed_to(world, owner_oid);
+        return false;
+    }
     let Some(distance) = crate::geo::distance::distance_3d(world, owner_oid, target_oid) else {
         return false;
     };
@@ -101,6 +106,26 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
     }
     force_attack_target(world, summon_oid, target_oid);
     true
+}
+
+fn send_action_failed_to(world: &World, player_oid: i32) {
+    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
+        helpers::send_action_failed(world, client_id);
+    }
+}
+
+/// `Summon.useMagic`'s Olympiad gate: nothing hostile before the battle.
+fn held_back_before_battle(
+    world: &World,
+    owner_oid: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    let held =
+        skill.is_bad() && crate::game_loop::olympiad::matches::is_held_back(world, owner_oid);
+    if held {
+        send_action_failed_to(world, owner_oid);
+    }
+    held
 }
 
 /// `Summon.cancelAction()`: drop the target, stop moving, and go back to
@@ -508,6 +533,9 @@ fn use_pet_skill(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32
         } else {
             owner_target
         };
+        if held_back_before_battle(world, owner_oid, &skill) {
+            return;
+        }
         crate::game_loop::npc::cast::cast_ordered_by_owner(world, pet_oid, target_oid, &skill);
     }
 
@@ -580,5 +608,8 @@ pub(crate) fn use_servitor_skill(
         }
     };
 
+    if held_back_before_battle(world, owner_oid, &skill) {
+        return;
+    }
     crate::game_loop::npc::cast::cast_ordered_by_owner(world, servitor_oid, target_oid, &skill);
 }

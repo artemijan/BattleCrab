@@ -491,7 +491,7 @@ fn eval(
             ok(can_blink(world, caster, *angle, *range))
         }
         skill::condition::SkillCondition::NotOlympiad => {
-            ok(is_player(world, caster) && !world.olympiad.is_in_competition(caster))
+            ok(is_player(world, caster) && !world.olympiad.is_in_mode(caster))
         }
         skill::condition::SkillCondition::NotCursed => {
             ok(helpers::player(world, caster).is_some_and(|p| p.cursed_weapon_equipped_id == 0))
@@ -1348,12 +1348,7 @@ fn call_pc(world: &World, caster: i32) -> Result<(), Refusal> {
     let Some(p) = helpers::player(world, caster) else {
         return Err(Refusal(None));
     };
-    if world
-        .olympiad
-        .matches
-        .iter()
-        .any(|m| m.player_a == caster || m.player_b == caster)
-    {
+    if world.olympiad.is_in_mode(caster) {
         return Err(Refusal(Some(RefusalLine::Sm(
             sm_ids::A_USER_PARTICIPATING_IN_THE_OLYMPIAD_CANNOT_USE_SUMMONING_OR_TELEPORTING,
         ))));

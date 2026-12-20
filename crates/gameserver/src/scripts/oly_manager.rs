@@ -1,26 +1,44 @@
 //! Grand Olympiad Manager NPC (31688) dialog — port of
-//! `dist/game/data/scripts/ai/others/OlyManager/OlyManager.java`. Owns the
-//! chat window through `addFirstTalkId`; its buttons drive registration into
-//! the 1v1 waiting list (`Quest OlyManager <event>` bypasses).
-//!
-//! Slice 2 covered the dialog + join/leave; the later G25 slices then landed
-//! the rest, and all of it is live here: the class leaderboards
-//! (`rank_detail`), the point→mark exchange (`calculate_points_done`) and the
-//! equipment reward multisell (`showEquipmentReward` →
-//! `multisell::separate_and_send`).
+//! `dist/game/data/scripts/ai/others/OlyManager/OlyManager.java`: the waiting
+//! lists, the class leaderboards, the exchange of points for marks and the
+//! equipment multisells. Its two other bypasses, `watchmatch` and
+//! `arenachange`, are in `game_loop/olympiad/observer.rs`.
 
 use crate::game_loop::helpers;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
 use crate::model::olympiad::{CompetitionType, OLYMPIAD_MANAGER_NPC};
 use crate::network::server_packets::sm_ids;
-use crate::scripts::quest_common::olympiad_eligible;
 
 pub struct OlyManager;
 
 const NPCS: &[i32] = &[OLYMPIAD_MANAGER_NPC];
-/// The Olympiad equipment reward multisell (`OlyManager.EQUIPMENT_MULTISELL`).
-const EQUIPMENT_MULTISELL: i32 = 3168801;
+/// `OlyManager.EQUIPMENT_MULTISELL`.
+const EQUIPMENT_MULTISELL: [(&str, i32); 8] = [
+    ("SIXTH_SIGEL_GROUP", 917),
+    ("SIXTH_TIR_GROUP", 918),
+    ("SIXTH_OTHEL_GROUP", 919),
+    ("SIXTH_YR_GROUP", 920),
+    ("SIXTH_FEOH_GROUP", 921),
+    ("SIXTH_IS_GROUP", 923),
+    ("SIXTH_WYNN_GROUP", 922),
+    ("SIXTH_EOLH_GROUP", 924),
+];
+const EVISCERATOR: i32 = 188;
+const EVISCERATOR_MULTISELL: i32 = 925;
+const SAYHA_SEER: i32 = 189;
+const SAYHA_SEER_MULTISELL: i32 = 926;
+
+/// The pages the menu links straight to.
+const PAGES: [&str; 7] = [
+    "OlyManager-info.html",
+    "OlyManager-infoHistory.html",
+    "OlyManager-infoRules.html",
+    "OlyManager-infoPoints.html",
+    "OlyManager-infoPointsCalc.html",
+    "OlyManager-rank.html",
+    "OlyManager-rewards.html",
+];
 
 impl QuestScript for OlyManager {
     fn id(&self) -> i32 {
@@ -52,21 +70,20 @@ impl QuestScript for OlyManager {
         Some(first_talk_page(ctx).to_string())
     }
 
-    /// `onEvent`: the menu buttons. A `.htm`/`.html` event is a static
-    /// navigation link returned as-is (Java's explicit passthrough cases).
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event.ends_with(".html") || event.ends_with(".htm") {
+        if PAGES.contains(&event) {
             return Some(event.to_string());
         }
         match event {
             "index" => Some(first_talk_page(ctx).to_string()),
             "joinMatch" => Some(join_match_page(ctx)),
-            "register1v1" => register_1v1(ctx),
+            "register1v1" => register(ctx, CompetitionType::NonClassed),
+            "register1v1class" => register(ctx, CompetitionType::Classed),
             "unregister" => {
                 crate::game_loop::olympiad::unregister(ctx.world, ctx.player);
                 None
             }
-            _ if event.starts_with("rank_") => Some(rank_detail(ctx, event)),
+            _ if event.starts_with("rank_") => rank_detail(ctx, event),
             // The point → Mark of Battle exchange.
             "calculatePoints" => Some(if unclaimed_points(ctx) > 0 {
                 "OlyManager-calculateEnough.html".to_string()
@@ -77,16 +94,8 @@ impl QuestScript for OlyManager {
                 calculate_points_done(ctx);
                 None
             }
-            // The Olympiad equipment reward shop (a multisell, `EQUIPMENT_MULTISELL`).
             "showEquipmentReward" => {
-                crate::game_loop::commerce::multisell::separate_and_send(
-                    ctx.world,
-                    ctx.client_id,
-                    ctx.player,
-                    Some(ctx.npc),
-                    EQUIPMENT_MULTISELL,
-                    false,
-                );
+                show_equipment_reward(ctx);
                 None
             }
             _ => None,
@@ -99,21 +108,26 @@ fn unclaimed_points(ctx: &QuestCtx) -> i32 {
     ctx.player_var_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 0)
 }
 
-/// `Player.isInventoryUnder80(false)`: the non-quest slot count is within 80 %
-/// of the inventory limit. An absent inventory counts as empty.
-fn inventory_under_80(ctx: &QuestCtx) -> bool {
-    let used = ctx
-        .world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&ctx.player)
-        .map_or(0, |inv| inv.non_quest_size(&ctx.world.data.item_data));
-    let race = ctx
-        .world
-        .objects
-        .get_component::<Player>(&ctx.player)
-        .map_or(0, |p| p.race);
-    let limit = ctx.world.cfg.character.inventory_limit(race);
-    used as f64 <= limit as f64 * 0.8
+/// `showEquipmentReward`: the multisell of the player's class group.
+fn show_equipment_reward(ctx: &mut QuestCtx) {
+    let list = match ctx.player_class_id() {
+        SAYHA_SEER => Some(SAYHA_SEER_MULTISELL),
+        EVISCERATOR => Some(EVISCERATOR_MULTISELL),
+        _ => EQUIPMENT_MULTISELL
+            .iter()
+            .find(|(category, _)| ctx.is_in_category(category))
+            .map(|&(_, list)| list),
+    };
+    if let Some(list) = list {
+        crate::game_loop::commerce::multisell::separate_and_send(
+            ctx.world,
+            ctx.client_id,
+            ctx.player,
+            Some(ctx.npc),
+            list,
+            false,
+        );
+    }
 }
 
 /// `calculatePointsDone`: convert the banked points to Marks of Battle
@@ -121,7 +135,7 @@ fn inventory_under_80(ctx: &QuestCtx) -> bool {
 /// inventory is over 80 % full.
 fn calculate_points_done(ctx: &mut QuestCtx) {
     use crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR;
-    if !inventory_under_80(ctx) {
+    if !ctx.is_inventory_under_80() {
         helpers::send_sm_bare_to_client(
             ctx.world,
             ctx.client_id,
@@ -150,7 +164,7 @@ fn first_talk_page(ctx: &QuestCtx) -> &'static str {
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
     if cursed {
         "OlyManager-noCursed.html"
-    } else if olympiad_eligible(ctx) {
+    } else if ctx.is_noble() {
         "OlyManager-noble.html"
     } else {
         "OlyManager-noNoble.html"
@@ -166,20 +180,36 @@ fn join_match_page(ctx: &mut QuestCtx) -> String {
     let round = ctx.world.olympiad.period;
     let week = ctx.world.olympiad.current_cycle;
     let participants = ctx.world.olympiad.count_opponents();
-    ctx.get_htm("OlyManager-joinMatch.html")
+    let page = if is_class_week(commons::util::now_millis()) {
+        "OlyManager-joinMatchClass.html"
+    } else {
+        "OlyManager-joinMatch.html"
+    };
+    ctx.get_htm(page)
         .replace("%olympiad_round%", &round.to_string())
         .replace("%olympiad_week%", &week.to_string())
         .replace("%olympiad_participant%", &participants.to_string())
 }
 
-/// The `register1v1` button: the NPC-side gates (subclass, eligibility, points)
-/// then hand off to the manager's `register`.
-fn register_1v1(ctx: &mut QuestCtx) -> Option<String> {
+/// Whether `now` is in the month's first week, the only one with class bouts.
+/// Weeks begin on Monday, and the first is the first whole one
+/// (`WeekFields.of(MONDAY, 7)`).
+fn is_class_week(now: i64) -> bool {
+    let days = now.div_euclid(crate::game_loop::time::MILLIS_PER_DAY);
+    let (_, _, day) = commons::util::civil_from_days(days);
+    // Epoch day 0 was a Thursday.
+    let since_monday = (days + 3).rem_euclid(7);
+    (1..=7).contains(&(day - since_monday))
+}
+
+/// The two registration buttons: the NPC-side gates (subclass, awakening,
+/// points, room in the inventory) then hand off to the manager's `register`.
+fn register(ctx: &mut QuestCtx, kind: CompetitionType) -> Option<String> {
     if ctx.is_subclass_active() {
         return Some("OlyManager-subclass.html".to_string());
     }
-    if !olympiad_eligible(ctx) {
-        return Some("OlyManager-noNoble.html".to_string());
+    if !ctx.is_in_category("SIXTH_CLASS_GROUP") {
+        return Some("OlyManager-awaken.html".to_string());
     }
     let (base_class, name) = base_class_and_name(ctx);
     let start_points = ctx.world.cfg.olympiad.start_points;
@@ -191,7 +221,7 @@ fn register_1v1(ctx: &mut QuestCtx) -> Option<String> {
     {
         return Some("OlyManager-noPoints.html".to_string());
     }
-    if !inventory_under_80(ctx) {
+    if !ctx.is_inventory_under_80() {
         helpers::send_sm_bare_to_client(
             ctx.world,
             ctx.client_id,
@@ -199,7 +229,9 @@ fn register_1v1(ctx: &mut QuestCtx) -> Option<String> {
         );
         return None;
     }
-    crate::game_loop::olympiad::register(ctx.world, ctx.player, CompetitionType::NonClassed);
+    if kind == CompetitionType::NonClassed || is_class_week(commons::util::now_millis()) {
+        crate::game_loop::olympiad::register(ctx.world, ctx.player, kind);
+    }
     None
 }
 
@@ -215,12 +247,17 @@ fn base_class_and_name(ctx: &QuestCtx) -> (i32, String) {
 /// names filled into the first rows, the rest blanked. Java's page has fifteen
 /// rows and the query returns at most ten, so the last five are always blank;
 /// a class with nobody ranked blanks all fifteen.
-fn rank_detail(ctx: &mut QuestCtx, event: &str) -> String {
-    let names = event
-        .strip_prefix("rank_")
-        .and_then(|s| s.parse::<i32>().ok())
-        .map(|class_id| crate::game_loop::olympiad::class_leader_board(ctx.world, class_id))
-        .unwrap_or_default();
+fn rank_detail(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+    let class_id = event.strip_prefix("rank_")?.parse::<i32>().ok()?;
+    if !ctx
+        .world
+        .data
+        .categories
+        .contains("SIXTH_CLASS_GROUP", class_id)
+    {
+        return None;
+    }
+    let names = crate::game_loop::olympiad::class_leader_board(ctx.world, class_id);
     let mut html = ctx.get_htm("OlyManager-rankDetail.html");
     for index in 1..=15 {
         let (rank, name) = match names.get(index - 1) {
@@ -232,5 +269,24 @@ fn rank_detail(ctx: &mut QuestCtx, event: &str) -> String {
             .replace(&format!("%Rank{index}%"), &rank)
             .replace(&format!("%Name{index}%"), &name);
     }
-    html
+    Some(html)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_class_week;
+
+    /// Midnight of a day of December 2026, which begins on a Tuesday.
+    fn december(day: i64) -> i64 {
+        commons::util::days_from_civil(2026, 12, day) * 86_400_000
+    }
+
+    #[test]
+    fn the_class_week_is_the_first_whole_week_of_the_month() {
+        assert!(!is_class_week(december(1)));
+        assert!(!is_class_week(december(6)));
+        assert!(is_class_week(december(7)));
+        assert!(is_class_week(december(13)));
+        assert!(!is_class_week(december(14)));
+    }
 }

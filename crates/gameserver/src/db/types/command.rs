@@ -485,6 +485,21 @@ pub enum DbCommand {
         action: i32,
         param: i32,
     },
+    /// `OlympiadGameNormal.saveResults` — an `olympiad_fights` row. `winner` is
+    /// 1 or 2, or 0 for a draw; `start` and `time` are milliseconds.
+    SaveOlympiadFight {
+        char_ids: [i32; 2],
+        classes: [i32; 2],
+        winner: i32,
+        start: i64,
+        time: i64,
+        classed: bool,
+    },
+    /// `Hero.loadFights` of each of these; answered with
+    /// `DbEvent::HeroFightsLoaded`.
+    LoadHeroFights {
+        char_ids: Vec<i32>,
+    },
     /// Fire-and-forget clan level persist (`Clan.changeLevel`'s single UPDATE).
     UpdateClanLevel {
         clan_id: i32,

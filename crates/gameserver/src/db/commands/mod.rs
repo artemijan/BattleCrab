@@ -10,6 +10,7 @@ use super::clean_up_database;
 use super::clear_ground_items;
 use super::create_character;
 use super::delete_char;
+use super::load_hero_fights;
 use super::load_next_id;
 use super::reload;
 use super::send_boot_events;
@@ -456,6 +457,18 @@ pub(crate) async fn run(
                 action,
                 param,
             } => olympiad::save_hero_diary(&db, char_id, time, action, param).await,
+            DbCommand::SaveOlympiadFight {
+                char_ids,
+                classes,
+                winner,
+                start,
+                time,
+                classed,
+            } => olympiad::save_fight(&db, char_ids, classes, winner, start, time, classed).await,
+            DbCommand::LoadHeroFights { char_ids } => {
+                let fights = load_hero_fights(&db, &char_ids).await;
+                let _ = event_tx.send(DbEvent::HeroFightsLoaded { fights });
+            }
             DbCommand::UpdateClanLevel { clan_id, level } => {
                 clans::update_clan_level(&db, clan_id, level).await
             }

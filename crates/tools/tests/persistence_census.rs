@@ -47,10 +47,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "the BBS forum tables; this dist's board is the custom one",
     ),
     ("mods_wedding", "the wedding mod is custom content"),
-    (
-        "olympiad_fights",
-        "per-match history rows; the port keeps no fight log",
-    ),
     ("posts", "BBS forums — as above"),
     ("topic", "BBS forums — as above"),
 ];

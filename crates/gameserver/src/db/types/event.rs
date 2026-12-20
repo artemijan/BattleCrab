@@ -194,6 +194,11 @@ pub enum DbEvent {
     HeroesLoaded {
         heroes: Vec<HeroRow>,
         diary: Vec<(i32, i64, i8, i32)>,
+        fights: Vec<(i32, crate::model::olympiad::FightRecord)>,
+    },
+    /// The bouts of newly crowned heroes ([`super::DbCommand::LoadHeroFights`]).
+    HeroFightsLoaded {
+        fights: Vec<(i32, crate::model::olympiad::FightRecord)>,
     },
     /// The `castle_siege_guards` table (the stationed garrison, `isHired=0`),
     /// pushed unprompted at boot. `(castle_id, spawn)`; grouped by castle on the

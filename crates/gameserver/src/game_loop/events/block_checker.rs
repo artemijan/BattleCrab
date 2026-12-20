@@ -203,7 +203,7 @@ fn add_player(world: &mut World, player: i32, i: usize) -> bool {
         );
         return false;
     }
-    if on_event || world.olympiad.in_competition.contains(&player) {
+    if on_event || world.olympiad.in_mode.contains(&player) {
         if let Some(client_id) = helpers::client_for_player(world, player) {
             helpers::send_message(
                 world,

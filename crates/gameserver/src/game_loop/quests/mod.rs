@@ -302,9 +302,8 @@ pub trait QuestScript: Send + Sync {
         false
     }
     /// `onOlympiadMatchFinish(winner, looser, type)`, once per participant
-    /// with a client: the winner first (`won`), then the loser. A tie has no
-    /// winner and reports each side as a loser.
-    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: bool) {
+    /// with a client: the winner first, then the loser. `None` is a tie.
+    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
         let _ = (ctx, won);
     }
     /// `ON_PLAYER_LOGIN` — fired at the end of the enter-world burst.

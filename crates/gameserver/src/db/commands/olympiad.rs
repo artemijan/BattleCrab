@@ -184,3 +184,28 @@ pub(super) async fn save_hero_diary(
         .await,
     );
 }
+
+pub(super) async fn save_fight(
+    db: &DatabaseConnection,
+    char_ids: [i32; 2],
+    classes: [i32; 2],
+    winner: i32,
+    start: i64,
+    time: i64,
+    classed: bool,
+) {
+    warn_err(
+        entity::olympiad_fights::Entity::insert(entity::olympiad_fights::ActiveModel {
+            char_one_id: Set(char_ids[0]),
+            char_two_id: Set(char_ids[1]),
+            char_one_class: Set(classes[0]),
+            char_two_class: Set(classes[1]),
+            winner: Set(winner),
+            start: Set(start),
+            time: Set(time),
+            classed: Set(i32::from(classed)),
+        })
+        .exec(db)
+        .await,
+    );
+}

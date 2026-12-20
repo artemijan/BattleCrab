@@ -36,6 +36,8 @@ pub struct ActiveCubic {
     /// (`ExUserInfoCubic`-shaped) stops hard-coding its count.
     #[allow(dead_code)]
     pub slot: i32,
+    /// Java `isGivenByOther()`: somebody else's skill summoned it.
+    pub given_by_other: bool,
     /// The cubic's own object id.
     ///
     /// Java's `Cubic extends Creature`, and **the cubic — not its owner — is
@@ -75,7 +77,15 @@ impl Cubics {
 /// cubic the player already has **refuses outright if the existing one is a
 /// higher level** ("What do we do in such case?" in the Java, which returns);
 /// otherwise it replaces it.
-pub(crate) fn summon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32, cubic_level: i32) {
+///
+/// `source_oid` is who cast the summoning skill.
+pub(crate) fn summon_cubic(
+    world: &mut World,
+    source_oid: i32,
+    owner_oid: i32,
+    cubic_id: i32,
+    cubic_level: i32,
+) {
     if cubic_id < 0 {
         return;
     }
@@ -129,6 +139,7 @@ pub(crate) fn summon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32, cub
         id: cubic_id,
         level: cubic_level,
         slot: template.slot,
+        given_by_other: source_oid != owner_oid,
         caster_oid,
         expires_at_tick: world.tick + (template.duration.max(0) as u64) * TICKS_PER_SECOND,
         remaining_count: if template.max_count > 0 {
@@ -212,10 +223,19 @@ pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
 
 /// Java `Player.stopCubics()`: every cubic deactivates.
 pub(crate) fn stop_cubics(world: &mut World, owner_oid: i32) {
+    stop_cubics_where(world, owner_oid, |_| true);
+}
+
+/// Java `Player.stopCubicsByOthers()`.
+pub(crate) fn stop_cubics_by_others(world: &mut World, owner_oid: i32) {
+    stop_cubics_where(world, owner_oid, |c| c.given_by_other);
+}
+
+fn stop_cubics_where(world: &mut World, owner_oid: i32, stops: impl Fn(&ActiveCubic) -> bool) {
     let ids: Vec<i32> = world
         .objects
         .get_component::<Cubics>(&owner_oid)
-        .map(|c| c.0.iter().map(|c| c.id).collect())
+        .map(|c| c.0.iter().filter(|c| stops(c)).map(|c| c.id).collect())
         .unwrap_or_default();
     for id in ids {
         remove_cubic(world, owner_oid, id);

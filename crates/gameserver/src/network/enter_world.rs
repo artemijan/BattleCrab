@@ -624,7 +624,7 @@ pub fn ex_abnormal_status_update_from_target(
 
 /// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one
 /// short; otherwise a `Short.MAX_VALUE` marker short followed by the full int.
-fn write_optional_int(w: &mut PacketWriter, value: i32) {
+pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
     if value >= i16::MAX as i32 {
         w.write_i16(i16::MAX);
         w.write_i32(value);

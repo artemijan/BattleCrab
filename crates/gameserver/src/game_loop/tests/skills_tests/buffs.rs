@@ -74,6 +74,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         magic_type: 1,
         magic_level: 0,
         effect_point: 0,
+        blocked_in_olympiad: false,
         cast_range: 0,
         effect_range: 0,
         hit_time: 400,

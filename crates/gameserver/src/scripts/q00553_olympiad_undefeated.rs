@@ -72,11 +72,11 @@ impl QuestScript for Q00553OlympiadUndefeated {
         Some(event.to_string())
     }
 
-    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: bool) {
+    fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
         if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
             return;
         }
-        if !won {
+        if won != Some(true) {
             ctx.unset(STREAK);
             for conf in [WIN_CONF_2, WIN_CONF_5, WIN_CONF_10] {
                 ctx.take_items(conf, -1);

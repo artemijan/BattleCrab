@@ -402,7 +402,7 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
             world, player_oid, player_oid, &crisis,
         );
     }
-    if world.olympiad.is_registered(player_oid) {
+    if crate::game_loop::olympiad::registration::is_registered_in_comp(world, player_oid) {
         crate::game_loop::olympiad::registration::unregister(world, player_oid);
     }
     let from = world
@@ -513,7 +513,7 @@ pub(crate) fn modify_subclass(
         return false;
     }
     // Java case 7 stops every effect of the old class before the switch.
-    crate::game_loop::olympiad::strip_buffs(world, player_oid);
+    crate::game_loop::skills::effects::expire_active_buffs(world, player_oid);
 
     // The wipe: memory first, then the DB rows.
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {

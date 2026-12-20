@@ -604,7 +604,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 **`RealDamage` and `RealDamageResist` — done 2026-12-07, from Essence.**
 - `RealDamage` (13 skills, Einhasad's Strike, Mass Kill and the like): HP straight off, with no CP, damage events or modifiers.
   - `DIFF` is `power − power · (min(REAL_DAMAGE_RESIST, 1.8) − 1)`. `PER` is `power`% of the current HP, with none of Essence's level-gap scaling (Salvation's Java has none). No carrier on this dist uses `PER`.
-  - Below 0.5 HP the target dies, except a player in an Olympiad match, who is left at 0 as in Java. The caster gets the damage line.
+  - Below 0.5 HP the target dies, and a player in an Olympiad match loses the bout (F259). The caster gets the damage line.
   - Spared: dead targets, doors, raids, HP-blocked or invulnerable targets, and NPCs that are not `Attackable`.
   - The fake-player gate has nothing to gate on this branch.
 - `RealDamageResist` (the Empire Legendary Cloak augment) is a `PER` stat.
@@ -714,7 +714,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
   - "Traps do not cause aggro" (F43) is applied in `minions::add_hate` (the port's `addDamageHate(…, 0, n)`), the attacked-wake +1, the damage hate and the skill's effect-point hate.
 - `TrapDetect`: a trap at or under `power` is revealed to the detector, but only when the owner is flagged or PK, or the trap is in an arena. `TrapRemove` needs to see the trap (else `INVALID_TARGET`); then a trap at or under `power` goes, with `THE_TRAP_DEVICE_HAS_BEEN_STOPPED` (715).
 - Flare (10785) stays as Java wrote it (decided 2026-12-08): it sweeps `INVISIBLE`, which after F42 includes traps hidden from the caster, but its `TrapRemove` refuses a trap the caster cannot see, so Flare answers each hidden trap with `INVALID_TARGET` and removes none.
-- Not modelled: `ON_TRAP_ACTION` (no script listens), the olympiad damage tally (see the gap below), and rewards credited to the owner for a trap kill.
+- Not modelled: `ON_TRAP_ACTION` (no script listens), and rewards credited to the owner for a trap kill.
 - The census is down to 15 entries: fortresses, teleport bookmarks, airships, the Block Checker, the Doppelganger, and `TeleportToNpc`.
 
 **Teleport bookmarks (My Teleports) — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::character::bookmarks`.
@@ -733,7 +733,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - A clone looks like its summoner: `NpcInfo` now writes the `CLONE` block (the summoner's object id), `PVP_FLAG`, and the summoner's team and clan (a `Doppelganger` shows its clan anywhere, not only as a non-monster in a peace zone). The flag and team are taken at spawn; Java reads them live.
 - It starts with the summoner's timed buffs, each for its full duration, runs to its summoner and follows it, and is attackable by whoever may attack its summoner. It carries a `SummonerRef`, so the friend/foe sweeps treat it as the summoner.
 - Once a second it swings at the target, if neither side is dead, they are in neighbouring regions, a player target is outside peace zones and the clone isn't mid-swing or action-blocked. The summoner hears the damage under the clone's name. It goes after `despawnDelay` (17 s).
-- Not modelled: the summoner's "has received damage" line (the three-argument `reduceCurrentHp` gap below, shared with `Summon`), the olympiad tally, the `isSiegeFriend` and event-team refusals, and the `OBSERVERS_CANNOT_PARTICIPATE` line to an observing summoner.
+- Not modelled: the summoner's "has received damage" line (the three-argument `reduceCurrentHp` gap below, shared with `Summon`), the `isSiegeFriend` and event-team refusals, and the `OBSERVERS_CANNOT_PARTICIPATE` line to an observing summoner.
 - F45–F48 fixed.
 - Found on the way and fixed: the port's `NpcInfo` wrote `ABNORMALS` before `VISUAL_STATE`; Java writes `VISUAL_STATE` first, so a mob carrying an abnormal visual was misread by the client.
 - The census is down to 10 entries: fortresses (4), airships (2), the Block Checker (2) and `TeleportToNpc` (2).
@@ -784,7 +784,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - The Adventurers' Guide and Black Judge scripts: done in R5 (2026-12-14).
 - The ability tree (`abilitySkillTree.xml`, `RequestAcquireAbilityList`, `RequestResetAbilityPoint`, ability points) is unported, so `AddSkillBySkill`'s carriers can't be learned.
 - `isHpBlocked`/`isInvul`, the summon owner line, the DoT burst and `ExMagicAttackInfo`: done in R4 (2026-12-14).
-- **Olympiad damage tally:** moved to R22.
+- **Olympiad damage tally:** done with R22.
 
 **Souls and charges (slice B) — done 2026-10-29.**
 - **Souls** (`skills::effects::souls`): `Player.souls` with `increaseSouls` (SM 2162), `decreaseSouls` (floors at 0, never refuses), `clearSouls` and the ten-minute `ResetSoulsTask`, staled by `souls_seq` like the charge task. `EtcStatusUpdate` now carries the count.
@@ -796,7 +796,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **Olympiad:** the end of a match clears souls and charges (`cleanEffects`).
 
 **Gaps found while porting it:**
-- **Olympiad `cleanEffects`:** moved to R22.
+- **Olympiad `cleanEffects`:** done with R22.
 - Revive exp restore and tick chains: done in R4 (2026-12-14).
 - **`OpSoulMax` on a summon caster** refuses; Java dereferences a null `asPlayer()`. No summon carries it.
 
@@ -1223,6 +1223,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F259 the Olympiad. **Results:** after a crash the result was raised twice more without a winner, so the winner's bout counted twice and their run of wins ended; a tie raised none at all. (Here a tie counts for the daily mission and quest 551, not for Q10813 and Q10819, and breaks the run of 553.) After a default the result window was never sent. **Bouts:** after a default, the fighter who had been ready was stripped, made invulnerable where they stood and counted back to a town they had never left. `RealDamage` left a fighter at 0 HP without ending the bout. A fighter or spectator who logged out was left at the arena's coordinates. The first spectator in a stadium kept the others from the combat zone's notice, and the first who had left kept the rest from the new pair's bars. **The evening:** on a night without bouts the waiting lists were never cleared, and a window that closed after the round had ended stayed open. **NPCs:** the Monument gave its weapons to anybody who sent the bypass, the buffer answered any bypass, and a hero's page left out every fight of the current month.
 - [x] F258 the Limit Barrier of the raid bosses: after exactly six hundred blows it stayed for good, and each blow while it was being put up broke it off and began it anew.
 - [x] F257 the Seed of Annihilation, the Megaliths, the Atelia Fortress, Fantasy Isle, Venom and the last small areas. Whoever had left a Maguen of Nemo's before its trial was over could never have another; plasmas of two colours never mixed, and their power was refused since the Maguen was still casting; it also wandered off and then could not cast. Until somebody came to Hellbound the monsters of two stages of the Megaliths stood together. The evening on Fantasy Isle began at a time that depended on the server's start, and one of its lines was never said. Venom was never put into his prison, its gate opened two and a half hours before the siege, not a day, and only after a restart in that time. The third stronghold of the Atelia Fortress could not be taken, its raiders never spoke, and Geork's return undid what Burnstein's death had done. Theorn tried for any of the five rewards at once and paid those who had just lost. Lindvior's flight, after a start on a Saturday, came on Wednesday.
 - [x] F256 the outposts, the camps and the wild areas. The gatekeepers of the Ketra Orcs and the Varka Silenos asked for teleport lists that go by other names, so nobody ever got one. A Sel Mahum cook set another cauldron on the last one at every visit; those who came to eat grew tired instead of full. The Stakato leader's feast healed whoever fought it, and a cocoon went to every member of the party, wherever they were. Of a lizardman's gifts only the first was given. The spiculas were told to attack the golems without hating them. The experience for a quartermaster of the Cemetery was drawn between fifteen million and two. Kaysen, once freed and left standing, never called again, and answered through the bars.
@@ -2334,7 +2335,7 @@ D7 systems come last.
     the death list and roll their chance, then `tryLuck`, with no rates.
     Both ungrouped lists are now sorted by chance, high to low, as Java's
     `NpcData` does; the occurrence cap keeps the first lines that drop.
-  - Moved to R22: the Olympiad damage tally and `cleanEffects`.
+  - Done with R22: the Olympiad damage tally and `cleanEffects`.
 - **R5. Adventurers' Guide and Black Judge, done 2026-12-14**
   (`scripts/adventurers_guide.rs`, `scripts/black_judge.rs`): the guides'
   buff sets (melodies and sonatas, the chosen harmony, Blessing of
@@ -2439,7 +2440,7 @@ D7 systems come last.
   - `Clan.addClanMember` now sends `ExPledgeMissionRewardCount` and
     `ExPledgeMissionInfo` to the new member.
   - Left for later: CeremonyOfChaos has no event until R21. Olympiad's
-    crash and default branches raise the event with R22.
+    crash and tie raise the event since R22.
   - F116–F119.
 - [x] **R11. Training camp.** `TrainingCamp.ini` is enabled. `ai/others/TrainingCamp`
   and `NotifyTrainingRoomEnd`. Done 2026-12-14:
@@ -2915,21 +2916,23 @@ D7 systems come last.
   `canLogout`; no item has the condition `ConditionChangeWeapon`. The two
   prime-shop ones stay out with the shop.
 
+- **R22. Olympiad match parity:** done 2026-12-20, the whole system and not
+  the verdict alone. Eighty stadiums with one lasting instance each
+  (`olympiad/stadium.rs`), the clock of `OlympiadGameTask`
+  (`olympiad/matches.rs`), the verdict with its defaults, crashes, ties and
+  the damage tally (`olympiad/verdict.rs`), the spectators, class bouts,
+  registration in Java's order, the round's and the week's clock, the fight
+  history on the heroes' pages (`olympiad_fights`), what is refused in the
+  arena (`blockedInOlympiad`), and the Olympiad Manager, its buffer and the
+  Monument of Heroes as this chronicle has them. F259. A stadium's instance
+  is made when it is first needed, not at boot.
+
 **Deferred under D7 (last)**
 - **R20. Fortresses and fort siege.** `Ballista`, `CastleAmbassador`,
   `SupportUnitCaptain`, `SiegeGuards` (fortress half), `FortSiegeManager`, `FortressSiegeManager`,
   `FortressArcherCaptain`, `AdminFortSiege`, `RequestFortressSiegeInfo`,
   `RequestFortressMapInfo`, the fort fields in the pledge windows, and the
   `Escape` FORTRESS, `TakeFort` and `TakeFortStart` effects.
-- **R22. Olympiad match parity.** `OlympiadGameNormal.validateWinner` in full:
-  the defaulted and crashed branches, the tie that takes points from both
-  (and records no draw), the HP+CP comparison and the damage tie-break
-  (`addDamage`, fed from every `sendDamageMessage`), the
-  `CONGRATULATIONS_C1_YOU_WIN_THE_MATCH` / `THERE_IS_NO_VICTOR` stadium
-  broadcasts, `ExOlympiadMatchResult`, `rewardQuests`, and the
-  `ON_OLYMPIAD_MATCH_RESULT` listeners (the Olympiad daily mission, Q10813,
-  Q10819). Then `cleanEffects` (target drop, attack and cast abort, effect
-  strip, the summons) and `playerStatusBack`.
 - **R21. Optional systems:** Ceremony of Chaos (curious house 0xBB–0xC1),
   Underground Coliseum, Krateis Cube, Monster Book, Alchemy, and the 17
   seasonal events with `EventShrines` and `EventDropManager`.

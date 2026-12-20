@@ -319,6 +319,7 @@ pub(crate) fn use_magic_on(
         }
         if refused_in_sayune_zone(world, client_id, object_id)
             || refused_on_air_ship(world, client_id, object_id, &skill)
+            || refused_in_olympiad(world, client_id, object_id, object_id, &skill)
         {
             return;
         }
@@ -537,6 +538,7 @@ pub(crate) fn use_magic_on(
     }
     if refused_in_sayune_zone(world, client_id, object_id)
         || refused_on_air_ship(world, client_id, object_id, &skill)
+        || refused_in_olympiad(world, client_id, object_id, target_oid, &skill)
     {
         return;
     }
@@ -612,6 +614,39 @@ pub(crate) fn use_magic_on(
     }
 
     start_casting(world, client_id, object_id, &skill, target_oid);
+}
+
+/// The two Olympiad gates of `SkillCaster`: `castSkill` starts nothing hostile
+/// before the battle does, except on the Olympiad Buffer, and
+/// `checkUseConditions` refuses a `blockedInOlympiad` skill throughout.
+fn refused_in_olympiad(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    target: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    if !crate::game_loop::olympiad::in_match(world, object_id) {
+        return false;
+    }
+    if skill.is_bad()
+        && crate::game_loop::olympiad::matches::is_held_back(world, object_id)
+        && crate::game_loop::npc::npc_id_of(world, target)
+            != Some(crate::game_loop::olympiad::stadium::OLYMPIAD_BUFFER)
+    {
+        helpers::send_action_failed(world, client_id);
+        return true;
+    }
+    if skill.blocked_in_olympiad {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_USE_THAT_SKILL_IN_A_OLYMPIAD_MATCH,
+            &[],
+        );
+        return true;
+    }
+    false
 }
 
 /// `checkUseConditions`' player block: no skill at all inside a Sayune zone

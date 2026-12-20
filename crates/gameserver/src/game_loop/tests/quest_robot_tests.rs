@@ -348,7 +348,7 @@ impl Robot {
             notify_monster_kill(world, PLAYER, raid);
             if self.script.handles_olympiad_results() {
                 let script = self.script.clone();
-                script.on_olympiad_match_result(&mut at(world, 0, script.clone()), true);
+                script.on_olympiad_match_result(&mut at(world, 0, script.clone()), Some(true));
             }
         }
         game_loop::npc::despawn_npc_by_oid(world, raid);

@@ -133,7 +133,7 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         );
         return;
     }
-    if world.olympiad.is_in_competition(player) || world.olympiad.is_in_competition(friend) {
+    if world.olympiad.is_in_mode(player) || world.olympiad.is_in_mode(friend) {
         send_sm_to_player(
             world,
             player,

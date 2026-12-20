@@ -18,7 +18,7 @@ pub struct LaVieEnRose;
 /// signed up for an event.
 fn can_use_beauty_shop(ctx: &mut QuestCtx) -> bool {
     let oid = ctx.player;
-    if ctx.world.olympiad.in_competition.contains(&oid) || ctx.world.olympiad.is_registered(oid) {
+    if ctx.world.olympiad.in_mode.contains(&oid) || ctx.world.olympiad.is_registered(oid) {
         ctx.send_sm(
             crate::network::server_packets::sm_ids::YOU_CANNOT_USE_THE_BEAUTY_SHOP_WHILE_REGISTERED_IN_THE_OLYMPIAD,
         );

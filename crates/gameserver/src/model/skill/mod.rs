@@ -110,6 +110,9 @@ pub struct Skill {
     pub lvl_bonus_rate: i32,
     /// Java `effectPoint` — negative marks an offensive ("bad") skill.
     pub effect_point: i32,
+    /// Java `blockedInOlympiad`: refused in a match, and stripped on the way
+    /// into one.
+    pub blocked_in_olympiad: bool,
     pub cast_range: i32,
     pub effect_range: i32,
     /// Milliseconds from cast start to the skill "landing" (Java `hitTime`),
@@ -459,6 +462,7 @@ impl Default for Skill {
             activate_rate: -1,
             lvl_bonus_rate: 0,
             effect_point: 0,
+            blocked_in_olympiad: false,
             cast_range: 0,
             effect_range: 0,
             hit_time: 0,

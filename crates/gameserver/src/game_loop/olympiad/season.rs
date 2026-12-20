@@ -7,7 +7,6 @@ use super::arm_comp_schedule;
 use super::compute_heroes;
 use super::fire_at;
 use super::is_online;
-use super::next_olympiad_end;
 use super::save_all;
 use crate::db::DbCommand;
 use crate::db::HeroRow;
@@ -149,7 +148,12 @@ fn olympiad_trade_point(
     } else {
         0
     };
-    hero + world.cfg.olympiad.rank_points[(rank as usize) - 1]
+    let won = world
+        .olympiad
+        .nobles
+        .get(&object_id)
+        .is_some_and(|n| n.comp_won > 0);
+    hero + world.cfg.olympiad.rank_points[(rank as usize) - 1] + if won { 10 } else { 0 }
 }
 
 /// After a round ends, bank each noble's exchangeable points on their
@@ -163,6 +167,10 @@ fn store_trade_points(world: &mut World) {
         let points = olympiad_trade_point(world, &ranks, oid);
         if points <= 0 {
             continue;
+        }
+        // "This is a one time calculation."
+        if let Some(n) = world.olympiad.nobles.get_mut(&oid) {
+            n.points = 0;
         }
         if !crate::game_loop::helpers::set_player_var_int(world, oid, UNCLAIMED_POINTS_VAR, points)
         {
@@ -263,8 +271,8 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     world.olympiad.claimed_heroes.clear();
     let _ = world.db.send(DbCommand::SaveHeroes { heroes: hero_rows });
 
-    // Bank each noble's exchangeable points for the mark exchange at the manager.
-    store_trade_points(world);
+    load_hero_fights(world);
+
     // Announce the round's end to everyone online.
     let announce = sp::system_message_with(
         sm_ids::ROUND_S1_OF_THE_OLYMPIAD_GAMES_HAS_NOW_ENDED,
@@ -281,10 +289,22 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     // until the next round ends. The DB half rides the same channel behind
     // `save_all`'s `SaveOlympiad`, so it copies rows that are already written.
     snapshot_eom(world);
+    // Bank each noble's exchangeable points for the mark exchange at the
+    // manager. This spends them, so the leaderboard is frozen before it.
+    store_trade_points(world);
+    save_all(world);
     world.scheduler.schedule(
         fire_at(world, validation_period),
         ScheduledTask::OlympiadValidationEnd,
     );
+}
+
+/// `Hero.loadFights` of the new heroes.
+fn load_hero_fights(world: &mut World) {
+    world.olympiad.hero_fights.clear();
+    let _ = world.db.send(DbCommand::LoadHeroFights {
+        char_ids: world.olympiad.heroes.iter().map(|&(id, _)| id).collect(),
+    });
 }
 
 /// Java `Olympiad.updateMonthlyData` — replace the end-of-cycle snapshot with a
@@ -336,8 +356,12 @@ pub(crate) fn handle_validation_end(world: &mut World) {
     world.olympiad.period = 0;
     world.olympiad.current_cycle += 1;
     world.olympiad.nobles.clear(); // `deleteNobles` (TRUNCATE olympiad_nobles)
+    crate::game_loop::helpers::announce_to_all_online(
+        world,
+        "Olympiad Validation Period has ended",
+    );
     let now = commons::util::now_millis();
-    world.olympiad.olympiad_end = next_olympiad_end(&world.cfg.olympiad, now);
+    super::begin_round(world, now);
     save_all(world);
     tracing::info!(
         "Olympiad: validation ended; cycle {} begins.",

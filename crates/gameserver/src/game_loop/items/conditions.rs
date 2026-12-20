@@ -428,7 +428,7 @@ fn is_oly_restricted(world: &World, template: &ItemTemplate) -> bool {
 }
 
 fn in_olympiad_mode(world: &World, player_oid: i32) -> bool {
-    world.olympiad.is_in_competition(player_oid)
+    world.olympiad.is_in_mode(player_oid)
 }
 
 fn on_event(world: &World, player_oid: i32) -> bool {

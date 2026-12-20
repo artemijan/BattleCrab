@@ -166,6 +166,18 @@ fn attack_intent(
         );
         return;
     }
+    // `Creature.onForcedAttack`'s Olympiad block: the opponent, or what the
+    // opponent summoned, once the battle is on.
+    if target_is_playable && crate::game_loop::olympiad::in_match(world, object_id) {
+        use crate::game_loop::olympiad::matches::{is_fighting, same_match};
+        let owner = crate::game_loop::combat::pvp::acting_player(world, target_object_id);
+        if crate::game_loop::olympiad::in_match(world, owner)
+            && (!is_fighting(world, object_id) || !same_match(world, object_id, owner))
+        {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+    }
     let target_is_player = world
         .objects
         .has_component::<crate::model::Player>(&target_object_id);

@@ -157,9 +157,7 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     if dead {
         return refuse("You can't sell buffs in fake death!");
     }
-    if world.olympiad.in_competition.contains(&player_oid)
-        || world.olympiad.is_registered(player_oid)
-    {
+    if world.olympiad.in_mode.contains(&player_oid) || world.olympiad.is_registered(player_oid) {
         return refuse("You can't sell buffs with Olympiad status!");
     }
     if p.is_registered_on_event() {

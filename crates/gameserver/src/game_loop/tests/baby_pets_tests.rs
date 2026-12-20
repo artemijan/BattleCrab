@@ -245,13 +245,11 @@ fn buffer_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn take_buff(world: &mut World, index: usize) {
+fn ask_buffer(world: &mut World, event: &str) {
     handle_request_bypass_to_server(
         world,
         CID,
-        &bypass_body(&format!(
-            "npc_{BUFFER_OID}_Script OlyBuffer giveBuff;{index}"
-        )),
+        &bypass_body(&format!("npc_{BUFFER_OID}_Script OlyBuffer {event}")),
     );
 }
 
@@ -259,58 +257,31 @@ fn has_buff(world: &World, skill_id: i32) -> bool {
     abnormal::has_buff(world, OWNER, skill_id)
 }
 
-/// **The buffer's buffs.** Two of these stand in every Olympiad arena and
-/// talking to one did nothing at all.
+/// The four melodies and the harmony picked, and the buffer leaves.
 #[test]
-fn the_olympiad_buffer_grants_its_buffs() {
+fn the_olympiad_buffer_plays_once() {
     let (mut world, _rx) = buffer_world();
-
-    take_buff(&mut world, 0); // Haste
-    assert!(has_buff(&world, 1086), "Haste landed");
-
-    take_buff(&mut world, 3); // Might
-    assert!(has_buff(&world, 1068), "and Might");
-}
-
-/// `npc.getScriptValue() < 5` — five per buffer, and the counter is the
-/// **NPC's**, which is what makes the allowance per arena-entry.
-#[test]
-fn the_buffer_stops_after_five() {
-    let (mut world, _rx) = buffer_world();
-
-    for i in 0..5 {
-        take_buff(&mut world, i);
+    ask_buffer(&mut world, "berserker");
+    for melody in 14738..=14741 {
+        assert!(has_buff(&world, melody), "{melody}");
     }
-    let script_value = world
-        .objects
-        .get_component::<model::npc::Npc>(&BUFFER_OID)
-        .map(|n| n.script_value);
-    assert_eq!(script_value, Some(5), "five taken");
-
-    // A sixth is refused: Magic Barrier (index 5) never lands.
-    take_buff(&mut world, 5);
-    assert!(!has_buff(&world, 1036), "the sixth buff is refused");
+    assert!(has_buff(&world, 14745), "Warrior's Harmony");
+    assert!(!has_buff(&world, 14744) && !has_buff(&world, 14746));
+    advance_ticks(&mut world, 49);
+    assert!(world.objects.has_component::<model::npc::Npc>(&BUFFER_OID));
+    advance_ticks(&mut world, 3);
+    assert!(
+        !world.objects.has_component::<model::npc::Npc>(&BUFFER_OID),
+        "gone after 5 s"
+    );
 }
 
-/// A forged index grants nothing rather than panicking on the parse — Java
-/// throws here and the exception escapes its handler.
+/// F259: a bypass that names no harmony leaves the buffer be.
 #[test]
-fn a_forged_buff_index_grants_nothing() {
+fn a_forged_harmony_grants_nothing() {
     let (mut world, _rx) = buffer_world();
-
-    take_buff(&mut world, 99);
-    handle_request_bypass_to_server(
-        &mut world,
-        CID,
-        &bypass_body(&format!("npc_{BUFFER_OID}_Script OlyBuffer giveBuff;xyz")),
-    );
-
-    assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&BUFFER_OID)
-            .map(|n| n.script_value),
-        Some(0),
-        "nothing was counted"
-    );
+    ask_buffer(&mut world, "everything");
+    assert!(!has_buff(&world, 14738));
+    advance_ticks(&mut world, 60);
+    assert!(world.objects.has_component::<model::npc::Npc>(&BUFFER_OID));
 }

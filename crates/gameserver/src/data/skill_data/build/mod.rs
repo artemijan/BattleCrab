@@ -301,6 +301,8 @@ pub(crate) fn build_skill(
             activate_rate: get_i("activateRate", -1),
             lvl_bonus_rate: get_i("lvlBonusRate", 0),
             effect_point: get_i("effectPoint", 0),
+            blocked_in_olympiad: value_at(values, "blockedInOlympiad", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             cast_range: get_i("castRange", 0),
             effect_range: get_i("effectRange", 0),
             hit_time: get_i("hitTime", 0),

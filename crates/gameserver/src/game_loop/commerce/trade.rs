@@ -75,7 +75,7 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     let partner = target;
-    if world.olympiad.is_in_competition(partner) || world.olympiad.is_in_competition(me) {
+    if world.olympiad.is_in_mode(partner) || world.olympiad.is_in_mode(me) {
         helpers::send_message(
             world,
             client_id,

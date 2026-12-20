@@ -2418,3 +2418,77 @@ async fn account_variables_load_with_the_characters() {
         .unwrap();
     test_db.remove().await;
 }
+
+/// A bout is written to `olympiad_fights` and read back from either side, the
+/// opponent by name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn olympiad_fights_persist() {
+    let test_db = commons::db::testing::TestDb::new("oly_fights").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    let handle = db::spawn(
+        url.clone(),
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        db::EventTx(event_tx),
+    );
+    let mut ids = Vec::new();
+    for name in ["Achilles", "Hector"] {
+        cmd_tx
+            .send(DbCommand::CreateCharacter {
+                client_id: 1,
+                data: new_char(name),
+            })
+            .unwrap();
+        while ids.iter().all(|(_, n)| n != name) {
+            if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
+                ids = chars
+                    .iter()
+                    .map(|c| (c.object_id, c.name.clone()))
+                    .collect();
+            }
+        }
+    }
+    let id_of = |name: &str| ids.iter().find(|(_, n)| n == name).unwrap().0;
+    let (one, two) = (id_of("Achilles"), id_of("Hector"));
+    for (winner, start) in [(1, 1000), (0, 2000)] {
+        cmd_tx
+            .send(DbCommand::SaveOlympiadFight {
+                char_ids: [one, two],
+                classes: [88, 89],
+                winner,
+                start,
+                time: 300,
+                classed: false,
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::LoadHeroFights {
+            char_ids: vec![two],
+        })
+        .unwrap();
+    let fights = loop {
+        if let DbEvent::HeroFightsLoaded { fights } = recv(&event_rx) {
+            break fights;
+        }
+    };
+    assert_eq!(fights.len(), 2);
+    assert!(fights.iter().all(|(own, f)| *own == two
+        && f.opponent == "Achilles"
+        && f.opponent_class == 88
+        && f.time == 300));
+    assert_eq!(fights[0].1.won, Some(false));
+    assert_eq!(fights[1].1.won, None, "a draw");
+    drop(cmd_tx);
+    let _ = tokio::task::spawn_blocking(move || handle.join()).await;
+}

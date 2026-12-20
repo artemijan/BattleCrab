@@ -270,7 +270,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         in_combat: crate::game_loop::combat::has_attack_stance(world, object_id),
         // Java gates the byte on `!isInOlympiadMode()` so a downed Olympiad
         // fighter keeps standing until the match ends.
-        alike_dead: !world.olympiad.is_in_competition(object_id) && is_dead(world, object_id),
+        alike_dead: !world.olympiad.is_in_mode(object_id) && is_dead(world, object_id),
         cursed_weapon_level: p
             .filter(|p| p.cursed_weapon_equipped_id != 0)
             .and_then(|p| {

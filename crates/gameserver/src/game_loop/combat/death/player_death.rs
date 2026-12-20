@@ -20,6 +20,13 @@ use crate::world::World;
 /// `Player.doDie`: mark dead, stop everything, apply the XP penalty,
 /// broadcast `Die` with the to-village flag.
 pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32) {
+    // `PlayerStatus.reduceHp`: nobody dies in an Olympiad match.
+    if crate::game_loop::olympiad::in_match(world, player_oid) {
+        if !crate::game_loop::helpers::is_dead(world, player_oid) {
+            crate::game_loop::olympiad::matches::fall(world, player_oid);
+        }
+        return;
+    }
     // Every consequence of this death is Java's `killer.getActingPlayer()`, not
     // "the killer object": a kill landed by someone's **summon** carries the
     // same PK counter, karma, clan-war credit and exp-penalty relief as one

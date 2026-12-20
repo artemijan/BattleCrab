@@ -181,6 +181,8 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
 /// `Player.broadcastStatusUpdate`, hysteresis dropped).
 pub(crate) fn notify_party_vitals(world: &World, object_id: i32) {
     notify_party_window(world, object_id, server_packets::party_window_flags::VITALS);
+    // `broadcastStatusUpdate` goes to the Olympiad's audience as well.
+    crate::game_loop::olympiad::stadium::broadcast_status(world, object_id);
 }
 
 /// The all-flags variant (level-ups — Java `PartySmallWindowUpdate(this, true)`).

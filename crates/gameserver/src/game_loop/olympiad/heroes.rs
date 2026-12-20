@@ -8,6 +8,7 @@ use crate::db::HeroRow;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::model::Player;
+use crate::model::olympiad::FightRecord;
 use crate::network::server_packets as sp;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
@@ -17,7 +18,10 @@ pub(crate) fn apply_heroes_loaded(
     world: &mut World,
     heroes: Vec<HeroRow>,
     diary: Vec<(i32, i64, i8, i32)>,
+    fights: Vec<(i32, FightRecord)>,
 ) {
+    world.olympiad.hero_fights.clear();
+    apply_hero_fights(world, fights);
     world.olympiad.heroes = heroes.iter().map(|h| (h.char_id, h.class_id)).collect();
     world.olympiad.hero_counts = heroes.iter().map(|h| (h.char_id, h.count)).collect();
     world.olympiad.claimed_heroes = heroes
@@ -113,33 +117,145 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
     });
 }
 
-/// `Olympiad.sortHerosToBe`: for each hero-title class (the `FOURTH_CLASS_GROUP`
-/// category), the eligible noble with the most points becomes its hero. Eligible
-/// = competitor on that class **or its parent 3rd class**, ≥ 10 matches, ≥ 1 win.
+/// `Olympiad.sortHerosToBe`: for each class of the `SIXTH_CLASS_GROUP`, the
+/// noble of that class with the most points becomes its hero: at least
+/// `OlympiadMinMatchesForPoints` matches, and one of them won.
 pub(crate) fn compute_heroes(world: &World) -> Vec<(i32, i32)> {
     let mut heroes = Vec::new();
-    for hero_class in world.data.categories.ids("FOURTH_CLASS_GROUP") {
-        let parent = world.data.skill_trees.parent_class(hero_class);
+    for hero_class in world.data.categories.ids("SIXTH_CLASS_GROUP") {
         let best = world
             .olympiad
             .nobles
             .iter()
             .filter(|(_, n)| {
-                (n.class_id == hero_class || Some(n.class_id) == parent)
+                n.class_id == hero_class
                     && n.comp_done >= world.cfg.olympiad.min_matches_for_points
                     && n.comp_won > 0
             })
-            .max_by(|(_, a), (_, b)| {
-                a.points
-                    .cmp(&b.points)
-                    .then(a.comp_done.cmp(&b.comp_done))
-                    .then(a.comp_won.cmp(&b.comp_won))
-            });
+            .max_by_key(|(_, n)| (n.points, n.comp_done, n.comp_won));
         if let Some((&char_id, _)) = best {
             heroes.push((char_id, hero_class));
         }
     }
     heroes
+}
+
+/// The `olympiad_fights` of the heroes, read at boot and after each crowning.
+pub(crate) fn apply_hero_fights(world: &mut World, fights: Vec<(i32, FightRecord)>) {
+    for (char_id, fight) in fights {
+        world
+            .olympiad
+            .hero_fights
+            .entry(char_id)
+            .or_default()
+            .push(fight);
+    }
+}
+
+/// `Hero.showHeroFights` (`_match?class=<classId>&page=<n>`): the bouts of the
+/// hero holding `classId`, oldest first.
+pub(crate) fn show_hero_fights(world: &mut World, client_id: u32, args: &str) {
+    const PER_PAGE: usize = 20;
+    let class_id = query_param(args, "class").unwrap_or(0);
+    let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
+    let Some(&(char_id, _)) = world
+        .olympiad
+        .heroes
+        .iter()
+        .find(|(_, cls)| *cls == class_id)
+    else {
+        return;
+    };
+    let Some(template) = crate::data::htm_cache::read_htm_for_client(
+        world,
+        client_id,
+        format!("{}data/html/olympiad/herohistory.htm", world.data.root),
+    ) else {
+        return;
+    };
+    let name = world
+        .olympiad
+        .hero_info
+        .get(&char_id)
+        .map(|i| i.name.clone())
+        .unwrap_or_default();
+    let fights = world
+        .olympiad
+        .hero_fights
+        .get(&char_id)
+        .cloned()
+        .unwrap_or_default();
+    let count = |won: Option<bool>| fights.iter().filter(|f| f.won == won).count();
+    let start = (page - 1).saturating_mul(PER_PAGE);
+    let mut list = String::new();
+    for (row, fight) in fights.iter().skip(start).take(PER_PAGE).enumerate() {
+        let bg = if row % 2 == 0 {
+            "<table width=270 bgcolor=\"131210\">"
+        } else {
+            "<table width=270>"
+        };
+        let result = match fight.won {
+            Some(true) => "<font color=\"00ff00\">victory</font>",
+            Some(false) => "<font color=\"ff0000\">loss</font>",
+            None => "<font color=\"ffff00\">draw</font>",
+        };
+        let classed = if fight.classed {
+            "<font color=\"FFFF99\">cls</font>"
+        } else {
+            "<font color=\"999999\">non-cls</font>"
+        };
+        let opponent_class = world
+            .data
+            .class_list
+            .class_name(fight.opponent_class)
+            .unwrap_or_default();
+        list.push_str(&format!(
+            "<tr><td>{bg}<tr><td width=220><font color=\"LEVEL\">{}</font>&nbsp;&nbsp;{result}</td>\
+             <td width=50 align=right>{classed}</td></tr>\
+             <tr><td width=220>vs {} ({opponent_class})</td><td width=50 align=right>({})</td></tr>\
+             <tr><td colspan=2>&nbsp;</td></tr></table></td></tr>",
+            fight_date(fight.start),
+            fight.opponent,
+            fight_time(fight.time),
+        ));
+    }
+    let button = |label: &str, page: usize| {
+        format!(
+            "<button value=\"{label}\" action=\"bypass _match?class={class_id}&page={page}\" \
+             width=60 height=25 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">"
+        )
+    };
+    let prev = if start + PER_PAGE < fights.len() {
+        button("Prev", page + 1)
+    } else {
+        String::new()
+    };
+    let next = if page > 1 {
+        button("Next", page - 1)
+    } else {
+        String::new()
+    };
+    let html = template
+        .replace("%heroname%", &name)
+        .replace("%list%", &list)
+        .replace("%buttprev%", &prev)
+        .replace("%buttnext%", &next)
+        .replace("%win%", &count(Some(true)).to_string())
+        .replace("%draw%", &count(None).to_string())
+        .replace("%loos%", &count(Some(false)).to_string());
+    send_to_client(world, client_id, sp::npc_html_message(0, &html));
+}
+
+/// `yyyy-MM-dd HH:mm`.
+fn fight_date(millis: i64) -> String {
+    let (y, m, d, hour, minute, _) = commons::util::civil_from_millis(millis);
+    format!("{y:04}-{m:02}-{d:02} {hour:02}:{minute:02}")
+}
+
+/// `Hero.calcFightTime`: `mm:ss`.
+fn fight_time(millis: i64) -> String {
+    let seconds = millis / 1000;
+    format!("{:02}:{:02}", seconds / 60 % 60, seconds % 60)
 }
 
 /// Java `Hero.showHeroDiary` (`_diary?class=<classId>&page=<n>`): render the

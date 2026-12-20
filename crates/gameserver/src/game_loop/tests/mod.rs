@@ -240,6 +240,7 @@ mod npc_tests;
 mod observation_tests;
 mod octavis_tests;
 mod offline_trade_tests;
+mod olympiad_match_tests;
 mod olympiad_tests;
 mod onhit_tests;
 mod orbis_story_tests;
@@ -1298,6 +1299,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         magic_type: 1,
         magic_level: 0,
         effect_point: 0,
+        blocked_in_olympiad: false,
         cast_range: 600,
         effect_range: 1100,
         hit_time: 4000,
@@ -1353,6 +1355,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         name: "Wind Strike".into(),
         target_type: TargetType::EnemyOnly,
         effect_point: -92,
+        blocked_in_olympiad: false,
         reuse_delay: 10_000,
         effects: vec![SkillEffect::MagicalDamage {
             power: 12.0,
@@ -1367,6 +1370,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         name: "Battle Heal".into(),
         target_type: TargetType::Target,
         effect_point: 100,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         effects: vec![SkillEffect::Heal { power: 83.0 }],
         ..base.clone()
@@ -1376,6 +1380,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         name: "Might".into(),
         target_type: TargetType::Target,
         effect_point: 100,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         abnormal_time: 20,
         abnormal_level: 1,
@@ -1400,6 +1405,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         magic_type: 0,
         magic_level: 0,
         effect_point: -52,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         reuse_delay: 3000,
         effects: vec![SkillEffect::PhysicalDamage {
@@ -1428,6 +1434,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         activate_rate: 80,
         lvl_bonus_rate: 30,
         effect_point: -331,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         abnormal_time: 60,
         abnormal_type: "SPEED_DOWN".into(),
@@ -1459,6 +1466,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         name: "Vampiric Touch".into(),
         target_type: TargetType::Enemy,
         effect_point: -143,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         effects: vec![SkillEffect::HpDrain {
             power: 18.0,
@@ -1474,6 +1482,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         magic_type: 0,
         magic_level: 0,
         effect_point: -305,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         effects: vec![SkillEffect::Blow {
             power: 1107.0,
@@ -1493,6 +1502,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         magic_type: 0,
         magic_level: 0,
         effect_point: -52,
+        blocked_in_olympiad: false,
         hit_time: 1000,
         effects: vec![SkillEffect::Blow {
             power: 73.0,
@@ -2451,20 +2461,21 @@ fn make_party(world: &mut World, members: &[i32], rule: LootRule) -> u32 {
     id
 }
 
-/// Put `oid` into a running olympiad match against `opponent` — the fixture the
-/// `isInOlympiadMode` gates are tested against. Nothing but the two
-/// participants matters to those gates, so the arena, instance and return
-/// points are left at zero and the match never times out.
+/// Put `oid` and `opponent` into the arena of stadium 0 before the battle: the
+/// fixture the `isInOlympiadMode` gates are tested against.
 fn start_olympiad_match(world: &mut World, oid: i32, opponent: i32) {
-    world.olympiad.matches.push(model::olympiad::OlympiadMatch {
-        arena: 0,
-        player_a: oid,
-        player_b: opponent,
-        instance_id: 0,
-        deadline_tick: u64::MAX,
-        return_a: (0, 0, 0),
-        return_b: (0, 0, 0),
+    use model::olympiad::{CompetitionType, Fighter, MatchState, OlympiadMatch};
+    let [one, two] = [oid, opponent].map(|id| {
+        Fighter::new(
+            id,
+            crate::game_loop::helpers::player_name_or_empty(world, id),
+            0,
+        )
     });
+    let mut m = OlympiadMatch::new(0, CompetitionType::NonClassed, one, two);
+    m.state = MatchState::BattleCountdownFirst;
+    world.olympiad.matches.push(m);
+    world.olympiad.in_mode.extend([oid, opponent]);
 }
 
 fn acquire_skill_body(skill_id: i32, skill_level: i32, acquire_type: i32) -> Vec<u8> {
@@ -2601,6 +2612,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         magic_type: 2,
         magic_level: 0,
         effect_point: 0,
+        blocked_in_olympiad: false,
         cast_range: 0,
         effect_range: 0,
         hit_time: 0,
@@ -2698,6 +2710,7 @@ fn clan_advent_test_skill() -> Skill {
         magic_type: 2,
         magic_level: 0,
         effect_point: 100,
+        blocked_in_olympiad: false,
         cast_range: 0,
         effect_range: 0,
         hit_time: 0,
