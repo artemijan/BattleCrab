@@ -36,6 +36,7 @@ pub mod enchant_skill_groups;
 pub mod ensoul_data;
 pub mod experience;
 pub mod experience_loss_data;
+pub mod fence_data;
 pub mod fishing_data;
 pub mod fort_data;
 pub mod four_sepulchers_data;
@@ -59,6 +60,7 @@ pub mod npc_ai_skills;
 pub mod npc_data;
 pub mod option_data;
 pub mod pet_data;
+pub mod pet_skill_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
 pub mod recipe_data;
@@ -68,6 +70,7 @@ pub mod sayune_data;
 pub mod scheme_buffer;
 pub mod seed_of_destruction;
 pub mod sell_buff_data;
+pub mod shuttle_data;
 pub mod siege_data;
 pub mod skill_data;
 pub mod skill_expr;
@@ -300,6 +303,12 @@ pub struct GameData {
     pub zone_data: ZoneData,
     pub door_data: DoorData,
     pub static_object_data: StaticObjectData,
+    /// `ShuttleData` — the lifts of Magmeld and Cruma Tower.
+    pub shuttles: shuttle_data::ShuttleData,
+    /// `FenceData` — the fences standing from the start.
+    pub fences: fence_data::FenceData,
+    /// `PetSkillData` — what a servitor can be ordered to use.
+    pub pet_skills: pet_skill_data::PetSkillData,
     pub buy_lists: BuyListData,
     /// Multisell exchange lists (`data/multisell/*`, incl. the custom CB shop
     /// lists), see [`MultisellData`].
@@ -513,6 +522,9 @@ impl GameData {
             zone_data: ZoneData::load_from(file_path),
             door_data: DoorData::load_from(file_path),
             static_object_data: StaticObjectData::load_from(file_path),
+            shuttles: shuttle_data::ShuttleData::load_from(file_path),
+            fences: fence_data::FenceData::load_from(file_path),
+            pet_skills: pet_skill_data::PetSkillData::load_from(file_path),
             buy_lists,
             multisells,
             instance_templates,
@@ -615,6 +627,9 @@ impl GameData {
             zone_data: ZoneData::empty(),
             door_data: DoorData::empty(),
             static_object_data: StaticObjectData::empty(),
+            shuttles: Default::default(),
+            fences: Default::default(),
+            pet_skills: Default::default(),
             buy_lists: BuyListData::empty(),
             multisells: MultisellData::empty(),
             instance_templates: instance_data::InstanceData::empty(),

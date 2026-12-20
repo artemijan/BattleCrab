@@ -66,9 +66,7 @@ fn riding(world: &World, oid: i32) -> bool {
         .objects
         .get_component::<Player>(&oid)
         .is_some_and(|p| p.is_mounted())
-        || world
-            .objects
-            .has_component::<crate::model::boat::InVehicle>(&oid)
+        || crate::game_loop::space::shuttles::in_boat_or_air_ship(world, oid)
 }
 
 fn transformed(world: &World, oid: i32) -> bool {

@@ -307,6 +307,7 @@ mod shadow_weapons_tests;
 mod shilens_breath_tests;
 mod shop_stock_tests;
 mod shortcuts_tests;
+mod shuttle_tests;
 mod siege_registration_tests;
 mod siege_schedule_tests;
 mod skill_check_tests;
@@ -1124,6 +1125,9 @@ async fn character_create_inserts_into_real_schema() {
         zone_data: crate::data::ZoneData::empty(),
         door_data: crate::data::DoorData::empty(),
         static_object_data: crate::data::StaticObjectData::empty(),
+        shuttles: Default::default(),
+        fences: Default::default(),
+        pet_skills: Default::default(),
         buy_lists: crate::data::BuyListData::empty(),
         multisells: MultisellData::empty(),
         instance_templates: crate::data::instance_data::InstanceData::empty(),

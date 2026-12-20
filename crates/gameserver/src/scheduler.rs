@@ -286,6 +286,14 @@ pub enum ScheduledTask {
     AirShipEngine {
         ship: i32,
     },
+    /// `ShuttleEngine.run`: a lift's schedule takes its next step.
+    ShuttleEngine {
+        shuttle: i32,
+    },
+    /// A lift on its way moves on, its riders with it.
+    ShuttleStep {
+        shuttle: i32,
+    },
     /// Boats (G24.5): the ferry reached its current waypoint — snap there,
     /// broadcast its position, and set sail for the next one.
     BoatArrive {

@@ -40,6 +40,8 @@ pub(super) fn boot(world: &mut World) {
     boats::spawn_boats(world);
     // `AirShipGludioGracia`: the regularly scheduled airship.
     crate::game_loop::space::airships::spawn_gludio_gracia(world);
+    crate::game_loop::space::shuttles::spawn_all(world);
+    crate::game_loop::space::fences::spawn_all(world);
     // Script-owned area NPCs (the Mammons, Eilhalder, the day/night groups).
     area::spawn_at_boot(world);
     // Each event's `config.xml` cron schedule (Java's per-event `loadConfig`).

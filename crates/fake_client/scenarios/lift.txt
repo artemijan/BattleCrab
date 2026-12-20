@@ -1,0 +1,16 @@
+# Down the lift of Cruma Tower and out at the bottom. It waits fifteen seconds
+# at each end and takes twenty-three for the way, so this one takes its time.
+login miner class=0 gm
+gm teleport 17600 114176 -3450
+wait 1500
+expect packet EX_SHUTTLE_INFO
+# On, at -50 10 0 within the lift.
+raw d07c0000000000ceffffff0a00000000000000
+expect packet EX_SUTTLE_GET_ON
+expect packet EX_SUTTLE_MOVE within=90000
+wait 24500
+# The client walks off through the lower door.
+raw d07d00000000003f45000044bf010074d2ffff
+expect packet EX_SUTTLE_GET_OFF
+relog
+expect near 17727 114500 -11660 200

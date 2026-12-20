@@ -238,3 +238,86 @@ pub fn ex_air_ship_teleport_list(location_id: i32, entries: &[(i32, (i32, i32, i
     }
     w.into_bytes()
 }
+
+/// `ExShuttleInfo` (0xFE 0xCB): a lift and its landings, each with its
+/// doorway, whether it is open, and whether that changed this second.
+pub fn ex_shuttle_info(
+    object_id: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+    id: i32,
+    stops: &[(&crate::data::shuttle_data::ShuttleStop, bool, bool)],
+) -> Vec<u8> {
+    let mut w = super::ex(0xCB);
+    for v in [object_id, x, y, z, heading, id, stops.len() as i32] {
+        w.write_i32(v);
+    }
+    for (stop, open, changed) in stops {
+        w.write_i32(stop.id);
+        for &(x, y, z) in &stop.dimensions {
+            w.write_i32(x);
+            w.write_i32(y);
+            w.write_i32(z);
+        }
+        w.write_i32(i32::from(*open));
+        w.write_i32(i32::from(*changed));
+    }
+    w.into_bytes()
+}
+
+/// `ExShuttleGetOn` (0xFE 0xCC) and `ExShuttleGetOff` (0xFE 0xCD): `player`
+/// steps on at `pos` within the lift, or off at `pos` in the world.
+pub fn ex_shuttle_get_on_off(
+    player: i32,
+    shuttle: i32,
+    (x, y, z): (i32, i32, i32),
+    on: bool,
+) -> Vec<u8> {
+    let mut w = super::ex(if on { 0xCC } else { 0xCD });
+    for v in [player, shuttle, x, y, z] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}
+
+/// `ExShuttleMove` (0xFE 0xCE).
+pub fn ex_shuttle_move(
+    shuttle: i32,
+    move_speed: i32,
+    rotation_speed: i32,
+    (x, y, z): (i32, i32, i32),
+) -> Vec<u8> {
+    let mut w = super::ex(0xCE);
+    for v in [shuttle, move_speed, rotation_speed, x, y, z] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}
+
+/// `ExMoveToLocationInShuttle` (0xFE 0xCF): a rider walks about the lift.
+pub fn ex_move_to_location_in_shuttle(
+    player: i32,
+    shuttle: i32,
+    to: (i32, i32, i32),
+    from: (i32, i32, i32),
+) -> Vec<u8> {
+    let mut w = super::ex(0xCF);
+    for v in [player, shuttle, to.0, to.1, to.2, from.0, from.1, from.2] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}
+
+/// `ExStopMoveInShuttle` (0xFE 0xD0).
+pub fn ex_stop_move_in_shuttle(
+    player: i32,
+    shuttle: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(0xD0);
+    for v in [player, shuttle, x, y, z, heading] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}

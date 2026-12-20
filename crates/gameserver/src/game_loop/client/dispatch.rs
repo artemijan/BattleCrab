@@ -736,6 +736,19 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::MOVE_TO_LOCATION_AIR_SHIP => {
             crate::game_loop::space::clan_airships::handle_move_air_ship(world, client_id, ex_body);
         }
+        // The lifts (IN_GAME).
+        exop::REQUEST_SHUTTLE_GET_ON => {
+            crate::game_loop::space::shuttles::handle_get_on(world, client_id, ex_body);
+        }
+        exop::REQUEST_SHUTTLE_GET_OFF => {
+            crate::game_loop::space::shuttles::handle_get_off(world, client_id, ex_body);
+        }
+        exop::MOVE_TO_LOCATION_IN_SHUTTLE => {
+            crate::game_loop::space::shuttles::handle_move(world, client_id, ex_body);
+        }
+        exop::CANNOT_MOVE_ANYMORE_IN_SHUTTLE => {
+            crate::game_loop::space::shuttles::handle_cannot_move(world, client_id, ex_body);
+        }
         // The Ceremony of Chaos (IN_GAME).
         exop::REQUEST_JOIN_CURIOUS_HOUSE => {
             crate::game_loop::events::ceremony_of_chaos::handle_join(world, client_id);

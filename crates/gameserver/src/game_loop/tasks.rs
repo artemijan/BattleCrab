@@ -377,6 +377,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AirShipEngine { ship } => {
                 crate::game_loop::space::airships::run_schedule(world, ship);
             }
+            ScheduledTask::ShuttleEngine { shuttle } => {
+                crate::game_loop::space::shuttles::run_schedule(world, shuttle);
+            }
+            ScheduledTask::ShuttleStep { shuttle } => {
+                crate::game_loop::space::shuttles::handle_step(world, shuttle);
+            }
             ScheduledTask::BoatArrive { boat_object_id } => {
                 boats::handle_arrive(world, boat_object_id);
             }

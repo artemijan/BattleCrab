@@ -40,6 +40,11 @@ pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
 /// body echoes the movie's client id.
 pub const MOVE_TO_LOCATION_IN_AIR_SHIP: u16 = 0x20;
 pub const MOVE_TO_LOCATION_AIR_SHIP: u16 = 0x35;
+/// The lifts of Magmeld and Cruma Tower: on, off, and a step inside.
+pub const REQUEST_SHUTTLE_GET_ON: u16 = 0x7C;
+pub const REQUEST_SHUTTLE_GET_OFF: u16 = 0x7D;
+pub const MOVE_TO_LOCATION_IN_SHUTTLE: u16 = 0x7E;
+pub const CANNOT_MOVE_ANYMORE_IN_SHUTTLE: u16 = 0x7F;
 /// The Ceremony of Chaos: join, cancel, give up, and the invitation.
 pub const REQUEST_JOIN_CURIOUS_HOUSE: u16 = 0xBB;
 pub const REQUEST_CANCEL_CURIOUS_HOUSE: u16 = 0xBC;

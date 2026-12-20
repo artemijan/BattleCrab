@@ -80,9 +80,7 @@ fn busy_for_enchant(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&object_id)
-        || world
-            .objects
-            .has_component::<crate::model::boat::InVehicle>(&object_id)
+        || crate::game_loop::space::shuttles::in_boat_or_air_ship(world, object_id)
         || world
             .objects
             .get_component::<Player>(&object_id)

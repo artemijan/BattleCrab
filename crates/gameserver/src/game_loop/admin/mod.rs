@@ -29,6 +29,7 @@ pub(crate) mod debug_draw;
 mod editchar;
 pub(crate) mod effects;
 mod events;
+mod fences;
 mod fight_calculator;
 pub(crate) mod flags;
 mod fort_siege;
@@ -743,6 +744,11 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_close" => admin_door(world, client_id, object_id, false, false, &args),
         "admin_openall" => admin_door(world, client_id, object_id, true, true, &args),
         "admin_closeall" => admin_door(world, client_id, object_id, false, true, &args),
+        "admin_addfence"
+        | "admin_setfencestate"
+        | "admin_removefence"
+        | "admin_listfence"
+        | "admin_gofence" => fences::admin_fence(world, client_id, object_id, command, &args),
         "admin_zones" | "admin_zone_check" => admin_zones(world, client_id, object_id),
         "admin_zone_visual" => admin_zone_visual(world, client_id, object_id, &args),
         "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id),

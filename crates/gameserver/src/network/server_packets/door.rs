@@ -91,6 +91,22 @@ pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExColosseumFenceInfo` (0xFE 0x03): a fence `width` by `length` around
+/// `pos`.
+pub fn ex_colosseum_fence_info(
+    object_id: i32,
+    state: crate::data::fence_data::FenceState,
+    (x, y, z): (i32, i32, i32),
+    width: i32,
+    length: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(0x03);
+    for v in [object_id, state.client_id(), x, y, z, width, length] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use super::damage_grade;

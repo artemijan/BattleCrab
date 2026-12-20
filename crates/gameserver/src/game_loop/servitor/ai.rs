@@ -548,10 +548,10 @@ fn use_pet_skill(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32
 /// `handlers/actionhandlers/ServitorSkillUse` — the owner presses one of the
 /// summon's action-bar buttons and the **servitor** casts it.
 ///
-/// The skill must be one the servitor actually knows: the bindings in
-/// `ActionData.xml` cover every summon in the game, so most of the 105 rows
-/// name a skill this particular servitor has never had. Casting one anyway
-/// would let any summon use any other summon's abilities.
+/// The skill must be one `PetSkillData.xml` lists for the servitor, which also
+/// says at what level: the bindings in `ActionData.xml` cover every summon in
+/// the game, so most rows name a skill this particular servitor has never had.
+/// (Its NPC template lists skills too, at other levels or not at all.)
 ///
 /// The cast itself goes through `npc_cast::start_cast`, the same path the AI
 /// uses, so an ordered skill obeys the same MP cost, mute gates and cooldowns
@@ -564,19 +564,20 @@ pub(crate) fn use_servitor_skill(
 ) {
     use crate::network::server_packets::sm_ids;
 
-    let known_level = npc_template_id(world, servitor_oid)
+    let level = npc_template_id(world, servitor_oid)
         .and_then(|id| world.data.npc_data.get(id))
-        .and_then(|t| {
-            t.skill_list
-                .iter()
-                .find(|(sid, _)| *sid == skill_id)
-                .map(|(_, lvl)| *lvl)
+        .map_or(0, |t| {
+            let max = world.data.skill_data.max_level(skill_id);
+            world
+                .data
+                .pet_skills
+                .available_level(t.id, t.level, skill_id, max)
         });
-    let Some(level) = known_level else {
+    if level == 0 {
         // Not this summon's skill — Java's handler simply finds nothing to
         // cast. Silent, as it is: the client only shows buttons the summon has.
         return;
-    };
+    }
     let Some(skill) = skills::skill_by_id(world, skill_id, level) else {
         return;
     };

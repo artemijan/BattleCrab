@@ -315,6 +315,10 @@ pub struct World {
     pub boats: Vec<i32>,
     /// Every airship in the world (`AirShipManager`'s ships), by object id.
     pub air_ships: Vec<i32>,
+    /// The lifts (`ShuttleData._shuttleInstances`), by object id.
+    pub shuttles: Vec<i32>,
+    /// The fences (`FenceData._fences`), by object id.
+    pub fences: Vec<i32>,
     /// `AirShipManager._airShipsInfo`: clan (or player) id → fuel, one per
     /// airship licence.
     pub air_ship_licenses: std::collections::HashMap<i32, i32>,
@@ -748,6 +752,8 @@ impl World {
             boat_routes: Default::default(),
             boats: Vec::new(),
             air_ships: Vec::new(),
+            shuttles: Vec::new(),
+            fences: Vec::new(),
             air_ship_licenses: Default::default(),
             air_ship_docks: Default::default(),
             geo: std::sync::Arc::new(GeoEngine::empty()),

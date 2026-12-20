@@ -451,9 +451,13 @@ pub(crate) fn description(world: &World, ship: i32) -> Vec<Vec<u8>> {
 }
 
 /// What `Player.sendInfo` follows a rider's `CharInfo` with: `ExGetOnAirShip`
-/// on an airship, `GetOnVehicle` on a ferry.
+/// on an airship, `GetOnVehicle` on a ferry. On a lift it is the `CharInfo`
+/// alone that says so.
 pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
     let v = world.objects.get_component::<InVehicle>(&player)?;
+    if crate::game_loop::space::shuttles::is_shuttle(world, v.boat_object_id) {
+        return None;
+    }
     Some(if is_air_ship(world, v.boat_object_id) {
         sp::ex_get_on_air_ship(player, v.boat_object_id, (v.seat_x, v.seat_y, v.seat_z))
     } else {

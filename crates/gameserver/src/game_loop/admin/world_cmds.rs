@@ -4,8 +4,7 @@
 //! `AdminPathNode`'s `//path_find`. The geodata *editor* half lives in
 //! [`super::geo_editor`].
 //!
-//! `AdminFence` needs a spawnable-fence runtime the server has not ported;
-//! quest-script reload / clan leadership ops / pledge editing likewise need
+//! `AdminFence` is [`super::fences`]. Quest-script reload / clan leadership ops / pledge editing likewise need
 //! systems (script engine, clan mutation) that are only partially present, so
 //! those siblings stay on the not-implemented path.
 

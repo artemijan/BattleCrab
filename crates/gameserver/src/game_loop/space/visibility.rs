@@ -415,13 +415,16 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
     }
 }
 
-/// `StaticObject.sendInfo(player)`.
+/// `StaticObject.sendInfo(player)`, or a fence's.
 fn send_static_object_info(world: &World, session: &ClientSession, object_id: i32) {
     if let Some(so) = world
         .objects
         .get_component::<crate::model::static_object::StaticObj>(&object_id)
     {
         session.send(server_packets::static_object_info(so));
+    }
+    for packet in crate::game_loop::space::fences::description(world, object_id) {
+        session.send(packet);
     }
 }
 
@@ -591,7 +594,9 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
                 continue;
             };
             if !regions_adjacent(new, so_region.0) {
-                cs.send(server_packets::delete_object(so_id));
+                for id in crate::game_loop::space::fences::ids(world, so_id) {
+                    cs.send(server_packets::delete_object(id));
+                }
             }
         }
         // Ground-item deltas, same shape (SpawnItem in / DeleteObject out).
@@ -962,9 +967,9 @@ pub(crate) fn vehicle_changed_region(
 }
 
 /// The ships a player in `region` sees, each with its `sendInfo` packets:
-/// airships and ferries alike.
+/// airships, ferries and lifts alike.
 fn vehicles_visible_from(world: &World, region: (i32, i32)) -> Vec<(i32, Vec<Vec<u8>>)> {
-    use crate::game_loop::space::{airships, boats};
+    use crate::game_loop::space::{airships, boats, shuttles};
     airships::visible_from(world, region)
         .into_iter()
         .map(|s| (s, airships::description(world, s)))
@@ -972,6 +977,11 @@ fn vehicles_visible_from(world: &World, region: (i32, i32)) -> Vec<(i32, Vec<Vec
             boats::visible_from(world, region)
                 .into_iter()
                 .map(|b| (b, boats::description(world, b))),
+        )
+        .chain(
+            shuttles::visible_from(world, region)
+                .into_iter()
+                .map(|s| (s, shuttles::description(world, s))),
         )
         .collect()
 }

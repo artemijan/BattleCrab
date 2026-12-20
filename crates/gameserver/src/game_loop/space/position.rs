@@ -719,8 +719,7 @@ pub(crate) fn start_move(
 
 /// Port of `clientpackets/ValidatePosition.runImpl` — reconcile the client's
 /// periodic position report with the server's authoritative position.
-/// Narrowing: no vehicles, and the trailing door-exploit check is skipped (no
-/// doors). Flying (wyvern) and swimming take Java's trust-the-client-Z branch
+/// Narrowing: the trailing door-exploit check is skipped. Flying (wyvern) and swimming take Java's trust-the-client-Z branch
 /// below.
 pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::movement::ValidatePosition::read(body) else {
@@ -755,6 +754,14 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
             .objects
             .get_component::<components::space::Position>(&object_id)
             .is_some_and(|p| p.x != 0)
+    {
+        return;
+    }
+
+    // `if (player.isInVehicle()) return`: they are where the vehicle is.
+    if world
+        .objects
+        .has_component::<crate::model::boat::InVehicle>(&object_id)
     {
         return;
     }

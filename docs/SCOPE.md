@@ -20,8 +20,7 @@ later chronicle is not ported. Salvation's Java still carries some of it, dead:
 | Seven Signs (`SSQZone`, 41 zones) | Same. |
 
 What is open rather than decided against is in
-[PLAN_SALVATION.md](PLAN_SALVATION.md): at the time of writing the shuttles, the
-fences and `PetSkillData.xml` (R24).
+[PLAN_SALVATION.md](PLAN_SALVATION.md).
 
 ## Dropped by decision
 

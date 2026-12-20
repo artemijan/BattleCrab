@@ -118,7 +118,10 @@ pub use commission::{
 };
 pub use community_board::{radar_control, show_board, show_board_hide};
 pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
-pub use door::{door_status_update, show_town_map, static_object_info, static_object_info_door};
+pub use door::{
+    door_status_update, ex_colosseum_fence_info, show_town_map, static_object_info,
+    static_object_info_door,
+};
 pub use effect::{
     MatchTeam, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,
     ex_br_broadcast_event_state, ex_change_client_effect_info, ex_pvp_match_cc_my_record,
@@ -264,9 +267,10 @@ pub use variation::{
 };
 pub use vehicle::{
     ex_air_ship_info, ex_air_ship_teleport_list, ex_get_off_air_ship, ex_get_on_air_ship,
-    ex_move_to_location_air_ship, ex_move_to_location_in_air_ship, ex_stop_move_air_ship,
-    get_off_vehicle, get_on_vehicle, move_to_location_in_vehicle, stop_move_in_vehicle,
-    vehicle_departure, vehicle_info,
+    ex_move_to_location_air_ship, ex_move_to_location_in_air_ship, ex_move_to_location_in_shuttle,
+    ex_shuttle_get_on_off, ex_shuttle_info, ex_shuttle_move, ex_stop_move_air_ship,
+    ex_stop_move_in_shuttle, get_off_vehicle, get_on_vehicle, move_to_location_in_vehicle,
+    stop_move_in_vehicle, vehicle_departure, vehicle_info,
 };
 pub use warehouse::{
     WH_TYPE_CLAN, WH_TYPE_PRIVATE, package_sendable_list, package_to_list, warehouse_deposit_list,

@@ -122,8 +122,7 @@ pub(crate) fn add_slots(world: &mut World, oid: i32, amount: i32) {
 /// `false`; Java's order is kept, since the first failing branch picks the
 /// message.
 ///
-/// Java's instance-zone branch is a commented-out TODO there too. `isInBoat() ||
-/// isInAirShip()` is one `InVehicle` check, since riders of both carry it.
+/// Java's instance-zone branch is a commented-out TODO there too.
 fn condition(world: &World, oid: i32, saving: bool) -> bool {
     let refuse = |sm| {
         send_sm_bare_to_player(world, oid, sm);
@@ -181,9 +180,7 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
     {
         return refuse(sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA);
     }
-    let aboard = world
-        .objects
-        .has_component::<crate::model::boat::InVehicle>(&oid);
+    let aboard = crate::game_loop::space::shuttles::in_boat_or_air_ship(world, oid);
     if zones.no_bookmark_at(x, y, z) || aboard {
         return refuse(if saving {
             sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA

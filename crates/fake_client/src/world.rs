@@ -562,6 +562,27 @@ impl World {
 
     fn decode_ex(&mut self, r: R) -> Option<bool> {
         match r.read_i16()? as u16 {
+            // ExColosseumFenceInfo, the lifts' ExShuttleGetOn, GetOff, Move,
+            // ExMoveToLocationInShuttle and ExStopMoveInShuttle.
+            0x03 => skip(r, 7 * 4)?,
+            0xCB => {
+                skip(r, 6 * 4)?;
+                let stops = r.read_i32()?;
+                for _ in 0..stops {
+                    skip(r, 12 * 4)?;
+                }
+            }
+            0xCC => skip(r, 5 * 4)?,
+            0xCD => {
+                let who = r.read_i32()?;
+                r.read_i32()?;
+                let at = pos(r)?;
+                if who == self.oid {
+                    self.pos = at;
+                }
+            }
+            0xCE | 0xD0 => skip(r, 6 * 4)?,
+            0xCF => skip(r, 8 * 4)?,
             // ExShowScreenMessage; a message's parameters follow its id.
             0x39 => {
                 skip(r, 10 * 4)?;

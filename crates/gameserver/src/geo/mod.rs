@@ -9,11 +9,11 @@
 //! these queries (G12). Runtime NSWE editing (the `//geoenable*`/
 //! `//geodisable*` admin commands) layers over the immutable regions through
 //! the override map, and [`GeoEngine::save_region`] writes those edits back
-//! out in the `.l2j` on-disk format. Not ported: fence checks (no fences
-//! exist on the Rust side).
+//! out in the `.l2j` on-disk format. Fences are in [`fences`].
 
 pub mod distance;
 pub mod doors;
+pub mod fences;
 pub mod line;
 pub mod path;
 pub mod region;
@@ -67,6 +67,8 @@ pub struct GeoEngine {
     /// Door collision polygons + open flags (registered at boot before the
     /// engine is shared; open flags are atomics, flipped through `&self`).
     pub doors: doors::DoorGrid,
+    /// `FenceData`'s live fences, checked next to the doors.
+    pub fences: fences::FenceGrid,
     /// Runtime NSWE edits (admin `//geoenable*`/`//geodisable*`), keyed by
     /// `(geo_x, geo_y, nearest_z)` → the cell's overridden NSWE bits. The base
     /// regions are immutable (mmap/shared), so edits layer on top here.
@@ -82,6 +84,7 @@ impl GeoEngine {
         Self {
             regions: (0..GEO_REGIONS).map(|_| None).collect(),
             doors: doors::DoorGrid::default(),
+            fences: Default::default(),
             nswe_overrides: std::sync::RwLock::new(std::collections::HashMap::new()),
             has_overrides: std::sync::atomic::AtomicBool::new(false),
         }
@@ -403,11 +406,14 @@ impl GeoView<'_> {
     /// Java `canSeeTarget(x, y, z, tx, ty, tz)` — line of sight along the
     /// geo-cell bee line, allowing sight over obstacles up to 48 units above
     /// the line. Closed doors occlude first (`checkIfDoorsBetween`, the
-    /// double-face variant); fence checks are not ported (none exist yet).
+    /// double-face variant), then closed fences.
     pub fn can_see_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
         if self
             .doors
             .check_doors_between(self.instance, (x, y, z), (tx, ty, tz), true)
+            || self
+                .fences
+                .check_between(self.instance, (x, y, z), (tx, ty, tz))
         {
             return false;
         }
@@ -559,10 +565,9 @@ impl GeoView<'_> {
         true
     }
 
-    /// Java `getValidLocation` (fence checks omitted — none exist yet):
-    /// walk the cell line towards the destination and return the last
+    /// Java `getValidLocation`: walk the cell line towards the destination and return the last
     /// walkable location — the destination itself if nothing blocks. A
-    /// closed door across the line keeps the mover at the origin.
+    /// closed door or fence across the line keeps the mover at the origin.
     pub fn get_valid_location(
         &self,
         x: i32,
@@ -584,6 +589,10 @@ impl GeoView<'_> {
             (x, y, nearest_from_z),
             (tx, ty, nearest_to_z),
             false,
+        ) || self.fences.check_between(
+            self.instance,
+            (x, y, nearest_from_z),
+            (tx, ty, nearest_to_z),
         ) {
             return (x, y, self.get_height(x, y, nearest_from_z));
         }
@@ -621,9 +630,9 @@ impl GeoView<'_> {
         }
     }
 
-    /// Java `canMoveToTarget` (fence checks omitted): can a character walk
+    /// Java `canMoveToTarget`: can a character walk
     /// the straight cell line from one location to the other? Closed doors
-    /// block (this is also the path worker's postfilter, so routes never
+    /// and fences block (this is also the path worker's postfilter, so routes never
     /// thread a closed door).
     pub fn can_move_to_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
         let geo_x = self.get_geo_x(x);
@@ -638,6 +647,10 @@ impl GeoView<'_> {
             (x, y, nearest_from_z),
             (tx, ty, nearest_to_z),
             false,
+        ) || self.fences.check_between(
+            self.instance,
+            (x, y, nearest_from_z),
+            (tx, ty, nearest_to_z),
         ) {
             return false;
         }
