@@ -359,3 +359,13 @@ pub(super) async fn delete_commission_item(
             .await,
     );
 }
+
+/// `LongTimeEvent.destroyItemsOnEnd`'s row delete.
+pub(super) async fn delete_items_by_item_id(db: &DatabaseConnection, item_id: i32) {
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::ItemId.eq(item_id))
+            .exec(db)
+            .await,
+    );
+}

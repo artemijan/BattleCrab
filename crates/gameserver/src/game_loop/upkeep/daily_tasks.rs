@@ -70,6 +70,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     crate::game_loop::character::training_camp::on_daily_reset(world);
     reset_world_chat_points(world);
     reset_pc_lottery_ticket(world);
+    reset_dandys_scroll(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.
     super::birthday::check_birthdays(world);
@@ -182,7 +183,24 @@ fn reset_world_chat_points(world: &mut World) {
 /// F141: the Adventure Guildsman's PC Café lottery ticket is one a day, as
 /// its page says; Java never clears the flag.
 fn reset_pc_lottery_ticket(world: &mut World) {
-    let var = crate::scripts::adventure_guildsman::USED_PC_LOTTERY_TICKET;
+    forget_everywhere(
+        world,
+        crate::scripts::adventure_guildsman::USED_PC_LOTTERY_TICKET,
+    );
+}
+
+/// `DandysDragonWeapons.onDailyReset`: his free scroll is one a day.
+fn reset_dandys_scroll(world: &mut World) {
+    if world
+        .long_time_events
+        .is_event_period("DandysDragonWeapons")
+    {
+        forget_everywhere(world, crate::scripts::seasonal_events::GIVE_DANDI_SCROLL);
+    }
+}
+
+/// Removes one variable of every character, online or not.
+fn forget_everywhere(world: &mut World, var: &str) {
     let _ = world
         .db
         .send(crate::db::DbCommand::DeleteCharacterVariableEverywhere {

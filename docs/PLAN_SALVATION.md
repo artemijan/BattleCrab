@@ -1223,6 +1223,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F262 the seasonal events. **The frame:** what drops was settled by the hour the event began, so a drop period of its own was ignored, and whichever event ended last put out the shrines of all. **The scripts:** the Heavy Medal game threw at the last badge, and paid at 51 in 100. Noelle's three blessings paid their marks when the player had been refused them, and a party's only to its leader. The Lovers' Jubilee opened a page that does not exist and gave its necklaces for nothing. Freya and Yogi refused whoever had exactly the price, and Yogi sold again in the last minute of the wait. Rudolph's `reward` answered with text. Jack Sage's blessings broke off. Alegria was counted as here after she had left. **Saving Santa:** begun late it never took the players in; the winner was paid twice, the win lines were one off, the ticket page was shown the wrong way round, and the hat took 50,000 Adena without a word. **The birthday:** each was found by two resets and its gift mailed twice.
+- [x] F261 alchemy and the Monster Book. A recipe above the level known was converted all the same, and one stack in two places of the cube counted twice. A card with no reward left, and a card that does not exist, threw.
 - [x] F260 the fortresses. **Siege:** the clan beyond the limit of attackers was told it had registered. A withdrawn clan's camp stood on. The suspicious merchant, gone for the last ten minutes before a battle, stayed away when it was called off. A mounted leader picked the combat flag up and could not hold it, so it sat in the bag; whoever carried it could take it out of their hands. With more than an hour to go two countdowns ran at once. **Owner:** a fortress lost kept its contract in memory. A second change of hands brought the envoys twice; an envoy who had been answered was back every minute, and took the answer from anybody. **What is rented:** HP and MP recovery looked the fortress up by the clan's castle and never worked, and divided the level by 100 as an integer, which at a castle stopped the MP recovery it was paid for. A fortress' teleport buttons did nothing, a lack of adena was answered twice, an unknown level cost as much as the dearest one, and an old period's timer took a newer function away. **Dungeons:** the day of a visit was forgotten at a restart, and quests 511 and 726 could be begun without the fortress.
 - [x] F259 the Olympiad. **Results:** after a crash the result was raised twice more without a winner, so the winner's bout counted twice and their run of wins ended; a tie raised none at all. (Here a tie counts for the daily mission and quest 551, not for Q10813 and Q10819, and breaks the run of 553.) After a default the result window was never sent. **Bouts:** after a default, the fighter who had been ready was stripped, made invulnerable where they stood and counted back to a town they had never left. `RealDamage` left a fighter at 0 HP without ending the bout. A fighter or spectator who logged out was left at the arena's coordinates. The first spectator in a stadium kept the others from the combat zone's notice, and the first who had left kept the rest from the new pair's bars. **The evening:** on a night without bouts the waiting lists were never cleared, and a window that closed after the round had ended stayed open. **NPCs:** the Monument gave its weapons to anybody who sent the bypass, the buffer answered any bypass, and a hero's page left out every fight of the current month.
 - [x] F258 the Limit Barrier of the raid bosses: after exactly six hundred blows it stayed for good, and each blow while it was being put up broke it off and began it anew.
@@ -2077,7 +2079,7 @@ not hand-kept. The second is the 28 re-checks.
 - **The robot** (`tests/quest_robot_tests.rs`) takes each of the 177, presses every button of its pages, hunts its monsters and must finish it; `STUCK` lists the 20 it cannot, with the reason. `tests/quest_block_tests.rs` covers those that need an instance, a skill, an agathion or a raid.
 - **Waiting on what is not ported.** In the game these cannot be finished yet:
   - instances (R17): 10456 the enchanted megaliths (833, 835 and 10882 came with the Mystic Tavern, 10555–10557 with the Balthus Knights);
-  - 10748 and 10749 the Ceremony of Chaos (R21); 10766 and 10767 alchemy; 10877 the Monster Book (D7); 511 and 726 the fortresses (R20), which Java cannot begin either.
+  - 10748 and 10749 the Ceremony of Chaos (R21); 511 and 726 the fortresses, which Java cannot begin either. (10766, 10767 and 10877 can be since alchemy and the Monster Book came with R21.)
 - **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
 - Census: 555 of 557. This said that the other two were ported inside a group file. They were not: 10385 and 10472 were missing, and came with the instances of the past (below). **557 of 557 since.**
 
@@ -2277,8 +2279,7 @@ D7 systems come last.
   - **Moved on:** `RequestCallToChangeClass` (ex 0xA1) has one listener,
     the MemoryOfDisaster instance, and came with it (R17). Q10385 and
     Q10472, which open Raina without the config switches, are ported.
-    The alchemy system behind the alchemists (cube mixing, its requests)
-    belongs to R12. **R1 is done.**
+    The alchemy system behind the alchemists came with R21. **R1 is done.**
   - **Interlude leftover to remove:** the clan's PLEDGE learn through
     `RequestAcquireSkill` and the village master's `learn_clan_skills`.
     Salvation has neither (its switch has no PLEDGE arm).
@@ -2936,9 +2937,16 @@ D7 systems come last.
   town map or an arena sign opens. `fortress.txt` plays a whole siege with the
   fake client. Open: `SiegeZone.onDieInside` (skill 5660 for those who fall in
   a siege) is not ported, for castles either.
-- **R21. Optional systems:** Ceremony of Chaos (curious house 0xBB–0xC1),
-  Underground Coliseum, Krateis Cube, Monster Book, Alchemy, and the 17
-  seasonal events with `EventShrines` and `EventDropManager`.
+- **R21. Optional systems:**
+  - Done 2026-12-20: alchemy (`items/alchemy.rs`), the Monster Book
+    (`character/monster_book.rs`), F261; the seasonal events with the frame
+    they stand on (`events/long_time_event.rs`), their shrines, event drops,
+    `scripts/seasonal_events.rs` and `scripts/saving_santa.rs`, F262. The
+    dates of every shipped event are past, so none runs until its
+    `config.xml` is given new ones. Heavy Medal's drop period ends before it
+    begins, so its medals never fall.
+  - Left: the Ceremony of Chaos (curious house 0xBB–0xC1), the Underground
+    Coliseum, Krateis' Cube.
 - **Stay out** because the config disables them: Wedding, Captcha, the
   secondary password (`RequestEx2ndPassword*`), PC Café, Prime Shop
   (`RequestBR*`), Lucky Game, VIP attendance, the good/evil

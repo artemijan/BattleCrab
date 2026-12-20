@@ -61,6 +61,7 @@ mod admin_tests;
 mod affect_tests;
 mod ai_others_tests;
 mod airship_tests;
+mod alchemy_tests;
 mod alligator_island_tests;
 mod alter_skill_tests;
 mod anais_and_shyeed_tests;
@@ -225,6 +226,7 @@ mod moderation_ip_tests;
 mod modifier_parity_tests;
 mod monastery_tests;
 mod monitor_clients_tests;
+mod monster_book_tests;
 mod monster_race_tests;
 mod move_type_tests;
 mod movement_tests;
@@ -293,6 +295,7 @@ mod sakum_tests;
 mod sayune_tests;
 mod script_hook_tests;
 mod sea_of_spores_tests;
+mod seasonal_event_tests;
 mod second_class_transfer_tests;
 mod seed_of_destruction_tests;
 mod seed_of_hellfire_tests;
@@ -1105,6 +1108,8 @@ async fn character_create_inserts_into_real_schema() {
         elemental_items: Default::default(),
         mentor_coins: Default::default(),
         combination_items: Default::default(),
+        alchemy: Default::default(),
+        monster_book: Default::default(),
         appearance: Default::default(),
         item_crystallization: Default::default(),
         clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),

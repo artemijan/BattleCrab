@@ -10,6 +10,7 @@
 
 pub mod opcodes;
 
+mod alchemy;
 mod appearance;
 mod attribute;
 mod beauty;
@@ -36,6 +37,7 @@ mod lobby;
 mod mail;
 mod manor;
 mod mentoring;
+mod monster_book;
 mod movement;
 mod multisell;
 mod npc;
@@ -58,6 +60,7 @@ mod variation;
 mod vehicle;
 mod warehouse;
 
+pub use alchemy::{CubeOutcome, CubeShare, ex_alchemy_conversion, ex_try_mix_cube};
 pub use appearance::{
     SHAPE_SHIFTING_CLOSE, SHAPE_SHIFTING_FAILED, SHAPE_SHIFTING_SUCCESS,
     ex_choose_shape_shifting_item, ex_put_shape_shifting_extraction_item_result,
@@ -118,9 +121,9 @@ pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
 pub use door::{door_status_update, show_town_map, static_object_info, static_object_info_door};
 pub use effect::{
     PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,
-    ex_change_client_effect_info, ex_pvp_match_cc_record, ex_red_sky, ex_show_screen_message,
-    ex_show_screen_message_npc_string, ex_show_screen_message_npc_string_effect,
-    magic_skill_use_raw, sun_rise, sun_set,
+    ex_br_broadcast_event_state, ex_change_client_effect_info, ex_pvp_match_cc_record, ex_red_sky,
+    ex_show_screen_message, ex_show_screen_message_npc_string,
+    ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
 };
 pub use enchant::{
     choose_inventory_item, enchant_result, ex_put_enchant_scroll_item_result,
@@ -172,6 +175,7 @@ pub use manor::{
     show_calculator, show_mini_map, show_xmas_seal,
 };
 pub use mentoring::{MentorListRow, ex_mentor_add, ex_mentor_list, list_mentee_waiting};
+pub use monster_book::{ex_monster_book, ex_monster_book_open_result};
 pub use movement::{
     PrimitivePoint, SAYUNE_MULTI_WAY_LOC, SAYUNE_ONE_WAY_LOC, SAYUNE_START_LOC, action_failed,
     change_move_type, ex_fly_move, ex_fly_move_broadcast, ex_notify_fly_move_start,

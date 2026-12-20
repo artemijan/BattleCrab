@@ -331,6 +331,13 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::CoreDespawnMinions => {
                 core_boss::handle_despawn_minions(world);
             }
+            ScheduledTask::LongTimeEventStart { idx } => {
+                let now = commons::util::now_millis();
+                crate::game_loop::events::long_time_event::start_event(world, idx, now);
+            }
+            ScheduledTask::LongTimeEventEnd { idx } => {
+                crate::game_loop::events::long_time_event::stop_event(world, idx);
+            }
             ScheduledTask::DespawnNpc { npc_oid } => {
                 npc::despawn_npc_by_oid(world, npc_oid);
             }

@@ -13,6 +13,7 @@ pub(crate) mod faction;
 pub(crate) mod henna;
 pub mod inventory;
 pub(crate) mod luck;
+pub(crate) mod monster_book;
 pub(crate) mod nickname;
 pub(crate) mod pc_cafe;
 pub(crate) mod player_info;

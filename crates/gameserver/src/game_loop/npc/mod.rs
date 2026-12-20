@@ -1031,6 +1031,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             let is_summon = quest_killer != killer_oid;
             quests::notify_kill(world, quest_killer, npc_oid, npc_id, is_summon);
             quests::notify_monster_kill(world, quest_killer, npc_oid);
+            crate::game_loop::character::monster_book::on_kill(world, quest_killer, npc_id);
             world
                 .objects
                 .remove_component::<crate::model::components::combat::Overhit>(&npc_oid);

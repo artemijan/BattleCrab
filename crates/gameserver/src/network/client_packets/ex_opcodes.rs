@@ -276,6 +276,14 @@ pub const REQUEST_NEW_ENCHANT_REMOVE_TWO: u16 = 0xF7;
 pub const REQUEST_NEW_ENCHANT_CLOSE: u16 = 0xF8;
 pub const REQUEST_NEW_ENCHANT_TRY: u16 = 0xF9;
 pub const REQUEST_NEW_ENCHANT_RETRY_TO_PUT_ITEMS: u16 = 0xFA;
+/// Alchemy (`clientpackets/alchemy`).
+pub const REQUEST_ALCHEMY_SKILL_LIST: u16 = 0x100;
+pub const REQUEST_ALCHEMY_TRY_MIX_CUBE: u16 = 0x101;
+pub const REQUEST_ALCHEMY_CONVERSION: u16 = 0x102;
+/// The Monster Book (`clientpackets/monsterbook`).
+pub const REQUEST_MONSTER_BOOK_OPEN: u16 = 0x12D;
+pub const REQUEST_MONSTER_BOOK_CLOSE: u16 = 0x12E;
+pub const REQUEST_MONSTER_BOOK_REWARD: u16 = 0x12F;
 /// Commission / auction house (`clientpackets/commission`).
 pub const REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST: u16 = 0x98;
 pub const REQUEST_COMMISSION_INFO: u16 = 0x99;

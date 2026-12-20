@@ -1027,6 +1027,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
     // tutorial window's entry point (it queues its own 26 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    crate::game_loop::events::long_time_event::greet(world, client_id);
     // `EnterWorld`'s `.expoff` notice.
     if crate::game_loop::helpers::player_var(world, object_id, "EXPOFF") == Some("true") {
         crate::game_loop::helpers::send_message(world, client_id, "Experience gain is disabled.");

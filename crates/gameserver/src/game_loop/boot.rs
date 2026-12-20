@@ -44,6 +44,7 @@ pub(super) fn boot(world: &mut World) {
     area::spawn_at_boot(world);
     // Each event's `config.xml` cron schedule (Java's per-event `loadConfig`).
     events::schedule_at_boot(world);
+    events::long_time_event::init_all(world, commons::util::now_millis());
     // Java `CreatureSeeTaskManager`: the 1 s creature-see scan behind
     // `addCreatureSeeId` (G22). Armed once; the sweep re-arms itself.
     world

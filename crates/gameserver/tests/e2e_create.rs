@@ -401,7 +401,8 @@ impl GameClient {
         // This is the most likely cause of the intermittent failures this test
         // showed before minions existed; adding escorts near the spawn made it
         // near-deterministic rather than introducing it.
-        const SKIP: &[u8] = &[0x18, 0x0C, 0x08, 0x2F, 0x47, 0x27];
+        // 0xCF EventTrigger is the light of the village's shrine (`EventShrines`).
+        const SKIP: &[u8] = &[0x18, 0x0C, 0x08, 0x2F, 0x47, 0x27, 0xCF];
         loop {
             let pkt = self.recv().await;
             // 0x33 the compass; 0x179 `ExBeautyItemList`, the tail of the

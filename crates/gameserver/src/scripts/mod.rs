@@ -677,7 +677,9 @@ pub(crate) mod ramona;
 pub mod remembrance_tower;
 mod ruine;
 pub mod sailren_altar;
+pub mod saving_santa;
 pub mod seal_of_shilen_missions;
+pub mod seasonal_events;
 pub(crate) mod seed_of_annihilation;
 mod seed_of_destruction;
 pub(crate) mod sel_mahum;
@@ -1400,6 +1402,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(trandon::Trandon),
         Arc::new(monk_of_chaos::MonkOfChaos),
         Arc::new(avant_garde::AvantGarde),
+        Arc::new(seasonal_events::CharacterBirthday),
+        Arc::new(seasonal_events::DandysDragonWeapons),
+        Arc::new(seasonal_events::EventShrines),
+        Arc::new(seasonal_events::FreyaCelebration),
+        Arc::new(seasonal_events::HappyHours),
+        Arc::new(seasonal_events::HuntForSanta),
+        Arc::new(seasonal_events::Jayce),
+        Arc::new(seasonal_events::LoversJubilee),
+        Arc::new(seasonal_events::RudolphsBlessing),
+        Arc::new(saving_santa::SavingSanta),
         Arc::new(alchemist_manager::AlchemistManager),
         Arc::new(healer_trainer::HealerTrainer),
         Arc::new(toyron::Toyron),
@@ -1585,6 +1597,9 @@ pub fn build_registry() -> QuestRegistry {
     ];
     for npc in area_npcs::AREA_NPCS {
         scripts.push(Arc::new(npc));
+    }
+    for event in seasonal_events::TOWN_EVENTS {
+        scripts.push(Arc::new(event));
     }
     QuestRegistry::new(scripts)
 }

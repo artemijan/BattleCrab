@@ -1102,6 +1102,24 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_NEW_ENCHANT_RETRY_TO_PUT_ITEMS => {
             crate::game_loop::items::compound::handle_retry_to_put_items(world, client_id, ex_body)
         }
+        exop::REQUEST_ALCHEMY_SKILL_LIST => {
+            crate::game_loop::items::alchemy::handle_skill_list(world, client_id)
+        }
+        exop::REQUEST_ALCHEMY_TRY_MIX_CUBE => {
+            crate::game_loop::items::alchemy::handle_mix_cube(world, client_id, ex_body)
+        }
+        exop::REQUEST_ALCHEMY_CONVERSION => {
+            crate::game_loop::items::alchemy::handle_conversion(world, client_id, ex_body)
+        }
+        exop::REQUEST_MONSTER_BOOK_OPEN => {
+            crate::game_loop::character::monster_book::handle_open(world, client_id)
+        }
+        exop::REQUEST_MONSTER_BOOK_CLOSE => {
+            crate::game_loop::character::monster_book::handle_close(world, client_id)
+        }
+        exop::REQUEST_MONSTER_BOOK_REWARD => {
+            crate::game_loop::character::monster_book::handle_reward(world, client_id, ex_body)
+        }
         exop::REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST => {
             crate::game_loop::commerce::commission::handle_registrable_item_list(
                 world, client_id, ex_body,

@@ -9,12 +9,10 @@
 //!
 //! Four things about it are worth knowing before reading the code:
 //!
-//! * **It looks back 24 hours, not to the last reset.** Java starts from
-//!   `now - 24 h` and walks through today, so it checks yesterday and today.
-//!   A day the server was down over is not caught up.
-//! * **So every anniversary is checked twice**, once by each of two
-//!   consecutive resets, and a character gets two gifts. That is Java's
-//!   behaviour and is kept.
+//! * **It looks at today only.** F262: Java starts from `now - 24 h` and walks
+//!   through today, so two resets in a row found the same birthday and the
+//!   gift came twice.
+//! * A day the server was down over is not caught up, as in Java.
 //! * **The recipient does not have to be online** — the gift is a mail row, and
 //!   the query is over the `characters` table rather than over the world.
 //! * **The age is measured against the day being checked**, not against the
@@ -29,7 +27,7 @@ use crate::model::mail::MailType;
 use crate::world::World;
 
 /// `CharacterBirthday.onDailyReset` — ask the DB for the birthdays of
-/// yesterday and today.
+/// today.
 ///
 /// The reply arrives as [`crate::db::DbEvent::BirthdaysLoaded`].
 pub(crate) fn check_birthdays(world: &mut World) {
@@ -38,27 +36,18 @@ pub(crate) fn check_birthdays(world: &mut World) {
 }
 
 /// The `MM-DD` keys to look for, each tagged with the year whose anniversary
-/// it is. Java's loop (`lastExecDate = now - 24 h; for (; !today.before(
-/// lastExecDate); lastExecDate.add(DATE, 1))`) visits the day 24 hours ago and
-/// then today.
+/// it is: today, and on a 28 February the 29th that a short year lacks.
 fn days_to_check(now: i64) -> Vec<BirthdayDay> {
     const MILLIS_PER_DAY: i64 = 86_400_000;
     let today = now.div_euclid(MILLIS_PER_DAY);
-    let mut out = Vec::new();
-    for day in [today - 1, today] {
-        let (year, month, dom) = commons::util::civil_from_days(day);
-        out.push(BirthdayDay {
-            month_day: format!("{month:02}-{dom:02}"),
-            year: year as i32,
-        });
-        // "If character birthday is 29-Feb and year is not leap, send gift on
-        // 28-feb" — Java checks the 29th as well while standing on the 28th.
-        if month == 2 && dom == 28 && !is_leap_year(year) {
-            out.push(BirthdayDay {
-                month_day: "02-29".to_string(),
-                year: year as i32,
-            });
-        }
+    let (year, month, dom) = commons::util::civil_from_days(today);
+    let day = |month_day: String| BirthdayDay {
+        month_day,
+        year: year as i32,
+    };
+    let mut out = vec![day(format!("{month:02}-{dom:02}"))];
+    if month == 2 && dom == 28 && !is_leap_year(year) {
+        out.push(day("02-29".to_string()));
     }
     out
 }
@@ -140,38 +129,25 @@ mod tests {
         days.iter().map(|d| d.month_day.clone()).collect()
     }
 
-    /// The day 24 hours back, then today.
+    /// F262: Java looked at yesterday too, and paid each birthday twice.
     #[test]
-    fn yesterday_and_today_are_checked() {
+    fn a_birthday_is_found_on_its_own_day_only() {
         let days = days_to_check(at(2026, 8, 19) + 6 * 3_600_000);
-        assert_eq!(keys(&days), ["08-18", "08-19"]);
-        assert!(days.iter().all(|d| d.year == 2026));
-    }
-
-    /// Across new year, each day keeps its own year, so the age is right.
-    #[test]
-    fn each_day_carries_its_own_year() {
-        let days = days_to_check(at(2027, 1, 1));
-        assert_eq!(keys(&days), ["12-31", "01-01"]);
-        assert_eq!((days[0].year, days[1].year), (2026, 2027));
+        assert_eq!(keys(&days), ["08-19"]);
+        assert_eq!(days[0].year, 2026);
+        assert_eq!(keys(&days_to_check(at(2027, 1, 1))), ["01-01"]);
     }
 
     /// "If character birthday is 29-Feb and year is not leap, send gift on
     /// 28-feb" — the 29th is checked alongside the 28th, and only then.
     #[test]
     fn a_leap_day_birthday_is_paid_on_the_28th_in_a_common_year() {
-        assert_eq!(
-            keys(&days_to_check(at(2027, 2, 28))),
-            ["02-27", "02-28", "02-29"]
-        );
+        assert_eq!(keys(&days_to_check(at(2027, 2, 28))), ["02-28", "02-29"]);
         // 2028 is a leap year: the 29th arrives on its own, so the 28th is
         // just the 28th.
-        assert_eq!(keys(&days_to_check(at(2028, 2, 28))), ["02-27", "02-28"]);
-        assert_eq!(keys(&days_to_check(at(2028, 2, 29))), ["02-28", "02-29"]);
+        assert_eq!(keys(&days_to_check(at(2028, 2, 28))), ["02-28"]);
+        assert_eq!(keys(&days_to_check(at(2028, 2, 29))), ["02-29"]);
         // 2100 is divisible by 100 but not 400 — not a leap year.
-        assert_eq!(
-            keys(&days_to_check(at(2100, 2, 28))),
-            ["02-27", "02-28", "02-29"]
-        );
+        assert_eq!(keys(&days_to_check(at(2100, 2, 28))), ["02-28", "02-29"]);
     }
 }

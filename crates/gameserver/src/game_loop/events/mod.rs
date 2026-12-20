@@ -13,6 +13,7 @@
 //! uncomments it — the loader is live either way.
 
 pub(crate) mod block_checker;
+pub(crate) mod long_time_event;
 pub(crate) mod tvt;
 
 use crate::world::World;

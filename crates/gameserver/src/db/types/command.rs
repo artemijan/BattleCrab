@@ -766,6 +766,10 @@ pub enum DbCommand {
         char_id: i32,
         level: i32,
     },
+    /// `LongTimeEvent.destroyItemsOnEnd`: every `items` row of one kind.
+    DeleteItemsByItemId {
+        item_id: i32,
+    },
     /// Upsert one `account_gsdata` row (Java `AccountVariables.storeMe`,
     /// write-through). Used by `//primepoints` for the account-scoped
     /// "PRIME_POINTS" variable.

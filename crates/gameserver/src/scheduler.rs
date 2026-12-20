@@ -237,6 +237,13 @@ pub enum ScheduledTask {
     },
     /// Clearing Core's minions 20 s after it dies.
     CoreDespawnMinions,
+    /// A `LongTimeEvent`'s `startEvent` / `stopEvent` fell due.
+    LongTimeEventStart {
+        idx: usize,
+    },
+    LongTimeEventEnd {
+        idx: usize,
+    },
     /// A one-shot "delete this NPC after N ms" — Java's
     /// `startQuestTimer("DESPAWN…", delay, npc, null)` / `deleteMe` pattern for
     /// quest-spawned actors on a lifespan (quest 421's Soul of Tree Guardian

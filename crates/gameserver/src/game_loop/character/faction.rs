@@ -9,7 +9,7 @@ use crate::game_loop::helpers::{
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Faction {
     BlackbirdClan,
     MotherTreeGuardians,
@@ -66,6 +66,11 @@ impl Faction {
             Self::HuntersGuild => "HUNTERS_GUILD",
             Self::AdventureGuild => "ADVENTURE_GUILD",
         }
+    }
+
+    /// `Faction.valueOf`: the variables carry the enum's names.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        ALL.into_iter().find(|f| f.variable() == name)
     }
 
     fn level_at(self, points: i32) -> usize {

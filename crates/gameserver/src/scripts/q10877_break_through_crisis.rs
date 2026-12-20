@@ -2,8 +2,7 @@
 //! `dist/game/data/scripts/quests/Q10877_BreakThroughCrisis/`: ten pages of
 //! the Hunters Guild's bestiary for Arcturus' certificate, once, from 103
 //! while Lionel's fourth test is on. F176 on the start button. F237: who had
-//! too few pages got no answer. Waits for the Monster Book (D7): nothing
-//! writes its pages yet.
+//! too few pages got no answer.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

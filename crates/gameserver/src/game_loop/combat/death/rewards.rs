@@ -164,12 +164,13 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // and picking its lock are two different loot tables, and only the
         // Unlock path (`setSpecialDrop`) gets the box's own.
         let drop_template = chest_drop_template(world, npc_oid, &t);
-        let drops = roll_drops(
+        let mut drops = roll_drops(
             world,
             drop_template.as_ref().unwrap_or(&t),
             looter,
             is_champion,
         );
+        drops.extend(event_drops(world, &t, looter));
         let party_id = world
             .objects
             .get_component::<crate::model::components::social::PartyRef>(&looter)
@@ -828,6 +829,31 @@ fn roll_drops(
     if !t.drop_list_death.is_empty() {
         let list = t.drop_list_death.clone();
         out.extend(calculate_ungrouped_drops(world, &list, false, &ctx));
+    }
+    out
+}
+
+/// `EventDropManager.doEventDrop`: what the events add to a monster not too
+/// far below the player's level, each entry on a roll of its own.
+fn event_drops(world: &mut World, t: &NpcTemplate, killer: i32) -> Vec<(i32, i64)> {
+    let gap = world.cfg.rates.event_item_max_level_difference;
+    if world
+        .objects
+        .get_component::<Player>(&killer)
+        .is_none_or(|p| p.level - t.level > gap)
+    {
+        return Vec::new();
+    }
+    let now = commons::util::now_millis();
+    let mut out = Vec::new();
+    for drop in crate::game_loop::events::long_time_event::live_drops(world, now) {
+        if (drop.monster_ids.is_empty() || drop.monster_ids.contains(&t.id))
+            && (drop.min_level..=drop.max_level).contains(&t.level)
+            && world.roll_f64() * 100.0 < drop.chance
+        {
+            let count = drop.min + i64::from(world.roll((drop.max - drop.min + 1) as i32));
+            out.push((drop.item_id, count));
+        }
     }
     out
 }

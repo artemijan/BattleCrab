@@ -364,6 +364,8 @@ pub struct World {
     pub quests: std::sync::Arc<crate::game_loop::quests::QuestRegistry>,
     /// Every script's `getTimers()` holders (see `quests::timers`).
     pub script_timers: crate::game_loop::quests::timers::ScriptTimers,
+    pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
+    pub saving_santa: crate::scripts::saving_santa::SavingSantaState,
     /// Java `WorldRegion`'s activation state, one entry per region the grid
     /// currently cares about. See `npc::ai::refresh_active_regions`.
     pub region_activation: std::collections::HashMap<(i32, i32), RegionActivation>,
@@ -760,6 +762,8 @@ impl World {
             cfg: crate::config::CombatConfig::default(),
             quests: std::sync::Arc::new(crate::scripts::build_registry()),
             script_timers: Default::default(),
+            long_time_events: Default::default(),
+            saving_santa: Default::default(),
             region_activation: std::collections::HashMap::new(),
             clans: HashMap::new(),
             clan_wars: Vec::new(),

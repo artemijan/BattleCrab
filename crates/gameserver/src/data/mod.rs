@@ -5,6 +5,7 @@
 pub mod action_data;
 pub mod admin_data;
 pub mod agathion_data;
+pub mod alchemy_data;
 pub mod appearance_data;
 pub mod armor_set_data;
 pub mod beauty_shop;
@@ -51,6 +52,7 @@ pub mod karma_loss_data;
 pub mod manor_data;
 pub mod map_region;
 pub mod mentor_coins;
+pub mod monster_book;
 pub mod multisell_data;
 pub mod npc_ai_skills;
 pub mod npc_data;
@@ -274,6 +276,8 @@ pub struct GameData {
     pub elemental_items: elemental_attribute_data::ElementalAttributeData,
     pub mentor_coins: mentor_coins::MentorCoins,
     pub combination_items: combination_items::CombinationItemsData,
+    pub alchemy: alchemy_data::AlchemyData,
+    pub monster_book: monster_book::MonsterBook,
     /// `AppearanceItemData` — the appearance stones.
     pub appearance: appearance_data::AppearanceData,
     /// `ItemCrystallizationData` — what crystallizing an item yields.
@@ -491,6 +495,8 @@ impl GameData {
             elemental_items,
             mentor_coins,
             combination_items,
+            alchemy: alchemy_data::AlchemyData::load_from(file_path),
+            monster_book: monster_book::MonsterBook::load_from(file_path),
             appearance,
             item_crystallization,
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
@@ -588,6 +594,8 @@ impl GameData {
             elemental_items: Default::default(),
             mentor_coins: Default::default(),
             combination_items: Default::default(),
+            alchemy: Default::default(),
+            monster_book: Default::default(),
             appearance: Default::default(),
             item_crystallization: Default::default(),
             // Loaded, not empty: every clan-join path reads the member caps,

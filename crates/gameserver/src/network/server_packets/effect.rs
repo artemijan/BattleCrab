@@ -187,3 +187,16 @@ pub fn magic_skill_use_raw(
     w.write_i32(0); // actionId
     w.into_bytes()
 }
+
+/// `ExBrBroadcastEventState(event, state)`: an event's badge by the map.
+pub fn ex_br_broadcast_event_state(event: i32, state: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_BR_BROADCAST_EVENT_STATE);
+    w.write_i32(event);
+    w.write_i32(state);
+    for _ in 0..5 {
+        w.write_i32(0);
+    }
+    w.write_string("");
+    w.write_string("");
+    w.into_bytes()
+}
