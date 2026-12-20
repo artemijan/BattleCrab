@@ -1,0 +1,26 @@
+# Two players: chat, whisper, party, trade, and the goods still there after a
+# relog.
+login amy class=0 gm
+login bob class=10
+amy: say hello there
+bob: expect say "hello there"
+amy: tell bob psst
+bob: expect say psst
+amy: invite bob
+bob: expect ask
+bob: join
+amy: expect party bob
+bob: expect party amy
+amy: gm create_item 57 5000
+amy: trade ask bob
+bob: expect ask
+bob: trade yes
+amy: trade add 57 3000
+amy: trade done
+bob: trade done
+bob: expect item 57 3000
+amy: expect item 57 2000
+bob: leave
+amy: expect not party bob
+bob: relog
+bob: expect item 57 3000

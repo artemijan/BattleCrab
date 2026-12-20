@@ -1,0 +1,22 @@
+[package]
+name = "fake_client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A scripted game client: plays a text scenario against a running server and checks what it sends back"
+
+[[bin]]
+name = "fake-client"
+path = "src/main.rs"
+
+[dependencies]
+commons = { path = "../commons" }
+# Only the cipher: packet layouts are written here from Java, so a mistake in
+# the server's writers is not repeated by the code that checks them.
+gameserver = { path = "../gameserver" }
+models = { path = "../models" }
+tokio.workspace = true
+num-bigint-dig.workspace = true
+
+[lints]
+workspace = true

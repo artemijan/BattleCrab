@@ -1,0 +1,30 @@
+# Trader Lector: buying, wearing and selling; then Gatekeeper Milia.
+login shopper class=0 gm
+gm create_item 57 100000
+gm teleport -113560 253620 -1496
+wait 1500
+talk 30001
+expect html Trader Lector
+click "I want to trade some"
+click "Warrior Equipment"
+expect shop 1
+buy 1 1
+expect item 1 1
+expect item 57 < 100000
+use 1
+expect worn 1
+expect not worn 2369
+relog
+expect worn 1
+talk 30001
+click "I want to trade some"
+click "Warrior Equipment"
+sell 2369 1
+expect not item 2369
+gm teleport -113480 256700 -1500
+wait 1500
+talk 30006
+click Teleport
+click 1010004
+expect teleport
+expect near -80684 149770 -3067 500

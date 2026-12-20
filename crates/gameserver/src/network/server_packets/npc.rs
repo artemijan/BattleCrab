@@ -232,6 +232,7 @@ pub fn npc_info(
         vitals,
         speeds,
         untargetable,
+        in_combat,
     } = v;
     use NpcInfoType as T;
 
@@ -345,6 +346,12 @@ pub fn npc_info(
     }
     // Status mask: 0x01 in combat, 0x02 dead, 0x04 targetable, 0x08 show name.
     let mut status_mask = 0u8;
+    if *in_combat {
+        status_mask |= 0x01;
+    }
+    if vitals.dead {
+        status_mask |= 0x02;
+    }
     if t.targetable && !untargetable {
         status_mask |= 0x04;
     }
@@ -402,7 +409,7 @@ pub fn npc_info(
         w.write_i32(0); // armor id (Java writes 0)
         w.write_i32(lhand);
     }
-    w.write_u8(1); // STOP_MODE: !isDead
+    w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
     w.write_u8(speeds.running as u8); // MOVE_MODE
     // Java's write order through here: SWIM_OR_FLY (never set — no NPC water/
     // fly state), TEAM, ENCHANT, FLYING, CLONE, PET_EVOLUTION_ID,
@@ -864,6 +871,7 @@ mod tests {
             vitals: &vitals,
             speeds: &speeds,
             untargetable: false,
+            in_combat: false,
         };
 
         let mut w = PacketWriter::new();
@@ -913,6 +921,42 @@ mod tests {
         );
     }
 
+    /// Whoever arrives late must see a corpse lying and a fighter fighting.
+    #[test]
+    fn npc_info_says_dead_and_in_combat() {
+        let t = crate::data::npc_data::default_template(30001);
+        let (npc, (pos, _region, mut vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
+        let info = |vitals: &crate::model::components::stats::Vitals, in_combat| {
+            super::npc_info(
+                &crate::model::npc::NpcView {
+                    npc: &npc,
+                    pos: &pos,
+                    vitals,
+                    speeds: &speeds,
+                    untargetable: false,
+                    in_combat,
+                },
+                &t,
+                &crate::config::NpcConfig::default(),
+                &crate::config::ChampionConfig::default(),
+                &[],
+                None,
+            )
+        };
+        let alive = info(&vitals, false);
+        assert_eq!(*info(&vitals, true).last().unwrap(), 0x0D);
+        vitals.dead = true;
+        let dead = info(&vitals, false);
+        assert_eq!(
+            (*alive.last().unwrap(), *dead.last().unwrap()),
+            (0x0C, 0x0E)
+        );
+        // The stop mode is the one other byte that says it.
+        let differ = alive.iter().zip(&dead).filter(|(a, b)| a != b).count();
+        assert_eq!(differ, 2);
+    }
+
     /// `EnableRandomEnchantEffect`: an NPC whose weapon glows adds Java's
     /// `ENCHANT` block (component 0x10 → high bit of mask byte 2) and writes
     /// the level between `MOVE_MODE` and `PET_EVOLUTION_ID`. Same NPC as
@@ -935,6 +979,7 @@ mod tests {
             vitals: &vitals,
             speeds: &speeds,
             untargetable: false,
+            in_combat: false,
         };
 
         let mut w = PacketWriter::new();

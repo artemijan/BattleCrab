@@ -423,11 +423,6 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
         })
         .collect()
 }
-/// A character's `character_skills_save` reuse rows for the **active** class
-/// index (Java `restoreEffects`, `restore_type = 1` half). Already-expired rows (`systime <= now`) are
-/// dropped here; the survivors carry the absolute `systime` and the game side
-/// converts it to a game tick when the character enters the world. Buff rows
-/// (restore_type 0) are loaded separately by [`load_skill_buffs`].
 /// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
 /// query). Expired rows are dropped on restore, not here.
 async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::ItemReuseRow> {
@@ -446,6 +441,12 @@ async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::
         .collect()
 }
 
+/// The cooldowns in a character's `character_skills_save` rows for the **active**
+/// class index (Java `restoreEffects`): the reuse rows (`restore_type = 1`), and
+/// the buff rows whose own cooldown was still running. Already-expired rows
+/// (`systime <= now`) are dropped here; the survivors carry the absolute
+/// `systime` and the game side converts it to a game tick when the character
+/// enters the world. The buffs are loaded by [`load_skill_buffs`].
 async fn load_skill_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -455,7 +456,6 @@ async fn load_skill_reuses(
     entity::character_skills_save::Entity::find()
         .filter(entity::character_skills_save::Column::CharId.eq(owner_id))
         .filter(entity::character_skills_save::Column::ClassIndex.eq(class_index))
-        .filter(entity::character_skills_save::Column::RestoreType.eq(1))
         .all(db)
         .await
         .unwrap_or_default()

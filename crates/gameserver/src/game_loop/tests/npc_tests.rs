@@ -1216,3 +1216,17 @@ fn a_territory_spawn_avoids_its_banned_territory() {
         assert!(pos.x > 500, "spawned inside the banned half at x={}", pos.x);
     }
 }
+
+/// Goblins have 127.x HP: spawned with the fraction, one stood "above" its whole
+/// maximum, and `NpcInfo` left its HP out.
+#[test]
+fn an_npc_spawns_at_its_whole_maximum() {
+    let (mut world, ..) = quest_test_world();
+    world.data = dist::game_data_owned();
+    let mob = game_loop::npc::spawn_npc_at(&mut world, 20003, 0, 0, 0, 0).expect("spawned");
+    let v = world.objects.get_component::<Vitals>(&mob).unwrap();
+    assert_eq!(
+        (v.cur_hp, v.cur_mp),
+        (f64::from(v.max_hp), f64::from(v.max_mp))
+    );
+}

@@ -1,0 +1,20 @@
+# One character of every race is created, enters the world and speaks.
+login human class=0
+expect level 1
+expect hp > 0
+say hello
+expect say hello
+login elf class=25
+expect class 25
+login delf class=38
+expect class 38
+login orc class=44
+expect class 44
+login dwarf class=53
+expect class 53
+login kamael class=123
+expect class 123
+login ertheia class=182
+expect class 182
+human: relog
+human: expect level 1

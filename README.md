@@ -111,6 +111,7 @@ one overruns. Full reasoning, diagrams and trade-offs in
 - `crates/models` — SeaORM entities for every table, plus the shared repositories
 - `crates/migration` — the schema as migrations, and the `l2r-migrate` binary
 - `crates/tools` — offline datapack tools, and the `l2r-tools` binary
+- `crates/fake_client` — a scripted game client that plays text scenarios against a server
 - `crates/dashboard_api` + `web/dashboard` — the web dashboard and its API
 - `crates/launcher` — the player-facing updater
 
@@ -279,6 +280,10 @@ It is documented in
 **[`crates/tools/README.md`](crates/tools/README.md)**.
 
 ## Testing
+
+Two ways: the suite below, and `fake-client`, which logs in over the network and
+plays text scenarios — see
+**[`crates/fake_client/scenarios/README.md`](crates/fake_client/scenarios/README.md)**.
 
 The suite runs under [cargo-nextest](https://nexte.st) — ~3,700 tests:
 

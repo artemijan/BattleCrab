@@ -1,0 +1,17 @@
+# A kill with experience, then a death and the way back to the village.
+login fighter class=0 gm
+login spawner class=0 gm
+fighter: gm spawn 20003
+kill 20003
+expect exp > 0
+expect level >= 2
+relog
+expect level >= 2
+expect exp > 0
+login victim class=10
+spawner: gm spawn 20157
+victim: attack 20157
+expect dead within=90000
+revive
+expect not dead
+expect hp > 0

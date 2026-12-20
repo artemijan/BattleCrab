@@ -656,10 +656,12 @@ fn build_npc_entity(
             crate::model::components::space::Position { x, y, z, heading },
             RegionCell(region),
             Vitals {
+                // Java fills them from the whole `getMaxHp()`: a fraction above it
+                // would read as "over the maximum" and drop out of `NpcInfo`.
                 max_hp: max_hp as i32,
-                cur_hp: max_hp,
+                cur_hp: max_hp.trunc(),
                 max_mp: max_mp as i32,
-                cur_mp: max_mp,
+                cur_mp: max_mp.trunc(),
                 dead: false,
             },
             // Speeds finalized off the template (NPCs spawn walking; AI flips

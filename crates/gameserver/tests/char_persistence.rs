@@ -1241,12 +1241,22 @@ async fn active_buffs_persist_with_frozen_countdown() {
         },
     ];
     // A cooldown shares the table; it must not come back as a buff.
-    save.skill_reuses = vec![db::SkillReuseRow {
-        reuse_key: 1177,
-        skill_level: 3,
-        reuse_delay: 300_000,
-        systime_ms: now + 120_000,
-    }];
+    // Wind Walk's own cooldown still runs: buff and cooldown are one row, and a
+    // second row for the skill used to fail the whole save.
+    save.skill_reuses = vec![
+        db::SkillReuseRow {
+            reuse_key: 1177,
+            skill_level: 3,
+            reuse_delay: 300_000,
+            systime_ms: now + 120_000,
+        },
+        db::SkillReuseRow {
+            reuse_key: 1204,
+            skill_level: 2,
+            reuse_delay: 90_000,
+            systime_ms: now + 60_000,
+        },
+    ];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1271,10 +1281,16 @@ async fn active_buffs_persist_with_frozen_countdown() {
                 (b[1].skill_id, b[1].skill_level, b[1].remaining_time_secs),
                 (1068, 3, 5)
             );
+            let mut r: Vec<_> = chars[0]
+                .skill_reuses
+                .iter()
+                .map(|r| (r.reuse_key, r.reuse_delay, r.systime_ms))
+                .collect();
+            r.sort_unstable();
             assert_eq!(
-                chars[0].skill_reuses.len(),
-                1,
-                "the reuse row loads as a reuse, not a buff"
+                r,
+                [(1177, 300_000, now + 120_000), (1204, 90_000, now + 60_000)],
+                "a cooldown loads as one, alone or beside its buff"
             );
         }
         _ => panic!("expected CharactersLoaded"),

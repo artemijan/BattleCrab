@@ -9,6 +9,7 @@ members = [
     "crates/launcher",
     "crates/dashboard_api",
     "crates/tools",
+    "crates/fake_client",
 ]
 
 [workspace.package]

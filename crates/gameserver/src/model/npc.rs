@@ -255,6 +255,8 @@ pub struct NpcView<'a> {
     pub speeds: &'a crate::model::components::stats::Speeds,
     /// `npc.isTargetable()`, as far as this one NPC says otherwise.
     pub untargetable: bool,
+    /// `isInCombat()`; the stance tick clears the component when it runs out.
+    pub in_combat: bool,
 }
 
 impl<'a> NpcView<'a> {
@@ -267,6 +269,9 @@ impl<'a> NpcView<'a> {
             untargetable: objects
                 .get_component::<crate::model::components::player::AdminFlags>(&object_id)
                 .is_some_and(|f| f.untargetable),
+            in_combat: objects
+                .get_component::<crate::model::components::combat::AttackState>(&object_id)
+                .is_some_and(|a| a.stance_until_tick > 0),
         })
     }
 }
