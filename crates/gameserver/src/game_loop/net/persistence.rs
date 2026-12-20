@@ -11,8 +11,8 @@ use tracing::info;
 pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) {
     crate::game_loop::fort::flags::drop_flag(world, player_object_id);
     // `Player.deleteMe` → `HandysBlockCheckerManager.onDisconnect`, first, so
-    // the position saved below is Handy's.
-    crate::game_loop::events::block_checker::on_logout(world, player_object_id);
+    // the position saved below is Handy's. The other arenas likewise.
+    crate::game_loop::events::on_logout(world, player_object_id);
     // `deleteMe` → `getVehicle().oustPlayer(this)`: an airship rider wakes up
     // at its oust point.
     crate::game_loop::space::airships::on_logout(world, player_object_id);

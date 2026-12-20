@@ -3,7 +3,7 @@
 //! Olympiad, won or lost, for the Butler's certificate, once, from 99 while
 //! Lionel's first test is on. F176 on the start button. F237: the button that
 //! paid answered with the page for too low a level. The Ceremony of Chaos
-//! counts too, once it is ported.
+//! counts too.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -109,6 +109,15 @@ impl QuestScript for Q10813ForGlory {
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);
         }
+    }
+
+    fn handles_ceremony_results(&self) -> bool {
+        true
+    }
+
+    /// A proof whoever won, as in the Olympiad.
+    fn on_ceremony_match_result(&self, ctx: &mut QuestCtx) {
+        self.on_olympiad_match_result(ctx, Some(true));
     }
 
     fn handles_global_events(&self) -> bool {

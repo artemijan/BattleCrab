@@ -124,6 +124,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             // clan tables), not part of any exchange.
             DbEvent::IdBlock { .. }
             | DbEvent::GlobalVariablesLoaded { .. }
+            | DbEvent::UndergroundColiseumLoaded { .. }
             | DbEvent::ClansLoaded { .. }
             | DbEvent::PremiumLoaded { .. }
             | DbEvent::MdtLoaded { .. }
@@ -2508,4 +2509,51 @@ async fn olympiad_fights_persist() {
     assert_eq!(fights[1].1.won, None, "a draw");
     drop(cmd_tx);
     let _ = tokio::task::spawn_blocking(move || handle.join()).await;
+}
+
+/// `UndergroundColiseumManager.saveBestTeam`: a better team takes the arena's
+/// row over, and the next boot reads it.
+#[tokio::test]
+async fn the_coliseums_best_teams_persist() {
+    let test_db = commons::db::testing::TestDb::new("coliseum").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let save = |arena_id, leader: &str, wins| DbCommand::SaveUndergroundColiseum {
+        arena_id,
+        leader: leader.to_string(),
+        wins,
+    };
+
+    let (cmd_tx, _event_rx, handle, _) = boot_db_thread(&url);
+    cmd_tx.send(save(1, "First", 2)).unwrap();
+    cmd_tx.send(save(3, "Other", 4)).unwrap();
+    cmd_tx.send(save(1, "Second", 5)).unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let mut teams = loop {
+        let gameserver::events::GameEvent::Db(event) =
+            event_rx.recv_timeout(Duration::from_secs(5)).unwrap()
+        else {
+            continue;
+        };
+        if let DbEvent::UndergroundColiseumLoaded { best_teams } = event {
+            break best_teams;
+        }
+    };
+    teams.sort();
+    assert_eq!(
+        teams,
+        [(1, "Second".to_string(), 5), (3, "Other".to_string(), 4)]
+    );
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
 }

@@ -151,6 +151,29 @@ pub(super) async fn delete_global_variable(db: &DatabaseConnection, var: String)
     );
 }
 
+pub(super) async fn save_underground_coliseum(
+    db: &DatabaseConnection,
+    arena_id: i32,
+    leader: String,
+    wins: i32,
+) {
+    use entity::underground_coliseum::{ActiveModel, Column, Entity};
+    warn_err(
+        Entity::insert(ActiveModel {
+            arena_id: Set(arena_id),
+            leader: Set(leader),
+            wins: Set(wins),
+        })
+        .on_conflict(
+            OnConflict::column(Column::ArenaId)
+                .update_columns([Column::Leader, Column::Wins])
+                .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
 pub(super) async fn save_global_variable(db: &DatabaseConnection, var: String, value: String) {
     warn_err(
         entity::global_variables::Entity::insert(entity::global_variables::ActiveModel {

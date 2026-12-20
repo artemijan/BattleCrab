@@ -219,6 +219,8 @@ const SPAWNABLE_TYPES: &[&str] = &[
     "FriendlyNpc",
     "GrandBoss",
     "Guard",
+    "KrateisCubeManager",
+    "KrateisMatchManager",
     "Merchant",
     "Monster",
     "PetManager",
@@ -229,6 +231,9 @@ const SPAWNABLE_TYPES: &[&str] = &[
     "TamedBeast",
     "Teleporter",
     "TerrainObject",
+    "UCHelper",
+    "UCManager",
+    "UCTower",
     "VillageMaster",
     "Warehouse",
 ];
@@ -906,6 +911,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     if crate::game_loop::events::block_checker::is_block(world, npc_oid) {
         return;
     }
+    crate::game_loop::events::underground_coliseum::on_npc_death(world, npc_oid);
     let (corpse_secs, max_hp) = {
         let Some((npc, mut vitals)) = world
             .objects

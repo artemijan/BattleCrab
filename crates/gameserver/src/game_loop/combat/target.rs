@@ -42,6 +42,14 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `UCTower`: for the other team only.
+    if let Some(enemy) = crate::game_loop::events::underground_coliseum::tower_attackable(
+        world,
+        target_oid,
+        attacker_oid,
+    ) {
+        return enemy;
+    }
     // `Block.isAutoAttackable`: a player only from inside a match.
     if crate::game_loop::events::block_checker::is_block(world, target_oid) {
         return crate::game_loop::events::block_checker::block_attackable_by(world, attacker_oid);
@@ -1019,6 +1027,18 @@ fn load_chat_window_html(
     } else {
         format!("{npc_id}-{value}")
     };
+    let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);
+    match type_name {
+        "KrateisCubeManager" | "KrateisMatchManager" => {
+            let page = crate::game_loop::events::krateis_cube::page(npc_id, value);
+            return read(format!("{root}data/html/{page}"));
+        }
+        "UCManager" | "UCHelper" => {
+            let page = crate::game_loop::events::underground_coliseum::page(npc_id, value);
+            return read(format!("{root}data/html/{page}"));
+        }
+        _ => {}
+    }
     let dir = match type_name {
         "Merchant" => Some("merchant"),
         "Fisherman" => Some("fisherman"),
@@ -1029,7 +1049,6 @@ fn load_chat_window_html(
         "VillageMaster" => Some("villagemaster"),
         _ => None,
     };
-    let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);
     match dir {
         Some(dir) => read(format!("{root}data/html/{dir}/{pom}.htm")),
         None => read(format!("{root}data/html/default/{pom}.htm"))

@@ -310,6 +310,11 @@ pub(crate) fn player_name(world: &World, object_id: i32) -> Option<String> {
 ///
 /// The shape every message-formatting call site wants — `SmParam::Text` and
 /// friends take a `String`, and an absent player formats as blank.
+/// [`player_name_or_empty`] as others read it (`getVisibleName`).
+pub(crate) fn shown_name_or_empty(world: &World, object_id: i32) -> String {
+    player(world, object_id).map_or_else(String::new, |p| p.shown_name().to_string())
+}
+
 pub(crate) fn player_name_or_empty(world: &World, object_id: i32) -> String {
     player_name(world, object_id).unwrap_or_default()
 }

@@ -736,6 +736,19 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::MOVE_TO_LOCATION_AIR_SHIP => {
             crate::game_loop::space::clan_airships::handle_move_air_ship(world, client_id, ex_body);
         }
+        // The Ceremony of Chaos (IN_GAME).
+        exop::REQUEST_JOIN_CURIOUS_HOUSE => {
+            crate::game_loop::events::ceremony_of_chaos::handle_join(world, client_id);
+        }
+        exop::REQUEST_CANCEL_CURIOUS_HOUSE => {
+            crate::game_loop::events::ceremony_of_chaos::handle_cancel(world, client_id);
+        }
+        exop::REQUEST_LEAVE_CURIOUS_HOUSE => {
+            crate::game_loop::events::ceremony_of_chaos::handle_leave(world, client_id);
+        }
+        exop::REQUEST_CURIOUS_HOUSE_HTML => {
+            crate::game_loop::events::ceremony_of_chaos::handle_html(world, client_id);
+        }
         // Handy's Block Checker lobby (IN_GAME).
         exop::REQUEST_EX_CUBE_GAME_CHANGE_TEAM => {
             crate::game_loop::events::block_checker::handle_change_team(world, client_id, ex_body);

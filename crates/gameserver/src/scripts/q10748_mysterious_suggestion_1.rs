@@ -2,8 +2,6 @@
 //! `dist/game/data/scripts/quests/Q10748_MysteriousSuggestion1/`: two fights
 //! in the Ceremony of Chaos for the Butler, for 2000 fame and two mysterious
 //! relics, daily, from 85 in a clan of level 3. F176 on the start button.
-//! Waits for the Ceremony of Chaos: no match is fought yet, so nobody gets its
-//! remnants.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -107,5 +105,19 @@ impl QuestScript for Q10748MysteriousSuggestion1 {
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())
+    }
+
+    fn handles_ceremony_results(&self) -> bool {
+        true
+    }
+
+    fn on_ceremony_match_result(&self, ctx: &mut QuestCtx) {
+        if !ctx.has_qs() || !ctx.is_cond(1) {
+            return;
+        }
+        ctx.give_items(TOURNAMENT_REMNANTS_I, 1);
+        if ctx.quest_items_count(TOURNAMENT_REMNANTS_I) >= 2 {
+            ctx.set_cond(2, true);
+        }
     }
 }

@@ -43,6 +43,7 @@ use super::load_recruit_waiting;
 use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
+use super::load_underground_coliseum;
 use models::sea_orm::DatabaseConnection;
 use tracing::info;
 use tracing::warn;
@@ -95,6 +96,11 @@ pub(crate) async fn send_boot_events(
     // `AirShipManager.load()`.
     let _ = event_tx.send(DbEvent::AirShipLicensesLoaded {
         entries: load_air_ships(db).await,
+    });
+
+    // `UndergroundColiseumManager.restoreBestTeams`.
+    let _ = event_tx.send(DbEvent::UndergroundColiseumLoaded {
+        best_teams: load_underground_coliseum(db).await,
     });
 
     // `ItemsOnGroundManager` construction, in Java's own order: the

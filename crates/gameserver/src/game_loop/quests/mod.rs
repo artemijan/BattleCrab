@@ -306,6 +306,14 @@ pub trait QuestScript: Send + Sync {
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
         let _ = (ctx, won);
     }
+    /// Whether this script listens to `ON_CEREMONY_OF_CHAOS_MATCH_RESULT`.
+    fn handles_ceremony_results(&self) -> bool {
+        false
+    }
+    /// `onCeremonyOfChaosMatchResult`, for everyone who fought to the end.
+    fn on_ceremony_match_result(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// `ON_PLAYER_LOGIN` — fired at the end of the enter-world burst.
     /// `ctx.npc` is 0.
     fn on_login(&self, ctx: &mut QuestCtx) {

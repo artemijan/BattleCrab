@@ -56,13 +56,16 @@ pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
 pub use sell_buffs::SellBuffsConfig;
 pub use training_camp::TrainingCampConfig;
+pub mod ceremony_of_chaos;
 mod common;
 pub mod gracia_seeds;
 pub mod grand_boss;
 pub mod olympiad;
 pub mod pvp;
+pub mod underground_coliseum;
 
 pub use balthus_knights::BalthusKnightsConfig;
+pub use ceremony_of_chaos::CeremonyOfChaosConfig;
 pub use gracia_seeds::GraciaSeedsConfig;
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
@@ -70,6 +73,7 @@ pub use pvp::PvpConfig;
 pub use rates::RatesConfig;
 pub use security::SecurityConfig;
 pub use server::ServerConfig;
+pub use underground_coliseum::UndergroundColiseumConfig;
 
 /// The config keys the combat/AI/reward systems read at runtime, bundled so
 /// they travel to the game thread as one value (`World.cfg`). Tests get Java
@@ -86,6 +90,8 @@ pub struct CombatConfig {
     pub pvp: PvpConfig,
     /// `Olympiad.ini` — the season clock, point economy and match rules.
     pub olympiad: OlympiadConfig,
+    pub ceremony_of_chaos: CeremonyOfChaosConfig,
+    pub underground_coliseum: UndergroundColiseumConfig,
     /// `GrandBoss.ini` respawn windows, read by the grand-boss lifecycle.
     pub grand_boss: GrandBossConfig,
     pub gracia_seeds: GraciaSeedsConfig,
@@ -159,6 +165,8 @@ pub struct Config {
     pub rates: RatesConfig,
     pub pvp: PvpConfig,
     pub olympiad: OlympiadConfig,
+    pub ceremony_of_chaos: CeremonyOfChaosConfig,
+    pub underground_coliseum: UndergroundColiseumConfig,
     pub grand_boss: GrandBossConfig,
     pub gracia_seeds: GraciaSeedsConfig,
     /// `BalthusKnights.ini` — who may start as a Balthus Knight.
@@ -252,6 +260,8 @@ impl Config {
         let rates = RatesConfig::load_from(root);
         let pvp = PvpConfig::load_from(root);
         let olympiad = OlympiadConfig::load_from(root);
+        let ceremony_of_chaos = CeremonyOfChaosConfig::load_from(root);
+        let underground_coliseum = UndergroundColiseumConfig::load_from(root);
         let grand_boss = GrandBossConfig::load_from(root);
         let gracia_seeds = GraciaSeedsConfig::load_from(root);
         let balthus_knights = BalthusKnightsConfig::load_from(root);
@@ -291,6 +301,8 @@ impl Config {
             rates,
             pvp,
             olympiad,
+            ceremony_of_chaos,
+            underground_coliseum,
             grand_boss,
             gracia_seeds,
             balthus_knights,
@@ -340,6 +352,8 @@ impl Config {
             rates: self.rates.clone(),
             pvp: self.pvp,
             olympiad: self.olympiad.clone(),
+            ceremony_of_chaos: self.ceremony_of_chaos.clone(),
+            underground_coliseum: self.underground_coliseum.clone(),
             grand_boss: self.grand_boss.clone(),
             gracia_seeds: self.gracia_seeds.clone(),
             balthus_knights: self.balthus_knights.clone(),

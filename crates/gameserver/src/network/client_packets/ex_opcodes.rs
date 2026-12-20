@@ -40,6 +40,11 @@ pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
 /// body echoes the movie's client id.
 pub const MOVE_TO_LOCATION_IN_AIR_SHIP: u16 = 0x20;
 pub const MOVE_TO_LOCATION_AIR_SHIP: u16 = 0x35;
+/// The Ceremony of Chaos: join, cancel, give up, and the invitation.
+pub const REQUEST_JOIN_CURIOUS_HOUSE: u16 = 0xBB;
+pub const REQUEST_CANCEL_CURIOUS_HOUSE: u16 = 0xBC;
+pub const REQUEST_LEAVE_CURIOUS_HOUSE: u16 = 0xBD;
+pub const REQUEST_CURIOUS_HOUSE_HTML: u16 = 0xC1;
 pub const REQUEST_EX_CUBE_GAME_CHANGE_TEAM: u16 = 0x57;
 pub const END_SCENE_PLAYER: u16 = 0x58;
 pub const REQUEST_EX_CUBE_GAME_READY_ANSWER: u16 = 0x59;

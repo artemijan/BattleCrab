@@ -51,8 +51,6 @@ const STUCK: &[(i32, &str)] = &[
     (10556, "goes through its instance; has its own test"),
     (10557, "goes through its instance; has its own test"),
     (10658, "the dimension of Makkum is not ported"),
-    (10748, "the Ceremony of Chaos is not ported"),
-    (10749, "the Ceremony of Chaos is not ported"),
 ];
 
 /// Items that reach the player from outside the quest, or so many of the
@@ -349,6 +347,10 @@ impl Robot {
             if self.script.handles_olympiad_results() {
                 let script = self.script.clone();
                 script.on_olympiad_match_result(&mut at(world, 0, script.clone()), Some(true));
+            }
+            if self.script.handles_ceremony_results() {
+                let script = self.script.clone();
+                script.on_ceremony_match_result(&mut at(world, 0, script.clone()));
             }
         }
         game_loop::npc::despawn_npc_by_oid(world, raid);

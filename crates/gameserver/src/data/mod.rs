@@ -7,6 +7,7 @@ pub mod admin_data;
 pub mod agathion_data;
 pub mod alchemy_data;
 pub mod appearance_data;
+pub mod arena_events;
 pub mod armor_set_data;
 pub mod beauty_shop;
 pub mod buy_list_data;
@@ -259,6 +260,8 @@ pub struct GameData {
     pub npc_data: NpcData,
     pub cubic_data: CubicData,
     pub fishing_data: FishingData,
+    /// The arenas of Krateis' Cube and the Underground Coliseum.
+    pub arena_events: arena_events::ArenaEventsData,
     pub four_sepulchers: FourSepulchersData,
     /// Pet templates (collar → npc, food, hunger) — see [`pet_data::PetData`].
     pub pet_data: pet_data::PetData,
@@ -484,6 +487,7 @@ impl GameData {
             npc_data,
             cubic_data,
             fishing_data,
+            arena_events: arena_events::ArenaEventsData::load_from(file_path),
             four_sepulchers,
             pet_data: pet_data::PetData::load_from(file_path),
             npc_ai_skills,
@@ -583,6 +587,7 @@ impl GameData {
             npc_data: NpcData::empty(),
             cubic_data: CubicData::empty(),
             fishing_data: FishingData::empty(),
+            arena_events: Default::default(),
             four_sepulchers: FourSepulchersData::empty(),
             pet_data: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),

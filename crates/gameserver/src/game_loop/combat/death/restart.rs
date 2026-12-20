@@ -34,7 +34,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
         };
         (pos.x, pos.y, pos.z, vitals.dead)
     };
-    if !dead {
+    if !dead || crate::game_loop::events::holds_fallen(world, object_id) {
         return;
     }
     let race = helpers::player_race_or_human(world, object_id);
@@ -99,7 +99,8 @@ pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::Die
         to_village: world
             .objects
             .get_component::<Player>(&player_oid)
-            .is_some_and(|p| p.revive_request.is_none()),
+            .is_some_and(|p| p.revive_request.is_none())
+            && !crate::game_loop::events::holds_fallen(world, player_oid),
         ..Default::default()
     };
     let Some(clan_id) = clan_of(world, player_oid) else {

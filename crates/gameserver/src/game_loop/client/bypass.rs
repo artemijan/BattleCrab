@@ -139,6 +139,9 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         crate::game_loop::commerce::sell_buffs::handle_bypass(
             world, client_id, object_id, cmd, rest,
         );
+    } else if command == "pledgegame?command=apply" {
+        // The invitation to the Ceremony of Chaos.
+        crate::game_loop::events::ceremony_of_chaos::handle_join(world, client_id);
     } else if command.starts_with("_bbs") {
         // Community-board buttons (`RequestBypassToServer`'s
         // `isCommunityBoardCommand` branch) — home, buffs, heal, teleport, …
@@ -410,6 +413,9 @@ fn npc_bypass(
     command: &str,
 ) {
     if crate::game_loop::fort::console::bypass(world, client_id, npc_object_id, command) {
+        return;
+    }
+    if crate::game_loop::events::npc_bypass(world, client_id, object_id, npc_object_id, command) {
         return;
     }
     let raw_verb = command.split(' ').next().unwrap_or("");

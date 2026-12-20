@@ -17,7 +17,7 @@ use crate::world::World;
 /// so the shared effect code stops panicking on a non-player caster.
 pub(crate) fn caster_display_name(world: &World, oid: i32) -> String {
     if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
-        return p.name.clone();
+        return p.shown_name().to_string();
     }
     npc_name_or_empty(world, oid)
 }

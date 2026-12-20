@@ -629,7 +629,7 @@ fn removals(world: &mut World, oid: i32) {
 }
 
 /// "enable skills with cool time <= 15 minutes".
-fn enable_skills(world: &mut World, oid: i32) {
+pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     const FIFTEEN_MINUTES_MS: i32 = 900_000;
     let keys: Vec<i32> = world
         .objects
@@ -673,7 +673,7 @@ fn enable_skills(world: &mut World, oid: i32) {
 
 /// `stopAllEffectsExceptThoseThatLastThroughDeath`, then every effect of a
 /// skill that is `blockedInOlympiad`.
-fn strip_effects(world: &mut World, oid: i32) {
+pub(crate) fn strip_effects(world: &mut World, oid: i32) {
     crate::game_loop::skills::effects::expire_buffs_where(world, oid, |world, b| {
         !b.passive
             && world
@@ -779,7 +779,7 @@ fn clean_effects(world: &mut World, oid: i32) {
 }
 
 /// Target dropped, attack and cast aborted, intention idle.
-fn stop(world: &mut World, oid: i32) {
+pub(crate) fn stop(world: &mut World, oid: i32) {
     crate::game_loop::combat::target::drop_target_notify(world, oid);
     crate::game_loop::combat::attack::abort_attack(world, oid);
     crate::game_loop::skills::cast::abort_cast(world, oid);

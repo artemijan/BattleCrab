@@ -45,6 +45,196 @@ pub struct BlockCheckerState {
     pub penalty_until: HashMap<i32, u64>,
 }
 
+/// One arena of Krateis' Cube (`KrateiArena`).
+#[derive(Debug, Default)]
+pub struct KrateisArenaState {
+    /// Who is registered for the next match, in order.
+    pub queue: Vec<i32>,
+    /// The players of the running match and their points (`KrateiCubePlayer`).
+    pub players: Vec<(i32, i32)>,
+    /// Bumped per match, so a task of an earlier match does nothing.
+    pub game: u32,
+    /// `_isActiveNow`: the fight is on.
+    pub active: bool,
+    pub watchers: Vec<i32>,
+    /// `_watcherRotation`: the next watchers are the other kind.
+    pub watcher_flip: bool,
+    /// `_doorsRotation`
+    pub doors_flip: bool,
+}
+
+/// `KrateisCubeManager`
+#[derive(Debug, Default)]
+pub struct KrateisState {
+    pub arenas: Vec<KrateisArenaState>,
+    /// `_registerActive`
+    pub registering: bool,
+    /// Generation of the half-hourly clock.
+    pub clock: u32,
+}
+
+/// What the half-hourly clock of Krateis' Cube does next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KrateisClock {
+    /// So many minutes are left to register.
+    Shout(u8),
+    /// `closeRegistration`
+    Close,
+    /// `prepareEvent`
+    Prepare,
+    /// `startEvent`
+    Start,
+    /// `recalcEventTime`
+    Reopen,
+}
+
+/// What a running match of Krateis' Cube does next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KrateisStep {
+    /// "The match will start in N sec."
+    StartsIn(i32),
+    /// "The game will end in N sec."
+    EndsIn(i32),
+    Doors,
+    Watchers,
+    End,
+    /// `RespawnTask`: this player has so many seconds left to lie there.
+    Respawn {
+        player: i32,
+        left: i32,
+    },
+}
+
+/// `UCWaiting`: a registered party.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColiseumEntry {
+    pub party: u32,
+    /// `_registerMillis`: the earlier one wins a tie.
+    pub since: i64,
+}
+
+/// `UCTeam`. The first of an arena is blue, the second red.
+#[derive(Debug, Default)]
+pub struct ColiseumTeam {
+    pub party: Option<ColiseumEntry>,
+    /// Who was brought into the arena.
+    pub members: Vec<i32>,
+    /// `_lastParty`: whom it beat last, which pays nothing a second time.
+    pub last_opponent: Option<u32>,
+    pub kills: i32,
+    /// `_consecutiveWins`
+    pub wins: i32,
+    pub tower: Option<i32>,
+}
+
+/// A fighter in the Underground Coliseum (`UC_STATE_*` and the `UC` counters
+/// of `Player`).
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct ColiseumFighter {
+    pub arena: usize,
+    pub team: usize,
+    /// The room they started in, while they are in it (`UC_STATE_POINT`).
+    pub room: Option<usize>,
+    pub kills: i32,
+    pub deaths: i32,
+    /// `RESTORE_LOCATION`
+    pub from: (i32, i32, i32),
+}
+
+/// `UCArena`
+#[derive(Debug, Default)]
+pub struct ColiseumState {
+    pub waiting: Vec<ColiseumEntry>,
+    pub teams: [ColiseumTeam; 2],
+    /// `_isBattleNow`: two parties are in, from the countdown on.
+    pub busy: bool,
+    /// The two parties are in the arena.
+    pub fighting: bool,
+    /// The team that was wiped out, until the match is closed.
+    pub loser: Option<usize>,
+    /// Generation of the arena's task.
+    pub seq: u32,
+}
+
+/// `UndergroundColiseumManager`
+#[derive(Debug, Default)]
+pub struct UndergroundColiseumState {
+    pub arenas: Vec<ColiseumState>,
+    pub open: bool,
+    /// Arena → the leader of its best team and how many wins in a row.
+    pub best_teams: HashMap<i32, (String, i32)>,
+}
+
+/// What an arena of the Underground Coliseum does next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColiseumStep {
+    /// `UCRunningTask`
+    Next,
+    /// `prepareStart`: so many seconds until the match.
+    Countdown(i32),
+    /// A fallen fighter gets up at the team's tower.
+    Resurrect(i32),
+}
+
+/// A fighter of the Ceremony of Chaos.
+#[derive(Debug, Clone)]
+pub struct Challenger {
+    pub player: i32,
+    /// `CEREMONY_OF_CHAOS_SCORE`
+    pub score: i32,
+    /// `COC_DEFEATED`
+    pub defeated: bool,
+    /// `setLastLocation`
+    pub from: (i32, i32, i32),
+}
+
+/// One arena of the Ceremony of Chaos.
+#[derive(Debug, Clone)]
+pub struct CeremonyMatch {
+    pub id: u32,
+    pub instance: i32,
+    pub challengers: Vec<Challenger>,
+    pub phase: CeremonyPhase,
+    /// When the fight is over, at the latest.
+    pub ends_at_tick: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CeremonyPhase {
+    Waiting,
+    Fighting,
+    Ended,
+}
+
+/// The `CeremonyOfChaos` script's state.
+#[derive(Debug, Default)]
+pub struct CeremonyState {
+    pub registering: bool,
+    /// `REGISTERED_PLAYERS`
+    pub registered: Vec<i32>,
+    pub matches: Vec<CeremonyMatch>,
+    pub next_id: u32,
+}
+
+/// What the Ceremony of Chaos does next. A `u32` is the match it is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CeremonyStep {
+    /// `startEvent`
+    Open,
+    /// `registrationEnd`
+    Close,
+    /// `count_down`: the registered are moved in so many seconds.
+    MovesIn(i32),
+    /// `teleport_message1` to `3`
+    Words(u32, u8),
+    /// `match_start_countdown`
+    StartsIn(u32, i32),
+    /// `update`
+    Update(u32),
+    /// `match_end_countdown`
+    LeavesIn(u32, i32),
+}
+
 /// The TvT lifecycle phase. Java tracks this implicitly through `EVENT_ACTIVE`
 /// plus which quest timers are armed; the port makes it explicit so the
 /// registration-close handler and (later) the fight handlers can guard on it.
@@ -122,4 +312,7 @@ pub struct EventManager {
     pub active: Option<&'static str>,
     pub tvt: TvtState,
     pub block_checker: BlockCheckerState,
+    pub krateis: KrateisState,
+    pub underground_coliseum: UndergroundColiseumState,
+    pub ceremony: CeremonyState,
 }

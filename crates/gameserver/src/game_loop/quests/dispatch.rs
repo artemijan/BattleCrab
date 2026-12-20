@@ -564,6 +564,18 @@ pub(crate) fn notify_olympiad_match_result(world: &mut World, player: i32, won: 
     }
 }
 
+/// The `ON_CEREMONY_OF_CHAOS_MATCH_RESULT` notification to one challenger.
+pub(crate) fn notify_ceremony_match_result(world: &mut World, player: i32) {
+    let Some(client_id) = helpers::client_for_player(world, player) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    for script in registry.ceremony_result_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_ceremony_match_result(&mut ctx);
+    }
+}
+
 /// The `ON_PLAYER_LOGIN` notification (Java `Player.onPlayerEnter` →
 /// `EventDispatcher`): fired at the end of the enter-world burst for every
 /// global-event script. `npc` is 0.

@@ -120,9 +120,10 @@ pub use community_board::{radar_control, show_board, show_board_hide};
 pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
 pub use door::{door_status_update, show_town_map, static_object_info, static_object_info_door};
 pub use effect::{
-    PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,
-    ex_br_broadcast_event_state, ex_change_client_effect_info, ex_pvp_match_cc_record, ex_red_sky,
-    ex_show_screen_message, ex_show_screen_message_npc_string,
+    MatchTeam, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,
+    ex_br_broadcast_event_state, ex_change_client_effect_info, ex_pvp_match_cc_my_record,
+    ex_pvp_match_cc_record, ex_pvp_match_cc_retire, ex_pvp_match_record, ex_pvp_match_user_die,
+    ex_red_sky, ex_show_screen_message, ex_show_screen_message_npc_string,
     ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
 };
 pub use enchant::{
@@ -142,10 +143,13 @@ pub use friend::{
     friend_remove, friend_status, friend_status_mode, l2_friend_list, l2_friend_say,
 };
 pub use games::{
-    ex_cube_game_add_player, ex_cube_game_change_points, ex_cube_game_change_team,
+    CuriousMember, ex_cube_game_add_player, ex_cube_game_change_points, ex_cube_game_change_team,
     ex_cube_game_change_time_to_start, ex_cube_game_close_ui, ex_cube_game_end,
     ex_cube_game_extended_change_points, ex_cube_game_remove_player, ex_cube_game_request_ready,
-    ex_cube_game_team_list, ex_cursed_weapon_list, ex_cursed_weapon_location, mon_race_info,
+    ex_cube_game_team_list, ex_curious_house_enter, ex_curious_house_leave,
+    ex_curious_house_member_list, ex_curious_house_member_update, ex_curious_house_observe_mode,
+    ex_curious_house_remain_time, ex_curious_house_result, ex_curious_house_state,
+    ex_cursed_weapon_list, ex_cursed_weapon_location, mon_race_info,
 };
 pub use gm_view::{
     gm_henna_info, gm_view_character_info, gm_view_quest_info, gm_view_skill_info,

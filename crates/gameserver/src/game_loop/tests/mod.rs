@@ -68,6 +68,7 @@ mod anais_and_shyeed_tests;
 mod anakim_and_lilith_tests;
 mod antharas_tests;
 mod area_scripts_tests;
+mod arena_event_tests;
 mod armor_set_tests;
 mod attribute_tests;
 mod augment_skill_tests;
@@ -1110,6 +1111,7 @@ async fn character_create_inserts_into_real_schema() {
         combination_items: Default::default(),
         alchemy: Default::default(),
         monster_book: Default::default(),
+        arena_events: Default::default(),
         appearance: Default::default(),
         item_crystallization: Default::default(),
         clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),

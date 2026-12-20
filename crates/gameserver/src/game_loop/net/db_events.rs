@@ -82,10 +82,17 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             crate::scripts::seed_of_annihilation::start(world);
             crate::scripts::enchanted_megaliths::start(world);
             crate::scripts::venom::start(world);
+            crate::game_loop::events::underground_coliseum::start(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
             // (the doors spawned before this table landed) — Java's
             // `loadDoorUpgrade` at castle load.
             crate::game_loop::siege::treasury::apply_door_upgrades_at_boot(world);
+        }
+        DbEvent::UndergroundColiseumLoaded { best_teams } => {
+            world.events.underground_coliseum.best_teams = best_teams
+                .into_iter()
+                .map(|(arena, leader, wins)| (arena, (leader, wins)))
+                .collect();
         }
         DbEvent::GroundItemsLoaded { items } => {
             let n = crate::game_loop::items::ground_items::restore_from_db(world, &items);

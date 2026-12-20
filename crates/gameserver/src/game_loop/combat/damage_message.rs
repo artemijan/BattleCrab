@@ -55,7 +55,7 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
     let Some(client_id) = helpers::client_for_player(world, attacker) else {
         return;
     };
-    let name = helpers::player_name_or_empty(world, attacker);
+    let name = helpers::shown_name_or_empty(world, attacker);
     if hit.critical {
         if !hit.skill || !hit.magic {
             helpers::send_sm_to_client(

@@ -5,10 +5,10 @@
 //! fires `OnDailyReset` (the birthday mail), then reschedules itself 24 h out.
 //!
 //! On Wednesday it also resets the clan contribution and the clan mission
-//! claim count.
+//! claim count; on the 1st, the Ceremony of Chaos.
 //!
 //! Not ported yet, because their systems are not: the prime shop and
-//! attendance resets, and the Ceremony of Chaos reset on the 1st.
+//! attendance resets.
 //!
 //! The port computes 06:30 in **UTC** (not server-local like Java's `Calendar`),
 //! so "Wednesday" here is UTC-Wednesday — consistent with the reco reset this
@@ -71,6 +71,13 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     reset_world_chat_points(world);
     reset_pc_lottery_ticket(world);
     reset_dandys_scroll(world);
+    if is_first_of_month(commons::util::now_millis()) {
+        crate::game_loop::events::ceremony_of_chaos::monthly_reset(world);
+        forget_everywhere(
+            world,
+            crate::game_loop::events::ceremony_of_chaos::MARKS_VAR,
+        );
+    }
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.
     super::birthday::check_birthdays(world);
@@ -200,6 +207,10 @@ fn reset_dandys_scroll(world: &mut World) {
 }
 
 /// Removes one variable of every character, online or not.
+fn is_first_of_month(now: i64) -> bool {
+    commons::util::civil_from_days(now.div_euclid(MILLIS_PER_DAY)).2 == 1
+}
+
 fn forget_everywhere(world: &mut World, var: &str) {
     let _ = world
         .db

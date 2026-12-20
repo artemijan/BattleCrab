@@ -37,6 +37,8 @@ pub struct QuestRegistry {
     global_events: Vec<usize>,
     /// Scripts with `handles_olympiad_results()`.
     olympiad_results: Vec<usize>,
+    /// Scripts with `handles_ceremony_results()`.
+    ceremony_results: Vec<usize>,
 }
 
 impl QuestRegistry {
@@ -70,6 +72,7 @@ impl QuestRegistry {
         let mut item_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
         let mut olympiad_results: Vec<usize> = Vec::new();
+        let mut ceremony_results: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {
             by_name.insert(s.name(), idx);
             if s.handles_global_events() {
@@ -77,6 +80,9 @@ impl QuestRegistry {
             }
             if s.handles_olympiad_results() {
                 olympiad_results.push(idx);
+            }
+            if s.handles_ceremony_results() {
+                ceremony_results.push(idx);
             }
             for &id in s.start_npcs() {
                 start.entry(id).or_default().push(idx);
@@ -176,12 +182,21 @@ impl QuestRegistry {
             item_talk,
             global_events,
             olympiad_results,
+            ceremony_results,
         }
     }
 
     /// Scripts listening to Olympiad match results.
     pub fn olympiad_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
         self.olympiad_results
+            .iter()
+            .map(|&i| self.scripts[i].clone())
+            .collect()
+    }
+
+    /// Scripts listening to Ceremony of Chaos match results.
+    pub fn ceremony_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
+        self.ceremony_results
             .iter()
             .map(|&i| self.scripts[i].clone())
             .collect()

@@ -1260,12 +1260,7 @@ pub(crate) fn player_receive_damage_ex(
         helpers::client_for_player(world, player_oid).filter(|_| attacker_is_other)
     {
         let attacker_name = attacker_display_name(world, attacker_oid);
-        let victim_name = world
-            .objects
-            .get_component::<crate::model::Player>(&player_oid)
-            .expect("player")
-            .name
-            .clone();
+        let victim_name = helpers::shown_name_or_empty(world, player_oid);
         helpers::send_to_client(
             world,
             client_id,

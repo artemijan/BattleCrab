@@ -148,6 +148,64 @@ pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExPVPMatchCCMyRecord`: the player's own points.
+pub fn ex_pvp_match_cc_my_record(points: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_CCMY_RECORD);
+    w.write_i32(points);
+    w.into_bytes()
+}
+
+/// `ExPVPMatchCCRetire`: the scoreboard goes away.
+pub fn ex_pvp_match_cc_retire() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_CCRETIRE);
+    w.into_bytes()
+}
+
+/// One team on [`ex_pvp_match_record`]: its kills, and each member's name,
+/// kills and deaths.
+pub type MatchTeam = (i32, Vec<(String, i32, i32)>);
+
+/// `ExPVPMatchRecord`: the Underground Coliseum's scoreboard, blue first.
+/// `state` is one of the `PVP_MATCH_*`; `winner` is 1 blue, 2 red, 0 nobody.
+pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_RECORD);
+    w.write_i32(state);
+    w.write_i32(winner);
+    w.write_i32(match winner {
+        0 => 0,
+        1 => 2,
+        _ => 1,
+    });
+    for (kills, _) in teams {
+        w.write_i32(*kills);
+    }
+    for (_, members) in teams {
+        w.write_i32(members.len() as i32);
+        for (name, kills, deaths) in members {
+            w.write_string(name);
+            w.write_i32(*kills);
+            w.write_i32(*deaths);
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExPVPMatchUserDie`: the two kill counts, blue first.
+pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_USER_DIE);
+    w.write_i32(blue);
+    w.write_i32(red);
+    w.into_bytes()
+}
+
 // `PlaySound` for the GM `//play_sound` reuses the quest-sound builder
 // (`server_packets::play_sound`) — identical wire form.
 

@@ -18,6 +18,8 @@ pub enum DbEvent {
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
     /// `AirShipManager.load()` — every `airships` row, owner and fuel.
     AirShipLicensesLoaded { entries: Vec<(i32, i32)> },
+    /// `UndergroundColiseumManager.restoreBestTeams`: arena, leader, wins.
+    UndergroundColiseumLoaded { best_teams: Vec<(i32, String, i32)> },
     /// `ItemsOnGroundManager.load()` — every row of `itemsonground`, sent only
     /// when `SaveDroppedItem` is on (Java returns early otherwise).
     GroundItemsLoaded { items: Vec<GroundItemRow> },

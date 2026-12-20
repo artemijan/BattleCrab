@@ -50,6 +50,7 @@ async fn user_info_test() {
         original_class_id: None,
         is_hero: false,
         true_hero: false,
+        visible_name: None,
         tele_mode: Default::default(),
         blink_active: false,
         falling_until_tick: 0,

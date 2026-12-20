@@ -382,6 +382,11 @@ pub(crate) async fn run(
             DbCommand::SaveGlobalVariable { var, value } => {
                 world::save_global_variable(&db, var, value).await
             }
+            DbCommand::SaveUndergroundColiseum {
+                arena_id,
+                leader,
+                wins,
+            } => world::save_underground_coliseum(&db, arena_id, leader, wins).await,
             DbCommand::DeleteGlobalVariable { var } => {
                 world::delete_global_variable(&db, var).await
             }

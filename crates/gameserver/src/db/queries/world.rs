@@ -158,6 +158,16 @@ pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(Strin
         .map(|r| (r.var, r.value.unwrap_or_default()))
         .collect()
 }
+/// `UndergroundColiseumManager.restoreBestTeams`.
+pub(crate) async fn load_underground_coliseum(db: &DatabaseConnection) -> Vec<(i32, String, i32)> {
+    entity::underground_coliseum::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.arena_id, r.leader, r.wins))
+        .collect()
+}
 /// `ItemsOnGroundManager.load()`'s `SELECT` — every persisted ground item.
 pub(crate) async fn load_ground_items(db: &DatabaseConnection) -> Vec<GroundItemRow> {
     match entity::itemsonground::Entity::find().all(db).await {

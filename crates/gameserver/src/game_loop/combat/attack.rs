@@ -515,7 +515,7 @@ pub(crate) fn attacker_display_name(world: &World, attacker: i32) -> SmParam {
         .objects
         .get_component::<crate::model::Player>(&attacker)
     {
-        SmParam::PlayerName(p.name.clone())
+        SmParam::PlayerName(p.shown_name().to_string())
     } else if let Some(t) = npc::npc_template(world, attacker) {
         SmParam::NpcName(t.id)
     } else {

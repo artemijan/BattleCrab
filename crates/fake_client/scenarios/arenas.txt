@@ -1,0 +1,33 @@
+# The people of Krateis' Cube and the Underground Coliseum: their pages and
+# their ways from place to place.
+login champ class=0 gm
+gm set_level 72
+gm teleport -81896 -49589 -10352
+wait 1500
+talk 32491
+expect html Underground Coliseum Helper
+click "Move to the stadium"
+click "Level 40-49"
+expect teleport
+expect near -84500 -45500 -10728 300
+talk 32513
+expect html Arena Manager
+click "View participating teams"
+expect html Participating Team
+talk 32513
+click "Register team"
+expect html find yourself a team
+talk 32513
+click "Move to Fantasy Isle."
+expect teleport
+expect near -59200 -56900 -2036 300
+
+gm teleport -70596 -71064 -1416
+wait 1500
+talk 32503
+expect html Entrance Manager
+click "Enter Kratei"
+expect html What level are you
+click "Level 80."
+expect html Kratei
+expect not sm 2754

@@ -137,6 +137,21 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BlockCheckerEnd { arena, game } => {
                 crate::game_loop::events::block_checker::end_match(world, arena, game);
             }
+            ScheduledTask::KrateisClock { seq, what } => {
+                crate::game_loop::events::krateis_cube::on_clock(world, seq, what);
+            }
+            ScheduledTask::KrateisMatch { arena, game, step } => {
+                crate::game_loop::events::krateis_cube::on_step(world, arena, game, step);
+            }
+            ScheduledTask::ColiseumPeriod { open } => {
+                crate::game_loop::events::underground_coliseum::switch(world, open);
+            }
+            ScheduledTask::ColiseumArena { arena, seq, step } => {
+                crate::game_loop::events::underground_coliseum::on_step(world, arena, seq, step);
+            }
+            ScheduledTask::Ceremony(step) => {
+                crate::game_loop::events::ceremony_of_chaos::on_step(world, step);
+            }
             ScheduledTask::BlockCheckerGirlLeaves { npc_oid } => {
                 crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
             }

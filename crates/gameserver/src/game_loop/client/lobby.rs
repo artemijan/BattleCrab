@@ -905,6 +905,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `EnterWorld`'s instance restore (`RestorePlayerInstance`): put the player
     // back into the instance they logged out of, if it is still running.
     crate::game_loop::space::instances::restore_on_login(world, object_id);
+    // `EnterWorld`: the month's Ruler of the Ceremony of Chaos.
+    crate::game_loop::events::ceremony_of_chaos::on_login(world, object_id);
     // `EnterWorld`'s over-enchant sweep, before the protection window so a
     // punished login is still punished.
     enchant::over_enchant_sweep(world, object_id);

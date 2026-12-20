@@ -319,6 +319,9 @@ pub struct Player {
     /// (`AdminAdmin`) and never persists it, so it is transient here too.
     /// The port had the byte hard-coded to 0, which made the flag untestable.
     pub true_hero: bool,
+    /// `PlayerAppearance.setVisibleName`: the name others read instead of the
+    /// real one. With it the title and the clan are hidden.
+    pub visible_name: Option<String>,
     /// Java `Player._teleportType` — the GM click-to-move latch armed from the
     /// "Additional Movement Options" window (`//instant_move`, `//teleto
     /// sayune|charge|end`). Consumed by `MoveToLocation`. Transient,
@@ -737,20 +740,26 @@ impl Player {
             .collect()
     }
 
+    /// `PlayerAppearance.getVisibleName()`
+    pub fn shown_name(&self) -> &str {
+        self.visible_name.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Whether others see no pledge on this player.
+    pub fn hides_clan(&self) -> bool {
+        self.cursed_weapon_equipped_id != 0 || self.visible_name.is_some()
+    }
+
     /// Java `PlayerAppearance.getVisibleClanId()` and its crest/ally siblings:
     /// while a cursed weapon is held the wielder shows **no pledge at all** —
     /// clan id, both crests, ally id and ally crest all report 0. The demon is
     /// deliberately untraceable to their clan for as long as they carry it.
     pub fn visible_clan_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
-            0
-        } else {
-            self.clan_id
-        }
+        if self.hides_clan() { 0 } else { self.clan_id }
     }
 
     pub fn visible_clan_crest_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
+        if self.hides_clan() {
             0
         } else {
             self.clan_crest_id
@@ -758,7 +767,7 @@ impl Player {
     }
 
     pub fn visible_clan_crest_large_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
+        if self.hides_clan() {
             0
         } else {
             self.clan_crest_large_id
@@ -766,15 +775,11 @@ impl Player {
     }
 
     pub fn visible_ally_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
-            0
-        } else {
-            self.ally_id
-        }
+        if self.hides_clan() { 0 } else { self.ally_id }
     }
 
     pub fn visible_ally_crest_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
+        if self.hides_clan() {
             0
         } else {
             self.ally_crest_id

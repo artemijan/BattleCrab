@@ -514,6 +514,12 @@ pub enum DbCommand {
         action: i32,
         param: i32,
     },
+    /// `UndergroundColiseumManager.saveBestTeam`, an upsert.
+    SaveUndergroundColiseum {
+        arena_id: i32,
+        leader: String,
+        wins: i32,
+    },
     /// `OlympiadGameNormal.saveResults` — an `olympiad_fights` row. `winner` is
     /// 1 or 2, or 0 for a draw; `start` and `time` are milliseconds.
     SaveOlympiadFight {

@@ -388,6 +388,7 @@ impl Player {
             original_class_id,
             is_hero: false,
             true_hero: false,
+            visible_name: None,
             tele_mode: crate::enums::AdminTeleportType::Normal,
             blink_active: false,
             falling_until_tick: 0,

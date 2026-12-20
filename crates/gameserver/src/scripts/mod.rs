@@ -124,6 +124,7 @@ pub mod kartia_missions;
 pub mod kartias_labyrinth;
 pub(crate) mod kelbim;
 pub mod kimerian;
+pub(crate) mod krateis_cube;
 mod la_vie_en_rose;
 pub mod labyrinth_of_belis;
 pub mod large_cocoon;
@@ -707,6 +708,7 @@ mod tarti_friend;
 mod tauti_warzone;
 mod teleport_to_fantasy;
 mod teleport_to_race_track;
+mod teleport_to_underground_coliseum;
 pub mod teleport_with_charm;
 mod teredor_warzone;
 mod tersis_herald;
@@ -1368,6 +1370,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(pantheon::Pantheon),
         Arc::new(delusion_teleport::DelusionTeleport),
         Arc::new(teleport_to_fantasy::TeleportToFantasy),
+        Arc::new(teleport_to_underground_coliseum::TeleportToUndergroundColiseum),
         Arc::new(aden_reconstructor_manager::AdenReconstructorManager),
         Arc::new(proclaimer::Proclaimer),
         Arc::new(black_marketeer_of_mammon::BlackMarketeerOfMammon),
@@ -1437,6 +1440,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(fantasy_isle::Parade),
         Arc::new(fantasy_isle::TalentShow),
         Arc::new(venom::Venom),
+        Arc::new(krateis_cube::KrateisCube),
         Arc::new(dark_water_dragon::DarkWaterDragon),
         Arc::new(succubi::BloodySuccubus),
         Arc::new(baby_pets::ImprovedBabyPets),

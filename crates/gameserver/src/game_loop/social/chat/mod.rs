@@ -366,9 +366,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 
     match chat_type {
         ChatType::General => {
-            // ChatGeneral: everyone within 1250 units + the speaker.
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            // ChatGeneral: everyone within 1250 units + the speaker, under
+            // the name they show.
+            let shown = helpers::shown_name_or_empty(world, sender_oid);
+            let say = server_packets::creature_say(sender_oid, chat_type, &shown, &pkt.text, None);
             let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };

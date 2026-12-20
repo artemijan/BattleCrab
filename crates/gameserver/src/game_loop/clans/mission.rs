@@ -11,7 +11,7 @@
 //!
 //! - counting: `boss` (a raid boss killed in an instance), `fishing` (a fish
 //!   landed), `olympiad` (a match fought), `quest` (a daily quest finished)
-//!   and `ceremonyofchaos` (no event until the Ceremony of Chaos is ported);
+//!   and `ceremonyofchaos` (a match fought to the end);
 //! - opened outright: `joinclan`, `loginmonth`, `loginweekend` and `siege`.
 //!
 //! Java bug fixed (plan F14): `requestReward` passes whenever
@@ -496,6 +496,14 @@ pub(crate) fn on_olympiad_result(world: &mut World, winner: Option<i32>, loser: 
         {
             count_one(world, l, m);
         }
+    }
+}
+
+/// `CeremonyOfChaosDailyMissionHandler.onCeremonyOfChaosMatchResult`: everyone
+/// who fought.
+pub(crate) fn on_ceremony_result(world: &mut World, oid: i32) {
+    for m in &missions_of(world, MissionHandler::CeremonyOfChaos) {
+        count_one(world, oid, m);
     }
 }
 

@@ -2,7 +2,7 @@
 //! `dist/game/data/scripts/quests/Q10819_ForHonor/`: a hundred fights in the
 //! Olympiad, won or lost, for the Olympiad Manager's certificate, once, from
 //! 99 while Lionel's second test is on. F176 on the start button. The Ceremony
-//! of Chaos counts too, once it is ported.
+//! of Chaos counts too.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -120,6 +120,15 @@ impl QuestScript for Q10819ForHonor {
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);
         }
+    }
+
+    fn handles_ceremony_results(&self) -> bool {
+        true
+    }
+
+    /// A proof whoever won, as in the Olympiad.
+    fn on_ceremony_match_result(&self, ctx: &mut QuestCtx) {
+        self.on_olympiad_match_result(ctx, Some(true));
     }
 
     fn handles_global_events(&self) -> bool {

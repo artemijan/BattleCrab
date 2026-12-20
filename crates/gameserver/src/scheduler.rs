@@ -483,6 +483,29 @@ pub enum ScheduledTask {
         arena: usize,
         game: u32,
     },
+    /// The half-hourly clock of Krateis' Cube.
+    KrateisClock {
+        seq: u32,
+        what: crate::model::event::KrateisClock,
+    },
+    /// A running match of Krateis' Cube.
+    KrateisMatch {
+        arena: usize,
+        game: u32,
+        step: crate::model::event::KrateisStep,
+    },
+    /// `UCRegistrationTask`: the Underground Coliseum opens or closes.
+    ColiseumPeriod {
+        open: bool,
+    },
+    /// An arena of the Underground Coliseum.
+    ColiseumArena {
+        arena: usize,
+        seq: u32,
+        step: crate::model::event::ColiseumStep,
+    },
+    /// The Ceremony of Chaos.
+    Ceremony(crate::model::event::CeremonyStep),
     /// `CarryingGirlUnspawn`: the Block-Carrying Girl leaves after 9 s.
     BlockCheckerGirlLeaves {
         npc_oid: i32,

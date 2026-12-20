@@ -638,7 +638,7 @@ fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
 /// eject, matching Java's `> 0` guard.
 pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
-    if instance_id == 0 {
+    if instance_id == 0 || crate::game_loop::events::holds_fallen(world, player) {
         return;
     }
     let minutes = world.cfg.general.eject_dead_player_time_min;

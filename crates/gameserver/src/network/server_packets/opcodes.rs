@@ -280,7 +280,19 @@ pub const EX_SET_PARTY_LOOTING: i16 = 0xC1;
 pub const EX_SHOW_QUEST_MARK: i16 = 0x21;
 pub const EX_SHOW_SCREEN_MESSAGE: i16 = 0x39;
 /// `ExPVPMatchCCRecord` — the TvT/CC scoreboard (G28).
+pub const EX_PVP_MATCH_RECORD: i16 = 0x7F;
+pub const EX_PVP_MATCH_USER_DIE: i16 = 0x80;
 pub const EX_PVP_MATCH_CCRECORD: i16 = 0x8A;
+pub const EX_PVP_MATCH_CCMY_RECORD: i16 = 0x8B;
+pub const EX_PVP_MATCH_CCRETIRE: i16 = 0x8C;
+pub const EX_CURIOUS_HOUSE_STATE: i16 = 0x11F;
+pub const EX_CURIOUS_HOUSE_ENTER: i16 = 0x120;
+pub const EX_CURIOUS_HOUSE_LEAVE: i16 = 0x121;
+pub const EX_CURIOUS_HOUSE_MEMBER_LIST: i16 = 0x122;
+pub const EX_CURIOUS_HOUSE_MEMBER_UPDATE: i16 = 0x123;
+pub const EX_CURIOUS_HOUSE_REMAIN_TIME: i16 = 0x124;
+pub const EX_CURIOUS_HOUSE_RESULT: i16 = 0x125;
+pub const EX_CURIOUS_HOUSE_OBSERVE_MODE: i16 = 0x127;
 /// `ExItemAuctionInfoPacket` — the auctioneer's current/next auction window (G30.5).
 pub const EX_ITEM_AUCTION_INFO: i16 = 0x69;
 pub const EX_NPC_QUEST_HTML_MESSAGE: i16 = 0x8E;

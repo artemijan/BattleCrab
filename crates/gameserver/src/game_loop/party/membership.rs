@@ -133,6 +133,10 @@ pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32)
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+    // Not during a match of the Underground Coliseum.
+    if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
+        return;
+    }
     if let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() {
         remove_party_member(world, party_id, player, LeaveType::Left);
     }
@@ -145,6 +149,10 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+    // Not during a match of the Underground Coliseum.
+    if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
+        return;
+    }
     let Some(name) = cp::social::read_name(body) else {
         return;
     };

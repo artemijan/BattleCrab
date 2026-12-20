@@ -1143,6 +1143,7 @@ pub(crate) fn apply_skill_effects(
                 if world
                     .objects
                     .has_component::<crate::model::Player>(&target_oid)
+                    && crate::game_loop::events::may_teleport_away(world, target_oid)
                 {
                     escape_to(world, target_oid, *dest);
                 }
@@ -1154,6 +1155,7 @@ pub(crate) fn apply_skill_effects(
                 if world
                     .objects
                     .has_component::<crate::model::Player>(&target_oid)
+                    && crate::game_loop::events::may_teleport_away(world, target_oid)
                 {
                     crate::game_loop::death::teleport_player(world, target_oid, *x, *y, *z);
                 }

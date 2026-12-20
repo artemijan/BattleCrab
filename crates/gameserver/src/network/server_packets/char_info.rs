@@ -146,7 +146,7 @@ pub fn char_info(
         }
     }
     w.write_i32(p.object_id);
-    w.write_string(&p.name);
+    w.write_string(p.shown_name());
     w.write_i16(p.race as i16);
     w.write_u8(p.is_female as u8);
     // `getBaseTemplate().getPlayerClass().getRootClass()`.
@@ -198,7 +198,12 @@ pub fn char_info(
     w.write_i32(hair);
     w.write_i32(hair_color);
     w.write_i32(face);
-    w.write_string(&p.title);
+    // `getVisibleTitle()`
+    w.write_string(if p.visible_name.is_some() {
+        ""
+    } else {
+        &p.title
+    });
     // Java reads these through `PlayerAppearance.getVisible*`, which blanks the
     // whole pledge identity while a cursed weapon is held.
     w.write_i32(p.visible_clan_id());
@@ -240,7 +245,7 @@ pub fn char_info(
         inventory.paperdoll_enchant_level(PaperdollSlot::RHand) as u8
     });
     w.write_u8(v.p.team); // team aura (`//setteam`)
-    w.write_i32(if p.cursed_weapon_equipped_id != 0 {
+    w.write_i32(if p.hides_clan() {
         0 // `getVisibleClanLargeCrestId()` — blanked with the rest.
     } else {
         state.clan_crest_large_id
@@ -258,7 +263,11 @@ pub fn char_info(
     w.write_i16(p.pledge_type as i16); // Java getPledgeType (0 = main clan)
     w.write_i32(p.title_color); // title color (from access level)
     w.write_u8(state.cursed_weapon_level); // cursed-weapon glow stage
-    w.write_i32(state.clan_reputation);
+    w.write_i32(if p.visible_name.is_some() {
+        0
+    } else {
+        state.clan_reputation
+    });
     w.write_i32(p.transform_display_id); // transformation display id
     w.write_i32(p.agathion_id);
     w.write_u8(0); // nPvPRestrainStatus

@@ -68,7 +68,7 @@ Rough effort, from the appendices:
 | D4 | **Config layout.** Salvation renames `Character.ini` to `Player.ini`, adds `Database.ini`/`Threads.ini`/`IdManager.ini`, and renames `AltOly*` to `Olympiad*`. | Adopt Salvation's file and key names, and carry the Rust-only files over (`Dashboard`, `Logging`, `Monitor`, `Security`). |
 | D5 | **Geodata.** Salvation ships **none**, and the Interlude tiles don't match the reworked Salvation world. | Source p140 geodata early. Until then, the 228 Interlude `.l2j` tiles stay in `dist/game/data/geodata` as a stand-in: they are right for the unchanged regions and wrong for the reworked ones. A live server is blocked on this. |
 | D6 | **Client.** The tools default to `*_Classic-eu.dat`, and the launcher bundles the Classic client. | Get a protocol-140 Salvation client, switch the tool defaults, and build a new launcher bundle. |
-| D7 | **Optional systems**: Ceremony of Chaos, Underground Coliseum, Krateis Cube, Block Checker (since ported, S7), Monster Book, Alchemy, Wedding, Captcha, fortresses. | Out of scope until the core is playable. Record each one in SCOPE.md as it is deferred. |
+| D7 | **Optional systems**: Ceremony of Chaos, Underground Coliseum, Krateis Cube, Block Checker (since ported, S7), Monster Book, Alchemy, Wedding, Captcha, fortresses. | Out of scope until the core is playable. All ported since (R20, R21), except Wedding and Captcha, which the configuration turns off. |
 | D8 | **Business-logic deviations** (user decision, 2026-10-28). | **None.** `main` is strict Salvation Java parity. The CUSTOM_DIST_DEVIATIONS behaviours are not re-applied (S11 removes them), and Salvation's config defaults ship untouched. The infrastructure keys the port owns stay Rust-side: SQLite URL, `Dashboard`/`Logging`/`Monitor`/`Security.ini`, `ipconfig.xml`, `hexid.txt`, internal status, and `LoginHostname = *`. |
 
 ---
@@ -640,7 +640,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 
 **`TeleportToSummon` — done 2026-12-07, from Essence; `Escape` FORTRESS and `TakeFort` deferred.**
 - `TeleportToSummon` (Return, 11775): the caster dashes 25 units behind the effected player's first servitor, refused at 2D distance ≥ `distance` (1000). A servitor effected resolves to its owner (`Summon.asPlayer`). Salvation's Java has none of Essence's `summonId` or recall-creature targets. With no servitor Java throws, so nothing happens. `teleport_to_target`'s body is now the shared `dash_behind`.
-- `Escape` already ports TOWN, CLANHALL and CASTLE. Its remaining gap is `FORTRESS` (the two Scrolls of Escape: Fortress, 2364/2365). Salvation's Kratei Arena removal and Underground Coliseum refusal can't trigger without those systems.
+- `Escape` already ports TOWN, CLANHALL and CASTLE. Its remaining gap is `FORTRESS` (the two Scrolls of Escape: Fortress, 2364/2365). Salvation's Kratei Arena removal and Underground Coliseum refusal came with R21.
 - `TakeFort` (Flag Display, 3318) only calls `fort.endOfSiege`. Salvation drops Essence's Orc Fortress flag drop and mail reward.
 - Both wait on fortresses, which D7 keeps out of scope; they come back with that subsystem.
 
@@ -1037,7 +1037,7 @@ Sub-slices, in order:
 
 **`global_tasks` folded into the daily reset — done 2026-10-30.** The table went with the lottery migration. Interlude's only global task left in the port was `TaskBirthday`; it now follows Salvation's `events/CharacterBirthday`, which listens on `ON_DAILY_RESET` and checks the day 24 hours back and today. A day missed while the server was down is no longer caught up, and each anniversary is checked by two consecutive resets, so a character gets two gifts; both are Java's behaviour.
 - The daily reset's docs now name Salvation's `DailyResetManager`.
-- **Gaps:** Salvation's boot catch-up (run `onReset` when today's 06:30 has passed and the stamp is older) is not ported, because the stamp and the clans load after the reset is scheduled. Nor are its daily skill and item resets, or the daily mission, prime shop, training camp, attendance and Ceremony of Chaos resets, whose systems are not ported.
+- **Gaps:** Salvation's boot catch-up (run `onReset` when today's 06:30 has passed and the stamp is older) is not ported, because the stamp and the clans load after the reset is scheduled. Nor are its daily skill and item resets, or the prime shop and attendance resets, whose systems are not ported. (The Ceremony of Chaos reset on the 1st came with R21.)
 
 **`PlayerCondOverride` — done 2026-10-30.** Salvation has no override grid: every site that read `canOverrideCond(X)` reads `isGM()`, with the same config pairing as before (`GMSkillRestriction`, `GMItemRestriction`, `GMTradeRestrictedItems`, `SkillCheckGM`).
 - The `Player.cond_overrides` bitmask, its ordinals, `//exceptions` and `//set_exception` are gone. Salvation has no `AdminPcCondOverride` either. Its `gm_menu.htm` still has an "Exceptions" button, which now does nothing, as in Java.
@@ -1223,6 +1223,9 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F265 the Ceremony of Chaos. Nothing ever opened its registration; with too few registered it stayed open. One arena took everybody, and one arena's limit was the limit of all. Who gave up was dropped inside the arena and never sent out; at the end of its time the arena closed on them. A servitor's kills did not count. Whoever had killed most won, the fallen included, not the last one standing; the second best killer was paid, 123 Marks of Battle instead of the configured reward. Everyone was told they had won. The month's marks counted the Mysterious Box. The arena's exit has two coordinates swapped.
+- [x] F264 the Underground Coliseum. The first team was blue in every message and red in the arena. The party that stayed on kept its victory and its kills, and so won the next match however that ended. A team was never found wiped out, for the last to fall still counted as standing, and one whose tower fell when all lay dead lay there till the end. Who fell to anything but a player never got up. The fourth room was never used. The best team was overwritten by any later one, and its second record never reached the database. The registered stayed on the list over the closing, and a countdown went on through it. Only the leader was looked at for another event or a cursed weapon. Who logged out came back inside the arena.
+- [x] F263 Krateis' Cube. Whoever had fought once could register for no event until they logged in again, and the fallen were sent off dead. Who registered during a match was put into it, and lost their registration when it ended. Those at the manager when too few had come stayed on the list but never counted again. The limit of 25 was never looked at. The doors went on turning for ever after the first match. A respawn begun in the last seconds pulled the player back into the waiting room. A pet or servitor never got the buffs. Who logged out stayed on the list. The manager always spoke of 27 or 57 minutes.
 - [x] F262 the seasonal events. **The frame:** what drops was settled by the hour the event began, so a drop period of its own was ignored, and whichever event ended last put out the shrines of all. **The scripts:** the Heavy Medal game threw at the last badge, and paid at 51 in 100. Noelle's three blessings paid their marks when the player had been refused them, and a party's only to its leader. The Lovers' Jubilee opened a page that does not exist and gave its necklaces for nothing. Freya and Yogi refused whoever had exactly the price, and Yogi sold again in the last minute of the wait. Rudolph's `reward` answered with text. Jack Sage's blessings broke off. Alegria was counted as here after she had left. **Saving Santa:** begun late it never took the players in; the winner was paid twice, the win lines were one off, the ticket page was shown the wrong way round, and the hat took 50,000 Adena without a word. **The birthday:** each was found by two resets and its gift mailed twice.
 - [x] F261 alchemy and the Monster Book. A recipe above the level known was converted all the same, and one stack in two places of the cube counted twice. A card with no reward left, and a card that does not exist, threw.
 - [x] F260 the fortresses. **Siege:** the clan beyond the limit of attackers was told it had registered. A withdrawn clan's camp stood on. The suspicious merchant, gone for the last ten minutes before a battle, stayed away when it was called off. A mounted leader picked the combat flag up and could not hold it, so it sat in the bag; whoever carried it could take it out of their hands. With more than an hour to go two countdowns ran at once. **Owner:** a fortress lost kept its contract in memory. A second change of hands brought the envoys twice; an envoy who had been answered was back every minute, and took the answer from anybody. **What is rented:** HP and MP recovery looked the fortress up by the clan's castle and never worked, and divided the level by 100 as an integer, which at a castle stopped the MP recovery it was paid for. A fortress' teleport buttons did nothing, a lack of adena was answered twice, an unknown level cost as much as the dearest one, and an old period's timer took a newer function away. **Dungeons:** the day of a visit was forgotten at a restart, and quests 511 and 726 could be begun without the fortress.
@@ -1491,7 +1494,7 @@ Still open then, now done in R3 (2026-12-14).
 
 **Agathions, part 2 (the summoned agathion) — done 2026-12-06.** `Player.agathion_id` is set by `SummonAgathion` (on the target) and cleared by `UnsummonAgathion` (on the caster, only when one is out). Each sends `ExUserInfoCubic` (FE 0x157, now also sent on every cubic change, as Java does) and re-broadcasts `CharInfo`, which carries the id. `OpNeedAgathion` reads it; `OpAgathionEnergy` stays Java's `return true`. Death and the Olympiad's `cleanEffects` clear it silently; the Olympiad's `removals` clears it and broadcasts `UserInfo`. The id is not saved: a worn charm's ON_EQUIP summon fires again at login through the restore-time listener.
 
-Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listeners are the Rudolph's Blessing event and Q500 (quests are deferred), and the Ceremony of Chaos unsummon (no Ceremony of Chaos in the port).
+Not ported: the `ON_PLAYER_SUMMON_AGATHION`/`UNSUMMON` events, whose only listeners are the Rudolph's Blessing event and Q500 (quests are deferred). The Ceremony of Chaos unsummon came with R21.
 
 **The recipe craft model — done 2026-12-06.** Interlude's `RecipeManager` flow is gone, including the staged `AltGameCreation` craft, its `CraftPass`/`CraftFinish` tasks and the six `AltGameCreation*`/`CraftMasterwork*` config fields. Salvation has none of them. The craft is now `RequestRecipeItemMakeSelf` / `RequestRecipeShopMakeItem` over `RecipeHolder`:
 - **Checks:** the manufacturer must have more than each `<statUse>` cost (`<=` refuses, MP included), and the requester must hold the materials. `doCraft` checks both again, spends the costs (CUR_HP/MP/CP, EXP, REPUTATION), and destroys the materials.
@@ -2076,10 +2079,10 @@ not hand-kept. The second is the 28 re-checks.
 - **Instances:** EvasHiddenSpace (10369) and AdventOfDelusion (10376).
 - **The Exalted rank** (Java's noble level 2): `Player::is_exalted`, kept as `characters.nobless` 2, shown in UserInfo, CharInfo and the administrator's view; 20 clan-mission points. 10823 gives it.
 - **New hooks:** `on_world_chat`, `on_ability_points_changed`, `on_castle_siege_finish`, `on_monster_kill`, `on_agathion`.
-- **The robot** (`tests/quest_robot_tests.rs`) takes each of the 177, presses every button of its pages, hunts its monsters and must finish it; `STUCK` lists the 20 it cannot, with the reason. `tests/quest_block_tests.rs` covers those that need an instance, a skill, an agathion or a raid.
+- **The robot** (`tests/quest_robot_tests.rs`) takes each of the 177, presses every button of its pages, hunts its monsters and must finish it; `STUCK` lists the 18 it cannot, with the reason. `tests/quest_block_tests.rs` covers those that need an instance, a skill, an agathion or a raid.
 - **Waiting on what is not ported.** In the game these cannot be finished yet:
   - instances (R17): 10456 the enchanted megaliths (833, 835 and 10882 came with the Mystic Tavern, 10555–10557 with the Balthus Knights);
-  - 10748 and 10749 the Ceremony of Chaos (R21); 511 and 726 the fortresses, which Java cannot begin either. (10766, 10767 and 10877 can be since alchemy and the Monster Book came with R21.)
+  - 511 and 726 the fortresses, which Java cannot begin either. (10748, 10749, 10766, 10767 and 10877 can be since the Ceremony of Chaos, alchemy and the Monster Book came with R21.)
 - **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
 - Census: 555 of 557. This said that the other two were ported inside a group file. They were not: 10385 and 10472 were missing, and came with the instances of the past (below). **557 of 557 since.**
 
@@ -2441,7 +2444,7 @@ D7 systems come last.
     `isNowAvailable` are ported, for the daily quests R16 brings.
   - `Clan.addClanMember` now sends `ExPledgeMissionRewardCount` and
     `ExPledgeMissionInfo` to the new member.
-  - Left for later: CeremonyOfChaos has no event until R21. Olympiad's
+  - The Ceremony of Chaos raises its event since R21, the Olympiad's
     crash and tie raise the event since R22.
   - F116–F119.
 - [x] **R11. Training camp.** `TrainingCamp.ini` is enabled. `ai/others/TrainingCamp`
@@ -2900,7 +2903,7 @@ D7 systems come last.
   ported. Some cannot be finished yet, for want of a boss or an instance: the
   list is under "The remaining 177 quests" in S12, and each comes with its
   boss (R18), instance (R17) or system.
-- **R17. Instances, 1 to go** (52 ported): CeremonyOfChaos waits for R21. Of Gracia's seeds, `GraciaSeedsManager`,
+- **R17. Instances:** done, 53 ported, the Ceremony of Chaos last (R21). Of Gracia's seeds, `GraciaSeedsManager`,
   `RequestSeedPhase` and `EnergySeeds` came with Tiat; the Seed of Annihilation and the
   Hellbound areas with R19. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` and
@@ -2909,7 +2912,7 @@ D7 systems come last.
 - **R19. Area AI:** done 2026-12-20. The last of it: the ceremony in Ancient
   Arcan City, the Limit Barrier and those who see through silent movement
   (`limit_barrier.rs`), how the guards of the castles stand
-  (`siege_guards.rs`). F258. Krateis' Cube belongs to R21.
+  (`siege_guards.rs`). F258. Krateis' Cube came with R21.
 - **R23. The remaining `hasItemRequest` gates:** done 2026-12-20. The last
   were the warehouse bypasses, `CanSummonPet`, `OpChangeWeapon` and
   `canLogout`; no item has the condition `ConditionChangeWeapon`. The two
@@ -2937,16 +2940,27 @@ D7 systems come last.
   town map or an arena sign opens. `fortress.txt` plays a whole siege with the
   fake client. Open: `SiegeZone.onDieInside` (skill 5660 for those who fall in
   a siege) is not ported, for castles either.
-- **R21. Optional systems:**
-  - Done 2026-12-20: alchemy (`items/alchemy.rs`), the Monster Book
+- **R21. Optional systems:** done 2026-12-20.
+  - Alchemy (`items/alchemy.rs`), the Monster Book
     (`character/monster_book.rs`), F261; the seasonal events with the frame
     they stand on (`events/long_time_event.rs`), their shrines, event drops,
     `scripts/seasonal_events.rs` and `scripts/saving_santa.rs`, F262. The
     dates of every shipped event are past, so none runs until its
     `config.xml` is given new ones. Heavy Medal's drop period ends before it
     begins, so its medals never fall.
-  - Left: the Ceremony of Chaos (curious house 0xBB–0xC1), the Underground
-    Coliseum, Krateis' Cube.
+  - Krateis' Cube (`events/krateis_cube.rs`), F263; the Underground Coliseum
+    (`events/underground_coliseum.rs`) with its best teams in the database,
+    F264; the Ceremony of Chaos (`events/ceremony_of_chaos.rs`) with its
+    nameless challengers, the month's Ruler, the daily mission and quests
+    10748, 10749, 10813 and 10819, F265. Their times are UTC, as all of the
+    port's are. PA points, which no arena pays, belong to the PC Café.
+  - The gatekeepers of the Coliseum (`TeleportToUndergroundColiseum`) had been
+    left out of R19.
+- **R24. Left over, found while SCOPE.md was rewritten:** the shuttles
+  (`ShuttleData.xml`, the lifts of Magmeld) and the fences (`FenceData.xml`,
+  `AdminFence`) had been written off as later than Interlude, and were on no
+  list since. `PetSkillData.xml` is not read either, which mattered little for
+  Interlude's summons.
 - **Stay out** because the config disables them: Wedding, Captcha, the
   secondary password (`RequestEx2ndPassword*`), PC Café, Prime Shop
   (`RequestBR*`), Lucky Game, VIP attendance, the good/evil
@@ -2956,10 +2970,7 @@ D7 systems come last.
   their ini is turned on.
 
 **Housekeeping**
-- `docs/SCOPE.md` still lists Interlude-era exclusions. Gracia,
-  elemental attributes, airships, mentoring, commission and the 9 daily-mission
-  handlers are Salvation content. Each entry is rewritten when its R-item
-  lands.
+- `docs/SCOPE.md` was rewritten for Salvation on 2026-12-20.
 
 ### Cross-cutting, run in parallel
 - **Client and tools:**
