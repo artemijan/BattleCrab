@@ -132,6 +132,8 @@ pub struct NpcTemplate {
     pub collision_radius_grown: f64,
     pub collision_height_grown: f64,
 
+    /// `<attack type>` — Java `getBaseAttackType()`, what it fights with.
+    pub base_attack_type: String,
     // <attack> extras consumed by G9 combat.
     /// `random` attribute → Java `baseRndDam` (`RANDOM_DAMAGE` stat base).
     pub base_rnd_dam: i32,
@@ -608,6 +610,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         rhand: 0,
         lhand: 0,
         weapon_enchant: 0,
+        base_attack_type: String::new(),
         attackable: true,
         targetable: true,
         talkable: true,
@@ -859,6 +862,9 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     set_f64(&e, "magical", &mut t.base_m_atk);
                     if let Some(v) = attr_f64(&e, "attackSpeed") {
                         t.base_p_atk_spd = v as i32;
+                    }
+                    if let Some(kind) = attr_str(&e, "type") {
+                        t.base_attack_type = kind;
                     }
                     set_i32(&e, "range", &mut t.base_atk_range);
                     set_i32(&e, "random", &mut t.base_rnd_dam);

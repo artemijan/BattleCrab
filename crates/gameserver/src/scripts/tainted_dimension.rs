@@ -4,7 +4,7 @@
 //! their leader give nine lives to the Goddess of Destruction. With it the
 //! waterfall itself (zone 12015) out of
 //! `ai/areas/AncientCityArcan/AncientArcanCity.java`, whose ceremony in the
-//! city comes with that area.
+//! city is in `arcan_city.rs`.
 //!
 //! F250: the dead who rise were to cry out 15 to 18 seconds after they come,
 //! and the scene ends after six.

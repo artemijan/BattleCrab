@@ -22,6 +22,7 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
     respawn_mammons(world);
     crate::scripts::nerva_prison::spawn_at_boot(world);
     crate::scripts::fantasy_isle::start(world);
+    crate::scripts::arcan_city::start(world);
     crate::scripts::area_scenes::await_lindvior(world);
     let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of

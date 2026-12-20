@@ -116,6 +116,10 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
 /// `!(isGM() && Config.GM_RESTART_FIGHTING)`, the access level like every other
 /// member of the GM-restriction family.
 fn can_logout(world: &World, object_id: i32) -> bool {
+    // An item window is open.
+    if crate::game_loop::helpers::has_item_request(world, object_id) {
+        return false;
+    }
     if !crate::game_loop::combat::has_attack_stance(world, object_id) {
         return true;
     }

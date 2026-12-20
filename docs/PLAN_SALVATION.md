@@ -1223,6 +1223,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F258 the Limit Barrier of the raid bosses: after exactly six hundred blows it stayed for good, and each blow while it was being put up broke it off and began it anew.
 - [x] F257 the Seed of Annihilation, the Megaliths, the Atelia Fortress, Fantasy Isle, Venom and the last small areas. Whoever had left a Maguen of Nemo's before its trial was over could never have another; plasmas of two colours never mixed, and their power was refused since the Maguen was still casting; it also wandered off and then could not cast. Until somebody came to Hellbound the monsters of two stages of the Megaliths stood together. The evening on Fantasy Isle began at a time that depended on the server's start, and one of its lines was never said. Venom was never put into his prison, its gate opened two and a half hours before the siege, not a day, and only after a restart in that time. The third stronghold of the Atelia Fortress could not be taken, its raiders never spoke, and Geork's return undid what Burnstein's death had done. Theorn tried for any of the five rewards at once and paid those who had just lost. Lindvior's flight, after a start on a Saturday, came on Wednesday.
 - [x] F256 the outposts, the camps and the wild areas. The gatekeepers of the Ketra Orcs and the Varka Silenos asked for teleport lists that go by other names, so nobody ever got one. A Sel Mahum cook set another cauldron on the last one at every visit; those who came to eat grew tired instead of full. The Stakato leader's feast healed whoever fought it, and a cocoon went to every member of the party, wherever they were. Of a lizardman's gifts only the first was given. The spiculas were told to attack the golems without hating them. The experience for a quartermaster of the Cemetery was drawn between fifteen million and two. Kaysen, once freed and left standing, never called again, and answered through the bars.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
@@ -2144,7 +2145,7 @@ not hand-kept. The second is the 28 re-checks.
 #### The dimensions (R17) — done (2026-12-19)
 
 - **The Dimensional Warp** (250, `dimensional_wrap.rs`), thirty-five floors, with its traps and archons; **Makkum in the Dimension** (10658, `dimension_makkum.rs`), so quest 10658 can be finished; and the **Tainted Dimension** (192, `tainted_dimension.rs`) with the Anghel Waterfall that leads into Arcan (zone 12015): a player on 10301's third step sees the scene, anyone else lands in the city. F250.
-- **For R19:** the rest of `AncientArcanCity`, the ceremony in the city every half hour.
+- The ceremony in the city, every other half hour, came with R19 (`arcan_city.rs`).
 - **Left as in the datapack:** the salamanders of floor 31 come out on floor 30, where its generator is placed. The scene's spells have no effects, so they only show.
 
 #### The castles' dungeons and Messiah's outer fort (R17) — done (2026-12-19)
@@ -2903,23 +2904,20 @@ D7 systems come last.
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` and
   `<minions>` since 2026-12-19.
 - **R18. Bosses:** done 2026-12-19.
-- **R19. Area AI:** done 2026-12-20, but for the ceremony of
-  `AncientArcanCity` and, of `ai/others`, `SiegeGuards`,
-  `SeeThroughSilentMove`, `Ballista`, `CastleAmbassador` and `LimitBarrier`
-  (to be checked against the code: some may be in it under another name).
-  Krateis' Cube needs its arena and went to R21. The Balthus Knights helpers
-  and monsters (`ai/others/BalthusKnights`, 21 scripts) came with their
-  instance.
-- **R23. The remaining `hasItemRequest` gates.** Java checks for an open
-  item window at 22 sites; the port now has the deposit, freight send,
-  destroy, ensoul, `ConvertItem`, enchant scroll and attribute stone ones.
-  Still to add: the `PrivateWarehouse`/`ClanWarehouse` bypasses,
-  give to / take from a pet (with R12b), send post, post attachment and its cancel,
-  `TradeDone` (with R12b), `CanSummonPet`, `OpChangeWeapon` and `ConditionChangeWeapon`,
-  and `canLogout`. (The two prime-shop ones stay out with the shop.)
+- **R19. Area AI:** done 2026-12-20. The last of it: the ceremony in Ancient
+  Arcan City, the Limit Barrier and those who see through silent movement
+  (`limit_barrier.rs`), how the guards of the castles stand
+  (`siege_guards.rs`). F258. `Ballista`, `CastleAmbassador`,
+  `SupportUnitCaptain` and the fortress half of `SiegeGuards` belong to R20,
+  Krateis' Cube to R21.
+- **R23. The remaining `hasItemRequest` gates:** done 2026-12-20. The last
+  were the warehouse bypasses, `CanSummonPet`, `OpChangeWeapon` and
+  `canLogout`; no item has the condition `ConditionChangeWeapon`. The two
+  prime-shop ones stay out with the shop.
 
 **Deferred under D7 (last)**
-- **R20. Fortresses and fort siege.** `FortSiegeManager`, `FortressSiegeManager`,
+- **R20. Fortresses and fort siege.** `Ballista`, `CastleAmbassador`,
+  `SupportUnitCaptain`, `SiegeGuards` (fortress half), `FortSiegeManager`, `FortressSiegeManager`,
   `FortressArcherCaptain`, `AdminFortSiege`, `RequestFortressSiegeInfo`,
   `RequestFortressMapInfo`, the fort fields in the pledge windows, and the
   `Escape` FORTRESS, `TakeFort` and `TakeFortStart` effects.

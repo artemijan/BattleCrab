@@ -555,9 +555,11 @@ fn npc_bypass(
         // `bypasshandlers/PrivateWarehouse.java` / `ClanWarehouse.java`: all
         // four open with `if (!Config.ALLOW_WAREHOUSE) return false;`, which
         // refuses the *bypass* — the keeper still shows the button and the
-        // click does nothing, rather than the link disappearing.
+        // click does nothing, rather than the link disappearing. So does an
+        // open item window (`hasItemRequest()`).
         "WithdrawP" | "DepositP" | "WithdrawC" | "DepositC"
-            if !world.cfg.general.allow_warehouse => {}
+            if !world.cfg.general.allow_warehouse
+                || crate::game_loop::helpers::has_item_request(world, object_id) => {}
         "WithdrawP" => {
             crate::game_loop::commerce::warehouse::set_active(
                 world,

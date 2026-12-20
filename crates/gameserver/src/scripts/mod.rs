@@ -34,6 +34,7 @@ pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
 mod antharas_nest;
 pub mod apherus;
+pub(crate) mod arcan_city;
 mod area_monsters;
 mod area_npcs;
 pub(crate) mod area_scenes;
@@ -127,6 +128,7 @@ pub mod large_cocoon;
 pub mod last_imperial_tomb;
 mod lekon;
 mod letter_quest;
+mod limit_barrier;
 pub(crate) mod lindvior;
 mod mammons;
 mod manor_manager;
@@ -680,6 +682,7 @@ mod seed_of_destruction;
 pub(crate) mod sel_mahum;
 mod servitor_npcs;
 pub mod shadow_weapons;
+mod siege_guards;
 pub(crate) mod sin_eater;
 pub mod special_boss_missions;
 pub mod spezion_cannons;
@@ -1407,6 +1410,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(area_scenes::AreaScenes),
         Arc::new(area_scenes::ZealotOfShilen),
         Arc::new(area_scenes::LindviorScene),
+        Arc::new(arcan_city::AncientArcanCity),
+        Arc::new(limit_barrier::LimitBarrier),
+        Arc::new(limit_barrier::SeeThroughSilentMove),
+        Arc::new(siege_guards::SiegeGuards),
         Arc::new(area_scenes::GardenOfSpirits),
         Arc::new(seed_of_annihilation::SeedOfAnnihilation),
         Arc::new(seed_of_annihilation::Nemo),

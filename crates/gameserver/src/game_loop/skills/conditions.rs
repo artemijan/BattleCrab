@@ -596,7 +596,8 @@ fn eval(
             .get_component::<Inventory>(&caster)
             .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
             .and_then(|id| world.data.item_data.get(id))
-            .is_some_and(|t| t.change_weapon_id != 0)),
+            .is_some_and(|t| t.change_weapon_id != 0)
+            && !helpers::has_item_request(world, caster)),
         // `CanSummonMultiSkillCondition`: one servitor that costs no points
         // (an ordinary `Summon`) refuses, so does a fifth, then the usual
         // summon gate, the airship (the one refusal with a line) and the
@@ -1441,6 +1442,7 @@ fn can_summon_pet(world: &World, caster: i32) -> Result<(), Refusal> {
     if world
         .objects
         .has_component::<components::commerce::Trade>(&caster)
+        || helpers::has_item_request(world, caster)
         || world
             .objects
             .get_component::<crate::model::Player>(&caster)

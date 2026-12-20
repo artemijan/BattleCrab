@@ -699,6 +699,14 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
         .remove_component::<crate::model::components::commerce::Trade>(&CASTER);
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
 
+    // With an enchant window open.
+    use crate::model::components::commerce::EnchantRequest;
+    world
+        .objects
+        .add_components(&CASTER, EnchantRequest::default());
+    assert!(!check_for_test(&world, CASTER, CASTER, &conds));
+    world.objects.remove_component::<EnchantRequest>(&CASTER);
+
     // Teleporting, and mounted.
     world
         .objects
