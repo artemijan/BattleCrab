@@ -475,6 +475,25 @@ impl QuestCtx<'_> {
         );
     }
 
+    /// `npc.setRandomWalking(value)`; an NPC that walks about goes home again
+    /// when it has strayed.
+    pub fn npc_set_random_walking(&mut self, npc: i32, value: bool) {
+        use crate::game_loop::npc::spawn_scripts::SpawnActivity;
+        if self.simulated {
+            return;
+        }
+        let was = self.world.objects.get_component::<SpawnActivity>(&npc);
+        let random_animation = was.is_none_or(|a| a.random_animation);
+        self.world.objects.add_components(
+            &npc,
+            SpawnActivity {
+                random_walk: value,
+                random_animation,
+                return_home: true,
+            },
+        );
+    }
+
     /// `npc.setRandomAnimation(false)`.
     pub fn npc_no_random_animation(&mut self, npc: i32) {
         use crate::game_loop::npc::spawn_scripts::SpawnActivity;

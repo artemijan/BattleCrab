@@ -47,7 +47,7 @@ fn go(ctx: &mut QuestCtx, (x, y, z): Place) -> Option<String> {
     None
 }
 
-pub const AREA_NPCS: [AreaNpc; 16] = [
+pub const AREA_NPCS: [AreaNpc; 20] = [
     AreaNpc {
         name: "DragonVortex",
         dir: "ai/areas/DragonValley/DragonVortex",
@@ -301,7 +301,70 @@ pub const AREA_NPCS: [AreaNpc; 16] = [
         },
         event: |_, _| None,
     },
+    AreaNpc {
+        name: "AltarOfSouls",
+        dir: "ai/areas/FaeronVillage/AltarOfSouls",
+        npcs: &[33920],
+        first: Some(own_page),
+        talk: nothing,
+        event: altar_of_souls,
+    },
+    AreaNpc {
+        name: "GiantsCave",
+        dir: "ai/areas/GiantsCave",
+        npcs: &[SUMADRIBA, KRENAHT, STHOR, 34223],
+        first: Some(|ctx| {
+            let voice = match ctx.npc_id {
+                SUMADRIBA => "Npcdialog1.schmadriba_faction_1",
+                KRENAHT if ctx.roll(10) < 5 => "Npcdialog1.krenat_faction_2",
+                KRENAHT => "Npcdialog1.krenat_faction_1",
+                STHOR if ctx.roll(10) < 4 => "Npcdialog1.stor_faction_2",
+                STHOR => "Npcdialog1.stor_faction_1",
+                _ => return own_page(ctx),
+            };
+            ctx.play_voice(voice);
+            own_page(ctx)
+        }),
+        talk: nothing,
+        event: |_, event| match event {
+            "34237.html" | "34237-1.html" | "34237-2.html" | "34237-3.html" | "34237-4.html"
+            | "34237-5.html" | "34237-6.html" => page(event),
+            "first_area" | "second_area" | "third_area" => page("34223-1.html"),
+            "stronghold" => page("34223-2.html"),
+            "relics_rooom" => page("34223-3.html"),
+            _ => None,
+        },
+    },
+    AreaNpc {
+        name: "Klemis",
+        dir: "ai/areas/SeedOfAnnihilation/Klemis",
+        npcs: &[32734],
+        first: Some(own_page),
+        talk: nothing,
+        event: |ctx, event| {
+            if event != "portInside" {
+                return None;
+            }
+            if ctx.player_level() < 85 {
+                return page("32734-01.html");
+            }
+            go(ctx, (-180_218, 185_923, -10_576))
+        },
+    },
+    AreaNpc {
+        name: "Seyo",
+        dir: "ai/areas/SeedOfAnnihilation/Seyo",
+        npcs: &[SEYO],
+        first: Some(own_page),
+        talk: nothing,
+        event: seyo,
+    },
 ];
+
+const SUMADRIBA: i32 = 34217;
+const STHOR: i32 = 34219;
+const KRENAHT: i32 = 34237;
+const SEYO: i32 = 32737;
 
 const SC_HELLBOUND: i32 = 79;
 const SI_ARKAN_ENTER: i32 = 104;
@@ -426,6 +489,81 @@ fn lykus(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     page("33521-09.html")
 }
 
+/// Terakan, Cassius and Ladar: one of each at a time, each for its stone.
+fn altar_of_souls(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+    let (boss, stone, n) = match event {
+        "request_boss_88" => (25944, 38572, 1),
+        "request_boss_93" => (25943, 38573, 2),
+        "request_boss_98" => (25942, 38574, 3),
+        _ => return None,
+    };
+    let here = ctx.world.npcs_with_id(boss);
+    if here.iter().any(|&oid| !ctx.is_oid_dead(oid)) {
+        return Some(format!("33920-{}.html", n + 3));
+    }
+    if ctx.quest_items_count(stone) == 0 {
+        return Some(format!("33920-{}.html", n + 6));
+    }
+    let (x, y, z, _) = ctx.npc_location(ctx.player)?;
+    ctx.take_items(stone, 1);
+    let place = (
+        x + ctx.roll(601) - 300,
+        y + ctx.roll(601) - 300,
+        z + 20,
+        ctx.roll(64_000),
+    );
+    ctx.add_spawn(boss, place, false, 0, 0);
+    Some(format!("33920-{n}.html"))
+}
+
+const STONE_FRAGMENT: i32 = 15486;
+const SEYOS_LINES: [i32; 5] = [1_801_164, 1_801_166, 1_801_167, 1_801_163, 1_801_165];
+
+/// Seyo takes a wager of one, five or twenty fragments.
+fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+    let (stake, poor) = match event {
+        "give1" => (1, "32737-01.html"),
+        "give5" => (5, "32737-02.html"),
+        "give20" => (20, "32737-03.html"),
+        _ => return None,
+    };
+    if ctx.npc_var_int(RESTS) == 1 {
+        return page("32737-04.html");
+    }
+    if ctx.quest_items_count(STONE_FRAGMENT) < stake {
+        return page(poor);
+    }
+    ctx.set_npc_var_int(RESTS, 1);
+    ctx.add_timer(RESTS, 5000, ctx.npc, 0);
+    ctx.take_items(STONE_FRAGMENT, stake);
+    let name = ctx.player_name();
+    // What comes back, the line and whether it has the number in it.
+    let (won, line, counted) = match stake {
+        1 if ctx.roll(100) == 0 => (100, 1_801_155, false),
+        1 => (0, 1_801_156, false),
+        5 => match ctx.roll(100) {
+            0..=19 => (0, 1_801_159, false),
+            20..=79 => (1, 1_801_158, false),
+            _ => (10 + ctx.roll(7), 1_801_157, true),
+        },
+        _ => match ctx.roll(10_000) {
+            0 => (10_000, 1_801_160, false),
+            1..=9 => (1, 1_801_162, false),
+            _ => (1 + ctx.roll(100), 1_801_161, false),
+        },
+    };
+    if won > 0 {
+        ctx.give_items(STONE_FRAGMENT, i64::from(won));
+    }
+    let number = won.to_string();
+    if counted {
+        ctx.npc_say_params(line, &[&name, &number]);
+    } else {
+        ctx.npc_say_params(line, &[&name]);
+    }
+    None
+}
+
 fn to_the_blackbird_campsite(ctx: &mut QuestCtx, refusal: &str) -> Option<String> {
     if ctx.faction_level(Faction::UnworldlyVisitors) < 4 {
         return page(refusal);
@@ -491,8 +629,12 @@ impl QuestScript for AreaNpc {
         (self.event)(ctx, event)
     }
 
-    /// The Dragon Vortex has rested.
+    /// The Dragon Vortex, or Seyo, has rested.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         ctx.set_npc_var_int(event, 0);
+        if ctx.npc_id == SEYO {
+            let line = SEYOS_LINES[ctx.roll(5) as usize];
+            ctx.npc_say(line);
+        }
     }
 }

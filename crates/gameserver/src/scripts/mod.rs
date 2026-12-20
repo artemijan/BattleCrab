@@ -36,6 +36,7 @@ mod antharas_nest;
 pub mod apherus;
 mod area_monsters;
 mod area_npcs;
+mod area_scenes;
 mod ashen_shadow_revolutionaries;
 pub mod avant_garde;
 pub mod awakening_master;
@@ -138,6 +139,7 @@ pub mod museum_dungeon;
 mod mysterious_wizard;
 mod mystic_tavern;
 mod name_change_ticket;
+pub(crate) mod nerva_prison;
 pub mod nightmare_kamaloka;
 mod nikola_contract;
 pub mod nobless_master;
@@ -149,6 +151,7 @@ pub(crate) mod nursery;
 mod octavis_warzone;
 pub mod oly_buffer;
 mod oly_manager;
+mod orc_outposts;
 mod pagan_keys;
 mod pagan_teleporters;
 pub(crate) mod pailaka_devils_legacy;
@@ -669,6 +672,7 @@ mod ruine;
 pub mod sailren_altar;
 pub mod seal_of_shilen_missions;
 mod seed_of_destruction;
+pub(crate) mod sel_mahum;
 mod servitor_npcs;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
@@ -705,6 +709,7 @@ pub mod tvt;
 mod valakas_teleporters;
 mod warrior_fishing_block;
 mod weaver_olf;
+mod wild_areas;
 pub mod wyvern_manager;
 pub mod ye_segira_teleport_device;
 
@@ -1392,6 +1397,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(talking_island_folk::GiantSoldiers),
         Arc::new(talking_island_folk::Hadel),
         Arc::new(area_monsters::AreaMonsters),
+        Arc::new(area_scenes::AreaScenes),
+        Arc::new(area_scenes::ZealotOfShilen),
+        Arc::new(nerva_prison::Kaysen),
+        Arc::new(nerva_prison::NervasTemporaryPrison),
+        Arc::new(orc_outposts::KETRA),
+        Arc::new(orc_outposts::VARKA),
+        Arc::new(sel_mahum::SelMahum),
+        Arc::new(wild_areas::WildAreas),
         Arc::new(harnak_ruins::HarnakUndergroundRuinsZone),
         Arc::new(harnak_ruins::HurnakMobMsg),
         Arc::new(q10330_to_the_ruins_of_ye_sagira::Q10330ToTheRuinsOfYeSagira),

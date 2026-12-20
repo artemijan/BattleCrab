@@ -1151,9 +1151,10 @@ fn siege_friend(world: &World, a: i32, b: i32) -> bool {
         .is_some_and(|(x, y)| x == y)
 }
 
-/// The caster themselves, a party mate, or a clan mate. NPCs are never
-/// friends — Java's check runs through `getActingPlayer()`, which is null for a
-/// monster, so a mob always falls through to "not a friend".
+/// `Friend.checkAffectedObject`: the caster themselves, a party mate, or a
+/// clan mate. With an NPC on either side it is whoever the caster may not
+/// attack — a monster's friends are the other monsters — and a monster is
+/// never a player's friend.
 fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     // Java's friend tests run on `getActingPlayer()` — an owned summon (a
     // symbol totem, a servitor) counts as its owner, so a Day of Doom seal
@@ -1163,10 +1164,12 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if caster_oid == candidate {
         return true;
     }
-    let both_players = world.objects.has_component::<Player>(&caster_oid)
-        && world.objects.has_component::<Player>(&candidate);
-    if !both_players {
-        return false;
+    let is_player = |oid: i32| world.objects.has_component::<Player>(&oid);
+    if !is_player(caster_oid) || !is_player(candidate) {
+        let monster =
+            crate::game_loop::npc::npc_template(world, candidate).is_some_and(|t| t.is_monster());
+        return !(is_player(caster_oid) && monster)
+            && !crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
     }
     if same_party(world, caster_oid, candidate) {
         return true;

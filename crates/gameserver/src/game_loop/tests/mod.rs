@@ -352,6 +352,7 @@ mod wall_of_argos_tests;
 mod water_tests;
 mod weapon_proc_tests;
 mod weight_tests;
+mod wild_areas_tests;
 mod world_chat_tests;
 mod wyvern_tests;
 mod zone_kinds_tests;

@@ -193,6 +193,9 @@ pub(crate) fn walker_tick(world: &mut World) {
                 .get(state.route_idx)
                 .and_then(|r| r.nodes.get(state.node))
                 .map_or(0, |n| n.delay.max(0) as u64 * 10);
+            if let Some(npc_id) = super::npc_id_of(world, oid) {
+                crate::game_loop::quests::dispatch::notify_node_arrived(world, oid, npc_id);
+            }
             state.travelling = false;
             state.resume_at = world.tick + delay_ticks;
             // `calculateNextNode` runs on arrival: a route that has run out

@@ -22,6 +22,7 @@ pub struct QuestRegistry {
     creature_see: HashMap<i32, Vec<usize>>,
     move_finished: HashMap<i32, Vec<usize>>,
     traps: HashMap<i32, Vec<usize>>,
+    node_arrived: HashMap<i32, Vec<usize>>,
     route_finished: HashMap<i32, Vec<usize>>,
     menu_select: HashMap<i32, Vec<usize>>,
     enter_zone: HashMap<i32, Vec<usize>>,
@@ -54,6 +55,7 @@ impl QuestRegistry {
         let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut traps: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut node_arrived: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut route_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut menu_select: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -115,6 +117,9 @@ impl QuestRegistry {
             for &id in s.move_finished_npcs() {
                 move_finished.entry(id).or_default().push(idx);
             }
+            for &id in s.node_arrived_npcs() {
+                node_arrived.entry(id).or_default().push(idx);
+            }
             for &id in s.route_finished_npcs() {
                 route_finished.entry(id).or_default().push(idx);
             }
@@ -158,6 +163,7 @@ impl QuestRegistry {
             creature_see,
             move_finished,
             traps,
+            node_arrived,
             route_finished,
             menu_select,
             enter_zone,
@@ -330,6 +336,14 @@ impl QuestRegistry {
 
     pub fn move_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.move_finished
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as a node-arrived NPC.
+    pub fn node_arrived_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.node_arrived
             .get(&id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()
