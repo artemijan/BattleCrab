@@ -128,7 +128,7 @@ pub(crate) fn handle_bypass(
     };
 
     if verb == "observesiege"
-        && crate::game_loop::siege::active_siege_castle_at(world, x, y, z).is_none()
+        && crate::game_loop::siege::active_siege_residence_at(world, x, y, z).is_none()
     {
         send_sm_bare_to_client(
             world,

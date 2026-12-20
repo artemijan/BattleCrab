@@ -1,25 +1,36 @@
-//! Pailaka under the castles (instances 80–88) — port of the castle half of
-//! `dist/game/data/scripts/instances/PailakaRuneCastle/`: the lord's clan, in
-//! a party of two to seven, frees four seduced victims from three waves of
-//! monsters, once a day for each castle; it is the second step of quest 727.
-//! The wardens of the fortresses (89–109, quest 726) are out of scope.
+//! Pailaka under the castles (instances 80–88) and the fortresses (89–109) —
+//! port of `dist/game/data/scripts/instances/PailakaRuneCastle/`: the clan
+//! that holds the place, in a party of two to seven, frees four seduced
+//! victims from three waves of monsters, once a day for each place; it is the
+//! second step of quests 727 (castles) and 726 (independent fortresses).
 //!
 //! F245: the waves hung on whoever had led the party in, and stopped when that
 //! player left or went offline. A wave that came before the last was beaten
 //! counted as one won, so the third could be skipped or paid for unfought. The
 //! castle's day was forgotten with every restart.
 
+use std::sync::LazyLock;
+
+use super::fortress_dungeon;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 use crate::game_loop::upkeep::global_vars;
 
-const TEMPLATES: [i32; 9] = [80, 81, 82, 83, 84, 85, 86, 87, 88];
+const TEMPLATES: [i32; 30] = [
+    80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102,
+    103, 104, 105, 106, 107, 108, 109,
+];
+const FIRST_FORT_TEMPLATE: i32 = 89;
 /// Gludio's first, in castle order.
 const WARDENS: [i32; 9] = [
     36403, 36404, 36405, 36406, 36407, 36408, 36409, 36410, 36411,
 ];
-const VICTIMS: [i32; 4] = [36562, 36563, 36564, 36565];
-const QUEST: &str = "Q00727_HopeWithinTheDarkness";
+/// The first four lie under the castles, the others under the fortresses.
+const VICTIMS: [i32; 8] = [36562, 36563, 36564, 36565, 36566, 36567, 36568, 36569];
+const CASTLE_QUEST: &str = "Q00727_HopeWithinTheDarkness";
+const FORT_QUEST: &str = "Q00726_LightWithinTheDarkness";
+static ALL_WARDENS: LazyLock<Vec<i32>> =
+    LazyLock::new(|| [&WARDENS[..], &fortress_dungeon::WARDENS[..]].concat());
 
 /// Each wave's group and its banner.
 const WAVES: [(&str, i32); 3] = [
@@ -94,8 +105,13 @@ fn check_defeated(ctx: &mut QuestCtx, world: i32) {
         arm(ctx, NEXT_WAVE, 20_000, world);
         return;
     }
+    let quest_name = if ctx.instance_template(world) < FIRST_FORT_TEMPLATE {
+        CASTLE_QUEST
+    } else {
+        FORT_QUEST
+    };
     for member in ctx.instance_players(world) {
-        ctx.with_player_quest(member, QUEST, |quest| {
+        ctx.with_player_quest(member, quest_name, |quest| {
             if quest.has_qs() && quest.is_started() && quest.is_cond(1) {
                 quest.set_cond(2, false);
             }
@@ -119,17 +135,17 @@ impl QuestScript for PailakaRuneCastle {
         &TEMPLATES
     }
     fn start_npcs(&self) -> &[i32] {
-        &WARDENS
+        &ALL_WARDENS
     }
     fn talk_npcs(&self) -> &[i32] {
-        &WARDENS
+        &ALL_WARDENS
     }
     fn first_talk_npcs(&self) -> &[i32] {
         &VICTIMS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let at = WARDENS.iter().position(|&id| id == ctx.npc_id)?;
+        let at = ALL_WARDENS.iter().position(|&id| id == ctx.npc_id)?;
         let template = TEMPLATES[at];
         let inside = ctx
             .world
@@ -138,11 +154,15 @@ impl QuestScript for PailakaRuneCastle {
             .is_some();
         let var = open_again_var(template);
         let now = ctx.world.now_millis();
-        if !inside
-            && global_vars::get_i64(ctx.world, &var, 0) > now
-            && !crate::game_loop::helpers::is_gm(ctx.world, ctx.player)
-        {
-            return Some("enterRestricted.html".to_string());
+        if !inside && !crate::game_loop::helpers::is_gm(ctx.world, ctx.player) {
+            if template >= FIRST_FORT_TEMPLATE
+                && let Some(page) = fortress_dungeon::refused(ctx)
+            {
+                return Some(page.to_string());
+            }
+            if global_vars::get_i64(ctx.world, &var, 0) > now {
+                return Some("enterRestricted.html".to_string());
+            }
         }
         let world = ctx.enter_instance(template)?;
         if !inside {

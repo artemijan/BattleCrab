@@ -642,7 +642,7 @@ pub struct CharacterConfig {
     pub max_personal_fame_points: i32,
     /// `FortressZoneFameTaskFrequency` / `FortressZoneFameAquirePoints` — the
     /// castle-zone fame pair's fortress twin (`FortSiege.startFameTask`).
-    /// Fortresses are off-chronicle here, and the award is **0** besides.
+    /// The award is **0** on this dist.
     pub fortress_zone_fame_task_frequency: i32,
     /// See [`Self::fortress_zone_fame_task_frequency`].
     pub fortress_zone_fame_acquire_points: i32,

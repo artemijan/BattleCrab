@@ -440,6 +440,15 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         }
     } else if world
         .objects
+        .has_component::<model::static_object::StaticObj>(&pkt.object_id)
+    {
+        if !is_targeting(world, object_id, pkt.object_id) {
+            set_target(world, client_id, object_id, Some(pkt.object_id));
+        } else if !shift {
+            read_static_object(world, client_id, object_id, pkt.object_id);
+        }
+    } else if world
+        .objects
         .has_component::<model::door::Door>(&pkt.object_id)
     {
         // `DoorAction.action`: the first click selects the door; a second click
@@ -474,6 +483,46 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         }
     }
     helpers::send_action_failed(world, client_id);
+}
+
+/// `StaticObjectClick`'s second click: a map or a sign. From afar Java walks
+/// the player there first; here nothing happens until they stand by it.
+fn read_static_object(world: &World, client_id: u32, player_oid: i32, object_id: i32) {
+    let Some(object) = world
+        .objects
+        .get_component::<model::static_object::StaticObj>(&object_id)
+        .and_then(|s| world.data.static_object_data.get(s.static_id))
+        .filter(|_| can_interact(world, player_oid, object_id))
+    else {
+        return;
+    };
+    const CRYSTAL_GOLEM_TOMB: i32 = 24230101;
+    match object.kind {
+        0 => helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::show_town_map(&object.texture, object.map.0, object.map.1),
+        ),
+        2 => {
+            let page = if object.id == CRYSTAL_GOLEM_TOMB {
+                "tomb_of_crystalgolem.htm"
+            } else {
+                "pvp_signboard.htm"
+            };
+            let html = crate::data::htm_cache::read_htm_for_client(
+                world,
+                client_id,
+                format!("{}data/html/signboard/{page}", world.data.root),
+            )
+            .unwrap_or_default();
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::npc_html_message(object_id, &html),
+            );
+        }
+        _ => {}
+    }
 }
 
 /// Port of `clientpackets/RequestTargetCanceld.runImpl`: clear a queued
@@ -593,6 +642,25 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             z: pos.z,
             max_hp,
             cur_hp: door.current_hp,
+            color: 0,
+            is_npc: true,
+            heading: pos.heading,
+            x: pos.x,
+            y: pos.y,
+        });
+    }
+    // A static object is a creature of one hit point that nothing touches.
+    if world
+        .objects
+        .has_component::<model::static_object::StaticObj>(&target_id)
+    {
+        let pos = world
+            .objects
+            .get_component::<components::space::Position>(&target_id)?;
+        return Some(TargetInfo {
+            z: pos.z,
+            max_hp: 1,
+            cur_hp: 1,
             color: 0,
             is_npc: true,
             heading: pos.heading,
@@ -857,7 +925,9 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         return;
     };
     let Some(t) = npc.template(world) else { return };
-    if !t.talkable {
+    if !t.talkable
+        || crate::game_loop::fort::console::show_window(world, client_id, npc_object_id, value)
+    {
         return;
     }
     // `showChatWindow`'s reputation gate, before anything else it does. Java

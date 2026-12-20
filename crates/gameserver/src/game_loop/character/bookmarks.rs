@@ -122,8 +122,7 @@ pub(crate) fn add_slots(world: &mut World, oid: i32, amount: i32) {
 /// `false`; Java's order is kept, since the first failing branch picks the
 /// message.
 ///
-/// Not checked: `ZoneId.FORT` (fortresses are not ported). Java's
-/// instance-zone branch is a commented-out TODO there too. `isInBoat() ||
+/// Java's instance-zone branch is a commented-out TODO there too. `isInBoat() ||
 /// isInAirShip()` is one `InVehicle` check, since riders of both carry it.
 fn condition(world: &World, oid: i32, saving: bool) -> bool {
     let refuse = |sm| {
@@ -173,10 +172,11 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
     // `SIEGE || CLAN_HALL || JAIL || CASTLE || NO_SUMMON_FRIEND || FORT`; a
     // siege zone counts only while its siege runs.
     if saving
-        && (crate::game_loop::combat::pvp::active_siege_castle(world, oid).is_some()
+        && (crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
             || zones.clan_hall_at(x, y, z).is_some()
             || zones.in_jail_zone(x, y, z)
             || zones.in_castle_zone(x, y, z)
+            || zones.fort_zone_at(x, y, z).is_some()
             || zones.in_no_summon_friend_zone(x, y, z))
     {
         return refuse(sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA);

@@ -424,7 +424,7 @@ fn in_pvp_instance(world: &World, object_id: i32) -> bool {
 /// (the attackable siege icon), and — on exit — flag the player (`startPvPFlag`),
 /// which the PvP task then blinks out.
 pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
-    let now_active_siege = pvp::active_siege_castle(world, object_id).is_some();
+    let now_active_siege = pvp::active_siege_residence(world, object_id).is_some();
     let was = world
         .objects
         .get_component::<ZoneFlags>(&object_id)
@@ -450,6 +450,7 @@ pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
     pvp::broadcast_siege_relation(world, object_id);
     if !now_active_siege {
         pvp::start_pvp_flag_on_siege_exit(world, object_id);
+        crate::game_loop::fort::flags::leave_field(world, object_id);
     }
 }
 

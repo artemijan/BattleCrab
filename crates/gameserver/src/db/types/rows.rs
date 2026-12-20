@@ -164,6 +164,18 @@ pub struct SiegeClanRow {
     pub kind: i32,
 }
 
+/// The mutable half of a `fort` row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FortRow {
+    pub id: i32,
+    pub siege_date: i64,
+    pub last_owned_time: i64,
+    pub owner_id: i32,
+    pub state: i32,
+    pub castle_id: i32,
+    pub supply_level: i32,
+}
+
 /// One `clanhall` row — a hall's persisted ownership.
 #[derive(Debug, Clone)]
 pub struct ClanHallRow {

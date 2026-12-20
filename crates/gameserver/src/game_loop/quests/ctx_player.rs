@@ -454,7 +454,10 @@ impl<'w> QuestCtx<'w> {
     /// `CastleManager.getCastles().stream().anyMatch(c ->
     /// c.getSiege().isInProgress())`.
     pub fn any_siege_in_progress(&self) -> bool {
-        self.world.sieges.values().any(|s| s.in_progress)
+        self.world
+            .sieges
+            .values()
+            .any(|s| s.in_progress && !crate::data::zone_data::is_fort(s.castle_id))
     }
 
     /// `SkillTreeData.cleanSkillUponAwakening(player)`: every known skill

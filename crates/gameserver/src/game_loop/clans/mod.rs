@@ -290,6 +290,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         variables: Default::default(),
         mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
+        blood_oath_count: 0,
     };
     let _ = world.db.send(DbCommand::InsertClan {
         clan_id,
@@ -417,6 +418,7 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
             clan.members.iter().map(|m| m.char_id).collect::<Vec<_>>(),
         )
     };
+    crate::game_loop::fort::remove_clan_everywhere(world, clan_id);
     // Java broadcasts the dispersal message before tearing the roster down.
     broadcast_to_clan(
         world,
@@ -720,14 +722,17 @@ pub(crate) fn remove_clan_member_for_academy(world: &mut World, clan_id: i32, me
 ///
 /// The gate Java puts in front of dissolving a clan or an alliance. Note it
 /// asks about the zone, not about a running siege — unlike
-/// [`crate::game_loop::combat::pvp::active_siege_castle`], which additionally requires
+/// [`crate::game_loop::combat::pvp::active_siege_residence`], which additionally requires
 /// `in_progress`. Preserved as the ported code had it.
 pub(crate) fn in_siege_zone(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::components::space::Position>(&player_oid)
-        .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
-        .is_some()
+    crate::game_loop::space::position::maybe_position(world, player_oid).is_some_and(|p| {
+        world
+            .data
+            .zone_data
+            .siege_residences_at(p.x, p.y, p.z)
+            .next()
+            .is_some()
+    })
 }
 
 /// Java `Player.isProcessingRequest()` on both sides of an invite: refuse when
@@ -806,6 +811,15 @@ pub(crate) fn clan_and_privs(world: &World, player_object_id: i32) -> Option<(i3
         .map(|p| (p.clan_id, p.clan_privs))
 }
 
+/// `Player.isClanLeader()`.
+pub(crate) fn is_clan_leader(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .and_then(|p| world.clans.get(&p.clan_id))
+        .is_some_and(|c| c.leader_id == player_oid)
+}
+
 /// The player's clan id with Java's `0` sentinel for clanless, for the call
 /// sites that compare against clan ids read straight off the wire or out of a
 /// row and so need the sentinel anyway.
@@ -827,11 +841,22 @@ pub(crate) fn hideout_of(world: &World, clan_id: i32) -> i32 {
         .unwrap_or(0)
 }
 
+/// `clan.broadcastToOnlineMembers(new PledgeShowInfoUpdate(clan))`: the
+/// members' clan window picks up the residence it now holds or lost.
+pub(crate) fn broadcast_pledge_info(world: &World, clan_id: i32) {
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return;
+    };
+    let packet = server_packets::pledge_show_info_update(clan, pledge_standing(world, clan_id));
+    broadcast_to_clan(world, clan_id, &packet);
+}
+
 /// The residence and war fields every pledge window carries.
 pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::PledgeStanding {
     server_packets::PledgeStanding {
         castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
         hideout_id: hideout_of(world, clan_id),
+        fort_id: crate::game_loop::fort::fort_of(world, clan_id),
         at_war: wars::clan_is_at_war(world, clan_id),
     }
 }

@@ -642,7 +642,7 @@ fn build_npc_entity(
         attackable_ai: t.is_monster() || t.is_guard(),
         friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
-        is_defender: t.type_name == "Defender",
+        is_defender: crate::model::npc::is_defender_type(&t.type_name),
         random_animation: t.random_animation,
         attackable: t.attackable,
     };
@@ -996,6 +996,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `SiegeFlag.doDie` → `Siege.killedFlag`: a destroyed HQ flag stops being an
     // attacker respawn point.
     siege::killed_siege_flag(world, npc_oid);
+    crate::game_loop::fort::killed_commander(world, npc_oid);
 
     calculate_rewards(world, npc_oid, killer_oid);
 
@@ -1150,6 +1151,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     let db_saved = boss_respawn::is_db_saved(world, npc.spawn_ref);
     let corpse_pos = maybe_position(world, npc_oid);
     crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
+    crate::game_loop::fort::schedule_respawn(world, npc_oid);
     despawn_npc(world, npc_oid, region);
 
     // `Spawn.decreaseCount`: respawn only when the spawn line asked for it

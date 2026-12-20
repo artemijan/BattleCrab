@@ -124,6 +124,9 @@ pub enum SkillCondition {
     /// Artifact: a living, uncursed clan leader on the attacker side of the
     /// siege they stand in, aimed at that castle's artifact from close by.
     PossessHolything,
+    /// `OpCheckFlag` — may this caster put the combat flag on the pole of the
+    /// fortress their clan attacks.
+    CheckFlag,
     /// `OpSkillAcquire` — the *target* has (or hasn't) learned a skill.
     SkillAcquire { skill_id: i32, has_learned: bool },
     /// `OpStrider` / `OpWyvern` — the caster is riding that mount.
@@ -258,7 +261,7 @@ pub enum SkillCondition {
     /// (`<exCrtEffect>`, default true).
     CheckCrtEffect,
     /// `OpInSiege` — the caster stands in the siege zone of one of these
-    /// residences while its siege runs. Castles only; there are no fortresses.
+    /// residences while its siege runs.
     InSiege { residence_ids: Vec<i32> },
     /// `EquipArmor` — the chest is of a listed armor type, and so are the legs
     /// unless the chest is a full-body piece.
@@ -283,9 +286,8 @@ pub enum SkillCondition {
     CanRefuelAirship { amount: i32 },
 }
 
-/// `enums/ResidenceType` — [`SkillCondition::Home`]'s parameter. `FORTRESS` is
-/// listed because the dist declares it (one skill); this chronicle has no
-/// fortresses, so it can never pass.
+/// `enums/ResidenceType` — [`SkillCondition::Home`]'s parameter. One
+/// skill declares `FORTRESS`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ResidenceType {
     Castle,

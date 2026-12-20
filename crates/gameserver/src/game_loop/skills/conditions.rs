@@ -575,7 +575,7 @@ fn eval(
         }
         // `castleSiege.isInProgress() && castle.getZone().isInsideZone(caster)`.
         skill::condition::SkillCondition::InSiege { residence_ids } => ok(
-            crate::game_loop::combat::pvp::active_siege_castle(world, caster)
+            crate::game_loop::combat::pvp::active_siege_residence(world, caster)
                 .is_some_and(|castle_id| residence_ids.contains(&castle_id)),
         ),
         skill::condition::SkillCondition::EquipArmor { mask } => ok(world
@@ -621,6 +621,7 @@ fn eval(
         skill::condition::SkillCondition::PossessHolything => {
             possess_holything(world, caster, skill, target)
         }
+        skill::condition::SkillCondition::CheckFlag => check_flag(world, caster, target),
         skill::condition::SkillCondition::CallPc => call_pc(world, caster),
         skill::condition::SkillCondition::CanUntransform => can_untransform(world, caster),
         // ---- target state --------------------------------------------------
@@ -734,9 +735,7 @@ fn owns_residence(world: &World, caster: i32, residence: skill::condition::Resid
     match residence {
         ResidenceType::Castle => world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0),
         ResidenceType::ClanHall => world.clan_halls.values().any(|h| h.owner_id == clan_id),
-        // No fortress system on this chronicle, so this can never pass — which
-        // is the same answer Java gives on a server with no forts registered.
-        ResidenceType::Fortress => false,
+        ResidenceType::Fortress => crate::game_loop::fort::fort_of(world, clan_id) != 0,
     }
 }
 
@@ -1132,8 +1131,7 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
     // for the residence the caster stands in, then requires that residence's
     // siege to be running with the caster's clan on the **attacker** side.
     // Here the standing-in-a-residence half is the `SiegeZone` the caster is
-    // inside, which carries the `castle_id` the siege is keyed by. Forts have
-    // no port, so only the castle leg exists.
+    // inside, which carries the residence id the siege is keyed by.
     let Some(pos) = maybe_position(world, caster) else {
         return false;
     };
@@ -1160,7 +1158,7 @@ fn in_active_siege_zone(world: &World, caster: i32) -> bool {
     if is_player(world, caster) {
         return crate::game_loop::space::zones::has_zone_flag(world, caster, ZoneKind::Siege);
     }
-    crate::game_loop::combat::pvp::active_siege_castle(world, caster).is_some()
+    crate::game_loop::combat::pvp::active_siege_residence(world, caster).is_some()
 }
 
 /// `EffectList.hasAbnormalType(type, i -> i.getSkill().getAbnormalLevel() >= level)`.
@@ -1307,6 +1305,55 @@ fn possess_holything(
         || flags_of(world, caster) & skill::effect_flag::FAKE_DEATH != 0
         || p.cursed_weapon_equipped_id != 0
         || !is_leader
+    {
+        return Err(Refusal(None));
+    }
+    Ok(())
+}
+
+/// `OpCheckFlagSkillCondition` — the gate on Flag Display: a living, uncursed
+/// leader of a clan attacking the fortress they stand in, with that fortress'
+/// pole selected and no farther than 200.
+fn check_flag(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
+    const MAX_DISTANCE: i32 = 200;
+    let (Some(p), Some(pos)) = (
+        helpers::player(world, caster),
+        maybe_position(world, caster),
+    ) else {
+        return Err(Refusal(None));
+    };
+    let fort_id = world
+        .data
+        .zone_data
+        .siege_fort_at(pos.x, pos.y, pos.z)
+        .filter(|id| {
+            world
+                .sieges
+                .get(id)
+                .is_some_and(|s| s.in_progress && s.is_attacker(p.clan_id))
+        });
+    let Some(fort_id) = fort_id else {
+        return Err(Refusal(None));
+    };
+    if crate::game_loop::fort::flagpole(world, fort_id) != Some(target) {
+        return Err(Refusal(Some(RefusalLine::Sm(sm_ids::INVALID_TARGET))));
+    }
+    if !crate::game_loop::skills::cast::in_cast_range(
+        world,
+        caster,
+        &pos,
+        target,
+        MAX_DISTANCE,
+        true,
+    ) {
+        return Err(Refusal(Some(RefusalLine::Sm(
+            sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED,
+        ))));
+    }
+    if helpers::is_dead(world, caster)
+        || flags_of(world, caster) & skill::effect_flag::FAKE_DEATH != 0
+        || p.cursed_weapon_equipped_id != 0
+        || !clans::is_clan_leader(world, caster)
     {
         return Err(Refusal(None));
     }

@@ -75,6 +75,9 @@ pub struct Clan {
     /// holds its castle through a siege. The Interlude reward is 0 (Siege.ini
     /// `BloodAllianceReward = 0`), so it stays 0 unless an admin raises it.
     pub blood_alliance_count: i32,
+    /// Java `Clan._bloodOathCount` (`clan_data.blood_oath_count`): the Blood
+    /// Oaths the clan's fortress has earned and nobody has fetched.
+    pub blood_oath_count: i32,
     pub members: Vec<ClanMember>,
     /// The clan's learned skills (Java `Clan._skills`, `skillId → level`).
     /// Populated by `//give_clan_skills` and the boot-time `clan_skills` load;
@@ -641,6 +644,7 @@ mod pledge_class_tests {
             variables: Default::default(),
             mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
+            blood_oath_count: 0,
         }
     }
 

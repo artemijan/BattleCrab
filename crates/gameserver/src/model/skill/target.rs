@@ -133,8 +133,8 @@ pub enum TargetType {
     /// it is a live outpost (NPC 36590). Territory War content.
     AdvanceBase,
     /// `FORTRESS_FLAGPOLE` (`targethandlers/FortressFlagpole.java`): the
-    /// selection, for a caster inside both an HQ and a FORT zone. There are no
-    /// fortresses on this chronicle, so nothing ever qualifies.
+    /// selection, if it is a flagpole, for a caster inside both an HQ and a
+    /// FORT zone. Flag Display (3318) is cast on it.
     FortressFlagpole,
     /// `ITEM` (`targethandlers/Item.java`): the selection, if it is an *item*
     /// object. A creature is all a client can select, so this resolves to

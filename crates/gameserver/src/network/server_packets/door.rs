@@ -52,16 +52,16 @@ pub fn static_object_info_door(
 }
 
 /// Port of `serverpackets/StaticObjectInfo`'s StaticObject constructor —
-/// Java hardcodes type 0/targetable/mesh 0/no HP for the decoration kind
-/// regardless of the template's `type` attribute.
-pub fn static_object_info(static_id: i32, object_id: i32) -> Vec<u8> {
+/// Java hardcodes type 0/targetable/no HP for the decoration kind regardless
+/// of the template's `type` attribute.
+pub fn static_object_info(object: &crate::model::static_object::StaticObj) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::STATIC_OBJECT);
-    w.write_i32(static_id);
-    w.write_i32(object_id);
+    w.write_i32(object.static_id);
+    w.write_i32(object.object_id);
     w.write_i32(0); // type
     w.write_i32(1); // targetable
-    w.write_i32(0); // mesh index
+    w.write_i32(object.mesh);
     w.write_i32(0); // isClosed
     w.write_i32(0); // isEnemy
     w.write_i32(0); // current HP
@@ -79,6 +79,16 @@ fn damage_grade(current_hp: i32, max_hp: i32) -> i32 {
     }
     let ratio = current_hp as f64 / max_hp as f64;
     ((6.0 - (ratio * 6.0).ceil()) as i32).clamp(0, 6)
+}
+
+/// Port of `serverpackets/ShowTownMap`: a map post's picture.
+pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_TOWN_MAP);
+    w.write_string(&format!("town_map.{texture}"));
+    w.write_i32(x);
+    w.write_i32(y);
+    w.into_bytes()
 }
 
 #[cfg(test)]

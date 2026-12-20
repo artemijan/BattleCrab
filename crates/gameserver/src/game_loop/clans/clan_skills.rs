@@ -201,6 +201,10 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     if castle_id > 0 {
         give_residential_skills(world, member_oid, castle_id, clan_id);
     }
+    let fort_id = crate::game_loop::fort::fort_of(world, clan_id);
+    if fort_id > 0 {
+        give_residential_skills(world, member_oid, fort_id, clan_id);
+    }
     if applied {
         refresh_skill_list(world, member_oid);
     }

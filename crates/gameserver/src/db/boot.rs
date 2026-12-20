@@ -16,6 +16,7 @@ use super::load_clans;
 use super::load_crests;
 use super::load_cursed_weapons;
 use super::load_favorites;
+use super::load_forts;
 use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
@@ -276,6 +277,10 @@ pub(crate) async fn send_boot_events(
         recruit_applicants: load_recruit_applicants(db).await,
         notices: load_clan_notices(db).await,
     });
+
+    // `FortManager.loadInstances` — after the clans, which own the fortresses.
+    let (forts, clans) = load_forts(db).await;
+    let _ = event_tx.send(DbEvent::FortsLoaded { forts, clans });
 }
 
 /// Java `IdManager`'s `Config.DATABASE_CLEAN_UP` block: delete every child row

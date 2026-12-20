@@ -68,11 +68,11 @@ pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
 /// The castle id of the active siege zone the creature stands in, if any. A
 /// `SiegeZone` is only "active" (PvP) while its castle's siege runs, so — unlike
 /// the static arena flag — this is a position + siege-state lookup.
-pub(crate) fn active_siege_castle(world: &World, oid: i32) -> Option<i32> {
+pub(crate) fn active_siege_residence(world: &World, oid: i32) -> Option<i32> {
     let pos = world
         .objects
         .get_component::<crate::model::components::space::Position>(&oid)?;
-    siege::active_siege_castle_at(world, pos.x, pos.y, pos.z)
+    siege::active_siege_residence_at(world, pos.x, pos.y, pos.z)
 }
 
 /// Java `Player.isInSiege()` as the UserInfo relation reads it: the player is a
@@ -102,7 +102,7 @@ pub(crate) fn has_siege_state(world: &World, oid: i32) -> bool {
 }
 
 pub(crate) fn is_in_siege(world: &World, oid: i32) -> bool {
-    let Some(castle_id) = active_siege_castle(world, oid) else {
+    let Some(castle_id) = active_siege_residence(world, oid) else {
         return false;
     };
     let clan_id = clan_of_or_zero(world, oid);
@@ -117,7 +117,7 @@ pub(crate) fn is_in_siege(world: &World, oid: i32) -> bool {
 /// `SiegeZone` active → siege PvP).
 fn in_active_siege_together(world: &World, a_oid: i32, b_oid: i32) -> bool {
     matches!(
-        (active_siege_castle(world, a_oid), active_siege_castle(world, b_oid)),
+        (active_siege_residence(world, a_oid), active_siege_residence(world, b_oid)),
         (Some(a), Some(b)) if a == b
     )
 }
@@ -230,7 +230,12 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             if siege.is_defender(a_clan) && siege.is_defender(t_clan) {
                 return false;
             }
-            if siege.is_attacker(a_clan) && siege.is_attacker(t_clan) {
+            // At a fortress Java's siege block finds no castle: the attackers
+            // are on their own from the start.
+            if !crate::data::zone_data::is_fort(castle_id)
+                && siege.is_attacker(a_clan)
+                && siege.is_attacker(t_clan)
+            {
                 return world
                     .castles
                     .iter()
@@ -308,7 +313,7 @@ pub(crate) fn acting_player(world: &World, object_id: i32) -> i32 {
 pub(crate) fn update_pvp_status(world: &mut World, object_id: i32) {
     // `if (isInsideZone(ZoneId.PVP)) return;` — no flag inside an arena, nor in
     // an active siege zone (siege participants use siege relations, not flags).
-    if in_pvp_zone(world, object_id) || active_siege_castle(world, object_id).is_some() {
+    if in_pvp_zone(world, object_id) || active_siege_residence(world, object_id).is_some() {
         return;
     }
     let ticks = world.cfg.pvp.normal_ticks();
@@ -388,8 +393,8 @@ fn siege_state_of(world: &World, object_id: i32) -> u8 {
 /// The castle whose *active* siege zone both players stand in, if any.
 fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i32> {
     match (
-        active_siege_castle(world, a_oid),
-        active_siege_castle(world, b_oid),
+        active_siege_residence(world, a_oid),
+        active_siege_residence(world, b_oid),
     ) {
         (Some(a), Some(b)) if a == b => Some(a),
         _ => None,

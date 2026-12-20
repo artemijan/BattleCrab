@@ -94,14 +94,15 @@ pub struct DieOptions {
     /// `siegeClan != null && !isInCastleDefense && !siegeClan.getFlag().isEmpty()`
     /// — an attacker with a base camp still standing.
     pub to_outpost: bool,
+    /// `(clan != null && clan.getFortId() > 0) || isInFortDefense`.
+    pub to_fortress: bool,
     /// `isAttackable() && isSweepActive()` — the corpse carries spoiled loot.
     pub sweepable: bool,
 }
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
 ///
-/// Fortress destinations stay false (forts are off-chronicle here), as do the
-/// feather/adventurer's-song flags: `haveItemForSelfResurrection` needs the
+/// The feather/adventurer's-song flags stay false: `haveItemForSelfResurrection` needs the
 /// Feather of Blessing item family, none of which is in this dist's Interlude
 /// range.
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
@@ -114,7 +115,7 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     w.write_i32(opts.to_outpost as i32); // siege HQ / base camp
     w.write_i32(opts.sweepable as i32);
     w.write_i32(0); // use feather
-    w.write_i32(0); // to fortress
+    w.write_i32(opts.to_fortress as i32);
     w.write_i32(0); // disables feather button timer
     w.write_i32(0); // adventure's song
     w.write_u8(0); // hide die animation

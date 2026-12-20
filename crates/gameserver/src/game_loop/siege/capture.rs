@@ -183,6 +183,11 @@ pub(crate) fn capture(world: &mut World, castle_id: i32, new_clan_id: i32) {
         super::treasury::remove_circlets_from_clan(world, old, castle_id);
     }
     crate::game_loop::clans::grant_residential_skills_to_clan(world, new_clan_id, castle_id);
+    // A clan holds a castle or a fortress, not both.
+    let fort_id = crate::game_loop::fort::fort_of(world, new_clan_id);
+    if fort_id != 0 {
+        crate::game_loop::fort::remove_owner(world, fort_id);
+    }
 
     // Reshuffle siege roles: every other side becomes an attacker, the captor
     // becomes the OWNER; then re-persist the changed rows.

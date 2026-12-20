@@ -770,7 +770,7 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         );
         return;
     }
-    if clan.castle_id != 0 {
+    if clan.castle_id != 0 || crate::game_loop::fort::fort_of(world, clan_id) != 0 {
         // Java folds castle/clan-hall/fort ownership into SM 266.
         send_sm(
             world,

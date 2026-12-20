@@ -6,12 +6,13 @@ use super::ex;
 use super::opcodes;
 
 /// Java `Clan.getCastleId`/`getHideoutId`/`isAtWar` — what the pledge windows
-/// show of the clan's residences and wars. Forts are not ported, and the clan
-/// rank (`ClanTable.updateClanRanks`) is still written as 0.
+/// show of the clan's residences and wars. The clan rank
+/// (`ClanTable.updateClanRanks`) is still written as 0.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PledgeStanding {
     pub castle_id: i32,
     pub hideout_id: i32,
+    pub fort_id: i32,
     pub at_war: bool,
 }
 
@@ -225,7 +226,7 @@ pub fn pledge_show_info_update(
     w.write_i32(standing.castle_id);
     w.write_i32(0); // castle state
     w.write_i32(standing.hideout_id);
-    w.write_i32(0); // fort id
+    w.write_i32(standing.fort_id);
     w.write_i32(0); // rank
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
@@ -278,7 +279,7 @@ pub fn pledge_show_member_list_all(
     w.write_i32(standing.castle_id);
     w.write_i32(0);
     w.write_i32(standing.hideout_id);
-    w.write_i32(0); // fort id
+    w.write_i32(standing.fort_id);
     w.write_i32(0); // rank
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
@@ -458,7 +459,7 @@ pub fn gm_view_pledge_info(
     w.write_i32(clan.level);
     w.write_i32(standing.castle_id);
     w.write_i32(standing.hideout_id);
-    w.write_i32(0); // fort id
+    w.write_i32(standing.fort_id);
     w.write_i32(0); // rank (reputation-derived; RankManager unported)
     w.write_i32(clan.reputation_score);
     w.write_i32(0);

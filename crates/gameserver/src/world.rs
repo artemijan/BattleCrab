@@ -426,6 +426,10 @@ pub struct World {
     /// `siege_clans` table. In-progress state is runtime-only.
     pub sieges: HashMap<i32, crate::model::siege::Siege>,
 
+    /// The fortresses (Java `FortManager._forts`) by residence id, loaded at
+    /// boot (`DbEvent::FortsLoaded`). Their sieges are in [`Self::sieges`].
+    pub forts: std::collections::BTreeMap<i32, crate::model::fort::Fort>,
+
     /// Castle-manor production/procure state (Java `CastleManorManager`), loaded
     /// at boot (`DbEvent::ManorLoaded`) from `castle_manor_production` /
     /// `castle_manor_procure`. The static seed catalogue is on `data.manor`.
@@ -771,6 +775,7 @@ impl World {
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
             sieges: HashMap::new(),
+            forts: std::collections::BTreeMap::new(),
             manor: crate::model::manor::ManorState::default(),
             clan_halls: HashMap::new(),
             clan_hall_bids: HashMap::new(),

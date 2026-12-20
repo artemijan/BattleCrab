@@ -845,7 +845,13 @@ impl Runner {
                 .iter()
                 .filter(|(_, n)| !n.dead && (n.id.to_string() == what || n.name == what))
                 .min_by(|a, b| distance(a.1.pos, me).total_cmp(&distance(b.1.pos, me)))
-                .map(|(oid, _)| *oid);
+                .map(|(oid, _)| *oid)
+                .or_else(|| {
+                    let mut statics = w.statics.iter();
+                    statics
+                        .find(|(_, id)| id.to_string() == what)
+                        .map(|(oid, _)| *oid)
+                });
             if let Some(oid) = near {
                 return Ok(oid);
             }

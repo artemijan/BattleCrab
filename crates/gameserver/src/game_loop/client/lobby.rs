@@ -1003,6 +1003,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `restore` → `startRecoGiveTask`: the per-player fixed-rate task that
     // hands out recommendations-to-give (10 after 2 h, then 1 hourly).
     crate::game_loop::character::reco::start_reco_give_task(world, object_id);
+    crate::game_loop::siege::set_side_on_login(world, object_id);
     // Java `EnterWorld` → `player.revalidateZone(true)` — initial zone set +
     // compass code at the spawn point.
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
@@ -1055,6 +1056,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         let opts = crate::game_loop::death::die_options(world, object_id);
         send_to_client(world, client_id, server_packets::die(object_id, opts));
     }
+
+    crate::game_loop::siege::leave_battlefield_on_login(world, object_id);
 
     // "EnterWorld has finished."
     if let Some(p) = world

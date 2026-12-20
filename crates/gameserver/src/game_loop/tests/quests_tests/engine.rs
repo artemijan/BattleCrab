@@ -40,6 +40,7 @@ fn map_castle_and_fortress_info_requests_answered() {
         .collect();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     drain(&mut a_rx);
+    world.forts = (101..=120).map(|id| (id, Default::default())).collect();
 
     on_packet(&mut world, 1, vec![cop::EX_PACKET, 0x39, 0x00]);
     let pkt = a_rx.try_recv().unwrap();
@@ -64,8 +65,8 @@ fn map_castle_and_fortress_info_requests_answered() {
     );
     assert_eq!(
         i32::from_le_bytes(pkt[3..7].try_into().unwrap()),
-        21,
-        "twenty-one forts"
+        20,
+        "twenty fortresses"
     );
 }
 

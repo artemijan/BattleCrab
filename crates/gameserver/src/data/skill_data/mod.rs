@@ -1186,6 +1186,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "BuildCamp" => Some(SkillCondition::BuildCamp),
         "PossessHolything" => Some(SkillCondition::PossessHolything),
+        "OpCheckFlag" => Some(SkillCondition::CheckFlag),
         "OpSkillAcquire" => num("skillId").map(|skill_id| SkillCondition::SkillAcquire {
             skill_id,
             has_learned: flag("hasLearned", false),
@@ -1267,17 +1268,13 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
         "OpNeedAgathion" => Some(SkillCondition::OpNeedAgathion),
         // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: a fortress under siege
-        // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
-        // every refusal already sends); and an instance of a given template.
+        // pinned here: an instance of a given template.
         "OpSweeper" => Some(SkillCondition::OpSweeper),
         "CanRefuelAirship" => Some(SkillCondition::CanRefuelAirship {
             amount: num("amount").unwrap_or(0),
         }),
         "TargetMyMentee" => Some(SkillCondition::TargetMyMentee),
-        "OpCheckAccountType" | "OpCheckFlag" | "OpInstantzone" => {
-            Some(SkillCondition::Constant { passes: false })
-        }
+        "OpCheckAccountType" | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.
         "OpNotInstantzone" => Some(SkillCondition::Constant { passes: true }),
         "SoulSaved" => Some(SkillCondition::SoulSaved {

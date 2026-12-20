@@ -176,9 +176,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     use_equipable_item(world, client_id, object_id, pkt.object_id);
 }
 
-/// `UseItem`'s equipable-branch gates, in Java's order. The fortress ones
-/// (`FortSiegeManager.isCombat`, `isCombatFlagEquipped`, the combat flag 9819
-/// in hand) come with fortresses (R20).
+/// `UseItem`'s equipable-branch gates, in Java's order.
 fn equip_allowed(
     world: &World,
     client_id: u32,
@@ -202,6 +200,13 @@ fn equip_allowed(
         send_sm_bare_to_client(world, client_id, sm);
         false
     };
+    // Whoever has a combat flag holds it, and neither puts it away nor puts
+    // on anything else.
+    if item.item_id == crate::model::fort::COMBAT_FLAG
+        || crate::game_loop::npc::teleporter::has_combat_flag(world, object_id)
+    {
+        return false;
+    }
     if super::equip::item_slot_blocked(world, object_id, template.body_part) {
         return refuse(sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM);
     }
@@ -310,6 +315,10 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     // (`_slot == BodyPart.LR_HAND`), and `fromPaperdollSlot` answers `R_HAND`
     // for the right hand, never `LR_HAND`, so this guard cannot fire on
     // Salvation. Kept because Java keeps it.
+    // F260: for the same reason a combat flag could be taken off; it stays.
+    if worn_item_id == crate::model::fort::COMBAT_FLAG {
+        return;
+    }
     if body_part == crate::data::item_data::SLOT_LR_HAND
         && world
             .objects

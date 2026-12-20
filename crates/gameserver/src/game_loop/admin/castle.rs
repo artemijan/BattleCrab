@@ -201,6 +201,10 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
     // new owner's online members get the castle's residential skills at once.
     super::super::siege::set_show_npc_crest(world, castle_id, false);
     super::super::clans::grant_residential_skills_to_clan(world, target_clan_id, castle_id);
+    let fort_id = crate::game_loop::fort::fort_of(world, target_clan_id);
+    if fort_id != 0 {
+        crate::game_loop::fort::remove_owner(world, fort_id);
+    }
     show_castle_menu(world, client_id, idx);
 }
 

@@ -39,6 +39,7 @@ fn siege_resurrect_refusal(world: &World, corpse_oid: i32, skill_id: i32) -> Opt
         return None;
     }
     let pos = world.objects.get_component::<Position>(&corpse_oid)?;
+    // Castles alone: Java does not ask about a fortress.
     let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
     let siege = world.sieges.get(&castle_id)?;
     if !siege.in_progress {

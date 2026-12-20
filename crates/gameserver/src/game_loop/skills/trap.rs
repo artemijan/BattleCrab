@@ -87,7 +87,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
         .zone_data
         .zones_at(pos.x, pos.y, pos.z)
         .any(|z| z.kind == crate::data::zone_data::ZoneKind::Pvp)
-        && crate::game_loop::combat::pvp::active_siege_castle(world, oid).is_none();
+        && crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_none();
     // `_hasLifeTime = lifeTime >= 0`, `_lifeTime = lifeTime != 0 ? lifeTime : 30000`.
     let life_time_ms = if despawn_ms != 0 { despawn_ms } else { 30_000 };
     world.objects.add_components(

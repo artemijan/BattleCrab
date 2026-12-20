@@ -421,10 +421,7 @@ fn send_static_object_info(world: &World, session: &ClientSession, object_id: i3
         .objects
         .get_component::<crate::model::static_object::StaticObj>(&object_id)
     {
-        session.send(server_packets::static_object_info(
-            so.static_id,
-            so.object_id,
-        ));
+        session.send(server_packets::static_object_info(so));
     }
 }
 

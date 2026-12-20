@@ -32,20 +32,17 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let _stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);
 
     Some(match xml_name.as_str() {
-        // `FORTRESS` has no arm on purpose — with no fortress
-        // system it would be a destination that cannot be
-        // resolved, and letting it drop keeps it visible in the
-        // census instead of silently teleporting to town.
         "Escape"
             if matches!(
                 value_at(params, "escapeType", level),
-                Some("TOWN" | "CLANHALL" | "CASTLE")
+                Some("TOWN" | "CLANHALL" | "CASTLE" | "FORTRESS")
             ) =>
         {
             vec![skill::effects::SkillEffect::Escape {
                 dest: match value_at(params, "escapeType", level) {
                     Some("CLANHALL") => skill::effects::EscapeDest::ClanHall,
                     Some("CASTLE") => skill::effects::EscapeDest::Castle,
+                    Some("FORTRESS") => skill::effects::EscapeDest::Fortress,
                     _ => skill::effects::EscapeDest::Town,
                 },
             }]
@@ -207,6 +204,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // missing or unknown side, so the effect is dropped rather than
         // defaulted.
         "TakeCastleStart" => vec![skill::effects::SkillEffect::TakeCastleStart],
+        "TakeFort" => vec![skill::effects::SkillEffect::TakeFort],
+        "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
         "TakeCastle" => value_at(params, "side", level)
             .and_then(crate::model::castle::CastleSide::from_string)
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])

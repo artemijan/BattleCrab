@@ -89,7 +89,9 @@ pub mod fairy_settlement_dailies;
 mod fame_manager;
 pub(crate) mod fantasy_isle;
 mod forge_of_the_gods;
+mod fortress_dungeon;
 mod fortress_of_the_dead;
+pub(crate) mod fortress_services;
 mod fortuna;
 pub mod four_sepulchers;
 pub mod freya_jinia;
@@ -951,6 +953,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(dimension_makkum::DimensionMakkum),
         Arc::new(tainted_dimension::TaintedDimension),
         Arc::new(castle_dungeon::CastleDungeon),
+        Arc::new(fortress_dungeon::FortressDungeon),
         Arc::new(messiah_outer::MessiahOuter),
         Arc::new(memory_of_disaster::MemoryOfDisaster),
         Arc::new(hatchling_nests::HatchlingNest),
@@ -1560,6 +1563,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(castle_services::CastleSiegeManager),
         Arc::new(castle_services::CastleTeleporter),
         Arc::new(castle_services::CastleCourtMagician),
+        Arc::new(fortress_services::FortressSiegeManager),
+        Arc::new(fortress_services::FortressArcherCaptain),
+        Arc::new(fortress_services::SupportUnitCaptain),
+        Arc::new(fortress_services::CastleAmbassador),
+        Arc::new(fortress_services::Ballista),
         // ai/others — slice 3: the small combat behaviours.
         Arc::new(mob_behaviours::PolymorphingOnAttack),
         Arc::new(mob_behaviours::PolymorphingAngel),

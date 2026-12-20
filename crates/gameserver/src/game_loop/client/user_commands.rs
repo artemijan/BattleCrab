@@ -496,7 +496,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
     let Some(castle_id) = world
         .sieges
         .values()
-        .filter(|s| s.in_progress)
+        .filter(|s| s.in_progress && !crate::data::zone_data::is_fort(s.castle_id))
         .find(|s| {
             s.clans.iter().any(|c| {
                 c.clan_id == clan_id

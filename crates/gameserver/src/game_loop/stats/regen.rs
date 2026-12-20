@@ -100,7 +100,7 @@ fn player_regen_inputs(world: &World, object_id: i32) -> (MoveType, (f64, f64), 
     // player is in at most one residence zone, so at most one term differs
     // from 1.
     let (hall_hp_mult, hall_mp_mult) = clan_hall_regen_mult(world, object_id);
-    let (castle_hp_mult, castle_mp_mult) = castle_regen_mult(world, object_id);
+    let (castle_hp_mult, castle_mp_mult) = residence_regen_mult(world, object_id);
     // The mother tree's flat bonus — an *addition*, not a multiplier, and the
     // last thing Java adds before the movement term.
     (
@@ -235,41 +235,49 @@ pub(crate) fn clan_hall_regen_mult(world: &World, object_id: i32) -> (f64, f64) 
     (hp, mp)
 }
 
-/// The castle-function regen boost (`RegenHPFinalizer`/`RegenMPFinalizer`'s
-/// castle branch): a clan member standing in their own clan's castle zone
-/// with an active HP/MP-regen function gets `baseValue *= (lvl / 100)` —
-/// **integer division, as Java wrote it**. The HP levels (300/400) come out
-/// ×3/×4; the MP levels (40/55) come out ×0, i.e. Java's shipped code zeroes
-/// MP regen inside the castle while the MP function is rented. Ported as
-/// behaviour, documented as the bug it is.
-pub(crate) fn castle_regen_mult(world: &World, object_id: i32) -> (f64, f64) {
-    let Some(pos) = world
-        .objects
-        .get_component::<crate::model::components::space::Position>(&object_id)
+/// The regen boost of a castle or fortress (`RegenHPFinalizer`/
+/// `RegenMPFinalizer`): a clan member standing in their own clan's residence
+/// with an active HP/MP-regen function.
+///
+/// F260: Java multiplies by the level over 100 as an integer, so the HP levels
+/// (300, 400) give ×3 and ×4 but the MP levels (40, 55) give ×0 and stopped
+/// the recovery they were paid for; below 100 the level is a bonus now, ×1.4.
+/// A fortress' function was looked up by the clan's castle and never found.
+pub(crate) fn residence_regen_mult(world: &World, object_id: i32) -> (f64, f64) {
+    let clan_id = clan_of_or_zero(world, object_id);
+    let Some(p) = crate::game_loop::space::position::maybe_position(world, object_id)
+        .filter(|_| clan_id != 0)
     else {
         return (1.0, 1.0);
     };
-    let clan_id = clan_of_or_zero(world, object_id);
-    if clan_id == 0 {
-        return (1.0, 1.0);
-    }
-    let Some(castle_id) = world.data.zone_data.castle_zone_at(pos.x, pos.y, pos.z) else {
-        return (1.0, 1.0);
+    let zones = &world.data.zone_data;
+    let castle_id = world.clans.get(&clan_id).map_or(0, |c| c.castle_id);
+    let mult = |level: i32| match level {
+        100.. => f64::from(level / 100),
+        _ => 1.0 + f64::from(level) / 100.0,
     };
-    // Only your own clan's castle boosts you (Java compares the clan's castle
-    // id against the zone's residence id).
-    if world.clans.get(&clan_id).map(|c| c.castle_id) != Some(castle_id) {
-        return (1.0, 1.0);
+    if castle_id != 0 && zones.castle_zone_at(p.x, p.y, p.z) == Some(castle_id) {
+        use crate::model::castle::{FUNC_RESTORE_HP, FUNC_RESTORE_MP};
+        let of = |func_type: i32| {
+            crate::game_loop::siege::treasury::castle_function(world, castle_id, func_type)
+                .map_or(1.0, |f| mult(f.level))
+        };
+        return (of(FUNC_RESTORE_HP), of(FUNC_RESTORE_MP));
     }
-    let mult = |func_type: i32| {
-        crate::game_loop::siege::treasury::castle_function(world, castle_id, func_type)
-            .map(|f| f64::from(f.level / 100))
-            .unwrap_or(1.0)
-    };
-    (
-        mult(crate::model::castle::FUNC_RESTORE_HP),
-        mult(crate::model::castle::FUNC_RESTORE_MP),
-    )
+    let fort = zones
+        .fort_zone_at(p.x, p.y, p.z)
+        .and_then(|id| world.forts.get(&id))
+        .filter(|f| f.owner_id == clan_id);
+    if let Some(fort) = fort {
+        use crate::game_loop::fort::console::{FUNC_RESTORE_HP, FUNC_RESTORE_MP};
+        let of = |func_type: i32| {
+            fort.functions
+                .get(&func_type)
+                .map_or(1.0, |f| mult(f.level))
+        };
+        return (of(FUNC_RESTORE_HP), of(FUNC_RESTORE_MP));
+    }
+    (1.0, 1.0)
 }
 
 /// `Formulas.getRegeneratePeriod`'s standing-still multiplier (1.1×).

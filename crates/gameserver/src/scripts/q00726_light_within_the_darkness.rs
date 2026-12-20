@@ -1,7 +1,7 @@
 //! Light Within The Darkness (726) — port of
 //! `dist/game/data/scripts/quests/Q00726_LightWithinTheDarkness/`: A
 //! fortress's prison emptied for its warden, who forgives a kill for it, from
-//! 85. No clan can hold a fortress until they come, so the wardens refuse.
+//! 85. F176 on the start button, which also asks for the fortress now (F260).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -36,7 +36,13 @@ impl QuestScript for Q00726LightWithinTheDarkness {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "Warden-00a.htm".to_string())
+        if ctx.player_level() < MIN_LEVEL {
+            Some("Warden-00a.htm".to_string())
+        } else if !crate::scripts::fortress_services::owns_fort_of_npc(ctx) {
+            Some("Warden-00b.htm".to_string())
+        } else {
+            None
+        }
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -45,6 +51,12 @@ impl QuestScript for Q00726LightWithinTheDarkness {
         }
         match event {
             "Warden-03.html" | "Warden-04.html" => {}
+            "Warden-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             _ => return None,
         }
         Some(event.to_string())
@@ -56,7 +68,7 @@ impl QuestScript for Q00726LightWithinTheDarkness {
             return Some(ctx.already_completed_html());
         }
         let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "Warden-00b.htm",
+            (_, _) if ctx.is_created() => "Warden-01.htm",
             (_, 1) if ctx.is_started() => "Warden-03.html",
             (_, _) if ctx.is_started() => {
                 ctx.forgive_pk_kills(1);

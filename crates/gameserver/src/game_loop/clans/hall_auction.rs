@@ -283,21 +283,8 @@ pub(crate) fn set_hall_owner(world: &mut World, hall_id: i32, clan_id: i32) {
         paid_until,
     });
     // `clan.setHideoutId` + `broadcastToOnlineMembers(PledgeShowInfoUpdate)`.
-    broadcast_pledge_info(world, clan_id);
+    crate::game_loop::clans::broadcast_pledge_info(world, clan_id);
     arm_lease_check(world, hall_id);
-}
-
-/// `clan.broadcastToOnlineMembers(new PledgeShowInfoUpdate(clan))`: the
-/// members' clan window picks up the hall it now holds or lost.
-fn broadcast_pledge_info(world: &World, clan_id: i32) {
-    let Some(clan) = world.clans.get(&clan_id) else {
-        return;
-    };
-    let packet = crate::network::server_packets::pledge_show_info_update(
-        clan,
-        crate::game_loop::clans::pledge_standing(world, clan_id),
-    );
-    crate::game_loop::clans::broadcast_to_clan(world, clan_id, &packet);
 }
 
 /// `ClanHall.setOwner(null)`: revoke a hall — it returns to the free pool and its
@@ -316,7 +303,7 @@ pub(crate) fn revoke_hall(world: &mut World, hall_id: i32) {
     });
     if previous_owner > 0 {
         // `_owner.setHideoutId(0)`, the clan window, `removeFunctions()`.
-        broadcast_pledge_info(world, previous_owner);
+        crate::game_loop::clans::broadcast_pledge_info(world, previous_owner);
         let functions: Vec<i32> = world
             .clan_hall_functions
             .get(&hall_id)

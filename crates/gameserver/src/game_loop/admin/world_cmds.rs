@@ -311,15 +311,19 @@ pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32)
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    // `claninfo.htm` (Java `AdminClan.admin_clan_info`). Castle/fort/reputation/
-    // ally aren't modelled yet → the Java "None"/0 defaults.
+    let fort = world
+        .forts
+        .get(&crate::game_loop::fort::fort_of(world, clan_id))
+        .map_or_else(|| "No".into(), |f| f.name.clone());
+    // `claninfo.htm` (Java `AdminClan.admin_clan_info`). Castle, reputation and
+    // ally are not filled in: the Java "None"/0 defaults.
     let r: Vec<(&str, String)> = vec![
         ("clan_name", clan.name.clone()),
         ("clan_leader", clan.leader_name().to_string()),
         ("clan_level", clan.level.to_string()),
         ("clan_has_castle", "No".into()),
         ("clan_has_clanhall", clan_hall),
-        ("clan_has_fortress", "No".into()),
+        ("clan_has_fortress", fort),
         ("clan_points", "0".into()),
         ("clan_players_count", clan.members.len().to_string()),
         ("clan_ally", "Not in ally".into()),

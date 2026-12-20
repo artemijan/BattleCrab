@@ -71,7 +71,7 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     // template lookup on the every-NPC-every-second path.
     if !npc.attackable_ai(world)
         && !(npc.is_defender(world)
-            && game_loop::siege::active_siege_guard_castle(world, npc_oid).is_some())
+            && game_loop::siege::active_siege_guard_residence(world, npc_oid).is_some())
     {
         return;
     }
@@ -267,7 +267,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // stock guards); the enemy filter (anyone but a defender of this castle) is
     // `attackable_siege_guard`.
     if aggro_range > 0
-        && let Some(_castle) = game_loop::siege::active_siege_guard_castle(world, npc_oid)
+        && let Some(_castle) = game_loop::siege::active_siege_guard_residence(world, npc_oid)
     {
         let (nx, ny, nz) = {
             let pos = position::position(world, npc_oid);

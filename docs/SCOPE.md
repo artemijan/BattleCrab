@@ -22,7 +22,7 @@ milestone settles what is in and out.)*
 |---|---|
 | Gracia / Hellbound content, `AdminGraciaSeeds` | Kamael-era content. (Elemental item attributes and `AdminElement` are ported: Salvation R6.) |
 | Sayune, shuttles, airships | Post-Interlude travel systems, inert on Interlude maps. |
-| Fort sieges, territory war, siegable clan halls, fences | Off-chronicle for this build. |
+| Territory war, siegable clan halls, fences | Off-chronicle for this build. |
 | Seven Signs (`SSQZone`, 41 zones) | Same. |
 
 ## Dropped by decision

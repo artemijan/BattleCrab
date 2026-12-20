@@ -30,6 +30,7 @@ pub(crate) mod combat;
 pub(crate) mod commerce;
 mod community_board;
 pub(crate) mod events;
+pub(crate) mod fort;
 pub(crate) mod helpers;
 pub(crate) mod items;
 pub(crate) mod mail;

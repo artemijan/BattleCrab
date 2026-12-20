@@ -344,10 +344,9 @@ const PET_PICKUP_RANGE: f64 = 36.0;
 /// `RequestPetGetItem` (0x98) — order the pet to fetch a ground item.
 ///
 /// Every guard here is Java's, in Java's order, and each answers with
-/// `ActionFailed` rather than a message except the hunger one. The
-/// fort-siege combat-flag check has no counterpart (forts are off-chronicle);
-/// the castle siege-guard *ticket* check does — a mercenary ticket lying in a
-/// castle's grounds may not be pocketed by a pet.
+/// `ActionFailed` rather than a message except the hunger one. A
+/// fortress' combat flag and a mercenary ticket lying in a castle's grounds may
+/// not be pocketed by a pet.
 pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner_oid) = world.player_oid(client_id) else {
         return;
@@ -381,7 +380,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
                 .by_item(castle_id, ground.item_id)
                 .is_some()
         });
-    if on_castle_ticket {
+    if on_castle_ticket || ground.item_id == crate::model::fort::COMBAT_FLAG {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }

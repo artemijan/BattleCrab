@@ -37,12 +37,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "a pet's own skill cooldowns; pets persist, their reuses do not",
     ),
     (
-        "fort",
-        "fortresses are off-chronicle per the scope gate (docs/SCOPE.md)",
-    ),
-    ("fort_doorupgrade", "fortresses — as above"),
-    ("fortsiege_clans", "fortresses — as above"),
-    (
         "forums",
         "the BBS forum tables; this dist's board is the custom one",
     ),

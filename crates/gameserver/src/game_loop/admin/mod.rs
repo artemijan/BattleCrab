@@ -31,6 +31,7 @@ pub(crate) mod effects;
 mod events;
 mod fight_calculator;
 pub(crate) mod flags;
+mod fort_siege;
 mod geo_editor;
 mod gm_util;
 mod gracia_seeds;
@@ -778,6 +779,17 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_givehero" => admin_givehero(world, client_id, object_id),
         // AdminCastle — the Game panel's "Castle" button (siege actions deferred).
         "admin_castlemanage" => admin_castlemanage(world, client_id, object_id, &args),
+        "admin_fortsiege"
+        | "admin_add_fortattacker"
+        | "admin_list_fortsiege_clans"
+        | "admin_clear_fortsiege_list"
+        | "admin_spawn_fortdoors"
+        | "admin_endfortsiege"
+        | "admin_startfortsiege"
+        | "admin_setfort"
+        | "admin_removefort" => {
+            fort_siege::admin_fort_siege(world, client_id, object_id, command, &args)
+        }
         // AdminVitality (player vitality points).
         "admin_set_vitality" => admin_vitality(world, client_id, object_id, "set", &args),
         "admin_full_vitality" => admin_vitality(world, client_id, object_id, "full", &args),

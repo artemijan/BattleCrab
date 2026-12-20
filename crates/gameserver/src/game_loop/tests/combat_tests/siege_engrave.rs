@@ -268,7 +268,7 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
 }
 
 /// The rest of the family: an outpost for `ADVANCE_BASE`, nothing at all for
-/// `FORTRESS_FLAGPOLE` (no FORT zones here), and the three handlers that
+/// `FORTRESS_FLAGPOLE` (the caster stands in no fortress), and the three handlers that
 /// resolve to null.
 #[test]
 fn the_remaining_narrow_target_types() {

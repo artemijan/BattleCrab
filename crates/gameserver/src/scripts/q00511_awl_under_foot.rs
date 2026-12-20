@@ -1,8 +1,8 @@
 //! Awl Under Foot (511) — port of
 //! `dist/game/data/scripts/quests/Q00511_AwlUnderFoot/`: The wardens of the
 //! fortresses buy the marks of their prisons' monsters, from 85, for the clan
-//! that holds the fortress. No clan can hold one until the fortresses come, so
-//! the wardens refuse.
+//! that holds the fortress. F176 on the start button, which also asks for the
+//! fortress now (F260).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -38,7 +38,13 @@ impl QuestScript for Q00511AwlUnderFoot {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "Warden-00a.htm".to_string())
+        if ctx.player_level() < MIN_LEVEL {
+            Some("Warden-00a.htm".to_string())
+        } else if !crate::scripts::fortress_services::owns_fort_of_npc(ctx) {
+            Some("Warden-00b.htm".to_string())
+        } else {
+            None
+        }
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -48,6 +54,12 @@ impl QuestScript for Q00511AwlUnderFoot {
         match event {
             "Warden-03.html" | "Warden-04.html" | "Warden-05.html" | "Warden-06.html"
             | "Warden-09.html" => {}
+            "Warden-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "Warden-10.html" if ctx.is_started() => {
                 ctx.exit_quest(true, false);
             }
@@ -62,7 +74,7 @@ impl QuestScript for Q00511AwlUnderFoot {
             return Some(ctx.already_completed_html());
         }
         let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "Warden-00b.htm",
+            (_, _) if ctx.is_created() => "Warden-01.htm",
             (_, _) if ctx.is_started() && (ctx.quest_items_count(MARK) > 0) => {
                 let marks = ctx.quest_items_count(MARK);
                 ctx.take_items(MARK, marks);

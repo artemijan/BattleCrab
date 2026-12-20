@@ -869,7 +869,27 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         }
         exop::REQUEST_ALL_FORTRESS_INFO => {
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
-                cs.send(server_packets::ex_show_fortress_info());
+                cs.send(server_packets::ex_show_fortress_info(world));
+            }
+        }
+        exop::REQUEST_FORTRESS_SIEGE_INFO => {
+            if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
+                for fort in world.forts.values() {
+                    if crate::game_loop::fort::is_under_siege(world, fort.id) {
+                        cs.send(server_packets::ex_show_fortress_siege_info(world, fort));
+                    }
+                }
+            }
+        }
+        exop::REQUEST_FORTRESS_MAP_INFO => {
+            let fort = commons::network::PacketReader::new(ex_body)
+                .read_i32()
+                .and_then(|id| world.forts.get(&id));
+            if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
+                cs.send(match fort {
+                    Some(fort) => server_packets::ex_show_fortress_map_info(world, fort),
+                    None => server_packets::action_failed(),
+                });
             }
         }
         exop::REQUEST_AUTO_SOULSHOT => {

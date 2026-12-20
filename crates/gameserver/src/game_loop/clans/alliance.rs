@@ -397,7 +397,8 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
                 world
                     .data
                     .zone_data
-                    .siege_castle_at(pos.x, pos.y, pos.z)
+                    .siege_residences_at(pos.x, pos.y, pos.z)
+                    .next()
                     .is_some()
             })
     });

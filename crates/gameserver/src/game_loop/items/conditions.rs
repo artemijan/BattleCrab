@@ -194,7 +194,7 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
             .unwrap_or(false),
         Cond::SiegeZone { value, .. } => siege_zone(world, who, *value),
         Cond::IsClanLeader(required) => {
-            who.player.map(|p| is_clan_leader(world, p)) == Some(*required)
+            who.player.map(|p| clans::is_clan_leader(world, p)) == Some(*required)
         }
         Cond::PledgeClass(min) => pledge_class(world, who, *min),
         Cond::HasClanHall(halls) => match acting_clan_of(world, who) {
@@ -209,11 +209,16 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
                 }
             }
         },
-        // No fortresses on this chronicle, so `getFortId()` is 0 for every
-        // clan — see the module header of `data::item_cond`.
         Cond::HasFort(fort) => match acting_clan_of(world, who) {
             None => *fort == 0,
-            Some(_) => *fort != -1 && *fort == 0,
+            Some(clan_id) => {
+                let owned = crate::game_loop::fort::fort_of(world, clan_id);
+                if *fort == -1 {
+                    owned > 0
+                } else {
+                    owned == *fort
+                }
+            }
         },
         Cond::HasCastle(castle) => match acting_clan_of(world, who) {
             None => *castle == 0,
@@ -290,9 +295,8 @@ impl Effector {
     }
 }
 
-/// `ConditionSiegeZone.testImpl` + `checkIfOk`, castle branch. There are no
-/// forts here, so the fort branch — which reads the same bits one nibble up —
-/// can only be reached through a fort zone that does not exist.
+/// `ConditionSiegeZone.testImpl` + `checkIfOk`. A fortress has the castle's
+/// three bits again, behind them.
 fn siege_zone(world: &World, who: &Effector, value: i32) -> bool {
     /// `ConditionSiegeZone.COND_*`.
     const COND_NOT_ZONE: i32 = 0x0001;
@@ -302,16 +306,27 @@ fn siege_zone(world: &World, who: &Effector, value: i32) -> bool {
 
     let Some(player_oid) = who.player.filter(|_| who.is_player()) else {
         // `checkIfOk` refuses a non-player before it looks at anything else;
-        // with no castle *and* no fort, the answer is the NOT_ZONE bit.
-        return crate::game_loop::combat::pvp::active_siege_castle(world, who.object_id).is_none()
+        // outside any castle or fortress the answer is the NOT_ZONE bit.
+        return crate::game_loop::combat::pvp::active_siege_residence(world, who.object_id)
+            .is_none()
             && (value & COND_NOT_ZONE) != 0;
     };
     // `CastleManager.getCastle(target)` + `castle.getZone().isActive()`: the
     // castle whose siege zone the creature stands in, with its siege running.
-    let Some(castle_id) = crate::game_loop::combat::pvp::active_siege_castle(world, player_oid)
+    let Some(castle_id) = crate::game_loop::combat::pvp::active_siege_residence(world, player_oid)
     else {
         return (value & COND_NOT_ZONE) != 0;
     };
+    let shift = if crate::data::zone_data::is_fort(castle_id) {
+        3
+    } else {
+        0
+    };
+    let (attack, defend, neutral) = (
+        COND_CAST_ATTACK << shift,
+        COND_CAST_DEFEND << shift,
+        COND_CAST_NEUTRAL << shift,
+    );
     let state = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -323,13 +338,13 @@ fn siege_zone(world: &World, who: &Effector, value: i32) -> bool {
             .get(&castle_id)
             .is_some_and(|s| s.is_registered(clan_id))
     });
-    if (value & COND_CAST_ATTACK) != 0 && registered && state == 1 {
+    if (value & attack) != 0 && registered && state == 1 {
         return true;
     }
-    if (value & COND_CAST_DEFEND) != 0 && registered && state == 2 {
+    if (value & defend) != 0 && registered && state == 2 {
         return true;
     }
-    (value & COND_CAST_NEUTRAL) != 0 && state == 0
+    (value & neutral) != 0 && state == 0
 }
 
 /// `ConditionPlayerPledgeClass`: a clan is required, a **leader** passes any
@@ -341,7 +356,7 @@ fn pledge_class(world: &World, who: &Effector, min: i32) -> bool {
     if acting_clan_of(world, who).is_none() {
         return false;
     }
-    let leader = is_clan_leader(world, player_oid);
+    let leader = clans::is_clan_leader(world, player_oid);
     if min == -1 && !leader {
         return false;
     }
@@ -363,15 +378,6 @@ fn acting_clan_of(world: &World, who: &Effector) -> Option<i32> {
     who.player
         .and_then(|oid| clans::clan_of(world, oid))
         .filter(|id| world.clans.contains_key(id))
-}
-
-/// `Player.isClanLeader()`.
-fn is_clan_leader(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .and_then(|p| world.clans.get(&p.clan_id))
-        .is_some_and(|c| c.leader_id == player_oid)
 }
 
 fn castle_of(world: &World, clan_id: i32) -> i32 {

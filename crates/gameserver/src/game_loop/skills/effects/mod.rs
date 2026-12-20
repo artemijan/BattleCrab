@@ -1194,6 +1194,12 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TakeCastle { side } => {
                 crate::game_loop::siege::engrave(world, caster_oid, target_oid, *side);
             }
+            SkillEffect::TakeFort => {
+                crate::game_loop::fort::flags::display(world, caster_oid);
+            }
+            SkillEffect::TakeFortStart => {
+                crate::game_loop::fort::flags::announce_display(world, caster_oid);
+            }
             SkillEffect::OpenRecipeBook { dwarven } => {
                 open_recipe_book(world, caster_oid, *dwarven);
             }
@@ -1599,7 +1605,8 @@ fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effe
     if let Some((x, y, z)) = match dest {
         EscapeDest::Town => None,
         EscapeDest::ClanHall => clan_hall_escape(world, player_oid),
-        EscapeDest::Castle => castle_escape(world, player_oid),
+        EscapeDest::Castle => crate::game_loop::death::castle_restart(world, player_oid),
+        EscapeDest::Fortress => crate::game_loop::death::fort_restart(world, player_oid),
     } {
         crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
         return;
@@ -1636,51 +1643,6 @@ fn clan_hall_escape(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
         .values()
         .find(|h| h.owner_id == clan_id)
         .map(|h| h.owner_restart)
-}
-
-/// `CastleManager.getCastleByOwner(clan)`, falling back to "standing on the
-/// ground of a castle my clan is *defending* in a live siege" — Java accepts
-/// both. The point itself is the residence zone's `getSpawnLoc()`, or
-/// `getChaoticSpawnLoc()` for a player with negative reputation.
-fn castle_escape(world: &mut World, player_oid: i32) -> Option<(i32, i32, i32)> {
-    use crate::model::siege::SiegeClanType;
-
-    let (clan_id, reputation) = world
-        .objects
-        .get_component::<crate::model::Player>(&player_oid)
-        .map(|p| (p.clan_id, p.reputation))?;
-    if clan_id == 0 {
-        return None;
-    }
-    let owned = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.castle_id)
-        .filter(|id| *id > 0);
-    let castle_id = match owned {
-        Some(id) => id,
-        None => {
-            // Not the owner: only a defender standing on castle ground during
-            // a live siege qualifies.
-            let pos = world
-                .objects
-                .get_component::<crate::model::components::space::Position>(&player_oid)?;
-            let id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-            let siege = world.sieges.get(&id)?;
-            let defending = siege.in_progress
-                && siege.clans.iter().any(|c| {
-                    c.clan_id == clan_id
-                        && matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender)
-                });
-            defending.then_some(id)?
-        }
-    };
-    let pick = world.roll(64) as usize;
-    world
-        .data
-        .castle_restart_points
-        .get(&castle_id)?
-        .pick(reputation < 0, pick)
 }
 
 /// The recursion terminates: the servitor is an NPC, so the re-applied cast

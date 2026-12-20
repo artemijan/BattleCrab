@@ -126,6 +126,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             reputation_score: row.reputation_score,
             castle_id: row.has_castle.unwrap_or(0),
             blood_alliance_count: row.blood_alliance_count,
+            blood_oath_count: row.blood_oath_count,
             char_penalty_expiry_time: row.char_penalty_expiry_time,
             dissolving_expiry_time: row.dissolving_expiry_time,
             rank_privs,

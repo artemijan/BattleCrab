@@ -35,6 +35,7 @@ pub mod ensoul_data;
 pub mod experience;
 pub mod experience_loss_data;
 pub mod fishing_data;
+pub mod fort_data;
 pub mod four_sepulchers_data;
 pub mod henna_data;
 pub mod hit_condition_bonus;
@@ -321,10 +322,13 @@ pub struct GameData {
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
     /// The weekly per-castle siege calendar (`config/SiegeSchedule.xml`).
     pub siege_schedule: std::collections::HashMap<i32, siege_data::SiegeScheduleEntry>,
-    /// Castle residence respawn points per castle, from `castle_hall.xml` — where
-    /// defenders respawn while the control towers stand.
-    pub castle_restart_points:
+    /// Residence respawn points per castle and fortress, from `castle_hall.xml`
+    /// and `fortress_hall.xml` — where defenders respawn.
+    pub residence_restart_points:
         std::collections::HashMap<i32, castle_zone_data::CastleRespawnPoints>,
+    /// `config/FortSiege.ini`: the fortress siege settings, commanders and
+    /// combat flags.
+    pub fort_siege: fort_data::FortSiegeData,
     /// The 48 clan-hall definitions (`data/residences/clanHalls/**`), keyed by id.
     /// Static defs only; ownership is overlaid onto `World::clan_halls` at boot.
     pub clan_halls: std::collections::HashMap<i32, crate::model::clan_hall::ClanHall>,
@@ -514,7 +518,8 @@ impl GameData {
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
-            castle_restart_points: castle_zone_data::load_castle_restart_points(file_path),
+            residence_restart_points: castle_zone_data::load_residence_restart_points(file_path),
+            fort_siege: fort_data::FortSiegeData::load_from(file_path),
             clan_halls: clan_hall_data::load_clan_halls(file_path),
             castle_siege_guards: castle_siege_guards::CastleSiegeGuards::load_from(file_path),
             residence_functions: residence_function_data::ResidenceFunctionData::load_from(
@@ -612,7 +617,8 @@ impl GameData {
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
             siege_schedule: std::collections::HashMap::new(),
-            castle_restart_points: std::collections::HashMap::new(),
+            residence_restart_points: std::collections::HashMap::new(),
+            fort_siege: fort_data::FortSiegeData::default(),
             clan_halls: std::collections::HashMap::new(),
             castle_siege_guards: castle_siege_guards::CastleSiegeGuards::empty(),
             residence_functions: residence_function_data::ResidenceFunctionData::default(),

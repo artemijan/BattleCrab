@@ -561,6 +561,7 @@ pub(crate) fn npc_receive_damage(
     // `ai/others/Servitors/SinEater`'s `ON_CREATURE_ATTACKED` bark (a no-op for
     // every other NPC).
     crate::scripts::sin_eater::on_attacked(world, npc_oid);
+    crate::game_loop::fort::commander_was_hit(world, npc_oid, attacker_oid);
     // `SiegeFlagStatus.reduceHp` — an advanced HQ takes half. Java omits an
     // `else` and applies `value/2` *and* `value` for 1.5x; fixed (plan F16,
     // see `AdvancedHeadquarter`).

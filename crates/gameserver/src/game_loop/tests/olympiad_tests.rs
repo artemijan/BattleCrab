@@ -1326,6 +1326,7 @@ fn hero_clan(world: &mut World, member: i32, level: i32) -> i32 {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,

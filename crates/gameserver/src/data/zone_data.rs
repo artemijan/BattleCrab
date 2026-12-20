@@ -77,7 +77,7 @@ pub enum ZoneKind {
     /// headquarters. `BuildCampSkillCondition` refuses the cast anywhere else,
     /// so without these a base camp could go up in the middle of the courtyard.
     /// Its `<stat name="castleId">` is held in [`Zone::castle_id`]; queried by
-    /// geometry (`hq_castle_at`), so it claims no membership bit.
+    /// geometry (`hq_residence_at`), so it claims no membership bit.
     Hq,
     /// Java `TaxZone` (`tax.xml`): the territory whose merchant trade feeds a
     /// castle's treasury. Its `<stat name="domainId">` is the castle id, held in
@@ -98,6 +98,10 @@ pub enum ZoneKind {
     /// the click distance the way open sea does. Queried by geometry, never by
     /// membership mask — the u8 mask is full — so it claims no bit.
     Castle,
+    /// Java `FortZone` → `ZoneId.FORT` (`fortress_hall.xml`): a fortress'
+    /// grounds, its id held in [`Zone::castle_id`]. Queried by geometry
+    /// (`fort_zone_at`).
+    Fort,
     /// Java `ConditionZone` (`no_drop_item.xml`, `no_bookmark.xml`): a zone
     /// whose whole behaviour is a pair of boolean `<stat>`s it latches onto the
     /// players inside — `NoItemDrop` (`ZoneId.NO_ITEM_DROP`, read by
@@ -174,12 +178,14 @@ impl ZoneKind {
             ZoneKind::Jail => 0,
             // Queried by geometry (`residence_teleport_zone`), no bit (mask full).
             ZoneKind::ResidenceTeleport => 0,
-            // Queried by geometry (`hq_castle_at`), no membership bit (mask full).
+            // Queried by geometry (`hq_residence_at`), no membership bit (mask full).
             ZoneKind::Hq => 0,
             // Queried by geometry (`tax_castle_at`), no bit (mask full).
             ZoneKind::Tax => 0,
             // Queried by geometry (`in_castle_zone`), no bit (mask full).
             ZoneKind::Castle => 0,
+            // Queried by geometry (`fort_zone_at`), no bit (mask full).
+            ZoneKind::Fort => 0,
             // Queried by geometry (`no_item_drop_at`), no bit (mask full).
             ZoneKind::Condition => 0,
             // `ZoneId.SAYUNE` is set only for a player who qualified on entry,
@@ -347,6 +353,8 @@ impl ZoneData {
             // `castle_siege.xml` is uniformly `SiegeZone`; each zone's `castleId`
             // stat ties it to its castle's siege.
             ("castle_siege.xml", ZoneKind::Siege),
+            // `fortress_siege.xml` is the same for the fortresses (`fortId`).
+            ("fortress_siege.xml", ZoneKind::Siege),
             // Files carrying `EffectZone`s. Several mix zone types, which is
             // why the parser now reads each zone's own `type=` and skips the
             // kinds that aren't ported — the mapping below is only a fallback.
@@ -381,14 +389,17 @@ impl ZoneData {
             ("tax.xml", ZoneKind::Tax),
             // `castle_hq.xml` is uniformly `HqZone` — the patches of each
             // battlefield where an attacker may plant its headquarters.
-            // (`fortress_hq.xml` and `territory_war_hq.xml` are the fort-siege
-            // and territory-war siblings, neither of which exists here.)
+            // `fortress_hq.xml` is the fortresses' sibling; the territory-war
+            // one (`territory_war_hq.xml`) has no war to serve.
             ("castle_hq.xml", ZoneKind::Hq),
+            ("fortress_hq.xml", ZoneKind::Hq),
             // `castle_hall.xml` is uniformly `CastleZone` (9 of them, one per
             // castle) — `ZoneId.CASTLE`, which `Creature.moveToLocation` reads
             // as the exception to its water branch. Its `<spawn>` list is the
             // owner/other restart points, which nothing consumes yet.
             ("castle_hall.xml", ZoneKind::Castle),
+            // `fortress_hall.xml` is uniformly `FortZone` — `ZoneId.FORT`.
+            ("fortress_hall.xml", ZoneKind::Fort),
             // `no_drop_item.xml` is uniformly `ConditionZone` carrying
             // `NoItemDrop` — the areas (bascule bridge, Underground Coliseum,
             // …) where `RequestDropItem` must refuse. `no_bookmark.xml` is the
@@ -511,7 +522,47 @@ impl ZoneData {
     /// `getZone(x, y, z, SiegeZone.class).getSiege().getCastle()`).
     pub fn siege_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Siege)
+            .find(|zn| zn.kind == ZoneKind::Siege && !is_fort(zn.castle_id))
+            .map(|zn| zn.castle_id)
+    }
+
+    /// Java `FortManager.getFort(x, y, z)`: the fortress whose `SiegeZone`
+    /// covers the point.
+    pub fn siege_fort_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+        self.zones_at(x, y, z)
+            .find(|zn| zn.kind == ZoneKind::Siege && is_fort(zn.castle_id))
+            .map(|zn| zn.castle_id)
+    }
+
+    /// Every castle and fortress whose `SiegeZone` covers the point.
+    pub fn siege_residences_at(&self, x: i32, y: i32, z: i32) -> impl Iterator<Item = i32> {
+        self.zones_at(x, y, z)
+            .filter(|zn| zn.kind == ZoneKind::Siege)
+            .map(|zn| zn.castle_id)
+    }
+
+    /// The fortress whose grounds (`FortZone`) cover the point.
+    pub fn fort_zone_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+        self.zones_at(x, y, z)
+            .find(|zn| zn.kind == ZoneKind::Fort)
+            .map(|zn| zn.castle_id)
+    }
+
+    /// Java `FortManager.findNearestFort(obj)` — `Npc.getFort()`.
+    pub fn nearest_fort_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+        self.siege_fort_at(x, y, z)
+            .or_else(|| self.nearest_siege_zone(x, y, is_fort))
+    }
+
+    fn nearest_siege_zone(&self, x: i32, y: i32, wanted: fn(i32) -> bool) -> Option<i32> {
+        self.zones
+            .iter()
+            .filter(|zn| zn.kind == ZoneKind::Siege && wanted(zn.castle_id))
+            .min_by(|a, b| {
+                a.territory
+                    .distance_to_zone_2d(x, y)
+                    .total_cmp(&b.territory.distance_to_zone_2d(x, y))
+            })
             .map(|zn| zn.castle_id)
     }
 
@@ -527,15 +578,7 @@ impl ZoneData {
         if let Some(id) = self.siege_castle_at(x, y, z) {
             return Some(id);
         }
-        self.zones
-            .iter()
-            .filter(|zn| zn.kind == ZoneKind::Siege && zn.castle_id > 0)
-            .min_by(|a, b| {
-                a.territory
-                    .distance_to_zone_2d(x, y)
-                    .total_cmp(&b.territory.distance_to_zone_2d(x, y))
-            })
-            .map(|zn| zn.castle_id)
+        self.nearest_siege_zone(x, y, |id| id > 0 && !is_fort(id))
     }
 
     /// A castle's `ResidenceTeleportZone` (Java `Castle.getTeleZone()`) — the
@@ -649,9 +692,10 @@ impl ZoneData {
             .any(|zn| zn.kind == ZoneKind::Landing)
     }
 
-    /// Java `isInsideZone(ZoneId.HQ)` — the castle whose headquarters area
-    /// covers this point, if any (`BuildCampSkillCondition`'s last gate).
-    pub fn hq_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+    /// Java `isInsideZone(ZoneId.HQ)` — the castle or fortress whose
+    /// headquarters area covers this point, if any
+    /// (`BuildCampSkillCondition`'s last gate).
+    pub fn hq_residence_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.zones_at(x, y, z)
             .find(|zn| zn.kind == ZoneKind::Hq)
             .map(|zn| zn.castle_id)
@@ -670,6 +714,11 @@ impl ZoneData {
         self.zones_at(x, y, z)
             .any(|zn| zn.condition.is_some_and(|c| c.no_item_drop))
     }
+}
+
+/// Castles are residences 1 to 9, fortresses 101 to 121.
+pub fn is_fort(residence_id: i32) -> bool {
+    residence_id > 100
 }
 
 /// Map a `type="…"` attribute to a [`ZoneKind`]. `None` for kinds not ported
@@ -695,6 +744,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "JailZone" => ZoneKind::Jail,
         "ResidenceTeleportZone" => ZoneKind::ResidenceTeleport,
         "CastleZone" => ZoneKind::Castle,
+        "FortZone" => ZoneKind::Fort,
         "TaxZone" => ZoneKind::Tax,
         "HqZone" => ZoneKind::Hq,
         "ConditionZone" => ZoneKind::Condition,
@@ -928,7 +978,7 @@ fn parse_file(
                 };
                 let val = attr_str(&e, "val").unwrap_or_default();
                 match name.as_str() {
-                    "castleId" => p.castle_id = val.parse().unwrap_or(0),
+                    "castleId" | "fortId" => p.castle_id = val.parse().unwrap_or(0),
                     // `ResidenceTeleportZone` names its castle `residenceId`.
                     "residenceId" if p.kind == ZoneKind::ResidenceTeleport => {
                         p.castle_id = val.parse().unwrap_or(0);
@@ -1021,7 +1071,9 @@ mod tests {
         // 1544 → 2618: `no_bookmark.xml`'s 1074 `ConditionZone`s (My Teleports).
         // 2618 → 2654: `teleportzones.xml`'s 36 `TeleportZone`s.
         // 2654 → 2659: `balthus_knight.xml`'s 5 `BalthusKnightZone`s.
-        assert_eq!(data.zones.len(), 2659);
+        // 2659 → 2722: the fortresses' 21 `SiegeZone`s, 21 `FortZone`s and
+        // 21 `HqZone`s.
+        assert_eq!(data.zones.len(), 2722);
         assert_eq!(
             data.zones
                 .iter()
@@ -1099,7 +1151,7 @@ mod tests {
         assert_eq!(count(ZoneKind::Fishing), 21, "fishing.xml");
         assert_eq!(count(ZoneKind::NoRestart), 48);
         assert_eq!(count(ZoneKind::Pvp), 12);
-        assert_eq!(count(ZoneKind::Siege), 9);
+        assert_eq!(count(ZoneKind::Siege), 30, "9 castles and 21 fortresses");
         assert_eq!(count(ZoneKind::Effect), 225);
         assert_eq!(count(ZoneKind::Damage), 36);
         assert_eq!(count(ZoneKind::Swamp), 20);
@@ -1235,6 +1287,7 @@ mod effect_zone_tests {
                         | ZoneKind::ResidenceTeleport
                         | ZoneKind::Tax
                         | ZoneKind::Castle
+                        | ZoneKind::Fort
                         | ZoneKind::Condition
                 ),
                 "zone {} has an unported kind",
@@ -1286,14 +1339,15 @@ mod hq_zone_tests {
             .iter()
             .filter(|z| z.kind == ZoneKind::Hq)
             .collect();
-        assert_eq!(hq.len(), 19, "every HQ patch in castle_hq.xml");
+        let of_forts = hq.iter().filter(|z| is_fort(z.castle_id)).count();
+        assert_eq!((hq.len(), of_forts), (40, 21));
         assert!(
             hq.iter().all(|z| z.castle_id > 0),
-            "each names the castle it belongs to"
+            "each names the castle or fortress it belongs to"
         );
         // Gludio (1) owns the first two patches; one of its nodes is inside.
-        assert_eq!(data.hq_castle_at(-18000, 115000, 0), Some(1));
+        assert_eq!(data.hq_residence_at(-18000, 115000, 0), Some(1));
         // A point far outside every patch is in none.
-        assert_eq!(data.hq_castle_at(0, 0, 0), None);
+        assert_eq!(data.hq_residence_at(0, 0, 0), None);
     }
 }

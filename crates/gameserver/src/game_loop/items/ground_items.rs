@@ -354,6 +354,11 @@ pub(crate) fn pickup_ground_item(
         send_to_client(world, client_id, sm);
         return;
     }
+    let combat_flag = g.item_id == crate::model::fort::COMBAT_FLAG;
+    if combat_flag && !crate::game_loop::fort::flags::can_pick_up(world, player_oid) {
+        send_action_failed(world, client_id);
+        return;
+    }
     broadcast::broadcast_near_region_in(
         world,
         region,
@@ -367,6 +372,9 @@ pub(crate) fn pickup_ground_item(
     inventory::give_item_with_earned_message_carrying(
         world, client_id, player_oid, g.item_id, g.count, &src,
     );
+    if combat_flag {
+        crate::game_loop::fort::flags::picked_up(world, player_oid, item_oid);
+    }
     // Java `ON_PLAYER_ITEM_PICKUP` (the tutorial's Blue Gemstone listener).
     quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
 }
@@ -827,6 +835,8 @@ pub(crate) fn store_all(world: &mut World) {
     // would otherwise write a second one. Also fills in `equipable`, which the
     // loader uses only for the `DestroyEquipableItem` recycle sweep.
     items.retain(|row| !super::cursed_weapon::is_cursed_item(world, row.item_id));
+    // A combat flag does not outlive its siege.
+    items.retain(|row| row.item_id != crate::model::fort::COMBAT_FLAG);
     for row in &mut items {
         row.equipable = world
             .data

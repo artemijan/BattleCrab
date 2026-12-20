@@ -69,7 +69,7 @@ fn check_conditions(ctx: &mut QuestCtx) -> bool {
         || crate::game_loop::events::block_checker::arena_of(world, oid).is_some()
         || helpers::instance_of(world, oid) > 0
         || crate::game_loop::combat::pvp::is_in_siege(world, oid)
-        || crate::game_loop::combat::pvp::active_siege_castle(world, oid).is_some()
+        || crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
         || crate::game_loop::activities::fishing::is_fishing(world, oid)
         || !crate::game_loop::servitor::servitors_of(world, oid).is_empty())
 }

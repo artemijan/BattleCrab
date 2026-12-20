@@ -1,20 +1,14 @@
 //! Castle / fortress residence packets — the world map's ownership overlay.
 //! Ported from `serverpackets/{ExShowCastleInfo,ExShowFortressInfo}`.
 //!
-//! The castle overlay carries live data: owner, tax, siege schedule and side.
-//! The **fortress** overlay is still the static all-unowned list, and that is
-//! not a deferral — fort sieges are an explicit scope-out (`docs/SCOPE.md`:
-//! off-chronicle for this build), so no fort on this dist
-//! can ever have an owner. The wire shape matches a fresh Java DB.
+//! Both carry live data, and the fortress' two pages show its barracks.
 
 use commons::network::PacketWriter;
 
 use super::opcodes;
 use crate::model::castle::TaxType;
+use crate::model::fort::Fort;
 use crate::world::World;
-
-/// The twenty-one fortresses (`fort` table ids 101..=121).
-const FORT_IDS: std::ops::RangeInclusive<i32> = 101..=121;
 
 /// Port of `serverpackets/ExShowCastleInfo` — per castle: id, owner clan
 /// name, buy-tax percent, siege date (epoch seconds), siege-in-progress and
@@ -63,16 +57,72 @@ pub fn ex_show_castle_info(world: &World) -> Vec<u8> {
 
 /// Port of `serverpackets/ExShowFortressInfo` — per fort: id, owner clan
 /// name, siege-in-progress int, owned-time seconds.
-pub fn ex_show_fortress_info() -> Vec<u8> {
+pub fn ex_show_fortress_info(world: &World) -> Vec<u8> {
+    let now = commons::util::now_millis();
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_FORTRESS_INFO);
-    w.write_i32(FORT_IDS.count() as i32);
-    for id in FORT_IDS {
-        w.write_i32(id);
-        w.write_string(""); // owner clan name (unowned)
-        w.write_i32(0); // siege in progress
-        w.write_i32(0); // owned time
+    w.write_i32(world.forts.len() as i32);
+    for fort in world.forts.values() {
+        w.write_i32(fort.id);
+        w.write_string(
+            world
+                .clans
+                .get(&fort.owner_id)
+                .map_or("", |c| c.name.as_str()),
+        );
+        w.write_i32(i32::from(crate::game_loop::fort::is_under_siege(
+            world, fort.id,
+        )));
+        w.write_i32(fort.owned_seconds(now));
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExShowFortressSiegeInfo`: how many barracks fell.
+/// A big fortress' fifth, the control room, has no commander and counts as
+/// taken.
+pub fn ex_show_fortress_siege_info(world: &World, fort: &Fort) -> Vec<u8> {
+    let size = fort.size();
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_FORTRESS_SIEGE_INFO);
+    w.write_i32(fort.id);
+    w.write_i32(size);
+    if world.data.fort_siege.commanders(&fort.name).is_empty() {
+        for _ in 0..size {
+            w.write_i32(0);
+        }
+    } else {
+        w.write_i32(size - fort.commanders().len() as i32);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExShowFortressMapInfo`: 1 for each barracks that
+/// fell, with the control room before the last.
+pub fn ex_show_fortress_map_info(world: &World, fort: &Fort) -> Vec<u8> {
+    let size = fort.size();
+    let siege = crate::game_loop::fort::is_under_siege(world, fort.id);
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_FORTRESS_MAP_INFO);
+    w.write_i32(fort.id);
+    w.write_i32(i32::from(siege));
+    w.write_i32(size);
+    let posts = world.data.fort_siege.commanders(&fort.name);
+    if siege && !posts.is_empty() {
+        let alive = fort.commanders();
+        for (i, (_, n)) in posts.iter().enumerate() {
+            if i == 3 {
+                w.write_i32(1);
+            }
+            w.write_i32(i32::from(!alive.contains(n)));
+        }
+    } else {
+        for _ in 0..size {
+            w.write_i32(0);
+        }
     }
     w.into_bytes()
 }

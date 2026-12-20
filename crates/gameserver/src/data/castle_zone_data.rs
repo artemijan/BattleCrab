@@ -1,5 +1,5 @@
-//! Castle residence respawn points, parsed from `data/zones/castle_hall.xml`
-//! (Java `CastleZone` — a `ResidenceZone`). Each `<zone type="CastleZone">`
+//! Residence respawn points, parsed from `data/zones/castle_hall.xml` and
+//! `fortress_hall.xml` (Java `CastleZone`/`FortZone` — `ResidenceZone`s). Each `<zone type="CastleZone">`
 //! carries `<stat name="castleId"/>` and an `owner_restart_point_list` of
 //! `<spawn X=… Y=… Z=…>` elements: where the castle's defenders respawn during
 //! a siege (Java `Castle.getResidenceZone().getSpawnLoc()`), used by the
@@ -11,7 +11,7 @@ use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
 use quick_xml::events::Event;
 
-const CASTLE_HALL_FILE: &str = "data/zones/castle_hall.xml";
+const RESIDENCE_FILES: [&str; 2] = ["data/zones/castle_hall.xml", "data/zones/fortress_hall.xml"];
 
 /// One castle residence zone's four respawn lists (Java `ZoneRespawn`).
 ///
@@ -49,20 +49,25 @@ impl CastleRespawnPoints {
     }
 }
 
-/// The `<spawn>` restart points per castle id, split by `type` exactly as
+/// The `<spawn>` restart points per residence id, split by `type` exactly as
 /// Java's `ZoneRespawn.parseLoc` splits them.
-pub fn load_castle_restart_points(file_path: &str) -> HashMap<i32, CastleRespawnPoints> {
-    let Ok(content) = std::fs::read_to_string(format!("{file_path}{CASTLE_HALL_FILE}")) else {
-        return HashMap::new();
-    };
-    let mut out: HashMap<i32, CastleRespawnPoints> = HashMap::new();
+pub fn load_residence_restart_points(file_path: &str) -> HashMap<i32, CastleRespawnPoints> {
+    let mut out = HashMap::new();
+    for file in RESIDENCE_FILES {
+        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{file}")) {
+            read_restart_points(&content, &mut out);
+        }
+    }
+    out
+}
 
+fn read_restart_points(content: &str, out: &mut HashMap<i32, CastleRespawnPoints>) {
     // `castleId` and the `<spawn>` list both sit under the open `<zone>`, so we
     // accumulate the spawns and only commit them once the id is known.
     let mut castle_id = 0i32;
     let mut pts = CastleRespawnPoints::default();
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let e = match event {
             Event::Start(e) | Event::Empty(e) => e,
             Event::End(e) => {
@@ -86,7 +91,7 @@ pub fn load_castle_restart_points(file_path: &str) -> HashMap<i32, CastleRespawn
                 castle_id = 0;
                 pts = CastleRespawnPoints::default();
             }
-            "stat" if attr_str(&e, "name").as_deref() == Some("castleId") => {
+            "stat" if matches!(attr_str(&e, "name").as_deref(), Some("castleId" | "fortId")) => {
                 castle_id = attr_i32(&e, "val").unwrap_or(0);
             }
             "spawn" => {
@@ -105,7 +110,6 @@ pub fn load_castle_restart_points(file_path: &str) -> HashMap<i32, CastleRespawn
             _ => {}
         }
     }
-    out
 }
 
 #[cfg(test)]
@@ -114,9 +118,12 @@ mod tests {
 
     #[test]
     fn loads_castle_restart_points_from_dist() {
-        let pts = load_castle_restart_points(crate::data::DIST_GAME);
-        // All nine castles carry an owner_restart_point_list.
-        assert_eq!(pts.len(), 9, "nine castle residence zones");
+        let pts = load_residence_restart_points(crate::data::DIST_GAME);
+        // All nine castles and 21 fortresses carry an owner_restart_point_list.
+        assert_eq!(pts.len(), 30, "one residence zone each");
+        let shanty = pts.get(&101).expect("Shanty restart points");
+        assert_eq!(shanty.spawn.len(), 3);
+        assert_eq!(shanty.banish.len(), 4);
         // Gludio (castle 1): first owner_restart_point is -16554,109382,-1799.
         let gludio = pts.get(&1).expect("Gludio restart points");
         assert!(
@@ -132,7 +139,7 @@ mod tests {
     /// picked a village point 8 times out of 9.
     #[test]
     fn spawn_types_are_not_pooled() {
-        let pts = load_castle_restart_points(crate::data::DIST_GAME);
+        let pts = load_residence_restart_points(crate::data::DIST_GAME);
         let gludio = pts.get(&1).expect("Gludio restart points");
         assert_eq!(gludio.spawn.len(), 4, "owner_restart_point_list");
         assert!(!gludio.other.is_empty(), "other_restart_village_list");

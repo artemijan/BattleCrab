@@ -1223,6 +1223,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F260 the fortresses. **Siege:** the clan beyond the limit of attackers was told it had registered. A withdrawn clan's camp stood on. The suspicious merchant, gone for the last ten minutes before a battle, stayed away when it was called off. A mounted leader picked the combat flag up and could not hold it, so it sat in the bag; whoever carried it could take it out of their hands. With more than an hour to go two countdowns ran at once. **Owner:** a fortress lost kept its contract in memory. A second change of hands brought the envoys twice; an envoy who had been answered was back every minute, and took the answer from anybody. **What is rented:** HP and MP recovery looked the fortress up by the clan's castle and never worked, and divided the level by 100 as an integer, which at a castle stopped the MP recovery it was paid for. A fortress' teleport buttons did nothing, a lack of adena was answered twice, an unknown level cost as much as the dearest one, and an old period's timer took a newer function away. **Dungeons:** the day of a visit was forgotten at a restart, and quests 511 and 726 could be begun without the fortress.
 - [x] F259 the Olympiad. **Results:** after a crash the result was raised twice more without a winner, so the winner's bout counted twice and their run of wins ended; a tie raised none at all. (Here a tie counts for the daily mission and quest 551, not for Q10813 and Q10819, and breaks the run of 553.) After a default the result window was never sent. **Bouts:** after a default, the fighter who had been ready was stripped, made invulnerable where they stood and counted back to a town they had never left. `RealDamage` left a fighter at 0 HP without ending the bout. A fighter or spectator who logged out was left at the arena's coordinates. The first spectator in a stadium kept the others from the combat zone's notice, and the first who had left kept the rest from the new pair's bars. **The evening:** on a night without bouts the waiting lists were never cleared, and a window that closed after the round had ended stayed open. **NPCs:** the Monument gave its weapons to anybody who sent the bypass, the buffer answered any bypass, and a hero's page left out every fight of the current month.
 - [x] F258 the Limit Barrier of the raid bosses: after exactly six hundred blows it stayed for good, and each blow while it was being put up broke it off and began it anew.
 - [x] F257 the Seed of Annihilation, the Megaliths, the Atelia Fortress, Fantasy Isle, Venom and the last small areas. Whoever had left a Maguen of Nemo's before its trial was over could never have another; plasmas of two colours never mixed, and their power was refused since the Maguen was still casting; it also wandered off and then could not cast. Until somebody came to Hellbound the monsters of two stages of the Megaliths stood together. The evening on Fantasy Isle began at a time that depended on the server's start, and one of its lines was never said. Venom was never put into his prison, its gate opened two and a half hours before the siege, not a day, and only after a restart in that time. The third stronghold of the Atelia Fortress could not be taken, its raiders never spoke, and Geork's return undid what Burnstein's death had done. Theorn tried for any of the five rewards at once and paid those who had just lost. Lindvior's flight, after a start on a Saturday, came on Wednesday.
@@ -2898,8 +2899,7 @@ D7 systems come last.
   ported. Some cannot be finished yet, for want of a boss or an instance: the
   list is under "The remaining 177 quests" in S12, and each comes with its
   boss (R18), instance (R17) or system.
-- **R17. Instances, 2 to go** (51 ported): FortressDungeon waits for
-  R20, CeremonyOfChaos for R21. Of Gracia's seeds, `GraciaSeedsManager`,
+- **R17. Instances, 1 to go** (52 ported): CeremonyOfChaos waits for R21. Of Gracia's seeds, `GraciaSeedsManager`,
   `RequestSeedPhase` and `EnergySeeds` came with Tiat; the Seed of Annihilation and the
   Hellbound areas with R19. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` and
@@ -2908,9 +2908,7 @@ D7 systems come last.
 - **R19. Area AI:** done 2026-12-20. The last of it: the ceremony in Ancient
   Arcan City, the Limit Barrier and those who see through silent movement
   (`limit_barrier.rs`), how the guards of the castles stand
-  (`siege_guards.rs`). F258. `Ballista`, `CastleAmbassador`,
-  `SupportUnitCaptain` and the fortress half of `SiegeGuards` belong to R20,
-  Krateis' Cube to R21.
+  (`siege_guards.rs`). F258. Krateis' Cube belongs to R21.
 - **R23. The remaining `hasItemRequest` gates:** done 2026-12-20. The last
   were the warehouse bypasses, `CanSummonPet`, `OpChangeWeapon` and
   `canLogout`; no item has the condition `ConditionChangeWeapon`. The two
@@ -2928,11 +2926,16 @@ D7 systems come last.
   is made when it is first needed, not at boot.
 
 **Deferred under D7 (last)**
-- **R20. Fortresses and fort siege.** `Ballista`, `CastleAmbassador`,
-  `SupportUnitCaptain`, `SiegeGuards` (fortress half), `FortSiegeManager`, `FortressSiegeManager`,
-  `FortressArcherCaptain`, `AdminFortSiege`, `RequestFortressSiegeInfo`,
-  `RequestFortressMapInfo`, the fort fields in the pledge windows, and the
-  `Escape` FORTRESS, `TakeFort` and `TakeFortStart` effects.
+- **R20. Fortresses and fort siege:** done 2026-12-20. The siege, its
+  barracks, flags and camps (`game_loop/fort`), who owns a fortress and what it
+  earns and rents, the people in it (`fortress_services.rs`), its dungeon
+  (`fortress_dungeon.rs`) and Pailaka, `//fortsiege`, the fortress' place at
+  death, on the map, in the scrolls of escape and in the pledge windows. F260.
+  The twenty fortresses and their garrisons are seeded by
+  `m20261220_000001_fort_seed`. A click on a static object selects it, and a
+  town map or an arena sign opens. `fortress.txt` plays a whole siege with the
+  fake client. Open: `SiegeZone.onDieInside` (skill 5660 for those who fall in
+  a siege) is not ported, for castles either.
 - **R21. Optional systems:** Ceremony of Chaos (curious house 0xBB–0xC1),
   Underground Coliseum, Krateis Cube, Monster Book, Alchemy, and the 17
   seasonal events with `EventShrines` and `EventDropManager`.

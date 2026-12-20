@@ -393,6 +393,24 @@ pub(crate) async fn run(
             DbCommand::RemoveSiegeClan { castle_id, clan_id } => {
                 residences::remove_siege_clan(&db, castle_id, clan_id).await
             }
+            DbCommand::SaveFort(row) => residences::save_fort(&db, row).await,
+            DbCommand::SaveFortFunction {
+                fort_id,
+                func_type,
+                func,
+            } => residences::save_fort_function(&db, fort_id, func_type, func).await,
+            DbCommand::DeleteFortFunction { fort_id, func_type } => {
+                residences::delete_fort_function(&db, fort_id, func_type).await
+            }
+            DbCommand::SaveFortSiegeClan { fort_id, clan_id } => {
+                residences::save_fort_siege_clan(&db, fort_id, clan_id).await
+            }
+            DbCommand::RemoveFortSiegeClan { fort_id, clan_id } => {
+                residences::remove_fort_siege_clan(&db, fort_id, clan_id).await
+            }
+            DbCommand::UpdateClanBloodOath { clan_id, count } => {
+                clans::update_clan_blood_oath(&db, clan_id, count).await
+            }
             DbCommand::SaveClanHallBid {
                 hall_id,
                 clan_id,

@@ -3,7 +3,7 @@
 
 use super::super::ItemRow;
 use super::rows::{
-    BirthdayDay, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
+    BirthdayDay, FortRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
     OlympiadNobleRow,
 };
 use super::save::{NewCharacter, PlayerSaveData};
@@ -407,6 +407,35 @@ pub enum DbCommand {
     RemoveSiegeClan {
         castle_id: i32,
         clan_id: i32,
+    },
+    /// `Fort.updateOwnerInDB`, `setFortState`, `saveFortVariables` and
+    /// `FortSiege.saveSiegeDate`: everything of a fortress that changes.
+    SaveFort(FortRow),
+    /// `FortFunction.dbSave`.
+    SaveFortFunction {
+        fort_id: i32,
+        func_type: i32,
+        func: crate::model::castle::CastleFunc,
+    },
+    /// `Fort.removeFunction`.
+    DeleteFortFunction {
+        fort_id: i32,
+        func_type: i32,
+    },
+    /// `FortSiege.saveSiegeClan`.
+    SaveFortSiegeClan {
+        fort_id: i32,
+        clan_id: i32,
+    },
+    /// `FortSiege.removeSiegeClan`.
+    RemoveFortSiegeClan {
+        fort_id: i32,
+        clan_id: i32,
+    },
+    /// `Clan.increaseBloodOathCount` / `resetBloodOathCount`.
+    UpdateClanBloodOath {
+        clan_id: i32,
+        count: i32,
     },
     /// `ClanHallAuction.addBid` — upsert a `clanhall_auctions_bidders` row.
     SaveClanHallBid {

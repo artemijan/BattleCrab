@@ -84,6 +84,8 @@ pub struct World {
     pub target: i32,
     pub npcs: HashMap<i32, Npc>,
     pub players: HashMap<i32, (String, [i32; 3])>,
+    /// Doors, town maps and flagpoles: object id to their id in the datapack.
+    pub statics: HashMap<i32, i32>,
     pub ground: HashMap<i32, (i32, i64, [i32; 3])>,
     pub items: BTreeMap<i32, Item>,
     pub skills: BTreeMap<i32, i32>,
@@ -274,6 +276,13 @@ impl World {
                 self.npcs.remove(&oid);
                 self.players.remove(&oid);
                 self.ground.remove(&oid);
+                self.statics.remove(&oid);
+            }
+            0x9F => {
+                let id = r.read_i32()?;
+                let oid = r.read_i32()?;
+                r.read_i32_array::<9>()?;
+                self.statics.insert(oid, id);
             }
             0x0C => self.npc_info(r)?,
             0x11 => {

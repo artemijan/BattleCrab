@@ -181,6 +181,10 @@ pub const REQUEST_INFO_ITEM_AUCTION: u16 = 0x37;
 /// map window when it opens (empty bodies).
 pub const REQUEST_ALL_CASTLE_INFO: u16 = 0x39;
 pub const REQUEST_ALL_FORTRESS_INFO: u16 = 0x3A;
+/// `RequestFortressSiegeInfo` — every fortress under siege (empty body).
+pub const REQUEST_FORTRESS_SIEGE_INFO: u16 = 0x3C;
+/// `RequestFortressMapInfo` — one fortress (`fortId`).
+pub const REQUEST_FORTRESS_MAP_INFO: u16 = 0x45;
 /// `RequestExTryToPutEnchantTargetItem` — pick the item to enchant (`objectId`).
 pub const REQUEST_EX_TRY_TO_PUT_ENCHANT_TARGET_ITEM: u16 = 0x49;
 /// `RequestExCancelEnchantItem` — close the enchant window (empty body).

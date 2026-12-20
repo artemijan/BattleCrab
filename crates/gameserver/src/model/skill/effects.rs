@@ -109,10 +109,6 @@ pub struct RestorationItem {
 /// `item_data::template::CapsuledItem::chance`.
 /// `Escape.java`'s `escapeType`, i.e. the `TeleportWhereType` it hands to
 /// `teleToLocation` — see [`SkillEffect::Escape`].
-///
-/// `FORTRESS` is deliberately absent: the two scrolls carrying it are fortress
-/// content, which this chronicle has none of, so the effect drops as an
-/// unhandled name rather than pretending to a destination that cannot exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EscapeDest {
     /// `TOWN` — the enclosing map region's respawn point. 38 skills.
@@ -126,6 +122,8 @@ pub enum EscapeDest {
     /// also accepts a *defender* standing on castle ground during a live siege,
     /// not only the owning clan.
     Castle,
+    /// `FORTRESS` — the same for the fortress the clan holds.
+    Fortress,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -1917,6 +1915,11 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/TakeCastleStart.java` — the Imprint skills'
     /// `<startEffects>`: the castle's defenders are told the engraving began.
     TakeCastleStart,
+    /// `handlers/skill/effects/TakeFort.java` — Flag Display (3318): the
+    /// fortress the caster stands in goes to their clan.
+    TakeFort,
+    /// `handlers/skill/effects/TakeFortStart.java` — its `<startEffects>`.
+    TakeFortStart,
     /// `handlers/skill/effects/SphericBarrier.java` — Spallation (16843,
     /// 30515) and the Legendary Cloak's (28015, 28019): `amount` onto
     /// `SPHERIC_BARRIER_RANGE`, and a damage listener that zeroes any hit from

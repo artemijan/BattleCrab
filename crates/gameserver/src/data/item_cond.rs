@@ -26,15 +26,6 @@
 //! attribute is dropped, an element with nothing left is [`None`], and the
 //! evaluator skips a `<conditions>` block that parsed to nothing.
 //!
-//! One of Java's attributes is parsed here into a condition that is
-//! **constant** on this dist rather than left unported, because that is what
-//! Java computes, not a narrowing:
-//!
-//! * `fort="-1"` (one item, 10018) — `ConditionPlayerHasFort` asks the clan for
-//!   `getFortId()`. There are no fortresses on this chronicle, so the answer is
-//!   0 for every clan and the condition is false for everyone. [`Cond::HasFort`]
-//!   reads a clan fort id the port models as always 0.
-//!
 //! See [`crate::game_loop::items::conditions`] for the evaluator.
 
 use serde::{Deserialize, Serialize};
@@ -105,7 +96,7 @@ pub enum Cond {
     /// `clanHall="36, 37"` — `ConditionPlayerHasClanHall`. A lone `-1` means
     /// "any hall"; a lone `0` is the clanless case.
     HasClanHall(Vec<i32>),
-    /// `fort="-1"` — `ConditionPlayerHasFort`; see the module header.
+    /// `fort="-1"` — `ConditionPlayerHasFort`: -1 is any fortress.
     HasFort(i32),
     /// `castle="-1"` — `ConditionPlayerHasCastle`. `-1` = any castle.
     HasCastle(i32),

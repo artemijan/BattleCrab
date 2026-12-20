@@ -608,6 +608,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SiegeEnd { castle_id } => {
                 siege::end_siege(world, castle_id);
             }
+            ScheduledTask::Fort { fort_id, timer } => {
+                crate::game_loop::fort::handle_timer(world, fort_id, timer);
+            }
             ScheduledTask::SiegeStart { castle_id } => {
                 siege::handle_scheduled_siege_start(world, castle_id);
             }

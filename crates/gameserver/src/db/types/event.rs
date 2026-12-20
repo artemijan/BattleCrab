@@ -167,6 +167,14 @@ pub enum DbEvent {
     /// The `siege_clans` table (Java `Siege.loadSiegeClan`), pushed unprompted at
     /// boot after `CastlesLoaded`. Grouped into per-castle sieges on the game thread.
     SiegesLoaded { rows: Vec<SiegeClanRow> },
+    /// The fortress tables (Java `FortManager.loadInstances` and
+    /// `FortSiege.loadSiegeClan`), after `ClansLoaded`: a fortress answers to
+    /// its owner from the start.
+    FortsLoaded {
+        forts: Vec<crate::model::fort::Fort>,
+        /// `fortsiege_clans`: `(fortress, clan)`.
+        clans: Vec<(i32, i32)>,
+    },
     /// The `clanhall` table (Java `ClanHall` ownership load) — id → owner/paidUntil.
     /// Overlaid onto the static hall defs on the game thread.
     ClanHallsLoaded { rows: Vec<ClanHallRow> },

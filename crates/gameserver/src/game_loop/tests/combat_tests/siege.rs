@@ -72,6 +72,7 @@ fn siege_start_evicts_non_owners_to_town() {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
@@ -177,7 +178,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     with_town_at(&mut world, 0, (1000, 1000, 7));
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     // The castle's owner restart point (from castle_hall.xml).
-    world.data.castle_restart_points.insert(
+    world.data.residence_restart_points.insert(
         3,
         crate::data::castle_zone_data::CastleRespawnPoints {
             spawn: vec![(500, 600, 100)],
@@ -209,6 +210,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
@@ -296,6 +298,7 @@ fn siege_sides_world(
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,

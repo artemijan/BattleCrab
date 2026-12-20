@@ -115,7 +115,7 @@ pub use commission::{
 };
 pub use community_board::{radar_control, show_board, show_board_hide};
 pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
-pub use door::{door_status_update, static_object_info, static_object_info_door};
+pub use door::{door_status_update, show_town_map, static_object_info, static_object_info_door};
 pub use effect::{
     PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,
     ex_change_client_effect_info, ex_pvp_match_cc_record, ex_red_sky, ex_show_screen_message,
@@ -229,6 +229,7 @@ pub use recipe::{
 };
 pub use residence::{
     ex_item_auction_status, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
+    ex_show_fortress_map_info, ex_show_fortress_siege_info,
 };
 pub use shortcut::{send_all_macros, send_macro_list, shortcut_init, shortcut_register};
 pub use siege::{

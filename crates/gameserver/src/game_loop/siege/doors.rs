@@ -14,7 +14,7 @@ use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
 /// Despawn every NPC spawned for this siege (Java `removeSiegeGuards` + the
 /// control/flame towers — the latter unported yet).
-pub(super) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
+pub(crate) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
     let oids = world
         .sieges
         .get_mut(&castle_id)
@@ -95,7 +95,7 @@ pub(crate) fn attackable_door(world: &World, door_oid: i32) -> bool {
             .is_some_and(|d| d.current_hp > 0);
     }
     world.objects.has_component::<Door>(&door_oid)
-        && crate::game_loop::combat::pvp::active_siege_castle(world, door_oid).is_some()
+        && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some()
 }
 
 /// Apply siege damage to a castle door; at 0 HP it's breached (opens). Returns

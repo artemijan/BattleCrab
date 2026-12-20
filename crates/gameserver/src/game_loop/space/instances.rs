@@ -970,22 +970,22 @@ fn refuse_with_html(
     !c.show_message_and_html
 }
 
-/// `ConditionHasResidence`: the member's clan holds castle `id`. Fortresses
-/// are not played here, and no template asks for a clan hall.
+/// `ConditionHasResidence`: the member's clan holds castle or fortress `id`.
+/// No template asks for a clan hall.
 fn holds_residence(
     world: &World,
     c: &crate::data::instance_data::EnterCondition,
     member: i32,
 ) -> bool {
-    c.params.get("type").map(String::as_str) == Some("CASTLE")
-        && c.int_param("id")
-            .and_then(|id| crate::game_loop::manor::castle_owner_clan_id(world, id))
-            .is_some_and(|clan| {
-                world
-                    .objects
-                    .get_component::<crate::model::Player>(&member)
-                    .is_some_and(|p| p.clan_id == clan)
-            })
+    let clan_id = crate::game_loop::clans::clan_of_or_zero(world, member);
+    let Some(id) = c.int_param("id").filter(|_| clan_id != 0) else {
+        return false;
+    };
+    match c.params.get("type").map(String::as_str) {
+        Some("CASTLE") => crate::game_loop::manor::castle_owner_clan_id(world, id) == Some(clan_id),
+        Some("FORTRESS") => crate::game_loop::fort::fort_of(world, clan_id) == id,
+        _ => false,
+    }
 }
 
 /// A group condition's test, `group[0]` being the requester.

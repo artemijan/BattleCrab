@@ -327,7 +327,7 @@ pub(crate) fn selection_fits(
                 .get(door.door_id)
                 .is_some_and(|t| t.show_hp);
             let Some(castle_id) =
-                crate::game_loop::combat::pvp::active_siege_castle(world, selected)
+                crate::game_loop::combat::pvp::active_siege_residence(world, selected)
             else {
                 return false;
             };
@@ -335,10 +335,12 @@ pub(crate) fn selection_fits(
             let Some(player) = world.objects.get_component::<Player>(&owner) else {
                 return false;
             };
-            let owns_castle = player.clan_id != 0
-                && crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
-                    == Some(player.clan_id);
-            door.current_hp > 0 && shows_hp && !owns_castle
+            let owner = match world.forts.get(&castle_id) {
+                Some(fort) => Some(fort.owner_id),
+                None => crate::game_loop::siege::owner_clan_id_opt(world, castle_id),
+            };
+            let owns_it = player.clan_id != 0 && owner == Some(player.clan_id);
+            door.current_hp > 0 && shows_hp && !owns_it
         }
         TargetType::AdvanceBase => {
             world
@@ -348,8 +350,18 @@ pub(crate) fn selection_fits(
                 && !crate::game_loop::helpers::is_dead(world, selected)
         }
         // `creature.isInsideZone(ZoneId.HQ) && creature.isInsideZone(ZoneId.FORT)`
-        // — no zone on this dist is a FORT zone, so the second leg never holds.
-        TargetType::FortressFlagpole => false,
+        // and the target's name.
+        TargetType::FortressFlagpole => {
+            let zones = &world.data.zone_data;
+            crate::game_loop::space::position::maybe_position(world, caster_oid).is_some_and(|p| {
+                zones.hq_residence_at(p.x, p.y, p.z).is_some()
+                    && zones.fort_zone_at(p.x, p.y, p.z).is_some()
+            }) && world
+                .objects
+                .get_component::<crate::model::static_object::StaticObj>(&selected)
+                .and_then(|s| world.data.static_object_data.get(s.static_id))
+                .is_some_and(|t| t.name.contains("flagpole"))
+        }
         _ => false,
     }
 }
@@ -619,6 +631,14 @@ pub(crate) fn target_state(world: &World, object_id: i32) -> Option<(i32, i32, i
     {
         let pos = world.objects.get_component::<Position>(&object_id)?;
         return Some((pos.x, pos.y, pos.z, door.current_hp <= 0));
+    }
+    // A fortress' flagpole, which Flag Display is cast on.
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&object_id)
+    {
+        let pos = world.objects.get_component::<Position>(&object_id)?;
+        return Some((pos.x, pos.y, pos.z, false));
     }
     world
         .objects

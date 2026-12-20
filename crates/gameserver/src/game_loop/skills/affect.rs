@@ -1146,8 +1146,10 @@ fn mutual_clan_war(world: &World, a: i32, b: i32) -> bool {
 
 /// `Player.isSiegeFriend(target)` — same side of the siege the target stands in.
 fn siege_friend(world: &World, a: i32, b: i32) -> bool {
-    crate::game_loop::combat::pvp::active_siege_castle(world, a)
-        .zip(crate::game_loop::combat::pvp::active_siege_castle(world, b))
+    crate::game_loop::combat::pvp::active_siege_residence(world, a)
+        .zip(crate::game_loop::combat::pvp::active_siege_residence(
+            world, b,
+        ))
         .is_some_and(|(x, y)| x == y)
 }
 

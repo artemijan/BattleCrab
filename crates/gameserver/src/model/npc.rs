@@ -332,11 +332,11 @@ impl Npc {
         }
     }
 
-    /// Stationed siege guard (`"Defender"` type).
+    /// Stationed siege guard.
     pub fn is_defender(&self, world: &World) -> bool {
         if cfg!(test) {
             self.template(world)
-                .is_some_and(|t| t.type_name == "Defender")
+                .is_some_and(|t| is_defender_type(&t.type_name))
         } else {
             self.is_defender
         }
@@ -454,6 +454,11 @@ impl Npc {
         );
         (npc, extra)
     }
+}
+
+/// Java `instanceof Defender`: a siege guard, or a fortress's commander.
+pub fn is_defender_type(type_name: &str) -> bool {
+    matches!(type_name, "Defender" | "FortCommander")
 }
 
 #[cfg(test)]

@@ -27,7 +27,7 @@ blanks. An NPC is named by its id or its name; a player by its client name.
 | `login NAME [class=N] [female] [gm]` | a new account and character, into the world |
 | `relog`, `restart`, `logout` | out and in again by logging out, or through the lobby |
 | `move X Y Z` | walks there and waits for the arrival |
-| `target WHO`, `untarget` | WHO is an NPC, a client, `self` |
+| `target WHO`, `untarget` | WHO is an NPC, a client, `self`; a door or a flagpole by its id |
 | `talk NPC` | walks up, clicks twice, waits for the window |
 | `click TEXT [name=value]` | follows a link by its label or its action, filling edit boxes |
 | `bypass CMD` | sends a bypass as it is |

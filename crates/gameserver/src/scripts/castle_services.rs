@@ -861,7 +861,7 @@ const AWAKENED_GROUPS: [&str; 8] = [
 
 /// The talisman for Java's two rolls: `band_roll` of 100, then `item_roll`
 /// of 100 (46 in the common band).
-fn court_talisman(band_roll: i32, item_roll: i32) -> i32 {
+pub(super) fn court_talisman(band_roll: i32, item_roll: i32) -> i32 {
     for (top, items) in TALISMAN_BANDS {
         if band_roll <= top {
             return items

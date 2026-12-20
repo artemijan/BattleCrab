@@ -59,6 +59,7 @@ fn own(world: &mut World, castle_id: i32, clan_id: i32) {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
@@ -621,11 +622,9 @@ fn trap_upgrade_pays_once_and_remembers_the_level() {
     );
 }
 
-/// The regen consumer, Java's integer division included: HP level 300 → ×3,
-/// and the MP levels (40/55) → ×0 — the reference's shipped code zeroes MP
-/// regen inside the castle while the MP function is rented.
+/// The regen consumer: HP level 300 → ×3, MP level 40 → ×1.4 (F260).
 #[test]
-fn castle_regen_multiplier_keeps_javas_integer_division() {
+fn the_rented_functions_speed_up_recovery_in_the_castle() {
     use crate::data::spawn_data::{Territory, ZoneForm};
     use crate::data::zone_data::{Zone, ZoneKind};
     let (mut world, _rx) = chamberlain_vault_world();
@@ -671,9 +670,9 @@ fn castle_regen_multiplier_keeps_javas_integer_division() {
         45_000,
         604_800_000,
     );
-    let (hp, mp) = crate::game_loop::stats::regen::castle_regen_mult(&world, 100);
+    let (hp, mp) = crate::game_loop::stats::regen::residence_regen_mult(&world, 100);
     assert_eq!(hp, 3.0, "300 / 100 = 3");
-    assert_eq!(mp, 0.0, "40 / 100 = 0 — Java's bug, ported as behaviour");
+    assert_eq!(mp, 1.4, "F260: level 40 is 40% more, not nothing");
 }
 
 /// The lord's crown is handed out once, with the presentation page.

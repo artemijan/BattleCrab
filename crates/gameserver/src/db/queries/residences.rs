@@ -162,6 +162,114 @@ pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<Res
         })
         .collect()
 }
+/// `Fort.load` and its siblings: every fortress with its functions, door
+/// upgrades and spawns, and the clans registered against each.
+pub(crate) async fn load_forts(
+    db: &DatabaseConnection,
+) -> (Vec<crate::model::fort::Fort>, Vec<(i32, i32)>) {
+    use crate::model::castle::CastleFunc;
+    use crate::model::fort::{Fort, FortGuard};
+    use crate::model::siege::SiegeSpawn;
+
+    let mut forts: Vec<Fort> = entity::fort::Entity::find()
+        .order_by_asc(entity::fort::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| Fort {
+            id: r.id,
+            name: r.name,
+            siege_date: r.siege_date,
+            last_owned_time: r.last_owned_time,
+            owner_id: r.owner,
+            fort_type: r.fort_type,
+            state: r.state,
+            castle_id: r.castle_id,
+            supply_level: r.supply_lv_l,
+            ..Default::default()
+        })
+        .collect();
+    let mut with_fort = |id: i32, f: &mut dyn FnMut(&mut Fort)| {
+        if let Some(fort) = forts.iter_mut().find(|fort| fort.id == id) {
+            f(fort);
+        }
+    };
+    for r in entity::fort_functions::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        with_fort(r.fort_id, &mut |fort| {
+            fort.functions.insert(
+                r.r#type,
+                CastleFunc {
+                    level: r.lvl,
+                    lease: r.lease.into(),
+                    rate_ms: r.rate,
+                    end_time: r.end_time,
+                },
+            );
+        });
+    }
+    for r in entity::fort_doorupgrade::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        with_fort(r.fort_id, &mut |fort| {
+            fort.door_hp.insert(r.door_id, r.hp);
+        });
+    }
+    for r in entity::fort_spawnlist::Entity::find()
+        .order_by_asc(entity::fort_spawnlist::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        let spawn = SiegeSpawn {
+            npc_id: r.npc_id,
+            x: r.x,
+            y: r.y,
+            z: r.z,
+            heading: r.heading,
+        };
+        with_fort(r.fort_id, &mut |fort| match r.spawn_type {
+            0 => fort.spawns.residents.push(spawn),
+            1 => fort.spawns.commanders.push(spawn),
+            2 => fort.spawns.merchants.push(spawn),
+            3 => fort.spawns.envoys.push((spawn, r.castle_id)),
+            _ => {}
+        });
+    }
+    for r in entity::fort_siege_guards::Entity::find()
+        .order_by_asc(entity::fort_siege_guards::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        with_fort(r.fort_id, &mut |fort| {
+            fort.spawns.guards.push(FortGuard {
+                spawn: SiegeSpawn {
+                    npc_id: r.npc_id,
+                    x: r.x,
+                    y: r.y,
+                    z: r.z,
+                    heading: r.heading,
+                },
+                respawn_delay: r.respawn_delay,
+            });
+        });
+    }
+    let clans = entity::fortsiege_clans::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.fort_id, r.clan_id))
+        .collect();
+    (forts, clans)
+}
 pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<crate::model::castle::Castle> {
     entity::castle::Entity::find()
         .order_by_asc(entity::castle::Column::Id)

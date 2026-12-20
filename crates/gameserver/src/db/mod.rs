@@ -56,7 +56,7 @@ pub(crate) use queries::commerce::{
 pub(crate) use queries::minigames::{load_mdt_bets, load_mdt_history};
 pub(crate) use queries::olympiad::{load_hero_diary, load_hero_fights, load_heroes, load_olympiad};
 pub(crate) use queries::residences::{
-    load_castles, load_clan_hall_bidders, load_clan_hall_owners, load_cursed_weapons,
+    load_castles, load_clan_hall_bidders, load_clan_hall_owners, load_cursed_weapons, load_forts,
     load_hired_siege_guards, load_manor_procure, load_manor_production, load_residence_functions,
     load_siege_clans, load_siege_guards,
 };
@@ -74,9 +74,9 @@ pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
     BirthdayDay, BirthdayMatch, CharDetailRow, ClanHallBidRow, ClanHallRow, CommissionItemRow,
-    CursedWeaponRow, CustomMailRow, GroundItemRow, HeroRow, ItemReuseRow, MailRow, ManorProcureRow,
-    ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, ResidenceFunctionRow,
-    SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonRow,
+    CursedWeaponRow, CustomMailRow, FortRow, GroundItemRow, HeroRow, ItemReuseRow, MailRow,
+    ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow,
+    ResidenceFunctionRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

@@ -54,6 +54,7 @@ fn clan_owning(id: i32, castle_id: i32) -> Clan {
         reputation_score: 0,
         castle_id,
         blood_alliance_count: 0,
+        blood_oath_count: 0,
         members: Vec::new(),
         skills: Default::default(),
         warehouse: Default::default(),
@@ -144,7 +145,7 @@ fn castle_escape_honours_ownership_and_reputation() {
             p.reputation = reputation;
         }
         world.clans.insert(77, clan_owning(77, 3));
-        world.data.castle_restart_points.insert(
+        world.data.residence_restart_points.insert(
             3,
             crate::data::castle_zone_data::CastleRespawnPoints {
                 spawn: vec![(700, 800, 10)],

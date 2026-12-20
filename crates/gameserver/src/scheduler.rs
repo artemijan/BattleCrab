@@ -860,6 +860,11 @@ pub enum ScheduledTask {
     SiegeEnd {
         castle_id: i32,
     },
+    /// Every timer of a fortress.
+    Fort {
+        fort_id: i32,
+        timer: crate::game_loop::fort::FortTimer,
+    },
     /// A castle's scheduled weekly siege start (`SiegeSchedule.xml`) — begins
     /// the siege and re-arms next week (G24 slice 1).
     SiegeStart {

@@ -176,12 +176,6 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `ChangeFishingMastery` — are not: their carrier items sit in a multisell
 /// with no NPC binding and two buylists whose NPCs (35274, 36657) are never
 /// spawned.
-///
-/// `Escape` is **not** off this list, and should not be: its TOWN, CLANHALL
-/// and CASTLE arms are all ported now — which is what un-inerted the Scrolls
-/// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
-/// drops on purpose. There is no fortress system to teleport to, and letting
-/// it fall back to town would hide that behind a plausible-looking result.
 const EFFECTS: &[(&str, usize)] = &[("StatUp", 9)];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —

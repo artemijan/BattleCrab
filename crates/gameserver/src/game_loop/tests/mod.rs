@@ -154,6 +154,7 @@ mod fields_of_massacre_tests;
 mod first_class_transfer_tests;
 mod flood_tests;
 mod forsaken_plains_tests;
+mod fortress_tests;
 mod fortuna_tests;
 mod freya_line_tests;
 mod friendly_npc_tests;
@@ -527,6 +528,7 @@ fn test_clan(id: i32, leader_id: i32) -> Clan {
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
         ally_penalty_type: 0,
+        blood_oath_count: 0,
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
@@ -838,6 +840,7 @@ fn own_castle(world: &mut World, castle_id: i32) {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
@@ -1130,7 +1133,8 @@ async fn character_create_inserts_into_real_schema() {
         four_sepulchers: crate::data::FourSepulchersData::empty(),
         siege_towers: std::collections::HashMap::new(),
         siege_schedule: std::collections::HashMap::new(),
-        castle_restart_points: std::collections::HashMap::new(),
+        residence_restart_points: std::collections::HashMap::new(),
+        fort_siege: Default::default(),
         clan_halls: std::collections::HashMap::new(),
         castle_siege_guards: crate::data::castle_siege_guards::CastleSiegeGuards::empty(),
         residence_functions: crate::data::residence_function_data::ResidenceFunctionData::default(),

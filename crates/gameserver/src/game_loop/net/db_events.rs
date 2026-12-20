@@ -287,7 +287,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 sieges.len(),
                 rows.len()
             );
-            world.sieges = sieges;
+            // The fortresses keep theirs beside the castles'.
+            world.sieges.extend(sieges);
             // The per-castle Siege records now exist — arm the weekly
             // auto-start schedule (`SiegeSchedule.xml`).
             crate::game_loop::siege::schedule_all_at_boot(world);
@@ -604,7 +605,11 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             for (clan_id, due) in pending {
                 crate::game_loop::clans::schedule_clan_dissolve(world, clan_id, due);
             }
-            // Clans are the last boot-load data (static datapack already
+        }
+        DbEvent::FortsLoaded { forts, clans } => {
+            info!("GameLoop: loaded {} fortresses.", forts.len());
+            crate::game_loop::fort::load(world, forts, clans);
+            // The fortresses are the last boot-load data (static datapack already
             // loaded synchronously at startup); release the login-link task
             // to connect now that the world is fully populated.
             if let Some(ready) = world.login.ready.take() {
