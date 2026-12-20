@@ -111,6 +111,9 @@ impl QuestScript for Q10544SeekerSupplies {
         match event {
             "30005-02.htm" | "30005-03.htm" => Some(event.to_string()),
             "30005-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

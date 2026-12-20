@@ -63,6 +63,9 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
         match event {
             "32977-02.htm" | "32977-03.htm" | "33449-02.html" => Some(event.to_string()),
             "32977-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.set_memo_state_ex(STALKER, 0);
                 ctx.set_memo_state_ex(CRAWLER, 0);

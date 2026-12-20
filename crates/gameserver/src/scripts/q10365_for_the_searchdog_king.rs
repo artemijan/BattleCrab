@@ -66,6 +66,9 @@ impl QuestScript for Q10365ForTheSearchdogKing {
         match event {
             "33453-02.htm" | "33453-03.htm" => Some(event.to_string()),
             "33453-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

@@ -70,6 +70,9 @@ impl QuestScript for Q10771VolatilePower {
         match event {
             "30484-02.htm" | "30484-03.htm" | "30484-04.htm" => {}
             "30484-05.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.give_items(SHINING_MYSTERIOUS_FRAGMENT, 20);
             }

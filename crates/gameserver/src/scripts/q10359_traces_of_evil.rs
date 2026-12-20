@@ -111,6 +111,9 @@ impl QuestScript for Q10359TracesOfEvil {
             | "30289-09.html" | "30288-09.html" | "30505-09.html" | "30504-09.html"
             | "30158-09.html" | "32196-09.html" | "30155-09.html" => Some(event.to_string()),
             "31795-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

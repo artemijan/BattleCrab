@@ -100,7 +100,12 @@ impl QuestScript for Q00035FindGlitteringJewelry {
             return None;
         }
         match event {
-            "30091-03.htm" => ctx.start_quest(),
+            "30091-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30879-02.html" => ctx.set_cond(2, true),
             "30091-07.html" => {
                 if ctx.quest_items_count(ROUGH_JEWEL) < JEWEL_COUNT {

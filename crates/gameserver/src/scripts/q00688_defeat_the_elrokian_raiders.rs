@@ -68,6 +68,9 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
         match event {
             "32105-02.htm" | "32105-10.html" => Some(event.to_string()),
             "32105-03.html" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

@@ -63,6 +63,9 @@ impl QuestScript for Q10460ReturnOfTheAlligatorHunter {
         match event {
             "33860-02.htm" | "33860-03.htm" => Some(event.to_string()),
             "33860-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

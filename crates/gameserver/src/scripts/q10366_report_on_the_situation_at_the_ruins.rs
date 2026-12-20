@@ -55,6 +55,9 @@ impl QuestScript for Q10366ReportOnTheSituationAtTheRuins {
         match event {
             "32978-02.htm" | "32978-02a.htm" => Some(event.to_string()),
             "32978-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

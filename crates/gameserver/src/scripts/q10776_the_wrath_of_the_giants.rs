@@ -81,6 +81,9 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
         match event {
             "30485-02.htm" | "33992-02.html" | "33992-03.html" | "30485-07.html" => {}
             "30485-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.give_items(REGENERATION_DEVICE_CORE, 1);
             }

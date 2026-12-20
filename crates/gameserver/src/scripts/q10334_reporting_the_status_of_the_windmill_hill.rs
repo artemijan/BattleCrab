@@ -50,6 +50,9 @@ impl QuestScript for Q10334ReportingTheStatusOfTheWindmillHill {
         match event {
             "33508-02.htm" | "30332-02.html" => Some(event.to_string()),
             "33508-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.set_cond(2, false); // arrow hack
                 ctx.set_cond(1, false);

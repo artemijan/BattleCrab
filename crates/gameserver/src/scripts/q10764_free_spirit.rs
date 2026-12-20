@@ -70,6 +70,9 @@ impl QuestScript for Q10764FreeSpirit {
         match event {
             "33966-02.htm" => {}
             "33966-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.give_items(MAGIC_CHAIN_KEY_BUNDLE, 10);
             }

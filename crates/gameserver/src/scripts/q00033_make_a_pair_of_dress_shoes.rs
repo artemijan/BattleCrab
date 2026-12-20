@@ -106,7 +106,12 @@ impl QuestScript for Q00033MakeAPairOfDressShoes {
             return None;
         }
         match event {
-            "30838-03.htm" => ctx.start_quest(),
+            "30838-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30838-06.html" => ctx.set_cond(3, true),
             "30838-13.html" => {
                 if count(ctx, ADENA) < ADENA_COUNT2 {

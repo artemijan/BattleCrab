@@ -91,6 +91,9 @@ impl QuestScript for Q10541TrainLikeTheRealThing {
                 Some(event.to_string())
             }
             "32974-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.send_screen_message_npc_string(ATTACK_THE_TRAINING_DUMMY, TOP_CENTER, 8000);
                 Some(event.to_string())

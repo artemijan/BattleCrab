@@ -57,7 +57,7 @@ impl QuestScript for Q10738AnInnerBeauty {
             "33947-02.htm" | "33947-03.htm" | "33935-02.html" => {}
             // F85: Java hands out a note on every press.
             "33947-04.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();
                     ctx.set_cond(2, false); // arrow hack
                     ctx.set_cond(1, false);

@@ -70,6 +70,9 @@ impl QuestScript for Q10333DisappearedSakum {
             "30332-02.htm" | "30332-03.htm" | "30332-04.htm" | "33176-02.html"
             | "33508-02.html" => Some(event.to_string()),
             "30332-05.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.set_cond(2, false); // arrow hack
                 ctx.set_cond(1, false);

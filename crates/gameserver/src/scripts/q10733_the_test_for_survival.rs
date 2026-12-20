@@ -55,7 +55,7 @@ impl QuestScript for Q10733TheTestForSurvival {
         let mut html = event.to_string();
         match event {
             // F85: Java hands out a recommendation on every press.
-            "33932-02.htm" if ctx.is_created() => {
+            "33932-02.htm" if ctx.is_created() && self.start_condition_html(ctx).is_none() => {
                 ctx.start_quest();
                 ctx.tutorial_show_id(11);
                 ctx.give_items(GERETH_RECOMMENDATION, 1);

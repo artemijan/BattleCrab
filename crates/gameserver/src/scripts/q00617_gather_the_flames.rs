@@ -133,6 +133,9 @@ impl QuestScript for Q00617GatherTheFlames {
         }
         match event {
             "31539-03.htm" | "31271-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < 74 {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

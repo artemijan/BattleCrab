@@ -95,6 +95,9 @@ impl QuestScript for Q00044HelpTheSon {
         }
         match event {
             "30827-01.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

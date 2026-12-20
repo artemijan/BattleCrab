@@ -66,7 +66,15 @@ impl QuestScript for Q00140ShadowFoxPart2 {
         match event {
             "30895-05.html" | "30895-06.html" | "30912-03.html" | "30912-04.html"
             | "30912-05.html" | "30912-08.html" | "30895-10.html" => {}
-            "30895-03.htm" => ctx.start_quest(),
+            "30895-03.htm" => {
+                if !ctx.is_created()
+                    || ctx.player_level() < MIN_LEVEL
+                    || !ctx.other_quest_completed(super::q00139_shadow_fox_part1::QUEST_NAME)
+                {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30895-07.html" => ctx.set_cond(2, true),
             "30912-06.html" => ctx.set_var("talk", "1"),
             "30912-09.html" => {

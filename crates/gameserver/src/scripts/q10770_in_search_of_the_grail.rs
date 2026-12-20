@@ -59,7 +59,12 @@ impl QuestScript for Q10770InSearchOfTheGrail {
         }
         match event {
             "30673-02.htm" | "30673-03.htm" | "30673-04.htm" => {}
-            "30673-05.htm" => ctx.start_quest(),
+            "30673-05.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30484-02.html" => {
                 if ctx.is_cond(2) {
                     ctx.take_items(MYSTERIOUS_FRAGMENT, -1);

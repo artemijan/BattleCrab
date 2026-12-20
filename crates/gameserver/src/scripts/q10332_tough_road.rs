@@ -65,6 +65,9 @@ impl QuestScript for Q10332ToughRoad {
         match event {
             "30332-02.html" => Some(event.to_string()),
             "30565-02.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

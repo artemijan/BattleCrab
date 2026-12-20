@@ -80,7 +80,12 @@ impl QuestScript for Q00135TempleExecutor {
         match event {
             "30291-02a.html" | "30291-04.html" | "30291-05.html" | "30291-06.html"
             | "30068-08.html" | "30068-09.html" | "30068-10.html" => {}
-            "30068-03.htm" => ctx.start_quest(),
+            "30068-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30068-04.html" => ctx.set_cond(2, true),
             "30291-07.html" => {
                 ctx.unset("talk");

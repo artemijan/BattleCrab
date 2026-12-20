@@ -63,7 +63,12 @@ impl QuestScript for Q10775InSearchOfAnAncientGiant {
         match event {
             "30487-02.htm" | "30487-03.htm" | "30487-04.htm" | "30485-02.html"
             | "30485-03.html" => {}
-            "30487-05.htm" => ctx.start_quest(),
+            "30487-05.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30485-04.html" => {
                 if ctx.is_cond(2) {
                     ctx.give_story_quest_reward();

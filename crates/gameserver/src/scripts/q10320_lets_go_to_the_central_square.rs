@@ -74,6 +74,9 @@ impl QuestScript for Q10320LetsGoToTheCentralSquare {
         }
         match event {
             "32972-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.set_cond(2, false); // arrow hack
                 ctx.set_cond(1, false);

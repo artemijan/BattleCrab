@@ -64,6 +64,9 @@ impl QuestScript for Q10363RequestOfTheSeeker {
         match event {
             "33450-02.htm" | "33450-02a.htm" => Some(event.to_string()),
             "33450-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.send_screen_message_npc_string(
                     USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_2,

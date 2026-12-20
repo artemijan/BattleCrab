@@ -336,6 +336,9 @@ impl QuestScript for DayOfDestiny {
             return Some(event.to_string());
         }
         if event == format!("{master}-05.htm") {
+            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                return None;
+            }
             ctx.start_quest();
             let class_id = ctx.player_class_id();
             ctx.set_var("STARTED_CLASS", class_id.to_string());

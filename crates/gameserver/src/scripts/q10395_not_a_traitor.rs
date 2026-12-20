@@ -61,6 +61,9 @@ impl QuestScript for Q10395NotATraitor {
         match event {
             "33863-02.htm" | "33863-03.htm" => Some(event.to_string()),
             "33863-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

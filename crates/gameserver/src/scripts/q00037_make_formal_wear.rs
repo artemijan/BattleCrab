@@ -107,7 +107,12 @@ impl QuestScript for Q00037MakeFormalWear {
             return None;
         }
         match event {
-            "30842-03.htm" => ctx.start_quest(),
+            "30842-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "31520-02.html" => {
                 ctx.give_items(SIGNET_RING, 1);
                 ctx.set_cond(2, true);

@@ -249,7 +249,7 @@ impl QuestScript for Q00420LittleWing {
             "30610-02.html" | "30610-03.html" | "30610-04.html" | "30711-02.html"
             | "30747-05.html" | "30747-06.html" | "30751-02.html" => Some(event.to_string()),
             "30829-02.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && ctx.player_level() >= MIN_LEVEL {
                     ctx.start_quest();
                     return Some(event.to_string());
                 }

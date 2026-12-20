@@ -76,6 +76,9 @@ impl QuestScript for Q00138TempleChampionPart2 {
         }
         match event {
             "30070-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.give_items(TEMPLE_MANIFESTO, 1);
             }

@@ -67,6 +67,9 @@ impl QuestScript for Q10358DividedSakumPoslof {
         match event {
             "33510-02.htm" | "31795-04.html" => Some(event.to_string()),
             "33510-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

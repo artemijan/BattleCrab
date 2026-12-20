@@ -96,7 +96,7 @@ impl QuestScript for Q10742AFurryFriend {
         }
         match event {
             "33952-02.htm" | "33952-05.html" => Some(event.to_string()),
-            "33952-03.htm" if ctx.is_created() => {
+            "33952-03.htm" if ctx.is_created() && self.start_condition_html(ctx).is_none() => {
                 ctx.start_quest();
                 let cave = ctx.roll(3);
                 ctx.set_var("cave", cave.to_string());

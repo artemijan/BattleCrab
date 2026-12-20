@@ -65,7 +65,12 @@ impl QuestScript for Q10758TheOathOfTheWind {
         }
         match event {
             "33963-01.htm" | "33963-02.htm" => {}
-            "33963-03.htm" => ctx.start_quest(),
+            "33963-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "SPAWN" => {
                 if ctx.is_cond(1) && !self.windima_alive(ctx) {
                     let mob = ctx.add_spawn(WINDIMA, WINDIMA_SPAWN, true, 180_000, 0);

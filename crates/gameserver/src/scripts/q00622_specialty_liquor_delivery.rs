@@ -135,7 +135,7 @@ impl QuestScript for Q00622SpecialtyLiquorDelivery {
         }
         match event {
             "31521-03.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && ctx.player_level() >= MIN_LEVEL {
                     ctx.start_quest();
                     ctx.give_items(SPECIAL_DRINK, 5);
                     Some(event.to_string())

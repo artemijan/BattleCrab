@@ -77,6 +77,9 @@ impl QuestScript for Q10335RequestToFindSakum {
         match event {
             "30332-02.htm" | "33509-03.html" => Some(event.to_string()),
             "30332-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

@@ -60,7 +60,15 @@ impl QuestScript for Q00141ShadowFoxPart3 {
             "30894-05.html" | "30894-10.html" | "30894-11.html" | "30894-12.html"
             | "30894-13.html" | "30894-14.html" | "30894-16.html" | "30894-17.html"
             | "30894-19.html" | "30894-20.html" => {}
-            "30894-03.htm" => ctx.start_quest(),
+            "30894-03.htm" => {
+                if !ctx.is_created()
+                    || ctx.player_level() < MIN_LEVEL
+                    || !ctx.other_quest_completed(super::q00140_shadow_fox_part2::QUEST_NAME)
+                {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30894-06.html" => ctx.set_cond(2, true),
             "30894-15.html" => ctx.set_var("talk", "2"),
             "30894-18.html" if ctx.is_cond(3) => {

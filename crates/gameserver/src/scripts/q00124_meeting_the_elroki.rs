@@ -133,7 +133,12 @@ impl QuestScript for Q00124MeetingTheElroki {
             return Some(ctx.no_quest_html());
         }
         match event {
-            "32113-03.html" => ctx.start_quest(),
+            "32113-03.html" => {
+                if !ctx.is_created() || ctx.player_level() < 75 {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "32113-04.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
             }

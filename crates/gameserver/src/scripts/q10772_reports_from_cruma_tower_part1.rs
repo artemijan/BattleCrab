@@ -56,7 +56,12 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
         match event {
             "30484-02.htm" | "30484-03.htm" | "30484-04.htm" | "30484-05.htm" | "33991-02.html" => {
             }
-            "30484-06.htm" => ctx.start_quest(),
+            "30484-06.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "spawn_owl" => {
                 if ctx.is_cond(1) && no_owl_near(ctx) {
                     ctx.add_spawn(MAGIC_OWL, OWL_LOC, true, 20000, 0);

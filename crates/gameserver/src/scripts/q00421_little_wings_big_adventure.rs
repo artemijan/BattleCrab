@@ -248,7 +248,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
         }
         match event {
             "30610-05.htm" => {
-                if !ctx.is_created() {
+                if !ctx.is_created() || ctx.player_level() < MIN_PLAYER_LEVEL {
                     return None;
                 }
                 if self.flute_count(ctx) != 1 {

@@ -55,6 +55,9 @@ impl QuestScript for Q10391ASuspiciousHelper {
             "33858-02.htm" | "33858-03.htm" | "33861-02.html" | "33859-02.html"
             | "33859-03.html" => Some(event.to_string()),
             "33858-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.give_items(CARD, 1);
                 ctx.start_quest();
                 Some(event.to_string())

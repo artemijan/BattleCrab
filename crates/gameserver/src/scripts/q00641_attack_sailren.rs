@@ -71,6 +71,12 @@ impl QuestScript for Q00641AttackSailren {
         }
         match event {
             "32109-1.html" => {
+                if !ctx.is_created()
+                    || ctx.player_level() < MIN_LEVEL
+                    || !ctx.other_quest_completed(NAME_OF_EVIL_2)
+                {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

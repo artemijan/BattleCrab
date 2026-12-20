@@ -96,7 +96,7 @@ impl QuestScript for Q00623TheFinestFood {
         }
         match event {
             "31521-03.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && ctx.player_level() >= MIN_LEVEL {
                     ctx.start_quest();
                     Some(event.to_string())
                 } else {

@@ -109,6 +109,12 @@ impl QuestScript for Q00125TheNameOfEvil1 {
         }
         match event {
             "32114-05.html" => {
+                if !ctx.is_created()
+                    || ctx.player_level() < MIN_LEVEL
+                    || !ctx.other_quest_completed(PREREQ)
+                {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

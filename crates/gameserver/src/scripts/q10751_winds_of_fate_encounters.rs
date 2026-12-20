@@ -233,6 +233,9 @@ impl QuestScript for Q10751WindsOfFateEncounters {
             | "33943-05.html" | "33943-06.html" | "33943-07.html" | "33943-08.html"
             | "33943-09.html" | "33943-10.html" => {}
             "33931-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 if ctx.is_mage_class() {
                     ctx.set_cond(0, false);

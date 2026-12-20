@@ -98,7 +98,9 @@ impl QuestScript for Q10734DoOrDie {
         match event {
             "33942-02.htm" | "33943-02.htm" | "33950-02.html" => Some(event.to_string()),
             "33942-03.htm" | "33943-03.htm"
-                if ctx.is_created() && Self::meets_start_restrictions(ctx) =>
+                if ctx.is_created()
+                    && self.start_condition_html(ctx).is_none()
+                    && Self::meets_start_restrictions(ctx) =>
             {
                 ctx.start_quest();
                 Self::screen(ctx, ATTACK_THE_TRAINING_DUMMY);

@@ -83,7 +83,7 @@ impl QuestScript for Q10739SupplyAndDemand {
             "33935-02.htm" => {}
             // F85: Java hands out a weapon box on every press.
             "33935-03.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();
                     ctx.give_items(WEAPON_SUPPLY_BOX, 1);
                 }

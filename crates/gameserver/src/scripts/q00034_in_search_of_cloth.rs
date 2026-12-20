@@ -109,7 +109,12 @@ impl QuestScript for Q00034InSearchOfCloth {
             return None;
         }
         match event {
-            "30088-03.htm" => ctx.start_quest(),
+            "30088-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30294-02.html" => ctx.set_cond(2, true),
             "30088-06.html" => ctx.set_cond(3, true),
             "30165-02.html" => ctx.set_cond(4, true),

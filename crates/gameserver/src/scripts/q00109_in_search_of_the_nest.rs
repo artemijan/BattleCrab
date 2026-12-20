@@ -71,7 +71,12 @@ impl QuestScript for Q00109InSearchOfTheNest {
             return Some(ctx.no_quest_html());
         }
         match event {
-            "31553-02.html" => ctx.start_quest(),
+            "31553-02.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "32015-02.html" if ctx.is_cond(1) => {
                 ctx.give_items(SCOUTS_NOTE, 1);
                 ctx.set_cond(2, true);

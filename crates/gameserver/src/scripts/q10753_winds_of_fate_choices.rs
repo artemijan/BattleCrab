@@ -233,6 +233,9 @@ impl QuestScript for Q10753WindsOfFateChoices {
             | "33932-03.html" | "33932-04.html" | "33932-05.html" | "33932-06.html"
             | "33931-02.html" => {}
             "33943-04.html" | "33942-04.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.give_items(PROPHECY_MACHINE, 1);
                 ctx.start_quest();
             }

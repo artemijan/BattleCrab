@@ -88,7 +88,12 @@ impl QuestScript for Q00134TempleMissionary {
         let talked = ctx.get_var("talk").is_some();
         match event {
             "30067-05.html" | "30067-09.html" | "31418-07.html" => {}
-            "30067-03.htm" => ctx.start_quest(),
+            "30067-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30067-06.html" => ctx.set_cond(2, true),
             "31418-03.html" => ctx.set_cond(3, true),
             "31418-08.html" if ctx.is_cond(4) && talked => {

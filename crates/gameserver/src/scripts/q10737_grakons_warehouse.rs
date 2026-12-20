@@ -71,7 +71,10 @@ impl QuestScript for Q10737GrakonsWarehouse {
         match event {
             "33942-02.htm" | "33943-02.htm" | "33947-03.html" | "33947-04.html" => {}
             "33942-03.htm" | "33943-03.htm" => {
-                if ctx.is_created() && Self::meets_start_restrictions(ctx) {
+                if ctx.is_created()
+                    && self.start_condition_html(ctx).is_none()
+                    && Self::meets_start_restrictions(ctx)
+                {
                     ctx.start_quest();
                     ctx.set_cond(2, false); // arrow hack
                     ctx.set_cond(1, false);

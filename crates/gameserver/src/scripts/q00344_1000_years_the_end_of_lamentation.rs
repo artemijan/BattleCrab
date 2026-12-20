@@ -154,7 +154,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
         match event {
             "30754-03.htm" | "30754-16.html" => Some(event.to_string()),
             "30754-04.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();
                     Some(event.to_string())
                 } else {

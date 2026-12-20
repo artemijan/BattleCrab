@@ -108,7 +108,10 @@ impl QuestScript for Q10338SeizeYourDestiny {
                 None
             }
             "33477-03.html" => {
-                if ctx.is_in_category("SIXTH_CLASS_GROUP") {
+                if ctx.is_started()
+                    || awakened_or_holds_scroll(ctx)
+                    || self.start_condition_html(ctx).is_some()
+                {
                     return None;
                 }
                 ctx.set_state(state::CREATED);

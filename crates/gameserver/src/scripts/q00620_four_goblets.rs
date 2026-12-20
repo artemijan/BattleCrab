@@ -325,7 +325,9 @@ impl QuestScript for Q00620FourGoblets {
         match event {
             "accept" => {
                 let lvl = ctx.player_level();
-                if (MIN_LEVEL..=MAX_LEVEL).contains(&lvl) {
+                if !ctx.is_created() {
+                    None
+                } else if (MIN_LEVEL..=MAX_LEVEL).contains(&lvl) {
                     ctx.start_quest();
                     ctx.give_items(ENTRANCE_PASS, 1);
                     Some("31453-13.htm".to_string())

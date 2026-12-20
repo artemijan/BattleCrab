@@ -66,6 +66,9 @@ impl QuestScript for Q10392FailureAndItsConsequences {
                 Some(event.to_string())
             }
             "33859-04.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

@@ -58,7 +58,12 @@ impl QuestScript for Q10757QuietingTheStorm {
         }
         match event {
             "33963-01.htm" | "33963-02.htm" | "33963-03.htm" | "33963-04.htm" => {}
-            "33963-05.htm" => ctx.start_quest(),
+            "33963-05.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "33963-08.html" => {
                 if ctx.is_cond(2) {
                     ctx.give_story_quest_reward();

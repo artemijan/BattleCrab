@@ -216,6 +216,9 @@ impl QuestScript for Q10331StartOfFate {
                 (3..=8).contains(&ctx.cond()).then(|| event.to_string())
             }
             "32978-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

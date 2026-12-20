@@ -69,7 +69,12 @@ impl QuestScript for Q00137TempleChampionPart1 {
             return Some(ctx.no_quest_html());
         }
         match event {
-            "30070-02.htm" => ctx.start_quest(),
+            "30070-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30070-05.html" => ctx.set_var("talk", "1"),
             "30070-06.html" => ctx.set_var("talk", "2"),
             "30070-08.html" if ctx.is_cond(1) => {

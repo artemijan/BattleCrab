@@ -67,6 +67,9 @@ impl QuestScript for Q10364ObligationsOfTheSeeker {
             "33451-02.htm" | "33452-02.html" | "33452-03.html" | "33453-02.html"
             | "33453-03.html" => Some(event.to_string()),
             "33451-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.send_screen_message_npc_string(
                     USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_3,

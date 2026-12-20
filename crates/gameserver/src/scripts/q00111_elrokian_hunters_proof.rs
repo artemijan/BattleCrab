@@ -217,6 +217,9 @@ impl QuestScript for Q00111ElrokianHuntersProof {
             | "32113-22.html" | "32113-23.html" | "32113-24.html" | "32115-08.html"
             | "32116-03.html" => Some(event.to_string()),
             "32113-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.set_memo_state(1);
                 Some(event.to_string())

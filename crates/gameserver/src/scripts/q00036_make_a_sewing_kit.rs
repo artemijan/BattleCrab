@@ -85,7 +85,12 @@ impl QuestScript for Q00036MakeASewingKit {
             return None;
         }
         match event {
-            "30847-03.htm" => ctx.start_quest(),
+            "30847-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30847-06.html" => {
                 if ctx.quest_items_count(REINFORCED_IRON) < IRON_COUNT {
                     return Some(ctx.no_quest_html());

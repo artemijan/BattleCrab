@@ -62,7 +62,7 @@ impl QuestScript for Q10741ADraughtForTheCold {
             "33951-02.htm" => {}
             // F85: Java hands out ten more jars on every press.
             "33951-03.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();
                     ctx.give_items(EMPTY_HONEY_JAR, 10);
                 }

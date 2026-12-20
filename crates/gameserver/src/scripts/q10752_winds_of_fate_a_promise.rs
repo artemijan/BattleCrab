@@ -185,7 +185,12 @@ impl QuestScript for Q10752WindsOfFateAPromise {
             | "33943-08.html" | "33943-09.html" | "33942-08.html" | "33942-11.html" => {
                 return Some(event.to_string());
             }
-            "33942-05.html" | "33943-05.html" => ctx.start_quest(),
+            "33942-05.html" | "33943-05.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "33933-04.html" => {
                 if ctx.is_cond(1) {
                     ctx.give_items(NAVARI_MARK, 1);

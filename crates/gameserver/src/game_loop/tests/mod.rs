@@ -269,6 +269,7 @@ mod queen_ant_tests;
 mod quest_block_tests;
 mod quest_config_tests;
 mod quest_robot_tests;
+mod quest_start_button_tests;
 mod quests_tests;
 mod raid_curse_tests;
 mod raina_tests;

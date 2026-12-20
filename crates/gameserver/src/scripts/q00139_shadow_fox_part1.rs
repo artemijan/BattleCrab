@@ -62,7 +62,15 @@ impl QuestScript for Q00139ShadowFoxPart1 {
                 return Some("30896-03.htm".to_string());
             }
             "30896-02.htm" => {}
-            "30896-04.htm" => ctx.start_quest(),
+            "30896-04.htm" => {
+                if !ctx.is_created()
+                    || ctx.player_level() < MIN_LEVEL
+                    || !ctx.other_quest_completed(super::q00138_temple_champion_part2::QUEST_NAME)
+                {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "30896-11.html" => ctx.set_var("talk", "1"),
             "30896-13.html" => {
                 ctx.set_cond(2, true);

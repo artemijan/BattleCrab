@@ -74,6 +74,9 @@ impl QuestScript for Q00110ToThePrimevalIsle {
                 Some(event.to_string())
             }
             "31338-05.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.give_items(ANCIENT_BOOK, 1);
                 ctx.start_quest();
                 Some(event.to_string())

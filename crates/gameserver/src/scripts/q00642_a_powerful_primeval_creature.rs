@@ -89,6 +89,9 @@ impl QuestScript for Q00642APowerfulPrimevalCreature {
         }
         match event {
             "32105-05.html" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

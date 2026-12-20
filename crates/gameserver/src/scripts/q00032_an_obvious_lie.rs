@@ -141,7 +141,7 @@ impl QuestScript for Q00032AnObviousLie {
         }
         match event {
             "30120-02.html" => {
-                if ctx.is_created() {
+                if ctx.is_created() && ctx.player_level() >= MIN_LEVEL {
                     ctx.start_quest();
                     return Some(event.to_string());
                 }

@@ -97,7 +97,7 @@ impl QuestScript for Q10542SearchingForNewPower {
         }
         match event {
             "32974-02.htm" => Some(event.to_string()),
-            "check" if ctx.is_created() => {
+            "check" if ctx.is_created() && self.start_condition_html(ctx).is_none() => {
                 ctx.start_quest();
                 if ctx.is_in_category("MAGE_GROUP") {
                     ctx.give_items(SPIRITSHOTS, 100);

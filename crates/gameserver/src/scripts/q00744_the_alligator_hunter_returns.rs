@@ -72,6 +72,9 @@ impl QuestScript for Q00744TheAlligatorHunterReturns {
             | "captain_bathia_q0744_05.htm"
             | "enron_q0744_02.htm" => Some(event.to_string()),
             "captain_bathia_q0744_06.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }
