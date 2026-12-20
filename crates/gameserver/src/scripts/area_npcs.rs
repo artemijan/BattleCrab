@@ -3,7 +3,7 @@
 //! devices of Dragon Valley, the Keucereus base, the Atelia Fortress, the
 //! Mithril Mines, the Stakato Nest and the Wall of Argos, the Dragon Vortex,
 //! the separated souls, Lykus, Mumu, Leona Blackbird, Acateo, the fortune
-//! teller and the scouts of the Garden of Spirits.
+//! teller and the scouts of the Garden of Spirits; Theorn, Rignos and Lailly.
 //!
 //! F255: the Dragon Vortex never began the minute's rest it asks about, so a
 //! raid a click could be called. The button on Eubina's page is Rotoeh's, and
@@ -12,7 +12,10 @@
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::clans::academy::is_academy_member;
+use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::servitor::servitors_of;
+use crate::network::server_packets::ex_show_screen_message_npc_string;
 
 type Place = (i32, i32, i32);
 
@@ -47,7 +50,7 @@ fn go(ctx: &mut QuestCtx, (x, y, z): Place) -> Option<String> {
     None
 }
 
-pub const AREA_NPCS: [AreaNpc; 20] = [
+pub const AREA_NPCS: [AreaNpc; 23] = [
     AreaNpc {
         name: "DragonVortex",
         dir: "ai/areas/DragonValley/DragonVortex",
@@ -359,6 +362,42 @@ pub const AREA_NPCS: [AreaNpc; 20] = [
         talk: nothing,
         event: seyo,
     },
+    AreaNpc {
+        name: "Theorn",
+        dir: "ai/areas/HellboundIsland/Theorn",
+        npcs: &[33897],
+        first: Some(|ctx| match research(ctx) {
+            Some(i) => format!("33897_x{}.html", 2 << i),
+            None => "33897.html".to_string(),
+        }),
+        talk: nothing,
+        event: theorn,
+    },
+    AreaNpc {
+        name: "Rignos",
+        dir: "ai/areas/IsleOfPrayer/Rignos",
+        npcs: &[32349],
+        first: Some(|ctx| {
+            let page = if ctx.quest_items_count(RACE_STAMP) >= 4 {
+                "32349-01.html"
+            } else if ctx.player_level() >= 78 && !race_goes_on(ctx) {
+                "32349.html"
+            } else {
+                "32349-02.html"
+            };
+            page.to_string()
+        }),
+        talk: nothing,
+        event: rignos,
+    },
+    AreaNpc {
+        name: "Lailly",
+        dir: "ai/areas/GainakUnderground/Lailly",
+        npcs: &[34181],
+        first: Some(own_page),
+        talk: nothing,
+        event: lailly,
+    },
 ];
 
 const SUMADRIBA: i32 = 34217;
@@ -590,6 +629,133 @@ fn stakato_nest(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     }
     ctx.retarget(player);
     go(ctx, (x, y, z))
+}
+
+/// Theorn's rewards, from twice the SP to thirty-two times: the buff that
+/// stands for it, the spell that gives it, and what is said when it is paid.
+const RESEARCH: [(i32, i32, i32); 5] = [
+    (16136, 16141, 1_802_452),
+    (16137, 16142, 1_802_453),
+    (16138, 16143, 1_802_454),
+    (16139, 16144, 1_802_455),
+    (16140, 16145, 1_802_456),
+];
+const RESEARCH_FAIL: i32 = 16146;
+const RESEARCH_SP: i64 = 500_000;
+const RESEARCH_ADENA: i64 = 100_000;
+
+/// How far the player has come with Theorn.
+fn research(ctx: &QuestCtx) -> Option<usize> {
+    RESEARCH
+        .iter()
+        .position(|r| ctx.is_affected_by_skill(ctx.player, r.0))
+}
+
+fn end_research(ctx: &mut QuestCtx) {
+    for (buff, _, _) in RESEARCH {
+        ctx.stop_skill_effects(ctx.player, buff);
+    }
+}
+
+/// F257: any of the five rewards could be tried for at once; and whoever lost
+/// had three seconds left to be paid all the same.
+fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+    let (what, n) = event.split_once('_')?;
+    let step = n.parse::<usize>().ok()?.checked_sub(1)?;
+    let &(_, success, paid) = RESEARCH.get(step)?;
+    let has = research(ctx);
+    if what == "stop" {
+        if has != Some(step) || ctx.is_oid_dead(ctx.player) {
+            return None;
+        }
+        ctx.add_plain_exp_and_sp(0, 1_000_000 << step);
+        let name = ctx.player_name();
+        let pkt = ex_show_screen_message_npc_string(paid, 2, 5000, &[&name]);
+        crate::game_loop::helpers::send_to_player(ctx.world, ctx.player, pkt);
+        end_research(ctx);
+        return None;
+    }
+    if !matches!(what, "light" | "darkness") || has.map_or(0, |h| h + 1) != step {
+        return None;
+    }
+    let player = ctx.player;
+    let sp = ctx
+        .world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .map_or(0, |p| p.sp);
+    if sp < RESEARCH_SP || ctx.quest_items_count(ADENA_ID) < RESEARCH_ADENA {
+        return page("nosp.html");
+    }
+    ctx.take_items(ADENA_ID, RESEARCH_ADENA);
+    remove_exp_and_sp(ctx.world, player, 0, RESEARCH_SP);
+    if ctx.roll(10) < 5 {
+        ctx.npc_trigger_cast_on_player(success, 1);
+    } else {
+        end_research(ctx);
+        ctx.npc_trigger_cast_on_player(RESEARCH_FAIL, 1);
+    }
+    None
+}
+
+const RACE_STAMP: i32 = 10013;
+const SECRET_KEY: i32 = 9694;
+const EVENT_TIMER: (i32, i32) = (5239, 5);
+const RACE_ENDS: &str = "race_ends";
+/// Half an hour.
+const RACE_TICKS: u64 = 18_000;
+
+fn race_goes_on(ctx: &QuestCtx) -> bool {
+    ctx.world.tick < ctx.npc_var_int(RACE_ENDS) as u64
+}
+
+fn rignos(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+    let stamps = ctx.quest_items_count(RACE_STAMP);
+    match event {
+        "32349-03.html" => return page(event),
+        "startRace" if !race_goes_on(ctx) => {
+            let ends = ctx.world.tick + RACE_TICKS;
+            ctx.set_npc_var_int(RACE_ENDS, ends as i32);
+            let player = ctx.player;
+            let summons = servitors_of(ctx.world, player);
+            for oid in [player].into_iter().chain(summons) {
+                ctx.apply_skill_effects(EVENT_TIMER.0, EVENT_TIMER.1, oid, oid);
+            }
+            ctx.take_items(RACE_STAMP, stamps);
+        }
+        "exchange" if stamps >= 4 => {
+            ctx.give_items(SECRET_KEY, 3);
+            ctx.take_items(RACE_STAMP, stamps);
+        }
+        _ => {}
+    }
+    None
+}
+
+/// The stories of the Mystic Tavern: Tauti, Kelbim and Freya.
+const STORIES: [i32; 3] = [261, 262, 263];
+
+/// Back into the story one has left, if it still goes on.
+fn lailly(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+    match event {
+        "34181.html" => page(event),
+        "okay" => {
+            let story = ctx
+                .world
+                .instances
+                .allowed_instance_of(ctx.player)
+                .map(|world| ctx.instance_template(world))
+                .filter(|t| STORIES.contains(t));
+            match story {
+                Some(template) => {
+                    ctx.enter_instance(template);
+                    None
+                }
+                None => page("34181-1.html"),
+            }
+        }
+        _ => None,
+    }
 }
 
 impl QuestScript for AreaNpc {

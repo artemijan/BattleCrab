@@ -195,6 +195,7 @@ mod kartia_tests;
 mod kelbim_tests;
 mod kimerian_apherus_tests;
 mod krasis_tests;
+mod last_areas_tests;
 mod level_74_to_79_tests;
 mod level_80_tests;
 mod level_81_tests;

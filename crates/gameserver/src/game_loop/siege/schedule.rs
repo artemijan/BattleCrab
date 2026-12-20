@@ -126,7 +126,7 @@ fn arm_auto_task(world: &mut World, castle_id: i32, delay_ms: i64) {
 
 /// The castle's siege time (epoch-millis): the owner-chosen date when one is set
 /// for the future, else the next fixed `SiegeSchedule.xml` slot. 0 when neither.
-pub(super) fn effective_siege_millis(world: &World, castle_id: i32, now_millis: i64) -> i64 {
+pub(crate) fn effective_siege_millis(world: &World, castle_id: i32, now_millis: i64) -> i64 {
     let stored = world
         .castles
         .iter()

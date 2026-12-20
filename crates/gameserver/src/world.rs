@@ -271,6 +271,10 @@ pub struct World {
     pub beleth: crate::scripts::beleth::Chamber,
     /// The alarm in the rooms of the Harnak Underground Ruins.
     pub harnak_rooms: crate::scripts::harnak_ruins::Rooms,
+    /// Killed at the Enchanted Megaliths since the last stage.
+    pub megalith_kills: u32,
+    /// Trial Guardian Captains killed since the doors they guard last shut.
+    pub atelia_captains_killed: u32,
     /// Four Sepulchers per-hall run state (progress, entry clock, tracked
     /// wave spawns).
     pub four_sepulchers: crate::game_loop::activities::four_sepulchers::FsState,
@@ -717,6 +721,8 @@ impl World {
             necropolis: Default::default(),
             beleth: Default::default(),
             harnak_rooms: Default::default(),
+            megalith_kills: 0,
+            atelia_captains_killed: 0,
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),

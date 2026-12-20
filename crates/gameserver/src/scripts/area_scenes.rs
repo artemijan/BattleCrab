@@ -1,9 +1,15 @@
 //! Small scenes — port of `ai/areas/KeucereusAllianceBase/GeneralDilios`,
-//! `ai/areas/Rune/AltarOfSacrifice` and
-//! `ai/areas/WharfGludioAirships/ZealotOfShilen`.
+//! `ai/areas/Rune/AltarOfSacrifice`,
+//! `ai/areas/WharfGludioAirships/ZealotOfShilen`,
+//! `ai/areas/KeucereusAllianceBase/LindviorScene` and
+//! `ai/areas/GardenOfSpirits/GardenOfSpirits`.
+//!
+//! F257: Lindvior, after a server start on a Saturday, came on Wednesday.
 
 use crate::game_loop::npc::npc_template;
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
+use crate::game_loop::siege::next_siege_millis;
+use crate::world::World;
 
 const NPC_SHOUT: i32 = 23;
 
@@ -202,6 +208,146 @@ impl QuestScript for ZealotOfShilen {
             ctx.npc_set_running(npc);
             ctx.npc_add_damage_hate(npc, prey, 0.0, 999.0);
             ctx.seed_npc_attack(npc, prey);
+        }
+    }
+}
+
+const LINDVIOR_SCENE: &str = "LindviorScene";
+const CAMERA: i32 = 18669;
+const TOMARIS: i32 = 32552;
+const ARTIUS: i32 = 32559;
+const SC_LINDVIOR: i32 = 1;
+/// Who speaks of the thing in the sky, what, and when.
+const SKY_WATCH: [(i32, i32, u64); 3] = [
+    (TOMARIS, 1_800_225, 1000),
+    (ARTIUS, 1_800_226, 60_000),
+    (TOMARIS, 1_800_227, 90_000),
+];
+const FLIGHT_MS: u64 = 120_000;
+
+/// The next Tuesday, Wednesday, Thursday or Friday at 18:58.
+fn next_visit(now: i64) -> i64 {
+    let minutes = 58 * 60_000;
+    (1..=4)
+        .map(|day| next_siege_millis(now - minutes, day, 18) + minutes)
+        .min()
+        .unwrap_or(now)
+}
+
+/// `scheduleNextLindviorVisit()`.
+pub(crate) fn await_lindvior(world: &mut World) {
+    let now = commons::util::now_millis();
+    let wait = (next_visit(now) - now) as u64;
+    timers::add(world, LINDVIOR_SCENE, "start", wait, 0, 0, false);
+}
+
+#[cfg(test)]
+pub(crate) fn next_visit_for_test(now: i64) -> i64 {
+    next_visit(now)
+}
+
+/// Lindvior flies over the Keucereus base.
+pub struct LindviorScene;
+
+impl QuestScript for LindviorScene {
+    fn id(&self) -> i32 {
+        -1
+    }
+
+    fn name(&self) -> &'static str {
+        LINDVIOR_SCENE
+    }
+
+    fn html_dir(&self) -> &'static str {
+        "ai/areas/KeucereusAllianceBase"
+    }
+
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        if event == "start" {
+            for (i, (_, _, when)) in SKY_WATCH.into_iter().enumerate() {
+                ctx.add_timer(&i.to_string(), when, 0, 0);
+            }
+            ctx.add_timer("scene", FLIGHT_MS, 0, 0);
+            await_lindvior(ctx.world);
+            return;
+        }
+        if let Some(&(who, line, _)) = event.parse().ok().and_then(|i: usize| SKY_WATCH.get(i)) {
+            if let Some(&who) = ctx.world.npcs_with_id(who).first() {
+                ctx.npc_say_typed(who, NPC_SHOUT, line);
+            }
+        } else if let Some(&camera) = ctx.world.npcs_with_id(CAMERA).first() {
+            for player in ctx.visible_players(camera, 4000) {
+                ctx.play_movie(player, SC_LINDVIOR);
+            }
+        }
+    }
+}
+
+/// The portals of the Garden of Spirits: zone by zone, where they lead.
+const PORTALS: [(i32, i32, i32); 8] = [
+    (-55_613, 84_681, -4560),
+    (-53_634, 88_711, -3944),
+    (-42_123, 79_254, -4056),
+    (-45_887, 77_906, -3656),
+    (-34_900, 83_422, -3512),
+    (-42_123, 79_254, -4056),
+    (-42_123, 91_991, -3793),
+    (-39_725, 80_900, -3931),
+];
+const PORTAL_ZONES: [i32; 8] = [
+    200213, 200214, 200215, 200216, 200217, 200218, 200219, 200220,
+];
+
+pub struct GardenOfSpirits;
+
+impl QuestScript for GardenOfSpirits {
+    fn id(&self) -> i32 {
+        -1
+    }
+
+    fn name(&self) -> &'static str {
+        "GardenOfSpirits"
+    }
+
+    fn html_dir(&self) -> &'static str {
+        "ai/areas/GardenOfSpirits"
+    }
+
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn enter_zone_ids(&self) -> &[i32] {
+        &PORTAL_ZONES
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_enter_zone(&self, ctx: &mut QuestCtx, _creature: i32, zone_id: i32) {
+        let portal = PORTAL_ZONES.iter().position(|&z| z == zone_id);
+        if let Some(i) = portal
+            && ctx.player != 0
+        {
+            let (x, y, z) = PORTALS[i];
+            ctx.teleport_to(x, y, z);
         }
     }
 }

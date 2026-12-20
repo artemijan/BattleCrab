@@ -469,16 +469,19 @@ mod tests {
 
         let placed = spawn_all(&mut world);
         // Scripts add their own as the lines go in: each cocoon of the Fairy
-        // Settlement its six guards, and some a Cocoon Destroyer (19294).
-        let (mut cocoons, mut destroyers) = (0, 0);
+        // Settlement its six guards, and some a Cocoon Destroyer (19294);
+        // Burnstein of the Atelia Fortress his spies (23589).
+        let (mut cocoons, mut destroyers, mut spies) = (0, 0, 0);
         world.objects.for_each_mut::<&Npc>(|n| match n.npc_id {
             32919 | 32920 => cocoons += 1,
             19294 => destroyers += 1,
+            23589 => spies += 1,
             _ => {}
         });
         assert!(cocoons > 0);
+        assert_eq!(spies, 18);
         assert_eq!(
-            placed + 6 * cocoons + destroyers,
+            placed + 6 * cocoons + destroyers + spies,
             world.objects.count::<Npc>()
         );
         assert!(placed > 20_000, "expected >20k placed NPCs, got {placed}");

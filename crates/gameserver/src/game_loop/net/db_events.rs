@@ -79,6 +79,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             crate::scripts::energy_seeds::start(world);
             crate::scripts::ramona::start(world);
             crate::scripts::queen_shyeed::start(world);
+            crate::scripts::seed_of_annihilation::start(world);
+            crate::scripts::enchanted_megaliths::start(world);
+            crate::scripts::venom::start(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
             // (the doors spawned before this table landed) — Java's
             // `loadDoorUpgrade` at castle load.

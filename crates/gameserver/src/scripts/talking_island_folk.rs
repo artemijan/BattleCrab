@@ -57,7 +57,15 @@ const CLOCKWORK: Folk = Folk {
     ..CALLS
 };
 
-const FOLK: [Folk; 39] = [
+const TAVERN: Folk = Folk {
+    lines: &[
+        1_803_227, 1_803_228, 1_803_229, 1_803_230, 1_803_231, 1_803_232, 1_803_233, 1_803_234,
+        1_803_235, 1_803_236, 1_803_256, 1_803_257, 1_803_258, 1_803_259,
+    ],
+    ..CALLS
+};
+
+const FOLK: [Folk; 47] = [
     // Banette
     Folk {
         npc: 33114,
@@ -315,6 +323,53 @@ const FOLK: [Folk; 39] = [
     Folk {
         npc: 33422,
         lines: &[1_811_163],
+        ..CALLS
+    },
+    // The employees of the Mystic Tavern
+    Folk {
+        npc: 34202,
+        every: (17, 0),
+        ..TAVERN
+    },
+    Folk {
+        npc: 34203,
+        lines: &[1_803_222],
+        every: (180, 0),
+        ..CALLS
+    },
+    Folk {
+        npc: 34204,
+        every: (16, 0),
+        ..TAVERN
+    },
+    Folk {
+        npc: 34205,
+        lines: &[1_803_224, 1_803_225, 1_803_226],
+        every: (180, 0),
+        ..CALLS
+    },
+    Folk {
+        npc: 34206,
+        every: (15, 0),
+        ..TAVERN
+    },
+    Folk {
+        npc: 34207,
+        every: (18, 0),
+        ..TAVERN
+    },
+    // Lailly, who owns it
+    Folk {
+        npc: 34181,
+        lines: &[1_803_274],
+        every: (180, 0),
+        ..CALLS
+    },
+    // Theorn of Hellbound
+    Folk {
+        npc: 33897,
+        lines: &[1_802_459],
+        every: (180, 28),
         ..CALLS
     },
 ];

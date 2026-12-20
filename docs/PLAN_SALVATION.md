@@ -1223,6 +1223,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F257 the Seed of Annihilation, the Megaliths, the Atelia Fortress, Fantasy Isle, Venom and the last small areas. Whoever had left a Maguen of Nemo's before its trial was over could never have another; plasmas of two colours never mixed, and their power was refused since the Maguen was still casting; it also wandered off and then could not cast. Until somebody came to Hellbound the monsters of two stages of the Megaliths stood together. The evening on Fantasy Isle began at a time that depended on the server's start, and one of its lines was never said. Venom was never put into his prison, its gate opened two and a half hours before the siege, not a day, and only after a restart in that time. The third stronghold of the Atelia Fortress could not be taken, its raiders never spoke, and Geork's return undid what Burnstein's death had done. Theorn tried for any of the five rewards at once and paid those who had just lost. Lindvior's flight, after a start on a Saturday, came on Wednesday.
 - [x] F256 the outposts, the camps and the wild areas. The gatekeepers of the Ketra Orcs and the Varka Silenos asked for teleport lists that go by other names, so nobody ever got one. A Sel Mahum cook set another cauldron on the last one at every visit; those who came to eat grew tired instead of full. The Stakato leader's feast healed whoever fought it, and a cocoon went to every member of the party, wherever they were. Of a lizardman's gifts only the first was given. The spiculas were told to attack the golems without hating them. The experience for a quartermaster of the Cemetery was drawn between fifteen million and two. Kaysen, once freed and left standing, never called again, and answered through the bars.
 - [x] F209 Q454, Q198, Q10292 and their instances. Q454: a soldier promised to someone who then left was nobody else's until a restart, and companions kept a quest they could not finish; a party made because he asked for one was left behind; each member who agreed restarted his clock; the second prize of each list dropped in 1% of cases, not 11%. Q198 and Q10292: one player's fight made Franz or Elcadia busy in everyone's instance (Franz for good, if the hideout closed on it), and Franz went on healing without end. Q10292: Franz's button set the quest back to cond 2 at any time, and Wood's page for a finished player has another name. Elcadia's tent: the Gruff-looking Man answered no click, so nobody could get in; and a look at the next quest without taking it shut the tent.
 - [x] F208 The fight with Freya and its quests. Q10286 could not be finished: Jinia's last page closed the hideout, so the button that makes cond 5 had no Jinia left to answer it (cond 5 now comes with the page; the same dead button in Q10285 and Q10287 works). `IceQueensCastleBattle`: opening the door and Kegor's last blow moved on only one player's quest, not everyone's; a Freya felled by Kegor or Jinia, or in one blow from above 20%, left the raid without an end; whoever left during Kegor's entrance stayed invulnerable; a blizzard was announced but lost when she was busy; she walked back to her throne when idle; one of two Glaciers broken together never returned; `killFreya` answered a forged bypass.
@@ -2086,7 +2087,7 @@ not hand-kept. The second is the 28 re-checks.
 - **The Altar of Sacrifice** in the open world (`lindvior.rs`), and Kato Sicanus who lets in a party or command channel of 49–112 from level 99 (`GrandBoss.ini`). Four generators to turn on and then to charge, three charges each, while his brood comes for them; a generator lost is the fight lost. Then Lindvior himself: on the ground, in the air from 80%, down at 70%, up at 50%, and landed for good at 25%, with his whirlwinds at 75 and 35%. Lionel Hunter runs through Rune meanwhile. 10453 can be finished now; the administrator's page shows him; F239.
 - **The port's own:** one stream of brood at a time, begun anew with each form. The generators and their guards stand exactly on their marks. Guards charge the generator they stand by. What is seen of him during the charging attacks nobody. His body stays where he fell, to be swept.
 - **Left out, as in Java, where it cannot be reached:** Lindvior's Attack (15600), whose power in the data, 334255, would kill anyone; Wind Pull has 34255.
-- **Open, as in Java:** the Scales of Lindvior (37495) have no use in the datapack, and none fall in his last quarter. Whoever strikes him from outside the altar dies. `LindviorScene` (his flight over the Keucereus base) goes with that area (R19).
+- **Open, as in Java:** the Scales of Lindvior (37495) have no use in the datapack, and none fall in his last quarter. Whoever strikes him from outside the altar dies. `LindviorScene`, his flight over the Keucereus base, came with that area (R19).
 
 **Helios (R18) — done 2026-12-19.**
 - **His throne above the Superion** in the open world (`helios.rs`), and Kekropus in Giran, who takes anyone up to the Superion and sends up a party or command channel of 70 from level 99 (`GrandBoss.ini`). Helios shows himself ten minutes later. Three forms: with twenty of his escort; with twenty more, the two lightning spears, their watchmen and the siege cannon Leopold; and the last with Leopold again, the Kamael Origins from 80% and the Pranarach shield at half, which only the Particle Dissolver takes away. The raid has five hours. 10859 can be finished now; the administrator's page shows him; F240.
@@ -2101,7 +2102,7 @@ not hand-kept. The second is the 28 re-checks.
 **Kelbim (R18) — done 2026-12-19.**
 - **The Atelia Castle** in the open world (`kelbim.rs`), by the Teleport Device in the Atelia Fortress, for a party or command channel of 21–35 (`GrandBoss.ini`). He comes five minutes after they are in, calls more of his guards at 80, 60, 40, 20 and 5%, and shakes the place every minute or two. A quarter of an hour without a blow ends it; after his death the castle stays open for half an hour, with a device out. 10841 can be finished now; the administrator's page shows him; F242.
 - **New:** `npc_set_raid_minion` (`setIsRaidMinion`), for his guards and Ramona's escort.
-- **Open, in the datapack:** the four spells that shake the place have no effects there, so they are only seen. The Atelia Safety Device (26130) is named in Java and never comes. Until `AteliaManager` (R19) is here, only his death shuts the fortress's inner doors.
+- **Open, in the datapack:** the four spells that shake the place have no effects there, so they are only seen. The Atelia Safety Device (26130) is named in Java and never comes. The fortress's inner doors are shut by his death, and an hour after two Trial Guardian Captains have opened them (`atelia_manager.rs`).
 
 **Anais, Queen Shyeed and LimitBarrier (R18) — done 2026-12-19. R18 is complete.**
 - **Anais** (`anais.rs`): at the first blow and at 75, 50 and 25% he lights one of the four Divine Furnaces of the Monastery of Silence, out of which a Ward of the Grail comes after whomever he fights; F243.
@@ -2188,6 +2189,16 @@ not hand-kept. The second is the 28 re-checks.
 - **The engine:** a monster's spell for its friends around it now reaches the other monsters (241 NPCs have one); the port took no NPC for a friend.
 - **Open:** for a player, Java also takes a neutral player, neither flagged nor a PK, for a friend (`Friend.checkAffectedObject`); the port stops at party and clan.
 - **Left as in Java:** Seyo (32737) has no spawn. The cook's porridge and the cook's invulnerability never come about: the condition for them can only hold after three minutes, and is undone each second.
+
+#### The Seed of Annihilation, the Megaliths, the Atelia Fortress and the last areas (R19) — done (2026-12-20)
+
+- **The Seed of Annihilation** (`seed_of_annihilation.rs`): the energies that change regions every Monday, the furnaces, the ways between the regions, the elites' escorts, Bomona, Nemo and the Maguens.
+- **The Enchanted Megaliths** (`enchanted_megaliths.rs`): three stages, three hundred monsters each. 10456 can be finished now.
+- **The Atelia Fortress** (`atelia_manager.rs`): the four strongholds, the commanders and their floors, the spies, the alerts, the doors of the Trial Guardian Captain.
+- **Fantasy Isle** (`fantasy_isle.rs`): the parade and the evening with Leyla Mira. **Venom** (`venom.rs`), prisoner below Rune Castle. **The Dark Water Dragon** and **the succubi** of the Imperial Tomb.
+- **Into the files there are:** Theorn, Rignos and Lailly; the tavern's employees; the portals of the Garden of Spirits; Lindvior's flight; the improved baby pets, who buff and heal. F257.
+- **The port's own:** the guards on alert go after half an hour; Java leaves them there for good.
+- **Open, in the datapack:** Fafurion's Reward (18485) drops nothing; the spells on the soldiers of the Atelia Fortress (16526, 16542) and Poisonous Atelia (23653) have no effects; 34202 of the tavern has no spawn.
 
 Port in the order a new player meets content:
 1. **Talking Island / starter zones and the newbie flow:** Salvation's tutorial and newbie quests and the starting-area AI.
@@ -2887,18 +2898,18 @@ D7 systems come last.
   boss (R18), instance (R17) or system.
 - **R17. Instances, 2 to go** (51 ported): FortressDungeon waits for
   R20, CeremonyOfChaos for R21. Of Gracia's seeds, `GraciaSeedsManager`,
-  `RequestSeedPhase` and `EnergySeeds` came with Tiat; the SoI controllers and
-  the Seed of Annihilation and Hellbound areas are to come. The loader reads
+  `RequestSeedPhase` and `EnergySeeds` came with Tiat; the Seed of Annihilation and the
+  Hellbound areas with R19. The loader reads
   `<territories>`, `respawnRandom` and a spawn line's `<parameters>` and
   `<minions>` since 2026-12-19.
 - **R18. Bosses:** done 2026-12-19.
-- **R19. Area AI, about 140 scripts in 50 areas.** TalkingIsland (42),
-  DragonValley and the small areas are done since 2026-12-20. About 20 scripts
-  are left, the biggest among them the Seed of Annihilation, the Talent Show,
-  the Atelia Manager, the Enchanted Megaliths and Krateis' Cube. Each area is ported with the quests
-  and instances that use it. The Balthus Knights helpers and monsters
-  (`ai/others/BalthusKnights`, 21 scripts) came with their instance.
-
+- **R19. Area AI:** done 2026-12-20, but for the ceremony of
+  `AncientArcanCity` and, of `ai/others`, `SiegeGuards`,
+  `SeeThroughSilentMove`, `Ballista`, `CastleAmbassador` and `LimitBarrier`
+  (to be checked against the code: some may be in it under another name).
+  Krateis' Cube needs its arena and went to R21. The Balthus Knights helpers
+  and monsters (`ai/others/BalthusKnights`, 21 scripts) came with their
+  instance.
 - **R23. The remaining `hasItemRequest` gates.** Java checks for an open
   item window at 22 sites; the port now has the deposit, freight send,
   destroy, ensoul, `ConvertItem`, enchant scroll and attribute stone ones.

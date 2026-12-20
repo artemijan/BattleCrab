@@ -41,7 +41,10 @@ const STUCK: &[(i32, &str)] = &[
     (835, "begins before Kanna, in the Mystic Tavern"),
     (10369, "takes skills at work; has its own test"),
     (10376, "goes through its instance; has its own test"),
-    (10456, "the enchanted megaliths are not ported"),
+    (
+        10456,
+        "waits for the second stage of the megaliths; has its own test",
+    ),
     (10529, "its monsters and items are not in the datapack"),
     (10553, "goes through its instance; has its own test"),
     (10555, "goes through its instance; has its own test"),
@@ -190,6 +193,12 @@ impl Robot {
     fn new(id: i32) -> Self {
         let (mut world, rx) = ti_world(99);
         world.cfg.character.maximum_player_level = 111;
+        // Some of its victims call others upon the robot.
+        let flags = crate::model::components::player::AdminFlags {
+            invul: true,
+            ..Default::default()
+        };
+        world.objects.add_components(&PLAYER, flags);
         let script = world.quests.by_id(id).expect("registered");
         Self {
             world,

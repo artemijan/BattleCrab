@@ -48,9 +48,18 @@ pub(crate) fn effect_zone_tick(world: &mut World) {
         {
             continue;
         }
-        let Some(params) = world.data.zone_data.zones[idx].effect.clone() else {
+        let Some(mut params) = world.data.zone_data.zones[idx].effect.clone() else {
             continue;
         };
+        // The Seed of Annihilation's energies, which change places.
+        if params.skills.is_empty() {
+            let zone_id = world.data.zone_data.zones[idx].id;
+            params
+                .skills
+                .extend(crate::scripts::seed_of_annihilation::energy_of_zone(
+                    world, zone_id,
+                ));
+        }
         // `ApplySkill.run`: a disabled zone does nothing. `casts_on_players`
         // folds in Java's `targetClass`/`isPlayer()` pair — 27 zones target
         // NPCs and therefore reach nobody.

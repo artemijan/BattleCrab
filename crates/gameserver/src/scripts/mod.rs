@@ -36,8 +36,9 @@ mod antharas_nest;
 pub mod apherus;
 mod area_monsters;
 mod area_npcs;
-mod area_scenes;
+pub(crate) mod area_scenes;
 mod ashen_shadow_revolutionaries;
+pub(crate) mod atelia_manager;
 pub mod avant_garde;
 pub mod awakening_master;
 pub mod baby_pets;
@@ -70,12 +71,14 @@ mod crystal_caverns_coral_garden;
 mod crystal_caverns_emerald_square;
 mod crystal_caverns_steam_corridor;
 pub mod dark_cloud_mansion;
+mod dark_water_dragon;
 mod delusion_teleport;
 mod den_of_evil;
 mod dimension_makkum;
 pub mod dimensional_merchant;
 mod dimensional_wrap;
 mod elroki_teleporters;
+pub(crate) mod enchanted_megaliths;
 pub mod endrigos_hunts;
 pub(crate) mod energy_seeds;
 mod evas_hidden_space;
@@ -83,6 +86,7 @@ mod evil_incubator;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
 mod fame_manager;
+pub(crate) mod fantasy_isle;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
 mod fortuna;
@@ -671,6 +675,7 @@ pub mod remembrance_tower;
 mod ruine;
 pub mod sailren_altar;
 pub mod seal_of_shilen_missions;
+pub(crate) mod seed_of_annihilation;
 mod seed_of_destruction;
 pub(crate) mod sel_mahum;
 mod servitor_npcs;
@@ -687,6 +692,7 @@ pub mod ssq_sanctum_of_the_lords_of_dawn;
 mod star_stones;
 mod story_of_freya;
 mod story_of_tauti;
+mod succubi;
 pub mod swampland_dailies;
 mod tainted_dimension;
 mod talking_island_folk;
@@ -707,6 +713,7 @@ mod tunatun;
 pub mod tutorial;
 pub mod tvt;
 mod valakas_teleporters;
+pub(crate) mod venom;
 mod warrior_fishing_block;
 mod weaver_olf;
 mod wild_areas;
@@ -1399,6 +1406,19 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(area_monsters::AreaMonsters),
         Arc::new(area_scenes::AreaScenes),
         Arc::new(area_scenes::ZealotOfShilen),
+        Arc::new(area_scenes::LindviorScene),
+        Arc::new(area_scenes::GardenOfSpirits),
+        Arc::new(seed_of_annihilation::SeedOfAnnihilation),
+        Arc::new(seed_of_annihilation::Nemo),
+        Arc::new(seed_of_annihilation::Maguen),
+        Arc::new(enchanted_megaliths::EnchantedMegaliths),
+        Arc::new(atelia_manager::AteliaManager),
+        Arc::new(fantasy_isle::Parade),
+        Arc::new(fantasy_isle::TalentShow),
+        Arc::new(venom::Venom),
+        Arc::new(dark_water_dragon::DarkWaterDragon),
+        Arc::new(succubi::BloodySuccubus),
+        Arc::new(baby_pets::ImprovedBabyPets),
         Arc::new(nerva_prison::Kaysen),
         Arc::new(nerva_prison::NervasTemporaryPrison),
         Arc::new(orc_outposts::KETRA),

@@ -65,9 +65,10 @@ pub(crate) use registration::check_can_register;
 pub(crate) use registration::{
     RegisterOutcome, approve_defender, is_registration_over, register, remove_registration,
 };
+use schedule::can_pick_siege_time;
+pub(crate) use schedule::effective_siege_millis;
 #[cfg(test)]
 pub(crate) use schedule::run_auto_task;
-use schedule::{can_pick_siege_time, effective_siege_millis};
 pub(crate) use schedule::{handle_scheduled_siege_start, next_siege_millis, schedule_all_at_boot};
 
 /// `SiegeManager.getSiegeLength()` — `SiegeLength = 120` (minutes) in Siege.ini.
@@ -147,6 +148,8 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     // `updatePlayerSiegeStateFlags(false)` — every online member of a
     // registered clan learns which side they are on.
     update_player_siege_state_flags(world, castle_id, false);
+
+    crate::scripts::venom::on_siege_start(world, castle_id);
 
     // The control-tower consequences are both live now: the guardian-tower
     // resurrection refusal (`death::siege_resurrect_refusal`) and the mass
@@ -384,6 +387,7 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
     spawn_castle_doors(world, castle_id, false);
     // Despawn the siege guards (+ any towers) from the battlefield.
     despawn_siege_npcs(world, castle_id);
+    crate::scripts::venom::on_siege_finish(world, castle_id);
     // Java `saveCastleSiege()` — reopen the owner's hour-picking window.
     reopen_time_registration(world, castle_id);
 }
