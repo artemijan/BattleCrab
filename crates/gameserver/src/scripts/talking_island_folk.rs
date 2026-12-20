@@ -57,7 +57,7 @@ const CLOCKWORK: Folk = Folk {
     ..CALLS
 };
 
-const FOLK: [Folk; 35] = [
+const FOLK: [Folk; 39] = [
     // Banette
     Folk {
         npc: 33114,
@@ -293,6 +293,29 @@ const FOLK: [Folk; 35] = [
         gestures: &[(6500, 6)],
         still: true,
         ..CLOCKWORK
+    },
+    // Elsewhere: Plenos of the Keucereus base
+    Folk {
+        npc: 32563,
+        lines: &[1_802_462],
+        ..CLOCKWORK
+    },
+    // The guards of the Ruins of Agony and of Despair
+    Folk {
+        npc: 33427,
+        lines: &[1_811_164],
+        ..CALLS
+    },
+    Folk {
+        npc: 33432,
+        lines: &[1_811_166],
+        ..CALLS
+    },
+    // The commando of the Windmill Hill
+    Folk {
+        npc: 33422,
+        lines: &[1_811_163],
+        ..CALLS
     },
 ];
 

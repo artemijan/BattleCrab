@@ -309,6 +309,7 @@ mod skill_learn_npc_tests;
 mod skill_rate_tests;
 mod skill_shield_tests;
 mod skills_tests;
+mod small_area_scripts_tests;
 mod snoop_tests;
 mod social_requests_tests;
 mod social_tests;

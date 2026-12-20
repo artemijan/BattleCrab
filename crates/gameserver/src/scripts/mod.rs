@@ -34,6 +34,8 @@ pub(crate) mod anakim_and_lilith;
 pub mod antharas_heart;
 mod antharas_nest;
 pub mod apherus;
+mod area_monsters;
+mod area_npcs;
 mod ashen_shadow_revolutionaries;
 pub mod avant_garde;
 pub mod awakening_master;
@@ -713,7 +715,7 @@ use crate::game_loop::quests::{QuestRegistry, QuestScript};
 /// Java's `ScriptEngineManager.executeScriptList()` + the `Quest`
 /// constructor self-registration, collapsed into one boot-time list.
 pub fn build_registry() -> QuestRegistry {
-    let scripts: Vec<Arc<dyn QuestScript>> = vec![
+    let mut scripts: Vec<Arc<dyn QuestScript>> = vec![
         Arc::new(q00032_an_obvious_lie::Q00032AnObviousLie),
         Arc::new(q00033_make_a_pair_of_dress_shoes::Q00033MakeAPairOfDressShoes),
         Arc::new(q00034_in_search_of_cloth::Q00034InSearchOfCloth),
@@ -1389,6 +1391,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(talking_island_folk::Apprentice),
         Arc::new(talking_island_folk::GiantSoldiers),
         Arc::new(talking_island_folk::Hadel),
+        Arc::new(area_monsters::AreaMonsters),
         Arc::new(harnak_ruins::HarnakUndergroundRuinsZone),
         Arc::new(harnak_ruins::HurnakMobMsg),
         Arc::new(q10330_to_the_ruins_of_ye_sagira::Q10330ToTheRuinsOfYeSagira),
@@ -1533,5 +1536,8 @@ pub fn build_registry() -> QuestRegistry {
         // ai/others — the Royal Training Camp recruiter (R11).
         Arc::new(training_camp::TrainingCamp),
     ];
+    for npc in area_npcs::AREA_NPCS {
+        scripts.push(Arc::new(npc));
+    }
     QuestRegistry::new(scripts)
 }

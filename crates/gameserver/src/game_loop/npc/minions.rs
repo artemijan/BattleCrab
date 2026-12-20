@@ -99,7 +99,9 @@ pub(crate) fn add_minion(world: &mut World, master_oid: i32, npc_id: i32) -> boo
     if is_dead(world, master_oid) {
         return false;
     }
-    spawn_one_minion(world, master_oid, npc_id)
+    let placed = spawn_one_minion(world, master_oid, npc_id);
+    world.minions_placed += usize::from(placed);
+    placed
 }
 
 /// `MinionList.countSpawnedMinions()` — how much of the leader's escort is
