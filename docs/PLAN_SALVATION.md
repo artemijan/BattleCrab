@@ -2990,10 +2990,13 @@ D7 systems come last.
   - Left, being another chronicle's design rather than a fill: 10529's
     Arima and Arimus (Fafurion's new Orfen), Homunculus' Baylor entry,
     Orc Village's Dimensional Warp.
-  - Open, for the user: 260 effectless Salvation skills that items, NPCs or
-    the port use get effects in some later chronicle (155 of them only in
-    Orc Village), mostly item skills such as buff and transformation
-    scrolls. Not imported.
+  - Not imported, by the user's decision (2026-12-21): 260 effectless
+    Salvation skills that items, NPCs or the port use get effects in some
+    later chronicle (155 of them only in Orc Village), mostly item skills
+    such as buff and transformation scrolls. Skills are ported from
+    Salvation 100%: these stay as Salvation ships them.
+  - Everything above that stays open is parked; the user will say when to
+    come back to it.
 - **The last open notes:** done 2026-12-21.
   - Walking with the keyboard (`MoveToLocation`'s `_movementMode` 0,
     `KeyboardMovement`): no paths are taken, the wall ahead sends the walker
