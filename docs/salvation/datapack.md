@@ -3,7 +3,7 @@
 Trees compared:
 - **I** = Java Interlude reference `/Users/artem/dev/l2/interlude_classic/dist`
 - **S** = `/Users/artem/dev/l2/gitlab/L2J_Mobius/L2J_Mobius_05.0_Salvation/dist`
-- **R** = Rust port `/Users/artem/dev/l2/l2r_interlude/dist` + `crates/`
+- **R** = Rust port `/Users/artem/dev/l2/l2r/dist` + `crates/`
 
 
 ## TL;DR
