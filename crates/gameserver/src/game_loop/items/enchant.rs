@@ -747,6 +747,13 @@ fn apply_failure(
                 && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
             {
                 inv.add_item(&world.data.item_data, new_oid, cid, n);
+                crate::game_loop::character::inventory::record_item_change(
+                    world,
+                    player,
+                    cid,
+                    n,
+                    "enchant_fail",
+                );
             }
             send(
                 world,

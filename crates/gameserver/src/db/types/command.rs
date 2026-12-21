@@ -258,6 +258,12 @@ pub enum DbCommand {
         pk_kills: i32,
         skill_ids: Vec<i32>,
     },
+    /// `Player.updateOnlineStatus` — `UPDATE characters SET online=?,
+    /// lastAccess=?`, sent by `CharacterSelect`'s `setOnlineStatus(true, true)`.
+    UpdateOnlineStatus {
+        char_id: i32,
+        online: i32,
+    },
     /// `Castle.setSide`/`switchSide` — persist a castle's side.
     UpdateCastleSide {
         castle_id: i32,

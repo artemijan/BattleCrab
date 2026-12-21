@@ -424,6 +424,19 @@ pub(crate) fn handle_request_send_friend_msg(world: &mut World, client_id: u32, 
         return;
     };
     let sender_name = player_name_or_empty(world, player);
+    // Java `RequestSendFriendMsg` `Config.LOG_CHAT`: "PRIV_MSG [a to b] text".
+    if world.cfg.general.log_chat {
+        commons::audit::record(
+            commons::audit::Category::Chat,
+            serde_json::json!({
+                "chat_type": "PRIV_MSG",
+                "char_name": sender_name,
+                "oid": player,
+                "target": pkt.receiver,
+                "text": pkt.message,
+            }),
+        );
+    }
     send_to_player(
         world,
         receiver,

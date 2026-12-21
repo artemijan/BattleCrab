@@ -60,12 +60,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
     ),
     (
         "characters",
-        "onlinetime",
-        "Salvation writes it and reads it only back into Player; Interlude's \
-         ClanReward.xml consumer is gone",
-    ),
-    (
-        "characters",
         "wantspeace",
         "dead in Java too: restored and read, but nothing ever sets it",
     ),

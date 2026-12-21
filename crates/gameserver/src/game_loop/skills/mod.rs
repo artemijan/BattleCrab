@@ -39,8 +39,13 @@ pub(crate) fn handle_request_magic_skill_list(world: &mut World, client_id: u32,
         return;
     };
     if object_id != player {
-        tracing::warn!(
-            "Player {player} requested RequestMagicSkillList with different object id: {object_id}"
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "skill-list",
+            &format!(
+                "Player {player} requested RequestMagicSkillList with different object id: {object_id}"
+            ),
         );
         return;
     }

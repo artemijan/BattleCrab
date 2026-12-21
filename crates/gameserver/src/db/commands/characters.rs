@@ -78,6 +78,30 @@ pub(super) async fn check_name_creatable(
     let _ = event_tx.send(DbEvent::NameCreatable { client_id, result });
 }
 
+pub(super) async fn update_online_status(db: &DatabaseConnection, char_id: i32, online: i32) {
+    warn_err(
+        entity::characters::Entity::update_many()
+            .col_expr(entity::characters::Column::Online, Expr::value(online))
+            .col_expr(
+                entity::characters::Column::LastAccess,
+                Expr::value(commons::util::now_millis()),
+            )
+            .filter(entity::characters::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn set_all_offline(db: &DatabaseConnection) {
+    warn_err(
+        entity::characters::Entity::update_many()
+            .col_expr(entity::characters::Column::Online, Expr::value(0))
+            .filter(entity::characters::Column::Online.ne(0))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn delete_quest_rows(
     db: &DatabaseConnection,
     char_id: i32,

@@ -952,6 +952,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         y: 2,
         z: 3,
         lost_exp_on_death: 0,
+        online_time: 0,
         exp: 0,
         sp: 0,
         reputation: 0,

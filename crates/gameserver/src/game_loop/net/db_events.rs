@@ -23,6 +23,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         }
         DbEvent::CharacterCreated { client_id, result } => {
             use crate::db::CreateResult::*;
+            if matches!(result, Ok) {
+                // `LOGGER_ACCOUNTING.info("Created new character, " + …)`.
+                super::record_accounting(world, client_id, "char_create", None);
+            }
             let body = match result {
                 Ok => server_packets::char_create_ok(),
                 // NAME_ALREADY_EXISTS=2, TOO_MANY=1, CREATION_FAILED=0.

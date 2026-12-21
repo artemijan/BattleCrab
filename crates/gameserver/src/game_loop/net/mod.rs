@@ -27,7 +27,7 @@ pub(crate) use persistence::{
 use persistence::{henna_rows, item_reuses_to_save, reuses_to_save};
 pub(crate) use session::{
     handle_login_link_event, handle_logout, handle_net_event, handle_request_restart,
-    on_characters_loaded,
+    on_characters_loaded, record_accounting,
 };
 #[cfg(test)]
 pub(crate) use session::{handle_player_auth_response, on_disconnect};

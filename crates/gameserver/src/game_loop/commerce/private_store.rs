@@ -587,8 +587,13 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     if result > 0 {
         send_to_client(world, client_id, sp::action_failed());
         if result > 1 {
-            tracing::warn!(
-                "PrivateStore buy has failed due to invalid list or request. Player: {buyer}, Private store of: {seller}"
+            crate::game_loop::client::dispatch::report_refused(
+                world,
+                client_id,
+                "private-store",
+                &format!(
+                    "PrivateStore buy has failed due to invalid list or request. Player: {buyer}, Private store of: {seller}"
+                ),
             );
         }
         return;
@@ -1160,8 +1165,13 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
     }
     if !private_store_sell(world, seller, owner, items) {
         send_to_client(world, client_id, sp::action_failed());
-        tracing::warn!(
-            "PrivateStore sell has failed due to invalid list or request. Player: {seller}, Private store of: {owner}"
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "private-store",
+            &format!(
+                "PrivateStore sell has failed due to invalid list or request. Player: {seller}, Private store of: {owner}"
+            ),
         );
         return;
     }

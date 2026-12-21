@@ -249,9 +249,14 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
         .chain(&pkt.ensoul_special_options)
         .any(|&id| ensoul.option(id).is_none())
     {
-        warn!(
-            "Multisell: player {player} requested list {} entry {} with invalid soul crystal options.",
-            pkt.list_id, pkt.entry_id
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "multisell",
+            &format!(
+                "Multisell: player {player} requested list {} entry {} with invalid soul crystal options.",
+                pkt.list_id, pkt.entry_id
+            ),
         );
         world.objects.remove_component::<ActiveMultisell>(&player);
         return;
@@ -317,9 +322,14 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             || !subset(&row.ensoul_options, &pkt.ensoul_options)
             || !subset(&[row.ensoul_special_option], &pkt.ensoul_special_options))
     {
-        warn!(
-            "Multisell: player {player} sent mismatched item stats for list {} entry {}.",
-            pkt.list_id, pkt.entry_id
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "multisell",
+            &format!(
+                "Multisell: player {player} sent mismatched item stats for list {} entry {}.",
+                pkt.list_id, pkt.entry_id
+            ),
         );
         world.objects.remove_component::<ActiveMultisell>(&player);
         return;

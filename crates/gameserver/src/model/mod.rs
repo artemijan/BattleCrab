@@ -528,6 +528,11 @@ pub struct Player {
     /// recorded here rather than the pre-death total because that difference is
     /// the only thing a resurrection reads. Cleared on revive.
     pub lost_exp_on_death: i64,
+    /// Java `_onlineTime`: the seconds played before this session, as
+    /// `characters.onlinetime` held them at load.
+    pub online_time: i64,
+    /// Java `_onlineBeginTime` (epoch ms), set by `setOnlineTime` at restore.
+    pub online_begin_ms: i64,
     /// A resurrection proposal awaiting this player's `ConfirmDlg` answer —
     /// Java's `_reviveRequested`/`_revivePower`/`_revive*Percent`/`_revivePet`
     /// block. The dialog always goes to the **player**, even when what is

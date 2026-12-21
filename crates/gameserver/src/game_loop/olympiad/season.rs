@@ -207,7 +207,33 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     // The new crown grants **no** status yet: Java's `computeNewHeroes` writes
     // `claimed = false` and stops, so each hero must collect the title at the
     // Monument of Heroes (`claim_hero`) before `setHero` runs.
+    // Java `sortHerosToBe`'s two `olympiad` logger blocks: the standings the
+    // crowns were decided on, then the heroes.
+    for (&char_id, n) in &world.olympiad.nobles {
+        commons::audit::record(
+            commons::audit::Category::Olympiad,
+            serde_json::json!({
+                "event": "noble",
+                "name": n.name,
+                "oid": char_id,
+                "class_id": n.class_id,
+                "comp_done": n.comp_done,
+                "points": n.points,
+            }),
+        );
+    }
     let heroes = compute_heroes(world);
+    for &(char_id, class_id) in &heroes {
+        commons::audit::record(
+            commons::audit::Category::Olympiad,
+            serde_json::json!({
+                "event": "hero",
+                "name": world.olympiad.nobles.get(&char_id).map(|n| n.name.clone()),
+                "oid": char_id,
+                "class_id": class_id,
+            }),
+        );
+    }
     world.olympiad.heroes = heroes;
     // Record each new hero's display data (name from the noble, clan from the
     // online player) for the `ExHeroList` window.

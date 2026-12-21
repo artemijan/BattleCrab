@@ -133,6 +133,8 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
         return false;
     }
 
+    // `LOGGER_ACCOUNTING.info("Entered offline mode, " + client)`.
+    crate::game_loop::net::record_accounting(world, client_id, "offline_mode", None);
     // `client.close(ServerClose)` + `setDetached(true)`: dropping the session
     // flushes the queued packet and closes the socket. The player entity stays.
     if let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) {

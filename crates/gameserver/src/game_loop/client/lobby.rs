@@ -381,6 +381,8 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
         return;
     }
     s.send(server_packets::char_delete_success());
+    // `LOGGER_ACCOUNTING.info("Delete, " + objectId + ", " + this)`.
+    crate::game_loop::net::record_accounting(world, client_id, "char_delete", Some(&char_name));
     crate::game_loop::mail::on_character_deleted(world, &char_name);
     if world.delete_days == 0 {
         let _ = world.db.send(db::DbCommand::DeleteCharacter { char_id });
@@ -411,6 +413,8 @@ pub(crate) fn handle_character_restore(world: &mut World, client_id: u32, body: 
     };
     let Some(chr) = s.char_at(slot) else { return };
     let (char_id, account) = (chr.object_id, s.account().to_string());
+    // `LOGGER_ACCOUNTING.info("Restore, " + objectId + ", " + this)`.
+    crate::game_loop::net::record_accounting(world, client_id, "char_restore", Some(&chr.name));
     let _ = world.db.send(db::DbCommand::RestoreCharacter {
         client_id,
         account,
@@ -525,6 +529,11 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // Transition InLobby → Entering, holding the built Player bundle.
     if let Some(ClientSession::InLobby(s)) = world.clients.remove(&client_id) {
         let s = s.into_entering(bundle);
+        // `cha.setOnlineStatus(true, true)`.
+        let _ = world.db.send(crate::db::DbCommand::UpdateOnlineStatus {
+            char_id: chr.object_id,
+            online: 1,
+        });
         s.send(selected);
         info!(
             "GameLoop: client {client_id} selected character '{}'.",
@@ -533,6 +542,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
         world
             .clients
             .insert(client_id, ClientSession::Entering(Box::new(s)));
+        // `LOGGER_ACCOUNTING.info("Logged in, " + client)`.
+        crate::game_loop::net::record_accounting(world, client_id, "logged_in", Some(&chr.name));
     }
 }
 

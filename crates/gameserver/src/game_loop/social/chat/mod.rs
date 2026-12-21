@@ -61,9 +61,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     // hack"); we log and drop instead (deliberate deviation — a malformed
     // packet shouldn't kill the session).
     let Some(chat_type) = ChatType::from_client_id(pkt.chat_type) else {
-        warn!(
-            "Say2: invalid chat type {} from object {sender_oid}.",
-            pkt.chat_type
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "say2",
+            &format!(
+                "Say2: invalid chat type {} from object {sender_oid}.",
+                pkt.chat_type
+            ),
         );
         return;
     };
@@ -984,7 +989,17 @@ fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &str) -> boo
             return false;
         };
         if !owned.contains(&object_id) {
-            warn!("Say2: object {sender_oid} tried to publish item {object_id} it does not own.");
+            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_oid)
+            {
+                crate::game_loop::client::dispatch::report_refused(
+                    world,
+                    client_id,
+                    "item-link",
+                    &format!(
+                        "object {sender_oid} tried to publish item {object_id} it does not own"
+                    ),
+                );
+            }
             return false;
         }
         publish.push(object_id);
@@ -992,7 +1007,15 @@ fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &str) -> boo
         // Java `pos1 = _text.indexOf(8, pos) + 1` with `pos1 == 0` — i.e. no
         // closing marker — logged as an invalid publish message and dropped.
         let Some(close) = find_char(&chars, ITEM_LINK_MARKER, pos) else {
-            warn!("Say2: object {sender_oid} sent an item link with no closing marker.");
+            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_oid)
+            {
+                crate::game_loop::client::dispatch::report_refused(
+                    world,
+                    client_id,
+                    "item-link",
+                    &format!("object {sender_oid} sent an item link with no closing marker"),
+                );
+            }
             return false;
         };
         cursor = close + 1;

@@ -40,7 +40,6 @@ use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::network::server_packets as sp;
 use crate::world::World;
-use tracing::warn;
 
 /// `Util.sendCBHtml`'s single-packet chunk size (client reassembles 101/102/103).
 const CHUNK: usize = 16250;
@@ -139,9 +138,12 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         "_maillist" => show_shell(world, client_id, object_id, "mail.html", command),
         "_bbsmemo" => show_shell(world, client_id, object_id, "memo.html", command),
         "_friendlist" => show_shell(world, client_id, object_id, "friends_list.html", command),
-        other => {
-            warn!("CommunityBoard: unhandled/unported command [{other}] (full: [{command}]).");
-        }
+        // The client names the command and chooses how often: a probe.
+        _ => crate::game_loop::client::dispatch::report_probe(
+            world,
+            client_id,
+            crate::game_loop::client::probes::Probe::Bypass(command),
+        ),
     }
 }
 

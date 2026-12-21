@@ -1544,10 +1544,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
 /// Log an unrecognised request once per connection (see
 /// [`super::probes`]). A missing session drops it: the connection is already
 /// gone, so there is nothing to rate-limit and nobody to tell.
-pub(super) fn report_probe(world: &mut World, client_id: u32, probe: Probe<'_>) {
+pub(crate) fn report_probe(world: &mut World, client_id: u32, probe: Probe<'_>) {
     if let Some(session) = world.clients.get_mut(&client_id) {
         session.probes_mut().report(client_id, probe);
     }
+}
+
+/// A request the server understood and refused because no honest client
+/// sends it. The client chooses what it names and how often it comes, so it
+/// is bounded per connection like the unknown opcodes (docs/LOGGING.md, "What
+/// a client is allowed to write").
+pub(crate) fn report_refused(world: &mut World, client_id: u32, kind: &'static str, detail: &str) {
+    report_probe(world, client_id, Probe::Refused { kind, detail });
 }
 
 /// The `DlgAnswer` claim chain: which system does a `ConfirmDlg` answer

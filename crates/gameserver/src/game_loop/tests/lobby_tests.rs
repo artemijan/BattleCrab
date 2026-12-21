@@ -325,6 +325,35 @@ fn logout_blocked_while_in_combat_stance() {
     assert!(out_rx.try_recv().is_err(), "no LeaveWorld");
 }
 
+/// `characters.online` and `onlinetime`, which the dashboard reads: a live
+/// save writes 1 and the time played so far, the leaving one writes 0.
+#[test]
+fn a_save_carries_the_online_flag_and_the_time_played() {
+    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+    let _out = ingame_player(&mut world, 1, 5001, 10, 20, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
+        p.online_time = 3_600;
+        p.online_begin_ms = commons::util::now_millis() - 90_000;
+    }
+
+    crate::game_loop::net::store_player_now(&mut world, 5001);
+    let save = expect_store_player(&mut db_rx);
+    assert_eq!(save.base.online, 1);
+    assert!((3_690..3_700).contains(&save.base.online_time));
+
+    crate::game_loop::net::store_and_remove_player(&mut world, 5001);
+    let save = loop {
+        match db_rx.try_recv() {
+            Ok(db::DbCommand::StorePlayer { save }) => break *save,
+            Ok(_) => {}
+            Err(_) => panic!("no StorePlayer on leaving"),
+        }
+    };
+    assert_eq!(save.base.online, 0);
+    assert!(save.base.online_time >= 3_690);
+}
+
 /// The staggered periodic autosave (Java `PlayerAutoSaveTaskManager`): a due
 /// player is flushed once and rescheduled one interval out, and at most one
 /// player is flushed per sweep (SQL-flood throttle). The player stays in the

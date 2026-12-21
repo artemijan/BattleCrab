@@ -87,7 +87,12 @@ pub(crate) fn handle_manor_menu_select(
         return;
     }
     let Some((request, manor_id, next_period)) = parse_manor_select(command) else {
-        warn!("Manor: malformed manor_menu_select [{command}].");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "manor",
+            &format!("Manor: malformed manor_menu_select [{command}]."),
+        );
         return;
     };
     let Some(&LastFolkNpc(npc_object_id)) = world.objects.get_component::<LastFolkNpc>(&object_id)

@@ -70,6 +70,8 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             y: c.y,
             z: c.z,
             exp_before_death: 0,
+            online_time: 0,
+            online: 0,
             exp: c.exp,
             sp: c.sp,
             reputation: c.reputation,
@@ -1728,6 +1730,7 @@ async fn restorable_exp_survives_a_relog() {
     let mut save = save_from(&loaded);
     save.base.exp = 1_000_000;
     save.base.exp_before_death = 1_240_000;
+    save.base.online_time = 7_260;
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1746,6 +1749,7 @@ async fn restorable_exp_survives_a_relog() {
                 chars[0].lost_exp_on_death, 240_000,
                 "the resurrection still has 240k of lost exp to hand back"
             );
+            assert_eq!(chars[0].online_time, 7_260, "and the time played");
         }
         _ => panic!("expected CharactersLoaded"),
     }

@@ -38,7 +38,12 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     };
 
     if command.is_empty() {
-        warn!("Bypass: client {client_id} sent empty bypass, dropped.");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "bypass",
+            &format!("Bypass: client {client_id} sent empty bypass, dropped."),
+        );
         return;
     }
 
@@ -271,7 +276,12 @@ const VALID_LINKS: &[&str] = &[
 /// teleporter (Java's "precaution").
 fn handle_link(world: &mut World, client_id: u32, npc_object_id: i32, html_path: &str) {
     if html_path.is_empty() || html_path.contains("..") {
-        warn!("Bypass: client {client_id} sent invalid link html [{html_path}].");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Bypass: client {client_id} sent invalid link html [{html_path}]."),
+        );
         return;
     }
     let targets_teleporter = || {
@@ -790,13 +800,23 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
         return;
     };
     if link.is_empty() {
-        warn!("Player {player} sent empty html link!");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Player {player} sent empty html link!"),
+        );
         return;
     }
     // Path traversal — Java's own check, and the only thing between the
     // client and the rest of the filesystem.
     if link.contains("..") {
-        warn!("Player {player} sent invalid html link: link {link}");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Player {player} sent invalid html link: link {link}"),
+        );
         return;
     }
     // Java's origin id: 0 when the page came from no NPC, which skips the
@@ -811,7 +831,12 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
     }
     let path = format!("{}data/html/{link}", world.data.root);
     let Some(html) = crate::data::htm_cache::read_htm_for_client(world, client_id, path) else {
-        warn!("Player {player} requested missing html link: {link}");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Player {player} requested missing html link: {link}"),
+        );
         return;
     };
     let html = html.replace("%objectId%", &npc_object_id.to_string());

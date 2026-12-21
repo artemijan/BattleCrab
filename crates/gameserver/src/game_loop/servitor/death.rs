@@ -154,6 +154,13 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         if let Some(inv) = objects.get_component_mut::<model::inventory::Inventory>(&owner) {
             inv.add_item(&data.item_data, oid, item_id, count);
         }
+        crate::game_loop::character::inventory::record_item_change(
+            world,
+            owner,
+            item_id,
+            count,
+            "pet_death",
+        );
     }
 
     // `destroyControlItem` — the collar is consumed, and with it the pet's

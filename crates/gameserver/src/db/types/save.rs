@@ -118,6 +118,13 @@ pub struct PlayerSnapshot {
     /// which is exactly the arithmetic Java's `restoreExp` does at the far end.
     /// Zero means nothing to restore.
     pub exp_before_death: i64,
+    /// `characters.onlinetime`: every second played, this session included
+    /// (Java `_onlineTime + (now - _onlineBeginTime) / 1000`). An offline
+    /// shop's time does not count: Java writes `_onlineTime` alone for it.
+    pub online_time: i64,
+    /// `characters.online`, Java's `isOnlineInt()`: 1 in the world, 2 as an
+    /// offline shop (a detached client), 0 once the character has left.
+    pub online: i32,
     /// `characters.nobless` — Olympiad nobless, toggled by `//setnoble`.
     pub noble: bool,
     pub exalted: bool,
@@ -190,6 +197,9 @@ impl PlayerSnapshot {
             },
             noble: p.is_noble,
             exalted: p.is_exalted,
+            online_time: p.online_time
+                + (commons::util::now_millis() - p.online_begin_ms).max(0) / 1000,
+            online: 1,
         }
     }
 }

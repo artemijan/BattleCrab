@@ -20,7 +20,6 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::{is_dead, send_message, send_to_client};
-use tracing::warn;
 
 use crate::data::item_data::ADENA_ID;
 use crate::data::teleporter_data::{TeleportHolder, TeleportLocation};
@@ -87,7 +86,7 @@ pub(crate) fn handle_bypass(
             let (Some(list_name), Some(loc_id), None) =
                 (tokens.next(), tokens.next(), tokens.next())
             else {
-                warn!("Teleporter: unhandled teleport command [{command}].");
+                report_unserved(world, client_id, &format!("malformed [{command}]"));
                 return true;
             };
             let loc_id = loc_id.parse::<usize>().ok();
@@ -103,6 +102,13 @@ pub(crate) fn handle_bypass(
         }
         _ => false,
     }
+}
+
+/// A teleport request this NPC cannot serve. What it names and how often it
+/// comes are the client's choice, so it is a probe: one line per connection,
+/// not one per click (docs/LOGGING.md, "What a client is allowed to write").
+fn report_unserved(world: &mut World, client_id: u32, what: &str) {
+    crate::game_loop::client::dispatch::report_refused(world, client_id, "teleport", what);
 }
 
 fn npc_template_id(world: &World, npc_object_id: i32) -> Option<i32> {
@@ -239,12 +245,20 @@ pub(crate) fn show_teleport_list(
         return;
     };
     let Some(holder) = holder(world, npc_object_id, list_name) else {
-        warn!("Teleporter: unknown teleport list [{list_name}] for npc {npc_object_id}.");
+        report_unserved(
+            world,
+            client_id,
+            &format!("unknown list [{list_name}] for npc {npc_object_id}"),
+        );
         return;
     };
     // Java `TeleportType.NOBLESS`: only a noble may open the list.
     if holder.is_noblesse() && !is_noble(world, object_id) {
-        warn!("Teleporter: noblesse teleport list [{list_name}] requested by a non-noble.");
+        report_unserved(
+            world,
+            client_id,
+            &format!("noblesse list [{list_name}] requested by a non-noble"),
+        );
         return;
     }
 
@@ -304,15 +318,27 @@ pub(crate) fn do_teleport(
         return;
     };
     let Some(holder) = holder(world, npc_object_id, list_name) else {
-        warn!("Teleporter: unknown teleport list [{list_name}] for npc {npc_object_id}.");
+        report_unserved(
+            world,
+            client_id,
+            &format!("unknown list [{list_name}] for npc {npc_object_id}"),
+        );
         return;
     };
     if holder.is_noblesse() && !is_noble(world, object_id) {
-        warn!("Teleporter: noblesse teleport requested by a non-noble.");
+        report_unserved(
+            world,
+            client_id,
+            "noblesse teleport requested by a non-noble",
+        );
         return;
     }
     let Some(loc) = loc_id.and_then(|id| holder.locations.get(id)).cloned() else {
-        warn!("Teleporter: unknown teleport location {loc_id:?} within list [{list_name}].");
+        report_unserved(
+            world,
+            client_id,
+            &format!("unknown location {loc_id:?} within list [{list_name}]"),
+        );
         return;
     };
     let is_normal = holder.is_normal_teleport();

@@ -328,10 +328,8 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     let char_id = b.object_id;
     let tx = db.begin().await?;
 
-    // characters row (Java storeCharBase). `online` stays 0: the port never
-    // sets it to 1, and char-select doesn't read it — a periodic save of an
-    // online player must not diverge from that. Columns left `NotSet` keep
-    // their stored values, which is what the old UPDATE's column list did.
+    // characters row (Java storeCharBase). Columns left `NotSet` keep their
+    // stored values, which is what the old UPDATE's column list did.
     entity::characters::ActiveModel {
         char_id: Unchanged(char_id),
         level: Set(Some(b.level)),
@@ -367,7 +365,8 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         char_name: Set(b.name.clone()),
         exp_before_death: Set(Some(b.exp_before_death)),
         nobless: Set(i32::from(b.noble) + i32::from(b.exalted)),
-        online: Set(Some(0)),
+        online: Set(Some(b.online)),
+        onlinetime: Set(Some(i32::try_from(b.online_time).unwrap_or(i32::MAX))),
         last_access: Set(now_millis()),
         ..Default::default()
     }

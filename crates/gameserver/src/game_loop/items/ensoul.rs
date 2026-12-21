@@ -14,7 +14,6 @@
 //! passive.
 
 use commons::network::PacketReader;
-use tracing::warn;
 
 use crate::data::GameData;
 use crate::data::item_data::kinds::ItemKind;
@@ -460,7 +459,12 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         .and_then(|inv| inv.by_object_id(item_oid))
         .copied()
     else {
-        warn!("Player: {player_oid} attempting to ensoul item without having it!");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "ensoul",
+            &format!("Player: {player_oid} attempting to ensoul item without having it!"),
+        );
         return;
     };
     let Some(template) = world.data.item_data.get(item.item_id) else {
@@ -484,16 +488,26 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         None
     };
     if let Some(what) = refusal {
-        warn!(
-            "Player: {player_oid} attempting to ensoul {what}: {}!",
-            item.item_id
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "ensoul",
+            &format!(
+                "Player: {player_oid} attempting to ensoul {what}: {}!",
+                item.item_id
+            ),
         );
         return;
     }
     let grade = template.crystal_type;
     let Some(entries) = entries.filter(|e| !e.is_empty()) else {
-        warn!(
-            "Player: {player_oid} attempting to ensoul item without any special ability declared!"
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "ensoul",
+            &format!(
+                "Player: {player_oid} attempting to ensoul item without any special ability declared!"
+            ),
         );
         return;
     };
@@ -519,13 +533,25 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         };
         let stone_slot_type = stone.slot_type;
         if !stone.options.contains(&entry.option_id) {
-            warn!(
-                "Player: {player_oid} attempting to ensoul item option that stone doesn't contains!"
+            crate::game_loop::client::dispatch::report_refused(
+                world,
+                client_id,
+                "ensoul",
+                &format!(
+                    "Player: {player_oid} attempting to ensoul item option that stone doesn't contains!"
+                ),
             );
             continue;
         }
         if world.data.ensoul.option(entry.option_id).is_none() {
-            warn!("Player: {player_oid} attempting to ensoul item option that doesn't exist!");
+            crate::game_loop::client::dispatch::report_refused(
+                world,
+                client_id,
+                "ensoul",
+                &format!(
+                    "Player: {player_oid} attempting to ensoul item option that doesn't exist!"
+                ),
+            );
             continue;
         }
         let (regular, special) = world
@@ -554,8 +580,13 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
             }
         };
         let Some((fee_id, fee_count)) = fee else {
-            warn!(
-                "Player: {player_oid} attempting to ensoul item option that doesn't exist! (unknown fee)"
+            crate::game_loop::client::dispatch::report_refused(
+                world,
+                client_id,
+                "ensoul",
+                &format!(
+                    "Player: {player_oid} attempting to ensoul item option that doesn't exist! (unknown fee)"
+                ),
             );
             continue;
         };

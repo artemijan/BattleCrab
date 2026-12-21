@@ -84,7 +84,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     crate::game_loop::items::life_time::on_player_leave_world(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
-    if let Some(save) = build_save_data(world, player_object_id) {
+    if let Some(mut save) = build_save_data(world, player_object_id) {
+        // `deleteMe` → `setOnlineStatus(false, true)`.
+        save.base.online = 0;
         // Index entry goes just before the despawn, while the `RegionCell` is
         // still there to locate it — and only on the branch that actually
         // despawns, so a player left in the world keeps receiving broadcasts.
@@ -119,6 +121,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let pvitals = world.objects.get_component::<PlayerVitals>(&object_id)?;
     let mut base = db::PlayerSnapshot::of(p, pos, vitals, pvitals);
+    // `_offlineShopStart > 0 ? _onlineTime : totalOnlineTime`, and a detached
+    // client reads as 2 in `isOnlineInt()`.
+    if crate::game_loop::commerce::offline_trade::is_offline_trader(world, object_id) {
+        base.online_time = p.online_time;
+        base.online = 2;
+    }
     // Java saves `_lastLoc` while it is set: a character in the training
     // camp is saved where it entered from.
     if let Some((x, y, z)) =
@@ -528,7 +536,15 @@ pub(crate) fn save_all_players(world: &mut World) {
         .for_each_mut::<&crate::model::Player>(|p| ids.push(p.object_id));
     let count = ids.len();
     for oid in ids {
-        store_player_now(world, oid);
+        // As `store_player_now`, but nobody is online once the server is down
+        // (Java's shutdown disconnects every character first).
+        crate::game_loop::servitor::sync_pet_row(world, oid);
+        if let Some(mut save) = build_save_data(world, oid) {
+            save.base.online = 0;
+            let _ = world.db.send(db::DbCommand::StorePlayer {
+                save: Box::new(save),
+            });
+        }
     }
     if count > 0 {
         info!("GameLoop: saved {count} online player(s) on shutdown.");

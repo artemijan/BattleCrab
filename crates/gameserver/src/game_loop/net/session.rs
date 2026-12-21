@@ -146,6 +146,8 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
     if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
         return;
     }
+    // `Disconnection.deleteMe`: "Logged out, " + player.
+    record_accounting(world, client_id, "restart", None);
     let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
         unreachable!("checked above");
     };
@@ -187,6 +189,10 @@ pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
             if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
                 return;
             }
+            // `Disconnection.deleteMe`: "Logged out, " + player. The session
+            // is gone by the time the socket closes, so the `disconnect`
+            // record that follows names nobody.
+            record_accounting(world, client_id, "logout", None);
             let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
                 unreachable!("checked above");
             };
@@ -218,30 +224,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
 
     // Java `GameClient.onDisconnection` → the `accounting` logger. Recorded
     // first, while the account and character are still reachable through the
-    // session. Ungated on purpose: unlike chat and items, Java has no config
-    // switch for accounting — who connected, and when, is always kept.
-    {
-        let (account, char_name) = match world.clients.get(&client_id) {
-            Some(ClientSession::InGame(s)) => (
-                Some(s.account().to_string()),
-                world
-                    .objects
-                    .get_component::<crate::model::Player>(&s.player_object_id())
-                    .map(|p| p.name.clone()),
-            ),
-            Some(ClientSession::Entering(s)) => (Some(s.account().to_string()), None),
-            _ => (None, None),
-        };
-        commons::audit::record(
-            commons::audit::Category::Accounting,
-            serde_json::json!({
-                "event": "disconnect",
-                "account": account,
-                "char_name": char_name,
-                "client_id": client_id,
-            }),
-        );
-    }
+    // session.
+    record_accounting(world, client_id, "disconnect", None);
 
     // Unexpected disconnect while a character is loaded: persist it (Java
     // `GameClient.onDisconnection` → `Disconnection.storeMe().deleteMe()`).
@@ -272,12 +256,16 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     // rather than `autoSave()`, and the comment above says why
                     // an items-empty save would be destructive.
                     store_items: true,
-                    base: db::PlayerSnapshot::of(
-                        &b.player,
-                        &b.position,
-                        &b.vitals,
-                        &b.player_vitals,
-                    ),
+                    base: db::PlayerSnapshot {
+                        // `deleteMe` → `setOnlineStatus(false, true)`.
+                        online: 0,
+                        ..db::PlayerSnapshot::of(
+                            &b.player,
+                            &b.position,
+                            &b.vitals,
+                            &b.player_vitals,
+                        )
+                    },
                     // No summon can exist before entering the world, so the
                     // rows loaded at login are still current — but they must be
                     // written back, since `store_player` reconciles.
@@ -480,6 +468,39 @@ pub(crate) fn on_characters_loaded(
     world.clients.insert(client_id, ClientSession::InLobby(s));
 }
 
+/// One record in the `accounting` category — Java's `accounting` logger:
+/// who came and went, and what they did to their characters at the lobby.
+///
+/// Ungated on purpose: unlike chat and items, Java has no config switch for
+/// accounting. The account is read off the session, and the character's name
+/// off the world when the session is in game; a caller that knows a name the
+/// world does not (the lobby) passes it.
+pub(crate) fn record_accounting(
+    world: &World,
+    client_id: u32,
+    event: &str,
+    char_name: Option<&str>,
+) {
+    let session = world.clients.get(&client_id);
+    let account = session.and_then(|s| s.account()).map(str::to_string);
+    let char_name = char_name.map(str::to_string).or_else(|| match session {
+        Some(ClientSession::InGame(s)) => world
+            .objects
+            .get_component::<crate::model::Player>(&s.player_object_id())
+            .map(|p| p.name.clone()),
+        _ => None,
+    });
+    commons::audit::record(
+        commons::audit::Category::Accounting,
+        serde_json::json!({
+            "event": event,
+            "account": account,
+            "char_name": char_name,
+            "client_id": client_id,
+        }),
+    );
+}
+
 /// Port of `doKickPlayer`: the login server saw a second login for an
 /// account that is on this server. Java runs
 /// `Disconnection.storeAndDeleteWith("logged in to two places")` on the old
@@ -498,6 +519,8 @@ pub(crate) fn handle_kick(world: &mut World, account: String) {
             server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES_IF_YOU_SUSPECT_ACCOUNT_THEFT_WE_RECOMMEND_CHANGING_YOUR_PASSWORD_SCANNING_YOUR_COMPUTER_FOR_VIRUSES_AND_USING_AN_ANTI_VIRUS_SOFTWARE,
         );
         info!("GameLoop: '{account}' kicked by login (second login).");
+        // `ACCOUNTING_LOGGER.info("Kicked by login, " + client)`.
+        record_accounting(world, client_id, "kicked_by_login", None);
         // Saves and removes the character, drops the session and the
         // account entry, and sends `PlayerLogout`.
         on_disconnect(world, client_id);

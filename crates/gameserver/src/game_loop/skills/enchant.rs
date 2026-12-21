@@ -299,6 +299,30 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
     let chance = cost.chance.get(type_key).copied().unwrap_or(100);
     let success = world.roll(100) <= chance;
 
+    // Java `RequestExEnchantSkill` `Config.LOG_SKILL_ENCHANTS`, once at the
+    // decision rather than in each of its four branches.
+    if world.cfg.general.log_skill_enchants {
+        let char_name = world
+            .objects
+            .get_component::<Player>(&object_id)
+            .map(|p| p.name.clone());
+        commons::audit::record(
+            commons::audit::Category::Enchant,
+            serde_json::json!({
+                "kind": "skill",
+                "result": if success { "success" } else { "fail" },
+                "char_name": char_name,
+                "oid": object_id,
+                "skill_id": skill_id,
+                "skill_level": level,
+                "sub_level_from": cur_sub,
+                "sub_level_to": target_sub,
+                "route": type_key,
+                "chance": chance,
+            }),
+        );
+    }
+
     let new_sub = if success {
         Some(target_sub)
     } else {

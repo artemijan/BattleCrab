@@ -238,6 +238,9 @@ pub(crate) fn give_transferred_item(
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&receiver)
     {
         inv.insert_moved(&world.data.item_data, new_oid, src, count);
+        // The giver's half is noted by the removal; this is the other side
+        // of the same audit trail.
+        record_item_change(world, receiver, src.item_id, count, "transfer");
     }
 }
 
@@ -373,6 +376,26 @@ pub(crate) fn record_item_change(
     count: i64,
     process: &str,
 ) {
+    // Java `ItemManager.createItem`/`destroyItem` and `Item.changeCount`:
+    // `actor.isGM() && Config.GMAUDIT` records the same change in the GM
+    // audit, whatever the item switches say.
+    if world.cfg.general.gm_audit && crate::game_loop::helpers::is_gm(world, player_oid) {
+        let gm = world
+            .objects
+            .get_component::<crate::model::Player>(&player_oid)
+            .map(|p| p.name.clone());
+        commons::audit::record(
+            commons::audit::Category::GmAudit,
+            serde_json::json!({
+                "gm": gm,
+                "gm_oid": player_oid,
+                "command": process,
+                "item_id": item_id,
+                "item_name": world.data.item_data.get(item_id).map(|t| t.name.clone()),
+                "count": count,
+            }),
+        );
+    }
     let equipable = world
         .data
         .item_data

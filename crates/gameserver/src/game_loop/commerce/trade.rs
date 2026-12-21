@@ -331,9 +331,14 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
         .get_component::<Trade>(&me)
         .map(|t| (t.partner, t.confirmed))
     else {
-        tracing::warn!(
-            "Character {me} requested item {} add without active tradelist",
-            pkt.object_id
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "trade",
+            &format!(
+                "Character {me} requested item {} add without active tradelist",
+                pkt.object_id
+            ),
         );
         return;
     };

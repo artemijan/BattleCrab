@@ -140,6 +140,8 @@ async fn user_info_test() {
         spawn_protect_end_tick: 0,
         teleport_protect_end_tick: 0,
         lost_exp_on_death: 0,
+        online_time: 0,
+        online_begin_ms: 0,
         revive_request: None,
         summon_request: None,
         pending_pet_collar: None,

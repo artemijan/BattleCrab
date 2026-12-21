@@ -195,6 +195,14 @@ must not be able to forge a line. The preview is deliberately **not** part of
 the dedupe key — one opcode stays one line however many different bodies it
 arrives with, or the per-connection cap becomes spendable on a single opcode.
 
+**A request the server understood and refused is the same family.** An item
+the sender does not own, a teleport list that does not exist, a malformed
+argument: Java logs each as a warning, and each is a line the client can
+repeat at will. They go through `dispatch::report_refused(world, client_id,
+kind, detail)`, which writes one line per *kind* per connection (`ensoul`,
+`trade`, `teleport`, …). The detail is not part of the key, for the reason the
+payload preview is not.
+
 The same reasoning applies to any future line whose trigger is remote: ask who
 chooses the severity and who chooses the rate. If the answer to either is "the
 client", it belongs in `probes`.
@@ -266,6 +274,22 @@ Accounting and olympiad records are always written when the sink is on. Who
 logged in, and who won a match, are not debugging aids — Java has no config
 switch for them either.
 
+### What each category holds
+
+| Category | Records |
+|---|---|
+| `accounting` | game server: `logged_in` (character select), `logout`, `restart`, `disconnect`, `offline_mode`, `kicked_by_login`, `char_create`, `char_delete`, `char_restore`, `wrong_protocol` — all through `net::record_accounting`; login server: `login_attempt` |
+| `chat` | every `Say2` line after the filters, and friend messages (`chat_type: "PRIV_MSG"`) |
+| `item` | gains (`add`, `transfer`, `enchant_fail`, `pet_death`) and losses (`consume`), signed counts |
+| `enchant` | `kind: "item"` (`LogItemEnchants`) and `kind: "skill"` (`LogSkillEnchants`), one record per attempt |
+| `olympiad` | each match's verdict; at the period's end one `noble` record per ranked noble and one `hero` record per crown |
+| `gmaudit` | every admin command; a GM's own item gains and losses (Java's `ItemManager`); automatic IP bans |
+| `audit` | illegal-action punishments (`moderation::punishment`) |
+
+The dashboard also reads two `characters` columns the game server keeps:
+`online` (1 from character select, 2 for an offline shop, 0 on leaving and at
+boot) and `onlinetime` (seconds played, written with every save).
+
 ## Metrics
 
 Counters and gauges in a name-keyed registry (`commons::metrics`). They are
@@ -304,8 +328,6 @@ which races with in-flight writes and silently loses lines.
 
 ## Gaps
 
-- **The `audit` (illegal actions) category has no call site**: no
-  `IllegalPlayerActionTask` equivalent is ported. The category is kept so the
-  filename and the Java category stay aligned for when it lands.
-- **No dashboard UI for metrics.** The counters exist and are emitted; wiring
-  them into the React dashboard is not done.
+- Other containers than a player's own inventory (warehouses, mail, the
+  commission house, pet inventories) do not write `item` records; the
+  player-side half of each move does.

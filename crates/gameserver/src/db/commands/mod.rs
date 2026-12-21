@@ -91,6 +91,9 @@ pub(crate) async fn run(
     if ids.clean_up {
         clean_up_database(&db).await;
     }
+    // `DatabaseIdManager`'s `UPDATE characters SET online = 0`: nobody is in a
+    // world that has just started, whatever a crash left in the column.
+    characters::set_all_offline(&db).await;
 
     let mut next_id = load_next_id(&db, ids.first_object_id).await;
 
@@ -298,6 +301,9 @@ pub(crate) async fn run(
                     &db, char_id, item_id, reputation, pk_kills, skill_ids,
                 )
                 .await
+            }
+            DbCommand::UpdateOnlineStatus { char_id, online } => {
+                characters::update_online_status(&db, char_id, online).await
             }
             DbCommand::UpdateCastleSide { castle_id, side } => {
                 residences::update_castle_side(&db, castle_id, side).await

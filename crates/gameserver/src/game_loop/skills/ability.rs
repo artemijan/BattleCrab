@@ -261,7 +261,12 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
     }
     world.objects.add_components(&oid, AbilityLearnRequest);
     let Some(requested) = parsed else {
-        tracing::warn!("Player {oid} tried to exploit RequestAcquireAbilityList!");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "ability",
+            &format!("Player {oid} tried to exploit RequestAcquireAbilityList!"),
+        );
         return refuse(world, oid, false);
     };
     if on_plain_subclass(world, oid) {

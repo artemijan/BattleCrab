@@ -207,6 +207,7 @@ async fn char_data_of(
             // computes `(_expBeforeDeath - getExp())` at restore time, so the
             // subtraction belongs here rather than at the write.
             lost_exp_on_death: (row.exp_before_death.unwrap_or(0) - row.exp.unwrap_or(0)).max(0),
+            online_time: i64::from(row.onlinetime.unwrap_or(0)),
             prime_points,
             account_vars: account_vars.to_vec(),
             access_level: row.accesslevel.unwrap_or(0),

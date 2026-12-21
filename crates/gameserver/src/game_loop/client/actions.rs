@@ -102,7 +102,12 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
         if pkt.action_id == action::GENERAL_MANUFACTURE {
             general_manufacture(world, client_id, object_id);
         } else {
-            warn!("player_actions: unhandled action type {}", pkt.action_id);
+            // An action id is the client's number, sent as often as it likes.
+            super::dispatch::report_probe(
+                world,
+                client_id,
+                super::probes::Probe::Bypass(&format!("RequestActionUse {}", pkt.action_id)),
+            );
         }
         return;
     };

@@ -16,7 +16,6 @@ use crate::model::components::space::{SayuneRequest, ZoneFlags};
 use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
-use tracing::warn;
 
 /// `FlyMoveStartTask`'s re-arm period.
 const NOTIFY_PERIOD_MS: u64 = 1000;
@@ -180,16 +179,26 @@ pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
     let zone = &world.data.zone_data.zones[zone];
     if zone.sayune_map_id == -1 {
         helpers::send_message(world, client_id, "That zone is not supported yet!");
-        warn!(
-            "RequestFlyMoveStart: player {object_id} Requested sayune on zone with no map id set"
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "sayune",
+            &format!(
+                "RequestFlyMoveStart: player {object_id} Requested sayune on zone with no map id set"
+            ),
         );
         return;
     }
     let Some(map) = world.data.sayune.map(zone.sayune_map_id) else {
         helpers::send_message(world, client_id, "This zone is not handled yet!!");
-        warn!(
-            "RequestFlyMoveStart: player {object_id} Requested sayune on unhandled map zone {}",
-            zone.name
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "sayune",
+            &format!(
+                "RequestFlyMoveStart: player {object_id} Requested sayune on unhandled map zone {}",
+                zone.name
+            ),
         );
         return;
     };
