@@ -104,7 +104,20 @@ fn parse_room_list(p: &[u8]) -> (i32, Vec<(i32, String, String)>) {
         }
         rooms.push((id, title, leader));
     }
+    // Salvation's tail: the world's party and party-member counts.
+    r.read_i32().unwrap();
+    r.read_i32().unwrap();
+    assert_eq!(r.remaining(), 0, "ListPartyWaiting read to its end");
     (total, rooms)
+}
+
+/// The per-player block of re-entry penalties: a count, then
+/// `(template id, seconds left)` pairs.
+fn skip_instance_times(r: &mut commons::network::PacketReader) {
+    for _ in 0..r.read_i32().unwrap() {
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
+    }
 }
 
 /// Decode `ExListPartyMatchingWaitingRoom` (0xFE 0x36) into `(total, names)`.
@@ -122,7 +135,10 @@ fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
         names.push(r.read_string().unwrap());
         r.read_i32().unwrap(); // class
         r.read_i32().unwrap(); // level
+        r.read_i32().unwrap(); // instance template, -1 for none
+        skip_instance_times(&mut r);
     }
+    assert_eq!(r.remaining(), 0, "the waiting list read to its end");
     (total, names)
 }
 
@@ -144,8 +160,10 @@ fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
         r.read_i32().unwrap(); // level
         r.read_i32().unwrap(); // location
         let mtype = r.read_i32().unwrap();
+        skip_instance_times(&mut r);
         members.push((oid, mtype));
     }
+    assert_eq!(r.remaining(), 0, "ExPartyRoomMember read to its end");
     (recipient_type, members)
 }
 

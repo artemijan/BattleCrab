@@ -20,6 +20,7 @@ use crate::model::components;
 // the CLAN block.
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::player_name_or_empty;
+use crate::game_loop::space::instances;
 use crate::model::Player;
 
 use crate::model::matching_room::{MatchingMemberType, RoomKind, RoomLevelFilter};
@@ -70,13 +71,14 @@ fn member_type(world: &World, room_id: i32, object_id: i32) -> MatchingMemberTyp
     }
 }
 
-fn member_views(world: &World, room_id: i32) -> Vec<RoomMemberView> {
+fn member_views(world: &mut World, room_id: i32) -> Vec<RoomMemberView> {
     let Some(room) = world.matching_rooms.get(room_id) else {
         return Vec::new();
     };
     room.all_members()
         .into_iter()
         .filter_map(|oid| {
+            let instance_times = instances::instance_times_left(world, oid);
             let p = world.objects.get_component::<Player>(&oid)?;
             Some(RoomMemberView {
                 object_id: oid,
@@ -85,6 +87,7 @@ fn member_views(world: &World, room_id: i32) -> Vec<RoomMemberView> {
                 level: p.level,
                 location: location_of(world, oid),
                 member_type: member_type(world, room_id, oid).id(),
+                instance_times,
             })
         })
         .collect()
@@ -106,11 +109,11 @@ fn room_info_packet(world: &World, room_id: i32) -> Option<Vec<u8>> {
 /// Re-send the member list to everyone in the room. Each recipient gets their
 /// **own** member type in the header (Java sends one packet built from a single
 /// player to everybody).
-fn broadcast_member_list(world: &World, room_id: i32) {
+fn broadcast_member_list(world: &mut World, room_id: i32) {
+    let views = member_views(world, room_id);
     let Some(room) = world.matching_rooms.get(room_id) else {
         return;
     };
-    let views = member_views(world, room_id);
     for oid in room.all_members() {
         let pkt =
             server_packets::ex_party_room_member(member_type(world, room_id, oid).id(), &views);
@@ -247,7 +250,17 @@ fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location:
     send(
         world,
         player,
-        server_packets::list_party_waiting(total, &rows),
+        // Java `World.getPartyCount()` / `getPartyMemberCount()`.
+        server_packets::list_party_waiting(
+            total,
+            &rows,
+            world.parties.len() as i32,
+            world
+                .parties
+                .values()
+                .map(|p| p.members.len())
+                .sum::<usize>() as i32,
+        ),
     );
 }
 
@@ -370,11 +383,14 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
         .skip(start)
         .take(ROOMS_PER_PAGE)
         .filter_map(|oid| {
+            let instance_times = instances::instance_times_left(world, oid);
             let p = world.objects.get_component::<Player>(&oid)?;
             Some(WaitingPlayerView {
                 name: p.name.clone(),
                 class_id: p.class_id,
                 level: p.level,
+                instance_template_id: instances::current_template_id(world, oid),
+                instance_times,
             })
         })
         .collect();

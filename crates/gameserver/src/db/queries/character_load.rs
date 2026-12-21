@@ -200,6 +200,7 @@ async fn char_data_of(
             last_access: row.last_access,
             vitality_points: row.vitality_points,
             pccafe_points: row.pccafe_points,
+            fame: row.fame,
             bookmark_slot: row.bookmarkslot,
             bookmarks,
             // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`

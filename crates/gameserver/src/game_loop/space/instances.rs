@@ -1093,6 +1093,29 @@ pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i6
     live
 }
 
+/// The same as `(template id, seconds left)`, the shape the client packets
+/// carry (`ExInzoneWaiting`, the party-room lists).
+pub(crate) fn instance_times_left(world: &mut World, player: i32) -> Vec<(i32, i32)> {
+    let now = world.now_millis();
+    all_instance_times(world, player)
+        .into_iter()
+        .map(|(id, end)| (id, ((end - now) / 1000) as i32))
+        .collect()
+}
+
+/// The template of the instance `player` stands in, `-1` in the overworld:
+/// Java's `getPlayerInstance(player, false).getTemplateId()` with its
+/// `>= 0` guard.
+pub(crate) fn current_template_id(world: &World, player: i32) -> i32 {
+    let instance_id = crate::game_loop::helpers::instance_of(world, player);
+    world
+        .instances
+        .get(instance_id)
+        .map(|i| i.template_id)
+        .filter(|&id| id >= 0)
+        .unwrap_or(-1)
+}
+
 /// `InstanceManager.deleteInstanceTime`.
 pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: i32) {
     world.instances.remove_reenter_penalty(player, template_id);

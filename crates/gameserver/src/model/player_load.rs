@@ -420,7 +420,7 @@ impl Player {
             bookmark_slot: c.bookmark_slot,
             bookmarks: c.bookmarks.iter().map(|b| (b.id, b.clone())).collect(),
             prime_points: c.prime_points,
-            fame: 0,
+            fame: c.fame,
             // `character_reco_bonus` row (Java `Player.loadRecommendations`).
             // A new character's row is seeded with rec_left=20 at creation
             // (`Player.create` → `setRecomLeft(20)`); `db::load_reco_bonus`

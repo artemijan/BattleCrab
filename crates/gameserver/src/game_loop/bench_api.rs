@@ -234,6 +234,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         last_access: 0,
         vitality_points: 0,
         pccafe_points: 0,
+        fame: 0,
         bookmark_slot: 0,
         bookmarks: Vec::new(),
         prime_points: 0,

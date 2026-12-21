@@ -335,21 +335,9 @@ fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
 /// `ExInzoneWaiting(player, hide)`: the user command and
 /// `RequestInzoneWaitingTime` both send it.
 pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
-    // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
-    // -1 when the player is in the overworld.
-    let instance_id = helpers::instance_of(world, object_id);
-    let template_id = world
-        .instances
-        .get(instance_id)
-        .map(|i| i.template_id)
-        .filter(|&id| id >= 0)
-        .unwrap_or(-1);
-    let now = world.now_millis();
-    let reuse: Vec<(i32, i32)> =
-        crate::game_loop::space::instances::all_instance_times(world, object_id)
-            .into_iter()
-            .map(|(id, end)| (id, ((end - now) / 1000) as i32))
-            .collect();
+    use crate::game_loop::space::instances;
+    let template_id = instances::current_template_id(world, object_id);
+    let reuse = instances::instance_times_left(world, object_id);
     helpers::send_to_client(
         world,
         client_id,

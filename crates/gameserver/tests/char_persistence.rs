@@ -83,6 +83,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             base_class_id: c.base_class_id,
             vitality_points: c.vitality_points,
             pccafe_points: c.pccafe_points,
+            fame: c.fame,
             bookmark_slot: c.bookmark_slot,
             noble: false,
             exalted: false,
@@ -538,6 +539,7 @@ async fn shortcuts_and_macros_persist() {
     let mut save = save_from(&loaded);
     // A base `characters` column (pccafe_points) round-trips through the flush.
     save.base.pccafe_points = 4200;
+    save.base.fame = 1500;
     // Raid points ride the same `characters` row (G23).
     save.base.raidboss_points = 137;
     // My Teleports: the slot column and the `character_tpbookmark` rows.
@@ -608,6 +610,7 @@ async fn shortcuts_and_macros_persist() {
                 "skill preserved"
             );
             assert_eq!(c.pccafe_points, 4200, "pccafe points persisted");
+            assert_eq!(c.fame, 1500, "fame persisted");
             assert_eq!(c.raidboss_points, 137, "raid points persisted");
             assert_eq!(c.bookmark_slot, 6, "bookmark slots persisted");
             assert_eq!(c.bookmarks, save_bookmarks, "bookmarks persisted");

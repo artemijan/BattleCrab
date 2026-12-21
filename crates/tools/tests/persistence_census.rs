@@ -53,7 +53,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
         "faction",
         "the faction system is post-Interlude",
     ),
-    ("characters", "fame", "fame points arrive after Interlude"),
     (
         "characters",
         "language",

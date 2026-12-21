@@ -104,6 +104,7 @@ pub struct PlayerSnapshot {
     pub base_class_id: i32,
     pub vitality_points: i32,
     pub pccafe_points: i32,
+    pub fame: i32,
     /// `characters.bookmarkslot`.
     pub bookmark_slot: i32,
     /// `characters.expBeforeDeath` — Java `Player._expBeforeDeath`, the exp
@@ -173,6 +174,7 @@ impl PlayerSnapshot {
                 p.base_vitality_points
             },
             pccafe_points: p.pccafe_points,
+            fame: p.fame,
             bookmark_slot: p.bookmark_slot,
             title: p.title.clone(),
             title_color: p.title_color,

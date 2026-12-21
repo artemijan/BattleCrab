@@ -359,6 +359,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         base_class: Set(b.base_class_id),
         vitality_points: Set(b.vitality_points),
         pccafe_points: Set(b.pccafe_points),
+        fame: Set(b.fame),
         bookmarkslot: Set(b.bookmark_slot),
         title: Set(Some(b.title.clone())),
         title_color: Set(b.title_color),
