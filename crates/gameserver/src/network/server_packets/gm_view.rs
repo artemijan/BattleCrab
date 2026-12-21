@@ -29,6 +29,8 @@ pub fn gm_view_character_info(
     exp_percent: f64,
     load: (i64, i32),
     is_gm: bool,
+    // `getTalismanSlots()` and `canEquipCloak()`.
+    slots: (usize, bool),
 ) -> Vec<u8> {
     let PlayerView {
         p,
@@ -85,8 +87,8 @@ pub fn gm_view_character_info(
         w.write_i32(o1);
         w.write_i32(o2);
     }
-    w.write_u8(0); // talisman slots (CT2.3)
-    w.write_u8(0); // canEquipCloak (CT2.3)
+    w.write_u8(slots.0 as u8);
+    w.write_u8(slots.1 as u8);
     w.write_i32(0);
     w.write_i16(0);
     w.write_i32(combat.p_atk as i32);
