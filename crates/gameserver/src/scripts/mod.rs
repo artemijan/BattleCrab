@@ -53,7 +53,6 @@ pub(crate) mod beleth;
 pub mod best_choice_missions;
 pub mod black_judge;
 mod black_marketeer_of_mammon;
-mod camille;
 pub mod castle_chamberlain;
 mod castle_dungeon;
 mod castle_services;
@@ -960,7 +959,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(castle_dungeon::CastleDungeon),
         Arc::new(fortress_dungeon::FortressDungeon),
         Arc::new(messiah_outer::MessiahOuter),
-        Arc::new(camille::Camille),
         Arc::new(memory_of_disaster::MemoryOfDisaster),
         Arc::new(hatchling_nests::HatchlingNest),
         Arc::new(hatchling_nests::HatchlingCage),

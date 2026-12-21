@@ -176,18 +176,6 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
     assert_eq!(alive(&world, id, KNIGHT).len(), 14);
     let young = alive(&world, id, 24090).len() + alive(&world, id, GEM_DRAGON).len();
     assert_eq!(young, 14, "one for each knight");
-    // Fafurion's knights are friendly NPCs and go for their young dragon.
-    pass(&mut world, 3);
-    let fighting = alive(&world, id, KNIGHT)
-        .into_iter()
-        .filter(|k| {
-            world
-                .objects
-                .get_component::<crate::model::npc::AggroList>(k)
-                .is_some_and(|a| !a.0.is_empty())
-        })
-        .count();
-    assert_eq!(fighting, 14, "every knight fights");
     let stig = one(&world, id, STIG);
     let (x, y, z) = pos_of(&world, stig).unwrap();
     stand(&mut world, PLAYER, (x + 60, y, z));

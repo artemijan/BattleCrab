@@ -2039,7 +2039,7 @@ not hand-kept. The second is the 28 re-checks.
 - **His cave** in the open world and Daichir at its door: a party or command channel of 49–112 from level 85 (`GrandBoss.ini`). The tentacles (27 of 41), the Teredors (18), the tail, and Trasken himself, who faints at 40 and 30% and swallows those beside him; his heart has to fall within nine minutes. The fight is `World::trasken`; his death, day of return and status go through `grand_boss`, and the administrator's page has him too, with its two buttons.
 - **759:** Trasken, once a day. F176 on the start button; F231.
 - **The port's own:** Java has the hall, the limit (7, 14 or 21 by the raid's size) and the messages, but no way in. Here the fainted wyrm swallows whoever is alive within 700 of him (he measures 500).
-- His body strikes (14337–14339) are Fafurion's, with their damage (2026-12-21); Salvation's had no effect. The tail first moves after 50 minutes and he after 150, as in Java, then every 30 and 70 s; the first two look like a slip of the pen there.
+- **Open:** his body strikes (14337–14339) have no effect in Salvation's datapack and are only shown (see "Still open: what Salvation's datapack leaves out"). The tail first moves after 50 minutes and he after 150, as in Java, then every 30 and 70 s; the first two look like a slip of the pen there.
 - **Open:** 10818 (99), which counts Trasken, came with 10817; it asks for Ekimus where its pages say Beleth.
 - Census: 373 ported; 85–99 38 more.
 
@@ -2090,7 +2090,7 @@ not hand-kept. The second is the 28 re-checks.
 - **Waiting on what is not ported.** In the game these cannot be finished yet:
   - instances (R17): 10456 the enchanted megaliths (833, 835 and 10882 came with the Mystic Tavern, 10555–10557 with the Balthus Knights);
   - 511 and 726 the fortresses, which Java cannot begin either. (10748, 10749, 10766, 10767 and 10877 can be since the Ceremony of Chaos, alchemy and the Monster Book came with R21.)
-- **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Kain 26235 (10883). Camille (26236) has Fafurion's inner fort now (`camille.rs`, instance 266, through Erda's button that Salvation already had), so half of 10883 can be done. No source: the marks of 10824, the fish stew 47887 of 10876.
+- **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
 - Census: 555 of 557. This said that the other two were ported inside a group file. They were not: 10385 and 10472 were missing, and came with the instances of the past (below). **557 of 557 since.**
 
 **Balok (R18) — done 2026-12-19.**
@@ -2179,15 +2179,15 @@ not hand-kept. The second is the 28 re-checks.
 
 - **The start at level 80:** `BalthusKnights.ini` is read. 0 lets nobody begin as a Balthus Knight, 1 the premium accounts, 2 everybody; the server checks it at the creation too, with the people each class knows.
 - **The instances:** the Hatchling Nest and Cage (269, 270, `hatchling_nests.rs`), Antharas' Nest (271, `antharas_nest.rs`) with its ten companions, the eight halls of the powers and Faeron Village (272–280, `balthus_powers.rs`); Tarti and Stig Mach in the camp (`balthus_npcs.rs`) and Tarti at the knight's side (`tarti_friend.rs`). 10552–10557 can be finished. F253.
-- The knights (34372) are Fafurion's friendly NPCs and fight the young dragons beside them, as `BalthusKnights.onSpawn` orders (2026-12-21); Salvation's were folk and only stood.
-- The companions' spells (32131–32168) are Fafurion's, with their effects, and Elena's Emblem of Salvation (32181) Orc Village's (2026-12-21). The yoke (32167) is now the spell's own petrification, broken as Java breaks it.
+- **Left as in Java:** the knights (34372) only stand beside the young dragons: Salvation's datapack makes them folk, which cannot fight, though `BalthusKnights.onSpawn` orders them to.
+- **Left as in the datapack:** the companions' spells have no effects, so Elena heals nobody.
 - Not tried in a client yet.
 
 #### The people of Talking Island (R19) — done (2026-12-20)
 
 - **The village** (`talking_island_folk.rs`): the lines and gestures of 35 of its people, those who stroll, the three couples on its roads, the children, the drill, the soldiers at their dummies, the guards of the Ruins of Ye Sagira; Milia, the Apprentice's Kukuri, the giants' minions below the museum and Hadel's way to the Reliquary and to Harnak. F254.
 - **The Harnak Underground Ruins** (`harnak_ruins.rs`): 300 killed in a room raise the alarm, ten more within half a minute bring the demonic monsters for ten minutes. While they hold a room the spawn engine puts the twin in each monster's place (`who_spawns`).
-- Milia's "Ask about the Airship Field" page leads to the Gludio Airship Field by the teleport list; only `Milia.java`'s own `gludioAirship` event has no button, and none is needed.
+- Milia's "Ask about the Airship Field" page (30006-2) already leads to the Gludio Airship Field through her teleport list; only `Milia.java`'s own `gludioAirship` event has no button, and none is needed.
 
 #### Dragon Valley and the small areas (R19) — done (2026-12-20)
 
@@ -2973,30 +2973,52 @@ D7 systems come last.
   - `PetSkillData.xml`: a servitor's orders took their level from the NPC
     template. 133 of those on the action bar were used at the wrong level, and
     26 not at all.
-- **Datapack gaps from later chronicles** (user, 2026-12-21: take the
-  missing data from the nearest later Mobius chronicle that has it):
-  - Fafurion: Trasken's body strikes (14337–14339), the Balthus
-    companions' spells (32131–32168), the Balthus Knight (34372) as a
-    friendly NPC, Camille's inner fort (instance 266, `camille.rs`, its
-    pages and template). Orc Village: Emblem of Salvation (32181).
-  - Nowhere later either: the spawns of Seyo, Darion, Anais, the tavern's
-    34202, Rieyi, Kyuori, Ende, Ekimus, Merlot, Kain, Rafini, the Fairy
-    Citizen and the champions of 462; Fafurion's Reward's drops; a source
-    of 10824's certificates and of the fish stew 47887 (a Homunculus shop
-    only); the effects of the Atelia Fortress spells, Poisonous
-    Atelia, Kelbim's quakes, Latana's and the keg's spells, Dark Breath,
-    the common Octavis' skill and the Tainted Dimension's; the Emergency
-    Whistle; the tavern's knights (34175) as fighters.
-  - Left, being another chronicle's design rather than a fill: 10529's
-    Arima and Arimus (Fafurion's new Orfen), Homunculus' Baylor entry,
-    Orc Village's Dimensional Warp.
-  - Not imported, by the user's decision (2026-12-21): 260 effectless
-    Salvation skills that items, NPCs or the port use get effects in some
-    later chronicle (155 of them only in Orc Village), mostly item skills
-    such as buff and transformation scrolls. Skills are ported from
-    Salvation 100%: these stay as Salvation ships them.
-  - Everything above that stays open is parked; the user will say when to
-    come back to it.
+- **Still open: what Salvation's datapack leaves out** (2026-12-21). The
+  port implements the Salvation chronicle, and these are holes in
+  Salvation's own datapack, not port bugs. A fill from a later chronicle
+  was tried and reverted: it would be another chronicle's data, not
+  Salvation's. If there is time later, each needs its data written for
+  Salvation, with the context below. "Later" = the nearest later Mobius
+  chronicle (read at 368d1d560b0) that has the data.
+  - **Skills Salvation ships without effects** (only shown, they do
+    nothing):
+    - Trasken's body strikes 14337–14339: physical damage in Fafurion.
+    - The Balthus companions' spells 32131–32168 (Antharas' nest, 10555):
+      Elena's heal 32150 (Salvation even has it as magic damage; Fafurion
+      a HP/CP heal), recharge 32151, Ensemble Melody 32149, the yoke
+      32167 (petrify + damage block) and its release 32168, all in
+      Fafurion; Emblem of Salvation 32181 only in Orc Village. Without
+      the yoke the hatchling nest keeps its own petrify stand-in
+      (`hatchling_nests.rs`).
+    - The Atelia Fortress spells, Poisonous Atelia 16526/16542, 23653,
+      Kelbim's quakes 23693–23695/23700, Latana's 5714/5717/5719, Dark
+      Breath 15238, Octavis' 14285, the Tainted Dimension's
+      14265/14496/14497/14501: no later chronicle has effects either.
+    - 171 more that our items, NPCs or code use (mostly buff and
+      transformation scrolls) get effects in some later chronicle, 127 of
+      them only in Orc Village; listed by re-running the census (effectless
+      Salvation skill ids against Fafurion…Wolf Waker, same name).
+  - **NPCs that cannot do what their script asks:** the Balthus Knight
+    34372 is folk, so it ignores `BalthusKnights`' attack order (Fafurion
+    makes it a friendly NPC); the tavern knights 34175 likewise (no later
+    fix).
+  - **Content with no instance, spawn or source:**
+    - Camille's inner fort (instance 266): Erda's page has the "Script
+      Camille enterInstance" button, but Salvation has neither
+      `Camille.java` nor the template. Fafurion has both (enter through
+      Erda, Mamut 26243 and Isburg 26244 open the way, the Transmission
+      Unit 34324 takes the party up to Camille 26236). Needed for 10883.
+    - No spawn anywhere: Seyo 32737, Darion 25603, Anais 25701/32796,
+      Rieyi/Kyuori/Ende 33155/33406/33357/33358, Ekimus 29251 (10818),
+      Merlot 34019 (10824), Kain 26235 (10883), Rafini 34356, Fairy
+      Citizen 32923, the champions 25760–25770 (462), tavern 34202, the
+      Atelia Safety Device 26130.
+    - No source: 10824's certificates (45635, 45636, 46056, 46057,
+      46058), the fish stew 47887 of 10876 (a Homunculus shop only),
+      Fafurion's Reward 18485 drops nothing, the Emergency Whistle 46404.
+    - 10529's Arima and Arimus 29326/29327 and items 48836/48837 are
+      Fafurion's new Orfen content; the Heavy Medal event has an empty
+      drop list everywhere.
 - **The last open notes:** done 2026-12-21.
   - Walking with the keyboard (`MoveToLocation`'s `_movementMode` 0,
     `KeyboardMovement`): no paths are taken, the wall ahead sends the walker

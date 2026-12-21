@@ -20,10 +20,10 @@ const DUNGEON: &str = "CastleDungeon";
 const Q512: &str = "Q00512_BladeUnderFoot";
 const MATES: i32 = 7_931;
 
-pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
+type Rx = UnboundedReceiver<bytes::Bytes>;
 
 /// Three parties of seven in one channel, none of whom can be hurt, with Erda.
-pub(super) fn army() -> (World, Rx, i32) {
+fn army() -> (World, Rx, i32) {
     let (mut world, rx) = ti_world(100);
     world.cfg.general.instance_finish_time_min = 5;
     world.cfg.character.maximum_player_level = 110;
@@ -262,58 +262,4 @@ fn the_dungeon_under_the_castle() {
     drain(&mut rx);
     talk(&mut world, warden, DUNGEON);
     assert!(any_html(&mut rx).contains("once every 24 hours"));
-}
-
-/// Camille's inner fort (266), from Fafurion: Erda's second button lets the
-/// channel in, Mamut opens the doors, Isburg brings the Transmission Unit up
-/// to Camille, and her death counts for 10883 and ends the instance.
-#[test]
-fn camille_waits_in_the_inner_fort() {
-    use crate::model::components::space::InstanceDoorOpen;
-    let (mut world, mut rx, erda) = army();
-    give_quest(&mut world, PLAYER, "Q10883_ImmortalHonor", "1");
-    event(&mut world, erda, "Camille", "enterInstance");
-    for client in 1..=21 {
-        game_loop::death::handle_appearing(&mut world, client);
-    }
-    let id = instance_of(&world, PLAYER);
-    assert_ne!(id, 0, "inside");
-    assert_eq!(instance_of(&world, MATES + 19), id, "the whole channel");
-    let doors_open = |world: &World| {
-        world.instances.get(id).unwrap().doors.iter().all(|d| {
-            world
-                .objects
-                .get_component::<InstanceDoorOpen>(d)
-                .is_some_and(|o| o.0)
-        })
-    };
-    assert!(!doors_open(&world));
-
-    let mamut = alive(&world, id, 26243)[0];
-    npc_do_die(&mut world, mamut, PLAYER);
-    assert!(doors_open(&world), "Mamut opens the way");
-    assert!(alive(&world, id, 34324).is_empty());
-    let isburg = alive(&world, id, 26244)[0];
-    npc_do_die(&mut world, isburg, PLAYER);
-    let unit = alive(&world, id, 34324)[0];
-    let (x, y, z) = pos_of(&world, unit).unwrap();
-    stand(&mut world, PLAYER, (x + 50, y, z));
-    drain(&mut rx);
-    super::ai_others_tests::first_talk(&mut world, unit);
-    assert!(any_html(&mut rx).contains("Script Camille teleup"));
-    event(&mut world, unit, "Camille", "teleup");
-    let at = pos_of(&world, MATES + 5).unwrap();
-    assert_eq!((at.0, at.1), (-245_752, 150_392), "up with Camille");
-
-    let camille = alive(&world, id, 26236)[0];
-    npc_do_die(&mut world, camille, PLAYER);
-    // Kain van Halter, the other half of 10883, stands nowhere yet.
-    let camille_counted = world
-        .objects
-        .get_component::<crate::model::components::social::Quests>(&PLAYER)
-        .and_then(|q| q.0.get("Q10883_ImmortalHonor").cloned())
-        .is_some_and(|q| q.vars.get("26236").map(String::as_str) == Some("1"));
-    assert!(camille_counted, "10883 counts her");
-    pass(&mut world, 5 * 60 + 5);
-    assert!(world.instances.get(id).is_none(), "over");
 }

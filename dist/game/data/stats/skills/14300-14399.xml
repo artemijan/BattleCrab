@@ -985,51 +985,44 @@
 	<skill id="14337" toLevel="1" name="Earth Wyrm Body Strike">
 		<icon>icon.skill0773</icon>
 		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
+		<targetType>TARGET</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
 		<affectScope>SQUARE</affectScope>
 		<castRange>2000</castRange>
 		<effectPoint>-686</effectPoint>
-		<fanRange>0;0;2500;600</fanRange>
+		<effectRange>2500</effectRange>
+		<fanRange>0;0;2000;600</fanRange>
+		<hitCancelTime>0</hitCancelTime>
 		<hitTime>10000</hitTime>
+		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>34255</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="14338" toLevel="1" name="Earth Wyrm Body Strike">
 		<icon>icon.skill0036</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>600</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
+		<affectRange>1200</affectRange>
+		<affectScope>RING_RANGE</affectScope>
 		<effectPoint>-1</effectPoint>
+		<fanRange>0;0;900;0</fanRange>
+		<hitCancelTime>0</hitCancelTime>
 		<hitTime>10000</hitTime>
+		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>34255</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="14339" toLevel="1" name="Earth Wyrm Body Strike">
 		<icon>icon.skill0036</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>600</affectRange>
+		<affectRange>900</affectRange>
 		<affectScope>POINT_BLANK</affectScope>
 		<effectPoint>-1</effectPoint>
+		<hitCancelTime>0</hitCancelTime>
 		<hitTime>10000</hitTime>
+		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>34255</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="14340" toLevel="1" name="Earth Wyrm Poison Cannon">
 		<!-- Creates a poison cloud. Inflicts poison near the enemy, causing loss of 1 HP per second for 30 seconds. -->
