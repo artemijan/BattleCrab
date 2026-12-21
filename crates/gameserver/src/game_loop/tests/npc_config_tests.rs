@@ -316,3 +316,33 @@ fn the_thirteen_npc_keys_parse_to_the_shipped_values() {
     );
     assert!(!c.guard_attack_aggro_mob, "GuardAttackAggroMob");
 }
+
+/// `isPlayable() ? Max… : Double.MAX_VALUE`: a monster's P.Atk and crit run
+/// past the player caps, a servitor's or pet's stop at them.
+#[test]
+fn only_a_playable_npc_is_held_to_the_player_caps() {
+    let (world, _db_rx, _link_rx) = combat_test_world();
+    let mut t = crate::data::npc_data::default_template(40905);
+    t.level = 80;
+    t.base_p_atk = 1.0e9;
+    t.base_crit_rate = 10_000.0;
+    let caps = &world.data.combat_caps;
+    let stats = |playable: bool| {
+        model::npc_stats::npc_finalized_stats(
+            &world.data,
+            &t,
+            &Buffs::default(),
+            model::npc_stats::NpcStatMods {
+                playable,
+                ..Default::default()
+            },
+        )
+        .0
+    };
+    let monster = stats(false);
+    assert!(monster.p_atk > caps.max_p_atk);
+    assert!(monster.crit_hit > caps.max_p_crit_rate);
+    let summon = stats(true);
+    assert_eq!(summon.p_atk, caps.max_p_atk);
+    assert_eq!(summon.crit_hit, caps.max_p_crit_rate);
+}

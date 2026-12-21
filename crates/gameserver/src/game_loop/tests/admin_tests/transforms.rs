@@ -495,7 +495,11 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
         .get_component::<CombatStats>(&8932)
         .unwrap()
         .p_atk;
-    let expected = naked_p_atk * tf_p_atk / class_base_p_atk;
+    // And the level modifier: 105 has no `<levels>`, so Java's
+    // `Transform.getLevelMod` gives 1 in place of `(level + 89) / 100`.
+    let level = world.objects.get_component::<Player>(&8932).unwrap().level;
+    let lm = |tf| world.data.transforms.level_mod(tf, false, level);
+    let expected = naked_p_atk * tf_p_atk / class_base_p_atk * lm(105) / lm(0);
     assert!(
         (transformed - expected).abs() < 1e-6,
         "the NON_COMBAT form's <base pAtk={tf_p_atk}> displaces the class base \

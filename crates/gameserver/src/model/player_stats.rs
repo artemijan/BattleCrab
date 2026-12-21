@@ -100,7 +100,12 @@ impl Default for EquippedBonuses {
 }
 
 impl EquippedBonuses {
-    fn from_inventory(inventory: &Inventory, data: &GameData, t: &PlayerTemplate) -> Self {
+    fn from_inventory(
+        inventory: &Inventory,
+        data: &GameData,
+        t: &PlayerTemplate,
+        tf: Option<&crate::data::transform_data::TransformTemplate>,
+    ) -> Self {
         use crate::model::inventory::PaperdollSlot;
         let mut eq = EquippedBonuses::default();
 
@@ -109,6 +114,12 @@ impl EquippedBonuses {
         // legs slot also counts when a full-armor chest covers the legs (its
         // `isPaperdollSlotEmpty(LEGS) || (CHEST is FULL_ARMOR)` guard).
         let occupied = |slot: PaperdollSlot| inventory.paperdoll_item(slot).is_some();
+        // `transform.getBaseDefBySlot(player, slot)` while transformed: the
+        // form's `<defense>`/`<magicDefense>` value, else the class's.
+        let slot_def = |slot: PaperdollSlot| {
+            tf.and_then(|tt| tt.base_def_by_slot.get(&(slot as usize)).copied())
+                .unwrap_or_else(|| t.base_def_by_slot(slot as usize)) as f64
+        };
         let chest_is_full_armor = inventory
             .paperdoll_item(PaperdollSlot::Chest)
             .and_then(|it| data.item_data.get(it.item_id))
@@ -124,11 +135,11 @@ impl EquippedBonuses {
             PaperdollSlot::Hair,
         ] {
             if occupied(slot) {
-                eq.p_def_slot_sub += t.base_def_by_slot(slot as usize) as f64;
+                eq.p_def_slot_sub += slot_def(slot);
             }
         }
         if occupied(PaperdollSlot::Legs) || chest_is_full_armor {
-            eq.p_def_slot_sub += t.base_def_by_slot(PaperdollSlot::Legs as usize) as f64;
+            eq.p_def_slot_sub += slot_def(PaperdollSlot::Legs);
         }
         for slot in [
             PaperdollSlot::LFinger,
@@ -138,7 +149,7 @@ impl EquippedBonuses {
             PaperdollSlot::Neck,
         ] {
             if occupied(slot) {
-                eq.m_def_slot_sub += t.base_def_by_slot(slot as usize) as f64;
+                eq.m_def_slot_sub += slot_def(slot);
             }
         }
 
@@ -298,8 +309,14 @@ impl Player {
             .get_or_base(self.class_id, self.base_class_id)
             .cloned()
             .unwrap_or_default();
-        let eq = EquippedBonuses::from_inventory(inventory, data, &t);
-        let level_mod = (self.level as f64 + 89.0) / 100.0;
+        let tf_template = (self.transform_id != 0)
+            .then(|| data.transforms.get(self.transform_id))
+            .flatten()
+            .map(|tf| tf.template(self.is_female));
+        let eq = EquippedBonuses::from_inventory(inventory, data, &t, tf_template);
+        let level_mod = data
+            .transforms
+            .level_mod(self.transform_id, self.is_female, self.level);
         let sb = &data.stat_bonus;
         let str_bonus = sb.bonus(BaseStat::Str, base.str_);
         let dex_bonus = sb.bonus(BaseStat::Dex, base.dex);

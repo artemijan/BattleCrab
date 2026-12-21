@@ -1534,7 +1534,6 @@ fn skill_duration_list_overrides_abnormal_time() {
 /// visual never reached the client. The table is now generated from Java's
 /// enum in full, so every name the dist uses resolves.
 #[test]
-#[ignore = "TODO(salvation): S7 — the name table is Interlude's enum; Salvation adds FOCUS_SHIELD/RAISE_SHIELD/TRUE_VANGUARD/SHIELD_WALL (247-250)"]
 fn every_datapack_abnormal_visual_name_resolves() {
     use crate::model::skill::abnormal::abnormal_visual_client_id;
     const ROOT: &str = crate::data::DIST_GAME;

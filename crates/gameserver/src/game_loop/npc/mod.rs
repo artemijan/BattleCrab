@@ -67,6 +67,10 @@ pub(crate) fn recompute_npc_stats(
     // its own buffs.
     shared: Option<crate::model::skill::active_buff::ActiveBuff>,
 ) {
+    let mods = crate::model::npc_stats::NpcStatMods {
+        playable: objects.has_component::<crate::model::components::summons::ServitorOf>(&npc_oid),
+        ..mods
+    };
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
         &crate::model::components::skills::Buffs,
         &mut crate::model::components::stats::CombatStats,

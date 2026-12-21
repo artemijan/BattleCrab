@@ -2,7 +2,7 @@ use super::calc_general_trait_bonus;
 use super::calc_weakness_bonus;
 use super::calc_weapon_trait_bonus;
 use super::creature_name;
-use super::player_or_npc_level;
+use super::level_mod_of;
 use super::pvp_pve_bonus;
 use super::roll_physical_skill_crit;
 use super::skill_power_add;
@@ -853,13 +853,13 @@ pub(crate) fn physical_attack(
     ignore_shield_defence: bool,
     kind: PhysicalSkill<'_>,
 ) {
-    let (p_atk, level, random_dmg) = {
+    let (p_atk, level_mod, random_dmg) = {
         let cs = world
             .objects
             .get_component::<components::stats::CombatStats>(&caster_oid);
         let p_atk = cs.map(|c| c.p_atk).unwrap_or(0.0);
         let random_dmg = cs.map(|c| c.random_dmg).unwrap_or(0);
-        (p_atk, player_or_npc_level(world, caster_oid), random_dmg)
+        (p_atk, level_mod_of(world, caster_oid), random_dmg)
     };
     // Java folds `pDefMod` in *before* the shield add, so the shield's own
     // sDef is never scaled by it.
@@ -919,7 +919,7 @@ pub(crate) fn physical_attack(
                 defence,
                 1.0, // already folded into `defence` above
                 power,
-                formulas::physical::level_mod(level),
+                level_mod,
                 formulas::physical::random_damage_multiplier(rand_roll),
                 crit,
                 crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, false),

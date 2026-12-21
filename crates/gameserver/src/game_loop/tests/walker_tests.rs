@@ -72,9 +72,11 @@ fn walk_one_leg(world: &mut World) {
         set_position(world, WALKER, (dx, dy, dz));
         world.objects.remove_component::<Movement>(&WALKER);
     }
-    // The arrival sweep: notices the Movement is gone and banks the delay.
+    // The arrival sweep: notices the Movement is gone and banks the delay;
+    // then the 100 ms of Java's `ArrivedTask` pass.
     world.tick += crate::game_loop::walkers::WALKER_PERIOD;
     crate::game_loop::walkers::walker_tick(world);
+    world.tick += 1;
 }
 
 /// The node index the walker visits over `legs` legs.
@@ -181,8 +183,12 @@ fn a_node_delay_holds_the_walker_in_place() {
         "still serving the delay"
     );
 
-    // Past the delay it sets off again.
-    world.tick += 10 * crate::game_loop::walkers::WALKER_PERIOD + 1;
+    // A tick short of 10.1 s (100 ms + the 10 s) it still waits; then it
+    // sets off again.
+    world.tick += 99;
+    crate::game_loop::walkers::walker_tick(&mut world);
+    assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
+    world.tick += 1;
     crate::game_loop::walkers::walker_tick(&mut world);
     assert!(
         world.objects.get_component::<Movement>(&WALKER).is_some(),

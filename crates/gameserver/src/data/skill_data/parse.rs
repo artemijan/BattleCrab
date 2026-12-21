@@ -348,6 +348,22 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                                 .or_default()
                                 .insert(0, text.to_string());
                         }
+                        // `Restoration`'s `<items><itemId>…</itemId>…</items>`
+                        // (the 28 "+N … Pack" skills): read as the flat params
+                        // the handler asks for. F274: Java nests them in a
+                        // `StatSet` under `items`, reads itemId 0 and gives
+                        // nothing.
+                        5 if cur_effect_field == "items"
+                            && matches!(
+                                path.last().map(String::as_str),
+                                Some("itemId" | "itemCount" | "itemEnchantmentLevel")
+                            ) =>
+                        {
+                            cur_effect_params
+                                .entry(path.last().cloned().unwrap_or_default())
+                                .or_default()
+                                .insert(0, text.to_string());
+                        }
                         // `<effect><param><value fromLevel=… [fromSubLevel=…]>`
                         // — a ranged (possibly computed) row.
                         5 if pending_range.is_some() => {

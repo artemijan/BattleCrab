@@ -1590,7 +1590,7 @@ pub(super) fn energy_attack(
         .get_component::<CombatStats>(&caster_oid)
         .map(|c| c.p_atk)
         .unwrap_or(0.0);
-    let level = effects::player_or_npc_level(world, caster_oid);
+    let level_mod = effects::level_mod_of(world, caster_oid);
     let base_defence = effects::target_p_def(world, target_oid) * p_def_mod;
     let defence = effects::defence_after_shield(
         world,
@@ -1612,7 +1612,7 @@ pub(super) fn energy_attack(
                 defence,
                 1.0, // already folded into `defence` above
                 power + effects::skill_power_add(world, caster_oid),
-                formulas::physical::level_mod(level),
+                level_mod,
                 1.0, // no random-damage term in Java's EnergyAttack formula
                 crit,
                 crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, false),

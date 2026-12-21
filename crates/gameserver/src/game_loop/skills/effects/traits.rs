@@ -35,6 +35,18 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
     npc_template(world, oid).map(|t| t.level).unwrap_or(1)
 }
 
+/// Java `Creature.getLevelMod()`: `(level + 89) / 100`, or for a
+/// transformed player the form's own (`TransformData::level_mod`).
+pub(crate) fn level_mod_of(world: &World, oid: i32) -> f64 {
+    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+        return world
+            .data
+            .transforms
+            .level_mod(p.transform_id, p.is_female, p.level);
+    }
+    crate::model::formulas::physical::level_mod(player_or_npc_level(world, oid))
+}
+
 /// The `statBonus` of `calcCrit`'s physical-skill branch:
 /// `BaseStat.values()[(byte) getValue(STAT_BONUS_SKILL_CRITICAL)]
 /// .calcBonus(creature)` — STR unless `StatBonusSkillCritical` picked another

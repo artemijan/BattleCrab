@@ -311,3 +311,31 @@ fn power_of_sayha_goes_to_the_summoned_portal() {
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
     assert_eq!(at(&world), (5000, 0), "a teleport");
 }
+
+/// The "+N … Pack" skills nest their item under `<items>`: the pack gives
+/// it, enchanted (F274; Java's handler reads item 0 and gives nothing).
+#[test]
+fn an_item_pack_gives_its_enchanted_item() {
+    assert!(effects_of(27318).iter().any(|e| matches!(
+        e,
+        SkillEffect::GiveItem {
+            item_id: 18011,
+            item_count: 1,
+            item_enchant_level: 4
+        }
+    )));
+    let (mut world, _rx) = player_world();
+    world.data.item_data = dist::items_owned();
+    let pack = dist::skills().get(27318, 1).unwrap().clone();
+    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &pack);
+    let inv = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .unwrap();
+    let item = inv
+        .items()
+        .iter()
+        .find(|i| i.item_id == 18011)
+        .expect("given");
+    assert_eq!(item.enchant_level, 4);
+}

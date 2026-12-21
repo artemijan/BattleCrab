@@ -269,14 +269,10 @@ Notes on what was done:
   migrated-character half of the gate is `paperdoll_37`'s test; a run on a
   copy of prod is still to do.
 
-**Open:**
-- The pet window's exp bar (`PetInfo` exp fields) is not ported; it writes 0.
-
-**Open dependency:** equipped items' own skills (`ItemSkillsListener`,
-`ItemSkillType.NORMAL`) are not ported. They are what grant the slot effects
-in Salvation (bracelets open talisman slots, the agathion bracelets open
-agathion slots), so in the world no talisman, brooch jewel or agathion can be
-equipped until they land. Place this in S7 (skills) or S10 (items).
+- The pet window's exp bar: done 2026-12-21 (`PetSummonInfo`'s sp, level,
+  exp, the bar's ends and the pet's load against its max load).
+- Equipped items' own skills (the talisman and agathion slots, brooch
+  jewels): done (`items::item_skills`).
 
 ### S6 — Stats and combat (1–2 weeks)
 - **Stats:**
@@ -331,16 +327,28 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
   - `full_login_to_character_create` was hand-checked for a level-1 Human Mystic. STATS (3, 52, 599) and 8 starting skills (Commons adds Change Hair Accessory). The test now reads the p140 two-part `ItemList`.
 
 **Open / carried over:**
-- **Stat recalculation debounce:** not decided. Stats still recalculate inline.
-- **Effect handlers for S7:**
-  - `StatBonusSpeed` and `StatBonusSkillCritical` (two carriers each) are unported. Until then speed has no DEX-style bonus and the skill-crit stat stays STR.
-  - The `*_CRITICAL_RATE` max-raise effects (`AddMaxPhysicalCriticalRate` etc.) are unported. One `AddMaxMagicCriticalRate` skill carries them.
-  - Soul formulas: done — PhysicalSoulDamage and MagicalSoulDamage in S7 slice A, SoulBlow's 0.048 in slice B.
-  - Physical skills deal no damage until S7 parses the `PhysicalDamage` names: done in S7 slice A.
-  - Stat keys with no consumer yet: `PVE_DAMAGE_TAKEN_*`, `BONUS_RAID_POINTS` and `AGATHION_SLOTS` (the last also needs item skills).
-- **Transforms:** `TransformLevelData.getStats(stat, default)` makes the 60 transforms with `<levels>` ignore `<base>`/`<moving>` at levels that have data. Rust reads `<base>`/`<moving>` only. Transform `getBaseDefBySlot` is unused.
-- **NPC crit cap:** `npc_stats` caps NPC crit at the player cap. In Java NPCs are uncapped and only summons are capped.
-- **Brooch jewels** (`SHOTS_BONUS` ruby/sapphire) only reach the stat once item skills land.
+- **Stat recalculation timing — kept deviation (2026-12-21).** Java's
+  `recalculateStats` runs 50 ms later and folds the changes of those 50 ms into
+  one pass; the port recalculates at once. The only visible difference is a
+  UserInfo up to 50 ms sooner, and deferring would touch every stat change.
+- **Effect handlers for S7:** all done (`StatBonusSpeed`,
+  `StatBonusSkillCritical`, `AddMaxMagicCriticalRate`, the soul formulas,
+  `PhysicalDamage`; `PVE_DAMAGE_TAKEN_*`, `BONUS_RAID_POINTS`,
+  `AGATHION_SLOTS` and `SHOTS_BONUS` have their consumers).
+  `AddMaxPhysicalCriticalRate` has no carrier in Salvation's data.
+- **Transforms:** done 2026-12-21. 111 transforms are reachable on Salvation
+  (the old census was Interlude's); 70 carry `<stats>`, `<defense>`,
+  `<magicDefense>` and 69 `<levels>`. Ported: `<levels>`' `levelMod`, the
+  transformed player's `getLevelMod` (P/M Atk, P/M Def, HP/MP/CP regen, skill
+  damage; 1 for a form without a row, the usual for a stance), and
+  `<defense>`/`<magicDefense>` as `getBaseDefBySlot`. Java reads neither
+  `<stats>` nor the rows' hp/mp/cp/regen, so neither is kept. F273.
+- **NPC caps:** done 2026-12-21. Only a playable (servitor, pet) is held to
+  the player caps on P/M Atk, attack speeds, crit, skill crit and evasion, as
+  in Java; other NPCs are uncapped and their evasion has no floor.
+- **Pet max load:** `max_load` read a pet as 0 (no `BaseStats`), which also
+  refused anything with weight given to a pet; a pet takes its CON from its
+  template now (2026-12-21).
 - **Level-up refill:** cleared in S11; a level gained refills CP only, as `PlayerStat.addLevel`.
 - **Test environment:** the Interlude geodata was deleted on 2026-12-21 (D5), and with it the tests that read it (`geo::tests::loads_real_dist_geodata`, `finds_path_on_real_dist_geodata`, `npc_path_tests`, the tower-mob test) and the `geo` bench.
 
@@ -1223,6 +1231,8 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F273 `TransformLevelData.getStats(stat, default)` answers the plain default for every stat its row lacks, so at any level with a `<levels>` row (69 of the 111 reachable transforms) the template's `<base>` and `<moving>` values are lost and the form fights and moves with the class's. The port keeps the template's value where the row has none.
+- [x] F274 The 28 "+N … Pack" skills (27318…) nest their item in `<items>`, which Java's parser keeps as a sub-set; `Restoration` reads `itemId` 0, says "There was nothing found inside" and gives nothing. The port reads the nested item, so the pack gives it at its enchant level.
 - [x] F272 `announces-show.htm`'s Restart button reads `%id` without its closing `%`, so it was never filled in and every press answered with the syntax of `show`. The page is filled in with the id there too.
 - [x] F271 the Sel Mahum cooks. An attacked cook was to feed the attacker Salmon Porridge for as long as the fight lasted, harden after a minute and fight back after three; Java fed only while the three minutes had *not* begun, which they had from the first blow, so the cook did none of it and gave up at once.
 - [x] F270 Beleth's coffin. A restart before the raid leader took the ring lost the coffin and its heir, and the ring with them. The heir is kept in the global variables (`BelethRingHeir`) and the coffin comes back at the next start.
@@ -1613,7 +1623,7 @@ restore Salvation's data where the dist was edited:
   - Removed (Interlude only): Toma's wandering spawn (Salvation spawns him statically), Pytan, Cave Maiden, and Dr. Chaos with the Gigantic Chaos Golem (his NPC stands with the default page).
   - Mammons: Salvation's single `ai/others/Mammons` script replaces Interlude's three. The Blacksmith (31126), Merchant (33739) and Priest (33511) move together every hour to Aden, Giran or Rune. The Blacksmith says a random line, and `AnnounceMammonSpawn` names his town.
   - FeedableBeasts is replaced by Salvation's `ai/areas/BeastFarm`: the four alpine species, spice skills 9049–9054, and Freya tamed beasts that take the owner's name as title and eat one spice a minute from the owner's bag. The non-Freya tamed-beast code (template buffs, 20-minute clock, mad cows) is gone, since nothing on Salvation spawns it. `onSkillSee` now receives the skill's targets. Found F22 and F23.
-  - **Gaps:** Salvation's `ai/areas/DragonValley` scripts (LairOfAntharas and the others) are not ported.
+  - Salvation's `ai/areas/DragonValley` scripts are ported (`area_monsters.rs`, `area_npcs.rs`).
 - **Data tests (6):**
   - The character-create test reads the reloaded list before the insert reply.
   - The noble tree has 21 entries.
@@ -2014,7 +2024,7 @@ not hand-kept. The second is the 28 re-checks.
 - **Orbis Temple's arena** (templates 180 common, 181 extreme) and Lydia at its door: Octavis drawn by his beast, open to blows while it is below half its HP; on foot, with gladiators and beasts of the arena; and alone. A command channel of 95+ (7–35) or 97+ (14–35).
 - **10351, 10354, 10704:** the common Octavis, the extreme one, and his soul again. F176 on the start buttons; F228.
 - **Not from Java:** in the first stage neither Octavis nor his beast did any harm, as their own AI is off. The beast uses 14023 and 14024 here and the extreme Octavis 14025, the skills of their `<parameters>`, every ten seconds. The common one's only skill (14285) has no effect in the data, so he does nothing himself.
-- **Open:** every walker stands at a node until the next sweep, about a second, where Java waits 0.1 s plus the node's delay; the beast, whose route has no delays, shows it most.
+- Walkers: the sweep runs every tick, so a walker sets off 0.1 s plus the node's delay after arriving, as Java's `ArrivedTask` (2026-12-21).
 - **Open:** the last Octavis picks three of his five skills (14279–14281, "Octavis' Influence") as often as the other two, and these are casts of 5 to 12 s with no effect in the data. The arena's Influence (18984) has three heavy area skills (14028, 14029, 14243) that nothing in Java uses; they may belong together.
 - Census: 367 ported; 85–99 44 more.
 
@@ -3019,6 +3029,18 @@ D7 systems come last.
     - 10529's Arima and Arimus 29326/29327 and items 48836/48837 are
       Fafurion's new Orfen content; the Heavy Medal event has an empty
       drop list everywhere.
+- **The last code left:** done 2026-12-21.
+  - The abnormal visuals are Salvation's whole enum (234), the shield
+    stances (Focus Shield, Raise Shield, True Vanguard, Shield Wall) and 25
+    more among them; `TALI_DECO_BAIUM`, which Salvation has not, is gone.
+  - The pet window, transforms, NPC caps, walkers, item packs: see S7's
+    carried-over notes, the Octavis section, F273 and F274.
+  - Antharas' Heart lets a command channel in under its leader, all of it,
+    as Java does; a party leader inside a channel is not a leader there.
+  - The tests switched off for Salvation are on again: the skill coverage
+    census (rebaselined: 1889 learnable ids, 12243 referenced, no unhandled
+    name), the skill-tree gap test and the abnormal-visual test. No
+    `TODO(…)` marker is left.
 - **The last open notes:** done 2026-12-21.
   - Walking with the keyboard (`MoveToLocation`'s `_movementMode` 0,
     `KeyboardMovement`): no paths are taken, the wall ahead sends the walker

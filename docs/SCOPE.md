@@ -71,7 +71,8 @@ A behaviour deliberately skipped inside a shipped feature gets a
 The inventory of those markers is an assertion, not prose:
 `crates/tools/tests/coverage_census.rs::deferral_markers_match_the_recorded_inventory`
 fails the build when a marker is added without being recorded, or closed without
-being removed. It currently expects exactly one — `TODO(antharas-cc)`.
+being removed. It currently expects none: the last markers were closed on
+2026-12-21.
 
 The same shape guards persistence:
 `crates/tools/tests/persistence_census.rs` holds the list of tables Java writes

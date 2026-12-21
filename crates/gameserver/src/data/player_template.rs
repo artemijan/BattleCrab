@@ -181,7 +181,7 @@ impl PlayerTemplate {
 /// `<basePDef>`/`<baseMDef>` child tag → the `PaperdollSlot as usize` its base
 /// defense belongs to (Java's per-slot `_baseSlotDef` keys). Tags with no
 /// paperdoll slot (none here) are ignored.
-fn def_slot_index(tag: &str) -> Option<usize> {
+pub(crate) fn def_slot_index(tag: &str) -> Option<usize> {
     use crate::model::inventory::PaperdollSlot;
     Some(match tag {
         "chest" => PaperdollSlot::Chest,

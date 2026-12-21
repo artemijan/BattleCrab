@@ -1290,7 +1290,6 @@ mod tests {
     /// exactly the moment someone should look — the count alone would not say
     /// which skill or why.
     #[test]
-    #[ignore = "TODO(salvation): S7 — Salvation's trees reach ~95 effect names and OpNotAffectedBySkill that the effect layer has no handler for yet (the `*Attack` → `*Damage` renames and the new effects); re-enable once S7 lands"]
     fn only_the_recorded_gap_is_reachable_from_a_skill_tree() {
         let trees = dist::skill_trees();
         let skills = dist::skills();

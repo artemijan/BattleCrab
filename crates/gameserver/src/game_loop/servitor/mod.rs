@@ -265,6 +265,8 @@ fn spawn_servitor(
             summon_points,
         },
     );
+    // Now a playable: its stats again, under the player caps.
+    crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor_oid);
     // `summon.setCurrentHp(getMaxHp()); setCurrentMp(getMaxMp())`.
     restore_hp_mp(world, servitor_oid);
     add_servitor_link(world, owner_oid, servitor_oid);
@@ -413,13 +415,51 @@ fn build_pet_info(
     w.write_i32(vitals.max_hp);
     w.write_i32(vitals.cur_mp as i32);
     w.write_i32(vitals.max_mp);
-    w.write_i64(0); // sp
-    w.write_u8(template.level as u8);
-    w.write_i64(0); // exp
-    w.write_i64(0); // exp at this level
-    w.write_i64(0); // exp for next level
-    w.write_i32(0); // carried weight (pets only)
-    w.write_i32(0); // max load
+    // `getStat().getSp()`, `getLevel()`, `getExp()`; then the bar's ends,
+    // `getExpForThisLevel()` (the exp itself when below it) and
+    // `getExpForNextLevel()`: a pet's from its own table, a servitor's from
+    // the players' one, both 0 at the top pet levels. A servitor has no exp.
+    let (level, exp, sp) = pet.map_or((template.level, 0, 0), |p| (p.level, p.exp, p.sp));
+    let max_pet_level = i32::from(world.data.experience.max_pet_level);
+    let exp_for = |lvl: i32| match pet {
+        Some(_) => world
+            .data
+            .pet_data
+            .get(template.id)
+            .map_or(0, |t| t.exp_for_level(lvl)),
+        None => world.data.experience.exp_for_level(lvl),
+    };
+    let this_level = if level >= max_pet_level {
+        0
+    } else {
+        exp_for(level)
+    };
+    let next_level = if level >= max_pet_level - 1 {
+        0
+    } else {
+        exp_for(level + 1)
+    };
+    w.write_i64(sp);
+    w.write_u8(level as u8);
+    w.write_i64(exp);
+    w.write_i64(if this_level > exp { exp } else { this_level });
+    w.write_i64(next_level);
+    // `getInventory().getTotalWeight()` for a pet, else 0; `getMaxLoad()`,
+    // which is 0 for anything but a player or a pet.
+    let (load, max_load) = match pet {
+        Some(_) => (
+            world
+                .objects
+                .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+                .map_or(0, |pi| {
+                    crate::game_loop::stats::weight::total_load(&pi.0, &world.data)
+                }),
+            crate::game_loop::stats::weight::max_load(world, servitor_oid),
+        ),
+        None => (0, 0),
+    };
+    w.write_i32(load as i32);
+    w.write_i32(max_load);
     w.write_i32(cs.p_atk as i32);
     w.write_i32(cs.p_def as i32);
     w.write_i32(cs.accuracy);

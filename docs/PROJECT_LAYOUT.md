@@ -134,8 +134,7 @@ Java side effect — that is how parity bugs like the missing
 `TargetUnselected`-on-visibility-drop happen.
 
 These markers are load-bearing, not litter: they are counted by
-`deferral_markers_match_the_recorded_inventory`, which currently expects exactly
-one (`TODO(antharas-cc)`). Adding a gap without recording it there fails the
+`deferral_markers_match_the_recorded_inventory`, which currently expects none. Adding a gap without recording it there fails the
 build; so does closing one without taking it off. See [SCOPE.md](SCOPE.md).
 
 ### `PLAN_*.md` in a comment means a retired plan

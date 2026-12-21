@@ -149,6 +149,16 @@ pub struct TransformTemplate {
     /// the blacklist (12 templates carry the block).
     #[serde(default)]
     pub items: Vec<(i32, bool)>,
+    /// `<defense>` and `<magicDefense>` (Java `getDefense(slot, default)`),
+    /// keyed by `PaperdollSlot as usize`: what an occupied slot takes off the
+    /// base pDef/mDef while transformed, in place of the class template's.
+    #[serde(default)]
+    pub base_def_by_slot: HashMap<usize, i32>,
+    /// `<levels>`: each `<level val levelMod>` row's `levelMod` (Java
+    /// `TransformLevelData`). The rows' hp/mp/cp and regen values are not
+    /// kept: no finalizer reads them in Java.
+    #[serde(default)]
+    pub level_mods: HashMap<i32, f64>,
 }
 
 /// A transform (`Transform`): id, display id, flying flag, and the two gender
@@ -187,6 +197,22 @@ impl Transform {
     /// The gender-appropriate template (Java `getTemplate(creature)`).
     pub fn template(&self, is_female: bool) -> &TransformTemplate {
         if is_female { &self.female } else { &self.male }
+    }
+
+    /// Java `Creature.getLevelMod()` while transformed: `None` for a stance,
+    /// which keeps `(level + 89) / 100`; otherwise `Transform.getLevelMod`,
+    /// the level row's `levelMod`, or 1 where the template has no row.
+    pub fn level_mod(&self, is_female: bool, level: i32) -> Option<f64> {
+        if self.kind.is_stance() {
+            return None;
+        }
+        Some(
+            self.template(is_female)
+                .level_mods
+                .get(&level)
+                .copied()
+                .unwrap_or(1.0),
+        )
     }
 }
 
@@ -251,6 +277,17 @@ impl TransformData {
     pub fn is_transform_skill(&self, id: i32) -> bool {
         self.skill_ids.contains(&id)
     }
+
+    /// Java `Creature.getLevelMod()` for a player in transform `transform_id`
+    /// (0 = none): `(level + 89) / 100`, or the form's own (see
+    /// [`Transform::level_mod`]).
+    pub fn level_mod(&self, transform_id: i32, is_female: bool, level: i32) -> f64 {
+        (transform_id != 0)
+            .then(|| self.get(transform_id))
+            .flatten()
+            .and_then(|tf| tf.level_mod(is_female, level))
+            .unwrap_or((level as f64 + 89.0) / 100.0)
+    }
 }
 
 /// Parse one `<transform>` file. Returns `None` if the id is missing.
@@ -296,6 +333,38 @@ fn parse(content: &str) -> Option<Transform> {
                         random_damage: num("randomDamage"),
                         attack_type: attr(e, "attackType"),
                     });
+                }
+                "defense" | "magicDefense" => {
+                    // Java's `TransformTemplate` reads these twelve (no `hair`).
+                    for key in [
+                        "chest",
+                        "legs",
+                        "head",
+                        "feet",
+                        "gloves",
+                        "underwear",
+                        "cloak",
+                        "rear",
+                        "lear",
+                        "rfinger",
+                        "lfinger",
+                        "neck",
+                    ] {
+                        if let (Some(v), Some(slot)) = (
+                            attr(e, key).and_then(|s| s.trim().parse().ok()),
+                            crate::data::player_template::def_slot_index(key),
+                        ) {
+                            tmpl.base_def_by_slot.insert(slot, v);
+                        }
+                    }
+                }
+                "level" => {
+                    if let (Some(lvl), Some(m)) = (
+                        attr(e, "val").and_then(|s| s.trim().parse().ok()),
+                        attr(e, "levelMod").and_then(|s| s.trim().parse().ok()),
+                    ) {
+                        tmpl.level_mods.insert(lvl, m);
+                    }
                 }
                 "collision" => {
                     if let Some(r) = attr(e, "radius").and_then(|s| s.parse().ok()) {
@@ -495,5 +564,52 @@ mod tests {
         assert!(t.male.base.is_none(), "absent <base> stays None");
         assert!(t.male.actions.is_empty(), "absent <actions> stays empty");
         assert!(t.kind.weapon_overrides_base(), "COMBAT lets the weapon win");
+    }
+}
+
+#[cfg(test)]
+mod salvation_tests {
+    use super::*;
+
+    fn dist() -> TransformData {
+        TransformData::load_from(crate::data::DIST_GAME)
+    }
+
+    /// `<levels>` gives a transformed player the form's own level modifier,
+    /// `<defense>`/`<magicDefense>` its per-slot base defence; a stance keeps
+    /// `(level + 89) / 100`, and a form without a row for the level reads 1.
+    #[test]
+    fn transform_levels_and_slot_defence() {
+        use crate::model::inventory::PaperdollSlot;
+        let data = dist();
+        let one = data.get(1).unwrap();
+        let male = one.template(false);
+        assert_eq!(male.level_mods.get(&85), Some(&1.74));
+        assert_eq!(
+            male.base_def_by_slot.get(&(PaperdollSlot::Chest as usize)),
+            Some(&31)
+        );
+        assert_eq!(
+            male.base_def_by_slot.get(&(PaperdollSlot::Neck as usize)),
+            Some(&13)
+        );
+        assert_eq!(data.level_mod(1, false, 99), 1.88);
+        assert_eq!(data.level_mod(0, false, 99), 1.88, "(99 + 89) / 100");
+        assert_eq!(data.level_mod(1, false, 85), 1.74);
+        assert_eq!(data.level_mod(0, false, 85), 1.74);
+        assert_eq!(data.level_mod(1, false, 50), male.level_mods[&50]);
+        // Transform 312 is a stance (MODE_CHANGE).
+        assert_eq!(data.level_mod(312, false, 50), 1.39);
+        // A form without `<levels>`: Java's `getLevelMod` default of 1.
+        let bare = data
+            .by_id
+            .keys()
+            .copied()
+            .find(|&id| {
+                let tf = data.get(id).unwrap();
+                !tf.kind.is_stance() && tf.template(false).level_mods.is_empty()
+            })
+            .unwrap();
+        assert_eq!(data.level_mod(bare, false, 50), 1.0);
     }
 }

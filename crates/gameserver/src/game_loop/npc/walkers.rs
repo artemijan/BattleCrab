@@ -6,9 +6,9 @@
 //!
 //! **Shape difference from Java.** Java hangs a `ScheduledFuture` off each
 //! arrival and keeps a per-NPC `WalkInfo` in a manager map. The port keeps the
-//! state on the NPC as a component and drives it from a one-second sweep, which
-//! is the same cadence the rest of the NPC AI already runs at. The state
-//! machine is the two phases Java's arrive-task implies:
+//! state on the NPC as a component and drives it from a sweep every tick, so
+//! the next leg starts when Java's `ArrivedTask` would. The state machine is
+//! the two phases Java's arrive-task implies:
 //!
 //! - **Travelling** — a `Movement` is in flight. When it disappears the NPC has
 //!   arrived, so bank the node's `delay` and switch to waiting.
@@ -21,8 +21,10 @@ use crate::model::npc::{NpcAi, NpcIntention};
 use crate::world::World;
 use commons::util::rnd;
 
-/// The sweep runs once a second, like the AI think.
-pub(crate) const WALKER_PERIOD: u64 = 10;
+/// The sweep runs every tick: Java's `ArrivedTask` fires 100 ms plus the
+/// node's delay after the arrival, which a one-second sweep rounded up by
+/// as much as a second at each node.
+pub(crate) const WALKER_PERIOD: u64 = 1;
 
 /// Where an NPC is along its route (Java `WalkInfo`).
 #[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
@@ -192,7 +194,9 @@ pub(crate) fn walker_tick(world: &mut World) {
                 .routes
                 .get(state.route_idx)
                 .and_then(|r| r.nodes.get(state.node))
-                .map_or(0, |n| n.delay.max(0) as u64 * 10);
+                .map_or(0, |n| n.delay.max(0) as u64 * 10)
+                // `100 + delay * 1000` ms.
+                + 1;
             if let Some(npc_id) = super::npc_id_of(world, oid) {
                 crate::game_loop::quests::dispatch::notify_node_arrived(world, oid, npc_id);
             }
