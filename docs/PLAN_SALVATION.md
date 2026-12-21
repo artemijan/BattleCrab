@@ -3043,8 +3043,9 @@ D7 systems come last.
   - `UseItem` passes `!isAutoPlaying()` as `useEquippableItem`'s
     abort-attack flag; the port always aborts.
   - `isDeleteAbnormalOnLeave` is not read (eight skills, none learnable).
-  - The launcher still installs the old client, and the dashboard's
-    `og-image.jpg` is the old one.
+  - The launcher still installs the old client (`LAUNCHER_CLIENT_URL`);
+    the Salvation client links come later.
+  - `CaptchaManager` is not ported (`EnableCaptcha = False` on this dist).
 - **The last code left:** done 2026-12-21.
   - The abnormal visuals are Salvation's whole enum (234), the shield
     stances (Focus Shield, Raise Shield, True Vanguard, Shield Wall) and 25
