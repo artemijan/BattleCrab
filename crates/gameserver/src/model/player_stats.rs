@@ -105,6 +105,7 @@ impl EquippedBonuses {
         data: &GameData,
         t: &PlayerTemplate,
         tf: Option<&crate::data::transform_data::TransformTemplate>,
+        mage_caster: bool,
     ) -> Self {
         use crate::model::inventory::PaperdollSlot;
         let mut eq = EquippedBonuses::default();
@@ -158,6 +159,13 @@ impl EquippedBonuses {
         if let Some(weapon) = inventory.paperdoll_item(PaperdollSlot::RHand) {
             eq.shots_bonus = crate::model::enchant_bonus::shots_bonus(weapon.enchant_level);
         }
+        // …plus the brooch jewel's: a mage caster's sapphire, anyone else's ruby.
+        let jewel = if mage_caster {
+            crate::model::brooch_jewel::active_sapphire(inventory)
+        } else {
+            crate::model::brooch_jewel::active_ruby(inventory)
+        };
+        eq.shots_bonus += jewel.map_or(0.0, |j| j.bonus);
 
         // `calcEnchantedItemBonus`, run once over the paperdoll instead of once
         // per finalizer: Java calls it from `PAttackFinalizer`,
@@ -313,7 +321,8 @@ impl Player {
             .then(|| data.transforms.get(self.transform_id))
             .flatten()
             .map(|tf| tf.template(self.is_female));
-        let eq = EquippedBonuses::from_inventory(inventory, data, &t, tf_template);
+        let mage_caster = crate::model::brooch_jewel::is_mage_caster(self.class_id, self.race);
+        let eq = EquippedBonuses::from_inventory(inventory, data, &t, tf_template, mage_caster);
         let level_mod = data
             .transforms
             .level_mod(self.transform_id, self.is_female, self.level);
@@ -564,7 +573,7 @@ impl Player {
         ) as i32;
         // `ShotsBonusFinalizer`. Nothing on this dist declares a `shotBonus`
         // stat modifier, so `Stat.defaultValue`'s mul/add pair is the identity
-        // and the weapon enchant is the whole of it.
+        // and the weapon enchant and the brooch jewel are the whole of it.
         combat.shots_bonus_add = eq.shots_bonus - 1.0;
 
         // SpeedFinalizer: every player speed stat gets `Config.RUN_SPD_BOOST`

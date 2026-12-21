@@ -94,9 +94,8 @@ pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
 /// mAtk *= bss ? 4 + (shotsBonus + sapphireBonus) : sps ? 2 + (shotsBonus + sapphireBonus) : 1;
 /// ```
 ///
-/// The sapphire term is 0 until brooch jewels can be worn (item skills).
-pub fn mana_spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
-    let sapphire_bonus = 0.0;
+/// `sapphire_bonus` is the attacker's worn sapphire's, 0 without one.
+pub fn mana_spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64, sapphire_bonus: f64) -> f64 {
     let bonus = (shots_bonus / 100.0) + sapphire_bonus;
     if bss {
         4.0 + bonus
@@ -411,7 +410,7 @@ mod tests {
         // Blessed wins when both flags are up.
         assert!((spiritshot_bonus(true, true, 1.07) - 4.0107).abs() < 1e-12);
         // `calcManaDam` adds the same `SHOTS_BONUS/100` (the sapphire term is 0).
-        assert!((mana_spiritshot_bonus(true, false, 1.07) - 2.0107).abs() < 1e-12);
+        assert!((mana_spiritshot_bonus(true, false, 1.07, 0.0) - 2.0107).abs() < 1e-12);
     }
 
     /// `calcMagicDam`'s tail: `damage += critMagicAdd; return Math.max(1,

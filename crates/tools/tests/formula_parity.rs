@@ -1608,7 +1608,9 @@ fn mana_damage_matches_java_across_the_grid() {
                                             m_def,
                                             max_mp,
                                             power,
-                                            formulas::magic::mana_spiritshot_bonus(sps, bss, 1.112),
+                                            formulas::magic::mana_spiritshot_bonus(
+                                                sps, bss, 1.112, 0.0,
+                                            ),
                                             failure,
                                             mcrit,
                                             limit,

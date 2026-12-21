@@ -447,49 +447,28 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
     true
 }
 
-/// Java `BroochJewel`: jewel item → the skill whose animation replaces the
-/// shot's own, lowest first. (Its `bonus` column has no reader in Java.)
-const RUBIES: [(i32, i32); 6] = [
-    (38855, 17814),
-    (38856, 17814),
-    (38857, 17815),
-    (38858, 17816),
-    (38859, 17817),
-    (47688, 18715), // Greater Ruby
-];
-const SAPPHIRES: [(i32, i32); 6] = [
-    (38927, 17818),
-    (38928, 17818),
-    (38929, 17819),
-    (38930, 17820),
-    (38931, 17821),
-    (47689, 18718), // Greater Sapphire
-];
-
 /// What a charging shot shows: the skill of the best ruby (soulshots) or
-/// sapphire (spiritshots) `owner` wears in the brooch — Java
-/// `Player.getActiveRubyJewel` / `getActiveShappireJewel` — or else the shot
-/// item's own `<skills>`.
+/// sapphire (spiritshots) `owner` wears in the brooch, or else the shot item's
+/// own `<skills>`.
 pub(crate) fn shot_visual(
     world: &World,
     owner: i32,
     shot_item_id: i32,
     physical: bool,
 ) -> Vec<(i32, i32)> {
-    let jewels = if physical { &RUBIES } else { &SAPPHIRES };
+    use crate::model::brooch_jewel::{active_ruby, active_sapphire};
     let jewel = world
         .objects
         .get_component::<Inventory>(&owner)
         .and_then(|inv| {
-            let worn = inv.equipped_items();
-            jewels
-                .iter()
-                .rev()
-                .find(|(item, _)| worn.iter().any(|i| i.item_id == *item))
-                .map(|&(_, skill)| (skill, 1))
+            if physical {
+                active_ruby(inv)
+            } else {
+                active_sapphire(inv)
+            }
         });
     match jewel {
-        Some(skill) => vec![skill],
+        Some(j) => vec![(j.skill_id, 1)],
         None => world
             .data
             .item_data

@@ -438,7 +438,7 @@ fn auto_soulshot_toggle_activates_and_recharges() {
 
 /// `SoulShots.useItem`: a weapon with `reduced_soulshot` spends its lesser
 /// count when the roll is under the chance, and a ruby worn in the brooch
-/// replaces the shot's own animation with the jewel's.
+/// replaces the shot's own animation with the jewel's and adds to the shots.
 #[test]
 fn a_reduced_soulshot_weapon_and_a_ruby() {
     use crate::data::item_data::kinds::{CrystalType, ItemHandler};
@@ -482,6 +482,13 @@ fn a_reduced_soulshot_weapon_and_a_ruby() {
         .map(|p| i32::from_le_bytes(p[13..17].try_into().unwrap()))
         .collect();
     assert_eq!(visuals, vec![RUBY_LV3_SKILL], "the ruby's, not the shot's");
+    // `ShotsBonusFinalizer`: a fighter's ruby adds its 0.075 to the shots.
+    let bonus = world
+        .objects
+        .get_component::<crate::model::components::stats::CombatStats>(&3001)
+        .unwrap()
+        .shots_bonus();
+    assert!((bonus - 1.075).abs() < 1e-9, "shots bonus {bonus}");
 
     world
         .objects

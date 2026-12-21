@@ -5,6 +5,7 @@
 
 pub mod attributes;
 pub mod boat;
+pub mod brooch_jewel;
 pub mod castle;
 pub mod clan;
 pub mod clan_entry;

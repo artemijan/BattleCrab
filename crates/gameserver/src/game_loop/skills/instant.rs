@@ -446,6 +446,17 @@ pub(super) fn magical_attack_mp(
         .get_component::<Vitals>(&target_oid)
         .map(|v| v.max_mp as f64)
         .unwrap_or(0.0);
+    // `attacker.isPlayer() && getActiveShappireJewel() != null`.
+    let sapphire_bonus = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&caster_oid)
+        .filter(|_| {
+            world
+                .objects
+                .has_component::<crate::model::Player>(&caster_oid)
+        })
+        .and_then(|inv| crate::model::brooch_jewel::active_sapphire(inv))
+        .map_or(0.0, |j| j.bonus);
     let failure = effects::roll_magic_failure(world, caster_oid, target_oid, skill, false);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
@@ -460,7 +471,7 @@ pub(super) fn magical_attack_mp(
                 },
             target_max_mp,
             power,
-            formulas::magic::mana_spiritshot_bonus(sps, bss, shots_bonus),
+            formulas::magic::mana_spiritshot_bonus(sps, bss, shots_bonus, sapphire_bonus),
             failure,
             drain_crit,
             critical_limit,

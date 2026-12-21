@@ -269,9 +269,9 @@ pub fn body_part_enchant_bonus(
 /// `Stat.SHOTS_BONUS` feeds every soulshot/spiritshot term in the game — the
 /// additive `2 + SB/100` in the auto-attack, blow and physical-skill handlers,
 /// `mAtkMul` in `calcMagicDam`/`calcManaDam`, and the multiplicative one in
-/// `Heal`/`HpCpHeal`. The brooch jewels only reach it once item skills land,
-/// and no skill or item declares a `shotBonus` modifier, so
-/// `Stat.defaultValue`'s mul/add pair is the identity.
+/// `Heal`/`HpCpHeal`. The brooch jewel's share is added by the caller
+/// ([`crate::model::brooch_jewel`]); no skill or item declares a `shotBonus`
+/// modifier, so `Stat.defaultValue`'s mul/add pair is the identity.
 ///
 /// `asPlayer()` is null for a servitor, which keeps its shots at a flat 1.
 pub fn shots_bonus(weapon_enchant_level: i32) -> f64 {
