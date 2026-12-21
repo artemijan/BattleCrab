@@ -22,7 +22,6 @@ module that departs.
 | `crates/tools` | Census and parity tests over the datapack ([README](../crates/tools/README.md)). |
 | `crates/fake_client` | A scripted game client and its text scenarios ([README](../crates/fake_client/scenarios/README.md)). |
 | `crates/dashboard_api` | HTTP API behind the web dashboard ([DASHBOARD.md](DASHBOARD.md)). |
-| `crates/launcher` | The player-facing updater/launcher (egui). |
 | `web/dashboard` | The dashboard SPA (React + Bun + Biome). |
 | `dist/` | The runtime tree — datapack, configs, SQL. **Not ours to change**; see §6. |
 

@@ -7,9 +7,6 @@ import { GITHUB_ISSUES_URL, GITHUB_NEW_ISSUE_URL } from "../lib/links";
 import { useAccount } from "../lib/session";
 import { STATUS } from "../lib/status";
 
-/** The launcher installs and updates the game client. */
-const LAUNCHER_URL = "https://static.battlecrab.com/launcher.exe";
-
 /**
  * Says plainly what stage the server is at.
  *
@@ -193,18 +190,9 @@ export function Landing() {
 
         <div className={cx("mt-9 flex flex-wrap items-center justify-center gap-3", ctaVisibility)}>
           {signedIn ? (
-            <>
-              <Link to="/account">
-                <Button className="px-7 py-3 text-base">Go to your account</Button>
-              </Link>
-              {/* Still the useful next step once you have an account, so it
-                  takes the slot the sign-in button vacated. */}
-              <a href={LAUNCHER_URL} download>
-                <Button variant="ghost" className="px-7 py-3 text-base">
-                  Download launcher
-                </Button>
-              </a>
-            </>
+            <Link to="/account">
+              <Button className="px-7 py-3 text-base">Go to your account</Button>
+            </Link>
           ) : (
             <>
               <Link to="/register">
@@ -242,18 +230,17 @@ export function Landing() {
             <h2 className="text-xl font-bold">Ready to play?</h2>
             <p className="mt-1.5 text-sm text-(--text-muted)">
               {signedIn
-                ? "Grab the launcher — it installs and updates the game client for you — then log in with one of your game accounts."
-                : "Grab the launcher — it installs and updates the game client for you — then create your account. Either order works."}
+                ? "Log in with one of your game accounts once you have the Salvation client."
+                : "Create your account now; it will be ready when you have the Salvation client."}
             </p>
             {/* Said here rather than in a requirements list: this is the moment
-                someone on a Mac decides the download is pointless and leaves.
-                Naming Parallels specifically is the point — "use a VM" reads as
-                a guess, whereas a named product that is known to work reads as
+                someone on a Mac decides it is pointless and leaves. Naming
+                Parallels specifically is the point — "use a VM" reads as a
+                guess, whereas a named product that is known to work reads as
                 an answer. */}
             <p className="mt-2 text-xs/relaxed text-(--text-faint)">
               The client is Windows software. On a Mac it runs under{" "}
-              <span className="text-(--text-muted)">Parallels Desktop</span> — install the launcher
-              inside Windows exactly as you would on a PC.
+              <span className="text-(--text-muted)">Parallels Desktop</span>.
             </p>
             <p className="mt-2 text-xs/relaxed text-(--text-faint)">
               The server now runs the Salvation chronicle. Download links for the Salvation client
@@ -270,11 +257,6 @@ export function Landing() {
                 <Button>Create account</Button>
               </Link>
             )}
-            {/* Direct .exe download, so it leaves the SPA — a plain anchor, not
-                a router Link. */}
-            <a href={LAUNCHER_URL} download>
-              <Button variant="secondary">Download launcher</Button>
-            </a>
           </div>
         </Panel>
       </section>

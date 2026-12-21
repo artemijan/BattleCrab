@@ -31,7 +31,7 @@ storage of its own, and §7 covers what has to change when the coin shop eventua
 - Account management: login, change password, set/verify email, password reset.
 - Read-only character list for the logged-in account (name, level, class, playtime).
 - Server status (online/offline, player count).
-- A landing page for the server (features, download link to the launcher, register CTA).
+- A landing page for the server (features, register CTA).
 
 **Non-goals for v1**
 
@@ -47,7 +47,7 @@ storage of its own, and §7 covers what has to change when the coin shop eventua
 ## 2. Where this fits in the existing system
 
 The Cargo workspace at `/Users/artem/dev/l2/l2r` currently has four members:
-`commons`, `loginserver`, `gameserver`, `launcher`. The dashboard API becomes a fifth.
+`commons`, `loginserver`, `gameserver`. The dashboard API joins them.
 
 Facts verified against the current tree (not assumed):
 
@@ -150,7 +150,7 @@ independently, and means a dashboard outage cannot take the game down.
 | Async runtime | **tokio** (workspace dep) | Already pinned in `[workspace.dependencies]` |
 | DB | **sqlx 0.8**, SQLite, **one pool** | Already a workspace dep with the `sqlite` feature; `commons::db::init` builds it from the same JDBC-style URL the other servers use |
 | Middleware | **tower-http** | CORS, compression, tracing, `ServeDir`/embedded assets for the SPA |
-| Serialization | **serde / serde_json** | Already used by `launcher` |
+| Serialization | **serde / serde_json** | Already a workspace dep |
 | Validation | Hand-written in `routes::validate_*` (planned: `validator` derive — see §14) | The rules encode game-client compatibility, not generic shapes |
 | Session auth | **signed cookie**, no server-side store | See §5.3 — there is no table to put sessions in |
 | Signing / tokens | **hmac + sha2** | Cookie signatures and stateless email/reset tokens (§5.4) |
@@ -397,7 +397,6 @@ l2r/
     commons/          # reused: crypt::hash_password, db::init, config
     loginserver/
     gameserver/
-    launcher/
     dashboard_api/    # NEW
       src/
         main.rs
@@ -649,7 +648,7 @@ the next person doesn't trust a spec the implementation has already moved past.
   bouncing a signed-in user to /account would swallow the token.
 - **Class names.** The character list shows level and race; `classId` is returned but not resolved
   to a name, which needs the datapack's class table.
-- Landing page "Download client" button is disabled pending a real launcher URL.
+- The landing page has no client download: the Salvation client links come later.
 - **`og:image` is not set.** Link previews show no artwork. The logo is content-hashed at build
   time, so wiring it into a static `<meta>` needs either a build step that rewrites the tag or a
   stable unhashed copy — decide which before the site is shared anywhere social.

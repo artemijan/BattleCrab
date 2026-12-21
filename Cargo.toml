@@ -6,7 +6,6 @@ members = [
     "crates/migration",
     "crates/loginserver",
     "crates/gameserver",
-    "crates/launcher",
     "crates/dashboard_api",
     "crates/tools",
     "crates/fake_client",

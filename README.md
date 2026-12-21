@@ -113,7 +113,6 @@ one overruns. Full reasoning, diagrams and trade-offs in
 - `crates/tools` — census and parity tests over the datapack
 - `crates/fake_client` — a scripted game client that plays text scenarios against a server
 - `crates/dashboard_api` + `web/dashboard` — the web dashboard and its API
-- `crates/launcher` — the player-facing updater
 
 ## How to run
 

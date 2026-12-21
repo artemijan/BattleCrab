@@ -15,8 +15,6 @@ dist/login/log/*
 # here, never in the (committed) deploy*.sh scripts. deploy.env.example is the
 # committed template; CI reconstructs this file from the DEPLOY_ENV secret.
 deploy.env
-# Launcher build-time config: points a build at a specific deployment
-crates/launcher/.env
 
 # IDE inspection exports (Analyze | Run Inspection by Name -> Export to XML).
 # Machine output about the tree, not part of it, and they land in the repo root

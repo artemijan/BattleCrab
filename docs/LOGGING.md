@@ -126,7 +126,7 @@ journalctl -u l2-gameserver -f
 | game server | ✓ | ✓ | 6 categories | ✓ | ✓ per packet |
 | login server | ✓ | ✓ | accounting (every auth attempt) | ✓ | — |
 | dashboard API | ✓ | ✓ | accounting + gmaudit (account lifecycle) | — | — |
-| launcher, migration | plain `fmt()` | — | — | — | — |
+| migration | plain `fmt()` | — | — | — | — |
 
 The gaps are deliberate, not oversights:
 
@@ -138,10 +138,10 @@ The gaps are deliberate, not oversights:
 - **Spans outside the game server.** The game server's span exists because a
   packet is a unit of work with no other identity. HTTP requests already have
   one, and axum carries it.
-- **Launcher and migration** still use a bare `tracing_subscriber::fmt()`. A
-  desktop app and a one-shot CLI have no rotation or retention problem to
-  solve; giving them a datapack-relative log directory would be worse than
-  leaving them printing to stdout.
+- **Migration** still uses a bare `tracing_subscriber::fmt()`. A one-shot
+  CLI has no rotation or retention problem to solve; giving it a
+  datapack-relative log directory would be worse than leaving it printing
+  to stdout.
 
 **The dashboard writes to its own audit directory** (`log/audit-dashboard`),
 not the game server's. Both resolve against `dist/game`, so sharing one

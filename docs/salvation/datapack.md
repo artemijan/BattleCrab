@@ -218,7 +218,7 @@ Compared with `sqldiff.py`, ignoring CRLF:
   - `gen-messages` reads `../interlude_classic/java/.../SystemMessageId.java`. Salvation's has 5,606 entries against 5,380. All 5,380 I ids exist in S, but **1,248 of them carry different names** and 13 names moved id. Regenerating `crates/commons/src/system_messages/generated.rs` will rename constants that R code references. Expect a compile-error sweep.
   - `sync-npc` was used to align NPC names with the Classic client. About 76 `stats/npcs` files in R differ from I only by those renames, so it has to be re-run against the Salvation client.
   - `utx`/`icon_atlas`/`SysTextures_patched` and the asset viewer read SkeletalMesh v131 (see memory). The Salvation client package versions may differ, so re-verify.
-- **The launcher** (`crates/launcher/src/install.rs`) downloads `client.7z` and expects `L2_Client/system/l2.exe`, so it needs a new client bundle. The patched client edits made so far (QuestName entry for Q214, recoloured SystemMsg, SysTextures patches) must be redone or dropped.
+- **The launcher** is removed. The patched client edits made so far (QuestName entry for Q214, recoloured SystemMsg, SysTextures patches) must be redone or dropped.
 - **Geodata:** S ships an empty `data/geodata` (readme only). The Salvation world reworked several regions (Talking Island, Gludio, plus new areas: Gainak, Atelia Fortress, Ertheia lands), so I's 227 `.l2j` tiles are not valid. New Salvation geodata has to be sourced. The roughly 176 spawn-pocket z-fixes made with `spawn-pockets` in I/R spawns do not carry over, and the tool should be re-run against S spawns with new geodata.
 
 ---
