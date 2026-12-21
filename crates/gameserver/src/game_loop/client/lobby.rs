@@ -458,7 +458,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
         world.clients.remove(&client_id); // close(ServerClose)
         return;
     }
-    // `Config.DUALBOX_CHECK_MAX_PLAYERS_PER_IP` (2 here) —
+    // `Config.DUALBOX_CHECK_MAX_PLAYERS_PER_IP` (0 here: unlimited, so skipped) —
     // `AntiFeedManager.tryAddClient(GAME_ID, …)`: only so many characters from
     // one address may be *in game* at once. Java answers with
     // `html/mods/IPRestriction.htm` and returns, leaving the player at the

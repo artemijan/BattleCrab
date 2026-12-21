@@ -40,6 +40,23 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     if attacker.dead || target.dead {
         return;
     }
+    // `doAutoAttack`: `if (isAttackDisabled() && !isSummon()) return;` —
+    // `isDisabled()` is a stun/sleep/paralyze (`hasBlockActions()`) or the
+    // physical-attack mute. `AttackRequest` already refuses a *new* attack;
+    // this stops a loop that was running when the stun landed from swinging
+    // straight through it.
+    let is_summon = world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&attacker_oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&attacker_oid);
+    if !is_summon
+        && (crate::game_loop::abnormal::is_blocked_from_actions(world, attacker_oid)
+            || crate::game_loop::abnormal::is_physical_attack_muted(world, attacker_oid))
+    {
+        return;
+    }
 
     // GeoData LOS check (`doAutoAttack`).
     if !world.geo_of(attacker_oid).can_see_target(
