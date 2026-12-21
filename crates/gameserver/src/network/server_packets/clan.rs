@@ -84,7 +84,6 @@ pub fn ex_pledge_item_list(
         if let Some(t) = data.item_data.get(p.item_id) {
             let mut item = crate::model::inventory::ItemInstance::detached(0, p.item_id, 0, 0);
             item.mana_left = -1;
-            item.time = -9999;
             crate::network::enter_world::write_item_entry(&mut w, &item, t, false);
         }
         w.write_u8(if clan_level < p.clan_level { 0 } else { 2 });

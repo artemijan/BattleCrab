@@ -119,6 +119,11 @@ pub enum ScheduledTask {
         player_object_id: i32,
         item_object_id: i32,
     },
+    /// A player's look at their time-limited items
+    /// ([`crate::game_loop::items::life_time`]).
+    ItemLifeTimeCheck {
+        player_object_id: i32,
+    },
     /// A grand boss's respawn window elapsing (Java's `*_unlock` quest timer).
     GrandBossRespawn {
         boss_id: i32,

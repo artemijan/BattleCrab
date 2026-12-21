@@ -23,6 +23,7 @@ pub(crate) mod item_lock;
 pub(crate) mod item_mana;
 pub(crate) mod item_reuse;
 pub(crate) mod item_skills;
+pub(crate) mod life_time;
 pub(crate) mod premium_items;
 mod shots;
 mod support_boxes;

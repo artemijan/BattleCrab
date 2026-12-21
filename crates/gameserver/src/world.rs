@@ -222,6 +222,9 @@ pub struct World {
     /// a beat left in flight by a previous session must not be mistaken for
     /// this one's. See [`crate::game_loop::items::item_mana`].
     pub item_mana_consuming: HashMap<i32, u64>,
+    /// Player → the tick their armed `ItemLifeTimeCheck` is due
+    /// (`game_loop::items::life_time`).
+    pub item_life_checks: HashMap<i32, u64>,
     /// Items shift-clicked into a chat line, as item object id → the object id
     /// of the player who linked it — Java's per-`Item` `_published` flag, set
     /// by `Say2.parseAndPublishItem` and read by `RequestExRqItemLink` before
@@ -720,6 +723,7 @@ impl World {
             player_regions: rustc_hash::FxHashMap::default(),
             effect_zone_next_tick: HashMap::new(),
             item_mana_consuming: HashMap::new(),
+            item_life_checks: HashMap::new(),
             published_items: HashMap::new(),
             world_chat_reuse: HashMap::new(),
             trigger_casts: HashMap::new(),

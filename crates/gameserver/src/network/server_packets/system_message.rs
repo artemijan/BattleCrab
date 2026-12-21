@@ -708,6 +708,7 @@ pub mod sm_ids {
     /// items competing for one paperdoll slot.
     pub const YOU_CAN_NOT_TRY_THOSE_ITEMS_ON_AT_THE_SAME_TIME: i16 = 1368;
     /// "You are no longer trying on equipment." — the try-on timer expiring.
+    pub const S1_HAS_EXPIRED: i16 = 2364;
     pub const YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2: i16 = 1306;
     /// "Dead pets cannot be returned to their summoning item."
     pub const DEAD_PETS_CANNOT_BE_RETURNED_TO_THEIR_SUMMONING_ITEM: i16 = 589;

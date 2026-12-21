@@ -194,7 +194,9 @@ pub struct ItemInstance {
     pub custom_type1: i32,
     pub custom_type2: i32,
     pub mana_left: i32,
-    pub time: i32,
+    /// Java `Item._time`: when a time-limited item expires, in epoch
+    /// milliseconds; `-1` for an item that does not.
+    pub time: i64,
     /// Augmentation (Java `VariationInstance` on the item): the life stone
     /// ("mineral") id and the two rolled option ids. All `0` when unaugmented.
     /// Stat effects of the options aren't applied yet (a later milestone); the
@@ -212,6 +214,14 @@ pub struct ItemInstance {
     pub appearance: ItemAppearance,
     /// Elemental attributes added by stones and crystals (`item_elementals`).
     pub attributes: crate::model::attributes::ItemAttributes,
+}
+
+/// Java's `Item` constructors: `_time = getTime() == -1 ? -1 : now + getTime()
+/// minutes` — the expiry stamp of a freshly created instance.
+fn fresh_expiry(catalog: &ItemData, item_id: i32) -> i64 {
+    catalog.get(item_id).filter(|t| t.time > 0).map_or(-1, |t| {
+        commons::util::now_millis() + i64::from(t.time) * 60_000
+    })
 }
 
 impl ItemInstance {
@@ -269,7 +279,7 @@ impl ItemInstance {
             custom_type1: 0,
             custom_type2: 0,
             mana_left: -1,
-            time: 0,
+            time: -1,
             augment_mineral: 0,
             augment_option1: 0,
             augment_option2: 0,
@@ -289,6 +299,21 @@ impl ItemInstance {
         Self {
             enchant_level: enchant,
             ..Self::new(object_id, item_id, count)
+        }
+    }
+
+    /// Java `Item.isTimeLimitedItem`.
+    pub fn is_time_limited(&self) -> bool {
+        self.time > 0
+    }
+
+    /// `ItemInfo`'s time field: the seconds a time-limited item has left,
+    /// `-9999` for any other.
+    pub fn packet_time(&self, now_ms: i64) -> i32 {
+        if self.is_time_limited() {
+            ((self.time - now_ms) / 1000) as i32
+        } else {
+            -9999
         }
     }
 
@@ -660,6 +685,8 @@ impl Inventory {
         // on every freshly created instance — that (and only that) is what makes
         // an item a shadow item. `-1` for everything else.
         inst.mana_left = catalog.get(item_id).map_or(-1, |t| t.duration);
+        // And `_time = getTime() == -1 ? -1 : now + getTime() minutes`.
+        inst.time = fresh_expiry(catalog, item_id);
         self.items.push(inst);
         object_id
     }
@@ -746,6 +773,8 @@ impl Inventory {
         let mut inst = ItemInstance::new(object_id, item_id, count);
         inst.enchant_level = enchant;
         inst.mana_left = mana;
+        // A moved instance gets its own stamp back in `carry_extras`.
+        inst.time = fresh_expiry(catalog, item_id);
         self.items.push(inst);
     }
 
@@ -773,11 +802,12 @@ impl Inventory {
 
     /// Give the instance `object_id` what `src` carries beyond its id and
     /// count: enchant, augmentation, soul crystal options, appearance and
-    /// attributes. A stackable carries none of them, so a stack it merged
+    /// attributes, and its expiry stamp. A stackable carries none of them, so a stack it merged
     /// into is left as it was.
     pub fn carry_extras(&mut self, object_id: i32, src: &ItemInstance) {
         if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
             item.enchant_level = src.enchant_level;
+            item.time = src.time;
             item.augment_mineral = src.augment_mineral;
             item.augment_option1 = src.augment_option1;
             item.augment_option2 = src.augment_option2;

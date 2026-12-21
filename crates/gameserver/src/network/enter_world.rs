@@ -106,15 +106,16 @@ pub(crate) fn write_item_entry(
     w.write_i32(item.mana_left);
     // `ItemInfo.getTime()`: a timed restyle shows its seconds left where the
     // item has no time of its own.
+    let now = commons::util::now_millis();
     let visual_left = if item.appearance.life_time > 0 {
-        (item.appearance.life_time - commons::util::now_millis()) / 1000
+        (item.appearance.life_time - now) / 1000
     } else {
         0
     };
-    w.write_i32(if item.time <= 0 && visual_left > 0 {
+    w.write_i32(if !item.is_time_limited() && visual_left > 0 {
         visual_left as i32
     } else {
-        item.time
+        item.packet_time(now)
     });
     w.write_u8(1); // available
     w.write_u8(0); // protocol 140

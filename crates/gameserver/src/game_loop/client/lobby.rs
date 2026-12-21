@@ -1050,6 +1050,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // point of mana on login and re-arms its 60 s beat, so a shadow weapon
     // can't be parked at the character screen to make it last forever.
     item_mana::on_enter_world(world, object_id);
+    // …and its `isTimeLimitedItem` half: what expired while away goes now.
+    crate::game_loop::items::life_time::on_enter_world(world, object_id);
 
     // Java `EnterWorld`: a character that logged out dead comes back dead —
     // re-open the death dialog.
