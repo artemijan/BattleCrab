@@ -575,34 +575,4 @@ mod tests {
             None
         );
     }
-
-    /// Same convention as `geo::tests::loads_real_dist_geodata` — run the
-    /// pathfinder over the real Giran geodata.
-    #[test]
-    fn finds_path_on_real_dist_geodata() {
-        let path = std::path::Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/data/geodata"
-        ));
-        let g = GeoEngine::load(path);
-        if !g.has_geo(82698, 148638) {
-            eprintln!("dist geodata not present; skipping");
-            return;
-        }
-        let cfg = PathConfig::default();
-        let z = g.get_height(82698, 148638, -3473);
-        let tz = g.get_height(81622, 148672, -3464);
-        let route = find_path(
-            g.within(0),
-            &cfg,
-            (82698, 148638, z),
-            (81622, 148672, tz),
-            true,
-        )
-        .expect("path across Giran town square");
-        assert!(!route.is_empty());
-        let (lx, ly, _) = *route.last().unwrap();
-        // Destination cell (within one 16-unit geo cell of the request).
-        assert!((lx - 81622).abs() <= 16 && (ly - 148672).abs() <= 16);
-    }
 }

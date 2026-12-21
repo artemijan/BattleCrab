@@ -66,7 +66,7 @@ Rough effort, from the appendices:
 | D2 | **What counts as spec.** Salvation HEAD Java includes 2.7 years of behavioural drift: crit on a 1000 scale, additive shot bonus, minimum damage 1, recipe model. | Salvation HEAD is the spec, drift included. "Dist is the specification" keeps meaning one thing. |
 | D3 | **Interlude-only features**: lottery, soul-crystal absorb, mob groups, race village masters, class-change/Saga quests, Classic clan reward and hunting points, `global_tasks`. | Delete them from `main`; they live on in `interlude`. Do the deletion in one milestone (S9) so the census tests move once. |
 | D4 | **Config layout.** Salvation renames `Character.ini` to `Player.ini`, adds `Database.ini`/`Threads.ini`/`IdManager.ini`, and renames `AltOly*` to `Olympiad*`. | Adopt Salvation's file and key names, and carry the Rust-only files over (`Dashboard`, `Logging`, `Monitor`, `Security`). |
-| D5 | **Geodata.** Salvation ships **none**, and the Interlude tiles don't match the reworked Salvation world. | Out of this plan (user decision, 2026-12-21): the user makes new geodata from the client. Until then the Interlude `.l2j` tiles in `dist/game/data/geodata` stand in. |
+| D5 | **Geodata.** Salvation ships **none**, and the Interlude tiles don't match the reworked Salvation world. | Out of this plan (user decision, 2026-12-21): the user makes new geodata from the client. The Interlude `.l2j` tiles were deleted the same day, with the tests that read them and the `spawn-pockets` tool; the server runs without geodata until the new tiles come. |
 | D6 | **Client.** The tools default to `*_Classic-eu.dat`, and the launcher bundles the Classic client. | Out of this plan (user decision, 2026-12-21): the user writes new scripts on the client's side. |
 | D7 | **Optional systems**: Ceremony of Chaos, Underground Coliseum, Krateis Cube, Block Checker (since ported, S7), Monster Book, Alchemy, Wedding, Captcha, fortresses. | Out of scope until the core is playable. All ported since (R20, R21), except Wedding and Captcha, which the configuration turns off. |
 | D8 | **Business-logic deviations** (user decision, 2026-10-28). | **None.** `main` is strict Salvation Java parity. The CUSTOM_DIST_DEVIATIONS behaviours are not re-applied (S11 removes them), and Salvation's config defaults ship untouched. The infrastructure keys the port owns stay Rust-side: SQLite URL, `Dashboard`/`Logging`/`Monitor`/`Security.ini`, `ipconfig.xml`, `hexid.txt`, internal status, and `LoginHostname = *`. |
@@ -342,7 +342,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 - **NPC crit cap:** `npc_stats` caps NPC crit at the player cap. In Java NPCs are uncapped and only summons are capped.
 - **Brooch jewels** (`SHOTS_BONUS` ruby/sapphire) only reach the stat once item skills land.
 - **Level-up refill:** cleared in S11; a level gained refills CP only, as `PlayerStat.addLevel`.
-- **Test environment:** `dist/game/data/geodata` was emptied in the working tree on 2026-10-29. The 8 geodata-dependent tests (`geo::tests::loads_real_dist_geodata`, `npc_path_tests`, the tower-mob test) fail until it is restored.
+- **Test environment:** the Interlude geodata was deleted on 2026-12-21 (D5), and with it the tests that read it (`geo::tests::loads_real_dist_geodata`, `finds_path_on_real_dist_geodata`, `npc_path_tests`, the tower-mob test) and the `geo` bench.
 
 ### S7 — Skills (2–3 weeks)
 - **Effect renames:**
@@ -2990,7 +2990,7 @@ D7 systems come last.
 | Risk | Mitigation |
 |---|---|
 | A Salvation commit auto-deploys to the live Interlude server | S0 first; no other milestone merges before it |
-| No geodata for p140 | The user makes it from the client (D5) |
+| No geodata for p140 | The user makes it from the client (D5); until then the server runs without |
 | Re-baselined tests quietly encode Rust's own output | Every golden-number change cites the Java computation or a client capture |
 | Paperdoll remap corrupts equipped items on a migrated DB | Dry-run on a prod DB copy; verify equipped-item counts before and after |
 | Message-id regeneration renames ~1,248 constants | Do it as its own commit in S4, compile-error driven, with no behaviour changes mixed in |

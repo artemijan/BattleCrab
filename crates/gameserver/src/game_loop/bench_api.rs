@@ -10,7 +10,6 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::space::position::{maybe_position, set_position};
-use std::sync::Arc;
 
 use crate::data::GameData;
 use crate::db;
@@ -39,17 +38,13 @@ pub struct BenchWorld {
     link_rx: tokio::sync::mpsc::UnboundedReceiver<LoginLinkCommand>,
 }
 
-/// Build a world from the real `dist` datapack + geodata and place the boot
+/// Build a world from the real `dist` datapack (no geodata) and place the boot
 /// spawns (the same static content `game_loop::run` starts with).
 pub fn dist_world() -> BenchWorld {
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = GameData::load_from(DIST_ROOT);
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
-    world.geo = Arc::new(crate::geo::GeoEngine::load(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../dist/game/data/geodata"
-    ))));
     crate::game_loop::npc::spawn_all(&mut world);
     crate::model::door::spawn_doors(&mut world);
     crate::model::static_object::spawn_static_objects(&mut world);

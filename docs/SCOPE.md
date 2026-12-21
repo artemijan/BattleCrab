@@ -28,7 +28,7 @@ What is open rather than decided against is in
 |---|---|
 | The MariaDB backend | SQLite by default, PostgreSQL as an option. See [DATABASE.md](DATABASE.md#postgresql). |
 | The Java Swing server UI | A GUI on a headless server process. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #10. |
-| Java's `tools/` tree | Replaced rather than ported — [`crates/tools`](../crates/tools/README.md) answers datapack questions by calling the server's own geo engine. |
+| Java's `tools/` tree | Not ported. |
 | Runtime script loading (`//script_load`, `//quest_reload`, `//script_dir`) | Architecturally N/A: scripts are compiled in, so there is no runtime loader to drive. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #3. |
 
 ## Mobius `Custom/*.ini`

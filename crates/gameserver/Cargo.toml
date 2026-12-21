@@ -45,10 +45,6 @@ criterion = "0.5"
 bench-api = []
 
 [[bench]]
-name = "geo"
-harness = false
-
-[[bench]]
 name = "tick"
 harness = false
 required-features = ["bench-api"]
