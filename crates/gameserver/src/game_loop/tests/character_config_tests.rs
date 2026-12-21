@@ -107,6 +107,26 @@ fn player_max_hp_is_capped_by_the_config_key() {
         uncapped / 2.0,
         "MaxHP is the ceiling MaxHpFinalizer clamps to"
     );
+
+    // An equipped dragon weapon lifts the ceiling (`shouldLiftLimit`).
+    const DRAGON_WEAPON: i32 = 36500;
+    assert!(data.item_data.get(DRAGON_WEAPON).unwrap().is_dragon_weapon);
+    let mut inventory = model::inventory::Inventory::default();
+    inventory.add_item(&data.item_data, 0x5000_0001, DRAGON_WEAPON, 1);
+    inventory.equip_item(
+        &data.item_data,
+        0x5000_0001,
+        model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+    );
+    let lifted = model::max_vitals::calc_max_hp(
+        &data,
+        &t,
+        &crate::model::components::stats::BaseStats::from_template(&t),
+        80,
+        Some(&inventory),
+        &mods,
+    );
+    assert!(lifted > capped, "{lifted} is past the cap of {capped}");
 }
 
 /// `SummonStat`'s ceiling is its own — 350, not the player's 300 — and the
