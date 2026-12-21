@@ -32,7 +32,20 @@ pub struct CaptchaConfig {
 
 impl Default for CaptchaConfig {
     fn default() -> Self {
-        Self::from_parser(&PropertiesParser::from_content("Captcha.ini", ""))
+        // Java's defaults, spelled out: reading them off an empty parser would
+        // warn about every key each time a default config is built.
+        Self {
+            enabled: false,
+            kill_counter: 100,
+            kill_counter_randomization: 50,
+            kill_counter_reset: false,
+            kill_counter_reset_ms: 20 * 60_000,
+            validation_time: 60,
+            attempts: 2,
+            punishment: 0,
+            jail_time: 2,
+            double_jail_time: false,
+        }
     }
 }
 

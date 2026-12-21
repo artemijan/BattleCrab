@@ -76,6 +76,8 @@ impl Servers {
             "loginserver",
             "DIST_LOGIN_CONFIG_",
             &[
+                // A scenario's `login NAME` is a new account.
+                ("AUTOCREATEACCOUNTS", "True".into()),
                 ("LOGINSERVERHOSTNAME", "127.0.0.1".into()),
                 ("LOGINSERVERPORT", login.to_string()),
                 ("LOGINHOSTNAME", "127.0.0.1".into()),
