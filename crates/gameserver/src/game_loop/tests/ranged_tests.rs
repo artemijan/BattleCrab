@@ -281,6 +281,30 @@ fn ammunition_must_match_the_bow_grade() {
     );
 }
 
+/// The match is on `getCrystalTypePlus()`: an S84 bow shoots S-grade arrows,
+/// the only S ammunition there is.
+#[test]
+fn a_top_grade_bow_takes_its_base_grade_arrows() {
+    let (mut world, _db, _l) = bow_world();
+    let mut bow = world.data.item_data.get(BOW_ID).unwrap().clone();
+    bow.crystal_type = CrystalType::S84;
+    world.data.item_data.insert_for_test(bow);
+    let mut arrow = world.data.item_data.get(ARROW_ID).unwrap().clone();
+    arrow.crystal_type = CrystalType::S;
+    world.data.item_data.insert_for_test(arrow);
+    world
+        .data
+        .item_data
+        .set_weapon_type_for_test(BOW_ID, WeaponType::Bow);
+    let _out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    arm_archer(&mut world, 10, ARROW_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+
+    shoot(&mut world, NPC_OID);
+
+    assert_eq!(arrow_count(&world, ARROW_ID), 9, "an S arrow was spent");
+}
+
 /// Too little MP refuses the shot without spending an arrow.
 #[test]
 fn not_enough_mp_refuses_the_shot() {

@@ -113,6 +113,54 @@ fn recasting_replaces_rather_than_stacks() {
     );
 }
 
+/// A second, different cubic displaces the first: `Stat.MAX_CUBIC` is 1
+/// without a mastery.
+#[test]
+fn a_second_cubic_displaces_the_first() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    register(&mut world, attack_template(1));
+    register(
+        &mut world,
+        CubicTemplate {
+            id: CUBIC_ID + 1,
+            ..attack_template(1)
+        },
+    );
+
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID + 1, 1);
+    assert_eq!(cubics(&world), vec![CUBIC_ID + 1]);
+}
+
+/// `CubicMastery` raises `Stat.MAX_CUBIC`, and `SummonCubic` reads it: with
+/// one more allowed, the second cubic joins the first.
+#[test]
+fn cubic_mastery_allows_a_second_cubic() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    register(&mut world, attack_template(1));
+    register(
+        &mut world,
+        CubicTemplate {
+            id: CUBIC_ID + 1,
+            ..attack_template(1)
+        },
+    );
+    world
+        .objects
+        .get_component_mut::<model::components::stats::StatModifiers>(&OWNER)
+        .unwrap()
+        .add
+        .insert(model::stats::Stat::MaxCubic, 1.0);
+
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID + 1, 1);
+    let mut held = cubics(&world);
+    held.sort_unstable();
+    assert_eq!(held, vec![CUBIC_ID, CUBIC_ID + 1]);
+}
+
 /// Java returns outright when the existing cubic outranks the new one — a
 /// weaker cast must not downgrade it.
 #[test]

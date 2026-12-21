@@ -183,12 +183,6 @@ pub enum Stat {
     /// Java `Stat.SKILL_MASTERY_RATE` — the multiplier on that chance
     /// (Focus Skill Mastery 334).
     SkillMasteryRate,
-    /// Java `Stat.MAX_CUBIC` — **dead in Java**. `CubicMastery` (143) is the
-    /// only writer and *nothing in the entire tree reads it* (grepped `java/`
-    /// and `dist/game/data/scripts/`); the cubic limit comes from
-    /// `Config.ALLOWED_CUBIC_COUNT` instead. Registered so the effect parses
-    /// and the skill's buff is not dropped whole, with no consumer — the same
-    /// shape as `effect_flag::ABNORMAL_SHIELD`.
     /// Java `Stat.MAX_RECOVERABLE_HP` / `_CP` — the ceiling a **heal** may
     /// restore to, `getValue(stat, getMaxHp())` so identity is the full pool.
     /// Noblesse Harmony (1326) and Symphony (1327) grant them **negative**
@@ -200,6 +194,8 @@ pub enum Stat {
     /// Java `MAX_RECOVERABLE_MP` (`LimitMp`: Seal of Limit 1509, Seal of
     /// Extortion 11603) — the MP twin.
     MaxRecoverableMp,
+    /// Java `Stat.MAX_CUBIC` — how many cubics a player may hold, read by
+    /// `SummonCubic` with a base of 1 and raised by the `CubicMastery` effect.
     MaxCubic,
     /// How many talisman, brooch-jewel and agathion slots are open. Java keeps
     /// talismans in a plain counter (`PlayerStat._talismanSlots`, bumped by

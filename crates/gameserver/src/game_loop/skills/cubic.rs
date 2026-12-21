@@ -20,12 +20,22 @@ use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::world::World;
 
-/// Java `Stat.MAX_CUBIC`'s default. **Nothing in this datapack sets
-/// `cubicCount`** — Cubic Mastery does not exist on Interlude Classic — so the
-/// allowance is always 1 and a second cubic always displaces the first.
-/// Not a deferral — there is no work pending behind this. Read the stat if a
-/// `cubicCount` carrier is ever added to the datapack.
-const MAX_CUBIC: usize = 1;
+/// `SummonCubic`'s `player.getStat().getValue(Stat.MAX_CUBIC, 1)`: one cubic,
+/// plus what the `CubicMastery` effect adds (Cubic Mastery 143, Superior Cubic
+/// Mastery 10075, Superior Summon Mastery 11254, Superior Heavy Armor Mastery
+/// 10002).
+fn max_cubics(world: &World, owner_oid: i32) -> usize {
+    use crate::model::stats::Stat;
+    let allowed = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&owner_oid)
+        .map_or(1.0, |mods| {
+            (1.0 + mods.add.get(&Stat::MaxCubic).copied().unwrap_or(0.0))
+                * mods.mul.get(&Stat::MaxCubic).copied().unwrap_or(1.0)
+        });
+    // Java compares the count with the double; a fraction allows one more.
+    allowed.ceil().max(0.0) as usize
+}
 
 /// One live cubic on a player.
 #[derive(Debug, Clone, Copy)]
@@ -114,18 +124,19 @@ pub(crate) fn summon_cubic(
         }
         remove_cubic(world, owner_oid, cubic_id);
     } else {
-        // At the cap, Java drops a *random* existing cubic. With MAX_CUBIC == 1
-        // on this dist that is always "the only one", but keep the shape.
+        // At the cap, Java drops a random existing cubic:
+        // `skip((int) (count * Rnd.nextDouble()))`.
         let count = world
             .objects
             .get_component::<Cubics>(&owner_oid)
             .map(|c| c.0.len())
             .unwrap_or(0);
-        if count >= MAX_CUBIC {
+        if count > 0 && count >= max_cubics(world, owner_oid) {
+            let pick = world.roll(count as i32) as usize;
             let victim = world
                 .objects
                 .get_component::<Cubics>(&owner_oid)
-                .and_then(|c| c.0.first().map(|c| c.id));
+                .and_then(|c| c.0.get(pick).map(|c| c.id));
             if let Some(v) = victim {
                 remove_cubic(world, owner_oid, v);
             }

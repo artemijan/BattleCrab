@@ -45,7 +45,6 @@ pub(crate) use battlefield::{
     killed_siege_flag, place_siege_flag,
 };
 #[cfg(test)]
-pub(crate) use capture::BLOOD_ALLIANCE_REWARD;
 #[cfg(test)]
 pub(crate) use capture::spawn_towers_for_test;
 pub(crate) use capture::{capture, set_show_npc_crest};
@@ -70,9 +69,6 @@ pub(crate) use schedule::effective_siege_millis;
 #[cfg(test)]
 pub(crate) use schedule::run_auto_task;
 pub(crate) use schedule::{handle_scheduled_siege_start, next_siege_millis, schedule_all_at_boot};
-
-/// `SiegeManager.getSiegeLength()` — `SiegeLength = 120` (minutes) in Siege.ini.
-const SIEGE_LENGTH_MIN: i32 = 120;
 
 /// `Siege.startSiege` (lifecycle slice). Called only with a registered attacker
 /// (the admin path guards that).
@@ -113,7 +109,7 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     world.broadcast_to_all_online(&server_packets::play_sound("systemmsg_eu.17"));
 
     // Auto-end after the siege length (Java `ScheduleEndSiegeTask`).
-    let fire_at = world.tick + ms_to_ticks(SIEGE_LENGTH_MIN * 60 * 1000);
+    let fire_at = world.tick + ms_to_ticks(world.data.siege_settings.siege_length * 60 * 1000);
     world
         .scheduler
         .schedule(fire_at, ScheduledTask::SiegeEnd { castle_id });

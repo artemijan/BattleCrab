@@ -194,22 +194,22 @@ fn equip_ammunition(world: &mut World, object_id: i32, kind: EtcItemType) -> Opt
         let rhand = inv.paperdoll_item_id(PaperdollSlot::RHand);
         world.data.item_data.get(rhand)?.crystal_type
     };
-    // Java matches on `getCrystalTypePlus()`, which collapses the S-grades; on
-    // an Interlude dist nothing above S exists, so plain grade equality is the
-    // same predicate.
-    let found = {
-        let inv = world.objects.get_component::<Inventory>(&object_id)?;
-        inv.items()
-            .iter()
-            .find(|i| {
-                world
-                    .data
-                    .item_data
-                    .get(i.item_id)
-                    .is_some_and(|t| t.etc_item_type == kind && t.crystal_type == bow_grade)
-            })
-            .map(|i| i.object_id)
-    }?;
+    // Java matches on `getCrystalTypePlus()` on both sides: an S80/S84 bow
+    // takes S arrows and an R95/R99 bow R arrows, the only grades ammunition
+    // comes in.
+    let bow_grade = bow_grade.plus();
+    let found =
+        {
+            let inv = world.objects.get_component::<Inventory>(&object_id)?;
+            inv.items()
+                .iter()
+                .find(|i| {
+                    world.data.item_data.get(i.item_id).is_some_and(|t| {
+                        t.etc_item_type == kind && t.crystal_type.plus() == bow_grade
+                    })
+                })
+                .map(|i| i.object_id)
+        }?;
     // Ammunition goes straight into the left hand: the general equip path
     // refuses `Etc` items and would displace the two-handed bow.
     world

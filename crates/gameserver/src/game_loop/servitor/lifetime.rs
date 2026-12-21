@@ -168,7 +168,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
             notify_owner(
                 world,
                 owner,
-                sm_ids::NOT_ENOUGH_ITEMS_TO_MAINTAIN_SERVITOR,
+                sm_ids::SINCE_YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_MAINTAIN_THE_SERVITOR_S_STAY_THE_SERVITOR_HAS_DISAPPEARED,
                 &[],
             );
             unsummon(world, servitor_oid);

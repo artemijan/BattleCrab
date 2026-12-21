@@ -204,9 +204,7 @@ pub mod sm_ids {
     pub const C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_THE_OWNER_OF_S2_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD: i16 = 1750;
     pub const SHOUT_AND_TRADE_CHATTING_CANNOT_BE_USED_WHILE_POSSESSING_A_CURSED_WEAPON: i16 = 2085;
     // Castle sieges (`//castlemanage`)
-    // The registration-refusal block is contiguous (anchored by the already-
-    // ported 638) in the Interlude systemmsg table.
-    pub const ONLY_CLANS_OF_LEVEL_3_OR_ABOVE_MAY_REGISTER_FOR_A_CASTLE_SIEGE: i16 = 636;
+    pub const ONLY_CLANS_OF_LEVEL_5_OR_ABOVE_MAY_REGISTER_FOR_A_CASTLE_SIEGE: i16 = 645;
     pub const CASTLE_OWNING_CLANS_ARE_AUTOMATICALLY_REGISTERED_ON_THE_DEFENDING_SIDE: i16 = 688;
     pub const YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE: i16 = 638;
     pub const A_CLAN_THAT_OWNS_A_CASTLE_CANNOT_PARTICIPATE_IN_ANOTHER_SIEGE: i16 = 689;
@@ -680,7 +678,7 @@ pub mod sm_ids {
     pub const A_SUMMONED_MONSTER_USES_S1: i16 = 1029;
     /// "Since you do not have enough items to maintain the servitor's stay, the
     /// servitor has disappeared."
-    pub const NOT_ENOUGH_ITEMS_TO_MAINTAIN_SERVITOR: i16 = 1142;
+    pub const SINCE_YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_MAINTAIN_THE_SERVITOR_S_STAY_THE_SERVITOR_HAS_DISAPPEARED: i16 = 1143;
     /// "You do not have a servitor."
     pub const YOU_DO_NOT_HAVE_A_SERVITOR: i16 = 2311;
     // Mercenary posting (`handlers/itemhandlers/MercTicket`).

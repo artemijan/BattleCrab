@@ -215,10 +215,6 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     }
 }
 
-/// Java `SiegeManager.getSiegeClanMinLevel()` (siege.config default): a clan
-/// leader gets the siege/leader skills once the clan reaches this level.
-const SIEGE_CLAN_MIN_LEVEL: i32 = 5;
-
 /// Java `SkillData.getSiegeSkills`: Imprint of Light, Imprint of Darkness and
 /// Build Headquarters, all level 1.
 ///
@@ -233,7 +229,7 @@ const SIEGE_SKILLS: [i32; 3] = [
 ];
 
 /// Port of `SiegeManager.addSiegeSkills`, under its callers' gate: the clan
-/// leader at clan level 5 or more. Java adds them with `addSkill(sk, false)`
+/// leader, once the clan reaches `SiegeManager.getSiegeClanMinLevel()`. Java adds them with `addSkill(sk, false)`
 /// (transient), so they go through the [`ClanSkills`] channel. Build
 /// Headquarters plants a siege flag (`siege::build_headquarters`) and the
 /// Imprints engrave the throne-room artifact (`siege::engrave`).
@@ -241,7 +237,7 @@ pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, memb
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    if clan.leader_id != member_oid || clan.level < SIEGE_CLAN_MIN_LEVEL {
+    if clan.leader_id != member_oid || clan.level < world.data.siege_settings.siege_clan_min_level {
         return;
     }
     for id in SIEGE_SKILLS {

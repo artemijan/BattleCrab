@@ -72,8 +72,8 @@ pub struct Clan {
     pub castle_id: i32,
     /// Java `Clan._bloodAllianceCount` (`clan_data.blood_alliance_count`):
     /// incremented by `SiegeManager.getBloodAllianceReward()` each time the clan
-    /// holds its castle through a siege. The Interlude reward is 0 (Siege.ini
-    /// `BloodAllianceReward = 0`), so it stays 0 unless an admin raises it.
+    /// holds its castle through a siege (`Siege.ini BloodAllianceReward`, 1 on
+    /// this dist).
     pub blood_alliance_count: i32,
     /// Java `Clan._bloodOathCount` (`clan_data.blood_oath_count`): the Blood
     /// Oaths the clan's fortress has earned and nobody has fetched.

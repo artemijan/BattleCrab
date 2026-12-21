@@ -97,11 +97,11 @@ fn a_qualified_clan_registers_as_attacker() {
     );
 }
 
-/// A clan below the minimum level (3) is turned away.
+/// A clan below `Siege.ini SiegeClanMinLevel` (5) is turned away.
 #[test]
 fn a_low_level_clan_is_refused() {
     let (mut world, _db, _l) = siege_world();
-    world.clans.insert(10, mk_clan(10, 2, 0, 0));
+    world.clans.insert(10, mk_clan(10, 4, 0, 0));
 
     assert_eq!(
         register(&mut world, CASTLE, 10, true, OPEN_NOW),

@@ -145,10 +145,8 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // physical branch.
     // G34 S4 sub-slice 4 — the mitigation/counter family.
     ("SkillMasteryRate", Stat::SkillMasteryRate),
-    // `CubicMastery` → `Stat.MAX_CUBIC`, which **nothing in Java reads** (the
-    // cubic limit is `Config.ALLOWED_CUBIC_COUNT`). Registered so the skill
-    // parses rather than losing its buff to the empty-effects guard; there is
-    // deliberately no consumer, because Java has none either.
+    // `CubicMastery` → `Stat.MAX_CUBIC`, which `SummonCubic` reads for the
+    // number of cubics a player may hold (`skills::cubic::max_cubics`).
     ("CubicMastery", Stat::MaxCubic),
     ("LimitHp", Stat::MaxRecoverableHp),
     ("LimitMp", Stat::MaxRecoverableMp),
