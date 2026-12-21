@@ -59,11 +59,18 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
         send_message(world, client_id, "Wrong parameters! Please try again.");
         return;
     }
-    // Java's enter groups. Interlude has no command channels, so CommandChannel
-    // collapses to Party (which itself falls back to the GM alone).
+    // Java's enter groups: the channel falls back to the party, the party to
+    // the GM alone.
     let members: Vec<i32> = match args.get(1).copied().unwrap_or("Alone") {
         "Alone" => vec![gm_oid],
-        "Party" | "CommandChannel" => crate::game_loop::party::group_or_self(world, gm_oid),
+        "Party" => crate::game_loop::party::group_or_self(world, gm_oid),
+        "CommandChannel" => {
+            use crate::game_loop::party::command_channel as cc;
+            cc::party_id_of(world, gm_oid)
+                .and_then(|party| cc::cc_id_of_party(world, party))
+                .map(|channel| cc::cc_members(world, channel))
+                .unwrap_or_else(|| crate::game_loop::party::group_or_self(world, gm_oid))
+        }
         _ => {
             send_message(
                 world,
@@ -146,9 +153,12 @@ pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[
     send_template_details(world, client_id, template_id);
 }
 
-/// Java `sendTemplateList`: the non-ignored templates, most-populated first.
-/// (No next/prev pager yet — the Interlude template set fits one page.)
-fn send_template_list(world: &World, client_id: u32, _page: i32) {
+/// Templates per page of `//instancelist` (Java's `PageBuilder.newBuilder(…, 4, …)`).
+const TEMPLATES_PER_PAGE: usize = 4;
+
+/// Java `sendTemplateList`: the non-ignored templates, most-populated first,
+/// four a page under the next/prev strip.
+fn send_template_list(world: &World, client_id: u32, page: i32) {
     let mut templates: Vec<&InstanceTemplate> = world
         .data
         .instance_templates
@@ -157,8 +167,23 @@ fn send_template_list(world: &World, client_id: u32, _page: i32) {
         .collect();
     templates.sort_by_key(|t| std::cmp::Reverse(world.instances.world_count(t.id)));
 
+    let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE) as i32;
+    let current = page.clamp(0, (pages - 1).max(0));
+    let pager = if pages > 1 {
+        format!(
+            "<center><table width=\"100%\" cellspacing=0><tr>{}</tr></table></center>",
+            super::spawn::next_prev_pager("bypass -h admin_instancelist", current, pages, " page=")
+        )
+    } else {
+        String::new()
+    };
+
     let mut data = String::new();
-    for t in templates {
+    for t in templates
+        .into_iter()
+        .skip(current as usize * TEMPLATES_PER_PAGE)
+        .take(TEMPLATES_PER_PAGE)
+    {
         data.push_str(&format!(
             "<table border=0 cellpadding=0 cellspacing=0 bgcolor=\"363636\">\
              <tr><td align=center fixwidth=\"250\"><font color=\"LEVEL\">{name} ({id})</font></td></tr></table>\
@@ -176,7 +201,7 @@ fn send_template_list(world: &World, client_id: u32, _page: i32) {
         world,
         client_id,
         "instances_list.htm",
-        &[("pages", String::new()), ("data", data)],
+        &[("pages", pager), ("data", data)],
     );
 }
 
