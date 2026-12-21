@@ -98,6 +98,9 @@ pub struct DieOptions {
     pub to_fortress: bool,
     /// `isAttackable() && isSweepActive()` — the corpse carries spoiled loot.
     pub sweepable: bool,
+    /// `getAccessLevel().allowFixedRes() || haveItemForSelfResurrection()` —
+    /// the fixed-resurrection button.
+    pub use_feather: bool,
 }
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
@@ -114,7 +117,7 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     w.write_i32(opts.to_castle as i32);
     w.write_i32(opts.to_outpost as i32); // siege HQ / base camp
     w.write_i32(opts.sweepable as i32);
-    w.write_i32(0); // use feather
+    w.write_i32(opts.use_feather as i32);
     w.write_i32(opts.to_fortress as i32);
     w.write_i32(0); // disables feather button timer
     w.write_i32(0); // adventure's song

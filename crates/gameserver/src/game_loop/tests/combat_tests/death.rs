@@ -373,6 +373,57 @@ fn player_death_penalty_and_revive_to_village() {
     );
 }
 
+/// `RequestRestartPoint` case 5, "Fixed": the Die packet offers the button to
+/// a player holding a Feather of Blessing, and pressing it spends the feather
+/// and raises them where they fell with the lost XP back.
+#[test]
+fn a_feather_of_blessing_resurrects_in_place() {
+    const FEATHER: i32 = 10649;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    let _rx = ingame_caster(&mut world, 1, 3001, 500, 600);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .dead = true;
+    {
+        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        p.level = 5;
+        p.exp = 4000;
+        p.lost_exp_on_death = 250;
+    }
+    let restart_fixed = 5i32.to_le_bytes();
+
+    // No feather, no button, and the request is refused.
+    assert!(!game_loop::combat::death::die_options(&world, 3001).use_feather);
+    handle_request_restart_point(&mut world, 1, &restart_fixed);
+    assert!(pvit(&world, 3001).dead);
+
+    {
+        let World { objects, data, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&3001)
+            .unwrap()
+            .add_item(&data.item_data, 0x5400_0001, FEATHER, 1);
+    }
+    assert!(game_loop::combat::death::die_options(&world, 3001).use_feather);
+    handle_request_restart_point(&mut world, 1, &restart_fixed);
+
+    assert!(!pvit(&world, 3001).dead, "risen");
+    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    assert_eq!((pos.x, pos.y), (500, 600), "where they fell");
+    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    assert_eq!(p.exp, 4250, "all the lost XP is back");
+    assert!(!p.teleporting);
+    let feathers = world
+        .objects
+        .get_component::<Inventory>(&3001)
+        .unwrap()
+        .count_of(FEATHER);
+    assert_eq!(feathers, 0, "the feather is spent");
+}
+
 /// The decay → respawn loop over a real spawn line: the corpse decays
 /// (`DeleteObject`), `Spawn.decreaseCount` schedules the respawn, and the
 /// respawned NPC (fresh object id) is announced with `NpcInfo`.

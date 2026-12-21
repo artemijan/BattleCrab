@@ -37,6 +37,10 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     if !dead || crate::game_loop::events::holds_fallen(world, object_id) {
         return;
     }
+    if pkt.point_type == 5 {
+        fixed_restart(world, client_id, object_id);
+        return;
+    }
     let race = helpers::player_race_or_human(world, object_id);
     let pick = if world.cfg.character.random_respawn_in_town {
         world.roll(64) as usize
@@ -84,6 +88,48 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
 /// clan owns a hall respawns at the hall's owner-restart point
 /// (`MapRegionManager.getTeleToLocation(CLANHALL)`, which is the hall's
 /// `ownerRestartPoint`). `None` for any other restart type, a clanless player,
+/// The items `ItemContainer.haveItemForSelfResurrection` finds (the three
+/// templates with `allow_self_resurrection`), in the order
+/// `RequestRestartPoint` tries to spend them: Feather of Blessing, its event
+/// twin, the Phoenix Feather.
+const SELF_RESURRECTION_ITEMS: [i32; 3] = [10649, 13300, 13128];
+
+fn has_self_resurrection_item(world: &World, player_oid: i32) -> bool {
+    SELF_RESURRECTION_ITEMS
+        .iter()
+        .any(|&id| crate::game_loop::character::inventory::count_of(world, player_oid, id) > 0)
+}
+
+/// `RequestRestartPoint.portPlayer` case 5, "Fixed": a GM, or a player who
+/// spends a feather, rises where they fell with all the lost XP back
+/// (`doRevive(100.00)`).
+fn fixed_restart(world: &mut World, client_id: u32, object_id: i32) {
+    let gm = helpers::is_gm(world, object_id);
+    if !gm && !has_self_resurrection_item(world, object_id) {
+        tracing::warn!(
+            "Player [{}] called RestartPointPacket - Fixed and he isn't festival participant!",
+            helpers::player_name_or_empty(world, object_id)
+        );
+        return;
+    }
+    let paid = gm
+        || SELF_RESURRECTION_ITEMS.iter().any(|&id| {
+            crate::game_loop::character::inventory::take_items(world, client_id, object_id, id, 1)
+        });
+    if !paid {
+        return;
+    }
+    do_revive(world, object_id);
+    let restored = world
+        .objects
+        .get_component_mut::<Player>(&object_id)
+        .and_then(|p| super::resurrect::take_lost_exp(p, 100.0));
+    if let Some(restored) = restored {
+        super::progression::add_exp(world, object_id, restored);
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+}
+
 /// Java `Die`'s constructor: which restart buttons this corpse is offered.
 ///
 /// **The client only sends a `RequestRestartPoint` for a button it was told
@@ -101,6 +147,11 @@ pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::Die
             .get_component::<Player>(&player_oid)
             .is_some_and(|p| p.revive_request.is_none())
             && !crate::game_loop::events::holds_fallen(world, player_oid),
+        use_feather: world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(|p| p.access_level_def(&world.data).allow_fixed_res)
+            || has_self_resurrection_item(world, player_oid),
         ..Default::default()
     };
     let Some(clan_id) = clan_of(world, player_oid) else {
