@@ -3,7 +3,12 @@ import { Link } from "react-router-dom";
 import logoSmall from "../../assets/logo-420.webp";
 import logo from "../../assets/logo.webp";
 import { Button, Panel, cx } from "../components/ui";
-import { GITHUB_ISSUES_URL, GITHUB_NEW_ISSUE_URL } from "../lib/links";
+import {
+  GITHUB_ISSUES_URL,
+  GITHUB_NEW_ISSUE_URL,
+  MAC_DMG_URL,
+  WINDOWS_CLIENT_URL,
+} from "../lib/links";
 import { useAccount } from "../lib/session";
 import { STATUS } from "../lib/status";
 
@@ -233,18 +238,42 @@ export function Landing() {
                 ? "Log in with one of your game accounts once you have the Salvation client."
                 : "Create your account now; it will be ready when you have the Salvation client."}
             </p>
-            {/* Said here rather than in a requirements list: this is the moment
-                someone on a Mac decides it is pointless and leaves. Naming
-                Parallels specifically is the point — "use a VM" reads as a
-                guess, whereas a named product that is known to work reads as
-                an answer. */}
+            {/* The native Mac client: said here, where someone on a Mac decides whether to stay.
+                It is not notarised by Apple, so its first start needs Open Anyway; the steps sit
+                right under the button rather than on another page. */}
+            <div className="mt-3 rounded-xl border border-(--surface-border) p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <a href={MAC_DMG_URL}>
+                  <Button variant="secondary">Download for Mac</Button>
+                </a>
+                <a href={WINDOWS_CLIENT_URL} target="_blank" rel="noopener noreferrer">
+                  <Button variant="ghost">Windows client</Button>
+                </a>
+              </div>
+              <p className="mt-2 text-xs/relaxed text-(--text-faint)">
+                Mac: Apple silicon · macOS 14 or later · about 9 GB with the game. Windows: the
+                original Salvation client, for comparison (hosted on MEGA).
+              </p>
+              <details className="mt-3 text-xs/relaxed text-(--text-muted)">
+                <summary className="cursor-pointer">
+                  First start: "Apple could not verify BattleCrab"
+                </summary>
+                <ol className="mt-2 list-decimal space-y-1 pl-5">
+                  <li>Open the downloaded disk image and drag BattleCrab onto Applications.</li>
+                  <li>Open BattleCrab. When macOS says it cannot be opened, click Done.</li>
+                  <li>
+                    Open System Settings → Privacy &amp; Security, scroll down to Security and click
+                    Open Anyway next to BattleCrab.
+                  </li>
+                  <li>
+                    Confirm with your password or Touch ID. BattleCrab then downloads the game
+                    (about 8.5 GB) and keeps itself up to date.
+                  </li>
+                </ol>
+              </details>
+            </div>
             <p className="mt-2 text-xs/relaxed text-(--text-faint)">
-              The client is Windows software. On a Mac it runs under{" "}
-              <span className="text-(--text-muted)">Parallels Desktop</span>.
-            </p>
-            <p className="mt-2 text-xs/relaxed text-(--text-faint)">
-              The server now runs the Salvation chronicle. Download links for the Salvation client
-              are coming.
+              The server now runs the Salvation chronicle.
             </p>
           </div>
           <div className={cx("flex gap-3", ctaVisibility)}>
