@@ -375,7 +375,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     .await?;
 
     // character_reco_bonus (Java `Player.storeRecommendations`). `time_left` is
-    // always 0 — the reco bonus timer isn't used in Interlude Classic.
+    // always 0, as `ExVoteSystemInfo` sends no bonus time either.
     entity::character_reco_bonus::Entity::insert(entity::character_reco_bonus::ActiveModel {
         char_id: Set(char_id),
         rec_have: Set(b.rec_have),

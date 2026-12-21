@@ -1,5 +1,5 @@
 //! Cursed weapons — Java `model/CursedWeapon` + `CursedWeaponsManager`. On this
-//! Interlude dist there are two: Demonic Sword Zariche (8190) and Blood Sword
+//! dist there are two: Demonic Sword Zariche (8190) and Blood Sword
 //! Akamanah (8689). Static config comes from `CursedWeapons.xml`; the live
 //! wielder state (`cursed_weapons` table) is overlaid at boot.
 //!

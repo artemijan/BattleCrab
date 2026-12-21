@@ -436,12 +436,11 @@ pub(super) fn reuses_to_save(
 /// cooldown, which keeps decaying. Java's skip list is reproduced here:
 ///
 /// * dances/songs, unless `AltStoreDances` — not kept in retail;
-/// * toggles (Java `isToggle() && !isNecessaryToggle()`) — modelled here as
-///   buffs with no expiry, which is also what a 0-`abnormalTime` skill looks
-///   like; neither should come back on its own after a relog. Java *does*
-///   save a necessary toggle; this drops it with the rest, since a no-expiry
-///   row has no remaining time to store. The ten carriers (the Borna and
-///   elemental/Holy/Dark Stances) are all off-chronicle and unobtainable;
+/// * toggles, unless `AltStoreToggles` or the toggle is a necessary one
+///   (`isToggle() && !isNecessaryToggle()`): the Feoh elemental stances and
+///   the Holy/Dark Stances come back switched on. A buff with no expiry is
+///   stored with `-1`, which `restoreEffects` hands to `applyEffects` and
+///   which, not being positive, leaves the skill's own duration in place;
 /// * `LIFE_FORCE_OTHERS` — Java refuses to persist heal-over-time herbs;
 /// * `isMentoring` skills — the mentoring buffs, which login re-grants;
 /// * one row per skill id, first occurrence wins (Java dedupes on
@@ -451,12 +450,10 @@ pub(super) fn reuses_to_save(
 /// carry no real buff, and enter-world re-derives them via
 /// `refresh_expertise_penalty` — persisting them would double-apply the pump.
 ///
-/// Java also skips `isDeleteAbnormalOnLeave()` skills. Not ported, and not a
-/// gap: the whole datapack declares `<deleteAbnormalOnLeave>` on eight skills —
-/// 8244, 6035/6036 (the TvT team transforms), 23019/23022 and 23387–23389 —
-/// every one of them off-chronicle or event-only, and none reachable as a buff
-/// a player could still be holding at logout. Parse the flag here if a
-/// reachable carrier ever appears.
+/// Java also skips `isDeleteAbnormalOnLeave()` skills. Not ported: the
+/// datapack declares `<deleteAbnormalOnLeave>` on eight skills — 8244,
+/// 6035/6036 (the TvT team transforms), 23019/23022 and 23387–23389 — none in
+/// a skill tree, and none a buff a player could still be holding at logout.
 fn buffs_to_save(
     world: &World,
     buffs: Option<&crate::model::components::skills::Buffs>,
@@ -474,21 +471,23 @@ fn buffs_to_save(
         .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
         .filter(|b| b.abnormal_type != "LIFE_FORCE_OTHERS")
         .filter(|b| {
-            !world
-                .data
-                .skill_data
-                .get(b.skill_id, b.skill_level)
-                .is_some_and(|s| s.is_mentoring)
+            let skill = world.data.skill_data.get(b.skill_id, b.skill_level);
+            let skipped_toggle = !world.cfg.character.alt_store_toggles
+                && skill.is_some_and(|s| {
+                    s.operate_type == crate::model::skill::target::OperateType::Toggle
+                        && !s.necessary_toggle
+                });
+            !skipped_toggle && !skill.is_some_and(|s| s.is_mentoring)
         })
         .filter_map(|b| {
-            // `u64::MAX` is the no-expiry sentinel (toggle / 0-`abnormalTime`);
-            // `saturating_sub` keeps it enormous, and the `> 0` seconds check
-            // below can't reject it, so screen it out explicitly.
-            if b.expires_at_tick == u64::MAX {
-                return None;
-            }
-            let remaining_time_secs = (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32;
-            if remaining_time_secs <= 0 || !seen.insert(b.skill_id) {
+            // `u64::MAX` is the no-expiry sentinel: there is no remaining time,
+            // and Java's `getTime()` is negative for such a buff.
+            let remaining_time_secs = if b.expires_at_tick == u64::MAX {
+                -1
+            } else {
+                (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
+            };
+            if remaining_time_secs == 0 || !seen.insert(b.skill_id) {
                 return None;
             }
             Some(db::SkillBuffRow {

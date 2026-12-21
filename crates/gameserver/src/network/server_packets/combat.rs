@@ -105,9 +105,8 @@ pub struct DieOptions {
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
 ///
-/// The feather/adventurer's-song flags stay false: `haveItemForSelfResurrection` needs the
-/// Feather of Blessing item family, none of which is in this dist's Interlude
-/// range.
+/// `opts.use_feather` is the fixed-resurrection button; the adventurer's-song
+/// flag stays false, as Java writes it.
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::DIE);

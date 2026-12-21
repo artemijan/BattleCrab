@@ -87,9 +87,8 @@ pub const REQUEST_ACQUIRE_SKILL_INFO: u8 = 0x73;
 pub const REQUEST_ENCHANT_ITEM: u8 = 0x5F;
 pub const REQUEST_SKILL_LIST: u8 = 0x50;
 /// Force attack / target switch (Ctrl-click). Java's `ClientPackets`
-/// binds both this and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the
-/// Interlude client sends this one on a Ctrl-click, so both must route to
-/// the same handler.
+/// binds both this and `ATTACK_REQUEST` (0x32) to `AttackRequest`, so both
+/// route to the same handler.
 pub const ATTACK: u8 = 0x01;
 pub const ATTACK_REQUEST: u8 = 0x32;
 pub const APPEARING: u8 = 0x3A;

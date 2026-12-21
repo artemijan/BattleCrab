@@ -6,8 +6,8 @@ use super::opcodes;
 use crate::model::inventory::PaperdollSlot;
 
 /// Port of `serverpackets/ExVoteSystemInfo` — the recommendation panel state.
-/// The bonus fields (`bonusTime`/`bonusVal`/`bonusType`) are always 0 in
-/// Interlude Classic, matching Java's hardcoded ctor.
+/// The bonus fields (`bonusTime`/`bonusVal`/`bonusType`) are always 0, as
+/// Java's constructor hard-codes them.
 pub fn ex_vote_system_info(rec_left: i32, rec_have: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);

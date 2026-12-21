@@ -476,15 +476,18 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     };
     let (skill_id, target) = (cast.skill_id, cast.target_object_id);
     let skill_level = cast.skill_level;
+    // `caster.getAI().getNextIntention() == null`: whatever the player asked
+    // for during the cast runs from `stop_casting` and is not overridden.
+    let next_intention = world
+        .objects
+        .has_component::<crate::model::components::combat::QueuedAction>(&player_object_id);
     stop_casting(world, player_object_id);
     // `SkillCaster.finishSkill`'s "Attack target after skill use" block, which
-    // is why a Power Strike leaves you swinging rather than standing still.
-    //
-    // Java gates it on the AI having no queued intention, a real target that
-    // is neither the caster nor un-attackable, and — for `ATTACK` only —
-    // shift not being held (the port has no shift-cast, so that clause is
-    // vacuous). The `CAST` branch is inert here; see `resume_action_after_cast`
-    // for why that costs nothing on this dist.
+    // is why a Power Strike leaves you swinging rather than standing still,
+    // and an Elemental Spike keeps being cast.
+    if next_intention {
+        return;
+    }
     resume_action_after_cast(world, player_object_id, target, skill_id, skill_level);
 }
 
@@ -544,16 +547,24 @@ fn resume_action_after_cast(
                 crate::game_loop::combat::resume_attack_intent(world, caster_oid, target_oid);
             }
         }
-        // SKIP(off-chronicle): Java re-queues the same skill through the AI
-        // intention queue (`AI_INTENTION_CAST`), which this port does not
-        // have — and re-casting inline would loop rather than repeat.
-        //
-        // It stays inert because nothing on this dist can reach it: exactly 11
-        // skills declare `<nextAction>CAST` (11011-11016, 15482-15484,
-        // 16355-16356, 19314 — Elemental Spike and friends), every one of them
-        // off-chronicle, and none appears in a skill tree or an NPC skill
-        // list. Building an intention queue for a branch no skill can enter
-        // would be scaffolding, not parity.
-        NextAction::Cast | NextAction::None => {}
+        // `setIntention(CAST, skill, target, item, false, false)`: the same
+        // skill again, on the same target, with neither ctrl nor shift — the
+        // Feoh's Elemental Spike and the Tyrr's Hydro Attack repeat until the
+        // target dies, the reuse or the MP runs out, or the player does
+        // something else.
+        NextAction::Cast => {
+            if let Some(client_id) = helpers::client_for_player(world, caster_oid) {
+                super::request::use_magic_on(
+                    world,
+                    client_id,
+                    caster_oid,
+                    skill_id,
+                    false,
+                    false,
+                    Some(target_oid),
+                );
+            }
+        }
+        NextAction::None => {}
     }
 }

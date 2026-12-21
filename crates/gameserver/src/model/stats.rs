@@ -146,7 +146,7 @@ pub enum Stat {
     /// `Formulas.getAbnormalResist` and subtracted from a mesmerizing debuff's
     /// base landing chance. Fed by the `PhysicalAbnormalResist` /
     /// `MagicalAbnormalResist` effects. Neither has a **learnable** source; each
-    /// has three reachable carriers and all six are post-Interlude items —
+    /// has three carriers, all six of them items —
     /// Sayha's Ring (27658), Maphr's Ring (27664) and the 13311/13312 armour
     /// special abilities (G34 S2).
     /// Java `Stat.BREATH` — how long a swimmer can hold their breath, in ms,

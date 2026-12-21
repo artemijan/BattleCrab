@@ -490,12 +490,10 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
 /// * **Reachable** — the name sits on a skill some tree can actually put on a
 ///   character. That is real parity debt, so the line is a `warn!` naming the
 ///   exact skill ids: someone can hit it in game today.
-/// * **Off-chronicle** — everything else, and it is the bulk. The dist's
-///   `skills/*.xml` is shared with far later chronicles and carries Territory
-///   War / Gracia / Freya content (`SummonAgathion`, …)
-///   that no Interlude tree references. Ignoring those is a *decision*, so the
-///   line is an `info!` — porting them would grow the port without changing
-///   anything a player can reach.
+/// * **Unreachable** — everything else: a name only on skills no tree
+///   references. Ignoring those is a *decision*, so the line is an `info!` —
+///   porting them would grow the port without changing anything a player can
+///   reach.
 ///
 /// The split needs the skill trees, which is why this runs from
 /// `GameData::load` once they are parsed rather than inside

@@ -125,7 +125,7 @@ mod tests {
     use crate::data::DIST_GAME;
     use crate::data::item_data::SLOT_FULL_ARMOR;
 
-    /// The shipped table, read back at the grades and levels Interlude uses.
+    /// The shipped table, read back at a few grades and levels.
     #[test]
     fn real_dist_enchant_hp_bonus_loads() {
         let d = EnchantHpBonusData::load_from(DIST_GAME);

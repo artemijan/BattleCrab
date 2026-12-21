@@ -197,7 +197,7 @@ pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
 /// `addPcName` — a plain string parameter, not the pc-name one the first three
 /// branches use. That is a real wire difference, so it is reproduced.
 ///
-/// Not ported: `isInTraingCamp` (Training Camp is off-chronicle here) and the
+/// Not ported: `isInTraingCamp` (never true in Java, see the branch) and the
 /// instance `isPlayerSummonAllowed` permission (instances exist, but the flag
 /// is not on the template). Both are noted at the branch they belong to.
 pub(crate) fn check_summon_target_status(
@@ -253,8 +253,9 @@ pub(crate) fn check_summon_target_status(
         ));
     }
     // `isOnEvent() || isFlyingMounted() || isCombatFlagEquipped() ||
-    // isInTraingCamp()`. The Training Camp is off-chronicle for this build, so
-    // three of the four are testable and the fourth can never be true.
+    // isInTraingCamp()`. The last is `holder.getEndTime() > now`, and Java
+    // only ever writes an end time that is already past (or -1 while
+    // training), so it is never true.
     let flying = world
         .objects
         .get_component::<crate::model::Player>(&member)

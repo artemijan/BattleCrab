@@ -73,8 +73,7 @@ impl MacroType {
     }
 }
 
-/// `model/Shortcut` — one panel slot. `sub_level` is omitted (no skill
-/// sub-levels in Interlude data; the DB column and packets write 0).
+/// `model/Shortcut` — one panel slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shortcut {
     /// Slot 0-11 within the page.

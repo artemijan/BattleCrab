@@ -1,5 +1,5 @@
 //! Little Wing (420) — `quests/Q00420_LittleWing`. The level-35 hatchling-pet
-//! quest and one of Interlude's most branch-heavy scripts. Cooper points the
+//! quest and one of the most branch-heavy scripts. Cooper points the
 //! player at Cronos, who offers a plain **Fairy Stone** or a **Deluxe Fairy
 //! Stone** (harder — it can shatter when the bearer strikes certain fae). Maria
 //! forges the stone from gathered materials; Byron and Mimyu turn it into

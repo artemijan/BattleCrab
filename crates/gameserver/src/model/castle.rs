@@ -1,5 +1,5 @@
 //! Castles — Java `model/residences/Castle` + `CastleManager`, the display/
-//! ownership slice. On this Interlude dist there are nine (Gludio…Schuttgart),
+//! ownership slice. On this dist there are nine (Gludio…Schuttgart),
 //! loaded from the `castle` table at boot. Ownership lives on the owning clan
 //! (`clan_data.hasCastle`), resolved against `World.clans`.
 //!

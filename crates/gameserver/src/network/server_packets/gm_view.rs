@@ -7,9 +7,9 @@
 //! changes state, and the GM's own client renders whichever window it asked
 //! for.
 //!
-//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported — an
-//! extended opcode far past anything an Interlude client parses. Only the base
-//! `GM_VIEW_CHARACTER_INFO` (0x95) below is reachable here.
+//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported: nothing in
+//! Java sends it. The base `GM_VIEW_CHARACTER_INFO` (0x95) below is the one
+//! `//gmviewinfo` uses.
 
 use commons::network::PacketWriter;
 

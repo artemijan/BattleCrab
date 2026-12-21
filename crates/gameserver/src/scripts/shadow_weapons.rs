@@ -1,13 +1,10 @@
 //! Shadow Weapons (`custom/ShadowWeapons/ShadowWeapons.java`) — the village
 //! master's "Use Shadow Weapon Exchange Coupon" desk.
 //!
-//! Every class transfer hands out 15 Shadow Item Exchange Coupons (8869
-//! D-grade at first transfer, 8870 C-grade at second — Interlude's race
-//! `*Change1`/`*Change2` village-master scripts did; Salvation retired them).
-//! This is where they
-//! are spent: the script itself only picks which of four pages to show, and the
-//! page's link opens the real exchange, one of three multisells, at 1 coupon
-//! per weapon.
+//! Shadow Item Exchange Coupons (8869 D-grade, 8870 C-grade) are spent here:
+//! the script itself only picks which of four pages to show, and the page's
+//! link opens the real exchange, one of three multisells, at 1 coupon per
+//! weapon.
 //!
 //! | coupons held | page | multisell |
 //! |---|---|---|
@@ -16,18 +13,10 @@
 //! | both | `exchange_both.html` | 306893003 (all 19) |
 //! | neither | `exchange_no.html` | — |
 //!
-//! **Restored, not ported.** This dist ships the coupons and the shadow items
-//! but not the desk that joins them: the script folder is absent and the
-//! `<Button …_Quest ShadowWeapons>` line is commented out in all 81
-//! `html/villagemaster/*.htm`, so a character could earn 15 coupons per
-//! transfer and never spend one. The script, its four htmls and the three
-//! multisells come from the authentic Interlude datapack
-//! (`L2J_Mobius_CT_0_Interlude`), and the button is uncommented for the 78
-//! masters that appear in *both* that script's NPC list and this dist's
-//! htmls. The three htmls whose master is in neither multisell's `<npcs>`
-//! allow-list (30508, 30594, 31279) keep their button commented — upstream
-//! never wired those, and an uncommented one would open a page whose exchange
-//! link then refuses.
+//! The script, its four htmls and the 103 village-master buttons are
+//! Salvation's as shipped. Multisell 306893001 is not: Java's `exchange_d.html`
+//! links it without shipping it, so the dist carries it as the D-coupon
+//! entries of 306893003 (plan F17).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

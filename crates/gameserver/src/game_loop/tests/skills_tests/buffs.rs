@@ -497,9 +497,11 @@ fn dances_and_toggles_are_not_stored_by_default() {
 
     // magic_type 3 = dance/song.
     let dance = synthetic_buff(9600, 1, "DANCE", 1, 3);
-    // A toggle-ish buff: 0 `abnormal_time` → no expiry (the `u64::MAX` sentinel).
+    // A toggle: no expiry (the `u64::MAX` sentinel).
     let mut toggle = synthetic_buff(9601, 1, "TOGGLE", 1, 1);
     toggle.abnormal_time = 0;
+    toggle.operate_type = OperateType::Toggle;
+    world.data.skill_data.insert_for_test(toggle.clone());
     apply_skill_effects(&mut world, 3001, 3001, &dance);
     apply_skill_effects(&mut world, 3001, 3001, &toggle);
     assert_eq!(pbuffs(&world, 3001), 2, "both landed");
@@ -519,6 +521,26 @@ fn dances_and_toggles_are_not_stored_by_default() {
         save.skill_buffs[0].skill_id, 9600,
         "only the dance came through"
     );
+
+    // `AltStoreToggles`, or a necessary toggle (the Feoh stances), keeps the
+    // toggle too, with no remaining time to speak of.
+    world.cfg.character.alt_store_toggles = true;
+    let save = build_save_data(&world, 3001).expect("save data");
+    assert_eq!(save.skill_buffs.len(), 2);
+    world.cfg.character.alt_store_toggles = false;
+    toggle.necessary_toggle = true;
+    world.data.skill_data.insert_for_test(toggle);
+    let save = build_save_data(&world, 3001).expect("save data");
+    let stored = save.skill_buffs.iter().find(|b| b.skill_id == 9601);
+    assert_eq!(stored.map(|b| b.remaining_time_secs), Some(-1));
+
+    // …and it comes back as the toggle it was, not as a timed buff.
+    let rows = save.skill_buffs.clone();
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, 3001, 9601);
+    crate::game_loop::skills::effects::restore_persisted_buffs(&mut world, 3001, &rows);
+    let buffs = world.objects.get_component::<Buffs>(&3001).unwrap();
+    let back = buffs.0.iter().find(|b| b.skill_id == 9601).expect("back");
+    assert_eq!(back.expires_at_tick, u64::MAX);
 }
 
 // --- Buff-slot stacking & count caps (Java `EffectList.addActive`) -----------

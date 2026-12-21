@@ -120,10 +120,8 @@ pub fn teleport_to_location(object_id: i32, x: i32, y: i32, z: i32, heading: i32
     w.into_bytes()
 }
 
-/// Port of `serverpackets/FlyToLocation`. Interlude writes eight ints and
-/// stops — the `flySpeed`/`flyDelay`/`animationSpeed` tail Mobius appends is a
-/// later chronicle's addition (verified against the C6/Interlude L2J server,
-/// which writes `0xD4` + object id + dest + origin + type and nothing else).
+/// Port of `serverpackets/FlyToLocation` with a zero `flySpeed`/`flyDelay`/
+/// `animationSpeed` tail; [`fly_to_location_timed`] takes the three.
 pub fn fly_to_location(
     object_id: i32,
     from: (i32, i32, i32),

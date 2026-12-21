@@ -22,8 +22,8 @@ pub enum RoomKind {
     CommandChannel,
 }
 
-/// Java `enums/MatchingMemberType`. The **ordinal is the wire value**; only
-/// 0..=2 are reachable on Interlude (3..=6 belong to command-channel rooms).
+/// Java `enums/MatchingMemberType`. The **ordinal is the wire value**; 0..=2
+/// are a party room's, 3..=6 a command-channel room's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchingMemberType {
     /// In the room but not (yet) in the leader's party.

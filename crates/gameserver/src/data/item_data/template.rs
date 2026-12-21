@@ -216,10 +216,9 @@ pub struct ItemTemplate {
     /// not a shadow item). Every freshly created instance starts at this
     /// value (Java's `Item` constructors: `_mana = _itemTemplate
     /// .getDuration()`), and `Item.isShadowItem()` is simply `mana >= 0`.
-    /// 1353 items declare it on this dist, but inside the Interlude id range
-    /// they are the 238 `Shadow Item: …` weapons (8821+, 90 or 300 minutes)
-    /// plus the talismans; the rest are later-chronicle ids nothing here can
-    /// hand out. See [`crate::game_loop::items::item_mana`].
+    /// 1353 items declare it on this dist, the `Shadow Item: …` weapons (90
+    /// or 300 minutes) and the talismans among them. See
+    /// [`crate::game_loop::items::item_mana`].
     pub duration: i32,
     /// `<set name="price">` — the reference price (sell value = half of it;
     /// the `CorrectPrices` buylist floor uses it too). 0 when undeclared.

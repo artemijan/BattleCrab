@@ -84,8 +84,9 @@ pub mod player_load;
 pub mod player_stats;
 pub mod stat_finalize;
 
-/// Java `SkillCaster`'s per-cast state, one NORMAL casting slot (no dual
-/// casting in Interlude). Owned by the casting `Player`; the scheduler's
+/// Java `SkillCaster`'s per-cast state, one NORMAL casting slot. Java's second
+/// slot (`SkillCastingType.NORMAL_SECOND`) opens under the `DoubleCast` effect,
+/// which no skill on this dist carries. Owned by the casting `Player`; the scheduler's
 /// phase tasks carry `seq` and no-op when it no longer matches (see
 /// `Scheduler`'s dead-id contract) — that mismatch is how an aborted cast
 /// "cancels" its already-queued tasks without touching the heap.

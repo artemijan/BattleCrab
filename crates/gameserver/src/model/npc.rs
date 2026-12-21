@@ -61,8 +61,8 @@ pub struct Npc {
     /// (fresh instance on respawn resets it, like Java).
     pub script_value: i32,
     /// Java `Npc.getVariables()` — the per-instance string-keyed scratch map
-    /// quest scripts use alongside `script_value` (11 Interlude quests do,
-    /// under 6 distinct keys such as `lastAttacker`). Empty by default and a
+    /// quest scripts use alongside `script_value` (under keys such as
+    /// `lastAttacker`). Empty by default and a
     /// `HashMap` does not allocate until the first insert, so idle NPCs pay
     /// only the struct size. A fresh instance on respawn resets it, like Java.
     pub vars: std::collections::HashMap<String, i32>,

@@ -160,7 +160,7 @@ pub enum CrystalType {
 impl CrystalType {
     /// `ItemTemplate.getCrystalTypePlus`: collapses the split top grades
     /// (S80/S84→S, R95/R99→R) so a shot matches any weapon of the same base
-    /// grade. Identity for every grade Interlude actually uses (≤ S).
+    /// grade. Identity for every other grade.
     pub fn plus(self) -> CrystalType {
         match self {
             CrystalType::S80 | CrystalType::S84 => CrystalType::S,

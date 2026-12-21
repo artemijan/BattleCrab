@@ -477,9 +477,9 @@ async fn load_skill_reuses(
 ///
 /// No expiry filtering happens here, unlike [`load_skill_reuses`]: a buff's
 /// `remaining_time` is relative and its countdown is frozen while the character
-/// is offline, so there is no elapsed time to compare against. Rows with a
-/// non-positive remaining time are dropped since they'd restore an
-/// already-dead buff.
+/// is offline, so there is no elapsed time to compare against. A row with no
+/// time left is dropped, since it would restore an already-dead buff; a
+/// negative one is a buff with no expiry (a necessary toggle).
 async fn load_skill_buffs(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -495,7 +495,7 @@ async fn load_skill_buffs(
         .unwrap_or_default()
         .into_iter()
         .filter_map(|row| {
-            (row.remaining_time > 0).then_some(SkillBuffRow {
+            (row.remaining_time != 0).then_some(SkillBuffRow {
                 skill_id: row.skill_id,
                 skill_level: row.skill_level,
                 remaining_time_secs: row.remaining_time,

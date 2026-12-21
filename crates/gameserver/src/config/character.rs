@@ -350,6 +350,9 @@ pub struct CharacterConfig {
     /// (and Java's default) — `storeEffect` drops them at logout; this dist's
     /// Player.ini turns them on.
     pub alt_store_dances: bool,
+    /// `AltStoreToggles`: whether every toggle survives a relog. Off on this
+    /// dist, where only the necessary toggles do.
+    pub alt_store_toggles: bool,
     /// `DanceCancelBuff`: whether a dance/song may be stripped by the client's
     /// alt+click buff-cancel (`RequestDispel`). Java default False; this dist's
     /// Player.ini sets it True.
@@ -596,7 +599,7 @@ pub struct CharacterConfig {
     /// against the *quest* limit.
     pub auto_loot_slot_limit: bool,
 
-    /// `MaximumPlayerLevel` (dist **80**), **stored the way Java stores it**:
+    /// `MaximumPlayerLevel` (dist **110**), **stored the way Java stores it**:
     /// `Config.PLAYER_MAXIMUM_LEVEL` is the ini value **plus one**, because
     /// `Config.load` does `getByte(...)` and then `PLAYER_MAXIMUM_LEVEL++` on
     /// the next line. Every comparison in the Java tree is written against the
@@ -606,8 +609,8 @@ pub struct CharacterConfig {
     ///
     /// Read by [`crate::data::ExperienceData`], which is the only consumer in
     /// Java too: it clamps the experience table's own `maxLevel + 1` to this
-    /// and stops loading rows above it. 80 + 1 = 81 here, so the highest level
-    /// a character can reach is **80** — the Interlude cap.
+    /// and stops loading rows above it. 110 + 1 = 111 here, so the highest level
+    /// a character can reach is **110**.
     pub maximum_player_level: i32,
 
     // --- Subclasses, and what may be learned ------------------------------
@@ -818,6 +821,7 @@ impl Default for CharacterConfig {
             dance_consume_additional_mp: false,
             store_skill_cooltime: true,
             alt_store_dances: false,
+            alt_store_toggles: false,
             dance_cancel_buff: false,
             max_free_teleport_level: 99,
             alt_karma_player_can_use_gk: false,
@@ -1199,6 +1203,7 @@ impl CharacterConfig {
                 .get_bool("DanceConsumeAdditionalMP", d.dance_consume_additional_mp),
             store_skill_cooltime: p.get_bool("StoreSkillCooltime", d.store_skill_cooltime),
             alt_store_dances: p.get_bool("AltStoreDances", d.alt_store_dances),
+            alt_store_toggles: p.get_bool("AltStoreToggles", d.alt_store_toggles),
             dance_cancel_buff: p.get_bool("DanceCancelBuff", d.dance_cancel_buff),
             max_free_teleport_level: p.get_int("MaxFreeTeleportLevel", d.max_free_teleport_level),
             alt_karma_player_can_use_gk: p

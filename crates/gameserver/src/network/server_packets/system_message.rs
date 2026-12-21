@@ -213,8 +213,7 @@ pub mod sm_ids {
     pub const A_CLAN_THAT_OWNS_A_CASTLE_CANNOT_PARTICIPATE_IN_ANOTHER_SIEGE: i16 = 689;
     pub const NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_ATTACKER_SIDE: i16 = 648;
     pub const NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_DEFENDER_SIDE: i16 = 649;
-    /// `S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME` — the Interlude id for the
-    /// owner's `RequestSetCastleSiegeTime` announcement.
+    /// The owner's `RequestSetCastleSiegeTime` announcement.
     pub const S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME: i16 = 292;
     /// `THE_REGISTRATION_TERM_FOR_S1_HAS_ENDED` (`@ClientString(id = 293)`) —
     /// broadcast when the siege auto-task closes attacker/defender registration.
@@ -492,8 +491,7 @@ pub mod sm_ids {
         1123;
     /// `Player.onActionRequest` — the spawn-protection window ending.
     pub const YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS: i16 = 3108;
-    /// "Your shield defense has succeeded." (Interlude has no separate perfect-
-    /// block message; the perfect block reuses this.)
+    /// "Your shield defense has succeeded." — a block that is not a perfect one.
     pub const YOUR_SHIELD_DEFENSE_HAS_SUCCEEDED: i16 = 111;
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;

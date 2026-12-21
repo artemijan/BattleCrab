@@ -62,7 +62,7 @@ impl SiegeSettings {
     }
 }
 
-/// The nine Interlude castles, in `castle` table id order (the config keys are
+/// The nine castles, in `castle` table id order (the config keys are
 /// prefixed with the castle name).
 const CASTLE_NAMES: [(&str, i32); 9] = [
     ("Gludio", 1),

@@ -72,8 +72,7 @@ pub struct NpcConfig {
     pub minion_chaos_time: i32,
     /// `VitalityConsumeByMob` / `VitalityConsumeByBoss` — the divisors in
     /// `Attackable.getVitalityPoints` (2250 / 1125 on this dist). Only used at
-    /// level 85+; below that Java hard-codes 1000, so on an Interlude server
-    /// these are effectively dormant — ported for faithfulness.
+    /// level 85+; below that Java hard-codes 1000.
     pub vitality_consume_by_mob: i32,
     pub vitality_consume_by_boss: i32,
     /// `RaidMinionRespawnTime` (ms, 300000 here) — how long a *raid* boss's

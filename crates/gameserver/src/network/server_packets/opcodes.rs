@@ -200,10 +200,8 @@ pub const PARTY_ROOM_INFO: u8 = 0x9D;
 pub const EX: u8 = 0xFE;
 /// `ExWorldChatCnt` — the speaker's remaining world-chat quota for the day.
 ///
-/// The highest sub-opcode the port sends, and a Grand-Crusade-era one: a stock
-/// Interlude client is not expected to decode it. Sent anyway because Java's
-/// `ChatWorld` and `DailyTaskManager` both do, and dropping a Java side effect
-/// silently is how parity gaps hide. See [`crate::enums::ChatType::World`].
+/// Java's `ChatWorld` and `DailyTaskManager` both send it. See
+/// [`crate::enums::ChatType::World`].
 pub const EX_WORLD_CHAT_CNT: i16 = 0x175;
 /// The Beauty Shop.
 pub const EX_SHOW_BEAUTY_MENU: i16 = 0x134;

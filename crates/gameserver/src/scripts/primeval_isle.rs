@@ -6,8 +6,7 @@
 //! Trex hunting herbivores (`CREW_SKILL` presentation 6172). The ordinary
 //! dinosaurs also run Java's parameter-driven `onAttack` block (the
 //! `SKILL_MULTIPLER` HP bands, the one-shot self range buff, and the
-//! most-hated specials). Skipped as off-chronicle: the Deinonychus Mesozoic
-//! Stone taming reward (Gracia-era item 14828).
+//! most-hated specials).
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::ai;

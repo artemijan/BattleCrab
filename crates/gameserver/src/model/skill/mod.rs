@@ -159,7 +159,7 @@ pub struct Skill {
     /// item skill flagged this way is fired instantly by
     /// `ItemSkillsTemplate` (the `SkillCaster.triggerCast` branch) instead of
     /// going through `useMagic`'s cast bar. Only four skills in the whole
-    /// dist set it, none in the Interlude ranges, but the flag is half of
+    /// dist set it, but the flag is half of
     /// Java's instant/cast decision so it is parsed rather than assumed.
     pub without_action: bool,
     /// Java `isSuicideAttack` — its only consumer is `NpcData.parse`, which
