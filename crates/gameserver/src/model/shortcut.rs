@@ -86,6 +86,8 @@ pub struct Shortcut {
     pub id: i32,
     /// Skill level (SKILL type only).
     pub level: i32,
+    /// Skill enchant sub-level (SKILL type only).
+    pub sub_level: i32,
     /// 1 player, 2 summon (stored, nothing consumes it — no pets).
     pub character_type: i32,
     /// -1 ungrouped; ITEM registration and restore copy the item template's
@@ -409,6 +411,7 @@ mod tests {
             kind: ShortcutType::Macro,
             id: 1000,
             level: 0,
+            sub_level: 0,
             character_type: 1,
             shared_reuse_group: -1,
         };

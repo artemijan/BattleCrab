@@ -39,7 +39,7 @@ pub fn shortcut_init(
             ShortcutType::Skill => {
                 w.write_i32(sc.id);
                 w.write_i16(sc.level as i16);
-                w.write_i16(0); // sub-level
+                w.write_i16(sc.sub_level as i16);
                 w.write_i32(sc.shared_reuse_group);
                 w.write_u8(0); // C5
                 w.write_i32(1); // C6
@@ -81,7 +81,7 @@ pub fn shortcut_register(
         ShortcutType::Skill => {
             w.write_i32(sc.id);
             w.write_i16(sc.level as i16);
-            w.write_i16(0); // sub-level
+            w.write_i16(sc.sub_level as i16);
             w.write_i32(sc.shared_reuse_group);
             w.write_u8(0); // C5
             w.write_i32(sc.character_type);
@@ -178,6 +178,7 @@ mod tests {
             kind: ShortcutType::Skill,
             id: 1177,
             level: 2,
+            sub_level: 0,
             character_type: 1,
             shared_reuse_group: -1,
         }
@@ -193,6 +194,7 @@ mod tests {
                     kind: ShortcutType::Action,
                     id: 2,
                     level: 0,
+                    sub_level: 0,
                     character_type: 1,
                     shared_reuse_group: -1,
                 },
@@ -203,6 +205,7 @@ mod tests {
                     kind: ShortcutType::Item,
                     id: 0x1000_0005,
                     level: 0,
+                    sub_level: 0,
                     character_type: 1,
                     shared_reuse_group: 0,
                 },

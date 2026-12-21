@@ -333,6 +333,7 @@ fn add_shortcut(world: &mut World, slot: i32, id: i32) {
         kind: ShortcutType::Skill,
         id,
         level: 1,
+        sub_level: 0,
         character_type: 1,
         shared_reuse_group: -1,
     };

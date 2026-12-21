@@ -386,4 +386,11 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
     // `broadcastUserInfo()` + `sendSkillList()`.
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     refresh_skill_list(world, object_id);
+
+    // `player.updateShortcuts(skill.getId(), skill.getLevel(), skill.getSubLevel())`.
+    if let Some((level, sub_level)) = known_skill(world, object_id, skill_id) {
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, object_id, skill_id, level, sub_level,
+        );
+    }
 }

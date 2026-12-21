@@ -415,7 +415,7 @@ impl Learn {
         }
         crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid);
         inventory::send_inventory_item_list(world, oid);
-        crate::game_loop::client::shortcuts::update_skill_shortcuts(world, oid, id, level);
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(world, oid, id, level, 0);
         crate::game_loop::client::shortcuts::send_shortcut_init(world, oid);
         send_to_player(
             world,

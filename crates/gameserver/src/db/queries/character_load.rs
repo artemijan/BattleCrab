@@ -541,6 +541,7 @@ async fn load_shortcuts(
                 kind: crate::model::shortcut::ShortcutType::from_ordinal(row.r#type.unwrap_or(0)),
                 id: row.shortcut_id.unwrap_or(0) as i32,
                 level: row.level,
+                sub_level: row.sub_level,
                 character_type: 1,
                 shared_reuse_group: -1,
             });

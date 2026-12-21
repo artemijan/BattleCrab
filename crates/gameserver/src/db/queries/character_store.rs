@@ -33,6 +33,7 @@ fn shortcut_upsert(
     kind: i32,
     shortcut_id: i32,
     level: i32,
+    sub_level: i32,
 ) -> models::sea_orm::Insert<entity::character_shortcuts::ActiveModel> {
     entity::character_shortcuts::Entity::insert(entity::character_shortcuts::ActiveModel {
         char_id: Set(char_id),
@@ -41,7 +42,7 @@ fn shortcut_upsert(
         r#type: Set(Some(kind)),
         shortcut_id: Set(Some(shortcut_id.into())),
         level: Set(level),
-        sub_level: Set(0),
+        sub_level: Set(sub_level),
         class_index: Set(class_index),
     })
     .on_conflict(
@@ -68,7 +69,7 @@ async fn upsert_shortcut(
     shortcut_id: i32,
     level: i32,
 ) {
-    let res = shortcut_upsert(char_id, 0, slot, page, kind, shortcut_id, level)
+    let res = shortcut_upsert(char_id, 0, slot, page, kind, shortcut_id, level, 0)
         .exec(db)
         .await;
     if let Err(e) = res {
@@ -605,6 +606,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
                 sc.kind.ordinal(),
                 sc.id,
                 sc.level,
+                sc.sub_level,
             )
             .exec(&tx)
             .await?;

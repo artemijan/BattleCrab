@@ -640,7 +640,10 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         // Memory-first: the grant already landed in the `SkillBook`; it persists
         // on the next flush. `updateShortCuts` — panel slots holding the skill
         // pick up the level (also in-memory).
-        crate::game_loop::client::shortcuts::update_skill_shortcuts(world, player_oid, id, lvl);
+        let sub = enchant_sub_level(world, player_oid, id);
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, player_oid, id, lvl, sub,
+        );
     }
     if world.cfg.character.auto_learn_skills
         && let Some(client_id) = helpers::client_for_player(world, player_oid)
@@ -746,9 +749,12 @@ pub(crate) fn check_player_skills(world: &mut World, player_oid: i32) {
     }
     for &(skill_id, action) in &changes {
         match action {
-            Some(new_level) => crate::game_loop::client::shortcuts::update_skill_shortcuts(
-                world, player_oid, skill_id, new_level,
-            ),
+            Some(new_level) => {
+                let sub = enchant_sub_level(world, player_oid, skill_id);
+                crate::game_loop::client::shortcuts::update_skill_shortcuts(
+                    world, player_oid, skill_id, new_level, sub,
+                )
+            }
             None => crate::game_loop::client::shortcuts::remove_skill_shortcuts(
                 world, player_oid, skill_id,
             ),
@@ -788,3 +794,13 @@ fn recompute_passives_after_skill_change(
 // ---------------------------------------------------------------------------
 // Player death + revive
 // ---------------------------------------------------------------------------
+
+/// The enchant sub-level `player` holds for `skill_id`, 0 for none (Java's
+/// `skill.getSubLevel()` on the known skill).
+fn enchant_sub_level(world: &World, player: i32, skill_id: i32) -> i32 {
+    world
+        .objects
+        .get_component::<components::skills::SkillEnchants>(&player)
+        .and_then(|e| e.0.get(&skill_id).copied())
+        .unwrap_or(0)
+}

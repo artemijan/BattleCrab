@@ -45,6 +45,7 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
         kind: pkt.kind,
         id: pkt.id,
         level: pkt.level,
+        sub_level: pkt.sub_level,
         character_type: pkt.character_type,
         shared_reuse_group: -1,
     };
@@ -229,14 +230,15 @@ pub(crate) fn handle_request_delete_macro(world: &mut World, client_id: u32, bod
 }
 
 /// Port of `ShortCuts.updateShortCuts` — a learned/auto-granted skill
-/// upgrade rewrites every SKILL slot holding it (new level, `ShortCutRegister`
-/// echo per slot, row upsert). Called from `RequestAcquireSkill` and the
-/// level-up `rewardSkills` grants.
+/// upgrade rewrites every SKILL slot holding it (new level and sub-level,
+/// `ShortCutRegister` echo per slot). Called from `RequestAcquireSkill`,
+/// `RequestExEnchantSkill` and the level-up `rewardSkills` grants.
 pub(crate) fn update_skill_shortcuts(
     world: &mut World,
     object_id: i32,
     skill_id: i32,
     skill_level: i32,
+    skill_sub_level: i32,
 ) {
     let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) else {
         return;
@@ -245,6 +247,7 @@ pub(crate) fn update_skill_shortcuts(
     for sc in shortcuts.0.values_mut() {
         if sc.kind == ShortcutType::Skill && sc.id == skill_id {
             sc.level = skill_level;
+            sc.sub_level = skill_sub_level;
             updated.push(*sc);
         }
     }
