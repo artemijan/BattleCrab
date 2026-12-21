@@ -66,8 +66,8 @@ Rough effort, from the appendices:
 | D2 | **What counts as spec.** Salvation HEAD Java includes 2.7 years of behavioural drift: crit on a 1000 scale, additive shot bonus, minimum damage 1, recipe model. | Salvation HEAD is the spec, drift included. "Dist is the specification" keeps meaning one thing. |
 | D3 | **Interlude-only features**: lottery, soul-crystal absorb, mob groups, race village masters, class-change/Saga quests, Classic clan reward and hunting points, `global_tasks`. | Delete them from `main`; they live on in `interlude`. Do the deletion in one milestone (S9) so the census tests move once. |
 | D4 | **Config layout.** Salvation renames `Character.ini` to `Player.ini`, adds `Database.ini`/`Threads.ini`/`IdManager.ini`, and renames `AltOly*` to `Olympiad*`. | Adopt Salvation's file and key names, and carry the Rust-only files over (`Dashboard`, `Logging`, `Monitor`, `Security`). |
-| D5 | **Geodata.** Salvation ships **none**, and the Interlude tiles don't match the reworked Salvation world. | Source p140 geodata early. Until then, the 228 Interlude `.l2j` tiles stay in `dist/game/data/geodata` as a stand-in: they are right for the unchanged regions and wrong for the reworked ones. A live server is blocked on this. |
-| D6 | **Client.** The tools default to `*_Classic-eu.dat`, and the launcher bundles the Classic client. | Get a protocol-140 Salvation client, switch the tool defaults, and build a new launcher bundle. |
+| D5 | **Geodata.** Salvation ships **none**, and the Interlude tiles don't match the reworked Salvation world. | Out of this plan (user decision, 2026-12-21): the user makes new geodata from the client. Until then the Interlude `.l2j` tiles in `dist/game/data/geodata` stand in. |
+| D6 | **Client.** The tools default to `*_Classic-eu.dat`, and the launcher bundles the Classic client. | Out of this plan (user decision, 2026-12-21): the user writes new scripts on the client's side. |
 | D7 | **Optional systems**: Ceremony of Chaos, Underground Coliseum, Krateis Cube, Block Checker (since ported, S7), Monster Book, Alchemy, Wedding, Captcha, fortresses. | Out of scope until the core is playable. All ported since (R20, R21), except Wedding and Captcha, which the configuration turns off. |
 | D8 | **Business-logic deviations** (user decision, 2026-10-28). | **None.** `main` is strict Salvation Java parity. The CUSTOM_DIST_DEVIATIONS behaviours are not re-applied (S11 removes them), and Salvation's config defaults ship untouched. The infrastructure keys the port owns stay Rust-side: SQLite URL, `Dashboard`/`Logging`/`Monitor`/`Security.ini`, `ipconfig.xml`, `hexid.txt`, internal status, and `LoginHostname = *`. |
 
@@ -1223,6 +1223,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F268 a walker stopped on the way. A player who had clicked more than 3,000 units off and ran into a wall, or who ran into one on the way to an attack, was halted but kept the walk, so they counted as moving until the next order; the first of the two was never shown to anybody.
 - [x] F267 the fences. A closed one barred every line that passed near a corner, for a side was taken as endless. Those stacked on top were never taken off the client's screen when a player walked away. The GM's list had no link to its last page, so the eleventh fence could not be reached; one without a name was called "null"; `//gofence` went to any object.
 - [x] F266 the lifts of Magmeld and Cruma Tower. A player could step off at any point in the world the client named. Whoever teleported away from inside one could never get on it again. Who logged out inside came back in the middle of the shaft. Others saw a newcomer in the middle of the lift, and a lift that came into view on its way stood still.
 - [x] F265 the Ceremony of Chaos. Nothing ever opened its registration; with too few registered it stayed open. One arena took everybody, and one arena's limit was the limit of all. Who gave up was dropped inside the arena and never sent out; at the end of its time the arena closed on them. A servitor's kills did not count. Whoever had killed most won, the fallen included, not the last one standing; the second best killer was paid, 123 Marks of Battle instead of the configured reward. Everyone was told they had won. The month's marks counted the Mysterious Box. The arena's exit has two coordinates swapped.
@@ -2961,8 +2962,9 @@ D7 systems come last.
 - **R24. Left over**, found while SCOPE.md was rewritten: done 2026-12-20.
   - The lifts (`space/shuttles.rs`), F266.
   - The fences (`space/fences.rs`, `geo/fences.rs`) and the five commands of
-    `AdminFence`, F267. Java also stops a walker whom a door or a fence
-    shuts out on the way; here the way is only checked when it is taken.
+    `AdminFence`, F267. A walker whom a door or a fence shuts out on the
+    way stops in front of it (`position::stop_at_obstacles`, done
+    2026-12-21), F268.
   - `PetSkillData.xml`: a servitor's orders took their level from the NPC
     template. 133 of those on the action bar were used at the wrong level, and
     26 not at all.
@@ -2978,15 +2980,7 @@ D7 systems come last.
 - `docs/SCOPE.md` was rewritten for Salvation on 2026-12-20.
 
 ### Cross-cutting, run in parallel
-- **Client and tools:**
-  - Point `gen-messages`, `sync-messages`, `msg-color`, `sync-npc` and the `dat_schema` armorgrp matcher at the non-Classic dat files.
-  - Re-run `sync-npc` against the Salvation client.
-  - Re-verify `utx`/asset tooling on the new client packages.
-  - New launcher bundle (D6).
-- **Geodata (D5):**
-  - Source p140 tiles.
-  - Re-run `spawn-pockets` on Salvation spawns. The ~176 Interlude z-fixes do not carry over.
-  - Optionally match the Salvation single-A* post-filter.
+- Client tools and geodata are out of this plan (D5, D6).
 - **Script hook signatures:** in Salvation, `onAttack`, `onKill` and `onSpawn` return void. Decide whether the Rust hook traits follow.
 
 ---
@@ -2996,7 +2990,7 @@ D7 systems come last.
 | Risk | Mitigation |
 |---|---|
 | A Salvation commit auto-deploys to the live Interlude server | S0 first; no other milestone merges before it |
-| No geodata for p140 | Start sourcing in S0; the server runs geo-off for development |
+| No geodata for p140 | The user makes it from the client (D5) |
 | Re-baselined tests quietly encode Rust's own output | Every golden-number change cites the Java computation or a client capture |
 | Paperdoll remap corrupts equipped items on a migrated DB | Dry-run on a prod DB copy; verify equipped-item counts before and after |
 | Message-id regeneration renames ~1,248 constants | Do it as its own commit in S4, compile-error driven, with no behaviour changes mixed in |

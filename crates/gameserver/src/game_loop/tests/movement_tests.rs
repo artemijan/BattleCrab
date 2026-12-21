@@ -1570,3 +1570,95 @@ fn a_slide_survives_the_clients_stale_position_report() {
         "ordinary out-of-sync handling is back"
     );
 }
+
+/// A walker who runs from (0, 0) towards (2000, 0) at speed 100, with a door
+/// or fence across the way at x 1000.
+fn walker_towards_x_1000(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    let mut rx = ingame_player(world, 1, 4001, 0, 0, 0);
+    let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+    speeds.run_spd = 100.0;
+    speeds.running = true;
+    handle_move_to_location(world, 1, &move_body((2000, 0, 0), (0, 0, 0), 1));
+    assert!(world.objects.has_component::<Movement>(&4001));
+    drain(&mut rx);
+    rx
+}
+
+/// Walks the world until the walker stops, and says where.
+fn walk_until_stopped(world: &mut World) -> i32 {
+    for _ in 0..300 {
+        if !world.objects.has_component::<Movement>(&4001) {
+            break;
+        }
+        advance_world(world, 1);
+    }
+    assert!(
+        !world.objects.has_component::<Movement>(&4001),
+        "still walking"
+    );
+    world.objects.get_component::<Position>(&4001).unwrap().x
+}
+
+/// `Creature.updatePosition`: a door that shuts while a player walks towards
+/// it stops them in front of it, and the world sees them stop.
+#[test]
+fn a_door_that_shuts_on_the_way_stops_the_walker() {
+    let (mut world, ..) = test_world();
+    std::sync::Arc::get_mut(&mut world.geo)
+        .unwrap()
+        .doors
+        .register(
+            1,
+            [995, 1005, 1005, 995],
+            [-300, -300, 300, 300],
+            -100,
+            300,
+            true,
+        );
+    let mut rx = walker_towards_x_1000(&mut world);
+    advance_world(&mut world, 20);
+    world.geo.doors.set_open(1, false);
+    let x = walk_until_stopped(&mut world);
+    assert!((900..995).contains(&x), "stopped short of the door: {x}");
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::STOP_MOVE),
+        "StopMove"
+    );
+}
+
+/// The same for a fence, and an open door lets the walker through.
+#[test]
+fn a_fence_put_up_on_the_way_stops_the_walker_and_an_open_door_does_not() {
+    let (mut world, ..) = test_world();
+    let _rx = walker_towards_x_1000(&mut world);
+    world.geo.fences.close(crate::geo::fences::FenceShape {
+        object_id: 9,
+        instance: 0,
+        min: (1000, -300),
+        max: (1100, 300),
+        z: 0,
+    });
+    let x = walk_until_stopped(&mut world);
+    assert!((900..1000).contains(&x), "stopped short of the fence: {x}");
+
+    world.geo.fences.open(9);
+    std::sync::Arc::get_mut(&mut world.geo)
+        .unwrap()
+        .doors
+        .register(
+            1,
+            [1495, 1505, 1505, 1495],
+            [-300, -300, 300, 300],
+            -100,
+            300,
+            true,
+        );
+    handle_move_to_location(&mut world, 1, &move_body((2000, 0, 0), (x, 0, 0), 1));
+    assert_eq!(
+        walk_until_stopped(&mut world),
+        2000,
+        "through the open door"
+    );
+}

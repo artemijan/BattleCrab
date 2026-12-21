@@ -833,6 +833,7 @@ pub(crate) fn movement_tick(world: &mut World) {
     #[cfg(debug_assertions)]
     world.debug_check_player_regions();
 
+    crate::game_loop::space::position::stop_at_obstacles(world);
     let outcome = crate::model::movement::tick(world);
     // Only a player who moved this tick can have crossed a cell or zone
     // boundary here — everyone else's membership was settled by whichever

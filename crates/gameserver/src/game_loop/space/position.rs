@@ -1146,3 +1146,74 @@ pub(crate) fn position(world: &World, object_id: i32) -> components::space::Posi
     maybe_position(world, object_id)
         .unwrap_or_else(|| panic!("object {} must have position", object_id))
 }
+
+/// How a walk ran into something, from [`stop_at_obstacles`].
+enum Blocked {
+    /// A wall ahead on a long walk: the intention ends, nothing else is said.
+    FarWall,
+    /// A wall ahead while walking up to attack: only the step stops.
+    AttackWall,
+    /// A closed door or fence ahead: the intention ends and the walk stops.
+    DoorOrFence,
+}
+
+/// The player-only head of `Creature.updatePosition`: a walking player looks
+/// `10 * speed / 100` units ahead along their heading every tick, and stops
+/// short of what bars the way there. Clicks more than 3,000 units off check
+/// the geodata, walks up to an attack target too, and every other walk
+/// checks only doors and fences, which may have shut since the walk began.
+/// Java's keyboard branch has no counterpart: the port does not track
+/// keyboard moves.
+///
+/// Java bug fixed here (docs/PLAN_SALVATION.md, **F268**): the wall stops
+/// return "arrived" but keep `_move`, so the player counts as moving until
+/// the next order, and the far stop tells no client. Here every stop ends the
+/// move and sends `StopMove`.
+pub(crate) fn stop_at_obstacles(world: &mut World) {
+    use crate::model::components::combat::Intent;
+    use crate::model::components::space::{InstanceId, Movement, Position};
+    use crate::model::components::stats::Speeds;
+    let geo = world.geo.clone();
+    let mut stops: Vec<(i32, Blocked)> = Vec::new();
+    world.objects.for_each_mut::<(
+        &Movement,
+        &Position,
+        &Player,
+        Option<&Speeds>,
+        Option<&InstanceId>,
+        Option<&Intent>,
+    )>(|(m, pos, player, speeds, instance, intent)| {
+        if player.is_flying() {
+            return;
+        }
+        let speed = speeds.map_or(0.0, Speeds::move_speed);
+        let radian = (f64::from(pos.heading) / 182.044444444).to_radians();
+        let front = 10.0 * (speed / 100.0);
+        let x = pos.x + (radian.cos() * front) as i32;
+        let y = pos.y + (radian.sin() * front) as i32;
+        let instance = instance.map_or(0, |i| i.0);
+        let view = geo.within(instance);
+        let distance = f64::from(m.0.dest_x - pos.x).hypot(f64::from(m.0.dest_y - pos.y));
+        let blocked = if distance > 3000.0 {
+            (!view.can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z)).then_some(Blocked::FarWall)
+        } else if matches!(intent, Some(Intent(model::PlayerIntent::Attack { .. }))) {
+            (!view.can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z))
+                .then_some(Blocked::AttackWall)
+        } else {
+            let (from, to) = ((pos.x, pos.y, pos.z), (x, y, pos.z));
+            (geo.doors.check_doors_between(instance, from, to, false)
+                || geo.fences.check_between(instance, from, to))
+            .then_some(Blocked::DoorOrFence)
+        };
+        if let Some(blocked) = blocked {
+            stops.push((player.object_id, blocked));
+        }
+    });
+    for (object_id, blocked) in stops {
+        if !matches!(blocked, Blocked::AttackWall) {
+            crate::game_loop::combat::stop_follow(world, object_id);
+            world.objects.remove_component::<Intent>(&object_id);
+        }
+        stop_movement(world, object_id);
+    }
+}
