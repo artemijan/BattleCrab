@@ -180,12 +180,12 @@ pub(crate) fn build_skill(
                 skill::target::AffectScope::Other
             }
         };
-        // `affectObject` defaults to ALL. `*_PC` narrows Java's check to
-        // players only; with no non-player creature able to be a "friend" in
-        // the ported world they collapse onto the same filter.
+        // `affectObject` defaults to ALL.
         let affect_object = match value_at(values, "affectObject", level) {
-            Some("NOT_FRIEND") | Some("NOT_FRIEND_PC") => skill::target::AffectObject::NotFriend,
-            Some("FRIEND") | Some("FRIEND_PC") => skill::target::AffectObject::Friend,
+            Some("NOT_FRIEND") => skill::target::AffectObject::NotFriend,
+            Some("NOT_FRIEND_PC") => skill::target::AffectObject::NotFriendPc,
+            Some("FRIEND") => skill::target::AffectObject::Friend,
+            Some("FRIEND_PC") => skill::target::AffectObject::FriendPc,
             Some("CLAN") => skill::target::AffectObject::Clan,
             Some("UNDEAD_REAL_ENEMY") => skill::target::AffectObject::UndeadRealEnemy,
             Some("INVISIBLE") => skill::target::AffectObject::Invisible,

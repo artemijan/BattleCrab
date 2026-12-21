@@ -233,11 +233,15 @@ pub enum AffectScope {
 pub enum AffectObject {
     /// `ALL`: no filtering.
     All,
-    /// `NOT_FRIEND` (1637 skills) / `NOT_FRIEND_PC`: everyone *except* the
-    /// caster, their party and their clan — the offensive-AoE filter.
+    /// `NOT_FRIEND` (1637 skills): everyone *except* the caster, their party
+    /// and their clan — the offensive-AoE filter.
     NotFriend,
-    /// `FRIEND` (463) / `FRIEND_PC`: only the caster's own side.
+    /// `NOT_FRIEND_PC`: [`Self::NotFriend`] among players only.
+    NotFriendPc,
+    /// `FRIEND` (463): only the caster's own side.
     Friend,
+    /// `FRIEND_PC`: [`Self::Friend`] among players only.
+    FriendPc,
     /// `CLAN`: clan mates only.
     Clan,
     /// `UNDEAD_REAL_ENEMY` — the priest anti-undead auras (Sanctuary 97, Holy

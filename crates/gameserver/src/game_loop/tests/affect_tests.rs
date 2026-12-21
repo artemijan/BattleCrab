@@ -287,6 +287,27 @@ fn party_mates_are_friends() {
     );
 }
 
+/// `NOT_FRIEND_PC` / `FRIEND_PC` (Dual - Yoke of the Giants and the party
+/// heals): Java's handlers open with `!target.isPlayer()`, so a monster is
+/// neither, whatever the general rule says of it.
+#[test]
+fn the_pc_affect_objects_take_players_only() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    let (mut world, _db, _l) = combat_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mate = 2002;
+    let _out2 = ingame_caster(&mut world, 2, mate, 100, 0);
+    let (mob, _b, _far) = spawn_cluster(&mut world);
+    put_in_party(&mut world, CASTER, mate);
+
+    let passes = |w: &World, who: i32, object| passes_affect_object(w, CASTER, who, object);
+    assert!(passes(&world, mob, AffectObject::NotFriend));
+    assert!(!passes(&world, mob, AffectObject::NotFriendPc));
+    assert!(!passes(&world, mob, AffectObject::FriendPc));
+    assert!(passes(&world, mate, AffectObject::FriendPc));
+    assert!(!passes(&world, mate, AffectObject::NotFriendPc));
+}
+
 /// PARTY scope reaches the target's party regardless of who is nearby, and an
 /// unpartied target is simply "a party of one".
 #[test]

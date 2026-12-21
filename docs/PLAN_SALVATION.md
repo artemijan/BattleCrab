@@ -1380,6 +1380,7 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F19 `AdminBuffs.showBuffs` keeps a skill's first entry's *remaining* time, but a repeat of the same skill stores `max(getAbnormalTime(), stored)`, mixing total duration into a remaining-time column. The port keeps the longest remaining time.
 - [x] F18 `RegenHPFinalizer`/`RegenMPFinalizer` multiply a clan member's regen in their own hall by the function's raw value, and Salvation's `ResidenceFunctions.xml` values are percents (HP 200–1000, MP 500+), so a level-1 function gave 200× HP regen. The port reads them as percent of base, as Java's castle branch does (200 → ×2).
 - [x] F16 `SiegeFlagStatus.reduceHp` has no `else`, so an advanced HQ (skill 326) takes `value/2 + value`, 1.5× damage: the noble upgrade is worse than the basic camp. The port halves.
+- [x] F277 `FriendPc`'s last line, for a caster that belongs to no player, returns `target.isAutoAttackable(creature)`; `Friend` has `!` there, so a monster's `FRIEND_PC` skill would pick exactly the players it may attack. The port keeps `Friend`'s line.
 - [x] F17 Salvation's `ShadowWeapons/exchange_d.html` links multisell 306893001, which Salvation does not ship, so a player holding only D-grade coupons cannot exchange them. The dist now carries 306893001 as the D-coupon entries of Salvation's own combined list, 306893003.
 - [x] F14 `requestReward` pays whenever `isLevelUpMission()`, which the level handler always answers true, so any clan member could claim every main-class level reward (reputation, fame, item) at any level. Pay only once the level is reached.
 - [x] F15 Java's `deleteCharByObjId` leaves `character_daily_rewards`, so a reused object id inherits completed missions. Delete it with the character. (The port's own `delete_char` deleted only the `characters` row; it now clears every table Java clears.)
@@ -3031,6 +3032,19 @@ D7 systems come last.
     - 10529's Arima and Arimus 29326/29327 and items 48836/48837 are
       Fafurion's new Orfen content; the Heavy Medal event has an empty
       drop list everywhere.
+- **Still open: from the review of PR #58** (2026-12-21). Small, and each
+  with its place in Java:
+  - `NotFriend`'s summon line (`creature.isSummon() && target ==
+    creature.getTarget()` → enemy): the affect filter does not know the
+    summon's own target.
+  - A time-limited item in a warehouse does not expire there
+    (`ItemLifeTimeTaskManager` runs over every restored item); it expires
+    at the next login after it is taken out.
+  - `UseItem` passes `!isAutoPlaying()` as `useEquippableItem`'s
+    abort-attack flag; the port always aborts.
+  - `isDeleteAbnormalOnLeave` is not read (eight skills, none learnable).
+  - The launcher still installs the old client, and the dashboard's
+    `og-image.jpg` is the old one.
 - **The last code left:** done 2026-12-21.
   - The abnormal visuals are Salvation's whole enum (234), the shield
     stances (Focus Shield, Raise Shield, True Vanguard, Shield Wall) and 25

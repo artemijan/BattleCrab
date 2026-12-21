@@ -926,8 +926,20 @@ pub(crate) fn passes_affect_object(
 ) -> bool {
     match object {
         AffectObject::All | AffectObject::Other => true,
-        AffectObject::NotFriend => not_friend(world, caster_oid, candidate),
+        AffectObject::NotFriend => not_friend(world, caster_oid, candidate, false),
         AffectObject::Friend => is_friend(world, caster_oid, candidate),
+        // `NotFriendPc` / `FriendPc` open with `!target.isPlayer()`: a summon,
+        // a monster or an NPC is neither. `FriendPc`'s last line, for a caster
+        // that is no player's, reads `isAutoAttackable` without the `!`
+        // `Friend` has; the port keeps `Friend`'s (plan F277).
+        AffectObject::NotFriendPc => {
+            world.objects.has_component::<Player>(&candidate)
+                && not_friend(world, caster_oid, candidate, true)
+        }
+        AffectObject::FriendPc => {
+            world.objects.has_component::<Player>(&candidate)
+                && is_friend(world, caster_oid, candidate)
+        }
         AffectObject::Clan => same_clan(world, caster_oid, candidate),
         // `UndeadRealEnemy.checkAffectedObject` — "you are not an enemy of
         // yourself", then `isUndead() && isAutoAttackable(creature)`.
@@ -1012,7 +1024,7 @@ pub(crate) fn passes_affect_object(
 ///
 /// One leg is narrowed with its carrier named: `allowPeaceAttack()` is a GM
 /// access-level permission.
-fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
+fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool) -> bool {
     if caster_oid == candidate {
         return false;
     }
@@ -1032,10 +1044,12 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     }
     // Auto play hunting monsters (1) or NPCs (3) takes no player. Java asks
     // again before the last line, which by then only modes 0 and 2 reach.
-    if crate::game_loop::automation::play::is_auto_playing(world, caster)
-        && crate::game_loop::automation::play::settings(world, caster)
-            .is_some_and(|s| matches!(s.next_target_mode, 1 | 3))
-    {
+    // `NotFriendPc` has the later question alone, see below.
+    let auto_play_spares_players =
+        crate::game_loop::automation::play::is_auto_playing(world, caster)
+            && crate::game_loop::automation::play::settings(world, caster)
+                .is_some_and(|s| matches!(s.next_target_mode, 1 | 3));
+    if auto_play_spares_players && !players_only {
         return false;
     }
     if protected_by_peace(world, caster, candidate) {
@@ -1111,6 +1125,12 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         .objects
         .get_component::<Player>(&target)
         .is_some_and(|p| p.reputation < 0);
+    // "Auto play target mode check": `NotFriendPc` spares only the unflagged
+    // (`getPvpFlag() == 0 || getReputation() > -1`), so a flagged player is
+    // still caught when at war, in a duel or in an arena above.
+    if auto_play_spares_players && (!flagged || !pk) {
+        return false;
+    }
     flagged || pk
 }
 

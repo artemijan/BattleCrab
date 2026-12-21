@@ -288,6 +288,9 @@ fn loads_real_dist_files() {
     );
     assert_eq!(tempest.affect_range, 200);
     assert_eq!(tempest.affect_limit, (5, 12));
+    // `NOT_FRIEND_PC` is its own filter: players only.
+    let yoke = sd.get(1984, 1).expect("Dual - Yoke of the Giants");
+    assert_eq!(yoke.affect_object, skill::target::AffectObject::NotFriendPc);
     // `getAffectLimit()` is `min + Rnd.get(max)`, so the "5-12" above can
     // actually yield up to 16 targets — verified at both roll extremes.
     assert_eq!(tempest.affect_limit(|_| 0), 5);
