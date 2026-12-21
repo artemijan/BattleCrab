@@ -57,6 +57,7 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
         effects: vec![SkillEffect::StatModifier(StatModifierEffect {
             stat: Stat::PhysicalDefence,
             mode: StatModifierType::Per,
@@ -285,6 +286,60 @@ fn party_mates_are_friends() {
         hit.contains(&mate),
         "a FRIEND scope does reach the party mate"
     );
+}
+
+/// Java `NotFriend`'s summon line: an unflagged stranger is no enemy of a
+/// summon's area skill, except the one the summon is aiming at.
+#[test]
+fn a_summons_own_target_is_not_a_friend() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    use crate::model::components::combat::Casting;
+    use crate::model::components::summons::ServitorOf;
+    let (mut world, _db, _l) = combat_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let (aimed, bystander) = (2002, 2003);
+    let _out2 = ingame_caster(&mut world, 2, aimed, 100, 0);
+    let _out3 = ingame_caster(&mut world, 3, bystander, 120, 0);
+    let summon = 9_100;
+    add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
+    world.objects.add_components(
+        &summon,
+        ServitorOf {
+            owner_object_id: CASTER,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
+    let not_friend =
+        |world: &World, who| passes_affect_object(world, summon, who, AffectObject::NotFriend);
+    assert!(!not_friend(&world, aimed), "nobody is aimed at yet");
+
+    world.objects.add_components(
+        &summon,
+        Casting(crate::model::CastState {
+            skill_id: 9007,
+            skill_level: 1,
+            skill_sub_level: 0,
+            target_object_id: aimed,
+            seq: 1,
+            launched: true,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            item_potion: false,
+        }),
+    );
+    assert!(not_friend(&world, aimed), "the summon's own target");
+    assert!(!not_friend(&world, bystander), "an unflagged bystander");
+    put_in_party(&mut world, CASTER, aimed);
+    assert!(!not_friend(&world, aimed), "a party mate stays a friend");
 }
 
 /// `NOT_FRIEND_PC` / `FRIEND_PC` (Dual - Yoke of the Giants and the party

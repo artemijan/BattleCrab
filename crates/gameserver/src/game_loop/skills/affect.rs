@@ -1131,6 +1131,18 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     if auto_play_spares_players && (!flagged || !pk) {
         return false;
     }
+    // "At this point summon should be prevented from attacking friendly
+    // targets": a summon's own target is an enemy once every friendly leg
+    // above has passed on it. `creature.getTarget()` is the cast's aim.
+    let summons_aim = crate::game_loop::servitor::owner_of(world, caster_oid).and_then(|_| {
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Casting>(&caster_oid)
+            .map(|c| c.0.target_object_id)
+    });
+    if summons_aim == Some(candidate) {
+        return true;
+    }
     flagged || pk
 }
 

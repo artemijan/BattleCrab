@@ -13,12 +13,15 @@
 //! created, so only an item *moved* in with under a minute left can outlive its
 //! stamp, and by less than that minute.
 //!
-//! Warehoused items are not looked at: Java expires them there too.
+//! The owner's private warehouse is looked at with the bag, as Java's manager
+//! holds every restored `Item` wherever it lies: what runs out there is
+//! destroyed there (`player.getWarehouse().destroyItem`), with the same
+//! message.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items;
-use crate::model::inventory::Inventory;
+use crate::model::inventory::{Inventory, Warehouse};
 use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
@@ -58,14 +61,35 @@ fn check(world: &mut World, player_oid: i32) {
         .filter(|it| it.is_time_limited() && it.time <= now)
         .map(|it| (it.object_id, it.item_id))
         .collect();
+    let stored = world
+        .objects
+        .get_component::<Warehouse>(&player_oid)
+        .map_or(&[][..], |wh| wh.0.items());
+    let expired_in_warehouse: Vec<(i32, i32, i64)> = stored
+        .iter()
+        .filter(|it| it.is_time_limited() && it.time <= now)
+        .map(|it| (it.object_id, it.item_id, it.count))
+        .collect();
     let nearest = inv
         .items()
         .iter()
+        .chain(stored)
         .filter(|it| it.time > now)
         .map(|it| it.time - now)
         .min();
     for (item_oid, item_id) in expired {
         end_of_life(world, player_oid, item_oid, item_id);
+    }
+    for (item_oid, item_id, count) in expired_in_warehouse {
+        if let Some(wh) = world.objects.get_component_mut::<Warehouse>(&player_oid) {
+            wh.0.remove_by_object_id(item_oid, count);
+        }
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::S1_HAS_EXPIRED,
+            &[SmParam::ItemName(item_id)],
+        );
     }
     let due =
         world.tick + ms_to_ticks(nearest.map_or(IDLE_CHECK_MS, |ms| ms.min(IDLE_CHECK_MS))).max(1);

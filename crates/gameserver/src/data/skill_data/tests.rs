@@ -289,6 +289,9 @@ fn loads_real_dist_files() {
     assert_eq!(tempest.affect_range, 200);
     assert_eq!(tempest.affect_limit, (5, 12));
     // `NOT_FRIEND_PC` is its own filter: players only.
+    // `<deleteAbnormalOnLeave>`: the TvT team transforms are not saved.
+    assert!(sd.get(6035, 1).expect("6035").delete_abnormal_on_leave);
+    assert!(!tempest.delete_abnormal_on_leave);
     let yoke = sd.get(1984, 1).expect("Dual - Yoke of the Giants");
     assert_eq!(yoke.affect_object, skill::target::AffectObject::NotFriendPc);
     // `getAffectLimit()` is `min + Rnd.get(max)`, so the "5-12" above can

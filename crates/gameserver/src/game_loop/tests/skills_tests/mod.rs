@@ -133,6 +133,7 @@ fn synthetic_buff(
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),

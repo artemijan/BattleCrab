@@ -93,6 +93,7 @@ mod boss_zone_tests;
 mod bot_report_tests;
 mod breath_and_guide_tests;
 mod bypass_verb_case_tests;
+mod captcha_tests;
 mod castle_treasury_tests;
 mod cavern_of_the_pirate_captain_tests;
 mod champion_tests;
@@ -1361,6 +1362,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
@@ -2674,6 +2676,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
@@ -2772,6 +2775,7 @@ fn clan_advent_test_skill() -> Skill {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),

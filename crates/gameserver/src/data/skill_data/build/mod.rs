@@ -360,6 +360,8 @@ pub(crate) fn build_skill(
             // `irreplaceableBuff` (Interlude's datapack had `irreplacableBuff`)
             // and ships it on 1074 skill levels; reading only
             // `<stayAfterDeath>` would strip every one of them on death.
+            delete_abnormal_on_leave: value_at(values, "deleteAbnormalOnLeave", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             stay_after_death: ["stayAfterDeath", "irreplaceableBuff", "isNecessaryToggle"]
                 .iter()
                 .any(|tag| {

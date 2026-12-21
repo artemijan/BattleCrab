@@ -216,6 +216,11 @@ pub struct Skill {
     /// on 30 learnable skills, so reading only `<stayAfterDeath>` stripped the
     /// clan/pledge and noblesse buffs on every death.
     pub stay_after_death: bool,
+    /// Java `Skill.isDeleteAbnormalOnLeave()` (`<deleteAbnormalOnLeave>`,
+    /// default false): the buff is not written to the effect save, so it is
+    /// gone at the next login. Eight skills carry it (the TvT team transforms
+    /// 6035/6036 among them).
+    pub delete_abnormal_on_leave: bool,
     /// Java `Skill.canCastWhileDisabled()` (`<canCastWhileDisabled>`, default
     /// false) — `isSkillDisabled` skips its `isAllSkillsDisabled()` leg for
     /// such a skill, so a stun does not stop it.
@@ -489,6 +494,7 @@ impl Default for Skill {
             excluded_from_check: false,
             shared_with_summon: true,
             stay_after_death: false,
+            delete_abnormal_on_leave: false,
             can_cast_while_disabled: false,
             removed_on_damage: false,
             effects: Vec::new(),

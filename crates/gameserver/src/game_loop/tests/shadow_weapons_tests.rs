@@ -583,3 +583,53 @@ fn a_time_limited_item_expires() {
         "$s1 has expired."
     );
 }
+
+/// `Item.endOfLife`'s `WAREHOUSE` arm: Java's manager holds a stored item
+/// too, and destroys it in the warehouse when its stamp passes.
+#[test]
+fn a_time_limited_item_expires_in_the_warehouse() {
+    use crate::game_loop::items::life_time;
+    use crate::model::inventory::Warehouse;
+    let (mut world, _db_rx) = shadow_test_world();
+    let item_id = world
+        .data
+        .item_data
+        .all()
+        .filter(|t| t.time > 0 && !t.is_stackable)
+        .map(|t| t.item_id)
+        .min()
+        .expect("a time-limited item on the dist");
+    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
+    let item_oid = 0x7100_0002;
+    let mut warehouse = Warehouse::default();
+    warehouse
+        .0
+        .add_item(&world.data.item_data, item_oid, item_id, 1);
+    let stamp = warehouse.0.by_object_id(item_oid).unwrap().time;
+    world.objects.add_components(&PLAYER_OID, warehouse);
+    let stored = |world: &World| {
+        world
+            .objects
+            .get_component::<Warehouse>(&PLAYER_OID)
+            .unwrap()
+            .0
+            .by_object_id(item_oid)
+            .is_some()
+    };
+
+    world.forced_now_millis = Some(stamp - 1000);
+    life_time::on_enter_world(&mut world, PLAYER_OID);
+    assert!(stored(&world), "still good a second before the stamp");
+    drain(&mut rx);
+
+    world.forced_now_millis = Some(stamp);
+    advance_ticks(&mut world, 10);
+    assert!(!stored(&world), "destroyed where it lay");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::S1_HAS_EXPIRED),
+        "$s1 has expired."
+    );
+}

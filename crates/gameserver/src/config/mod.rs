@@ -9,6 +9,7 @@ pub mod auto_play;
 pub mod auto_potions;
 pub mod balthus_knights;
 pub mod bot_report;
+pub mod captcha;
 pub mod champion;
 pub mod character;
 pub mod chat_filter;
@@ -36,6 +37,7 @@ pub use attribute_system::AttributeSystemConfig;
 pub use auto_play::AutoPlayConfig;
 pub use auto_potions::AutoPotionsConfig;
 pub use bot_report::BotReportConfig;
+pub use captcha::CaptchaConfig;
 pub use champion::ChampionConfig;
 pub use character::CharacterConfig;
 pub use chat_filter::ChatFilterConfig;
@@ -135,6 +137,8 @@ pub struct CombatConfig {
     pub sell_buffs: SellBuffsConfig,
     /// `Custom/AutoPotions.ini` — the `.apon` self-healing loop.
     pub auto_potions: AutoPotionsConfig,
+    /// `Custom/Captcha.ini` — the bot check after monster kills.
+    pub captcha: CaptchaConfig,
     /// `Custom/CustomMailManager.ini` — the inbound mail table poll.
     pub custom_mail: CustomMailConfig,
     /// `Custom/AutoPlay.ini` — the `.play` auto-hunt panel and loops.
@@ -186,6 +190,7 @@ pub struct Config {
     pub custom_npc: CustomNpcConfig,
     pub sell_buffs: SellBuffsConfig,
     pub auto_potions: AutoPotionsConfig,
+    pub captcha: CaptchaConfig,
     pub custom_mail: CustomMailConfig,
     pub auto_play: AutoPlayConfig,
     pub flood_protector: FloodProtectorsConfig,
@@ -280,6 +285,7 @@ impl Config {
         let custom_npc = CustomNpcConfig::load_from(root);
         let sell_buffs = SellBuffsConfig::load_from(root);
         let auto_potions = AutoPotionsConfig::load_from(root);
+        let captcha = CaptchaConfig::load_from(root);
         let custom_mail = CustomMailConfig::load_from(root);
         let auto_play = AutoPlayConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
@@ -321,6 +327,7 @@ impl Config {
             custom_npc,
             sell_buffs,
             auto_potions,
+            captcha,
             custom_mail,
             auto_play,
             flood_protector,
@@ -374,6 +381,7 @@ impl Config {
             custom_npc: self.custom_npc.clone(),
             sell_buffs: self.sell_buffs.clone(),
             auto_potions: self.auto_potions.clone(),
+            captcha: self.captcha.clone(),
             custom_mail: self.custom_mail.clone(),
             auto_play: self.auto_play.clone(),
             flood_protector: self.flood_protector.clone(),

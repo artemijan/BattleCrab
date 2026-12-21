@@ -563,6 +563,9 @@ pub struct World {
     /// Java `BotReportTable`'s three registries — who reported whom, each
     /// reporter's daily point budget, and the per-address cooldown.
     pub bot_reports: crate::game_loop::moderation::bot_report::BotReportTable,
+    /// Java `CaptchaManager`'s maps: the kill counters and the checks awaiting
+    /// an answer.
+    pub captcha: crate::game_loop::moderation::captcha::CaptchaState,
 
     /// The in-memory GM petition queue (G31).
     pub petitions: crate::model::petition::PetitionManager,
@@ -808,6 +811,7 @@ impl World {
             zone_debug_items: Vec::new(),
             olympiad: crate::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),
+            captcha: Default::default(),
             instances: crate::model::instance::InstanceManager::default(),
             events: crate::model::event::EventManager::default(),
             item_auctions: crate::model::item_auction::ItemAuctionManager::default(),

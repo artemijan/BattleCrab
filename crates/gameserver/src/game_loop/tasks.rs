@@ -200,6 +200,27 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ItemLifeTimeCheck { player_object_id } => {
                 crate::game_loop::items::life_time::on_check(world, player_object_id);
             }
+            ScheduledTask::CaptchaCountdown {
+                player_object_id,
+                time,
+                seq,
+            } => {
+                crate::game_loop::moderation::captcha::on_countdown(
+                    world,
+                    player_object_id,
+                    time,
+                    seq,
+                );
+            }
+            ScheduledTask::CaptchaTimeout {
+                player_object_id,
+                seq,
+            } => {
+                crate::game_loop::moderation::captcha::on_timeout(world, player_object_id, seq);
+            }
+            ScheduledTask::CaptchaJailWarning { player_object_id } => {
+                crate::game_loop::moderation::captcha::on_jail_warning(world, player_object_id);
+            }
             ScheduledTask::ServitorLifeTick { servitor_oid } => {
                 servitor::handle_life_tick(world, servitor_oid);
             }

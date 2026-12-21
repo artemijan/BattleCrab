@@ -3032,20 +3032,33 @@ D7 systems come last.
     - 10529's Arima and Arimus 29326/29327 and items 48836/48837 are
       Fafurion's new Orfen content; the Heavy Medal event has an empty
       drop list everywhere.
-- **Still open: from the review of PR #58** (2026-12-21). Small, and each
-  with its place in Java:
-  - `NotFriend`'s summon line (`creature.isSummon() && target ==
-    creature.getTarget()` → enemy): the affect filter does not know the
-    summon's own target.
-  - A time-limited item in a warehouse does not expire there
-    (`ItemLifeTimeTaskManager` runs over every restored item); it expires
-    at the next login after it is taken out.
-  - `UseItem` passes `!isAutoPlaying()` as `useEquippableItem`'s
-    abort-attack flag; the port always aborts.
-  - `isDeleteAbnormalOnLeave` is not read (eight skills, none learnable).
-  - The launcher is removed (2026-12-21); the Salvation client links come
-    later.
-  - `CaptchaManager` is not ported (`EnableCaptcha = False` on this dist).
+- **From the review of PR #58:** done 2026-12-21.
+  - `NotFriend`'s summon line: a summon's own target (the aim of its cast)
+    is an enemy once every friendly leg has passed on it.
+  - A time-limited item expires in the private warehouse too
+    (`Item.endOfLife`'s `WAREHOUSE` arm), with the same message.
+  - `UseItem`'s `!isAutoPlaying()` abort-attack flag needs no code: Java's
+    `abortAttack()` acts only on a swing in flight, and `UseItem` never calls
+    `useEquippableItem` during one (it waits for the swing or the cast to
+    end), as the port does not.
+  - `isDeleteAbnormalOnLeave` is read: such a buff is left out of the
+    player's and the servitor's effect save. The servitor's save has Java's
+    other refusals as well (`SummonStoreSkillCooltime`, an owner in an
+    Olympiad match, not shared with a summon, heal herbs, plain toggles,
+    dances, one row a skill).
+  - `CaptchaManager` is ported (`moderation/captcha`, `Custom/Captcha.ini`,
+    off on this dist). One picture is drawn when needed, not a thousand at
+    boot; the letters are a built-in bitmap, there being no AWT font.
+  - The launcher is removed; the Salvation client links come later.
+  - The dashboard's data: `characters.online` and `onlinetime` are kept,
+    every audit record Java writes is written (docs/LOGGING.md has the
+    table), and the paperdoll's slot numbers are Salvation's.
+- **Still open:**
+  - The crest packets write `1` for `Config.SERVER_ID` (six in
+    `server_packets/clan.rs`); right only while `ServerID = 1`.
+  - The dashboard's icon atlas is the old client's: 220 of the datapack's
+    5810 icon names (792 items) have no picture and show an empty socket
+    until the atlas is rebuilt from a Salvation client.
 - **The last code left:** done 2026-12-21.
   - The abnormal visuals are Salvation's whole enum (234), the shield
     stances (Focus Shield, Raise Shield, True Vanguard, Shield Wall) and 25

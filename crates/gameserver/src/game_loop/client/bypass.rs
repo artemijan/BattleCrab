@@ -192,6 +192,9 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
                 &command,
             );
         }
+    } else if command.starts_with("report") {
+        // The captcha's two buttons.
+        crate::game_loop::moderation::captcha::on_bypass(world, client_id, object_id, &command);
     } else if command.starts_with("manor_menu_select") {
         // The chamberlain's manor.html buttons (Java `RequestBypassToServer`'s
         // `manor_menu_select` branch → `OnNpcManorBypass`). The folk NPC and

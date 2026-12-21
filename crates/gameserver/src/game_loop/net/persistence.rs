@@ -82,6 +82,7 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // before the despawn below — it reads the inventory.
     crate::game_loop::items::item_mana::on_player_leave_world(world, player_object_id);
     crate::game_loop::items::life_time::on_player_leave_world(world, player_object_id);
+    crate::game_loop::moderation::captcha::on_player_leave_world(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(mut save) = build_save_data(world, player_object_id) {
@@ -458,10 +459,7 @@ pub(super) fn reuses_to_save(
 /// carry no real buff, and enter-world re-derives them via
 /// `refresh_expertise_penalty` — persisting them would double-apply the pump.
 ///
-/// Java also skips `isDeleteAbnormalOnLeave()` skills. Not ported: the
-/// datapack declares `<deleteAbnormalOnLeave>` on eight skills — 8244,
-/// 6035/6036 (the TvT team transforms), 23019/23022 and 23387–23389 — none in
-/// a skill tree, and none a buff a player could still be holding at logout.
+/// `isDeleteAbnormalOnLeave()` skills are skipped first, as Java does.
 fn buffs_to_save(
     world: &World,
     buffs: Option<&crate::model::components::skills::Buffs>,
@@ -485,7 +483,7 @@ fn buffs_to_save(
                     s.operate_type == crate::model::skill::target::OperateType::Toggle
                         && !s.necessary_toggle
                 });
-            !skipped_toggle && !skill.is_some_and(|s| s.is_mentoring)
+            !skipped_toggle && !skill.is_some_and(|s| s.is_mentoring || s.delete_abnormal_on_leave)
         })
         .filter_map(|b| {
             // `u64::MAX` is the no-expiry sentinel: there is no remaining time,

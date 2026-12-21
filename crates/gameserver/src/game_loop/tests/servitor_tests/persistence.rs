@@ -451,6 +451,50 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
     );
 }
 
+/// Java `Player.storeEffect` and `Servitor.storeEffect` both open with
+/// `isDeleteAbnormalOnLeave()`: such a buff (6035, a TvT team transform) is
+/// left out of the save, and the servitor's writes one row a skill.
+#[test]
+fn a_delete_on_leave_buff_is_not_saved() {
+    let (mut world, _db, _l) = servitor_world();
+    world.cfg.character.store_skill_cooltime = true;
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    world.data.skill_data.insert_for_test(model::skill::Skill {
+        id: 6035,
+        level: 1,
+        delete_abnormal_on_leave: true,
+        ..Default::default()
+    });
+    let timed = |skill_id| model::skill::active_buff::ActiveBuff {
+        skill_id,
+        expires_at_tick: 6_000,
+        ..test_buff()
+    };
+    for oid in [OWNER, servitor] {
+        world
+            .objects
+            .add_components(&oid, Buffs(vec![timed(6035), timed(1068), timed(1068)]));
+    }
+
+    let saved: Vec<i32> = build_save_data(&world, OWNER)
+        .unwrap()
+        .skill_buffs
+        .iter()
+        .map(|b| b.skill_id)
+        .collect();
+    assert_eq!(saved, vec![1068], "the owner's save");
+
+    crate::game_loop::servitor::sync_summon_row(&mut world, OWNER);
+    let rows = &world
+        .objects
+        .get_component::<model::components::summons::PlayerSummons>(&OWNER)
+        .unwrap()
+        .0;
+    let saved: Vec<i32> = rows[0].buffs.iter().map(|b| b.skill_id).collect();
+    assert_eq!(saved, vec![1068], "the servitor's save");
+}
+
 /// A servitor dismissed before logout stays dismissed — the row is cleared
 /// when nothing is out, or it would come back anyway.
 #[test]

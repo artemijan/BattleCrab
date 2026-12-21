@@ -124,6 +124,23 @@ pub enum ScheduledTask {
     ItemLifeTimeCheck {
         player_object_id: i32,
     },
+    /// One second of a captcha's countdown, `time` seconds before its end
+    /// ([`crate::game_loop::moderation::captcha`]). `seq` names the check, so
+    /// what an answered one left behind does nothing.
+    CaptchaCountdown {
+        player_object_id: i32,
+        time: i32,
+        seq: u64,
+    },
+    /// A captcha's time running out (Java `ReportCheckTask`).
+    CaptchaTimeout {
+        player_object_id: i32,
+        seq: u64,
+    },
+    /// The warning two seconds after a doubling jail sentence.
+    CaptchaJailWarning {
+        player_object_id: i32,
+    },
     /// A grand boss's respawn window elapsing (Java's `*_unlock` quest timer).
     GrandBossRespawn {
         boss_id: i32,

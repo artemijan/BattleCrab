@@ -111,13 +111,42 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::db::SummonRow> 
     // The servitor's own buffs go with it — a Summoner's investment in
     // buffing their servitor should survive a relog, which is exactly why Java
     // keeps `character_summon_skills_save`.
+    //
+    // `Servitor.storeEffect`'s refusals, in its order: nothing at all with
+    // `SummonStoreSkillCooltime` off or the owner in an Olympiad match; then
+    // `isDeleteAbnormalOnLeave() || !isSharedWithSummon()`, the heal herbs,
+    // a toggle that is not a necessary one, a dance without `AltStoreDances`,
+    // and a second row for the same skill.
     let now = world.tick;
+    let stores = world.cfg.character.summon_store_skill_cooltime
+        && !crate::game_loop::olympiad::matches::in_match(world, link.owner_object_id);
+    let mut seen = std::collections::HashSet::new();
     let buffs = world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&servitor_oid)
+        .filter(|_| stores)
         .map(|b| {
             b.0.iter()
                 .filter(|buf| buf.expires_at_tick > now)
+                .filter(|buf| buf.abnormal_type != "LIFE_FORCE_OTHERS")
+                .filter(|buf| {
+                    buf.slot != crate::model::skill::BuffSlot::Dance
+                        || world.cfg.character.alt_store_dances
+                })
+                .filter(|buf| {
+                    world
+                        .data
+                        .skill_data
+                        .get(buf.skill_id, buf.skill_level)
+                        .is_none_or(|s| {
+                            !s.delete_abnormal_on_leave
+                                && s.shared_with_summon
+                                && (s.operate_type
+                                    != crate::model::skill::target::OperateType::Toggle
+                                    || s.necessary_toggle)
+                        })
+                })
+                .filter(|buf| seen.insert(buf.skill_id))
                 .map(|buf| crate::db::SkillBuffRow {
                     skill_id: buf.skill_id,
                     skill_level: buf.skill_level,
