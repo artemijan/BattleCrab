@@ -243,6 +243,7 @@ pub use residence::{
     ex_show_fortress_map_info, ex_show_fortress_siege_info,
 };
 pub use shortcut::{send_all_macros, send_macro_list, shortcut_init, shortcut_register};
+pub use siege::ex_castle_state;
 pub use siege::{
     AttackerEntry, DefenderEntry, siege_attacker_list, siege_defender_list, siege_info,
 };

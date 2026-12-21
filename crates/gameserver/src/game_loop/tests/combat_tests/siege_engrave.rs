@@ -343,3 +343,57 @@ fn starting_an_imprint_warns_the_defenders() {
     assert!(!warned(&mut rx), "the attacker is not");
     assert!(world.clans[&700].castle_id != 3, "nothing engraved yet");
 }
+
+/// `Castle.setSide` → `ExCastleState` to everyone and `spawnSideNpcs`: Giran's
+/// Chamberlain of Light and Proclaimer stand while it is on the light side,
+/// the Chamberlain of Darkness when it turns. `CastleSideEffect` repeats every
+/// castle's side to a player entering a castle town.
+#[test]
+fn a_castle_side_has_its_npcs_and_its_banner() {
+    use crate::game_loop::siege::side;
+    const CHAMBERLAIN_OF_LIGHT: i32 = 35184;
+    const PROCLAIMER: i32 = 36611;
+    const CHAMBERLAIN_OF_DARKNESS: i32 = 36655;
+    const GIRAN_TOWN_ZONE: i32 = 11020;
+
+    let (mut world, _db, _l) = quest_test_world();
+    world.data.castle_siege_guards =
+        crate::data::castle_siege_guards::CastleSiegeGuards::load_from(crate::data::DIST_GAME);
+    for id in [CHAMBERLAIN_OF_LIGHT, PROCLAIMER, CHAMBERLAIN_OF_DARKNESS] {
+        register_npc(&mut world, id, "Folk", 70);
+    }
+    world.castles = vec![castle_row(3, "Giran")];
+    let mut rx = ingame_caster(&mut world, CID, LEADER, 0, 0);
+    drain(&mut rx);
+    let state = |side: i32| {
+        let mut p = vec![0xFE, 0x2D, 0x01];
+        p.extend_from_slice(&3i32.to_le_bytes());
+        p.extend_from_slice(&side.to_le_bytes());
+        p
+    };
+    let standing = |world: &World, id: i32| world.npcs_with_id(id).len();
+
+    // Neutral: nobody.
+    side::spawn_side_npcs(&mut world, 3);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 0);
+
+    side::set_side(&mut world, 3, CastleSide::Light);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 1);
+    assert_eq!(standing(&world, PROCLAIMER), 1);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_DARKNESS), 0);
+    assert!(drain(&mut rx).contains(&state(1)), "light, to all online");
+
+    // The same side again changes nothing and says nothing.
+    side::set_side(&mut world, 3, CastleSide::Light);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 1);
+    assert!(!drain(&mut rx).contains(&state(1)));
+
+    side::set_side(&mut world, 3, CastleSide::Dark);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 0);
+    assert_eq!(standing(&world, PROCLAIMER), 0);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_DARKNESS), 1);
+    assert!(drain(&mut rx).contains(&state(2)));
+
+    crate::game_loop::quests::dispatch::notify_enter_zone(&mut world, LEADER, GIRAN_TOWN_ZONE);
+    assert!(drain(&mut rx).contains(&state(2)), "on entering the town");
+}

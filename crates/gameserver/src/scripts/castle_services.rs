@@ -20,9 +20,8 @@
 //! `<parameters>` (`DoorId1`, `pos_x01`, …), which is where this dist puts them
 //! — the spawn entries carry none.
 //!
-//! **`CastleSideEffect` is deliberately not ported**: it pushes `ExCastleState`
-//! (the Grand Crusade castle-side banner) on town-zone entry, a packet the
-//! Interlude client has no opcode for.
+//! `CastleSideEffect` is here too: it sends every castle's `ExCastleState` to
+//! a player who walks into one of the nine castle towns.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
@@ -1068,5 +1067,47 @@ mod court_tests {
         assert_eq!(by_level(89, [1, 2, 3, 4]), Some(1));
         assert_eq!(by_level(98, [1, 2, 3, 4]), Some(3));
         assert_eq!(by_level(106, [1, 2, 3, 4]), Some(4));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CastleSideEffect — "Shows castle side effect in cities."
+// ---------------------------------------------------------------------------
+
+pub struct CastleSideEffect;
+
+/// Giran, Gludio, Dion, Oren, Aden, Goddard, Rune, Heine, Schuttgart.
+const SIDE_EFFECT_ZONES: &[i32] = &[
+    11020, 11027, 11028, 11029, 11031, 11032, 11033, 11034, 11035,
+];
+
+impl QuestScript for CastleSideEffect {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "CastleSideEffect"
+    }
+    fn html_dir(&self) -> &'static str {
+        "ai/others"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn enter_zone_ids(&self) -> &[i32] {
+        SIDE_EFFECT_ZONES
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_enter_zone(&self, ctx: &mut QuestCtx, _creature: i32, _zone_id: i32) {
+        if ctx.player != 0 {
+            crate::game_loop::siege::side::send_castle_states(ctx.world, ctx.player);
+        }
     }
 }

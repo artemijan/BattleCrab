@@ -1570,8 +1570,8 @@ pub fn build_registry() -> QuestRegistry {
         // ai/others — slice 1: the three wandering Mammon merchants (their
         // 30-minute relocation beat lives in `game_loop::area_npcs`).
         Arc::new(mammons::Mammons),
-        // ai/others — slice 2: the castle staff (CastleSideEffect is skipped —
-        // it pushes the later-chronicle `ExCastleState`).
+        // ai/others — slice 2: the castle staff and the side banner.
+        Arc::new(castle_services::CastleSideEffect),
         Arc::new(castle_services::CastleBlacksmith),
         Arc::new(castle_services::CastleWarehouse),
         Arc::new(castle_services::CastleMercenaryManager),

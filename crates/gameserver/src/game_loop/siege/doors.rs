@@ -3,7 +3,6 @@
 
 use super::capture;
 use super::teleport_all_to_town;
-use crate::db::DbCommand;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
@@ -162,13 +161,7 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
     }
 
     // `setSide(side)`.
-    if let Some(castle) = world.castle_mut(castle_id) {
-        castle.side = side;
-    }
-    let _ = world.db.send(DbCommand::UpdateCastleSide {
-        castle_id,
-        side: side.as_db().to_string(),
-    });
+    super::side::set_side(world, castle_id, side);
     // `setOwner(clan)` → `Siege.midVictory()`.
     capture(world, castle_id, clan_id);
 

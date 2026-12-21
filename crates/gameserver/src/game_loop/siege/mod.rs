@@ -29,6 +29,7 @@ pub(crate) use mercenaries::use_ticket as use_mercenary_ticket;
 mod packets;
 mod registration;
 mod schedule;
+pub(crate) mod side;
 pub(crate) mod treasury;
 
 use crate::game_loop::combat::pvp;

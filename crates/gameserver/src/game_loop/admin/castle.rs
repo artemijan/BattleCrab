@@ -134,12 +134,8 @@ fn switch_side(world: &mut World, client_id: u32, idx: usize) {
     };
     match next {
         Some(side) => {
-            world.castles[idx].side = side;
             let castle_id = world.castles[idx].id;
-            let _ = world.db.send(DbCommand::UpdateCastleSide {
-                castle_id,
-                side: side.as_db().to_string(),
-            });
+            crate::game_loop::siege::side::set_side(world, castle_id, side);
         }
         None => helpers::send_message(
             world,
@@ -185,11 +181,7 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
         return;
     };
     // castle.setSide(side) + castle.setOwner(clan).
-    world.castles[idx].side = side;
-    let _ = world.db.send(DbCommand::UpdateCastleSide {
-        castle_id,
-        side: side.as_db().to_string(),
-    });
+    crate::game_loop::siege::side::set_side(world, castle_id, side);
     if let Some(clan) = world.clans.get_mut(&target_clan_id) {
         clan.castle_id = castle_id;
     }
@@ -221,11 +213,7 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
                 castle_id: 0,
             });
             // Java `removeOwner` reverts the castle to NEUTRAL (`setSide`).
-            world.castles[idx].side = CastleSide::Neutral;
-            let _ = world.db.send(DbCommand::UpdateCastleSide {
-                castle_id,
-                side: CastleSide::Neutral.as_db().to_string(),
-            });
+            crate::game_loop::siege::side::set_side(world, castle_id, CastleSide::Neutral);
             // `Castle.removeOwner` → `setOwner(null)`: the crest display
             // resets, then the skill half.
             super::super::siege::set_show_npc_crest(world, castle_id, false);

@@ -429,6 +429,8 @@ pub struct World {
     /// Loaded once at boot (`DbEvent::CastlesLoaded`); ownership is resolved
     /// against `clans` (the owning clan's `castle_id`).
     pub castles: Vec<crate::model::castle::Castle>,
+    /// Castle → the NPCs its side has standing (Java `Castle._sideNpcs`).
+    pub castle_side_npcs: HashMap<i32, Vec<i32>>,
 
     /// Each castle's siege (Java `Castle.getSiege()`), keyed by residence id.
     /// One per castle, built at boot (`DbEvent::SiegesLoaded`) from the
@@ -790,6 +792,7 @@ impl World {
             valakas_entry_count: 0,
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
+            castle_side_npcs: HashMap::new(),
             sieges: HashMap::new(),
             forts: std::collections::BTreeMap::new(),
             manor: crate::model::manor::ManorState::default(),

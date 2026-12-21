@@ -397,6 +397,7 @@ pub const EX_CHOOSE_SHAPE_SHIFTING_ITEM: i16 = 0x129;
 pub const EX_PUT_SHAPE_SHIFTING_TARGET_ITEM_RESULT: i16 = 0x12A;
 pub const EX_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM_RESULT: i16 = 0x12B;
 pub const EX_SHAPE_SHIFTING_RESULT: i16 = 0x12C;
+pub const EX_CASTLE_STATE: i16 = 0x12D;
 pub const EX_ENSOUL_EXTRACTION_SHOW: i16 = 0x1B4;
 /// `ExPledgeContributionRank` — every member's contribution.
 pub const EX_PLEDGE_CONTRIBUTION_RANK: i16 = 0x1D9;
