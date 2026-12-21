@@ -609,9 +609,15 @@ fn the_try_on_wears_off_after_the_delay() {
     advance_ticks(&mut world, ticks - 1);
     assert!(drain(&mut rx).is_empty(), "not yet");
     advance_ticks(&mut world, 1);
+    let pkts = drain(&mut rx);
     assert!(
-        sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2),
+        sm_ids_of(&pkts).contains(&sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2),
         "the outfit comes off"
+    );
+    assert!(
+        pkts.iter()
+            .any(|p| p[0] == 0xFE && u16::from_le_bytes([p[1], p[2]]) == 0x156),
+        "ExUserInfoEquipSlot redraws the real paperdoll"
     );
 }
 

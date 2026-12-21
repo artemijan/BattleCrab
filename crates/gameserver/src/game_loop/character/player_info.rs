@@ -134,6 +134,30 @@ pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>>
     ))
 }
 
+/// Send the player their `ExUserInfoEquipSlot`: the one paperdoll slot
+/// `only`, or all of them.
+pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Option<usize>) {
+    let (Some(inventory), Some(player)) = (
+        world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&object_id),
+        world.objects.get_component::<Player>(&object_id),
+    ) else {
+        return;
+    };
+    crate::game_loop::helpers::send_to_player(
+        world,
+        object_id,
+        crate::network::enter_world::ex_user_info_equip_slot(
+            object_id,
+            inventory,
+            &world.data.appearance,
+            player.race,
+            only,
+        ),
+    );
+}
+
 /// Send the player their own fresh `UserInfo` — Java's plain
 /// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
 /// CharInfo half.

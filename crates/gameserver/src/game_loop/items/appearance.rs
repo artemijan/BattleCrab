@@ -605,19 +605,11 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
         .and_then(|inv| inv.paperdoll_slot_of(target_oid));
     if let Some(slot) = slot {
         crate::game_loop::character::player_info::broadcast_user_info(world, player);
-        if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
-            send_to_client(
-                world,
-                client_id,
-                crate::network::enter_world::ex_user_info_equip_slot(
-                    player,
-                    inv,
-                    &world.data.appearance,
-                    race,
-                    Some(slot),
-                ),
-            );
-        }
+        crate::game_loop::character::player_info::send_user_info_equip_slot(
+            world,
+            player,
+            Some(slot),
+        );
     }
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
         send_to_client(

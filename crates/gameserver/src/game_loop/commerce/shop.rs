@@ -1050,12 +1050,8 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     );
 }
 
-/// `RemoveWearItemsTask` — the try-on wearing off.
-///
-/// Java sends `ExUserInfoEquipSlot`, which is an **extended packet at
-/// sub-opcode 0x156** and so unreadable by any Interlude client. The port
-/// sends the full `UserInfo` it already has, which is the Interlude-era way of
-/// saying the same thing: redraw this character from its real paperdoll.
+/// `RemoveWearItemsTask` — the try-on wearing off: the message, then
+/// `ExUserInfoEquipSlot` to redraw the character from its real paperdoll.
 pub(crate) fn handle_remove_worn_preview(world: &mut World, player_oid: i32) {
     if !world
         .objects
@@ -1069,5 +1065,5 @@ pub(crate) fn handle_remove_worn_preview(world: &mut World, player_oid: i32) {
         sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2,
         &[],
     );
-    crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+    crate::game_loop::character::player_info::send_user_info_equip_slot(world, player_oid, None);
 }
