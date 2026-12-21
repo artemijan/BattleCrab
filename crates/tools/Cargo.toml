@@ -13,6 +13,8 @@ path = "src/lib.rs"
 # The tests answer questions with the *server's* code rather than a
 # reimplementation of it, so they link the game server.
 gameserver = { path = "../gameserver" }
+# The generated system-message table, which matches Java name for name.
+commons = { path = "../commons" }
 
 [lints]
 workspace = true

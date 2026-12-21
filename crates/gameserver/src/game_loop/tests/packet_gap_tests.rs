@@ -610,7 +610,7 @@ fn the_try_on_wears_off_after_the_delay() {
     assert!(drain(&mut rx).is_empty(), "not yet");
     advance_ticks(&mut world, 1);
     assert!(
-        sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT),
+        sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2),
         "the outfit comes off"
     );
 }

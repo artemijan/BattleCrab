@@ -1066,7 +1066,7 @@ pub(crate) fn handle_remove_worn_preview(world: &mut World, player_oid: i32) {
     helpers::send_sm_to_player(
         world,
         player_oid,
-        sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT,
+        sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2,
         &[],
     );
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
