@@ -152,6 +152,14 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
                 SummonShot::Spiritshot => c.spiritshot = true,
             }
         }
+        // The owner's ruby or sapphire shows on the summon as on themselves.
+        let visual = crate::game_loop::items::shot_visual(
+            world,
+            owner,
+            item_id,
+            matches!(kind, SummonShot::Soulshot),
+        );
+        crate::game_loop::items::broadcast_shot_visual(world, summon_oid, &visual);
         return true;
     }
     false

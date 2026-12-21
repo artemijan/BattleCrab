@@ -174,6 +174,11 @@ pub struct ItemTemplate {
     /// faithfulness (Java: `Rnd.get(100) < chance` swaps in the cheaper cost).
     pub reduced_mp_consume: i32,
     pub reduced_mp_consume_chance: i32,
+    /// `<set name="reduced_soulshot" val="chance,count"/>` — the percent
+    /// chance that a soulshot charge spends `count` shots, not the weapon's
+    /// usual number (`Weapon.getReducedSoulShot` / `getReducedSoulShotChance`).
+    pub reduced_soulshot: i32,
+    pub reduced_soulshot_chance: i32,
     pub body_part: i64,
     pub weight: i32,
     pub is_stackable: bool,

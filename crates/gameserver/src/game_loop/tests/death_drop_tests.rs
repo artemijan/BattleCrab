@@ -109,6 +109,8 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         body_part: 0,
         weight: 0,
         is_stackable: true,

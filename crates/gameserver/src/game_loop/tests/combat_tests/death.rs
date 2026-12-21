@@ -563,6 +563,8 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
             mp_consume: 0,
             reduced_mp_consume: 0,
             reduced_mp_consume_chance: 0,
+            reduced_soulshot: 0,
+            reduced_soulshot_chance: 0,
             capsuled_items: Vec::new(),
             extractable_count_min: 0,
             extractable_count_max: 0,

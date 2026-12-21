@@ -334,6 +334,13 @@ fn make_template(
         _ => ItemHandler::None,
     };
 
+    // `Weapon`: "chance,count", read only when there are exactly two parts.
+    let reduced_soulshot = attrs
+        .get("reduced_soulshot")
+        .and_then(|v| v.split_once(','))
+        .filter(|(_, count)| !count.contains(','))
+        .and_then(|(chance, count)| Some((chance.parse().ok()?, count.parse().ok()?)))
+        .unwrap_or((0, 0));
     ItemTemplate {
         item_id,
         name,
@@ -360,6 +367,8 @@ fn make_template(
             .get("reduced_mp_consume_chance")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        reduced_soulshot_chance: reduced_soulshot.0,
+        reduced_soulshot: reduced_soulshot.1,
         crystal_count: attrs
             .get("crystal_count")
             .and_then(|s| s.parse().ok())

@@ -52,6 +52,8 @@ fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,

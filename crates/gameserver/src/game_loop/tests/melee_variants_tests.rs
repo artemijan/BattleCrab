@@ -43,6 +43,8 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         body_part: crate::data::item_data::SLOT_LR_HAND,
         weight: 0,
         is_stackable: false,

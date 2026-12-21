@@ -44,6 +44,8 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTem
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         body_part,
         weight: 0,
         is_stackable: kind == ItemKind::Etc,

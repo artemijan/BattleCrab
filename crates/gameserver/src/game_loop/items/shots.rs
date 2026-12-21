@@ -87,11 +87,6 @@ pub(crate) fn auto_shots(world: &World, object_id: i32) -> Vec<i32> {
 /// `rechargeShots` re-entry (an item toggled for auto-use): it suppresses the
 /// enable/error chat and the not-enough message, exactly like Java gating those
 /// on `!getAutoSoulShot().contains(itemId)`. Returns whether a shot was charged.
-///
-/// Narrowing vs. Java: the `reducedSoulshot`/`reducedSoulshotChance` weapon
-/// perk (a chance to spend fewer shots) isn't modelled — no Interlude weapon in
-/// the dist declares it — and the ruby/sapphire brooch visual swap doesn't
-/// exist (no jewels), so the shot's own `<skills>` visual always plays.
 pub(crate) fn charge_shot(
     world: &mut World,
     object_id: i32,
@@ -116,20 +111,14 @@ pub(crate) fn charge_shot(
     };
 
     // Equipped weapon + its per-charge shot count / grade.
-    let (weapon_item_id, shot_visual) = {
-        let Some(inv) = world.objects.get_component::<Inventory>(&object_id) else {
-            return false;
-        };
-        let weapon = inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand);
-        let visual = world
-            .data
-            .item_data
-            .get(shot_item_id)
-            .map(|t| t.item_skills.clone())
-            .unwrap_or_default();
-        (weapon, visual)
+    let Some(weapon_item_id) = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+    else {
+        return false;
     };
-    let shot_count = if physical {
+    let mut shot_count = if physical {
         world.data.item_data.soulshot_count(weapon_item_id)
     } else {
         world.data.item_data.spiritshot_count(weapon_item_id)
@@ -180,6 +169,19 @@ pub(crate) fn charge_shot(
         return false;
     }
 
+    // `reduced_soulshot`: a chance that the weapon spends its lesser count.
+    if physical
+        && let Some((chance, reduced)) = world
+            .data
+            .item_data
+            .get(weapon_item_id)
+            .map(|t| (t.reduced_soulshot_chance, t.reduced_soulshot))
+        && reduced > 0
+        && world.roll(100) < chance
+    {
+        shot_count = reduced;
+    }
+
     // Consume the shots; not enough → drop auto-use for this item.
     let have = world
         .objects
@@ -219,7 +221,8 @@ pub(crate) fn charge_shot(
             sm_ids::YOUR_SPIRITSHOT_HAS_BEEN_ENABLED
         },
     );
-    broadcast_shot_visual(world, object_id, &shot_visual);
+    let visual = shot_visual(world, object_id, shot_item_id, physical);
+    broadcast_shot_visual(world, object_id, &visual);
     true
 }
 
@@ -444,31 +447,69 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
     true
 }
 
-/// `Broadcast.toSelfAndKnownPlayersInRadius(player, new MagicSkillUse(...))`:
-/// the shot's `<skills>` (NORMAL) entries as a self-targeted, zero-time
-/// `MagicSkillUse` — the client renders the charge glow off it.
-fn broadcast_shot_visual(world: &mut World, object_id: i32, skills: &[(i32, i32)]) {
-    let Some((player, pos)) = ({
-        let p = world
-            .objects
-            .get_component::<crate::model::Player>(&object_id)
-            .cloned();
-        let pos = maybe_position(world, object_id);
-        p.zip(pos)
-    }) else {
+/// Java `BroochJewel`: jewel item → the skill whose animation replaces the
+/// shot's own, lowest first. (Its `bonus` column has no reader in Java.)
+const RUBIES: [(i32, i32); 6] = [
+    (38855, 17814),
+    (38856, 17814),
+    (38857, 17815),
+    (38858, 17816),
+    (38859, 17817),
+    (47688, 18715), // Greater Ruby
+];
+const SAPPHIRES: [(i32, i32); 6] = [
+    (38927, 17818),
+    (38928, 17818),
+    (38929, 17819),
+    (38930, 17820),
+    (38931, 17821),
+    (47689, 18718), // Greater Sapphire
+];
+
+/// What a charging shot shows: the skill of the best ruby (soulshots) or
+/// sapphire (spiritshots) `owner` wears in the brooch — Java
+/// `Player.getActiveRubyJewel` / `getActiveShappireJewel` — or else the shot
+/// item's own `<skills>`.
+pub(crate) fn shot_visual(
+    world: &World,
+    owner: i32,
+    shot_item_id: i32,
+    physical: bool,
+) -> Vec<(i32, i32)> {
+    let jewels = if physical { &RUBIES } else { &SAPPHIRES };
+    let jewel = world
+        .objects
+        .get_component::<Inventory>(&owner)
+        .and_then(|inv| {
+            let worn = inv.equipped_items();
+            jewels
+                .iter()
+                .rev()
+                .find(|(item, _)| worn.iter().any(|i| i.item_id == *item))
+                .map(|&(_, skill)| (skill, 1))
+        });
+    match jewel {
+        Some(skill) => vec![skill],
+        None => world
+            .data
+            .item_data
+            .get(shot_item_id)
+            .map(|t| t.item_skills.clone())
+            .unwrap_or_default(),
+    }
+}
+
+/// `broadcastSkillPacket(new MagicSkillUse(creature, creature, id, level, 0,
+/// 0), creature)`: each visual skill as a self-targeted, zero-time
+/// `MagicSkillUse` — the client renders the charge glow off it. `creature` is
+/// the player, or the summon charged from their shots.
+pub(crate) fn broadcast_shot_visual(world: &mut World, creature: i32, skills: &[(i32, i32)]) {
+    let Some(pos) = maybe_position(world, creature) else {
         return;
     };
+    let at = (creature, pos.x, pos.y, pos.z);
     for &(skill_id, skill_level) in skills {
-        let pkt = server_packets::magic_skill_use(
-            &player,
-            &pos,
-            (object_id, pos.x, pos.y, pos.z),
-            skill_id,
-            skill_level,
-            0,
-            0,
-            0,
-        );
-        broadcast::broadcast_including_self(world, object_id, &pkt);
+        let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0);
+        broadcast::broadcast_including_self(world, creature, &pkt);
     }
 }
