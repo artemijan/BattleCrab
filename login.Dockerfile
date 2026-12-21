@@ -1,5 +1,5 @@
-# Rust login server — mirrors interlude_classic/login.Dockerfile.
-# Build from the lineage2_rust directory:
+# Rust login server.
+# Build from the repository root:
 #   docker build -f login.Dockerfile -t l2-rust-login .
 
 FROM rust:1.96-alpine AS builder

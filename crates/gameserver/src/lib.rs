@@ -1,4 +1,4 @@
-//! Port of `org.l2jmobius.gameserver` — the Interlude Classic game server.
+//! Port of `org.l2jmobius.gameserver` — the L2J Mobius Salvation game server.
 //!
 //! Architecture: one game thread owns [`world::World`]; network, DB, and other
 //! services run on their own threads and talk to it through channels. See

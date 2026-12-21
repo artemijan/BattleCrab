@@ -357,9 +357,9 @@ fi
 
 # The dashboard opens the same SQLite file as the login/game servers and will
 # refuse to start if it is missing, rather than creating an empty one.
-if [[ -n "$DB_IS_SQLITE" ]] && ! on "$DASHBOARD_HOST" test -f "$REMOTE_PATH/interlude_classic.db"; then
+if [[ -n "$DB_IS_SQLITE" ]] && ! on "$DASHBOARD_HOST" test -f "$REMOTE_PATH/salvation.db"; then
     echo
-    echo "    WARNING: no interlude_classic.db at $REMOTE_PATH."
+    echo "    WARNING: no salvation.db at $REMOTE_PATH."
     echo "    dashboard_api will refuse to start — it must open the SAME database as the"
     echo "    login and game servers. Deploy those first (./deploy.sh)."
     echo
@@ -376,7 +376,7 @@ trap 'rm -rf "$TMP_UNIT_DIR"; rm -f "$TMP_ENV"' EXIT
 
 # WorkingDirectory is $REMOTE_PATH, not dist/game: the config path
 # (dist/game/config/Dashboard.ini) and the default database path
-# (interlude_classic.db) are both resolved relative to the working directory.
+# (salvation.db) are both resolved relative to the working directory.
 #
 # EnvironmentFile supplies DASHBOARD_SESSION_SECRET. Note the unit file itself
 # stays free of the secret, so `systemctl cat` and /etc/systemd/system do not

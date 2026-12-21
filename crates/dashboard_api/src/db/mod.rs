@@ -86,8 +86,8 @@ mod tests {
     #[test]
     fn extracts_the_path_from_a_jdbc_url() {
         assert_eq!(
-            sqlite_path("jdbc:sqlite:interlude_classic.db?journal_mode=WAL&busy_timeout=5000"),
-            Some(PathBuf::from("interlude_classic.db"))
+            sqlite_path("jdbc:sqlite:salvation.db?journal_mode=WAL&busy_timeout=5000"),
+            Some(PathBuf::from("salvation.db"))
         );
         assert_eq!(
             sqlite_path("jdbc:sqlite:/abs/path/game.db"),

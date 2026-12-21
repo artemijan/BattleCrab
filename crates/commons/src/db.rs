@@ -2,7 +2,7 @@
 //! chosen by the URL (`docs/DATABASE.md`).
 //!
 //! Accepts the JDBC-style URLs the config files carry —
-//! `jdbc:sqlite:interlude_classic.db?journal_mode=WAL&busy_timeout=5000` or
+//! `jdbc:sqlite:salvation.db?journal_mode=WAL&busy_timeout=5000` or
 //! `jdbc:postgresql://10.0.0.9:5432/l2?user=l2` — as well as plain
 //! `postgres://` URLs, so one `URL` line in each `.ini` decides the backend for
 //! every binary.
@@ -464,10 +464,10 @@ mod tests {
     #[test]
     fn parses_jdbc_sqlite_url() {
         let (path, params) = parse_jdbc_sqlite_url(
-            "jdbc:sqlite:../../interlude_classic.db?journal_mode=WAL&busy_timeout=5000",
+            "jdbc:sqlite:../../salvation.db?journal_mode=WAL&busy_timeout=5000",
         )
         .unwrap();
-        assert_eq!(path, "../../interlude_classic.db");
+        assert_eq!(path, "../../salvation.db");
         assert_eq!(params[0], ("journal_mode".into(), "WAL".into()));
         assert_eq!(params[1], ("busy_timeout".into(), "5000".into()));
     }

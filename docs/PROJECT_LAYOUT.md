@@ -192,5 +192,6 @@ code, and do not write off a datapack value as wrong — the Elven Ruins
 "to village" bug looked like a bad `respawn.xml` and was a missing `RespawnZone`
 port.
 
-The Java tree in the sibling `interlude_classic` repository is the reference
+The L2J Mobius Salvation Java tree (`L2J_Mobius_05.0_Salvation`, checked out
+beside this repository under `gitlab/L2J_Mobius`) is the reference
 implementation to port *from*; work happens here.

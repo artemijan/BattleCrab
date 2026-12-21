@@ -60,8 +60,8 @@ you are pointing at a file that isn't there.
 The server now refuses to start in both failure modes, naming the absolute path it tried:
 
 - **File missing** — it will not create one. Run from the directory holding the real
-  `interlude_classic.db`, or set an absolute path:
-  `DIST_GAME_CONFIG_DASHBOARD_URL="jdbc:sqlite:/abs/path/interlude_classic.db?journal_mode=WAL&busy_timeout=5000"`.
+  `salvation.db`, or set an absolute path:
+  `DIST_GAME_CONFIG_DASHBOARD_URL="jdbc:sqlite:/abs/path/salvation.db?journal_mode=WAL&busy_timeout=5000"`.
 - **File present but not the game DB** (no `accounts`/`characters`) — typically a 4 KB empty file
   left behind by an earlier run from the wrong directory. Delete it and fix the path.
 

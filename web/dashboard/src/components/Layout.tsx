@@ -420,7 +420,7 @@ export function Footer() {
             phone — and the tagline is the piece that should drop to its own
             row, not the links. */}
         <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <span className="text-(--text-faint)">Custom Lineage II · Interlude Classic</span>
+          <span className="text-(--text-faint)">Custom Lineage II · Salvation</span>
           <IssuesLink />
           <GitHubLink />
         </span>

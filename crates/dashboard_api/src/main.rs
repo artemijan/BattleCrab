@@ -75,7 +75,7 @@ async fn main() {
                  A relative path resolves against the executable's directory (target/debug \
                  under `cargo run`), not the working directory — set an absolute path via \
                  DIST_GAME_CONFIG_DASHBOARD_URL, e.g.\n  \
-                 DIST_GAME_CONFIG_DASHBOARD_URL='jdbc:sqlite:/path/to/interlude_classic.db?\
+                 DIST_GAME_CONFIG_DASHBOARD_URL='jdbc:sqlite:/path/to/salvation.db?\
                  journal_mode=WAL&busy_timeout=5000'",
             shown.display(),
         );
@@ -100,7 +100,7 @@ async fn main() {
                 "FATAL: database is missing required table(s): {}\n  {}\n\n\
                  This is not the game database. The usual cause is an empty file created by a \
                  previous run with a wrong path or working directory.\n\
-                 Point DIST_GAME_CONFIG_DASHBOARD_URL at the real interlude_classic.db (the same \
+                 Point DIST_GAME_CONFIG_DASHBOARD_URL at the real salvation.db (the same \
                  one dist/login/config/Database.ini uses), and delete the empty file.",
                 missing.join(", "),
                 absolute

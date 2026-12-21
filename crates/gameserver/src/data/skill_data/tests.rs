@@ -363,7 +363,7 @@ fn loads_real_dist_files() {
         Some(7)
     );
 
-    // The rest of the CC family, against the real Interlude skills.
+    // The rest of the CC family, against the real skills.
     // Seal of Silence 1246 silences (magic only); Shield Slam 353 is the
     // physical twin; Mystic Immunity 1411 blocks incoming debuffs; Horror
     // 65 blocks control; Trick 11 cancels the target.

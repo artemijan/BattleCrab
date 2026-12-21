@@ -10,7 +10,7 @@
 //!
 //! 1. **Severity.** `error!` puts it in `game_server_error.log`, next to the
 //!    failures an operator is paged for. A port scanner sending opcode `0xff`
-//!    — not a Interlude client opcode at all — is not a server fault, and
+//!    — not a client opcode at all — is not a server fault, and
 //!    training operators to skip that file is worse than logging nothing.
 //!    `warn!` is what the bypass router already chose for the same situation.
 //!

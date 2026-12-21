@@ -574,9 +574,21 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         "SYNERGY_IS" => 438,
         "SYNERGY_WYNN" => 439,
         "SYNERGY_EOLH" => 440,
-        "AGATHION_SONG_DANCE" => 444,
         "SYNERGY_PARTY_BUF" => 465,
+        "WIZARD_BUFF1" => 511,
+        "WIZARD_BUFF2" => 512,
+        "WIZARD_BUFF3" => 513,
+        "WIZARD_BUFF4" => 514,
+        "ARCHER_BUFF1" => 515,
+        "ARCHER_BUFF2" => 516,
+        "ARCHER_BUFF3" => 517,
+        "ARCHER_BUFF4" => 518,
+        "SUMMON_BUFF1" => 519,
+        "SUMMON_BUFF2" => 520,
+        "SUMMON_BUFF3" => 521,
+        "SUMMON_BUFF4" => 522,
         "POTION_OF_PROTECTION" => 552,
+        "SIGH_OF_STORM" => 580,
         "SYNERGY_LENKER" => 589,
         "SYNERGY_SEER" => 590,
         "INSIDE_POSITION" => 593,
@@ -587,6 +599,9 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         "SAYHA_AURA" => 600,
         "EVAS_DEBUFF" => 601,
         "RIGHT_SIDESTEP" => 602,
+        "GLOWING_DRAGON_POTION" => 604,
+        "SUMMONER_BIGBODY1" => 629,
+        "SUMMON_MASTER_BUFF1" => 630,
         _ => -1,
     }
 }
@@ -612,18 +627,26 @@ mod abnormal_type_tests {
     /// suite still runs standalone.
     #[test]
     fn abnormal_type_client_ids_match_java() {
-        // Walk up from this crate looking for a sibling `interlude_classic`.
-        // A fixed `../../../` breaks inside a git worktree (this repo's own
-        // workflow), where it resolves under `.claude/worktrees/` — and the
-        // skip-if-absent branch then hides the breakage: the test passed even
-        // with a deliberately wrong entry until this was fixed.
-        const REL: &str = "java/org/l2jmobius/gameserver/model/skill/AbnormalType.java";
+        // Walk up from this crate looking for the Salvation Java tree beside
+        // the repo. A fixed `../../../` breaks inside a git worktree (this
+        // repo's own workflow), where it resolves under `.claude/worktrees/` —
+        // and the skip-if-absent branch then hides the breakage: the test
+        // passed even with a deliberately wrong entry until this was fixed.
+        //
+        // Upstream moved the enum from `model/skill` to `mechanics/skill`
+        // after the revision this port follows, so both places are tried.
+        const TREE: &str =
+            "gitlab/L2J_Mobius/L2J_Mobius_05.0_Salvation/java/org/l2jmobius/gameserver";
+        const RELS: [&str; 2] = [
+            "model/skill/AbnormalType.java",
+            "mechanics/skill/AbnormalType.java",
+        ];
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
-            .map(|dir| dir.join("interlude_classic").join(REL))
+            .flat_map(|dir| RELS.map(|rel| dir.join(TREE).join(rel)))
             .find_map(|p| std::fs::read_to_string(p).ok());
         let Some(src) = src else {
-            eprintln!("skipping: no sibling interlude_classic checkout found");
+            eprintln!("skipping: no Salvation Java checkout found beside the repo");
             return;
         };
         let body = &src[src.find("NONE(-1)").expect("the enum starts at NONE")

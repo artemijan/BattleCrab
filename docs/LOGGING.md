@@ -47,7 +47,7 @@ dashboard's monitoring page.
 
 ### Why files rather than the game database
 
-`interlude_classic.db` is opened by the login server, the game server and the
+`salvation.db` is opened by the login server, the game server and the
 dashboard at once. SQLite allows one writer per *file*, and the connection
 string sets `busy_timeout=5000` — so an audit insert contending with a
 player-persistence flush does not fail fast, it parks the caller for up to five
@@ -158,7 +158,7 @@ rest of the diagnostic log does not.
 
 **Severity is `warn!`, never `error!`.** Every opcode this chronicle defines has
 a dispatch arm, so the fallback arm is only ever reached by something that is
-not a well-behaved Interlude client — the log excerpt this policy came from had
+not a well-behaved client — the log excerpt this policy came from had
 opcode `0xff`, which does not exist in the protocol, arriving alongside a
 connection-flood warning from the same window. `error!` routes to
 `game_server_error.log`, next to the failures an operator is paged for, and

@@ -62,9 +62,9 @@ function ProjectStatus() {
               </p>
               <p className="mt-1 text-sm/relaxed  text-(--text-muted)">
                 The target is a server steady enough to play properly, with the rest of the
-                Interlude Classic content in place. There is no date on it: the content is all
-                ported and what is left is testing, so the beta arrives when the bugs stop turning
-                up rather than on a day we picked in advance.
+                Salvation content in place. There is no date on it: the content is all ported and
+                what is left is testing, so the beta arrives when the bugs stop turning up rather
+                than on a day we picked in advance.
               </p>
             </div>
           </li>
@@ -122,8 +122,8 @@ function ReportIssues() {
 
 const FEATURES = [
   {
-    title: "Built on Interlude Classic",
-    body: "Interlude Classic is the foundation, not the ceiling — the familiar systems are all here, with our own changes layered on top.",
+    title: "Now on Salvation",
+    body: "The server has moved to the Salvation chronicle. It is the foundation, not the ceiling — the familiar systems are all here, with our own changes layered on top.",
   },
   {
     title: "Written in Rust",
@@ -187,8 +187,8 @@ export function Landing() {
         <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-(--text-muted)">
           {/* The phase is in the badge directly above and spelled out in the
               status panel below — a third mention in between is just noise. */}
-          BattleCrab is a custom server built on Lineage II Interlude Classic, written from scratch
-          in Rust. Create an account and play in under a minute.
+          BattleCrab is a custom server built on the Lineage II Salvation chronicle, written from
+          scratch in Rust. Create an account and play in under a minute.
         </p>
 
         <div className={cx("mt-9 flex flex-wrap items-center justify-center gap-3", ctaVisibility)}>
@@ -254,6 +254,10 @@ export function Landing() {
               The client is Windows software. On a Mac it runs under{" "}
               <span className="text-(--text-muted)">Parallels Desktop</span> — install the launcher
               inside Windows exactly as you would on a PC.
+            </p>
+            <p className="mt-2 text-xs/relaxed text-(--text-faint)">
+              The server now runs the Salvation chronicle. Download links for the Salvation client
+              are coming.
             </p>
           </div>
           <div className={cx("flex gap-3", ctaVisibility)}>

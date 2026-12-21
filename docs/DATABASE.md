@@ -4,7 +4,7 @@ One database holds both the login and the game schema. **SQLite is the default**
 and needs no setup; PostgreSQL is supported as an alternative backend for those
 who prefer a database server ([below](#postgresql)). The servers open it through
 `commons::db`, which accepts the JDBC-style URL the `.ini` files already carry
-(`jdbc:sqlite:interlude_classic.db?journal_mode=WAL&busy_timeout=5000`) and
+(`jdbc:sqlite:salvation.db?journal_mode=WAL&busy_timeout=5000`) and
 resolves a **relative SQLite path against the executable's directory** — so the
 database belongs beside the binaries, and one URL string is correct for the
 login server, the game server, the dashboard and the migration tool alike.
@@ -20,14 +20,14 @@ The binary is `l2r-migrate` (`cargo build -p migration --release` →
 `target/release/l2r-migrate`).
 
 ```bash
-l2r-migrate status -u jdbc:sqlite:interlude_classic.db   # what is applied
-l2r-migrate up     -u jdbc:sqlite:interlude_classic.db   # apply everything pending
+l2r-migrate status -u jdbc:sqlite:salvation.db   # what is applied
+l2r-migrate up     -u jdbc:sqlite:salvation.db   # apply everything pending
 l2r-migrate up     -n 1 -u …                             # apply one
 l2r-migrate down   -n 1 -u …                             # roll one back
 ```
 
 `-u` may be omitted when `DATABASE_URL` is set. During development,
-`cargo run -p migration -- status -u sqlite://./interlude_classic.db` works the
+`cargo run -p migration -- status -u sqlite://./salvation.db` works the
 same way.
 
 Destructive commands refuse to run without `--yes`:
@@ -41,7 +41,7 @@ l2r-migrate reset   --yes -u …    # roll all the way back
 ## Fresh install
 
 ```bash
-l2r-migrate up -u jdbc:sqlite:interlude_classic.db
+l2r-migrate up -u jdbc:sqlite:salvation.db
 ```
 
 That creates all 107 tables and their indexes, and seeds the 13 grand-boss rows. Add the one row the login server
@@ -57,9 +57,9 @@ INSERT INTO gameservers (server_id, hexid, host) VALUES (1, '<hexid>', '127.0.0.
 This is the normal case for an existing deployment, and it is safe:
 
 ```bash
-cp interlude_classic.db interlude_classic.db.bak-$(date +%Y%m%d)
-l2r-migrate status -u jdbc:sqlite:interlude_classic.db   # all "Pending"
-l2r-migrate up     -u jdbc:sqlite:interlude_classic.db
+cp salvation.db salvation.db.bak-$(date +%Y%m%d)
+l2r-migrate status -u jdbc:sqlite:salvation.db   # all "Pending"
+l2r-migrate up     -u jdbc:sqlite:salvation.db
 ```
 
 Every baseline statement is `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT
@@ -135,7 +135,7 @@ instead, and applies the handful of overrides that the DDL cannot express:
 ## Backup and rollback
 
 Back the file up before every `up` — `deploy.sh` (untracked, per-operator) is
-the natural place for `cp interlude_classic.db interlude_classic.db.bak-$(date
+the natural place for `cp salvation.db salvation.db.bak-$(date
 +%Y%m%d)` followed by `l2r-migrate up`, before the services start. To go back a
 step, `l2r-migrate down -n 1`; to go back to a known-good file, stop the
 services and restore the copy. Note that rolling back

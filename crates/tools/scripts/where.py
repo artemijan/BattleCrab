@@ -3,7 +3,7 @@
 import re, os, sys
 from collections import defaultdict
 
-D = os.environ.get("L2J_DIST", "../interlude_classic/dist/game/") + "data/"
+D = os.environ.get("L2J_DIST", "dist/game/") + "data/"
 TARGETS = set(int(x) for x in sys.argv[1:])
 found = defaultdict(list)
 

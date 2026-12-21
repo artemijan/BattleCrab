@@ -2,10 +2,10 @@
   <img src="docs/assets/battlecrab.png" alt="L2R Battlecrab — Lineage 2 Rust server" width="360">
 </p>
 
-<h1 align="center">l2r_interlude</h1>
+<h1 align="center">L2R</h1>
 
 <p align="center">
-  A Rust rewrite of the <b>L2J Mobius Interlude Classic</b> Lineage 2 server —
+  A Rust rewrite of the <b>L2J Mobius Salvation</b> Lineage 2 server —
   L2J, but in Rust.
 </p>
 
@@ -18,8 +18,8 @@
 
 ## A port, not a fork
 
-This is a 1:1 port of [L2J Mobius](https://l2jmobius.org) Interlude Classic. The
-Java server in the sibling `interlude_classic` tree is the reference
+This is a 1:1 port of [L2J Mobius](https://l2jmobius.org) Salvation
+(`L2J_Mobius_05.0_Salvation`, protocol 140). That Java server is the reference
 implementation, and it is the ground truth for every behavioural question.
 
 **It is backward compatible with your existing Mobius setup:**
@@ -45,10 +45,10 @@ from the **config file's path** plus the uppercased key, so
 [the table below](#2-know-where-the-database-is-looked-for) for the three that
 matter.
 
-> **`main` is moving to L2J Mobius Salvation (protocol 140).** The Interlude
-> server described below, the one live on battlecrab.com, is frozen on the
+> **`main` is the Salvation server.** The earlier Interlude Classic server, the
+> one live on battlecrab.com, is frozen on the
 > [`interlude`](https://github.com/artemijan/BattleCrab/tree/interlude) branch
-> (tag `interlude-final`) and deploys from there. The port is tracked in
+> (tag `interlude-final`) and deploys from there. The move is recorded in
 > [docs/PLAN_SALVATION.md](docs/PLAN_SALVATION.md).
 
 ## Status
@@ -127,7 +127,7 @@ only integration point between them, and there is no sync layer.
         L2 client ──▶ gameserver  :7777 ──┘
                             │
                             ▼
-                  interlude_classic.db  ◀── dashboard_api :8080 ◀── SPA :3000
+                      salvation.db  ◀── dashboard_api :8080 ◀── SPA :3000
 ```
 
 **You need:** a Rust toolchain (edition 2024), and [Bun](https://bun.sh) for the
@@ -147,7 +147,7 @@ about 16 s and ticks far slower under load.
 ### 1. Create the database
 
 ```sh
-./target/release/l2r-migrate up -u jdbc:sqlite:interlude_classic.db
+./target/release/l2r-migrate up -u jdbc:sqlite:salvation.db
 ```
 
 Running it against an existing database is safe — every statement is
@@ -162,7 +162,7 @@ database, adding a migration and regenerating entities.
 > That is deliberate — in a deployment all binaries sit next to the database, so
 > one URL string is correct for every one of them. But running out of a repo
 > checkout, `./target/release/gameserver` looks for
-> `target/release/interlude_classic.db`, does not find it, and **silently
+> `target/release/salvation.db`, does not find it, and **silently
 > creates an empty one** (SQLite creates rather than fails). The symptom is
 > "no such table" at runtime, or a login that accepts nobody.
 
@@ -177,7 +177,7 @@ from its **config file's path**, so the three prefixes differ:
 | `dashboard_api` | `DIST_GAME_CONFIG_DASHBOARD_URL` |
 
 ```sh
-export DB="jdbc:sqlite:$PWD/interlude_classic.db?journal_mode=WAL&busy_timeout=5000"
+export DB="jdbc:sqlite:$PWD/salvation.db?journal_mode=WAL&busy_timeout=5000"
 ```
 
 (The game server's prefix is short because it loads its config *relative to the
@@ -259,7 +259,7 @@ itself — one origin, one process.
 
 ### Connecting a client
 
-Point an Interlude client at the login server and log in. Which address the
+Point a Salvation (protocol 140) client at the login server and log in. Which address the
 login server hands back for the game server comes from
 `dist/game/config/ipconfig.xml` — for an all-local setup that wants to be
 `127.0.0.1`. For accounts, either register through the dashboard, or set
@@ -301,15 +301,14 @@ parsing — it can cost time, never correctness. The cache is `#[cfg(test)]`: th
 server always parses the datapack it was pointed at. Delete `target/` if you
 ever want to prove a run from cold.
 
-Two integration tests copy the real `interlude_classic.db` (an untracked
-working-tree file); they run on a full checkout / CI and self-skip on a fresh
-checkout or `git worktree` that lacks it. Plain `cargo test` still works for a
-single filtered test, but prefer nextest for anything broad.
+Tests that need a database build a fresh one with the migrations, so the suite
+runs the same on a fresh clone, in a `git worktree` and in CI. Plain
+`cargo test` still works for a single filtered test, but prefer nextest for
+anything broad.
 
 `e2e_create::full_login_to_character_create` — the full path (login server →
 game server: create, relogin, restart, re-select, re-enter, logout, DB
-assertions) — runs green in the ordinary suite. It is one of the two tests above
-that need the untracked `interlude_classic.db` and self-skip without it.
+assertions) — runs green in the ordinary suite.
 
 It spent months timing out, and two recorded diagnoses were both wrong before a
 per-packet trace found the real one: the post-restart `CharacterSelect` was

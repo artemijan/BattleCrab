@@ -25,7 +25,7 @@ const STATIC_BLOWFISH_KEY: [u8; 16] = [
 /// same schema production gets from `l2r-migrate up`: SQLite, or PostgreSQL
 /// under `L2R_TEST_DATABASE_URL`. The test removes it when it is done.
 ///
-/// Not a copy of the untracked runtime `interlude_classic.db`: that made the
+/// Not a copy of the untracked runtime `salvation.db`: that made the
 /// test skip on a fresh clone or CI, and fail whenever someone's local copy was
 /// stale or empty, with an error that pointed nowhere near the cause.
 async fn migrated_db(tag: &str) -> commons::db::testing::TestDb {

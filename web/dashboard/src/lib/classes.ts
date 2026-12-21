@@ -1,5 +1,5 @@
 /**
- * Interlude class and race names by id, as the client numbers them
+ * Class and race names by id, as the client numbers them
  * (`ClassId` / `Race`). The server sends ids only; names are display-side.
  */
 
@@ -95,7 +95,7 @@ const CLASS_NAMES: Record<number, string> = {
   118: "Maestro",
 };
 
-const RACE_NAMES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf"];
+const RACE_NAMES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf", "Kamael", "Ertheia"];
 
 export function className(id: number): string {
   return CLASS_NAMES[id] ?? `Class #${id}`;

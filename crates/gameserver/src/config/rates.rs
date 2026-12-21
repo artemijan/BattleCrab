@@ -469,7 +469,7 @@ mod row14_tests {
                 .windows(2)
                 .all(|w| w[0] <= w[1])
         );
-        // Adena, the Interlude hero weapons and the hero circlet.
+        // Adena, the hero weapons and the hero circlet.
         for id in [57, 6611, 6621, 6842] {
             assert!(
                 r.karma_nondroppable_items.binary_search(&id).is_ok(),

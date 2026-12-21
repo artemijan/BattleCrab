@@ -418,7 +418,7 @@ impl ItemTemplate {
     }
 
     /// `ItemTemplate._heroItem` — an id range computed in the constructor, not a
-    /// datapack flag: the Interlude hero weapons (6611-6621), the hero circlet
+    /// datapack flag: the hero weapons (6611-6621), the hero circlet
     /// (6842) and the three later hero accessories (9388-9390).
     pub fn is_hero_item(&self) -> bool {
         (6611..=6621).contains(&self.item_id)

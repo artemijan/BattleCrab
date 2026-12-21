@@ -113,8 +113,8 @@ pub struct NpcConfig {
     /// `MinNPCLevelForMagicPenalty` (78) — the Gracia rule "when a character is
     /// 3+ levels below a level-78+ monster, that monster resists magic more
     /// often". Below this NPC level `Formulas.calcMagicSuccess` leaves its
-    /// `targetModifier` at 1.0, so on Interlude content the bare
-    /// `1.3^levelDiff` term is the whole penalty.
+    /// `targetModifier` at 1.0, so below it the bare `1.3^levelDiff` term is
+    /// the whole penalty.
     pub min_npc_level_for_magic_penalty: i32,
     /// `SkillChancePenaltyForLvLDifferences` — multiplier on the magic-failure
     /// term for -3 … -6 level differences, indexed by
