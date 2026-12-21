@@ -13,6 +13,7 @@ use crate::game_loop;
 use crate::game_loop::skills::effects::{
     calc_attack_trait_bonus, calc_general_trait_bonus, calc_weakness_bonus,
     calc_weapon_trait_bonus, merge_attack_traits, merge_defence_traits, remove_attack_traits,
+    remove_defence_traits,
 };
 use crate::model::skill::effects::SkillEffect;
 use crate::model::skill::traits::{TraitType, WeaknessTrait, WeaponTrait};
@@ -109,8 +110,20 @@ fn the_detect_weakness_skills_parse_their_traits() {
 fn a_weapon_defence_trait_softens_that_weapons_hits() {
     let mut world = two_players();
     world.data.item_data = dist::items_owned();
-    // Bare-handed: no weapon trait at all, so nothing defends it.
+    // Bare-handed: the attack type is FIST, which nothing here defends.
     assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 1.0);
+    // A FIST defence does soften a bare-handed swing.
+    merge_defence_traits(
+        &mut world,
+        TARGET,
+        &[(TraitType::Weapon(WeaponTrait::Fist), 0.25)],
+    );
+    assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 0.75);
+    remove_defence_traits(
+        &mut world,
+        TARGET,
+        &[(TraitType::Weapon(WeaponTrait::Fist), 0.25)],
+    );
 
     // Deflect Arrow 4 is BOW 40 %.
     merge_defence_traits(

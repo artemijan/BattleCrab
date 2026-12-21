@@ -365,20 +365,20 @@ fn weakness_bonus_matches_java_across_the_grid() {
 fn weapon_and_attack_trait_bonuses_match_java_across_the_grid() {
     let (mut world, attacker, target) = world_with_two_actors();
     let dragon = TraitType::Weakness(WeaknessTrait::Dragon);
+    let fist = TraitType::Weapon(crate::model::skill::traits::WeaponTrait::Fist);
     let mut cases = 0usize;
     for &defence in DEFENCE_VALUES {
         for &weakness_attack in ATTACK_VALUES {
             for &weakness_defence in DEFENCE_VALUES {
                 for invulnerable in [false, true] {
-                    // Bare-handed here, so the weapon trait the port looks up
-                    // is `TraitType::None` — the table entry that answers it is
-                    // keyed the same way on both sides.
+                    // Bare-handed here, so the attack type is the player
+                    // template's base one, `FIST` (`Creature.getAttackType`).
                     set_tables(
                         &mut world,
                         attacker,
                         target,
                         &[(dragon, weakness_attack)],
-                        &[(TraitType::None, defence), (dragon, weakness_defence)],
+                        &[(fist, defence), (dragon, weakness_defence)],
                         invulnerable.then_some(dragon),
                     );
 
@@ -586,8 +586,11 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
         }
         if let Some(oid) = resist_on {
             let mut dt = DefenceTraits::default();
-            // Bare-handed, so the weapon trait looked up is `TraitType::None`.
-            dt.resist.insert(TraitType::None, 0.5);
+            // Bare-handed, so the weapon trait looked up is `FIST`.
+            dt.resist.insert(
+                TraitType::Weapon(crate::model::skill::traits::WeaponTrait::Fist),
+                0.5,
+            );
             world.objects.add_components(&oid, dt);
         }
         // CP soaks damage before HP, so the fixture measures a bare HP drop.

@@ -41,6 +41,35 @@ pub(crate) fn equipped_weapon_type(world: &World, object_id: i32) -> Option<Weap
     Some(world.data.item_data.weapon_type(rhand))
 }
 
+/// `Creature.getAttackType` for an NPC template: the weapon in its right
+/// hand, else the template's `<attack type>` (Java's `baseAtkType`, `FIST`
+/// when the row names none).
+pub(crate) fn npc_attack_type(world: &World, t: &crate::data::npc_data::NpcTemplate) -> WeaponType {
+    let held = if t.rhand != 0 {
+        world.data.item_data.weapon_type(t.rhand)
+    } else {
+        WeaponType::None
+    };
+    match held {
+        WeaponType::None => match WeaponType::from_name(&t.base_attack_type) {
+            WeaponType::None => WeaponType::Fist,
+            base => base,
+        },
+        held => held,
+    }
+}
+
+/// `Creature.getAttackType`: the active weapon's type, else the template's
+/// base attack type — `FIST` for every player template. (A transform's own
+/// base attack type is not consulted.)
+pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
+    if let Some(held) = equipped_weapon_type(world, object_id).filter(|&t| t != WeaponType::None) {
+        return held;
+    }
+    crate::game_loop::npc::npc_template(world, object_id)
+        .map_or(WeaponType::Fist, |t| npc_attack_type(world, t))
+}
+
 /// Java `WeaponType.isRanged()` — bows and crossbows in all their variants.
 pub(crate) fn is_ranged(t: WeaponType) -> bool {
     matches!(

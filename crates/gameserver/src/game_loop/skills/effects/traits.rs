@@ -213,8 +213,7 @@ fn has_attack_trait(
 /// entry is a clean 1.0.
 pub(crate) fn calc_weapon_trait_bonus(world: &World, attacker_oid: i32, target_oid: i32) -> f64 {
     let weapon_trait = crate::model::skill::traits::TraitType::of_weapon(
-        crate::game_loop::combat::ranged::equipped_weapon_type(world, attacker_oid)
-            .unwrap_or_default(),
+        crate::game_loop::combat::ranged::attack_type(world, attacker_oid),
     );
     let defence = world
         .objects
