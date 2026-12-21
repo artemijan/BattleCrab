@@ -179,7 +179,7 @@ const CLIENT_EX_RENAMED: &[(&str, &str)] = &[
 /// names, so only a person can say whether the id is the right message. Two
 /// of them were wrong. The number may only go down: rename a constant to
 /// Java's name and it is checked from then on.
-const SM_NAMES_NOT_JAVAS: usize = 161;
+const SM_NAMES_NOT_JAVAS: usize = 159;
 
 #[test]
 fn system_message_ids_are_javas() {
