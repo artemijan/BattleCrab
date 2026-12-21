@@ -39,7 +39,14 @@ fn trap_world() -> (World, Rx) {
         (623, 1),
         (624, 1),
     ] {
-        let skill = dist::skills().get(id, level).unwrap().clone();
+        let mut skill = dist::skills().get(id, level).unwrap().clone();
+        // The poison lands 80 times in 100 on the dist. These tests are about
+        // the trap, and one of them asserts the poison: no roll here (-1), or
+        // it fails one run in five of the unlucky ones.
+        if id == 5268 {
+            assert_eq!(skill.activate_rate, 80, "the dist's rate");
+            skill.activate_rate = -1;
+        }
         world.data.skill_data.insert_for_test(skill);
     }
     for npc in [13037, 13046] {
