@@ -91,11 +91,11 @@ pub(crate) fn check_condition(
     }
 
     if template.is_event_restricted && effector.player.is_some_and(|p| on_event(world, p)) {
-        // Java's plain `sendMessage`, which is `S1_TEXT` on the wire.
+        // Java's plain `sendMessage`, which is `S1_2` on the wire.
         send_sm(
             world,
             object_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text(
                 "You cannot use this item in the event.".into(),
             )],
@@ -452,7 +452,7 @@ fn send_refusal(world: &World, object_id: i32, item_id: i32, message: &CondMessa
         CondMessage::Text(text) => send_sm(
             world,
             object_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text(text.clone())],
         ),
         CondMessage::Sm { id, add_name } => {

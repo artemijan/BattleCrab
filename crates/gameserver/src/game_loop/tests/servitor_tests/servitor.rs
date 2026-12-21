@@ -753,7 +753,7 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     assert!(
         has_system_message(
             &pkts,
-            server_packets::sm_ids::YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
+            server_packets::sm_ids::YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
         ),
         "a betrayed servitor refuses its owner's commands"
     );

@@ -87,7 +87,7 @@ fn may_edit_crest(world: &mut World, player: i32, clan_id: i32, privs: i32) -> b
         send_sm_with(
             world,
             player,
-            sm_ids::AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_CANNOT_REGISTER_OR_DELETE_CREST,
+            sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOU_CANNOT_REGISTER_OR_DELETE_A_CLAN_CREST,
             &[],
         );
         return false;
@@ -206,7 +206,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
         send_sm_with(
             world,
             player,
-            sm_ids::THE_SIZE_OF_THE_UPLOADED_SYMBOL_DOES_NOT_MEET_STANDARDS,
+            sm_ids::THE_SIZE_OF_THE_UPLOADED_SYMBOL_DOES_NOT_MEET_THE_STANDARD_REQUIREMENTS,
             &[],
         );
         return;
@@ -262,7 +262,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
     send_sm_with(
         world,
         player,
-        sm_ids::THE_CLAN_MARK_WAS_SUCCESSFULLY_REGISTERED_ON_ITEMS,
+        sm_ids::THE_CLAN_MARK_WAS_SUCCESSFULLY_REGISTERED_THE_SYMBOL_WILL_APPEAR_ON_THE_CLAN_FLAG_AND_THE_INSIGNIA_IS_ONLY_DISPLAYED_ON_ITEMS_PERTAINING_TO_A_CLAN_THAT_OWNS_A_CLAN_HALL_OR_CASTLE,
         &[],
     );
 }
@@ -317,7 +317,7 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
         send_sm_with(
             world,
             player,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text("File transfer error.".to_string())],
         );
         return;

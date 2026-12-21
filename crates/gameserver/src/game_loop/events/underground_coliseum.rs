@@ -855,7 +855,7 @@ fn register(world: &mut World, player: i32, index: Option<usize>) -> Answer {
         .iter()
         .any(|&m| arena::is_engaged_elsewhere(world, m))
     {
-        return Answer::Message(sm_ids::YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES);
+        return Answer::Message(sm_ids::YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES_SUCH_AS_THE_OLYMPIAD_UNDERGROUND_COLISEUM_AERIAL_CLEFT_KRATEI_S_CUBE_AND_HANDY_S_BLOCK_CHECKERS);
     }
     if members.iter().any(|&m| has_cursed_weapon(world, m)) {
         return Answer::Message(sm_ids::YOU_CANNOT_REGISTER_WHILE_IN_POSSESSION_OF_A_CURSED_WEAPON);

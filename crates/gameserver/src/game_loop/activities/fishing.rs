@@ -180,7 +180,7 @@ fn cast_line(world: &mut World, player: i32) {
             send_to_player(
                 world,
                 player,
-                sp::system_message_with(sp::sm_ids::YOU_CAN_T_FISH_HERE, &[]),
+                sp::system_message_with(sp::sm_ids::YOU_CAN_T_FISH_HERE_YOUR_CHARACTER_IS_NOT_FACING_WATER_OR_YOU_ARE_NOT_IN_A_FISHING_GROUND, &[]),
             );
         }
         send_to_player(world, player, sp::action_failed());

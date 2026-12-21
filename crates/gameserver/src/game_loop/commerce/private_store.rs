@@ -1006,7 +1006,7 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
         send_sm_bare_to_client(
             world,
             client_id,
-            sp::sm_ids::THE_PURCHASE_PRICE_IS_HIGHER_THAN_YOUR_MONEY,
+            sp::sm_ids::THE_PURCHASE_PRICE_IS_HIGHER_THAN_THE_AMOUNT_OF_MONEY_THAT_YOU_HAVE_AND_SO_YOU_CANNOT_OPEN_A_PERSONAL_STORE,
         );
         return;
     }

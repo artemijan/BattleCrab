@@ -424,7 +424,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING
+            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN
         )
     );
     world
@@ -438,7 +438,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_THE_CLAN_MUST_WAIT_A_DAY
+            &server_packets::sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER
         )
     );
     world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = 0;
@@ -451,7 +451,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS
+            &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME
         )
     );
     world
@@ -612,9 +612,9 @@ fn clan_withdraw_and_oust() {
             .any(|p| p[0] == server_packets::opcodes::PLEDGE_SHOW_MEMBER_LIST_DELETE_ALL)
     );
     let b_sms = ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_WITHDRAWN_FROM_THE_CLAN));
+    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_LEFT_THE_CLAN));
     assert!(b_sms.contains(
-        &server_packets::sm_ids::AFTER_LEAVING_A_CLAN_YOU_MUST_WAIT_A_DAY_BEFORE_JOINING_ANOTHER
+        &server_packets::sm_ids::AFTER_LEAVING_OR_HAVING_BEEN_DISMISSED_FROM_A_CLAN_YOU_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_JOINING_ANOTHER_CLAN
     ));
     let a_pkts = drain(&mut a_rx);
     assert!(
@@ -647,7 +647,7 @@ fn clan_withdraw_and_oust() {
         "clan invite penalty stamped"
     );
     let a_sms = ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(a_sms.contains(&server_packets::sm_ids::CLAN_MEMBER_S1_HAS_BEEN_EXPELLED));
+    assert!(a_sms.contains(&server_packets::sm_ids::S1_HAS_BEEN_DISMISSED));
     assert!(
         a_sms.contains(&server_packets::sm_ids::YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN_MEMBER)
     );

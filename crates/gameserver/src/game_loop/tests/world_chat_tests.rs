@@ -133,7 +133,7 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     chat::handle_say2(&mut world, 1, &world_body("no points"));
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY]
+        vec![sm_ids::YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY_THE_WORLD_CHAT_QUOTA_RESETS_AT_7AM_EVERYDAY]
     );
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 

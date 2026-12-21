@@ -7,7 +7,7 @@ pub(crate) fn maybe_distance_too_far(world: &World, player_object_id: i32) {
     send_sm_bare_to_player(
         world,
         player_object_id,
-        sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED,
+        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
     );
 }
 

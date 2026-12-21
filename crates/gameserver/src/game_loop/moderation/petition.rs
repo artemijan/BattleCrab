@@ -70,7 +70,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         send_sm(
             world,
             sender,
-            sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE,
+            sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT,
             &[],
         );
         return;
@@ -79,7 +79,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         send_sm(
             world,
             sender,
-            sm_ids::THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_PETITION_SERVER,
+            sm_ids::THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_AND_WAS_UNABLE_TO_CONNECT_TO_THE_PETITION_SERVER,
             &[],
         );
         return;
@@ -97,7 +97,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         send_sm(
             world,
             sender,
-            sm_ids::THE_PETITION_SERVICE_IS_CURRENTLY_UNAVAILABLE,
+            sm_ids::THE_PETITION_SERVICE_IS_CURRENTLY_UNAVAILABLE_PLEASE_SEND_A_SUPPORT_TICKET_BY_VISITING_HTTPS_SUPPORT_4GAME_COM,
             &[],
         );
         return;
@@ -107,7 +107,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         send_sm(
             world,
             sender,
-            sm_ids::WE_HAVE_RECEIVED_S1_PETITIONS_FROM_YOU_TODAY_MAXIMUM,
+            sm_ids::WE_HAVE_RECEIVED_S1_PETITIONS_FROM_YOU_TODAY_AND_THAT_IS_THE_MAXIMUM_THAT_YOU_CAN_SUBMIT_IN_ONE_DAY_YOU_CANNOT_SUBMIT_ANY_MORE_PETITIONS,
             &[SmParam::Int(total)],
         );
         return;
@@ -121,13 +121,13 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
     send_sm(
         world,
         sender,
-        sm_ids::YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_RECEIPT_NO_IS_S1,
+        sm_ids::YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_NRECEIPT_NO_IS_S1,
         &[SmParam::Int(id)],
     );
     send_sm(
         world,
         sender,
-        sm_ids::YOU_HAVE_SUBMITTED_S1_PETITIONS_YOU_MAY_SUBMIT_S2_MORE_TODAY,
+        sm_ids::YOU_HAVE_SUBMITTED_S1_PETITION_S_NYOU_MAY_SUBMIT_S2_MORE_PETITION_S_TODAY,
         &[
             SmParam::Int(total),
             SmParam::Int(world.cfg.character.max_petitions_per_player - total),
@@ -169,7 +169,7 @@ pub(crate) fn on_request_petition_cancel(world: &mut World, client_id: u32) {
             send_sm(
                 world,
                 sender,
-                sm_ids::THE_PETITION_WAS_CANCELED_YOU_MAY_SUBMIT_S1_MORE_TODAY,
+                sm_ids::THE_PETITION_WAS_CANCELED_YOU_MAY_SUBMIT_S1_MORE_PETITION_S_TODAY,
                 &[SmParam::Text(remaining.to_string())],
             );
             let name = player_name_or_empty(world, sender);
@@ -179,7 +179,12 @@ pub(crate) fn on_request_petition_cancel(world: &mut World, client_id: u32) {
                 &format!("{name} has canceled a pending petition."),
             );
         } else {
-            send_sm(world, sender, sm_ids::FAILED_TO_CANCEL_PETITION, &[]);
+            send_sm(
+                world,
+                sender,
+                sm_ids::FAILED_TO_CANCEL_PETITION_PLEASE_TRY_AGAIN_LATER,
+                &[],
+            );
         }
     } else {
         send_sm(
@@ -303,7 +308,7 @@ pub(crate) fn accept_petition(world: &mut World, gm: i32, id: i32) {
     send_sm(
         world,
         gm,
-        sm_ids::YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_RECEIPT_NO_IS_S1,
+        sm_ids::YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_NRECEIPT_NO_IS_S1,
         &[SmParam::Int(id)],
     );
     let petitioner_name = player_name_or_empty(world, petitioner);
@@ -326,7 +331,12 @@ pub(crate) fn reject_petition(world: &mut World, gm: i32, id: i32) {
         .get(&id)
         .is_some_and(|p| p.responder.is_none());
     if !ok {
-        send_sm(world, gm, sm_ids::FAILED_TO_CANCEL_PETITION, &[]);
+        send_sm(
+            world,
+            gm,
+            sm_ids::FAILED_TO_CANCEL_PETITION_PLEASE_TRY_AGAIN_LATER,
+            &[],
+        );
     } else {
         let gm_name = player_name_or_empty(world, gm);
         if let Some(p) = world.petitions.pending.get_mut(&id) {
@@ -446,7 +456,7 @@ fn end_consultation(world: &mut World, id: i32, end_state: PetitionState) {
             send_sm(
                 world,
                 petitioner,
-                sm_ids::S1_TEXT,
+                sm_ids::S1_2,
                 &[SmParam::Text(
                     "Your petition was rejected. Please try again later.".to_string(),
                 )],
@@ -473,7 +483,7 @@ fn end_consultation(world: &mut World, id: i32, end_state: PetitionState) {
         send_sm(
             world,
             petitioner,
-            sm_ids::THIS_ENDS_THE_GM_PETITION_CONSULTATION,
+            sm_ids::THIS_ENDS_THE_GM_PETITION_CONSULTATION_NPLEASE_GIVE_US_FEEDBACK_ON_THE_PETITION_SERVICE,
             &[],
         );
         send_to_player(world, petitioner, sp::petition_vote());

@@ -95,7 +95,7 @@ fn a_non_hero_is_refused_unless_gm() {
 
 /// `canUseHeroVoice()` — the one chat channel this dist rate-limits. A second
 /// line inside the 100-tick window is refused with Java's literal
-/// `sendMessage` line (SM `S1_TEXT`, not a prohibition SystemMessage) and
+/// `sendMessage` line (SM `S1_2`, not a prohibition SystemMessage) and
 /// reaches nobody; once the window rolls over the channel opens again.
 #[test]
 fn the_ten_second_window_refuses_a_second_line() {
@@ -124,7 +124,7 @@ fn the_ten_second_window_refuses_a_second_line() {
     );
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::S1_TEXT],
+        vec![sm_ids::S1_2],
         "refused with Java's literal ten-second line"
     );
 

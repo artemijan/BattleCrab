@@ -347,7 +347,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
 
     if success {
         let sm = if ty == CHANGE {
-            sm_ids::ENCHANT_SKILL_ROUTE_CHANGE_WAS_SUCCESSFUL
+            sm_ids::ENCHANT_SKILL_ROUTE_CHANGE_WAS_SUCCESSFUL_LV_OF_ENCHANT_SKILL_S1_WILL_REMAIN
         } else {
             sm_ids::SKILL_ENCHANT_WAS_SUCCESSFUL_S1_HAS_BEEN_ENCHANTED
         };
@@ -364,7 +364,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         send_sm_to_client(
             world,
             client_id,
-            sm_ids::SKILL_ENCHANT_FAILED_CURRENT_LEVEL_WILL_REMAIN_UNCHANGED,
+            sm_ids::SKILL_ENCHANT_FAILED_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_WILL_REMAIN_UNCHANGED,
             &[SmParam::SkillName {
                 id: skill_id,
                 level,

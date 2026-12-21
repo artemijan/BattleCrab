@@ -775,7 +775,7 @@ fn maybe_move_to_pawn(
                 crate::game_loop::helpers::send_sm_and_action_failed(
                     world,
                     cid,
-                    sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED,
+                    sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
                     &[],
                 );
             }

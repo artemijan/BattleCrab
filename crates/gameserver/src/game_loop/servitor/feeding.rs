@@ -159,7 +159,12 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
             unsummon(world, pet_oid);
             return;
         }
-        notify_owner(world, owner, sm_ids::YOUR_PET_IS_STARVING, &[]);
+        notify_owner(
+            world,
+            owner,
+            sm_ids::YOUR_PET_IS_STARVING_AND_WILL_NOT_OBEY_UNTIL_IT_GETS_IT_S_FOOD_FEED_YOUR_PET,
+            &[],
+        );
     } else if is_hungry(world, pet_oid) {
         notify_owner(
             world,

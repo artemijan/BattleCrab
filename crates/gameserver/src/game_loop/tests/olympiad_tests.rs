@@ -941,7 +941,7 @@ fn point_exchange_refused_when_inventory_over_80_percent() {
     );
     assert!(got_sm(
         &drain(&mut rx),
-        server_packets::sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT
+        server_packets::sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY
     ));
 }
 

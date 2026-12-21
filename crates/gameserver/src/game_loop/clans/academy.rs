@@ -138,7 +138,7 @@ pub(crate) fn graduate(world: &mut World, player_oid: i32) -> bool {
 
     // "Clan member $s1 has been expelled." + the roster delete, to the clan.
     let expelled = server_packets::system_message_with(
-        sm_ids::CLAN_MEMBER_S1_HAS_BEEN_EXPELLED,
+        sm_ids::S1_HAS_BEEN_DISMISSED,
         &[SmParam::Text(name.clone())],
     );
     crate::game_loop::clans::broadcast_to_clan(world, clan_id, &expelled);
@@ -155,7 +155,7 @@ pub(crate) fn graduate(world: &mut World, player_oid: i32) -> bool {
     send_sm_bare_to_player(
         world,
         player_oid,
-        sm_ids::CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY,
+        sm_ids::CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY_AND_LEAVE_YOUR_CURRENT_CLAN_YOU_CAN_NOW_JOIN_A_CLAN_WITHOUT_BEING_SUBJECT_TO_ANY_PENALTIES,
     );
     // The graduation gift.
     let _ = inventory::add_inventory_item(world, player_oid, ACADEMY_CIRCLET, 1);
@@ -288,7 +288,7 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
                 world,
                 player_oid,
                 server_packets::system_message_with(
-                    sm_ids::S1_TEXT,
+                    sm_ids::S1_2,
                     &[SmParam::Text("Remove previous connections first.".into())],
                 ),
             );

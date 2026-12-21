@@ -426,7 +426,7 @@ fn broadcast_text(world: &World, text: &str) {
     broadcast_packet(
         world,
         server_packets::system_message_with(
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[server_packets::SmParam::Text(text.to_string())],
         ),
     );

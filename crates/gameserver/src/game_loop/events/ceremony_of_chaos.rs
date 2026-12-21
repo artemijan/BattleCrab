@@ -211,7 +211,7 @@ fn refusal(world: &World, player: i32) -> Option<i16> {
             .get_component::<crate::model::components::stats::WeightPenalty>(&player)
             .is_some_and(|w| w.level != 0)
     {
-        sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT
+        sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY
     } else if world.clans.get(&p.clan_id).is_none_or(|c| c.level < 6) {
         sm_ids::ONLY_CHARACTERS_WHO_ARE_A_PART_OF_A_CLAN_OF_LEVEL_6_OR_ABOVE_MAY_PARTICIPATE
     } else if !registered && state.registered.len() >= cfg.max_arenas * cfg.max_players {
@@ -227,7 +227,7 @@ fn refusal(world: &World, player: i32) -> Option<i16> {
     } else if helpers::instance_of(world, player) != 0 {
         sm_ids::YOU_MAY_NOT_REGISTER_WHILE_USING_THE_INSTANT_ZONE
     } else if crate::game_loop::combat::pvp::is_in_siege(world, player) {
-        sm_ids::YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_ON_THE_BATTLEFIELD
+        sm_ids::YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_ON_THE_BATTLEFIELD_CASTLE_SIEGE_FORTRESS_SIEGE
     } else if crate::game_loop::clans::in_siege_zone(world, player) {
         sm_ids::YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_WHILE_BEING_INSIDE_OF_A_BATTLEGROUND
     } else if crate::game_loop::activities::fishing::is_fishing(world, player) {
@@ -287,8 +287,8 @@ pub(crate) fn handle_join(world: &mut World, client_id: u32) {
     world.events.ceremony.registered.push(player);
     arena::set_registered(world, player, true);
     for message in [
-        sm_ids::YOU_ARE_NOW_ON_THE_WAITING_LIST_YOU_WILL_AUTOMATICALLY_BE_TELEPORTED,
-        sm_ids::EXCEPT_THE_VITALITY_BUFF_ALL_BUFFS_WILL_BE_DELETED,
+        sm_ids::YOU_ARE_NOW_ON_THE_WAITING_LIST_YOU_WILL_AUTOMATICALLY_BE_TELEPORTED_WHEN_THE_TOURNAMENT_STARTS_AND_WILL_BE_REMOVED_FROM_THE_WAITING_LIST_IF_YOU_LOG_OUT_IF_YOU_CANCEL_REGISTRATION_WITHIN_THE_LAST_MIN_OF_ENTERING_THE_ARENA_AFTER_SIGNING_UP_30_TIMES_OR_MORE_OR_FORFEIT_AFTER_ENTERING_THE_ARENA_30_TIMES_OR_MORE_DURING_A_CYCLE_YOU_BECOME_INELIGIBLE_FOR_PARTICIPATION_IN_THE_CEREMONY_OF_CHAOS_UNTIL_THE_NEXT_CYCLE_ALL_THE_BUFFS_EXCEPT_THE_VITALITY_BUFF_WILL_BE_REMOVED_ONCE_YOU_ENTER_THE_ARENAS,
+        sm_ids::EXCEPT_THE_VITALITY_BUFF_ALL_BUFFS_INCLUDING_ART_OF_SEDUCTION_WILL_BE_DELETED,
     ] {
         helpers::send_sm_bare_to_player(world, player, message);
     }
@@ -304,7 +304,7 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
         helpers::send_sm_bare_to_player(
             world,
             player,
-            sm_ids::YOU_HAVE_BEEN_TAKEN_OFF_THE_WAIT_LIST,
+            sm_ids::YOU_HAVE_BEEN_TAKEN_OFF_THE_WAIT_LIST_YOU_MAY_ONLY_ENTER_THE_WAIT_LIST_ON_MON_THURS_EVERY_QUARTER_OF_AN_HR_FOR_5_MIN_BETWEEN_20_00_AND_23_40_IF_YOU_CANCEL_REGISTRATION_OR_CHOOSE_TO_FORFEIT_AFTER_ENTERING_A_MATCH_30_TIMES_OR_MORE_DURING_A_CYCLE_YOU_MUST_WAIT_UNTIL_THE_NEXT_CYCLE_TO_PARTICIPATE_IN_THE_CEREMONY_OF_CHAOS_UPON_ENTERING_THE_ARENA_ALL_BUFFS_EXCLUDING_VITALITY_BUFFS_ARE_REMOVED,
         );
         send_state(world, player, IDLE);
     }
@@ -840,7 +840,7 @@ pub(crate) fn handle_leave(world: &mut World, client_id: u32) {
     helpers::send_sm_bare_to_player(
         world,
         player,
-        sm_ids::YOU_HAVE_BEEN_TRANSPORTED_OUT_OF_THE_CEREMONY_OF_CHAOS,
+        sm_ids::YOU_HAVE_BEEN_TRANSPORTED_OUT_OF_THE_CEREMONY_OF_CHAOS_AS_YOU_HAVE_FORFEITED_THE_MATCH,
     );
     let (x, y, z) = RUNE;
     death::teleport_player(world, player, x, y, z);

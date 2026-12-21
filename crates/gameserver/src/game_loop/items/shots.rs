@@ -294,7 +294,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         if crate::game_loop::servitor::pet_of(world, object_id).is_none()
             && crate::game_loop::servitor::first_servitor(world, object_id).is_none()
         {
-            send(world, sm_ids::YOU_DO_NOT_HAVE_A_SERVITOR_FOR_AUTO_USE, &[]);
+            send(world, sm_ids::YOU_DO_NOT_HAVE_A_SERVITOR_OR_PET_AND_THEREFORE_CANNOT_USE_THE_AUTOMATIC_USE_FUNCTION, &[]);
             return;
         }
         add_auto_shot(world, object_id, item_id);

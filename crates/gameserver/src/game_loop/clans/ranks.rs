@@ -87,7 +87,7 @@ fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_LEVEL_CANNOT_INCREASE,
+            sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED,
         );
         return false;
     }
@@ -97,7 +97,7 @@ fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET,
+            sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET,
         );
         return false;
     }
@@ -107,7 +107,7 @@ fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
     helpers::send_sm_to_player(
         world,
         player_oid,
-        sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
+        sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
         &[SmParam::Int(required)],
     );
     set_clan_level(world, clan_id, level + 1);
@@ -140,7 +140,7 @@ pub(crate) fn show_pledge_skill_list(world: &World, client_id: u32, player_oid: 
             helpers::send_sm_to_player(
                 world,
                 player_oid,
-                sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_AT_LEVEL_S1,
+                sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1,
                 &[SmParam::Int(next)],
             );
         } else {
@@ -255,7 +255,7 @@ pub(crate) fn handle_learn_pledge_skill(
         helpers::send_sm_bare_to_player(
             world,
             player,
-            sm_ids::SKILL_ACQUIRE_FAILED_INSUFFICIENT_CLAN_REPUTATION,
+            sm_ids::THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION,
         );
         show_pledge_skill_list(world, client_id, player);
         return;
@@ -266,7 +266,7 @@ pub(crate) fn handle_learn_pledge_skill(
     helpers::send_sm_to_player(
         world,
         player,
-        sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
+        sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
         &[SmParam::Int(rep_cost)],
     );
     add_clan_skill(world, clan_id, skill_id, skill_level);
@@ -656,7 +656,7 @@ pub(crate) fn handle_request_pledge_reorganize_member(
         helpers::send_sm_to_player(
             world,
             player,
-            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
             &[SmParam::Text(unit.to_string())],
         );
         return;
@@ -867,7 +867,7 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::A_PLAYER_CAN_ONLY_BE_GRANTED_A_TITLE_IF_CLAN_LEVEL_3,
+            sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE,
         );
         return;
     }

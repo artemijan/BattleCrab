@@ -609,7 +609,7 @@ fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
         return Some(8);
     }
     if arena_of(world, player).is_none() && arena::is_engaged(world, player) {
-        refuse(sm_ids::YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES);
+        refuse(sm_ids::YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES_SUCH_AS_THE_OLYMPIAD_UNDERGROUND_COLISEUM_AERIAL_CLEFT_KRATEI_S_CUBE_AND_HANDY_S_BLOCK_CHECKERS);
         return None;
     }
     let p = world.objects.get_component::<Player>(&player)?;

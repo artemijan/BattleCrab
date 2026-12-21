@@ -31,7 +31,7 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 
     // `stopFeed()` — the food clock stops with the pet. The scheduled tick
     // checks `dead` and ends its own chain, so there is nothing to cancel.
-    notify_owner(world, owner, sm_ids::THE_PET_HAS_BEEN_KILLED, &[]);
+    notify_owner(world, owner, sm_ids::THE_PET_HAS_BEEN_KILLED_IF_YOU_DON_T_RESURRECT_IT_WITHIN_24_HR_THE_PET_S_BODY_WILL_DISAPPEAR_ALONG_WITH_ALL_THE_PET_S_ITEMS, &[]);
     // The pet's state is captured now: the corpse can decay or be resurrected,
     // but either way the exp penalty is already what should persist.
     sync_pet_row(world, owner);

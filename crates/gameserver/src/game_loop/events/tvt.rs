@@ -762,7 +762,7 @@ fn send_player_message(world: &World, player: i32, text: &str) {
     helpers::send_sm_to_player(
         world,
         player,
-        sp::sm_ids::S1_TEXT,
+        sp::sm_ids::S1_2,
         &[sp::SmParam::Text(text.to_string())],
     );
 }

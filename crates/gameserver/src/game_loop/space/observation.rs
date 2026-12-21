@@ -101,7 +101,7 @@ pub(crate) fn handle_bypass(
         send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_SERVITOR_SUMMONED,
+            sm_ids::YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_PET_OR_SERVITOR_SUMMONED,
         );
         return;
     }

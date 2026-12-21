@@ -553,7 +553,7 @@ fn private_buy_store_refuses_an_unaffordable_list() {
     assert!(
         has_system_message(
             &drain(&mut rx),
-            server_packets::sm_ids::THE_PURCHASE_PRICE_IS_HIGHER_THAN_YOUR_MONEY
+            server_packets::sm_ids::THE_PURCHASE_PRICE_IS_HIGHER_THAN_THE_AMOUNT_OF_MONEY_THAT_YOU_HAVE_AND_SO_YOU_CANNOT_OPEN_A_PERSONAL_STORE
         ),
         "and the client is told why"
     );

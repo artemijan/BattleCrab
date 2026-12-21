@@ -101,7 +101,7 @@ fn send_list_or_come_back(
         send_sm_to_player(
             world,
             oid,
-            sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_AT_LEVEL_S1,
+            sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1,
             &[SmParam::Int(min_level)],
         );
     } else {
@@ -220,7 +220,7 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
         send_sm_to_player(
             world,
             oid,
-            sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_AT_LEVEL_S1,
+            sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1,
             &[SmParam::Int(min)],
         );
     } else if crate::model::class_names::class_level(p.class_id) == 1 {
@@ -349,7 +349,7 @@ impl Learn {
                     if req_id == ONYX_BEAST_TRANSFORMATION {
                         sm_ids::YOU_MUST_LEARN_THE_ONYX_BEAST_SKILL_BEFORE_YOU_CAN_LEARN_FURTHER_SKILLS
                     } else {
-                        sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL
+                        sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL
                     },
                 );
                 return false;
@@ -368,7 +368,7 @@ impl Learn {
                 sm(
                     world,
                     oid,
-                    sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL,
+                    sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL,
                 );
                 self.show_skill_list(world);
                 return false;
@@ -460,7 +460,7 @@ impl Learn {
             sm(
                 world,
                 oid,
-                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL,
+                sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL,
             );
             self.illegal(world, "while not being level 85 or awaken!");
             return;
@@ -478,7 +478,7 @@ impl Learn {
             sm(
                 world,
                 oid,
-                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL,
+                sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL,
             );
             self.illegal(world, "while having already learned 2 skills!");
             return;

@@ -41,7 +41,7 @@ fn send_text(world: &World, object_id: i32, text: &str) {
     send_sm(
         world,
         object_id,
-        sm_ids::S1_TEXT,
+        sm_ids::S1_2,
         &[SmParam::Text(text.to_string())],
     );
 }

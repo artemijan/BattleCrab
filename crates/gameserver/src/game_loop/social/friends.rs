@@ -121,7 +121,12 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         .map(|(_, oid)| oid)
         .filter(|&oid| !hidden(oid))
     else {
-        send_sm_to_player(world, player, sm_ids::FRIEND_INVITE_TARGET_NOT_FOUND, &[]);
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::THE_USER_WHO_REQUESTED_TO_BECOME_FRIENDS_IS_NOT_FOUND_IN_THE_GAME,
+            &[],
+        );
         return;
     };
     if friend == player {
@@ -252,7 +257,7 @@ pub(crate) fn handle_request_answer_friend_invite(world: &mut World, client_id: 
         send_sm_to_player(
             world,
             requestor,
-            sm_ids::YOU_HAVE_FAILED_TO_ADD_A_FRIEND,
+            sm_ids::YOU_HAVE_FAILED_TO_ADD_A_FRIEND_TO_YOUR_FRIENDS_LIST,
             &[],
         );
     }
@@ -279,7 +284,12 @@ fn add_friend_pair(world: &mut World, requestor: i32, player: i32) {
         fl.0.push(requestor_info.clone());
     }
 
-    send_sm_to_player(world, requestor, sm_ids::FRIEND_ADDED_SUCCESSFULLY, &[]);
+    send_sm_to_player(
+        world,
+        requestor,
+        sm_ids::THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST,
+        &[],
+    );
     send_sm_to_player(
         world,
         requestor,
@@ -289,7 +299,7 @@ fn add_friend_pair(world: &mut World, requestor: i32, player: i32) {
     send_sm_to_player(
         world,
         player,
-        sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST_2,
+        sm_ids::S1_HAS_JOINED_AS_A_FRIEND,
         &[SmParam::Text(requestor_info.name.clone())],
     );
     // Both sides' client lists learn the new (online) friend.
@@ -348,7 +358,7 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
     send_sm_to_player(
         world,
         player,
-        sm_ids::S1_HAS_BEEN_REMOVED_FROM_YOUR_FRIENDS_LIST_2,
+        sm_ids::S1_HAS_BEEN_DELETED_FROM_YOUR_FRIENDS_LIST,
         &[SmParam::Text(friend.name.clone())],
     );
     send_to_player(
@@ -378,7 +388,7 @@ pub(crate) fn handle_request_friend_list(world: &mut World, client_id: u32) {
     let Some(friends) = world.objects.get_component::<Friends>(&player).cloned() else {
         return;
     };
-    send_sm_to_player(world, player, sm_ids::FRIENDS_LIST_HEADER, &[]);
+    send_sm_to_player(world, player, sm_ids::FRIENDS_LIST, &[]);
     for f in &friends.0 {
         let id = if is_online(world, f.char_id) {
             sm_ids::S1_CURRENTLY_ONLINE
@@ -387,7 +397,7 @@ pub(crate) fn handle_request_friend_list(world: &mut World, client_id: u32) {
         };
         send_sm_to_player(world, player, id, &[SmParam::Text(f.name.clone())]);
     }
-    send_sm_to_player(world, player, sm_ids::FRIENDS_LIST_FOOTER, &[]);
+    send_sm_to_player(world, player, sm_ids::EMPTY_3, &[]);
 }
 
 pub(crate) fn handle_request_send_friend_msg(world: &mut World, client_id: u32, body: &[u8]) {

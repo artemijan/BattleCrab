@@ -991,7 +991,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     );
     assert!(has_system_message(
         &drain(&mut rx),
-        server_packets::sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_REPUTATION
+        server_packets::sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
     ));
 }
 

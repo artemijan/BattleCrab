@@ -495,7 +495,7 @@ pub(crate) fn handle_kick(world: &mut World, account: String) {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES,
+            server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES_IF_YOU_SUSPECT_ACCOUNT_THEFT_WE_RECOMMEND_CHANGING_YOUR_PASSWORD_SCANNING_YOUR_COMPUTER_FOR_VIRUSES_AND_USING_AN_ANTI_VIRUS_SOFTWARE,
         );
         info!("GameLoop: '{account}' kicked by login (second login).");
         // Saves and removes the character, drops the session and the

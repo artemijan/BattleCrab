@@ -63,7 +63,9 @@ pub(crate) fn resolve_cast_target(
                         .unwrap_or(0.0);
                 let (dx, dy) = ((gp.x - caster_pos.x) as f64, (gp.y - caster_pos.y) as f64);
                 if dx * dx + dy * dy > reach * reach {
-                    return Err(sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED);
+                    return Err(
+                        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
+                    );
                 }
             }
             if !world.geo_of(caster.object_id).can_see_target(

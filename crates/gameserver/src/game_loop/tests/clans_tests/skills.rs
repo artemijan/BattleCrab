@@ -833,7 +833,7 @@ fn pledge_skill_learning_spends_reputation() {
     clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::SKILL_ACQUIRE_FAILED_INSUFFICIENT_CLAN_REPUTATION)
+            .contains(&server_packets::sm_ids::THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION)
     );
     assert!(world.clans[&5000].skills.is_empty());
 
@@ -850,7 +850,7 @@ fn pledge_skill_learning_spends_reputation() {
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(a_sms.contains(
-        &server_packets::sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
+        &server_packets::sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
     ));
     assert!(a_sms.contains(&server_packets::sm_ids::THE_CLAN_SKILL_S1_HAS_BEEN_ADDED));
     assert!(

@@ -86,7 +86,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         .get_component::<Player>(&sender_oid)
         .is_some_and(|p| p.is_gm(&world.data));
     if !is_gm && pkt.text.chars().count() > limit {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::KEYBOARD_INPUT_SPAM_WARNING);
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD);
         return;
     }
 
@@ -174,9 +174,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     //
     // A GM is exempt, the same `isGM()` the scope branches read.
     if let Some(sm) = match chat_type {
-        ChatType::General => Some(sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1),
-        ChatType::Shout => Some(sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1),
-        ChatType::Whisper => Some(sm_ids::WHISPER_CANNOT_BE_INITIATED_BELOW_LEVEL_S1),
+        ChatType::General => Some(sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER),
+        ChatType::Shout => Some(sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER),
+        ChatType::Whisper => Some(sm_ids::NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT),
         _ => None,
     } && let Some(p) = world.objects.get_component::<Player>(&sender_oid)
         && p.level < world.cfg.general.minimum_chat_level
@@ -422,7 +422,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 helpers::send_sm_to_client(
                     world,
                     client_id,
-                    sm_ids::TRADE_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+                    sm_ids::TRADE_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
                     &[server_packets::SmParam::Int(TRADE_CHAT_MIN_LEVEL)],
                 );
                 return;
@@ -737,7 +737,7 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY,
+            sm_ids::YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY_THE_WORLD_CHAT_QUOTA_RESETS_AT_7AM_EVERYDAY,
         );
         return;
     }

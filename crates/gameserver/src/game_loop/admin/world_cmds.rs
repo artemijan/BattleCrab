@@ -461,7 +461,7 @@ const SHUTDOWN_MARKS: &[u64] = &[
 
 fn announce_all(world: &World, text: &str) {
     let packet = server_packets::system_message_with(
-        server_packets::sm_ids::S1_TEXT,
+        server_packets::sm_ids::S1_2,
         &[server_packets::SmParam::Text(text.to_string())],
     );
     world.broadcast_to_all_online(&packet);

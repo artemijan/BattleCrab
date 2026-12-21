@@ -584,7 +584,7 @@ fn relog_restores_transform_and_curse() {
         "the login is announced"
     );
     assert!(
-        sms.contains(&server_packets::sm_ids::S1_HAS_S2_MINUTE_S_OF_USAGE_TIME_REMAINING),
+        sms.contains(&server_packets::sm_ids::S1_HAS_S2_MIN_OF_USAGE_TIME_REMAINING),
         "and the wielder is told how long is left"
     );
 }

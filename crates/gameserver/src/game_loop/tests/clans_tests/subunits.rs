@@ -276,11 +276,11 @@ fn graduating_pays_the_clan_and_frees_the_graduate() {
     );
     let sms = ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(sms.contains(
-        &server_packets::sm_ids::CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY
+        &server_packets::sm_ids::CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY_AND_LEAVE_YOUR_CURRENT_CLAN_YOU_CAN_NOW_JOIN_A_CLAN_WITHOUT_BEING_SUBJECT_TO_ANY_PENALTIES
     ));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_MEMBER_S1_HAS_BEEN_EXPELLED),
+            .contains(&server_packets::sm_ids::S1_HAS_BEEN_DISMISSED),
         "the clan is told"
     );
 }

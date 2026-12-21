@@ -134,7 +134,7 @@ fn shout_reaches_region_bucket_and_groupless_chats_reject() {
     let a_pkts = drain(&mut a_rx);
     assert_eq!(
         sm_id(&a_pkts[0]),
-        server_packets::sm_ids::KEYBOARD_INPUT_SPAM_WARNING
+        server_packets::sm_ids::WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD
     );
     assert!(
         drain(&mut c_rx).is_empty(),
@@ -863,7 +863,9 @@ fn friend_invite_accept_and_whisper_mask() {
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
-        a_sms.contains(&server_packets::sm_ids::FRIEND_ADDED_SUCCESSFULLY),
+        a_sms.contains(
+            &server_packets::sm_ids::THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST
+        ),
         "{a_sms:?}"
     );
     assert!(a_sms.contains(&server_packets::sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST));
@@ -874,7 +876,7 @@ fn friend_invite_accept_and_whisper_mask() {
     let b_pkts = drain(&mut b_rx);
     assert!(
         ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST_2)
+            .contains(&server_packets::sm_ids::S1_HAS_JOINED_AS_A_FRIEND)
     );
     assert!(has_opcode(
         &b_pkts,
@@ -952,7 +954,7 @@ fn friend_delete_and_messages() {
     let a_pkts = drain(&mut a_rx);
     assert!(
         ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_BEEN_REMOVED_FROM_YOUR_FRIENDS_LIST_2)
+            .contains(&server_packets::sm_ids::S1_HAS_BEEN_DELETED_FROM_YOUR_FRIENDS_LIST)
     );
     assert!(has_opcode(&a_pkts, server_packets::opcodes::FRIEND_REMOVE));
     assert!(has_opcode(

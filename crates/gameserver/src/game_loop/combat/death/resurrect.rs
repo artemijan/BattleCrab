@@ -50,7 +50,7 @@ fn siege_resurrect_refusal(world: &World, corpse_oid: i32, skill_id: i32) -> Opt
     // the same generic line — it is redundant upstream too, and kept only
     // because the shape mirrors the reference. No test can tell them apart.
     if clan_id == 0 {
-        return Some(sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS);
+        return Some(sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE);
     }
     if siege.is_defender(clan_id) && siege.control_tower_count == 0 {
         return Some(
@@ -60,7 +60,7 @@ fn siege_resurrect_refusal(world: &World, corpse_oid: i32, skill_id: i32) -> Opt
     if siege.is_attacker(clan_id) && !siege.flags.iter().any(|(owner, _)| *owner == clan_id) {
         return Some(sm_ids::IF_A_BASE_CAMP_DOES_NOT_EXIST_RESURRECTION_IS_NOT_POSSIBLE);
     }
-    Some(sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS)
+    Some(sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE)
 }
 
 /// Java `2393` — "Blessed Scroll of Resurrection (Battleground)".
@@ -492,7 +492,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         helpers::send_sm_to_player(
             world,
             m,
-            sm_ids::YOU_HAVE_EARNED_S1_RAID_POINTS,
+            sm_ids::YOU_HAVE_EARNED_S1_RAID_POINT_S,
             &[SmParam::Int(each)],
         );
         let amount = world.cfg.feature.clan_contribution_reward_for_raid;

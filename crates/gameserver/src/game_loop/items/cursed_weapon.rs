@@ -446,7 +446,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         world,
         client_id,
         server_packets::system_message_with(
-            sm_ids::S1_HAS_S2_MINUTE_S_OF_USAGE_TIME_REMAINING,
+            sm_ids::S1_HAS_S2_MIN_OF_USAGE_TIME_REMAINING,
             &[SmParam::ItemName(item_id), SmParam::Int(minutes)],
         ),
     );

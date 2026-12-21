@@ -162,7 +162,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm_to_player(
             world,
             player,
-            sm_ids::WHEN_THE_RECIPIENT_DOESN_T_EXIST_SENDING_MAIL_IS_NOT_POSSIBLE,
+            sm_ids::WHEN_THE_RECIPIENT_DOESN_T_EXIST_OR_THE_CHARACTER_HAS_BEEN_DELETED_SENDING_MAIL_IS_NOT_POSSIBLE,
             &[],
         );
         return;
@@ -184,7 +184,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm_to_player(
             world,
             player,
-            sm_ids::YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF,
+            sm_ids::YOUR_MESSAGE_TO_C1_DID_NOT_REACH_ITS_RECIPIENT_YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF,
             &[SmParam::Text(pkt.receiver.clone())],
         );
         return;
@@ -291,7 +291,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
             send_sm_to_player(
                 world,
                 player,
-                sm_ids::THE_ITEM_THAT_YOU_RE_TRYING_TO_SEND_CANNOT_BE_FORWARDED,
+                sm_ids::THE_ITEM_THAT_YOU_RE_TRYING_TO_SEND_CANNOT_BE_FORWARDED_BECAUSE_IT_ISN_T_PROPER,
                 &[],
             );
             return;

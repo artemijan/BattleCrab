@@ -212,7 +212,7 @@ pub(crate) fn handle_servitor_action(
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS,
+            sm_ids::YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS,
         );
     };
     match handler {
@@ -381,7 +381,7 @@ pub(crate) fn handle_pet_action(
         helpers::send_sm_and_action_failed(
             world,
             client_id,
-            sm_ids::WHEN_YOUR_PETS_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET,
+            sm_ids::WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET,
             &[],
         );
         return;
@@ -396,9 +396,9 @@ pub(crate) fn handle_pet_action(
         // the server it is meant to match. Every other pet handler sends the
         // unresponsive one.
         let msg = if handler == "UnsummonPet" {
-            sm_ids::WHEN_YOUR_PETS_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET
+            sm_ids::WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET
         } else {
-            sm_ids::YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
+            sm_ids::YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
         };
         helpers::send_sm_and_action_failed(world, client_id, msg, &[]);
         return;

@@ -97,7 +97,7 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_THE_CLAN_MUST_WAIT_A_DAY,
+            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
             &[],
         );
         return false;
@@ -115,7 +115,7 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
+            sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN,
             &[SmParam::Text(target.name.clone())],
         );
         return false;
@@ -131,7 +131,7 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::IN_ORDER_TO_JOIN_THE_CLAN_ACADEMY_YOU_MUST_BE_UNAFFILIATED,
+            sm_ids::IN_ORDER_TO_JOIN_THE_CLAN_ACADEMY_YOU_MUST_BE_UNAFFILIATED_WITH_A_CLAN_AND_BE_AN_UNAWAKENED_CHARACTER_LV_84_OR_BELOW_FPR_BOTH_MAIN_AND_SUBCLASS,
             &[],
         );
         return false;
@@ -144,7 +144,7 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
             &[SmParam::Text(clan.name.clone())],
         );
         return false;
@@ -631,11 +631,11 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
             .unwrap_or(0) as i32,
     );
     broadcast_to_clan(world, clan_id, &count);
-    send_sm_with(world, player, sm_ids::YOU_HAVE_WITHDRAWN_FROM_THE_CLAN, &[]);
+    send_sm_with(world, player, sm_ids::YOU_HAVE_LEFT_THE_CLAN, &[]);
     send_sm_with(
         world,
         player,
-        sm_ids::AFTER_LEAVING_A_CLAN_YOU_MUST_WAIT_A_DAY_BEFORE_JOINING_ANOTHER,
+        sm_ids::AFTER_LEAVING_OR_HAVING_BEEN_DISMISSED_FROM_A_CLAN_YOU_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_JOINING_ANOTHER_CLAN,
         &[],
     );
 }
@@ -704,7 +704,7 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
     });
 
     let expelled = server_packets::system_message_with(
-        sm_ids::CLAN_MEMBER_S1_HAS_BEEN_EXPELLED,
+        sm_ids::S1_HAS_BEEN_DISMISSED,
         &[SmParam::Text(member.name.clone())],
     );
     broadcast_to_clan(world, clan_id, &expelled);
@@ -717,7 +717,7 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
     send_sm_with(
         world,
         player,
-        sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_THE_CLAN_MUST_WAIT_A_DAY,
+        sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
         &[],
     );
     broadcast_to_clan(
@@ -737,7 +737,7 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
         send_sm_with(
             world,
             member.char_id,
-            sm_ids::YOU_HAVE_RECENTLY_BEEN_DISMISSED_FROM_A_CLAN,
+            sm_ids::YOU_HAVE_RECENTLY_BEEN_DISMISSED_FROM_A_CLAN_YOU_ARE_NOT_ALLOWED_TO_JOIN_ANOTHER_CLAN_FOR_24_HR,
             &[],
         );
     }
@@ -758,7 +758,7 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         send_sm(
             world,
             client_id,
-            sm_ids::YOU_CANNOT_DISPERSE_THE_CLANS_IN_YOUR_ALLIANCE,
+            sm_ids::THE_OPPOSING_CLAN_HAS_REQUESTED_TO_DISSOLVE,
         );
         return;
     }
@@ -783,7 +783,7 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         send_sm(
             world,
             client_id,
-            sm_ids::YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE,
+            sm_ids::YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE_OR_WHILE_PROTECTING_A_CASTLE,
         );
         return;
     }
@@ -791,7 +791,7 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         send_sm(
             world,
             client_id,
-            sm_ids::YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE,
+            sm_ids::YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE_OR_WHILE_PROTECTING_A_CASTLE,
         );
         return;
     }

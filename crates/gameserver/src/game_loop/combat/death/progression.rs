@@ -671,7 +671,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         helpers::send_sm_to_client(
             world,
             client_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text(format!(
                 "You have learned {count} new skills."
             ))],

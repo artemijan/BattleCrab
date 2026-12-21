@@ -429,7 +429,7 @@ pub(crate) fn register_bid(
         send_sm(
             world,
             client_id,
-            sm_ids::YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE,
+            sm_ids::YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE_CURRENTLY_BEING_BID,
         );
         return;
     }
@@ -437,7 +437,7 @@ pub(crate) fn register_bid(
         send_sm(
             world,
             client_id,
-            sm_ids::THE_HIGHEST_BID_IS_OVER_999_9_BILLION,
+            sm_ids::THE_HIGHEST_BID_IS_OVER_999_9_BILLION_THEREFORE_YOU_CANNOT_PLACE_A_BID,
         );
         return;
     }
@@ -586,13 +586,13 @@ fn apply_ending_extend(world: &mut World, auction_id: i32, player: i32) {
         broadcast_to_bidders(
             world,
             auction_id,
-            sm_ids::BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MINUTES,
+            sm_ids::BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MIN,
         );
     } else if extended_3 {
         broadcast_to_bidders(
             world,
             auction_id,
-            sm_ids::BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MINUTES,
+            sm_ids::BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MIN,
         );
     }
 }

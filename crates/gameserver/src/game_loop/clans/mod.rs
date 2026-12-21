@@ -376,7 +376,7 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
     broadcast_to_clan(
         world,
         clan_id,
-        &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED),
+        &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN),
     );
     let info = server_packets::pledge_show_info_update(
         world.clans.get(&clan_id).expect("checked above"),

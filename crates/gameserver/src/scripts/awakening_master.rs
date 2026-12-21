@@ -190,7 +190,7 @@ impl QuestScript for AwakeningMaster {
             return;
         }
         if !ctx.is_inventory_under_80() {
-            ctx.send_sm(sm_ids::YOU_CANNOT_AWAKEN_DUE_TO_YOUR_CURRENT_INVENTORY_WEIGHT);
+            ctx.send_sm(sm_ids::YOU_CANNOT_AWAKEN_DUE_TO_YOUR_CURRENT_INVENTORY_WEIGHT_PLEASE_ORGANIZE_YOUR_INVENTORY_AND_TRY_AGAIN_DWARVEN_CHARACTERS_MUST_BE_AT_20_OR_BELOW_THE_INVENTORY_MAX_TO_AWAKEN);
             return;
         }
         if ctx.is_mounted_or_transformed() {

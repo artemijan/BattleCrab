@@ -275,11 +275,11 @@ fn minimum_chat_level_gates_three_channels_with_their_own_messages() {
     for (chat_type, sm) in [
         (
             ChatType::General,
-            server_packets::sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+            server_packets::sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
         ),
         (
             ChatType::Shout,
-            server_packets::sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+            server_packets::sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
         ),
     ] {
         let (mut world, _rx) = gated_world();
@@ -326,7 +326,7 @@ fn the_chat_level_gate_exempts_a_gm() {
     assert!(
         !has_sm(
             &drain(&mut rx),
-            server_packets::sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1
+            server_packets::sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER
         ),
         "the override holder is not refused"
     );

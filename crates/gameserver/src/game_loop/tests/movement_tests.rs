@@ -1206,7 +1206,7 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     assert!(
         has_system_message(
             &drain(&mut rx),
-            server_packets::sm_ids::YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING
+            server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING
         ),
         "told to get up first"
     );

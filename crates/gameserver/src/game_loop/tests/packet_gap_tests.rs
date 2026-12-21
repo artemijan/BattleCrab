@@ -159,7 +159,7 @@ fn gmlist_hides_every_gm_from_a_plain_player() {
 
     let msgs = sm_ids_of(&drain(&mut rx));
     assert!(
-        msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE),
+        msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT),
         "the player is told no GMs are visible, got {msgs:?}"
     );
     assert!(!msgs.contains(&sm_ids::GM_LIST), "and gets no header");
@@ -186,7 +186,7 @@ fn gmlist_shows_hidden_gms_to_a_gm() {
         "one line per GM"
     );
     assert!(
-        !msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE),
+        !msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT),
         "and no empty-list message"
     );
 }
@@ -434,7 +434,7 @@ fn granting_a_title_needs_clan_level_three() {
     );
     assert!(
         sm_ids_of(&drain(&mut rx))
-            .contains(&sm_ids::A_PLAYER_CAN_ONLY_BE_GRANTED_A_TITLE_IF_CLAN_LEVEL_3),
+            .contains(&sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE),
         "and the reason is the clan level"
     );
 

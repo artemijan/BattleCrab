@@ -853,7 +853,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `giveAvailableSkills` notice (only the `AutoLearnSkills` path shows it).
     if world.cfg.character.auto_learn_skills && learned > 0 {
         session.send(server_packets::system_message_with(
-            server_packets::sm_ids::S1_TEXT,
+            server_packets::sm_ids::S1_2,
             &[server_packets::SmParam::Text(format!(
                 "You have learned {learned} new skills."
             ))],

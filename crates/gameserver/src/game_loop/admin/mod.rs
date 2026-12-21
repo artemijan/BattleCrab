@@ -250,7 +250,7 @@ pub(crate) fn handle_request_gm_list(world: &mut World, client_id: u32) {
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE,
+            sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT,
         );
         return;
     }

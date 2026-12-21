@@ -260,7 +260,7 @@ fn a_starving_pet_will_not_fetch() {
     assert!(
         has_sm(
             &drain(&mut rx),
-            server_packets::sm_ids::WHEN_YOUR_PETS_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET
+            server_packets::sm_ids::WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET
         ),
         "and the owner is told why"
     );

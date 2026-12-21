@@ -204,7 +204,7 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         send_sm_to_player(
             world,
             player,
-            sm_ids::YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP,
+            sm_ids::YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_MEMBER_OF_THE_PARTY,
             &[],
         );
         return;

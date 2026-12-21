@@ -50,7 +50,7 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::S2_SECONDS_REMAINING_FOR_REUSE
+        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
     );
     drain(&mut a_rx);
     world.tick += 60;
@@ -285,7 +285,7 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
         drain(&mut rx);
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED,
+            &server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
         )
     };
 

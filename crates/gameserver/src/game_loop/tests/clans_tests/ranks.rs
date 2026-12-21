@@ -334,7 +334,7 @@ fn clan_level_up_ladder() {
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = i64::MAX;
     bypass(&mut world, 1);
     assert!(ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-        &server_packets::sm_ids::AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_LEVEL_CANNOT_INCREASE
+        &server_packets::sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED
     ));
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = 0;
 
@@ -344,7 +344,7 @@ fn clan_level_up_ladder() {
     assert_eq!(world.clans[&5000].level, 0);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
+            &server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
         )
     );
 
@@ -356,9 +356,9 @@ fn clan_level_up_ladder() {
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(a_sms.contains(
-        &server_packets::sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
+        &server_packets::sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
     ));
-    assert!(a_sms.contains(&server_packets::sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED));
+    assert!(a_sms.contains(&server_packets::sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN));
     let info = a_pkts
         .iter()
         .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_SHOW_INFO_UPDATE))
@@ -376,7 +376,7 @@ fn clan_level_up_ladder() {
     );
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED)
+            .contains(&server_packets::sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN)
     );
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(
@@ -439,7 +439,7 @@ fn ex_pledge_level_up_packet() {
     assert_eq!(world.clans[&5000].level, 15);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
+            &server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
         )
     );
 }

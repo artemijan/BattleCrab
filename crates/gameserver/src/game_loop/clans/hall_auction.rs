@@ -365,7 +365,7 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
                 world,
                 owner_id,
                 &crate::network::server_packets::system_message_with(
-                    crate::network::server_packets::sm_ids::THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE,
+                    crate::network::server_packets::sm_ids::THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE_THEREFORE_THE_CLAN_HALL_OWNERSHIP_HAS_BEEN_REVOKED,
                     &[],
                 ),
             );
@@ -377,7 +377,7 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
                 world,
                 owner_id,
                 &crate::network::server_packets::system_message_with(
-                    crate::network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE,
+                    crate::network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
                     &[commons::system_messages::SmParam::Int(lease as i32)],
                 ),
             );

@@ -229,7 +229,7 @@ fn time(world: &World, client_id: u32) {
 pub(in crate::game_loop) fn time_message(now_millis: i64) -> (i16, String, String) {
     let t = crate::game_loop::upkeep::game_time::game_time_minutes_at(now_millis);
     let message = if crate::game_loop::upkeep::game_time::is_night_at(now_millis) {
-        sm_ids::THE_CURRENT_TIME_IS_S1_S2_NIGHT
+        sm_ids::THE_CURRENT_TIME_IS_S1_S2_2
     } else {
         sm_ids::THE_CURRENT_TIME_IS_S1_S2
     };
@@ -465,7 +465,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
         send_sm(
             world,
             client_id,
-            sm_ids::ONLY_A_NOBLE_CLAN_LEADER_CAN_VIEW_THE_SIEGE_STATUS,
+            sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR,
             &[],
         );
     };
@@ -621,18 +621,18 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
         );
         return;
     }
-    // Java: the target must be a player who has completed the 2nd class transfer.
+    // `!target.isPlayer() || (getNobleLevel() == 0)`: the target must be a noble.
     let target = crate::game_loop::combat::target::current(world, object_id).filter(|oid| {
         world
             .objects
             .get_component::<crate::model::Player>(oid)
-            .is_some_and(|p| helpers::class_level(world, p.class_id) >= 2)
+            .is_some_and(|p| p.is_noble)
     });
     let Some(target) = target else {
         send_sm(
             world,
             client_id,
-            sm_ids::COMMAND_AVAILABLE_AFTER_THE_2ND_CLASS_TRANSFER,
+            sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED,
             &[],
         );
         return;
@@ -647,7 +647,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
     send_sm(
         world,
         client_id,
-        sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED,
+        sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED_IN_S1_MATCH_ES_AND_HAD_S2_WIN_S_AND_S3_DEFEAT_S_YOU_CURRENTLY_HAVE_S4_OLYMPIAD_POINT_S,
         &[
             SmParam::Int(done),
             SmParam::Int(won),
@@ -658,7 +658,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
     send_sm(
         world,
         client_id,
-        sm_ids::THE_MATCHES_THIS_WEEK_ARE_ALL_CLASS_BATTLES,
+        sm_ids::THIS_WEEK_YOU_CAN_PARTICIPATE_IN_A_TOTAL_OF_S1_MATCHES,
         &[SmParam::Int(world.olympiad.remaining_weekly_matches(
             object_id,
             world.cfg.olympiad.max_weekly_matches,
@@ -726,24 +726,24 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     };
     let dead = |world: &World, oid: i32| helpers::is_dead(world, oid);
     if dead(world, object_id) {
-        refuse(world, sm_ids::A_STRIDER_CANNOT_BE_RIDDEN_WHEN_DEAD);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_WHILE_DEAD);
         return;
     }
     if dead(world, pet) {
-        refuse(world, sm_ids::A_DEAD_STRIDER_CANNOT_BE_RIDDEN);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_DEAD_MOUNT);
         return;
     }
     if in_combat(world, pet) {
-        refuse(world, sm_ids::A_STRIDER_IN_BATTLE_CANNOT_BE_RIDDEN);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_THAT_IS_IN_BATTLE);
         return;
     }
     if in_combat(world, object_id) {
-        refuse(world, sm_ids::A_STRIDER_CANNOT_BE_RIDDEN_WHILE_IN_BATTLE);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_WHILE_IN_BATTLE);
         return;
     }
     // A seated rider is refused with its own message.
     if crate::game_loop::character::sit_stand::is_sitting(world, object_id) {
-        refuse(world, sm_ids::A_STRIDER_CAN_BE_RIDDEN_ONLY_WHEN_STANDING);
+        refuse(world, sm_ids::YOU_MUST_BE_STANDING_TO_USE_A_MOUNT);
         return;
     }
     //

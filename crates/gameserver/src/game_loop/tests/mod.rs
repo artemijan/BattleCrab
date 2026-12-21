@@ -858,13 +858,13 @@ fn own_castle(world: &mut World, castle_id: i32) {
     }
 }
 /// The lines a refused cast condition sends of its own, in order — empty for
-/// a pass or a silent refusal. A plain-text line counts as `S1_TEXT`.
+/// a pass or a silent refusal. A plain-text line counts as `S1_2`.
 fn refusal_sms(r: &Result<(), crate::game_loop::skills::conditions::Refusal>) -> Vec<i16> {
     use crate::game_loop::skills::conditions::RefusalLine;
     fn flat(line: &RefusalLine, out: &mut Vec<i16>) {
         match line {
             RefusalLine::Sm(id) => out.push(*id),
-            RefusalLine::Text(_) => out.push(server_packets::sm_ids::S1_TEXT),
+            RefusalLine::Text(_) => out.push(server_packets::sm_ids::S1_2),
             RefusalLine::Lines(lines) => lines.iter().for_each(|l| flat(l, out)),
         }
     }
@@ -3480,12 +3480,12 @@ fn dlg_answer_body(message_id: i32, answer: i32, requester_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// The text of an `S1_TEXT` SystemMessage (id 1983) — how `sendMessage` reaches
+/// The text of an `S1_2` SystemMessage (id 1983) — how `sendMessage` reaches
 /// the client, and the only way to read a GM command's own feedback in a test.
 fn system_message_text(pkt: &[u8]) -> Option<String> {
     if pkt[0] != server_packets::opcodes::SYSTEM_MESSAGE
         || pkt.len() < 5
-        || i16::from_le_bytes([pkt[1], pkt[2]]) != server_packets::sm_ids::S1_TEXT
+        || i16::from_le_bytes([pkt[1], pkt[2]]) != server_packets::sm_ids::S1_2
     {
         return None;
     }

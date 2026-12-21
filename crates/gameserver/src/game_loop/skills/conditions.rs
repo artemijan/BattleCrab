@@ -58,7 +58,7 @@ const MOUNT_WYVERN: u8 = 2;
 pub(crate) struct Refusal(pub Option<RefusalLine>);
 
 /// Most handlers send a `SystemMessageId`; a couple use Java's plain
-/// `player.sendMessage`, which is a `S1_TEXT` system message carrying a literal
+/// `player.sendMessage`, which is a `S1_2` system message carrying a literal
 /// string.
 pub(crate) enum RefusalLine {
     Sm(i16),
@@ -73,7 +73,7 @@ fn send_refusal_line(world: &World, client_id: u32, line: &RefusalLine) {
         RefusalLine::Text(text) => helpers::send_sm_to_client(
             world,
             client_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[server_packets::SmParam::Text((*text).into())],
         ),
         RefusalLine::Lines(lines) => {
@@ -1293,7 +1293,7 @@ fn possess_holything(
         .is_some_and(|t| (pos.z - t.z).abs() <= HOLYTHING_MAX_Z_GAP);
     if !near {
         return Err(Refusal(Some(RefusalLine::Sm(
-            sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED,
+            sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
         ))));
     }
     // `!isAlikeDead() && !isCursedWeaponEquipped() && isClanLeader()`.
@@ -1347,7 +1347,7 @@ fn check_flag(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
         true,
     ) {
         return Err(Refusal(Some(RefusalLine::Sm(
-            sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED,
+            sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
         ))));
     }
     if helpers::is_dead(world, caster)
@@ -1383,7 +1383,7 @@ fn can_untransform(world: &World, caster: i32) -> Result<(), Refusal> {
             .is_some_and(|pos| world.data.zone_data.in_landing_zone(pos.x, pos.y, pos.z));
         if !over_landing {
             return Err(Refusal(Some(RefusalLine::Sm(
-                sm_ids::YOU_ARE_TOO_HIGH_TO_PERFORM_THIS_ACTION,
+                sm_ids::YOU_ARE_TOO_HIGH_TO_PERFORM_THIS_ACTION_PLEASE_LOWER_YOUR_ALTITUDE_AND_TRY_AGAIN,
             ))));
         }
     }

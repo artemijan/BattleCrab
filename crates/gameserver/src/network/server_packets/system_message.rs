@@ -29,7 +29,7 @@ pub mod sm_ids {
     // User commands (`/time`, `/partyinfo`, `/channelinfo`, …) — G15.5 tail.
     /// `The current time is $s1:$s2.` (day) and its night variant.
     pub const THE_CURRENT_TIME_IS_S1_S2: i16 = 927;
-    pub const THE_CURRENT_TIME_IS_S1_S2_NIGHT: i16 = 928;
+    pub const THE_CURRENT_TIME_IS_S1_S2_2: i16 = 928;
     pub const PARTY_INFORMATION: i16 = 1030;
     pub const LOOTING_METHOD_FINDERS_KEEPERS: i16 = 1031;
     pub const LOOTING_METHOD_RANDOM: i16 = 1032;
@@ -46,47 +46,49 @@ pub mod sm_ids {
     /// `$s3` is a `SysString` naming the token.
     pub const C1_USED_S3_ON_C2: i16 = 3463;
     pub const ONLY_A_PARTY_LEADER_CAN_LEAVE_A_COMMAND_CHANNEL: i16 = 1683;
-    pub const ONLY_A_NOBLE_CLAN_LEADER_CAN_VIEW_THE_SIEGE_STATUS: i16 = 1694;
-    pub const COMMAND_AVAILABLE_AFTER_THE_2ND_CLASS_TRANSFER: i16 = 1674;
+    pub const ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR: i16 = 1694;
+    pub const THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED: i16 =
+        1674;
     pub const THIS_DUNGEON_WILL_EXPIRE_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES: i16 = 2106;
     // Awakening (`AwakeningMaster.onPlayerChangeToAwakenedClass`).
     pub const CONGRATULATIONS_YOU_VE_COMPLETED_A_CLASS_TRANSFER: i16 = 1308;
-    pub const YOU_CANNOT_AWAKEN_DUE_TO_YOUR_CURRENT_INVENTORY_WEIGHT: i16 = 3652;
+    pub const YOU_CANNOT_AWAKEN_DUE_TO_YOUR_CURRENT_INVENTORY_WEIGHT_PLEASE_ORGANIZE_YOUR_INVENTORY_AND_TRY_AGAIN_DWARVEN_CHARACTERS_MUST_BE_AT_20_OR_BELOW_THE_INVENTORY_MAX_TO_AWAKEN: i16 = 3652;
     pub const YOU_CANNOT_AWAKEN_WHILE_YOU_RE_TRANSFORMED_OR_RIDING: i16 = 3655;
     pub const YOU_CANNOT_AWAKEN_WHEN_YOU_ARE_A_HERO_OR_ON_THE_WAIT_LIST_FOR_HERO_STATUS: i16 = 4277;
-    pub const FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED: i16 = 1673;
-    pub const THE_MATCHES_THIS_WEEK_ARE_ALL_CLASS_BATTLES: i16 = 3261;
+    pub const FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED_IN_S1_MATCH_ES_AND_HAD_S2_WIN_S_AND_S3_DEFEAT_S_YOU_CURRENTLY_HAVE_S4_OLYMPIAD_POINT_S: i16 = 1673;
+    pub const THIS_WEEK_YOU_CAN_PARTICIPATE_IN_A_TOTAL_OF_S1_MATCHES: i16 = 3261;
     pub const C1_S_BIRTHDAY_IS_S3_S4_S2: i16 = 2450;
     // `/mount` — the strider gate ladder (Java `Player.mountPlayer`).
-    pub const A_HUNGRY_STRIDER_CANNOT_BE_MOUNTED_OR_DISMOUNTED: i16 = 1008;
-    pub const A_STRIDER_CANNOT_BE_RIDDEN_WHEN_DEAD: i16 = 1009;
-    pub const A_DEAD_STRIDER_CANNOT_BE_RIDDEN: i16 = 1010;
-    pub const A_STRIDER_IN_BATTLE_CANNOT_BE_RIDDEN: i16 = 1011;
-    pub const A_STRIDER_CANNOT_BE_RIDDEN_WHILE_IN_BATTLE: i16 = 1012;
-    pub const A_STRIDER_CAN_BE_RIDDEN_ONLY_WHEN_STANDING: i16 = 1013;
+    pub const YOU_CAN_NEITHER_MOUNT_NOR_DISMOUNT_WHILE_HUNGRY: i16 = 1008;
+    pub const YOU_CANNOT_USE_A_MOUNT_WHILE_DEAD: i16 = 1009;
+    pub const YOU_CANNOT_USE_A_DEAD_MOUNT: i16 = 1010;
+    pub const YOU_CANNOT_USE_A_MOUNT_THAT_IS_IN_BATTLE: i16 = 1011;
+    pub const YOU_CANNOT_USE_A_MOUNT_WHILE_IN_BATTLE: i16 = 1012;
+    pub const YOU_MUST_BE_STANDING_TO_USE_A_MOUNT: i16 = 1013;
     /// "You cannot transform while sitting."
     pub const YOU_CANNOT_TRANSFORM_WHILE_SITTING: i16 = 2283;
     /// "You cannot use actions and skills while the character is sitting." —
     /// `Player.useMagic`'s `_waitTypeSitting` refusal, the blanket "stand up
     /// first" line rather than the transform-specific one above.
-    pub const YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING: i16 = 31;
+    pub const YOU_CANNOT_MOVE_WHILE_SITTING: i16 = 31;
     /// "You cannot open a Private Store here." — `canOpenPrivateStore`'s
     /// `Custom/PrivateStoreRange.ini` spacing rule.
     pub const YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE: i16 = 1296;
     /// "Observation is only possible during a siege."
     pub const OBSERVATION_IS_ONLY_POSSIBLE_DURING_A_SIEGE: i16 = 780;
     /// "You may not observe a siege with a servitor summoned."
-    pub const YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_SERVITOR_SUMMONED: i16 = 782;
+    pub const YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_PET_OR_SERVITOR_SUMMONED: i16 = 782;
     /// "You are too high to perform this action. Please lower your altitude and
     /// try again." — `CanUntransform`'s refusal for a rider outside a
     /// `LandingZone`.
-    pub const YOU_ARE_TOO_HIGH_TO_PERFORM_THIS_ACTION: i16 = 2721;
+    pub const YOU_ARE_TOO_HIGH_TO_PERFORM_THIS_ACTION_PLEASE_LOWER_YOUR_ALTITUDE_AND_TRY_AGAIN:
+        i16 = 2721;
     /// "You can't build headquarters here." — `BuildCampSkillCondition`'s
     /// `isInsideZone(ZoneId.HQ)` gate, the only one of its branches with a
     /// message of its own.
-    pub const YOU_CAN_T_BUILD_HEADQUARTERS_HERE: i16 = 290;
+    pub const YOU_CANNOT_SET_UP_A_BASE_HERE: i16 = 290;
     /// "You can't fish here." — `Fishing.castLine` with no FishingZone/WaterZone.
-    pub const YOU_CAN_T_FISH_HERE: i16 = 1457;
+    pub const YOU_CAN_T_FISH_HERE_YOUR_CHARACTER_IS_NOT_FACING_WATER_OR_YOU_ARE_NOT_IN_A_FISHING_GROUND: i16 = 1457;
     pub const YOU_ARE_TOO_FAR_AWAY_FROM_YOUR_MOUNT_TO_RIDE: i16 = 1846;
     /// "You are out of feed. Mount status canceled." — the mount feed task's
     /// force-dismount when the gauge empties.
@@ -98,7 +100,7 @@ pub mod sm_ids {
     /// `This is not a suitable item.`
     pub const THIS_IS_NOT_A_SUITABLE_ITEM: i16 = 1960;
     /// `Augmentation removal can only be done on an augmented item.`
-    pub const AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM: i16 = 1964;
+    pub const AUGMENTATION_REMOVAL_CAN_ONLY_BE_DONE_ON_AN_AUGMENTED_ITEM: i16 = 1964;
     pub const GEMSTONE_QUANTITY_IS_INCORRECT: i16 = 1961;
     // `UseItem`'s gates.
     pub const YOU_CANNOT_USE_QUEST_ITEMS: i16 = 148;
@@ -155,7 +157,8 @@ pub mod sm_ids {
     /// `The manor information has been updated.`
     pub const THE_MANOR_INFORMATION_HAS_BEEN_UPDATED: i16 = 884;
     /// `You do not have enough funds in the clan warehouse for the Manor to operate.`
-    pub const NOT_ENOUGH_FUNDS_IN_CLAN_WAREHOUSE_FOR_MANOR: i16 = 935;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_FUNDS_IN_THE_CLAN_WAREHOUSE_FOR_THE_MANOR_TO_OPERATE: i16 =
+        935;
     /// `This seed may not be sown here.`
     pub const THIS_SEED_MAY_NOT_BE_SOWN_HERE: i16 = 872;
     /// `A manor cannot be set up between 4:30 am and 8 pm.`
@@ -184,7 +187,7 @@ pub mod sm_ids {
     pub const EQUIPPED_S1_S2: i16 = 368;
     /// `There are no communities in my clan. Clan communities are allowed for
     /// clans with skill levels of 2 and higher.`
-    pub const NO_CLAN_COMMUNITY_UNDER_LEVEL_2: i16 = 1050;
+    pub const THERE_ARE_NO_COMMUNITIES_IN_MY_CLAN_CLAN_COMMUNITIES_ARE_ALLOWED_FOR_CLANS_WITH_SKILL_LEVELS_OF_2_AND_HIGHER: i16 = 1050;
     // Shadow-item mana countdown (`Item.decreaseMana`) — the warnings a worn
     // shadow weapon prints as its charge runs out, then its farewell.
     /// `$s1's remaining Mana is now 10.`
@@ -196,7 +199,7 @@ pub mod sm_ids {
     /// `$s1's remaining Mana is now 0, and the item has disappeared.`
     pub const S1_S_REMAINING_MANA_IS_NOW_0_AND_THE_ITEM_HAS_DISAPPEARED: i16 = 1982;
     pub const EMPTY_3: i16 = 490;
-    pub const S1_HAS_S2_MINUTE_S_OF_USAGE_TIME_REMAINING: i16 = 1814;
+    pub const S1_HAS_S2_MIN_OF_USAGE_TIME_REMAINING: i16 = 1814;
     pub const S2_WAS_DROPPED_IN_THE_S1_REGION: i16 = 1815;
     pub const THE_OWNER_OF_S2_HAS_APPEARED_IN_THE_S1_REGION: i16 = 1816;
     pub const S2_S_OWNER_HAS_LOGGED_INTO_THE_S1_REGION: i16 = 1817;
@@ -226,14 +229,11 @@ pub mod sm_ids {
     /// "Your title has been changed." — `RequestGiveNickName`'s success, sent
     /// to the *recipient* rather than the granter.
     pub const YOUR_TITLE_HAS_BEEN_CHANGED: i16 = 214;
-    /// "Your clan has added $s1 point(s) to its Clan Reputation." — the
-    /// member-level-up grant (`LevelUp…ReputationScore`).
-    pub const YOUR_CLAN_HAS_ADDED_S1_POINTS_TO_ITS_CLAN_REPUTATION: i16 = 1781;
     /// "A player can only be granted a title if the clan is level 3 or above."
-    pub const A_PLAYER_CAN_ONLY_BE_GRANTED_A_TITLE_IF_CLAN_LEVEL_3: i16 = 271;
+    pub const THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE: i16 = 271;
     pub const THE_CLAN_SKILL_S1_HAS_BEEN_ADDED: i16 = 1788;
     pub const CLAN_HAS_DISPERSED: i16 = 193;
-    pub const YOUR_CLAN_S_LEVEL_HAS_INCREASED: i16 = 274;
+    pub const YOUR_CLAN_LEVEL_HAS_RISEN: i16 = 274;
     pub const YOUR_CONTRIBUTION_SCORE_HAS_INCREASED_BY_S1: i16 = 1267;
     pub const YOU_ACQUIRED_S1_INDIVIDUAL_FAME: i16 = 3764;
     pub const YOU_EARNED_S1_CLAN_REPUTATION_POINTS_FOR_YOUR_CLAN: i16 = 4695;
@@ -273,25 +273,25 @@ pub mod sm_ids {
     // Clan-hall lease (G24) — broadcast to the owning clan's online members.
     /// `Payment for your clan hall has not been made. Please make payment to
     /// your clan warehouse by $s1 tomorrow.` — takes the lease as an `Int`.
-    pub const PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE: i16 = 1051;
+    pub const PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW: i16 = 1051;
     /// `The clan hall fee is one week overdue; therefore the clan hall
     /// ownership has been revoked.`
-    pub const THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE: i16 = 1052;
+    pub const THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE_THEREFORE_THE_CLAN_HALL_OWNERSHIP_HAS_BEEN_REVOKED: i16 = 1052;
     // Castle-siege registration refusals (G24). Java sends one of these from
     // `Siege.checkIfCanRegister`, plus the dissolution guard in
     // `RequestJoinSiege` itself.
     /// `The deadline to register for the siege of $s1 has passed.` — takes a
     /// `CastleName` parameter.
     pub const THE_DEADLINE_TO_REGISTER_FOR_THE_SIEGE_OF_S1_HAS_PASSED: i16 = 845;
-    pub const THIS_IS_NOT_THE_TIME_FOR_SIEGE_REGISTRATION: i16 = 660;
+    pub const THIS_IS_NOT_THE_TIME_FOR_SIEGE_REGISTRATION_AND_SO_REGISTRATION_AND_CANCELLATION_CANNOT_BE_DONE: i16 = 660;
     pub const YOU_CANNOT_REGISTER_AS_AN_ATTACKER_BECAUSE_YOU_ARE_IN_AN_ALLIANCE_WITH_THE_CASTLE_OWNING_CLAN: i16 = 690;
     pub const YOUR_APPLICATION_HAS_BEEN_DENIED_BECAUSE_YOU_HAVE_ALREADY_SUBMITTED_A_REQUEST_FOR_ANOTHER_CASTLE_SIEGE: i16 = 639;
     pub const YOUR_CLAN_MAY_NOT_REGISTER_TO_PARTICIPATE_IN_A_SIEGE_WHILE_UNDER_A_GRACE_PERIOD_OF_THE_CLAN_S_DISSOLUTION: i16 = 1114;
 
     /// `The distance is too far and so the casting has been cancelled.`
-    pub const THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED: i16 = 748;
+    pub const THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED: i16 = 748;
     /// `You have exceeded the weight limit.` — the bulk-purchase weight refusal.
-    pub const YOU_ARE_LOGGED_IN_TO_TWO_PLACES: i16 = 421;
+    pub const YOU_ARE_LOGGED_IN_TO_TWO_PLACES_IF_YOU_SUSPECT_ACCOUNT_THEFT_WE_RECOMMEND_CHANGING_YOUR_PASSWORD_SCANNING_YOUR_COMPUTER_FOR_VIRUSES_AND_USING_AN_ANTI_VIRUS_SOFTWARE: i16 = 421;
     pub const THIS_QUEST_CANNOT_BE_DELETED: i16 = 4091;
     pub const YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT: i16 = 422;
     pub const YOU_HAVE_AVOIDED_C1_S_ATTACK: i16 = 42;
@@ -300,14 +300,14 @@ pub mod sm_ids {
     pub const YOUR_LEVEL_HAS_INCREASED: i16 = 96;
     /// Java `SystemMessage(String)` / `Player.sendMessage(String)` — a bare
     /// `$s1` text line (`SystemMessageId.S1_2`).
-    pub const S1_TEXT: i16 = 1983;
+    pub const S1_2: i16 = 1983;
     /// "$c1 has resisted your $s2." — a debuff failed its landing roll
     /// (`Formulas.calcEffectSuccess`). Params: `[Text(targetName), SkillName]`.
     pub const C1_HAS_RESISTED_YOUR_S2: i16 = 139;
     pub const THE_OPPOSING_CLAN_HAS_STARTED_S1: i16 = 287;
     /// "Drain was only 50% successful." — `calcMagicDam`'s half-damage branch
     /// on an HP-drain skill.
-    pub const DRAIN_WAS_ONLY_50_SUCCESSFUL: i16 = 156;
+    pub const DRAIN_WAS_ONLY_50_PERCENT_SUCCESSFUL: i16 = 156;
     /// "You resisted $c1's drain." — shown to a *player target* that resisted
     /// an incoming drain. Params: `[Text(casterName)]`.
     pub const YOU_RESISTED_C1_S_DRAIN: i16 = 157;
@@ -382,20 +382,21 @@ pub mod sm_ids {
     pub const YOU_RECEIVED_S1_FALLING_DAMAGE: i16 = 296;
     /// The three `MinimumChatLevel` refusals — one per channel, which is why
     /// the gate cannot be written once and shared.
-    pub const SHOUT_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1: i16 = 4104;
-    pub const GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1: i16 = 4106;
-    pub const WHISPER_CANNOT_BE_INITIATED_BELOW_LEVEL_S1: i16 = 4107;
+    pub const SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER: i16 = 4104;
+    pub const GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER: i16 = 4106;
+    pub const NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT:
+        i16 = 4107;
     /// `ChatTrade`'s hard-coded level-20 refusal.
-    pub const TRADE_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1: i16 = 4105;
+    pub const TRADE_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER: i16 = 4105;
     /// `Instance.onDeath`'s eject warning.
-    pub const IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MINUTES_YOU_WILL_BE_EXPELLED: i16 = 3147;
+    pub const IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MIN_YOU_WILL_BE_EXPELLED_FROM_THE_INSTANT_ZONE: i16 = 3147;
     /// "Summoning your pet…" — the pet-manager evolve/restore flows (G29).
     pub const SUMMONING_YOUR_PET: i16 = 547;
     pub const S2_S1_S_DISAPPEARED: i16 = 301;
     pub const WHILE_YOU_ARE_ENGAGED_IN_COMBAT_YOU_CANNOT_OPERATE_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP: i16 = 1135;
     /// "The purchase price is higher than the amount of money that you have and
     /// so you cannot open a personal store."
-    pub const THE_PURCHASE_PRICE_IS_HIGHER_THAN_YOUR_MONEY: i16 = 720;
+    pub const THE_PURCHASE_PRICE_IS_HIGHER_THAN_THE_AMOUNT_OF_MONEY_THAT_YOU_HAVE_AND_SO_YOU_CANNOT_OPEN_A_PERSONAL_STORE: i16 = 720;
     pub const S2_HAS_BEEN_CREATED_FOR_C1_AFTER_THE_PAYMENT_OF_S3_ADENA_WAS_RECEIVED: i16 = 1145;
     pub const C1_CREATED_S2_AFTER_RECEIVING_S3_ADENA: i16 = 1146;
     pub const S3_S2_S_HAVE_BEEN_CREATED_FOR_C1_AT_THE_PRICE_OF_S4_ADENA: i16 = 1147;
@@ -407,7 +408,7 @@ pub mod sm_ids {
     pub const ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE: i16 = 1125;
     pub const YOUR_CASTING_HAS_BEEN_INTERRUPTED: i16 = 27;
     pub const YOU_USE_S1: i16 = 46;
-    pub const S1_IS_NOT_AVAILABLE_REUSE: i16 = 48;
+    pub const S1_IS_NOT_AVAILABLE_AT_THIS_TIME_BEING_PREPARED_FOR_REUSE: i16 = 48;
     pub const INVALID_TARGET: i16 = 109;
     pub const THE_TRAP_DEVICE_HAS_BEEN_STOPPED: i16 = 715;
     /// My Teleports (`Player.teleportBookmark*`, `AddTeleportBookmarkSlot`).
@@ -493,7 +494,7 @@ pub mod sm_ids {
     pub const YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS: i16 = 3108;
     /// "Your shield defense has succeeded." (Interlude has no separate perfect-
     /// block message; the perfect block reuses this.)
-    pub const SHIELD_DEFENSE_SUCCEEDED: i16 = 111;
+    pub const YOUR_SHIELD_DEFENSE_HAS_SUCCEEDED: i16 = 111;
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
     pub const CANNOT_SEE_TARGET: i16 = 181;
@@ -507,9 +508,11 @@ pub mod sm_ids {
     pub const SKILL_ENCHANT_FAILED_THE_SKILL_WILL_BE_INITIALIZED: i16 = 1441;
     pub const YOU_DO_NOT_HAVE_ENOUGH_SP_TO_ENCHANT_THAT_SKILL: i16 = 1443;
     /// "Enchant skill route change was successful. Lv of enchant skill $s1 will remain."
-    pub const ENCHANT_SKILL_ROUTE_CHANGE_WAS_SUCCESSFUL: i16 = 2073;
+    pub const ENCHANT_SKILL_ROUTE_CHANGE_WAS_SUCCESSFUL_LV_OF_ENCHANT_SKILL_S1_WILL_REMAIN: i16 =
+        2073;
     /// "Skill enchant failed. Current level of enchant skill $s1 will remain unchanged."
-    pub const SKILL_ENCHANT_FAILED_CURRENT_LEVEL_WILL_REMAIN_UNCHANGED: i16 = 2074;
+    pub const SKILL_ENCHANT_FAILED_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_WILL_REMAIN_UNCHANGED: i16 =
+        2074;
     // GM silence / message refusal (G13.B)
     pub const THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE: i16 = 176;
     pub const MESSAGE_REFUSAL_MODE: i16 = 177;
@@ -528,7 +531,8 @@ pub mod sm_ids {
     pub const CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION:
         i16 = 1776;
     // Skill acquisition (G13.9)
-    pub const YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL: i16 = 276;
+    pub const YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL: i16 =
+        276;
     pub const YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL: i16 = 278;
     pub const YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS: i16 = 2208;
     /// `The previous level skill has not been learned.`
@@ -544,18 +548,18 @@ pub mod sm_ids {
         1044;
     pub const MONSTER_RACE_TICKETS_ARE_NO_LONGER_AVAILABLE: i16 = 1046;
     // Item auction (G30.5). `*_S1` variants take `[Long(bid)]` / `[ItemName]`.
-    pub const YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE: i16 = 677;
+    pub const YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE_CURRENTLY_BEING_BID: i16 = 677;
     pub const YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1: i16 = 678;
     pub const YOU_HAVE_CANCELED_YOUR_BID: i16 = 679;
     pub const THERE_ARE_NO_OFFERINGS_I_OWN_OR_I_MADE_A_BID_FOR: i16 = 1883;
     pub const IT_IS_NOT_AN_AUCTION_PERIOD: i16 = 2075;
-    pub const THE_HIGHEST_BID_IS_OVER_999_9_BILLION: i16 = 2076;
+    pub const THE_HIGHEST_BID_IS_OVER_999_9_BILLION_THEREFORE_YOU_CANNOT_PLACE_A_BID: i16 = 2076;
     pub const YOUR_BID_MUST_BE_HIGHER_THAN_THE_CURRENT_HIGHEST_BID: i16 = 2077;
     pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA_FOR_THIS_BID: i16 = 2078;
     pub const YOU_CURRENTLY_HAVE_THE_HIGHEST_BID_BUT_THE_RESERVE_HAS_NOT_BEEN_MET: i16 = 2079;
     pub const YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA: i16 = 2080;
-    pub const BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MINUTES: i16 = 2159;
-    pub const BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MINUTES: i16 = 2160;
+    pub const BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MIN: i16 = 2159;
+    pub const BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MIN: i16 = 2160;
     // Instances (G27 / Frintezza).
     pub const YOU_DO_NOT_HAVE_ENOUGH_REQUIRED_ITEMS: i16 = 701;
     // Henna / dye symbols (G16).
@@ -626,7 +630,6 @@ pub mod sm_ids {
     pub const YOU_DID_NOT_RESCUE_SANTA_AND_THOMAS_D_TURKEY_HAS_DISAPPEARED: i16 = 6505;
     pub const THE_AMITY_LEVEL_OF_S1_HAS_INCREASED_OPEN_THE_FACTIONS_WINDOW_TO_CHECK: i16 = 4423;
     pub const YOU_OBTAINED_S1_FACTION_POINTS_FOR_S2: i16 = 4451;
-    pub const DISTANCE_TOO_FAR_CASTING_CANCELLED: i16 = 748;
     pub const YOUR_TARGET_IS_OUT_OF_RANGE: i16 = 22;
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
@@ -640,7 +643,7 @@ pub mod sm_ids {
     /// "Congratulations. Your raid was successful."
     pub const CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL: i16 = 1209;
     /// "You have earned $s1 raid point(s)."
-    pub const YOU_HAVE_EARNED_S1_RAID_POINTS: i16 = 1725;
+    pub const YOU_HAVE_EARNED_S1_RAID_POINT_S: i16 = 1725;
     /// "You already have a pet."
     pub const YOU_ALREADY_HAVE_A_PET: i16 = 543;
     /// "You cannot summon during combat." — `SummonItems`' attacking guard.
@@ -665,7 +668,8 @@ pub mod sm_ids {
     /// "The pet is now leaving."
     pub const THE_PET_IS_NOW_LEAVING: i16 = 2373;
     /// "Your pet is starving and will not obey until it gets it's food. Feed your pet!"
-    pub const YOUR_PET_IS_STARVING: i16 = 3213;
+    pub const YOUR_PET_IS_STARVING_AND_WILL_NOT_OBEY_UNTIL_IT_GETS_IT_S_FOOD_FEED_YOUR_PET: i16 =
+        3213;
     /// "Your servitor passed away." — its lifetime ran out.
     pub const YOUR_SERVITOR_PASSED_AWAY: i16 = 1520;
     /// "The pet has been killed. If you don't resurrect it within 24 hours,
@@ -673,7 +677,7 @@ pub mod sm_ids {
     ///
     /// Note 1519 vs 1520: this was written as the servitor-expiry id in G29
     /// slice 1, so an expiring servitor showed *this* text instead.
-    pub const THE_PET_HAS_BEEN_KILLED: i16 = 1519;
+    pub const THE_PET_HAS_BEEN_KILLED_IF_YOU_DON_T_RESURRECT_IT_WITHIN_24_HR_THE_PET_S_BODY_WILL_DISAPPEAR_ALONG_WITH_ALL_THE_PET_S_ITEMS: i16 = 1519;
     /// "A summoned monster uses $s1." — the periodic upkeep item.
     pub const A_SUMMONED_MONSTER_USES_S1: i16 = 1029;
     /// "Since you do not have enough items to maintain the servitor's stay, the
@@ -700,7 +704,7 @@ pub mod sm_ids {
     /// "Your pet uses $s1." — the baby pets' auto-heal announcement.
     pub const YOUR_PET_USES_S1: i16 = 1018;
     /// "When your pet's hunger gauge is at 0, you cannot use your pet."
-    pub const WHEN_YOUR_PETS_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET: i16 = 3212;
+    pub const WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET: i16 = 3212;
     /// "Your pet cannot carry any more items." Java declares this string
     /// twice (545 and 546); `Pet.doPickupItem` sends 545.
     pub const YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS: i16 = 545;
@@ -744,7 +748,8 @@ pub mod sm_ids {
     pub const THE_GUARDIAN_TOWER_HAS_BEEN_DESTROYED_AND_RESURRECTION_IS_NOT_POSSIBLE: i16 = 717;
     /// "It is not possible to resurrect in battlegrounds where a siege war is
     /// taking place."
-    pub const IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS: i16 = 1053;
+    pub const IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE:
+        i16 = 1053;
     /// "$s1 MP has been restored." — a self-cast recharge.
     pub const S1_MP_HAS_BEEN_RESTORED: i16 = 1068;
     /// "$s2 MP has been restored by $c1." — someone else recharged you.
@@ -757,64 +762,64 @@ pub mod sm_ids {
     pub const C1_RESISTED_C2_S_DRAIN: i16 = 2267;
     pub const C1_HAS_INFLICTED_S3_DAMAGE_ON_C2: i16 = 2261;
     pub const C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2: i16 = 2262;
-    pub const S2_SECONDS_REMAINING_FOR_REUSE: i16 = 2303;
-    pub const S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE: i16 = 2304;
-    pub const S2_HOURS_S3_MINUTES_S4_SECONDS_REMAINING_FOR_REUSE: i16 = 2305;
+    pub const THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME: i16 = 2303;
+    pub const THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME: i16 = 2304;
+    pub const THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME: i16 = 2305;
     // Clan membership lifecycle (G18 slice 1)
     pub const YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN: i16 = 4;
     pub const S1_IS_ALREADY_A_MEMBER_OF_ANOTHER_CLAN: i16 = 10;
-    pub const CLAN_MEMBER_S1_HAS_BEEN_EXPELLED: i16 = 191;
+    pub const S1_HAS_BEEN_DISMISSED: i16 = 191;
     // Clan academy (G18.6) — the join/priv refusals already live below.
-    pub const CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY: i16 = 1749;
+    pub const CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY_AND_LEAVE_YOUR_CURRENT_CLAN_YOU_CAN_NOW_JOIN_A_CLAN_WITHOUT_BEING_SUBJECT_TO_ANY_PENALTIES: i16 = 1749;
     pub const S2_HAS_BEEN_DESIGNATED_AS_THE_APPRENTICE_OF_CLAN_MEMBER_S1: i16 = 1755;
     pub const YOUR_APPRENTICE_S1_HAS_LOGGED_IN: i16 = 1756;
     pub const YOUR_SPONSOR_C1_HAS_LOGGED_IN: i16 = 1758;
     pub const YOU_DO_NOT_HAVE_THE_RIGHT_TO_DISMISS_AN_APPRENTICE: i16 = 1762;
     pub const S2_CLAN_MEMBER_C1_S_APPRENTICE_HAS_BEEN_REMOVED: i16 = 1763;
     pub const ENTERED_THE_CLAN: i16 = 195;
-    pub const YOU_HAVE_WITHDRAWN_FROM_THE_CLAN: i16 = 197;
-    pub const YOU_HAVE_RECENTLY_BEEN_DISMISSED_FROM_A_CLAN: i16 = 199;
+    pub const YOU_HAVE_LEFT_THE_CLAN: i16 = 197;
+    pub const YOU_HAVE_RECENTLY_BEEN_DISMISSED_FROM_A_CLAN_YOU_ARE_NOT_ALLOWED_TO_JOIN_ANOTHER_CLAN_FOR_24_HR: i16 = 199;
     pub const YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION: i16 = 212;
     pub const S1_HAS_JOINED_THE_CLAN: i16 = 222;
     pub const S1_HAS_WITHDRAWN_FROM_THE_CLAN: i16 = 223;
     pub const S1_DID_NOT_RESPOND_INVITATION_TO_THE_CLAN_HAS_BEEN_CANCELLED: i16 = 224;
     pub const YOU_DIDN_T_RESPOND_TO_S1_S_INVITATION_JOINING_HAS_BEEN_CANCELLED: i16 = 225;
-    pub const AFTER_A_CLAN_MEMBER_IS_DISMISSED_THE_CLAN_MUST_WAIT_A_DAY: i16 = 231;
-    pub const AFTER_LEAVING_A_CLAN_YOU_MUST_WAIT_A_DAY_BEFORE_JOINING_ANOTHER: i16 = 232;
-    pub const THE_CLAN_IS_FULL: i16 = 233;
+    pub const AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER: i16 = 231;
+    pub const AFTER_LEAVING_OR_HAVING_BEEN_DISMISSED_FROM_A_CLAN_YOU_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_JOINING_ANOTHER_CLAN: i16 = 232;
+    pub const THIS_CLAN_IS_FULL_AND_CANNOT_ACCEPT_NEW_MEMBERS_AT_THIS_TIME: i16 = 233;
     pub const A_CLAN_LEADER_CANNOT_WITHDRAW_FROM_THEIR_OWN_CLAN: i16 = 239;
     pub const YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN: i16 = 263;
     pub const YOU_CANNOT_DISSOLVE_A_CLAN_WHILE_ENGAGED_IN_A_WAR: i16 = 264;
-    pub const YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE: i16 = 265;
+    pub const YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE_OR_WHILE_PROTECTING_A_CASTLE: i16 = 265;
     pub const YOU_CANNOT_DISSOLVE_A_CLAN_WHILE_OWNING_A_CLAN_HALL_OR_CASTLE: i16 = 266;
     pub const YOU_CANNOT_DISMISS_YOURSELF: i16 = 269;
     pub const YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN_MEMBER: i16 = 309;
-    pub const YOU_CANNOT_DISPERSE_THE_CLANS_IN_YOUR_ALLIANCE: i16 = 554;
-    pub const C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING: i16 = 760;
+    pub const THE_OPPOSING_CLAN_HAS_REQUESTED_TO_DISSOLVE: i16 = 554;
+    pub const C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN: i16 = 760;
     pub const YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT: i16 = 794;
     pub const YOU_CANNOT_LEAVE_A_CLAN_WHILE_ENGAGED_IN_COMBAT: i16 = 1116;
     pub const A_CLAN_MEMBER_MAY_NOT_BE_DISMISSED_DURING_COMBAT: i16 = 1117;
-    pub const IN_ORDER_TO_JOIN_THE_CLAN_ACADEMY_YOU_MUST_BE_UNAFFILIATED: i16 = 1734;
+    pub const IN_ORDER_TO_JOIN_THE_CLAN_ACADEMY_YOU_MUST_BE_UNAFFILIATED_WITH_A_CLAN_AND_BE_AN_UNAWAKENED_CHARACTER_LV_84_OR_BELOW_FPR_BOTH_MAIN_AND_SUBCLASS: i16 = 1734;
     pub const S1_DOES_NOT_MEET_THE_REQUIREMENTS_TO_JOIN_A_CLAN_ACADEMY: i16 = 1735;
-    pub const S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS: i16 = 1835;
+    pub const S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME: i16 = 1835;
     // Recruitment registry (G18 slice 8)
-    pub const YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MINUTES_DUE_TO_CANCELLING: i16 = 4038;
-    pub const ENTRY_APPLICATION_COMPLETE_AUTO_CANCELLED_AFTER_30_DAYS: i16 = 4039;
-    pub const ENTRY_APPLICATION_CANCELLED_YOU_MAY_APPLY_AFTER_5_MINUTES: i16 = 4040;
-    pub const ENTERED_INTO_WAITING_LIST_AUTO_DELETED_AFTER_30_DAYS: i16 = 4043;
-    pub const ONLY_THE_CLAN_LEADER_OR_RANK_MANAGER_MAY_REGISTER_THE_CLAN: i16 = 4031;
+    pub const YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION: i16 = 4038;
+    pub const ENTRY_APPLICATION_COMPLETE_USE_MY_APPLICATION_TO_CHECK_OR_CANCEL_YOUR_APPLICATION_APPLICATION_IS_AUTOMATICALLY_CANCELLED_AFTER_30_DAYS_IF_YOU_CANCEL_APPLICATION_YOU_CANNOT_APPLY_AGAIN_FOR_5_MIN: i16 = 4039;
+    pub const ENTRY_APPLICATION_CANCELLED_YOU_MAY_APPLY_TO_A_NEW_CLAN_AFTER_5_MIN: i16 = 4040;
+    pub const ENTERED_INTO_WAITING_LIST_NAME_IS_AUTOMATICALLY_DELETED_AFTER_30_DAYS_IF_DELETE_FROM_WAITING_LIST_IS_USED_YOU_CANNOT_ENTER_NAMES_INTO_THE_WAITING_LIST_FOR_5_MIN: i16 = 4043;
+    pub const ONLY_THE_CLAN_LEADER_OR_SOMEONE_WITH_RANK_MANAGEMENT_AUTHORITY_MAY_REGISTER_THE_CLAN: i16 = 4031;
     // Crests (G18 slice 7)
-    pub const THE_SIZE_OF_THE_IMAGE_FILE_IS_INAPPROPRIATE_16X12: i16 = 209;
+    pub const THE_SIZE_OF_THE_IMAGE_FILE_IS_INAPPROPRIATE_PLEASE_ADJUST_TO_16X12_PIXELS: i16 = 209;
     pub const PLEASE_ADJUST_THE_IMAGE_SIZE_TO_8X12: i16 = 476;
     pub const A_CLAN_CREST_CAN_ONLY_BE_REGISTERED_WHEN_THE_CLAN_S_SKILL_LEVEL_IS_3_OR_ABOVE: i16 =
         272;
-    pub const AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_CANNOT_REGISTER_OR_DELETE_CREST: i16 = 552;
-    pub const THE_CLAN_MARK_WAS_SUCCESSFULLY_REGISTERED_ON_ITEMS: i16 = 1663;
+    pub const AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOU_CANNOT_REGISTER_OR_DELETE_A_CLAN_CREST: i16 = 552;
+    pub const THE_CLAN_MARK_WAS_SUCCESSFULLY_REGISTERED_THE_SYMBOL_WILL_APPEAR_ON_THE_CLAN_FLAG_AND_THE_INSIGNIA_IS_ONLY_DISPLAYED_ON_ITEMS_PERTAINING_TO_A_CLAN_THAT_OWNS_A_CLAN_HALL_OR_CASTLE: i16 = 1663;
     pub const THE_CLAN_MARK_HAS_BEEN_DELETED: i16 = 1861;
-    pub const THE_SIZE_OF_THE_UPLOADED_SYMBOL_DOES_NOT_MEET_STANDARDS: i16 = 3122;
+    pub const THE_SIZE_OF_THE_UPLOADED_SYMBOL_DOES_NOT_MEET_THE_STANDARD_REQUIREMENTS: i16 = 3122;
     pub const THE_CREST_WAS_SUCCESSFULLY_REGISTERED: i16 = 3140;
     // Sub-pledges & academy (G18 slice 6)
-    pub const YOUR_TITLE_CANNOT_EXCEED_16_CHARACTERS: i16 = 80;
+    pub const YOUR_TITLE_CANNOT_EXCEED_16_CHARACTERS_IN_LENGTH_PLEASE_TRY_AGAIN: i16 = 80;
     pub const TO_ESTABLISH_A_CLAN_ACADEMY_YOUR_CLAN_MUST_BE_LEVEL_5_OR_HIGHER: i16 = 1730;
     pub const CONGRATULATIONS_THE_S1_S_CLAN_ACADEMY_HAS_BEEN_CREATED: i16 = 1741;
     pub const THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER: i16 = 1754;
@@ -824,15 +829,16 @@ pub mod sm_ids {
     pub const C1_HAS_BEEN_SELECTED_AS_THE_CAPTAIN_OF_S2: i16 = 1793;
     pub const THE_ROYAL_GUARD_CAPTAIN_CANNOT_BE_APPOINTED: i16 = 1851;
     pub const THE_CAPTAIN_OF_THE_ORDER_OF_KNIGHTS_CANNOT_BE_APPOINTED: i16 = 1850;
-    pub const ANOTHER_MILITARY_UNIT_ALREADY_USES_THAT_NAME: i16 = 1855;
+    pub const ANOTHER_MILITARY_UNIT_IS_ALREADY_USING_THAT_NAME_PLEASE_ENTER_A_DIFFERENT_NAME: i16 =
+        1855;
     pub const YOUR_CLAN_HAS_ALREADY_ESTABLISHED_A_CLAN_ACADEMY: i16 = 1738;
     // Alliances (G18 slice 5)
     pub const THIS_FEATURE_IS_ONLY_AVAILABLE_TO_ALLIANCE_LEADERS: i16 = 464;
     pub const YOU_ARE_NOT_CURRENTLY_ALLIED_WITH_ANY_CLANS: i16 = 465;
     pub const YOU_HAVE_EXCEEDED_THE_LIMIT: i16 = 466;
-    pub const MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING: i16 = 467;
-    pub const WITHDRAWN_OR_EXPELLED_CLAN_CANNOT_ENTER_ALLIANCE_FOR_A_DAY: i16 = 468;
-    pub const YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_AT_WAR_WITH: i16 = 469;
+    pub const YOU_MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING_ANOTHER_CLAN: i16 = 467;
+    pub const A_CLAN_THAT_HAS_WITHDRAWN_OR_BEEN_EXPELLED_CANNOT_ENTER_INTO_AN_ALLIANCE_WITHIN_ONE_DAY_OF_WITHDRAWAL_OR_EXPULSION: i16 = 468;
+    pub const YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_CURRENTLY_AT_WAR_WITH_THAT_WOULD_BE_DIABOLICAL_AND_TREACHEROUS: i16 = 469;
     pub const ONLY_THE_CLAN_LEADER_MAY_APPLY_FOR_WITHDRAWAL_FROM_THE_ALLIANCE: i16 = 470;
     pub const ALLIANCE_LEADERS_CANNOT_WITHDRAW: i16 = 471;
     pub const DIFFERENT_ALLIANCE: i16 = 473;
@@ -851,57 +857,60 @@ pub mod sm_ids {
     pub const EMPTY_4: i16 = 500;
     pub const YOU_ALREADY_BELONG_TO_ANOTHER_ALLIANCE: i16 = 502;
     pub const ONLY_CLAN_LEADERS_MAY_CREATE_ALLIANCES: i16 = 504;
-    pub const CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION: i16 = 505;
-    pub const INCORRECT_ALLIANCE_NAME: i16 = 506;
+    pub const YOU_CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION: i16 = 505;
+    pub const INCORRECT_ALLIANCE_NAME_PLEASE_TRY_AGAIN: i16 = 506;
     pub const INCORRECT_LENGTH_FOR_AN_ALLIANCE_NAME: i16 = 507;
     pub const THAT_ALLIANCE_NAME_ALREADY_EXISTS: i16 = 508;
     pub const YOU_HAVE_ACCEPTED_THE_ALLIANCE: i16 = 517;
     pub const YOU_HAVE_WITHDRAWN_FROM_THE_ALLIANCE: i16 = 519;
     pub const YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN: i16 = 521;
     pub const THE_ALLIANCE_HAS_BEEN_DISSOLVED: i16 = 523;
-    pub const SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST: i16 = 525;
+    pub const THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST: i16 = 525;
     pub const S1_LEADER_S2_HAS_REQUESTED_AN_ALLIANCE: i16 = 527;
     pub const TO_CREATE_AN_ALLIANCE_YOUR_CLAN_MUST_BE_LEVEL_5_OR_HIGHER: i16 = 549;
-    pub const SCHEDULED_FOR_CLAN_DISSOLUTION_NO_ALLIANCE_CAN_BE_CREATED: i16 = 550;
+    pub const AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_NO_ALLIANCE_CAN_BE_CREATED: i16 =
+        550;
     pub const S1_CLAN_IS_ALREADY_A_MEMBER_OF_S2_ALLIANCE: i16 = 691;
-    pub const CANNOT_DISSOLVE_ALLIANCE_WHILE_AFFILIATED_CLAN_IN_SIEGE: i16 = 722;
+    pub const YOU_CANNOT_DISSOLVE_AN_ALLIANCE_WHILE_AN_AFFILIATED_CLAN_IS_PARTICIPATING_IN_A_SIEGE_BATTLE: i16 = 722;
     pub const THE_OPPOSING_CLAN_IS_PARTICIPATING_IN_A_SIEGE_BATTLE: i16 = 723;
-    pub const S1_CLAN_CANNOT_JOIN_ALLIANCE_ONE_DAY_NOT_PASSED: i16 = 761;
+    pub const S1_CLAN_CANNOT_JOIN_THE_ALLIANCE_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_ALLIANCE: i16 = 761;
     pub const YOU_ARE_NOT_IN_AN_ALLIANCE: i16 = 4203;
     // Clan wars (G18 slice 4)
     pub const CLAN_WAR_STARTED_WITH_CLAN_S1: i16 = 215; // "the clan that cancels the war first will lose 500 reputation…"
-    pub const YOUR_CLAN_LOST_500_REPUTATION_FOR_WITHDRAWING_FROM_THE_WAR: i16 = 260;
-    pub const S1_HAS_DECLARED_A_CLAN_WAR_KILL_5_TO_START: i16 = 1561;
+    pub const YOUR_CLAN_LOST_10_000_REPUTATION_POINTS_FOR_WITHDRAWING_FROM_THE_CLAN_WAR: i16 = 260;
+    pub const S1_HAS_DECLARED_A_CLAN_WAR_THE_WAR_WILL_AUTOMATICALLY_START_IF_YOU_KILL_S1_CLAN_MEMBERS_5_TIMES_WITHIN_A_WEEK: i16 = 1561;
     pub const YOU_HAVE_DECLARED_A_CLAN_WAR_WITH_S1: i16 = 1562;
-    pub const CLAN_WAR_NEEDS_LEVEL_3_AND_15_MEMBERS: i16 = 1564;
-    pub const CLAN_WAR_TARGET_DOES_NOT_EXIST: i16 = 1565;
-    pub const CANNOT_DECLARE_WAR_ON_ALLIED_CLAN: i16 = 1569;
-    pub const CANNOT_DECLARE_WAR_ON_MORE_THAN_30_CLANS: i16 = 1570;
+    pub const A_CLAN_WAR_CAN_ONLY_BE_DECLARED_IF_THE_CLAN_IS_LEVEL_5_OR_ABOVE_AND_THE_NUMBER_OF_CLAN_MEMBERS_IS_FIFTEEN_OR_GREATER: i16 = 1564;
+    pub const A_CLAN_WAR_CANNOT_BE_DECLARED_AGAINST_A_CLAN_THAT_DOES_NOT_EXIST: i16 = 1565;
+    pub const A_DECLARATION_OF_CLAN_WAR_AGAINST_AN_ALLIED_CLAN_CAN_T_BE_MADE: i16 = 1569;
+    pub const A_DECLARATION_OF_WAR_AGAINST_MORE_THAN_30_CLANS_CAN_T_BE_MADE_AT_THE_SAME_TIME: i16 =
+        1570;
     pub const FOOL_YOU_CANNOT_DECLARE_WAR_AGAINST_YOUR_OWN_CLAN: i16 = 1610;
-    pub const CEASE_FIRE_CANNOT_BE_CALLED_WHILE_MEMBERS_IN_BATTLE: i16 = 1677;
+    pub const A_CEASE_FIRE_DURING_A_CLAN_WAR_CAN_NOT_BE_CALLED_WHILE_MEMBERS_OF_YOUR_CLAN_ARE_ENGAGED_IN_BATTLE: i16 = 1677;
     pub const YOU_HAVE_NOT_DECLARED_A_CLAN_WAR_AGAINST_THE_CLAN_S1: i16 = 1678;
-    pub const CANNOT_DECLARE_WAR_ON_DISSOLVING_CLAN: i16 = 1684;
+    pub const A_CLAN_WAR_CAN_NOT_BE_DECLARED_AGAINST_A_CLAN_THAT_IS_BEING_DISSOLVED: i16 = 1684;
     pub const THE_CLAN_REPUTATION_IS_TOO_LOW: i16 = 1860;
-    pub const CANNOT_DECLARE_DEFEAT_BEFORE_7_DAYS_WITH_CLAN_S1: i16 = 3283;
+    pub const YOU_CANNOT_DECLARE_DEFEAT_AS_IT_HAS_NOT_BEEN_7_DAYS_SINCE_STARTING_A_CLAN_WAR_WITH_CLAN_S1: i16 = 3283;
     pub const THE_WAR_ENDED_BY_YOUR_DEFEAT_DECLARATION_WITH_THE_S1_CLAN: i16 = 3284;
-    pub const THE_WAR_ENDED_BY_THE_S1_CLAN_S_DEFEAT_DECLARATION: i16 = 3285;
-    pub const CANNOT_DECLARE_WAR_21_DAYS_AFTER_DEFEAT_WITH_S1: i16 = 3286;
-    pub const BECAUSE_C1_KILLED_BY_S2_CLAN_REPUTATION_DECREASED_BY_1: i16 = 3811;
-    pub const BECAUSE_S1_MEMBER_KILLED_BY_C2_CLAN_REPUTATION_INCREASED_BY_1: i16 = 3812;
-    pub const BECAUSE_CLAN_S1_DID_NOT_FIGHT_BACK_THE_WAR_WAS_CANCELLED: i16 = 3813;
+    pub const THE_WAR_ENDED_BY_THE_S1_CLAN_S_DEFEAT_DECLARATION_YOU_HAVE_WON_THE_CLAN_WAR_OVER_THE_S1_CLAN: i16 = 3285;
+    pub const YOU_CAN_T_DECLARE_A_WAR_BECAUSE_THE_21_DAY_PERIOD_HASN_T_PASSED_AFTER_A_DEFEAT_DECLARATION_WITH_THE_S1_CLAN: i16 = 3286;
+    pub const BECAUSE_C1_WAS_KILLED_BY_A_CLAN_MEMBER_OF_S2_CLAN_REPUTATION_DECREASED_BY_1: i16 =
+        3811;
+    pub const BECAUSE_A_CLAN_MEMBER_OF_S1_WAS_KILLED_BY_C2_CLAN_REPUTATION_INCREASED_BY_1_A_CLAN_MEMBER_OF_S1_WAS_KILLED_BY_C2: i16 = 3812;
+    pub const BECAUSE_CLAN_S1_DID_NOT_FIGHT_BACK_FOR_1_WEEK_THE_CLAN_WAR_WAS_CANCELLED: i16 = 3813;
     pub const A_CLAN_WAR_DECLARED_BY_CLAN_S1_WAS_CANCELLED: i16 = 3814;
-    pub const S1_MEMBER_KILLED_S2_MORE_KILLS_TO_START_WAR: i16 = 3815;
+    pub const A_CLAN_MEMBER_OF_S1_WAS_KILLED_BY_YOUR_CLAN_MEMBER_IF_YOUR_CLAN_KILLS_S2_MEMBERS_OF_CLAN_S1_A_CLAN_WAR_WITH_CLAN_S1_WILL_START: i16 = 3815;
     // Clan ranks + leader transfer (G18 slice 3)
     pub const S1_DOES_NOT_EXIST: i16 = 2;
     pub const THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE: i16 = 161;
     pub const CLAN_MEMBER_C1_S_PRIVILEGE_LEVEL_HAS_BEEN_CHANGED_TO_S2: i16 = 1761;
     // Clan level-up + pledge skill learning (G18 slice 2)
-    pub const AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_LEVEL_CANNOT_INCREASE: i16 = 551;
-    pub const YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_AT_LEVEL_S1: i16 = 607;
+    pub const AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED: i16 = 551;
+    pub const YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1: i16 = 607;
     pub const S1_ADENA_DISAPPEARED: i16 = 672;
-    pub const S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION: i16 = 1787;
-    pub const THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET: i16 = 1790;
-    pub const SKILL_ACQUIRE_FAILED_INSUFFICIENT_CLAN_REPUTATION: i16 = 1852;
+    pub const S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION: i16 = 1787;
+    pub const THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET: i16 = 1790;
+    pub const THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION: i16 = 1852;
     // Mail / post (G30)
     pub const IT_S_A_PAYMENT_REQUEST_TRANSACTION_PLEASE_ATTACH_THE_ITEM: i16 = 2966;
     pub const THE_MAIL_LIMIT_240_HAS_BEEN_EXCEEDED_AND_THIS_CANNOT_BE_FORWARDED: i16 = 2968;
@@ -911,7 +920,8 @@ pub mod sm_ids {
     pub const THE_PREVIOUS_MAIL_WAS_FORWARDED_LESS_THAN_1_MIN_AGO_AND_THIS_CANNOT_BE_FORWARDED:
         i16 = 2969;
     pub const YOU_CANNOT_FORWARD_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS: i16 = 2972;
-    pub const THE_ITEM_THAT_YOU_RE_TRYING_TO_SEND_CANNOT_BE_FORWARDED: i16 = 2974;
+    pub const THE_ITEM_THAT_YOU_RE_TRYING_TO_SEND_CANNOT_BE_FORWARDED_BECAUSE_IT_ISN_T_PROPER: i16 =
+        2974;
     pub const YOU_CANNOT_FORWARD_BECAUSE_YOU_DON_T_HAVE_ENOUGH_ADENA: i16 = 2975;
     pub const YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION: i16 = 2976;
     pub const YOU_CANNOT_RECEIVE_DURING_AN_EXCHANGE: i16 = 2977;
@@ -927,7 +937,7 @@ pub mod sm_ids {
     pub const YOU_CANNOT_CANCEL_DURING_AN_EXCHANGE: i16 = 2983;
     pub const YOU_CANNOT_CANCEL_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS: i16 = 2984;
     pub const YOU_COULD_NOT_CANCEL_RECEIPT_BECAUSE_YOUR_INVENTORY_IS_FULL: i16 = 2988;
-    pub const WHEN_THE_RECIPIENT_DOESN_T_EXIST_SENDING_MAIL_IS_NOT_POSSIBLE: i16 = 3002;
+    pub const WHEN_THE_RECIPIENT_DOESN_T_EXIST_OR_THE_CHARACTER_HAS_BEEN_DELETED_SENDING_MAIL_IS_NOT_POSSIBLE: i16 = 3002;
     pub const MAIL_SUCCESSFULLY_SENT: i16 = 3009;
     pub const MAIL_SUCCESSFULLY_RETURNED: i16 = 3010;
     pub const MAIL_SUCCESSFULLY_CANCELLED: i16 = 3011;
@@ -958,7 +968,7 @@ pub mod sm_ids {
     pub const YOU_HAVE_ACQUIRED_S2_S1: i16 = 3073;
     pub const THE_ALLOWED_LENGTH_FOR_RECIPIENT_EXCEEDED: i16 = 3074;
     pub const THE_ALLOWED_LENGTH_FOR_A_TITLE_EXCEEDED: i16 = 3075;
-    pub const YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF: i16 = 1370;
+    pub const YOUR_MESSAGE_TO_C1_DID_NOT_REACH_ITS_RECIPIENT_YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF: i16 = 1370;
 
     // Party matching rooms (G30)
     pub const YOU_HAVE_CREATED_A_PARTY_ROOM: i16 = 1388;
@@ -1027,37 +1037,35 @@ pub mod sm_ids {
     pub const THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY: i16 = 305;
     pub const C1_HAS_BECOME_THE_PARTY_LEADER: i16 = 1384;
     pub const SLOW_DOWN_YOU_ARE_ALREADY_THE_PARTY_LEADER: i16 = 1401;
-    pub const YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP: i16 = 1402;
+    pub const YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_MEMBER_OF_THE_PARTY: i16 = 1402;
     pub const REQUESTING_APPROVAL_FOR_CHANGING_PARTY_LOOT_TO_S1: i16 = 3135;
     pub const PARTY_LOOT_CHANGE_WAS_CANCELLED: i16 = 3137;
     pub const PARTY_LOOT_WAS_CHANGED_TO_S1: i16 = 3138;
-    pub const C1_IS_SET_TO_REFUSE_PARTY_REQUESTS: i16 = 3168;
+    pub const C1_IS_SET_TO_REFUSE_PARTY_REQUESTS_AND_CANNOT_RECEIVE_A_PARTY_REQUEST: i16 = 3168;
     // Friends (G10)
     pub const S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST: i16 = 132;
     pub const YOU_CANNOT_ADD_YOURSELF_TO_YOUR_OWN_FRIEND_LIST: i16 = 165;
     pub const C1_IS_ALREADY_ON_YOUR_FRIEND_LIST: i16 = 167;
-    pub const FRIEND_INVITE_TARGET_NOT_FOUND: i16 = 170;
+    pub const THE_USER_WHO_REQUESTED_TO_BECOME_FRIENDS_IS_NOT_FOUND_IN_THE_GAME: i16 = 170;
     pub const C1_IS_NOT_ON_YOUR_FRIEND_LIST: i16 = 171;
-    pub const S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST_2: i16 = 479;
-    pub const S1_HAS_BEEN_REMOVED_FROM_YOUR_FRIENDS_LIST_2: i16 = 481;
+    pub const S1_HAS_JOINED_AS_A_FRIEND: i16 = 479;
+    pub const S1_HAS_BEEN_DELETED_FROM_YOUR_FRIENDS_LIST: i16 = 481;
     pub const THIS_PLAYER_IS_ALREADY_REGISTERED_ON_YOUR_FRIENDS_LIST: i16 = 484;
-    pub const FRIENDS_LIST_HEADER: i16 = 487;
+    pub const FRIENDS_LIST: i16 = 487;
     pub const S1_CURRENTLY_ONLINE: i16 = 488;
     pub const S1_CURRENTLY_OFFLINE: i16 = 489;
-    pub const FRIENDS_LIST_FOOTER: i16 = 490;
     pub const YOUR_FRIEND_S1_JUST_LOGGED_IN: i16 = 503;
-    pub const FRIEND_ADDED_SUCCESSFULLY: i16 = 525;
-    pub const YOU_HAVE_FAILED_TO_ADD_A_FRIEND: i16 = 526;
+    pub const YOU_HAVE_FAILED_TO_ADD_A_FRIEND_TO_YOUR_FRIENDS_LIST: i16 = 526;
     pub const YOU_VE_REQUESTED_C1_TO_BE_ON_YOUR_FRIENDS_LIST: i16 = 2911;
     // Chat (G10)
     pub const THAT_PLAYER_IS_NOT_ONLINE: i16 = 145;
-    pub const KEYBOARD_INPUT_SPAM_WARNING: i16 = 1078;
+    pub const WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD: i16 = 1078;
     /// `Say2`'s olympiad gate — every channel, no GM exemption.
     pub const YOU_CANNOT_CHAT_WHILE_PARTICIPATING_IN_THE_OLYMPIAD: i16 = 4172;
     // World chat (`handlers/chathandlers/ChatWorld`). The quota line's text
     // names 18:30 while this server resets at 06:30 UTC — that string is the
     // client's, not a claim the port makes; see `game_loop::social::chat::world_chat`.
-    pub const YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY: i16 = 4239;
+    pub const YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY_THE_WORLD_CHAT_QUOTA_RESETS_AT_7AM_EVERYDAY: i16 = 4239;
     pub const YOU_CAN_USE_WORLD_CHAT_FROM_LV_S1: i16 = 4240;
     pub const YOU_HAVE_S1_SEC_UNTIL_YOU_ARE_ABLE_TO_USE_WORLD_CHAT: i16 = 4241;
     /// `ChatHeroVoice`'s refusal to a non-hero speaker.
@@ -1075,29 +1083,29 @@ pub mod sm_ids {
     // Punishment / moderation (G31)
     pub const CHATTING_IS_CURRENTLY_PROHIBITED: i16 = 147;
     // Petitions (G31)
-    pub const THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_PETITION_SERVER: i16 = 381;
-    pub const THIS_ENDS_THE_GM_PETITION_CONSULTATION: i16 = 387;
+    pub const THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_AND_WAS_UNABLE_TO_CONNECT_TO_THE_PETITION_SERVER: i16 = 381;
+    pub const THIS_ENDS_THE_GM_PETITION_CONSULTATION_NPLEASE_GIVE_US_FEEDBACK_ON_THE_PETITION_SERVICE: i16 = 387;
     pub const NOT_UNDER_PETITION_CONSULTATION: i16 = 388;
-    pub const YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_RECEIPT_NO_IS_S1: i16 = 389;
+    pub const YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_NRECEIPT_NO_IS_S1: i16 = 389;
     pub const YOU_MAY_ONLY_SUBMIT_ONE_PETITION_ACTIVE_AT_A_TIME: i16 = 390;
     pub const RECEIPT_NO_S1_PETITION_CANCELLED: i16 = 391;
-    pub const FAILED_TO_CANCEL_PETITION: i16 = 393;
+    pub const FAILED_TO_CANCEL_PETITION_PLEASE_TRY_AGAIN_LATER: i16 = 393;
     pub const STARTING_PETITION_CONSULTATION_WITH_C1: i16 = 394;
     pub const PETITION_CONSULTATION_WITH_C1_HAS_ENDED: i16 = 395;
     pub const PETITION_APPLICATION_ACCEPTED: i16 = 406;
     pub const YOUR_PETITION_IS_BEING_PROCESSED: i16 = 407;
     pub const THERE_ARE_S1_PETITIONS_CURRENTLY_ON_THE_WAITING_LIST: i16 = 601;
-    pub const THE_PETITION_SERVICE_IS_CURRENTLY_UNAVAILABLE: i16 = 602;
-    pub const THERE_ARE_NO_GMS_CURRENTLY_VISIBLE: i16 = 702;
+    pub const THE_PETITION_SERVICE_IS_CURRENTLY_UNAVAILABLE_PLEASE_SEND_A_SUPPORT_TICKET_BY_VISITING_HTTPS_SUPPORT_4GAME_COM: i16 = 602;
+    pub const THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT: i16 = 702;
     /// `======<GM List>======` — the header `RequestGmList` prints above the
     /// names.
     pub const GM_LIST: i16 = 703;
     /// `GM : $c1` — one line per listed GM. Java fills it with `addString`,
     /// so the parameter is plain text despite the `$c1` spelling.
     pub const GM_C1: i16 = 704;
-    pub const YOU_HAVE_SUBMITTED_S1_PETITIONS_YOU_MAY_SUBMIT_S2_MORE_TODAY: i16 = 730;
-    pub const WE_HAVE_RECEIVED_S1_PETITIONS_FROM_YOU_TODAY_MAXIMUM: i16 = 733;
-    pub const THE_PETITION_WAS_CANCELED_YOU_MAY_SUBMIT_S1_MORE_TODAY: i16 = 736;
+    pub const YOU_HAVE_SUBMITTED_S1_PETITION_S_NYOU_MAY_SUBMIT_S2_MORE_PETITION_S_TODAY: i16 = 730;
+    pub const WE_HAVE_RECEIVED_S1_PETITIONS_FROM_YOU_TODAY_AND_THAT_IS_THE_MAXIMUM_THAT_YOU_CAN_SUBMIT_IN_ONE_DAY_YOU_CANNOT_SUBMIT_ANY_MORE_PETITIONS: i16 = 733;
+    pub const THE_PETITION_WAS_CANCELED_YOU_MAY_SUBMIT_S1_MORE_PETITION_S_TODAY: i16 = 736;
     pub const YOU_HAVE_NOT_SUBMITTED_A_PETITION: i16 = 738;
     pub const C1_HAS_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_JOIN_A_PARTY: i16 = 2482;
     pub const YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_PARTICIPATING_IN_A_PARTY_IS_NOT_ALLOWED:
@@ -1108,34 +1116,34 @@ pub mod sm_ids {
     /// while a `BOT_PENALTY` buff names that action.
     pub const YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_YOUR_ACTIONS_HAVE_BEEN_RESTRICTED:
         i16 = 2485;
-    // Bot reporting (`BotReportTable.reportBot`). Names shortened from the
-    // client's; the full ones are in `commons::system_messages`.
-    pub const CANNOT_REPORT_IN_PEACE_ZONE_OR_BATTLEGROUND: i16 = 2377;
-    pub const CANNOT_REPORT_DURING_A_CLAN_WAR: i16 = 2378;
-    pub const CANNOT_REPORT_A_CHARACTER_WITH_NO_XP_GAINED: i16 = 2379;
-    pub const CANNOT_REPORT_THIS_PERSON_AGAIN: i16 = 2380;
+    // Bot reporting (`BotReportTable.reportBot`).
+    pub const YOU_CANNOT_REPORT_A_CHARACTER_IN_THIS_AREA: i16 = 2377;
+    pub const YOU_CANNOT_REPORT_WHEN_A_CLAN_WAR_HAS_BEEN_DECLARED: i16 = 2378;
+    pub const YOU_CANNOT_REPORT_A_CHARACTER_WHO_HAS_NOT_ACQUIRED_ANY_XP_AFTER_CONNECTING: i16 =
+        2379;
+    pub const YOU_CANNOT_REPORT_THIS_PERSON_AGAIN_AT_THIS_TIME: i16 = 2380;
     /// `$c1 was reported as a BOT.`
     pub const C1_WAS_REPORTED_AS_A_BOT: i16 = 2371;
     /// `You have used a report point on $c1. You have $s2 points remaining…`
-    pub const YOU_REPORTED_C1_S2_POINTS_LEFT: i16 = 2468;
+    pub const YOU_HAVE_USED_A_REPORT_POINT_ON_C1_YOU_HAVE_S2_POINTS_REMAINING_ON_THIS_ACCOUNT: i16 =
+        2468;
     /// `You have used all available points. Points are reset everyday at noon.`
-    pub const ALL_REPORT_POINTS_USED: i16 = 2469;
+    pub const YOU_SPENT_ALL_AVAILABLE_POINTS_THEY_WILL_BECOME_AVAILABLE_WHEN_THEY_ARE_RESET_AT_06_30_AM_EVERY_DAY: i16 = 2469;
     /// The olympiad / peace-zone / clan-war catch-all refusal.
-    pub const THIS_CHARACTER_CANNOT_MAKE_A_REPORT: i16 = 2470;
+    pub const THIS_CHARACTER_CANNOT_MAKE_A_REPORT_YOU_CANNOT_MAKE_A_REPORT_WHILE_LOCATED_INSIDE_A_PEACE_ZONE_OR_A_BATTLEGROUND_WHILE_YOU_ARE_AN_OPPOSING_CLAN_MEMBER_DURING_A_CLAN_WAR_OR_WHILE_PARTICIPATING_IN_THE_OLYMPIAD: i16 = 2470;
     /// `…already been reported by either your clan or from your current IP.`
-    pub const ALREADY_REPORTED_BY_CLAN_OR_IP: i16 = 2471;
+    pub const THIS_CHARACTER_CANNOT_MAKE_A_REPORT_THE_TARGET_HAS_ALREADY_BEEN_REPORTED_BY_EITHER_YOUR_CLAN_OR_ALLIANCE_OR_HAS_ALREADY_BEEN_REPORTED_FROM_YOUR_CURRENT_IP: i16 = 2471;
     /// `You can make another report in $s1 minute(s). You have $s2 point(s)…`
-    pub const YOU_CAN_MAKE_ANOTHER_REPORT_IN_S1_MINUTES_S2_POINTS_LEFT: i16 = 2774;
+    pub const YOU_CAN_MAKE_ANOTHER_REPORT_IN_S1_MIN_YOU_HAVE_S2_POINT_S_REMAINING_ON_THIS_ACCOUNT: i16 = 2774;
     /// `You have been reported as an illegal program user and cannot report…`
-    pub const REPORTED_USERS_CANNOT_REPORT_OTHERS: i16 = 2748;
-    /// `…so your actions have been restricted.` — the `BlockAction` refusal.
-    pub const REPORTED_SO_YOUR_ACTIONS_ARE_RESTRICTED: i16 = 2485;
+    pub const YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_REPORT_OTHER_USERS: i16 =
+        2748;
     pub const YOU_ARE_NOT_IN_A_PARTY: i16 = 4201;
     pub const YOU_ARE_NOT_IN_A_CLAN: i16 = 4202;
     // Boats (G24.5)
-    pub const YOU_DO_NOT_POSSESS_THE_CORRECT_TICKET: i16 = 402;
+    pub const YOU_DO_NOT_POSSESS_THE_CORRECT_TICKET_TO_BOARD_THE_BOAT: i16 = 402;
     // Olympiad (G25)
-    pub const CHARACTER_C1_DOES_NOT_MEET_THE_OLYMPIAD_CONDITIONS: i16 = 1501;
+    pub const C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_ONLY_NOBLESSE_EXALTED_CHARACTERS_CAN_PARTICIPATE_IN_THE_OLYMPIAD: i16 = 1501;
     pub const THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS: i16 = 1651;
     pub const PARTICIPATION_REQUESTS_ARE_NO_LONGER_BEING_ACCEPTED: i16 = 1803;
     pub const THE_MAXIMUM_MATCHES_YOU_CAN_PARTICIPATE_IN_1_WEEK_IS_30: i16 = 3224;
@@ -1173,14 +1181,14 @@ pub mod sm_ids {
     pub const ROUND_S1_OF_THE_OLYMPIAD_GAMES_HAS_STARTED: i16 = 1639;
     /// "Sharpen your swords, tighten the stitching in your armor, and make
     /// haste to a Olympiad Manager!"
-    pub const SHARPEN_YOUR_SWORDS: i16 = 1641;
+    pub const SHARPEN_YOUR_SWORDS_TIGHTEN_THE_STITCHING_IN_YOUR_ARMOR_AND_MAKE_HASTE_TO_A_OLYMPIAD_MANAGER_BATTLES_IN_THE_OLYMPIAD_GAMES_ARE_NOW_TAKING_PLACE: i16 = 1641;
     /// "Much carnage has been left for the cleanup crew of the Olympiad
     /// Stadium."
-    pub const MUCH_CARNAGE_HAS_BEEN_LEFT: i16 = 1642;
+    pub const MUCH_CARNAGE_HAS_BEEN_LEFT_FOR_THE_CLEANUP_CREW_OF_THE_OLYMPIAD_STADIUM_BATTLES_IN_THE_OLYMPIAD_GAMES_ARE_NOW_OVER: i16 = 1642;
     pub const C1_HAS_EARNED_S2_POINTS_IN_THE_OLYMPIAD_GAMES: i16 = 1657;
     pub const C1_HAS_LOST_S2_POINTS_IN_THE_OLYMPIAD_GAMES: i16 = 1658;
-    pub const C1_DOES_NOT_MEET_THE_REQUIREMENTS_THE_INVENTORY_IS_FILLED_BEYOND_80: i16 = 1691;
-    pub const C1_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD_HAVING_CHANGED_TO_A_SUBCLASS: i16 = 1692;
+    pub const C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_AS_THE_INVENTORY_WEIGHT_SLOT_IS_FILLED_BEYOND_80: i16 = 1691;
+    pub const C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_YOU_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD_BECAUSE_YOU_HAVE_CHANGED_YOUR_CLASS_TO_SUBCLASS: i16 = 1692;
     pub const YOU_MAY_NOT_OBSERVE_A_OLYMPIAD_GAMES_MATCH_WHILE_YOU_ARE_ON_THE_WAITING_LIST: i16 =
         1693;
     pub const THE_GAMES_MAY_BE_DELAYED_DUE_TO_AN_INSUFFICIENT_NUMBER_OF_PLAYERS_WAITING: i16 = 1713;
@@ -1188,7 +1196,7 @@ pub mod sm_ids {
     pub const THE_GAME_WILL_END_IN_S1_SEC: i16 = 1878;
     pub const THE_OLYMPIAD_REGISTRATION_PERIOD_HAS_ENDED: i16 = 1919;
     pub const ROUND_S1_OF_THE_OLYMPIAD_GAMES_HAS_NOW_ENDED: i16 = 1640;
-    pub const UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT: i16 = 1118;
+    pub const UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY: i16 = 1118;
     // Soulshots / spiritshots
     pub const THE_SOULSHOT_YOU_ARE_ATTEMPTING_TO_USE_DOES_NOT_MATCH_THE_GRADE_OF_YOUR_EQUIPPED_WEAPON: i16 = 337;
     pub const YOU_DO_NOT_HAVE_ENOUGH_SOULSHOTS_FOR_THAT: i16 = 338;
@@ -1202,9 +1210,9 @@ pub mod sm_ids {
     pub const S1_HAS_BEEN_ACTIVATED: i16 = 2012;
     /// "You do not have a servitor and therefore cannot use the
     /// automatic-use function."
-    pub const YOU_DO_NOT_HAVE_A_SERVITOR_FOR_AUTO_USE: i16 = 1676;
+    pub const YOU_DO_NOT_HAVE_A_SERVITOR_OR_PET_AND_THEREFORE_CANNOT_USE_THE_AUTOMATIC_USE_FUNCTION: i16 = 1676;
     /// "You don't have enough soulshots needed for a servitor."
-    pub const NOT_ENOUGH_SOULSHOTS_FOR_A_SERVITOR: i16 = 1701;
+    pub const YOU_DON_T_HAVE_ENOUGH_SOULSHOTS_NEEDED_FOR_A_PET_SERVITOR: i16 = 1701;
     pub const THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED: i16 = 1434;
     pub const DUE_TO_INSUFFICIENT_S1_THE_AUTOMATIC_USE_FUNCTION_HAS_BEEN_DEACTIVATED: i16 = 1435;
     pub const DUE_TO_INSUFFICIENT_S1_THE_AUTOMATIC_USE_FUNCTION_CANNOT_BE_ACTIVATED: i16 = 1436;
@@ -1212,7 +1220,7 @@ pub mod sm_ids {
     pub const IT_IS_NOW_MIDNIGHT_AND_THE_EFFECT_OF_S1_CAN_BE_FELT: i16 = 1131;
     pub const IT_IS_DAWN_AND_THE_EFFECT_OF_S1_WILL_NOW_DISAPPEAR: i16 = 1132;
     // Betray (1380) — `Summon.isBetrayed()`
-    pub const YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS: i16 = 1864;
+    pub const YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS: i16 = 1864;
     // Chant of Gate / Summon Friend (`CallPc.checkSummonTargetStatus`)
     pub const C1_IS_ENGAGED_IN_COMBAT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED: i16 = 1843;
     pub const C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED: i16 = 1844;
@@ -1275,7 +1283,7 @@ pub mod sm_ids {
     pub const C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE: i16 = 2028;
     pub const C1_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL: i16 = 1931;
     pub const YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME: i16 = 1940;
-    pub const THE_DUEL_WILL_BEGIN_IN_S1_SECOND_S: i16 = 1945;
+    pub const THE_DUEL_WILL_BEGIN_IN_S1_SEC: i16 = 1945;
     pub const LET_THE_DUEL_BEGIN: i16 = 1949;
     pub const C1_HAS_WON_THE_DUEL: i16 = 1950;
     pub const C1_S_PARTY_HAS_WON_THE_DUEL: i16 = 1951;
@@ -1322,8 +1330,6 @@ pub mod sm_ids {
     pub const FAILED_TO_CHANGE_ENMITY: i16 = 564;
     /// "Only the clan leader is enabled."
     pub const ONLY_THE_CLAN_LEADER_IS_ENABLED: i16 = 236;
-    /// "$s1 point(s) have been deducted from the clan's Reputation."
-    pub const S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_REPUTATION: i16 = 1787;
     /// "$c1 wishes to summon you from $s2. Do you accept?"
     pub const C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT: i16 = 1842;
     /// "$s1 is required for summoning."
@@ -1526,7 +1532,7 @@ pub mod sm_ids {
     pub const RESURRECTION_WILL_TAKE_PLACE_IN_THE_WAITING_ROOM_AFTER_S1_SEC: i16 = 2370;
     pub const THE_RED_TEAM_IS_VICTORIOUS: i16 = 2427;
     pub const THE_BLUE_TEAM_IS_VICTORIOUS: i16 = 2428;
-    pub const YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES: i16 = 2754;
+    pub const YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES_SUCH_AS_THE_OLYMPIAD_UNDERGROUND_COLISEUM_AERIAL_CLEFT_KRATEI_S_CUBE_AND_HANDY_S_BLOCK_CHECKERS: i16 = 2754;
     pub const YOU_CAN_PROCEED_ONLY_WHEN_THE_INVENTORY_WEIGHT_IS_BELOW_80_PERCENT_AND_THE_QUANTITY_IS_BELOW_90_PERCENT: i16 = 3262;
     pub const YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_WHILE_BEING_INSIDE_OF_A_BATTLEGROUND: i16 =
         3517;
@@ -1536,12 +1542,12 @@ pub mod sm_ids {
     pub const YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_WHILE_PARTICIPATING_IN_OLYMPIAD: i16 = 3520;
     pub const YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_WHILE_PARTICIPATING_IN_ANOTHER_EVENT: i16 =
         3521;
-    pub const YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_ON_THE_BATTLEFIELD: i16 = 3522;
+    pub const YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_ON_THE_BATTLEFIELD_CASTLE_SIEGE_FORTRESS_SIEGE: i16 = 3522;
     pub const YOU_MAY_NOT_REGISTER_WHILE_USING_THE_INSTANT_ZONE: i16 = 3534;
-    pub const YOU_ARE_NOW_ON_THE_WAITING_LIST_YOU_WILL_AUTOMATICALLY_BE_TELEPORTED: i16 = 3732;
+    pub const YOU_ARE_NOW_ON_THE_WAITING_LIST_YOU_WILL_AUTOMATICALLY_BE_TELEPORTED_WHEN_THE_TOURNAMENT_STARTS_AND_WILL_BE_REMOVED_FROM_THE_WAITING_LIST_IF_YOU_LOG_OUT_IF_YOU_CANCEL_REGISTRATION_WITHIN_THE_LAST_MIN_OF_ENTERING_THE_ARENA_AFTER_SIGNING_UP_30_TIMES_OR_MORE_OR_FORFEIT_AFTER_ENTERING_THE_ARENA_30_TIMES_OR_MORE_DURING_A_CYCLE_YOU_BECOME_INELIGIBLE_FOR_PARTICIPATION_IN_THE_CEREMONY_OF_CHAOS_UNTIL_THE_NEXT_CYCLE_ALL_THE_BUFFS_EXCEPT_THE_VITALITY_BUFF_WILL_BE_REMOVED_ONCE_YOU_ENTER_THE_ARENAS: i16 = 3732;
     pub const ONLY_CHARACTERS_LEVEL_85_OR_ABOVE_MAY_PARTICIPATE_IN_THE_TOURNAMENT: i16 = 3733;
     pub const THERE_ARE_TOO_MANY_CHALLENGERS_YOU_CANNOT_PARTICIPATE_NOW: i16 = 3734;
-    pub const YOU_HAVE_BEEN_TAKEN_OFF_THE_WAIT_LIST: i16 = 3736;
+    pub const YOU_HAVE_BEEN_TAKEN_OFF_THE_WAIT_LIST_YOU_MAY_ONLY_ENTER_THE_WAIT_LIST_ON_MON_THURS_EVERY_QUARTER_OF_AN_HR_FOR_5_MIN_BETWEEN_20_00_AND_23_40_IF_YOU_CANCEL_REGISTRATION_OR_CHOOSE_TO_FORFEIT_AFTER_ENTERING_A_MATCH_30_TIMES_OR_MORE_DURING_A_CYCLE_YOU_MUST_WAIT_UNTIL_THE_NEXT_CYCLE_TO_PARTICIPATE_IN_THE_CEREMONY_OF_CHAOS_UPON_ENTERING_THE_ARENA_ALL_BUFFS_EXCLUDING_VITALITY_BUFFS_ARE_REMOVED: i16 = 3736;
     pub const YOU_WILL_BE_MOVED_TO_THE_ARENA_IN_S1_SEC: i16 = 3737;
     pub const PROVE_YOUR_ABILITIES: i16 = 3744;
     pub const THERE_ARE_NO_ALLIES_HERE_EVERYONE_IS_AN_ENEMY: i16 = 3745;
@@ -1554,10 +1560,11 @@ pub mod sm_ids {
     pub const YOU_ARE_ON_THE_WAITING_LIST_FOR_THE_CEREMONY_OF_CHAOS: i16 = 3777;
     pub const REGISTRATION_FOR_THE_CEREMONY_OF_CHAOS_HAS_BEGUN: i16 = 3781;
     pub const REGISTRATION_FOR_THE_CEREMONY_OF_CHAOS_HAS_ENDED: i16 = 3782;
-    pub const YOU_HAVE_BEEN_TRANSPORTED_OUT_OF_THE_CEREMONY_OF_CHAOS: i16 = 3793;
+    pub const YOU_HAVE_BEEN_TRANSPORTED_OUT_OF_THE_CEREMONY_OF_CHAOS_AS_YOU_HAVE_FORFEITED_THE_MATCH: i16 = 3793;
     pub const YOU_CANNOT_PARTICIPATE_IN_THE_CEREMONY_OF_CHAOS_AS_A_FLYING_TRANSFORMED_OBJECT: i16 =
         3853;
-    pub const EXCEPT_THE_VITALITY_BUFF_ALL_BUFFS_WILL_BE_DELETED: i16 = 3890;
+    pub const EXCEPT_THE_VITALITY_BUFF_ALL_BUFFS_INCLUDING_ART_OF_SEDUCTION_WILL_BE_DELETED: i16 =
+        3890;
     pub const YOU_CANNOT_PARTICIPATE_IN_THE_CEREMONY_OF_CHAOS_WHILE_FISHING: i16 = 4215;
 }
 

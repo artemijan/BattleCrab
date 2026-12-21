@@ -175,12 +175,7 @@ const CLIENT_EX_RENAMED: &[(&str, &str)] = &[
     ("REQUEST_BUY_SELL_UI_CLOSE", "REQUEST_BUI_SELL_UI_CLOSE"),
 ];
 
-/// `sm_ids` constants whose name is not one of Java's `SystemMessageId`
-/// names, so only a person can say whether the id is the right message. Two
-/// of them were wrong. The number may only go down: rename a constant to
-/// Java's name and it is checked from then on.
-const SM_NAMES_NOT_JAVAS: usize = 159;
-
+/// Every `sm_ids` constant has Java's `SystemMessageId` name and its id.
 #[test]
 fn system_message_ids_are_javas() {
     let rust = rust_consts(SYSTEM_MESSAGES, &["i16"]);
@@ -202,15 +197,9 @@ fn system_message_ids_are_javas() {
     }
     assert!(wrong.is_empty(), "wrong ids:\n  {}", wrong.join("\n  "));
     assert!(
-        unknown.len() <= SM_NAMES_NOT_JAVAS,
-        "{} sm_ids names are not Java's (the limit is {SM_NAMES_NOT_JAVAS}). \
-         Name a new constant as Java does:\n  {}",
+        unknown.is_empty(),
+        "{} sm_ids names are not Java's. Name a constant as Java does:\n  {}",
         unknown.len(),
         unknown.join("\n  ")
-    );
-    assert_eq!(
-        unknown.len(),
-        SM_NAMES_NOT_JAVAS,
-        "sm_ids names were brought in line with Java: lower SM_NAMES_NOT_JAVAS"
     );
 }

@@ -453,7 +453,7 @@ fn add_duel(world: &mut World, a: i32, b: i32, party: bool) {
             sm(
                 world,
                 m,
-                sm_ids::S1_TEXT,
+                sm_ids::S1_2,
                 &[SmParam::Text(ENGAGED_IN_PVP.to_string())],
             );
         }
@@ -596,7 +596,7 @@ pub(crate) fn handle_countdown(world: &mut World, duel_id: u32) {
             helpers::send_sm_to_player(
                 world,
                 oid,
-                sm_ids::THE_DUEL_WILL_BEGIN_IN_S1_SECOND_S,
+                sm_ids::THE_DUEL_WILL_BEGIN_IN_S1_SEC,
                 &[SmParam::Long(count as i64)],
             );
         }

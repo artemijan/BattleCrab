@@ -425,7 +425,9 @@ fn the_refusal_message_depends_on_the_side_and_the_towers() {
     };
 
     // Clanless corpse → the generic line.
-    assert!(refusal(&|_w| {}).contains(&sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS));
+    assert!(refusal(&|_w| {}).contains(
+        &sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE
+    ));
 
     // A defender whose towers are all down.
     assert!(
@@ -438,10 +440,9 @@ fn the_refusal_message_depends_on_the_side_and_the_towers() {
 
     // …but a defender who still holds a tower gets the generic line, and is
     // refused all the same.
-    assert!(
-        refusal(&|w| set_clan(w, CORPSE, 500))
-            .contains(&sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS)
-    );
+    assert!(refusal(&|w| set_clan(w, CORPSE, 500)).contains(
+        &sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE
+    ));
 
     // An attacker with no planted flag.
     assert!(
@@ -459,7 +460,7 @@ fn the_refusal_message_depends_on_the_side_and_the_towers() {
                 .flags
                 .push((700, 1));
         })
-        .contains(&sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS)
+        .contains(&sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE)
     );
 }
 

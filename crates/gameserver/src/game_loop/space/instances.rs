@@ -648,7 +648,7 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     crate::game_loop::helpers::send_sm_to_player(
         world,
         player,
-        crate::network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MINUTES_YOU_WILL_BE_EXPELLED,
+        crate::network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MIN_YOU_WILL_BE_EXPELLED_FROM_THE_INSTANT_ZONE,
         &[crate::network::server_packets::SmParam::Int(minutes)],
     );
     world.scheduler.schedule(

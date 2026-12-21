@@ -583,7 +583,7 @@ pub(crate) fn send_item_message(world: &World, client_id: u32, text: &str) {
     send_to_client(
         world,
         client_id,
-        server_packets::system_message_with(sm_ids::S1_TEXT, &[SmParam::Text(text.to_string())]),
+        server_packets::system_message_with(sm_ids::S1_2, &[SmParam::Text(text.to_string())]),
     );
 }
 

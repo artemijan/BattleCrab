@@ -186,7 +186,7 @@ pub(super) fn clan_home(world: &mut World, client_id: u32, object_id: i32, clan_
             world,
             client_id,
             crate::network::server_packets::system_message_with(
-                crate::network::server_packets::sm_ids::NO_CLAN_COMMUNITY_UNDER_LEVEL_2,
+                crate::network::server_packets::sm_ids::THERE_ARE_NO_COMMUNITIES_IN_MY_CLAN_CLAN_COMMUNITIES_ARE_ALLOWED_FOR_CLANS_WITH_SKILL_LEVELS_OF_2_AND_HIGHER,
                 &[],
             ),
         );

@@ -291,7 +291,11 @@ pub(crate) fn roll_magic_failure(
             if is_drain {
                 // A drain keeps its own retail line, which says the same thing
                 // in the terms of the skill that caused it.
-                send_sm(world, caster_oid, sm_ids::DRAIN_WAS_ONLY_50_SUCCESSFUL);
+                send_sm(
+                    world,
+                    caster_oid,
+                    sm_ids::DRAIN_WAS_ONLY_50_PERCENT_SUCCESSFUL,
+                );
             } else {
                 // Java `Formulas.calcMagicDam`: the caster is told whose
                 // resistance halved it, target first then attacker, both as

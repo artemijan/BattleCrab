@@ -741,7 +741,7 @@ fn check_special_ingredient(
     send_sm(
         world,
         client_id,
-        sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_REPUTATION,
+        sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
         &[SmParam::Long(total)],
     );
     true

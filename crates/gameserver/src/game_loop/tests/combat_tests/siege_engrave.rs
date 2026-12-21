@@ -185,7 +185,7 @@ fn only_an_attacking_leader_at_the_artifact_may_engrave() {
     assert_eq!(world.clans[&700].castle_id, 0, "out of reach");
     assert!(has_system_message(
         &drain(&mut rx),
-        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED
+        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED
     ));
 }
 

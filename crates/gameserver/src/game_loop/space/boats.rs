@@ -629,7 +629,7 @@ fn pay_for_ride(world: &mut World, boat_oid: i32, fare: boat::Fare) {
             send_sm_bare_to_player(
                 world,
                 player,
-                sp::sm_ids::YOU_DO_NOT_POSSESS_THE_CORRECT_TICKET,
+                sp::sm_ids::YOU_DO_NOT_POSSESS_THE_CORRECT_TICKET_TO_BOARD_THE_BOAT,
             );
             oust_rider(world, player, boat_oid, fare);
         } else {

@@ -198,7 +198,7 @@ fn an_item_link_raises_the_chat_length_cap() {
     say(&mut world, 1, &long);
     assert_eq!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::KEYBOARD_INPUT_SPAM_WARNING]
+        vec![server_packets::sm_ids::WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD]
     );
     assert!(
         !has_opcode(&drain(&mut b_rx), server_packets::opcodes::SAY2),

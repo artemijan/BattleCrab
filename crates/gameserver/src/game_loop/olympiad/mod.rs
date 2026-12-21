@@ -182,7 +182,7 @@ fn open_comp_window(world: &mut World, now: i64) {
     world
         .scheduler
         .schedule(world.olympiad.comp_end_tick, ScheduledTask::OlympiadCompEnd);
-    world.broadcast_to_all_online(&sp::system_message_with(sm_ids::SHARPEN_YOUR_SWORDS, &[]));
+    world.broadcast_to_all_online(&sp::system_message_with(sm_ids::SHARPEN_YOUR_SWORDS_TIGHTEN_THE_STITCHING_IN_YOUR_ARMOR_AND_MAKE_HASTE_TO_A_OLYMPIAD_MANAGER_BATTLES_IN_THE_OLYMPIAD_GAMES_ARE_NOW_TAKING_PLACE, &[]));
     tracing::info!("Olympiad: competition window open.");
     // `OlympiadGameManager` starts sweeping for matches (Java scheduleAtFixedRate).
     world.scheduler.schedule(
@@ -220,7 +220,7 @@ pub(crate) fn handle_comp_end(world: &mut World) {
     if world.olympiad.in_comp_period {
         world.olympiad.in_comp_period = false;
         world.broadcast_to_all_online(&sp::system_message_with(
-            sm_ids::MUCH_CARNAGE_HAS_BEEN_LEFT,
+            sm_ids::MUCH_CARNAGE_HAS_BEEN_LEFT_FOR_THE_CLEANUP_CREW_OF_THE_OLYMPIAD_STADIUM_BATTLES_IN_THE_OLYMPIAD_GAMES_ARE_NOW_OVER,
             &[],
         ));
         tracing::info!("Olympiad: competition window closed.");

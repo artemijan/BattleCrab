@@ -536,7 +536,7 @@ fn default_reason(world: &World, oid: i32) -> Option<i16> {
         send_sm_to_player(
             world,
             oid,
-            sm_ids::C1_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD_HAVING_CHANGED_TO_A_SUBCLASS,
+            sm_ids::C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_YOU_CANNOT_PARTICIPATE_IN_THE_OLYMPIAD_BECAUSE_YOU_HAVE_CHANGED_YOUR_CLASS_TO_SUBCLASS,
             &[name],
         );
         return Some(UNFIT);
@@ -554,7 +554,7 @@ fn default_reason(world: &World, oid: i32) -> Option<i16> {
         send_sm_to_player(
             world,
             oid,
-            sm_ids::C1_DOES_NOT_MEET_THE_REQUIREMENTS_THE_INVENTORY_IS_FILLED_BEYOND_80,
+            sm_ids::C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_AS_THE_INVENTORY_WEIGHT_SLOT_IS_FILLED_BEYOND_80,
             &[name],
         );
         return Some(UNFIT);

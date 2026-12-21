@@ -100,7 +100,7 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
         send_sm_to_player(
             world,
             object_id,
-            server_packets::sm_ids::S1_TEXT,
+            server_packets::sm_ids::S1_2,
             &[server_packets::SmParam::Text(
                 "Cannot sit while casting.".into(),
             )],

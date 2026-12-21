@@ -820,7 +820,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     assert!(
         has_system_message(
             &refused,
-            server_packets::sm_ids::YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING
+            server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING
         ),
         "sitting refusal sent"
     );

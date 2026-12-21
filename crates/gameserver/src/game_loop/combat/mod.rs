@@ -462,7 +462,7 @@ fn move_type_evasion_bonus(world: &World, object_id: i32) -> i32 {
 pub(crate) fn send_shield_message(world: &World, target_oid: i32, shield: u8) {
     use crate::model::formulas::physical::{SHIELD_PERFECT, SHIELD_SUCCEED};
     let id = match shield {
-        SHIELD_SUCCEED => crate::network::server_packets::sm_ids::SHIELD_DEFENSE_SUCCEEDED,
+        SHIELD_SUCCEED => crate::network::server_packets::sm_ids::YOUR_SHIELD_DEFENSE_HAS_SUCCEEDED,
         SHIELD_PERFECT => {
             crate::network::server_packets::sm_ids::YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS
         }

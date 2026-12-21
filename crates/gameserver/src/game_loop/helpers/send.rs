@@ -81,7 +81,7 @@ pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
     send_sm_to_client(
         world,
         client_id,
-        server_packets::sm_ids::S1_TEXT,
+        server_packets::sm_ids::S1_2,
         &[server_packets::SmParam::Text(text.to_string())],
     );
 }

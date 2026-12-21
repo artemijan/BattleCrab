@@ -396,7 +396,7 @@ pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body
         send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM,
+            sm_ids::AUGMENTATION_REMOVAL_CAN_ONLY_BE_DONE_ON_AN_AUGMENTED_ITEM,
         );
         return;
     }
@@ -449,7 +449,7 @@ pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8
         send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM,
+            sm_ids::AUGMENTATION_REMOVAL_CAN_ONLY_BE_DONE_ON_AN_AUGMENTED_ITEM,
         );
         fail(world);
         return;

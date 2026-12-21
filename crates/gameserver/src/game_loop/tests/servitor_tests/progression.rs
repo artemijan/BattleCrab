@@ -770,11 +770,11 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     drain(&mut rx);
     evolve::handle_evolve(&mut world, CID, OWNER, 0, "evolve 1");
     assert_eq!(held(&world), 0, "a dead pet cannot evolve");
-    // The exploit attempt punishes: the immediate warning line (S1_TEXT) is
+    // The exploit attempt punishes: the immediate warning line (S1_2) is
     // the only system message, and the kick lands 5 s later.
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::S1_TEXT]
+        vec![server_packets::sm_ids::S1_2]
     );
     advance_ticks(&mut world, 51);
     assert!(!world.clients.contains_key(&CID), "kicked for the exploit");

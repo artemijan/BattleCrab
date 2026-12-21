@@ -38,7 +38,7 @@ fn ally_create_join_and_interlocks() {
     bypass(&mut world, 1, "create_ally Bad Name");
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::INCORRECT_ALLIANCE_NAME)
+            .contains(&server_packets::sm_ids::INCORRECT_ALLIANCE_NAME_PLEASE_TRY_AGAIN)
     );
 
     // Success: the clan becomes its own alliance.
@@ -85,7 +85,7 @@ fn ally_create_join_and_interlocks() {
     clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_AT_WAR_WITH)
+            .contains(&server_packets::sm_ids::YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_CURRENTLY_AT_WAR_WITH_THAT_WOULD_BE_DIABOLICAL_AND_TREACHEROUS)
     );
     world.clan_wars.clear();
 
@@ -164,13 +164,14 @@ fn ally_create_join_and_interlocks() {
     pad_clan(&mut world, 5001, 15);
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CANNOT_DECLARE_WAR_ON_ALLIED_CLAN)
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::A_DECLARATION_OF_CLAN_WAR_AGAINST_AN_ALLIED_CLAN_CAN_T_BE_MADE
+        )
     );
     bypass(&mut world, 1, "dissolve_clan");
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CANNOT_DISPERSE_THE_CLANS_IN_YOUR_ALLIANCE)
+            .contains(&server_packets::sm_ids::THE_OPPOSING_CLAN_HAS_REQUESTED_TO_DISSOLVE)
     );
 }
 
@@ -216,7 +217,7 @@ fn ally_leave_dismiss_dissolve_penalties() {
     clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_CLAN_CANNOT_JOIN_ALLIANCE_ONE_DAY_NOT_PASSED)
+            .contains(&server_packets::sm_ids::S1_CLAN_CANNOT_JOIN_THE_ALLIANCE_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_ALLIANCE)
     );
 
     // Re-admit directly, then the leader dismisses the clan: penalties 2 + 3.
@@ -251,7 +252,7 @@ fn ally_leave_dismiss_dissolve_penalties() {
     clans::handle_request_join_ally(&mut world, 1, &oid_body(3003));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING
+            &server_packets::sm_ids::YOU_MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING_ANOTHER_CLAN
         )
     );
 
@@ -287,7 +288,7 @@ fn ally_leave_dismiss_dissolve_penalties() {
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION
+            &server_packets::sm_ids::YOU_CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION
         )
     );
 }

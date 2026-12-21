@@ -879,7 +879,7 @@ fn a_headquarters_needs_an_hq_zone() {
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CAN_T_BUILD_HEADQUARTERS_HERE),
+            .contains(&server_packets::sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE),
         "and the client is told why"
     );
     assert_eq!(world.sieges[&CASTLE].flag_count(CLAN), 0);
@@ -912,13 +912,13 @@ fn each_registration_refusal_sends_its_own_message() {
     use crate::network::server_packets::sm_ids;
 
     // Defending an NPC-held castle → Java's free-text line, delivered as
-    // S1_TEXT because there is no message id for it.
+    // S1_2 because there is no message id for it.
     let (mut world, mut rx) = world_with_leader();
     drain(&mut rx);
     crate::game_loop::siege::handle_request_join_siege(&mut world, 5, &join_body(CASTLE, 0, 1));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::S1_TEXT),
+            .contains(&sm_ids::S1_2),
         "the NPC-castle refusal is a text line, not a message id"
     );
 

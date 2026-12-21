@@ -48,7 +48,7 @@ pub(crate) enum Reject {
     Sm(i16),
     /// A parameterised system message, e.g. `S1_IS_NOT_A_CLAN_LEADER` + name.
     SmWith(i16, Vec<SmParam>),
-    /// Java `Player.sendMessage(String)` — free text through `S1_TEXT`.
+    /// Java `Player.sendMessage(String)` — free text through `S1_2`.
     Msg(String),
     /// An exception that escaped the handler into Java's `AdminCommandHandler`.
     ///
@@ -107,7 +107,7 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
         Reject::SmWith(id, params) => helpers::send_sm_to_client(world, client_id, id, &params),
         Reject::Msg(text) | Reject::Abort(text) => {
-            helpers::send_sm_to_client(world, client_id, sm_ids::S1_TEXT, &[SmParam::Text(text)])
+            helpers::send_sm_to_client(world, client_id, sm_ids::S1_2, &[SmParam::Text(text)])
         }
         Reject::Silent => {}
     }

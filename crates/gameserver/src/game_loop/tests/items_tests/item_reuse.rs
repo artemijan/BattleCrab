@@ -105,7 +105,7 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
     let pkts = drain(&mut rx);
     assert!(has_sm(
         &pkts,
-        sm_ids::S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE
+        sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME
     ));
     assert!(pkts.iter().any(|p| is_ex(p, EX_USE_SHARED_GROUP_ITEM)));
 
@@ -129,7 +129,7 @@ fn a_group_mate_waits_on_the_shared_reuse() {
     assert_eq!(count(&world, POTION_MATE), 5, "the mate is refused");
     assert!(has_sm(
         &drain(&mut rx),
-        sm_ids::S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE
+        sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME
     ));
 }
 
@@ -153,7 +153,7 @@ fn the_daily_supply_box_is_kept_and_reset_daily() {
     assert_eq!(count(&world, MARK), 3, "once a day");
     assert!(has_sm(
         &drain(&mut rx),
-        sm_ids::S2_HOURS_S3_MINUTES_S4_SECONDS_REMAINING_FOR_REUSE
+        sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME
     ));
 
     crate::game_loop::upkeep::daily_tasks::run_reset(&mut world, false);

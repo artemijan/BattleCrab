@@ -431,7 +431,7 @@ pub(crate) fn handle_request_answer_join_party(world: &mut World, client_id: u32
             send_sm_to_player(
                 world,
                 requestor,
-                sm_ids::C1_IS_SET_TO_REFUSE_PARTY_REQUESTS,
+                sm_ids::C1_IS_SET_TO_REFUSE_PARTY_REQUESTS_AND_CANNOT_RECEIVE_A_PARTY_REQUEST,
                 &[SmParam::PlayerName(player_name_or_empty(world, player))],
             );
         }

@@ -127,7 +127,7 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     // (`isInsideZone(ZoneId.HQ)`, `castle_hq.xml` — 19 patches across the
     // castles). Without it a base camp could be planted in the courtyard.
     if world.data.zone_data.hq_residence_at(x, y, z) != Some(castle_id) {
-        send_sm_bare_to_player(world, player_oid, sm_ids::YOU_CAN_T_BUILD_HEADQUARTERS_HERE);
+        send_sm_bare_to_player(world, player_oid, sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE);
         return false;
     }
     // Plant it at z+50 (Java `spawnMe(x, y, z + 50)`) and register it.

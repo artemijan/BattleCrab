@@ -141,7 +141,7 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
         send_sm(
             world,
             client_id,
-            sm_ids::CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION,
+            sm_ids::YOU_CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION,
         );
         return;
     }
@@ -149,12 +149,16 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
         send_sm(
             world,
             client_id,
-            sm_ids::SCHEDULED_FOR_CLAN_DISSOLUTION_NO_ALLIANCE_CAN_BE_CREATED,
+            sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_NO_ALLIANCE_CAN_BE_CREATED,
         );
         return;
     }
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
-        send_sm(world, client_id, sm_ids::INCORRECT_ALLIANCE_NAME);
+        send_sm(
+            world,
+            client_id,
+            sm_ids::INCORRECT_ALLIANCE_NAME_PLEASE_TRY_AGAIN,
+        );
         return;
     }
     if name.len() > 16 || name.len() < 2 {
@@ -187,7 +191,7 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
     send_sm_with(
         world,
         player_oid,
-        sm_ids::S1_TEXT,
+        sm_ids::S1_2,
         &[SmParam::Text(format!("Alliance {name} has been created."))],
     );
 }
@@ -223,7 +227,7 @@ pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid
         send_sm(
             world,
             client_id,
-            sm_ids::CANNOT_DISSOLVE_ALLIANCE_WHILE_AFFILIATED_CLAN_IN_SIEGE,
+            sm_ids::YOU_CANNOT_DISSOLVE_AN_ALLIANCE_WHILE_AN_AFFILIATED_CLAN_IS_PARTICIPATING_IN_A_SIEGE_BATTLE,
         );
         return;
     }
@@ -309,7 +313,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING,
+            sm_ids::YOU_MAY_NOT_ACCEPT_ANY_CLAN_WITHIN_A_DAY_AFTER_EXPELLING_ANOTHER_CLAN,
             &[],
         );
         return false;
@@ -370,7 +374,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
             send_sm_with(
                 world,
                 requestor_oid,
-                sm_ids::S1_CLAN_CANNOT_JOIN_ALLIANCE_ONE_DAY_NOT_PASSED,
+                sm_ids::S1_CLAN_CANNOT_JOIN_THE_ALLIANCE_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_ALLIANCE,
                 &[
                     SmParam::Text(target_clan.name.clone()),
                     SmParam::Text(target_clan.ally_name.clone()),
@@ -382,7 +386,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
             send_sm_with(
                 world,
                 requestor_oid,
-                sm_ids::WITHDRAWN_OR_EXPELLED_CLAN_CANNOT_ENTER_ALLIANCE_FOR_A_DAY,
+                sm_ids::A_CLAN_THAT_HAS_WITHDRAWN_OR_BEEN_EXPELLED_CANNOT_ENTER_INTO_AN_ALLIANCE_WITHIN_ONE_DAY_OF_WITHDRAWAL_OR_EXPULSION,
                 &[],
             );
             return false;
@@ -415,7 +419,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_AT_WAR_WITH,
+            sm_ids::YOU_MAY_NOT_ALLY_WITH_A_CLAN_YOU_ARE_CURRENTLY_AT_WAR_WITH_THAT_WOULD_BE_DIABOLICAL_AND_TREACHEROUS,
             &[],
         );
         return false;
@@ -563,7 +567,7 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
     send_sm_with(
         world,
         requestor,
-        sm_ids::SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST,
+        sm_ids::THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST,
         &[],
     );
     send_sm_with(world, player, sm_ids::YOU_HAVE_ACCEPTED_THE_ALLIANCE, &[]);

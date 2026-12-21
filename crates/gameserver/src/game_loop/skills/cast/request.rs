@@ -260,7 +260,7 @@ pub(crate) fn use_magic_on(
         helpers::send_sm_and_action_failed(
             world,
             client_id,
-            sm_ids::YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING,
+            sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING,
             &[],
         );
         return;
@@ -559,7 +559,7 @@ pub(crate) fn use_magic_on(
             helpers::send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED,
+                sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
                 &[],
             );
             return;

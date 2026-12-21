@@ -309,7 +309,7 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         "out of range: refused outright, not clamped"
     );
     assert!(
-        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::S1_TEXT),
+        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::S1_2),
         "…and said so"
     );
 

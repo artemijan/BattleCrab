@@ -82,7 +82,7 @@ pub(crate) fn send_remaining_message(
     let name = SmParam::ItemName(item_id);
     let (id, params) = if hours > 0 {
         (
-            sm_ids::S2_HOURS_S3_MINUTES_S4_SECONDS_REMAINING_FOR_REUSE,
+            sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
             vec![
                 name,
                 SmParam::Int(hours),
@@ -92,12 +92,12 @@ pub(crate) fn send_remaining_message(
         )
     } else if minutes > 0 {
         (
-            sm_ids::S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE,
+            sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
             vec![name, SmParam::Int(minutes), SmParam::Int(seconds)],
         )
     } else {
         (
-            sm_ids::S2_SECONDS_REMAINING_FOR_REUSE,
+            sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
             vec![name, SmParam::Int(seconds)],
         )
     };

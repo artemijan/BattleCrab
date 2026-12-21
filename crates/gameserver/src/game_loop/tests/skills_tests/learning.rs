@@ -354,7 +354,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
     stub_skill(&mut world, 1003, 1);
     drain(&mut rx);
 
-    // No book in the bag → `YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL`,
+    // No book in the bag → `YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL`,
     // and neither the skill nor the SP moves.
     handle_request_acquire_skill(
         &mut world,
@@ -363,7 +363,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
     );
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL],
+        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL],
     );
     assert!(
         !world
@@ -543,7 +543,7 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
     );
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL],
+        vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL],
         "the waiver is keyed to skill 1405 alone"
     );
 }

@@ -203,7 +203,7 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::S2_SECONDS_REMAINING_FOR_REUSE
+        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
     );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
@@ -320,7 +320,7 @@ fn shared_reuse_group_blocks_sibling_skill() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(7002, false));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::S1_IS_NOT_AVAILABLE_REUSE
+        server_packets::sm_ids::S1_IS_NOT_AVAILABLE_AT_THIS_TIME_BEING_PREPARED_FOR_REUSE
     );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],

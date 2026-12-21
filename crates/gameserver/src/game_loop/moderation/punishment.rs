@@ -723,7 +723,7 @@ fn send_text(world: &World, player_oid: i32, text: &str) {
     send_sm_to_player(
         world,
         player_oid,
-        sm_ids::S1_TEXT,
+        sm_ids::S1_2,
         &[SmParam::Text(text.to_string())],
     );
 }

@@ -393,7 +393,7 @@ fn ride(world: &mut World, client_id: u32, object_id: i32) {
         send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::A_HUNGRY_STRIDER_CANNOT_BE_MOUNTED_OR_DISMOUNTED,
+            sm_ids::YOU_CAN_NEITHER_MOUNT_NOR_DISMOUNT_WHILE_HUNGRY,
         );
         return;
     }

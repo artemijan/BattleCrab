@@ -91,7 +91,7 @@ pub(crate) fn register(world: &mut World, object_id: i32, kind: CompetitionType)
         send_sm_to_player(
             world,
             object_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text(
                 "You can't join olympiad while participating on an event.".to_string(),
             )],
@@ -138,7 +138,7 @@ pub(crate) fn unregister(world: &mut World, object_id: i32) -> bool {
         send_sm_to_player(
             world,
             object_id,
-            sm_ids::CHARACTER_C1_DOES_NOT_MEET_THE_OLYMPIAD_CONDITIONS,
+            sm_ids::C1_DOES_NOT_MEET_THE_PARTICIPATION_REQUIREMENTS_ONLY_NOBLESSE_EXALTED_CHARACTERS_CAN_PARTICIPATE_IN_THE_OLYMPIAD,
             &[SmParam::PlayerName(name)],
         );
         return false;

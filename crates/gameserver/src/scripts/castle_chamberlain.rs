@@ -274,7 +274,7 @@ fn manor(ctx: &mut QuestCtx) -> Option<String> {
         crate::game_loop::helpers::send_sm_to_client(
             ctx.world,
             ctx.client_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text("Manor system is deactivated.".to_string())],
         );
         return None;

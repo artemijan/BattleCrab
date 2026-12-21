@@ -49,7 +49,7 @@ fn small_pledge_crest_set_query_delete() {
     world.clans.get_mut(&5000).unwrap().level = 3;
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = i64::MAX;
     clans::handle_request_set_pledge_crest(&mut world, 1, &set_pledge_crest_body(&img));
-    assert!(ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&server_packets::sm_ids::AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_CANNOT_REGISTER_OR_DELETE_CREST));
+    assert!(ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&server_packets::sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOU_CANNOT_REGISTER_OR_DELETE_A_CLAN_CREST));
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = 0;
 
     // No CL_REGISTER_CREST privilege.
@@ -137,7 +137,7 @@ fn large_pledge_crest_set_and_chunked_query() {
     assert_eq!(world.crests[&crest_id].data, img);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_CLAN_MARK_WAS_SUCCESSFULLY_REGISTERED_ON_ITEMS)
+            .contains(&server_packets::sm_ids::THE_CLAN_MARK_WAS_SUCCESSFULLY_REGISTERED_THE_SYMBOL_WILL_APPEAR_ON_THE_CLAN_FLAG_AND_THE_INSIGNIA_IS_ONLY_DISPLAYED_ON_ITEMS_PERTAINING_TO_A_CLAN_THAT_OWNS_A_CLAN_HALL_OR_CASTLE)
     );
 
     let mut qw = PacketWriter::new();

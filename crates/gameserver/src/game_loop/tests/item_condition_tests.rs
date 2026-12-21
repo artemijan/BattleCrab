@@ -272,7 +272,7 @@ fn a_hero_item_is_recognised_by_its_id_range() {
     ));
 }
 
-/// `_isEventRestricted` answers with a plain `sendMessage`, which is `S1_TEXT`
+/// `_isEventRestricted` answers with a plain `sendMessage`, which is `S1_2`
 /// on the wire — not a `SystemMessageId` of its own.
 #[test]
 fn an_event_restricted_item_is_refused_while_on_an_event() {
@@ -288,7 +288,7 @@ fn an_event_restricted_item_is_refused_while_on_an_event() {
     set_player(&mut world, |p| p.on_event = true);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(!is_equipped(&world, ITEM_OID));
-    assert!(has_system_message(&drain(&mut rx), sm_ids::S1_TEXT));
+    assert!(has_system_message(&drain(&mut rx), sm_ids::S1_2));
 }
 
 /// The other half of the gate: what is already worn is re-judged when the

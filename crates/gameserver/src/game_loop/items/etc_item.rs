@@ -307,11 +307,7 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
         return false;
     }
     if crate::game_loop::character::sit_stand::is_sitting(world, object_id) {
-        helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING,
-        );
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING);
         return false;
     }
     // `player.hasPet() || player.isMounted()` — one summon at a time, and a

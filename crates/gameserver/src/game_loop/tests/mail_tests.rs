@@ -546,7 +546,7 @@ fn mail_to_an_unknown_name_or_to_yourself_is_refused() {
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::WHEN_THE_RECIPIENT_DOESN_T_EXIST_SENDING_MAIL_IS_NOT_POSSIBLE)
+            .contains(&sm_ids::WHEN_THE_RECIPIENT_DOESN_T_EXIST_OR_THE_CHARACTER_HAS_BEEN_DELETED_SENDING_MAIL_IS_NOT_POSSIBLE)
     );
 
     on_packet(
@@ -1415,7 +1415,7 @@ fn an_offline_gm_cannot_be_mailed() {
     assert!(world.mail.inbox(4243).is_empty());
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF)
+            .contains(&sm_ids::YOUR_MESSAGE_TO_C1_DID_NOT_REACH_ITS_RECIPIENT_YOU_CANNOT_SEND_MAIL_TO_THE_GM_STAFF)
     );
 }
 

@@ -132,7 +132,7 @@ impl QuestScript for WyvernManager {
                         crate::game_loop::helpers::send_sm_to_client(
                             ctx.world,
                             ctx.client_id,
-                            sm_ids::S1_TEXT,
+                            sm_ids::S1_2,
                             &[SmParam::Text(
                                 "You cannot summon wyvern while in siege.".to_string(),
                             )],
