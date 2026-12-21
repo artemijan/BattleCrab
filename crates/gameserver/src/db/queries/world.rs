@@ -158,6 +158,22 @@ pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(Strin
         .map(|r| (r.var, r.value.unwrap_or_default()))
         .collect()
 }
+/// `AnnouncementsTable.load()`'s `SELECT * FROM announcements`, by id.
+pub(crate) async fn load_announcements(
+    db: &DatabaseConnection,
+) -> Vec<(i32, i32, i64, i64, i32, String, String)> {
+    entity::announcements::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            (
+                r.id, r.r#type, r.initial, r.delay, r.repeat, r.author, r.content,
+            )
+        })
+        .collect()
+}
 /// `UndergroundColiseumManager.restoreBestTeams`.
 pub(crate) async fn load_underground_coliseum(db: &DatabaseConnection) -> Vec<(i32, String, i32)> {
     entity::underground_coliseum::Entity::find()

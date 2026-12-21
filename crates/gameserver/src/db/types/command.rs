@@ -393,6 +393,20 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// `Announcement.storeMe` / `updateMe`: upsert one `announcements` row.
+    SaveAnnouncement {
+        id: i32,
+        kind: i32,
+        initial: i64,
+        delay: i64,
+        repeat: i32,
+        author: String,
+        content: String,
+    },
+    /// `Announcement.deleteMe`.
+    DeleteAnnouncement {
+        id: i32,
+    },
     /// `GlobalVariablesManager.remove(var)`.
     DeleteGlobalVariable {
         var: String,

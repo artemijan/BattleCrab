@@ -107,7 +107,7 @@ fn an_event_runs_between_its_dates() {
     assert_eq!(world.npcs_with_id(33687).len(), 1);
     assert_eq!(lte::live_drops(&world, now).len(), 1);
     drain(&mut rx);
-    lte::greet(&world, 1);
+    lte::greet(&world, 1, "");
     assert!(drain(&mut rx).iter().any(|p| p[0] == opcodes::SAY2));
 
     give(&mut world, 34863, 3);

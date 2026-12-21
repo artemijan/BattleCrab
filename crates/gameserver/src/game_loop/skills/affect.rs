@@ -916,11 +916,8 @@ fn within(a: &Position, b: &Position, range: i32) -> bool {
 
 /// `handlers/targethandlers/affectobject/*` — the friend/foe filter.
 ///
-/// Java's "friend" test walks command channel → party → event team → olympiad;
-/// only the party and clan legs exist in this port, which is the whole of it
-/// for a non-event, non-olympiad server. Peace-zone protection is ported since
-/// it is the one that visibly matters: an AoE must not clip a player standing
-/// in town.
+/// `Friend` and `NotFriend` are separate handlers with their own legs; see
+/// [`is_friend`] and [`not_friend`].
 pub(crate) fn passes_affect_object(
     world: &World,
     caster_oid: i32,
@@ -1153,8 +1150,11 @@ fn siege_friend(world: &World, a: i32, b: i32) -> bool {
         .is_some_and(|(x, y)| x == y)
 }
 
-/// `Friend.checkAffectedObject`: the caster themselves, a party mate, or a
-/// clan mate. With an NPC on either side it is whoever the caster may not
+/// `Friend.checkAffectedObject`. Between two players: the caster, the same
+/// command channel (with `AltCommandChannelFriends`), party, clan or alliance,
+/// the same side of a siege, and otherwise any neutral player, neither flagged
+/// nor a PK; never one met in an arena, a duel or an Olympiad match, nor a
+/// clan at war. With an NPC on either side it is whoever the caster may not
 /// attack — a monster's friends are the other monsters — and a monster is
 /// never a player's friend.
 fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
@@ -1173,10 +1173,64 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         return !(is_player(caster_oid) && monster)
             && !crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
     }
-    if same_party(world, caster_oid, candidate) {
+    let (caster, target) = (caster_oid, candidate);
+    if world.cfg.character.alt_command_channel_friends
+        && same_command_channel(world, caster, target)
+    {
         return true;
     }
-    same_clan(world, caster_oid, candidate)
+    if same_party(world, caster, target) {
+        return true;
+    }
+    // A siege zone counts as `ZoneId.PVP` while its siege runs.
+    let pvp = |oid: i32| {
+        crate::game_loop::combat::pvp::in_pvp_zone(world, oid)
+            || crate::game_loop::combat::pvp::is_in_siege(world, oid)
+    };
+    if pvp(caster) && pvp(target) {
+        return false;
+    }
+    let duel_of = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::social::DuelRef>(&oid)
+            .map(|d| d.0)
+    };
+    if matches!((duel_of(caster), duel_of(target)), (Some(a), Some(b)) if a == b) {
+        return false;
+    }
+    if crate::game_loop::olympiad::matches::same_match(world, caster, target) {
+        return false;
+    }
+    if clans::clan_of(world, caster).is_some() {
+        if same_clan(world, caster, target) {
+            return true;
+        }
+        if mutual_clan_war(world, caster, target) {
+            return false;
+        }
+    }
+    let ally_of = |oid: i32| {
+        clans::clan_of(world, oid)
+            .and_then(|cid| world.clans.get(&cid))
+            .map_or(0, |c| c.ally_id)
+    };
+    let ally = ally_of(caster);
+    if ally != 0 && ally == ally_of(target) {
+        return true;
+    }
+    if crate::game_loop::combat::pvp::is_in_siege(world, target) {
+        return siege_friend(world, caster, target);
+    }
+    let flagged = world
+        .objects
+        .get_component::<crate::model::components::combat::PvpState>(&target)
+        .is_some_and(|s| s.flag > 0);
+    let pk = world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(|p| p.reputation < 0);
+    !flagged && !pk
 }
 
 fn same_party(world: &World, a: i32, b: i32) -> bool {

@@ -953,3 +953,46 @@ fn each_registration_refusal_sends_its_own_message() {
         "and is not registered"
     );
 }
+
+/// `SiegeZone.onDieInside`: a player who falls in a running siege they take
+/// part in gets Battleground Death Syndrome (5660), a level more each time;
+/// one who does not take part gets nothing.
+#[test]
+fn falling_in_a_siege_brings_battleground_death_syndrome() {
+    use crate::game_loop::combat::death::{do_revive, player_do_die};
+    const FIGHTER: i32 = 8851;
+    const ONLOOKER: i32 = 8852;
+    const POS: (i32, i32, i32) = (-17964, 110730, -1000);
+    let (mut world, _tx, _db, _l) = test_world();
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.skill_data = crate::data::dist::skills_owned();
+    for (client, oid) in [(1, FIGHTER), (2, ONLOOKER)] {
+        let _rx = ingame_player(&mut world, client, oid, POS.0, POS.1, POS.2);
+    }
+    world
+        .objects
+        .get_component_mut::<Player>(&FIGHTER)
+        .unwrap()
+        .siege_side = CASTLE;
+    let mut siege = Siege::new(CASTLE);
+    siege.in_progress = true;
+    world.sieges.insert(CASTLE, siege);
+    let level = |w: &World, oid: i32| {
+        w.objects
+            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .and_then(|b| {
+                b.0.iter()
+                    .find(|e| e.skill_id == 5660)
+                    .map(|e| e.skill_level)
+            })
+    };
+
+    player_do_die(&mut world, FIGHTER, ONLOOKER);
+    assert_eq!(level(&world, FIGHTER), Some(1));
+    do_revive(&mut world, FIGHTER);
+    player_do_die(&mut world, FIGHTER, ONLOOKER);
+    assert_eq!(level(&world, FIGHTER), Some(2));
+
+    player_do_die(&mut world, ONLOOKER, FIGHTER);
+    assert_eq!(level(&world, ONLOOKER), None, "not registered");
+}

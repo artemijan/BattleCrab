@@ -3,6 +3,7 @@ use super::EventTx;
 use super::clear_ground_items;
 use super::load_air_ships;
 use super::load_all_block_lists;
+use super::load_announcements;
 use super::load_bot_reports;
 use super::load_buffer_schemes;
 use super::load_buy_list_stock;
@@ -91,6 +92,11 @@ pub(crate) async fn send_boot_events(
     // runs before the world is up, so it goes first.
     let _ = event_tx.send(DbEvent::GlobalVariablesLoaded {
         entries: load_global_variables(db).await,
+    });
+
+    // `AnnouncementsTable.getInstance()`.
+    let _ = event_tx.send(DbEvent::AnnouncementsLoaded {
+        rows: load_announcements(db).await,
     });
 
     // `AirShipManager.load()`.

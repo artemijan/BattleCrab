@@ -75,6 +75,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // Noblesse Blessing is up — then only the blessing goes.
     stop_effects_on_death(world, player_oid);
     charm_of_courage_on_death(world, player_oid);
+    battleground_death_syndrome(world, player_oid);
 
     // `Player.doDie`'s Doppelganger loop (F46: Java's list never holds them).
     crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
@@ -186,6 +187,40 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
 #[cfg(test)]
 pub(crate) fn stop_effects_on_death_for_test(world: &mut World, player_oid: i32) {
     stop_effects_on_death(world, player_oid);
+}
+
+/// `SiegeZone.onDieInside`, from `ZoneRegion.onDeath`: one who falls in a
+/// running siege they take part in (`isRegisteredOnThisSiegeField`) gets
+/// Battleground Death Syndrome (5660), a level more each time, up to 5. It
+/// stays after death.
+fn battleground_death_syndrome(world: &mut World, player_oid: i32) {
+    const SYNDROME: i32 = 5660;
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, player_oid) else {
+        return;
+    };
+    let side = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.siege_side);
+    let fields: Vec<i32> = world
+        .data
+        .zone_data
+        .siege_residences_at(pos.x, pos.y, pos.z)
+        .filter(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
+        .filter(|&id| side == id || (81..=89).contains(&side))
+        .collect();
+    for _ in fields {
+        let level = world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&player_oid)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == SYNDROME))
+            .map_or(1, |e| (1 + e.skill_level).min(5));
+        if let Some(skill) = world.data.skill_data.get(SYNDROME, level).cloned() {
+            crate::game_loop::skills::effects::apply_skill_effects(
+                world, player_oid, player_oid, &skill,
+            );
+        }
+    }
 }
 
 fn stop_effects_on_death(world: &mut World, player_oid: i32) {

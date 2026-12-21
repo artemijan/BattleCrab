@@ -387,6 +387,19 @@ pub(crate) async fn run(
                 leader,
                 wins,
             } => world::save_underground_coliseum(&db, arena_id, leader, wins).await,
+            DbCommand::SaveAnnouncement {
+                id,
+                kind,
+                initial,
+                delay,
+                repeat,
+                author,
+                content,
+            } => {
+                world::save_announcement(&db, id, kind, initial, delay, repeat, author, content)
+                    .await
+            }
+            DbCommand::DeleteAnnouncement { id } => world::delete_announcement(&db, id).await,
             DbCommand::DeleteGlobalVariable { var } => {
                 world::delete_global_variable(&db, var).await
             }

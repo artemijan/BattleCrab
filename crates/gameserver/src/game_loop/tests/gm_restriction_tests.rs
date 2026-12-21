@@ -177,19 +177,21 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
     drain(&mut gm_rx);
     drain(&mut other_rx);
 
+    // The name as the client reads it: UTF-16LE.
+    let named = |p: &Vec<u8>, text: &str| {
+        let wide: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        p.windows(wide.len()).any(|w| w == wide.as_slice())
+    };
     on_packet(&mut world, 1, build_admin("announce hello"));
     let saw = drain(&mut other_rx)
         .iter()
-        .filter_map(|p| sm_text(p))
-        .any(|t| t.contains("[P7307]"));
+        .any(|p| named(p, "hello [P7307]"));
     assert!(saw, "the announcer's name rides along");
 
     // …and the screen variant does not carry it.
     drain(&mut other_rx);
     on_packet(&mut world, 1, build_admin("announce_screen hello"));
-    let screen_named = drain(&mut other_rx)
-        .iter()
-        .any(|p| String::from_utf8_lossy(p).contains("P7307"));
+    let screen_named = drain(&mut other_rx).iter().any(|p| named(p, "P7307"));
     assert!(!screen_named, "announce_screen is exempt in Java");
 }
 

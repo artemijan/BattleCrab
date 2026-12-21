@@ -6,6 +6,7 @@
 //! `managers/DailyResetManager`, `ServerRestartManager`,
 //! `events/CharacterBirthday` and `GlobalVariablesManager`.
 
+pub(crate) mod announcements;
 pub(crate) mod birthday;
 pub(in crate::game_loop) mod daily_tasks;
 pub(crate) mod game_time;

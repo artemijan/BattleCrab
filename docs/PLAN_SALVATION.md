@@ -1223,6 +1223,10 @@ Four tests used a retired quest as a probe and were re-pointed:
 - [x] F253 the Balthus Knights. Their companions are folk, whose AI knows no attack, so they never struck Antharas, and the gem dragons hated Stig without ever going for him. The bombers' timers had no player and their orders broke off the script, so none came or blew up. Whoever killed the dragon's other shape without its breath was left standing there. The knights' weapons (48194–48201) were kept when the nest was left, and 10555 gave one at any step. The yoke of the cage's gem dragons has no effects in the datapack and never held. Tarti judged the equipment by the last slot alone, never used one of the lines, and set the phase back for anybody. With `BalthusKnightsEnabled = 1` the premium account was checked on the selection screen only, and any people could take any Balthus class.
 - [x] F254 the people of Talking Island and the Harnak Underground Ruins. Heymond's lines were said by Banette. Rinne took the parasol out, and put it away, every 83 minutes instead of every few seconds. The guards of the Ruins of Ye Sagira were set on a monster by a blow of its own that they are proof against. Harnak's demonic monsters never came: the script looks for spawn groups by the name of the zone, and neither those names nor any demonic group is in the datapack. The zones of its third floor lie 32 700 units off the rooms, so nothing was counted there. Kills during the ten minutes took their clock off the screen, and a corpse could still call for help.
 - [x] F255 Dragon Valley and the small areas. The Dragon Vortex never began the minute's rest it asks about. The leopard dragons were told to attack without hating anybody, and stood still. A Fury Kiku came to every member of the party, wherever in the world that was. Namo, Rakun and the Mercenary Captain went on calling every three seconds for good. Masa took no notice of those first seen from afar. The traps of the Garden of Genesis were gone before their spell was cast. The button on Eubina's page is Rotoeh's, and showed Rotoeh's refusal.
+- [x] F272 `announces-show.htm`'s Restart button reads `%id` without its closing `%`, so it was never filled in and every press answered with the syntax of `show`. The page is filled in with the id there too.
+- [x] F271 the Sel Mahum cooks. An attacked cook was to feed the attacker Salmon Porridge for as long as the fight lasted, harden after a minute and fight back after three; Java fed only while the three minutes had *not* begun, which they had from the first blow, so the cook did none of it and gave up at once.
+- [x] F270 Beleth's coffin. A restart before the raid leader took the ring lost the coffin and its heir, and the ring with them. The heir is kept in the global variables (`BelethRingHeir`) and the coffin comes back at the next start.
+- [x] F269 walking with the keyboard. The mark of a keyboard walk outlived it: a later chase or walk took no paths through the geodata either, until a stop. Here it ends with the walk, and no chase carries it. Java's `stopMove` to the last server position also turned the player to heading 0; here they keep their own.
 - [x] F268 a walker stopped on the way. A player who had clicked more than 3,000 units off and ran into a wall, or who ran into one on the way to an attack, was halted but kept the walk, so they counted as moving until the next order; the first of the two was never shown to anybody.
 - [x] F267 the fences. A closed one barred every line that passed near a corner, for a side was taken as endless. Those stacked on top were never taken off the client's screen when a player walked away. The GM's list had no link to its last page, so the eleventh fence could not be reached; one without a name was called "null"; `//gofence` went to any object.
 - [x] F266 the lifts of Magmeld and Cruma Tower. A player could step off at any point in the world the client named. Whoever teleported away from inside one could never get on it again. Who logged out inside came back in the middle of the shaft. Others saw a newcomer in the middle of the lift, and a lift that came into view on its way stood still.
@@ -2044,7 +2048,7 @@ not hand-kept. The second is the 28 re-checks.
 - **10455, 10459:** Elikia's letter to Leona Blackbird, then Beleth or Darion for her. F176 on both start buttons; F232.
 - **The port's own:** his statuses are those of the other bosses (1 waiting, 2 fighting, 3 dead; Java has 1 and 2), as the administrator's page reads them.
 - **Port faults fixed:** Teredor's gestures were sent as a player's, so nobody saw his.
-- **Open:** Darion (25603) has no spawn in the data, so 10459 needs Beleth. The coffin forgets its heir at a restart, as in Java.
+- **Open:** Darion (25603) has no spawn in the data, so 10459 needs Beleth. The coffin and its heir outlast a restart (F270).
 - Census: 375 ported; 85–99 36 more.
 
 **Anakim and Lilith (R18) — done 2026-12-19.**
@@ -2198,8 +2202,8 @@ not hand-kept. The second is the 28 re-checks.
 - **Nerva's prisons** (`nerva_prison.rs`) with the eight Kaysens; **scenes** (`area_scenes.rs`): General Dilios and his guard, the Altar of Sacrifice, the patrol of the airship wharf.
 - **In `area_npcs.rs`:** the Altar of Souls, the Giants' Cave, Klemis, Seyo. F256.
 - **The engine:** a monster's spell for its friends around it now reaches the other monsters (241 NPCs have one); the port took no NPC for a friend.
-- **Open:** for a player, Java also takes a neutral player, neither flagged nor a PK, for a friend (`Friend.checkAffectedObject`); the port stops at party and clan.
-- **Left as in Java:** Seyo (32737) has no spawn. The cook's porridge and the cook's invulnerability never come about: the condition for them can only hold after three minutes, and is undone each second.
+- For a player, `Friend.checkAffectedObject` is ported in full (done 2026-12-21).
+- **Left as in Java:** Seyo (32737) has no spawn. The cook's porridge and invulnerability, which never came about in Java, do here (F271).
 
 #### The Seed of Annihilation, the Megaliths, the Atelia Fortress and the last areas (R19) — done (2026-12-20)
 
@@ -2941,8 +2945,9 @@ D7 systems come last.
   The twenty fortresses and their garrisons are seeded by
   `m20261220_000001_fort_seed`. A click on a static object selects it, and a
   town map or an arena sign opens. `fortress.txt` plays a whole siege with the
-  fake client. Open: `SiegeZone.onDieInside` (skill 5660 for those who fall in
-  a siege) is not ported, for castles either.
+  fake client. Whoever falls in a siege that is on, as a registered clan's
+  member or a mercenary, takes Battleground Death Syndrome (5660), one level
+  more each time up to 5 (`SiegeZone.onDieInside`, done 2026-12-21).
 - **R21. Optional systems:** done 2026-12-20.
   - Alchemy (`items/alchemy.rs`), the Monster Book
     (`character/monster_book.rs`), F261; the seasonal events with the frame
@@ -2968,6 +2973,24 @@ D7 systems come last.
   - `PetSkillData.xml`: a servitor's orders took their level from the NPC
     template. 133 of those on the action bar were used at the wrong level, and
     26 not at all.
+- **The last open notes:** done 2026-12-21.
+  - Walking with the keyboard (`MoveToLocation`'s `_movementMode` 0,
+    `KeyboardMovement`): no paths are taken, the wall ahead sends the walker
+    back to the last place the server agreed on, and `ValidatePosition` keeps
+    that place up to date short of shut doors. A click into solid ground is
+    refused, an overloaded player is told why they cannot move, a z out of
+    the world is put back, and a flying transformation flies (and is taken
+    off past Gracia's edge). F269.
+  - `Friend.checkAffectedObject` in full: besides party and clan, a
+    command channel, an alliance, a siege side, and anybody neither flagged
+    nor a PK, but nobody in a PvP zone, a duel or an Olympiad bout with the
+    caster, nor of a clan at war with theirs.
+  - A static object clicked from afar is walked to, then read.
+  - The announcements table (`upkeep/announcements.rs`) with its auto
+    announcements and the `//announces` pages (`admin/announcements.rs`);
+    `//announce` and `//announce_crit` are announcement lines again, not
+    system messages. F272.
+  - Beleth's coffin over a restart, F270; the Sel Mahum cooks, F271.
 - **Stay out** because the config disables them: Wedding, Captcha, the
   secondary password (`RequestEx2ndPassword*`), PC Café, Prime Shop
   (`RequestBR*`), Lucky Game, VIP attendance, the good/evil

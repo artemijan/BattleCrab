@@ -275,9 +275,10 @@ fn move_destination_is_clamped_by_geodata() {
         .unwrap()
         .run_spd = 100.0;
 
-    // Click one cell into the wall (cell 10, x = 168): clamped to cell 9
-    // (x = 152), only 16 units short of the request.
-    handle_move_to_location(&mut world, 1, &move_body((168, 8, 0), (120, 8, 0), 1));
+    // Click just past the wall (cell 11, x = 176; a click into the wall
+    // cell itself is refused, as `isCompletelyBlocked`): clamped to cell 9
+    // (x = 152), only 24 units short of the request.
+    handle_move_to_location(&mut world, 1, &move_body((176, 8, 0), (120, 8, 0), 1));
 
     let md = world
         .objects
@@ -1661,4 +1662,170 @@ fn a_fence_put_up_on_the_way_stops_the_walker_and_an_open_door_does_not() {
         2000,
         "through the open door"
     );
+}
+
+fn shut_door_at_x_1000(world: &mut World) {
+    std::sync::Arc::get_mut(&mut world.geo)
+        .unwrap()
+        .doors
+        .register(
+            1,
+            [995, 1005, 1005, 995],
+            [-300, -300, 300, 300],
+            -100,
+            300,
+            false,
+        );
+}
+
+fn runner(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    let rx = ingame_player(world, 1, 4001, 0, 0, 0);
+    let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+    speeds.run_spd = 100.0;
+    speeds.running = true;
+    rx
+}
+
+/// `MoveToLocation` with `_movementMode` 0 and `Creature.updatePosition`'s
+/// keyboard branch: the walk takes no geodata on the way in, and the wall
+/// ahead sends the walker back to where the server last agreed they stood.
+#[test]
+fn a_keyboard_walk_into_a_door_goes_back_to_the_last_server_position() {
+    let (mut world, ..) = test_world();
+    shut_door_at_x_1000(&mut world);
+    let _rx = runner(&mut world);
+    handle_move_to_location(&mut world, 1, &move_body((2000, 0, 0), (0, 0, 0), 0));
+    let m = world.objects.get_component::<Movement>(&4001).unwrap();
+    assert_eq!(m.0.dest_x, 2000, "not cut short at the door");
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .cursor_key_movement
+    );
+    assert_eq!(walk_until_stopped(&mut world), 0, "back at the start");
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .cursor_key_movement
+    );
+}
+
+/// F269: a keyboard walk that arrives leaves no keyboard mark behind for the
+/// next walk or chase.
+#[test]
+fn a_keyboard_walk_that_arrives_is_over() {
+    let (mut world, ..) = test_world();
+    let _rx = runner(&mut world);
+    handle_move_to_location(&mut world, 1, &move_body((300, 0, 0), (0, 0, 0), 0));
+    assert_eq!(walk_until_stopped(&mut world), 300);
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .cursor_key_movement
+    );
+}
+
+/// `KeyboardMovement = False`: a keyboard order is dropped without a word.
+#[test]
+fn keyboard_walking_can_be_turned_off() {
+    let (mut world, ..) = test_world();
+    world.cfg.character.keyboard_movement = false;
+    let mut rx = runner(&mut world);
+    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 0));
+    assert!(!world.objects.has_component::<Movement>(&4001));
+    assert!(drain(&mut rx).is_empty());
+}
+
+/// "Check for possible door logout and move over exploit": a player found
+/// on the far side of a shut door from the last server position is put back
+/// there, and the order refused.
+#[test]
+fn a_player_past_a_shut_door_is_put_back_on_the_next_order() {
+    let (mut world, ..) = test_world();
+    shut_door_at_x_1000(&mut world);
+    let mut rx = runner(&mut world);
+    crate::game_loop::space::position::set_position(&mut world, 4001, (1200, 0, 0));
+    handle_move_to_location(&mut world, 1, &move_body((1500, 0, 0), (1200, 0, 0), 1));
+    assert!(!world.objects.has_component::<Movement>(&4001));
+    let p = world.objects.get_component::<Position>(&4001).unwrap();
+    assert_eq!((p.x, p.y, p.z), (0, 0, 0));
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::STOP_MOVE)
+    );
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
+    );
+}
+
+/// `ValidatePosition` keeps the last server position up to date as long as
+/// no shut door lies between it and the client's report.
+#[test]
+fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
+    let (mut world, ..) = test_world();
+    shut_door_at_x_1000(&mut world);
+    let _rx = runner(&mut world);
+    let last = |w: &World| {
+        w.objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .last_server_position
+    };
+    crate::game_loop::space::position::set_position(&mut world, 4001, (900, 0, 0));
+    crate::game_loop::space::position::handle_validate_position(
+        &mut world,
+        1,
+        &validate_position_body(900, 0, 0, 0),
+    );
+    assert_eq!(last(&world), (900, 0, 0));
+    crate::game_loop::space::position::handle_validate_position(
+        &mut world,
+        1,
+        &validate_position_body(1100, 0, 0, 0),
+    );
+    assert_eq!(last(&world), (900, 0, 0), "not across the door");
+}
+
+/// A flying form flies: the Aura Bird's rider is `isFlying`.
+#[test]
+fn a_flying_transform_flies() {
+    let (mut world, ..) = test_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    let _rx = runner(&mut world);
+    crate::game_loop::admin::transforms::apply_transform_state(&mut world, 4001, 8, false);
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .is_flying()
+    );
+    crate::game_loop::admin::transforms::remove_transform_state(&mut world, 4001);
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .is_flying()
+    );
+}
+
+/// `MoveToLocation`: "Check if target location is obstructed." A click into
+/// a cell no side of which is open is refused.
+#[test]
+fn a_click_into_solid_ground_is_refused() {
+    let (mut world, ..) = test_world();
+    install_wall_region(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 4001, 120, 8, 0);
+    handle_move_to_location(&mut world, 1, &move_body((168, 8, 0), (120, 8, 0), 1));
+    assert!(!world.objects.has_component::<Movement>(&4001));
+    assert_eq!(drain(&mut rx)[0][0], server_packets::opcodes::ACTION_FAIL);
 }

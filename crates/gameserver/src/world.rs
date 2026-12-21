@@ -621,6 +621,8 @@ pub struct World {
     /// [`crate::game_loop::upkeep::global_vars`], which owns the typed accessors and
     /// the write-through to the DB.
     pub global_vars: HashMap<String, String>,
+    /// Java `AnnouncementsTable`.
+    pub(crate) announcements: crate::game_loop::upkeep::announcements::Announcements,
     pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
@@ -823,6 +825,7 @@ impl World {
             next_command_channel_id: 1,
             channelized: HashMap::new(),
             global_vars: HashMap::new(),
+            announcements: Default::default(),
             duels: HashMap::new(),
             next_duel_id: 1,
             ground_item_regions: HashMap::new(),

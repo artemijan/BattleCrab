@@ -1050,3 +1050,36 @@ fn valakas_and_wyvern_scopes_affect_nobody() {
     let wyvern_breath = aoe_skill(4289, AffectScope::Wyvern, AffectObject::WyvernObject, 200);
     assert!(targets_affected(&mut world, CASTER, valakas, &wyvern_breath).is_empty());
 }
+
+/// `Friend.checkAffectedObject`'s last line: any neutral player, neither
+/// flagged nor a PK, is a friend; a flagged one or a PK is not.
+#[test]
+fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let stranger = 2002;
+    let _out2 = ingame_caster(&mut world, 2, stranger, 100, 0);
+    let friend = |w: &World| passes_affect_object(w, CASTER, stranger, AffectObject::Friend);
+    assert!(friend(&world), "neutral");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&stranger)
+        .unwrap()
+        .reputation = -100;
+    assert!(!friend(&world), "a PK");
+    world
+        .objects
+        .get_component_mut::<Player>(&stranger)
+        .unwrap()
+        .reputation = 0;
+    world.objects.add_components(
+        &stranger,
+        crate::model::components::combat::PvpState {
+            flag: 1,
+            ..Default::default()
+        },
+    );
+    assert!(!friend(&world), "flagged");
+}

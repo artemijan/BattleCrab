@@ -391,6 +391,8 @@ impl Player {
             visible_name: None,
             tele_mode: crate::enums::AdminTeleportType::Normal,
             blink_active: false,
+            last_server_position: (c.x, c.y, c.z),
+            cursor_key_movement: false,
             falling_until_tick: 0,
             // Java keeps the base class's progress in the `characters` row and
             // reads a subclass's from its holder (`PlayerStat.getLevel`).
@@ -477,6 +479,7 @@ impl Player {
             trade_refusal: false,
             transform_id: 0,
             transform_display_id: 0,
+            transform_flying: false,
             agathion_id: 0,
             store_type: 0,
             spawn_protect_end_tick: 0,

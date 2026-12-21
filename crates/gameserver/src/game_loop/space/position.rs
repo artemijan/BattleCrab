@@ -40,6 +40,16 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         return;
     };
 
+    if crate::game_loop::stats::weight::is_overloaded(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY,
+            &[],
+        );
+        return;
+    }
+
     if pkt.target_x == pkt.origin_x && pkt.target_y == pkt.origin_y && pkt.target_z == pkt.origin_z
     {
         helpers::send_to_client(
@@ -49,6 +59,47 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         );
         helpers::send_action_failed(world, client_id);
         return;
+    }
+
+    // "Check if target location is obstructed."
+    if world.path_finding > 0 && {
+        let geo = world.geo_of(object_id);
+        is_completely_blocked(&geo, pkt.target_x, pkt.target_y, pkt.target_z)
+    } {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // "Check for possible door logout and move over exploit. Also checked at
+    // ValidatePosition."
+    let last = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map_or((cur.x, cur.y, cur.z), |p| p.last_server_position);
+    let instance = helpers::instance_of(world, object_id);
+    if world
+        .geo
+        .doors
+        .check_doors_between(instance, last, (cur.x, cur.y, cur.z), false)
+    {
+        stop_move_at(world, object_id, Some(last));
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // `_movementMode`: 1 for the mouse, 0 for the keyboard.
+    if pkt.movement_mode == 1 {
+        if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+            p.cursor_key_movement = false;
+        }
+    } else {
+        if !world.cfg.character.keyboard_movement {
+            return;
+        }
+        if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+            p.cursor_key_movement = true;
+            p.last_server_position = (cur.x, cur.y, cur.z);
+        }
     }
 
     // Java `MoveToLocation`: "Correcting targetZ from floor level to
@@ -359,6 +410,17 @@ pub(crate) fn set_xyz(world: &mut World, object_id: i32, dest: (i32, i32, i32)) 
     carry_region_and_zones(world, object_id);
 }
 
+/// Java `GeoEngine.isCompletelyBlocked` at a world position: a cell with
+/// geodata from which no side is open. Unloaded ground is never blocked.
+fn is_completely_blocked(geo: &crate::geo::GeoEngine, x: i32, y: i32, z: i32) -> bool {
+    use crate::geo::{NSWE_EAST, NSWE_NORTH, NSWE_SOUTH, NSWE_WEST};
+    let (gx, gy) = (geo.get_geo_x(x), geo.get_geo_y(y));
+    geo.has_geo_pos(gx, gy)
+        && [NSWE_NORTH, NSWE_SOUTH, NSWE_EAST, NSWE_WEST]
+            .into_iter()
+            .all(|side| !geo.check_nearest_nswe(gx, gy, z, side))
+}
+
 fn carry_region_and_zones(world: &mut World, object_id: i32) {
     if world.objects.has_component::<Player>(&object_id) {
         super::visibility::update_region(world, object_id);
@@ -391,6 +453,9 @@ pub(crate) fn handle_request_stop_move(world: &mut World, client_id: u32) {
     world
         .objects
         .remove_component::<components::space::PathWait>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
 
     broadcast::broadcast_including_self(
         world,
@@ -473,6 +538,12 @@ pub(crate) fn intention_move_to(
         .is_some_and(Player::is_flying);
     let in_water = is_in_water(world, object_id);
     let floating = is_flying || in_water;
+    // A keyboard walk takes no geodata either: `stop_at_obstacles` holds it
+    // back by the way ahead instead.
+    let cursor_key = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.cursor_key_movement);
 
     // "Make water move short and use no geodata checks for swimming chars
     // distance in a click can easily be over 3000." A swim click is cut to the
@@ -493,7 +564,7 @@ pub(crate) fn intention_move_to(
     // GEODATA MOVEMENT CHECKS AND PATHFINDING (`Creature.moveToLocation`).
     let (original_x, original_y, original_z) = (target_x, target_y, target_z);
     let original_distance = distance;
-    if world.path_finding > 0 && !floating {
+    if world.path_finding > 0 && !floating && !cursor_key {
         // A re-click onto the geo cell we're already pathing to is ignored;
         // a click elsewhere abandons route following on the in-flight move
         // (Java `isOnGeodataPath()` → same gtx/gty return / index = -1).
@@ -517,6 +588,7 @@ pub(crate) fn intention_move_to(
     // ((curZ - z) > 300 with distance < 300).
     if world.path_finding > 0
         && !floating
+        && !cursor_key
         && distance <= 3000.0
         && !(cur.z - target_z > 300 && distance < 300.0)
     {
@@ -534,7 +606,7 @@ pub(crate) fn intention_move_to(
     // The clamp shortened the move by > 30 units — hand the original
     // destination to the path worker; the move starts (or fails with
     // ActionFailed) in `handle_path_result` when the reply lands.
-    if world.path_finding > 0 && !floating && (original_distance - distance) > 30.0 {
+    if world.path_finding > 0 && !floating && !cursor_key && (original_distance - distance) > 30.0 {
         let seq = world.next_path_seq();
         world
             .objects
@@ -719,8 +791,8 @@ pub(crate) fn start_move(
 
 /// Port of `clientpackets/ValidatePosition.runImpl` — reconcile the client's
 /// periodic position report with the server's authoritative position.
-/// Narrowing: the trailing door-exploit check is skipped. Flying (wyvern) and swimming take Java's trust-the-client-Z branch
-/// below.
+/// Flying (wyvern, flying transforms) and swimming take Java's
+/// trust-the-client-Z branch below.
 pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::movement::ValidatePosition::read(body) else {
         return;
@@ -774,6 +846,30 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     }
 
+    // "Abnormal z read from client": back to the last server position.
+    if !(-20_000..=20_000).contains(&pkt.z) {
+        if let Some(&Player {
+            last_server_position: (x, y, z),
+            ..
+        }) = world.objects.get_component::<Player>(&object_id)
+        {
+            crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+        }
+        return;
+    }
+
+    // "Don't allow flying transformations outside gracia area!"
+    if pkt.x > crate::game_loop::space::clan_airships::GRACIA_MAX_X
+        && world
+            .objects
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.transform_flying)
+    {
+        crate::game_loop::admin::transforms::remove_transform(world, object_id);
+    }
+
+    let mut real = pos_of(world, object_id).unwrap_or_default();
+
     // Field-level split borrow: `player`+`pos` (mut) + `geo`/`clients` (shared).
     let World {
         clients,
@@ -817,6 +913,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         if dz.abs() > 200.0 && dz.abs() < 1500.0 && (pkt.z - client.z).abs() < 800 {
             // Plausible stairs/slope climb: trust the client's z.
             pos.z = pkt.z;
+            real.2 = pkt.z;
         } else {
             // Push the server position back to the client (built pre-snap,
             // exactly where Java builds the packet).
@@ -865,6 +962,18 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         cs.send(pkt_bytes);
     }
 
+    // "Check for possible door logout and move over exploit. Also checked at
+    // MoveToLocation."
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    if !world
+        .geo
+        .doors
+        .check_doors_between(instance, real, (pkt.x, pkt.y, pkt.z), false)
+        && let Some(p) = world.objects.get_component_mut::<Player>(&object_id)
+    {
+        p.last_server_position = real;
+    }
+
     // The out-of-sync snap above may have moved the player across a region
     // boundary (Java `setXYZ` → `updateWorldRegion`), and Java's
     // `ValidatePosition` ends with `player.revalidateZone(false)`.
@@ -897,6 +1006,9 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
     world
         .objects
         .remove_component::<components::space::PathWait>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
     // `if (getIntention() == MOVE_TO || getIntention() == CAST) setIntention(ACTIVE)`
     // — an attack or interact intention survives, and its own think re-issues
     // the walk.
@@ -1100,9 +1212,25 @@ pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
     {
         return;
     }
+    stop_move_at(world, object_id, None);
+}
+
+/// Java `Creature.stopMove(loc)`: the walk ends, the keyboard flag with it,
+/// the creature is put at `loc` if one is given, and everyone sees it stop.
+/// Java also turns it to the heading of `loc`, which for a last server
+/// position is always 0; here it keeps its own (F269).
+pub(crate) fn stop_move_at(world: &mut World, object_id: i32, loc: Option<(i32, i32, i32)>) {
     world
         .objects
         .remove_component::<components::space::Movement>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
+    if let Some(loc) = loc {
+        set_position(world, object_id, loc);
+        carry_region_and_zones(world, object_id);
+        super::zones::revalidate_zone(world, object_id, true);
+    }
     if let Some(pos) = maybe_position(world, object_id) {
         broadcast::broadcast_including_self(
             world,
@@ -1149,6 +1277,8 @@ pub(crate) fn position(world: &World, object_id: i32) -> components::space::Posi
 
 /// How a walk ran into something, from [`stop_at_obstacles`].
 enum Blocked {
+    /// A wall ahead of a keyboard walk: back to the last server position.
+    KeyboardWall((i32, i32, i32)),
     /// A wall ahead on a long walk: the intention ends, nothing else is said.
     FarWall,
     /// A wall ahead while walking up to attack: only the step stops.
@@ -1162,8 +1292,8 @@ enum Blocked {
 /// short of what bars the way there. Clicks more than 3,000 units off check
 /// the geodata, walks up to an attack target too, and every other walk
 /// checks only doors and fences, which may have shut since the walk began.
-/// Java's keyboard branch has no counterpart: the port does not track
-/// keyboard moves.
+/// A keyboard walk checks the geodata always, and one that runs into
+/// anything is put back where the server last agreed it stood.
 ///
 /// Java bug fixed here (docs/PLAN_SALVATION.md, **F268**): the wall stops
 /// return "arrived" but keep `_move`, so the player counts as moving until
@@ -1194,11 +1324,13 @@ pub(crate) fn stop_at_obstacles(world: &mut World) {
         let instance = instance.map_or(0, |i| i.0);
         let view = geo.within(instance);
         let distance = f64::from(m.0.dest_x - pos.x).hypot(f64::from(m.0.dest_y - pos.y));
-        let blocked = if distance > 3000.0 {
-            (!view.can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z)).then_some(Blocked::FarWall)
+        let wall_ahead = || !view.can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z);
+        let blocked = if player.cursor_key_movement {
+            wall_ahead().then_some(Blocked::KeyboardWall(player.last_server_position))
+        } else if distance > 3000.0 {
+            wall_ahead().then_some(Blocked::FarWall)
         } else if matches!(intent, Some(Intent(model::PlayerIntent::Attack { .. }))) {
-            (!view.can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z))
-                .then_some(Blocked::AttackWall)
+            wall_ahead().then_some(Blocked::AttackWall)
         } else {
             let (from, to) = ((pos.x, pos.y, pos.z), (x, y, pos.z));
             (geo.doors.check_doors_between(instance, from, to, false)
@@ -1210,6 +1342,10 @@ pub(crate) fn stop_at_obstacles(world: &mut World) {
         }
     });
     for (object_id, blocked) in stops {
+        if let Blocked::KeyboardWall(last) = blocked {
+            stop_move_at(world, object_id, Some(last));
+            continue;
+        }
         if !matches!(blocked, Blocked::AttackWall) {
             crate::game_loop::combat::stop_follow(world, object_id);
             world.objects.remove_component::<Intent>(&object_id);

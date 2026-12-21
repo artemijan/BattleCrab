@@ -634,6 +634,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         // legitimately originates these here, so drop them.
         ChatType::Boat
         | ChatType::Announcement
+        | ChatType::CriticalAnnounce
         | ChatType::PetitionPlayer
         | ChatType::PetitionGm => {}
     }

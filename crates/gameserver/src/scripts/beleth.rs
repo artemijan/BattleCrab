@@ -63,6 +63,8 @@ const SUMMONING: i32 = 5532;
 const SELF_DESTRUCTION: i32 = 5533;
 
 const RING: i32 = 10_314;
+/// Who may take the ring, kept over a restart (F270).
+const HEIR_VAR: &str = "BelethRingHeir";
 
 /// `grandboss_data`'s statuses of the bosses with four.
 const WAITING: i32 = 1;
@@ -99,7 +101,7 @@ pub struct Chamber {
     /// The tick of the last blow.
     struck: u64,
     /// Who may take the ring.
-    heir: i32,
+    pub(crate) heir: i32,
     /// Whom the scene holds, and whether they were invulnerable before.
     held: Vec<(i32, bool)>,
 }
@@ -493,6 +495,30 @@ pub(crate) fn reset(world: &mut World) {
     set_door_by_id(world, ENTRY_DOOR, true);
 }
 
+/// The ring's heir, in the chamber and in the global variables.
+fn set_heir(world: &mut World, heir: i32) {
+    world.beleth.heir = heir;
+    if heir == 0 {
+        crate::game_loop::upkeep::global_vars::remove(world, HEIR_VAR);
+    } else {
+        crate::game_loop::upkeep::global_vars::set(world, HEIR_VAR, heir);
+    }
+}
+
+/// At the server's start: a ring nobody took is in its coffin again, for the
+/// same heir. Java forgets both (F270).
+pub(crate) fn restore_coffin(world: &mut World) {
+    let heir = crate::game_loop::upkeep::global_vars::get_i64(world, HEIR_VAR, 0) as i32;
+    if heir == 0 {
+        return;
+    }
+    world.beleth.heir = heir;
+    if there(world, STONE_COFFIN).is_none() {
+        let (x, y, z, heading) = COFFIN_PLACE;
+        crate::game_loop::npc::spawn_npc_at(world, STONE_COFFIN, x, y, z, heading);
+    }
+}
+
 fn fighting(ctx: &QuestCtx) -> bool {
     ctx.world.beleth.scene == 0 && ctx.npc_instance() == 0
 }
@@ -618,7 +644,7 @@ impl QuestScript for Beleth {
             return None;
         }
         let page = if ctx.world.beleth.heir == ctx.player {
-            ctx.world.beleth.heir = 0;
+            set_heir(ctx.world, 0);
             ctx.give_items(RING, 1);
             "32470a.htm"
         } else {
@@ -639,7 +665,7 @@ impl QuestScript for Beleth {
             return;
         }
         remove(ctx.world, &[PRIESTESS, STONE_COFFIN]);
-        ctx.world.beleth.heir = 0;
+        set_heir(ctx.world, 0);
         grand_boss::set_status(ctx.world, BELETH, WAITING);
         let minutes = ctx.world.cfg.grand_boss.beleth_wait_minutes.max(0) as u64;
         ctx.add_timer(SCENE, (minutes * 60_000).max(100), 0, 0);
@@ -750,7 +776,8 @@ impl QuestScript for Beleth {
             return;
         }
         ctx.cancel_timer(WATCH, 0, 0);
-        ctx.world.beleth.heir = ctx.group_leader().unwrap_or(ctx.player);
+        let heir = ctx.group_leader().unwrap_or(ctx.player);
+        set_heir(ctx.world, heir);
         ctx.world.beleth.killed = 0;
         remove_likenesses(ctx.world);
         // His body lies in the middle of the hall, for all to see.

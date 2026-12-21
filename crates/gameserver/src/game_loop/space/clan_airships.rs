@@ -53,7 +53,7 @@ const SUMMONED: i32 = 1800219;
 const NPC_SHOUT: i32 = 23;
 /// `MoveToLocationAirShip`: `STEP`, and `World.GRACIA_MAX_X/MAX_Z/MIN_Z`.
 const STEP: i32 = 300;
-const GRACIA_MAX_X: i32 = -166168;
+pub(crate) const GRACIA_MAX_X: i32 = -166168;
 const GRACIA_MAX_Z: i32 = 6105;
 const GRACIA_MIN_Z: i32 = -895;
 /// The helm's seat on deck, and how close (squared) the steerer must stand.

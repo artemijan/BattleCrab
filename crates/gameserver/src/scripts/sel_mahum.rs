@@ -6,6 +6,11 @@
 //! F256: a cook set another cauldron on the last one each time they came by.
 //! Those who came to eat grew tired instead of full, and went home with the
 //! sign of it over their heads.
+//!
+//! F271: an attacked cook feeds the attacker Salmon Porridge (6330) for as
+//! long as the fight lasts, turns invulnerable after a minute and fights back
+//! after three. Java asks for the porridge only while the three minutes have
+//! *not* begun, which they have from the first blow, so none of it happened.
 
 use crate::game_loop::npc::relocate_npc;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -46,6 +51,7 @@ const FULL: (i32, i32) = (6332, 1);
 const FOUL_FRUIT: i32 = 9075;
 const AWFUL_SOUP: (i32, i32) = (6688, 1);
 const COOKS_REWARD: i32 = 15492;
+const SALMON_PORRIDGE: (i32, i32) = (6330, 1);
 const I_BROUGHT_THE_FOOD: i32 = 1_801_116;
 const LOOKS_DELICIOUS: i32 = 1_801_118;
 const LETS_GO_EAT: i32 = 1_801_119;
@@ -59,6 +65,13 @@ const AT_FIRE: &str = "at_fire";
 const ON_THE_WAY: &str = "on_the_way";
 const DINES: &str = "dines";
 const TOO_LATE: &str = "too_late";
+/// `BUSY_STATE` of the cook: feeding an attacker.
+const FEEDS: &str = "feeds";
+/// `INVUL_REMOVE_TIMER_STARTED`: the three minutes run.
+const FIGHT_ON: &str = "fight_on";
+const FEED: &str = "FEED";
+const HARDENS: &str = "HARDENS";
+const FIGHTS_BACK: &str = "FIGHTS_BACK";
 
 fn spawn_group(ctx: &QuestCtx, npc: i32) -> Option<usize> {
     let npc = ctx.world.objects.get_component::<Npc>(&npc)?;
@@ -240,6 +253,10 @@ impl QuestScript for SelMahum {
         &[COOK]
     }
 
+    fn spell_finished_npcs(&self) -> &[i32] {
+        &[COOK]
+    }
+
     fn skill_see_npcs(&self) -> &[i32] {
         &[CAULDRON]
     }
@@ -269,8 +286,18 @@ impl QuestScript for SelMahum {
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         if ctx.npc_id == COOK {
-            if ctx.npc_var_int(TOO_LATE) == 0 && !ctx.has_timer(TOO_LATE, npc, 0) {
-                ctx.add_timer(TOO_LATE, 60_000, npc, 0);
+            if ctx.npc_var_int(FEEDS) == 0 {
+                let attacker = ctx.player;
+                if ctx.npc_var_int(FIGHT_ON) == 0 {
+                    ctx.add_timer(FIGHTS_BACK, 180_000, npc, attacker);
+                    if ctx.npc_var_int(TOO_LATE) == 0 && !ctx.has_timer(TOO_LATE, npc, 0) {
+                        ctx.add_timer(TOO_LATE, 60_000, npc, 0);
+                    }
+                    ctx.set_npc_var_int(FIGHT_ON, 1);
+                }
+                ctx.add_timer(FEED, 1000, npc, attacker);
+                ctx.add_timer(HARDENS, 60_000, npc, 0);
+                ctx.set_npc_var_int(FEEDS, 1);
             }
         } else if SQUAD_LEADERS.contains(&ctx.npc_id) {
             to_arms(ctx, npc);
@@ -433,9 +460,54 @@ impl QuestScript for SelMahum {
             // The call of a comrade under attack (`npc::ai::faction`).
             TO_ARMS => to_arms(ctx, npc),
             TOO_LATE => ctx.set_npc_var_int(TOO_LATE, 1),
+            FEED => feed(ctx, npc),
+            HARDENS => ctx.npc_set_invul(npc, true),
+            FIGHTS_BACK => {
+                ctx.npc_set_invul(npc, false);
+                ctx.set_npc_var_int(FIGHT_ON, 0);
+                let player = ctx.player;
+                if player != 0 && !ctx.is_oid_dead(player) && near_enough(ctx, npc, player) {
+                    ctx.npc_attack_player_desire(npc, player);
+                }
+            }
             _ => {}
         }
     }
+
+    /// The porridge has been served: the next helping.
+    fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
+        if skill_id == SALMON_PORRIDGE.0 {
+            feed(ctx, ctx.npc);
+        }
+    }
+}
+
+/// `healPlayer`: while the fight lasts, porridge for the attacker; after it,
+/// the cook goes back to their rounds.
+fn feed(ctx: &mut QuestCtx, npc: i32) {
+    let player = ctx.player;
+    let fighting = ctx.npc_is_attacking(npc)
+        || ctx
+            .world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&npc);
+    if player != 0 && !ctx.is_oid_dead(player) && ctx.npc_var_int(FIGHT_ON) == 1 && fighting {
+        ctx.npc_do_cast(npc, player, SALMON_PORRIDGE);
+    } else {
+        ctx.cancel_timer(HARDENS, npc, 0);
+        ctx.set_npc_var_int(FEEDS, 0);
+        ctx.set_npc_var_int(FIGHT_ON, 0);
+        ctx.npc_set_walking(npc);
+    }
+}
+
+/// `isInSurroundingRegion`: the two stand in neighbouring regions.
+fn near_enough(ctx: &QuestCtx, a: i32, b: i32) -> bool {
+    use crate::game_loop::space::position::region_cell_of;
+    matches!(
+        (region_cell_of(ctx.world, a), region_cell_of(ctx.world, b)),
+        (Some(x), Some(y)) if (x.0 - y.0).abs() <= 1 && (x.1 - y.1).abs() <= 1
+    )
 }
 
 const TO_ARMS: &str = "TO_ARMS";

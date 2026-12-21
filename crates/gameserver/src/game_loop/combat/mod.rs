@@ -165,6 +165,33 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             con_bonus: 1.0,
         });
     }
+    // A static object (a town map, a sign) is walked up to and read; it
+    // stands still, has no body to speak of and never dies.
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&object_id)
+    {
+        let pos = world.objects.get_component::<Position>(&object_id)?;
+        return Some(Combatant {
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+            heading: pos.heading,
+            collision_radius: 0.0,
+            dead: false,
+            p_atk: 0.0,
+            p_def: 0.0,
+            crit_stat: 0.0,
+            accuracy: 0,
+            evasion: 0,
+            p_atk_spd: 0,
+            random_dmg: 0,
+            atk_range: 0,
+            shield_def: 0.0,
+            shield_rate: 0.0,
+            con_bonus: 1.0,
+        });
+    }
     // One component-shaped path for both kinds — NPC stats are memoized
     // into `CombatStats` at spawn (`npc::npc_combat_stats`), so the old
     // per-call template derivation is gone.

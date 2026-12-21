@@ -518,6 +518,13 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     if let Some(cid) = client_id {
         crate::game_loop::space::visibility::on_enter_world(world, cid, object_id);
     }
+    // "Update last player position upon teleport", unless aboard an airship.
+    if !crate::game_loop::space::airships::in_air_ship(world, object_id)
+        && let Some(pos) = crate::game_loop::space::position::pos_of(world, object_id)
+        && let Some(p) = world.objects.get_component_mut::<Player>(&object_id)
+    {
+        p.last_server_position = pos;
+    }
     // Java `onTeleported` → `revalidateZone(true)`. Runs for a detached
     // character too: the destination's zone membership is what later decides
     // whether the shop is still allowed to be there.

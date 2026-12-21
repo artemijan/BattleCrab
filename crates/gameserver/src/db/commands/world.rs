@@ -174,6 +174,53 @@ pub(super) async fn save_underground_coliseum(
     );
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn save_announcement(
+    db: &DatabaseConnection,
+    id: i32,
+    kind: i32,
+    initial: i64,
+    delay: i64,
+    repeat: i32,
+    author: String,
+    content: String,
+) {
+    use entity::announcements::{ActiveModel, Column, Entity};
+    warn_err(
+        Entity::insert(ActiveModel {
+            id: Set(id),
+            r#type: Set(kind),
+            initial: Set(initial),
+            delay: Set(delay),
+            repeat: Set(repeat),
+            author: Set(author),
+            content: Set(content),
+        })
+        .on_conflict(
+            OnConflict::column(Column::Id)
+                .update_columns([
+                    Column::Type,
+                    Column::Initial,
+                    Column::Delay,
+                    Column::Repeat,
+                    Column::Author,
+                    Column::Content,
+                ])
+                .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_announcement(db: &DatabaseConnection, id: i32) {
+    warn_err(
+        entity::announcements::Entity::delete_by_id(id)
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_global_variable(db: &DatabaseConnection, var: String, value: String) {
     warn_err(
         entity::global_variables::Entity::insert(entity::global_variables::ActiveModel {

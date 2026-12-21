@@ -337,6 +337,11 @@ pub enum ScheduledTask {
     OlympiadRegistrationEnd,
     /// Olympiad: the managers shout the next bout (Java `OlympiadAnnouncer`).
     OlympiadAnnounce,
+    /// `AutoAnnouncement.run`; `run` is the restart it belongs to.
+    AutoAnnounce {
+        id: i32,
+        run: u32,
+    },
     /// Olympiad: the monthly round ends (Java `OlympiadEndTask`) — enter the
     /// validation period and crown the new heroes.
     OlympiadEnd,

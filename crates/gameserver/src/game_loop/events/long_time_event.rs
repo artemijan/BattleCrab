@@ -481,14 +481,15 @@ pub(crate) fn live_drops(world: &World, now: i64) -> Vec<EventDrop> {
         .collect()
 }
 
-/// `AnnouncementsTable.showAnnouncements`, of the events'.
-pub(crate) fn greet(world: &World, client_id: u32) {
+/// `AnnouncementsTable.showAnnouncements`, of the events': the player's name
+/// is the speaker.
+pub(crate) fn greet(world: &World, client_id: u32, name: &str) {
     for ev in &world.long_time_events.events {
         if ev.active && !ev.on_enter_msg.is_empty() {
             let line = crate::network::server_packets::creature_say(
                 0,
                 crate::enums::ChatType::Announcement,
-                "",
+                name,
                 &ev.on_enter_msg,
                 None,
             );

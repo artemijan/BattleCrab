@@ -155,36 +155,6 @@ pub(super) fn admin_msg(world: &mut World, client_id: u32, args: &[&str]) {
     send_sm_bare_to_client(world, client_id, id);
 }
 
-/// `AdminAnnouncements`'s `//announce_crit` / `//announce_screen <message>` —
-/// broadcast to all players. `//announce_screen` puts the text on everyone's
-/// screen as an `ExShowScreenMessage` (top-centre, 10 s); `//announce_crit` /
-/// `//announces` fall back to the ordinary system-message text line.
-pub(super) fn admin_announce_variant(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-    screen: bool,
-) {
-    if args.is_empty() {
-        send_message(world, client_id, "Usage: //announce_screen <message>");
-        return;
-    }
-    let text = args.join(" ");
-    if screen {
-        // `ExShowScreenMessage(text, TOP_CENTER, 10000)`.
-        broadcast_packet(
-            world,
-            server_packets::ex_show_screen_message(&text, 2, 10_000),
-        );
-    } else {
-        // Java appends the name on the `//announce`/`//announce_crit` branch
-        // only — `announce_screen` returns before reaching it.
-        let text = with_announcer_name(world, object_id, text);
-        broadcast_text(world, &text);
-    }
-}
-
 /// `Config.GM_ANNOUNCER_NAME` (**False** here): Java's
 /// `announce = announce + " [" + activeChar.getName() + "]"`.
 ///

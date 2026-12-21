@@ -175,6 +175,33 @@ fn dinner_is_served_at_the_campfire() {
     assert_eq!(dropped(&mut world, 15492), 1, "too late");
 }
 
+/// F271: an attacked cook feeds the attacker porridge, turns invulnerable
+/// after a minute and fights back after three.
+#[test]
+fn a_cook_under_attack_serves_porridge() {
+    let (mut world, mut rx) = world_of(85);
+    let cook = npc_here(&mut world, 18908);
+    let at = pos_of(&world, cook).unwrap();
+    stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
+    drain(&mut rx);
+    hit(&mut world, cook);
+    pass(&mut world, 5);
+    assert!(
+        super::frintezza_tests::cast_ids(&drain(&mut rx)).contains(&6330),
+        "porridge"
+    );
+    let invul = |w: &World| {
+        w.objects
+            .get_component::<AdminFlags>(&cook)
+            .is_some_and(|f| f.invul)
+    };
+    assert!(!invul(&world));
+    pass(&mut world, 60);
+    assert!(invul(&world), "a minute on");
+    pass(&mut world, 120);
+    assert!(!invul(&world), "three minutes on");
+}
+
 #[test]
 fn the_stakatos_avenge_their_own() {
     for (leader, minion, avenger, angry) in

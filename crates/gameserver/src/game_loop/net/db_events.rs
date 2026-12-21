@@ -67,6 +67,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::IdBlock { start, end } => {
             world.id_pool = start..end;
         }
+        DbEvent::AnnouncementsLoaded { rows } => {
+            info!("GameLoop: loaded {} announcements.", rows.len());
+            crate::game_loop::upkeep::announcements::load(world, rows);
+        }
         DbEvent::AirShipLicensesLoaded { entries } => {
             info!("GameLoop: loaded {} private airships.", entries.len());
             world.air_ship_licenses = entries.into_iter().collect();
@@ -78,6 +82,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             crate::scripts::provisional_halls::restore_resets(world);
             crate::scripts::energy_seeds::start(world);
             crate::scripts::ramona::start(world);
+            crate::scripts::beleth::restore_coffin(world);
             crate::scripts::queen_shyeed::start(world);
             crate::scripts::seed_of_annihilation::start(world);
             crate::scripts::enchanted_megaliths::start(world);

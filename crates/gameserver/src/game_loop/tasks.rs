@@ -409,6 +409,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::OlympiadGameTask { arena } => olympiad::handle_game_task(world, arena),
             ScheduledTask::OlympiadRegistrationEnd => olympiad::handle_registration_end(world),
             ScheduledTask::OlympiadAnnounce => olympiad::announce_next(world),
+            ScheduledTask::AutoAnnounce { id, run } => {
+                crate::game_loop::upkeep::announcements::handle_auto(world, id, run);
+            }
             ScheduledTask::OlympiadEnd => olympiad::handle_olympiad_end(world),
             ScheduledTask::OlympiadValidationEnd => olympiad::handle_validation_end(world),
             ScheduledTask::InstanceEjectDead { player_object_id } => {

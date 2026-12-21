@@ -453,7 +453,19 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         if !is_targeting(world, object_id, pkt.object_id) {
             set_target(world, client_id, object_id, Some(pkt.object_id));
         } else if !shift {
-            read_static_object(world, client_id, object_id, pkt.object_id);
+            let near = matches!(
+                (
+                    maybe_position(world, object_id),
+                    maybe_position(world, pkt.object_id),
+                ),
+                (Some(a), Some(b)) if f64::from(a.x - b.x).hypot(f64::from(a.y - b.y))
+                    <= INTERACTION_DISTANCE
+            );
+            if near {
+                read_static_object(world, client_id, pkt.object_id);
+            } else {
+                crate::game_loop::combat::start_interact_intent(world, object_id, pkt.object_id);
+            }
         }
     } else if world
         .objects
@@ -493,14 +505,14 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     helpers::send_action_failed(world, client_id);
 }
 
-/// `StaticObjectClick`'s second click: a map or a sign. From afar Java walks
-/// the player there first; here nothing happens until they stand by it.
-fn read_static_object(world: &World, client_id: u32, player_oid: i32, object_id: i32) {
+/// `StaticObjectClick`'s second click within reach: a map or a sign. From
+/// afar the player walks there first (`AI_INTENTION_INTERACT`), and reads it
+/// on arrival.
+pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) {
     let Some(object) = world
         .objects
         .get_component::<model::static_object::StaticObj>(&object_id)
         .and_then(|s| world.data.static_object_data.get(s.static_id))
-        .filter(|_| can_interact(world, player_oid, object_id))
     else {
         return;
     };

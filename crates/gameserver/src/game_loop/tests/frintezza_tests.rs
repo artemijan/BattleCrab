@@ -352,7 +352,7 @@ fn arena_with_scarlet(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::
 }
 
 /// Skill ids of every `MagicSkillUse` in a drained batch.
-fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
+pub(super) fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
     pkts.iter()
         .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
         .filter_map(|p| {

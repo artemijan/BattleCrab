@@ -333,6 +333,14 @@ pub struct Player {
     /// server just performed is not immediately reverted to the position the
     /// client is still reporting from before the fly.
     pub blink_active: bool,
+    /// Java `Player._lastServerPosition`: the last place the server agreed
+    /// the player stood, with no closed door between it and where they are.
+    /// A door crossed on the client's word alone sends them back here.
+    pub last_server_position: (i32, i32, i32),
+    /// Java `Creature._cursorKeyMovement`: the walk was ordered with the
+    /// keyboard, so it takes no geodata on the way in and is held back by the
+    /// way ahead instead. Cleared by every stop.
+    pub cursor_key_movement: bool,
     /// Java `Player._fallingTimestamp` — the tick until which further
     /// `ValidatePosition` reports are ignored, so a fall in progress cannot be
     /// "corrected" into a jump. Armed by `setFalling()` for
@@ -636,6 +644,8 @@ pub struct Player {
     /// model shown in UserInfo/CharInfo. Equals `transform_id` on this dist (no
     /// template overrides `displayId`); 0 when not transformed.
     pub transform_display_id: i32,
+    /// The transform is of `type="FLYING"`: the player flies while in it.
+    pub transform_flying: bool,
 
     /// `Player._agathionId`: the npc id of the summoned agathion, 0 for none.
     /// Not saved; a worn charm's `ON_EQUIP` skill summons it again at login.
@@ -827,11 +837,11 @@ impl Player {
     }
 
     /// `Creature.isFlying()` for a player. Java flips an explicit `_isFlying`
-    /// in `setMount` — true exactly for `MountType.WYVERN` — so the port
-    /// derives it from the mount type and the flag can't drift. (Gracia
-    /// flying *transformations* would also set it; none exist on Interlude.)
+    /// in `setMount`, true exactly for `MountType.WYVERN`, and in
+    /// `Transform.onTransform`/`onUntransform` for a `FLYING` form (the Aura
+    /// Birds, Final Flying Form).
     pub fn is_flying(&self) -> bool {
-        self.mount_type == 2
+        self.mount_type == 2 || self.transform_flying
     }
 }
 

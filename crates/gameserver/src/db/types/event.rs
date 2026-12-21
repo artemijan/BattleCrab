@@ -16,6 +16,11 @@ use super::rows::{
 pub enum DbEvent {
     /// `GlobalVariablesManager.restoreMe()` — the whole table, at boot.
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
+    /// `AnnouncementsTable.load()`: id, type, initial, delay, repeat, author,
+    /// content.
+    AnnouncementsLoaded {
+        rows: Vec<(i32, i32, i64, i64, i32, String, String)>,
+    },
     /// `AirShipManager.load()` — every `airships` row, owner and fuel.
     AirShipLicensesLoaded { entries: Vec<(i32, i32)> },
     /// `UndergroundColiseumManager.restoreBestTeams`: arena, leader, wins.

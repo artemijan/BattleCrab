@@ -29,10 +29,6 @@ use std::path::Path;
 /// (through `crates/models/src/repo`), so they are not residue.
 const UNWRITTEN_TABLES: &[(&str, &str)] = &[
     (
-        "announcements",
-        "server announcements are config-driven here, not stored",
-    ),
-    (
         "character_pet_skills_save",
         "a pet's own skill cooldowns; pets persist, their reuses do not",
     ),

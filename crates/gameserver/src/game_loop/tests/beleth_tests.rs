@@ -239,6 +239,13 @@ fn beleth_and_the_coffin() {
     assert_eq!(status(&world), 3);
     assert_eq!(world.grand_bosses[&BELETH].respawn_time, back, "dead once");
 
+    // F270: a restart before anybody takes it keeps the ring in its coffin.
+    let gone = living(&world, COFFIN)[0];
+    game_loop::npc::on_decay(&mut world, gone);
+    world.beleth.heir = 0;
+    crate::scripts::beleth::restore_coffin(&mut world);
+    assert_eq!(world.beleth.heir, PLAYER);
+
     // The ring is the raid leader's, once.
     let coffin = living(&world, COFFIN)[0];
     let (x, y, z) = pos_of(&world, coffin).unwrap();
@@ -247,6 +254,11 @@ fn beleth_and_the_coffin() {
     assert!(page(&mut world, &mut rx, coffin, "Beleth").contains("ring lying"));
     assert!(page(&mut world, &mut rx, coffin, "Beleth").contains("doesn't budge"));
     assert_eq!(ring_count(&world, PLAYER), 1);
+    assert_eq!(
+        crate::game_loop::upkeep::global_vars::get_i64(&world, "BelethRingHeir", 0),
+        0,
+        "taken"
+    );
     let (x, y, z) = pos_of(&world, priestess).unwrap();
     game_loop::death::teleport_player(&mut world, PLAYER, x + 50, y, z);
     appear(&mut world);

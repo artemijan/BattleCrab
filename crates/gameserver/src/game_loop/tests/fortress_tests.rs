@@ -564,3 +564,47 @@ fn a_late_attacker_is_on_the_attackers_side() {
     assert_eq!(side(&mut s.world, OWNER), (0, 0));
     drain(&mut s.owner);
 }
+
+/// `StaticObjectClick`: the second click on a town map from afar walks the
+/// player there (`AI_INTENTION_INTERACT`), and the map opens on arrival.
+#[test]
+fn a_town_map_from_afar_is_walked_to_and_read() {
+    let mut s = scene();
+    let map = s
+        .world
+        .data
+        .static_object_data
+        .objects
+        .iter()
+        .find(|o| o.kind == 0)
+        .map(|o| o.id)
+        .unwrap();
+    let mut maps = Vec::new();
+    s.world
+        .objects
+        .for_each_mut::<&model::static_object::StaticObj>(|o| {
+            if o.static_id == map {
+                maps.push(o.object_id);
+            }
+        });
+    let oid = maps[0];
+    let at = pos_of(&s.world, oid).unwrap();
+    stand(&mut s.world, LEADER, (at.0 + 600, at.1, at.2));
+    crate::game_loop::space::visibility::update_region(&mut s.world, LEADER);
+    let opened = |out: &[Vec<u8>]| {
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::SHOW_TOWN_MAP)
+    };
+    handle_action(&mut s.world, 1, &action_body(oid, 0));
+    handle_action(&mut s.world, 1, &action_body(oid, 0));
+    assert!(!opened(&drain(&mut s.leader)), "too far yet");
+    let mut seen = false;
+    for _ in 0..300 {
+        advance_world(&mut s.world, 1);
+        if opened(&drain(&mut s.leader)) {
+            seen = true;
+            break;
+        }
+    }
+    assert!(seen, "the map opens on arrival");
+}

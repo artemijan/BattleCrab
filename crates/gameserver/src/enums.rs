@@ -381,6 +381,9 @@ pub enum ChatType {
     /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)` →
     /// `CreatureSay(ChatType.ANNOUNCEMENT, ...)`) — server-sent only (G28).
     Announcement = 10,
+    /// `ChatType.CRITICAL_ANNOUNCE` — the critical announcements of
+    /// `//announce_crit` and the announcements table, server-sent only.
+    CriticalAnnounce = 18,
     /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
     Boat = 11,
     /// `ChatType.WORLD` — the server-wide channel handled by
@@ -485,6 +488,7 @@ mod tests {
             (ChatType::PartyroomCommander, 15),
             (ChatType::PartyroomAll, 16),
             (ChatType::HeroVoice, 17),
+            (ChatType::CriticalAnnounce, 18),
             (ChatType::World, 25),
         ];
         for (channel, id) in expected {
@@ -492,7 +496,7 @@ mod tests {
             assert_eq!(ChatType::from_client_id(id), Some(channel));
         }
         // The gaps Java fills with channels this port drops, plus either end.
-        for id in [i32::MIN, -1, 5, 12, 13, 18, 24, 26, i32::MAX] {
+        for id in [i32::MIN, -1, 5, 12, 13, 19, 24, 26, i32::MAX] {
             assert_eq!(ChatType::from_client_id(id), None, "{id}");
         }
     }

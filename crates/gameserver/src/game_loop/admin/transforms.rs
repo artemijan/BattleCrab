@@ -193,6 +193,7 @@ pub(crate) fn apply_transform_state(
         return;
     };
     let display_id = tf.display_id;
+    let flying = tf.flying;
     let tmpl = tf.template(is_female);
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
     let skills = tmpl.skills.clone();
@@ -202,6 +203,7 @@ pub(crate) fn apply_transform_state(
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.transform_id = transform_id;
         p.transform_display_id = display_id;
+        p.transform_flying = flying;
     }
     if radius > 0.0 || height > 0.0 {
         world
@@ -355,6 +357,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.transform_id = 0;
         p.transform_display_id = 0;
+        p.transform_flying = false;
     }
     restore_class_collision(world, target);
     // Java `Transform.onUntransform`: `player.sendPacket(

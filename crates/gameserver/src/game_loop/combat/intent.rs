@@ -949,6 +949,13 @@ fn chase_pawn(
     {
         pos.heading = heading;
     }
+    // A chase is never a keyboard walk (F269).
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&object_id)
+    {
+        p.cursor_key_movement = false;
+    }
     world.objects.add_components(
         &object_id,
         components::space::Movement(MoveData {
@@ -1166,9 +1173,17 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    // Re-entry after walking into interaction range: only the chat/interact
-    // branch reaches here (attackable targets chase via the attack loop, not
-    // this walk-to-interact path), so the dontMove flag is moot.
+    // `Player.doInteract` → `target.onAction(this)` again. Only the
+    // chat/interact branch reaches here (attackable targets chase via the
+    // attack loop, not this walk-to-interact path), so the dontMove flag is
+    // moot.
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&target_object_id)
+    {
+        super::target::read_static_object(world, client_id, target_object_id);
+        return;
+    }
     super::target::interact_with_npc(world, client_id, object_id, target_object_id);
 }
 

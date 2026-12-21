@@ -9,6 +9,7 @@ use super::opcodes;
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
 /// keeps using `enter_world::system_message`).
 pub mod sm_ids {
+    pub const YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY: i16 = 555;
     // Change Hair Accessory (17192).
     pub const HAIR_ACCESSORIES_WILL_NO_LONGER_BE_DISPLAYED: i16 = 4167;
     pub const HAIR_ACCESSORIES_WILL_BE_DISPLAYED_FROM_NOW_ON: i16 = 4168;
