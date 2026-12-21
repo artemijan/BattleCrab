@@ -72,6 +72,13 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ArrivedRevalidate { object_id } => {
                 crate::game_loop::combat::arrived_revalidate(world, object_id);
             }
+            ScheduledTask::MpReward {
+                object_id,
+                ticks_left,
+                per_tick_bits,
+            } => {
+                crate::game_loop::npc::mp_reward::tick(world, object_id, ticks_left, per_tick_bits);
+            }
             ScheduledTask::ServerShutdownTick => {
                 admin::server_shutdown_tick(world);
             }

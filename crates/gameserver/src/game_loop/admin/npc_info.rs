@@ -129,11 +129,32 @@ pub(crate) fn send_npc_info(
         ("collision_radius", t.collision_radius.to_string()),
         ("collision_height", t.collision_height.to_string()),
         ("clanHall", clan_hall),
-        // No MP-reward system in Interlude — Java's template defaults.
-        ("mpRewardValue", "0".to_string()),
-        ("mpRewardTicks", "0".to_string()),
-        ("mpRewardType", "DIFF".to_string()),
-        ("mpRewardAffectType", "SOLO".to_string()),
+        (
+            "mpRewardValue",
+            t.mp_reward.map_or(0, |r| r.value).to_string(),
+        ),
+        (
+            "mpRewardTicks",
+            t.mp_reward.map_or(0, |r| r.ticks).to_string(),
+        ),
+        (
+            "mpRewardType",
+            if t.mp_reward.is_some_and(|r| r.percent) {
+                "PER"
+            } else {
+                "DIFF"
+            }
+            .to_string(),
+        ),
+        (
+            "mpRewardAffectType",
+            if t.mp_reward.is_some_and(|r| r.party) {
+                "PARTY"
+            } else {
+                "SOLO"
+            }
+            .to_string(),
+        ),
         ("loc2d", d2d.to_string()),
         ("loc3d", d3d.to_string()),
         ("ele_atk", ele_atk.to_string()),

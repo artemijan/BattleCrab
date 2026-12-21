@@ -30,6 +30,7 @@ pub(crate) mod cast;
 pub(crate) mod doors;
 pub(crate) mod doppelganger;
 pub(crate) mod minions;
+pub(crate) mod mp_reward;
 pub(crate) mod say;
 pub(crate) mod spawn_scripts;
 pub(crate) mod teleporter;
@@ -1008,6 +1009,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     crate::game_loop::fort::killed_commander(world, npc_oid);
 
     calculate_rewards(world, npc_oid, killer_oid);
+    mp_reward::on_npc_death(world, npc_oid, killer_oid);
 
     // `Creature.doDie`'s "Clan help range aggro on kill": the dying monster
     // calls its faction onto the killer. Java's *other* faction call runs from

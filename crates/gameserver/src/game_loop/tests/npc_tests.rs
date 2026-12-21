@@ -372,6 +372,55 @@ fn the_npc_info_pages_read_the_templates_elements() {
     );
 }
 
+/// `<mpReward value="20" type="PER" ticks="10">`: the killer gains a fifth
+/// of their max MP, a tenth of it each effect tick.
+#[test]
+fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
+    use crate::model::components::stats::Vitals;
+    let (mut world, ..) = test_world();
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut t = world.data.npc_data.get(20001).unwrap().clone();
+    t.mp_reward = Some(crate::data::npc_data::MpReward {
+        value: 20,
+        percent: true,
+        ticks: 10,
+        party: false,
+    });
+    world.data.npc_data.insert_for_test(t);
+    let max_mp = {
+        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        v.max_mp = 1000;
+        v.cur_mp = 0.0;
+        f64::from(v.max_mp)
+    };
+    let mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().cur_mp;
+
+    crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
+    assert_eq!(mp(&world), 0.0, "nothing at once");
+
+    let period = crate::scheduler::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
+    advance_ticks(&mut world, period);
+    assert!((mp(&world) - max_mp * 0.02).abs() < 1e-6, "one tick: 2%");
+    advance_ticks(&mut world, period * 20);
+    assert!(
+        (mp(&world) - max_mp * 0.2).abs() < 1e-6,
+        "all ten: 20%, then it stops"
+    );
+}
+
+/// The shipped data carries the tag: a Salvation monster with a party reward.
+#[test]
+fn the_datapack_mp_reward_is_parsed() {
+    let data = crate::data::npc_data::NpcData::load_from(crate::data::DIST_GAME);
+    let with: Vec<_> = data.all().filter_map(|t| t.mp_reward).collect();
+    assert_eq!(with.len(), 890);
+    assert!(
+        with.iter()
+            .any(|r| r.percent && r.party && r.value == 20 && r.ticks == 10)
+    );
+}
+
 /// Without `AltGameViewNpc` (the default), a shift-click on an NPC is just a
 /// plain select (Java `onAction(player, false)`) — no info window.
 #[test]

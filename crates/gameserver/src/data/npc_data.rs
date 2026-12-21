@@ -80,6 +80,18 @@ impl AiType {
     }
 }
 
+/// A template's `<mpReward value type ticks affects/>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct MpReward {
+    pub value: i32,
+    /// `type="PER"`: `value` is a percentage of the receiver's max MP.
+    /// Otherwise (`DIFF`) it is a flat amount.
+    pub percent: bool,
+    pub ticks: i32,
+    /// `affects="PARTY"`; otherwise `SOLO`.
+    pub party: bool,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct NpcTemplate {
     pub id: i32,
@@ -244,6 +256,8 @@ pub struct NpcTemplate {
     /// `<attribute><attack type value/>` — the template's attack element
     /// (`Stat.*_POWER` base). `None` when the tag is absent or `NONE`.
     pub base_attack_element: Option<(crate::model::stats::Element, i32)>,
+    /// `<mpReward>`: the MP its death pays the killer.
+    pub mp_reward: Option<MpReward>,
 }
 
 impl NpcTemplate {
@@ -635,6 +649,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         ai_skill_params: HashMap::new(),
         base_element_res: [0; 6],
         base_attack_element: None,
+        mp_reward: None,
     }
 }
 
@@ -890,6 +905,16 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     && let Some(v) = attr_f64(&e, "ground")
                 {
                     t.base_run_spd = if v <= 0.0 { 0.1 } else { v };
+                }
+            }
+            "mpreward" => {
+                if let Some(t) = cur.as_mut() {
+                    t.mp_reward = Some(MpReward {
+                        value: attr_f64(&e, "value").unwrap_or(0.0) as i32,
+                        percent: attr_str(&e, "type").as_deref() == Some("PER"),
+                        ticks: attr_f64(&e, "ticks").unwrap_or(0.0) as i32,
+                        party: attr_str(&e, "affects").as_deref() == Some("PARTY"),
+                    });
                 }
             }
             "acquire" => {

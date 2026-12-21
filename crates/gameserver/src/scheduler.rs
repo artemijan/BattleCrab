@@ -77,6 +77,13 @@ pub enum ScheduledTask {
     /// The `//server_shutdown|restart` countdown beat (announce marks + the
     /// final `Shutdown::request`).
     ServerShutdownTick,
+    /// One run of an `MpRewardTask`: add `per_tick_bits` (an `f64`'s bits) of
+    /// MP and go again while ticks are left.
+    MpReward {
+        object_id: i32,
+        ticks_left: i32,
+        per_tick_bits: u64,
+    },
     /// `ServerRestartManager`'s scheduled restart moment: begin the countdown
     /// and re-arm for the next slot.
     ServerRestartSchedule,
