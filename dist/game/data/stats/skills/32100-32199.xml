@@ -396,10 +396,21 @@
 		<!-- Level 2: Explodes the current-carrying Wind Sphere to deal damage with Power added to M. Atk. It inflicts additional damage on the debuffed target. -->
 		<icon>icon.skill30001</icon>
 		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
 		<castRange>80</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-692</effectPoint>
 		<hitTime>500</hitTime>
+		<isMagic>
+			<value level="1">0</value>
+			<value level="2">1</value>
+		</isMagic>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>106</power>
+				<debuffModifier>1.1</debuffModifier>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32132" toLevel="1" name="Tarti Air Rush">
 		<!-- Flies toward the target, dealing damage and knocking it down. -->
@@ -416,44 +427,120 @@
 	<skill id="32133" toLevel="1" name="Herphah Power Bomber">
 		<!-- Hits the target strongly, dealing damage and knocking it down. -->
 		<icon>icon.skill10262</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>3</abnormalTime>
+		<abnormalType>KNOCKDOWN</abnormalType>
+		<abnormalVisualEffect>KNOCKDOWN</abnormalVisualEffect>
+		<activateRate>120</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-700</effectPoint>
+		<effectRange>400</effectRange>
 		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
+		<isDebuff>2</isDebuff>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<nextAction>ATTACK</nextAction>
 		<reuseDelay>10000</reuseDelay>
+		<trait>SHOCK</trait>
+		<effects>
+			<effect name="EnergyDamage">
+				<power>20483</power>
+				<ignoreShieldDefence>true</ignoreShieldDefence>
+				<criticalChance>3</criticalChance>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32134" toLevel="1" name="Herphah Hurricane Storm">
 		<!-- Hits hard the target and enemies around it. -->
 		<icon>icon.skill10288</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>600</castRange>
 		<coolTime>300</coolTime>
 		<effectPoint>-709</effectPoint>
+		<effectRange>1000</effectRange>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<nextAction>ATTACK</nextAction>
 		<reuseDelay>10000</reuseDelay>
+		<effects>
+			<effect name="PhysicalDamageWeaponBonus">
+				<power>11557</power>
+				<criticalChance>5</criticalChance>
+				<pDefMod>1</pDefMod>
+				<BLUNT>0.9</BLUNT>
+				<SWORD>0.9</SWORD>
+				<DUAL>0.9</DUAL>
+				<DUALFIST>0.9</DUALFIST>
+				<POLE>1.5</POLE>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32135" toLevel="1" name="Stig Chain Hydra">
 		<!-- Draws the target and nearby enemies to you to make them attack you. -->
 		<icon>icon.skill10016</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>1</abnormalTime>
+		<abnormalType>STUN</abnormalType>
+		<activateRate>-1</activateRate>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>900</castRange>
 		<coolTime>1000</coolTime>
 		<effectPoint>-2093</effectPoint>
+		<effectRange>1100</effectRange>
 		<hitTime>500</hitTime>
-		<isDebuff>true</isDebuff>
+		<isDebuff>1</isDebuff>
+		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>10000</reuseDelay>
+		<trait>SHOCK</trait>
+		<effects>
+			<effect name="BlockActions">
+				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912;30516</allowedSkills>
+			</effect>
+			<effect name="GetAgro" />
+		</effects>
 	</skill>
 	<skill id="32136" toLevel="1" name="Stig Gust Blade">
 		<!-- Attack nearby enemies physically. -->
 		<icon>icon.skill10013</icon>
 		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
 		<castRange>40</castRange>
 		<coolTime>370</coolTime>
 		<effectPoint>-1378</effectPoint>
+		<effectRange>400</effectRange>
+		<fanRange>0;0;150;120</fanRange>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>10000</reuseDelay>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>10314</power>
+				<criticalChance>5</criticalChance>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32137" toLevel="1" name="Blathus Superior Aggression Aura">
 		<!-- Provokes nearby enemies into attacking the caster. -->
@@ -465,147 +552,449 @@
 		<isDebuff>true</isDebuff>
 	</skill>
 	<skill id="32138" toLevel="1" name="Balthus King of Beasts">
-		<!-- Summons the Messenger of Light to attack nearby and frontal targets with Power added to P. Requires a shield to be equipped. Atk. Over-hit. -->
+		<!-- Summons a Messenger of Light to attack nearby and frontal targets. Requires a shield. Over-hit is possible. -->
 		<icon>icon.skill10023</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>SQUARE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-3541</effectPoint>
+		<effectRange>400</effectRange>
+		<fanRange>0;0;300;100</fanRange>
 		<hitTime>2000</hitTime>
-		<conditions>
-			<condition name="EquipShield" />
-		</conditions>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<nextAction>ATTACK</nextAction>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>35222</power>
+				<criticalChance>1</criticalChance>
+				<pDefMod>1</pDefMod>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32139" toLevel="1" name="Balthus Sonic Star">
 		<!-- Inflicts damage on nearby enemies and knocks them down. -->
 		<icon>icon.skill10281</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>5</abnormalTime>
+		<abnormalType>KNOCKDOWN</abnormalType>
+		<abnormalVisualEffect>KNOCKDOWN</abnormalVisualEffect>
+		<activateRate>200</activateRate>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>350</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
 		<coolTime>500</coolTime>
 		<effectPoint>-700</effectPoint>
 		<hitTime>500</hitTime>
-		<isDebuff>true</isDebuff>
+		<isDebuff>2</isDebuff>
+		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<reuseDelayType>S</reuseDelayType>
+		<trait>SHOCK</trait>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>44711</power>
+				<criticalChance>5</criticalChance>
+				<pDefMod>0.7</pDefMod>
+			</effect>
+			<effect name="KnockBack">
+				<speed>700</speed>
+				<distance>50</distance>
+				<knockDown>true</knockDown>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32140" toLevel="1" name="Balthus Furious Slasher">
-		<!-- For 60 seconds, P. Atk. +30% if a two-handed sword/ two-handed blunt weapon is equipped. Allows you to attack up to 5 enemies at once with standard attacks. -->
+		<!-- For 60 sec., increases P. Atk. by 30% when a two-handed sword or two-handed blunt is equipped. Additionally attacks 6 enemies at once with a standard attack. -->
 		<icon>icon.skill10334</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>60</abnormalTime>
+		<abnormalType>SUPER_AVOID</abnormalType>
+		<abnormalVisualEffect>WIDE_SWORD</abnormalVisualEffect>
+		<activateRate>-1</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<coolTime>200</coolTime>
 		<effectPoint>673</effectPoint>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>60000</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="TwoHandedSwordBonus">
+				<pAtkAmount>30</pAtkAmount>
+				<pAtkMode>PER</pAtkMode>
+			</effect>
+			<effect name="TwoHandedBluntBonus">
+				<pAtkAmount>30</pAtkAmount>
+				<pAtkMode>PER</pAtkMode>
+			</effect>
+			<effect name="HitNumber">
+				<amount>5</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32141" toLevel="1" name="Balthus Shadow Illusion">
 		<!-- Melts into the target's shadow and summons clones to attack it. A dagger/ dual dagger must be equipped. -->
 		<icon>icon.skill10532</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>400</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-687</effectPoint>
+		<effectRange>900</effectRange>
 		<hitTime>500</hitTime>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<nextAction>ATTACK</nextAction>
 		<reuseDelay>500</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="TeleportToTarget" />
+			<effect name="TargetCancel">
+				<chance>100</chance>
+			</effect>
+			<effect name="DeleteHateOfMe">
+				<chance>100</chance>
+			</effect>
+			<effect name="SummonHallucination">
+				<npcId>13302</npcId> <!-- Incarnation -->
+				<npcCount>3</npcCount>
+				<despawnDelay>30000</despawnDelay>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32142" toLevel="1" name="Balthus Angel of Death">
-		<!-- For 30 seconds, increases Deadly Attack Rate +40%, P. Skill Power +10%, P. Accuracy +8, and P. Evasion +40, and defends debuff attacks by 5 times. -->
+		<!-- For 30 sec., increases Deadly Attack Rate +40%, P. Skill Power +10%, P. Accuracy +8, and P. Evasion +40, and defends debuff attacks by 5 times. -->
 		<icon>icon.skill10531</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<abnormalType>MOVEMENT</abnormalType>
+		<abnormalVisualEffect>ULTIMATE_DEFENCE</abnormalVisualEffect>
+		<activateRate>-1</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<coolTime>500</coolTime>
 		<effectPoint>700</effectPoint>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>500</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="TriggerSkillByDamageReceived">
+				<!-- Crippling Poison -->
+				<attackerType>Playable</attackerType>
+				<chance>80</chance>
+				<targetType>ENEMY</targetType>
+				<minDamage>1</minDamage>
+				<skillId>10545</skillId> <!-- Crippling Poison -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="FatalBlowRate">
+				<amount>40</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalSkillPower">
+				<amount>10</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="Accuracy">
+				<amount>8</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="PhysicalEvasion">
+				<amount>40</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="AbnormalShield">
+				<times>5</times>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32143" toLevel="1" name="Balthus Multiple Arrow">
 		<!-- Launches a ranged AoE attack on frontal enemies. Attacks the target with the Power added to P. Atk. Requires a bow/ crossbow to be equipped. Over-hit. Critical. -->
 		<icon>icon.skill10771</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>FAN</affectScope>
 		<castRange>800</castRange>
 		<coolTime>350</coolTime>
 		<effectPoint>-689</effectPoint>
+		<effectRange>1000</effectRange>
+		<fanRange>0;0;900;90</fanRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<nextAction>ATTACK</nextAction>
 		<reuseDelay>500</reuseDelay>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>23391</power>
+				<criticalChance>5</criticalChance>
+				<pDefMod>1</pDefMod>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32144" toLevel="1" name="Balthus Phoenix Arrow">
 		<!-- Attacks the target and nearby enemies. -->
 		<icon>icon.skill10781</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>300</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>800</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-706</effectPoint>
+		<effectRange>1000</effectRange>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>500</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>45215</power>
+				<criticalChance>5</criticalChance>
+				<pDefMod>1</pDefMod>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32145" toLevel="1" name="Balthus Arcane Rage">
 		<!-- Uses the Arcane Rage to inflict great damage on the target. -->
 		<icon>icon.skill11350</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>SINGLE</affectScope>
 		<castRange>600</castRange>
 		<coolTime>300</coolTime>
 		<effectPoint>-700</effectPoint>
+		<effectRange>800</effectRange>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>500</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>188</power>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32146" toLevel="1" name="Balthus Invoke">
 		<!-- Calls forth a Servitor from the outer world to inflict great damage on the target and nearby enemies. -->
 		<icon>icon.skill11263</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>600</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-700</effectPoint>
+		<effectRange>800</effectRange>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>500</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>147</power>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32147" toLevel="1" name="Balthus Arcana's Call">
-		<!-- Uses the power of nature to increase P. Atk./ P. Def/ M. Atk./ M. Def by 20% for 30 seconds. Also increases the Servitor's P. Atk. by 20% and P. Accuracy by 23, and Knock Back and Knock Down Rates by 60%. The Servitor becomes immune to debuff. -->
+		<!-- Uses the power of nature to increase P. Atk./ P. Def/ M. Atk./ M. Def. by 20% for 30 sec.. Also increases the Servitor's P. Atk. by 20% and P. Accuracy by 23, and Knock Back and Knock Down Rates by 60%. The Servitor becomes immune to debuff. -->
 		<icon>icon.skill11387</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>TARGET</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<abnormalType>SUMMONER_BIGBODY1</abnormalType>
+		<abnormalVisualEffect>BIG_BODY_COMBINATION_CAT_NPC</abnormalVisualEffect>
+		<activateRate>-1</activateRate>
+		<affectObject>FRIEND</affectObject>
+		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<coolTime>200</coolTime>
 		<effectPoint>687</effectPoint>
+		<effectRange>1300</effectRange>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>500</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="AttackTrait">
+				<KNOCKDOWN>30</KNOCKDOWN>
+				<KNOCKBACK>30</KNOCKBACK>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>30</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+		<selfEffects>
+			<effect name="CallSkill">
+				<skillId>11388</skillId> <!-- Lord of Arcana -->
+				<skillLevel>1</skillLevel>
+			</effect>
+		</selfEffects>
 	</skill>
 	<skill id="32148" toLevel="1" name="Balthus Chaos Symphony">
-		<!-- Attacks the target and nearby enemies, for 10 seconds decreasing their P. Def./ M. Def/ Speed by 20% and Physical/ Magic/ Skill Critical Rates by 80%, and putting them into Seduction for 3 seconds after the effect ends. -->
+		<!-- Attacks the target and nearby enemies, for 10 sec. decreasing their P. Def./ M. Def/ Speed by 20% and P. Critical Rate and Damage, P./ M. Skill Critical Rates by 80%, and putting them into Seduction for 3 sec. after the effect ends. -->
 		<icon>icon.skill11533</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>5</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>MULTI_DEBUFF</abnormalType>
+		<activateRate>200</activateRate>
+		<affectLimit>10-10</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>300</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>-707</effectPoint>
+		<effectRange>1100</effectRange>
 		<hitTime>3000</hitTime>
-		<isDebuff>true</isDebuff>
+		<isDebuff>1</isDebuff>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>10000</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>38826</power>
+				<criticalChance>5</criticalChance>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttack">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="Speed">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalDefence">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalDefence">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32149" toLevel="1" name="Balthus Ensemble Melody">
 		<!-- Casts Horn, Drum, Organ, and Guitar Melodies all at once on the target. -->
 		<icon>icon.skill19421</icon>
 		<operateType>A1</operateType>
+		<targetType>TARGET</targetType>
+		<affectObject>FRIEND</affectObject>
+		<affectScope>SINGLE</affectScope>
 		<castRange>1100</castRange>
 		<coolTime>300</coolTime>
 		<effectPoint>696</effectPoint>
+		<effectRange>1500</effectRange>
 		<hitTime>3000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>2000</reuseDelay>
+		<effects>
+			<effect name="CallSkill">
+				<skillId>11517</skillId> <!-- Horn Melody -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="CallSkill">
+				<skillId>11518</skillId> <!-- Drum Melody -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="CallSkill">
+				<skillId>11519</skillId> <!-- Pipe Organ Melody -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="CallSkill">
+				<skillId>11520</skillId> <!-- Guitar Melody -->
+				<skillLevel>1</skillLevel>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32150" toLevel="1" name="Balthus Brilliant Heal">
-		<!-- Heals your HP and nearby party members' HP with Power added to M. Atk. If HP is full, CP is restored. -->
+		<!-- Heals your HP and nearby party members' HP with 1191 Power added to M. Atk. If HP is full, CP is restored. -->
 		<icon>icon.skill11757</icon>
 		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectLimit>50-50</affectLimit>
+		<affectObject>FRIEND</affectObject>
+		<affectRange>1000</affectRange>
+		<affectScope>RANGE</affectScope>
 		<coolTime>500</coolTime>
 		<effectPoint>1734</effectPoint>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>5000</reuseDelay>
 		<effects>
-			<effect name="MagicalDamage">
-				<power />
+			<effect name="HpCpHeal">
+				<power>1191</power>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="32151" toLevel="1" name="Balthus Brilliant Recharge">
-		<!-- Instantly recovers your MP and party members' MP with a maximum of 700 Power depending on their levels, and also recovers their 50 MP per second for 10 seconds. -->
+		<!-- Instantly recovers your MP and party members' MP with a maximum of 700 Power depending on their levels, and also recovers their 50 MP per second for 10 sec. -->
 		<icon>icon.skill11761</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>MP_RECOVER</abnormalType>
+		<activateRate>-1</activateRate>
+		<affectLimit>50-50</affectLimit>
+		<affectObject>FRIEND</affectObject>
+		<affectRange>1000</affectRange>
+		<affectScope>RANGE</affectScope>
 		<coolTime>500</coolTime>
 		<effectPoint>1798</effectPoint>
 		<hitTime>2000</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<reuseDelay>5000</reuseDelay>
+		<isMagic>1</isMagic>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<reuseDelay>500</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="ManaHealByLevel">
+				<power>700</power>
+			</effect>
+			<effect name="ManaHealOverTime">
+				<power>50</power>
+				<ticks>1</ticks>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32152" toLevel="2" name="Balthus Elemental Spike">
 		<!-- Attacks the target with magic. -->
@@ -620,50 +1009,148 @@
 		</hitTime>
 	</skill>
 	<skill id="32153" toLevel="1" name="Balthus Updraft Destruction">
-		<!-- Hits the target and nearby enemies with wind magic attacks and decreases their M. Def by 20% for 10 seconds. -->
+		<!-- Hits the target and nearby enemies with wind magic attacks and decreases their M. Def. by 20% for 10 sec. -->
 		<icon>icon.skill11017</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>WIZARD_BUFF1</abnormalType>
+		<activateRate>120</activateRate>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
+		<attributeType>WIND</attributeType>
+		<attributeValue>10</attributeValue>
 		<castRange>600</castRange>
 		<coolTime>1000</coolTime>
 		<effectPoint>-687</effectPoint>
+		<effectRange>800</effectRange>
 		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
+		<isDebuff>1</isDebuff>
+		<magicCriticalRate>10</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>6700</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>431</power>
+			</effect>
+			<effect name="MagicalDefence">
+				<amount>-20</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32154" toLevel="1" name="Balthus Quadruple Blaster">
 		<icon>icon.skill11067</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>300</affectRange>
+		<affectScope>RANGE</affectScope>
 		<castRange>600</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-709</effectPoint>
+		<effectRange>800</effectRange>
 		<hitTime>3000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>10000</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>620</power>
+			</effect>
+			<effect name="CallSkill">
+				<skillId>19420</skillId> <!-- Quadruple Elemental Blast -->
+				<skillLevel>1</skillLevel>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32155" toLevel="1" name="Balthus Gravity Hit">
 		<icon>icon.skill30504</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-700</effectPoint>
+		<effectRange>400</effectRange>
 		<hitTime>2000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<nextAction>ATTACK</nextAction>
 		<reuseDelay>9000</reuseDelay>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>10417</power>
+				<pDefMod>0.5</pDefMod>
+				<criticalChance>15</criticalChance>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32156" toLevel="1" name="Balthus Steel Mind">
-		<!-- With indomitable willpower, for 30 seconds increases P. Atk. by15%, P. Critical Damage +10%, P. Skill Critical Damage +10%, Speed +50, and Knock Back/ Knock Down/ Pull/ Danger Zone/ Aerial Yoke/ Aggression defense rates +90%. For standard attacks, deals additional damage as much as 5 times of P. Atk., limits HP drop to 1, and recovers HP 30% until the effect ends. -->
+		<!-- With indomitable willpower, for 30 sec. increases P. Atk. by15%, P. Critical Damage +10%, P. Skill Critical Damage +10%, Speed +50, and Knock Back/ Knock Down/ Pull/ Danger Zone/ Aerial Yoke/ Aggression defense rates +90%. For standard attacks, deals additional damage as much as 5 times of P. Atk., HP does not decrease below 1, and recovers HP 30% until the effect ends. -->
 		<icon>icon.skill30520</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<abnormalType>STEEL_MIND</abnormalType>
+		<abnormalVisualEffect>PMENTAL_TRAIL</abnormalVisualEffect>
+		<activateRate>-1</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<coolTime>500</coolTime>
 		<effectPoint>100</effectPoint>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>60000</reuseDelay>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="IgnoreDeath" />
+			<effect name="Speed">
+				<amount>50</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>15</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="CriticalDamage">
+				<amount>10</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="DefenceTrait">
+				<KNOCKDOWN>90</KNOCKDOWN>
+				<KNOCKBACK>90</KNOCKBACK>
+				<PULL>90</PULL>
+				<ZONE>90</ZONE>
+				<AIRBIND>90</AIRBIND>
+				<HOLD>90</HOLD>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32157" toLevel="1" name="Balthus Hydro Attack">
 		<icon>icon.skill30001</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
 		<castRange>80</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-692</effectPoint>
+		<effectRange>400</effectRange>
 		<hitTime>1000</hitTime>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>79</power>
+				<debuffModifier>1.1</debuffModifier>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32158" toLevel="2" name="Balthus Sayha's Word">
 		<!-- Level 1: Uses Sayha's power to deal magic damage and decrease Physical/ Magic Atk. Spd. by 30% and Speed by 180 for 10 seconds. -->
@@ -695,10 +1182,31 @@
 	<skill id="32160" toLevel="1" name="Antharas Breath - Balthus Knight">
 		<!-- Stuns nearby enemies for 5 sec. -->
 		<icon>icon.skill4683</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>5</abnormalTime>
+		<abnormalType>KNOCKDOWN</abnormalType>
+		<abnormalVisualEffect>STUN</abnormalVisualEffect>
+		<activateRate>-4</activateRate>
+		<affectLimit>20-20</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>500</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
 		<effectPoint>-418</effectPoint>
-		<isDebuff>true</isDebuff>
+		<isDebuff>2</isDebuff>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>30000</reuseDelay>
+		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="HpRegen">
+				<amount>-5</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="BlockActions" />
+		</effects>
 	</skill>
 	<skill id="32161" toLevel="1" name="Blessed Scroll of Resurrection - Balthus Knight">
 		<!-- Resurrects as fully recovered from death. -->
@@ -713,20 +1221,87 @@
 		<!-- Attacks enemies near the target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>SQUARE</affectScope>
 		<castRange>500</castRange>
 		<effectPoint>-100</effectPoint>
+		<effectRange>1000</effectRange>
+		<fanRange>0;0;1200;300</fanRange>
 		<hitTime>1500</hitTime>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>5000</reuseDelay>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>2200</power>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32163" toLevel="1" name="Curse of Antharas">
 		<!-- The Curse of Antharas decreases Speed/ Atk. Spd./ Casting Spd. by 15%. -->
 		<icon>icon.skill4109</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>120</abnormalTime>
+		<abnormalType>ANTARAS_DEBUFF</abnormalType>
+		<activateRate>100</activateRate>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>MAGIC</basicProperty>
 		<castRange>500</castRange>
 		<effectPoint>-100</effectPoint>
+		<effectRange>1000</effectRange>
 		<hitTime>3000</hitTime>
-		<isDebuff>true</isDebuff>
+		<isDebuff>1</isDebuff>
+		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>10000</reuseDelay>
+		<trait>SHOCK</trait>
+		<effects>
+			<effect name="PhysicalAttack">
+				<amount>-15</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttack">
+				<amount>-15</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="Speed">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalDefence">
+				<amount>-40</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalDefence">
+				<amount>-40</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalEvasion">
+				<amount>-19</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="Accuracy">
+				<amount>-19</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="PhysicalAttackSpeed">
+				<amount>-25</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttackSpeed">
+				<amount>-25</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="CriticalRate">
+				<amount>10</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32164" toLevel="1" name="Antharas Stun">
 		<!-- Attacks nearby enemies physically and stuns them for 5 sec. -->
@@ -755,15 +1330,54 @@
 	<skill id="32167" toLevel="1" name="Balthus Knight's Yoke">
 		<!-- Petrified by the Balthus Knight's Yoke. -->
 		<icon>icon.skill1540</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>3600</abnormalTime>
+		<abnormalType>TURN_STONE</abnormalType>
+		<abnormalVisualEffect>FLESH_STONE</abnormalVisualEffect>
+		<activateRate>-1</activateRate>
+		<affectScope>SINGLE</affectScope>
 		<effectPoint>343</effectPoint>
-		<isDebuff>true</isDebuff>
+		<isDebuff>1</isDebuff>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<reuseDelayType>S</reuseDelayType>
+		<effects>
+			<effect name="BlockActions">
+				<allowedSkills>32168</allowedSkills>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_HP</type>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_MP</type>
+			</effect>
+			<effect name="BuffBlock" />
+			<effect name="DebuffBlock" />
+			<effect name="HpRegen">
+				<amount>-100</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="DefenceTrait">
+				<TURN_STONE>100</TURN_STONE>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32168" toLevel="1" name="Release Balthus Knight's Yoke">
 		<!-- Releases from Petrification. -->
 		<icon>icon.skill1018</icon>
 		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectScope>SINGLE</affectScope>
 		<effectPoint>566</effectPoint>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="DispelBySlot">
+				<dispel>TURN_STONE,9</dispel>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32169" toLevel="1" name="Noblesse Blessing - GM's Blessing">
 		<!-- The GM is always by your side. Your buff/ de-buff doesn't disappear at death, but the Noblesse Blessing and Lucky Charm items disappear. -->
@@ -875,10 +1489,28 @@
 	<skill id="32181" toLevel="1" name="Balthus Emblem of Salvation">
 		<!-- Resurrects as fully recovered from death. Buffs/ debuffs are retained after death, except for Noblesse Blessing and Lucky Charm. -->
 		<icon>icon.skill11826</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
+		<targetType>TARGET</targetType>
+		<abnormalType>RESURRECTION_SPECIAL</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<blockedInOlympiad>true</blockedInOlympiad> <!-- Unconfirmed -->
 		<castRange>1100</castRange>
 		<effectPoint>687</effectPoint>
+		<effectRange>1100</effectRange>
 		<hitTime>1500</hitTime>
+		<isMagic>1</isMagic>
+		<magicCriticalRate>5</magicCriticalRate>
+		<reuseDelay>0</reuseDelay>
+		<staticReuse>true</staticReuse>
+		<effects>
+			<effect name="ResurrectionSpecial">
+				<power>100</power>
+				<hpPercent>100</hpPercent>
+				<mpPercent>100</mpPercent>
+				<cpPercent>100</cpPercent>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="32182" toLevel="1" name="AoE Magic Attack">
 		<!-- Inflicts magic damage on nearby enemies and knocks them down. -->

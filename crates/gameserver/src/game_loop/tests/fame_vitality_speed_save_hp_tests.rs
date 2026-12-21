@@ -278,11 +278,36 @@ fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     assert_eq!(unbind_level(&world), Some(1));
 }
 
-/// Neither `TeleportToNpc` carrier declares the `npcId` Java's constructor
-/// requires, so Java drops the effect and so does the port.
+/// Power of Sayha (9373) takes its caster to the T-shirt Portal they
+/// summoned: a hop when it is near, a teleport when it is far; and nowhere
+/// without one of their own.
 #[test]
-fn teleport_to_npc_without_an_npc_id_is_dropped() {
-    for id in [9373, 11363] {
-        assert!(effects_of(id).is_empty(), "{id}");
-    }
+fn power_of_sayha_goes_to_the_summoned_portal() {
+    use crate::model::components::summons::SummonerRef;
+    let (mut world, _rx) = player_world();
+    world.data.npc_data = dist::npcs_owned();
+    assert!(effects_of(9373).iter().any(|e| matches!(
+        e,
+        SkillEffect::TeleportToNpc {
+            npc_id: 13354,
+            party: false
+        }
+    )));
+    let sayha = dist::skills().get(9373, 1).unwrap().clone();
+    let at = |world: &World| {
+        let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+        (p.x, p.y)
+    };
+    let strangers = crate::game_loop::npc::spawn_npc_at(&mut world, 13354, 300, 0, 0, 0).unwrap();
+    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
+    assert_eq!(at(&world), (0, 0), "not theirs");
+    world
+        .objects
+        .add_components(&strangers, SummonerRef(PLAYER));
+    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
+    assert_eq!(at(&world), (300, 0), "a hop");
+    let far = crate::game_loop::npc::spawn_npc_at(&mut world, 13354, 5000, 0, 0, 0).unwrap();
+    world.objects.add_components(&far, SummonerRef(PLAYER));
+    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
+    assert_eq!(at(&world), (5000, 0), "a teleport");
 }

@@ -1607,6 +1607,15 @@ pub enum SkillEffect {
     ResetInstanceEntry {
         instance_ids: Vec<i32>,
     },
+    /// `handlers/skill/effects/TeleportToNpc.java` — the effected (or, with
+    /// `party`, the effected's whole party) goes to the NPC of `npc_id` that
+    /// the caster summoned: a hop within 900, a teleport further off.
+    /// Carriers: Power of Sayha (9373) to the T-shirt Portal, Instant Teleport
+    /// (11363) to the Instant Portal.
+    TeleportToNpc {
+        npc_id: i32,
+        party: bool,
+    },
     /// `handlers/effecthandlers/TeleportToTarget.java` — the caster jumps to a
     /// point 25 units **behind** the target (the target's heading, flipped),
     /// with a `FlyToLocation(DUMMY)` so the client animates the dash.

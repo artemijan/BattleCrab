@@ -1514,7 +1514,7 @@
 			<height normal="12" />
 		</collision>
 	</npc>
-	<npc id="34372" level="85" type="Folk" name="Balthus Knight">
+	<npc id="34372" level="85" type="FriendlyNpc" name="Balthus Knight">
 		<race>FRIEND</race>
 		<sex>MALE</sex>
 		<equipment rhand="129" /> <!-- rhand: Sword of Revolution -->

@@ -452,6 +452,51 @@ pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid:
     dash_behind(world, caster_oid, target_oid);
 }
 
+/// `TeleportToNpc.instant`: to the last NPC of `npc_id` the caster summoned;
+/// the effected alone, or with `party` every member of the effected's party.
+/// Within 900 of it one hops there (`FlyToLocation`, `setXYZ`,
+/// `ValidateLocation`, `revalidateZone`), further off one is teleported.
+pub(crate) fn teleport_to_npc(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    npc_id: i32,
+    party: bool,
+) {
+    let Some(portal) = world
+        .npcs_with_id(npc_id)
+        .iter()
+        .copied()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::summons::SummonerRef>(oid)
+                .is_some_and(|s| s.0 == caster_oid)
+        })
+        .last()
+    else {
+        return;
+    };
+    let Some(to) = maybe_position(world, portal) else {
+        return;
+    };
+    let members = crate::game_loop::party::party_members(world, target_oid)
+        .filter(|_| party)
+        .unwrap_or_else(|| vec![target_oid]);
+    for member in members {
+        let Some(from) = maybe_position(world, member) else {
+            continue;
+        };
+        let (dx, dy) = ((to.x - from.x) as f64, (to.y - from.y) as f64);
+        if dx * dx + dy * dy <= 900.0 * 900.0 {
+            blink_to(world, member, from, (to.x, to.y, to.z));
+            crate::game_loop::space::zones::revalidate_zone(world, member, true);
+        } else {
+            crate::game_loop::combat::death::teleport_player(world, member, to.x, to.y, to.z);
+        }
+    }
+}
+
 /// `TeleportToSummon.instant`. `effected.asPlayer()` is the effected player,
 /// or its owner when the effected is a servitor (`Summon.asPlayer`); the
 /// caster goes to that player's first servitor. With no player or no

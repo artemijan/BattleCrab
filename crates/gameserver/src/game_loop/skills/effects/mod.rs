@@ -1127,6 +1127,9 @@ pub(crate) fn apply_skill_effects(
             } => {
                 set_skill(world, target_oid, *skill_id, *skill_level);
             }
+            SkillEffect::TeleportToNpc { npc_id, party } => {
+                summoning::teleport_to_npc(world, caster_oid, target_oid, *npc_id, *party);
+            }
             // `TeleportToTarget.instant` — the caster dashes behind the target.
             SkillEffect::TeleportToTarget => {
                 teleport_to_target(world, caster_oid, target_oid);

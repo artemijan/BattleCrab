@@ -673,7 +673,7 @@ equipped until they land. Place this in S7 (skills) or S10 (items).
 **`ClassChange`, `TeleportToNpc` — done 2026-12-07, from Salvation's Java (Essence has neither).**
 - `ClassChange` (the class panel's Class Change skills 1566–1569): `subclass::class_change_skill`. Refused while transformed or under Identity Crisis (1570), with Java's plain-text line. Otherwise it lays on Identity Crisis, leaves the Olympiad waiting list, switches to slot `index`, and sends `YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2` (1270), UserInfo, `ExStorageMaxCount`, `AcquireSkillList`, `ExSubjobInfo(CLASS_CHANGED)` and `AcquireSkillDone`; the other party members rebuild their windows. Java's 500 ms delay is a threading workaround and is not kept; `ExAcquireAPSkillList` waits on the ability tree.
   - `RequestMagicSkillUse` now lets 1566–1569 and the hair accessory toggle (17192) through unlearned at level 1, as Java does; the client casts them without anyone learning them.
-- `TeleportToNpc` (Power of Sayha 9373, Instant Teleport 11363): Java reads `npcId` with no default and neither carrier declares one, so the constructor throws and `SkillData` drops the effect. The port parses both to nothing.
+- `TeleportToNpc` (Power of Sayha 9373, Instant Teleport 11363): this note once said that neither carrier declares the `npcId` Java requires. Both do, so Java loads the effect; it was ported on 2026-12-21 (`summoning::teleport_to_npc`).
 - **Wire fix:** `SystemMessage` writes castle names and system strings as shorts in Salvation; the port still wrote Interlude's ints, which shifted every later parameter (the loot-rule lines, for one). `SmParam::ClassId` (type 15, short) is new.
 - Deferred: `RefuelAirship` (Energy Star Stones 2647/2648) needs airships, which are unported (new gap below); `FlipBlock` (5852/5853) belongs to the Block Checker, out of scope under D7 (since ported).
 
@@ -2039,7 +2039,7 @@ not hand-kept. The second is the 28 re-checks.
 - **His cave** in the open world and Daichir at its door: a party or command channel of 49–112 from level 85 (`GrandBoss.ini`). The tentacles (27 of 41), the Teredors (18), the tail, and Trasken himself, who faints at 40 and 30% and swallows those beside him; his heart has to fall within nine minutes. The fight is `World::trasken`; his death, day of return and status go through `grand_boss`, and the administrator's page has him too, with its two buttons.
 - **759:** Trasken, once a day. F176 on the start button; F231.
 - **The port's own:** Java has the hall, the limit (7, 14 or 21 by the raid's size) and the messages, but no way in. Here the fainted wyrm swallows whoever is alive within 700 of him (he measures 500).
-- **Open:** his body strikes (14337–14339) have no effect in the data and are only shown. The tail first moves after 50 minutes and he after 150, as in Java, then every 30 and 70 s; the first two look like a slip of the pen there.
+- His body strikes (14337–14339) are Fafurion's, with their damage (2026-12-21); Salvation's had no effect. The tail first moves after 50 minutes and he after 150, as in Java, then every 30 and 70 s; the first two look like a slip of the pen there.
 - **Open:** 10818 (99), which counts Trasken, came with 10817; it asks for Ekimus where its pages say Beleth.
 - Census: 373 ported; 85–99 38 more.
 
@@ -2090,7 +2090,7 @@ not hand-kept. The second is the 28 re-checks.
 - **Waiting on what is not ported.** In the game these cannot be finished yet:
   - instances (R17): 10456 the enchanted megaliths (833, 835 and 10882 came with the Mystic Tavern, 10555–10557 with the Balthus Knights);
   - 511 and 726 the fortresses, which Java cannot begin either. (10748, 10749, 10766, 10767 and 10877 can be since the Ceremony of Chaos, alchemy and the Monster Book came with R21.)
-- **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Camille and Kain 26236, 26235 (10883). No source: the marks of 10824, the fish stew 47887 of 10876.
+- **Open, in the datapack:** 10529's monsters (29326, 29327) and items (48836, 48837) do not exist. No spawn: Ekimus 29251 (10818), Merlot 34019 (10824), Kain 26235 (10883). Camille (26236) has Fafurion's inner fort now (`camille.rs`, instance 266, through Erda's button that Salvation already had), so half of 10883 can be done. No source: the marks of 10824, the fish stew 47887 of 10876.
 - Census: 555 of 557. This said that the other two were ported inside a group file. They were not: 10385 and 10472 were missing, and came with the instances of the past (below). **557 of 557 since.**
 
 **Balok (R18) — done 2026-12-19.**
@@ -2179,15 +2179,15 @@ not hand-kept. The second is the 28 re-checks.
 
 - **The start at level 80:** `BalthusKnights.ini` is read. 0 lets nobody begin as a Balthus Knight, 1 the premium accounts, 2 everybody; the server checks it at the creation too, with the people each class knows.
 - **The instances:** the Hatchling Nest and Cage (269, 270, `hatchling_nests.rs`), Antharas' Nest (271, `antharas_nest.rs`) with its ten companions, the eight halls of the powers and Faeron Village (272–280, `balthus_powers.rs`); Tarti and Stig Mach in the camp (`balthus_npcs.rs`) and Tarti at the knight's side (`tarti_friend.rs`). 10552–10557 can be finished. F253.
-- **Left as in Java:** the knights (34372) only stand beside the young dragons.
-- **Left as in the datapack:** the companions' spells have no effects, so Elena heals nobody.
+- The knights (34372) are Fafurion's friendly NPCs and fight the young dragons beside them, as `BalthusKnights.onSpawn` orders (2026-12-21); Salvation's were folk and only stood.
+- The companions' spells (32131–32168) are Fafurion's, with their effects, and Elena's Emblem of Salvation (32181) Orc Village's (2026-12-21). The yoke (32167) is now the spell's own petrification, broken as Java breaks it.
 - Not tried in a client yet.
 
 #### The people of Talking Island (R19) — done (2026-12-20)
 
 - **The village** (`talking_island_folk.rs`): the lines and gestures of 35 of its people, those who stroll, the three couples on its roads, the children, the drill, the soldiers at their dummies, the guards of the Ruins of Ye Sagira; Milia, the Apprentice's Kukuri, the giants' minions below the museum and Hadel's way to the Reliquary and to Harnak. F254.
 - **The Harnak Underground Ruins** (`harnak_ruins.rs`): 300 killed in a room raise the alarm, ten more within half a minute bring the demonic monsters for ten minutes. While they hold a room the spawn engine puts the twin in each monster's place (`who_spawns`).
-- **Left as in Java:** no page has a button for Milia's way to the Gludio airship.
+- Milia's "Ask about the Airship Field" page leads to the Gludio Airship Field by the teleport list; only `Milia.java`'s own `gludioAirship` event has no button, and none is needed.
 
 #### Dragon Valley and the small areas (R19) — done (2026-12-20)
 
@@ -2973,6 +2973,27 @@ D7 systems come last.
   - `PetSkillData.xml`: a servitor's orders took their level from the NPC
     template. 133 of those on the action bar were used at the wrong level, and
     26 not at all.
+- **Datapack gaps from later chronicles** (user, 2026-12-21: take the
+  missing data from the nearest later Mobius chronicle that has it):
+  - Fafurion: Trasken's body strikes (14337–14339), the Balthus
+    companions' spells (32131–32168), the Balthus Knight (34372) as a
+    friendly NPC, Camille's inner fort (instance 266, `camille.rs`, its
+    pages and template). Orc Village: Emblem of Salvation (32181).
+  - Nowhere later either: the spawns of Seyo, Darion, Anais, the tavern's
+    34202, Rieyi, Kyuori, Ende, Ekimus, Merlot, Kain, Rafini, the Fairy
+    Citizen and the champions of 462; Fafurion's Reward's drops; a source
+    of 10824's certificates and of the fish stew 47887 (a Homunculus shop
+    only); the effects of the Atelia Fortress spells, Poisonous
+    Atelia, Kelbim's quakes, Latana's and the keg's spells, Dark Breath,
+    the common Octavis' skill and the Tainted Dimension's; the Emergency
+    Whistle; the tavern's knights (34175) as fighters.
+  - Left, being another chronicle's design rather than a fill: 10529's
+    Arima and Arimus (Fafurion's new Orfen), Homunculus' Baylor entry,
+    Orc Village's Dimensional Warp.
+  - Open, for the user: 260 effectless Salvation skills that items, NPCs or
+    the port use get effects in some later chronicle (155 of them only in
+    Orc Village), mostly item skills such as buff and transformation
+    scrolls. Not imported.
 - **The last open notes:** done 2026-12-21.
   - Walking with the keyboard (`MoveToLocation`'s `_movementMode` 0,
     `KeyboardMovement`): no paths are taken, the wall ahead sends the walker

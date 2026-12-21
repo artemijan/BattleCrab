@@ -184,6 +184,7 @@ fn beside(ctx: &mut QuestCtx, world: i32, who: i32, npc: i32, off: i32) {
             let new = ctx.add_spawn(npc, (x + off, y + off, z, 0), false, 0, world);
             if let Some(new) = new.filter(|_| npc == KNIGHT) {
                 ctx.npc_set_invul(new, true);
+                ctx.add_timer("KNIGHT_FIGHTS_60", 2000, new, 0);
             }
         }
     }
@@ -634,6 +635,22 @@ fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
         return;
     }
     let player = ctx.instance_first_player(world);
+    // `BalthusKnights.onSpawn`: two seconds on, a knight goes for the young
+    // dragons around them. Salvation's knights are folk and cannot; the
+    // datapack has Fafurion's, who are friendly NPCs and do.
+    if let Some(range) = event.strip_prefix("KNIGHT_FIGHTS_") {
+        let range = range.parse().unwrap_or(0);
+        for mob in ctx.visible_npcs(npc, Some(range)) {
+            if crate::game_loop::npc::npc_id_of(ctx.world, mob)
+                .is_some_and(|id| [HATCHLING, GEM_DRAGON].contains(&id))
+                && !ctx.is_oid_dead(mob)
+            {
+                ctx.npc_add_damage_hate(npc, mob, 0.0, 999.0);
+                ctx.npc_attack_desire(npc, mob);
+            }
+        }
+        return;
+    }
     match (event, friend) {
         ("BLESS", Some(friend)) => {
             if let Some(player) = player {
@@ -792,6 +809,7 @@ impl QuestScript for AntharasNest {
         }
         for knight in ctx.instance_alive_npcs(instance_id, KNIGHT) {
             ctx.npc_set_invul(knight, true);
+            ctx.add_timer("KNIGHT_FIGHTS_200", 2000, knight, 0);
             let young = if ctx.roll(2) == 1 {
                 GEM_DRAGON
             } else {

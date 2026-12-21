@@ -5,7 +5,9 @@
 //! begins (10552), and five hatchlings and four gem dragons in the knights'
 //! yoke, which only a skill breaks (10553).
 //!
-//! F253: the yoke never held, its spell having no effects.
+//! F253: the yoke never held, its spell having no effects in Salvation's
+//! datapack; Fafurion's yoke and its release are in ours now, so the yoke is
+//! the spell's own petrification, as in Java.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::expertise;
@@ -21,11 +23,6 @@ const GEM_DRAGON: i32 = 24097;
 const EXPERTISE: (i32, i32) = (239, 5);
 const YOKE: (i32, i32) = (32167, 1);
 const YOKE_RELEASE: (i32, i32) = (32168, 1);
-
-/// The yoke's spell has no effects in the datapack, so the script keeps it,
-/// and shows the dragon as stone.
-const YOKED: &str = "yoked";
-const FLESH_STONE: i16 = 12;
 
 const TOP_CENTER: i32 = 2;
 const ATTACK_A_HATCHLING: i32 = 1_803_473;
@@ -196,15 +193,16 @@ impl QuestScript for HatchlingCage {
         skill: bool,
     ) -> Option<f64> {
         let npc = ctx.npc;
-        if ctx.player == 0 || ctx.instance_template(ctx.npc_instance()) != CAGE {
+        if ctx.player == 0
+            || ctx.instance_template(ctx.player_instance()) != CAGE
+            || ctx.other_quest_cond(CAGE_QUEST) != 3
+        {
             return None;
         }
-        let yoked = ctx.npc_var_int(YOKED) == 1;
+        let yoked = ctx.is_affected_by_skill(npc, YOKE.0);
         if skill {
             if yoked {
-                ctx.set_npc_var_int(YOKED, 0);
-                ctx.npc_set_abnormal_visual(npc, FLESH_STONE, false);
-                ctx.npc_enable_core_ai(npc);
+                ctx.stop_skill_effects(npc, YOKE.0);
                 ctx.npc_do_cast(npc, npc, YOKE_RELEASE);
             }
             return Some(ctx.npc_max_hp(npc) * 0.5);
@@ -229,9 +227,6 @@ impl QuestScript for HatchlingCage {
         for npc in ctx.spawn_instance_group(world, "balthus_cage_2523_01m2") {
             ctx.npc_stay_put(npc);
             ctx.npc_do_cast(npc, npc, YOKE);
-            ctx.set_npc_var_int_of(npc, YOKED, 1);
-            ctx.npc_set_abnormal_visual(npc, FLESH_STONE, true);
-            ctx.npc_disable_core_ai(npc);
         }
         ctx.instance_screen_message_npc_string(world, USE_A_SKILL, TOP_CENTER, 5000, false, &[]);
     }
