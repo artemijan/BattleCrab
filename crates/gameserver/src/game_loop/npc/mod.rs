@@ -32,7 +32,6 @@ pub(crate) mod doppelganger;
 pub(crate) mod minions;
 pub(crate) mod say;
 pub(crate) mod spawn_scripts;
-pub(crate) mod support_magic;
 pub(crate) mod teleporter;
 pub mod view;
 pub(crate) mod walkers;

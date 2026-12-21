@@ -759,7 +759,7 @@ fn support(world: &mut World, talk: Talk, args: &[&str]) {
         return;
     };
     let page = if cost <= mana(world, talk.npc) {
-        npc::support_magic::cast_from_npc(world, talk.npc, talk.player, (skill_id, skill_level));
+        npc::cast::cast_from_npc(world, talk.npc, talk.player, (skill_id, skill_level));
         crate::game_loop::helpers::spend_mp(world, talk.npc, cost);
         "fortress/support-done.htm"
     } else {

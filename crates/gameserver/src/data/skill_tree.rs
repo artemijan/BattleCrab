@@ -424,7 +424,7 @@ impl SkillTreeData {
     ///
     /// Used by the boot-time skill-gap report to tell a parser gap that touches
     /// a skill a player can actually hold from one that only touches datapack
-    /// content no Interlude tree references. **GM skills are excluded on
+    /// content no skill tree references. **GM skills are excluded on
     /// purpose** — they are handed to staff by config rather than learned, so
     /// counting them would inflate "reachable" with skills no player holds.
     ///
@@ -435,8 +435,18 @@ impl SkillTreeData {
     pub fn all_learnable_skill_ids(&self) -> std::collections::BTreeSet<i32> {
         self.trees
             .values()
+            .chain(self.transfer.values())
+            .chain(self.race_trees.values())
+            .chain(self.revelation.values())
             .flatten()
             .chain(self.common.iter())
+            .chain(self.fishing.iter())
+            .chain(self.transform.iter())
+            .chain(self.collect.iter())
+            .chain(self.sub_class.iter())
+            .chain(self.ability.iter())
+            .chain(self.alchemy.iter())
+            .chain(self.dual_class.iter())
             .map(|l| l.skill_id)
             .chain(self.hero_skills.iter().map(|&(id, _)| id))
             .chain(self.noble_skills.iter().map(|&(id, _)| id))

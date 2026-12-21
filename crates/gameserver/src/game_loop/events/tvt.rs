@@ -837,7 +837,7 @@ fn buff_heal(world: &mut World, player: i32) {
         .map_or(0, |p| p.class_id);
     let is_mage = world.data.categories.contains("BEGINNER_MAGE", class_id);
     for &skill in if is_mage { MAGE_BUFFS } else { FIGHTER_BUFFS } {
-        crate::game_loop::npc::support_magic::cast_from_npc(world, manager, player, skill);
+        crate::game_loop::npc::cast::cast_from_npc(world, manager, player, skill);
     }
     // `setCurrentHp/Mp/Cp(max)` — the heal half. CP lives on its own
     // player-only component.

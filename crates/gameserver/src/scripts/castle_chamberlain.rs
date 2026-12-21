@@ -899,12 +899,7 @@ fn cast_buff<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>)
         .unwrap_or(0.0);
     let file = if cost < npc_mp(ctx) {
         let (npc, player) = (ctx.npc, ctx.player);
-        crate::game_loop::npc::support_magic::cast_from_npc(
-            ctx.world,
-            npc,
-            player,
-            (skill_id, skill_lvl),
-        );
+        crate::game_loop::npc::cast::cast_from_npc(ctx.world, npc, player, (skill_id, skill_lvl));
         crate::game_loop::helpers::spend_mp(ctx.world, npc, cost);
         "castleafterbuff.html"
     } else {

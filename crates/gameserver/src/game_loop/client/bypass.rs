@@ -654,30 +654,6 @@ fn npc_bypass(
                 );
             }
         }
-        // `bypasshandlers/SupportBlessing.java`: the Newbie Helper / Gatekeeper
-        // Blessing of Protection (the `default/BlessingOfProtection.htm` button).
-        "GiveBlessing" => crate::game_loop::npc::support_magic::give_blessing(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-        ),
-        // `bypasshandlers/SupportMagic.java`: the newbie support buffs (the
-        // `default/SupportMagic.htm` / `SupportMagicServitor.htm` buttons).
-        "SupportMagic" => crate::game_loop::npc::support_magic::support_magic(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-            false,
-        ),
-        "SupportMagicServitor" => crate::game_loop::npc::support_magic::support_magic(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-            true,
-        ),
         // `bypasshandlers/Multisell.java`: the exchange windows every merchant,
         // pet manager, fisherman and Mammon html opens (`multisell <id>` full /
         // `exc_multisell <id>` inventory-only). Java parses the id off a fixed
@@ -783,9 +759,6 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "DepositC",
         "package_withdraw",
         "package_deposit",
-        "GiveBlessing",
-        "SupportMagic",
-        "SupportMagicServitor",
         "SkillList",
     ];
     HANDLER_VERBS

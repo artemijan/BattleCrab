@@ -715,3 +715,19 @@ fn is_auto_attackable_by_npc(world: &World, target_oid: i32) -> bool {
         .objects
         .has_component::<crate::model::Player>(&target_oid)
 }
+
+/// Java `SkillCaster.triggerCast(npc, target, skill)` — an NPC's instant,
+/// cost-free cast on a player (the chamberlain's, the fortress console's and
+/// the TvT manager's buffs).
+pub(crate) fn cast_from_npc(
+    world: &mut World,
+    npc_object_id: i32,
+    target_oid: i32,
+    (skill_id, skill_level): (i32, i32),
+) {
+    let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, skill_level) else {
+        tracing::warn!("NPC cast: skill {skill_id}/{skill_level} missing from skill data.");
+        return;
+    };
+    crate::game_loop::skills::cast::trigger_cast(world, npc_object_id, target_oid, skill);
+}

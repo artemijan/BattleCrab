@@ -625,9 +625,8 @@ pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
                 .collect();
             info!(
                 "SkillData: <{label}> — {} unhandled name(s) across {} skill(s), none reachable \
-                 from any skill tree. Ignored on purpose: the dist ships later chronicles' \
-                 skill data (Territory War / Gracia / Freya), which parses here but is not \
-                 Interlude content. {}",
+                 from any skill tree: item, NPC and event skills, which parse here but no \
+                 player learns. {}",
                 off_chronicle.len(),
                 skills.len(),
                 summarise(top, 12),
