@@ -66,6 +66,9 @@ pub(crate) fn send_npc_info(
         None => (0, 0),
     };
 
+    let (ele_atk, ele_atk_value, ele_def) =
+        crate::game_loop::skills::effects::damage::element_readout(world, npc_object_id);
+
     // `ClanHallData.getClanHallByNpcId` — the hall this NPC is an agent of.
     let clan_hall = world
         .data
@@ -133,15 +136,14 @@ pub(crate) fn send_npc_info(
         ("mpRewardAffectType", "SOLO".to_string()),
         ("loc2d", d2d.to_string()),
         ("loc3d", d3d.to_string()),
-        // Interlude Classic has no elemental attributes.
-        ("ele_atk", "NONE".to_string()),
-        ("ele_atk_value", "0".to_string()),
-        ("ele_dfire", "0".to_string()),
-        ("ele_dwater", "0".to_string()),
-        ("ele_dwind", "0".to_string()),
-        ("ele_dearth", "0".to_string()),
-        ("ele_dholy", "0".to_string()),
-        ("ele_ddark", "0".to_string()),
+        ("ele_atk", ele_atk.to_string()),
+        ("ele_atk_value", ele_atk_value.to_string()),
+        ("ele_dfire", ele_def[0].to_string()),
+        ("ele_dwater", ele_def[1].to_string()),
+        ("ele_dwind", ele_def[2].to_string()),
+        ("ele_dearth", ele_def[3].to_string()),
+        ("ele_dholy", ele_def[4].to_string()),
+        ("ele_ddark", ele_def[5].to_string()),
         ("spawnfile", spawn_file),
         ("spawnname", spawn_name),
         ("spawngroup", spawn_group),

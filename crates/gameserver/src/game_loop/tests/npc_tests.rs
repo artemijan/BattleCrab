@@ -354,6 +354,24 @@ fn shift_click_npc_opens_view_window_when_alt_game_view_npc() {
     );
 }
 
+/// The info pages print the NPC's own elements: the template's attack
+/// attribute and its six defence values.
+#[test]
+fn the_npc_info_pages_read_the_templates_elements() {
+    use crate::model::stats::Element;
+    let (mut world, ..) = test_world();
+    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
+    let mut t = world.data.npc_data.get(30001).unwrap().clone();
+    t.base_attack_element = Some((Element::Wind, 120));
+    t.base_element_res = [10, 20, 30, 40, 50, 60];
+    world.data.npc_data.insert_for_test(t);
+
+    assert_eq!(
+        crate::game_loop::skills::effects::damage::element_readout(&world, NPC_OID),
+        ("WIND", 120, [10, 20, 30, 40, 50, 60])
+    );
+}
+
 /// Without `AltGameViewNpc` (the default), a shift-click on an NPC is just a
 /// plain select (Java `onAction(player, false)`) — no info window.
 #[test]

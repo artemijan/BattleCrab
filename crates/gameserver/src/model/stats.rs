@@ -621,6 +621,18 @@ impl Element {
         })
     }
 
+    /// `AttributeType.name()`, the inverse of [`Element::from_xml`].
+    pub fn xml_name(self) -> &'static str {
+        match self {
+            Element::Fire => "FIRE",
+            Element::Water => "WATER",
+            Element::Wind => "WIND",
+            Element::Earth => "EARTH",
+            Element::Holy => "HOLY",
+            Element::Dark => "DARK",
+        }
+    }
+
     /// `AttributeType.findByClientId` for the six elements.
     pub fn from_index(index: i32) -> Option<Self> {
         usize::try_from(index)

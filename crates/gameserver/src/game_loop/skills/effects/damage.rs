@@ -181,6 +181,20 @@ fn attack_element(world: &World, oid: i32) -> Option<crate::model::stats::Elemen
     crate::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false) as i32)
 }
 
+/// What the NPC info pages print: `getAttackElement().name()`, its
+/// `getAttackElementValue`, and the six `getDefenseElementValue`s in
+/// [`Element::ALL`](crate::model::stats::Element::ALL) order.
+pub(crate) fn element_readout(world: &World, oid: i32) -> (&'static str, i32, [i32; 6]) {
+    use crate::model::stats::Element;
+    let attack = attack_element(world, oid);
+    let defence = Element::ALL.map(|el| element_stat(world, oid, el, true) as i32);
+    (
+        attack.map_or("NONE", Element::xml_name),
+        attack.map_or(0, |el| element_stat(world, oid, el, false) as i32),
+        defence,
+    )
+}
+
 /// One element stat (`*_POWER` / `*_RES`) read the `AttributeFinalizer` way,
 /// as Java's `(int) getValue(stat)`: template base (NPCs) plus the worn gear
 /// (players), then the merged modifiers. Players read their rebuilt

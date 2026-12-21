@@ -33,8 +33,7 @@ use crate::world::World;
 const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
 
 /// `NpcViewMod.sendNpcView`: the `data/html/mods/NpcView/Info.htm` window —
-/// name, HP/MP gauges, respawn, the combat-stat block, and (Interlude Classic
-/// has no elemental system) an all-`NONE`/`0` attribute block. The caller has
+/// name, HP/MP gauges, respawn, the combat-stat block and the attribute block. The caller has
 /// already set the player's target, matching `NpcActionShift`.
 pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     use crate::model::components::stats::{Speeds, Vitals};
@@ -98,15 +97,16 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     set("%evasion%", &stats.evasion.to_string());
     set("%accuracy%", &stats.accuracy.to_string());
     set("%speed%", &(speeds.move_speed() as i64).to_string());
-    // Interlude Classic has no elemental attributes (`AttributeType.NONE`, 0).
-    set("%attributeatktype%", "NONE");
-    set("%attributeatkvalue%", "0");
-    set("%attributefire%", "0");
-    set("%attributewater%", "0");
-    set("%attributewind%", "0");
-    set("%attributeearth%", "0");
-    set("%attributedark%", "0");
-    set("%attributeholy%", "0");
+    let (ele_atk, ele_atk_value, ele_def) =
+        crate::game_loop::skills::effects::damage::element_readout(world, npc_object_id);
+    set("%attributeatktype%", ele_atk);
+    set("%attributeatkvalue%", &ele_atk_value.to_string());
+    set("%attributefire%", &ele_def[0].to_string());
+    set("%attributewater%", &ele_def[1].to_string());
+    set("%attributewind%", &ele_def[2].to_string());
+    set("%attributeearth%", &ele_def[3].to_string());
+    set("%attributeholy%", &ele_def[4].to_string());
+    set("%attributedark%", &ele_def[5].to_string());
     set("%dropListButtons%", &drop_list_buttons(t, npc_object_id));
 
     // Java `new NpcHtmlMessage()` — the **no-arg** ctor, so the window carries
