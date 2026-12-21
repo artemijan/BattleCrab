@@ -155,6 +155,28 @@ fn killing_a_pk_is_lawful() {
     assert!(rep(&world, KILLER) >= 0, "no karma for killing a PK");
 }
 
+/// `checkIfPvP`'s `target.isOnDarkSide()`: a member of a clan whose castle
+/// is on the dark side is fair game.
+#[test]
+fn killing_a_dark_side_player_is_lawful() {
+    let (mut world, _db, _l) = cast_test_world();
+    two_players(&mut world);
+    world.castles = vec![castle_row(8, "Rune")];
+    world.castles[0].side = crate::model::castle::CastleSide::Dark;
+    world.clans.insert(77, test_clan(77, VICTIM));
+    world.clans.get_mut(&77).unwrap().castle_id = 8;
+    world
+        .objects
+        .get_component_mut::<Player>(&VICTIM)
+        .unwrap()
+        .clan_id = 77;
+
+    kill(&mut world);
+
+    assert_eq!(pvp_kills(&world, KILLER), 1);
+    assert_eq!(pk_kills(&world, KILLER), 0);
+}
+
 // ---------------------------------------------------------------------------
 // Exemptions
 // ---------------------------------------------------------------------------

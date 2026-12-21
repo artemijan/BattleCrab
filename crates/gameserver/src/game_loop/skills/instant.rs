@@ -1817,9 +1817,8 @@ pub(super) fn dispel_by_slot_probability(
     // nothing. The spec carries no per-type level, so every level
     // of a listed abnormal type is a candidate.
     //
-    // Java also skips `isIrreplacableBuff()` effects. Not modelled
-    // and not a gap: the tag appears only in the 22800+/23200+/
-    // 27800+ skill files, all off-chronicle for Interlude.
+    // Java also skips `isIrreplaceableBuff()` effects, which the port
+    // folds into `stay_after_death` (as `effects::dispel` reads it).
     //
     // Note this path deliberately does *not* consult the target's
     // `ResistDispelBuff`: Java reads that stat only in
@@ -1832,7 +1831,7 @@ pub(super) fn dispel_by_slot_probability(
             .data
             .skill_data
             .get(sid, slvl)
-            .is_some_and(|bs| dispel.contains(&bs.abnormal_type));
+            .is_some_and(|bs| !bs.stay_after_death && dispel.contains(&bs.abnormal_type));
         // Roll per candidate, and only for candidates that match —
         // keeping the roll count (and so the RNG stream) tied to the
         // buffs actually at risk, as in Java's predicate.

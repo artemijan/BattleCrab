@@ -122,25 +122,41 @@ fn in_active_siege_together(world: &World, a_oid: i32, b_oid: i32) -> bool {
     )
 }
 
+/// Java `Player.isOnDarkSide()`: the player's clan owns a castle and that
+/// castle is on the dark side.
+pub(crate) fn is_on_dark_side(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .and_then(|p| world.clans.get(&p.clan_id))
+        .filter(|c| c.castle_id != 0)
+        .and_then(|c| world.castle(c.castle_id))
+        .is_some_and(|c| c.side == crate::model::castle::CastleSide::Dark)
+}
+
 /// Java `Playable.checkIfPvP(target)`: is this a *legitimate* PvP engagement —
 /// one that shortens the attacker's flag to `PVP_PVP_TIME`, and (on a kill)
 /// costs them no karma?
 ///
-/// True when the target is already "in PvP": a PK or currently flagged. **Party
-/// mates are explicitly not** — killing one is a PK. A MUTUAL clan war makes
-/// the kill lawful (the tail below); Java's `isOnDarkSide()` faction leg has
-/// no Interlude counterpart — factions are a later-chronicle system with no
-/// state on this dist.
+/// True when the target is already "in PvP": a PK, currently flagged, or of a
+/// clan whose castle is on the dark side. **Party mates are explicitly not**
+/// — killing one is a PK. A MUTUAL clan war makes the kill lawful (the tail
+/// below).
 pub(crate) fn check_if_pvp(world: &World, self_oid: i32, target_oid: i32) -> bool {
     if self_oid == target_oid {
         return false;
     }
-    if is_pk(world, target_oid) || flag_of(world, target_oid) > 0 {
+    if is_pk(world, target_oid)
+        || flag_of(world, target_oid) > 0
+        || is_on_dark_side(world, target_oid)
+    {
         return true;
     }
-    // Party mates are explicitly not PvP (killing one is a PK) — checked
-    // before the war leg in Java; the fallthrough below covers it since a
-    // party mate in the same clan can't be at war with themselves.
+    // Party mates are not PvP, whatever their clans are to each other.
+    let party = |oid: i32| command_channel::party_id_of(world, oid);
+    if party(self_oid).is_some() && party(self_oid) == party(target_oid) {
+        return false;
+    }
     // The clan-war leg (Java `Playable.checkIfPvP`'s tail): a MUTUAL war
     // between the clans makes the kill lawful.
     // Java skips the whole leg for academy members on either side
