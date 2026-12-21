@@ -538,8 +538,11 @@ fn resume_action_after_cast(
         return;
     }
     match next {
+        // "Auto play handles the attacking."
         NextAction::Attack => {
-            crate::game_loop::combat::resume_attack_intent(world, caster_oid, target_oid);
+            if !crate::game_loop::automation::play::is_auto_playing(world, caster_oid) {
+                crate::game_loop::combat::resume_attack_intent(world, caster_oid, target_oid);
+            }
         }
         // SKIP(off-chronicle): Java re-queues the same skill through the AI
         // intention queue (`AI_INTENTION_CAST`), which this port does not

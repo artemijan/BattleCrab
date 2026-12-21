@@ -258,6 +258,16 @@ pub(super) fn admin_character_info(
         ("currentload", "0".into()),
         ("maxload", "0".into()),
         ("ai", "N/A".into()),
+        (
+            "autoplay",
+            if !world.cfg.auto_play.enabled {
+                String::new()
+            } else if crate::game_loop::automation::play::is_auto_playing(world, target) {
+                "<br1>AutoPlay: Enabled".into()
+            } else {
+                "<br1>AutoPlay: Disabled".into()
+            },
+        ),
         ("inst", "0".into()),
         ("x", pos.x.to_string()),
         ("y", pos.y.to_string()),

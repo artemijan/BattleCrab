@@ -14,8 +14,8 @@
 //! ends at the player's first deliberate action, which is what
 //! `Player.onActionRequest` does. Java calls that from five client packets —
 //! `Action`, `AttackRequest`, `MoveToLocation`, `RequestMagicSkillUse`
-//! and `UseItem` — so 600 is a ceiling on an AFK login, not ten minutes of
-//! safety. (`AutoPlayTaskManager` is Java's sixth caller and is post-Interlude.)
+//! and `UseItem` — and from `AutoPlayTaskManager.startAutoPlay`, so 600 is a
+//! ceiling on an AFK login, not ten minutes of safety.
 //!
 //! The sibling key `PlayerTeleportProtection` is a different rule despite the
 //! matching name: it *is* real invulnerability (`Player.isInvul()` ORs it in).

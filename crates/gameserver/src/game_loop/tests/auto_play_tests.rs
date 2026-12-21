@@ -562,3 +562,36 @@ fn the_potion_page_is_one_slot() {
     play(&mut world, &format!(".playpotion {SHOT}"));
     assert_eq!(auto_use(&world).potion_item, 0, "same row clears it");
 }
+
+/// `AutoPlayTaskManager.startAutoPlay` is the player's own action, so it ends
+/// spawn protection; `Player.onTeleported` stops the loop.
+#[test]
+fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
+    use crate::game_loop::automation::play::is_auto_playing;
+    use crate::game_loop::combat::spawn_protection;
+
+    let (mut world, mut rx) = play_world();
+    let play = |world: &mut World, arg: &str| {
+        on_packet(
+            world,
+            1,
+            [vec![cop::SAY2], say2_body(&format!(".play {arg}"), 0, None)].concat(),
+        );
+    };
+    world.cfg.character.player_spawn_protection = 600;
+    spawn_protection::arm(&mut world, PLAYER);
+    assert!(spawn_protection::is_protected(&world, PLAYER));
+
+    play(&mut world, "start");
+    assert!(is_auto_playing(&world, PLAYER));
+    assert!(!spawn_protection::is_protected(&world, PLAYER));
+
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .teleporting = true;
+    game_loop::death::handle_appearing(&mut world, 1);
+    assert!(!is_auto_playing(&world, PLAYER), "stopped on arrival");
+    drain(&mut rx);
+}

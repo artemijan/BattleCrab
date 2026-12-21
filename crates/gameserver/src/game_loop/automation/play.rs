@@ -60,7 +60,11 @@ pub(crate) fn handle_voiced(
         super::use_items::handle_voiced(world, client_id, player_oid, command, args);
         return;
     }
-    apply_toggle(world, player_oid, args);
+    match args.first().copied() {
+        Some("start") => start(world, client_id, player_oid),
+        Some("stop") => stop(world, player_oid),
+        _ => apply_toggle(world, player_oid, args),
+    }
     send_panel(world, client_id, player_oid);
 }
 
@@ -86,11 +90,56 @@ fn apply_toggle(world: &mut World, player_oid: i32, args: &[&str]) {
                 s.potion_percent = v.clamp(0, 100);
             }
         }
-        "start" => s.active = true,
-        "stop" => s.active = false,
         _ => return,
     }
     store(world, player_oid, s);
+}
+
+/// Java `Player.isAutoPlaying()`.
+pub(crate) fn is_auto_playing(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<AutoPlaySettings>(&player_oid)
+        .is_some_and(|s| s.active)
+}
+
+/// `AutoPlayTaskManager.startAutoPlay`: join the loop. It counts as the
+/// player's own action (`onActionRequest`), so spawn protection ends.
+fn start(world: &mut World, client_id: u32, player_oid: i32) {
+    let Some(mut s) = settings(world, player_oid) else {
+        return;
+    };
+    if s.active {
+        return;
+    }
+    s.active = true;
+    store(world, player_oid, s);
+    crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, player_oid);
+}
+
+/// `AutoPlayTaskManager.stopAutoPlay`: leave the loop; the summons go back to
+/// following their owner.
+pub(crate) fn stop(world: &mut World, player_oid: i32) {
+    if !is_auto_playing(world, player_oid) {
+        return;
+    }
+    if let Some(s) = world
+        .objects
+        .get_component_mut::<AutoPlaySettings>(&player_oid)
+    {
+        s.active = false;
+    }
+    let mut summons = crate::game_loop::servitor::servitors_of(world, player_oid);
+    summons.extend(crate::game_loop::servitor::pet::pet_of(world, player_oid));
+    for summon in summons {
+        if let Some(l) = world
+            .objects
+            .get_component_mut::<crate::model::components::summons::ServitorOf>(&summon)
+        {
+            l.following = true;
+        }
+    }
+    reset_idle(world, player_oid);
 }
 
 /// `data/html/mods/AutoPlay/Main.htm` with its checkbox / radio tokens filled.

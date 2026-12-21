@@ -586,6 +586,10 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // teleport takes the wearer out of the place that allowed them.
     crate::game_loop::items::check_item_restriction(world, object_id);
     crate::game_loop::combat::spawn_protection::arm_teleport(world, object_id);
+    // "Stop auto play."
+    if world.cfg.auto_play.enabled {
+        crate::game_loop::automation::play::stop(world, object_id);
+    }
     if let (Some(pkt), Some(cid)) = (
         crate::game_loop::character::player_info::user_info_packet(world, object_id),
         client_id,

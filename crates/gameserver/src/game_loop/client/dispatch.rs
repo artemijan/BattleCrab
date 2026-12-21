@@ -91,8 +91,8 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         return;
     }
     // `Player.onActionRequest()` — Java calls it at the head of these four
-    // packets; `UseItem` calls it itself, after its gates (its other caller,
-    // `AutoPlayTaskManager`, is not ported). See `game_loop::spawn_protection`.
+    // packets; `UseItem` calls it itself, after its gates, and so does
+    // starting auto play. See `game_loop::spawn_protection`.
     if matches!(
         opcode,
         cop::ACTION

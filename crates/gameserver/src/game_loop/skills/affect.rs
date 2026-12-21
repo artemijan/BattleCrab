@@ -1010,9 +1010,8 @@ pub(crate) fn passes_affect_object(
 /// `NOT_FRIEND` skills** swept innocent bystanders into an AoE anywhere outside
 /// a peace zone.
 ///
-/// Two legs are narrowed with their carriers named. `allowPeaceAttack()` is a
-/// GM access-level permission, and `isAutoPlaying()`'s branch is the
-/// post-Interlude autoplay target-mode filter — no client here sends it.
+/// One leg is narrowed with its carrier named: `allowPeaceAttack()` is a GM
+/// access-level permission.
 fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if caster_oid == candidate {
         return false;
@@ -1029,6 +1028,14 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         return crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
     }
     if caster == target {
+        return false;
+    }
+    // Auto play hunting monsters (1) or NPCs (3) takes no player. Java asks
+    // again before the last line, which by then only modes 0 and 2 reach.
+    if crate::game_loop::automation::play::is_auto_playing(world, caster)
+        && crate::game_loop::automation::play::settings(world, caster)
+            .is_some_and(|s| matches!(s.next_target_mode, 1 | 3))
+    {
         return false;
     }
     if protected_by_peace(world, caster, candidate) {
