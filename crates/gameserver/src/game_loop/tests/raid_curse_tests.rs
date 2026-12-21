@@ -22,7 +22,9 @@ fn curse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     for (id, effects) in [
         (
             RAID_CURSE2,
-            vec![model::skill::effects::SkillEffect::BlockActions { conditional: false }],
+            vec![model::skill::effects::SkillEffect::BlockActions {
+                allowed_skills: vec![],
+            }],
         ),
         (
             RAID_CURSE,

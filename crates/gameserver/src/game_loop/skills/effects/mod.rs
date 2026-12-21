@@ -506,7 +506,8 @@ pub(crate) fn apply_skill_effects(
 
     // Soulshots (physical/thrown skills, Java `useSoulShot() == !isMagic`):
     // charged flag read once for the ×2 physical-damage bonus; spent post-cast
-    // like spiritshots. Blessed soulshots don't exist in Interlude.
+    // like spiritshots. No item in this datapack uses the `BlessedSoulShots`
+    // handler, so there is no blessed-soulshot charge to read.
     let ss = skill.magic_type != 1
         && world
             .objects

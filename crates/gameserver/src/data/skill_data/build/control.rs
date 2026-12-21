@@ -55,11 +55,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         "BlockActions" => {
             // Java: a non-empty `allowedSkills` whitelist makes this
-            // CONDITIONAL_BLOCK_ACTIONS instead. Both gate the same
-            // way in `hasBlockActions()`.
-            let conditional =
-                value_at(params, "allowedSkills", level).is_some_and(|v| !v.trim().is_empty());
-            vec![skill::effects::SkillEffect::BlockActions { conditional }]
+            // CONDITIONAL_BLOCK_ACTIONS instead.
+            let allowed_skills = value_at(params, "allowedSkills", level)
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(|id| id.trim().parse::<i32>().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            vec![skill::effects::SkillEffect::BlockActions { allowed_skills }]
         }
         "Root" => vec![skill::effects::SkillEffect::Root],
         // The rest of the state-flag CC family (Seal of Silence,

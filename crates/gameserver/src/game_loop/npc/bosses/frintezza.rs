@@ -1,4 +1,4 @@
-//! Last Imperial Tomb (Frintezza) — the one Interlude instanced boss encounter
+//! Last Imperial Tomb (Frintezza), an instanced boss encounter
 //! (Java `ai/bosses/Frintezza/LastImperialTomb`). Native state machine driven by
 //! the thin [`crate::scripts::last_imperial_tomb`] QuestScript (talk/kill hooks),
 //! mirroring Java's `LastImperialTomb extends AbstractInstance`.

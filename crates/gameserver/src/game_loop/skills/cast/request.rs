@@ -168,14 +168,6 @@ pub(crate) fn use_magic_on(
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // `Creature.isAllSkillsDisabled()` — `_allSkillsDisabled ||
-    // hasBlockActions()`: no casting while stunned/asleep/paralyzed, or while
-    // a script has locked skills outright (the TvT freeze). Checked before the
-    // skill lookup, like Java's `useMagic` guard order.
-    if crate::game_loop::abnormal::all_skills_disabled(world, object_id) {
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
     // Unknown skill → ActionFailed (RequestMagicSkillUse.runImpl).
     //
     // Java asks `getKnownSkill`, which is one map holding both the learned
@@ -211,6 +203,15 @@ pub(crate) fn use_magic_on(
     else {
         return;
     };
+
+    // No casting while stunned, asleep or paralyzed, or while a script has
+    // locked skills outright (the TvT freeze) — but for a skill that may be
+    // cast while disabled (`Player.useMagic`'s `!canCastWhileDisabled() &&
+    // hasBlockActions()`, then `isSkillDisabled`'s whitelist).
+    if super::reuse::is_disabled_by_state(world, object_id, &skill) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
 
     // `RequestMagicSkillUse`: "Avoid Use of Skills in AirShip."
     if crate::game_loop::space::airships::in_air_ship(world, object_id) {

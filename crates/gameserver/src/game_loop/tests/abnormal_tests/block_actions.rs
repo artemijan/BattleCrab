@@ -337,7 +337,9 @@ fn aoe_stun_blocks_the_whole_cluster() {
     let (mut world, _db, _l) = cc_world();
     let mut aoe = cc_skill(
         9302,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN",
     );
     aoe.affect_scope = AffectScope::PointBlank;
@@ -722,7 +724,9 @@ fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
     const SLEEP_ID: i32 = 9302;
     world.data.skill_data.insert_for_test(cc_skill(
         SLEEP_ID,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "SLEEP",
     ));
     let _caster = ingame_caster(&mut world, CID, 3001, 0, 0);
@@ -793,5 +797,59 @@ fn a_stun_stops_a_running_attack_loop() {
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ATTACK),
         "and the player does not swing on their own"
+    );
+}
+
+/// `Creature.isSkillDisabled`: a stun stops every skill but one that may be
+/// cast while disabled, and a stun with an `allowedSkills` list stops even
+/// that one unless the list names it — Crystal Form and Strong Will on the
+/// real stuns.
+#[test]
+fn a_skill_castable_while_disabled_needs_the_stuns_whitelist() {
+    use crate::game_loop::skills::cast::is_skill_disabled;
+    const PLAIN_STUN: i32 = 9310;
+    const LISTED_STUN: i32 = 9311;
+    const CRYSTAL_FORM: i32 = 11093;
+    const REBORN_FROM_ASHES: i32 = 19562;
+
+    let (mut world, _db, _l) = cc_world();
+    let stun = |id: i32, allowed_skills: Vec<i32>| {
+        cc_skill(id, SkillEffect::BlockActions { allowed_skills }, "STUN")
+    };
+    world
+        .data
+        .skill_data
+        .insert_for_test(stun(PLAIN_STUN, vec![]));
+    world
+        .data
+        .skill_data
+        .insert_for_test(stun(LISTED_STUN, vec![10279, CRYSTAL_FORM]));
+    let castable_while_disabled = |id: i32| {
+        let mut s = cc_skill(id, SkillEffect::Root, "NONE");
+        s.can_cast_while_disabled = true;
+        s
+    };
+    let crystal_form = castable_while_disabled(CRYSTAL_FORM);
+    let reborn = castable_while_disabled(REBORN_FROM_ASHES);
+    let ordinary = cc_skill(9312, SkillEffect::Root, "NONE");
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+
+    assert!(!is_skill_disabled(&world, CASTER, &ordinary), "free to act");
+
+    land(&mut world, PLAIN_STUN, CASTER);
+    assert!(abnormal::is_blocked_from_actions(&world, CASTER));
+    assert!(is_skill_disabled(&world, CASTER, &ordinary));
+    assert!(!is_skill_disabled(&world, CASTER, &crystal_form));
+    assert!(!is_skill_disabled(&world, CASTER, &reborn));
+
+    land(&mut world, LISTED_STUN, CASTER);
+    assert!(is_skill_disabled(&world, CASTER, &ordinary));
+    assert!(
+        !is_skill_disabled(&world, CASTER, &crystal_form),
+        "on the list"
+    );
+    assert!(
+        is_skill_disabled(&world, CASTER, &reborn),
+        "not on the list"
     );
 }

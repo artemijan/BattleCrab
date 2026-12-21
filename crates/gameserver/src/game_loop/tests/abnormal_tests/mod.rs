@@ -102,7 +102,9 @@ fn cc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
     world.data.skill_data.insert_for_test(cc_skill(
         STUN_ID,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN",
     ));
     world

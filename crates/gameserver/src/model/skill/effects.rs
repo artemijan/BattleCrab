@@ -174,27 +174,13 @@ pub enum SkillEffect {
     /// the target can neither act nor move for the buff's duration. Carries no
     /// stat modifier; the state lives in the [`super::effect_flag`] mask.
     ///
-    /// `conditional` mirrors Java's `allowedSkills` whitelist (a non-empty list
-    /// yields `CONDITIONAL_BLOCK_ACTIONS` instead). The whitelist contents are
-    /// not modelled — `hasBlockActions()` treats both flags the same.
-    /// SKIP(G19): every carrier on this dist lists the same ten ids
-    /// (10279, 10517, 10025, 10776, 11770, 1904, 11264, 11093, 13314, 1912 —
-    /// all post-Interlude), and none is reachable *by a player here*.
-    ///
-    /// **Re-verified 2026-08-07, and the earlier evidence was wrong.** It said
-    /// "no item `<skills>` grant"; in fact **13314 is granted by ten items** —
-    /// every Blessed Antharas' Earring variant (19463, 23637-8, 36241, 36409,
-    /// 37667, 37732, 47484-6). What actually holds is one step further out:
-    /// none of those ten items is obtainable, appearing in no NPC droplist, no
-    /// buylist and no multisell, and all carry post-Interlude ids. The other
-    /// nine skills have no skill-tree row, item grant or NPC template.
-    ///
-    /// So the conclusion stands — nobody can know a whitelisted skill, so
-    /// nobody can be wrongly blocked from casting one — but it rests on item
-    /// *reachability*, not on the absence of a grant. Re-check the droplists,
-    /// not the `<skills>` blocks, if this is ever revisited.
+    /// `allowed_skills` is Java's `allowedSkills` whitelist; a non-empty one
+    /// makes the effect `CONDITIONAL_BLOCK_ACTIONS`. `hasBlockActions()` reads
+    /// both forms alike. The difference is in `isSkillDisabled`: under the
+    /// conditional form a skill that may be cast while disabled (Crystal Form,
+    /// Strong Will) still needs to be on the list.
     BlockActions {
-        conditional: bool,
+        allowed_skills: Vec<i32>,
     },
     /// `handlers/effecthandlers/BlockChat.java` — the bot-report chat
     /// punishment (skill 6038). Starts a CHAT_BAN punishment on the bearer for

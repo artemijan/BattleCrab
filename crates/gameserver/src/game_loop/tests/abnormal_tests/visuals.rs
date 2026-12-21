@@ -13,7 +13,9 @@ fn visual_effects_fold_over_buffs_and_clear() {
     // STUN(7) and DOT_POISON(2); a second poison must not duplicate the tint.
     let mut stun_vis = cc_skill(
         9320,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN_VIS",
     );
     stun_vis.abnormal_visuals = vec![7];
@@ -68,7 +70,9 @@ fn char_info_carries_the_visual_list() {
     let (mut world, _db, _l) = cc_world();
     let mut stun_vis = cc_skill(
         9323,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN_VIS",
     );
     stun_vis.abnormal_visuals = vec![7];

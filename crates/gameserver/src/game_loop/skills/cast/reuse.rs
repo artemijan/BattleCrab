@@ -192,23 +192,44 @@ pub(crate) fn is_reuse_locked(world: &World, object_id: i32, skill: &Skill) -> b
 }
 
 /// Java `Creature.isSkillDisabled(skill)`.
-///
-/// `CONDITIONAL_BLOCK_ACTIONS` (a `BlockActions` with an `allowedSkills`
-/// whitelist) is folded into `BLOCK_ACTIONS` here, so its own leg — which
-/// would still stop a `canCastWhileDisabled` skill — is read through
-/// `all_skills_disabled`; see `SkillEffect::BlockActions` for why the
-/// whitelist is unreachable.
 pub(crate) fn is_skill_disabled(world: &World, object_id: i32, skill: &Skill) -> bool {
+    is_disabled_by_state(world, object_id, skill) || is_reuse_locked(world, object_id, skill)
+}
+
+/// The legs of `isSkillDisabled` that come before the reuse lookup: skills
+/// locked outright; a stun, sleep or paralysis, which a `canCastWhileDisabled`
+/// skill ignores; and `CONDITIONAL_BLOCK_ACTIONS`, under which even such a
+/// skill must be on the blocking effect's whitelist.
+pub(crate) fn is_disabled_by_state(world: &World, object_id: i32, skill: &Skill) -> bool {
     let all_locked = world
         .objects
         .has_component::<crate::model::components::combat::SkillsDisabled>(&object_id);
-    if all_locked
-        || (!skill.can_cast_while_disabled
-            && crate::game_loop::abnormal::all_skills_disabled(world, object_id))
-    {
+    if all_locked {
         return true;
     }
-    is_reuse_locked(world, object_id, skill)
+    if !crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
+        return false;
+    }
+    !skill.can_cast_while_disabled || refused_by_conditional_block(world, object_id, skill.id)
+}
+
+/// `isAffected(CONDITIONAL_BLOCK_ACTIONS) && !isBlockedActionsAllowedSkill(skill)`.
+fn refused_by_conditional_block(world: &World, object_id: i32, skill_id: i32) -> bool {
+    use crate::model::skill::effects::SkillEffect;
+    let mut conditional = false;
+    for held in crate::game_loop::skills::effects::triggers::started_skills(world, object_id) {
+        for effect in &held.effects {
+            if let SkillEffect::BlockActions { allowed_skills } = effect
+                && !allowed_skills.is_empty()
+            {
+                if allowed_skills.contains(&skill_id) {
+                    return false;
+                }
+                conditional = true;
+            }
+        }
+    }
+    conditional
 }
 
 /// Java `Creature.disableSkill(skill, delay)` — the `_disabledSkills` half of a

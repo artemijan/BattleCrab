@@ -26,8 +26,9 @@ pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
 /// place stops the melee and cast paths from drifting apart.
 ///
 /// * **Player** → the PvP/karma relation (`Player.isAutoAttackable`).
-/// * **Door** → only a castle door during an active siege (`Door.isAuto
-///   Attackable`; Interlude ships no always-`isAttackable` doors).
+/// * **Door** → a castle door during an active siege, or one a script flagged
+///   with `setIsAttackableDoor` (`Door.isAutoAttackable`; no door in
+///   `DoorData.xml` declares `attackable`).
 /// * **NPC** → an auto-attackable template (monsters), or a siege
 ///   control/flame tower, HQ flag, or stationed guard the attacker may engage —
 ///   *unless* the attacker is itself a wild monster, which sees other monsters

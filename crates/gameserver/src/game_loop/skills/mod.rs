@@ -85,9 +85,9 @@ pub(crate) fn handle_request_dispel(world: &mut World, client_id: u32, ex_body: 
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // Java looks up `(skillId, skillLevel, skillSubLevel)`; the Rust skill store
-    // is keyed by `(id, level)` only (sub-level is always 0 in Interlude), so the
-    // sub-level is validated in the reader but not used for the lookup.
+    // Java looks up `(skillId, skillLevel, skillSubLevel)`. Only the flags below
+    // are read and the removal is by skill id, so the plain `(id, level)` entry
+    // gives the same answer as the enchanted one.
     let (can_be_dispelled, is_debuff, is_transform, is_dance, skill_id) =
         match world.data.skill_data.get(pkt.skill_id, pkt.skill_level) {
             Some(skill) => (

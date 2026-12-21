@@ -93,10 +93,8 @@ fn show_quest_window_all(world: &mut World, client_id: u32, player: i32, npc_oid
 ///
 /// This is not cosmetic. The chooser labels its buttons with the client
 /// strings `<questId>01/02/03`, and a one-time quest may ship only `01` and
-/// `02` ("… (In Progress)"). Interlude's Q404 had no `40403` for the
-/// completed state, so listing it finished at Parina rendered a *blank*
-/// grey button that answered
-/// `noquest.htm` when clicked. Java never reaches that button because this
+/// `02` ("… (In Progress)"). Listing such a quest in its completed state
+/// renders a *blank* grey button that answers `noquest.htm` when clicked. Java never reaches that button because this
 /// filter removes the quest first.
 ///
 /// A script returning `None` is kept, matching Java: `equals(null)` is false.

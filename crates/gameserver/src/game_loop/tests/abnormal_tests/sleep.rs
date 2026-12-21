@@ -8,7 +8,9 @@ fn sleep_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cc_world();
     let mut sleep = cc_skill(
         SLEEP_ID,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "SLEEP",
     );
     sleep.removed_on_damage = true;

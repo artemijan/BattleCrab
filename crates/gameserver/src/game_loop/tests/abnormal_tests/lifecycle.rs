@@ -115,7 +115,9 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     // The stun aimed at them.
     let mut stun = cc_skill(
         9452,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN",
     );
     stun.is_debuff = true;

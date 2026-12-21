@@ -7,15 +7,10 @@
 //! the `ALT_GAME_VIEWNPC` player view
 //! ([`npc_view`](crate::game_loop::npc::view)).
 //!
-//! Scope vs. Java, all of it html-cosmetic:
-//! - `%mpReward*%` — the MP-reward system is Goddess-era; no Interlude npc
-//!   template declares it and the port doesn't parse it, so the line shows
-//!   `0 NONE 0 NONE` (Java's own defaults for a template without one).
-//! - `%ele_*%` — Interlude Classic has no elemental attributes (same `NONE`/`0`
-//!   block the player view sends).
-//! - Basic stats (`%str%`…) come off the template rather than a finalized stat
-//!   pipeline: NPCs carry no `BaseStats` component here, and no Interlude npc
-//!   skill touches the base stats, so the two agree.
+//! Scope vs. Java: the basic stats (`%str%`…) come off the template rather
+//! than a finalized stat pipeline. NPCs carry no `BaseStats` component here,
+//! and no npc template lists a passive skill that changes the base stats, so
+//! the two agree.
 //!
 //! Every button on the window is live: `Kill`/`Delete`/`Recall`/`Buffs` reach
 //! their admin commands, `Quests` is `AdminQuest`'s `//show_quests` (the NPC

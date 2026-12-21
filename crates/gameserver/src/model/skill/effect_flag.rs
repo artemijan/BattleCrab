@@ -15,8 +15,8 @@
 /// `BLOCK_ACTIONS` — stun / sleep / paralyze: no attacking, casting or
 /// moving. Java also has `CONDITIONAL_BLOCK_ACTIONS` (a `BlockActions`
 /// carrying an `allowedSkills` whitelist); `hasBlockActions()` treats the
-/// two identically, and no whitelisted skill is obtainable on this dist
-/// (see the SKIP on `SkillEffect::BlockActions`), so both map here.
+/// two identically, so both map here. The whitelist itself is read off the
+/// effect by `skills::cast::is_skill_disabled`.
 pub const BLOCK_ACTIONS: u64 = 1 << 0;
 /// `ROOTED` — immobilised, but still able to attack and cast.
 pub const ROOTED: u64 = 1 << 1;

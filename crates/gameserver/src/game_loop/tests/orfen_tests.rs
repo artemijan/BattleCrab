@@ -31,7 +31,9 @@ fn orfen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         id: PARALYSIS,
         level: 1,
         abnormal_time: 60,
-        effects: vec![model::skill::effects::SkillEffect::BlockActions { conditional: false }],
+        effects: vec![model::skill::effects::SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        }],
         ..Default::default()
     });
     world.data.skill_data.insert_for_test(Skill {

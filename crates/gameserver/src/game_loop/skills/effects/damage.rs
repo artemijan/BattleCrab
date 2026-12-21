@@ -713,8 +713,8 @@ pub(crate) fn dot_tick_damage(power: f64, ticks: i32, ratio_ms: i64) -> f64 {
 
 /// Arm the first `DamOverTimeTick` for a skill carrying a `DamOverTime` effect
 /// (Java `BuffInfo.scheduleEffects`). One recurring task per skill drives all
-/// its DoT effects; the cadence comes from the first such effect (Interlude
-/// poison/bleed skills carry exactly one). A no-op for skills without a DoT.
+/// its DoT effects; the cadence comes from the first such effect (the one skill
+/// with two, 1244 Freezing Flame, gives both the same ticks). A no-op for skills without a DoT.
 pub(crate) fn schedule_dam_over_time(
     world: &mut World,
     caster_oid: i32,

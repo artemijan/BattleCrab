@@ -110,7 +110,8 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
 /// carries the value `9 - i`. Java spells all nine cases out longhand with the
 /// values written as sums (`PARTY3 + PARTY2 + PARTY1` for 7), which hides the
 /// arithmetic; the switch and this expression agree on every case, and slots
-/// past 8 fall through to no bits at all in both (an Interlude party caps at 9).
+/// past 8 fall through to no bits at all in both (`AltPartyMaxMembers` is 7, so a
+/// party never gets that far).
 pub(crate) fn party_slot_bits(index: usize) -> i32 {
     const RELATION_PARTYLEADER: i32 = 0x10;
     match index {

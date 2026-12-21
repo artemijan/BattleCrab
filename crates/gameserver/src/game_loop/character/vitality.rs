@@ -243,9 +243,8 @@ pub(crate) fn update_vitality_points(
 /// **negative** delta (Java returns `-points`; a zero means "no change").
 ///
 /// `npc_level`/`exp_reward` are the killed monster's; `player_level` the
-/// killer's. Below level 85 the divisor is a hard-coded 1000 — which is every
-/// character on an Interlude server — so `VitalityConsumeByMob`/`ByBoss` only
-/// matter for the 85+ branch, ported for faithfulness.
+/// killer's. Below level 85 the divisor is a hard-coded 1000; from 85 up it is
+/// `VitalityConsumeByMob` or `VitalityConsumeByBoss`.
 pub(crate) fn kill_vitality_delta(
     world: &World,
     npc_level: i32,
