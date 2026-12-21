@@ -1251,6 +1251,12 @@ impl World {
         self.castles.iter_mut().find(|c| c.id == castle_id)
     }
 
+    /// Java `Config.SERVER_ID`: the id the login server registered this game
+    /// server under, 1 until it has answered. Crest names carry it.
+    pub fn server_id(&self) -> i32 {
+        self.login.server_id.unwrap_or(1)
+    }
+
     pub fn roll(&self, bound: i32) -> i32 {
         #[cfg(test)]
         if let Some(v) = self.forced_rolls.borrow_mut().pop_front() {

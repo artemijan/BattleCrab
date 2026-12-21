@@ -3054,8 +3054,6 @@ D7 systems come last.
     every audit record Java writes is written (docs/LOGGING.md has the
     table), and the paperdoll's slot numbers are Salvation's.
 - **Still open:**
-  - The crest packets write `1` for `Config.SERVER_ID` (six in
-    `server_packets/clan.rs`); right only while `ServerID = 1`.
   - The dashboard's icon atlas is the old client's: 220 of the datapack's
     5810 icon names (792 items) have no picture and show an empty socket
     until the atlas is rebuilt from a Salvation client.

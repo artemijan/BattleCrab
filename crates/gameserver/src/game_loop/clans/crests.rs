@@ -176,7 +176,7 @@ pub(crate) fn handle_request_pledge_crest(world: &World, client_id: u32, body: &
     send_to_client(
         world,
         client_id,
-        server_packets::pledge_crest(crest_id, data),
+        server_packets::pledge_crest(world.server_id(), crest_id, data),
     );
 }
 
@@ -287,7 +287,13 @@ pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32
         send_to_client(
             world,
             client_id,
-            server_packets::ex_pledge_emblem(clan_id, crest_id, i as i32, &data[start..end]),
+            server_packets::ex_pledge_emblem(
+                world.server_id(),
+                clan_id,
+                crest_id,
+                i as i32,
+                &data[start..end],
+            ),
         );
     }
 }
@@ -390,7 +396,11 @@ pub(crate) fn handle_request_ally_crest(world: &World, client_id: u32, body: &[u
     let mut r = PacketReader::new(body);
     let Some(crest_id) = r.read_i32() else { return };
     let data = world.crests.get(&crest_id).map(|c| c.data.as_slice());
-    send_to_client(world, client_id, server_packets::ally_crest(crest_id, data));
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ally_crest(world.server_id(), crest_id, data),
+    );
 }
 
 // --- G18 slice 8: recruitment registry (ClanEntryManager) ------------------

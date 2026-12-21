@@ -213,6 +213,7 @@ fn the_roster_lists_everyone_then_updates_the_unit_members() {
     world.clans.insert(clan_id, clan);
 
     let packets = server_packets::pledge_show_member_list_send_all(
+        world.server_id(),
         world.clans.get(&clan_id).unwrap(),
         crate::game_loop::clans::pledge_standing(&world, clan_id),
         &world.objects,
@@ -988,8 +989,11 @@ fn pledge_info_reports_residences_and_war() {
     ));
 
     let standing = crate::game_loop::clans::pledge_standing(&world, clan_id);
-    let info =
-        server_packets::pledge_show_info_update(world.clans.get(&clan_id).unwrap(), standing);
+    let info = server_packets::pledge_show_info_update(
+        world.server_id(),
+        world.clans.get(&clan_id).unwrap(),
+        standing,
+    );
     let mut r = PacketReader::new(&info[1..]);
     for _ in 0..4 {
         r.read_i32().unwrap(); // id, server, crest, level

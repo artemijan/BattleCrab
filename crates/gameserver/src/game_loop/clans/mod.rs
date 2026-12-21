@@ -317,12 +317,17 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     send_to_client(
         world,
         leader_client,
-        server_packets::pledge_show_info_update(&clan, pledge_standing(world, clan_id)),
+        server_packets::pledge_show_info_update(
+            world.server_id(),
+            &clan,
+            pledge_standing(world, clan_id),
+        ),
     );
     send_to_client(
         world,
         leader_client,
         server_packets::pledge_show_member_list_all(
+            world.server_id(),
             &clan,
             pledge_standing(world, clan_id),
             &world.objects,
@@ -379,6 +384,7 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
         &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN),
     );
     let info = server_packets::pledge_show_info_update(
+        world.server_id(),
         world.clans.get(&clan_id).expect("checked above"),
         pledge_standing(world, clan_id),
     );
@@ -396,6 +402,7 @@ pub(crate) fn add_clan_reputation(world: &mut World, clan_id: i32, points: i32) 
         reputation: new_score,
     });
     let info = server_packets::pledge_show_info_update(
+        world.server_id(),
         world.clans.get(&clan_id).expect("checked above"),
         pledge_standing(world, clan_id),
     );
@@ -489,7 +496,11 @@ pub(crate) fn handle_request_pledge_info(world: &World, client_id: u32, body: &[
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    send_to_client(world, client_id, server_packets::pledge_info(clan));
+    send_to_client(
+        world,
+        client_id,
+        server_packets::pledge_info(world.server_id(), clan),
+    );
 }
 
 /// `RequestPledgeRecruitInfo` (ex 0xD3): a clan's recruitment summary,
@@ -584,6 +595,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     }
     let clan = world.clans.get(&clan_id).expect("checked above");
     for pkt in server_packets::pledge_show_member_list_send_all(
+        world.server_id(),
         clan,
         pledge_standing(world, clan_id),
         &world.objects,
@@ -847,7 +859,11 @@ pub(crate) fn broadcast_pledge_info(world: &World, clan_id: i32) {
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    let packet = server_packets::pledge_show_info_update(clan, pledge_standing(world, clan_id));
+    let packet = server_packets::pledge_show_info_update(
+        world.server_id(),
+        clan,
+        pledge_standing(world, clan_id),
+    );
     broadcast_to_clan(world, clan_id, &packet);
 }
 

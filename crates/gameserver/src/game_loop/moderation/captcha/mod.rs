@@ -39,9 +39,6 @@ const MAX_ID: i32 = 25_000;
 const WINDOW_DELAY: i32 = 3;
 /// `MAX_JAIL_TIME`, minutes.
 const MAX_JAIL_TIME: i32 = 24 * 60;
-/// What the crest packets write for `Config.SERVER_ID`; the picture's name in
-/// the window has to say the same.
-const CREST_SERVER_ID: i32 = 1;
 
 /// A check awaiting its answer (`PlayerData`, with `RETRIES`' count).
 #[derive(Debug, Clone)]
@@ -114,7 +111,7 @@ fn start(world: &mut World, player_oid: i32) {
     helpers::send_to_player(
         world,
         player_oid,
-        server_packets::pledge_crest(crest_id, Some(&dds)),
+        server_packets::pledge_crest(world.server_id(), crest_id, Some(&dds)),
     );
     let seq = world.captcha.next_seq;
     world.captcha.next_seq += 1;
@@ -230,13 +227,14 @@ fn pre_validation_window(world: &mut World, client_id: u32, player_oid: i32) {
 
 /// `validationWindow`: the picture and the answer box.
 fn validation_window(world: &World, client_id: u32, crest_id: i32) {
+    let server_id = world.server_id();
     show(
         world,
         client_id,
         &format!(
             "<br><br><font color=\"a2a0a2\">in order to prove you are a human being<br1>you've \
              to</font> <font color=\"b09979\">enter the code from picture:</font>\
-             <br><br><img src=\"Crest.pledge_crest_{CREST_SERVER_ID}_{crest_id}\" width=256 \
+             <br><br><img src=\"Crest.pledge_crest_{server_id}_{crest_id}\" width=256 \
              height=64></td></tr><br><br><br><edit var=\"answer\" width=110>\
              <br><button value=\"Confirm\" action=\"bypass -h report_ $answer\" width=\"100\" \
              height=\"27\" back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"><br/>"

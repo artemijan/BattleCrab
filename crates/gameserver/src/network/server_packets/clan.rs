@@ -213,13 +213,14 @@ pub fn ex_pledge_show_info_update(
 
 /// Port of `serverpackets/PledgeShowInfoUpdate` — the clan-info refresh.
 pub fn pledge_show_info_update(
+    server_id: i32,
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_INFO_UPDATE);
     w.write_i32(clan.id);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(clan.crest_id);
     w.write_i32(clan.level);
     w.write_i32(standing.castle_id);
@@ -243,10 +244,10 @@ pub fn pledge_show_info_update(
 /// to `RequestPledgeInfo`, sent when the client needs a clan's display names
 /// (e.g. rendering another player's pledge). Ally name is empty until the
 /// alliance system lands (a later milestone).
-pub fn pledge_info(clan: &crate::model::clan::Clan) -> Vec<u8> {
+pub fn pledge_info(server_id: i32, clan: &crate::model::clan::Clan) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_INFO);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(clan.id);
     w.write_string(&clan.name);
     w.write_string(&clan.ally_name);
@@ -261,6 +262,7 @@ pub fn pledge_info(clan: &crate::model::clan::Clan) -> Vec<u8> {
 /// the unit a member sits in follows as a [`pledge_show_member_list_update`]
 /// (see [`pledge_show_member_list_send_all`]).
 pub fn pledge_show_member_list_all(
+    server_id: i32,
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
     objects: &crate::store::EntityStore,
@@ -269,7 +271,7 @@ pub fn pledge_show_member_list_all(
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL);
     w.write_i32(0); // isSubPledge
     w.write_i32(clan.id);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(0);
     w.write_string(&clan.name);
     w.write_string(clan.leader_name());
@@ -307,11 +309,14 @@ pub fn pledge_show_member_list_all(
 /// update for every member outside the main pledge so the client files them
 /// under their unit.
 pub fn pledge_show_member_list_send_all(
+    server_id: i32,
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
     objects: &crate::store::EntityStore,
 ) -> Vec<Vec<u8>> {
-    let mut out = vec![pledge_show_member_list_all(clan, standing, objects)];
+    let mut out = vec![pledge_show_member_list_all(
+        server_id, clan, standing, objects,
+    )];
     out.extend(clan.members.iter().filter(|m| m.pledge_type != 0).map(|m| {
         let online = objects.has_component::<crate::model::Player>(&m.char_id);
         pledge_show_member_list_update(m, online)
@@ -711,10 +716,10 @@ pub fn pledge_receive_sub_pledge_created(pledge_id: i32, name: &str, leader_name
 
 /// Port of `serverpackets/PledgeCrest` — the small clan-crest bitmap answer
 /// to `RequestPledgeCrest`. `data` is `None` for a missing/unset crest.
-pub fn pledge_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
+pub fn pledge_crest(server_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_CREST);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(crest_id);
     match data {
         Some(d) => {
@@ -728,10 +733,10 @@ pub fn pledge_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
 
 /// Port of `serverpackets/AllyCrest` — the ally-crest bitmap answer to
 /// `RequestAllyCrest`.
-pub fn ally_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
+pub fn ally_crest(server_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ALLIANCE_CREST);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(crest_id);
     match data {
         Some(d) => {
@@ -746,12 +751,18 @@ pub fn ally_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
 /// Port of `serverpackets/ExPledgeEmblem` — one 14336-byte chunk of the large
 /// clan-crest bitmap (Java sends up to 5 chunks; on this dist's 2176-byte cap
 /// a large crest always fits in a single chunk, but the loop is kept general).
-pub fn ex_pledge_emblem(clan_id: i32, crest_id: i32, chunk_id: i32, chunk: &[u8]) -> Vec<u8> {
+pub fn ex_pledge_emblem(
+    server_id: i32,
+    clan_id: i32,
+    crest_id: i32,
+    chunk_id: i32,
+    chunk: &[u8],
+) -> Vec<u8> {
     const TOTAL_SIZE: i32 = 65_664;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_PLEDGE_EMBLEM);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(clan_id);
     w.write_i32(crest_id);
     w.write_i32(chunk_id);
