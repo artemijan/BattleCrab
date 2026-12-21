@@ -14,8 +14,7 @@ use crate::model::skill;
 use crate::model::stats::{Stat, StatModifierType, StatQualifier};
 
 /// Everything an effect arm reads: the effect's own `<params>` plus the two
-/// values derived from them before the match (`modifier_mode`, `hp_percent`)
-/// and the skill-level `values` the `Restoration` arm needs.
+/// values derived from them before the match (`modifier_mode`, `hp_percent`).
 pub(super) struct Cx<'a> {
     pub xml_name: &'a String,
     pub params: &'a LeveledValues,
@@ -23,7 +22,6 @@ pub(super) struct Cx<'a> {
     pub groups: &'a Vec<skill::effects::RestorationGroup>,
     pub armor_condition: &'a u8,
     pub weapon_condition: &'a u32,
-    pub values: &'a LeveledValues,
     pub level: i32,
     pub modifier_mode: StatModifierType,
     pub hp_percent: i32,
@@ -98,7 +96,6 @@ impl Cx<'_> {
 /// One `<effect>` → the effects it contributes at `level`.
 pub(super) fn of(
     e: &ParsedEffect,
-    values: &LeveledValues,
     level: i32,
     id: i32,
     gaps: &RefCell<SkillGaps>,
@@ -129,7 +126,6 @@ pub(super) fn of(
         groups,
         armor_condition,
         weapon_condition,
-        values,
         level,
         modifier_mode,
         hp_percent: 0,

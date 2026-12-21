@@ -10,24 +10,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         params,
         mode,
         groups,
-        armor_condition,
-        weapon_condition,
-        values,
         level,
         modifier_mode,
-        hp_percent,
+        ..
     } = cx;
-    let _ = (
-        params,
-        level,
-        mode,
-        groups,
-        armor_condition,
-        weapon_condition,
-        values,
-        modifier_mode,
-        hp_percent,
-    );
     let param = |key: &str| cx.param(key);
 
     Some(match xml_name.as_str() {

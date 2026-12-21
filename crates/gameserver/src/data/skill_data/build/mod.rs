@@ -241,7 +241,7 @@ pub(crate) fn build_skill(
                 // Java `forEachNamedParamInfoParam`: an effect whose declared level
                 // range excludes this level is simply not part of the skill here.
                 .filter(|e| e.applies_at(level, sub) && e.scope == want)
-                .flat_map(|e| effect::of(e, values, level, id, gaps))
+                .flat_map(|e| effect::of(e, level, id, gaps))
                 .collect::<Vec<_>>()
         };
         // Java keeps one effect list per `EffectScope`; the port carries the
