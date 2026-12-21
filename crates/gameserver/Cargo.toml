@@ -16,7 +16,6 @@ tracing.workspace = true
 serde_json.workspace = true
 # The derives the datapack snapshot cache (`data::snapshot`) needs.
 serde.workspace = true
-thiserror.workspace = true
 quick-xml.workspace = true
 regex.workspace = true
 if-addrs.workspace = true

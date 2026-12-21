@@ -10,13 +10,11 @@ commons = { path = "../commons" }
 models = { path = "../models" }
 tokio.workspace = true
 sqlx.workspace = true
-rand.workspace = true
 tracing.workspace = true
 thiserror.workspace = true
 base64.workspace = true
 # Item-catalog extraction from the datapack's generated XML (see `items`).
 regex.workspace = true
-memchr.workspace = true
 
 axum = { version = "0.8", features = ["macros"] }
 tower-http = { version = "0.6", features = ["compression-gzip", "trace", "cors"] }

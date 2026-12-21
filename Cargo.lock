@@ -1374,12 +1374,10 @@ dependencies = [
  "base64 0.23.1",
  "blowfish",
  "byteorder",
- "bytes",
  "cipher",
  "libc",
  "memchr",
  "num-bigint-dig",
- "num-traits",
  "rand 0.10.3",
  "rand_distr",
  "regex",
@@ -1733,11 +1731,9 @@ dependencies = [
  "hmac 0.12.1",
  "http-body-util",
  "lettre",
- "memchr",
  "migration",
  "mime_guess",
  "models",
- "rand 0.10.3",
  "regex",
  "reqwest",
  "rust-embed",
@@ -2567,7 +2563,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
- "thiserror 2.0.21",
  "tokio",
  "tracing",
 ]
@@ -3699,7 +3694,6 @@ checksum = "0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad"
 name = "loginserver"
 version = "0.1.0"
 dependencies = [
- "bytes",
  "commons",
  "migration",
  "models",
@@ -3707,7 +3701,6 @@ dependencies = [
  "quick-xml 0.42.0",
  "serde_json",
  "sqlx",
- "thiserror 2.0.21",
  "tokio",
  "tracing",
 ]
