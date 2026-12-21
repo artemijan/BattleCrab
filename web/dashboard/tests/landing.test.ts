@@ -130,16 +130,15 @@ describe("landing page calls to action", () => {
     expect(body).toContain("Go to your account");
   });
 
-  test("the launcher download is offered either way", async () => {
+  test("no download is offered until the Salvation client links exist", async () => {
     if (skip()) return;
 
-    // It is the actual next step for both audiences, so neither branch may
-    // drop it while rearranging the buttons around it.
     for (const signedIn of [true, false]) {
       const page = await openLanding(signedIn);
       const body = (await page.textContent("body")) ?? "";
       await page.close();
-      expect(body).toContain("Download launcher");
+      expect(body.toLowerCase()).not.toContain("launcher");
+      expect(body).toContain("Salvation client");
     }
   });
   /**

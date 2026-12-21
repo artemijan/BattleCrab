@@ -1,7 +1,6 @@
 //! Shared board plumbing: busy/zone/reputation gates, adena and item
 //! charges, html loading and the custom-page renderer.
 
-use super::render_scheme_names;
 use super::send_cb_html;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands::in_combat;
@@ -57,13 +56,8 @@ pub(super) fn finalize_custom(
         "data/html/CommunityBoard/Custom/navigation.html",
     )
     .unwrap_or_default();
-    let mut html = html
-        .replace("%navigation%", &navigation)
-        .replace("%errorMessage%", error_message);
-    if html.contains("%schemenames%") {
-        html = html.replace("%schemenames%", &render_scheme_names(world, object_id));
-    }
-    html
+    html.replace("%navigation%", &navigation)
+        .replace("%errorMessage%", error_message)
 }
 
 /// The `_bbs*` commands `HomeBoard.CUSTOM_COMMANDS` guards behind the combat
@@ -101,7 +95,7 @@ pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
     let is_in_combat = in_combat(world, object_id);
     let in_duel = crate::game_loop::combat::duel::is_in_duel(world, object_id);
     // `isInOlympiadMode()` — the set the match runner maintains.
-    let in_olympiad = world.olympiad.in_competition.contains(&object_id);
+    let in_olympiad = world.olympiad.in_mode.contains(&object_id);
     // `isInsideZone(SIEGE) || isInsideZone(PVP)` — the zones, which is wider
     // than `is_in_siege` (that one asks whether a *siege* is running).
     let in_pvp_zone = crate::game_loop::combat::pvp::is_in_siege(world, object_id)
@@ -116,7 +110,20 @@ pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
             crate::data::zone_data::ZoneKind::Pvp,
         );
     let on_event = crate::game_loop::events::tvt::is_on_event(world, object_id);
-    casting || pvp || dead || is_in_combat || in_duel || in_olympiad || in_pvp_zone || on_event
+    // `isInStoreMode()` — Salvation's addition to the predicate.
+    let in_store_mode = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.store_type != 0);
+    casting
+        || pvp
+        || dead
+        || is_in_combat
+        || in_duel
+        || in_olympiad
+        || in_pvp_zone
+        || on_event
+        || in_store_mode
 }
 
 pub(super) fn reputation(world: &World, object_id: i32) -> i32 {

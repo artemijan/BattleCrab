@@ -258,6 +258,16 @@ pub(super) fn admin_character_info(
         ("currentload", "0".into()),
         ("maxload", "0".into()),
         ("ai", "N/A".into()),
+        (
+            "autoplay",
+            if !world.cfg.auto_play.enabled {
+                String::new()
+            } else if crate::game_loop::automation::play::is_auto_playing(world, target) {
+                "<br1>AutoPlay: Enabled".into()
+            } else {
+                "<br1>AutoPlay: Disabled".into()
+            },
+        ),
         ("inst", "0".into()),
         ("x", pos.x.to_string()),
         ("y", pos.y.to_string()),
@@ -434,20 +444,18 @@ pub(super) fn admin_edit_character(world: &mut World, client_id: u32, object_id:
     super::menu::show_admin_html_replace(world, client_id, "charedit.htm", &r);
 }
 
-/// `//changename <newname>` — rename the targeted player. Rejected if the name
-/// collides with an *online* player (Java also checks the offline name table).
-/// The rename lives in memory (persisted on the next flush, per the memory-first
-/// model) and rebroadcasts UserInfo/CharInfo.
+/// `//changename <newname>` — rename the targeted player. Refused when any
+/// character, online or not, already has the name.
 pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(new_name) = args.first().map(|s| s.to_string()) else {
-        send_message(world, client_id, "Usage: //changename <new_name>");
+        send_message(world, client_id, "Usage: //setname new_name_for_target");
         return;
     };
     let Some(target) = target::current_player(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    if find_online_player(world, &new_name).is_some() {
+    if crate::game_loop::character::rename::name_exists(world, &new_name) {
         send_message(
             world,
             client_id,
@@ -455,13 +463,13 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
         );
         return;
     }
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.name = new_name.clone();
+    crate::game_loop::character::rename::rename(world, target, &new_name);
+    send_message(world, client_id, &format!("Changed name to {new_name}"));
+    if let Some(target_client) = crate::game_loop::helpers::client_for_player(world, target) {
+        send_message(world, target_client, "Your name has been changed by a GM.");
     }
-    crate::game_loop::character::player_info::broadcast_user_info(world, target);
     // CharInfo to nearby so the new name shows on other clients too.
     super::visibility::update_region(world, target);
-    send_message(world, client_id, &format!("Changed name to {new_name}"));
 }
 
 /// `//set_pvp_flag` — toggle the target playable's PvP flag (Java
@@ -608,7 +616,7 @@ fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
         "mDef" => Stat::MagicalDefence,
         "pAtkSpd" => Stat::PhysicalAttackSpeed,
         "mAtkSpd" => Stat::MagicAttackSpeed,
-        "rCrit" => Stat::CriticalRate,
+        "critRate" => Stat::CriticalRate,
         "mCritRate" => Stat::MagicCriticalRate,
         "accCombat" => Stat::AccuracyCombat,
         "accMagic" => Stat::AccuracyMagic,
@@ -707,14 +715,16 @@ fn targeted_summon(world: &World, object_id: i32) -> Option<(i32, i32)> {
 /// `//unsummon` — dismiss the targeted pet/servitor (Java
 /// `Summon.unSummon(owner)`).
 pub(super) fn admin_unsummon(world: &mut World, client_id: u32, object_id: i32) {
-    let Some((_, owner)) = targeted_summon(world, object_id) else {
+    let Some((summon, owner)) = targeted_summon(world, object_id) else {
         send_message(world, client_id, "Usable only with Pets/Summons");
         return;
     };
     // Capture a pet's state first (Java `unSummon` → `storeMe`); no-op for a
     // servitor.
-    crate::game_loop::servitor::sync_pet_row(world, owner);
-    crate::game_loop::servitor::unsummon_servitor(world, owner);
+    if crate::game_loop::servitor::pet_of(world, owner) == Some(summon) {
+        crate::game_loop::servitor::sync_pet_row(world, owner);
+    }
+    crate::game_loop::servitor::unsummon(world, summon);
 }
 
 /// `//summon_info` — the `petinfo.htm` state dump for the targeted summon
@@ -828,12 +838,7 @@ pub(super) fn admin_summon_setlvl(
 pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     // Java's argument is the *owner's* object id (`World.getPet(ownerId)`).
     let pet_oid = helpers::nth_arg::<i32>(args, 0)
-        .and_then(|owner| crate::game_loop::servitor::servitor_of(world, owner))
-        .filter(|oid| {
-            world
-                .objects
-                .has_component::<components::summons::PetOf>(oid)
-        })
+        .and_then(|owner| crate::game_loop::servitor::pet_of(world, owner))
         .or_else(|| {
             targeted_summon(world, object_id)
                 .map(|(oid, _)| oid)
@@ -858,7 +863,7 @@ pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i
         send_message(world, client_id, "This pet carries no inventory.");
         return;
     };
-    let pkt = crate::network::enter_world::gm_view_item_list(&name, inv, &world.data, limit);
+    let pkt = crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit);
     helpers::send_to_client(world, client_id, pkt);
 }
 
@@ -888,7 +893,7 @@ fn quest_target(world: &World, object_id: i32, args: &[&str]) -> Option<i32> {
 ///
 /// Java tells the modes apart by the argument: `0`/`1`/`2`/`3` are numbers, and
 /// anything containing `_` is a quest name (every quest here is
-/// `Q00258_BringWolfPelts`-shaped). This used to render a single flat table of
+/// `Q00623_TheFinestFood`-shaped). This used to render a single flat table of
 /// every quest with no buttons and no navigation — none of the pages above,
 /// which is what "looks broken" meant (GitHub #9).
 ///

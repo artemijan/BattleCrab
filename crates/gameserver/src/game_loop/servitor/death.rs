@@ -5,7 +5,7 @@ use super::notify_owner;
 use super::npc_template_id;
 use super::send_pet_info;
 use super::send_pet_item_list;
-use super::set_summon_link;
+use super::set_pet_link;
 use super::sync_pet_row;
 use crate::game_loop::character::inventory;
 use crate::model;
@@ -31,7 +31,7 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 
     // `stopFeed()` — the food clock stops with the pet. The scheduled tick
     // checks `dead` and ends its own chain, so there is nothing to cancel.
-    notify_owner(world, owner, sm_ids::THE_PET_HAS_BEEN_KILLED, &[]);
+    notify_owner(world, owner, sm_ids::THE_PET_HAS_BEEN_KILLED_IF_YOU_DON_T_RESURRECT_IT_WITHIN_24_HR_THE_PET_S_BODY_WILL_DISAPPEAR_ALONG_WITH_ALL_THE_PET_S_ITEMS, &[]);
     // The pet's state is captured now: the corpse can decay or be resurrected,
     // but either way the exp penalty is already what should persist.
     sync_pet_row(world, owner);
@@ -154,6 +154,13 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         if let Some(inv) = objects.get_component_mut::<model::inventory::Inventory>(&owner) {
             inv.add_item(&data.item_data, oid, item_id, count);
         }
+        crate::game_loop::character::inventory::record_item_change(
+            world,
+            owner,
+            item_id,
+            count,
+            "pet_death",
+        );
     }
 
     // `destroyControlItem` — the collar is consumed, and with it the pet's
@@ -172,6 +179,6 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     });
 
     // The owner has no pet any more.
-    set_summon_link(world, owner, None, None, true);
+    set_pet_link(world, owner, None);
     send_pet_item_list(world, owner);
 }

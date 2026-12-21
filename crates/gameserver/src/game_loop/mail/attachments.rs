@@ -33,6 +33,7 @@ fn attachment_guards(
     player: i32,
     peace_sm: i16,
     exchange_sm: i16,
+    item_request_sm: i16,
     store_sm: i16,
 ) -> bool {
     if !in_peace_zone(world, player) {
@@ -41,6 +42,10 @@ fn attachment_guards(
     }
     if world.objects.has_component::<Trade>(&player) {
         send_sm(world, player, exchange_sm, &[]);
+        return false;
+    }
+    if crate::game_loop::helpers::has_item_request(world, player) {
+        send_sm(world, player, item_request_sm, &[]);
         return false;
     }
     if world
@@ -70,33 +75,51 @@ fn attachment_slots(world: &World, player: i32, message_id: i32) -> usize {
         .sum()
 }
 
-/// `PlayerInventory.validateCapacity` — the hand-rolled copy this replaces
-/// read the plain race cap, dropping the GM cap and the `EnlargeSlot` passive
-/// bonus `weight::inventory_limit` folds in.
-fn inventory_has_room(world: &World, player: i32, slots: usize) -> bool {
+/// `validateCapacity(slots)` then `validateWeight(weight)`, where the weight
+/// is each attachment's count times its template weight. (The hand-rolled
+/// capacity copy this once replaced read the plain race cap, dropping the GM
+/// cap and the `EnlargeSlot` passive bonus `weight::inventory_limit` folds in.)
+fn inventory_has_room(world: &World, player: i32, message_id: i32) -> bool {
+    let slots = attachment_slots(world, player, message_id);
+    let weight: i64 = world
+        .mail
+        .attachments
+        .get(&message_id)
+        .map_or(0, |container| {
+            container
+                .items()
+                .iter()
+                .map(|it| {
+                    it.count
+                        * world
+                            .data
+                            .item_data
+                            .get(it.item_id)
+                            .map_or(0, |t| i64::from(t.weight))
+                })
+                .sum()
+        });
     crate::game_loop::stats::weight::validate_capacity(world, player, slots as i64)
+        && crate::game_loop::stats::weight::validate_weight(world, player, weight)
 }
 
 /// Hand every attachment of `message_id` to `player`, announcing each.
 fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
-    let taken: Vec<(i32, i64, i32)> = world
+    let taken: Vec<crate::model::inventory::ItemInstance> = world
         .mail
         .attachments
         .get(&message_id)
-        .map(|inv| {
-            inv.items()
-                .iter()
-                .map(|it| (it.item_id, it.count, it.enchant_level))
-                .collect()
-        })
+        .map(|inv| inv.items().to_vec())
         .unwrap_or_default();
-    for (item_id, count, enchant) in taken {
+    for src in taken {
+        let (item_id, count) = (src.item_id, src.count);
+        // The item moves whole (Java `transferItem`): what it carries comes
+        // along onto the instance it lands as.
         if let Some(oids) = inventory::add_inventory_item(world, player, item_id, count)
-            && enchant > 0
             && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
         {
             for oid in &oids {
-                inv.set_item_enchant(*oid, enchant);
+                inv.carry_extras(*oid, &src);
             }
         }
         send_sm(
@@ -126,11 +149,20 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
+    if !crate::game_loop::helpers::allows_transaction(world, player) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "Transactions are disabled for your Access Level",
+        );
+        return;
+    }
     if !attachment_guards(
         world,
         player,
         sm_ids::YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION,
         sm_ids::YOU_CANNOT_RECEIVE_DURING_AN_EXCHANGE,
+        sm_ids::YOU_CANNOT_RECEIVE_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS,
         sm_ids::YOU_CANNOT_RECEIVE_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS,
     ) {
         return;
@@ -151,8 +183,7 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     }
     let (sender_id, req_adena) = (m.sender_id, m.req_adena);
 
-    let slots = attachment_slots(world, player, message_id);
-    if !inventory_has_room(world, player, slots) {
+    if !inventory_has_room(world, player, message_id) {
         send_sm(
             world,
             player,
@@ -212,42 +243,28 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         server_packets::ex_change_post_state(true, &[message_id], crate::model::mail::STATE_READ),
     );
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_RECEIVED, &[]);
+    super::handle_received_post_list(world, client_id);
 }
 
-/// Credit adena to a player who may be offline. Java writes an `items` row
-/// directly for the offline case; the port routes an offline payout through a
-/// system mail instead, so it survives without a second write path into a
-/// character's stored inventory.
+/// Credit adena to a player who may be offline: an online sender's
+/// `addAdena`, else Java's new adena `items` row owned by the sender at
+/// `INVENTORY` (a separate stack, which their next load merges into view).
 fn pay_sender(world: &mut World, sender_id: i32, adena: i64) {
     if world.objects.has_component::<Inventory>(&sender_id) {
         inventory::add_inventory_item(world, sender_id, ADENA_ID, adena);
         inventory::send_inventory_item_list(world, sender_id);
         return;
     }
-    let Some(message_id) = world.alloc_object_id() else {
+    let Some(oid) = world.alloc_object_id() else {
         return;
     };
-    let mut msg = Message::new_system_mail(
-        message_id,
-        sender_id,
-        "Payment received".to_string(),
-        String::new(),
-        crate::model::mail::MailType::Regular,
-        commons::util::now_millis(),
-    );
-    msg.has_attachments = true;
-    world.mail.insert(msg);
-    if let Some(oid) = world.alloc_object_id() {
-        let catalog = &world.data.item_data;
-        world
-            .mail
-            .attachments
-            .entry(message_id)
-            .or_default()
-            .insert_instance(catalog, oid, ADENA_ID, adena, 0, -1);
-    }
-    persist_message(world, message_id);
-    persist_attachments(world, message_id);
+    let mut paid = Inventory::default();
+    paid.insert_instance(&world.data.item_data, oid, ADENA_ID, adena, 0, -1);
+    let _ = world.db.send(crate::db::DbCommand::StoreOfflineItems {
+        owner_id: sender_id,
+        loc: "INVENTORY",
+        items: paid.to_rows(),
+    });
 }
 
 /// ex 0x6C `RequestCancelPostAttachment` — the sender takes it all back.
@@ -277,6 +294,7 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
         player,
         sm_ids::YOU_CANNOT_CANCEL_IN_A_NON_PEACE_ZONE_LOCATION,
         sm_ids::YOU_CANNOT_CANCEL_DURING_AN_EXCHANGE,
+        sm_ids::YOU_CANNOT_CANCEL_DURING_AN_ITEM_ENHANCEMENT_OR_ATTRIBUTE_ENHANCEMENT,
         sm_ids::YOU_CANNOT_CANCEL_BECAUSE_THE_PRIVATE_STORE_OR_WORKSHOP_IS_IN_PROGRESS,
     ) {
         return;
@@ -301,8 +319,7 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
         );
         return;
     }
-    let slots = attachment_slots(world, player, message_id);
-    if !inventory_has_room(world, player, slots) {
+    if !inventory_has_room(world, player, message_id) {
         send_sm(
             world,
             player,
@@ -403,6 +420,13 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
     persist_message(world, return_id);
     persist_attachments(world, return_id);
     schedule_expiry(world, return_id);
+    // `MailManager.sendMessage` chimes the (original) sender if online.
+    send_to_player(
+        world,
+        sender_id,
+        server_packets::ex_notice_post_arrived(true),
+    );
+    send_unread_count(world, sender_id);
 
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_RETURNED, &[]);
     send_to_player(

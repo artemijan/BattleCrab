@@ -3,36 +3,42 @@
 use super::super::value_at;
 use super::effect::Cx;
 use crate::model::skill;
-use crate::model::stats::Stat;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
         xml_name,
         params,
-        mode,
-        groups,
-        armor_condition,
-        weapon_condition,
-        values,
         level,
-        modifier_mode,
-        hp_percent,
+        ..
     } = cx;
-    let _ = (
-        mode,
-        groups,
-        armor_condition,
-        weapon_condition,
-        values,
-        modifier_mode,
-        hp_percent,
-    );
     let param = |key: &str| cx.param(key);
-    let _stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);
 
     Some(match xml_name.as_str() {
         // The EffectPoint totem spawner (Symbol of Noise 455, Day
         // of Doom 1422, Anti-summoning Field 1424; PLAN_G19_SYMBOLS.md).
+        // The Kamael traps (`game_loop::skills::trap`).
+        "SummonTrap" => vec![skill::effects::SkillEffect::SummonTrap {
+            npc_id: param("npcId").unwrap_or(0.0) as i32,
+            despawn_ms: param("despawnTime").unwrap_or(0.0) as i32,
+        }],
+        // Java throws on an empty param set; no `power`, no effect.
+        "TrapDetect" => match param("power") {
+            Some(power) => vec![skill::effects::SkillEffect::TrapDetect {
+                power: power as i32,
+            }],
+            None => vec![],
+        },
+        "TrapRemove" => match param("power") {
+            Some(power) => vec![skill::effects::SkillEffect::TrapRemove {
+                power: power as i32,
+            }],
+            None => vec![],
+        },
+        "SummonHallucination" => vec![skill::effects::SkillEffect::SummonHallucination {
+            npc_id: cx.int_param("npcId", 0),
+            npc_count: cx.int_param("npcCount", 1),
+            despawn_ms: cx.int_param("despawnDelay", 20000),
+        }],
         "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
             npc_id: param("npcId").unwrap_or(0.0) as i32,
             npc_count: param("npcCount").unwrap_or(1.0) as i32,
@@ -48,13 +54,65 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             } else {
                 vec![skill::effects::SkillEffect::Summon {
                     npc_id,
-                    life_time: cx.int_param("lifeTime", 0),
+                    life_time: cx.int_param("lifeTime", 3600),
                     consume_item_id: cx.int_param("consumeItemId", 0),
                     consume_item_count: cx.int_param("consumeItemCount", 1) as i64,
                 }]
             }
         }
+        "SummonMulti" => {
+            let npc_id = cx.int_param("npcId", 0);
+            if npc_id == 0 {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::SummonMulti {
+                    npc_id,
+                    life_time: cx.int_param("lifeTime", 3600),
+                    consume_item_id: cx.int_param("consumeItemId", 0),
+                    consume_item_count: cx.int_param("consumeItemCount", 1) as i64,
+                    summon_points: cx.int_param("summonPoints", 0),
+                }]
+            }
+        }
         "SummonPet" => vec![skill::effects::SkillEffect::SummonPet],
+        "UnsummonServitors" => vec![skill::effects::SkillEffect::UnsummonServitors],
+        "Faceoff" => vec![skill::effects::SkillEffect::Faceoff],
+        "DuelistFury" => vec![skill::effects::SkillEffect::DuelistFury],
+        // `getEnum("type")` has no default: no type, no effect.
+        "ModifyVital" => {
+            let mode = match value_at(params, "type", level) {
+                Some("DIFF") => Some(skill::effects::VitalModify::Diff),
+                Some("SET") => Some(skill::effects::VitalModify::Set),
+                Some("PER") => Some(skill::effects::VitalModify::Per),
+                _ => None,
+            };
+            match mode {
+                Some(mode) => {
+                    let unset = if mode == skill::effects::VitalModify::Set {
+                        -1
+                    } else {
+                        0
+                    };
+                    vec![skill::effects::SkillEffect::ModifyVital {
+                        mode,
+                        hp: cx.int_param("hp", unset),
+                        mp: cx.int_param("mp", unset),
+                        cp: cx.int_param("cp", unset),
+                    }]
+                }
+                None => Vec::new(),
+            }
+        }
+        "CheapShot" => vec![skill::effects::SkillEffect::CheapShot],
+        "HairAccessorySet" => vec![skill::effects::SkillEffect::HairAccessorySet],
+        "Disarm" => vec![skill::effects::SkillEffect::Disarm],
+        "SummonAgathion" => vec![skill::effects::SkillEffect::SummonAgathion {
+            npc_id: cx.int_param("npcId", 0),
+        }],
+        "UnsummonAgathion" => vec![skill::effects::SkillEffect::UnsummonAgathion],
+        "Ride" => vec![skill::effects::SkillEffect::Ride {
+            npc_id: cx.int_param("npcId", 0),
+        }],
         "SummonCubic" => vec![skill::effects::SkillEffect::SummonCubic {
             cubic_id: param("cubicId").unwrap_or(-1.0) as i32,
             cubic_level: param("cubicLvl").unwrap_or(0.0) as i32,

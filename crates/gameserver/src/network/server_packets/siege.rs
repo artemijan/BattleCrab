@@ -140,3 +140,19 @@ pub fn siege_defender_list(
     }
     w.into_bytes()
 }
+
+/// `ExCastleState` (0xFE:0x12D) — the side a castle is on, as the ordinal of
+/// Java's `CastleSide` (neutral 0, light 1, dark 2).
+pub fn ex_castle_state(castle_id: i32, side: crate::model::castle::CastleSide) -> Vec<u8> {
+    use crate::model::castle::CastleSide;
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CASTLE_STATE);
+    w.write_i32(castle_id);
+    w.write_i32(match side {
+        CastleSide::Neutral => 0,
+        CastleSide::Light => 1,
+        CastleSide::Dark => 2,
+    });
+    w.into_bytes()
+}

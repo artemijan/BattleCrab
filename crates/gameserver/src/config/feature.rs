@@ -78,25 +78,77 @@ pub struct FeatureConfig {
     pub castle_defended_points: i32,
     /// `LooseCastlePoints` — reputation the former owner loses.
     pub loose_castle_points: i32,
-    /// `LevelUp{20And25..81Plus}ReputationScore` — clan reputation granted per
-    /// level a member gains, by the level they reached. **Every band is 0 on
-    /// this dist**, so the whole grant is inert here; the bands are carried so
-    /// raising one works.
-    pub level_up_reputation: [i32; 13],
-    /// `LevelObtainedReputationScoreMultiplier` — applied to the band total,
-    /// rounded **up** (Java `Math.ceil`).
-    pub level_obtained_reputation_multiplier: f64,
     /// `ReputationScorePerKill` — moved between clans on a mutual-war kill.
     pub reputation_score_per_kill: i32,
+    /// `ClanContributionRewardForRaid` — contribution per raid boss kill.
+    pub clan_contribution_reward_for_raid: i32,
+    /// `ClanContributionRewardForEnemy` — contribution for a clan-war death.
+    pub clan_contribution_reward_for_enemy: i32,
+    /// `ClanContributionRequired` — the weekly cap, and the total a reward
+    /// claim needs.
+    pub clan_contribution_required: i32,
+    /// `ClanContributionFameReward` — fame per reward claim.
+    pub clan_contribution_fame_reward: i32,
     /// `CreateRoyalGuardCost` / `CreateKnightUnitCost` /
     /// `ReinforceKnightUnitCost` — sub-pledge reputation prices.
     pub create_royal_guard_cost: i32,
     pub create_knight_unit_cost: i32,
     pub reinforce_knight_unit_cost: i32,
-    /// `FortressBloodOathCount` — Blood Oaths paid per fortress owned. Read by
-    /// `Clan` in Java, but forts do not exist on this dist, so nothing ever
-    /// asks.
+    /// `FortressBloodOathCount` — Blood Oaths a fortress' owner gets with every
+    /// [`Self::fortress_update_minutes`].
     pub fortress_blood_oath_count: i32,
+    /// `Fortress<Teleport|Support|MpRegeneration|HpRegeneration|ExpRegeneration>
+    /// FunctionFeeRatio` and the two fees of each, by `Fort.FUNC_*`.
+    pub fortress_fees: [FortFee; 5],
+    /// `FortressPeriodicUpdateFrequency`, in minutes.
+    pub fortress_update_minutes: i32,
+    /// `FortressMaxSupplyLevel`.
+    pub fortress_max_supply_level: i32,
+    /// `FortressFeeForCastle`.
+    pub fortress_fee_for_castle: i64,
+    /// `FortressMaximumOwnTime`, in hours; 0 for ever.
+    pub fortress_max_own_hours: i32,
+    /// `TakeFortPoints` / `LooseFortPoints` — reputation for taking a fortress
+    /// and for losing one.
+    pub take_fort_points: i32,
+    pub loose_fort_points: i32,
+    /// `KillBallistaPoints`.
+    pub kill_ballista_points: i32,
+    /// `BloodAlliancePoints` / `BloodOathPoints` / `KnightsEpaulettePoints`
+    /// — the reputation the clan traders give for one Blood Alliance, ten
+    /// Blood Oaths and a hundred Knight's Epaulettes.
+    pub blood_alliance_points: i32,
+    pub blood_oath_points: i32,
+    pub knights_epaulette_points: i32,
+}
+
+/// What one fortress function costs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FortFee {
+    /// How long a payment lasts, in milliseconds.
+    pub rate_ms: i64,
+    /// Its two levels.
+    pub fee: [i64; 2],
+}
+
+impl FortFee {
+    const fn new(rate_ms: i64, low: i64, high: i64) -> Self {
+        Self {
+            rate_ms,
+            fee: [low, high],
+        }
+    }
+
+    /// `<ratio> FunctionFeeRatio`, `<fee>FeeLvl1`, `<fee>FeeLvl2`.
+    fn read(p: &PropertiesParser, ratio: &str, fee: &str, d: Self) -> Self {
+        Self {
+            rate_ms: p.get_long(&format!("Fortress{ratio}FunctionFeeRatio"), d.rate_ms),
+            fee: [
+                p.get_long(&format!("Fortress{fee}FeeLvl1"), d.fee[0]),
+                p.get_long(&format!("Fortress{fee}FeeLvl2"), d.fee[1]),
+            ],
+        }
+    }
 }
 
 impl Default for FeatureConfig {
@@ -135,44 +187,35 @@ impl Default for FeatureConfig {
             take_castle_points: 1500,
             castle_defended_points: 750,
             loose_castle_points: 3000,
-            level_up_reputation: [0; 13],
-            level_obtained_reputation_multiplier: 1.0,
             reputation_score_per_kill: 1,
+            clan_contribution_reward_for_raid: 1,
+            clan_contribution_reward_for_enemy: 1,
+            clan_contribution_required: 100,
+            clan_contribution_fame_reward: 300,
             create_royal_guard_cost: 5000,
             create_knight_unit_cost: 10_000,
             reinforce_knight_unit_cost: 5000,
             fortress_blood_oath_count: 1,
+            // By `FUNC_TELEPORT`, `_RESTORE_HP`, `_RESTORE_MP`, `_RESTORE_EXP`,
+            // `_SUPPORT`.
+            fortress_fees: [
+                FortFee::new(604_800_000, 1000, 10_000),
+                FortFee::new(86_400_000, 2000, 3500),
+                FortFee::new(86_400_000, 6500, 9300),
+                FortFee::new(86_400_000, 9000, 10_000),
+                FortFee::new(86_400_000, 7000, 17_000),
+            ],
+            fortress_update_minutes: 360,
+            fortress_max_supply_level: 6,
+            fortress_fee_for_castle: 25_000,
+            fortress_max_own_hours: 168,
+            take_fort_points: 200,
+            loose_fort_points: 0,
+            kill_ballista_points: 500,
+            blood_alliance_points: 500,
+            blood_oath_points: 200,
+            knights_epaulette_points: 20,
         }
-    }
-}
-
-/// The `LevelUp…ReputationScore` bands, as `(min_level, max_level)` in Java's
-/// order. `level_up_reputation[i]` is the score for band `i`.
-pub const REPUTATION_LEVEL_BANDS: [(i32, i32); 13] = [
-    (20, 25),
-    (26, 30),
-    (31, 35),
-    (36, 40),
-    (41, 45),
-    (46, 50),
-    (51, 55),
-    (56, 60),
-    (61, 65),
-    (66, 70),
-    (71, 75),
-    (76, 80),
-    (81, 120),
-];
-
-impl FeatureConfig {
-    /// The reputation one level *at* `level` is worth, before the multiplier.
-    /// 0 outside every band — including below 20, which is most of the newbie
-    /// game.
-    pub fn reputation_for_level(&self, level: i32) -> i32 {
-        REPUTATION_LEVEL_BANDS
-            .iter()
-            .position(|&(lo, hi)| (lo..=hi).contains(&level))
-            .map_or(0, |i| self.level_up_reputation[i])
     }
 }
 
@@ -271,42 +314,48 @@ impl FeatureConfig {
             take_castle_points: p.get_int("TakeCastlePoints", d.take_castle_points),
             castle_defended_points: p.get_int("CastleDefendedPoints", d.castle_defended_points),
             loose_castle_points: p.get_int("LooseCastlePoints", d.loose_castle_points),
-            level_up_reputation: {
-                // The keys are named by band, not by index, so build the array
-                // from `REPUTATION_LEVEL_BANDS`' order.
-                let names = [
-                    "LevelUp20And25ReputationScore",
-                    "LevelUp26And30ReputationScore",
-                    "LevelUp31And35ReputationScore",
-                    "LevelUp36And40ReputationScore",
-                    "LevelUp41And45ReputationScore",
-                    "LevelUp46And50ReputationScore",
-                    "LevelUp51And55ReputationScore",
-                    "LevelUp56And60ReputationScore",
-                    "LevelUp61And65ReputationScore",
-                    "LevelUp66And70ReputationScore",
-                    "LevelUp71And75ReputationScore",
-                    "LevelUp76And80ReputationScore",
-                    "LevelUp81PlusReputationScore",
-                ];
-                let mut out = [0i32; 13];
-                for (slot, key) in out.iter_mut().zip(names) {
-                    *slot = p.get_int(key, 0);
-                }
-                out
-            },
-            level_obtained_reputation_multiplier: f64::from(p.get_float(
-                "LevelObtainedReputationScoreMultiplier",
-                d.level_obtained_reputation_multiplier as f32,
-            )),
             reputation_score_per_kill: p
                 .get_int("ReputationScorePerKill", d.reputation_score_per_kill),
+            clan_contribution_reward_for_raid: p.get_int(
+                "ClanContributionRewardForRaid",
+                d.clan_contribution_reward_for_raid,
+            ),
+            clan_contribution_reward_for_enemy: p.get_int(
+                "ClanContributionRewardForEnemy",
+                d.clan_contribution_reward_for_enemy,
+            ),
+            clan_contribution_required: p
+                .get_int("ClanContributionRequired", d.clan_contribution_required),
+            clan_contribution_fame_reward: p.get_int(
+                "ClanContributionFameReward",
+                d.clan_contribution_fame_reward,
+            ),
             create_royal_guard_cost: p.get_int("CreateRoyalGuardCost", d.create_royal_guard_cost),
             create_knight_unit_cost: p.get_int("CreateKnightUnitCost", d.create_knight_unit_cost),
             reinforce_knight_unit_cost: p
                 .get_int("ReinforceKnightUnitCost", d.reinforce_knight_unit_cost),
             fortress_blood_oath_count: p
                 .get_int("FortressBloodOathCount", d.fortress_blood_oath_count),
+            fortress_fees: [
+                FortFee::read(p, "Teleport", "TeleportFunction", d.fortress_fees[0]),
+                FortFee::read(p, "HpRegeneration", "HpRegeneration", d.fortress_fees[1]),
+                FortFee::read(p, "MpRegeneration", "MpRegeneration", d.fortress_fees[2]),
+                FortFee::read(p, "ExpRegeneration", "ExpRegeneration", d.fortress_fees[3]),
+                FortFee::read(p, "Support", "Support", d.fortress_fees[4]),
+            ],
+            fortress_update_minutes: p
+                .get_int("FortressPeriodicUpdateFrequency", d.fortress_update_minutes),
+            fortress_max_supply_level: p
+                .get_int("FortressMaxSupplyLevel", d.fortress_max_supply_level),
+            fortress_fee_for_castle: p.get_long("FortressFeeForCastle", d.fortress_fee_for_castle),
+            fortress_max_own_hours: p.get_int("FortressMaximumOwnTime", d.fortress_max_own_hours),
+            take_fort_points: p.get_int("TakeFortPoints", d.take_fort_points),
+            loose_fort_points: p.get_int("LooseFortPoints", d.loose_fort_points),
+            kill_ballista_points: p.get_int("KillBallistaPoints", d.kill_ballista_points),
+            blood_alliance_points: p.get_int("BloodAlliancePoints", d.blood_alliance_points),
+            blood_oath_points: p.get_int("BloodOathPoints", d.blood_oath_points),
+            knights_epaulette_points: p
+                .get_int("KnightsEpaulettePoints", d.knights_epaulette_points),
         }
     }
 }
@@ -327,23 +376,10 @@ mod row14_tests {
         assert_eq!(f.create_royal_guard_cost, 5000);
         assert_eq!(f.create_knight_unit_cost, 10_000);
         assert_eq!(f.reinforce_knight_unit_cost, 5000);
-        // **Every band is 0**, which is what makes the level-up grant inert.
-        assert_eq!(f.level_up_reputation, [0; 13], "no band pays anything");
-        assert_eq!(f.level_obtained_reputation_multiplier, 1.0);
-    }
-
-    /// The band lookup is by the level *reached*, and everything below 20 —
-    /// most of the newbie game — is worth nothing.
-    #[test]
-    fn reputation_bands_are_looked_up_by_level() {
-        let mut f = FeatureConfig::default();
-        f.level_up_reputation = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-        assert_eq!(f.reputation_for_level(19), 0, "below every band");
-        assert_eq!(f.reputation_for_level(20), 1, "first band starts at 20");
-        assert_eq!(f.reputation_for_level(25), 1, "…and ends at 25");
-        assert_eq!(f.reputation_for_level(26), 2, "next band");
-        assert_eq!(f.reputation_for_level(80), 12);
-        assert_eq!(f.reputation_for_level(81), 13, "the 81+ band");
-        assert_eq!(f.reputation_for_level(121), 0, "past 120, nothing");
+        assert_eq!(f.fortress_fees, FeatureConfig::default().fortress_fees);
+        assert_eq!(f.fortress_fees[1].fee, [2000, 3500]);
+        assert_eq!(f.take_fort_points, 200);
+        assert_eq!(f.loose_fort_points, 0);
+        assert_eq!(f.fortress_max_own_hours, 168);
     }
 }

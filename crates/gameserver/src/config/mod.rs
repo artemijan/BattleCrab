@@ -4,9 +4,12 @@
 //! shared [`PropertiesParser`](commons::config::PropertiesParser). Ported
 //! incrementally: each milestone adds the ini files / keys its subsystem needs.
 
+pub mod attribute_system;
 pub mod auto_play;
 pub mod auto_potions;
+pub mod balthus_knights;
 pub mod bot_report;
+pub mod captcha;
 pub mod champion;
 pub mod character;
 pub mod chat_filter;
@@ -28,10 +31,13 @@ pub mod rates;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
+pub mod training_camp;
 
+pub use attribute_system::AttributeSystemConfig;
 pub use auto_play::AutoPlayConfig;
 pub use auto_potions::AutoPotionsConfig;
 pub use bot_report::BotReportConfig;
+pub use captcha::CaptchaConfig;
 pub use champion::ChampionConfig;
 pub use character::CharacterConfig;
 pub use chat_filter::ChatFilterConfig;
@@ -51,17 +57,25 @@ pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
 pub use sell_buffs::SellBuffsConfig;
+pub use training_camp::TrainingCampConfig;
+pub mod ceremony_of_chaos;
 mod common;
+pub mod gracia_seeds;
 pub mod grand_boss;
 pub mod olympiad;
 pub mod pvp;
+pub mod underground_coliseum;
 
+pub use balthus_knights::BalthusKnightsConfig;
+pub use ceremony_of_chaos::CeremonyOfChaosConfig;
+pub use gracia_seeds::GraciaSeedsConfig;
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
 pub use pvp::PvpConfig;
 pub use rates::RatesConfig;
 pub use security::SecurityConfig;
 pub use server::ServerConfig;
+pub use underground_coliseum::UndergroundColiseumConfig;
 
 /// The config keys the combat/AI/reward systems read at runtime, bundled so
 /// they travel to the game thread as one value (`World.cfg`). Tests get Java
@@ -78,8 +92,13 @@ pub struct CombatConfig {
     pub pvp: PvpConfig,
     /// `Olympiad.ini` — the season clock, point economy and match rules.
     pub olympiad: OlympiadConfig,
+    pub ceremony_of_chaos: CeremonyOfChaosConfig,
+    pub underground_coliseum: UndergroundColiseumConfig,
     /// `GrandBoss.ini` respawn windows, read by the grand-boss lifecycle.
     pub grand_boss: GrandBossConfig,
+    pub gracia_seeds: GraciaSeedsConfig,
+    /// `BalthusKnights.ini` — who may start as a Balthus Knight.
+    pub balthus_knights: BalthusKnightsConfig,
     /// General.ini runtime keys the game thread reads (ground-item auto-destroy,
     /// …). The GM-startup keys of `GeneralConfig` travel separately via
     /// `data.gm`; this carries the rest.
@@ -118,6 +137,8 @@ pub struct CombatConfig {
     pub sell_buffs: SellBuffsConfig,
     /// `Custom/AutoPotions.ini` — the `.apon` self-healing loop.
     pub auto_potions: AutoPotionsConfig,
+    /// `Custom/Captcha.ini` — the bot check after monster kills.
+    pub captcha: CaptchaConfig,
     /// `Custom/CustomMailManager.ini` — the inbound mail table poll.
     pub custom_mail: CustomMailConfig,
     /// `Custom/AutoPlay.ini` — the `.play` auto-hunt panel and loops.
@@ -129,6 +150,10 @@ pub struct CombatConfig {
     pub chat_filter: ChatFilterConfig,
     /// `General.ini`'s bot-report block + `BotReportPunishments.xml`.
     pub bot_report: BotReportConfig,
+    /// `AttributeSystem.ini` — attribute stone success chances.
+    pub attribute_system: AttributeSystemConfig,
+    /// `TrainingCamp.ini` — the Royal Training Camp.
+    pub training_camp: TrainingCampConfig,
 }
 
 /// Aggregate of every loaded config section, owned for the process lifetime
@@ -144,7 +169,12 @@ pub struct Config {
     pub rates: RatesConfig,
     pub pvp: PvpConfig,
     pub olympiad: OlympiadConfig,
+    pub ceremony_of_chaos: CeremonyOfChaosConfig,
+    pub underground_coliseum: UndergroundColiseumConfig,
     pub grand_boss: GrandBossConfig,
+    pub gracia_seeds: GraciaSeedsConfig,
+    /// `BalthusKnights.ini` — who may start as a Balthus Knight.
+    pub balthus_knights: BalthusKnightsConfig,
     pub community_board: CommunityBoardConfig,
     pub premium: PremiumConfig,
     pub offline_trade: OfflineTradeConfig,
@@ -160,6 +190,7 @@ pub struct Config {
     pub custom_npc: CustomNpcConfig,
     pub sell_buffs: SellBuffsConfig,
     pub auto_potions: AutoPotionsConfig,
+    pub captcha: CaptchaConfig,
     pub custom_mail: CustomMailConfig,
     pub auto_play: AutoPlayConfig,
     pub flood_protector: FloodProtectorsConfig,
@@ -169,6 +200,8 @@ pub struct Config {
     pub security: SecurityConfig,
     pub chat_filter: ChatFilterConfig,
     pub bot_report: BotReportConfig,
+    pub attribute_system: AttributeSystemConfig,
+    pub training_camp: TrainingCampConfig,
 
     /// Network (subnet, host) pairs advertised to the login server.
     pub ip_config: IpConfig,
@@ -232,7 +265,11 @@ impl Config {
         let rates = RatesConfig::load_from(root);
         let pvp = PvpConfig::load_from(root);
         let olympiad = OlympiadConfig::load_from(root);
+        let ceremony_of_chaos = CeremonyOfChaosConfig::load_from(root);
+        let underground_coliseum = UndergroundColiseumConfig::load_from(root);
         let grand_boss = GrandBossConfig::load_from(root);
+        let gracia_seeds = GraciaSeedsConfig::load_from(root);
+        let balthus_knights = BalthusKnightsConfig::load_from(root);
         let community_board = CommunityBoardConfig::load_from(root);
         let premium = PremiumConfig::load_from(root);
         let offline_trade = OfflineTradeConfig::load_from(root);
@@ -248,6 +285,7 @@ impl Config {
         let custom_npc = CustomNpcConfig::load_from(root);
         let sell_buffs = SellBuffsConfig::load_from(root);
         let auto_potions = AutoPotionsConfig::load_from(root);
+        let captcha = CaptchaConfig::load_from(root);
         let custom_mail = CustomMailConfig::load_from(root);
         let auto_play = AutoPlayConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
@@ -255,6 +293,8 @@ impl Config {
         let security = SecurityConfig::load_from(root);
         let chat_filter = ChatFilterConfig::load_from(root);
         let bot_report = BotReportConfig::load_from(root);
+        let attribute_system = AttributeSystemConfig::load_from(root);
+        let training_camp = TrainingCampConfig::load_from(root);
         let ip_config = IpConfig::load_from(root);
         let hex = HexId::load_from(root, server.request_id);
         Self {
@@ -267,7 +307,11 @@ impl Config {
             rates,
             pvp,
             olympiad,
+            ceremony_of_chaos,
+            underground_coliseum,
             grand_boss,
+            gracia_seeds,
+            balthus_knights,
             community_board,
             premium,
             offline_trade,
@@ -283,6 +327,7 @@ impl Config {
             custom_npc,
             sell_buffs,
             auto_potions,
+            captcha,
             custom_mail,
             auto_play,
             flood_protector,
@@ -290,6 +335,8 @@ impl Config {
             security,
             chat_filter,
             bot_report,
+            attribute_system,
+            training_camp,
             ip_config,
             hex_id: hex.hex_id,
             server_id: hex.server_id,
@@ -312,7 +359,11 @@ impl Config {
             rates: self.rates.clone(),
             pvp: self.pvp,
             olympiad: self.olympiad.clone(),
+            ceremony_of_chaos: self.ceremony_of_chaos.clone(),
+            underground_coliseum: self.underground_coliseum.clone(),
             grand_boss: self.grand_boss.clone(),
+            gracia_seeds: self.gracia_seeds.clone(),
+            balthus_knights: self.balthus_knights.clone(),
             general: self.general.clone(),
             community_board: self.community_board.clone(),
             premium: self.premium.clone(),
@@ -330,11 +381,14 @@ impl Config {
             custom_npc: self.custom_npc.clone(),
             sell_buffs: self.sell_buffs.clone(),
             auto_potions: self.auto_potions.clone(),
+            captcha: self.captcha.clone(),
             custom_mail: self.custom_mail.clone(),
             auto_play: self.auto_play.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),
+            attribute_system: self.attribute_system.clone(),
+            training_camp: self.training_camp.clone(),
         }
     }
 }

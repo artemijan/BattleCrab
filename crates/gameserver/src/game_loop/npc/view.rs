@@ -33,8 +33,7 @@ use crate::world::World;
 const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
 
 /// `NpcViewMod.sendNpcView`: the `data/html/mods/NpcView/Info.htm` window —
-/// name, HP/MP gauges, respawn, the combat-stat block, and (Interlude Classic
-/// has no elemental system) an all-`NONE`/`0` attribute block. The caller has
+/// name, HP/MP gauges, respawn, the combat-stat block and the attribute block. The caller has
 /// already set the player's target, matching `NpcActionShift`.
 pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     use crate::model::components::stats::{Speeds, Vitals};
@@ -98,15 +97,16 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     set("%evasion%", &stats.evasion.to_string());
     set("%accuracy%", &stats.accuracy.to_string());
     set("%speed%", &(speeds.move_speed() as i64).to_string());
-    // Interlude Classic has no elemental attributes (`AttributeType.NONE`, 0).
-    set("%attributeatktype%", "NONE");
-    set("%attributeatkvalue%", "0");
-    set("%attributefire%", "0");
-    set("%attributewater%", "0");
-    set("%attributewind%", "0");
-    set("%attributeearth%", "0");
-    set("%attributedark%", "0");
-    set("%attributeholy%", "0");
+    let (ele_atk, ele_atk_value, ele_def) =
+        crate::game_loop::skills::effects::damage::element_readout(world, npc_object_id);
+    set("%attributeatktype%", ele_atk);
+    set("%attributeatkvalue%", &ele_atk_value.to_string());
+    set("%attributefire%", &ele_def[0].to_string());
+    set("%attributewater%", &ele_def[1].to_string());
+    set("%attributewind%", &ele_def[2].to_string());
+    set("%attributeearth%", &ele_def[3].to_string());
+    set("%attributeholy%", &ele_def[4].to_string());
+    set("%attributedark%", &ele_def[5].to_string());
     set("%dropListButtons%", &drop_list_buttons(t, npc_object_id));
 
     // Java `new NpcHtmlMessage()` — the **no-arg** ctor, so the window carries
@@ -297,12 +297,8 @@ fn drop_list_buttons(t: &NpcTemplate, npc_object_id: i32) -> String {
 /// chance) or the spoil list, sorted by item id, paginated 10-per-page, each
 /// row showing the server-rate amount and chance.
 ///
-/// Rate math mirrors Java for the default/stock config. `DROP` applies the
-/// per-item overrides then the raid or death multiplier; `SPOIL` uses the
-/// spoil multipliers (no per-item overrides — Java's `SPOIL` branch doesn't
-/// read them). The premium system, the herb special case
-/// (`hasExImmediateEffect`), and the player's `BONUS_DROP_*` effects are not
-/// ported, so those factors stay at ×1 — exact for the stock rates.
+/// The rates are the viewing player's, through [`drop_view_rates`]; a line
+/// whose chance comes to 0 is left out.
 fn send_npc_drop_list(
     world: &World,
     client_id: u32,
@@ -323,6 +319,9 @@ fn send_npc_drop_list(
         return;
     };
     let Some(t) = npc.template(world) else { return };
+    let Some(player) = crate::game_loop::helpers::player_of(world, client_id) else {
+        return;
+    };
 
     // The list to show: the spoil list, or the combined death list (ungrouped
     // drops, then each group's drops with the group chance folded into the item
@@ -341,6 +340,7 @@ fn send_npc_drop_list(
                     min: d.min,
                     max: d.max,
                     chance: d.chance * group_chance,
+                    lucky: false,
                 });
             }
         }
@@ -377,51 +377,18 @@ fn send_npc_drop_list(
     let start = page * DROP_LIST_ITEMS_PER_PAGE;
     let end = (start + DROP_LIST_ITEMS_PER_PAGE).min(drop_list.len());
 
-    let rate_chance_base = if is_spoil {
-        world.cfg.rates.spoil_drop_chance_multiplier
-    } else if t.is_raid() {
-        world.cfg.rates.raid_drop_chance_multiplier
-    } else {
-        world.cfg.rates.death_drop_chance_multiplier
-    };
-    let rate_amount_base = if is_spoil {
-        world.cfg.rates.spoil_drop_amount_multiplier
-    } else if t.is_raid() {
-        world.cfg.rates.raid_drop_amount_multiplier
-    } else {
-        world.cfg.rates.death_drop_amount_multiplier
-    };
-
     // Two balanced columns, like Java (`leftHeight`/`rightHeight`).
     let mut left_sb = String::new();
     let mut right_sb = String::new();
     let (mut left_h, mut right_h) = (0i32, 0i32);
     let mut limit_reached = "";
     for d in &drop_list[start..end] {
-        // Per-item overrides apply to death drops only (Java's `SPOIL` branch
-        // seeds the rates from the spoil multipliers and never reads them).
-        let (chance_by_id, amount_by_id) = if is_spoil {
-            (1.0, 1.0)
-        } else {
-            (
-                world
-                    .cfg
-                    .rates
-                    .drop_chance_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0),
-                world
-                    .cfg
-                    .rates
-                    .drop_amount_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0),
-            )
-        };
-        let rate_chance = rate_chance_base * chance_by_id;
-        let rate_amount = rate_amount_base * amount_by_id;
+        let (rate_chance, rate_amount) =
+            drop_view_rates(world, player, t.is_raid(), is_spoil, d.item_id);
+        // "Do not display zero chance drops."
+        if rate_chance == 0.0 {
+            continue;
+        }
         let name = world
             .data
             .item_data
@@ -501,20 +468,10 @@ fn format_chance(value: f64) -> String {
     s
 }
 
-/// `Creature.getAttackType`: the equipped weapon's type, else `FIST`,
-/// formatted like Java `CommonUtil.capitalizeFirst(name.toLowerCase())`.
+/// `Creature.getAttackType`, formatted like Java
+/// `CommonUtil.capitalizeFirst(name.toLowerCase())`.
 pub(in crate::game_loop) fn attack_type_name(world: &World, t: &NpcTemplate) -> String {
-    use crate::data::item_data::kinds::WeaponType;
-    let wt = if t.rhand != 0 {
-        world.data.item_data.weapon_type(t.rhand)
-    } else {
-        WeaponType::None
-    };
-    let wt = if wt == WeaponType::None {
-        WeaponType::Fist
-    } else {
-        wt
-    };
+    let wt = crate::game_loop::combat::ranged::npc_attack_type(world, t);
     capitalize_first(&format!("{wt:?}").to_ascii_lowercase())
 }
 
@@ -590,4 +547,80 @@ fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
          <td width={td_width}>{max}</td>\
          </tr></table></td></tr></table></td></tr></table>"
     )
+}
+
+/// The real-time rate chain `NpcViewMod.sendNpcDropList` and
+/// `DropSearchBoard` both run for a drop line, at `player`'s rates:
+/// `(rateChance, rateAmount)`.
+///
+/// `SPOIL`: the spoil multipliers, the premium spoil rates, then
+/// `BONUS_SPOIL_RATE`. Otherwise: the per-item rate (a per-item adena chance
+/// capped at 100), else the herb, raid or death multiplier, for the chance
+/// and the amount alike; the premium rates ([`premium_drop_mult`]); then
+/// `BONUS_DROP_AMOUNT` (and `BONUS_DROP_ADENA` on adena) and
+/// `BONUS_DROP_RATE`.
+///
+/// [`premium_drop_mult`]: crate::game_loop::combat::death::premium_drop_mult
+pub(crate) fn drop_view_rates(
+    world: &World,
+    player: i32,
+    is_raid: bool,
+    is_spoil: bool,
+    item_id: i32,
+) -> (f64, f64) {
+    use crate::data::item_data::ADENA_ID;
+    use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
+    use crate::model::stats::Stat;
+    let rates = &world.cfg.rates;
+    let premium = world.cfg.premium.enabled
+        && crate::game_loop::admin::premium::has_premium_status(world, player);
+    let mul = |stat| crate::game_loop::helpers::stat_mul(world, player, stat);
+    if is_spoil {
+        let (mut chance, mut amount) = (
+            rates.spoil_drop_chance_multiplier,
+            rates.spoil_drop_amount_multiplier,
+        );
+        if premium {
+            chance *= world.cfg.premium.rate_spoil_chance;
+            amount *= world.cfg.premium.rate_spoil_amount;
+        }
+        return (chance * mul(Stat::BonusSpoilRate), amount);
+    }
+    let herb = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.ex_immediate_effect);
+    let mut chance = 1.0;
+    if let Some(&by_id) = rates.drop_chance_by_id.get(&item_id) {
+        chance *= by_id;
+        if item_id == ADENA_ID && chance > 100.0 {
+            chance = 100.0;
+        }
+    } else if herb {
+        chance *= rates.herb_drop_chance_multiplier;
+    } else if is_raid {
+        chance *= rates.raid_drop_chance_multiplier;
+    } else {
+        chance *= rates.death_drop_chance_multiplier;
+    }
+    let mut amount = 1.0;
+    if let Some(&by_id) = rates.drop_amount_by_id.get(&item_id) {
+        amount *= by_id;
+    } else if herb {
+        amount *= rates.herb_drop_amount_multiplier;
+    } else if is_raid {
+        amount *= rates.raid_drop_amount_multiplier;
+    } else {
+        amount *= rates.death_drop_amount_multiplier;
+    }
+    if premium {
+        chance *= premium_drop_mult(world, item_id, is_raid, PremiumDropRate::Chance);
+        amount *= premium_drop_mult(world, item_id, is_raid, PremiumDropRate::Amount);
+    }
+    amount *= mul(Stat::BonusDropAmount);
+    if item_id == ADENA_ID {
+        amount *= mul(Stat::BonusDropAdena);
+    }
+    (chance * mul(Stat::BonusDropRate), amount)
 }

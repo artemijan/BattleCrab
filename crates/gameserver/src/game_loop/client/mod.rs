@@ -16,4 +16,4 @@ pub(in crate::game_loop) mod lobby;
 pub(crate) mod probes;
 pub(in crate::game_loop) mod settings;
 pub(in crate::game_loop) mod shortcuts;
-pub(in crate::game_loop) mod user_commands;
+pub(crate) mod user_commands;

@@ -269,12 +269,12 @@ impl DashboardConfig {
 
             game_data_dir: p.get_string("GameDataDir", "dist/game"),
 
-            // Key names match `LoginServer.ini` (`URL`,
+            // Key names match `Database.ini` (`URL`,
             // `MaximumDatabaseConnections`) so both servers are configured the
             // same way and the value can be copied across verbatim.
             database_url: p.get_string(
                 "URL",
-                "jdbc:sqlite:interlude_classic.db?journal_mode=WAL&busy_timeout=5000",
+                "jdbc:sqlite:salvation.db?journal_mode=WAL&busy_timeout=5000",
             ),
             status_channel_address: p.get_string("StatusChannelAddress", "127.0.0.1:7778"),
             // Defaults match each server's `Monitor.ini` default port, so a

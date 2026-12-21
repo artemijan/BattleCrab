@@ -9,6 +9,11 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillBook(pub HashMap<i32, i32>);
 
+/// Java `AbilityLearnRequest`: an ability learn or reset in progress, held
+/// until its 300 ms follow-up has gone out.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AbilityLearnRequest;
+
 /// The enchant sub-level per skill id (0/absent = unenchanted) — Java keeps
 /// this on the `Skill` instance itself (`getSubLevel()`); the port's book is
 /// (id → level), so the routes live in a parallel map. Persisted in the same
@@ -16,6 +21,15 @@ pub struct SkillBook(pub HashMap<i32, i32>);
 /// subclass switch like the book. PLAN_G19_SKILL_ENCHANT.md.
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillEnchants(pub HashMap<i32, i32>);
+
+/// `AbsorbDamage`'s static holders for this creature: the `DIFF` damage left,
+/// and the `PER` cut. Every `AbsorbDamage` buff on the bearer
+/// shares them, as in Java.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct AbsorbDamagePools {
+    pub diff: f64,
+    pub per: f64,
+}
 
 /// Clan skills currently granted to this member (skill_id → level), Java's
 /// `Player.addSkill(clanSkill, false)` set. **Transient** — re-derived from the
@@ -27,19 +41,65 @@ pub struct SkillEnchants(pub HashMap<i32, i32>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct ClanSkills(pub HashMap<i32, i32>);
 
-/// Active skills granted by the **augment options** on currently-equipped
-/// items (skill_id → level), Java's `Options.apply` → `addSkill(skill, false)`
-/// set.
+/// Java `Player._replacedSkills`: the `ReplaceSkillBySkill` swaps in force,
+/// kept as original → replacement and back. While one is on, the replacement
+/// sits in the [`SkillBook`] instead of the original and the save writes the
+/// original back. Session-only. Player-only.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ReplacedSkills {
+    pub replaced: HashMap<i32, i32>,
+    pub original: HashMap<i32, i32>,
+}
+
+/// `GiveItemByExp.PLAYER_VALUES`: exp gained toward the next hourglass item.
+/// Java keys it by player in one map every carrier shares; `onExit` drops it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct GiveItemByExpProgress(pub i64);
+
+/// The book raises `AddSkillBySkill` made, one per (carrier skill, added
+/// skill): the level the added skill had before (`None` when it was not
+/// known), what the save writes and what the carrier's exit restores.
+/// Session-only. Player-only.
+#[derive(Component, Debug, Clone, Default)]
+pub struct SkillsAddedBySkill(pub Vec<AddedSkill>);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddedSkill {
+    pub carrier: i32,
+    pub skill_id: i32,
+    pub level: i32,
+    pub previous: Option<i32>,
+}
+
+/// Skills granted by currently-equipped items with `addSkill(skill, false)`
+/// (skill_id → level): the active skills of their **augment options**
+/// (`Options.apply`) and the passives of their **soul crystal options**
+/// (`Item.applySpecialAbilities`, [`crate::game_loop::items::ensoul`]).
 ///
 /// **Transient**, for the same reason [`ClanSkills`] is: Java's `store = false`
 /// never reaches `character_skills`, and this port persists the whole
 /// [`SkillBook`] — so an option skill kept there would survive the item being
 /// unequipped and re-arm on every login with nothing equipped to explain it.
 /// Re-derived from the equipped items on each equip/unequip. Folded into the
-/// `SkillList` packet and into the cast path's known-skill lookup, which is what
-/// makes an augment active actually castable. Player-only.
+/// `SkillList` packet, into the cast path's known-skill lookup, which is what
+/// makes an augment active actually castable, and into the conditioned passive
+/// pump, which is where an ensoul passive's stats come from. Player-only.
 #[derive(Component, Debug, Clone, Default)]
 pub struct OptionSkills(pub HashMap<i32, i32>);
+
+/// The current tick chain of each buff on this creature, by skill id: every
+/// landing bumps it, and a `DamOverTimeTick` or `GetMomentumTick` armed under
+/// an older value ends itself. Java's `BuffInfo` owns its tasks and a
+/// replaced or removed info cancels them; without this a buff re-landed (or a
+/// toggle switched off and on) within one period ran two chains.
+#[derive(Component, Debug, Clone, Default)]
+pub struct TickChains(pub HashMap<i32, u64>);
+
+/// The passives the runes in the bag hold in [`OptionSkills`] (Java
+/// `Item.giveSkillsToOwner` on an `ENCHT_ATTR_RUNE` in the inventory), so
+/// the sweep can take back the ones whose rune has left.
+#[derive(Component, Debug, Clone, Default)]
+pub struct RuneSkills(pub HashMap<i32, i32>);
 
 /// Augment **activation** skills — Java `Creature._triggerSkills`, a map keyed
 /// by the triggered skill's id (so re-adding the same skill replaces rather
@@ -51,22 +111,30 @@ pub struct OptionSkills(pub HashMap<i32, i32>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct OptionTriggers(pub HashMap<i32, crate::data::option_data::OptionTrigger>);
 
-/// The player's three worn henna dyes (Java `Player._henna[3]`), by slot →
-/// dye id. Loaded from `character_hennas`, persisted in the store transaction.
-/// The dyes' base-stat bonuses are folded into [`super::stats::BaseStats`] (recomputed on
-/// add/remove); this component holds only the slot assignments. Player-only.
+/// The player's worn henna dyes (Java `Player._henna[4]`), by slot → dye id:
+/// three regular slots and the premium fourth. Loaded from `character_hennas`,
+/// persisted in the store transaction. The dyes' base-stat bonuses are folded
+/// into [`super::stats::BaseStats`] (recomputed on add/remove); this component
+/// holds only the slot assignments. Player-only.
 #[derive(Component, Debug, Clone, Default)]
-pub struct HennaSlots(pub [Option<i32>; 3]);
+pub struct HennaSlots(pub [Option<i32>; 4]);
 
 impl HennaSlots {
-    /// Number of filled slots (Java `3 - getHennaEmptySlots()` counts these).
+    /// Filled **regular** slots — what `getHennaEmptySlots` subtracts; the
+    /// premium slot is not counted.
     pub fn worn(&self) -> usize {
-        self.0.iter().filter(|s| s.is_some()).count()
+        self.0[..3].iter().filter(|s| s.is_some()).count()
     }
 
-    /// The worn dye ids in slot order.
+    /// The regular slots' dye ids in slot order — what `HennaInfo` lists
+    /// (`getHenna(1..3)`).
     pub fn dye_ids(&self) -> impl Iterator<Item = i32> + '_ {
-        self.0.iter().filter_map(|s| *s)
+        self.0[..3].iter().filter_map(|s| *s)
+    }
+
+    /// `getHenna(4)` — the premium slot.
+    pub fn premium(&self) -> Option<i32> {
+        self.0[3]
     }
 }
 
@@ -78,6 +146,33 @@ impl HennaSlots {
 /// `restore_type = 0` half) is still deferred.
 #[derive(Component, Debug, Clone, Default)]
 pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
+
+/// Java `Creature._reuseTimeStampsItems`: an item's own reuse, keyed by the
+/// item's object id. Stamped by `UseItem` (and a pet's use) after a
+/// successful handler; `getReuseDelayOnGroup` scans it for a shared group.
+/// Persisted through `character_item_reuse_save` for players.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ItemReuses(pub HashMap<i32, ItemReuse>);
+
+/// One item stamp (Java `TimeStamp(Item, …)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemReuse {
+    pub item_id: i32,
+    /// Absolute tick the reuse ends at.
+    pub until_tick: u64,
+    /// Full reuse in ms (`TimeStamp.getReuse()`).
+    pub total_ms: i32,
+    /// The template's `shared_reuse_group`.
+    pub group: i32,
+}
+
+/// Java `Creature._disabledSkills` on its own — what `disableSkill` writes
+/// when nothing else does: a trigger cast's `reuseDelay`
+/// (`SkillCaster.triggerCast`). Keyed by `Skill::reuse_key()`, value the tick
+/// the lock lifts. Unlike [`Reuses`] it is never persisted and never shown in
+/// `SkillCoolTime`, which is the whole difference from a timestamp.
+#[derive(Component, Debug, Clone, Default)]
+pub struct DisabledSkills(pub HashMap<i32, u64>);
 
 /// Active buffs/debuffs (Java `EffectList`). Expiry is driven by the
 /// `Scheduler` (`ScheduledTask::BuffExpire`), not by anything here.

@@ -68,9 +68,9 @@ fn events_with(content: &str, trim_text: bool) -> impl Iterator<Item = Event<'_>
 /// some of these directories only on certain dists, and a loader with nothing
 /// to read is not an error.
 ///
-/// `pub` rather than crate-private because the offline tools read the same
-/// directories the loaders do, and reading them the *same* way is the point:
-/// `tools::npc_xml` edits exactly the files `npc_data` would load.
+/// `pub` rather than crate-private because the offline tools and census tests
+/// read the same directories the loaders do, and reading them the *same* way
+/// is the point.
 pub fn xml_files_in(dir: impl AsRef<Path>) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();

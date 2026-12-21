@@ -87,7 +87,7 @@ impl Race {
     }
 }
 
-/// Port of `enums/InventorySlot` — the client's 33 equip-slot components, in
+/// Port of `enums/InventorySlot` — the client's 38 equip-slot components, in
 /// wire order (`LRHand` is a display slot backed by the `RHand` paperdoll
 /// entry). The declaration order **is** the mask: `getMask()` = ordinal.
 ///
@@ -118,6 +118,11 @@ pub enum InventorySlot {
     Hair2,
     RBracelet,
     LBracelet,
+    Agathion1,
+    Agathion2,
+    Agathion3,
+    Agathion4,
+    Agathion5,
     Deco1,
     Deco2,
     Deco3,
@@ -156,6 +161,11 @@ impl InventorySlot {
             Self::Hair2 => PaperdollSlot::Hair2,
             Self::RBracelet => PaperdollSlot::RBracelet,
             Self::LBracelet => PaperdollSlot::LBracelet,
+            Self::Agathion1 => PaperdollSlot::Agathion1,
+            Self::Agathion2 => PaperdollSlot::Agathion2,
+            Self::Agathion3 => PaperdollSlot::Agathion3,
+            Self::Agathion4 => PaperdollSlot::Agathion4,
+            Self::Agathion5 => PaperdollSlot::Agathion5,
             Self::Deco1 => PaperdollSlot::Deco1,
             Self::Deco2 => PaperdollSlot::Deco2,
             Self::Deco3 => PaperdollSlot::Deco3,
@@ -371,6 +381,9 @@ pub enum ChatType {
     /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)` →
     /// `CreatureSay(ChatType.ANNOUNCEMENT, ...)`) — server-sent only (G28).
     Announcement = 10,
+    /// `ChatType.CRITICAL_ANNOUNCE` — the critical announcements of
+    /// `//announce_crit` and the announcements table, server-sent only.
+    CriticalAnnounce = 18,
     /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
     Boat = 11,
     /// `ChatType.WORLD` — the server-wide channel handled by
@@ -378,12 +391,8 @@ pub enum ChatType {
     /// quota and a per-speaker reuse window, then a broadcast to every online
     /// player. Enabled on this dist (`WorldChatEnabled = True`).
     ///
-    /// **Chronicle caveat:** the client half is Grand-Crusade-era —
-    /// `ExWorldChatCnt` is ex-opcode `0x175`, and the Interlude client's chat
-    /// selector has no World entry — so a stock Interlude client is not
-    /// expected to reach this. Ported because the dist ships it enabled and
-    /// the server half is chronicle-agnostic; the reachable consumer today is
-    /// `BanChatChannels`, which names `WORLD` and could not parse without it.
+    /// The speaker's remaining quota goes out as `ExWorldChatCnt` (ex-opcode
+    /// `0x175`). `BanChatChannels` names `WORLD` too.
     World = 25,
 }
 
@@ -427,7 +436,7 @@ impl FlyType {
 
 /// Port of `enums/AdminTeleportType` — the GM "Additional Movement Options"
 /// click-to-move modes (`html/admin/move.htm`). The mode is a *latch* on the
-/// GM: once armed, the next `MoveBackwardToLocation` click is consumed by the
+/// GM: once armed, the next `MoveToLocation` click is consumed by the
 /// matching branch instead of starting an ordinary walk. Never persisted
 /// (Java: a plain `Player` field defaulting to `NORMAL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -445,6 +454,9 @@ pub enum AdminTeleportType {
     /// the charge animation. **Sticky**: Java never resets this one, so every
     /// subsequent click charges until `//teleto end`.
     Charge,
+    /// `//zone_build_toggle` ("Enable Draw") — each click records a zone
+    /// point instead of walking. Sticky until toggled off.
+    ZonePoint,
 }
 
 #[cfg(test)]
@@ -472,6 +484,7 @@ mod tests {
             (ChatType::PartyroomCommander, 15),
             (ChatType::PartyroomAll, 16),
             (ChatType::HeroVoice, 17),
+            (ChatType::CriticalAnnounce, 18),
             (ChatType::World, 25),
         ];
         for (channel, id) in expected {
@@ -479,7 +492,7 @@ mod tests {
             assert_eq!(ChatType::from_client_id(id), Some(channel));
         }
         // The gaps Java fills with channels this port drops, plus either end.
-        for id in [i32::MIN, -1, 5, 12, 13, 18, 24, 26, i32::MAX] {
+        for id in [i32::MIN, -1, 5, 12, 13, 19, 24, 26, i32::MAX] {
             assert_eq!(ChatType::from_client_id(id), None, "{id}");
         }
     }
@@ -489,13 +502,15 @@ mod tests {
     /// a reordered or inserted variant shifts every later block's bit.
     #[test]
     fn mask_enums_are_index_aligned() {
-        assert_eq!(InventorySlot::VALUES.len(), 33);
+        assert_eq!(InventorySlot::VALUES.len(), 38);
         for (i, slot) in InventorySlot::VALUES.iter().enumerate() {
             assert_eq!(slot.mask(), i, "{slot:?}");
         }
         assert_eq!(InventorySlot::Under.mask(), 0);
         assert_eq!(InventorySlot::LRHand.mask(), 14);
-        assert_eq!(InventorySlot::BroochJewel6.mask(), 32);
+        assert_eq!(InventorySlot::Agathion1.mask(), 19);
+        assert_eq!(InventorySlot::Deco1.mask(), 24);
+        assert_eq!(InventorySlot::BroochJewel6.mask(), 37);
 
         assert_eq!(UserInfoType::VALUES.len(), 23);
         for (i, block) in UserInfoType::VALUES.iter().enumerate() {

@@ -336,14 +336,14 @@ fn a_worn_set_survives_a_relog() {
 }
 
 /// Pin what the dist actually loads. `armor_set_world`'s `is_empty` check would
-/// pass on a parser that read one set out of 317; these numbers are the ones
+/// pass on a parser that read one set out of 312; these numbers are the ones
 /// the reachability census was computed against, so a change here means the
 /// census needs redoing, not just the assertion.
 #[test]
 fn the_dist_armor_sets_load_as_censused() {
     let (world, _db, _l) = armor_set_world();
     let sets = &world.data.armor_sets;
-    assert_eq!(sets.len(), 317, "every <set> in data/stats/armorsets");
+    assert_eq!(sets.len(), 312, "every <set> in data/stats/armorsets");
 
     let mithril = sets.get(1).expect("set 1");
     assert_eq!(mithril.minimum_pieces, 3);
@@ -359,4 +359,52 @@ fn the_dist_armor_sets_load_as_censused() {
             "item {piece} indexes back to set 1"
         );
     }
+}
+
+/// `EnableCloak`: the Dynasty Breastplate set's passive (3412) opens the cloak
+/// slot, so Zaken's Cloak (`cloakStatus="true"`) goes on only over the full
+/// set. Breaking the set closes the slot, and `notifyUnequiped`'s restriction
+/// sweep takes the cloak off with its own line.
+#[test]
+fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
+    const ZAKENS_CLOAK: i32 = 21716;
+    const DYNASTY: [i32; 5] = [9416, 9421, 9422, 9423, 9424];
+    let (mut world, _db, _l) = armor_set_world();
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    // Every cloak also asks for level 80.
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .level = 80;
+    let cloak_worn = |w: &World| {
+        w.objects
+            .get_component::<Inventory>(&PLAYER)
+            .unwrap()
+            .equipped_items()
+            .iter()
+            .any(|i| i.item_id == ZAKENS_CLOAK)
+    };
+
+    equip(&mut world, &mut rx, ZAKENS_CLOAK);
+    assert!(!cloak_worn(&world), "no set, no cloak slot");
+
+    for piece in DYNASTY {
+        equip(&mut world, &mut rx, piece);
+    }
+    assert!(has_skill(&world, 3412));
+    assert!(crate::game_loop::skills::effects::can_equip_cloak(
+        &world, PLAYER
+    ));
+    // The refused cloak is still in the bag: `UseItem` it again.
+    unequip(&mut world, &mut rx, ZAKENS_CLOAK);
+    assert!(cloak_worn(&world), "the full set opens the slot");
+
+    unequip(&mut world, &mut rx, 9424);
+    assert!(!has_skill(&world, 3412));
+    assert!(!cloak_worn(&world), "breaking the set takes the cloak off");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_CLOAK_HAS_BEEN_UNEQUIPPED_BECAUSE_YOUR_ARMOR_SET_IS_NO_LONGER_COMPLETE
+    ));
 }

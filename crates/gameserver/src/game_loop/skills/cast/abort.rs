@@ -11,6 +11,14 @@ use crate::world::World;
 /// instance, so `finishSkill` can spend it if the cast lands. Called right
 /// after [`start_casting`] by the item-skill path — nothing runs in between on
 /// the game thread, so this is the same as Java setting it in the constructor.
+/// Mark the running cast as a potion/elixir drink — see
+/// [`crate::model::CastState::item_potion`].
+pub(crate) fn set_cast_item_potion(world: &mut World, object_id: i32) {
+    if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
+        cast.0.item_potion = true;
+    }
+}
+
 pub(crate) fn set_cast_trigger_item(world: &mut World, object_id: i32, item_object_id: i32) {
     if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
         cast.0.trigger_item_object_id = item_object_id;
@@ -99,11 +107,15 @@ pub(crate) fn abort_cast_when_untargeted(world: &mut World, object_id: i32) {
 ///   is a player, additionally sends the `YOUR_CASTING_HAS_BEEN_INTERRUPTED`
 ///   system message. That extra message is the sole difference from [`abort_cast`],
 ///   which is why the movement/self-abort call sites keep using `abort_cast`.
+///
+/// Java breaks only a magic skill (`skillCaster.getSkill().isMagic()`).
 pub(crate) fn break_cast(world: &mut World, object_id: i32) {
     let breakable = world
         .objects
         .get_component::<Casting>(&object_id)
-        .is_some_and(|c| !c.0.launched);
+        .filter(|c| !c.0.launched)
+        .and_then(|c| crate::game_loop::skills::skill_by_id(world, c.0.skill_id, c.0.skill_level))
+        .is_some_and(|s| s.magic_type == 1);
     if !breakable {
         return;
     }

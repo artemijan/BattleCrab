@@ -10,7 +10,6 @@ use super::online_members;
 use super::send_to_member;
 use super::set_clan_level;
 use crate::db::DbCommand;
-use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
@@ -27,117 +26,13 @@ use commons::util::now_millis;
 /// `AcquireSkillType.PLEDGE` on the wire (skill lists + acquire packets).
 const ACQUIRE_TYPE_PLEDGE: i16 = 2;
 
-/// Blood Mark — the proof item the level 3/4/5 upgrades consume.
-const BLOOD_MARK: i32 = 1419;
-const ADENA: i32 = 57;
-
-/// Java `Clan.levelUpClan`'s cost ladder (Classic values, `_level` → next):
-/// `(sp, item_id, item_count)` — levels 0/1 charge adena, 2..4 Blood Marks.
-const LEVEL_UP_COSTS: [(i64, i32, i64); 5] = [
-    (1_000, ADENA, 150_000),
-    (15_000, ADENA, 300_000),
-    (100_000, BLOOD_MARK, 100),
-    (1_000_000, BLOOD_MARK, 5_000),
-    (5_000_000, BLOOD_MARK, 10_000),
-];
-
-/// `VillageMaster.onBypassFeedback`'s `increase_clan_level` branch →
-/// `Clan.levelUpClan`: leader + not-dissolving gates, the SP/adena/proof-item
-/// price for the current level, then `changeLevel(level + 1)` and the level-up
-/// FX (`MagicSkillUse` 5103) broadcast from the leader.
+/// `VillageMaster.onBypassFeedback`'s `increase_clan_level` branch: on a
+/// successful [`level_up_clan`], the level-up flourish (`MagicSkillUse(player,
+/// 5103, 1, 0, 0)` + `MagicSkillLaunched`) broadcast from the leader.
 pub(crate) fn handle_increase_clan_level(world: &mut World, client_id: u32, player_oid: i32) {
-    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
-        return;
-    };
-    let clan_id = p.clan_id;
-    let sp = p.sp;
-    if clan_id == 0 || !p.clan_leader {
-        helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
-        );
+    if !level_up_clan(world, client_id, player_oid) {
         return;
     }
-    let Some(clan) = world.clans.get(&clan_id) else {
-        return;
-    };
-    if now_millis() < clan.dissolving_expiry_time {
-        helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_LEVEL_CANNOT_INCREASE,
-        );
-        return;
-    }
-    let level = clan.level;
-    let Some(&(sp_cost, item_id, item_count)) = LEVEL_UP_COSTS.get(level as usize) else {
-        // Level 5+ has no village-master upgrade on this dist (Java returns
-        // false with no message past the ladder).
-        return;
-    };
-    let has_items = world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&player_oid)
-        .is_some_and(|inv| inv.count_of(item_id) >= item_count);
-    if sp < sp_cost || !has_items {
-        helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET,
-        );
-        return;
-    }
-    if !inventory::take_items(world, client_id, player_oid, item_id, item_count) {
-        helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET,
-        );
-        return;
-    }
-    // The consumption messages: adena sends its own line (Java `reduceAdena
-    // (sendMessage=true)`), proof items send the destroy line + `levelUpClan`'s
-    // explicit `S1_DISAPPEARED` (Java double-messages here — kept faithful).
-    if item_id == ADENA {
-        helpers::send_sm_to_player(
-            world,
-            player_oid,
-            sm_ids::S1_ADENA_DISAPPEARED,
-            &[SmParam::Long(item_count)],
-        );
-    } else {
-        helpers::send_sm_to_player(
-            world,
-            player_oid,
-            sm_ids::S2_S1_S_DISAPPEARED,
-            &[SmParam::ItemName(item_id), SmParam::Long(item_count)],
-        );
-        helpers::send_sm_to_player(
-            world,
-            player_oid,
-            sm_ids::S1_DISAPPEARED,
-            &[SmParam::ItemName(item_id)],
-        );
-    }
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
-        p.sp -= sp_cost;
-    }
-    helpers::send_sm_to_player(
-        world,
-        player_oid,
-        sm_ids::YOUR_SP_HAS_DECREASED_BY_S1,
-        &[SmParam::Int(sp_cost as i32)],
-    );
-
-    // Java refreshes the leader's SP (UserInfo CURRENT_HPMPCP_EXP_SP) + item
-    // list; the full re-send stands in (the port's usual substitution).
-    crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
-
-    set_clan_level(world, clan_id, level + 1);
-
-    // The level-up flourish: `MagicSkillUse(player, 5103, 1, 0, 0)` +
-    // `MagicSkillLaunched`, broadcast from the leader.
     if let Some(pos) = maybe_position(world, player_oid) {
         let use_pkt = server_packets::magic_skill_use_raw(
             (player_oid, pos.x, pos.y, pos.z),
@@ -150,6 +45,77 @@ pub(crate) fn handle_increase_clan_level(world: &mut World, client_id: u32, play
         let launched = server_packets::magic_skill_launched(player_oid, 5103, 1, &[player_oid]);
         broadcast::broadcast_including_self(world, player_oid, &launched);
     }
+}
+
+/// `RequestExPledgeLevelUp` (ex 0x141): the clan window's level-up button —
+/// `levelUpClan` with no flourish. A clanless sender is dropped silently.
+pub(crate) fn handle_ex_pledge_level_up(world: &mut World, client_id: u32) {
+    let Some(player_oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let in_clan = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.clan_id != 0 && world.clans.contains_key(&p.clan_id));
+    if in_clan {
+        level_up_clan(world, client_id, player_oid);
+    }
+}
+
+/// Java `Clan.levelUpClan` (Salvation): leader and not-dissolving gates, then
+/// below level 15 the `ClanLevelData` exp for the current level is taken from
+/// the clan's reputation (SM 1787 with the amount), `changeLevel(level + 1)`
+/// runs, and the leader gets `ExPledgeShowInfoUpdate`. Anything short of that
+/// answers SM 1790.
+fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
+    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
+        return false;
+    };
+    let clan_id = p.clan_id;
+    if clan_id == 0 || !p.clan_leader {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+        );
+        return false;
+    }
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return false;
+    };
+    if now_millis() < clan.dissolving_expiry_time {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED,
+        );
+        return false;
+    }
+    let level = clan.level;
+    let required = world.data.clan_levels.level_exp(level);
+    if level >= 15 || required > clan.reputation_score {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET,
+        );
+        return false;
+    }
+    // `setReputationScore(_reputationScore - requiredReputation)`; the score
+    // stays >= 0, so no clan-skill (de)activation crossing.
+    add_clan_reputation(world, clan_id, -required);
+    helpers::send_sm_to_player(
+        world,
+        player_oid,
+        sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
+        &[SmParam::Int(required)],
+    );
+    set_clan_level(world, clan_id, level + 1);
+    if let Some(clan) = world.clans.get(&clan_id) {
+        let pkt = server_packets::ex_pledge_show_info_update(clan, &world.data.clan_levels);
+        send_to_client(world, client_id, pkt);
+    }
+    true
 }
 
 /// `VillageMaster.showPledgeSkillList`: the leader-only learnable pledge-skill
@@ -174,7 +140,7 @@ pub(crate) fn show_pledge_skill_list(world: &World, client_id: u32, player_oid: 
             helpers::send_sm_to_player(
                 world,
                 player_oid,
-                sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_AT_LEVEL_S1,
+                sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1,
                 &[SmParam::Int(next)],
             );
         } else {
@@ -182,9 +148,17 @@ pub(crate) fn show_pledge_skill_list(world: &World, client_id: u32, player_oid: 
         }
         return;
     }
-    let rows: Vec<(i32, i32, i32, i64)> = available
+    let rows: Vec<(i32, i32, i32, i64, u8)> = available
         .iter()
-        .map(|l| (l.skill_id, l.skill_level, l.get_level, l.level_up_sp))
+        .map(|l| {
+            (
+                l.skill_id,
+                l.skill_level,
+                l.get_level,
+                l.level_up_sp,
+                0, // no pledge entry on this dist carries items
+            )
+        })
         .collect();
     send_to_client(
         world,
@@ -234,6 +208,7 @@ pub(crate) fn handle_request_pledge_skill_info(
             learn.skill_level,
             learn.level_up_sp,
             ACQUIRE_TYPE_PLEDGE as i32,
+            &[],
         ),
     );
 }
@@ -280,7 +255,7 @@ pub(crate) fn handle_learn_pledge_skill(
         helpers::send_sm_bare_to_player(
             world,
             player,
-            sm_ids::SKILL_ACQUIRE_FAILED_INSUFFICIENT_CLAN_REPUTATION,
+            sm_ids::THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION,
         );
         show_pledge_skill_list(world, client_id, player);
         return;
@@ -291,7 +266,7 @@ pub(crate) fn handle_learn_pledge_skill(
     helpers::send_sm_to_player(
         world,
         player,
-        sm_ids::S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
+        sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
         &[SmParam::Int(rep_cost)],
     );
     add_clan_skill(world, clan_id, skill_id, skill_level);
@@ -316,10 +291,15 @@ pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
         return;
     };
     let delete_all = server_packets::pledge_show_member_list_delete_all();
-    let tabs = server_packets::pledge_show_member_list_all_tabs(clan, &world.objects);
+    let roster = server_packets::pledge_show_member_list_send_all(
+        world.server_id(),
+        clan,
+        super::pledge_standing(world, clan_id),
+        &world.objects,
+    );
     for oid in online_members(world, clan_id) {
         send_to_member(world, oid, delete_all.clone());
-        for pkt in &tabs {
+        for pkt in &roster {
             send_to_member(world, oid, pkt.clone());
         }
     }
@@ -471,7 +451,12 @@ pub(crate) fn handle_request_pledge_member_list(world: &mut World, client_id: u3
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    for pkt in server_packets::pledge_show_member_list_all_tabs(clan, &world.objects) {
+    for pkt in server_packets::pledge_show_member_list_send_all(
+        world.server_id(),
+        clan,
+        super::pledge_standing(world, clan_id),
+        &world.objects,
+    ) {
         send_to_client(world, client_id, pkt);
     }
 }
@@ -492,26 +477,16 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
         member.title = p.title.clone();
         member.power_grade = p.power_grade;
     }
-    // Java: a sub-unit member's pane names the *unit*, not the clan.
-    let unit_name = world
+    let clan_name = world
         .clans
         .get(&clan_id)
-        .map(|c| {
-            if member.pledge_type == 0 {
-                c.name.clone()
-            } else {
-                c.sub_pledges
-                    .get(&member.pledge_type)
-                    .map(|sp| sp.name.clone())
-                    .unwrap_or_else(|| c.name.clone())
-            }
-        })
+        .map(|c| c.name.clone())
         .unwrap_or_default();
     let partner_name = academy::partner_name(world, clan_id, member.char_id);
     send_to_client(
         world,
         client_id,
-        server_packets::pledge_receive_member_info(&member, &unit_name, &partner_name),
+        server_packets::pledge_receive_member_info(&member, &clan_name, &partner_name),
     );
 }
 
@@ -589,10 +564,43 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     broadcast_clan_status(world, clan_id);
 }
 
-/// `RequestPledgeReorganizeMember` (ex 0x2C): the leader (or a
-/// CL_MANAGE_RANKS holder) swaps two main-pledge-or-below members' sub-unit
-/// membership — `member_name` takes `new_pledge_type`, `selected_member`
-/// takes whatever `member_name` had.
+/// Java `Clan.createSubPledge`, as `Player.setPledgeType` runs it: a
+/// non-main pledge type the clan lacks is founded on the spot, named "ELITE"
+/// ("For now only elite exists.") and led by the clan leader. Salvation has
+/// no other way to found a unit.
+pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32) {
+    let Some(c) = world.clans.get_mut(&clan_id) else {
+        return;
+    };
+    if pledge_type == 0 || c.sub_pledges.contains_key(&pledge_type) {
+        return;
+    }
+    let leader_id = c.leader_id;
+    c.sub_pledges.insert(
+        pledge_type,
+        crate::model::clan::SubPledge {
+            id: pledge_type,
+            name: "ELITE".to_string(),
+            leader_id,
+        },
+    );
+    let _ = world.db.send(DbCommand::InsertSubPledge {
+        clan_id,
+        pledge_type,
+        name: "ELITE".to_string(),
+        leader_id,
+    });
+}
+
+/// Salvation `RequestPledgeReorganizeMember` (ex 0x2C): a MODIFY_RANKS holder
+/// moves **one** member (`member_name`) into `new_pledge_type`. The packet's
+/// selected flag and second name are read and ignored (Interlude swapped the
+/// two members). The target type's `ClanLevelData` cap gates the move. No
+/// sub-unit check: `ClanMember.setPledgeType` on an online member runs
+/// `Player.setPledgeType`, whose `Clan.createSubPledge` founds an "ELITE" unit
+/// (led by the clan leader) for any non-main type the clan lacks. An offline
+/// member's type goes straight to the DB. Ends with `broadcastClanStatus`; Java
+/// sends no UserInfo.
 pub(crate) fn handle_request_pledge_reorganize_member(
     world: &mut World,
     client_id: u32,
@@ -602,7 +610,7 @@ pub(crate) fn handle_request_pledge_reorganize_member(
         return;
     };
     let mut r = PacketReader::new(ex_body);
-    let Some(is_selected) = r.read_i32() else {
+    let Some(_is_member_selected) = r.read_i32() else {
         return;
     };
     let Some(member_name) = r.read_string() else {
@@ -611,12 +619,9 @@ pub(crate) fn handle_request_pledge_reorganize_member(
     let Some(new_pledge_type) = r.read_i32() else {
         return;
     };
-    let Some(selected_member) = r.read_string() else {
+    let Some(_selected_member) = r.read_string() else {
         return;
     };
-    if is_selected == 0 {
-        return;
-    }
     let Some((clan_id, privs)) = clans::clan_and_privs(world, player) else {
         return;
     };
@@ -629,50 +634,54 @@ pub(crate) fn handle_request_pledge_reorganize_member(
     if !clan.has_privilege(player, privs, CL_MANAGE_RANKS) {
         return;
     }
-    // A malformed/hacked target type: the client only ever offers 0 or a real
-    // sub-unit id, so anything else is dropped defensively.
-    if new_pledge_type != 0 && !clan.sub_pledges.contains_key(&new_pledge_type) {
-        return;
-    }
-    let leader_id = clan.leader_id;
-    let Some(m1) = clan.member_by_name(&member_name).cloned() else {
+    let Some(m1) = clan.member_by_name(&member_name) else {
         return;
     };
-    let Some(m2) = clan.member_by_name(&selected_member).cloned() else {
-        return;
-    };
-    if m1.char_id == leader_id || m2.char_id == leader_id {
+    if m1.char_id == clan.leader_id {
         return;
     }
-    let old_pledge_type = m1.pledge_type;
-    if old_pledge_type == new_pledge_type {
+    let member_oid = m1.char_id;
+    if m1.pledge_type == new_pledge_type {
         return;
     }
+    if clan.sub_pledge_members_count(new_pledge_type)
+        >= world
+            .data
+            .clan_levels
+            .member_limit(clan.level, new_pledge_type)
+    {
+        let unit = if new_pledge_type == 0 {
+            "Common Members"
+        } else {
+            "Elite Members"
+        };
+        helpers::send_sm_to_player(
+            world,
+            player,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
+            &[SmParam::Text(unit.to_string())],
+        );
+        return;
+    }
+    let online = world.objects.get_component::<Player>(&member_oid).is_some();
 
-    if let Some(c) = world.clans.get_mut(&clan_id) {
-        if let Some(m) = c.members.iter_mut().find(|m| m.char_id == m1.char_id) {
-            m.pledge_type = new_pledge_type;
-        }
-        if let Some(m) = c.members.iter_mut().find(|m| m.char_id == m2.char_id) {
-            m.pledge_type = old_pledge_type;
-        }
+    if online {
+        found_sub_pledge(world, clan_id, new_pledge_type);
     }
-    for (oid, pledge_type) in [(m1.char_id, new_pledge_type), (m2.char_id, old_pledge_type)] {
-        let _ = world.db.send(DbCommand::UpdateCharPledgeType {
-            char_id: oid,
-            pledge_type,
-        });
-        let pledge_class = world
-            .clans
-            .get(&clan_id)
-            .map(|c| c.pledge_class_of(oid))
-            .unwrap_or(0);
-        if let Some(mp) = world.objects.get_component_mut::<Player>(&oid) {
-            mp.pledge_type = pledge_type;
-            mp.pledge_class = pledge_class;
-        }
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    if let Some(c) = world.clans.get_mut(&clan_id)
+        && let Some(m) = c.members.iter_mut().find(|m| m.char_id == member_oid)
+    {
+        m.pledge_type = new_pledge_type;
     }
+    if let Some(mp) = world.objects.get_component_mut::<Player>(&member_oid) {
+        mp.pledge_type = new_pledge_type;
+    }
+    // Java writes `subpledge` now only for an offline member; an online one's
+    // lands with the next character store. One write covers both.
+    let _ = world.db.send(DbCommand::UpdateCharPledgeType {
+        char_id: member_oid,
+        pledge_type: new_pledge_type,
+    });
     broadcast_clan_status(world, clan_id);
 }
 
@@ -860,7 +869,7 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::A_PLAYER_CAN_ONLY_BE_GRANTED_A_TITLE_IF_CLAN_LEVEL_3,
+            sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE,
         );
         return;
     }

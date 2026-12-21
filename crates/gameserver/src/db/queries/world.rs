@@ -1,7 +1,6 @@
 //! World-state reads: NPC respawns, grand bosses, ground items, global
 //! variables, and the object-id watermark.
 
-use super::super::FIRST_OID;
 use super::super::GroundItemRow;
 use super::warn_err;
 use models::entity;
@@ -52,6 +51,25 @@ pub(crate) async fn load_npc_respawns(db: &DatabaseConnection) -> Vec<NpcRespawn
         }
     }
 }
+/// Boot load of `character_instance_time` (Java
+/// `InstanceManager.restoreInstanceTimes`): `(charId, instanceId, time)`,
+/// passed penalties included; the game thread drops those.
+pub(crate) async fn load_instance_times(db: &DatabaseConnection) -> Vec<(i32, i32, i64)> {
+    match entity::character_instance_time::Entity::find()
+        .all(db)
+        .await
+    {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|r| (r.char_id, r.instance_id, r.time))
+            .collect(),
+        Err(e) => {
+            warn!("load_instance_times: {e}; no instance re-entry penalty restored");
+            Vec::new()
+        }
+    }
+}
+
 /// Java's `IdManager` hands out ids from a single pool shared by every
 /// world-object type, so the next free id must clear the high-water mark of
 /// every table that stores one — not just `characters` (a fresh id here that
@@ -59,9 +77,9 @@ pub(crate) async fn load_npc_respawns(db: &DatabaseConnection) -> Vec<NpcRespawn
 ///
 /// Both id columns are `INTEGER`, so their `MAX` decodes as `i32` — PostgreSQL
 /// refuses it as `i64`. A failure is logged loudly rather than read as "no
-/// rows": counting from [`FIRST_OID`] again would hand out ids that existing
+/// rows": counting from `FirstObjectId` again would hand out ids that existing
 /// characters and items already hold.
-pub(crate) async fn load_next_id(db: &DatabaseConnection) -> i64 {
+pub(crate) async fn load_next_id(db: &DatabaseConnection, first_object_id: i64) -> i64 {
     async fn max_of<E: EntityTrait>(db: &DatabaseConnection, col: E::Column, what: &str) -> i64 {
         match E::find()
             .select_only()
@@ -82,7 +100,7 @@ pub(crate) async fn load_next_id(db: &DatabaseConnection) -> i64 {
             .await;
     let max_item =
         max_of::<entity::items::Entity>(db, entity::items::Column::ObjectId, "item").await;
-    (max_char.max(max_item) + 1).max(FIRST_OID)
+    (max_char.max(max_item) + 1).max(first_object_id)
 }
 /// `GrandBossManager.init` — every `grandboss_data` row.
 ///
@@ -120,6 +138,16 @@ pub(crate) async fn load_grandboss_data(
     }
 }
 /// `CastleManager.load`: every `castle` row (id/name/side).
+/// `AirShipManager.load` — every licence and its fuel.
+pub(crate) async fn load_air_ships(db: &DatabaseConnection) -> Vec<(i32, i32)> {
+    entity::airships::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.owner_id, r.fuel))
+        .collect()
+}
 /// `GlobalVariablesManager.restoreMe` — the whole `global_variables` table.
 pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(String, String)> {
     entity::global_variables::Entity::find()
@@ -128,6 +156,32 @@ pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(Strin
         .unwrap_or_default()
         .into_iter()
         .map(|r| (r.var, r.value.unwrap_or_default()))
+        .collect()
+}
+/// `AnnouncementsTable.load()`'s `SELECT * FROM announcements`, by id.
+pub(crate) async fn load_announcements(
+    db: &DatabaseConnection,
+) -> Vec<(i32, i32, i64, i64, i32, String, String)> {
+    entity::announcements::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            (
+                r.id, r.r#type, r.initial, r.delay, r.repeat, r.author, r.content,
+            )
+        })
+        .collect()
+}
+/// `UndergroundColiseumManager.restoreBestTeams`.
+pub(crate) async fn load_underground_coliseum(db: &DatabaseConnection) -> Vec<(i32, String, i32)> {
+    entity::underground_coliseum::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.arena_id, r.leader, r.wins))
         .collect()
 }
 /// `ItemsOnGroundManager.load()`'s `SELECT` — every persisted ground item.

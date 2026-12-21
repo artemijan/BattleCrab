@@ -219,10 +219,12 @@ const SLOT = {
   lfinger: 14,
   lbracelet: 15,
   rbracelet: 16,
-  deco: [17, 18, 19, 20, 21, 22],
-  cloak: 23,
-  belt: 24,
-  brooch: 25,
+  agathion: [17, 18, 19, 20, 21],
+  deco: [22, 23, 24, 25, 26, 27],
+  cloak: 28,
+  belt: 29,
+  brooch: 30,
+  jewel: [31, 32, 33, 34, 35, 36],
 } as const;
 
 /**
@@ -252,12 +254,14 @@ const SLOT_GHOST: Record<number, string> = {
   [SLOT.belt]: "icon.armor_belt_i00",
   [SLOT.brooch]: "icon.etc_bm_brooch_lavianrose_i00",
   [SLOT.deco[0]]: "icon.etc_talisman_i00",
+  [SLOT.agathion[0]]: "icon.pi_high_agathion_bracelet_i00",
+  [SLOT.jewel[0]]: "icon.etc_bm_jewel_ruby_i00",
 };
 
 /**
  * The equipment doll, laid out like the client's own window: head row over
- * armor rows, weapon and shield centered, jewelry below, then the talisman
- * strip and bracelets — in the site's surface colors rather than the
+ * armor rows, weapon and shield centered, jewelry below, then the talisman,
+ * brooch-jewel and agathion strips and the bracelets — in the site's surface colors rather than the
  * client's. Every slot renders, empty ones as a ghosted icon of what belongs
  * there, and the whole doll is sized to fit the pane without scrolling.
  */
@@ -279,6 +283,21 @@ function PaperdollPane({ items }: { items: CharacterItem[] }) {
       pinned={pinned === id}
       onToggle={() => setPinned(pinned === id ? null : id)}
     />
+  );
+  const strip = (ids: readonly [number, ...number[]], label: string) => (
+    <div className="flex gap-1.5 rounded-xl border border-(--surface-border) p-1.5">
+      {ids.map((id, i) => (
+        <PaperdollSlot
+          key={id}
+          item={bySlot.get(id)}
+          label={`${label} ${i + 1}`}
+          ghost={SLOT_GHOST[ids[0]] ?? null}
+          pinned={pinned === id}
+          onToggle={() => setPinned(pinned === id ? null : id)}
+          small
+        />
+      ))}
+    </div>
   );
 
   return (
@@ -324,20 +343,11 @@ function PaperdollPane({ items }: { items: CharacterItem[] }) {
         </div>
       </div>
 
-      {/* The talisman strip is its own framed band in the client; keep that. */}
-      <div className="flex gap-1.5 rounded-xl border border-(--surface-border) p-1.5">
-        {SLOT.deco.map((id, i) => (
-          <PaperdollSlot
-            key={id}
-            item={bySlot.get(id)}
-            label={`Talisman ${i + 1}`}
-            ghost={SLOT_GHOST[SLOT.deco[0]] ?? null}
-            pinned={pinned === id}
-            onToggle={() => setPinned(pinned === id ? null : id)}
-            small
-          />
-        ))}
-      </div>
+      {/* Talismans, brooch jewels and agathions are framed bands of their own
+          in the client; keep that. */}
+      {strip(SLOT.deco, "Talisman")}
+      {strip(SLOT.jewel, "Jewel")}
+      {strip(SLOT.agathion, "Agathion")}
 
       {/* The bracelets, with the underwear slot tucked beside them — off the
           doll's silhouette but still present, and the doll fits the pane. */}

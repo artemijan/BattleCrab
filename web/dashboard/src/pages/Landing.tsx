@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import logoSmall from "../../assets/logo-420.webp";
 import logo from "../../assets/logo.webp";
 import { Button, Panel, cx } from "../components/ui";
-import { GITHUB_ISSUES_URL, GITHUB_NEW_ISSUE_URL } from "../lib/links";
+import {
+  GITHUB_ISSUES_URL,
+  GITHUB_NEW_ISSUE_URL,
+  MAC_DMG_URL,
+  WINDOWS_CLIENT_URL,
+} from "../lib/links";
 import { useAccount } from "../lib/session";
 import { STATUS } from "../lib/status";
-
-/** The launcher installs and updates the game client. */
-const LAUNCHER_URL = "https://static.battlecrab.com/launcher.exe";
 
 /**
  * Says plainly what stage the server is at.
@@ -62,9 +64,9 @@ function ProjectStatus() {
               </p>
               <p className="mt-1 text-sm/relaxed  text-(--text-muted)">
                 The target is a server steady enough to play properly, with the rest of the
-                Interlude Classic content in place. There is no date on it: the content is all
-                ported and what is left is testing, so the beta arrives when the bugs stop turning
-                up rather than on a day we picked in advance.
+                Salvation content in place. There is no date on it: the content is all ported and
+                what is left is testing, so the beta arrives when the bugs stop turning up rather
+                than on a day we picked in advance.
               </p>
             </div>
           </li>
@@ -122,8 +124,8 @@ function ReportIssues() {
 
 const FEATURES = [
   {
-    title: "Built on Interlude Classic",
-    body: "Interlude Classic is the foundation, not the ceiling — the familiar systems are all here, with our own changes layered on top.",
+    title: "Now on Salvation",
+    body: "The server has moved to the Salvation chronicle. It is the foundation, not the ceiling — the familiar systems are all here, with our own changes layered on top.",
   },
   {
     title: "Written in Rust",
@@ -187,24 +189,15 @@ export function Landing() {
         <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-(--text-muted)">
           {/* The phase is in the badge directly above and spelled out in the
               status panel below — a third mention in between is just noise. */}
-          BattleCrab is a custom server built on Lineage II Interlude Classic, written from scratch
-          in Rust. Create an account and play in under a minute.
+          BattleCrab is a custom server built on the Lineage II Salvation chronicle, written from
+          scratch in Rust. Create an account and play in under a minute.
         </p>
 
         <div className={cx("mt-9 flex flex-wrap items-center justify-center gap-3", ctaVisibility)}>
           {signedIn ? (
-            <>
-              <Link to="/account">
-                <Button className="px-7 py-3 text-base">Go to your account</Button>
-              </Link>
-              {/* Still the useful next step once you have an account, so it
-                  takes the slot the sign-in button vacated. */}
-              <a href={LAUNCHER_URL} download>
-                <Button variant="ghost" className="px-7 py-3 text-base">
-                  Download launcher
-                </Button>
-              </a>
-            </>
+            <Link to="/account">
+              <Button className="px-7 py-3 text-base">Go to your account</Button>
+            </Link>
           ) : (
             <>
               <Link to="/register">
@@ -242,18 +235,45 @@ export function Landing() {
             <h2 className="text-xl font-bold">Ready to play?</h2>
             <p className="mt-1.5 text-sm text-(--text-muted)">
               {signedIn
-                ? "Grab the launcher — it installs and updates the game client for you — then log in with one of your game accounts."
-                : "Grab the launcher — it installs and updates the game client for you — then create your account. Either order works."}
+                ? "Log in with one of your game accounts once you have the Salvation client."
+                : "Create your account now; it will be ready when you have the Salvation client."}
             </p>
-            {/* Said here rather than in a requirements list: this is the moment
-                someone on a Mac decides the download is pointless and leaves.
-                Naming Parallels specifically is the point — "use a VM" reads as
-                a guess, whereas a named product that is known to work reads as
-                an answer. */}
+            {/* The native Mac client: said here, where someone on a Mac decides whether to stay.
+                It is not notarised by Apple, so its first start needs Open Anyway; the steps sit
+                right under the button rather than on another page. */}
+            <div className="mt-3 rounded-xl border border-(--surface-border) p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <a href={MAC_DMG_URL}>
+                  <Button variant="secondary">Download for Mac</Button>
+                </a>
+                <a href={WINDOWS_CLIENT_URL} target="_blank" rel="noopener noreferrer">
+                  <Button variant="ghost">Windows client</Button>
+                </a>
+              </div>
+              <p className="mt-2 text-xs/relaxed text-(--text-faint)">
+                Mac: Apple silicon · macOS 14 or later · about 9 GB with the game. Windows: the
+                original Salvation client, for comparison (hosted on MEGA).
+              </p>
+              <details className="mt-3 text-xs/relaxed text-(--text-muted)">
+                <summary className="cursor-pointer">
+                  First start: "Apple could not verify BattleCrab"
+                </summary>
+                <ol className="mt-2 list-decimal space-y-1 pl-5">
+                  <li>Open the downloaded disk image and drag BattleCrab onto Applications.</li>
+                  <li>Open BattleCrab. When macOS says it cannot be opened, click Done.</li>
+                  <li>
+                    Open System Settings → Privacy &amp; Security, scroll down to Security and click
+                    Open Anyway next to BattleCrab.
+                  </li>
+                  <li>
+                    Confirm with your password or Touch ID. BattleCrab then downloads the game
+                    (about 8.5 GB) and keeps itself up to date.
+                  </li>
+                </ol>
+              </details>
+            </div>
             <p className="mt-2 text-xs/relaxed text-(--text-faint)">
-              The client is Windows software. On a Mac it runs under{" "}
-              <span className="text-(--text-muted)">Parallels Desktop</span> — install the launcher
-              inside Windows exactly as you would on a PC.
+              The server now runs the Salvation chronicle.
             </p>
           </div>
           <div className={cx("flex gap-3", ctaVisibility)}>
@@ -266,11 +286,6 @@ export function Landing() {
                 <Button>Create account</Button>
               </Link>
             )}
-            {/* Direct .exe download, so it leaves the SPA — a plain anchor, not
-                a router Link. */}
-            <a href={LAUNCHER_URL} download>
-              <Button variant="secondary">Download launcher</Button>
-            </a>
           </div>
         </Panel>
       </section>

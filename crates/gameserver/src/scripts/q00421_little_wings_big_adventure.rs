@@ -17,12 +17,10 @@
 //! (the flute gates), and the new [`QuestCtx::schedule_despawn`] for the
 //! kill-a-tree Guardian ambush.
 //!
-//! **Dist-data gap (off-chronicle):** this Classic dist ships no hatchling pet
-//! template nor a Dragonflute→hatchling summon skill (only `16097_Training_Pet`
-//! under `stats/pets/`), so a flute cannot actually summon its hatchling
-//! in-client here until that Interlude pet data is restored — the same class of
-//! gap as the Saga htmls. The quest logic is complete and tested against a
-//! bound pet regardless.
+//! F70: Java's `onKill` spawns the 20 Soul of Tree Guardians but then orders
+//! the dead tree, not the guardians, to attack the killer
+//! (`npc.getAI().setIntention(ATTACK, killer)`), so the ambush stands idle.
+//! Here each guardian attacks the killer.
 //!
 //! [`QuestCtx::attack_is_summon`]: QuestCtx::attack_is_summon
 
@@ -70,26 +68,22 @@ const MIN_HATCHLING_LEVEL: i32 = 55;
 // The Guardian ambush lingers 5 min before despawning (Java DESPAWN_GUARDIAN).
 const GUARDIAN_DESPAWN_MS: u64 = 300_000;
 
+/// `NpcStringId`s the trees speak.
+const NS_GIVE_ME_A_FAIRY_LEAF: i32 = 42111;
+const NS_WHY_DO_YOU_BOTHER_ME_AGAIN: i32 = 42112;
+const NS_LEAVE_NOW_BEFORE_THE_GUARDIAN_GHOST: i32 = 42114;
+
 /// Per-tree drink data: `(mod, value, min_hits, taunt)`. `memoState` is a 4-bit
 /// field, one bit per tree — `memoState % mod < value` tests whether this tree's
 /// bit is still unset, and a successful drink adds `value` to set it. `min_hits`
 /// is how long the pet must drink before a leaf can be consumed.
-fn tree_data(npc_id: i32) -> Option<(i32, i32, i32, &'static str)> {
+/// `taunt` is the tree's "you've already drunk my essence" `NpcStringId`.
+fn tree_data(npc_id: i32) -> Option<(i32, i32, i32, i32)> {
     match npc_id {
-        TREE_OF_WIND => Some((2, 1, 270, "Hey! You've already drunk the essence of Wind!")),
-        TREE_OF_STAR => Some((
-            4,
-            2,
-            400,
-            "Hey! You've already drunk the essence of a Star!",
-        )),
-        TREE_OF_TWILIGHT => Some((8, 4, 150, "Hey! You've already drunk the essence of Dusk!")),
-        TREE_OF_ABYSS => Some((
-            16,
-            8,
-            270,
-            "Hey! You've already drunk the essence of the Abyss!",
-        )),
+        TREE_OF_WIND => Some((2, 1, 270, 42113)),
+        TREE_OF_STAR => Some((4, 2, 400, 42115)),
+        TREE_OF_TWILIGHT => Some((8, 4, 150, 42116)),
+        TREE_OF_ABYSS => Some((16, 8, 270, 42117)),
         _ => None,
     }
 }
@@ -254,7 +248,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
         }
         match event {
             "30610-05.htm" => {
-                if !ctx.is_created() {
+                if !ctx.is_created() || ctx.player_level() < MIN_PLAYER_LEVEL {
                     return None;
                 }
                 if self.flute_count(ctx) != 1 {
@@ -357,11 +351,9 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
         if (ctx.memo_state() % memo_mod) >= memo_value {
             // Already drunk — the tree grumbles rather than pours.
             match ctx.roll(3) {
-                0 => ctx.npc_say_text("Why do you bother me again?"),
-                1 => ctx.npc_say_text(taunt),
-                _ => {
-                    ctx.npc_say_text("Leave now, before you incur the wrath of the Guardian Ghost!")
-                }
+                0 => ctx.npc_say(NS_WHY_DO_YOU_BOTHER_ME_AGAIN),
+                1 => ctx.npc_say(taunt),
+                _ => ctx.npc_say(NS_LEAVE_NOW_BEFORE_THE_GUARDIAN_GHOST),
             }
             return;
         }
@@ -384,7 +376,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
         // Past the threshold: a 2% chance per drink to actually take an essence,
         // consuming one Fairy Leaf and setting this tree's bit.
         if ctx.roll(100) < 2 && ctx.quest_items_count(FAIRY_LEAF) > 0 {
-            ctx.npc_say_text("Give me a Fairy Leaf!");
+            ctx.npc_say(NS_GIVE_ME_A_FAIRY_LEAF);
             ctx.take_items(FAIRY_LEAF, 1);
             ctx.set_memo_state(ctx.memo_state() + memo_value);
             ctx.unset("hits");

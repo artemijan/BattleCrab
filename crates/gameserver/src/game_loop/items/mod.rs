@@ -1,38 +1,51 @@
 //! Gear equip/unequip handlers (`UseItem`, `RequestUnEquipItem`) and the
 //! `EtcItem` "use" dispatch (`ExtractableItems` for pack/box items).
 
+pub(crate) mod agathion;
+pub(crate) mod alchemy;
+pub(crate) mod appearance;
 pub(crate) mod armor_sets;
+pub(crate) mod attributes;
 pub(crate) mod augment;
+pub(crate) mod compound;
 mod conditions;
+pub(crate) mod crystallize;
 pub(crate) mod cursed_weapon;
 pub mod enchant;
+pub(crate) mod enchant_options;
+pub(crate) mod ensoul;
 mod equip;
-mod etc_item;
+pub(crate) mod etc_item;
 pub(crate) mod ground_items;
 mod handlers;
 pub(crate) mod item_auction;
+pub(crate) mod item_lock;
 pub(crate) mod item_mana;
+pub(crate) mod item_reuse;
+pub(crate) mod item_skills;
+pub(crate) mod life_time;
+pub(crate) mod premium_items;
 mod shots;
+mod support_boxes;
 
 pub(crate) use conditions::{check_condition, check_item_restriction, is_condition_attached};
 
-use equip::cursed_weapon_blocks_equip;
-
 pub(crate) use equip::{
-    destroy_item_by_id, destroy_item_by_object_id, finish_equip_change,
-    finish_equipped_item_destroyed, refresh_after_paperdoll_change, refresh_equip_state,
-    unequip_if_worn, unequipped_by_removal, use_equipable_item,
+    convert_weapon, destroy_item_by_id, destroy_item_by_object_id, destroy_with_message,
+    disarm_exit, disarm_start, disarmor_exit, disarmor_start, finish_equip_change,
+    finish_equipped_item_destroyed, open_slots, reequip_at_enchant, reequip_with,
+    refresh_after_paperdoll_change, refresh_equip_state, send_equip_line, unequip_if_worn,
+    unequipped_by_removal, use_equipable_item, use_equippable_item_now,
 };
-use etc_item::use_etc_item;
+pub(crate) use etc_item::use_etc_item;
 
 pub(crate) use etc_item::use_item_by_object_id;
 
 pub(crate) use handlers::{
-    handle_request_crystallize_item, handle_request_destroy_item, handle_request_item_list,
-    handle_request_save_inventory_order, handle_request_un_equip_item, handle_use_item,
-    send_item_message,
+    handle_request_destroy_item, handle_request_item_list, handle_request_save_inventory_order,
+    handle_request_un_equip_item, handle_use_item, send_item_message,
 };
 pub(crate) use shots::{
-    auto_shots, charge_fish_shot, charge_shot, handle_request_auto_soul_shot, recharge_shots,
-    remove_auto_shot,
+    auto_shots, broadcast_shot_visual, charge_fish_shot, charge_shot, disable_auto_shots_all,
+    handle_request_auto_soul_shot, recharge_shots, remove_auto_shot, shot_visual,
 };

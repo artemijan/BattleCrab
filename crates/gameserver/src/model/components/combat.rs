@@ -3,6 +3,11 @@
 
 use bevy_ecs::component::Component;
 
+/// `Block._colorEffect`: a Block Checker block's colour,
+/// `block_checker::RED_BLOCK` or 0 for blue.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct BlockColor(pub i32);
+
 /// Swing/stance timing (Java `_attackEndTime` + `AttackStanceTaskManager`
 /// membership). `stance_until_tick` is player-only in practice (the client
 /// sword-drawn state); it stays 0 on NPCs.
@@ -53,6 +58,12 @@ pub struct PvpState {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct LockedTarget(pub i32);
 
+/// `DistrustAI._forcedTarget`: the monster a `Distrust` debuff (Curse Discord
+/// 1163) turned this monster on. While it is present the NPC's `thinkAttack`
+/// swings at this monster alone; `Distrust.onExit` removes it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct DistrustTarget(pub i32);
+
 /// Currently targeted object id (Java `Creature._target`), player-only —
 /// NPC targeting goes through the aggro list.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -76,7 +87,7 @@ pub struct Intent(pub crate::model::PlayerIntent);
 /// Written while a cast or attack swing is in flight, consumed when it stops
 /// (`stop_casting` / the `AttackFinish` task), dropped on death/teleport.
 /// The slot is last-click-wins, matching Java's observable outcomes: a move
-/// packet wipes `_queuedSkill` (`MoveBackwardToLocation.runImpl`), and a
+/// packet wipes `_queuedSkill` (`MoveToLocation.runImpl`), and a
 /// queued skill's `stopCasting` launch supersedes the saved move. Known
 /// narrowing: Java keeps the equip in its own slot and can fire it
 /// *alongside* a queued move; this single slot keeps only the last click.
@@ -149,6 +160,29 @@ pub struct NotLethalable;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Immobilized;
 
+/// Java `Npc.setAutoAttackable(true)`: a script opens this NPC to players'
+/// attacks and offensive skills (the Minigame's furnaces, for Torch Light).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AutoAttackableNpc;
+
+/// Java `Creature.disableCoreAI(true)`: the NPC's own AI neither thinks,
+/// aggroes nor fights back; only its scripts move it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CoreAiDisabled;
+
+/// Java `Attackable.setSeeThroughSilentMove(true)`: silent movement does not
+/// hide anyone from it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SeesSilentMove;
+
+/// An instant `KnockBack` push's hold on its victim (Java's
+/// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
+/// animationSpeed + 200)` ms): no second throw lands before `until_tick`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct KnockbackLock {
+    pub until_tick: u64,
+}
+
 /// Java `Creature.disableAllSkills()` — the `_allSkillsDisabled` flag, set
 /// directly by scripts rather than by any abnormal.
 ///
@@ -165,3 +199,14 @@ pub struct SkillsDisabled;
 /// scheduled clear, exactly like `Casting`/`Movement`.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SitBlock;
+
+/// `AirBind.ACTIVE_AIRBINDS`: the creature is held by an air bind, so a
+/// second bind landing meanwhile offers no chain skill.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AirBound;
+
+/// Java `Playable._transferDmgTo`: the player a `TransferDamageToPlayer`
+/// buff sends this playable's damage share to. Set by the effect's
+/// `onStart`, cleared by its `onExit`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct TransferDamageTo(pub i32);

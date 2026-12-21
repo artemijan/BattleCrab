@@ -40,11 +40,10 @@
 //!
 //! `Creature.hasBasicPropertyResist()` returns `true` unconditionally;
 //! `Player` overrides it to `isInCategory(CategoryType.SIXTH_CLASS_GROUP)`,
-//! which on this datapack lists only awakened classes (148+) that Interlude
-//! does not have. So on this dist the chain is **live for every NPC, monster,
-//! pet and servitor, and off for every player** — retail PvE stun-lock
-//! resistance, with PvP chain-CC unaffected. Getting that backwards silently
-//! rewrites PvP, so it is asserted in `basic_property_tests`.
+//! the awakened classes. So the chain is **live for every NPC, monster, pet,
+//! servitor and awakened player, and off for players below awakening**.
+//! Getting that backwards silently rewrites PvP, so it is asserted in
+//! `basic_property_tests`.
 
 use crate::game_loop::helpers::stat_add;
 use crate::model::components::stats::BasicPropertyResists;
@@ -57,9 +56,9 @@ pub(crate) const RESIST_DURATION_TICKS: u64 = 150;
 
 /// Java `Creature.hasBasicPropertyResist()`.
 ///
-/// `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`; that category
-/// holds only awakened (148+) classes, so it is always false for a player on
-/// this dist. Every other creature inherits `Creature`'s unconditional `true`.
+/// `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`, true only for
+/// awakened classes. Every other creature inherits `Creature`'s unconditional
+/// `true`.
 pub(crate) fn has_resist(world: &World, object_id: i32) -> bool {
     match world
         .objects

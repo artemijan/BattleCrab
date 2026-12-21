@@ -394,9 +394,12 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -498,9 +501,12 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -589,9 +595,7 @@ fn siege_guard_aggros_intruding_attacker() {
 ///
 /// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so upstream the advanced
 /// camp takes `value/2 + value` — 1.5x, making the noble-only skill *worse*
-/// than the basic one. This port halves instead, a deliberate deviation
-/// recorded in `docs/CUSTOM_DIST_DEVIATIONS.md`; the test pins the intended
-/// behaviour so a future "fix toward Java" has to argue with it.
+/// than the basic one. The port halves: a Java bug fixed (plan F16).
 #[test]
 fn an_advanced_headquarters_takes_half_damage() {
     use model::components::player::AdvancedHeadquarter;
@@ -610,7 +614,7 @@ fn an_advanced_headquarters_takes_half_damage() {
             world.objects.add_components(&flag, AdvancedHeadquarter);
         }
         let _rx = ingame_player(&mut world, 1, 3001, 100, 100, 0);
-        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, false);
+        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, combat::DamageHit::SKILL);
         hp_of(&world, flag)
     };
 

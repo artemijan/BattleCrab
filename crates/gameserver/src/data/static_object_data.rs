@@ -1,9 +1,7 @@
 //! Port of `data/xml/StaticObjectData` — `data/StaticObjects.xml` (159
 //! entries: town map panels, castle thrones/chairs, and a few flagpoles).
-//! Pure decoration in this slice: they spawn, render via `StaticObjectInfo`,
-//! and do nothing on click (the town-map dialog needs the community-board
-//! plumbing, thrones need castles — both G14+). The `texture`/`map_x/y`
-//! attributes only feed that click behavior, so they are not stored.
+//! They render via `StaticObjectInfo`; a click opens a town map or an arena
+//! sign, and a flagpole is what Flag Display aims at.
 
 use crate::data::xml;
 use crate::data::xml::attr_str;
@@ -16,10 +14,12 @@ pub const STATIC_OBJECT_FILE: &str = "data/StaticObjects.xml";
 pub struct StaticObjectTemplate {
     pub id: i32,
     pub name: String,
-    /// 0 = town map, 1 = throne/chair, 2/3 = other decorations — only ever
-    /// compared for the (unported) click behaviors; the info packet always
-    /// writes type 0 like Java's `StaticObjectInfo(StaticObject)` ctor.
+    /// 0 = town map, 1 = throne/chair, 2 = arena sign, 3 = flagpole; the info
+    /// packet always writes type 0 like Java's `StaticObjectInfo` ctor.
     pub kind: i32,
+    /// The town map's picture and where this object is on it.
+    pub texture: String,
+    pub map: (i32, i32),
     pub x: i32,
     pub y: i32,
     pub z: i32,
@@ -31,6 +31,10 @@ pub struct StaticObjectData {
 }
 
 impl StaticObjectData {
+    pub fn get(&self, id: i32) -> Option<&StaticObjectTemplate> {
+        self.objects.iter().find(|o| o.id == id)
+    }
+
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -57,6 +61,8 @@ impl StaticObjectData {
                     id,
                     name: attr("name").unwrap_or_default(),
                     kind: get_i32("type").unwrap_or(0),
+                    texture: attr("texture").unwrap_or_else(|| "none".to_string()),
+                    map: (get_i32("map_x").unwrap_or(0), get_i32("map_y").unwrap_or(0)),
                     x,
                     y,
                     z,

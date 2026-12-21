@@ -20,12 +20,22 @@ use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::world::World;
 
-/// Java `Stat.MAX_CUBIC`'s default. **Nothing in this datapack sets
-/// `cubicCount`** — Cubic Mastery does not exist on Interlude Classic — so the
-/// allowance is always 1 and a second cubic always displaces the first.
-/// Not a deferral — there is no work pending behind this. Read the stat if a
-/// `cubicCount` carrier is ever added to the datapack.
-const MAX_CUBIC: usize = 1;
+/// `SummonCubic`'s `player.getStat().getValue(Stat.MAX_CUBIC, 1)`: one cubic,
+/// plus what the `CubicMastery` effect adds (Cubic Mastery 143, Superior Cubic
+/// Mastery 10075, Superior Summon Mastery 11254, Superior Heavy Armor Mastery
+/// 10002).
+fn max_cubics(world: &World, owner_oid: i32) -> usize {
+    use crate::model::stats::Stat;
+    let allowed = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&owner_oid)
+        .map_or(1.0, |mods| {
+            (1.0 + mods.add.get(&Stat::MaxCubic).copied().unwrap_or(0.0))
+                * mods.mul.get(&Stat::MaxCubic).copied().unwrap_or(1.0)
+        });
+    // Java compares the count with the double; a fraction allows one more.
+    allowed.ceil().max(0.0) as usize
+}
 
 /// One live cubic on a player.
 #[derive(Debug, Clone, Copy)]
@@ -36,6 +46,8 @@ pub struct ActiveCubic {
     /// (`ExUserInfoCubic`-shaped) stops hard-coding its count.
     #[allow(dead_code)]
     pub slot: i32,
+    /// Java `isGivenByOther()`: somebody else's skill summoned it.
+    pub given_by_other: bool,
     /// The cubic's own object id.
     ///
     /// Java's `Cubic extends Creature`, and **the cubic — not its owner — is
@@ -75,7 +87,15 @@ impl Cubics {
 /// cubic the player already has **refuses outright if the existing one is a
 /// higher level** ("What do we do in such case?" in the Java, which returns);
 /// otherwise it replaces it.
-pub(crate) fn summon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32, cubic_level: i32) {
+///
+/// `source_oid` is who cast the summoning skill.
+pub(crate) fn summon_cubic(
+    world: &mut World,
+    source_oid: i32,
+    owner_oid: i32,
+    cubic_id: i32,
+    cubic_level: i32,
+) {
     if cubic_id < 0 {
         return;
     }
@@ -104,18 +124,19 @@ pub(crate) fn summon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32, cub
         }
         remove_cubic(world, owner_oid, cubic_id);
     } else {
-        // At the cap, Java drops a *random* existing cubic. With MAX_CUBIC == 1
-        // on this dist that is always "the only one", but keep the shape.
+        // At the cap, Java drops a random existing cubic:
+        // `skip((int) (count * Rnd.nextDouble()))`.
         let count = world
             .objects
             .get_component::<Cubics>(&owner_oid)
             .map(|c| c.0.len())
             .unwrap_or(0);
-        if count >= MAX_CUBIC {
+        if count > 0 && count >= max_cubics(world, owner_oid) {
+            let pick = world.roll(count as i32) as usize;
             let victim = world
                 .objects
                 .get_component::<Cubics>(&owner_oid)
-                .and_then(|c| c.0.first().map(|c| c.id));
+                .and_then(|c| c.0.get(pick).map(|c| c.id));
             if let Some(v) = victim {
                 remove_cubic(world, owner_oid, v);
             }
@@ -129,6 +150,7 @@ pub(crate) fn summon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32, cub
         id: cubic_id,
         level: cubic_level,
         slot: template.slot,
+        given_by_other: source_oid != owner_oid,
         caster_oid,
         expires_at_tick: world.tick + (template.duration.max(0) as u64) * TICKS_PER_SECOND,
         remaining_count: if template.max_count > 0 {
@@ -208,6 +230,27 @@ pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
         world.objects.despawn(&caster);
     }
     broadcast_cubic_change(world, owner_oid);
+}
+
+/// Java `Player.stopCubics()`: every cubic deactivates.
+pub(crate) fn stop_cubics(world: &mut World, owner_oid: i32) {
+    stop_cubics_where(world, owner_oid, |_| true);
+}
+
+/// Java `Player.stopCubicsByOthers()`.
+pub(crate) fn stop_cubics_by_others(world: &mut World, owner_oid: i32) {
+    stop_cubics_where(world, owner_oid, |c| c.given_by_other);
+}
+
+fn stop_cubics_where(world: &mut World, owner_oid: i32, stops: impl Fn(&ActiveCubic) -> bool) {
+    let ids: Vec<i32> = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(|c| c.0.iter().filter(|c| stops(c)).map(|c| c.id).collect())
+        .unwrap_or_default();
+    for id in ids {
+        remove_cubic(world, owner_oid, id);
+    }
 }
 
 /// Cubics do not survive their owner leaving the world (Java drops them in
@@ -437,9 +480,66 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
 }
 
 fn broadcast_cubic_change(world: &mut World, owner_oid: i32) {
-    // Other players learn a cubic's existence from the owner's `CharInfo`,
-    // which carries the id list — this chronicle has no incremental cubic
-    // packet, so the whole record is re-sent. `UserInfo` carries no cubic
-    // field, so the owner's own client learns of it from the cast animation.
+    // Java: `ExUserInfoCubic` to the owner, then `broadcastCharInfo` for the
+    // players around, whose `CharInfo` carries the cubic id list.
+    send_user_info_cubic(world, owner_oid);
     crate::game_loop::space::visibility::refresh_char_info(world, owner_oid);
+}
+
+/// `player.sendPacket(new ExUserInfoCubic(player))`.
+pub(crate) fn send_user_info_cubic(world: &World, owner_oid: i32) {
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, owner_oid) else {
+        return;
+    };
+    let cubic_ids = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(Cubics::ids)
+        .unwrap_or_default();
+    let agathion_id = world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid)
+        .map_or(0, |p| p.agathion_id);
+    let packet = crate::network::user_info::ex_user_info_cubic(owner_oid, &cubic_ids, agathion_id);
+    crate::game_loop::helpers::send_to_client(world, client_id, packet);
+}
+
+fn set_agathion(world: &mut World, player_oid: i32, npc_id: i32) -> bool {
+    match world
+        .objects
+        .get_component_mut::<crate::model::Player>(&player_oid)
+    {
+        Some(p) => {
+            p.agathion_id = npc_id;
+            true
+        }
+        None => false,
+    }
+}
+
+/// `effects/SummonAgathion.instant`: a player target gets the agathion, and
+/// is shown it with `ExUserInfoCubic` and `broadcastCharInfo`.
+pub(crate) fn summon_agathion(world: &mut World, player_oid: i32, npc_id: i32) {
+    if set_agathion(world, player_oid, npc_id) {
+        broadcast_cubic_change(world, player_oid);
+        crate::game_loop::quests::notify_agathion(world, player_oid, npc_id, true);
+    }
+}
+
+/// `effects/UnsummonAgathion.instant` on the caster: only when one is out.
+pub(crate) fn unsummon_agathion(world: &mut World, player_oid: i32) {
+    let out = world
+        .objects
+        .get_component::<crate::model::Player>(&player_oid)
+        .map_or(0, |p| p.agathion_id);
+    if out > 0 && set_agathion(world, player_oid, 0) {
+        broadcast_cubic_change(world, player_oid);
+        crate::game_loop::quests::notify_agathion(world, player_oid, out, false);
+    }
+}
+
+/// `setAgathionId(0)` with no packet of its own, as `doDie` and the Olympiad's
+/// `cleanEffects` do it.
+pub(crate) fn clear_agathion(world: &mut World, player_oid: i32) {
+    set_agathion(world, player_oid, 0);
 }

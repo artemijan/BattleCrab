@@ -41,7 +41,16 @@ const SPAWN_OFFSET: i32 = 200;
 /// generic escort path asks for by name. Named groups (the Ragna Orc leaders'
 /// `Privates1`/`2`/`3`) are chosen by their scripts via
 /// [`spawn_minion_group`]; spawning them all would over-escort the leader.
+///
+/// `Spawn.initializeNpc` asks `isMonster()` and `getMasterMonsterIDs()`: no
+/// other NPC brings one, nor a monster with a `SummonPrivateRate`, whose script
+/// calls them in one by one.
 pub(crate) fn spawn_minions(world: &mut World, master_oid: i32) -> usize {
+    if !npc_template(world, master_oid)
+        .is_some_and(|t| t.is_monster() && !t.ai_params.contains_key("SummonPrivateRate"))
+    {
+        return 0;
+    }
     spawn_minion_group(world, master_oid, "Privates")
 }
 
@@ -90,7 +99,9 @@ pub(crate) fn add_minion(world: &mut World, master_oid: i32, npc_id: i32) -> boo
     if is_dead(world, master_oid) {
         return false;
     }
-    spawn_one_minion(world, master_oid, npc_id)
+    let placed = spawn_one_minion(world, master_oid, npc_id);
+    world.minions_placed += usize::from(placed);
+    placed
 }
 
 /// `MinionList.countSpawnedMinions()` — how much of the leader's escort is
@@ -186,6 +197,15 @@ fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> b
     ) {
         Some(oid) => {
             world.objects.add_components(&oid, MinionOf(master_oid));
+            // `initializeNpc`: in its master's instance.
+            let instance = crate::game_loop::helpers::instance_of(world, master_oid);
+            if instance != 0 {
+                world
+                    .objects
+                    .add_components(&oid, crate::model::components::space::InstanceId(instance));
+                world.instances.record_npc(instance, oid);
+                crate::game_loop::npc::introduce_npc(world, oid);
+            }
             clear_champion_for_raid_minion(world, master_oid, oid);
             // Keep the leader's roster in step (Java `onMinionSpawn`).
             match world.objects.get_component_mut::<Minions>(&master_oid) {
@@ -233,7 +253,7 @@ fn clear_champion_for_raid_minion(world: &mut World, master_oid: i32, minion_oid
     // `isRaid()` reads — so the escort keeps the raid stat multipliers even
     // though the spawn (which only saw the template) gave it none.
     let mods = crate::model::npc_stats::NpcStatMods::of(&world.cfg, false, true);
-    super::recompute_npc_stats(&mut world.objects, &world.data, minion_oid, &t, mods);
+    super::recompute_npc_stats(&mut world.objects, &world.data, minion_oid, &t, mods, None);
 }
 
 /// `Attackable.doDie` → `MinionList.onMinionDie`. The delay is Java's ladder:
@@ -284,9 +304,81 @@ pub(crate) fn on_minion_die(world: &mut World, minion_oid: i32) {
 
 /// `ScheduledTask::MinionRespawn` — one minion's return. Routed through
 /// [`spawn_minions`] so it re-counts first: if the leader died, was despawned,
-/// or the pack refilled some other way, nothing is over-spawned.
+/// or the pack refilled some other way, nothing is over-spawned. A leader with
+/// a spawn-line escort tops that list up the same way.
 pub(crate) fn handle_minion_respawn(world: &mut World, master_object_id: i32, _minion_npc_id: i32) {
     let _ = spawn_minions(world, master_object_id);
+    let _ = spawn_line_minions(world, master_object_id);
+}
+
+/// `NpcSpawnTemplate.spawnNpc`: when the spawned npc is a monster and its
+/// spawn line declares `<minions>`, `getMinionList().spawnMinions(_minions)`.
+/// The list is copied onto the leader so a respawned minion can find it
+/// again (runtime spawns carry a placeholder `spawn_ref`).
+pub(crate) fn attach_spawn_line_minions(
+    world: &mut World,
+    master_oid: i32,
+    spawn_idx: usize,
+    group_idx: usize,
+    npc_idx: usize,
+) -> usize {
+    let Some(list) = world
+        .data
+        .spawn_data
+        .spawns
+        .get(spawn_idx)
+        .and_then(|s| s.groups.get(group_idx))
+        .and_then(|g| g.npcs.get(npc_idx))
+        .filter(|d| !d.minions.is_empty())
+        .map(|d| d.minions.clone())
+    else {
+        return 0;
+    };
+    attach_minions(world, master_oid, list)
+}
+
+/// [`attach_spawn_line_minions`] for a list from elsewhere: an instance's
+/// spawn line has one too.
+pub(crate) fn attach_minions(
+    world: &mut World,
+    master_oid: i32,
+    list: Vec<crate::data::spawn_data::SpawnMinion>,
+) -> usize {
+    if !npc_template(world, master_oid).is_some_and(|t| t.is_monster()) {
+        return 0;
+    }
+    world
+        .objects
+        .add_components(&master_oid, SpawnLineMinions(list));
+    spawn_line_minions(world, master_oid)
+}
+
+/// `MinionList.spawnMinions(list)`: per entry, `count − countSpawnedMinionsById`.
+/// Java counts by id across the whole roster, so a second entry for an id the
+/// first already filled spawns nothing — Andreas Van Halter's three `29063`
+/// rows yield one acolyte, as they do in Java.
+fn spawn_line_minions(world: &mut World, master_oid: i32) -> usize {
+    if is_dead(world, master_oid) {
+        return 0;
+    }
+    let Some(list) = world
+        .objects
+        .get_component::<SpawnLineMinions>(&master_oid)
+        .map(|l| l.0.clone())
+    else {
+        return 0;
+    };
+    let mut placed = 0;
+    for m in list {
+        let alive = count_alive_minions(world, master_oid, m.npc_id);
+        for _ in alive..m.count.max(0) {
+            if spawn_one_minion(world, master_oid, m.npc_id) {
+                placed += 1;
+            }
+        }
+    }
+    world.minions_placed += placed;
+    placed
 }
 
 /// `MinionList.onMasterDie`: a **raid** leader takes its escort with it
@@ -354,6 +446,15 @@ pub(crate) fn on_assist(world: &mut World, victim_oid: i32, attacker_oid: i32) {
 
 /// `addDamageHate(attacker, 0, n)` — hate without damage, plus the AI wake.
 pub(crate) fn add_hate(world: &mut World, npc_oid: i32, attacker_oid: i32, hate: f64) {
+    if npc_oid == attacker_oid {
+        return;
+    }
+    // "traps does not cause aggro" (see `trap::is_triggered_trap`).
+    let hate = if crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid) {
+        0.0
+    } else {
+        hate
+    };
     if let Some(aggro) = world.objects.get_component_mut::<npc::AggroList>(&npc_oid) {
         let entry = aggro.0.entry(attacker_oid).or_insert(npc::AggroInfo {
             hate: 0.0,
@@ -387,13 +488,26 @@ pub struct MinionOf(pub i32);
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
 pub struct Minions(pub Vec<i32>);
 
-/// Java `Attackable.isRaidMinion()` — set by `Monster.onSpawn` as
-/// `setIsRaidMinion(_master.isRaid())`, so it is simply "my master is a raid".
+/// The leader's spawn-line `<minions>` (Java `NpcSpawnTemplate._minions`),
+/// kept for the respawn top-up.
+#[derive(Clone, bevy_ecs::component::Component)]
+pub struct SpawnLineMinions(pub Vec<crate::data::spawn_data::SpawnMinion>);
+
+/// `setIsRaidMinion(true)` by a script, on one of a raid's guards that has no
+/// master.
+#[derive(Clone, Copy, bevy_ecs::component::Component)]
+pub struct RaidMinion;
+
+/// Java `Attackable.isRaidMinion()` — a script's [`RaidMinion`], or set by `Monster.onSpawn` as
+/// `setIsRaidMinion(_master.isRaid())`, which is "my master is a raid".
 ///
 /// The port has no separate minion NPC type; the link is the `MinionOf`
 /// component written when the master spawns its group, which is why this is a
 /// lookup rather than a template flag.
 pub(crate) fn is_raid_minion(world: &World, npc_oid: i32) -> bool {
+    if world.objects.has_component::<RaidMinion>(&npc_oid) {
+        return true;
+    }
     let Some(MinionOf(master)) = world.objects.get_component::<MinionOf>(&npc_oid).copied() else {
         return false;
     };

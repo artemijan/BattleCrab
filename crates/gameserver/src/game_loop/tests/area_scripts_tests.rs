@@ -1,39 +1,10 @@
-//! `ai/areas` slice 1 — the talk/teleporter NPCs: Toma's wandering spawn,
-//! the Elroki ferry pair, the Pagan Temple door gatekeepers, and Tunatun.
+//! `ai/areas` slice 1 — the talk/teleporter NPCs: the Elroki ferry pair, the Pagan Temple door gatekeepers, and Tunatun.
 
 use super::*;
 use crate::game_loop;
 
-use crate::game_loop::npc::area::{self, TOMA};
+use crate::game_loop::npc::area;
 use crate::game_loop::quests;
-
-const TOMA_LOCS: [(i32, i32, i32); 3] = [
-    (151680, -174891, -1782),
-    (154153, -220105, -3402),
-    (178834, -184336, -355),
-];
-
-/// Toma is script-owned (not in the spawn data): boot places exactly one at
-/// one of his three haunts, and the 30-minute beat moves him — never
-/// duplicates him.
-#[test]
-fn toma_spawns_at_boot_and_relocates_without_duplicating() {
-    let (mut world, _db, _l) = combat_test_world();
-    register_npc_kind(&mut world, TOMA, "Folk");
-
-    area::spawn_at_boot(&mut world);
-    let at_boot = insert_positions_for(&mut world, TOMA);
-    assert_eq!(at_boot.len(), 1, "exactly one Toma after boot");
-    assert!(TOMA_LOCS.contains(&at_boot[0]), "on a known haunt");
-
-    // The beat fires (directly — the scheduled path is the same fn).
-    for _ in 0..5 {
-        area::relocate_toma(&mut world);
-        let now = insert_positions_for(&mut world, TOMA);
-        assert_eq!(now.len(), 1, "relocation never duplicates him");
-        assert!(TOMA_LOCS.contains(&now[0]));
-    }
-}
 
 /// Orahochin ferries a peaceful player across, but refuses one whose attack
 /// stance is still running (Java `talker.isInCombat()`).
@@ -56,7 +27,7 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElrokiTeleporters")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters")),
     );
     let pos = world.objects.get_component::<Position>(&5001).unwrap();
     assert_eq!((pos.x, pos.y), (60, 0), "still standing at the chasm");
@@ -70,7 +41,7 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ElrokiTeleporters")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters")),
     );
     let pos = world.objects.get_component::<Position>(&5001).unwrap();
     // z is geo-grounded + 5 by `teleport_player` (Java `teleToLocation`).
@@ -131,7 +102,7 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{gatekeeper_oid}_Quest PaganTeleporters")),
+        &bypass_body(&format!("npc_{gatekeeper_oid}_Script PaganTeleporters")),
     );
     assert!(
         world.geo.doors.is_open(OUTER_DOOR),
@@ -157,7 +128,7 @@ fn pagan_outer_gatekeeper_demands_a_mark() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest PaganTeleporters")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script PaganTeleporters")),
     );
     // No door exists in this world; the observable contract is simply that
     // nothing panicked and no door opened.
@@ -182,7 +153,7 @@ fn tunatun_hands_out_one_whip_at_level_82() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest Tunatun whip")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script Tunatun whip")),
     );
     assert_eq!(item_count(&world, 5001, WHIP), 0, "level 5 gets nothing");
 
@@ -195,13 +166,13 @@ fn tunatun_hands_out_one_whip_at_level_82() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest Tunatun whip")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script Tunatun whip")),
     );
     assert_eq!(item_count(&world, 5001, WHIP), 1, "whip granted");
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest Tunatun whip")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script Tunatun whip")),
     );
     assert_eq!(item_count(&world, 5001, WHIP), 1, "never a second whip");
 }
@@ -209,29 +180,6 @@ fn tunatun_hands_out_one_whip_at_level_82() {
 // ---------------------------------------------------------------------------
 // Slice 2 — the small combat scripts
 // ---------------------------------------------------------------------------
-
-/// Cave Maiden: a 20% kill proc swaps the corpse for a Banshee set on the
-/// killer (Pytan/Knoriks is the same script shape at 5%).
-#[test]
-fn cave_maiden_kill_can_spring_a_banshee() {
-    let (mut world, _db, _l) = combat_test_world();
-    const CAVE_MAIDEN: i32 = 20134;
-    const BANSHEE: i32 = 20412;
-    for id in [CAVE_MAIDEN, BANSHEE] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
-    }
-    add_test_npc(&mut world, NPC_OID, CAVE_MAIDEN, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-
-    // Roll under 20 → the proc fires.
-    world.force_roll(10);
-    quests::notify_kill(&mut world, 5001, NPC_OID, CAVE_MAIDEN, false);
-    assert_eq!(npc_count(&mut world, BANSHEE), 1, "banshee sprang");
-    assert_eq!(npc_count(&mut world, CAVE_MAIDEN), 0, "corpse consumed");
-}
 
 /// Frozen Labyrinth: a physical *skill* blow shatters a Pronghorn into six
 /// spirits; a magic one does not.
@@ -257,11 +205,11 @@ fn frozen_labyrinth_shatters_on_physical_skill_only() {
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
     // Magic skill: nothing happens.
-    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9002), false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9002), false, 1.0);
     assert_eq!(npc_count(&mut world, SPIRIT), 0, "magic does not shatter");
 
     // Physical skill: six spirits, original gone.
-    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9001), false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9001), false, 1.0);
     assert_eq!(npc_count(&mut world, SPIRIT), 6, "six spirits");
     assert_eq!(npc_count(&mut world, PRONGHORN), 0, "pronghorn gone");
 }
@@ -327,7 +275,7 @@ fn plains_of_dion_calls_the_clan() {
     add_test_npc(&mut world, NPC_OID + 1, SUPPLIER, "Monster", 40, 300, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false, 1.0);
     let helper_hates = world
         .objects
         .get_component::<AggroList>(&(NPC_OID + 1))
@@ -406,7 +354,7 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     // First proc (malaria roll hits, type roll misses): level 1.
     world.force_roll(5);
     world.force_roll(50);
-    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false, 1.0);
     let cast = world
         .objects
         .get_component::<Casting>(&NPC_OID)
@@ -425,7 +373,7 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     world.objects.add_components(&5001, buffs);
     world.force_roll(5);
     world.force_roll(50);
-    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false, 1.0);
     let cast = world
         .objects
         .get_component::<Casting>(&NPC_OID)
@@ -491,14 +439,14 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
     // First hit: he starts whimpering (script value 1).
-    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false, 1.0);
     // Low HP + second hit: the bribe (script value 2) and the 10 s reward.
     world
         .objects
         .get_component_mut::<Vitals>(&NPC_OID)
         .unwrap()
         .cur_hp = 1.0;
-    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false, 1.0);
 
     // Jackpot roll (10-in-100 000) + message coin flip.
     world.force_roll(5);
@@ -522,103 +470,12 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     assert_eq!(npc_count(&mut world, ORC), 0, "gone as promised");
 }
 
-// ---------------------------------------------------------------------------
-// Slice 4 — the allied-tribe service NPCs (Ketra / Varka mirror pair)
-// ---------------------------------------------------------------------------
-
 fn give_test_item(world: &mut World, player: i32, item_id: i32, count: i64) {
     let World { data, objects, .. } = world;
     objects
         .get_component_mut::<Inventory>(&player)
         .unwrap()
         .add_item(&data.item_data, 8_100_000 + item_id, item_id, count);
-}
-
-/// Asefa trades Buffalo Horns for war buffs: three horns buy Might, an
-/// empty pouch buys nothing.
-#[test]
-fn ketra_buffer_charges_horns_for_buffs() {
-    let (mut world, _db, _l) = combat_test_world();
-    const ASEFA: i32 = 31372;
-    const HORN: i32 = 7186;
-    const MIGHT: i32 = 4345;
-    world
-        .data
-        .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(ASEFA));
-    let mut might = passive_clan_test_skill(MIGHT);
-    might.operate_type = OperateType::Active;
-    world.data.skill_data.insert_for_test(might);
-    add_test_npc(&mut world, NPC_OID, ASEFA, "Folk", 70, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    give_test_item(&mut world, 5001, HORN, 3);
-
-    // Buff 3 = Might, 3 horns.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest KetraOrcSupport 3")),
-    );
-    assert_eq!(item_count(&world, 5001, HORN), 0, "three horns spent");
-    let cast = world
-        .objects
-        .get_component::<Casting>(&NPC_OID)
-        .map(|c| c.0.skill_id);
-    assert_eq!(cast, Some(MIGHT), "Asefa casts Might on the visitor");
-
-    // Broke: no cast, no debt.
-    world.objects.remove_component::<Casting>(&NPC_OID);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest KetraOrcSupport 3")),
-    );
-    assert!(
-        world.objects.get_component::<Casting>(&NPC_OID).is_none(),
-        "no horns, no buff"
-    );
-}
-
-/// Kurfa's teleport menu is alliance-gated: level 4 gets the list, an
-/// outsider gets nothing.
-#[test]
-fn ketra_teleporter_serves_only_level_four_allies() {
-    let (mut world, _db, _l) = combat_test_world();
-    const KURFA: i32 = 31376;
-    const MARK_4: i32 = 7214;
-    // Serve the real script htmls — the html IS the observable here.
-    world.data.root = crate::data::DIST_GAME.to_string();
-    world
-        .data
-        .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(KURFA));
-    add_test_npc(&mut world, NPC_OID, KURFA, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-
-    // Outsider: the Teleport event yields no window.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest KetraOrcSupport Teleport")),
-    );
-    let htmls = drain(&mut rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .count();
-    assert_eq!(htmls, 0, "no alliance, no destinations");
-
-    // Level-4 ally: the destination window opens.
-    give_test_item(&mut world, 5001, MARK_4, 1);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest KetraOrcSupport Teleport")),
-    );
-    let htmls = drain(&mut rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .count();
-    assert_eq!(htmls, 1, "level 4 gets the teleport list");
 }
 
 // ---------------------------------------------------------------------------
@@ -726,129 +583,175 @@ fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
 }
 
 // ---------------------------------------------------------------------------
-// Slice 6 — the Beast Farm feeding chain
+// Slice 6 — the Beast Farm (`ai/areas/BeastFarm/BeastFarm`)
 // ---------------------------------------------------------------------------
 
-/// Golden spice on a hatchling: it grows into the next stage (level 0 grows
-/// on every meal), and the wrong spice does nothing.
-#[test]
-fn spice_grows_the_beast_and_wrong_spice_does_not() {
+const BABY_KOOKABURRA: i32 = 18873;
+const KOOKABURRA_GOLD_1: i32 = 18874;
+const KOOKABURRA_GOLD_2: i32 = 18876;
+const KOOKABURRA_TOP: i32 = 18878;
+const TAMED_KOOKABURRA: i32 = 18869;
+const SKILL_GOLDEN_SPICE: i32 = 9049;
+const SKILL_CRYSTAL_SPICE: i32 = 9050;
+const GOLDEN_SPICE: i32 = 15474;
+
+/// A world with the kookaburra line registered and `npc_id` beside player
+/// 5001.
+fn beast_farm_world(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = combat_test_world();
-    const HATCHLING: i32 = 21451; // level 0
-    const GOLD_STAGE_1: i32 = 21452; // eats golden only
-    for id in [HATCHLING, GOLD_STAGE_1, 21453, 21454, 21455, 21460, 21462] {
+    for id in [
+        BABY_KOOKABURRA,
+        KOOKABURRA_GOLD_1,
+        18875,
+        KOOKABURRA_GOLD_2,
+        KOOKABURRA_TOP,
+        TAMED_KOOKABURRA,
+    ] {
         world
             .data
             .npc_data
             .insert_for_test(crate::data::npc_data::default_template(id));
     }
-    add_test_npc(
+    add_test_npc(&mut world, NPC_OID + 900, npc_id, "Monster", 40, 100, 0, 0);
+    let rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
+    (world, rx)
+}
+
+fn feed(world: &mut World, player: i32, beast: i32, skill: i32) {
+    let npc_id = crate::game_loop::npc::npc_id_of(world, beast).unwrap();
+    quests::notify_skill_see(world, player, beast, npc_id, skill, 1, &[beast]);
+}
+
+/// Golden spice on a baby grows it (the first stage always grows), and the
+/// grown animal turns on its feeder. Crystal spice on the golden line is
+/// eaten without effect, and a cast that did not target the animal is
+/// ignored.
+#[test]
+fn spice_grows_the_baby_and_the_wrong_spice_does_not() {
+    let (mut world, _rx) = beast_farm_world(BABY_KOOKABURRA);
+
+    quests::notify_skill_see(
         &mut world,
+        5001,
         NPC_OID + 900,
-        HATCHLING,
-        "Monster",
-        40,
-        100,
-        0,
-        0,
+        BABY_KOOKABURRA,
+        SKILL_GOLDEN_SPICE,
+        1,
+        &[5001],
     );
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
+    assert_eq!(npc_count(&mut world, BABY_KOOKABURRA), 1, "not a target");
 
-    // talk roll (miss), growth roll (hit), stage pick (index 0 = 21452).
-    for r in [1, 0, 0] {
-        world.force_roll(r);
-    }
-    quests::notify_skill_see(&mut world, 5001, NPC_OID + 900, HATCHLING, 2188);
-    assert_eq!(npc_count(&mut world, HATCHLING), 0, "hatchling grew up");
-    assert_eq!(npc_count(&mut world, GOLD_STAGE_1), 1, "into stage one");
-
-    // Stage one eats ONLY golden spice — crystal is consumed with no effect.
-    let grown = find_npc_object_id(&mut world, GOLD_STAGE_1).unwrap_or(0);
-    quests::notify_skill_see(&mut world, 5001, grown, GOLD_STAGE_1, 2189);
+    world.force_roll(0); // 0 < 100
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(
-        npc_count(&mut world, GOLD_STAGE_1),
+        npc_count(&mut world, BABY_KOOKABURRA),
+        0,
+        "the baby grew up"
+    );
+    let grown = find_npc_object_id(&mut world, KOOKABURRA_GOLD_1).expect("stage one");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&grown)
+            .and_then(|n| n.vars.get("feeder").copied()),
+        Some(5001),
+        "raised by 5001"
+    );
+    assert_eq!(
+        crate::game_loop::combat::target::current(&world, 5001),
+        Some(grown),
+        "the feeder targets it"
+    );
+
+    feed(&mut world, 5001, grown, SKILL_CRYSTAL_SPICE);
+    assert_eq!(
+        npc_count(&mut world, KOOKABURRA_GOLD_1),
         1,
         "crystal does nothing"
     );
 }
 
-/// The top of the chain: a level-2 beast fed by a fighter tames into that
-/// species' fighter beast, which follows its owner on a spice clock.
+/// F23: another player's spice on someone's raised animal is eaten without
+/// effect, even on a roll that would grow it.
 #[test]
-fn top_stage_feeding_tames_a_beast_that_starves_without_spice() {
-    let (mut world, _db, _l) = combat_test_world();
-    const TOP: i32 = 21460; // kookaburra level 2, golden
-    const TAMED_FIGHTER: i32 = 16017;
-    for id in [TOP, TAMED_FIGHTER] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
-    }
-    add_test_npc(&mut world, NPC_OID + 900, TOP, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-
-    // talk (miss), growth 0<25 (hit), tame coin 0 (tamed), rare chat (miss).
-    for r in [1, 0, 0, 1] {
-        world.force_roll(r);
-    }
-    quests::notify_skill_see(&mut world, 5001, NPC_OID + 900, TOP, 2188);
-    assert_eq!(npc_count(&mut world, TOP), 0, "the wild one is gone");
-    let beast = {
-        let mut found = None;
-        world
-            .objects
-            .for_each_mut::<(&model::npc::Npc, &model::components::summons::TamedBeastOf)>(
-                |(n, t)| {
-                    if n.npc_id == TAMED_FIGHTER {
-                        found = Some((n.object_id, t.owner, t.food_skill));
-                    }
-                },
-            );
-        found
-    };
-    let (beast_oid, owner, food) = beast.expect("a tamed beast spawned");
-    assert_eq!(
-        (owner, food),
-        (5001, 2188),
-        "owned by the feeder, eats golden"
-    );
-
-    // Feeding the tamed beast extends its stay (capped at 20 min).
+fn a_raised_animal_grows_only_for_its_feeder() {
+    let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_1);
+    let _rx2 = ingame_player(&mut world, 2, 5002, 60, 10, 0);
     world
         .objects
-        .get_component_mut::<model::components::summons::TamedBeastOf>(&beast_oid)
+        .get_component_mut::<model::npc::Npc>(&(NPC_OID + 900))
         .unwrap()
-        .remaining_ticks = 5000;
-    world.force_roll(7); // bark pick (2031, no $s1)
-    quests::notify_skill_see(&mut world, 5001, beast_oid, TAMED_FIGHTER, 2188);
+        .vars
+        .insert("feeder".into(), 5001);
+
+    world.force_roll(0); // 0 < 40
+    feed(&mut world, 5002, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    assert_eq!(npc_count(&mut world, KOOKABURRA_GOLD_1), 1, "not for 5002");
+
+    world.clear_forced_rolls();
+    world.force_roll(0);
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    assert_eq!(npc_count(&mut world, KOOKABURRA_GOLD_2), 1, "but for 5001");
+}
+
+/// The second stage tames on a 20% roll: the tamed kookaburra carries its
+/// owner's name, follows them, and eats one golden spice a minute from their
+/// bag, leaving when there is none.
+#[test]
+fn the_second_stage_tames_a_beast_that_eats_from_the_owners_bag() {
+    let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
+    world.force_rolls([0, 0]); // tame roll 0 < 20, then the name pick
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(
+        npc_count(&mut world, KOOKABURRA_GOLD_2),
+        0,
+        "the wild one is gone"
+    );
+    let beast = find_npc_object_id(&mut world, TAMED_KOOKABURRA).expect("tamed");
+    let t = *world
+        .objects
+        .get_component::<model::components::summons::TamedBeastOf>(&beast)
+        .unwrap();
+    assert_eq!((t.owner, t.food_item), (5001, GOLDEN_SPICE));
+    let npc = world
+        .objects
+        .get_component::<model::npc::Npc>(&beast)
+        .unwrap();
+    assert!(npc.show_summon_animation);
+    assert_eq!(
+        npc.title_override.as_deref(),
         world
             .objects
-            .get_component::<model::components::summons::TamedBeastOf>(&beast_oid)
-            .unwrap()
-            .remaining_ticks,
-        5200,
-        "a meal buys 20 more seconds"
+            .get_component::<Player>(&5001)
+            .map(|p| p.name.as_str())
     );
 
-    // With spice in the bag the duration check consumes one and feeds.
-    give_test_item(&mut world, 5001, 6643, 1);
-    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast_oid);
-    assert_eq!(item_count(&world, 5001, 6643), 0, "one spice consumed");
+    give_test_item(&mut world, 5001, GOLDEN_SPICE, 1);
+    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast);
+    assert_eq!(item_count(&world, 5001, GOLDEN_SPICE), 0, "one spice eaten");
+    assert_eq!(npc_count(&mut world, TAMED_KOOKABURRA), 1, "and it stays");
+
+    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast);
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::summons::TamedBeastOf>(&beast_oid)
-            .unwrap()
-            .remaining_ticks,
-        5000 - 600 + 200 + 200,
-        "minute down, meal back"
+        npc_count(&mut world, TAMED_KOOKABURRA),
+        0,
+        "no spice, it leaves"
     );
+}
 
-    // Pouch empty and past the newcomer grace: the beast leaves.
-    crate::game_loop::servitor::tamed_beast::handle_duration(&mut world, beast_oid);
-    assert_eq!(npc_count(&mut world, TAMED_FIGHTER), 0, "starved out");
+/// A fully grown animal spits the spice out at the feeder's feet.
+#[test]
+fn a_grown_animal_spits_the_spice_out() {
+    let (mut world, mut rx) = beast_farm_world(KOOKABURRA_TOP);
+    drain(&mut rx);
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| contains_utf16(p, "The beast spit out the feed instead of eating it.")),
+        "the message"
+    );
+    assert_eq!(npc_count(&mut world, KOOKABURRA_TOP), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -970,7 +873,7 @@ fn ancient_egg_wakes_the_jungle() {
     // range entirely.
     world.force_roll(10);
     world.force_roll(0);
-    quests::notify_attack(&mut world, 5001, NPC_OID + 700, EGG, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID + 700, EGG, None, false, 1.0);
     let hates = |world: &World, oid: i32| {
         world
             .objects
@@ -1043,6 +946,9 @@ fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        sayune_shut: false,
+        teleport: None,
     });
     for id in [
         crate::game_loop::activities::four_sepulchers::CONQUEROR_MANAGER,
@@ -1234,95 +1140,6 @@ fn four_sepulchers_real_spawn_table_loads() {
     }
 }
 
-/// **A pet's kill sends the avenger after the pet, not its owner.** Java's
-/// `onKill(npc, killer, isSummon)` picks
-/// `isSummon ? killer.getServitors()… : killer` for `addAttackPlayerDesire`;
-/// aiming at the owner instead would send the banshee across the map at
-/// whoever was standing behind the pet.
-#[test]
-fn a_summons_kill_points_the_avenger_at_the_summon() {
-    use crate::model::npc::AggroList;
-    const CAVE_MAIDEN: i32 = 20134;
-    const BANSHEE: i32 = 20412;
-    let (mut world, _db, _l) = combat_test_world();
-    for id in [CAVE_MAIDEN, BANSHEE] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
-    }
-    add_test_npc(&mut world, NPC_OID, CAVE_MAIDEN, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    // Give the player a servitor standing further off. The link is what
-    // `killing_playable` resolves through; the NPC only has to exist.
-    const SERVITOR_NPC: i32 = 14870;
-    world
-        .data
-        .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(SERVITOR_NPC));
-    add_test_npc(
-        &mut world,
-        NPC_OID + 5,
-        SERVITOR_NPC,
-        "Servitor",
-        40,
-        300,
-        0,
-        0,
-    );
-    let servitor = NPC_OID + 5;
-    world.objects.add_components(
-        &5001,
-        model::components::summons::SummonRef {
-            servitor: Some(servitor),
-            pet: None,
-        },
-    );
-
-    world.force_roll(10); // under 20 → the proc fires
-    quests::notify_kill(&mut world, 5001, NPC_OID, CAVE_MAIDEN, true);
-
-    let banshee = *npcs_of(&mut world, BANSHEE)
-        .first()
-        .expect("banshee sprang");
-    // `addAttackPlayerDesire` seeds the hate list, which is what the AI reads.
-    let hated = |world: &World, npc: i32| -> Vec<i32> {
-        world
-            .objects
-            .get_component::<AggroList>(&npc)
-            .map(|a| a.0.keys().copied().collect())
-            .unwrap_or_default()
-    };
-    assert_eq!(
-        hated(&world, banshee),
-        vec![servitor],
-        "the banshee goes for the servitor that landed the kill, not its owner"
-    );
-
-    // The same kill by the player themselves targets the player.
-    add_test_npc(
-        &mut world,
-        NPC_OID + 1,
-        CAVE_MAIDEN,
-        "Monster",
-        40,
-        100,
-        0,
-        0,
-    );
-    world.force_roll(10);
-    quests::notify_kill(&mut world, 5001, NPC_OID + 1, CAVE_MAIDEN, false);
-    let second = npcs_of(&mut world, BANSHEE)
-        .into_iter()
-        .find(|&o| o != banshee)
-        .expect("a second banshee");
-    assert_eq!(
-        hated(&world, second),
-        vec![5001],
-        "…and after the player when the player struck"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Four Sepulchers — the persisted re-entry gate
 // ---------------------------------------------------------------------------
@@ -1366,74 +1183,6 @@ fn the_sepulcher_entry_stamps_round_trip_through_global_variables() {
     );
 }
 
-/// The 5 s `CheckOwnerBuffs` beat: a tamer missing more than a third of the
-/// beast's `<skillList>` buffs gets one cast on them; a sufficiently buffed
-/// tamer is left alone. (Java's threshold is `(numBuffs * 2) / 3 >
-/// totalBuffsOnOwner` — with two buffs that means "cast only when the owner
-/// has neither".)
-#[test]
-fn tamed_beast_buffs_its_underbuffed_owner() {
-    use crate::model::components::combat::Casting;
-    use crate::model::components::skills::Buffs;
-    use crate::model::skill::BuffSlot;
-    use crate::model::skill::active_buff::ActiveBuff;
-
-    let (mut world, _db, _l) = combat_test_world();
-    const TAMED: i32 = 16013;
-    const HASTE: i32 = 5186;
-    const REGEN: i32 = 5188;
-
-    let mut t = crate::data::npc_data::default_template(TAMED);
-    t.type_name = "TamedBeast".into();
-    t.skill_list = vec![(HASTE, 2), (REGEN, 3)];
-    world.data.npc_data.insert_for_test(t);
-    for (id, lvl) in [(HASTE, 2), (REGEN, 3)] {
-        let mut s = passive_clan_test_skill(id);
-        s.level = lvl;
-        s.operate_type = OperateType::Active;
-        s.is_continuous = true;
-        world.data.skill_data.insert_for_test(s);
-    }
-    let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
-    let beast_oid = crate::game_loop::servitor::tamed_beast::spawn_tamed_beast(
-        &mut world, TAMED, 5001, 2188, 30, 0, 0,
-    )
-    .expect("beast spawned");
-
-    // Unbuffed owner: 0 of 2 template buffs → the beast starts a cast.
-    world.force_roll(0); // the random pick
-    crate::game_loop::servitor::tamed_beast::handle_buff_check(&mut world, beast_oid);
-    assert!(
-        world.objects.has_component::<Casting>(&beast_oid),
-        "an under-buffed tamer gets a buff cast"
-    );
-
-    // Owner carrying one of the two: 1 ≥ (2*2)/3 → left alone.
-    world.objects.remove_component::<Casting>(&beast_oid);
-    world.objects.add_components(
-        &5001,
-        Buffs(vec![ActiveBuff {
-            skill_id: HASTE,
-            skill_level: 2,
-            slot: BuffSlot::Uncapped,
-            ..test_buff()
-        }]),
-    );
-    world.force_roll(0);
-    crate::game_loop::servitor::tamed_beast::handle_buff_check(&mut world, beast_oid);
-    assert!(
-        !world.objects.has_component::<Casting>(&beast_oid),
-        "a sufficiently buffed tamer is left alone"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Creature-see (G22) — Java `CreatureSeeTaskManager` + `addCreatureSeeId`
-// ---------------------------------------------------------------------------
-
-/// A player walking into an Ornithomimus's sight spooks it exactly once: the
-/// herd-flee arm clears aggro, marks the script value and sends it running —
-/// and the seen-set keeps the second sweep from firing again.
 #[test]
 fn creature_see_spooks_the_ornithomimus_once() {
     let (mut world, _db, _l) = combat_test_world();
@@ -1529,7 +1278,7 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
     // Both specials miss their rolls (99 > prob × 2).
     world.force_roll(99);
     world.force_roll(99);
-    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false, 1.0);
 
     let var = |world: &World, name: &str| {
         world
@@ -1547,6 +1296,35 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
 
     // A second hit must not re-pop the one-shot buff (no specials roll either
     // — Java only rolls them on the hit that popped the buff).
-    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false);
+    quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false, 1.0);
     assert_eq!(var(&world, "SELFBUFF_USED"), 1);
+}
+
+/// Taming gives Bring Up With Love (20) its 5% chance at a Jewel of
+/// Innocence, which moves the quest on.
+#[test]
+fn taming_gives_bring_up_with_love_its_jewel() {
+    const Q20: &str = "Q00020_BringUpWithLove";
+    const JEWEL: i32 = 15533;
+    for (jewel_roll, jewels, cond) in [(5, 0, "1"), (4, 1, "2")] {
+        let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
+        let mut quests = model::components::social::Quests::default();
+        let qs = quests.0.entry(Q20.to_string()).or_default();
+        qs.state = model::quest::state::STARTED;
+        qs.vars.insert("cond".into(), "1".into());
+        world.objects.add_components(&5001, quests);
+        add_quest_items(&mut world, &[(JEWEL, "Jewel of Innocence", true)]);
+        world.force_rolls([0, 0, jewel_roll]); // tame, name, jewel
+        feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+        assert!(find_npc_object_id(&mut world, TAMED_KOOKABURRA).is_some());
+        assert_eq!(item_count(&world, 5001, JEWEL), jewels, "roll {jewel_roll}");
+        let quests = world
+            .objects
+            .get_component::<model::components::social::Quests>(&5001)
+            .unwrap();
+        assert_eq!(
+            quests.0[Q20].vars.get("cond").map(String::as_str),
+            Some(cond)
+        );
+    }
 }

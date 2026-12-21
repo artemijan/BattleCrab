@@ -1,0 +1,203 @@
+//! `ItemCrystallizationData` (`data/CrystallizableItems.xml`): what
+//! crystallizing an item yields beyond its crystals. Per-item lists come from
+//! the file; every other crystallizable weapon and armor gets its grade's
+//! template with the chances scaled by its crystal count.
+
+use std::collections::HashMap;
+
+use quick_xml::events::Event;
+
+use crate::data::item_data::ItemData;
+use crate::data::item_data::kinds::{CrystalType, ItemKind};
+use crate::data::xml;
+
+const FILE: &str = "data/CrystallizableItems.xml";
+
+/// Java `ItemChanceHolder`: an item id, a percent chance and a count.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ChanceItem {
+    pub id: i32,
+    pub chance: f64,
+    pub count: i64,
+}
+
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct ItemCrystallizationData {
+    /// Java `_items`: the per-item reward lists, read and generated.
+    items: HashMap<i32, Vec<ChanceItem>>,
+}
+
+impl ItemCrystallizationData {
+    pub fn load_from(file_path: &str, item_data: &ItemData) -> Self {
+        let full_path = format!("{file_path}{FILE}");
+        let content = std::fs::read_to_string(&full_path)
+            .unwrap_or_else(|e| panic!("ItemCrystallizationData: cannot read {full_path}: {e}"));
+        Self::parse(&content, item_data)
+    }
+
+    fn parse(content: &str, item_data: &ItemData) -> Self {
+        // `(grade, weapon?)` → the template rewards.
+        let mut templates: HashMap<(CrystalType, bool), Vec<ChanceItem>> = HashMap::new();
+        let mut items: HashMap<i32, Vec<ChanceItem>> = HashMap::new();
+        enum Cur {
+            None,
+            Template(CrystalType, bool),
+            Item(i32),
+        }
+        let mut cur = Cur::None;
+        let mut list: Vec<ChanceItem> = Vec::new();
+        for event in xml::events(content) {
+            match event {
+                Event::Start(e) | Event::Empty(e) => match e.name().as_ref() {
+                    "crystallizable_template" => {
+                        let grade =
+                            CrystalType::from_name(xml::attr_str(&e, "crystalType").as_deref());
+                        let weapon =
+                            xml::attr_str(&e, "crystallizationType").as_deref() == Some("WEAPON");
+                        cur = Cur::Template(grade, weapon);
+                        list.clear();
+                    }
+                    "crystallizable_item" => {
+                        cur = Cur::Item(xml::attr_i32(&e, "id").unwrap_or(0));
+                        list.clear();
+                    }
+                    "item" => list.push(ChanceItem {
+                        id: xml::attr_i32(&e, "id").unwrap_or(0),
+                        count: xml::attr_i64(&e, "count").unwrap_or(0),
+                        chance: xml::attr_f64(&e, "chance").unwrap_or(0.0),
+                    }),
+                    _ => {}
+                },
+                Event::End(e) => match e.name().as_ref() {
+                    "crystallizable_template" => {
+                        if let Cur::Template(grade, weapon) = cur {
+                            templates.insert((grade, weapon), std::mem::take(&mut list));
+                        }
+                        cur = Cur::None;
+                    }
+                    "crystallizable_item" => {
+                        if let Cur::Item(id) = cur {
+                            items.insert(id, std::mem::take(&mut list));
+                        }
+                        cur = Cur::None;
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        // `generateCrystallizationData`.
+        for t in item_data.all() {
+            let weapon = match t.kind {
+                ItemKind::Weapon => true,
+                ItemKind::Armor => false,
+                ItemKind::Etc => continue,
+            };
+            if !t.is_crystallizable() || items.contains_key(&t.item_id) {
+                continue;
+            }
+            if let Some(template) = templates.get(&(t.crystal_type, weapon)) {
+                let rewards = template
+                    .iter()
+                    .map(|r| {
+                        // `calculateCrystallizeRewards`.
+                        let mut chance = r.chance * f64::from(t.crystal_count);
+                        let mut count = r.count;
+                        if chance > 100.0 {
+                            let mul = (chance / 100.0).ceil();
+                            chance /= mul;
+                            count *= mul as i64;
+                        }
+                        ChanceItem {
+                            id: r.id,
+                            chance,
+                            count,
+                        }
+                    })
+                    .collect();
+                items.insert(t.item_id, rewards);
+            }
+        }
+        Self { items }
+    }
+
+    /// Java `getCrystallizationRewards(item)`: the grade's crystals at 100 %
+    /// (`crystal_count` already counts the enchant bonus), unless the item's
+    /// own list names them, then that list.
+    pub fn rewards(&self, item_id: i32, crystal_item: i32, crystal_count: i64) -> Vec<ChanceItem> {
+        let base = ChanceItem {
+            id: crystal_item,
+            chance: 100.0,
+            count: crystal_count,
+        };
+        match self.items.get(&item_id) {
+            Some(list) => {
+                let mut out = Vec::with_capacity(list.len() + 1);
+                if !list.iter().any(|r| r.id == crystal_item) {
+                    out.push(base);
+                }
+                out.extend_from_slice(list);
+                out
+            }
+            None => vec![base],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The dist file: a listed item keeps its own list, an unlisted A-grade
+    /// weapon gets the A weapon template scaled by its crystal count, and a
+    /// grade with no template yields only crystals.
+    #[test]
+    fn listed_generated_and_bare_rewards() {
+        let data = crate::data::dist::game_data();
+        let cz = &data.item_crystallization;
+        let weapon = data
+            .item_data
+            .all()
+            .find(|t| {
+                t.kind == ItemKind::Weapon
+                    && t.crystal_type == CrystalType::A
+                    && t.is_crystallizable()
+                    && !cz_listed(t.item_id)
+            })
+            .expect("an unlisted A-grade weapon");
+        let r = cz.rewards(weapon.item_id, 1461, i64::from(weapon.crystal_count));
+        assert_eq!(
+            r[0],
+            ChanceItem {
+                id: 1461,
+                chance: 100.0,
+                count: i64::from(weapon.crystal_count)
+            }
+        );
+        assert_eq!(r[1].id, 729);
+        let raw = 0.1041894606706846 * f64::from(weapon.crystal_count);
+        let mul = if raw > 100.0 {
+            (raw / 100.0).ceil()
+        } else {
+            1.0
+        };
+        assert!((r[1].chance - raw / mul).abs() < 1e-9);
+        assert_eq!(r.len(), 5);
+
+        let bare = cz.rewards(57, 1458, 3);
+        assert_eq!(
+            bare,
+            vec![ChanceItem {
+                id: 1458,
+                chance: 100.0,
+                count: 3
+            }]
+        );
+    }
+
+    fn cz_listed(id: i32) -> bool {
+        std::fs::read_to_string(format!("{}{FILE}", crate::data::DIST_GAME))
+            .unwrap()
+            .contains(&format!("crystallizable_item id=\"{id}\""))
+    }
+}

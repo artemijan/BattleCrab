@@ -61,9 +61,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     // hack"); we log and drop instead (deliberate deviation — a malformed
     // packet shouldn't kill the session).
     let Some(chat_type) = ChatType::from_client_id(pkt.chat_type) else {
-        warn!(
-            "Say2: invalid chat type {} from object {sender_oid}.",
-            pkt.chat_type
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "say2",
+            &format!(
+                "Say2: invalid chat type {} from object {sender_oid}.",
+                pkt.chat_type
+            ),
         );
         return;
     };
@@ -86,7 +91,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         .get_component::<Player>(&sender_oid)
         .is_some_and(|p| p.is_gm(&world.data));
     if !is_gm && pkt.text.chars().count() > limit {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::KEYBOARD_INPUT_SPAM_WARNING);
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD);
         return;
     }
 
@@ -172,16 +177,15 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     // `ChatWhisper`. Trade has no such gate; it has a hard-coded level 20 of
     // its own, below.
     //
-    // A `CHAT_CONDITIONS` holder is exempt, which is the same override the
-    // scope branches read.
+    // A GM is exempt, the same `isGM()` the scope branches read.
     if let Some(sm) = match chat_type {
-        ChatType::General => Some(sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1),
-        ChatType::Shout => Some(sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1),
-        ChatType::Whisper => Some(sm_ids::WHISPER_CANNOT_BE_INITIATED_BELOW_LEVEL_S1),
+        ChatType::General => Some(sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER),
+        ChatType::Shout => Some(sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER),
+        ChatType::Whisper => Some(sm_ids::NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT),
         _ => None,
     } && let Some(p) = world.objects.get_component::<Player>(&sender_oid)
         && p.level < world.cfg.general.minimum_chat_level
-        && !p.can_override_cond(CHAT_CONDITIONS_ORDINAL)
+        && !p.is_gm(&world.data)
     {
         helpers::send_sm_to_client(
             world,
@@ -201,9 +205,8 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     //     voice). WORLD is absent, which is exactly why `ChatWorld` carries its
     //     own check; ordinary, party and clan chat stay open to a prisoner on
     //     both paths.
-    //   * it has **no `PlayerCondOverride.CHAT_CONDITIONS` escape**, where
-    //     `ChatWorld`'s does — so a GM with the override may use world chat
-    //     from jail but not a whisper.
+    //   * it has **no GM escape**, where `ChatWorld`'s does — so a jailed GM
+    //     may use world chat but not a whisper.
     //   * it answers with `sendMessage(String)`, a literal line, not a
     //     `SystemMessage` — so the text is the server's rather than the
     //     client's, and is reproduced verbatim here.
@@ -276,6 +279,30 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     {
         let command = rest.split_whitespace().next().unwrap_or("");
         match command {
+            // `voiced/ExperienceGain`, registered unconditionally.
+            "expoff" | "expon" => {
+                let off = command == "expoff";
+                let was_off = crate::game_loop::helpers::player_var(world, sender_oid, "EXPOFF")
+                    == Some("true");
+                if off != was_off {
+                    crate::game_loop::helpers::set_player_var(
+                        world,
+                        sender_oid,
+                        "EXPOFF",
+                        if off { "true" } else { "false" },
+                    );
+                    crate::game_loop::helpers::send_message(
+                        world,
+                        client_id,
+                        if off {
+                            "Experience gain is disabled."
+                        } else {
+                            "Experience gain is enabled."
+                        },
+                    );
+                }
+                return;
+            }
             "offline" => {
                 super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
                 return;
@@ -344,9 +371,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 
     match chat_type {
         ChatType::General => {
-            // ChatGeneral: everyone within 1250 units + the speaker.
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            // ChatGeneral: everyone within 1250 units + the speaker, under
+            // the name they show.
+            let shown = helpers::shown_name_or_empty(world, sender_oid);
+            let say = server_packets::creature_say(sender_oid, chat_type, &shown, &pkt.text, None);
             let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };
@@ -399,13 +427,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 helpers::send_sm_to_client(
                     world,
                     client_id,
-                    sm_ids::TRADE_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+                    sm_ids::TRADE_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
                     &[server_packets::SmParam::Int(TRADE_CHAT_MIN_LEVEL)],
                 );
                 return;
             }
             // `GlobalChat` (Shout) / `TradeChat` (Trade) choose the audience.
-            // `Region` and a `gm`-scoped channel for an override holder both
+            // `Region` and a `gm`-scoped channel for a GM both
             // land here; `Global` goes server-wide below; anything else
             // matches no Java branch and the line is dropped in silence.
             let scope = if chat_type == ChatType::Trade {
@@ -413,13 +441,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             } else {
                 world.cfg.general.global_chat
             };
-            let overrides = world
+            let is_gm = world
                 .objects
                 .get_component::<Player>(&sender_oid)
-                .is_some_and(|p| p.can_override_cond(CHAT_CONDITIONS_ORDINAL));
+                .is_some_and(|p| p.is_gm(&world.data));
             let region_scoped = match scope {
                 crate::config::general::ChatScope::Region => true,
-                crate::config::general::ChatScope::GmOnly => overrides,
+                crate::config::general::ChatScope::GmOnly => is_gm,
                 _ => false,
             };
             let server_wide = !region_scoped && scope == crate::config::general::ChatScope::Global;
@@ -504,8 +532,6 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 );
                 return;
             }
-            // Relation mask: bit 0x01 = sender on the receiver's friend list
-            // (wired with the friend system); other bits need clans/mentors.
             let mask = whisper_relation_mask(world, sender_oid, receiver_oid);
             helpers::send_to_client(
                 world,
@@ -613,14 +639,11 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         // legitimately originates these here, so drop them.
         ChatType::Boat
         | ChatType::Announcement
+        | ChatType::CriticalAnnounce
         | ChatType::PetitionPlayer
         | ChatType::PetitionGm => {}
     }
 }
-
-/// `PlayerCondOverride.CHAT_CONDITIONS` — the GM escape hatch from the jail
-/// chat gate.
-const CHAT_CONDITIONS_ORDINAL: u8 = 8;
 
 /// `ChatTrade`'s own level gate — a literal 20 in Java, unrelated to
 /// `MinimumChatLevel`, and with no counterpart on Shout.
@@ -643,7 +666,17 @@ pub(crate) fn world_chat_points_left(world: &World, player_oid: i32) -> i32 {
         return 0;
     }
     let used = get_used_world_chat(world, player_oid);
-    (world.cfg.general.world_chat_points_per_day - used).max(0)
+    (world_chat_points(world, player_oid) - used).max(0)
+}
+
+/// Java `Player.getWorldChatPoints()`: `(int) ((WorldChatPointsPerDay +
+/// getAdd(WORLD_CHAT_POINTS, 0)) * getMul(WORLD_CHAT_POINTS, 1))`.
+pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
+    use crate::game_loop::helpers::{stat_add, stat_mul};
+    use crate::model::stats::Stat;
+    ((f64::from(world.cfg.general.world_chat_points_per_day)
+        + stat_add(world, player_oid, Stat::WorldChatPoints))
+        * stat_mul(world, player_oid, Stat::WorldChatPoints)) as i32
 }
 
 /// Port of `handlers/chathandlers/ChatWorld` — the server-wide channel, gated
@@ -681,11 +714,7 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     let Some(p) = world.objects.get_component::<Player>(&sender_oid) else {
         return;
     };
-    let (level, jailed, may_override) = (
-        p.level,
-        p.jailed,
-        p.can_override_cond(CHAT_CONDITIONS_ORDINAL),
-    );
+    let (level, jailed, is_gm) = (p.level, p.jailed, p.is_gm(&world.data));
 
     let min_level = world.cfg.general.world_chat_min_level;
     if level < min_level {
@@ -702,18 +731,18 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 
     // The second of Java's two `JailDisableChat` gates — `Say2`'s is up in
     // `handle_say2`, over a different channel set and *without* the
-    // `CHAT_CONDITIONS` escape this one has. See the note there.
-    if world.cfg.general.jail_disable_chat && jailed && !may_override {
+    // GM escape this one has. See the note there.
+    if world.cfg.general.jail_disable_chat && jailed && !is_gm {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
         return;
     }
 
     let used = get_used_world_chat(world, sender_oid);
-    if used >= world.cfg.general.world_chat_points_per_day {
+    if used >= world_chat_points(world, sender_oid) {
         helpers::send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY,
+            sm_ids::YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY_THE_WORLD_CHAT_QUOTA_RESETS_AT_7AM_EVERYDAY,
         );
         return;
     }
@@ -778,6 +807,7 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
             .world_chat_reuse
             .insert(sender_oid, now + interval_secs * 1000);
     }
+    crate::game_loop::quests::notify_world_chat(world, sender_oid);
 }
 
 /// Port of `handlers/chathandlers/ChatHeroVoice` — the hero channel (`%`):
@@ -790,11 +820,11 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 /// `handle_say2`). The faction split is unreachable on this dist
 /// (`EnableFactionSystem = False`), so the broadcast is unconditional.
 fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
-    // `!activeChar.isHero() && !activeChar.canOverrideCond(CHAT_CONDITIONS)`.
+    // `!activeChar.isHero() && !activeChar.isGM()`.
     let may_speak = world
         .objects
         .get_component::<Player>(&sender_oid)
-        .is_some_and(|p| p.is_hero || p.can_override_cond(CHAT_CONDITIONS_ORDINAL));
+        .is_some_and(|p| p.is_hero || p.is_gm(&world.data));
     if !may_speak {
         helpers::send_sm_bare_to_client(
             world,
@@ -806,8 +836,7 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     // `canUseHeroVoice()` — the one chat channel this dist rate-limits
     // (`FloodProtectorHeroVoiceInterval = 100` ticks, the ten seconds the
     // refusal line names). Java answers with `sendMessage(String)`, a literal
-    // line, reproduced verbatim. `flood::gate`'s GM exemption stands in for
-    // Java's `FLOOD_CONDITIONS` cond-override, as at every other call site.
+    // line, reproduced verbatim. `flood::gate` carries Java's GM exemption.
     if !super::super::client::flood::gate(
         world,
         client_id,
@@ -841,14 +870,32 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 }
 
 /// The `CreatureSay` whisper-tail relation mask (receiver's view of the
-/// sender). Only the friend bit (0x01) is representable so far — the
-/// clan/mentor/ally bits need their systems.
+/// sender), as Java's player constructor builds it: 0x01 friend, 0x02 same
+/// clan, 0x04 mentor or mentee of each other, 0x08 same alliance, and 0x10
+/// for a GM sender, whose level is then left out.
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
-    if helpers::is_friend(world, sender_oid, receiver_oid) {
-        0x01
-    } else {
-        0
+    let player = |oid| world.objects.get_component::<crate::model::Player>(&oid);
+    let mut mask = 0;
+    if let (Some(receiver), Some(sender)) = (player(receiver_oid), player(sender_oid)) {
+        if helpers::is_friend(world, receiver_oid, sender_oid) {
+            mask |= 0x01;
+        }
+        if receiver.clan_id > 0 && receiver.clan_id == sender.clan_id {
+            mask |= 0x02;
+        }
+        if world.mentoring.is_pair(receiver_oid, sender_oid)
+            || world.mentoring.is_pair(sender_oid, receiver_oid)
+        {
+            mask |= 0x04;
+        }
+        if receiver.ally_id > 0 && receiver.ally_id == sender.ally_id {
+            mask |= 0x08;
+        }
     }
+    if helpers::is_gm(world, sender_oid) {
+        mask |= 0x10;
+    }
+    mask
 }
 
 /// `SnoopQuit` (0xB4) — the GM closed a snoop window, so both halves of the
@@ -942,7 +989,17 @@ fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &str) -> boo
             return false;
         };
         if !owned.contains(&object_id) {
-            warn!("Say2: object {sender_oid} tried to publish item {object_id} it does not own.");
+            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_oid)
+            {
+                crate::game_loop::client::dispatch::report_refused(
+                    world,
+                    client_id,
+                    "item-link",
+                    &format!(
+                        "object {sender_oid} tried to publish item {object_id} it does not own"
+                    ),
+                );
+            }
             return false;
         }
         publish.push(object_id);
@@ -950,7 +1007,15 @@ fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &str) -> boo
         // Java `pos1 = _text.indexOf(8, pos) + 1` with `pos1 == 0` — i.e. no
         // closing marker — logged as an invalid publish message and dropped.
         let Some(close) = find_char(&chars, ITEM_LINK_MARKER, pos) else {
-            warn!("Say2: object {sender_oid} sent an item link with no closing marker.");
+            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_oid)
+            {
+                crate::game_loop::client::dispatch::report_refused(
+                    world,
+                    client_id,
+                    "item-link",
+                    &format!("object {sender_oid} sent an item link with no closing marker"),
+                );
+            }
             return false;
         };
         cursor = close + 1;

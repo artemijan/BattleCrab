@@ -39,6 +39,18 @@ pub fn ex_red_sky(duration: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExChangeClientEffectInfo`: `kind` 0 is the zone's
+/// state (the Ice Queen's throne hall whole, 1, or in ruins, 2).
+pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGE_CLIENT_EFFECT_INFO);
+    w.write_i32(kind);
+    w.write_i32(key);
+    w.write_i32(value);
+    w.into_bytes()
+}
+
 /// `ExShowScreenMessage(String text, int position, int time)` — an on-screen
 /// banner of free text for `time` ms at `position` (`TOP_CENTER = 2`).
 ///
@@ -49,7 +61,7 @@ pub fn ex_red_sky(duration: i32) -> Vec<u8> {
 /// defaults (all 0/false). For a client-side string see
 /// [`ex_show_screen_message_npc_string`].
 pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
-    let mut w = screen_message_header(position, time, -1);
+    let mut w = screen_message_header(position, time, -1, false);
     w.write_string(text);
     w.into_bytes()
 }
@@ -57,7 +69,12 @@ pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
 /// Everything up to and including the `npcString` field — the whole packet but
 /// its tail, which is the only part the two `ExShowScreenMessage` constructors
 /// disagree on. `npc_string_id` of `-1` selects the free-text form.
-fn screen_message_header(position: i32, time: i32, npc_string_id: i32) -> PacketWriter {
+fn screen_message_header(
+    position: i32,
+    time: i32,
+    npc_string_id: i32,
+    effect: bool,
+) -> PacketWriter {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
@@ -68,7 +85,7 @@ fn screen_message_header(position: i32, time: i32, npc_string_id: i32) -> Packet
     w.write_i32(0); // size
     w.write_i32(0); // unk2
     w.write_i32(0); // unk3
-    w.write_i32(0); // effect (false)
+    w.write_i32(i32::from(effect));
     w.write_i32(time);
     w.write_i32(0); // fade (false)
     w.write_i32(npc_string_id);
@@ -90,7 +107,19 @@ pub fn ex_show_screen_message_npc_string(
     time: i32,
     params: &[&str],
 ) -> Vec<u8> {
-    let mut w = screen_message_header(position, time, npc_string_id);
+    ex_show_screen_message_npc_string_effect(npc_string_id, position, time, false, params)
+}
+
+/// The `ExShowScreenMessage(npcString, position, time, showEffect, params)`
+/// overload: [`ex_show_screen_message_npc_string`] with the effect flag.
+pub fn ex_show_screen_message_npc_string_effect(
+    npc_string_id: i32,
+    position: i32,
+    time: i32,
+    show_effect: bool,
+    params: &[&str],
+) -> Vec<u8> {
+    let mut w = screen_message_header(position, time, npc_string_id, show_effect);
     for p in params {
         w.write_string(p);
     }
@@ -116,6 +145,64 @@ pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
         w.write_string(name);
         w.write_i32(*score);
     }
+    w.into_bytes()
+}
+
+/// `ExPVPMatchCCMyRecord`: the player's own points.
+pub fn ex_pvp_match_cc_my_record(points: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_CCMY_RECORD);
+    w.write_i32(points);
+    w.into_bytes()
+}
+
+/// `ExPVPMatchCCRetire`: the scoreboard goes away.
+pub fn ex_pvp_match_cc_retire() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_CCRETIRE);
+    w.into_bytes()
+}
+
+/// One team on [`ex_pvp_match_record`]: its kills, and each member's name,
+/// kills and deaths.
+pub type MatchTeam = (i32, Vec<(String, i32, i32)>);
+
+/// `ExPVPMatchRecord`: the Underground Coliseum's scoreboard, blue first.
+/// `state` is one of the `PVP_MATCH_*`; `winner` is 1 blue, 2 red, 0 nobody.
+pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_RECORD);
+    w.write_i32(state);
+    w.write_i32(winner);
+    w.write_i32(match winner {
+        0 => 0,
+        1 => 2,
+        _ => 1,
+    });
+    for (kills, _) in teams {
+        w.write_i32(*kills);
+    }
+    for (_, members) in teams {
+        w.write_i32(members.len() as i32);
+        for (name, kills, deaths) in members {
+            w.write_string(name);
+            w.write_i32(*kills);
+            w.write_i32(*deaths);
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExPVPMatchUserDie`: the two kill counts, blue first.
+pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PVP_MATCH_USER_DIE);
+    w.write_i32(blue);
+    w.write_i32(red);
     w.into_bytes()
 }
 
@@ -156,5 +243,18 @@ pub fn magic_skill_use_raw(
     w.write_i32(target.3);
     w.write_i32(0); // actionId used (actionId < 0 → 0)
     w.write_i32(0); // actionId
+    w.into_bytes()
+}
+
+/// `ExBrBroadcastEventState(event, state)`: an event's badge by the map.
+pub fn ex_br_broadcast_event_state(event: i32, state: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_BR_BROADCAST_EVENT_STATE);
+    w.write_i32(event);
+    w.write_i32(state);
+    for _ in 0..5 {
+        w.write_i32(0);
+    }
+    w.write_string("");
+    w.write_string("");
     w.into_bytes()
 }

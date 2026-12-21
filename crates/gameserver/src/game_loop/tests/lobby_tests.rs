@@ -81,6 +81,76 @@ fn character_delete_marks_slot() {
     }
 }
 
+/// `markToDeleteChar`'s refusals: a mentor (6), a mentee (7), mail with
+/// attachments in flight (8), a clan leader (3) and member (2). Each still
+/// gets the selection list back.
+#[test]
+fn character_delete_refuses_bonds_mail_and_clans() {
+    let cases: [(i32, &dyn Fn(&mut World)); 6] = [
+        (6, &|w: &mut World| w.mentoring.add(555, 777)),
+        (7, &|w: &mut World| w.mentoring.add(777, 555)),
+        // F115: a character with a listing up.
+        (5, &|w: &mut World| {
+            w.commission
+                .insert(crate::model::commission::CommissionItem {
+                    commission_id: 1,
+                    owner_id: 555,
+                    item: crate::model::inventory::ItemInstance::new(9000, 1876, 1),
+                    price_per_unit: 5000,
+                    start_millis: 0,
+                    duration_days: 1,
+                    discount_percent: 0,
+                });
+        }),
+        (8, &|w: &mut World| {
+            let mut m = crate::model::mail::Message::new_system_mail(
+                1,
+                555,
+                "s".into(),
+                "t".into(),
+                crate::model::mail::MailType::Regular,
+                0,
+            );
+            m.has_attachments = true;
+            w.mail.messages.insert(1, m);
+        }),
+        (3, &|w: &mut World| {
+            w.clans.insert(42, test_clan(42, 555));
+        }),
+        (2, &|w: &mut World| {
+            w.clans.insert(42, test_clan(42, 9));
+        }),
+    ];
+    for (reason, setup) in cases {
+        let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+        let mut out_rx = connect(&mut world, 1);
+        let ClientSession::Connecting(s) = world.clients.remove(&1).unwrap() else {
+            unreachable!()
+        };
+        let mut chr = dummy_char(555, "Hero");
+        if reason <= 3 {
+            chr.clan_id = 42;
+        }
+        let s = s
+            .into_authenticated("bob".into(), SessionKey::new(1, 2, 3, 4))
+            .into_lobby(vec![chr]);
+        world.clients.insert(1, ClientSession::InLobby(s));
+        setup(&mut world);
+
+        let mut body = PacketWriter::new();
+        body.write_i32(0);
+        handle_character_delete(&mut world, 1, &body.into_bytes());
+        assert_eq!(
+            out_rx.try_recv().unwrap(),
+            server_packets::char_delete_fail(reason)
+        );
+        assert!(matches!(
+            db_rx.try_recv().unwrap(),
+            db::DbCommand::LoadCharacters { .. }
+        ));
+    }
+}
+
 #[test]
 fn wrong_session_key_closes_connection() {
     let (mut world, _db_tx, _db_rx, mut link_rx) = test_world();
@@ -255,6 +325,35 @@ fn logout_blocked_while_in_combat_stance() {
     assert!(out_rx.try_recv().is_err(), "no LeaveWorld");
 }
 
+/// `characters.online` and `onlinetime`, which the dashboard reads: a live
+/// save writes 1 and the time played so far, the leaving one writes 0.
+#[test]
+fn a_save_carries_the_online_flag_and_the_time_played() {
+    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+    let _out = ingame_player(&mut world, 1, 5001, 10, 20, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
+        p.online_time = 3_600;
+        p.online_begin_ms = commons::util::now_millis() - 90_000;
+    }
+
+    crate::game_loop::net::store_player_now(&mut world, 5001);
+    let save = expect_store_player(&mut db_rx);
+    assert_eq!(save.base.online, 1);
+    assert!((3_690..3_700).contains(&save.base.online_time));
+
+    crate::game_loop::net::store_and_remove_player(&mut world, 5001);
+    let save = loop {
+        match db_rx.try_recv() {
+            Ok(db::DbCommand::StorePlayer { save }) => break *save,
+            Ok(_) => {}
+            Err(_) => panic!("no StorePlayer on leaving"),
+        }
+    };
+    assert_eq!(save.base.online, 0);
+    assert!(save.base.online_time >= 3_690);
+}
+
 /// The staggered periodic autosave (Java `PlayerAutoSaveTaskManager`): a due
 /// player is flushed once and rescheduled one interval out, and at most one
 /// player is flushed per sweep (SQL-flood throttle). The player stays in the
@@ -397,7 +496,7 @@ fn a_kick_from_login_saves_and_removes_the_character() {
         drain(&mut out)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES),
+                && sm_id(p) == server_packets::sm_ids::YOU_ARE_LOGGED_IN_TO_TWO_PLACES_IF_YOU_SUSPECT_ACCOUNT_THEFT_WE_RECOMMEND_CHANGING_YOUR_PASSWORD_SCANNING_YOUR_COMPUTER_FOR_VIRUSES_AND_USING_AN_ANTI_VIRUS_SOFTWARE),
         "the old client is told why"
     );
     let save = expect_store_player(&mut db_rx);

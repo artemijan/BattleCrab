@@ -80,15 +80,11 @@ fn busy_for_enchant(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&object_id)
+        || crate::game_loop::space::shuttles::in_boat_or_air_ship(world, object_id)
         || world
             .objects
-            .has_component::<crate::model::boat::InVehicle>(&object_id)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::PrivateStore>(&object_id)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::PrivateBuyStore>(&object_id)
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.store_type != 0)
         || crate::game_loop::combat::has_attack_stance(world, object_id)
         || crate::game_loop::olympiad::in_match(world, object_id)
 }
@@ -303,6 +299,30 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
     let chance = cost.chance.get(type_key).copied().unwrap_or(100);
     let success = world.roll(100) <= chance;
 
+    // Java `RequestExEnchantSkill` `Config.LOG_SKILL_ENCHANTS`, once at the
+    // decision rather than in each of its four branches.
+    if world.cfg.general.log_skill_enchants {
+        let char_name = world
+            .objects
+            .get_component::<Player>(&object_id)
+            .map(|p| p.name.clone());
+        commons::audit::record(
+            commons::audit::Category::Enchant,
+            serde_json::json!({
+                "kind": "skill",
+                "result": if success { "success" } else { "fail" },
+                "char_name": char_name,
+                "oid": object_id,
+                "skill_id": skill_id,
+                "skill_level": level,
+                "sub_level_from": cur_sub,
+                "sub_level_to": target_sub,
+                "route": type_key,
+                "chance": chance,
+            }),
+        );
+    }
+
     let new_sub = if success {
         Some(target_sub)
     } else {
@@ -351,7 +371,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
 
     if success {
         let sm = if ty == CHANGE {
-            sm_ids::ENCHANT_SKILL_ROUTE_CHANGE_WAS_SUCCESSFUL
+            sm_ids::ENCHANT_SKILL_ROUTE_CHANGE_WAS_SUCCESSFUL_LV_OF_ENCHANT_SKILL_S1_WILL_REMAIN
         } else {
             sm_ids::SKILL_ENCHANT_WAS_SUCCESSFUL_S1_HAS_BEEN_ENCHANTED
         };
@@ -368,7 +388,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         send_sm_to_client(
             world,
             client_id,
-            sm_ids::SKILL_ENCHANT_FAILED_CURRENT_LEVEL_WILL_REMAIN_UNCHANGED,
+            sm_ids::SKILL_ENCHANT_FAILED_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_WILL_REMAIN_UNCHANGED,
             &[SmParam::SkillName {
                 id: skill_id,
                 level,
@@ -390,4 +410,11 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
     // `broadcastUserInfo()` + `sendSkillList()`.
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     refresh_skill_list(world, object_id);
+
+    // `player.updateShortcuts(skill.getId(), skill.getLevel(), skill.getSubLevel())`.
+    if let Some((level, sub_level)) = known_skill(world, object_id, skill_id) {
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, object_id, skill_id, level, sub_level,
+        );
+    }
 }

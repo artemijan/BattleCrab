@@ -48,7 +48,7 @@ fn walker_world(
 
     let mut routes = RouteData::default();
     routes.routes.push(route(style, repeat));
-    routes.attach_for_test(WALKER_ID, 0);
+    routes.attach_for_test(WALKER_ID, (0, 0, 0), 0);
     world.data.routes = routes;
     (world, db, l)
 }
@@ -72,9 +72,11 @@ fn walk_one_leg(world: &mut World) {
         set_position(world, WALKER, (dx, dy, dz));
         world.objects.remove_component::<Movement>(&WALKER);
     }
-    // The arrival sweep: notices the Movement is gone and banks the delay.
+    // The arrival sweep: notices the Movement is gone and banks the delay;
+    // then the 100 ms of Java's `ArrivedTask` pass.
     world.tick += crate::game_loop::walkers::WALKER_PERIOD;
     crate::game_loop::walkers::walker_tick(world);
+    world.tick += 1;
 }
 
 /// The node index the walker visits over `legs` legs.
@@ -148,12 +150,14 @@ fn a_back_route_retraces_its_steps() {
 #[test]
 fn a_non_repeating_route_stops_at_the_last_node() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::None, false);
+    // The last node's own pause does not hold the end back: Java looks for
+    // the next node on arrival (`onArrived` → `calculateNextNode`).
+    world.data.routes.routes[0].nodes[2].delay = 10_000;
     place(&mut world);
 
     walk_one_leg(&mut world); // → node 1
+    assert_eq!(state(&world).map(|s| s.node), Some(1));
     walk_one_leg(&mut world); // → node 2 (last)
-    assert_eq!(state(&world).map(|s| s.node), Some(2));
-    walk_one_leg(&mut world); // would overrun
 
     assert!(
         state(&world).is_none(),
@@ -179,8 +183,12 @@ fn a_node_delay_holds_the_walker_in_place() {
         "still serving the delay"
     );
 
-    // Past the delay it sets off again.
-    world.tick += 10 * crate::game_loop::walkers::WALKER_PERIOD + 1;
+    // A tick short of 10.1 s (100 ms + the 10 s) it still waits; then it
+    // sets off again.
+    world.tick += 99;
+    crate::game_loop::walkers::walker_tick(&mut world);
+    assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
+    world.tick += 1;
     crate::game_loop::walkers::walker_tick(&mut world);
     assert!(
         world.objects.get_component::<Movement>(&WALKER).is_some(),
@@ -205,11 +213,61 @@ fn a_dead_walker_stops_permanently() {
     assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
 }
 
-/// The real datapack: a walker template that actually ships with a route.
+/// The real datapack: Knoriks 22857 spawned at knoriks_06's target point
+/// (146901, 116472, -3698) walks that 29-node cycle.
 #[test]
-fn real_dist_attaches_porter_remy() {
+fn real_dist_attaches_a_route_by_spawn_point() {
     let routes = RouteData::load_from(crate::data::DIST_GAME);
-    let (_, r) = routes.route_for_npc(31356).expect("Porter Remy walks");
-    assert_eq!(r.nodes.len(), 18);
+    let (_, r) = routes
+        .route_for_spawn(22857, (146901, 116472, -3698))
+        .expect("Knoriks walks from this point");
+    assert_eq!(r.name, "knoriks_06");
+    assert_eq!(r.nodes.len(), 29);
     assert_eq!(r.repeat_style, RepeatStyle::GoFirst);
+}
+
+/// A walker spawned away from every point its targets name stays put —
+/// `NpcRoutesHolder.getRouteName` returns "" and `onSpawn` starts nothing.
+#[test]
+fn a_targeted_npc_off_its_spawn_point_gets_no_route() {
+    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
+    add_test_npc(&mut world, WALKER, WALKER_ID, "Folk", 30, 500, 0, 0);
+    crate::game_loop::walkers::on_npc_spawn(&mut world, WALKER, WALKER_ID);
+
+    assert!(state(&world).is_none());
+}
+
+/// `WalkInfo._stoppedByAttack`: a fight halts the walk, and after it the NPC
+/// goes on to the node it was bound for; `run` is the route's own pace.
+#[test]
+fn a_fight_halts_the_walk_and_the_route_sets_the_pace() {
+    use crate::game_loop::npc::ai::{set_active, set_attack_intention};
+    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
+    world.data.routes.routes[0].nodes[1].run = true;
+    place(&mut world);
+    crate::game_loop::walkers::walker_tick(&mut world);
+    let runs = |world: &World| {
+        let speeds = world
+            .objects
+            .get_component::<crate::model::components::stats::Speeds>(&WALKER);
+        speeds.unwrap().running
+    };
+    assert!(runs(&world));
+
+    set_attack_intention(&mut world, WALKER);
+    world.objects.remove_component::<Movement>(&WALKER);
+    for _ in 0..3 {
+        world.tick += crate::game_loop::walkers::WALKER_PERIOD;
+        crate::game_loop::walkers::walker_tick(&mut world);
+        assert!(!world.objects.has_component::<Movement>(&WALKER));
+    }
+    set_active(&mut world, WALKER);
+    crate::game_loop::walkers::walker_tick(&mut world);
+    let mv = world.objects.get_component::<Movement>(&WALKER).unwrap();
+    assert_eq!(mv.0.dest_x, 100, "still for node 1");
+    set_position(&mut world, WALKER, (100, 0, 0));
+    world.objects.remove_component::<Movement>(&WALKER);
+    walk_one_leg(&mut world);
+    walk_one_leg(&mut world);
+    assert!(!runs(&world), "node 2 is walked to");
 }

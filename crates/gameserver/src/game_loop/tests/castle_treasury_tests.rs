@@ -59,9 +59,12 @@ fn own(world: &mut World, castle_id: i32, clan_id: i32) {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -81,6 +84,9 @@ fn insert_tax_zone(world: &mut World, castle_id: i32) {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        sayune_shut: false,
+        teleport: None,
     });
 }
 
@@ -236,6 +242,8 @@ fn a_purchase_in_a_tax_zone_feeds_the_treasury() {
     insert_tax_zone(&mut world, GLUDIO);
     assert_eq!(npc_tax_castle(&world, NPC_OID), Some(GLUDIO));
 
+    world.tick += 20; // past the Transaction flood protector
+
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
 
     assert_eq!(adena_of(&world, 3001), 1_000 - 114, "the taxed price");
@@ -255,6 +263,7 @@ fn a_purchase_outside_a_tax_zone_is_untaxed() {
     // No tax zone.
 
     assert_eq!(npc_tax_castle(&world, NPC_OID), None);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
 
     assert_eq!(adena_of(&world, 3001), 900, "the bare price");
@@ -269,6 +278,8 @@ fn tax_is_charged_even_when_the_castle_is_unowned() {
     let (mut world, _db, _rx) = shop_world();
     with_castles(&mut world);
     insert_tax_zone(&mut world, GLUDIO); // nobody owns Gludio
+
+    world.tick += 20; // past the Transaction flood protector
 
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
 
@@ -386,7 +397,7 @@ fn chamberlain(world: &mut World, event: &str) {
     handle_request_bypass_to_server(
         world,
         1,
-        &bypass_body(&format!("npc_701_Quest CastleChamberlain {event}")),
+        &bypass_body(&format!("npc_701_Script CastleChamberlain {event}")),
     );
 }
 
@@ -611,11 +622,9 @@ fn trap_upgrade_pays_once_and_remembers_the_level() {
     );
 }
 
-/// The regen consumer, Java's integer division included: HP level 300 → ×3,
-/// and the MP levels (40/55) → ×0 — the reference's shipped code zeroes MP
-/// regen inside the castle while the MP function is rented.
+/// The regen consumer: HP level 300 → ×3, MP level 40 → ×1.4 (F260).
 #[test]
-fn castle_regen_multiplier_keeps_javas_integer_division() {
+fn the_rented_functions_speed_up_recovery_in_the_castle() {
     use crate::data::spawn_data::{Territory, ZoneForm};
     use crate::data::zone_data::{Zone, ZoneKind};
     let (mut world, _rx) = chamberlain_vault_world();
@@ -641,6 +650,9 @@ fn castle_regen_multiplier_keeps_javas_integer_division() {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        sayune_shut: false,
+        teleport: None,
     });
     crate::game_loop::siege::treasury::update_castle_function(
         &mut world,
@@ -658,9 +670,9 @@ fn castle_regen_multiplier_keeps_javas_integer_division() {
         45_000,
         604_800_000,
     );
-    let (hp, mp) = crate::game_loop::stats::regen::castle_regen_mult(&world, 100);
+    let (hp, mp) = crate::game_loop::stats::regen::residence_regen_mult(&world, 100);
     assert_eq!(hp, 3.0, "300 / 100 = 3");
-    assert_eq!(mp, 0.0, "40 / 100 = 0 — Java's bug, ported as behaviour");
+    assert_eq!(mp, 1.4, "F260: level 40 is 40% more, not nothing");
 }
 
 /// The lord's crown is handed out once, with the presentation page.
@@ -712,6 +724,7 @@ fn a_purchase_that_does_not_fit_is_refused_before_charging() {
     world.cfg.character.inventory_max_no_dwarf = used;
 
     let before = adena_of(&world, 3001);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
 
     assert_eq!(
@@ -728,6 +741,7 @@ fn a_purchase_that_does_not_fit_is_refused_before_charging() {
     // One more slot and the identical purchase goes through, so the refusal
     // above was the capacity gate and not some unrelated guard.
     world.cfg.character.inventory_max_no_dwarf = used + 1;
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
     assert_eq!(count_of_item(&world, 3001, 41), 1, "fits now");
     assert!(adena_of(&world, 3001) < before, "and was charged");

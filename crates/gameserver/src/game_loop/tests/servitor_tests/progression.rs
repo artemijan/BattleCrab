@@ -47,7 +47,7 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
         - 1;
     handle_life_tick(&mut world, oid);
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         Some(oid),
         "still here a tick early"
     );
@@ -55,7 +55,7 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
     world.tick += 1;
     handle_life_tick(&mut world, oid);
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         None,
         "gone once the lifetime ran out"
     );
@@ -167,10 +167,10 @@ fn a_pet_levels_when_it_earns_enough() {
     assert_eq!(pet.max_fed, 300, "food capacity follows the level");
 }
 
-/// A pet cannot pass the top level its species table defines — every per-level
-/// lookup would fall off the end.
+/// A pet stops one below `MAX_PET_LEVEL` (`PetStat.getMaxLevel() - 1`), with
+/// its exp one short of that level's row.
 #[test]
-fn a_pet_stops_at_its_species_max_level() {
+fn a_pet_stops_below_the_max_pet_level() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
@@ -183,8 +183,26 @@ fn a_pet_stops_at_its_species_max_level() {
             .unwrap()
             .level,
         3,
-        "capped at the highest level the table defines"
+        "MAX_PET_LEVEL 4 is never reached"
     );
+    assert_eq!(
+        world.objects.get_component::<PetOf>(&pet_oid).unwrap().exp,
+        79_999
+    );
+}
+
+/// Java throws when the species has no row for `MAX_PET_LEVEL`, before any exp
+/// is added; the pet keeps what it had.
+#[test]
+fn a_species_without_the_max_pet_level_row_earns_nothing() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let pet_oid = summoned_pet(&mut world);
+    world.data.experience.max_pet_level = 5;
+
+    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
+    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    assert_eq!((pet.level, pet.exp), (1, 0));
 }
 
 /// Java `getControlItem().setEnchantLevel(getLevel())` — the collar's enchant
@@ -553,7 +571,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
             collar,
             db::PetRow {
                 collar_object_id: collar,
-                name: "Rex".into(),
+                name: Some("Rex".into()),
                 level: EVOLVE_MIN_LEVEL,
                 cur_hp: 1.0,
                 cur_mp: 1.0,
@@ -606,7 +624,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
             .unwrap()
             .0
             .get(&new_collar.object_id)
-            .map(|r| r.name.as_str()),
+            .and_then(|r| r.name.as_deref()),
         Some("Rex"),
         "the pet keeps its name (the html promises it)"
     );
@@ -752,11 +770,11 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     drain(&mut rx);
     evolve::handle_evolve(&mut world, CID, OWNER, 0, "evolve 1");
     assert_eq!(held(&world), 0, "a dead pet cannot evolve");
-    // The exploit attempt punishes: the immediate warning line (S1_TEXT) is
+    // The exploit attempt punishes: the immediate warning line (S1_2) is
     // the only system message, and the kick lands 5 s later.
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::S1_TEXT]
+        vec![server_packets::sm_ids::S1_2]
     );
     advance_ticks(&mut world, 51);
     assert!(!world.clients.contains_key(&CID), "kicked for the exploit");

@@ -1,12 +1,18 @@
 //! Little Wing (420) — `quests/Q00420_LittleWing`. The level-35 hatchling-pet
-//! quest and one of Interlude's most branch-heavy scripts. Cooper points the
+//! quest and one of the most branch-heavy scripts. Cooper points the
 //! player at Cronos, who offers a plain **Fairy Stone** or a **Deluxe Fairy
 //! Stone** (harder — it can shatter when the bearer strikes certain fae). Maria
 //! forges the stone from gathered materials; Byron and Mimyu turn it into
 //! Monkshood Juice; one of five drakes (Exarion/Zwov/Kalibran/Suzet/Shamhai)
 //! trades a Scale for the juice and sends the player to farm 20 of its eggs;
 //! the hatched egg is redeemed with Mimyu for a random **Dragonflute** (Wind /
-//! Star / Twilight — the deluxe path rolls twice, plus a rare Hatchling Armor).
+//! Star / Twilight — the deluxe path pays with weighted odds, plus a rare
+//! Hatchling Armor).
+//!
+//! F69: Java sends a Shamhai hunter after `LESSER_BASILISK` only
+//! (`drake_hunt` holds one id), though its `EGG_DROPS` gives Shamhai eggs for
+//! Basilisks too and it registers them for kills; Basilisks drop nothing.
+//! Here any monster whose egg is the hunted drake's counts.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -23,10 +29,9 @@ const SUZET: i32 = 30751;
 const SHAMHAI: i32 = 30752;
 const COOPER: i32 = 30829;
 // Gathered materials
-const COAL: i32 = 1870;
-const CHARCOAL: i32 = 1871;
-const SILVER_NUGGET: i32 = 1873;
-const STONE_OF_PURITY: i32 = 1875;
+const ARMOR_FRAGMENT: i32 = 36551;
+const ACCESSORY_GEM: i32 = 36556;
+const COKES: i32 = 36561;
 const GEMSTONE_D: i32 = 2130;
 const GEMSTONE_C: i32 = 2131;
 // Quest items
@@ -49,6 +54,7 @@ const SHAMHAI_SCALE: i32 = 3830;
 const SHAMHAI_EGG: i32 = 3831;
 // Monsters
 const LESSER_BASILISK: i32 = 20070;
+const BASILISK: i32 = 20072;
 const TOAD_LORD: i32 = 20231;
 const MARSH_SPIDER: i32 = 20233;
 const BREKA_PREFECT: i32 = 20270;
@@ -65,9 +71,9 @@ const MIN_LEVEL: i32 = 35;
 /// The order of `EGGS` in Java (`indexOf` scales the reward roll by ×5).
 const EGGS: [i32; 5] = [EXARION_EGG, SUZET_EGG, KALIBRAN_EGG, SHAMHAI_EGG, ZWOV_EGG];
 /// Fae whose destruction can shatter a Deluxe Fairy Stone (`onAttack`).
-const DELUXE_STONE_BREAKERS: [i32; 16] = [
-    20589, 20590, 20591, 20592, 20593, 20594, 20595, 20596, 20597, 20598, 20599, 27185, 27186,
-    27187, 27188, 27189,
+/// Nymphs, seeds and Apherus.
+const DELUXE_STONE_BREAKERS: [i32; 13] = [
+    23566, 23567, 23568, 23569, 23570, 23571, 23572, 23573, 23578, 23579, 23580, 23581, 23582,
 ];
 /// `NpcStringId.THE_STONE_THE_ELVEN_STONE_BROKE`.
 const NS_STONE_BROKE: i32 = 1000308;
@@ -86,23 +92,21 @@ fn has(ctx: &QuestCtx, item: i32) -> bool {
 /// two can never drift apart.
 fn can_forge_fairy(ctx: &QuestCtx) -> bool {
     ctx.get_int("fairy_stone") == 1
-        && count(ctx, COAL) >= 10
-        && count(ctx, CHARCOAL) >= 10
+        && count(ctx, ACCESSORY_GEM) >= 4
+        && count(ctx, ARMOR_FRAGMENT) >= 2
         && count(ctx, GEMSTONE_D) >= 1
-        && count(ctx, SILVER_NUGGET) >= 3
+        && count(ctx, COKES) >= 1
         && count(ctx, TOAD_SKIN) >= 10
 }
 
-/// The Deluxe counterpart of [`can_forge_fairy`]: bigger amounts, a grade-C
-/// gemstone instead of grade-D, and a Stone of Purity the plain path never
-/// wants.
+/// The Deluxe counterpart of [`can_forge_fairy`]: one more gem, a grade-C
+/// gemstone instead of grade-D, and twice the toad skins.
 fn can_forge_deluxe(ctx: &QuestCtx) -> bool {
     ctx.get_int("fairy_stone") == 2
-        && count(ctx, COAL) >= 10
-        && count(ctx, CHARCOAL) >= 10
+        && count(ctx, ACCESSORY_GEM) >= 5
+        && count(ctx, ARMOR_FRAGMENT) >= 2
         && count(ctx, GEMSTONE_C) >= 1
-        && count(ctx, STONE_OF_PURITY) >= 1
-        && count(ctx, SILVER_NUGGET) >= 5
+        && count(ctx, COKES) >= 1
         && count(ctx, TOAD_SKIN) >= 20
 }
 
@@ -124,8 +128,8 @@ impl Q00420LittleWing {
         }
     }
 
-    /// `giveReward`: a random Dragonflute keyed to which drake's egg is held.
-    /// The Deluxe (Fairy Dust) path rolls an extra flute.
+    /// `giveReward`: a random Dragonflute for each drake egg held, on one
+    /// roll. Fairy Dust shifts the odds toward Star and Twilight.
     fn give_reward(ctx: &mut QuestCtx) {
         let random = ctx.roll(100);
         for (idx, &egg) in EGGS.iter().enumerate() {
@@ -133,26 +137,20 @@ impl Q00420LittleWing {
                 continue;
             }
             let mul = idx as i32 * 5;
-            if has(ctx, FAIRY_DUST) {
-                let flute = if random < 45 + mul {
-                    DRAGONFLUTE_OF_WIND
-                } else if random < 75 + mul {
-                    DRAGONFLUTE_OF_STAR
-                } else {
-                    DRAGONFLUTE_OF_TWILIGHT
-                };
-                ctx.give_items(flute, 1);
-            }
-            let flute = if random < 50 + mul {
+            let (wind, star) = if has(ctx, FAIRY_DUST) {
+                (45, 75)
+            } else {
+                (50, 85)
+            };
+            let flute = if random < wind + mul {
                 DRAGONFLUTE_OF_WIND
-            } else if random < 85 + mul {
+            } else if random < star + mul {
                 DRAGONFLUTE_OF_STAR
             } else {
                 DRAGONFLUTE_OF_TWILIGHT
             };
             ctx.give_items(flute, 1);
             ctx.take_items(egg, -1);
-            break;
         }
     }
 }
@@ -178,6 +176,7 @@ impl QuestScript for Q00420LittleWing {
     fn kill_npcs(&self) -> &[i32] {
         &[
             TOAD_LORD,
+            BASILISK,
             LESSER_BASILISK,
             MARSH_SPIDER,
             BREKA_PREFECT,
@@ -250,7 +249,7 @@ impl QuestScript for Q00420LittleWing {
             "30610-02.html" | "30610-03.html" | "30610-04.html" | "30711-02.html"
             | "30747-05.html" | "30747-06.html" | "30751-02.html" => Some(event.to_string()),
             "30829-02.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && ctx.player_level() >= MIN_LEVEL {
                     ctx.start_quest();
                     return Some(event.to_string());
                 }
@@ -266,10 +265,10 @@ impl QuestScript for Q00420LittleWing {
                 if ctx.is_cond(2) {
                     if can_forge_fairy(ctx) {
                         ctx.take_items(FAIRY_STONE_LIST, -1);
-                        ctx.take_items(COAL, 10);
-                        ctx.take_items(CHARCOAL, 10);
+                        ctx.take_items(ACCESSORY_GEM, 4);
+                        ctx.take_items(ARMOR_FRAGMENT, 2);
                         ctx.take_items(GEMSTONE_D, 1);
-                        ctx.take_items(SILVER_NUGGET, 3);
+                        ctx.take_items(COKES, 1);
                         ctx.take_items(TOAD_SKIN, -1);
                         ctx.give_items(FAIRY_STONE, 1);
                     }
@@ -282,11 +281,10 @@ impl QuestScript for Q00420LittleWing {
                 if ctx.is_cond(2) {
                     if can_forge_deluxe(ctx) {
                         ctx.take_items(DELUXE_STONE_LIST, -1);
-                        ctx.take_items(COAL, 10);
-                        ctx.take_items(CHARCOAL, 10);
+                        ctx.take_items(ACCESSORY_GEM, 5);
+                        ctx.take_items(ARMOR_FRAGMENT, 2);
                         ctx.take_items(GEMSTONE_C, 1);
-                        ctx.take_items(STONE_OF_PURITY, 1);
-                        ctx.take_items(SILVER_NUGGET, 5);
+                        ctx.take_items(COKES, 1);
                         ctx.take_items(TOAD_SKIN, -1);
                         ctx.give_items(DELUXE_FAIRY_STONE, 1);
                     }
@@ -388,7 +386,8 @@ impl QuestScript for Q00420LittleWing {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
+        // `getRandomPartyMemberState(killer, -1, 3, npc)`.
+        if !ctx.retarget_random_party_member(-1, 3) {
             return;
         }
         if ctx.is_cond(2) && ctx.npc_id == TOAD_LORD {
@@ -399,8 +398,8 @@ impl QuestScript for Q00420LittleWing {
             };
             ctx.give_item_randomly(TOAD_SKIN, 1, limit, 0.3, true);
         } else if ctx.is_cond(6)
-            && ctx.npc_id == ctx.get_int("drake_hunt")
             && let Some(egg) = egg_drop(ctx.npc_id)
+            && egg_drop(ctx.get_int("drake_hunt")) == Some(egg)
         {
             ctx.give_item_randomly(egg, 1, 20, 0.5, true);
         }
@@ -420,7 +419,7 @@ impl QuestScript for Q00420LittleWing {
 /// Monster → the egg it drops (Java's `EGG_DROPS`).
 fn egg_drop(npc_id: i32) -> Option<i32> {
     Some(match npc_id {
-        LESSER_BASILISK => SHAMHAI_EGG,
+        LESSER_BASILISK | BASILISK => SHAMHAI_EGG,
         MARSH_SPIDER => ZWOV_EGG,
         BREKA_PREFECT => SUZET_EGG,
         ROAD_SCAVENGER => KALIBRAN_EGG,

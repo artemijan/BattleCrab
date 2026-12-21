@@ -148,7 +148,8 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     let (base_dmg, base_flags) = attack_damage_and_flags(&drain(&mut a_rx));
     assert_eq!(base_flags & 0x08, 0, "no soulshot flag without a charge");
 
-    // Charged swing: identical rolls → exactly double, flag set, shot spent.
+    // Charged swing: identical rolls → ×(2 + SHOTS_BONUS/100), 2.01 with an
+    // unenchanted weapon, flag set, shot spent.
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -158,7 +159,13 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     combat::do_auto_attack(&mut world, 3001, npc_oid);
     let (ss_dmg, ss_flags) = attack_damage_and_flags(&drain(&mut a_rx));
 
-    assert_eq!(ss_dmg, base_dmg * 2, "soulshot doubles the swing");
+    // Both are rounded to `int` on the wire, so each carries up to half a
+    // point of error: the charged swing is within `0.5·2.01 + 0.5` of
+    // `base·2.01`.
+    assert!(
+        (ss_dmg as f64 - base_dmg as f64 * 2.01).abs() <= 1.505,
+        "soulshot is ×2.01 ({ss_dmg} vs {base_dmg})"
+    );
     assert_ne!(ss_flags & 0x08, 0, "SHOT_USED flag set");
     assert!(
         !world
@@ -230,8 +237,8 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
     assert!(
-        (ss - base * 2.0).abs() < 1e-6,
-        "spiritshot doubles magic damage ({ss} vs {base})"
+        (ss - base * 2.01).abs() < 1e-6,
+        "spiritshot is ×(2 + SHOTS_BONUS/100) ({ss} vs {base})"
     );
     assert!(
         !world
@@ -318,8 +325,8 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
     assert!(
-        (ss - base * 2.0).abs() < 1e-6,
-        "soulshot doubles physical skill damage ({ss} vs {base})"
+        (ss - base * 2.01).abs() < 1e-6,
+        "soulshot is ×(2 + SHOTS_BONUS/100) on a physical skill ({ss} vs {base})"
     );
     assert!(
         !world
@@ -427,4 +434,68 @@ fn auto_soulshot_toggle_activates_and_recharges() {
         8,
         "activation + one auto-recharge consumed two shots"
     );
+}
+
+/// `SoulShots.useItem`: a weapon with `reduced_soulshot` spends its lesser
+/// count when the roll is under the chance, and a ruby worn in the brooch
+/// replaces the shot's own animation with the jewel's and adds to the shots.
+#[test]
+fn a_reduced_soulshot_weapon_and_a_ruby() {
+    use crate::data::item_data::kinds::{CrystalType, ItemHandler};
+    use crate::model::Player;
+    use crate::model::inventory::Inventory;
+
+    // Ruby Lv. 3 and its animation; the test weapon stands in for the worn jewel.
+    const RUBY_LV3: i32 = 38857;
+    const RUBY_LV3_SKILL: i32 = 17815;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    shot_weapon(&mut world, RUBY_LV3, CrystalType::D, 8, 2);
+    let mut weapon = world.data.item_data.get(RUBY_LV3).unwrap().clone();
+    weapon.reduced_soulshot_chance = 59;
+    weapon.reduced_soulshot = 7;
+    world.data.item_data.insert_for_test(weapon);
+    world.data.item_data.insert_for_test(shot_template(
+        1463,
+        CrystalType::D,
+        ItemHandler::SoulShots,
+        2150,
+    ));
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    grant_and_equip(&mut world, 3001, 1, RUBY_LV3);
+    let shot_oid = inventory::add_inventory_item(&mut world, 3001, 1463, 20).unwrap()[0];
+    let shots_left = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .count_of(1463)
+    };
+    drain(&mut a_rx);
+
+    world.force_roll(58); // under 59: the lesser count
+    items::use_equipable_item(&mut world, 1, 3001, shot_oid);
+    assert_eq!(shots_left(&world), 13, "7 spent, not 8");
+    let visuals: Vec<i32> = drain(&mut a_rx)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+        .map(|p| i32::from_le_bytes(p[13..17].try_into().unwrap()))
+        .collect();
+    assert_eq!(visuals, vec![RUBY_LV3_SKILL], "the ruby's, not the shot's");
+    // `ShotsBonusFinalizer`: a fighter's ruby adds its 0.075 to the shots.
+    let bonus = world
+        .objects
+        .get_component::<crate::model::components::stats::CombatStats>(&3001)
+        .unwrap()
+        .shots_bonus();
+    assert!((bonus - 1.075).abs() < 1e-9, "shots bonus {bonus}");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .uncharge_shot(crate::model::ShotType::Soulshots);
+    world.force_roll(59); // not under: the usual count
+    items::use_equipable_item(&mut world, 1, 3001, shot_oid);
+    assert_eq!(shots_left(&world), 5, "8 spent");
 }

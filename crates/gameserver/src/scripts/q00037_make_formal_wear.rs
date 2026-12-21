@@ -1,11 +1,11 @@
-//! Make Formal Wear (37) — `quests/Q00037_MakeFormalWear`, restored to its
-//! **authentic Interlude** form (level 60, not the level-85 Grand Crusade
-//! version shipped in this datapack). Trader Alexis in Aden sends the player on
-//! a courier run — Maid Leikar's Signet Ring, Chef Jeremy's Ice Wine for Broker
-//! Mist, then a Box of Cookies back to Leikar — before Leikar assembles the four
-//! components (Mysterious Cloth, Jewel Box, Sewing Kit and a Dress Shoes Box,
-//! each from a sub-quest [`Q33`](super::q00033_make_a_pair_of_dress_shoes)..
-//! [`Q36`](super::q00036_make_a_sewing_kit)) into the wedding Formal Wear.
+//! Make Formal Wear (37) — `quests/Q00037_MakeFormalWear`, Salvation's
+//! level-85 version. Alexis sends the player to Maid Leikar, who needs Jeremy's
+//! Ice Wine delivered to Mist and his cookies brought back; then the Sewing
+//! Kit, Jewel Box and Mysterious Cloth (quests 34–36), and finally the Dress
+//! Shoes Box (33), for the Formal Wear.
+//!
+//! As in Java, the events check no cond and the component quests are not
+//! gated on this one.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -24,16 +24,14 @@ const BOX_OF_COOKIES: i32 = 7159;
 const ICE_WINE: i32 = 7160;
 const SIGNET_RING: i32 = 7164;
 // Misc
-const MIN_LEVEL: i32 = 60;
+const MIN_LEVEL: i32 = 85;
 
 fn has(ctx: &QuestCtx, item: i32) -> bool {
     ctx.quest_items_count(item) > 0
 }
 
-/// Whether the three tailoring components (Cloth + Jewel Box + Sewing Kit) are
-/// all in hand.
 fn has_components(ctx: &QuestCtx) -> bool {
-    has(ctx, MYSTERIOUS_CLOTH) && has(ctx, JEWEL_BOX) && has(ctx, SEWING_KIT)
+    has(ctx, SEWING_KIT) && has(ctx, JEWEL_BOX) && has(ctx, MYSTERIOUS_CLOTH)
 }
 
 pub struct Q00037MakeFormalWear;
@@ -81,20 +79,10 @@ impl QuestScript for Q00037MakeFormalWear {
                 1 => "31520-01.html".to_string(),
                 2 => "31520-03.html".to_string(),
                 5 => "31520-04.html".to_string(),
-                6 => {
-                    if has_components(ctx) {
-                        "31520-06.html".to_string()
-                    } else {
-                        "31520-07.html".to_string()
-                    }
-                }
-                7 => {
-                    if has(ctx, DRESS_SHOES_BOX) {
-                        "31520-10.html".to_string()
-                    } else {
-                        "31520-11.html".to_string()
-                    }
-                }
+                6 if has_components(ctx) => "31520-06.html".to_string(),
+                6 => "31520-07.html".to_string(),
+                7 if has(ctx, DRESS_SHOES_BOX) => "31520-10.html".to_string(),
+                7 => "31520-11.html".to_string(),
                 _ => ctx.no_quest_html(),
             },
             JEREMY if ctx.is_started() => match cond {
@@ -120,21 +108,18 @@ impl QuestScript for Q00037MakeFormalWear {
         }
         match event {
             "30842-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
-                Some(event.to_string())
             }
             "31520-02.html" => {
                 ctx.give_items(SIGNET_RING, 1);
                 ctx.set_cond(2, true);
-                Some(event.to_string())
             }
             "31521-02.html" => {
-                // Authentic Interlude: Jeremy takes the Signet Ring in exchange
-                // for the Ice Wine.
-                ctx.take_items(SIGNET_RING, 1);
                 ctx.give_items(ICE_WINE, 1);
                 ctx.set_cond(3, true);
-                Some(event.to_string())
             }
             "31627-02.html" => {
                 if !has(ctx, ICE_WINE) {
@@ -142,12 +127,10 @@ impl QuestScript for Q00037MakeFormalWear {
                 }
                 ctx.take_items(ICE_WINE, 1);
                 ctx.set_cond(4, true);
-                Some(event.to_string())
             }
             "31521-05.html" => {
                 ctx.give_items(BOX_OF_COOKIES, 1);
                 ctx.set_cond(5, true);
-                Some(event.to_string())
             }
             "31520-05.html" => {
                 if !has(ctx, BOX_OF_COOKIES) {
@@ -155,7 +138,6 @@ impl QuestScript for Q00037MakeFormalWear {
                 }
                 ctx.take_items(BOX_OF_COOKIES, 1);
                 ctx.set_cond(6, true);
-                Some(event.to_string())
             }
             "31520-08.html" => {
                 if !has_components(ctx) {
@@ -165,7 +147,6 @@ impl QuestScript for Q00037MakeFormalWear {
                 ctx.take_items(JEWEL_BOX, 1);
                 ctx.take_items(MYSTERIOUS_CLOTH, 1);
                 ctx.set_cond(7, true);
-                Some(event.to_string())
             }
             "31520-12.html" => {
                 if !has(ctx, DRESS_SHOES_BOX) {
@@ -174,9 +155,9 @@ impl QuestScript for Q00037MakeFormalWear {
                 ctx.take_items(DRESS_SHOES_BOX, 1);
                 ctx.give_items(FORMAL_WEAR, 1);
                 ctx.exit_quest(false, true);
-                Some(event.to_string())
             }
-            _ => None,
+            _ => return None,
         }
+        Some(event.to_string())
     }
 }

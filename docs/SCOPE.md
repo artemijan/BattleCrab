@@ -9,25 +9,26 @@ own*. Check that Java parses **and** consumes a key before calling its absence a
 gap — `Custom/PcCafe.ini` looks authoritative and is dead in Java itself
 (`Config.java` never opens it; the live PC-cafe keys are in `PremiumSystem.ini`).
 
-## Off-chronicle content
+## Chronicle
 
-This is an **Interlude** server. Content from later chronicles is not ported and
-is not expected to be.
+This is a **Salvation** server (protocol 140). What belongs to an earlier or a
+later chronicle is not ported. Salvation's Java still carries some of it, dead:
 
 | Not ported | Why |
 |---|---|
-| Gracia / Hellbound content, elemental item attributes, `AdminGraciaSeeds`, `AdminElement` | Kamael-era content. |
-| Sayune, shuttles, airships | Post-Interlude travel systems, inert on Interlude maps. |
-| Fort sieges, territory war, siegable clan halls, fences | Off-chronicle for this build. |
+| Territory war, siegable clan halls | Gone from the game by Salvation. |
 | Seven Signs (`SSQZone`, 41 zones) | Same. |
+
+What is open rather than decided against is in
+[PLAN_SALVATION.md](PLAN_SALVATION.md).
 
 ## Dropped by decision
 
 | Not ported | Why |
 |---|---|
-| MariaDB / PostgreSQL backends | The Java dist ships SQLite here; one backend, one dialect. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #9. |
+| The MariaDB backend | SQLite by default, PostgreSQL as an option. See [DATABASE.md](DATABASE.md#postgresql). |
 | The Java Swing server UI | A GUI on a headless server process. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #10. |
-| Java's `tools/` tree | Replaced rather than ported — [`crates/tools`](../crates/tools/README.md) answers datapack questions by calling the server's own geo engine. |
+| Java's `tools/` tree | Not ported. |
 | Runtime script loading (`//script_load`, `//quest_reload`, `//script_dir`) | Architecturally N/A: scripts are compiled in, so there is no runtime loader to drive. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #3. |
 
 ## Mobius `Custom/*.ini`
@@ -46,24 +47,22 @@ genuinely disabled on this dist and stay out — among them `FakePlayers.ini` an
 Not gaps — an audit reached these and they are off-chronicle, config-disabled,
 or unimplemented in Java too:
 
-mentor, item commission, the 9 daily-mission handlers, prime shop, beauty shop,
-appearance stones, 96 wired Ex opcodes, and 13 base opcodes that are `null` in
+the prime shop, the PC Café, the Lucky Game, VIP attendance and the secondary
+password (the configuration turns each off), and 13 base opcodes that are `null` in
 Java's own enum (`SOCIAL_ACTION`, `CHANGE_MOVE_TYPE`, `CHANGE_WAIT_TYPE`,
 `REQUEST_EVALUATE`, `REQUEST_MAGIC_LIST`, `NET_PING`, `REQUEST_SSQ_STATUS`,
-`REQUEST_BUY_PROCURE` among them). `PetSkillData.xml` is unread but nearly
-irrelevant here: of its 1046 npc ids only 8 are reachable from an
-Interlude-range summon skill. `.lang` and `.changepassword` are disabled in this
+`REQUEST_BUY_PROCURE` among them). `.lang` and `.changepassword` are disabled in this
 dist's config. The 17 `quests/not_done` classes load in Java and do nothing, so
 their absence *is* parity.
 
 ## The level cap
 
 `MaximumPlayerLevel` is read and immediately incremented in Java
-(`PLAYER_MAXIMUM_LEVEL++`), so a shipped `80` reaches `ExperienceData` as 81 and
-`MAX_LEVEL` names the row *above* the highest attainable level. The port's own
-attainable cap is wider because `ExperienceData` reads `maxLevel` raw. Narrowing
-it is a live-server decision, not a porting one, so it is left alone —
-`data/karma_data.rs` answers from the row the file actually declares.
+(`PLAYER_MAXIMUM_LEVEL++`), so the shipped `110` reaches `ExperienceData` as 111
+and `MAX_LEVEL` names the row *above* the highest attainable level. The port
+does the same arithmetic (`data/experience.rs`): `experience.xml` declares
+`maxLevel="110"` and `maxPetLevel="110"`, so players and pets both stop at 110,
+and the level-111 row only bounds the exp.
 
 ## How a gap is recorded
 
@@ -72,7 +71,8 @@ A behaviour deliberately skipped inside a shipped feature gets a
 The inventory of those markers is an assertion, not prose:
 `crates/tools/tests/coverage_census.rs::deferral_markers_match_the_recorded_inventory`
 fails the build when a marker is added without being recorded, or closed without
-being removed. It currently expects exactly one — `TODO(antharas-cc)`.
+being removed. It currently expects none: the last markers were closed on
+2026-12-21.
 
 The same shape guards persistence:
 `crates/tools/tests/persistence_census.rs` holds the list of tables Java writes

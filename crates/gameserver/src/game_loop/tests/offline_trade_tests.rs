@@ -45,6 +45,7 @@ fn open_sell_store(world: &mut World, oid: i32, item_object_id: i32, count: i64,
             }],
             title: "cheap crystals".into(),
             packaged: false,
+            locked: false,
         },
     );
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {

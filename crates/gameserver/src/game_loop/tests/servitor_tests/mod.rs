@@ -8,7 +8,10 @@
 mod death;
 mod equipment;
 mod feeding;
+mod multi;
+mod naming;
 mod persistence;
+mod pet_items;
 mod pet_summon;
 mod progression;
 mod pvp;
@@ -17,15 +20,13 @@ mod shots;
 mod skills;
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::character::inventory;
 use crate::game_loop::servitor::evolve;
 use crate::game_loop::servitor::pet_restore_exp;
 use crate::game_loop::servitor::{add_pet_exp, split_exp_with_pet};
 use crate::game_loop::servitor::{
-    handle_life_tick, on_owner_leave_world, pet_of, servitor_attack, servitor_follow_tick,
-    servitor_of, servitor_stop, servitor_toggle_follow, summon_pet, summon_servitor,
-    unsummon_servitor,
+    first_servitor, handle_life_tick, on_owner_leave_world, pet_of, servitor_follow_tick,
+    summon_attack, summon_pet, summon_servitor, summon_stop, summon_toggle_follow, unsummon,
 };
 use crate::game_loop::servitor::{handle_pet_action, handle_servitor_action};
 use crate::game_loop::skills::skill_by_id;
@@ -68,6 +69,7 @@ fn give_panther_skill(world: &mut World, skill_id: i32) {
     let mut tpl = world.data.npc_data.get(PANTHER).unwrap().clone();
     tpl.skill_list.push((skill_id, 1));
     world.data.npc_data.insert_for_test(tpl);
+    world.data.pet_skills.insert_for_test(PANTHER, skill_id, 1);
 }
 
 /// A distinct object id for the sparring dummy.
@@ -179,7 +181,7 @@ fn add_wolf_level_2(world: &mut World) {
 fn saved_row(collar_oid: i32, level: i32, exp: i64, fed: i32, cur_hp: f64) -> db::PetRow {
     db::PetRow {
         collar_object_id: collar_oid,
-        name: "Wolf".into(),
+        name: Some("Wolf".into()),
         level,
         cur_hp,
         cur_mp: 10.0,
@@ -216,6 +218,7 @@ fn register_food(world: &mut World, restores: i32) {
     item.for_npc = true;
     item.is_stackable = true;
     item.item_skills = vec![(WOLF_FOOD_SKILL, 1)];
+    item.handler = crate::data::item_data::kinds::ItemHandler::PetFood;
     world.data.item_data.insert_for_test(item);
 
     let skill = Skill {
@@ -246,12 +249,21 @@ fn fed(world: &World, pet_oid: i32) -> i32 {
 
 /// Extend the Wolf with a level-2 row that costs 5000 exp and a real
 /// `get_exp_type`, so the split and the level-up both have somewhere to go.
+///
+/// The table runs to level 4, and `MAX_PET_LEVEL` is set to 4, the dist's
+/// shape in small: the top row only bounds the exp, so a pet stops at 3.
 fn wolf_with_exp_curve(world: &mut World) {
     let mut t = world.data.pet_data.get(WOLF_NPC).unwrap().clone();
-    // Three levels, not two: with only two, a level-2 pet sits at the species
+    // Three reachable levels, not two: with only two, a level-2 pet sits at the
     // cap and the death penalty's level *band* is empty — which made the first
     // draft of the death tests measure nothing.
-    for (lvl, exp, meal) in [(1, 0i64, 248), (2, 5_000, 300), (3, 20_000, 340)] {
+    world.data.experience.max_pet_level = 4;
+    for (lvl, exp, meal) in [
+        (1, 0i64, 248),
+        (2, 5_000, 300),
+        (3, 20_000, 340),
+        (4, 80_000, 380),
+    ] {
         t.levels.insert(
             lvl,
             crate::data::pet_data::PetLevel {
@@ -372,7 +384,13 @@ fn add_great_wolf(world: &mut World) {
 
 /// Hit `summon_oid` for 50, as an auto-attack from `attacker`.
 fn hit(world: &mut World, summon_oid: i32, attacker: i32) {
-    combat::npc_receive_damage(world, summon_oid, attacker, 50.0, true);
+    combat::npc_receive_damage(
+        world,
+        summon_oid,
+        attacker,
+        50.0,
+        combat::DamageHit::default(),
+    );
 }
 
 fn hate_for(world: &World, summon_oid: i32, foe: i32) -> f64 {

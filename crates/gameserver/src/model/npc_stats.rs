@@ -71,6 +71,10 @@ pub(crate) struct NpcStatMods {
     /// `P|MDefenseFinalizer`. All four are 1.0 on this dist.
     pub raid_p_def: f64,
     pub raid_m_def: f64,
+    /// `creature.isPlayable()` — a servitor or pet. Only a playable is held
+    /// to the `Max*` caps (P/M Atk, both attack speeds, crit, skill crit,
+    /// evasion); for every other NPC Java's bound is `Double.MAX_VALUE`.
+    pub playable: bool,
 }
 
 impl Default for NpcStatMods {
@@ -82,6 +86,7 @@ impl Default for NpcStatMods {
             raid_m_atk: 1.0,
             raid_p_def: 1.0,
             raid_m_def: 1.0,
+            playable: false,
         }
     }
 }
@@ -150,23 +155,28 @@ pub(crate) fn npc_finalized_stats(
             apply_modifier(&mut mods, effect);
         }
     }
+    // `creature.isPlayable() ? Max… : Double.MAX_VALUE`.
+    let cap = |max: f64| if mods_in.playable { max } else { f64::MAX };
     let combat = CombatStats {
-        p_atk: finalize(&mods, Stat::PhysicalAttack, base.p_atk).clamp(0.0, caps.max_p_atk),
-        m_atk: finalize(&mods, Stat::MagicalAttack, base.m_atk).clamp(0.0, caps.max_m_atk),
+        p_atk: finalize(&mods, Stat::PhysicalAttack, base.p_atk).clamp(0.0, cap(caps.max_p_atk)),
+        m_atk: finalize(&mods, Stat::MagicalAttack, base.m_atk).clamp(0.0, cap(caps.max_m_atk)),
         // NPCs carry no naked-base/gear split, so the defense floor is a fifth
         // of the template value (mirrors the player's `base × 0.2`).
         p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, base.p_def * 0.2),
         m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, base.m_def * 0.2),
         p_atk_spd: finalize_speed(&mods, Stat::PhysicalAttackSpeed, base.p_atk_spd as f64)
-            .clamp(1.0, caps.max_p_atk_speed) as i32,
+            .clamp(1.0, cap(caps.max_p_atk_speed)) as i32,
         m_atk_spd: finalize_speed(&mods, Stat::MagicAttackSpeed, base.m_atk_spd as f64)
-            .clamp(1.0, caps.max_m_atk_speed) as i32,
+            .clamp(1.0, cap(caps.max_m_atk_speed)) as i32,
         crit_hit: finalize(&mods, Stat::CriticalRate, base.crit_hit)
-            .clamp(0.0, caps.max_p_crit_rate),
+            .clamp(0.0, cap(caps.max_p_crit_rate)),
         m_crit_hit: base.m_crit_hit,
+        p_skill_crit_rate: finalize(&mods, Stat::CriticalRateSkill, base.p_skill_crit_rate)
+            .clamp(0.0, cap(caps.max_p_skill_crit_rate)),
         accuracy: finalize(&mods, Stat::AccuracyCombat, base.accuracy as f64) as i32,
         evasion: finalize(&mods, Stat::EvasionRate, base.evasion as f64)
-            .clamp(0.0, caps.max_evasion) as i32,
+            // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
+            .min(cap(caps.max_evasion)) as i32,
         magic_evasion: base.magic_evasion,
         magic_accuracy: base.magic_accuracy,
         // Range / random-damage aren't buffable here — keep the template values.

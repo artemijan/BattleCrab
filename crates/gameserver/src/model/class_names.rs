@@ -11,6 +11,242 @@ pub fn class_id_by_name(name: &str) -> Option<i32> {
         .map(|&(_, id)| id)
 }
 
+/// `PlayerClass.getPlayerClass(id).toString()`, the enum name.
+pub fn class_name(class_id: i32) -> Option<&'static str> {
+    CLASS_IDS
+        .iter()
+        .find(|&&(_, id)| id == class_id)
+        .map(|&(n, _)| n)
+}
+
+/// `PlayerClass.isMage()`, the enum's own flag (`Player.isMageClass`). It is
+/// not `MAGE_GROUP`: the category also lists 143, 145 and 146, and lacks
+/// 171, 174, 175 and 191.
+pub fn is_mage(class_id: i32) -> bool {
+    MAGE_CLASS_IDS.contains(&class_id)
+}
+
+/// `PlayerClass.getRace()`: the race ordinal, -1 for the eight classes the
+/// enum gives none (139–146).
+pub fn class_race(class_id: i32) -> Option<i32> {
+    CLASS_TREE
+        .iter()
+        .find(|&&(id, _, _)| id == class_id)
+        .map(|&(_, race, _)| race)
+}
+
+/// `PlayerClass.getParent()`.
+pub fn class_parent(class_id: i32) -> Option<i32> {
+    CLASS_TREE
+        .iter()
+        .find(|&&(id, _, _)| id == class_id)
+        .and_then(|&(_, _, parent)| (parent >= 0).then_some(parent))
+}
+
+/// `PlayerClass.getRootClass()`: the starting class the line descends from.
+pub fn root_class(class_id: i32) -> i32 {
+    let mut id = class_id;
+    while let Some(parent) = class_parent(id) {
+        id = parent;
+    }
+    id
+}
+
+/// `PlayerClass.level()`: how many parents the class has.
+pub fn class_level(class_id: i32) -> i32 {
+    let mut level = 0;
+    let mut id = class_id;
+    while let Some(parent) = class_parent(id) {
+        level += 1;
+        id = parent;
+    }
+    level
+}
+
+/// `PlayerClass.equalsOrChildOf(other)`: `class_id` is `other` or descends
+/// from it.
+pub fn equals_or_child_of(class_id: i32, other: i32) -> bool {
+    let mut cur = Some(class_id);
+    while let Some(c) = cur {
+        if c == other {
+            return true;
+        }
+        cur = class_parent(c);
+    }
+    false
+}
+
+/// Every `PlayerClass` id, in enum order (`PlayerClass.values()`).
+pub fn all_class_ids() -> impl Iterator<Item = i32> {
+    CLASS_TREE.iter().map(|&(id, _, _)| id)
+}
+
+/// `PlayerClass`'s `(id, race, parent)`, parent -1 for none: the enum's own
+/// tree, which the skill trees' `parentClassId` does not fully cover.
+const CLASS_TREE: &[(i32, i32, i32)] = &[
+    (0, 0, -1),
+    (1, 0, 0),
+    (2, 0, 1),
+    (3, 0, 1),
+    (4, 0, 0),
+    (5, 0, 4),
+    (6, 0, 4),
+    (7, 0, 0),
+    (8, 0, 7),
+    (9, 0, 7),
+    (10, 0, -1),
+    (11, 0, 10),
+    (12, 0, 11),
+    (13, 0, 11),
+    (14, 0, 11),
+    (15, 0, 10),
+    (16, 0, 15),
+    (17, 0, 15),
+    (18, 1, -1),
+    (19, 1, 18),
+    (20, 1, 19),
+    (21, 1, 19),
+    (22, 1, 18),
+    (23, 1, 22),
+    (24, 1, 22),
+    (25, 1, -1),
+    (26, 1, 25),
+    (27, 1, 26),
+    (28, 1, 26),
+    (29, 1, 25),
+    (30, 1, 29),
+    (31, 2, -1),
+    (32, 2, 31),
+    (33, 2, 32),
+    (34, 2, 32),
+    (35, 2, 31),
+    (36, 2, 35),
+    (37, 2, 35),
+    (38, 2, -1),
+    (39, 2, 38),
+    (40, 2, 39),
+    (41, 2, 39),
+    (42, 2, 38),
+    (43, 2, 42),
+    (44, 3, -1),
+    (45, 3, 44),
+    (46, 3, 45),
+    (47, 3, 44),
+    (48, 3, 47),
+    (49, 3, -1),
+    (50, 3, 49),
+    (51, 3, 50),
+    (52, 3, 50),
+    (53, 4, -1),
+    (54, 4, 53),
+    (55, 4, 54),
+    (56, 4, 53),
+    (57, 4, 56),
+    (88, 0, 2),
+    (89, 0, 3),
+    (90, 0, 5),
+    (91, 0, 6),
+    (92, 0, 9),
+    (93, 0, 8),
+    (94, 0, 12),
+    (95, 0, 13),
+    (96, 0, 14),
+    (97, 0, 16),
+    (98, 0, 17),
+    (99, 1, 20),
+    (100, 1, 21),
+    (101, 1, 23),
+    (102, 1, 24),
+    (103, 1, 27),
+    (104, 1, 28),
+    (105, 1, 30),
+    (106, 2, 33),
+    (107, 2, 34),
+    (108, 2, 36),
+    (109, 2, 37),
+    (110, 2, 40),
+    (111, 2, 41),
+    (112, 2, 43),
+    (113, 3, 46),
+    (114, 3, 48),
+    (115, 3, 51),
+    (116, 3, 52),
+    (117, 4, 55),
+    (118, 4, 57),
+    (123, 5, -1),
+    (124, 5, -1),
+    (125, 5, 123),
+    (126, 5, 124),
+    (127, 5, 125),
+    (128, 5, 125),
+    (129, 5, 126),
+    (130, 5, 126),
+    (131, 5, 127),
+    (132, 5, 128),
+    (133, 5, 129),
+    (134, 5, 130),
+    (135, 5, 126),
+    (136, 5, 135),
+    (139, -1, -1),
+    (140, -1, -1),
+    (141, -1, -1),
+    (142, -1, -1),
+    (143, -1, -1),
+    (144, -1, -1),
+    (145, -1, -1),
+    (146, -1, -1),
+    (148, 0, 90),
+    (149, 0, 91),
+    (150, 1, 99),
+    (151, 2, 106),
+    (152, 0, 88),
+    (153, 0, 89),
+    (154, 3, 113),
+    (155, 3, 114),
+    (156, 4, 118),
+    (157, 5, 131),
+    (158, 0, 93),
+    (159, 1, 101),
+    (160, 2, 108),
+    (161, 4, 117),
+    (162, 0, 92),
+    (163, 1, 102),
+    (164, 2, 109),
+    (165, 5, 134),
+    (166, 0, 94),
+    (167, 0, 95),
+    (168, 1, 103),
+    (169, 2, 110),
+    (170, 5, 132),
+    (171, 0, 98),
+    (172, 1, 100),
+    (173, 2, 107),
+    (174, 3, 115),
+    (175, 3, 116),
+    (176, 0, 96),
+    (177, 1, 104),
+    (178, 2, 111),
+    (179, 0, 97),
+    (180, 1, 105),
+    (181, 2, 112),
+    (182, 6, -1),
+    (183, 6, -1),
+    (184, 6, 182),
+    (185, 6, 183),
+    (186, 6, 184),
+    (187, 6, 185),
+    (188, 6, 186),
+    (189, 6, 187),
+    (190, 6, -1),
+    (191, 6, -1),
+];
+
+const MAGE_CLASS_IDS: &[i32] = &[
+    10, 11, 12, 13, 14, 15, 16, 17, 25, 26, 27, 28, 29, 30, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52,
+    94, 95, 96, 97, 98, 103, 104, 105, 110, 111, 112, 115, 116, 166, 167, 168, 169, 170, 171, 174,
+    175, 176, 177, 178, 179, 180, 181, 183, 185, 187, 189, 191,
+];
+
 const CLASS_IDS: &[(&str, i32)] = &[
     ("FIGHTER", 0),
     ("WARRIOR", 1),
@@ -165,6 +401,8 @@ const CLASS_IDS: &[(&str, i32)] = &[
     ("STRATOMANCER", 187),
     ("EVISCERATOR", 188),
     ("SAYHA_SEER", 189),
+    ("EVISCERATOR_BALTHUS", 190),
+    ("SAYHA_SEER_BALTHUS", 191),
 ];
 
 #[cfg(test)]
@@ -177,5 +415,7 @@ mod tests {
         assert_eq!(class_id_by_name("WARCRYER"), Some(52));
         assert_eq!(class_id_by_name("YUL_SAGITTARIUS"), Some(162));
         assert_eq!(class_id_by_name("NOT_A_CLASS"), None);
+        assert_eq!(class_name(130), Some("ARBALESTER"));
+        assert!(is_mage(11) && !is_mage(1) && is_mage(191) && !is_mage(143));
     }
 }

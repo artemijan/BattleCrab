@@ -47,6 +47,9 @@ fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -56,7 +59,13 @@ fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
         can_be_dispelled: true,
         is_debuff: false,
         stay_after_death: false,
-        effects: vec![SkillEffect::MagicalAttack { power }],
+        delete_abnormal_on_leave: false,
+        effects: vec![SkillEffect::MagicalDamage {
+            power,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+        }],
         ..Default::default()
     }
 }
@@ -162,6 +171,13 @@ fn overhit_kill_pays_bonus_exp_and_announces() {
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
                 && sm_id(p) == server_packets::sm_ids::OVER_HIT),
         "the killer is told it was an over-hit"
+    );
+    assert!(
+        pkts.iter().any(|p| p[0] == 0xFE
+            && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_MAGIC_ATTACK_INFO
+            && i32::from_le_bytes([p[11], p[12], p[13], p[14]])
+                == server_packets::magic_attack_info::OVERHIT),
+        "with the OVERHIT popup"
     );
 }
 

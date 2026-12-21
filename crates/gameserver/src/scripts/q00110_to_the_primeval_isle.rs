@@ -2,6 +2,11 @@
 //! level 75+) gives an Ancient Book to carry to Marquez (32113) on the Primeval
 //! Isle, who pays 189208 adena + XP/SP. A one-time delivery, no kills.
 //! `addCondMinLevel(75, "")` — the empty refusal html shows nothing.
+//!
+//! F62: Java shows no page on accept (`31338-05.html`) or on the reward
+//! (`32113-04/05.html`), and Anton's in-progress talk names
+//! `32113-06.html`, a page the quest doesn't ship. Here the accept and
+//! reward pages show, and Anton answers with his own `31338-06.html`.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ANTON: i32 = 31338;
@@ -47,9 +52,7 @@ impl QuestScript for Q00110ToThePrimevalIsle {
         }
         if ctx.is_started() {
             if ctx.npc_id == ANTON && ctx.is_cond(1) {
-                // Java points at 32113-06.html (a Marquez-prefixed page the dist
-                // does not ship — kept verbatim; retail 404s to a blank window).
-                return Some("32113-06.html".to_string());
+                return Some("31338-06.html".to_string());
             }
             if ctx.npc_id == MARQUEZ && ctx.is_cond(1) {
                 return Some("32113-01.html".to_string());
@@ -71,10 +74,12 @@ impl QuestScript for Q00110ToThePrimevalIsle {
                 Some(event.to_string())
             }
             "31338-05.html" => {
-                // Java shows no page here — it just hands over the book and starts.
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.give_items(ANCIENT_BOOK, 1);
                 ctx.start_quest();
-                None
+                Some(event.to_string())
             }
             "32113-04.html" | "32113-05.html" => {
                 if !ctx.is_cond(1) {
@@ -84,11 +89,9 @@ impl QuestScript for Q00110ToThePrimevalIsle {
                     ctx.give_adena(189208, true);
                     ctx.add_exp_and_sp(887732, 213);
                     ctx.exit_quest(false, true);
-                    None
+                    Some(event.to_string())
                 } else {
-                    // `getNoQuestLevelRewardMsg` — a system message; unreachable
-                    // in practice (75+ required to start).
-                    Some(ctx.no_quest_html())
+                    Some(ctx.no_quest_level_reward_html())
                 }
             }
             _ => None,

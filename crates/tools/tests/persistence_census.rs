@@ -28,68 +28,21 @@ use std::path::Path;
 /// is the login server's peer for `accounts`/`gameservers`, which *are* written
 /// (through `crates/models/src/repo`), so they are not residue.
 const UNWRITTEN_TABLES: &[(&str, &str)] = &[
-    ("airships", "Gracia airships — off-chronicle"),
-    (
-        "announcements",
-        "server announcements are config-driven here, not stored",
-    ),
-    ("character_contacts", "the contact list is post-Interlude"),
-    (
-        "character_item_reuse_save",
-        "item reuse rides the skill-reuse map here and persists through \
-         character_skills_save; Java keeps a second, item-keyed table",
-    ),
-    ("character_mentees", "mentoring is post-Interlude"),
     (
         "character_pet_skills_save",
         "a pet's own skill cooldowns; pets persist, their reuses do not",
     ),
     (
-        "character_premium_items",
-        "premium item delivery is post-Interlude",
-    ),
-    (
-        "character_tpbookmark",
-        "teleport bookmarks — the handler is null in this build (row 15)",
-    ),
-    ("clan_variables", "the port has no clan variable store"),
-    ("commission_items", "the commission house is post-Interlude"),
-    (
-        "fort",
-        "fortresses are off-chronicle per the scope gate (docs/SCOPE.md)",
-    ),
-    ("fort_doorupgrade", "fortresses — as above"),
-    ("fortsiege_clans", "fortresses — as above"),
-    (
         "forums",
         "the BBS forum tables; this dist's board is the custom one",
     ),
-    (
-        "global_tasks",
-        "DailyTaskManager's per-task stamps; the port keeps the same state in \
-         global_variables",
-    ),
-    ("item_variables", "the port has no per-item variable store"),
     ("mods_wedding", "the wedding mod is custom content"),
-    (
-        "olympiad_fights",
-        "per-match history rows; the port keeps no fight log",
-    ),
-    (
-        "party_matching_history",
-        "party-matching history is post-Interlude",
-    ),
     ("posts", "BBS forums — as above"),
     ("topic", "BBS forums — as above"),
 ];
 
 /// Columns of tables the port *does* write, that it leaves alone.
 const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
-    (
-        "characters",
-        "bookmarkslot",
-        "teleport bookmarks — not portable",
-    ),
     (
         "characters",
         "cancraft",
@@ -100,24 +53,10 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
         "faction",
         "the faction system is post-Interlude",
     ),
-    ("characters", "fame", "fame points arrive after Interlude"),
     (
         "characters",
         "language",
         "client language selection is post-Interlude",
-    ),
-    (
-        "characters",
-        "onlinetime",
-        "feeds ClanRewardType.MEMBERS_ONLINE, whose tiers in \
-         config/ClanReward.xml grant skills 55168-55171 — none of which exists \
-         in this dist's skill data, so the bonus resolves to nothing",
-    ),
-    (
-        "characters",
-        "title_color",
-        "recomputed at login from the access level and the PvP title ladder \
-         rather than stored",
     ),
     (
         "characters",
@@ -129,13 +68,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
         "auction_bid_at",
         "the port tracks clan-hall bids in clanhall_auctions_bidders",
     ),
-    (
-        "messages",
-        "itemId",
-        "the commission-mail item preview — post-Interlude",
-    ),
-    ("messages", "enchantLvl", "commission mail — as above"),
-    ("messages", "elementals", "commission mail — as above"),
 ];
 
 /// Every `.rs` under the game server's persistence layer, which is where all of

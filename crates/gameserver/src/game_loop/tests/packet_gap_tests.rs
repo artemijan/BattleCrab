@@ -55,7 +55,7 @@ fn a_skill_list_request_for_another_player_is_refused() {
     );
 }
 
-fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
+pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
@@ -77,9 +77,12 @@ fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -156,7 +159,7 @@ fn gmlist_hides_every_gm_from_a_plain_player() {
 
     let msgs = sm_ids_of(&drain(&mut rx));
     assert!(
-        msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE),
+        msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT),
         "the player is told no GMs are visible, got {msgs:?}"
     );
     assert!(!msgs.contains(&sm_ids::GM_LIST), "and gets no header");
@@ -183,7 +186,7 @@ fn gmlist_shows_hidden_gms_to_a_gm() {
         "one line per GM"
     );
     assert!(
-        !msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE),
+        !msgs.contains(&sm_ids::THERE_ARE_NO_GMS_CURRENTLY_VISIBLE_IN_THE_PUBLIC_LIST_AS_THEY_MAY_BE_PERFORMING_OTHER_FUNCTIONS_AT_THE_MOMENT),
         "and no empty-list message"
     );
 }
@@ -317,8 +320,8 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             npcs: vec![30001],
             products: vec![
                 crate::data::buy_list_data::Product::unlimited(PREVIEW_CHEST, 100, 0),
-                // An etc item with no paperdoll slot — Java `continue`s past
-                // it, so it must cost nothing and show nothing.
+                // An etc item with no paperdoll slot. Salvation charges it a
+                // slot and draws nothing.
                 crate::data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
         });
@@ -431,7 +434,7 @@ fn granting_a_title_needs_clan_level_three() {
     );
     assert!(
         sm_ids_of(&drain(&mut rx))
-            .contains(&sm_ids::A_PLAYER_CAN_ONLY_BE_GRANTED_A_TITLE_IF_CLAN_LEVEL_3),
+            .contains(&sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE),
         "and the reason is the clan level"
     );
 
@@ -482,7 +485,7 @@ fn a_link_html_serves_the_named_page() {
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_LINK_HTML];
-    body.extend_from_slice(&utf16("villagemaster/30026.htm"));
+    body.extend_from_slice(&utf16("villagemaster/30031.htm"));
     on_packet(&mut world, 1, body);
 
     assert!(
@@ -529,8 +532,8 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
         .items()
         .len();
 
-    // Both products on the fixture list: 41 is a weapon, 1061 an etc item
-    // with no paperdoll slot at all.
+    // Both products on the fixture list: the chest piece, and 1061, an etc
+    // item with no paperdoll slot at all.
     let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
     body.extend_from_slice(&0i32.to_le_bytes()); // unknown
     body.extend_from_slice(&3i32.to_le_bytes()); // list id
@@ -543,11 +546,12 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
         has_opcode(&drain(&mut rx), server_packets::opcodes::SHOP_PREVIEW_INFO),
         "the outfit is sent"
     );
-    // Only the equipable line costs anything — Java `continue`s past the rest.
+    // Both lines cost a slot: Salvation's `getPaperdollIndex` puts a slotless
+    // item at `PAPERDOLL_TOTALSLOTS` rather than skipping it.
     assert_eq!(
         before - adena_of(&world, 3001),
-        i64::from(world.cfg.general.wear_price),
-        "one slot charged, not two"
+        2 * i64::from(world.cfg.general.wear_price),
+        "two slots charged"
     );
     assert_eq!(
         world
@@ -605,9 +609,15 @@ fn the_try_on_wears_off_after_the_delay() {
     advance_ticks(&mut world, ticks - 1);
     assert!(drain(&mut rx).is_empty(), "not yet");
     advance_ticks(&mut world, 1);
+    let pkts = drain(&mut rx);
     assert!(
-        sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT),
+        sm_ids_of(&pkts).contains(&sm_ids::YOU_ARE_NO_LONGER_TRYING_ON_EQUIPMENT_2),
         "the outfit comes off"
+    );
+    assert!(
+        pkts.iter()
+            .any(|p| p[0] == 0xFE && u16::from_le_bytes([p[1], p[2]]) == 0x156),
+        "ExUserInfoEquipSlot redraws the real paperdoll"
     );
 }
 

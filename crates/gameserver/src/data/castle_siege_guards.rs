@@ -1,6 +1,7 @@
-//! `data/residences/castles/*.xml` `<siegeGuards>` — the mercenary posting
-//! tickets per castle (Java `CastleData._siegeGuards` +
-//! `SiegeGuardHolder`). 499 `<guard>` rows ship across the nine castles.
+//! `data/residences/castles/*.xml` — Java `CastleData`: the mercenary posting
+//! tickets per castle (`<siegeGuards>`, `_siegeGuards` + `SiegeGuardHolder`;
+//! 499 `<guard>` rows ship across the nine castles) and the NPCs that stand
+//! for the side a castle is on (`<spawns>`, `_spawns` + `CastleSpawnHolder`).
 //!
 //! Each row binds a **ticket item** to the **guard npc** it posts, how many of
 //! that guard a castle may field, and whether it holds its ground. The loader
@@ -8,6 +9,7 @@
 //! that was all `ItemAction`'s pickup refusal needed.
 
 use crate::data::xml;
+use crate::model::castle::CastleSide;
 use std::collections::HashMap;
 
 use quick_xml::events::Event;
@@ -28,18 +30,32 @@ pub struct SiegeGuardHolder {
     pub stationary: bool,
 }
 
-/// Mercenary ticket item id → the guard it posts.
+/// One `<spawns><npc>` row — Java `CastleSpawnHolder`.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct CastleSpawnHolder {
+    pub castle_id: i32,
+    pub npc_id: i32,
+    pub side: CastleSide,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+}
+
+/// Mercenary ticket item id → the guard it posts, and the side spawns.
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CastleSiegeGuards {
     tickets: HashMap<i32, SiegeGuardHolder>,
+    spawns: Vec<CastleSpawnHolder>,
 }
 
 impl CastleSiegeGuards {
     pub fn load_from(file_path: &str) -> Self {
         let mut tickets = HashMap::new();
+        let mut spawns = Vec::new();
         let root = format!("{file_path}{CASTLES_DIR}");
         let Ok(entries) = std::fs::read_dir(&root) else {
-            return Self { tickets };
+            return Self { tickets, spawns };
         };
         for entry in entries.flatten() {
             let path = entry.path();
@@ -49,9 +65,20 @@ impl CastleSiegeGuards {
             let Ok(content) = std::fs::read_to_string(&path) else {
                 continue;
             };
-            parse_file(&content, &mut tickets);
+            parse_file(&content, &mut tickets, &mut spawns);
         }
-        Self { tickets }
+        Self { tickets, spawns }
+    }
+
+    /// Java `CastleData.getSpawnsForSide(castleId, side)`.
+    pub fn spawns_for_side(
+        &self,
+        castle_id: i32,
+        side: CastleSide,
+    ) -> impl Iterator<Item = &CastleSpawnHolder> {
+        self.spawns
+            .iter()
+            .filter(move |s| s.castle_id == castle_id && s.side == side)
     }
 
     pub fn empty() -> Self {
@@ -97,7 +124,11 @@ impl CastleSiegeGuards {
     }
 }
 
-fn parse_file(content: &str, out: &mut HashMap<i32, SiegeGuardHolder>) {
+fn parse_file(
+    content: &str,
+    out: &mut HashMap<i32, SiegeGuardHolder>,
+    spawns: &mut Vec<CastleSpawnHolder>,
+) {
     let mut castle_id = 0;
     for event in xml::events(content) {
         match event {
@@ -106,6 +137,23 @@ fn parse_file(content: &str, out: &mut HashMap<i32, SiegeGuardHolder>) {
                 let attr = |key: &str| xml::attr_i32(&e, key);
                 match name.as_ref() {
                     "castle" => castle_id = attr("id").unwrap_or(0),
+                    "npc" => {
+                        if castle_id > 0
+                            && let Some(npc_id) = attr("id")
+                        {
+                            spawns.push(CastleSpawnHolder {
+                                castle_id,
+                                npc_id,
+                                side: xml::attr_str(&e, "castleSide")
+                                    .and_then(|s| CastleSide::from_string(&s))
+                                    .unwrap_or_default(),
+                                x: attr("x").unwrap_or(0),
+                                y: attr("y").unwrap_or(0),
+                                z: attr("z").unwrap_or(0),
+                                heading: attr("heading").unwrap_or(0),
+                            });
+                        }
+                    }
                     "guard" => {
                         if castle_id > 0
                             && let Some(item_id) = attr("itemId")

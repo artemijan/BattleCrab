@@ -42,7 +42,14 @@ fn admin_instance_detail_lists_live_instances() {
             max_worlds: -1,
             duration_min: 30,
             empty_destroy_min: 5,
-            enter: Some((100, 200, 300)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(100, 200, 300)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
+            reenter_type: Default::default(),
+            remove_buffs: false,
+            is_pvp: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -101,9 +108,16 @@ fn admin_instancecreate_enters_the_gm() {
             id: 901,
             name: Some("Solo".into()),
             max_worlds: -1,
-            duration_min: 0,
+            duration_min: -1,
             empty_destroy_min: 0,
-            enter: Some((1000, 2000, 300)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(1000, 2000, 300)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
+            reenter_type: Default::default(),
+            remove_buffs: false,
+            is_pvp: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -170,16 +184,97 @@ fn admin_announce_reaches_all_players() {
     drain(&mut u2);
 
     on_packet(&mut world, 1, build_admin("announce server restart soon"));
-    assert_eq!(
-        count_system_messages(&drain(&mut u1)),
+    for rx in [&mut u1, &mut u2] {
+        assert_eq!(
+            said(&drain(rx)),
+            vec![(10, "server restart soon".to_string())],
+            "an ANNOUNCEMENT line"
+        );
+    }
+    on_packet(&mut world, 1, build_admin("announce_crit red alert"));
+    assert_eq!(said(&drain(&mut u1)), vec![(18, "red alert".to_string())]);
+}
+
+/// The chat type and text of each `CreatureSay` in a batch.
+fn said(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
+    pkts.iter()
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .filter_map(|p| {
+            let mut r = commons::network::PacketReader::new(&p[1..]);
+            r.read_i32()?;
+            let kind = r.read_i32()?;
+            r.read_string()?;
+            r.read_i32()?;
+            Some((kind, r.read_string()?))
+        })
+        .collect()
+}
+
+/// `//announces add`: a normal one is kept and greets whoever enters; an
+/// auto critical one is said to everybody after its initial delay, then on
+/// its delay, as many times as asked. Edit, restart and remove work on them.
+#[test]
+fn stored_announcements_greet_and_repeat() {
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm = ingame_player_access(&mut world, 1, 7701, 100);
+    let mut user = ingame_player_access(&mut world, 2, 7702, 0);
+    drain(&mut gm);
+    on_packet(
+        &mut world,
         1,
-        "player 1 got the announce"
+        build_admin("announces add NORMAL 0 0 0 Welcome home"),
     );
-    assert_eq!(
-        count_system_messages(&drain(&mut u2)),
+    on_packet(
+        &mut world,
         1,
-        "player 2 got the announce"
+        build_admin("announces add AUTO_CRITICAL 5 10 2 Vote for us"),
     );
+    on_packet(
+        &mut world,
+        1,
+        build_admin("announces add AUTO_NORMAL 5 3 2 Too fast"),
+    );
+    let ids: Vec<_> = world.announcements.by_id.keys().copied().collect();
+    assert_eq!(ids, vec![1, 2], "the one under ten seconds is refused");
+    drain(&mut user);
+
+    crate::game_loop::upkeep::announcements::show(&world, 2, 7702);
+    assert_eq!(
+        said(&drain(&mut user)),
+        vec![(10, "Welcome home".to_string())]
+    );
+
+    let mut heard = 0;
+    for _ in 0..400 {
+        advance_world(&mut world, 1);
+        heard += said(&drain(&mut user))
+            .iter()
+            .filter(|s| *s == &(18, "Vote for us".to_string()))
+            .count();
+    }
+    assert_eq!(heard, 2, "twice, then no more");
+
+    on_packet(
+        &mut world,
+        1,
+        build_admin("announces edit 2 AUTO_NORMAL 0 10 1 Vote now"),
+    );
+    on_packet(&mut world, 1, build_admin("announces restart 2"));
+    advance_world(&mut world, 2);
+    assert_eq!(said(&drain(&mut user)), vec![(10, "Vote now".to_string())]);
+
+    drain(&mut gm);
+    on_packet(&mut world, 1, build_admin("announces list"));
+    assert!(
+        drain(&mut gm)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
+    );
+    on_packet(&mut world, 1, build_admin("announces remove 1"));
+    assert!(!world.announcements.by_id.contains_key(&1));
+    crate::game_loop::upkeep::announcements::show(&world, 2, 7702);
+    assert!(said(&drain(&mut user)).is_empty());
 }
 
 /// `//geo_pos` with no geodata loaded answers the "no geodata" line (does not
@@ -279,7 +374,7 @@ fn admin_announce_screen_broadcasts_a_banner() {
     assert_eq!(position, 2, "TOP_CENTER");
     assert_eq!(npc_string, -1, "free text, no NpcString");
 
-    // //announce_crit is the ordinary text line, not a screen banner.
+    // //announce_crit is a chat line, not a screen banner.
     drain(&mut user);
     on_packet(&mut world, 1, build_admin("announce_crit red alert"));
     assert!(
@@ -448,9 +543,10 @@ fn tradeoff_refuses_trade_requests() {
     body.extend_from_slice(&7901i32.to_le_bytes());
     crate::game_loop::commerce::trade::handle_request(&mut world, 2, &body);
     assert!(
-        !world
+        world
             .objects
-            .has_component::<model::components::commerce::PendingTrade>(&7901),
+            .get_component::<model::Player>(&7901)
+            .is_some_and(|p| p.active_requester.is_none()),
         "no trade request while refusing"
     );
     assert!(
@@ -827,7 +923,14 @@ fn admin_instancedestroy_warns_the_players_inside() {
             max_worlds: -1,
             duration_min: 60,
             empty_destroy_min: 5,
-            enter: Some((100, 200, 300)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(100, 200, 300)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
+            reenter_type: Default::default(),
+            remove_buffs: false,
+            is_pvp: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],
@@ -897,6 +1000,9 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         swamp: None,
         condition: None,
         mother_tree: None,
+        sayune_map_id: -1,
+        sayune_shut: false,
+        teleport: None,
     });
     drain(&mut gm_rx);
 

@@ -1,7 +1,9 @@
 use super::DbEvent;
 use super::EventTx;
 use super::clear_ground_items;
+use super::load_air_ships;
 use super::load_all_block_lists;
+use super::load_announcements;
 use super::load_bot_reports;
 use super::load_buffer_schemes;
 use super::load_buy_list_stock;
@@ -15,20 +17,22 @@ use super::load_clans;
 use super::load_crests;
 use super::load_cursed_weapons;
 use super::load_favorites;
+use super::load_forts;
 use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
 use super::load_hero_diary;
+use super::load_hero_fights;
 use super::load_heroes;
 use super::load_hired_siege_guards;
+use super::load_instance_times;
 use super::load_item_auctions;
-use super::load_lottery;
-use super::load_lottery_draws;
 use super::load_mail;
 use super::load_manor_procure;
 use super::load_manor_production;
 use super::load_mdt_bets;
 use super::load_mdt_history;
+use super::load_mentees;
 use super::load_npc_respawns;
 use super::load_offline_traders;
 use super::load_olympiad;
@@ -40,6 +44,7 @@ use super::load_recruit_waiting;
 use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
+use super::load_underground_coliseum;
 use models::sea_orm::DatabaseConnection;
 use tracing::info;
 use tracing::warn;
@@ -89,6 +94,21 @@ pub(crate) async fn send_boot_events(
         entries: load_global_variables(db).await,
     });
 
+    // `AnnouncementsTable.getInstance()`.
+    let _ = event_tx.send(DbEvent::AnnouncementsLoaded {
+        rows: load_announcements(db).await,
+    });
+
+    // `AirShipManager.load()`.
+    let _ = event_tx.send(DbEvent::AirShipLicensesLoaded {
+        entries: load_air_ships(db).await,
+    });
+
+    // `UndergroundColiseumManager.restoreBestTeams`.
+    let _ = event_tx.send(DbEvent::UndergroundColiseumLoaded {
+        best_teams: load_underground_coliseum(db).await,
+    });
+
     // `ItemsOnGroundManager` construction, in Java's own order: the
     // clear-on-disabled case first, then the load, then the empty-after-load.
     if !cfg.save_dropped_item {
@@ -115,13 +135,6 @@ pub(crate) async fn send_boot_events(
     // `SchemeBufferTable.load` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::BufferSchemesLoaded {
         entries: load_buffer_schemes(db).await,
-    });
-
-    // Last lottery round (Java `Lottery.startLottery`'s restore) + the drawn
-    // rounds cache — likewise unprompted, before `ClansLoaded`.
-    let _ = event_tx.send(DbEvent::LotteryLoaded {
-        row: load_lottery(db).await,
-        draws: load_lottery_draws(db).await,
     });
 
     // Monster Race history + lane bets (Java `MonsterRace` constructor) —
@@ -157,9 +170,23 @@ pub(crate) async fn send_boot_events(
         punishments,
     });
 
+    // `ItemCommissionManager`'s constructor — likewise unprompted.
+    let _ = event_tx.send(DbEvent::CommissionItemsLoaded {
+        rows: crate::db::load_commission_items(db).await,
+    });
+
+    // `MentorManager.load` — likewise unprompted.
+    let (pairs, infos) = load_mentees(db).await;
+    let _ = event_tx.send(DbEvent::MenteesLoaded { pairs, infos });
+
     // Java `BotReportTable`'s constructor load — likewise unprompted.
     let _ = event_tx.send(DbEvent::BotReportsLoaded {
         rows: load_bot_reports(db).await,
+    });
+
+    // `PartyMatchingHistoryTable`'s constructor load — likewise unprompted.
+    let _ = event_tx.send(DbEvent::PartyMatchingHistoryLoaded {
+        rows: crate::db::queries::social::load_party_matching_history(db).await,
     });
 
     // `FavoriteBoard` favorites cache — likewise unprompted, before `ClansLoaded`.
@@ -170,6 +197,11 @@ pub(crate) async fn send_boot_events(
     // `DBSpawnManager.load` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::NpcRespawnsLoaded {
         rows: load_npc_respawns(db).await,
+    });
+
+    // `InstanceManager.restoreInstanceTimes` — likewise unprompted.
+    let _ = event_tx.send(DbEvent::InstanceTimesLoaded {
+        rows: load_instance_times(db).await,
     });
 
     // `OfflineTraderTable.restoreOfflineTraders` — the stored shops. The rows
@@ -224,9 +256,12 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(load_olympiad(db).await);
 
     // `Hero.init` — the currently-crowned heroes (`played = 1`) + their diaries.
+    let heroes = load_heroes(db).await;
+    let ids: Vec<i32> = heroes.iter().map(|h| h.char_id).collect();
     let _ = event_tx.send(DbEvent::HeroesLoaded {
-        heroes: load_heroes(db).await,
+        heroes,
         diary: load_hero_diary(db).await,
+        fights: load_hero_fights(db, &ids).await,
     });
 
     // `BuyListData.load`'s second half: the merchant stock that survived the
@@ -254,6 +289,10 @@ pub(crate) async fn send_boot_events(
         recruit_applicants: load_recruit_applicants(db).await,
         notices: load_clan_notices(db).await,
     });
+
+    // `FortManager.loadInstances` — after the clans, which own the fortresses.
+    let (forts, clans) = load_forts(db).await;
+    let _ = event_tx.send(DbEvent::FortsLoaded { forts, clans });
 }
 
 /// Java `IdManager`'s `Config.DATABASE_CLEAN_UP` block: delete every child row
@@ -297,6 +336,7 @@ pub(crate) async fn clean_up_database(db: &DatabaseConnection) {
         ("character_instance_time", "charId", "characters", "charId"),
         ("item_auction_bid", "playerObjId", "characters", "charId"),
         ("item_variations", "itemId", "items", "object_id"),
+        ("item_special_abilities", "objectId", "items", "object_id"),
         ("item_elementals", "itemId", "items", "object_id"),
         ("item_variables", "id", "items", "object_id"),
         ("cursed_weapons", "charId", "characters", "charId"),

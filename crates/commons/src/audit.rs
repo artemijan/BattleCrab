@@ -23,7 +23,7 @@
 //!
 //! ## Why files rather than the game database
 //!
-//! `interlude_classic.db` is opened by the login server, the game server and
+//! `salvation.db` is opened by the login server, the game server and
 //! the dashboard at once. SQLite allows one writer per *file*, and the
 //! connection string sets `busy_timeout=5000` — so an audit insert contending
 //! with a player-persistence flush does not fail fast, it parks the caller for

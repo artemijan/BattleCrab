@@ -1,4 +1,4 @@
-//! `QuestCtx` tutorial-window and screen helpers (Q255), plus
+//! `QuestCtx` tutorial-window and screen helpers, plus
 //! ground-item drops near the NPC.
 
 use super::QuestCtx;
@@ -7,7 +7,7 @@ use crate::model::components::social::Quests;
 use crate::model::quest;
 use crate::network::server_packets;
 impl<'w> QuestCtx<'w> {
-    // --- Tutorial window / global-event helpers (Q255) ---------------------
+    // --- Tutorial window / global-event helpers ----------------------------
 
     /// `QuestState.isMemoState`.
     pub fn is_memo_state(&self, value: i32) -> bool {
@@ -30,6 +30,70 @@ impl<'w> QuestCtx<'w> {
             .unwrap_or(0)
     }
 
+    /// `player.getQuestState(name)` of another script, worked through: `f`
+    /// runs on that script's context for the same player and NPC. `None`
+    /// when no script has the name.
+    pub fn with_other_quest<R>(
+        &mut self,
+        quest_name: &str,
+        f: impl FnOnce(&mut QuestCtx<'_>) -> R,
+    ) -> Option<R> {
+        let script = self.world.quests.by_name(quest_name)?;
+        let mut ctx = QuestCtx::new(self.world, self.client_id, self.player, self.npc, script);
+        ctx.simulated = self.simulated;
+        Some(f(&mut ctx))
+    }
+
+    /// `ScriptManager.getScript(name).notifyEvent(event, npc, null)`: another
+    /// script's `onEvent`, with no player; its returned page goes nowhere.
+    pub fn notify_script_event(&mut self, script_name: &str, event: &str, npc: i32) {
+        if self.simulated {
+            return;
+        }
+        let Some(script) = self.world.quests.by_name(script_name) else {
+            return;
+        };
+        let mut ctx = QuestCtx::new(self.world, 0, 0, npc, script.clone());
+        script.on_event(&mut ctx, event);
+    }
+
+    /// `ScriptManager.getScript(name).onEvent(event, npc, player)`: another
+    /// script's `onEvent` for this context's player and NPC; its returned
+    /// page goes nowhere. Nothing happens when no script has the name.
+    pub fn forward_script_event(&mut self, script_name: &str, event: &str) {
+        if self.simulated {
+            return;
+        }
+        let Some(script) = self.world.quests.by_name(script_name) else {
+            return;
+        };
+        let mut ctx = QuestCtx::new(
+            self.world,
+            self.client_id,
+            self.player,
+            self.npc,
+            script.clone(),
+        );
+        script.on_event(&mut ctx, event);
+    }
+
+    /// `otherPlayer.getQuestState(name)`, worked through: `f` runs on that
+    /// script's context for `player` (with no NPC). `None` when no script has
+    /// the name.
+    pub fn with_player_quest<R>(
+        &mut self,
+        player: i32,
+        quest_name: &str,
+        f: impl FnOnce(&mut QuestCtx<'_>) -> R,
+    ) -> Option<R> {
+        let script = self.world.quests.by_name(quest_name)?;
+        let client_id =
+            crate::game_loop::helpers::client_for_player(self.world, player).unwrap_or(0);
+        let mut ctx = QuestCtx::new(self.world, client_id, player, 0, script);
+        ctx.simulated = self.simulated;
+        Some(f(&mut ctx))
+    }
+
     /// Whether the player has a quest state for another quest at all (Java
     /// `player.getQuestState(name) != null`).
     pub fn has_other_quest_state(&self, quest_name: &str) -> bool {
@@ -40,8 +104,7 @@ impl<'w> QuestCtx<'w> {
     }
 
     /// Write a var on *another* quest's state (Java
-    /// `getQuestState(name).set(...)` — the NewbieGuide advancing Q255's
-    /// memoState). No-op when the player has no state for that quest.
+    /// `getQuestState(name).set(...)`). No-op when the player has no state for that quest.
     pub fn set_other_quest_var(&mut self, quest_name: &str, var: &str, value: impl Into<String>) {
         if let Some(qs) = self
             .world
@@ -53,6 +116,16 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
+    /// `Quest.showHtmlFile(player, file)`, for a script that is not asked for
+    /// a page (`on_menu_select`).
+    pub fn show_html_file(&mut self, filename: &str) {
+        if self.simulated {
+            return;
+        }
+        let script = self.script.clone();
+        super::render::show_html_file(self.world, self.client_id, self.npc, &script, filename);
+    }
+
     /// `TutorialShowHtml` with the content of a file from the script's html
     /// dir (Java `showTutorialHtml(getHtm(player, file))`).
     pub fn tutorial_show_html_file(&mut self, filename: &str) {
@@ -61,12 +134,133 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::tutorial_show_html(&html));
     }
 
-    pub fn tutorial_show_question_mark(&mut self, mark_id: i32) {
-        self.send(server_packets::tutorial_show_question_mark(mark_id));
+    /// `new TutorialShowHtml(html)` with html the script already built.
+    pub fn tutorial_show_html(&mut self, html: &str) {
+        self.send(server_packets::tutorial_show_html(html));
+    }
+
+    /// `TutorialShowHtml` with `LARGE_WINDOW` and a page of the client's.
+    pub fn tutorial_show_client_page(&mut self, path: &str) {
+        self.send(server_packets::tutorial_show_client_page(path));
+    }
+
+    /// `new TutorialShowQuestionMark(markId, markType)`.
+    pub fn tutorial_show_question_mark(&mut self, mark_id: i32, mark_type: u8) {
+        self.send(server_packets::tutorial_show_question_mark(
+            mark_id, mark_type,
+        ));
+    }
+
+    /// `player.sendPacket(ExShowUsm.X)`: the client plays USM video
+    /// `video_id`.
+    pub fn show_usm(&mut self, video_id: i32) {
+        self.send(server_packets::ex_show_usm(video_id));
+    }
+
+    /// `player.sendPacket(new ExCallToChangeClass(classId, false))`.
+    pub fn send_call_to_change_class(&mut self, class_id: i32) {
+        self.send(server_packets::ex_call_to_change_class(class_id, false));
+    }
+
+    /// `player.sendPacket(new ExChangeToAwakenedClass(classId))`.
+    pub fn send_change_to_awakened_class(&mut self, class_id: i32) {
+        self.send(server_packets::ex_change_to_awakened_class(class_id));
+    }
+
+    /// `player.sendPacket(new ExSendUIEvent(player, hide, countUp,
+    /// startTime, endTime, npcString))`, times in seconds.
+    pub fn send_ui_event(
+        &mut self,
+        hide: bool,
+        count_up: bool,
+        start_time: i32,
+        end_time: i32,
+        npc_string_id: i32,
+    ) {
+        self.send(server_packets::ex_send_ui_event(
+            self.player,
+            hide,
+            count_up,
+            start_time,
+            end_time,
+            npc_string_id,
+        ));
+    }
+
+    /// `player.sendPacket(new NpcHtmlMessage(npc.getObjectId(),
+    /// getHtm(player, file)))`: one of the script's files as a plain chat
+    /// window, never the quest window its `.htm` name would pick.
+    pub fn send_plain_html(&mut self, filename: &str) {
+        let html = self.get_htm(filename);
+        self.send(server_packets::npc_html_message(self.npc, &html));
+    }
+
+    /// `player.sendPacket(ExShowQuestInfo.STATIC_PACKET)`: the client's quest
+    /// information window.
+    pub fn show_quest_info(&self) {
+        self.send(server_packets::ex_show_quest_info());
+    }
+
+    /// `MultisellData.separateAndSend(list_id, player, npc, false)`.
+    pub fn show_multisell(&mut self, list_id: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::commerce::multisell::separate_and_send(
+            self.world,
+            self.client_id,
+            self.player,
+            Some(self.npc),
+            list_id,
+            false,
+        );
+    }
+
+    /// `npc.showChatWindow(player)`: the in-context NPC's own landing page,
+    /// for an `onFirstTalk` that falls back to it.
+    pub fn show_npc_chat_window(&mut self) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::combat::target::show_chat_window(self.world, self.client_id, self.npc, 0);
+    }
+
+    /// `npc.showChatWindow(player, page)`.
+    pub fn show_chat_page(&mut self, page: i32) {
+        if self.simulated {
+            return;
+        }
+        let (client_id, npc) = (self.client_id, self.npc);
+        crate::game_loop::combat::target::show_chat_window(self.world, client_id, npc, page);
+    }
+
+    /// `player.sendPacket(new PlaySound(3, sound, 0, 0, 0, 0, 0))`: an NPC
+    /// voice line (`Npcdialog1.*`).
+    pub fn play_voice(&mut self, sound: &str) {
+        self.send(server_packets::play_voice(sound));
+    }
+
+    /// `new SystemMessage(id).addInt(value)`.
+    pub fn send_sm_int(&self, message_id: i16, value: i32) {
+        self.send(server_packets::system_message_with(
+            message_id,
+            &[server_packets::SmParam::Int(value)],
+        ));
     }
 
     pub fn tutorial_close_html(&mut self) {
         self.send(server_packets::tutorial_close_html());
+    }
+
+    /// `new ExTutorialShowId(id)` — the client's built-in tutorial step.
+    pub fn tutorial_show_id(&mut self, id: i32) {
+        self.send(server_packets::ex_tutorial_show_id(id));
+    }
+
+    /// `new PlaySound(2, voice, 0, 0, 0, 0, 0)` — a tutorial voice with no
+    /// position.
+    pub fn play_unplaced_voice(&mut self, voice: &str) {
+        self.send(server_packets::play_tutorial_voice(voice, 0, 0, 0));
     }
 
     /// `playTutorialVoice` — a `PlaySound(2, voice, …)` anchored at the
@@ -90,6 +284,27 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::ex_show_screen_message(
             text, position, time_ms,
         ));
+    }
+
+    /// `player.setTarget(object)`: the acting player now targets `object`.
+    pub fn set_player_target(&mut self, object: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::combat::target::set_target(
+            self.world,
+            self.client_id,
+            self.player,
+            Some(object),
+        );
+    }
+
+    /// `player.setTarget(null)`.
+    pub fn clear_player_target(&mut self) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::combat::target::set_target(self.world, self.client_id, self.player, None);
     }
 
     /// The template id of whatever the player currently targets, 0 when

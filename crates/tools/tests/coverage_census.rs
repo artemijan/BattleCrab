@@ -87,7 +87,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `TransferDamageToSummon`, `CounterPhysicalSkill`, `SkillEvasion`,
 /// `SkillTurning`.
 /// → 188 at sub-slice 5: `EnlargeAbnormalSlot` (the buff-slot cap) and
-/// `DispelBySlotMyself` (which spares an `irreplacableBuff`).
+/// `DispelBySlotMyself` (which spares an `irreplaceableBuff`).
 /// → 185 at sub-slice 6: `SkillMastery` + `SkillMasteryRate` (the
 /// cooldown-collapse proc) and `Lucky` (empty in Java; the buff's presence
 /// is the mechanic).
@@ -176,13 +176,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `ChangeFishingMastery` — are not: their carrier items sit in a multisell
 /// with no NPC binding and two buylists whose NPCs (35274, 36657) are never
 /// spawned.
-///
-/// `Escape` is **not** off this list, and should not be: its TOWN, CLANHALL
-/// and CASTLE arms are all ported now — which is what un-inerted the Scrolls
-/// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
-/// drops on purpose. There is no fortress system to teleport to, and letting
-/// it fall back to town would hide that behind a plausible-looking result.
-const EFFECTS: &[(&str, usize)] = &[("StatUp", 9)];
+const EFFECTS: &[(&str, usize)] = &[];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 5 name(s), 1 learnable
@@ -211,7 +205,7 @@ const EFFECT_SCOPES: &[(&str, usize)] = &[];
 /// `OpCompanion` (Blessed Scroll of Resurrection (Pet)), `OpAlignment` (the
 /// race-village scrolls) and `OpSkill` (the Ancient Books). Reachable
 /// 916 → 734.
-const CONDITIONS: &[(&str, usize)] = &[("conditions/OpSweeper", 1)];
+const CONDITIONS: &[(&str, usize)] = &[];
 
 /// `<targetType>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 0 name(s), 0 learnable
@@ -238,6 +232,10 @@ const AFFECT_OBJECTS: &[(&str, usize)] = &[];
 /// skill(s) affected, 3 reachable.
 const OPERATE_TYPES: &[(&str, usize)] = &[];
 
+/// Rebaselined on Salvation's datapack on 2026-12-21: 1889 learnable skill
+/// ids, 12243 referenced, and no unhandled name in any category. The notes
+/// above are the Interlude history.
+///
 /// **The gate.** Every entry above is a skill that loads and then behaves
 /// wrongly — an effect that does nothing, or a condition Java would have
 /// refused the cast on. Landing a slice makes this fail; strike the ported
@@ -257,12 +255,12 @@ fn datapack_skill_coverage_census() {
     // so a change here explains changes everywhere else.
     assert_eq!(
         learn.len(),
-        758,
-        "learnable skill ids in data/skillTrees/** — the ranking denominator"
+        1889,
+        "learnable skill ids in data/stats/players/skillTrees/** — the ranking denominator"
     );
     assert_eq!(
         reach.len(),
-        10704,
+        12243,
         "skill ids the datapack references at all (learnable + npc + item + pet)"
     );
 
@@ -271,9 +269,9 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 121, 9, 876),
-        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
-        ("condition", &gaps.conditions, CONDITIONS, 1, 1, 1),
+        ("effect", &gaps.effects, EFFECTS, 0, 0, 0),
+        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 0, 0, 0),
+        ("condition", &gaps.conditions, CONDITIONS, 0, 0, 0),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),
         ("affectScope", &gaps.affect_scopes, AFFECT_SCOPES, 0, 0, 0),
         (
@@ -372,7 +370,7 @@ fn datapack_skill_coverage_census() {
     );
 }
 
-/// The `TODO(<tag>)` deferral inventory — **currently empty**.
+/// The `TODO(<tag>)` deferral inventory — **empty** since 2026-12-21.
 ///
 /// Every milestone of the port landed, and each one still shipped a handful of
 /// deliberately-deferred behaviours marked at the site. That is the intended end
@@ -464,15 +462,12 @@ fn deferral_markers_match_the_recorded_inventory() {
     // and each was confirmed against the datapack before being written down.
     // `armor-sets` was the one that mattered and is now closed — `ArmorSetData`
     // is ported (`data::armor_set_data` + `game_loop::armor_sets`).
-    // Every gap the bare-marker triage recorded has since been closed, so the
-    // only entry left is one deduplication turned up. A new `TODO(<tag>)` fails
-    // this test until it is listed.
-    //
-    // `antharas-cc` was found by deduplication, not by a sweep: the entry gate's
-    // doc claimed the command channel outranked the party, while the body it
-    // documented only ever read `PartyRef` — byte-identical to sailren's
-    // honestly-party-only twin. The claim was prose, so nothing here saw it.
-    let expected: &[(&str, usize)] = &[("antharas-cc", 1)];
+    // Every gap the bare-marker triage recorded has since been closed. The
+    // last ones went on 2026-12-21: `antharas-cc` (Antharas' entry now reads
+    // the command channel, as Java does) and the three `salvation` markers
+    // (the tests the Interlude → Salvation move had switched off). A new
+    // `TODO(<tag>)` fails this test until it is listed.
+    let expected: &[(&str, usize)] = &[];
     let actual: Vec<(String, usize)> = counts.into_iter().collect();
     let expected: Vec<(String, usize)> = expected
         .iter()

@@ -18,8 +18,8 @@
 //! A snapshot is only valid for the bytes it was made from *and* for the type
 //! layout that wrote it, so the file name carries a hash of both:
 //!
-//! * every file under the dist root except `data/geodata` (1.4 GB that no
-//!   catalogue parses) — path, length and mtime;
+//! * every file under the dist root except `data/geodata` (tiles of up to
+//!   gigabytes that no catalogue parses) — path, length and mtime;
 //! * every source file that can change the encoding — [`LAYOUT_SOURCES`],
 //!   guarded by [`tests::every_serialized_source_is_fingerprinted`] so a new
 //!   `#[derive(Serialize)]` outside that scope fails the suite rather than
@@ -50,6 +50,8 @@ const SNAPSHOT_FORMAT: u32 = 2;
 const LAYOUT_SOURCES: &[&str] = &[
     "src/data",
     "src/enums.rs",
+    "src/game_loop/character/faction.rs",
+    "src/model/attributes.rs",
     "src/model/castle.rs",
     "src/model/clan_hall.rs",
     "src/model/cursed_weapon.rs",
@@ -60,7 +62,7 @@ const LAYOUT_SOURCES: &[&str] = &[
     "src/model/stats.rs",
 ];
 
-/// The 1.4 GB of geodata no catalogue parses. Walking it would cost more than
+/// The geodata no catalogue parses. Walking it would cost more than
 /// the parse the cache is there to skip.
 const SKIPPED_DIST_SUBDIR: &str = "geodata";
 

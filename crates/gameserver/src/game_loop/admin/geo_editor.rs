@@ -302,7 +302,7 @@ pub(super) fn admin_geosaveall(world: &mut World, client_id: u32) {
     std::thread::spawn(move || {
         let say = |text: String| {
             out.send(bytes::Bytes::from(server_packets::system_message_with(
-                server_packets::sm_ids::S1_TEXT,
+                server_packets::sm_ids::S1_2,
                 &[server_packets::SmParam::Text(text)],
             )));
         };

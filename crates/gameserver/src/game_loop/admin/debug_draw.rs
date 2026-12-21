@@ -450,3 +450,105 @@ pub(crate) fn move_tick(world: &mut World, object_id: i32) {
         ScheduledTask::DebugMoveTick { object_id },
     );
 }
+
+// ---------------------------------------------------------------------------
+// `AdminRegions`
+// ---------------------------------------------------------------------------
+
+/// Java `World`'s region grid, which the port only keeps in 2D: the drawing
+/// rebuilds Java's 3D cell indices from these.
+const OFFSET_X: i32 = 144; // |WORLD_X_MIN >> SHIFT_BY|
+const OFFSET_Y: i32 = 128; // |WORLD_Y_MIN >> SHIFT_BY|
+const REGIONS_X: i32 = 288; // (WORLD_X_MAX >> SHIFT_BY) + OFFSET_X
+const REGIONS_Y: i32 = 272; // (WORLD_Y_MAX >> SHIFT_BY) + OFFSET_Y
+const REGIONS_Z: i32 = 16; // 32000 / Z_REGION_SIZE
+const WORLD_Z_MIN: i32 = -16000;
+const Z_REGION_SIZE: i32 = 2000;
+/// `java.awt.Color.ORANGE`.
+const ORANGE: u32 = 0xFFC800;
+
+/// Java `World.getRegion(object)`: the (x, y, z) cell, or `None` where Java's
+/// array index throws (off the grid, or z exactly `WORLD_Z_MAX`, which
+/// `calculateRegionZ` maps one past the top).
+fn java_region(x: i32, y: i32, z: i32) -> Option<(i32, i32, i32)> {
+    let rx = (x >> crate::world::REGION_SHIFT) + OFFSET_X;
+    let ry = (y >> crate::world::REGION_SHIFT) + OFFSET_Y;
+    let rz = if z < WORLD_Z_MIN {
+        0
+    } else if z > -WORLD_Z_MIN {
+        REGIONS_Z - 1
+    } else {
+        (z - WORLD_Z_MIN) / Z_REGION_SIZE
+    };
+    ((0..=REGIONS_X).contains(&rx) && (0..=REGIONS_Y).contains(&ry) && (0..REGIONS_Z).contains(&rz))
+        .then_some((rx, ry, rz))
+}
+
+/// `WorldRegion.getSurroundingRegions()`: the in-grid neighbours (itself
+/// included) in `World`'s x, y, z loop order, then the region swapped to the
+/// front.
+fn surrounding_regions(region: (i32, i32, i32)) -> Vec<(i32, i32, i32)> {
+    let (rx, ry, rz) = region;
+    let mut out = Vec::with_capacity(27);
+    for sx in rx - 1..=rx + 1 {
+        for sy in ry - 1..=ry + 1 {
+            for sz in rz - 1..=rz + 1 {
+                if (0..REGIONS_X).contains(&sx)
+                    && (0..REGIONS_Y).contains(&sy)
+                    && (0..REGIONS_Z).contains(&sz)
+                {
+                    out.push((sx, sy, sz));
+                }
+            }
+        }
+    }
+    if let Some(i) = out.iter().position(|&r| r == region) {
+        out.swap(0, i);
+    }
+    out
+}
+
+/// `//region` and its aliases draw the GM's surrounding world regions as
+/// boxes (orange for the GM's own); the `clear` forms erase the drawing.
+pub(super) fn admin_regions(world: &mut World, client_id: u32, object_id: i32, command: &str) {
+    let Some((x, y, z)) = pos_of(world, object_id) else {
+        return;
+    };
+    if command.contains("clear") {
+        send(world, client_id, erase("DebugRegion", x, y));
+        return;
+    }
+    let Some(region) = java_region(x, y, z) else {
+        return;
+    };
+    let mut lines = Vec::with_capacity(27 * 12);
+    for wr in surrounding_regions(region) {
+        let (rx, ry, rz) = wr;
+        let min_x = (rx - OFFSET_X) << crate::world::REGION_SHIFT;
+        let max_x = min_x + (1 << crate::world::REGION_SHIFT);
+        let min_y = (ry - OFFSET_Y) << crate::world::REGION_SHIFT;
+        let max_y = min_y + (1 << crate::world::REGION_SHIFT);
+        let min_z = WORLD_Z_MIN + rz * Z_REGION_SIZE;
+        let max_z = min_z + Z_REGION_SIZE;
+        let c = if wr == region { ORANGE } else { GREEN };
+        for z in [min_z, max_z] {
+            lines.push((c, (min_x, min_y, z), (max_x, min_y, z)));
+            lines.push((c, (max_x, min_y, z), (max_x, max_y, z)));
+            lines.push((c, (max_x, max_y, z), (min_x, max_y, z)));
+            lines.push((c, (min_x, max_y, z), (min_x, min_y, z)));
+        }
+        for (cx, cy) in [
+            (min_x, min_y),
+            (max_x, min_y),
+            (max_x, max_y),
+            (min_x, max_y),
+        ] {
+            lines.push((c, (cx, cy, min_z), (cx, cy, max_z)));
+        }
+    }
+    send(
+        world,
+        client_id,
+        server_packets::ex_server_primitive("DebugRegion", x, y, -16000, &lines),
+    );
+}

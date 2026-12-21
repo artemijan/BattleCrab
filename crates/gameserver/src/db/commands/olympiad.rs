@@ -101,6 +101,22 @@ pub(super) async fn save_heroes(db: &DatabaseConnection, heroes: Vec<HeroRow>) {
     }
 }
 
+pub(super) async fn delete_hero_items(db: &DatabaseConnection, item_ids: Vec<i32>) {
+    use models::sea_orm::sea_query::Query;
+    let privileged = Query::select()
+        .column(entity::characters::Column::CharId)
+        .from(entity::characters::Entity)
+        .and_where(entity::characters::Column::Accesslevel.gt(0))
+        .to_owned();
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::ItemId.is_in(item_ids))
+            .filter(entity::items::Column::OwnerId.not_in_subquery(privileged))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn snapshot_olympiad_eom(db: &DatabaseConnection) {
     // Java runs `TRUNCATE olympiad_nobles_eom` then
     // `INSERT INTO olympiad_nobles_eom SELECT … FROM olympiad_nobles`.
@@ -140,6 +156,16 @@ pub(super) async fn claim_hero(db: &DatabaseConnection, char_id: i32) {
     );
 }
 
+pub(super) async fn update_hero_message(db: &DatabaseConnection, char_id: i32, message: String) {
+    warn_err(
+        entity::heroes::Entity::update_many()
+            .col_expr(entity::heroes::Column::Message, message.into())
+            .filter(entity::heroes::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_hero_diary(
     db: &DatabaseConnection,
     char_id: i32,
@@ -153,6 +179,31 @@ pub(super) async fn save_hero_diary(
             time: Set(time),
             action: Set(action),
             param: Set(param),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn save_fight(
+    db: &DatabaseConnection,
+    char_ids: [i32; 2],
+    classes: [i32; 2],
+    winner: i32,
+    start: i64,
+    time: i64,
+    classed: bool,
+) {
+    warn_err(
+        entity::olympiad_fights::Entity::insert(entity::olympiad_fights::ActiveModel {
+            char_one_id: Set(char_ids[0]),
+            char_two_id: Set(char_ids[1]),
+            char_one_class: Set(classes[0]),
+            char_two_class: Set(classes[1]),
+            winner: Set(winner),
+            start: Set(start),
+            time: Set(time),
+            classed: Set(i32::from(classed)),
         })
         .exec(db)
         .await,

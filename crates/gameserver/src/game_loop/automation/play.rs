@@ -6,6 +6,7 @@
 //! loop below drives the ordinary target/attack/pickup paths on the player's
 //! behalf. See `PLAN_G33_AUTO_PLAY.md`.
 
+use crate::game_loop::helpers::instance_of;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
@@ -59,7 +60,11 @@ pub(crate) fn handle_voiced(
         super::use_items::handle_voiced(world, client_id, player_oid, command, args);
         return;
     }
-    apply_toggle(world, player_oid, args);
+    match args.first().copied() {
+        Some("start") => start(world, client_id, player_oid),
+        Some("stop") => stop(world, player_oid),
+        _ => apply_toggle(world, player_oid, args),
+    }
     send_panel(world, client_id, player_oid);
 }
 
@@ -85,11 +90,56 @@ fn apply_toggle(world: &mut World, player_oid: i32, args: &[&str]) {
                 s.potion_percent = v.clamp(0, 100);
             }
         }
-        "start" => s.active = true,
-        "stop" => s.active = false,
         _ => return,
     }
     store(world, player_oid, s);
+}
+
+/// Java `Player.isAutoPlaying()`.
+pub(crate) fn is_auto_playing(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<AutoPlaySettings>(&player_oid)
+        .is_some_and(|s| s.active)
+}
+
+/// `AutoPlayTaskManager.startAutoPlay`: join the loop. It counts as the
+/// player's own action (`onActionRequest`), so spawn protection ends.
+fn start(world: &mut World, client_id: u32, player_oid: i32) {
+    let Some(mut s) = settings(world, player_oid) else {
+        return;
+    };
+    if s.active {
+        return;
+    }
+    s.active = true;
+    store(world, player_oid, s);
+    crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, player_oid);
+}
+
+/// `AutoPlayTaskManager.stopAutoPlay`: leave the loop; the summons go back to
+/// following their owner.
+pub(crate) fn stop(world: &mut World, player_oid: i32) {
+    if !is_auto_playing(world, player_oid) {
+        return;
+    }
+    if let Some(s) = world
+        .objects
+        .get_component_mut::<AutoPlaySettings>(&player_oid)
+    {
+        s.active = false;
+    }
+    let mut summons = crate::game_loop::servitor::servitors_of(world, player_oid);
+    summons.extend(crate::game_loop::servitor::pet::pet_of(world, player_oid));
+    for summon in summons {
+        if let Some(l) = world
+            .objects
+            .get_component_mut::<crate::model::components::summons::ServitorOf>(&summon)
+        {
+            l.following = true;
+        }
+    }
+    reset_idle(world, player_oid);
 }
 
 /// `data/html/mods/AutoPlay/Main.htm` with its checkbox / radio tokens filled.
@@ -297,11 +347,19 @@ fn try_pickup(world: &mut World, player_oid: i32) -> bool {
     ) else {
         return false;
     };
+    let ignored = &world.cfg.auto_play.ignored_pickup_items;
     let candidates: Vec<(i32, Position, i32)> = world
         .ground_items_visible_from(region)
         .into_iter()
         .filter_map(|oid| {
             let g = world.objects.get_component::<GroundItem>(&oid)?;
+            if instance_of(world, oid) != instance_of(world, player_oid) {
+                return None;
+            }
+            // `IGNORED_AUTO_PICK_ITEMS.contains(droppedItem.getId())`.
+            if ignored.contains(&g.item_id) {
+                return None;
+            }
             let p = world.objects.get_component::<Position>(&oid)?;
             Some((oid, *p, g.owner_id))
         })
@@ -364,7 +422,7 @@ fn find_target(world: &World, player_oid: i32, s: &AutoPlaySettings) -> Option<i
             continue;
         }
         if !world
-            .geo
+            .geo_of(player_oid)
             .can_see_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
         {
             continue;

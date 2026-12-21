@@ -293,7 +293,7 @@ fn admin_set_and_add_level() {
 /// .getMaxLevel()`, narrowed to `MaxSubclassLevel` while a subclass is active.
 /// A value outside it is refused with the usage line and nothing changes;
 /// **inside** it, `setLevel`'s own clamp still applies — which is why asking
-/// for the top of the range (81) lands on 80.
+/// for the top of the range (111) lands on 110.
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
@@ -309,19 +309,19 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         "out of range: refused outright, not clamped"
     );
     assert!(
-        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::S1_TEXT),
+        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::S1_2),
         "…and said so"
     );
 
-    on_packet(&mut world, 1, build_admin("set_level 81"));
+    on_packet(&mut world, 1, build_admin("set_level 111"));
     let p = world.objects.get_component::<Player>(&7306).unwrap();
     assert_eq!(
-        p.level, 80,
+        p.level, 110,
         "the top of the range is accepted, then clamped by setLevel"
     );
     assert_eq!(
         p.exp,
-        world.data.experience.exp_for_level(80),
+        world.data.experience.exp_for_level(110),
         "and the exp that goes with the level it settled on, not the one asked for"
     );
 
@@ -336,8 +336,8 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     on_packet(&mut world, 1, build_admin("set_level 80"));
     assert_eq!(
         world.objects.get_component::<Player>(&7306).unwrap().level,
-        80,
-        "refused: 80 is past MaxSubclassLevel"
+        110,
+        "refused: 80 is past MaxSubclassLevel, the level stays"
     );
     on_packet(&mut world, 1, build_admin("set_level 70"));
     assert_eq!(
@@ -433,16 +433,22 @@ fn admin_invul_blocks_damage() {
     );
 
     let hp_before = pvit(&world, 7801).cur_hp;
-    combat::player_receive_damage(&mut world, 7801, 12345, 50.0);
+    let hit = combat::DamageHit::default();
+    combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, hit);
     assert_eq!(
         pvit(&world, 7801).cur_hp,
         hp_before,
         "invul: no damage taken"
     );
+    // `reduceHp` lets a DoT tick through: `isHpBlocked() && !isDOT`.
+    let dot = combat::DamageHit { dot: true, ..hit };
+    combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, dot);
+    assert!(pvit(&world, 7801).cur_hp < hp_before, "a DoT tick lands");
+    let hp_before = pvit(&world, 7801).cur_hp;
 
     // Toggle off → damage lands.
     on_packet(&mut world, 1, build_admin("invul"));
-    combat::player_receive_damage(&mut world, 7801, 12345, 50.0);
+    combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, hit);
     assert!(
         pvit(&world, 7801).cur_hp < hp_before,
         "damage applies once invul is off"
@@ -783,7 +789,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
 
     world
         .objects
-        .add_components(&7140, HennaSlots([Some(dye_id), None, None]));
+        .add_components(&7140, HennaSlots([Some(dye_id), None, None, None]));
     on_packet(
         &mut world,
         1,

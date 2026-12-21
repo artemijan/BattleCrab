@@ -1,4 +1,4 @@
-//! Movement/position handlers (`MoveBackwardToLocation`, `RequestStopMove`,
+//! Movement/position handlers (`MoveToLocation`, `RequestStopMove`,
 //! `ValidatePosition`) and the path-worker reply handler (`handle_path_result`).
 
 use crate::game_loop::helpers;
@@ -15,7 +15,7 @@ use crate::world::World;
 use crate::game_loop::net::broadcast;
 use crate::model;
 
-/// Port of `clientpackets/MoveBackwardToLocation.runImpl` +
+/// Port of `clientpackets/MoveToLocation.runImpl` +
 /// `Creature.moveToLocation`'s geodata movement checks: the requested
 /// destination is clamped to the last walkable cell via
 /// `GeoEngine.getValidLocation`, and when the clamp shortens the move by
@@ -26,8 +26,8 @@ use crate::model;
 /// ported (see [`take_admin_tele_mode`]). Java's "remove queued skill upon move request" is
 /// covered by the busy branch overwriting the `QueuedAction` slot — outside
 /// a cast/swing the slot is always empty, so there is nothing to clear.
-pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::movement::MoveBackwardToLocation::read(body) else {
+pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(pkt) = cp::movement::MoveToLocation::read(body) else {
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
@@ -40,6 +40,16 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
         return;
     };
 
+    if crate::game_loop::stats::weight::is_overloaded(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY,
+            &[],
+        );
+        return;
+    }
+
     if pkt.target_x == pkt.origin_x && pkt.target_y == pkt.origin_y && pkt.target_z == pkt.origin_z
     {
         helpers::send_to_client(
@@ -51,7 +61,48 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
         return;
     }
 
-    // Java `MoveBackwardToLocation`: "Correcting targetZ from floor level to
+    // "Check if target location is obstructed."
+    if world.path_finding > 0 && {
+        let geo = world.geo_of(object_id);
+        is_completely_blocked(&geo, pkt.target_x, pkt.target_y, pkt.target_z)
+    } {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // "Check for possible door logout and move over exploit. Also checked at
+    // ValidatePosition."
+    let last = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map_or((cur.x, cur.y, cur.z), |p| p.last_server_position);
+    let instance = helpers::instance_of(world, object_id);
+    if world
+        .geo
+        .doors
+        .check_doors_between(instance, last, (cur.x, cur.y, cur.z), false)
+    {
+        stop_move_at(world, object_id, Some(last));
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // `_movementMode`: 1 for the mouse, 0 for the keyboard.
+    if pkt.movement_mode == 1 {
+        if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+            p.cursor_key_movement = false;
+        }
+    } else {
+        if !world.cfg.character.keyboard_movement {
+            return;
+        }
+        if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+            p.cursor_key_movement = true;
+            p.last_server_position = (cur.x, cur.y, cur.z);
+        }
+    }
+
+    // Java `MoveToLocation`: "Correcting targetZ from floor level to
     // head level." The client sends the destination z at *floor* level, which
     // does not resolve to the right geodata layer (on stacked terrain — bridges
     // — the raw floor z can snap to the surface *under* the deck). Bumping it up
@@ -65,7 +116,7 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
         .map_or(0.0, |c| c.height);
     let target_z = (pkt.target_z as f64 + collision_height) as i32;
 
-    // Java `MoveBackwardToLocation`'s `switch (player.getTeleMode())`, armed
+    // Java `MoveToLocation`'s `switch (player.getTeleMode())`, armed
     // from the GM "Additional Movement Options" window (`//instant_move`,
     // `//teleto sayune|charge`). It sits here — *before* the movement-disabled
     // / rest / dead gates, which live inside `PlayerAI.onIntentionMoveTo`, i.e.
@@ -156,7 +207,7 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
 }
 
 /// The GM click-to-move latch (`Player.getTeleMode()`) armed from the
-/// "Additional Movement Options" window — `MoveBackwardToLocation`'s
+/// "Additional Movement Options" window — `MoveToLocation`'s
 /// `switch (teleMode)`. Returns `true` when the click was consumed by a mode
 /// and must not start an ordinary walk.
 ///
@@ -166,7 +217,7 @@ pub(crate) fn handle_move_backward_to_location(world: &mut World, client_id: u32
 /// | mode | travel | latch after |
 /// |---|---|---|
 /// | `DEMONIC` | `teleToLocation` — full teleport, loading screen | cleared |
-/// | `SAYUNE` | `setXYZ` — silent slide, no loading screen | cleared |
+/// | `SAYUNE` | `ExFlyMove` jump + `setXYZ`, no loading screen | cleared |
 /// | `CHARGE` | `setXYZ` + charge animation (skill 30012) | **kept** |
 ///
 /// `CHARGE` keeping the latch is Java's, not an oversight here: its arm is the
@@ -185,25 +236,42 @@ fn take_admin_tele_mode(
     let (x, y, z) = dest;
     match mode {
         crate::enums::AdminTeleportType::Normal => return false,
+        crate::enums::AdminTeleportType::ZonePoint => {
+            crate::game_loop::admin::zone_build::add_point(world, object_id, client_id, dest);
+            helpers::send_action_failed(world, client_id);
+            return true;
+        }
         crate::enums::AdminTeleportType::Demonic => {
             helpers::send_action_failed(world, client_id);
             crate::game_loop::death::teleport_player(world, object_id, x, y, z);
             set_tele_mode(world, object_id, crate::enums::AdminTeleportType::Normal);
         }
         crate::enums::AdminTeleportType::Sayune => {
-            // Java sends `ExFlyMove` to the GM and `ExFlyMoveBroadcast` to
-            // everyone else around the Sayune hop, then `setXYZ`.
-            //
-            // SKIP(protocol): those two are `0xFE:0xE8` / `0xFE:0x108`,
-            // Ertheia-era ex-opcodes with no counterpart in the Interlude
-            // protocol this server speaks. This is not deferred work — the
-            // client on the other end has no handler for them, so there is
-            // nothing to send and nothing a later milestone could change. The
-            // hop itself (the `setXYZ` half) is ported; the port substitutes a
-            // `FlyToLocation(DUMMY)` — the Interlude "slide, no animation"
-            // packet — so the client actually follows the server instead of
-            // staying put and being snapped back.
-            slide_to(world, object_id, dest, crate::enums::FlyType::Dummy);
+            // `ExFlyMove` to the GM, `setXYZ`, then `ExFlyMoveBroadcast` to
+            // the known players. The broadcast is built after the move, so
+            // its "current" location is already the destination, as in Java.
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::ex_fly_move(
+                    object_id,
+                    server_packets::SAYUNE_ONE_WAY_LOC,
+                    -1,
+                    &[(-1, x, y, z)],
+                ),
+            );
+            set_xyz(world, object_id, dest);
+            broadcast::broadcast_to_others(
+                world,
+                object_id,
+                &server_packets::ex_fly_move_broadcast(
+                    object_id,
+                    server_packets::SAYUNE_ONE_WAY_LOC,
+                    -1,
+                    dest,
+                    dest,
+                ),
+            );
             set_tele_mode(world, object_id, crate::enums::AdminTeleportType::Normal);
         }
         crate::enums::AdminTeleportType::Charge => {
@@ -295,11 +363,21 @@ pub(crate) fn slide_to(
     dest: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
 ) {
+    slide_to_timed(world, object_id, dest, fly_type, Default::default());
+}
+
+/// [`slide_to`] with `FlyToLocation`'s speed, delay and animation speed.
+pub(crate) fn slide_to_timed(
+    world: &mut World,
+    object_id: i32,
+    dest: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
     let Some(from) = maybe_position(world, object_id) else {
         return;
     };
-    let (x, y, z) = dest;
-    set_position(world, object_id, (x, y, z));
+    set_position(world, object_id, dest);
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.blink_active = true;
     }
@@ -314,8 +392,36 @@ pub(crate) fn slide_to(
     broadcast::broadcast_including_self(
         world,
         object_id,
-        &server_packets::fly_to_location(object_id, (from.x, from.y, from.z), dest, fly_type),
+        &server_packets::fly_to_location_timed(
+            object_id,
+            (from.x, from.y, from.z),
+            dest,
+            fly_type,
+            timing,
+        ),
     );
+    carry_region_and_zones(world, object_id);
+}
+
+/// Java `Creature.setXYZ` — move the creature in place, carrying its world
+/// region and zones along, with nothing sent.
+pub(crate) fn set_xyz(world: &mut World, object_id: i32, dest: (i32, i32, i32)) {
+    set_position(world, object_id, dest);
+    carry_region_and_zones(world, object_id);
+}
+
+/// Java `GeoEngine.isCompletelyBlocked` at a world position: a cell with
+/// geodata from which no side is open. Unloaded ground is never blocked.
+fn is_completely_blocked(geo: &crate::geo::GeoEngine, x: i32, y: i32, z: i32) -> bool {
+    use crate::geo::{NSWE_EAST, NSWE_NORTH, NSWE_SOUTH, NSWE_WEST};
+    let (gx, gy) = (geo.get_geo_x(x), geo.get_geo_y(y));
+    geo.has_geo_pos(gx, gy)
+        && [NSWE_NORTH, NSWE_SOUTH, NSWE_EAST, NSWE_WEST]
+            .into_iter()
+            .all(|side| !geo.check_nearest_nswe(gx, gy, z, side))
+}
+
+fn carry_region_and_zones(world: &mut World, object_id: i32) {
     if world.objects.has_component::<Player>(&object_id) {
         super::visibility::update_region(world, object_id);
     } else {
@@ -347,6 +453,9 @@ pub(crate) fn handle_request_stop_move(world: &mut World, client_id: u32) {
     world
         .objects
         .remove_component::<components::space::PathWait>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
 
     broadcast::broadcast_including_self(
         world,
@@ -407,6 +516,7 @@ pub(crate) fn intention_move_to(
     cur: components::space::Position,
     target: (i32, i32, i32),
 ) {
+    crate::game_loop::social::couple_action::on_intention(world, object_id, false);
     let (mut target_x, mut target_y, mut target_z) = target;
     let mut dx = (target_x - cur.x) as f64;
     let mut dy = (target_y - cur.y) as f64;
@@ -428,6 +538,12 @@ pub(crate) fn intention_move_to(
         .is_some_and(Player::is_flying);
     let in_water = is_in_water(world, object_id);
     let floating = is_flying || in_water;
+    // A keyboard walk takes no geodata either: `stop_at_obstacles` holds it
+    // back by the way ahead instead.
+    let cursor_key = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.cursor_key_movement);
 
     // "Make water move short and use no geodata checks for swimming chars
     // distance in a click can easily be over 3000." A swim click is cut to the
@@ -448,7 +564,7 @@ pub(crate) fn intention_move_to(
     // GEODATA MOVEMENT CHECKS AND PATHFINDING (`Creature.moveToLocation`).
     let (original_x, original_y, original_z) = (target_x, target_y, target_z);
     let original_distance = distance;
-    if world.path_finding > 0 && !floating {
+    if world.path_finding > 0 && !floating && !cursor_key {
         // A re-click onto the geo cell we're already pathing to is ignored;
         // a click elsewhere abandons route following on the in-flight move
         // (Java `isOnGeodataPath()` → same gtx/gty return / index = -1).
@@ -472,11 +588,12 @@ pub(crate) fn intention_move_to(
     // ((curZ - z) > 300 with distance < 300).
     if world.path_finding > 0
         && !floating
+        && !cursor_key
         && distance <= 3000.0
         && !(cur.z - target_z > 300 && distance < 300.0)
     {
         let (vx, vy, _vz) = world
-            .geo
+            .geo_of(object_id)
             .get_valid_location(cur.x, cur.y, cur.z, target_x, target_y, target_z);
         // Players keep the client-requested z (Java: `if (!isPlayer()) z = destiny.getZ()`).
         target_x = vx;
@@ -489,7 +606,7 @@ pub(crate) fn intention_move_to(
     // The clamp shortened the move by > 30 units — hand the original
     // destination to the path worker; the move starts (or fails with
     // ActionFailed) in `handle_path_result` when the reply lands.
-    if world.path_finding > 0 && !floating && (original_distance - distance) > 30.0 {
+    if world.path_finding > 0 && !floating && !cursor_key && (original_distance - distance) > 30.0 {
         let seq = world.next_path_seq();
         world
             .objects
@@ -501,6 +618,7 @@ pub(crate) fn intention_move_to(
             from: (cur.x, cur.y, cur.z),
             to: (original_x, original_y, original_z),
             playable: true,
+            instance: crate::game_loop::helpers::instance_of(world, object_id),
         });
         return;
     }
@@ -673,9 +791,8 @@ pub(crate) fn start_move(
 
 /// Port of `clientpackets/ValidatePosition.runImpl` — reconcile the client's
 /// periodic position report with the server's authoritative position.
-/// Narrowing: no vehicles, and the trailing door-exploit check is skipped (no
-/// doors). Flying (wyvern) and swimming take Java's trust-the-client-Z branch
-/// below.
+/// Flying (wyvern, flying transforms) and swimming take Java's
+/// trust-the-client-Z branch below.
 pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::movement::ValidatePosition::read(body) else {
         return;
@@ -713,6 +830,14 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     }
 
+    // `if (player.isInVehicle()) return`: they are where the vehicle is.
+    if world
+        .objects
+        .has_component::<crate::model::boat::InVehicle>(&object_id)
+    {
+        return;
+    }
+
     // "Disable validations during fall to avoid jumping" — and, on the report
     // that *opens* the fall, arm the damage. Java runs this here, after the
     // (0,0) guard and before any reconciliation, and it needs `&mut World`, so
@@ -720,6 +845,30 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     if super::falling::is_falling(world, object_id, pkt.z) {
         return;
     }
+
+    // "Abnormal z read from client": back to the last server position.
+    if !(-20_000..=20_000).contains(&pkt.z) {
+        if let Some(&Player {
+            last_server_position: (x, y, z),
+            ..
+        }) = world.objects.get_component::<Player>(&object_id)
+        {
+            crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+        }
+        return;
+    }
+
+    // "Don't allow flying transformations outside gracia area!"
+    if pkt.x > crate::game_loop::space::clan_airships::GRACIA_MAX_X
+        && world
+            .objects
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.transform_flying)
+    {
+        crate::game_loop::admin::transforms::remove_transform(world, object_id);
+    }
+
+    let mut real = pos_of(world, object_id).unwrap_or_default();
 
     // Field-level split borrow: `player`+`pos` (mut) + `geo`/`clients` (shared).
     let World {
@@ -764,6 +913,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         if dz.abs() > 200.0 && dz.abs() < 1500.0 && (pkt.z - client.z).abs() < 800 {
             // Plausible stairs/slope climb: trust the client's z.
             pos.z = pkt.z;
+            real.2 = pkt.z;
         } else {
             // Push the server position back to the client (built pre-snap,
             // exactly where Java builds the packet).
@@ -812,6 +962,18 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         cs.send(pkt_bytes);
     }
 
+    // "Check for possible door logout and move over exploit. Also checked at
+    // MoveToLocation."
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    if !world
+        .geo
+        .doors
+        .check_doors_between(instance, real, (pkt.x, pkt.y, pkt.z), false)
+        && let Some(p) = world.objects.get_component_mut::<Player>(&object_id)
+    {
+        p.last_server_position = real;
+    }
+
     // The out-of-sync snap above may have moved the player across a region
     // boundary (Java `setXYZ` → `updateWorldRegion`), and Java's
     // `ValidatePosition` ends with `player.revalidateZone(false)`.
@@ -844,6 +1006,9 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
     world
         .objects
         .remove_component::<components::space::PathWait>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
     // `if (getIntention() == MOVE_TO || getIntention() == CAST) setIntention(ACTIVE)`
     // — an attack or interact intention survives, and its own think re-issues
     // the walk.
@@ -874,9 +1039,8 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
 /// mirrored to everyone who can see it so the character faces the same way on
 /// their screens mid-turn.
 ///
-/// SKIP(census): Java's airship branch (`isInAirShip() && isCaptain()`, which
-/// rotates the ship instead) has no counterpart — airships are Gracia, and no
-/// airship exists on this dist.
+/// An airship's captain turns the ship instead, and everyone sees it
+/// (`getAirShip().broadcastPacket`).
 pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u8]) {
     if !world.cfg.character.keyboard_movement {
         return;
@@ -888,13 +1052,15 @@ pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
+    let pkt = server_packets::start_rotation(subject, degree, side, 0);
+    if subject != object_id {
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+        return;
+    }
     // `broadcastPacket` — onlookers only; the turning client is already
     // drawing its own rotation.
-    broadcast::broadcast_to_others(
-        world,
-        object_id,
-        &server_packets::start_rotation(object_id, degree, side, 0),
-    );
+    broadcast::broadcast_to_others(world, object_id, &pkt);
 }
 
 /// `FinishRotating` (0x5C) — the turn settled. Unlike its opening half this
@@ -912,17 +1078,20 @@ pub(crate) fn handle_finish_rotating(world: &mut World, client_id: u32, body: &[
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // A captain sets the ship's heading.
+    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
     if let Some(pos) = world
         .objects
-        .get_component_mut::<components::space::Position>(&object_id)
+        .get_component_mut::<components::space::Position>(&subject)
     {
         pos.heading = degree;
     }
-    broadcast::broadcast_to_others(
-        world,
-        object_id,
-        &server_packets::stop_rotation(object_id, degree, 0),
-    );
+    let pkt = server_packets::stop_rotation(subject, degree, 0);
+    if subject != object_id {
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+    } else {
+        broadcast::broadcast_to_others(world, object_id, &pkt);
+    }
 }
 
 /// `CannotMoveAnymoreInVehicle` (0x76) — the deck-walking counterpart of
@@ -950,7 +1119,10 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
     let aboard = world
         .objects
         .get_component::<InVehicle>(&object_id)
-        .is_some_and(|v| v.boat_object_id == boat_id);
+        .is_some_and(|v| v.boat_object_id == boat_id)
+        && world
+            .objects
+            .has_component::<crate::model::boat::Boat>(&boat_id);
     if !aboard {
         return;
     }
@@ -1040,9 +1212,25 @@ pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
     {
         return;
     }
+    stop_move_at(world, object_id, None);
+}
+
+/// Java `Creature.stopMove(loc)`: the walk ends, the keyboard flag with it,
+/// the creature is put at `loc` if one is given, and everyone sees it stop.
+/// Java also turns it to the heading of `loc`, which for a last server
+/// position is always 0; here it keeps its own (F269).
+pub(crate) fn stop_move_at(world: &mut World, object_id: i32, loc: Option<(i32, i32, i32)>) {
     world
         .objects
         .remove_component::<components::space::Movement>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
+    if let Some(loc) = loc {
+        set_position(world, object_id, loc);
+        carry_region_and_zones(world, object_id);
+        super::zones::revalidate_zone(world, object_id, true);
+    }
     if let Some(pos) = maybe_position(world, object_id) {
         broadcast::broadcast_including_self(
             world,
@@ -1085,4 +1273,83 @@ pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<components
 pub(crate) fn position(world: &World, object_id: i32) -> components::space::Position {
     maybe_position(world, object_id)
         .unwrap_or_else(|| panic!("object {} must have position", object_id))
+}
+
+/// How a walk ran into something, from [`stop_at_obstacles`].
+enum Blocked {
+    /// A wall ahead of a keyboard walk: back to the last server position.
+    KeyboardWall((i32, i32, i32)),
+    /// A wall ahead on a long walk: the intention ends, nothing else is said.
+    FarWall,
+    /// A wall ahead while walking up to attack: only the step stops.
+    AttackWall,
+    /// A closed door or fence ahead: the intention ends and the walk stops.
+    DoorOrFence,
+}
+
+/// The player-only head of `Creature.updatePosition`: a walking player looks
+/// `10 * speed / 100` units ahead along their heading every tick, and stops
+/// short of what bars the way there. Clicks more than 3,000 units off check
+/// the geodata, walks up to an attack target too, and every other walk
+/// checks only doors and fences, which may have shut since the walk began.
+/// A keyboard walk checks the geodata always, and one that runs into
+/// anything is put back where the server last agreed it stood.
+///
+/// Java bug fixed here (docs/PLAN_SALVATION.md, **F268**): the wall stops
+/// return "arrived" but keep `_move`, so the player counts as moving until
+/// the next order, and the far stop tells no client. Here every stop ends the
+/// move and sends `StopMove`.
+pub(crate) fn stop_at_obstacles(world: &mut World) {
+    use crate::model::components::combat::Intent;
+    use crate::model::components::space::{InstanceId, Movement, Position};
+    use crate::model::components::stats::Speeds;
+    let geo = world.geo.clone();
+    let mut stops: Vec<(i32, Blocked)> = Vec::new();
+    world.objects.for_each_mut::<(
+        &Movement,
+        &Position,
+        &Player,
+        Option<&Speeds>,
+        Option<&InstanceId>,
+        Option<&Intent>,
+    )>(|(m, pos, player, speeds, instance, intent)| {
+        if player.is_flying() {
+            return;
+        }
+        let speed = speeds.map_or(0.0, Speeds::move_speed);
+        let radian = (f64::from(pos.heading) / 182.044444444).to_radians();
+        let front = 10.0 * (speed / 100.0);
+        let x = pos.x + (radian.cos() * front) as i32;
+        let y = pos.y + (radian.sin() * front) as i32;
+        let instance = instance.map_or(0, |i| i.0);
+        let view = geo.within(instance);
+        let distance = f64::from(m.0.dest_x - pos.x).hypot(f64::from(m.0.dest_y - pos.y));
+        let wall_ahead = || !view.can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z);
+        let blocked = if player.cursor_key_movement {
+            wall_ahead().then_some(Blocked::KeyboardWall(player.last_server_position))
+        } else if distance > 3000.0 {
+            wall_ahead().then_some(Blocked::FarWall)
+        } else if matches!(intent, Some(Intent(model::PlayerIntent::Attack { .. }))) {
+            wall_ahead().then_some(Blocked::AttackWall)
+        } else {
+            let (from, to) = ((pos.x, pos.y, pos.z), (x, y, pos.z));
+            (geo.doors.check_doors_between(instance, from, to, false)
+                || geo.fences.check_between(instance, from, to))
+            .then_some(Blocked::DoorOrFence)
+        };
+        if let Some(blocked) = blocked {
+            stops.push((player.object_id, blocked));
+        }
+    });
+    for (object_id, blocked) in stops {
+        if let Blocked::KeyboardWall(last) = blocked {
+            stop_move_at(world, object_id, Some(last));
+            continue;
+        }
+        if !matches!(blocked, Blocked::AttackWall) {
+            crate::game_loop::combat::stop_follow(world, object_id);
+            world.objects.remove_component::<Intent>(&object_id);
+        }
+        stop_movement(world, object_id);
+    }
 }

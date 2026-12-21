@@ -42,19 +42,15 @@ pub(super) fn reopen_time_registration(world: &mut World, castle_id: i32) {
     });
 }
 
-/// `SiegeManager.getBloodAllianceReward()` — `Siege.ini BloodAllianceReward = 0`
-/// on this dist, so holding a castle awards nothing in Interlude Classic. Kept
-/// as the single knob: raising it lights up the whole [`increase_blood_alliance`]
-/// path without any other change.
-pub(crate) const BLOOD_ALLIANCE_REWARD: i32 = 0;
-
 /// Java `Clan.increaseBloodAllianceCount` — the owner held its castle through
-/// the siege, so bump (and persist) its blood-alliance count by the reward.
+/// the siege, so bump (and persist) its blood-alliance count by
+/// `SiegeManager.getBloodAllianceReward()` (`Siege.ini BloodAllianceReward`).
 pub(super) fn increase_blood_alliance(world: &mut World, clan_id: i32) {
+    let reward = world.data.siege_settings.blood_alliance_reward;
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return;
     };
-    clan.blood_alliance_count += BLOOD_ALLIANCE_REWARD;
+    clan.blood_alliance_count += reward;
     let count = clan.blood_alliance_count;
     let _ = world
         .db
@@ -183,6 +179,11 @@ pub(crate) fn capture(world: &mut World, castle_id: i32, new_clan_id: i32) {
         super::treasury::remove_circlets_from_clan(world, old, castle_id);
     }
     crate::game_loop::clans::grant_residential_skills_to_clan(world, new_clan_id, castle_id);
+    // A clan holds a castle or a fortress, not both.
+    let fort_id = crate::game_loop::fort::fort_of(world, new_clan_id);
+    if fort_id != 0 {
+        crate::game_loop::fort::remove_owner(world, fort_id);
+    }
 
     // Reshuffle siege roles: every other side becomes an attacker, the captor
     // becomes the OWNER; then re-persist the changed rows.

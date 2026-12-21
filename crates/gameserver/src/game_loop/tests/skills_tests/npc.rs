@@ -2,12 +2,11 @@
 
 use super::*;
 
-/// `NpcBody` targeting: the `OpSweeper` spoil gate belongs to the Sweeper
-/// family alone — on this dist only Sweeper 42 carries the condition. A
-/// corpse skill without the `Sweeper` effect (Corpse Burst 1155, Corpse Life
-/// Drain 1151, Life Scavenge 46, Corpse Plague 103 — all learnable) casts on
-/// any dead NPC, spoiled or not; Sweeper is still refused at cast time on an
-/// unspoiled corpse and passes on the caster's own spoil.
+/// `NpcBody` targeting takes any dead NPC; the spoil gate is Sweeper 42's own
+/// `OpSweeper` cast condition. A corpse skill without it (Corpse Burst 1155,
+/// Corpse Life Drain 1151, Life Scavenge 46, Corpse Plague 103) casts on any
+/// corpse; Sweeper is refused at cast time on an unspoiled corpse, with
+/// "the target is not spoiled", and passes on the caster's own spoil.
 #[test]
 fn npc_body_spoil_gate_only_for_sweeper() {
     use crate::network::server_packets::sm_ids;
@@ -29,12 +28,18 @@ fn npc_body_spoil_gate_only_for_sweeper() {
     let corpse_burst = Skill {
         id: 1155,
         target_type: TargetType::NpcBody,
-        effects: vec![SkillEffect::MagicalAttack { power: 10.0 }],
+        effects: vec![SkillEffect::MagicalDamage {
+            power: 10.0,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+        }],
         ..Default::default()
     };
     let sweeper = Skill {
         id: 42,
         target_type: TargetType::NpcBody,
+        conditions: vec![model::skill::condition::SkillCondition::OpSweeper],
         effects: vec![SkillEffect::Sweeper, SkillEffect::ConsumeBody],
         ..Default::default()
     };
@@ -56,18 +61,24 @@ fn npc_body_spoil_gate_only_for_sweeper() {
     );
     assert_eq!(
         resolve_cast_target(&world, caster, &pos, Some(npc_oid), &sweeper, false, false),
-        Err(sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED),
-        "Sweeper is still refused on an unspoiled corpse at cast time"
+        Ok(npc_oid),
+        "the target handler takes any corpse"
+    );
+    let check = |world: &World| {
+        crate::game_loop::skills::conditions::check_cast(world, 3001, &sweeper, npc_oid)
+    };
+    assert_eq!(
+        refusal_sms(&check(&world)),
+        [sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED],
+        "Sweeper is refused on an unspoiled corpse at cast time"
     );
     world
         .objects
         .get_component_mut::<model::npc::Npc>(&npc_oid)
         .unwrap()
         .spoiler_object_id = 3001;
-    let caster = world.objects.get_component::<Player>(&3001).unwrap();
-    assert_eq!(
-        resolve_cast_target(&world, caster, &pos, Some(npc_oid), &sweeper, false, false),
-        Ok(npc_oid),
+    assert!(
+        check(&world).is_ok(),
         "the caster's own spoil passes the Sweeper gate"
     );
 }
@@ -96,6 +107,7 @@ fn own_summon_interact_fires_summon_talk() {
             consume_item_id: 0,
             consume_item_count: 0,
             next_consume_tick: u64::MAX,
+            summon_points: 0,
         },
     );
     drain(&mut rx);

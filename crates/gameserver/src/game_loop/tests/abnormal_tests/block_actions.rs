@@ -74,7 +74,7 @@ fn stun_blocks_movement_requests() {
     let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
     // Baseline: the move is accepted.
-    handle_move_backward_to_location(
+    handle_move_to_location(
         &mut world,
         VICTIM_CID,
         &move_body((500, 0, 0), (50, 0, 0), 1),
@@ -88,7 +88,7 @@ fn stun_blocks_movement_requests() {
 
     land(&mut world, STUN_ID, VICTIM);
     drain(&mut vout);
-    handle_move_backward_to_location(
+    handle_move_to_location(
         &mut world,
         VICTIM_CID,
         &move_body((900, 0, 0), (50, 0, 0), 1),
@@ -113,7 +113,7 @@ fn root_blocks_movement_requests() {
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
     land(&mut world, ROOT_ID, VICTIM);
-    handle_move_backward_to_location(
+    handle_move_to_location(
         &mut world,
         VICTIM_CID,
         &move_body((900, 0, 0), (50, 0, 0), 1),
@@ -163,7 +163,7 @@ fn stun_interrupts_an_in_flight_cast_and_movement() {
 
     // Victim starts casting and moving.
     use_magic(&mut world, VICTIM_CID, VICTIM, 91, false, false);
-    handle_move_backward_to_location(
+    handle_move_to_location(
         &mut world,
         VICTIM_CID,
         &move_body((900, 0, 0), (50, 0, 0), 1),
@@ -337,7 +337,9 @@ fn aoe_stun_blocks_the_whole_cluster() {
     let (mut world, _db, _l) = cc_world();
     let mut aoe = cc_skill(
         9302,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN",
     );
     aoe.affect_scope = AffectScope::PointBlank;
@@ -430,6 +432,23 @@ fn mute_interrupts_an_in_flight_cast() {
     assert!(
         !world.objects.has_component::<Casting>(&CASTER),
         "the in-flight cast is aborted"
+    );
+}
+
+/// `PhysicalMute.onStart` only notifies the AI — unlike `Mute`, it leaves the
+/// cast in flight running.
+#[test]
+fn a_physical_mute_does_not_interrupt_a_cast() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    drain(&mut out);
+
+    use_magic(&mut world, CID, CASTER, 91, false, false);
+    assert!(world.objects.has_component::<Casting>(&CASTER));
+    land(&mut world, PMUTE_ID, CASTER);
+    assert!(
+        world.objects.has_component::<Casting>(&CASTER),
+        "the in-flight cast keeps going"
     );
 }
 
@@ -544,7 +563,7 @@ fn physical_attack_mute_blocks_attacking_not_casting() {
     let (mut world, _db, _l) = cc2_world();
     world.data.skill_data.insert_for_test(cc_skill(
         ATKMUTE_ID,
-        SkillEffect::PhysicalAttackMute,
+        SkillEffect::PhysicalDamageMute,
         "ATTACK_MUTE",
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -559,6 +578,37 @@ fn physical_attack_mute_blocks_attacking_not_casting() {
         "…and it is NOT the skill lock — two distinct flags"
     );
     assert!(!abnormal::is_muted(&world, CASTER), "…nor the magic one");
+}
+
+/// `PhysicalDamageMute.onStart` is `abortAttack()`: the swing in flight is
+/// dropped (its pending hit no longer matches the swing counter).
+#[test]
+fn physical_attack_mute_aborts_the_swing_in_flight() {
+    let (mut world, _db, _l) = cc2_world();
+    world.data.skill_data.insert_for_test(cc_skill(
+        ATKMUTE_ID,
+        SkillEffect::PhysicalDamageMute,
+        "ATTACK_MUTE",
+    ));
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world.objects.add_components(
+        &CASTER,
+        crate::model::components::combat::AttackState {
+            attack_end_tick: world.tick + 100,
+            stance_until_tick: world.tick + 200,
+            swing_seq: 7,
+        },
+    );
+
+    land(&mut world, ATKMUTE_ID, CASTER);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&CASTER)
+            .map(|st| st.swing_seq),
+        Some(8),
+        "the pending hit belongs to an aborted swing"
+    );
 }
 
 /// `Bluff` (Blinding Blow 321, Bluff 358) spins the target to face the
@@ -674,7 +724,9 @@ fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
     const SLEEP_ID: i32 = 9302;
     world.data.skill_data.insert_for_test(cc_skill(
         SLEEP_ID,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "SLEEP",
     ));
     let _caster = ingame_caster(&mut world, CID, 3001, 0, 0);
@@ -702,8 +754,8 @@ fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
 }
 
 /// Issue #65: a player already in an attack loop stops swinging when a stun
-/// lands (`doAutoAttack`'s `isAttackDisabled()` gate), and swings again once
-/// it ends — the attack intention survives the stun.
+/// lands, and the stun's end (`BlockActions.onExit` → ACTIVE intention) drops
+/// the attack order, as Salvation does.
 #[test]
 fn a_stun_stops_a_running_attack_loop() {
     use crate::model::components::combat::Intent;
@@ -716,8 +768,14 @@ fn a_stun_stops_a_running_attack_loop() {
             target_object_id: NPC_OID,
         }),
     );
-    // In reach: a stunned player whose target is out of reach drops the
-    // order instead (`maybeMoveToPawn`'s `isMovementDisabled()` arm).
+    advance_world(&mut world, 1);
+    assert!(
+        drain(&mut vout)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        "baseline: the loop swings"
+    );
+
     land(&mut world, STUN_ID, VICTIM);
     drain(&mut vout);
     advance_world(&mut world, 30);
@@ -727,17 +785,71 @@ fn a_stun_stops_a_running_attack_loop() {
             .any(|p| p[0] == server_packets::opcodes::ATTACK),
         "no swing while stunned"
     );
-    assert!(
-        world.objects.has_component::<Intent>(&VICTIM),
-        "the attack order outlives the stun"
-    );
 
     effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
+    assert!(
+        !world.objects.has_component::<Intent>(&VICTIM),
+        "the stun's end drops the attack order"
+    );
     advance_world(&mut world, 30);
     assert!(
-        drain(&mut vout)
+        !drain(&mut vout)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "the loop resumes when the stun ends"
+        "and the player does not swing on their own"
+    );
+}
+
+/// `Creature.isSkillDisabled`: a stun stops every skill but one that may be
+/// cast while disabled, and a stun with an `allowedSkills` list stops even
+/// that one unless the list names it — Crystal Form and Strong Will on the
+/// real stuns.
+#[test]
+fn a_skill_castable_while_disabled_needs_the_stuns_whitelist() {
+    use crate::game_loop::skills::cast::is_skill_disabled;
+    const PLAIN_STUN: i32 = 9310;
+    const LISTED_STUN: i32 = 9311;
+    const CRYSTAL_FORM: i32 = 11093;
+    const REBORN_FROM_ASHES: i32 = 19562;
+
+    let (mut world, _db, _l) = cc_world();
+    let stun = |id: i32, allowed_skills: Vec<i32>| {
+        cc_skill(id, SkillEffect::BlockActions { allowed_skills }, "STUN")
+    };
+    world
+        .data
+        .skill_data
+        .insert_for_test(stun(PLAIN_STUN, vec![]));
+    world
+        .data
+        .skill_data
+        .insert_for_test(stun(LISTED_STUN, vec![10279, CRYSTAL_FORM]));
+    let castable_while_disabled = |id: i32| {
+        let mut s = cc_skill(id, SkillEffect::Root, "NONE");
+        s.can_cast_while_disabled = true;
+        s
+    };
+    let crystal_form = castable_while_disabled(CRYSTAL_FORM);
+    let reborn = castable_while_disabled(REBORN_FROM_ASHES);
+    let ordinary = cc_skill(9312, SkillEffect::Root, "NONE");
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+
+    assert!(!is_skill_disabled(&world, CASTER, &ordinary), "free to act");
+
+    land(&mut world, PLAIN_STUN, CASTER);
+    assert!(abnormal::is_blocked_from_actions(&world, CASTER));
+    assert!(is_skill_disabled(&world, CASTER, &ordinary));
+    assert!(!is_skill_disabled(&world, CASTER, &crystal_form));
+    assert!(!is_skill_disabled(&world, CASTER, &reborn));
+
+    land(&mut world, LISTED_STUN, CASTER);
+    assert!(is_skill_disabled(&world, CASTER, &ordinary));
+    assert!(
+        !is_skill_disabled(&world, CASTER, &crystal_form),
+        "on the list"
+    );
+    assert!(
+        is_skill_disabled(&world, CASTER, &reborn),
+        "not on the list"
     );
 }

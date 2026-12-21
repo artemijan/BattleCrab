@@ -294,6 +294,8 @@ fn region_active(world: &World, npc_oid: i32) -> bool {
 }
 
 mod faction;
+pub(crate) mod follow;
+pub(crate) mod friendly;
 mod hate;
 mod intentions;
 mod movement;
@@ -307,7 +309,7 @@ pub(crate) use faction::faction_call_on_kill;
 #[cfg(test)]
 pub(crate) use faction::on_faction_call_script_for_test;
 use hate::check_hate;
-pub(crate) use hate::{clear_aggro, on_forget_object, stop_npc};
+pub(crate) use hate::{clear_aggro, go_calm, on_forget_object, stop_npc};
 pub(crate) use intentions::{
     force_attack_target, set_active_intention, set_attack_intention, set_move_to_intention,
 };
@@ -357,11 +359,17 @@ pub(crate) fn set_running(world: &mut World, npc_oid: i32) {
 /// `DeleteHate`/`DeleteHateOfMe` skill effects (`skills/effects.rs`) can
 /// disengage a target's AI the same way Java's handlers do.
 pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
+    follow::stop_follow(world, npc_oid);
+    let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
+        return;
+    };
+    ai.intention = NpcIntention::Active;
+    set_walking(world, npc_oid);
+}
+
+/// `Creature.setWalking()`.
+pub(crate) fn set_walking(world: &mut World, npc_oid: i32) {
     let was_running = {
-        let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
-            return;
-        };
-        ai.intention = NpcIntention::Active;
         let Some(speeds) = world.objects.get_component_mut::<Speeds>(&npc_oid) else {
             return;
         };

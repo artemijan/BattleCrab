@@ -107,7 +107,7 @@ pub(crate) fn betray(world: &mut World, caster_oid: i32, target_oid: i32) {
     // owner becomes its target. Routed through the ordinary attack order so it
     // stops following, takes the top hate slot and arms the attack timeout
     // exactly like a commanded attack would.
-    crate::game_loop::servitor::servitor_attack(world, owner, owner);
+    crate::game_loop::servitor::summon_attack(world, target_oid, owner);
 }
 
 /// `CallParty.instant` — Chant of Gate (1429).
@@ -119,17 +119,37 @@ pub(crate) fn betray(world: &mut World, caster_oid: i32, target_oid: i32) {
 /// Each member is gated by [`check_summon_target_status`], whose refusals are
 /// **messaged to the caster**, not the member.
 pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
-    let Some(members) = crate::game_loop::party::party_members(world, caster_oid) else {
+    call_party_to(world, caster_oid, caster_oid);
+}
+
+/// `CallTargetParty.instant` — Master's Call (23249): the *target's* other
+/// party members are pulled to the target. `checkSummonTargetStatus` opens
+/// with `target == effector → false`, so the caster, if in that party, stays
+/// put without a message.
+pub(crate) fn call_target_party(world: &mut World, caster_oid: i32, target_oid: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    call_party_to(world, caster_oid, target_oid);
+}
+
+/// The loop both party recalls share: every member of `anchor`'s party but
+/// `anchor` and the caster is gated and teleported to `anchor`; refusals go
+/// to the caster.
+fn call_party_to(world: &mut World, caster_oid: i32, anchor: i32) {
+    let Some(members) = crate::game_loop::party::party_members(world, anchor) else {
         // `if (party == null) return` — solo, the cast is simply wasted.
         return;
     };
-    let Some(dest) = maybe_position(world, caster_oid) else {
+    let Some(dest) = maybe_position(world, anchor) else {
         return;
     };
 
     for member in members {
-        // `effector != partyMember` — the caster is not recalled to itself.
-        if member == caster_oid {
+        if member == anchor || member == caster_oid {
             continue;
         }
         if let Some((sm, params)) = check_summon_target_status(world, member) {
@@ -138,6 +158,29 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
         }
         crate::game_loop::death::teleport_player(world, member, dest.x, dest.y, dest.z);
     }
+}
+
+/// `TeleportToPlayer.instant` — Belief of the Exalted (19223): the caster
+/// teleports to its selected player, gated as the recall is.
+///
+/// F40: Java copies `checkSummonTargetStatus` without its `isOnEvent()` term,
+/// so anyone could jump into a TvT arena to a participant. The port runs the
+/// whole check.
+pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
+    let Some(target) = crate::game_loop::combat::target::current(world, caster_oid) else {
+        return;
+    };
+    if target == caster_oid || !world.objects.has_component::<crate::model::Player>(&target) {
+        return;
+    }
+    if let Some((sm, params)) = check_summon_target_status(world, target) {
+        send_sm_with(world, caster_oid, sm, &params);
+        return;
+    }
+    let Some(dest) = maybe_position(world, target) else {
+        return;
+    };
+    crate::game_loop::death::teleport_player(world, caster_oid, dest.x, dest.y, dest.z);
 }
 
 /// `CallPc.checkSummonTargetStatus` — the shared gate every recall effect runs
@@ -154,7 +197,7 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
 /// `addPcName` — a plain string parameter, not the pc-name one the first three
 /// branches use. That is a real wire difference, so it is reproduced.
 ///
-/// Not ported: `isInTraingCamp` (Training Camp is off-chronicle here) and the
+/// Not ported: `isInTraingCamp` (never true in Java, see the branch) and the
 /// instance `isPlayerSummonAllowed` permission (instances exist, but the flag
 /// is not on the template). Both are noted at the branch they belong to.
 pub(crate) fn check_summon_target_status(
@@ -210,8 +253,9 @@ pub(crate) fn check_summon_target_status(
         ));
     }
     // `isOnEvent() || isFlyingMounted() || isCombatFlagEquipped() ||
-    // isInTraingCamp()`. The Training Camp is off-chronicle for this build, so
-    // three of the four are testable and the fourth can never be true.
+    // isInTraingCamp()`. The last is `holder.getEndTime() > now`, and Java
+    // only ever writes an end time that is already past (or -1 while
+    // training), so it is never true.
     let flying = world
         .objects
         .get_component::<crate::model::Player>(&member)
@@ -228,7 +272,7 @@ pub(crate) fn check_summon_target_status(
     if world
         .objects
         .has_component::<crate::model::components::player::OlympiadObserver>(&member)
-        || world.olympiad.is_registered(member)
+        || crate::game_loop::olympiad::registration::is_registered_in_comp(world, member)
     {
         return Some((
             sm_ids::C1_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING_OR_TELEPORTING_2,
@@ -406,6 +450,91 @@ pub(crate) fn accept_summon_request(
 /// pipeline has already run that geodata check by the time an effect applies,
 /// so it is not repeated here.
 pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid: i32) {
+    dash_behind(world, caster_oid, target_oid);
+}
+
+/// `TeleportToNpc.instant`: to the last NPC of `npc_id` the caster summoned;
+/// the effected alone, or with `party` every member of the effected's party.
+/// Within 900 of it one hops there (`FlyToLocation`, `setXYZ`,
+/// `ValidateLocation`, `revalidateZone`), further off one is teleported.
+pub(crate) fn teleport_to_npc(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    npc_id: i32,
+    party: bool,
+) {
+    let Some(portal) = world
+        .npcs_with_id(npc_id)
+        .iter()
+        .copied()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::summons::SummonerRef>(oid)
+                .is_some_and(|s| s.0 == caster_oid)
+        })
+        .last()
+    else {
+        return;
+    };
+    let Some(to) = maybe_position(world, portal) else {
+        return;
+    };
+    let members = crate::game_loop::party::party_members(world, target_oid)
+        .filter(|_| party)
+        .unwrap_or_else(|| vec![target_oid]);
+    for member in members {
+        let Some(from) = maybe_position(world, member) else {
+            continue;
+        };
+        let (dx, dy) = ((to.x - from.x) as f64, (to.y - from.y) as f64);
+        if dx * dx + dy * dy <= 900.0 * 900.0 {
+            blink_to(world, member, from, (to.x, to.y, to.z));
+            crate::game_loop::space::zones::revalidate_zone(world, member, true);
+        } else {
+            crate::game_loop::combat::death::teleport_player(world, member, to.x, to.y, to.z);
+        }
+    }
+}
+
+/// `TeleportToSummon.instant`. `effected.asPlayer()` is the effected player,
+/// or its owner when the effected is a servitor (`Summon.asPlayer`); the
+/// caster goes to that player's first servitor. With no player or no
+/// servitor Java throws, and nothing happens here. Java skips instant
+/// effects' `canStart`, so its `hasServitors()` gate never runs.
+pub(crate) fn teleport_to_summon(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    max_distance: f64,
+) {
+    use crate::game_loop::servitor;
+    let owner = if world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        Some(target_oid)
+    } else {
+        servitor::owner_of(world, target_oid)
+    };
+    let Some(summon) = owner.and_then(|o| servitor::first_servitor(world, o)) else {
+        return;
+    };
+    // `calculateDistance2D(summon) >= maxDistance` refuses.
+    if max_distance > 0.0
+        && crate::geo::distance::distance_2d(world, caster_oid, summon)
+            .is_none_or(|d| d >= max_distance)
+    {
+        return;
+    }
+    dash_behind(world, caster_oid, summon);
+}
+
+/// Java's shared dash: `mover` lands 25 units behind `anchor` (the anchor's
+/// heading flipped), clipped by geodata, with the idle/abort prologue and the
+/// `FlyToLocation` / `ValidateLocation` pair.
+fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     let (Some(from), Some(to)) = (
         maybe_position(world, caster_oid),
         maybe_position(world, target_oid),
@@ -423,41 +552,74 @@ pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid:
     let x = (to.x as f64 + 25.0 * radians.cos()) as i32;
     let y = (to.y as f64 + 25.0 * radians.sin()) as i32;
     let dest = world
-        .geo
+        .geo_of(caster_oid)
         .get_valid_location(from.x, from.y, from.z, x, y, to.z);
+    blink_to(world, caster_oid, from, dest);
+}
 
-    // `setIntention(AI_INTENTION_IDLE)` + `abortAttack()` + `abortCast()`: the
-    // dash interrupts whatever the caster was doing, its own cast included.
+/// The dash `TeleportToTarget` and `BlinkSwap` share:
+/// `setIntention(AI_INTENTION_IDLE)` + `abortAttack()` + `abortCast()` (the
+/// move interrupts whatever the mover was doing, its own cast included), then
+/// `FlyToLocation` (`DUMMY`), `setXYZ` and `ValidateLocation`.
+fn blink_to(
+    world: &mut World,
+    mover: i32,
+    from: crate::model::components::space::Position,
+    dest: (i32, i32, i32),
+) {
     world
         .objects
-        .remove_component::<crate::model::components::space::Movement>(&caster_oid);
+        .remove_component::<crate::model::components::space::Movement>(&mover);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&caster_oid);
+        .remove_component::<crate::model::components::combat::Intent>(&mover);
     world
         .objects
-        .remove_component::<crate::model::components::combat::AttackState>(&caster_oid);
-    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, caster_oid);
+        .remove_component::<crate::model::components::combat::AttackState>(&mover);
+    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, mover);
 
     // Java broadcasts `FlyToLocation` *before* `setXYZ` and `ValidateLocation`
     // after it: the client animates the slide, then has the landing confirmed.
     broadcast::broadcast_including_self(
         world,
-        caster_oid,
+        mover,
         &server_packets::fly_to_location(
-            caster_oid,
+            mover,
             (from.x, from.y, from.z),
             dest,
             crate::enums::FlyType::Dummy,
         ),
     );
-    position::set_position(world, caster_oid, (dest.0, dest.1, dest.2));
-    world.set_player_region(caster_oid, crate::world::region_of(dest.0, dest.1));
+    position::set_position(world, mover, (dest.0, dest.1, dest.2));
+    world.set_player_region(mover, crate::world::region_of(dest.0, dest.1));
     broadcast::broadcast_including_self(
         world,
-        caster_oid,
-        &server_packets::validate_location(caster_oid, dest.0, dest.1, dest.2, from.heading),
+        mover,
+        &server_packets::validate_location(mover, dest.0, dest.1, dest.2, from.heading),
     );
+}
+
+/// `BlinkSwap.instant` — the effector dashes to the effected's spot and the
+/// effected to the effector's, each with `revalidateZone(true)` after. Java's
+/// `canStart` line-of-sight test never runs (an instant effect is only asked
+/// `calcSuccess`), so the swap goes through walls; no geodata clamp either.
+pub(crate) fn blink_swap(world: &mut World, caster_oid: i32, target_oid: i32) {
+    let (Some(caster_at), Some(target_at)) = (
+        maybe_position(world, caster_oid),
+        maybe_position(world, target_oid),
+    ) else {
+        return;
+    };
+    for (mover, from, to) in [
+        (caster_oid, caster_at, target_at),
+        (target_oid, target_at, caster_at),
+    ] {
+        blink_to(world, mover, from, (to.x, to.y, to.z));
+        if crate::game_loop::combat::is_npc_oid(mover) {
+            crate::game_loop::space::visibility::update_npc_region(world, mover);
+        }
+        crate::game_loop::space::zones::revalidate_zone(world, mover, true);
+    }
 }
 
 pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {

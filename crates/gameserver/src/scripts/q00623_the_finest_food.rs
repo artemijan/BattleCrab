@@ -96,7 +96,7 @@ impl QuestScript for Q00623TheFinestFood {
         }
         match event {
             "31521-03.htm" => {
-                if ctx.is_created() {
+                if ctx.is_created() && ctx.player_level() >= MIN_LEVEL {
                     ctx.start_quest();
                     Some(event.to_string())
                 } else {
@@ -134,14 +134,13 @@ impl QuestScript for Q00623TheFinestFood {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(killer, 1, 3, npc)`: a cond-1 started member.
-        // Port is killer-only (G11 party deviation).
-        if !ctx.has_qs() || !ctx.is_cond(1) {
-            return;
-        }
         let Some(item) = drop_for(ctx.npc_id) else {
             return;
         };
+        // `getRandomPartyMemberState(killer, 1, 3, npc)`.
+        if !ctx.retarget_random_party_member(1, 3) {
+            return;
+        }
         if ctx.give_item_randomly(item, 1, REQUIRED_EACH, 1.0, true) && has_all(ctx) {
             ctx.set_cond(2, false);
         }

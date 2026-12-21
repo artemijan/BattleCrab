@@ -19,14 +19,14 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
 use crate::model::Player;
 use crate::model::command_channel::CommandChannel;
-use crate::model::components::social::{PartyRef, PendingRequest, RequestKind};
+use crate::model::components::social::PartyRef;
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, PartyMemberInfoView, SmParam, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 
 use crate::game_loop::helpers::player_name_or_empty;
-use crate::game_loop::party::{REQUEST_TIMEOUT_TICKS, broadcast_to_party, install_request};
+use crate::game_loop::party::broadcast_to_party;
 
 /// `RequestExAskJoinMPCC.askJoinMPCC`'s right-to-form constants: clan level
 /// ≥ 5 for a clan leader, the Strategy Guide item (not consumed), or pledge
@@ -41,7 +41,7 @@ fn send_text(world: &World, object_id: i32, text: &str) {
     send_sm(
         world,
         object_id,
-        sm_ids::S1_TEXT,
+        sm_ids::S1_2,
         &[SmParam::Text(text.to_string())],
     );
 }
@@ -233,11 +233,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
     let Some(target_leader) = world.parties.get(&target_party).map(|p| p.leader()) else {
         return;
     };
-    if world
-        .objects
-        .get_component::<PendingRequest>(&target_leader)
-        .is_some()
-    {
+    if crate::game_loop::character::requests::is_processing_request(world, target_leader) {
         send_sm(
             world,
             requestor,
@@ -250,13 +246,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
         return;
     }
 
-    install_request(
-        world,
-        requestor,
-        target_leader,
-        RequestKind::CommandChannelInvite,
-        REQUEST_TIMEOUT_TICKS,
-    );
+    crate::game_loop::character::requests::on_transaction_request(world, requestor, target_leader);
     let requestor_name = player_name_or_empty(world, requestor);
     send_sm(
         world,
@@ -335,26 +325,26 @@ pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u
     let Some(answerer) = world.player_oid(client_id) else {
         return;
     };
-    let Some(req) = world
-        .objects
-        .get_component::<PendingRequest>(&answerer)
-        .copied()
-        .filter(|r| r.answerer && r.kind == RequestKind::CommandChannelInvite)
-    else {
+    use crate::game_loop::character::requests;
+    let Some(requestor) = requests::active_requester(world, answerer) else {
         return;
     };
-    crate::game_loop::party::clear_linked_request(world, answerer);
-    let requestor = req.other;
-
-    if pkt.response != 1 {
+    if pkt.response == 1 {
+        join_channel(world, requestor, answerer);
+    } else {
         send_text(
             world,
             requestor,
             "The player declined to join your Command Channel.",
         );
-        return;
     }
+    requests::set_active_requester(world, answerer, None);
+    requests::on_transaction_response(world, requestor);
+}
 
+/// `RequestExAcceptJoinMPCC`'s accept: the requestor's channel, formed now if
+/// their party has none, takes the answerer's party.
+fn join_channel(world: &mut World, requestor: i32, answerer: i32) {
     // Re-validation Java skips (it NPEs instead): both sides must still lead
     // live parties, and the answerer's party must still be channel-less.
     let Some(req_party) = party_id_of(world, requestor) else {
@@ -734,6 +724,7 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
         MPCC_ROOM_MAX_MEMBERS,
         leader,
     );
+    super::rooms::record_history(world, room_id);
     world.matching_rooms.remove_from_waiting_list(leader);
     super::rooms::set_in_room_flag(world, leader, true);
     crate::game_loop::character::player_info::broadcast_user_info(world, leader);

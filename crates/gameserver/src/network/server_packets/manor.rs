@@ -273,6 +273,103 @@ pub fn ex_show_crop_info(
     w.into_bytes()
 }
 
+/// One seed line of [`buy_list_seed`]: `(seed_id, amount, price)`.
+pub type SeedForSale = (i32, i64, i64);
+
+/// Port of `serverpackets/BuyListSeed` — the Manor Manager's seed shop: the
+/// castle's current production with stock and a price.
+pub fn buy_list_seed(money: i64, manor_id: i32, seeds: &[SeedForSale]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::BUY_LIST_SEED);
+    w.write_i64(money);
+    w.write_i32(0);
+    w.write_i32(manor_id);
+    w.write_i16(seeds.len() as i16);
+    for &(seed_id, amount, price) in seeds {
+        w.write_u8(0); // minimum item information
+        w.write_i32(seed_id); // object id
+        w.write_i32(seed_id); // item id
+        w.write_u8(0xFF);
+        w.write_i64(amount);
+        w.write_u8(5); // item type 2: item
+        w.write_u8(0);
+        w.write_i16(0); // equipped
+        w.write_i64(0); // slot
+        w.write_i16(0); // enchant
+        w.write_i32(-1);
+        w.write_i32(-9999);
+        w.write_u8(1);
+        w.write_i64(price);
+    }
+    w.into_bytes()
+}
+
+/// One crop the player carries, for [`ex_show_sell_crop_list`].
+#[derive(Debug, Clone)]
+pub struct SellCropEntry {
+    pub object_id: i32,
+    pub crop_id: i32,
+    pub seed_level: i32,
+    pub reward1_item_id: i32,
+    pub reward2_item_id: i32,
+    /// The manor's procure of this crop: `(amount, price, reward)`, if it
+    /// buys any.
+    pub procure: Option<(i64, i64, u8)>,
+    pub count: i64,
+}
+
+/// Port of `serverpackets/ExShowSellCropList` — the crops in the player's
+/// bag, with what this manor pays for each.
+pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SELL_CROP_LIST);
+    w.write_i32(manor_id);
+    w.write_i32(crops.len() as i32);
+    for c in crops {
+        w.write_i32(c.object_id);
+        w.write_i32(c.crop_id);
+        w.write_i32(c.seed_level);
+        w.write_u8(1);
+        w.write_i32(c.reward1_item_id);
+        w.write_u8(1);
+        w.write_i32(c.reward2_item_id);
+        match c.procure {
+            Some((amount, price, reward)) => {
+                w.write_i32(manor_id);
+                w.write_i64(amount);
+                w.write_i64(price);
+                w.write_u8(reward);
+            }
+            None => {
+                w.write_i32(-1);
+                w.write_i64(0);
+                w.write_i64(0);
+                w.write_u8(0);
+            }
+        }
+        w.write_i64(c.count);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ExShowProcureCropDetail` — every castle that buys
+/// `crop_id`: `(castle_id, amount, price, reward)`.
+pub fn ex_show_procure_crop_detail(crop_id: i32, castles: &[(i32, i64, i64, u8)]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_PROCURE_CROP_DETAIL);
+    w.write_i32(crop_id);
+    w.write_i32(castles.len() as i32);
+    for &(castle_id, amount, price, reward) in castles {
+        w.write_i32(castle_id);
+        w.write_i64(amount);
+        w.write_i64(price);
+        w.write_u8(reward);
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExPCCafePointInfo` — updates the client's PC-cafe
 /// point display. Mirrors the 3-arg Java ctor `(points, pointsToAdd, time)`
 /// used by `//pccafepoints`: `periodType = 1` (acquisition window),
@@ -313,6 +410,22 @@ pub fn show_mini_map(map_id: i32) -> Vec<u8> {
     w.write_u8(opcodes::SHOW_MINI_MAP);
     w.write_i32(map_id);
     w.write_u8(0); // Seven Signs state
+    w.into_bytes()
+}
+
+/// `serverpackets/ShowCalculator` — opens the calculator window.
+pub fn show_calculator(calculator_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_CALC);
+    w.write_i32(calculator_id);
+    w.into_bytes()
+}
+
+/// `serverpackets/ShowXMasSeal` — opens the Christmas seal window.
+pub fn show_xmas_seal(item_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_XMAS_SEAL);
+    w.write_i32(item_id);
     w.into_bytes()
 }
 

@@ -93,6 +93,9 @@ impl QuestScript for Q00042HelpTheUncle {
         }
         match event {
             "30828-01.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }

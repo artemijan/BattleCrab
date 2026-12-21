@@ -203,7 +203,7 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
         send_sm_with(
             world,
             player,
-            sm_ids::ONLY_THE_CLAN_LEADER_OR_RANK_MANAGER_MAY_REGISTER_THE_CLAN,
+            sm_ids::ONLY_THE_CLAN_LEADER_OR_SOMEONE_WITH_RANK_MANAGEMENT_AUTHORITY_MAY_REGISTER_THE_CLAN,
             &[],
         );
         return;
@@ -216,7 +216,7 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
         send_sm_with(
             world,
             player,
-            sm_ids::ONLY_THE_CLAN_LEADER_OR_RANK_MANAGER_MAY_REGISTER_THE_CLAN,
+            sm_ids::ONLY_THE_CLAN_LEADER_OR_SOMEONE_WITH_RANK_MANAGEMENT_AUTHORITY_MAY_REGISTER_THE_CLAN,
             &[],
         );
         return;
@@ -238,14 +238,14 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::ENTRY_APPLICATION_COMPLETE_AUTO_CANCELLED_AFTER_30_DAYS,
+                    sm_ids::ENTRY_APPLICATION_COMPLETE_USE_MY_APPLICATION_TO_CHECK_OR_CANCEL_YOUR_APPLICATION_APPLICATION_IS_AUTOMATICALLY_CANCELLED_AFTER_30_DAYS_IF_YOU_CANCEL_APPLICATION_YOU_CANNOT_APPLY_AGAIN_FOR_5_MIN,
                     &[],
                 );
             } else {
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MINUTES_DUE_TO_CANCELLING,
+                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
                     &[SmParam::Long(clan_lock_minutes(world, clan_id))],
                 );
             }
@@ -255,14 +255,14 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::ENTRY_APPLICATION_COMPLETE_AUTO_CANCELLED_AFTER_30_DAYS,
+                    sm_ids::ENTRY_APPLICATION_COMPLETE_USE_MY_APPLICATION_TO_CHECK_OR_CANCEL_YOUR_APPLICATION_APPLICATION_IS_AUTOMATICALLY_CANCELLED_AFTER_30_DAYS_IF_YOU_CANCEL_APPLICATION_YOU_CANNOT_APPLY_AGAIN_FOR_5_MIN,
                     &[],
                 );
             } else {
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MINUTES_DUE_TO_CANCELLING,
+                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
                     &[SmParam::Long(clan_lock_minutes(world, clan_id))],
                 );
             }
@@ -464,7 +464,7 @@ pub(crate) fn handle_request_pledge_waiting_apply(
         send_sm_with(
             world,
             player,
-            sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MINUTES_DUE_TO_CANCELLING,
+            sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
             &[SmParam::Long(player_lock_minutes(world, player))],
         );
     }
@@ -613,7 +613,7 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
             send_sm_with(
                 world,
                 player,
-                sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
+                sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN,
                 &[SmParam::Text(player_name_or_empty(world, player_id))],
             );
         }
@@ -706,7 +706,7 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
         send_sm_with(
             world,
             player,
-            sm_ids::ONLY_THE_CLAN_LEADER_OR_RANK_MANAGER_MAY_REGISTER_THE_CLAN,
+            sm_ids::ONLY_THE_CLAN_LEADER_OR_SOMEONE_WITH_RANK_MANAGEMENT_AUTHORITY_MAY_REGISTER_THE_CLAN,
             &[],
         );
         return;
@@ -717,7 +717,7 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::ENTRY_APPLICATION_CANCELLED_YOU_MAY_APPLY_AFTER_5_MINUTES,
+                    sm_ids::ENTRY_APPLICATION_CANCELLED_YOU_MAY_APPLY_TO_A_NEW_CLAN_AFTER_5_MIN,
                     &[],
                 );
             }
@@ -734,14 +734,14 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::ENTERED_INTO_WAITING_LIST_AUTO_DELETED_AFTER_30_DAYS,
+                    sm_ids::ENTERED_INTO_WAITING_LIST_NAME_IS_AUTOMATICALLY_DELETED_AFTER_30_DAYS_IF_DELETE_FROM_WAITING_LIST_IS_USED_YOU_CANNOT_ENTER_NAMES_INTO_THE_WAITING_LIST_FOR_5_MIN,
                     &[],
                 );
             } else {
                 send_sm_with(
                     world,
                     player,
-                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MINUTES_DUE_TO_CANCELLING,
+                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
                     &[SmParam::Long(player_lock_minutes(world, player))],
                 );
             }
@@ -781,7 +781,7 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         send_sm_with(
             world,
             player,
-            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_THE_CLAN_MUST_WAIT_A_DAY,
+            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
             &[],
         );
         return;
@@ -790,16 +790,16 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         send_sm_with(
             world,
             player,
-            sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
+            sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN,
             &[SmParam::Text(p.name.clone())],
         );
         return;
     }
-    if clan.sub_pledge_members_count(0) >= clan.max_members_of(0) {
+    if clan.sub_pledge_members_count(0) >= world.data.clan_levels.member_limit(clan.level, 0) {
         send_sm_with(
             world,
             player,
-            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
             &[SmParam::Text(clan.name.clone())],
         );
         return;

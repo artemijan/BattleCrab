@@ -33,7 +33,7 @@ use crate::world::World;
 fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
     use RegisterOutcome::*;
     match outcome {
-        ClanTooLow => Some(sm_ids::ONLY_CLANS_OF_LEVEL_3_OR_ABOVE_MAY_REGISTER_FOR_A_CASTLE_SIEGE),
+        ClanTooLow => Some(sm_ids::ONLY_CLANS_OF_LEVEL_5_OR_ABOVE_MAY_REGISTER_FOR_A_CASTLE_SIEGE),
         OwnerAutoRegistered => {
             Some(sm_ids::CASTLE_OWNING_CLANS_ARE_AUTOMATICALLY_REGISTERED_ON_THE_DEFENDING_SIDE)
         }
@@ -47,7 +47,7 @@ fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
         DefenderSideFull => {
             Some(sm_ids::NO_MORE_REGISTRATIONS_MAY_BE_ACCEPTED_FOR_THE_DEFENDER_SIDE)
         }
-        SiegeInProgress => Some(sm_ids::THIS_IS_NOT_THE_TIME_FOR_SIEGE_REGISTRATION),
+        SiegeInProgress => Some(sm_ids::THIS_IS_NOT_THE_TIME_FOR_SIEGE_REGISTRATION_AND_SO_REGISTRATION_AND_CANCELLATION_CANNOT_BE_DONE),
         AllianceWithOwner => Some(
             sm_ids::YOU_CANNOT_REGISTER_AS_AN_ATTACKER_BECAUSE_YOU_ARE_IN_AN_ALLIANCE_WITH_THE_CASTLE_OWNING_CLAN,
         ),
@@ -90,7 +90,7 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
             send_sm_to_client(
                 world,
                 client_id,
-                sm_ids::S1_TEXT,
+                sm_ids::S1_2,
                 &[SmParam::Text(format!(
                     "You cannot register as a defender because {name} is owned by NPC."
                 ))],

@@ -73,6 +73,19 @@ impl<'a> PacketReader<'a> {
         }
         Some(String::from_utf16_lossy(&units))
     }
+
+    /// `readSizedString`: a 2-byte char count, then that many UTF-16LE units.
+    pub fn read_sized_string(&mut self) -> Option<String> {
+        let len = usize::try_from(self.read_i16()?).ok()?;
+        let units: Vec<u16> = self
+            .take(len * 2)?
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        Some(String::from_utf16_lossy(&units))
+    }
 }
 
 /// Capacity a fresh [`PacketWriter`] starts with.

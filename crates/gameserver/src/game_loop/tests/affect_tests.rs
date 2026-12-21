@@ -45,6 +45,9 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: scope,
@@ -54,6 +57,7 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
         can_be_dispelled: true,
         is_debuff: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
         effects: vec![SkillEffect::StatModifier(StatModifierEffect {
             stat: Stat::PhysicalDefence,
             mode: StatModifierType::Per,
@@ -223,7 +227,7 @@ fn dead_creatures_are_skipped() {
 
 /// Drop two players into one party directly — the invite/accept packet dance
 /// is exercised in `social_tests`; here only the resulting state matters.
-fn put_in_party(world: &mut World, leader: i32, member: i32) {
+pub(super) fn put_in_party(world: &mut World, leader: i32, member: i32) {
     use crate::model::components::social::PartyRef;
     use crate::model::party::{LootRule, Party};
 
@@ -282,6 +286,81 @@ fn party_mates_are_friends() {
         hit.contains(&mate),
         "a FRIEND scope does reach the party mate"
     );
+}
+
+/// Java `NotFriend`'s summon line: an unflagged stranger is no enemy of a
+/// summon's area skill, except the one the summon is aiming at.
+#[test]
+fn a_summons_own_target_is_not_a_friend() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    use crate::model::components::combat::Casting;
+    use crate::model::components::summons::ServitorOf;
+    let (mut world, _db, _l) = combat_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let (aimed, bystander) = (2002, 2003);
+    let _out2 = ingame_caster(&mut world, 2, aimed, 100, 0);
+    let _out3 = ingame_caster(&mut world, 3, bystander, 120, 0);
+    let summon = 9_100;
+    add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
+    world.objects.add_components(
+        &summon,
+        ServitorOf {
+            owner_object_id: CASTER,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
+    let not_friend =
+        |world: &World, who| passes_affect_object(world, summon, who, AffectObject::NotFriend);
+    assert!(!not_friend(&world, aimed), "nobody is aimed at yet");
+
+    world.objects.add_components(
+        &summon,
+        Casting(crate::model::CastState {
+            skill_id: 9007,
+            skill_level: 1,
+            skill_sub_level: 0,
+            target_object_id: aimed,
+            seq: 1,
+            launched: true,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            item_potion: false,
+        }),
+    );
+    assert!(not_friend(&world, aimed), "the summon's own target");
+    assert!(!not_friend(&world, bystander), "an unflagged bystander");
+    put_in_party(&mut world, CASTER, aimed);
+    assert!(!not_friend(&world, aimed), "a party mate stays a friend");
+}
+
+/// `NOT_FRIEND_PC` / `FRIEND_PC` (Dual - Yoke of the Giants and the party
+/// heals): Java's handlers open with `!target.isPlayer()`, so a monster is
+/// neither, whatever the general rule says of it.
+#[test]
+fn the_pc_affect_objects_take_players_only() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    let (mut world, _db, _l) = combat_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mate = 2002;
+    let _out2 = ingame_caster(&mut world, 2, mate, 100, 0);
+    let (mob, _b, _far) = spawn_cluster(&mut world);
+    put_in_party(&mut world, CASTER, mate);
+
+    let passes = |w: &World, who: i32, object| passes_affect_object(w, CASTER, who, object);
+    assert!(passes(&world, mob, AffectObject::NotFriend));
+    assert!(!passes(&world, mob, AffectObject::NotFriendPc));
+    assert!(!passes(&world, mob, AffectObject::FriendPc));
+    assert!(passes(&world, mate, AffectObject::FriendPc));
+    assert!(!passes(&world, mate, AffectObject::NotFriendPc));
 }
 
 /// PARTY scope reaches the target's party regardless of who is nearby, and an
@@ -407,7 +486,12 @@ fn aoe_nuke_damages_the_whole_cluster() {
     let (mut world, _db, _l) = cast_test_world();
 
     let mut nuke = aoe_skill(9200, AffectScope::Range, AffectObject::NotFriend, 300);
-    nuke.effects = vec![SkillEffect::MagicalAttack { power: 50.0 }];
+    nuke.effects = vec![SkillEffect::MagicalDamage {
+        power: 50.0,
+        debuff_modifier: 1.0,
+        races: Vec::new(),
+        race_modifier: 1.0,
+    }];
     nuke.hit_time = 100;
     world.data.skill_data.insert_for_test(nuke);
 
@@ -774,6 +858,22 @@ fn an_enemy_aura_debuffs_the_monsters_in_range() {
     assert!(!has_buff(&world, far, PULSE));
 }
 
+/// A synergy (`A6`) pulse is exempt from the aura's block (`onStart` skips
+/// it) and lands on the holder each pulse (`applyEffects(effector,
+/// effector)`), with nobody else around.
+#[test]
+fn a_synergy_pulse_lands_on_the_holder() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut pulse = party_pulse();
+    pulse.synergy = true;
+    let _out = switch_aura_on(&mut world, pulse);
+
+    use_magic(&mut world, CID, CASTER, AURA, false, false);
+    world.tick += PULSE_INTERVAL;
+    apply_due_tasks(&mut world);
+    assert!(has_buff(&world, CASTER, PULSE));
+}
+
 // ---------------------------------------------------------------------------
 // The four narrow affect objects
 // ---------------------------------------------------------------------------
@@ -1006,12 +1106,12 @@ fn static_object_scope_sweeps_doors_only() {
     assert!(targets_affected(&mut world, CASTER, CASTER, &skill).is_empty());
 }
 
-/// `BALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
+/// `VALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
 /// affects nobody — not even its own `SELF` target. Valakas casts Meteor Storm
 /// (4690) from his skill AI; reading the scope as single-target landed it on
 /// Valakas himself.
 #[test]
-fn balakas_and_wyvern_scopes_affect_nobody() {
+fn valakas_and_wyvern_scopes_affect_nobody() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 50, 0);
     let (valakas, _b, _far) = spawn_cluster(&mut world);
@@ -1020,9 +1120,42 @@ fn balakas_and_wyvern_scopes_affect_nobody() {
         .get(4690, 1)
         .cloned()
         .expect("Valakas Meteor Storm");
-    assert_eq!(meteor_storm.affect_scope, AffectScope::Balakas);
+    assert_eq!(meteor_storm.affect_scope, AffectScope::Valakas);
     assert!(targets_affected(&mut world, valakas, valakas, &meteor_storm).is_empty());
 
     let wyvern_breath = aoe_skill(4289, AffectScope::Wyvern, AffectObject::WyvernObject, 200);
     assert!(targets_affected(&mut world, CASTER, valakas, &wyvern_breath).is_empty());
+}
+
+/// `Friend.checkAffectedObject`'s last line: any neutral player, neither
+/// flagged nor a PK, is a friend; a flagged one or a PK is not.
+#[test]
+fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let stranger = 2002;
+    let _out2 = ingame_caster(&mut world, 2, stranger, 100, 0);
+    let friend = |w: &World| passes_affect_object(w, CASTER, stranger, AffectObject::Friend);
+    assert!(friend(&world), "neutral");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&stranger)
+        .unwrap()
+        .reputation = -100;
+    assert!(!friend(&world), "a PK");
+    world
+        .objects
+        .get_component_mut::<Player>(&stranger)
+        .unwrap()
+        .reputation = 0;
+    world.objects.add_components(
+        &stranger,
+        crate::model::components::combat::PvpState {
+            flag: 1,
+            ..Default::default()
+        },
+    );
+    assert!(!friend(&world), "flagged");
 }

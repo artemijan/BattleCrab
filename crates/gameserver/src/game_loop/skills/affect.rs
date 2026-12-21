@@ -22,7 +22,7 @@
 //! (1), `RANGE_SORT_BY_HP` (4 — Chain Heal and later-chronicle heals),
 //! `SUMMON_EXCEPT_MASTER` (22 — the Freya-era Mass Servitor buffs),
 //! `STATIC_OBJECT_SCOPE` (2 — Nornil's Power and a `Test - …` debug skill),
-//! and `BALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
+//! and `VALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
 //! The last matters on this chronicle: Valakas casts Meteor Storm (4690), and
 //! like Java's it lands on nobody.
 //!
@@ -137,9 +137,9 @@ pub(crate) fn targets_affected(
         AffectScope::StaticObject => {
             sweep_static_objects(world, caster_oid, target_oid, skill, limit)
         }
-        // `BalakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
+        // `ValakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
         // scope.` and nothing else: `forEachAffected` never calls `action`.
-        AffectScope::Balakas | AffectScope::Wyvern => Vec::new(),
+        AffectScope::Valakas | AffectScope::Wyvern => Vec::new(),
     }
 }
 
@@ -269,7 +269,7 @@ fn sweep_radius(
         }
         if let Some(from) = los_from
             && !world
-                .geo
+                .geo_of(caster_oid)
                 .can_see_target(from.x, from.y, from.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -502,7 +502,7 @@ fn sweep_summons(
     };
     let range = skill.affect_range;
     // `getServitorsAndPets()` — the servitors first, then the pet.
-    let summons = crate::game_loop::servitor::servitor_of(world, owner)
+    let summons = crate::game_loop::servitor::servitors_of(world, owner)
         .into_iter()
         .chain(crate::game_loop::servitor::pet_of(world, owner));
 
@@ -625,7 +625,7 @@ fn sweep_ground(world: &World, caster_oid: i32, skill: &Skill, limit: i32) -> Ve
         if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
             continue;
         }
-        if !world.geo.can_see_target(
+        if !world.geo_of(caster_oid).can_see_target(
             caster_pos.x,
             caster_pos.y,
             caster_pos.z,
@@ -712,7 +712,7 @@ fn sweep_fan(
             continue;
         }
         if !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(origin.x, origin.y, origin.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -789,7 +789,7 @@ fn sweep_square(
             continue;
         }
         if !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(origin.x, origin.y, origin.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -847,7 +847,7 @@ fn sweep_ring(
             continue;
         }
         if !world
-            .geo
+            .geo_of(caster_oid)
             .can_see_target(centre.x, centre.y, centre.z, pos.x, pos.y, pos.z)
         {
             continue;
@@ -916,11 +916,8 @@ fn within(a: &Position, b: &Position, range: i32) -> bool {
 
 /// `handlers/targethandlers/affectobject/*` — the friend/foe filter.
 ///
-/// Java's "friend" test walks command channel → party → event team → olympiad;
-/// only the party and clan legs exist in this port, which is the whole of it
-/// for a non-event, non-olympiad server. Peace-zone protection is ported since
-/// it is the one that visibly matters: an AoE must not clip a player standing
-/// in town.
+/// `Friend` and `NotFriend` are separate handlers with their own legs; see
+/// [`is_friend`] and [`not_friend`].
 pub(crate) fn passes_affect_object(
     world: &World,
     caster_oid: i32,
@@ -929,8 +926,20 @@ pub(crate) fn passes_affect_object(
 ) -> bool {
     match object {
         AffectObject::All | AffectObject::Other => true,
-        AffectObject::NotFriend => not_friend(world, caster_oid, candidate),
+        AffectObject::NotFriend => not_friend(world, caster_oid, candidate, false),
         AffectObject::Friend => is_friend(world, caster_oid, candidate),
+        // `NotFriendPc` / `FriendPc` open with `!target.isPlayer()`: a summon,
+        // a monster or an NPC is neither. `FriendPc`'s last line, for a caster
+        // that is no player's, reads `isAutoAttackable` without the `!`
+        // `Friend` has; the port keeps `Friend`'s (plan F277).
+        AffectObject::NotFriendPc => {
+            world.objects.has_component::<Player>(&candidate)
+                && not_friend(world, caster_oid, candidate, true)
+        }
+        AffectObject::FriendPc => {
+            world.objects.has_component::<Player>(&candidate)
+                && is_friend(world, caster_oid, candidate)
+        }
         AffectObject::Clan => same_clan(world, caster_oid, candidate),
         // `UndeadRealEnemy.checkAffectedObject` — "you are not an enemy of
         // yourself", then `isUndead() && isAutoAttackable(creature)`.
@@ -947,13 +956,19 @@ pub(crate) fn passes_affect_object(
                     world, caster_oid, candidate,
                 )
         }
-        // `Invisible.checkAffectedObject` — `target.isInvisible()`. `//hide`
-        // (and the olympiad observer, which sets the same flag) is the only
-        // source of invisibility in this port.
-        AffectObject::Invisible => world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&candidate)
-            .is_some_and(|f| f.hidden),
+        // `Invisible.checkAffectedObject` — `target.isInvisible()`: `//hide`,
+        // the `Hide` effect and the olympiad observer all set the same flag.
+        // F42: and a trap the caster cannot see. Java's traps are hidden by
+        // `canBeSeen`, never `isInvisible()`, so Detect Trap, Find Trap and
+        // Flare reached none.
+        AffectObject::Invisible => {
+            world
+                .objects
+                .get_component::<crate::model::components::player::AdminFlags>(&candidate)
+                .is_some_and(|f| f.hidden)
+                || (crate::game_loop::skills::trap::is_trap(world, candidate)
+                    && !crate::game_loop::skills::trap::can_be_seen(world, candidate, caster_oid))
+        }
         // `ObjectDeadNpcBody.checkAffectedObject`.
         AffectObject::DeadNpcBody => {
             caster_oid != candidate
@@ -1007,10 +1022,9 @@ pub(crate) fn passes_affect_object(
 /// `NOT_FRIEND` skills** swept innocent bystanders into an AoE anywhere outside
 /// a peace zone.
 ///
-/// Two legs are narrowed with their carriers named. `allowPeaceAttack()` is a
-/// GM access-level permission, and `isAutoPlaying()`'s branch is the
-/// post-Interlude autoplay target-mode filter — no client here sends it.
-fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
+/// One leg is narrowed with its carrier named: `allowPeaceAttack()` is a GM
+/// access-level permission.
+fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool) -> bool {
     if caster_oid == candidate {
         return false;
     }
@@ -1026,6 +1040,16 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         return crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
     }
     if caster == target {
+        return false;
+    }
+    // Auto play hunting monsters (1) or NPCs (3) takes no player. Java asks
+    // again before the last line, which by then only modes 0 and 2 reach.
+    // `NotFriendPc` has the later question alone, see below.
+    let auto_play_spares_players =
+        crate::game_loop::automation::play::is_auto_playing(world, caster)
+            && crate::game_loop::automation::play::settings(world, caster)
+                .is_some_and(|s| matches!(s.next_target_mode, 1 | 3));
+    if auto_play_spares_players && !players_only {
         return false;
     }
     if protected_by_peace(world, caster, candidate) {
@@ -1101,6 +1125,24 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         .objects
         .get_component::<Player>(&target)
         .is_some_and(|p| p.reputation < 0);
+    // "Auto play target mode check": `NotFriendPc` spares only the unflagged
+    // (`getPvpFlag() == 0 || getReputation() > -1`), so a flagged player is
+    // still caught when at war, in a duel or in an arena above.
+    if auto_play_spares_players && (!flagged || !pk) {
+        return false;
+    }
+    // "At this point summon should be prevented from attacking friendly
+    // targets": a summon's own target is an enemy once every friendly leg
+    // above has passed on it. `creature.getTarget()` is the cast's aim.
+    let summons_aim = crate::game_loop::servitor::owner_of(world, caster_oid).and_then(|_| {
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Casting>(&caster_oid)
+            .map(|c| c.0.target_object_id)
+    });
+    if summons_aim == Some(candidate) {
+        return true;
+    }
     flagged || pk
 }
 
@@ -1140,14 +1182,20 @@ fn mutual_clan_war(world: &World, a: i32, b: i32) -> bool {
 
 /// `Player.isSiegeFriend(target)` — same side of the siege the target stands in.
 fn siege_friend(world: &World, a: i32, b: i32) -> bool {
-    crate::game_loop::combat::pvp::active_siege_castle(world, a)
-        .zip(crate::game_loop::combat::pvp::active_siege_castle(world, b))
+    crate::game_loop::combat::pvp::active_siege_residence(world, a)
+        .zip(crate::game_loop::combat::pvp::active_siege_residence(
+            world, b,
+        ))
         .is_some_and(|(x, y)| x == y)
 }
 
-/// The caster themselves, a party mate, or a clan mate. NPCs are never
-/// friends — Java's check runs through `getActingPlayer()`, which is null for a
-/// monster, so a mob always falls through to "not a friend".
+/// `Friend.checkAffectedObject`. Between two players: the caster, the same
+/// command channel (with `AltCommandChannelFriends`), party, clan or alliance,
+/// the same side of a siege, and otherwise any neutral player, neither flagged
+/// nor a PK; never one met in an arena, a duel or an Olympiad match, nor a
+/// clan at war. With an NPC on either side it is whoever the caster may not
+/// attack — a monster's friends are the other monsters — and a monster is
+/// never a player's friend.
 fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     // Java's friend tests run on `getActingPlayer()` — an owned summon (a
     // symbol totem, a servitor) counts as its owner, so a Day of Doom seal
@@ -1157,15 +1205,71 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if caster_oid == candidate {
         return true;
     }
-    let both_players = world.objects.has_component::<Player>(&caster_oid)
-        && world.objects.has_component::<Player>(&candidate);
-    if !both_players {
-        return false;
+    let is_player = |oid: i32| world.objects.has_component::<Player>(&oid);
+    if !is_player(caster_oid) || !is_player(candidate) {
+        let monster =
+            crate::game_loop::npc::npc_template(world, candidate).is_some_and(|t| t.is_monster());
+        return !(is_player(caster_oid) && monster)
+            && !crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
     }
-    if same_party(world, caster_oid, candidate) {
+    let (caster, target) = (caster_oid, candidate);
+    if world.cfg.character.alt_command_channel_friends
+        && same_command_channel(world, caster, target)
+    {
         return true;
     }
-    same_clan(world, caster_oid, candidate)
+    if same_party(world, caster, target) {
+        return true;
+    }
+    // A siege zone counts as `ZoneId.PVP` while its siege runs.
+    let pvp = |oid: i32| {
+        crate::game_loop::combat::pvp::in_pvp_zone(world, oid)
+            || crate::game_loop::combat::pvp::is_in_siege(world, oid)
+    };
+    if pvp(caster) && pvp(target) {
+        return false;
+    }
+    let duel_of = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::social::DuelRef>(&oid)
+            .map(|d| d.0)
+    };
+    if matches!((duel_of(caster), duel_of(target)), (Some(a), Some(b)) if a == b) {
+        return false;
+    }
+    if crate::game_loop::olympiad::matches::same_match(world, caster, target) {
+        return false;
+    }
+    if clans::clan_of(world, caster).is_some() {
+        if same_clan(world, caster, target) {
+            return true;
+        }
+        if mutual_clan_war(world, caster, target) {
+            return false;
+        }
+    }
+    let ally_of = |oid: i32| {
+        clans::clan_of(world, oid)
+            .and_then(|cid| world.clans.get(&cid))
+            .map_or(0, |c| c.ally_id)
+    };
+    let ally = ally_of(caster);
+    if ally != 0 && ally == ally_of(target) {
+        return true;
+    }
+    if crate::game_loop::combat::pvp::is_in_siege(world, target) {
+        return siege_friend(world, caster, target);
+    }
+    let flagged = world
+        .objects
+        .get_component::<crate::model::components::combat::PvpState>(&target)
+        .is_some_and(|s| s.flag > 0);
+    let pk = world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(|p| p.reputation < 0);
+    !flagged && !pk
 }
 
 fn same_party(world: &World, a: i32, b: i32) -> bool {

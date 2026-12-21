@@ -2,6 +2,9 @@
 //! casts, reduce-on-success, books and dice.
 
 use super::*;
+use crate::data::item_data::kinds::{ItemHandler, ItemKind};
+use crate::data::item_data::template::ItemTemplate;
+use crate::model::skill::effects::SkillEffect;
 
 /// `ItemSkills` (the `handlers/itemhandlers/ItemSkillsTemplate` port): a
 /// self-targeted potion heals immediately (no cast bar) and consumes one
@@ -32,7 +35,12 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: true,
@@ -53,20 +61,31 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(2031, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
         vitals.max_hp = 100;
@@ -155,7 +174,12 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -176,20 +200,31 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(2013, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
         vitals.cur_hp = 100.0;
@@ -276,7 +311,12 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -297,20 +337,31 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         price: 0,
         handler: ItemHandler::ItemSkills,
         crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: vec![(2260, 1)],
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     });
     // The finish phase re-checks HP (`cur_hp <= hp_consume` aborts), and the
     // bare fixture player starts at 0.
@@ -439,3 +490,95 @@ fn rolling_a_die_broadcasts_the_result() {
 // ---------------------------------------------------------------------------
 // Enchanted armour's max-HP bonus (measured-gaps row 11)
 // ---------------------------------------------------------------------------
+
+/// A player's potion for the handler tests below: one item skill, spent on
+/// use.
+fn r12h_potion(world: &mut World, handler: ItemHandler, effects: Vec<SkillEffect>) {
+    let mut t = ItemTemplate::default();
+    t.item_id = 7311;
+    t.name = "Potion".into();
+    t.kind = ItemKind::Etc;
+    t.is_stackable = true;
+    t.handler = handler;
+    t.item_skills = vec![(9311, 1)];
+    t.default_action = crate::data::item_data::kinds::ActionType::SkillReduce;
+    t.immediate_effect = true;
+    world.data.item_data.insert_for_test(t);
+    world.data.skill_data.insert_for_test(Skill {
+        id: 9311,
+        level: 1,
+        name: "Potion".into(),
+        effects,
+        ..Default::default()
+    });
+}
+
+/// `ItemSkills` refuses in an Olympiad match; `ItemSkillsTemplate` (the
+/// Full Bottle of Souls) does not.
+#[test]
+fn item_skills_are_refused_in_an_olympiad_match_but_the_template_is_not() {
+    for (handler, refused) in [
+        (ItemHandler::ItemSkills, true),
+        (ItemHandler::ItemSkillsTemplate, false),
+    ] {
+        let (mut world, ..) = test_world();
+        r12h_potion(&mut world, handler, Vec::new());
+        let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+        give_item(&mut world, 3001, 60_021, 7311, 2);
+        start_olympiad_match(&mut world, 3001, 9999);
+        drain(&mut rx);
+
+        items::handle_use_item(&mut world, 1, &use_item_body(60_021));
+        let left = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&3001)
+            .unwrap()
+            .count_of(7311);
+        assert_eq!(left, if refused { 2 } else { 1 }, "{handler:?}");
+        assert_eq!(
+            has_sm(
+                &drain(&mut rx),
+                server_packets::sm_ids::YOU_CANNOT_USE_THAT_ITEM_IN_A_OLYMPIAD_MATCH
+            ),
+            refused
+        );
+    }
+}
+
+/// An item skill that hands out items (`EXTRACT_ITEM`) stops the use when
+/// the bag is past 80 %.
+#[test]
+fn a_reward_item_skill_needs_room_in_the_bag() {
+    let (mut world, ..) = test_world();
+    r12h_potion(
+        &mut world,
+        ItemHandler::ItemSkills,
+        vec![SkillEffect::GiveItem {
+            item_id: 57,
+            item_count: 1,
+            item_enchant_level: 0,
+        }],
+    );
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    give_item(&mut world, 3001, 60_021, 7311, 1);
+    for i in 0..200 {
+        let mut t = ItemTemplate::default();
+        t.item_id = 8000 + i;
+        t.kind = ItemKind::Etc;
+        world.data.item_data.insert_for_test(t);
+        give_item(&mut world, 3001, 61_000 + i, 8000 + i, 1);
+    }
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(60_021));
+    let left = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&3001)
+        .unwrap()
+        .count_of(7311);
+    assert_eq!(left, 1);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY
+    ));
+}

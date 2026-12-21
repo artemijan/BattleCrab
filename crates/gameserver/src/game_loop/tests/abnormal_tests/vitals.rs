@@ -51,7 +51,7 @@ fn mp_vampiric_drains_on_skills_not_melee() {
     };
 
     // A melee swing (`skill_magic == None`) drains nothing on this dist.
-    combat::apply_attack_damage(&mut world, CASTER, NPC_OID, 500.0, false, None);
+    combat::apply_attack_damage(&mut world, CASTER, NPC_OID, 500.0, false, false, None, 0);
     assert_eq!(
         mp(&world),
         0.0,
@@ -60,7 +60,16 @@ fn mp_vampiric_drains_on_skills_not_melee() {
 
     // A skill hit does. `apply_physical_damage`'s `from_skill` is the same
     // discriminator, so drive it through the skill-damage entry point.
-    combat::apply_attack_damage(&mut world, CASTER, NPC_OID, 500.0, false, Some(false));
+    combat::apply_attack_damage(
+        &mut world,
+        CASTER,
+        NPC_OID,
+        500.0,
+        false,
+        false,
+        Some(false),
+        0,
+    );
     assert!(
         mp(&world) > 0.0,
         "a skill hit drains 10 % of the damage into MP: {}",
@@ -336,9 +345,9 @@ fn cp_heal_percent_and_hp_by_level_hit_the_right_pools() {
 
 /// G34 S4 sub-slice 9 — `DeathLink` (Curse Death Link 1159). The power scales
 /// with how close the **caster** is to death: `power × (2 − 2·curHp/maxHp)`,
-/// so it is ×2 at 0 HP and **×0 at full**. Casting it healthy does literally
-/// nothing, which is the opposite of how every other nuke behaves and the
-/// reason to assert the full-HP case explicitly.
+/// so it is ×2 at 0 HP and **×0 at full**. Cast healthy it deals only
+/// Salvation's 1-damage `calcMagicDam` floor, which is the reason to assert the
+/// full-HP case explicitly.
 #[test]
 fn death_link_scales_with_the_casters_missing_hp() {
     let (mut world, _db, _l) = cc2_world();
@@ -370,8 +379,12 @@ fn death_link_scales_with_the_casters_missing_hp() {
     let at_half = damage_at(&mut world, 0.5);
     let at_death = damage_at(&mut world, 0.01);
 
-    // At full HP the multiplier is 0, so the nuke does nothing at all.
-    assert_eq!(at_full, 0.0, "at full HP the multiplier is 0 — no damage");
+    // At full HP the multiplier is 0, so the power is 0 and only
+    // `calcMagicDam`'s `Math.max(1, damage)` floor lands.
+    assert_eq!(
+        at_full, 1.0,
+        "at full HP the multiplier is 0 — the 1-damage floor"
+    );
     assert!(at_half > 0.0, "half HP: {at_half}");
     assert!(
         at_death > at_half * 1.5,
@@ -442,7 +455,7 @@ fn balance_life_without_a_party_does_nothing() {
     world.objects.add_components(
         &CASTER,
         model::components::summons::SummonRef {
-            servitor: None,
+            servitors: Vec::new(),
             pet: Some(pet),
         },
     );
@@ -538,5 +551,71 @@ fn an_elixir_honours_the_recoverable_ceiling() {
             .unwrap(),
         700.0,
         "clamped to the recoverable ceiling, not the raw pool"
+    );
+}
+
+/// `CpHeal` restores a flat `power` of CP to the target, which hears
+/// `S2_CP_HAS_BEEN_RESTORED_BY_C1`. On oneself, at full CP, nothing moves and
+/// `S1_CP_HAS_BEEN_RESTORED` still reports the 0.
+#[test]
+fn a_flat_cp_heal_restores_power_and_says_so() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut caster_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 5971;
+    let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
+    let mut heal = cc_skill(9394, SkillEffect::CpHeal { power: 300.0 }, "NONE");
+    heal.effect_point = 100;
+    heal.is_debuff = false;
+    world.data.skill_data.insert_for_test(heal);
+    for (oid, cur) in [(victim, 100.0), (CASTER, 1000.0)] {
+        let v = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&oid)
+            .unwrap();
+        (v.max_cp, v.cur_cp) = (1000, cur);
+    }
+    drain(&mut victim_rx);
+    drain(&mut caster_rx);
+
+    land(&mut world, 9394, victim);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&victim)
+            .unwrap()
+            .cur_cp,
+        400.0
+    );
+    assert!(has_sm(
+        &drain(&mut victim_rx),
+        server_packets::sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1
+    ));
+
+    land(&mut world, 9394, CASTER);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&CASTER)
+            .unwrap()
+            .cur_cp,
+        1000.0
+    );
+    assert!(has_sm(
+        &drain(&mut caster_rx),
+        server_packets::sm_ids::S1_CP_HAS_BEEN_RESTORED
+    ));
+}
+
+/// Blessing of Eva (1506) restores 9000 CP.
+#[test]
+fn blessing_of_eva_carries_a_flat_cp_heal() {
+    let skills = dist::skills();
+    assert!(
+        skills
+            .get(1506, 1)
+            .unwrap()
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CpHeal { power } if *power == 9000.0))
     );
 }

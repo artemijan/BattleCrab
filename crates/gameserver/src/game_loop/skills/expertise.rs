@@ -8,7 +8,7 @@
 //! stat malus (accuracy/atk-speed/speed/… down); the penalty level is also sent
 //! to the client in `EtcStatusUpdate` so it can draw the penalty icons.
 
-use crate::data::item_data::kinds::ItemKind;
+use crate::data::item_data::kinds::{CrystalType, EtcItemType, ItemKind};
 use crate::model::components::skills::SkillBook;
 use crate::model::components::stats::ExpertisePenalty;
 use crate::model::inventory::Inventory;
@@ -24,6 +24,47 @@ const ARMOR_GRADE_PENALTY: i32 = 6213;
 /// the character may wear without penalty (`Player.getExpertiseLevel`).
 const EXPERTISE_SKILL: i32 = 239;
 
+/// Java `Player.getExpertiseLevel()`, as a [`CrystalType::level`]: the grade
+/// `RemoveEquipPenalty` on the `EXPERTISE` skill sets, whose `<grade>` table
+/// runs D…R99 for levels 1…10. That is the same ladder as `level()`, so the
+/// skill's level *is* the grade level; 0 (NONE) without the skill.
+///
+/// [`CrystalType::level`]: crate::data::item_data::kinds::CrystalType::level
+pub(crate) fn expertise_level(world: &World, object_id: i32) -> i32 {
+    world
+        .objects
+        .get_component::<SkillBook>(&object_id)
+        .and_then(|s| s.0.get(&EXPERTISE_SKILL).copied())
+        .unwrap_or(0)
+        .max(0)
+}
+
+/// `Player._expertisePenaltyBonus`, set by `CrystalGradeModify` (the
+/// Expertise Rune passives): grades added to the expertise level before the
+/// penalty is worked out.
+///
+/// F32: Java keeps one int that each carrier's `onStart` overwrites and each
+/// `onExit` zeroes, so with two runes held the last one started wins and
+/// dropping either leaves no bonus. The port takes the highest started one.
+fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
+    use crate::model::skill::effects::SkillEffect;
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&object_id)
+    {
+        return 0;
+    }
+    crate::game_loop::skills::effects::started_skills(world, object_id)
+        .iter()
+        .flat_map(|s| s.effects.iter())
+        .filter_map(|e| match e {
+            SkillEffect::CrystalGradeModify { amount } => Some(*amount),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 /// Port of `Player.refreshExpertisePenalty`. Recomputes the weapon/armor grade
 /// penalties from currently-equipped gear versus the character's expertise
 /// level, (re)applies the penalty debuff skills, and resends `EtcStatusUpdate`
@@ -37,21 +78,22 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
 
     // --- read phase: expertise level + highest over-grade weapon/armor. ---
     let (weapon_penalty, armor_penalty) = {
-        let expertise = world
-            .objects
-            .get_component::<SkillBook>(&object_id)
-            .and_then(|s| s.0.get(&EXPERTISE_SKILL).copied())
-            .unwrap_or(0)
-            .max(0);
+        // `_expertiseLevel.plusLevel(_expertisePenaltyBonus)`, held to
+        // NONE..=R99.
+        let expertise = (expertise_level(world, object_id)
+            + expertise_penalty_bonus(world, object_id))
+        .clamp(0, CrystalType::R99.level());
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return;
         };
-        // Java: weapons feed the weapon penalty, everything else the armor
-        // penalty (arrows/bolts are `EtcItem`s and never equip into the
-        // paperdoll here, so no explicit skip is needed).
+        // Arrows and bolts are skipped; `isArmor()` feeds the armor penalty
+        // and everything else the weapon one.
         let equipped = inventory.equipped_items().into_iter().filter_map(|item| {
             let t = world.data.item_data.get(item.item_id)?;
-            Some((t.kind == ItemKind::Weapon, t.crystal_type.level()))
+            if matches!(t.etc_item_type, EtcItemType::Arrow | EtcItemType::Bolt) {
+                return None;
+            }
+            Some((t.kind == ItemKind::Armor, t.crystal_type.level()))
         });
         compute_penalties(expertise, equipped)
     };
@@ -108,59 +150,36 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
 
     // Java sends `EtcStatusUpdate` on change; the stat change (Java's
     // addSkill/removeSkill → broadcastUserInfo) also needs a fresh `UserInfo`.
-    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
-        && let Some(view) = crate::model::PlayerView::of_world(world, object_id)
-    {
-        let silence = world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
-            .is_some_and(|f| f.silence);
-        // The packet carries all three penalties at once, so the sibling's
-        // current value has to ride along or it would be cleared on the client.
-        let weight_penalty = world
-            .objects
-            .get_component::<crate::model::components::stats::WeightPenalty>(&object_id)
-            .map_or(0, |w| w.level);
-        let charges = view.p.charges;
-        crate::game_loop::helpers::send_to_client(
-            world,
-            client_id,
-            crate::network::enter_world::etc_status_update(
-                charges,
-                weight_penalty,
-                weapon_penalty,
-                armor_penalty,
-                silence,
-            ),
-        );
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
+        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }
 }
 
 /// Pure port of the penalty arithmetic in `refreshExpertisePenalty`: given the
-/// character's expertise level and each equipped item's `(is_weapon, grade)`,
-/// return the `(weapon, armor)` penalty levels. Only over-grade items count;
-/// the penalty is "how many grades over" the highest such item is, clamped to
-/// 0-4 (Java also subtracts an expertise bonus that is always 0 here).
+/// expertise level (bonus included) and each equipped item's
+/// `(is_armor, grade)`, return the `(weapon, armor)` penalty levels. Only
+/// over-grade items count. The armor penalty is how many over-grade armor
+/// pieces are worn ("depending on amount of penalty armors equipped, not grade
+/// level difference"), and the weapon penalty how many grades over the last
+/// over-grade non-armor item is, each clamped to 0-4.
 fn compute_penalties(
     expertise: i32,
     equipped: impl IntoIterator<Item = (bool, i32)>,
 ) -> (i32, i32) {
-    let mut weapon_grade = 0;
-    let mut armor_grade = 0;
-    for (is_weapon, grade) in equipped {
-        if grade > expertise {
-            if is_weapon {
-                weapon_grade = weapon_grade.max(grade);
-            } else {
-                armor_grade = armor_grade.max(grade);
-            }
+    let mut weapon = 0;
+    let mut armor = 0;
+    for (is_armor, grade) in equipped {
+        if grade <= expertise {
+            continue;
+        }
+        if is_armor {
+            armor = (armor + 1).clamp(0, 4);
+        } else {
+            weapon = (grade - expertise).clamp(0, 4);
         }
     }
-    (
-        (weapon_grade - expertise).clamp(0, 4),
-        (armor_grade - expertise).clamp(0, 4),
-    )
+    (weapon, armor)
 }
 
 /// The penalty skill's continuous stat effects at `level`, paired with the
@@ -191,25 +210,26 @@ mod tests {
     #[test]
     fn no_penalty_when_gear_is_at_or_below_expertise() {
         // Expertise C (2); wearing a C weapon + D armor — nothing over-grade.
-        assert_eq!(compute_penalties(C, [(true, C), (false, D)]), (0, 0));
+        assert_eq!(compute_penalties(C, [(false, C), (true, D)]), (0, 0));
     }
 
     #[test]
-    fn penalty_is_grades_over_expertise_per_slot_kind() {
-        // Expertise D (1); a B weapon (3) is 2 grades over → 2, a C armor (2)
-        // is 1 grade over → 1.
-        assert_eq!(compute_penalties(D, [(true, B), (false, C)]), (2, 1));
+    fn the_weapon_penalty_is_grades_over_expertise() {
+        // Expertise D (1); a B weapon (3) is 2 grades over.
+        assert_eq!(compute_penalties(D, [(false, B)]), (2, 0));
     }
 
     #[test]
-    fn only_the_highest_over_grade_item_of_each_kind_counts() {
-        // Two armor pieces (C and B) over a D character → the B one (2 over).
-        assert_eq!(compute_penalties(D, [(false, C), (false, B)]), (0, 2));
+    fn the_armor_penalty_counts_over_grade_pieces() {
+        // Two over-grade armor pieces over a D character → 2, however far over.
+        assert_eq!(compute_penalties(D, [(true, C), (true, B)]), (0, 2));
+        assert_eq!(compute_penalties(D, [(true, 5)]), (0, 1));
     }
 
     #[test]
     fn penalty_clamps_to_four() {
         // No expertise (0) wearing an S-grade weapon (5) → clamps at 4.
-        assert_eq!(compute_penalties(0, [(true, 5)]), (4, 0));
+        assert_eq!(compute_penalties(0, [(false, 5)]), (4, 0));
+        assert_eq!(compute_penalties(0, [(true, 1); 6]), (0, 4));
     }
 }

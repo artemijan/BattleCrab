@@ -1,5 +1,6 @@
 //! Castles, sieges, clan halls and cursed weapons — the residence-owned rows.
 
+use super::super::FortRow;
 use super::super::warn_err;
 use super::{set_castle_col, set_char_cols};
 use models::entity;
@@ -243,6 +244,81 @@ pub(super) async fn remove_siege_clan(db: &DatabaseConnection, castle_id: i32, c
         entity::siege_clans::Entity::delete_many()
             .filter(entity::siege_clans::Column::CastleId.eq(castle_id))
             .filter(entity::siege_clans::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn save_fort(db: &DatabaseConnection, row: FortRow) {
+    use entity::fort::Column;
+    warn_err(
+        entity::fort::Entity::update_many()
+            .col_expr(Column::SiegeDate, row.siege_date.into())
+            .col_expr(Column::LastOwnedTime, row.last_owned_time.into())
+            .col_expr(Column::Owner, row.owner_id.into())
+            .col_expr(Column::State, row.state.into())
+            .col_expr(Column::CastleId, row.castle_id.into())
+            .col_expr(Column::SupplyLvL, row.supply_level.into())
+            .filter(Column::Id.eq(row.id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn save_fort_function(
+    db: &DatabaseConnection,
+    fort_id: i32,
+    func_type: i32,
+    func: crate::model::castle::CastleFunc,
+) {
+    use entity::fort_functions::Column;
+    warn_err(
+        entity::fort_functions::Entity::insert(entity::fort_functions::ActiveModel {
+            fort_id: Set(fort_id),
+            r#type: Set(func_type),
+            lvl: Set(func.level),
+            lease: Set(func.lease as i32),
+            rate: Set(func.rate_ms),
+            end_time: Set(func.end_time),
+        })
+        .on_conflict(
+            OnConflict::columns([Column::FortId, Column::Type])
+                .update_columns([Column::Lvl, Column::Lease, Column::Rate, Column::EndTime])
+                .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_fort_function(db: &DatabaseConnection, fort_id: i32, func_type: i32) {
+    warn_err(
+        entity::fort_functions::Entity::delete_by_id((fort_id, func_type))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn save_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
+    use entity::fortsiege_clans::Column;
+    warn_err(
+        entity::fortsiege_clans::Entity::insert(entity::fortsiege_clans::ActiveModel {
+            fort_id: Set(fort_id),
+            clan_id: Set(clan_id),
+        })
+        .on_conflict(
+            OnConflict::columns([Column::FortId, Column::ClanId])
+                .update_column(Column::ClanId)
+                .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn remove_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
+    warn_err(
+        entity::fortsiege_clans::Entity::delete_by_id((fort_id, clan_id))
             .exec(db)
             .await,
     );

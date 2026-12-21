@@ -3,6 +3,15 @@
 //! the Gods for Torches (1–2 per kill, per-mob odds). 1000 Torches buy one
 //! *random* S-grade weapon recipe from Vulcan; 1200 Torches buy a *chosen* one
 //! from Rooney (32049). Repeatable.
+//!
+//! F67: Java runs `31539-04.html`, `31539-06.html` and `32049-02.html`
+//! through Vulcan's payout (1000 torches for a random recipe). So Vulcan's
+//! "I don't want to trade" and "I want to continue collecting" (both
+//! `31539-06`) pay out, or answer the no-quest page under 1000 torches, and
+//! Rooney's "Receive reward again" (`32049-02`) sells 1000 torches at random
+//! instead of reopening his 1200-torch list. Here `31539-06` is its page, and
+//! `31539-04` / `32049-02` answer as talking to Vulcan / Rooney does. Only
+//! "Let's trade" (`31539-07`) pays.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 
@@ -124,10 +133,28 @@ impl QuestScript for Q00617GatherTheFlames {
         }
         match event {
             "31539-03.htm" | "31271-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < 74 {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }
-            "32049-02.html" | "31539-04.html" | "31539-06.html" => Some(event.to_string()),
+            "31539-06.html" => Some(event.to_string()),
+            "31539-04.html" | "32049-02.html" if ctx.is_started() => {
+                let (enough, page, short) = if event == "31539-04.html" {
+                    (1000, event, "31539-05.html")
+                } else {
+                    (1200, event, "32049-01.html")
+                };
+                Some(
+                    if ctx.quest_items_count(TORCH) >= enough {
+                        page
+                    } else {
+                        short
+                    }
+                    .to_string(),
+                )
+            }
             "31539-07.html" => {
                 if ctx.quest_items_count(TORCH) < 1000 || !ctx.is_started() {
                     return Some(ctx.no_quest_html());
@@ -163,9 +190,8 @@ impl QuestScript for Q00617GatherTheFlames {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`: a cond-1 member. Port is killer-only
-        // (G11 party deviation).
-        if !ctx.has_qs() || !ctx.is_cond(1) {
+        // `getRandomPartyMember(player, 1)`.
+        if !ctx.retarget_random_party_member(1, 1) {
             return;
         }
         let Some(threshold) = torch2_threshold(ctx.npc_id) else {

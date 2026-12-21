@@ -22,6 +22,14 @@
 
 use std::thread::JoinHandle;
 
+/// Java `ItemVariables.VISUAL_ID` — the `item_variables.var` of an item's
+/// appearance (the item id it is drawn as).
+pub const ITEM_VAR_VISUAL_ID: &str = "visualId";
+/// Java `ItemVariables.VISUAL_APPEARANCE_STONE_ID`.
+pub const ITEM_VAR_APPEARANCE_STONE_ID: &str = "visualAppearanceStoneId";
+/// Java `ItemVariables.VISUAL_APPEARANCE_LIFE_TIME`.
+pub const ITEM_VAR_APPEARANCE_LIFE_TIME: &str = "visualAppearanceLifetime";
+
 mod boot;
 mod character;
 mod commands;
@@ -42,40 +50,61 @@ pub(crate) use queries::clans::{
     load_recruit_clans, load_recruit_waiting,
 };
 pub use queries::commerce::OfflineTraderRow;
-pub(crate) use queries::commerce::{load_buy_list_stock, load_item_auctions, load_offline_traders};
-pub(crate) use queries::minigames::{
-    load_lottery, load_lottery_draws, load_mdt_bets, load_mdt_history,
+pub(crate) use queries::commerce::{
+    load_buy_list_stock, load_commission_items, load_item_auctions, load_offline_traders,
 };
-pub(crate) use queries::olympiad::{load_hero_diary, load_heroes, load_olympiad};
+pub(crate) use queries::minigames::{load_mdt_bets, load_mdt_history};
+pub(crate) use queries::olympiad::{load_hero_diary, load_hero_fights, load_heroes, load_olympiad};
 pub(crate) use queries::residences::{
-    load_castles, load_clan_hall_bidders, load_clan_hall_owners, load_cursed_weapons,
+    load_castles, load_clan_hall_bidders, load_clan_hall_owners, load_cursed_weapons, load_forts,
     load_hired_siege_guards, load_manor_procure, load_manor_production, load_residence_functions,
     load_siege_clans, load_siege_guards,
 };
 pub(crate) use queries::social::{
-    BLOCK_RELATION, load_all_block_lists, load_bot_reports, load_mail, load_punishments,
+    BLOCK_RELATION, load_all_block_lists, load_bot_reports, load_mail, load_mentees,
+    load_punishments,
 };
 pub use queries::world::NpcRespawnRow;
 pub(crate) use queries::world::{
-    clear_ground_items, load_global_variables, load_grandboss_data, load_ground_items,
-    load_next_id, load_npc_respawns, store_ground_items,
+    clear_ground_items, load_air_ships, load_announcements, load_global_variables,
+    load_grandboss_data, load_ground_items, load_instance_times, load_next_id, load_npc_respawns,
+    load_underground_coliseum, store_ground_items,
 };
-pub(crate) use queries::{item_row_model, warn_err};
+pub(crate) use queries::{item_row_model, item_row_upsert, warn_err};
 pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
-    BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
-    FreightItemRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
-    OlympiadEomRow, OlympiadNobleRow, PetRow, ResidenceFunctionRow, SiegeClanRow, SkillBuffRow,
-    SkillReuseRow, SummonRow,
+    BirthdayDay, BirthdayMatch, CharDetailRow, ClanHallBidRow, ClanHallRow, CommissionItemRow,
+    CursedWeaponRow, CustomMailRow, FortRow, GroundItemRow, HeroRow, ItemReuseRow, MailRow,
+    ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow,
+    ResidenceFunctionRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};
 
-/// First object id handed out by `IdManager` (Java `FIRST_OID`). Shared by
-/// every world-object type (characters, items, …) — Java's `IdManager` is a
-/// single pool, not one per type.
-pub(crate) const FIRST_OID: i64 = 0x10000000;
+/// The `IdManager.ini` half the DB thread owns: the boot clean-up and the
+/// object-id range. One pool for every world-object type (characters, items,
+/// …), as Java's `IdManager` is.
+#[derive(Debug, Clone, Copy)]
+pub struct IdManagerBoot {
+    /// `DatabaseCleanUp`.
+    pub clean_up: bool,
+    /// `FirstObjectId`.
+    pub first_object_id: i64,
+    /// `LastObjectId`, inclusive.
+    pub last_object_id: i64,
+}
+
+impl IdManagerBoot {
+    /// The dist range, with or without the clean-up.
+    pub fn dist(clean_up: bool) -> Self {
+        Self {
+            clean_up,
+            first_object_id: 0x1000_0000,
+            last_object_id: i64::from(i32::MAX),
+        }
+    }
+}
 
 /// How many object ids each `IdBlock` reservation hands the game thread.
 pub const ID_BLOCK_SIZE: i64 = 5000;
@@ -103,7 +132,7 @@ pub fn spawn(
     url: String,
     max_connections: u32,
     max_characters: i32,
-    clean_up: bool,
+    ids: IdManagerBoot,
     ground_items: GroundItemBootConfig,
     cmd_rx: CmdRx,
     event_tx: EventTx,
@@ -119,7 +148,7 @@ pub fn spawn(
                 url,
                 max_connections,
                 max_characters,
-                clean_up,
+                ids,
                 ground_items,
                 cmd_rx,
                 event_tx,

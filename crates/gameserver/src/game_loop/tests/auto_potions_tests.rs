@@ -233,12 +233,13 @@ fn an_olympiad_competitor_is_dropped() {
     give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0014, PLAYER);
     world.cfg.auto_potions.in_olympiad = false;
     world.auto_potion_players.insert(PLAYER);
-    world.olympiad.in_competition.insert(PLAYER);
+    world.olympiad.in_mode.insert(PLAYER);
 
     crate::game_loop::automation::potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));
 
-    // With the flag on, the same player stays and is topped up.
+    // With the flag on, the same player stays, but the potion's own
+    // handler lets nobody drink in the arena.
     world.cfg.auto_potions.in_olympiad = true;
     world.auto_potion_players.insert(PLAYER);
     world
@@ -248,7 +249,7 @@ fn an_olympiad_competitor_is_dropped() {
         .cur_hp = 100.0;
     crate::game_loop::automation::potions::tick(&mut world);
     assert!(world.auto_potion_players.contains(&PLAYER), "kept");
-    assert_eq!(count_of(&world, HP_GOOD), 4, "and drinks in the arena");
+    assert_eq!(count_of(&world, HP_GOOD), 5, "`ItemSkills` refuses there");
 }
 
 /// CP is watched too, through its own component and its own threshold.

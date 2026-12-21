@@ -206,7 +206,7 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         && !(start.2 - z > 300 && original_distance < 300.0)
     {
         let (vx, vy, vz) = world
-            .geo
+            .geo_of(npc_oid)
             .get_valid_location(start.0, start.1, start.2, x, y, z);
         x = vx;
         y = vy;
@@ -246,6 +246,7 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             from: start,
             to: (original_x, original_y, original_z),
             playable: false,
+            instance: crate::game_loop::helpers::instance_of(world, npc_oid),
         });
         return;
     }

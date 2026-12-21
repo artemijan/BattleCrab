@@ -28,27 +28,31 @@ pub(super) fn boot(world: &mut World) {
     crate::model::door::spawn_doors(world);
     doors::start_time_cycles(world);
     crate::model::static_object::spawn_static_objects(world);
-    // Java `DailyTaskManager`: the daily 06:30 reset (recommends + vitality
+    // Java `DailyResetManager`: the daily 06:30 reset (recommends + vitality
     // refill). Scheduled once here; the task reschedules itself every 24 h.
     daily_tasks::schedule_initial_daily_reset(world);
     bot_report::schedule_initial_points_reset(world);
     restart::schedule_server_restart(world);
     // Grand bosses spawn/respawn once their data lands — the `grandboss_data`
     // table arrives asynchronously as `DbEvent::GrandBossesLoaded`, so
-    // `grand_boss::resolve_at_boot` (and `dr_chaos`) run from that handler, not
+    // `grand_boss::resolve_at_boot` runs from that handler, not
     // here where `world.grand_bosses` is still empty.
     boats::spawn_boats(world);
-    // Script-owned area NPCs (Toma is not in the spawn data — his script
-    // places and relocates him).
+    // `AirShipGludioGracia`: the regularly scheduled airship.
+    crate::game_loop::space::airships::spawn_gludio_gracia(world);
+    crate::game_loop::space::shuttles::spawn_all(world);
+    crate::game_loop::space::fences::spawn_all(world);
+    // Script-owned area NPCs (the Mammons, Eilhalder, the day/night groups).
     area::spawn_at_boot(world);
     // Each event's `config.xml` cron schedule (Java's per-event `loadConfig`).
     events::schedule_at_boot(world);
+    events::long_time_event::init_all(world, commons::util::now_millis());
     // Java `CreatureSeeTaskManager`: the 1 s creature-see scan behind
     // `addCreatureSeeId` (G22). Armed once; the sweep re-arms itself.
     world
         .scheduler
         .schedule(world.tick + 10, ScheduledTask::CreatureSeeSweep);
-    // The Monster Race (like the Lottery) starts from its DB-load event
+    // The Monster Race starts from its DB-load event
     // (`DbEvent::MdtLoaded` → `monster_race::on_mdt_loaded`), which seeds the
     // race number from the loaded history before beginning the cycle.
 }

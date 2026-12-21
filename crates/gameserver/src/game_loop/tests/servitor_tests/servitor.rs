@@ -31,7 +31,7 @@ fn summoning_spawns_a_servitor_owned_by_the_caster() {
     assert_eq!(v.cur_mp, v.max_mp as f64, "full MP");
 
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         Some(oid),
         "found by owner lookup"
     );
@@ -53,7 +53,7 @@ fn resummoning_replaces_rather_than_stacks() {
         "the first one is gone"
     );
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         Some(second),
         "only the newest remains"
     );
@@ -66,20 +66,21 @@ fn unsummoning_removes_the_servitor() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
 
-    assert_eq!(unsummon_servitor(&mut world, OWNER), Some(oid));
-    assert_eq!(servitor_of(&world, OWNER), None, "no servitor left");
+    assert_eq!(unsummon(&mut world, oid), Some(oid));
+    assert_eq!(first_servitor(&world, OWNER), None, "no servitor left");
     assert!(
         world.objects.get_component::<Vitals>(&oid).is_none(),
         "and the entity is despawned"
     );
 }
 
-/// Unsummoning with nothing out is a no-op rather than an error.
+/// Unsummoning something that is not a summon is a no-op rather than an
+/// error.
 #[test]
 fn unsummoning_nothing_is_harmless() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    assert_eq!(unsummon_servitor(&mut world, OWNER), None);
+    assert_eq!(unsummon(&mut world, OWNER), None);
 }
 
 /// Only players summon (Java's `if (!effected.isPlayer()) return`).
@@ -152,7 +153,10 @@ fn hold_toggles_following() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
     assert_eq!(
-        servitor_toggle_follow(&mut world, OWNER),
+        {
+            let s = first_servitor(&world, OWNER).unwrap();
+            summon_toggle_follow(&mut world, s)
+        },
         Some(false),
         "now holding"
     );
@@ -168,7 +172,10 @@ fn hold_toggles_following() {
     );
 
     assert_eq!(
-        servitor_toggle_follow(&mut world, OWNER),
+        {
+            let s = first_servitor(&world, OWNER).unwrap();
+            summon_toggle_follow(&mut world, s)
+        },
         Some(true),
         "and back to following"
     );
@@ -186,7 +193,10 @@ fn an_ordered_attack_targets_the_owners_target() {
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
 
     assert!(
-        servitor_attack(&mut world, OWNER, FOE),
+        {
+            let s = first_servitor(&world, OWNER).unwrap();
+            summon_attack(&mut world, s, FOE)
+        },
         "the order was accepted"
     );
 
@@ -219,7 +229,13 @@ fn a_far_target_is_refused_and_the_servitor_keeps_following() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 9_000, 0, 0);
 
-    assert!(!servitor_attack(&mut world, OWNER, FOE), "refused");
+    assert!(
+        !{
+            let s = first_servitor(&world, OWNER).unwrap();
+            summon_attack(&mut world, s, FOE)
+        },
+        "refused"
+    );
     assert!(
         world
             .objects
@@ -245,9 +261,15 @@ fn stop_cancels_the_attack_and_resumes_following() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    servitor_attack(&mut world, OWNER, FOE);
+    {
+        let s = first_servitor(&world, OWNER).unwrap();
+        summon_attack(&mut world, s, FOE)
+    };
 
-    assert!(servitor_stop(&mut world, OWNER));
+    assert!({
+        let s = first_servitor(&world, OWNER).unwrap();
+        summon_stop(&mut world, s)
+    });
     assert_eq!(
         world
             .objects
@@ -409,7 +431,7 @@ fn a_permanent_servitor_is_never_reaped() {
     world.tick += 10_000_000;
     handle_life_tick(&mut world, oid);
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         Some(oid),
         "no deadline, no expiry"
     );
@@ -444,7 +466,7 @@ fn the_upkeep_item_is_consumed_when_due() {
         4,
         "one gemstone paid"
     );
-    assert_eq!(servitor_of(&world, OWNER), Some(oid), "and it stays out");
+    assert_eq!(first_servitor(&world, OWNER), Some(oid), "and it stays out");
 }
 
 /// Running out of the upkeep item dismisses the servitor — Java's "since you do
@@ -465,7 +487,7 @@ fn running_out_of_the_upkeep_item_dismisses_the_servitor() {
     handle_life_tick(&mut world, oid);
 
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         None,
         "dismissed for non-payment"
     );
@@ -480,7 +502,10 @@ fn a_stranded_servitor_is_leashed_back_to_following() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    servitor_attack(&mut world, OWNER, FOE);
+    {
+        let s = first_servitor(&world, OWNER).unwrap();
+        summon_attack(&mut world, s, FOE)
+    };
     assert!(
         !world
             .objects
@@ -518,7 +543,7 @@ fn logging_out_takes_the_servitor_with_you() {
     on_owner_leave_world(&mut world, OWNER);
 
     assert_eq!(
-        servitor_of(&world, OWNER),
+        first_servitor(&world, OWNER),
         None,
         "no ownerless NPC left behind"
     );
@@ -587,11 +612,11 @@ fn the_party_window_carries_a_members_summon() {
 fn unsummoning_clears_the_owner_link() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    assert!(servitor_of(&world, OWNER).is_some());
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    assert!(first_servitor(&world, OWNER).is_some());
 
-    unsummon_servitor(&mut world, OWNER);
-    assert!(servitor_of(&world, OWNER).is_none(), "link cleared");
+    unsummon(&mut world, oid);
+    assert!(first_servitor(&world, OWNER).is_none(), "link cleared");
     assert!(
         crate::game_loop::party::member_view(&world, OWNER)
             .unwrap()
@@ -668,7 +693,10 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
 
     // Before: the servitor obeys an attack order.
     assert!(
-        servitor_attack(&mut world, OWNER, FOE),
+        {
+            let s = first_servitor(&world, OWNER).unwrap();
+            summon_attack(&mut world, s, FOE)
+        },
         "an unbetrayed servitor takes orders"
     );
 
@@ -725,7 +753,7 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     assert!(
         has_system_message(
             &pkts,
-            server_packets::sm_ids::YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
+            server_packets::sm_ids::YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
         ),
         "a betrayed servitor refuses its owner's commands"
     );
@@ -866,7 +894,7 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
             .get_component::<ServitorOf>(&oid)
             .map(|l| l.next_consume_tick - world.tick)
             .expect("linked");
-        crate::game_loop::servitor::unsummon_servitor(world, OWNER);
+        crate::game_loop::servitor::unsummon(world, oid);
         next
     };
 

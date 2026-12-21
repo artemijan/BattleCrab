@@ -53,10 +53,7 @@ pub(crate) fn recharge_level_penalty(target_level: i32, skill_magic_level: i32) 
 /// system message.
 ///
 /// Java clamps against `getMaxRecoverableMp()` (`MAX_RECOVERABLE_MP` over
-/// `maxMp`). Two skills declare `LimitMp` — Seal of Limit (1509) and Mass
-/// Restriction (11603) — but **neither is reachable**: 1509 appears on no
-/// skill tree, NPC or item, and 11603 is post-Interlude. So the stat is
-/// identity and the ceiling is plain `maxMp` here.
+/// `maxMp`, which `LimitMp` lowers).
 pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64) {
     use server_packets::{SmParam, sm_ids};
     // `effected.isDead() || effected.isDoor() || effected.isMpBlocked()`.
@@ -67,11 +64,24 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
         return;
     }
     // "Prevents overheal and negative amount".
+    let Some(max_mp) = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map(|v| f64::from(v.max_mp))
+    else {
+        return;
+    };
+    let ceiling = super::max_recoverable(
+        world,
+        target_oid,
+        crate::model::stats::Stat::MaxRecoverableMp,
+        max_mp,
+    );
     let restored = {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
-        let headroom = (v.max_mp as f64 - v.cur_mp).max(0.0);
+        let headroom = (ceiling - v.cur_mp).max(0.0);
         let restored = amount.min(headroom).max(0.0);
         if restored != 0.0 {
             v.cur_mp += restored;
@@ -146,7 +156,7 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
     for member in &members {
         for oid in std::iter::once(*member)
             .chain(crate::game_loop::servitor::pet_of(world, *member))
-            .chain(crate::game_loop::servitor::servitor_of(world, *member))
+            .chain(crate::game_loop::servitor::servitors_of(world, *member))
         {
             let alive = world
                 .objects
@@ -158,8 +168,37 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
         }
     }
 
+    rebalance_hp(world, &touched);
+}
+
+/// `RebalanceHPSummon.instant` — the effector's living servitors in
+/// `affect_range`, and the effector itself, share their HP percentage.
+/// Players only; no party needed.
+pub(crate) fn rebalance_summon_hp(world: &mut World, caster_oid: i32, skill: &Skill) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+    {
+        return;
+    }
+    let range = skill.affect_range as f64;
+    let mut touched: Vec<i32> = crate::game_loop::servitor::servitors_of(world, caster_oid)
+        .into_iter()
+        .filter(|&oid| {
+            !helpers::is_dead(world, oid)
+                && (range <= 0.0
+                    || crate::geo::distance::within_3d_collision(world, caster_oid, oid, range))
+        })
+        .collect();
+    touched.push(caster_oid);
+    rebalance_hp(world, &touched);
+}
+
+/// The two passes both rebalance effects share: pool `maxHp` and `curHp`
+/// over `touched`, then set each to `maxHp × (sumCur / sumMax)`.
+fn rebalance_hp(world: &mut World, touched: &[i32]) {
     let (mut full_hp, mut current_hp) = (0.0f64, 0.0f64);
-    for &oid in &touched {
+    for &oid in touched {
         if let Some(v) = world.objects.get_component::<Vitals>(&oid) {
             full_hp += v.max_hp as f64;
             current_hp += v.cur_hp;
@@ -170,7 +209,7 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
     }
     let percent = current_hp / full_hp;
 
-    for &oid in &touched {
+    for &oid in touched {
         let Some(v) = world.objects.get_component::<Vitals>(&oid).copied() else {
             continue;
         };
@@ -221,11 +260,29 @@ pub(crate) fn mana_heal(
         // `ManaHealPercent`: a straight share of the pool. Java special-cases
         // `power == 100` to the full pool, which is the same number the
         // multiply gives — kept as one branch.
-        ManaHealKind::Percent => (max_mp * power) / 100.0,
+        ManaHealKind::Percent => {
+            (max_mp * power) / 100.0
+                + super::potion_bonus(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::AdditionalPotionMp,
+                    world.skill_item_potion,
+                )
+        }
         // `ManaHeal`: flat power, then the recipient's `MANA_CHARGE`. Java
         // skips that for a *static* skill; no skill in this family is static,
         // so it always applies.
-        ManaHealKind::Flat => mana_charge_of(world, target_oid, power),
+        // A potion's `ADDITIONAL_POTION_MP` joins the power first.
+        ManaHealKind::Flat => {
+            let power = power
+                + super::potion_bonus(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::AdditionalPotionMp,
+                    world.skill_item_potion,
+                );
+            mana_charge_of(world, target_oid, power)
+        }
         // `ManaHealByLevel`: `MANA_CHARGE` first, *then* the level-gap
         // penalty.
         ManaHealKind::ByLevel => {
@@ -250,6 +307,16 @@ pub(crate) fn mp_restore(
         .get_component::<Vitals>(&target_oid)
         .map(|v| v.max_mp as f64)
         .unwrap_or(0.0);
+    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_MP`.
+    let amount = f64::from(
+        (amount
+            + super::potion_bonus(
+                world,
+                target_oid,
+                crate::model::stats::Stat::AdditionalPotionMp,
+                world.skill_item_potion,
+            )) as i32,
+    );
     let amount = if percent {
         (max_mp * amount) / 100.0
     } else {
@@ -322,6 +389,16 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
     else {
         return; // NPCs have no CP pool
     };
+    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_CP`.
+    let amount = f64::from(
+        (amount
+            + super::potion_bonus(
+                world,
+                target_oid,
+                crate::model::stats::Stat::AdditionalPotionCp,
+                world.skill_item_potion,
+            )) as i32,
+    );
     let basic = if percent {
         pv.max_cp as f64 * amount / 100.0
     } else {
@@ -348,4 +425,61 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
         }
         broadcast_vitals(world, target_oid);
     }
+}
+
+/// `ModifyVital.instant` — set or shift the effected's CP/HP/MP outright,
+/// never through the heal pipeline (no `HEAL_EFFECT`, no recoverable cap, no
+/// system message). `calcSuccess` refuses a raid or a raid minion, and a dead
+/// target is left alone.
+///
+/// Java quirks kept:
+/// - `PER` adds `max × (value / 100)` with `value` an `int`, so only whole
+///   hundreds move anything — `hp=50` is `+0`;
+/// - `SET` treats any negative value (the parse default) as "leave it";
+/// - the writes go through `setCurrentCp/Hp/Mp`, which clamp to the max and
+///   floor at zero but never kill.
+///
+/// The `DUELIST_FURY` guard sits at the dispatch, with the other gates
+/// that share it.
+pub(crate) fn modify_vital(
+    world: &mut World,
+    target_oid: i32,
+    mode: crate::model::skill::effects::VitalModify,
+    hp: i32,
+    mp: i32,
+    cp: i32,
+) {
+    use crate::model::components::stats::PlayerVitals;
+    use crate::model::skill::effects::VitalModify;
+    if crate::game_loop::npc::is_raid_npc(world, target_oid)
+        || crate::game_loop::npc::minions::is_raid_minion(world, target_oid)
+        || helpers::is_dead(world, target_oid)
+    {
+        return;
+    }
+    let next = |cur: f64, max: i32, value: i32| -> Option<f64> {
+        let v = match mode {
+            VitalModify::Diff => cur + f64::from(value),
+            VitalModify::Set if value >= 0 => f64::from(value),
+            VitalModify::Set => return None,
+            VitalModify::Per => cur + f64::from(max) * f64::from(value / 100),
+        };
+        Some(v.clamp(0.0, f64::from(max)))
+    };
+    if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target_oid)
+        && let Some(v) = next(pv.cur_cp, pv.max_cp, cp)
+    {
+        pv.cur_cp = v;
+    }
+    if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+        if let Some(v) = next(vitals.cur_hp, vitals.max_hp, hp) {
+            vitals.cur_hp = v;
+        }
+        if let Some(v) = next(vitals.cur_mp, vitals.max_mp, mp) {
+            vitals.cur_mp = v;
+        }
+    }
+    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid);
+    broadcast_vitals(world, target_oid);
 }

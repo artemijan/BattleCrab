@@ -5,8 +5,8 @@ import { ApiError, api, type Character } from "../lib/api";
 import { CharacterItemsDialog } from "../components/CharacterItemsDialog";
 import { Alert, Button, Field, Panel, Spinner, cx } from "../components/ui";
 
-/** Interlude has five playable races; the ids are the datapack's own. */
-const RACES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf"] as const;
+/** Salvation's seven playable races; the ids are the datapack's own. */
+const RACES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf", "Kamael", "Ertheia"] as const;
 
 function raceName(race: number): string {
   return RACES[race] ?? "Unknown";

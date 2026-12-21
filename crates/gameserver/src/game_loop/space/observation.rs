@@ -95,13 +95,13 @@ pub(crate) fn handle_bypass(
         return;
     }
     // A summon would be left behind by the teleport.
-    if crate::game_loop::servitor::servitor_of(world, player_oid).is_some()
+    if crate::game_loop::servitor::first_servitor(world, player_oid).is_some()
         || crate::game_loop::servitor::pet_of(world, player_oid).is_some()
     {
         send_sm_bare_to_client(
             world,
             client_id,
-            sm_ids::YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_SERVITOR_SUMMONED,
+            sm_ids::YOU_MAY_NOT_OBSERVE_A_SIEGE_WITH_A_PET_OR_SERVITOR_SUMMONED,
         );
         return;
     }
@@ -128,7 +128,7 @@ pub(crate) fn handle_bypass(
     };
 
     if verb == "observesiege"
-        && crate::game_loop::siege::active_siege_castle_at(world, x, y, z).is_none()
+        && crate::game_loop::siege::active_siege_residence_at(world, x, y, z).is_none()
     {
         send_sm_bare_to_client(
             world,

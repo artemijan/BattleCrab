@@ -45,11 +45,16 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
                     respawn_random_secs: 0,
                     chase_range: 0,
                     db_save: true,
+                    locations: Vec::new(),
+                    minions: Vec::new(),
+                    parameters: Default::default(),
                 }],
                 territories: Vec::new(),
+                banned_territories: Vec::new(),
             }],
             name: Some("test_raidboss".into()),
             territories: Vec::new(),
+            banned_territories: Vec::new(),
         });
     world.id_pool = 0x2100_0000..0x2100_1000;
     (world, db, l)
@@ -379,9 +384,24 @@ fn real_dist_flags_raid_bosses_as_db_save() {
         .flat_map(|g| g.npcs.iter())
         .filter(|d| d.db_save)
         .count();
-    // 225 `dbSave="true"` lines on this dist, all in RaidbossSpawns.xml.
+    // 251 `dbSave="true"` lines on this dist, all in RaidbossSpawns.xml.
     assert_eq!(
-        db_save_count, 225,
-        "expected the dist's 225 dbSave raid-boss spawns"
+        db_save_count, 251,
+        "expected the dist's 251 dbSave raid-boss spawns"
     );
+}
+
+/// `npc.deleteMe()` on a living spawn-list NPC runs `onDecay`, so its spawn
+/// line respawns it (`Spawn.decreaseCount`), as a corpse's decay does. A
+/// script that removes a spawned NPC (Q10764's chained spirits) does not take
+/// it out of the world for good.
+#[test]
+fn deleting_a_living_spawn_list_npc_schedules_its_respawn() {
+    let (mut world, _db, _l) = boss_world();
+    world.data.spawn_data.spawns[0].groups[0].npcs[0].db_save = false;
+    game_loop::npc::spawn_all(&mut world);
+    let oid = live_boss(&mut world).expect("spawned");
+    crate::game_loop::npc::on_decay(&mut world, oid);
+    assert!(live_boss(&mut world).is_none(), "removed");
+    assert_eq!(npc_respawn_delay(&world), 86_400 * 10);
 }

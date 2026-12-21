@@ -1,7 +1,7 @@
 //! `ClientPackets` opcodes (single-byte `_id`).
 
 pub const LOGOUT: u8 = 0x00;
-pub const MOVE_BACKWARD_TO_LOCATION: u8 = 0x0F;
+pub const MOVE_TO_LOCATION: u8 = 0x0F;
 pub const PROTOCOL_VERSION: u8 = 0x0E;
 /// `ObserverReturn` — leave the Broadcasting Tower's spectator mode.
 pub const OBSERVER_RETURN: u8 = 0xC1;
@@ -87,9 +87,8 @@ pub const REQUEST_ACQUIRE_SKILL_INFO: u8 = 0x73;
 pub const REQUEST_ENCHANT_ITEM: u8 = 0x5F;
 pub const REQUEST_SKILL_LIST: u8 = 0x50;
 /// Force attack / target switch (Ctrl-click). Java's `ClientPackets`
-/// binds both this and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the
-/// Interlude client sends this one on a Ctrl-click, so both must route to
-/// the same handler.
+/// binds both this and `ATTACK_REQUEST` (0x32) to `AttackRequest`, so both
+/// route to the same handler.
 pub const ATTACK: u8 = 0x01;
 pub const ATTACK_REQUEST: u8 = 0x32;
 pub const APPEARING: u8 = 0x3A;
@@ -139,6 +138,7 @@ pub const REQUEST_OUST_PLEDGE_MEMBER: u8 = 0x29;
 pub const REQUEST_PLEDGE_INFO: u8 = 0x65;
 pub const REQUEST_PLEDGE_POWER: u8 = 0xCC;
 pub const REQUEST_START_PLEDGE_WAR: u8 = 0x03;
+pub const REQUEST_REPLY_START_PLEDGE_WAR: u8 = 0x04;
 pub const REQUEST_ALLY_INFO: u8 = 0x2E;
 pub const REQUEST_SET_PLEDGE_CREST: u8 = 0x09;
 pub const REQUEST_PLEDGE_CREST: u8 = 0x67;
@@ -150,7 +150,11 @@ pub const REQUEST_DISMISS_ALLY: u8 = 0x90;
 pub const REQUEST_SET_ALLY_CREST: u8 = 0x91;
 pub const REQUEST_ALLY_CREST: u8 = 0x92;
 pub const REQUEST_STOP_PLEDGE_WAR: u8 = 0x05;
+pub const REQUEST_REPLY_STOP_PLEDGE_WAR: u8 = 0x06;
 pub const REQUEST_SURRENDER_PLEDGE_WAR: u8 = 0x07;
+pub const REQUEST_REPLY_SURRENDER_PLEDGE_WAR: u8 = 0x08;
+pub const REQUEST_PLEDGE_EXTENDED_INFO: u8 = 0x66;
+pub const REQUEST_CHANGE_PET_NAME: u8 = 0x93;
 /// `RequestPledgeMemberList` — the clan window's roster tab, re-requested.
 /// Empty body.
 pub const REQUEST_PLEDGE_MEMBER_LIST: u8 = 0x4D;
@@ -217,7 +221,7 @@ pub const REQUEST_FRIEND_LIST: u8 = 0x79;
 pub const REQUEST_FRIEND_DEL: u8 = 0x7A;
 /// `MultiSellChoose` — a purchase/exchange click in the multisell window.
 pub const MULTI_SELL_CHOOSE: u8 = 0xB0;
-/// Tutorial windows (Q255): a `link` click, a `bypass` press, a shown
+/// Tutorial windows: a `link` click, a `bypass` press, a shown
 /// question-mark click, and the dead client-event echo.
 pub const REQUEST_TUTORIAL_LINK_HTML: u8 = 0x85;
 pub const REQUEST_TUTORIAL_PASS_CMD_TO_SERVER: u8 = 0x86;

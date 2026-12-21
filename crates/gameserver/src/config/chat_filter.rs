@@ -110,8 +110,7 @@ fn compile_patterns(body: &str) -> Vec<Regex> {
 /// `GENERAL;SHOUT;WORLD;…` — Java `Enum.valueOf(ChatType.class, name)`.
 ///
 /// A name this port has no variant for is skipped with a warning rather than
-/// aborting the load: the shipped list names `WORLD`, a channel that exists in
-/// Java's cross-chronicle `ChatType` but not in Interlude.
+/// aborting the load.
 fn parse_ban_channels(raw: &str) -> HashSet<ChatType> {
     raw.split(';')
         .map(str::trim)

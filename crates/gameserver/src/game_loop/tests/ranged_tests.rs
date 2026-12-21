@@ -14,14 +14,19 @@ const ARROW_ID: i32 = 8101;
 const WRONG_GRADE_ARROW: i32 = 8102;
 const INFINITE_ARROW_ID: i32 = 8103;
 
-fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i32) -> ItemTemplate {
+fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTemplate {
     ItemTemplate {
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
+        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
+        ensoul_normal_slots: 0,
+        ensoul_special_slots: 0,
+        elementable: false,
+        attributes: Default::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -31,12 +36,16 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i32) -> ItemTem
         name: name.into(),
         kind,
         crystal_type: CrystalType::None,
+        blessed: false,
+        is_dragon_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
         mp_consume: 0,
         reduced_mp_consume: 0,
         reduced_mp_consume_chance: 0,
+        reduced_soulshot: 0,
+        reduced_soulshot_chance: 0,
         body_part,
         weight: 0,
         is_stackable: kind == ItemKind::Etc,
@@ -52,10 +61,17 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i32) -> ItemTem
         extractable_count_min: 0,
         extractable_count_max: 0,
         item_skills: Vec::new(),
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: 0,
+        reuse_delay: 0,
+        shared_reuse_group: 0,
+        enchant_options: Default::default(),
+        is_appearanceable: false,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
+        is_force_equip: false,
     }
 }
 
@@ -117,7 +133,11 @@ fn arm_archer(world: &mut World, arrows: i64, arrow_id: i32) {
     // Disjoint-field split, the same one the equip paths use.
     let (data, objects) = (&world.data, &mut world.objects);
     if let Some(inv) = objects.get_component_mut::<Inventory>(&ARCHER) {
-        inv.equip_item(&data.item_data, bow_obj);
+        inv.equip_item(
+            &data.item_data,
+            bow_obj,
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
     if arrows > 0 {
         give(world, ARCHER, arrow_id, arrows);
@@ -261,6 +281,30 @@ fn ammunition_must_match_the_bow_grade() {
                 && sm_id(p) == server_packets::sm_ids::YOU_HAVE_RUN_OUT_OF_ARROWS),
         "and the shot is refused as if there were none"
     );
+}
+
+/// The match is on `getCrystalTypePlus()`: an S84 bow shoots S-grade arrows,
+/// the only S ammunition there is.
+#[test]
+fn a_top_grade_bow_takes_its_base_grade_arrows() {
+    let (mut world, _db, _l) = bow_world();
+    let mut bow = world.data.item_data.get(BOW_ID).unwrap().clone();
+    bow.crystal_type = CrystalType::S84;
+    world.data.item_data.insert_for_test(bow);
+    let mut arrow = world.data.item_data.get(ARROW_ID).unwrap().clone();
+    arrow.crystal_type = CrystalType::S;
+    world.data.item_data.insert_for_test(arrow);
+    world
+        .data
+        .item_data
+        .set_weapon_type_for_test(BOW_ID, WeaponType::Bow);
+    let _out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    arm_archer(&mut world, 10, ARROW_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+
+    shoot(&mut world, NPC_OID);
+
+    assert_eq!(arrow_count(&world, ARROW_ID), 9, "an S arrow was spent");
 }
 
 /// Too little MP refuses the shot without spending an arrow.

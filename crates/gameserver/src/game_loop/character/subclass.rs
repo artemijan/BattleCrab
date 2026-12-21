@@ -1,6 +1,6 @@
 //! Subclasses — `Player.addSubClass` / `Player.setActiveClass`.
 //!
-//! A character keeps up to `MaxSubclass` (5 here) extra classes, each with its
+//! A character keeps up to `MaxSubclass` (3) extra classes, each with its
 //! own level, exp, sp and learned skills. Slot 0 is the base class. Everything
 //! the character *is* right now belongs to the active slot; switching writes
 //! the current progress back into its slot and loads the target's.
@@ -10,28 +10,22 @@
 //!
 //! Hennas and shortcuts are per class index end to end (banked in
 //! `hennas_by_index`/`shortcuts_by_index` on the switch, loaded and stored
-//! per index). The village-master console carries Java's full verb set,
-//! including the cancel/replace flow (cases 3/6/7 — [`modify_subclass`]'s
-//! slot wipe). Adding a subclass is gated on Fate's Whisper + Mimir's Elixir
-//! completion (noble exempt) behind `AltSubClassWithoutQuests` — **True on
-//! this dist**, so the gate is ported but inert. Not modeled, with reasons:
-//! certification skills (no `subClassSkillTree` exists anywhere in this
-//! dist's data — nothing to learn or wipe), and Java's subclass-change lock
-//! (`_subclassLock`), which guards against two threads swapping at once —
+//! per index). [`modify_subclass`] is the slot wipe and replace. Not
+//! modeled, with reasons: certification skills (no `subClassSkillTree`
+//! exists anywhere in this dist's data — nothing to learn or wipe), and
+//! Java's subclass-change lock (`_subclassLock`), which guards against two
+//! threads swapping at once —
 //! the port's single-threaded game loop cannot interleave two swaps.
 
-use crate::config::flood_protector::FloodAction;
 use crate::game_loop::clans::clan_skills;
-use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::skills::SkillBook;
 use crate::model::{Player, SubClass};
 use crate::world::World;
 
 /// Why an add was refused, so callers can report it (Java returns a bare
-/// `false` and the village master prints its own message).
+/// `false` and the caller prints its own message).
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum AddError {
     /// `getTotalSubClasses() == Config.MAX_SUBCLASS`.
@@ -42,38 +36,14 @@ pub(crate) enum AddError {
     UnknownClass,
 }
 
-/// `Player.addSubClass` — take the lowest free slot.
-///
-/// Java takes an explicit `classIndex` from the village-master flow and
-/// refuses index 0; picking the lowest free slot here is the same outcome for
-/// every caller that exists, and keeps slot ids dense.
+/// `Player.addSubClass` in the lowest free slot, not a dual class: the GM
+/// `//addsubclass` path.
 pub(crate) fn add_subclass(
     world: &mut World,
     player_oid: i32,
     class_id: i32,
 ) -> Result<i32, AddError> {
-    if world.data.player_templates.get(class_id).is_none() {
-        return Err(AddError::UnknownClass);
-    }
     let max = world.cfg.character.max_subclass;
-
-    let (base_class, held): (i32, Vec<i32>) = {
-        let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
-            return Err(AddError::UnknownClass);
-        };
-        (
-            p.base_class_id,
-            p.subclasses.iter().map(|s| s.class_id).collect(),
-        )
-    };
-    if class_id == base_class || held.contains(&class_id) {
-        return Err(AddError::AlreadyHave);
-    }
-    if held.len() as i32 >= max {
-        return Err(AddError::SlotsFull);
-    }
-
-    // Lowest free index in 1..=max.
     let used: Vec<i32> = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -82,23 +52,62 @@ pub(crate) fn add_subclass(
     let Some(index) = (1..=max).find(|i| !used.contains(i)) else {
         return Err(AddError::SlotsFull);
     };
+    add_subclass_at(world, player_oid, class_id, index, false).map(|()| index)
+}
 
-    let exp = world
-        .data
-        .experience
-        .exp_for_level(world.cfg.character.base_subclass_level);
+/// `Player.addSubClass(classId, classIndex, isDualClass)`.
+///
+/// Refuses a full set, index 0 and a taken index, as Java does. The class
+/// must be a real one and not already held: Java leaves that to its callers
+/// (Raina validates the pick), and a duplicate would break the slot lookups.
+/// A dual class starts at `BaseDualclassLevel`, any other at
+/// `BaseSubclassLevel`; both start with a full vitality pool. The new
+/// class's skills come with the switch (`set_level`'s `rewardSkills`), where
+/// Java writes the tree up to the slot's level at once.
+pub(crate) fn add_subclass_at(
+    world: &mut World,
+    player_oid: i32,
+    class_id: i32,
+    class_index: i32,
+    dual: bool,
+) -> Result<(), AddError> {
+    if world.data.player_templates.get(class_id).is_none() {
+        return Err(AddError::UnknownClass);
+    }
+    let max = world.cfg.character.max_subclass;
+    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
+        return Err(AddError::UnknownClass);
+    };
+    if p.base_class_id == class_id || p.subclasses.iter().any(|s| s.class_id == class_id) {
+        return Err(AddError::AlreadyHave);
+    }
+    if p.subclasses.len() as i32 >= max
+        || class_index <= 0
+        || p.subclasses.iter().any(|s| s.class_index == class_index)
+    {
+        return Err(AddError::SlotsFull);
+    }
+
+    let cfg = &world.cfg.character;
+    let level = if dual {
+        cfg.base_dualclass_level
+    } else {
+        cfg.base_subclass_level
+    };
     let slot = SubClass {
         class_id,
-        class_index: index,
-        level: world.cfg.character.base_subclass_level,
-        exp,
+        class_index,
+        level,
+        exp: world.data.experience.exp_for_level(level),
         sp: 0,
+        vitality_points: crate::model::MAX_VITALITY_POINTS,
+        dual,
     };
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.subclasses.push(slot);
     }
     persist_slot(world, player_oid, slot);
-    Ok(index)
+    Ok(())
 }
 
 /// `Player.setActiveClass` — swap to `class_index` (0 = base class).
@@ -123,13 +132,14 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             None => return false,
         }
     };
-    let (base_class, cur_index, cur_class, cur_level, cur_exp, cur_sp) = (
+    let (base_class, cur_index, cur_class, cur_level, cur_exp, cur_sp, cur_vitality) = (
         p.base_class_id,
         p.class_index,
         p.class_id,
         p.level,
         p.exp,
         p.sp,
+        p.vitality_points,
     );
 
     // A cast in flight would land against the old class's stats.
@@ -140,33 +150,39 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         // The base class's progress lives in the `characters` row, which the
         // ordinary player save already writes.
     } else {
-        let banked = SubClass {
-            class_id: cur_class,
-            class_index: cur_index,
-            level: cur_level,
-            exp: cur_exp,
-            sp: cur_sp,
-        };
-        if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
-            && let Some(slot) = p.subclasses.iter_mut().find(|s| s.class_index == cur_index)
-        {
-            *slot = banked;
+        let banked = world
+            .objects
+            .get_component_mut::<Player>(&player_oid)
+            .and_then(|p| p.subclasses.iter_mut().find(|s| s.class_index == cur_index))
+            .map(|slot| {
+                *slot = SubClass {
+                    class_id: cur_class,
+                    class_index: cur_index,
+                    level: cur_level,
+                    exp: cur_exp,
+                    sp: cur_sp,
+                    vitality_points: cur_vitality,
+                    ..*slot
+                };
+                *slot
+            });
+        if let Some(banked) = banked {
+            persist_slot(world, player_oid, banked);
         }
-        persist_slot(world, player_oid, banked);
     }
 
     // 2. Load the incoming slot.
-    let (new_class, new_level, new_exp, new_sp) = match target {
-        Some(s) => (s.class_id, s.level, s.exp, s.sp),
+    let (new_class, new_level, new_exp, new_sp, new_vitality) = match target {
+        Some(s) => (s.class_id, s.level, s.exp, s.sp, s.vitality_points),
         None => {
             // Back to base: its progress is whatever the base row holds, which
             // is tracked separately from the subclass slots.
             let base = world
                 .objects
                 .get_component::<Player>(&player_oid)
-                .map(|p| (p.base_level, p.base_exp, p.base_sp))
-                .unwrap_or((1, 0, 0));
-            (base_class, base.0, base.1, base.2)
+                .map(|p| (p.base_level, p.base_exp, p.base_sp, p.base_vitality_points))
+                .unwrap_or((1, 0, 0, 0));
+            (base_class, base.0, base.1, base.2, base.3)
         }
     };
     if cur_index == 0 {
@@ -175,6 +191,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             p.base_level = cur_level;
             p.base_exp = cur_exp;
             p.base_sp = cur_sp;
+            p.base_vitality_points = cur_vitality;
         }
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
@@ -183,6 +200,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.level = new_level;
         p.exp = new_exp;
         p.sp = new_sp;
+        p.vitality_points = new_vitality;
     }
 
     // 3. Swap the skill books. Java `removeSkill`s everything, then
@@ -200,6 +218,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         .get_component::<SkillBook>(&player_oid)
         .map(|b| {
             b.0.iter()
+                // Certification skills are never banked: they come back from
+                // their lists below (`onSubChange`). Nor are the mentoring
+                // skills, which the profession-change listener grants again.
+                .filter(|(id, _)| !world.data.skill_trees.is_certification_skill(**id))
+                .filter(|(id, _)| !crate::game_loop::social::mentoring::is_mentoring_skill(**id))
                 .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
                 .collect()
         })
@@ -255,7 +278,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return false;
         };
-        p.hennas_by_index.insert(cur_index, outgoing_henna);
+        p.hennas_by_index.insert(cur_index, outgoing_henna.clone());
         p.shortcuts_by_index.insert(cur_index, outgoing_shortcuts);
         (
             p.hennas_by_index
@@ -268,12 +291,20 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 .unwrap_or_default(),
         )
     };
-    let mut slots = [None; 3];
-    for (slot, dye) in incoming_henna {
-        if (1..=3).contains(&slot) {
-            slots[(slot - 1) as usize] = Some(dye);
-        }
-    }
+    // `restoreHenna`, with its expiry check on timed dyes.
+    let slots = {
+        let empty = crate::model::components::player::PlayerVariables::default();
+        let vars = world
+            .objects
+            .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+            .unwrap_or(&empty);
+        super::henna::restore_slots(
+            &world.data.hennas,
+            &incoming_henna,
+            vars,
+            commons::util::now_millis(),
+        )
+    };
     if let Some(h) = world
         .objects
         .get_component_mut::<crate::model::components::skills::HennaSlots>(&player_oid)
@@ -289,6 +320,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             sc.0.insert(s.slot + s.page * 12, s);
         }
     }
+    // The dye skills follow the set: the outgoing ones come off with the
+    // class's skills, `restoreHenna` grants the incoming ones.
+    super::henna::swap_worn_skills(world, player_oid, &outgoing_henna);
     // Henna dyes fold into `BaseStats`, so the swap has to re-fold them.
     // `apply_henna_change` also pushes `HennaInfo`, which is exactly what
     // Java's `setActiveClass` does (`restoreHenna(); sendPacket(HennaInfo)`).
@@ -306,6 +340,13 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         reuses.0.clear();
     }
 
+    // `restoreSkills` ends with `restoreDualSkills` and the ability-skill
+    // count check.
+    restore_dual_skills(world, player_oid);
+    crate::game_loop::skills::ability::check_ability_skill_count(world, player_oid);
+    // Trandon's `onSubChange`.
+    super::certification::restore(world, player_oid);
+
     // 4. Rebuild stats and top up the auto-granted tree for the new class.
     //    `set_level` is the same path `//setclass` uses: recompute HP/MP/stats,
     //    grant the class's reachable skills, and push the status/UserInfo/
@@ -316,8 +357,103 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.exp = new_exp;
         p.sp = new_sp;
     }
+    // `setClassTemplate`'s `OnPlayerProfessionChange`, which Java fires on a
+    // class switch as on a class change: ClanMaster's, MentorGuide's and
+    // SkillTransfer's listeners.
+    clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
+    crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
+    super::skill_transfer::on_profession_change(world, player_oid);
     super::player_info::broadcast_user_info(world, player_oid);
     true
+}
+
+/// `Skill 1570`, Identity Crisis: the 15-second penalty a class change
+/// lays on, and the lock against the next one.
+const IDENTITY_CRISIS: i32 = 1570;
+
+/// `ClassChange.instant`: the class panel's switch to slot `index`.
+///
+/// Java runs it 500 ms later on another thread, only to keep the character
+/// save out of the packet thread; the port runs it at once. Its
+/// `isSubclassLocked` term is the lock this module does not model (see the
+/// header). `ExAcquireAPSkillList` is not sent: the ability tree is not ported.
+pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32) {
+    let Some(transformed) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| p.transform_id != 0)
+    else {
+        return;
+    };
+    if transformed
+        || crate::game_loop::skills::abnormal::has_buff(world, player_oid, IDENTITY_CRISIS)
+    {
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+            crate::game_loop::helpers::send_message(
+                world,
+                cid,
+                "You cannot switch your class right now!",
+            );
+        }
+        return;
+    }
+    if let Some(crisis) = world.data.skill_data.get(IDENTITY_CRISIS, 1).cloned() {
+        crate::game_loop::skills::effects::apply_skill_effects(
+            world, player_oid, player_oid, &crisis,
+        );
+    }
+    if crate::game_loop::olympiad::registration::is_registered_in_comp(world, player_oid) {
+        crate::game_loop::olympiad::registration::unregister(world, player_oid);
+    }
+    let from = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.class_id);
+    // Java ignores `setActiveClass`'s answer and reports either way.
+    set_active_class(world, player_oid, index);
+    let to = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.class_id);
+    use crate::network::server_packets::{self, SmParam, sm_ids};
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player_oid,
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2,
+            &[SmParam::ClassId(from), SmParam::ClassId(to)],
+        ),
+    );
+    super::player_info::broadcast_user_info(world, player_oid);
+    if let Some(v) = crate::model::PlayerView::of_world(world, player_oid) {
+        let book = world.objects.get_component::<SkillBook>(&player_oid);
+        let packets = [
+            crate::network::enter_world::ex_storage_max_count(
+                v.p.race,
+                v.p.is_gm(&world.data),
+                &world.cfg.character,
+                v.mods,
+            ),
+            crate::network::enter_world::acquire_skill_list(
+                v.p,
+                book.unwrap_or(&SkillBook::default()),
+                world
+                    .objects
+                    .get_component::<crate::model::components::skills::ReplacedSkills>(&player_oid),
+                &world.data,
+                world.cfg.character.maximum_player_level,
+            ),
+            crate::network::enter_world::ex_subjob_info(
+                v.p,
+                crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+            ),
+            server_packets::acquire_skill_done(),
+        ];
+        for packet in packets {
+            crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+        }
+    }
+    crate::game_loop::party::membership::refresh_windows_after_class_change(world, player_oid);
 }
 
 fn persist_slot(world: &World, player_oid: i32, slot: SubClass) {
@@ -328,130 +464,12 @@ fn persist_slot(world: &World, player_oid: i32, slot: SubClass) {
         level: slot.level,
         exp: slot.exp,
         sp: slot.sp,
+        vitality_points: slot.vitality_points,
+        dual: slot.dual,
     });
 }
 
-// ---------------------------------------------------------------------------
-// The village-master flow (`VillageMaster.onBypassFeedback`'s `Subclass` verb).
-
-/// Java's hard-coded minimum for taking a subclass.
-pub(crate) const SUBCLASS_MIN_LEVEL: i32 = 75;
-
-/// Java `neverSubclassed` — Overlord and Warsmith are never offered.
-const NEVER_SUBCLASSED: [i32; 2] = [
-    91, // Overlord
-    99, // Warsmith
-];
-
-/// Race ids as the datapack numbers them; only the Elf/Dark Elf pair has a
-/// cross-subclass rule on this chronicle.
-const RACE_ELF: i32 = 1;
-const RACE_DARK_ELF: i32 = 2;
-
-/// `VillageMaster.getAvailableSubClasses`, narrowed to Interlude's rules:
-/// every third-class group entry, minus
-/// - the player's own base lineage (a "similar class"),
-/// - anything already held (or a child of it),
-/// - Overlord / Warsmith,
-/// - the other side of the Elf ↔ Dark Elf pair.
-///
-/// Kamael rules are omitted: the race doesn't exist on this chronicle.
-pub(crate) fn available_subclasses(world: &World, player_oid: i32) -> Vec<i32> {
-    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
-        return Vec::new();
-    };
-    let (base_class, race) = (p.base_class_id, p.race);
-    let held: Vec<i32> = p.subclasses.iter().map(|s| s.class_id).collect();
-
-    // The base's whole lineage is off-limits, not just the exact class.
-    let base_lineage = world.data.skill_trees.class_lineage(base_class);
-    // Likewise every held subclass's lineage.
-    let held_lineages: Vec<i32> = held
-        .iter()
-        .flat_map(|c| world.data.skill_trees.class_lineage(*c))
-        .collect();
-
-    let mut out: Vec<i32> = Vec::new();
-    for class_id in world.data.player_templates.class_ids() {
-        if !world
-            .data
-            .categories
-            .contains("THIRD_CLASS_GROUP", class_id)
-        {
-            continue;
-        }
-        if NEVER_SUBCLASSED.contains(&class_id) {
-            continue;
-        }
-        let lineage = world.data.skill_trees.class_lineage(class_id);
-        if lineage.iter().any(|c| base_lineage.contains(c)) {
-            continue;
-        }
-        if lineage.iter().any(|c| held_lineages.contains(c)) {
-            continue;
-        }
-        // Elves and Dark Elves may not subclass into each other.
-        if let Some(other_race) = class_race(world, class_id) {
-            let cross_elf = (race == RACE_ELF && other_race == RACE_DARK_ELF)
-                || (race == RACE_DARK_ELF && other_race == RACE_ELF);
-            if cross_elf {
-                continue;
-            }
-        }
-        out.push(class_id);
-    }
-    out.sort_unstable();
-    out
-}
-
-/// A class's race. `PlayerTemplate::race` only answers for *creatable*
-/// (1st-occupation) classes, so an advanced class is resolved by walking its
-/// lineage to the root and asking there.
-fn class_race(world: &World, class_id: i32) -> Option<i32> {
-    world
-        .data
-        .skill_trees
-        .class_lineage(class_id)
-        .into_iter()
-        .find_map(|c| world.data.player_templates.get(c).and_then(|t| t.race()))
-        .map(|r| r as i32)
-}
-
-/// Java's `case 4` gate: level 75 on the *current* class and a free slot.
-pub(crate) fn can_add_subclass(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| {
-            p.level >= SUBCLASS_MIN_LEVEL
-                && (p.subclasses.len() as i32) < world.cfg.character.max_subclass
-        })
-}
-
-/// `VillageMaster.checkQuests`: a noble may always add a subclass; anyone
-/// else needs Fate's Whisper (Q234) and Mimir's Elixir (Q235) both COMPLETED.
-/// Skipped wholesale when `AltSubClassWithoutQuests` is on (this dist).
-fn add_quests_ok(world: &World, player_oid: i32) -> bool {
-    if world.cfg.character.alt_sub_class_without_quests {
-        return true;
-    }
-    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
-        return false;
-    };
-    if p.is_noble {
-        return true;
-    }
-    let completed = |name: &str| {
-        world
-            .objects
-            .get_component::<crate::model::components::social::Quests>(&player_oid)
-            .and_then(|q| q.0.get(name))
-            .is_some_and(|qs| qs.state == crate::model::quest::state::COMPLETED)
-    };
-    completed("Q00234_FatesWhisper") && completed("Q00235_MimirsElixir")
-}
-
-/// `Player.modifySubClass` + `VillageMaster` case 7: wipe the slot — its
+/// `Player.modifySubClass`: wipe the slot — its
 /// subclass row, banked skills, hennas and shortcuts, in memory and in the DB
 /// — then add the new class into the freed index and switch to it. Returns
 /// `false` (after reverting to the base class, as Java does) when the
@@ -463,19 +481,26 @@ pub(crate) fn modify_subclass(
     player_oid: i32,
     class_index: i32,
     new_class_id: i32,
+    dual: bool,
 ) -> bool {
-    let Some(old_class_id) = world
+    let Some((old_class_id, old_dual)) = world
         .objects
         .get_component::<Player>(&player_oid)
         .and_then(|p| {
             p.subclasses
                 .iter()
                 .find(|s| s.class_index == class_index)
-                .map(|s| s.class_id)
+                .map(|s| (s.class_id, s.dual))
         })
     else {
         return false;
     };
+    // `OnPlayerProfessionCancel`, before the class goes: SkillTransfer.
+    super::skill_transfer::on_profession_cancel(world, player_oid, old_class_id);
+    // A dual class takes its ability points and revelation skills with it.
+    if old_dual {
+        drop_dual_class_progress(world, player_oid);
+    }
     // Modifying the slot you stand on: step back to base first (Java relies
     // on the post-wipe `setActiveClass` for this; the port keeps the active
     // state coherent throughout instead).
@@ -488,7 +513,7 @@ pub(crate) fn modify_subclass(
         return false;
     }
     // Java case 7 stops every effect of the old class before the switch.
-    crate::game_loop::olympiad::strip_buffs(world, player_oid);
+    crate::game_loop::skills::effects::expire_active_buffs(world, player_oid);
 
     // The wipe: memory first, then the DB rows.
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
@@ -503,10 +528,10 @@ pub(crate) fn modify_subclass(
         old_class_id,
     });
 
-    // The replacement lands in the freed index (`add_subclass` picks the
-    // lowest free slot). Failure reverts to base, per Java.
-    match add_subclass(world, player_oid, new_class_id) {
-        Ok(index) => set_active_class(world, player_oid, index),
+    // The replacement lands in the freed index. Failure reverts to base, per
+    // Java.
+    match add_subclass_at(world, player_oid, new_class_id, class_index, dual) {
+        Ok(()) => set_active_class(world, player_oid, class_index),
         Err(_) => {
             set_active_class(world, player_oid, 0);
             false
@@ -514,287 +539,40 @@ pub(crate) fn modify_subclass(
     }
 }
 
-/// `VillageMaster.onBypassFeedback`'s `Subclass <cmd> [arg]` verb.
-///
-/// Ported cases: **0** the menu, **1** the add list, **2** the change list,
-/// **3** the modify list, **4** add-action, **5** change-action, **6** the
-/// modify choice list, **7** modify-action (the slot wipe + replace).
-///
-/// The HTML is built inline rather than from `data/html/villagemaster/*.htm`
-/// because those files carry `%list%` placeholders the port's html cache
-/// doesn't template yet; the link targets and bypasses match Java's.
-/// Java `VillageMaster`'s `canChangeSubclass()` guard: refuse and log, exactly
-/// as Java does before its `return`.
-fn subclass_flood_ok(world: &mut World, client_id: u32, player_oid: i32) -> bool {
-    if crate::game_loop::client::flood::gate(world, client_id, FloodAction::Subclass) {
-        return true;
-    }
-    tracing::warn!("VillageMaster: player {player_oid} has performed a subclass change too fast");
-    false
-}
+/// `PlayerVariables` keys the dual class owns (Java `PlayerVariables`).
+pub(crate) const ABILITY_POINTS_DUAL_CLASS: &str = "ABILITY_POINTS_DUAL_CLASS";
+pub(crate) const REVELATION_SKILL_1_DUAL_CLASS: &str = "DualclassRevelationSkill1";
+pub(crate) const REVELATION_SKILL_2_DUAL_CLASS: &str = "DualclassRevelationSkill2";
 
-pub(crate) fn handle_village_master_bypass(
-    world: &mut World,
-    client_id: u32,
-    player_oid: i32,
-    npc_oid: i32,
-    args: &str,
-) {
-    let mut it = args.split_whitespace();
-    let cmd: i32 = it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let param: i32 = it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-
-    match cmd {
-        0 => show_menu(world, client_id, npc_oid),
-        1 => show_add_list(world, client_id, player_oid, npc_oid),
-        2 => show_change_list(world, client_id, player_oid, npc_oid),
-        4 => {
-            // `FloodProtectorSubclass` — the one Java call site that is not a
-            // packet: it hangs off this bypass, so the dispatch table cannot
-            // reach it. Java guards cases 4, 5 and 7 (7 is unported here).
-            if !subclass_flood_ok(world, client_id, player_oid) {
-                return;
-            }
-            // Java `checkQuests` (noble, or Q234 + Q235 completed) — inert on
-            // this dist (`AltSubClassWithoutQuests = True`) but ported.
-            if !add_quests_ok(world, player_oid) {
-                return html(
-                    world,
-                    client_id,
-                    npc_oid,
-                    "You must complete Fate's Whisper and Mimir's Elixir first.",
-                );
-            }
-            // Java gates the *action* on level 75 and a free slot, not just
-            // the list — a stale link must not slip past.
-            if !can_add_subclass(world, player_oid) {
-                return html(
-                    world,
-                    client_id,
-                    npc_oid,
-                    "You cannot add a subclass right now.",
-                );
-            }
-            if !available_subclasses(world, player_oid).contains(&param) {
-                return html(
-                    world,
-                    client_id,
-                    npc_oid,
-                    "That class is not available to you.",
-                );
-            }
-            match add_subclass(world, player_oid, param) {
-                Ok(_) => html(world, client_id, npc_oid, "Your subclass has been added."),
-                Err(_) => html(world, client_id, npc_oid, "You cannot add that subclass."),
-            }
-        }
-        5 => {
-            if !subclass_flood_ok(world, client_id, player_oid) {
-                return;
-            }
-            if world
-                .objects
-                .get_component::<Player>(&player_oid)
-                .is_some_and(|p| p.class_index == param)
-            {
-                return html(
-                    world,
-                    client_id,
-                    npc_oid,
-                    "You are already using that class.",
-                );
-            }
-            if set_active_class(world, player_oid, param) {
-                html(world, client_id, npc_oid, "Your class has been changed.");
-            } else {
-                html(
-                    world,
-                    client_id,
-                    npc_oid,
-                    "You cannot change to that class.",
-                );
-            }
-        }
-        3 => show_modify_list(world, client_id, player_oid, npc_oid),
-        6 => {
-            // Validity per Java: the slot number must be a real held slot and
-            // there must be classes to change to.
-            if param < 1 || param > world.cfg.character.max_subclass {
-                return;
-            }
-            show_modify_choice(world, client_id, player_oid, npc_oid, param);
-        }
-        7 => {
-            if !subclass_flood_ok(world, client_id, player_oid) {
-                return;
-            }
-            let new_class: i32 = it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-            if !available_subclasses(world, player_oid).contains(&new_class) {
-                return;
-            }
-            if modify_subclass(world, player_oid, param, new_class) {
-                html(world, client_id, npc_oid, "Your subclass has been changed.");
-            } else {
-                html(
-                    world,
-                    client_id,
-                    npc_oid,
-                    "The sub class could not be added, you have been reverted to your base class.",
-                );
-            }
-        }
-        _ => show_menu(world, client_id, npc_oid),
-    }
-}
-
-/// Case 3 (`SubClass_Modify.htm`): the held slots, each linking to case 6.
-fn show_modify_list(world: &World, client_id: u32, player_oid: i32, npc_oid: i32) {
-    let slots: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .map(|p| {
-            p.subclasses
-                .iter()
-                .map(|s| (s.class_index, s.class_id))
-                .collect()
-        })
-        .unwrap_or_default();
-    if slots.is_empty() {
-        return html(
-            world,
-            client_id,
-            npc_oid,
-            "You have no subclasses to change.",
-        );
-    }
-    let mut body = String::from("Which subclass would you like to change?<br>");
-    for (index, class_id) in slots {
-        body.push_str(&format!(
-            "<a action=\"bypass -h npc_{npc_oid}_Subclass 6 {index}\">Sub-class {index}: Class {class_id}</a><br>"
-        ));
-    }
-    body.push_str(&back_link(npc_oid));
-    html(world, client_id, npc_oid, &body);
-}
-
-/// Case 6 (`SubClass_ModifyChoiceN.htm`): the classes the freed slot could
-/// hold, each linking to case 7.
-fn show_modify_choice(
-    world: &World,
-    client_id: u32,
-    player_oid: i32,
-    npc_oid: i32,
-    class_index: i32,
-) {
-    let holds = world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.subclasses.iter().any(|s| s.class_index == class_index));
-    if !holds {
-        return html(world, client_id, npc_oid, "You do not hold that subclass.");
-    }
-    let avail = available_subclasses(world, player_oid);
-    if avail.is_empty() {
-        return html(
-            world,
-            client_id,
-            npc_oid,
-            "There are no sub classes available at this time.",
-        );
-    }
-    let mut body = format!("Change sub-class {class_index} to:<br>");
-    for class_id in avail {
-        body.push_str(&format!(
-            "<a action=\"bypass -h npc_{npc_oid}_Subclass 7 {class_index} {class_id}\">Class {class_id}</a><br>"
-        ));
-    }
-    body.push_str(&back_link(npc_oid));
-    html(world, client_id, npc_oid, &body);
-}
-
-fn html(world: &World, client_id: u32, npc_oid: i32, body: &str) {
-    let page = format!(
-        "<html><body>Subclass<br><br>{body}<br><br>{}</body></html>",
-        back_link(npc_oid)
-    );
-    send_html(world, client_id, npc_oid, &page);
-}
-
-fn back_link(npc_oid: i32) -> String {
-    format!("<a action=\"bypass -h npc_{npc_oid}_Subclass 0\">Back</a>")
-}
-
-fn show_menu(world: &World, client_id: u32, npc_oid: i32) {
-    let page = format!(
-        "<html><body>Subclass<br><br>\
-         <a action=\"bypass -h npc_{npc_oid}_Subclass 1\">Add a subclass</a><br>\
-         <a action=\"bypass -h npc_{npc_oid}_Subclass 2\">Change to a subclass</a><br>\
-         </body></html>"
-    );
-    send_html(world, client_id, npc_oid, &page);
-}
-
-fn show_add_list(world: &World, client_id: u32, player_oid: i32, npc_oid: i32) {
-    if !can_add_subclass(world, player_oid) {
-        return html(
-            world,
-            client_id,
-            npc_oid,
-            "You must be at least level 75, with a free subclass slot.",
-        );
-    }
-    let available = available_subclasses(world, player_oid);
-    if available.is_empty() {
-        return html(
-            world,
-            client_id,
-            npc_oid,
-            "There are no sub classes available at this time.",
-        );
-    }
-    let mut body = String::new();
-    for class_id in available {
-        body.push_str(&format!(
-            "<a action=\"bypass -h npc_{npc_oid}_Subclass 4 {class_id}\">Class {class_id}</a><br>"
-        ));
-    }
-    let page = format!(
-        "<html><body>Add a subclass<br><br>{body}<br>{}</body></html>",
-        back_link(npc_oid)
-    );
-    send_html(world, client_id, npc_oid, &page);
-}
-
-fn show_change_list(world: &World, client_id: u32, player_oid: i32, npc_oid: i32) {
-    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
-        return;
+/// `modifySubClass`'s dual-class branch: forget the dual class's ability
+/// points and drop its two revelation skills.
+fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
+    use crate::model::components::player::PlayerVariables;
+    let revelations: Vec<i32> = {
+        let Some(vars) = world
+            .objects
+            .get_component_mut::<PlayerVariables>(&player_oid)
+        else {
+            return;
+        };
+        vars.remove(ABILITY_POINTS_DUAL_CLASS);
+        vars.remove(crate::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS);
+        [REVELATION_SKILL_1_DUAL_CLASS, REVELATION_SKILL_2_DUAL_CLASS]
+            .iter()
+            .map(|k| vars.get_int(k, 0))
+            .filter(|&id| id != 0)
+            .collect()
     };
-    if p.subclasses.is_empty() {
-        return html(world, client_id, npc_oid, "You do not have any subclasses.");
+    if revelations.is_empty() {
+        return;
     }
-    let mut body = format!(
-        "<a action=\"bypass -h npc_{npc_oid}_Subclass 5 0\">Class {} (base)</a><br>",
-        p.base_class_id
-    );
-    for s in &p.subclasses {
-        body.push_str(&format!(
-            "<a action=\"bypass -h npc_{npc_oid}_Subclass 5 {}\">Class {} (level {})</a><br>",
-            s.class_index, s.class_id, s.level
-        ));
+    // `removeSkill(int)`: off the live book, and its passive with it.
+    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
+        for id in &revelations {
+            book.0.remove(id);
+        }
     }
-    let page = format!(
-        "<html><body>Change class<br><br>{body}<br>{}</body></html>",
-        back_link(npc_oid)
-    );
-    send_html(world, client_id, npc_oid, &page);
-}
-
-fn send_html(world: &World, client_id: u32, npc_oid: i32, page: &str) {
-    send_to_client(
-        world,
-        client_id,
-        crate::network::server_packets::npc_html_message(npc_oid, page),
-    );
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
 }
 
 // ---------------------------------------------------------------------------
@@ -883,14 +661,16 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     // back rather than silently vanishing for every clan member who changes
     // profession.
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
+    // MentorGuide's and SkillTransfer's `ON_PLAYER_PROFESSION_CHANGE`
+    // listeners.
+    crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
+    super::skill_transfer::on_profession_change(world, player_oid);
 
     // The class-change flash, to everyone nearby including the player.
-    if let Some(pos) = maybe_position(world, player_oid)
-        && let Some(region) = region_cell_of(world, player_oid)
-    {
-        broadcast::broadcast_near_region(
+    if let Some(pos) = maybe_position(world, player_oid) {
+        broadcast::broadcast_from(
             world,
-            region,
+            player_oid,
             &crate::network::server_packets::magic_skill_use_raw(
                 (player_oid, pos.x, pos.y, pos.z),
                 (player_oid, pos.x, pos.y, pos.z),
@@ -901,4 +681,108 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
         );
     }
     true
+}
+
+/// Java `Player.KNOWN_DUAL_SKILLS_VAR`: the shared dual-class skills learned
+/// so far, as `id-level` pairs.
+pub(crate) const KNOWN_DUAL_SKILLS_VAR: &str = "KNOWN_DUAL_SKILLS";
+
+/// Java `Player.DUAL_CLASS_SKILLS`: the Exalted skills a dual class learns
+/// once for the base and dual class both.
+pub(crate) const DUAL_CLASS_SKILLS: [i32; 7] = [
+    19222, // Dignity of the Exalted
+    19223, // Belief of the Exalted
+    19224, // Blessing of the Exalted
+    19225, // Summon Battle Potion
+    19226, // Favor of the Exalted
+    19229, // Fate of the Exalted
+    19290, // Vitality of the Exalted
+];
+
+/// `Player.addSkill(skill, true)`'s dual-skill note: a stored learn of one of
+/// [`DUAL_CLASS_SKILLS`] records its level in [`KNOWN_DUAL_SKILLS_VAR`].
+pub(crate) fn note_learned_skill(world: &mut World, player_oid: i32, skill_id: i32, level: i32) {
+    if !DUAL_CLASS_SKILLS.contains(&skill_id) {
+        return;
+    }
+    let Some(vars) = world
+        .objects
+        .get_component_mut::<crate::model::components::player::PlayerVariables>(&player_oid)
+    else {
+        return;
+    };
+    let mut known = vars.get_int_map(KNOWN_DUAL_SKILLS_VAR);
+    match known.iter_mut().find(|(id, _)| *id == skill_id) {
+        Some(entry) => entry.1 = level,
+        None => known.push((skill_id, level)),
+    }
+    vars.set_int_map(KNOWN_DUAL_SKILLS_VAR, &known);
+}
+
+/// `Player.restoreDualSkills`: on the base class or the dual class, every
+/// known shared dual skill is (re)learned. Returns whether the book changed.
+pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
+    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
+        return false;
+    };
+    if !(p.is_dual_class_active() || !p.is_subclass_active()) {
+        return false;
+    }
+    let known = world
+        .objects
+        .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+        .map(|v| v.get_int_map(KNOWN_DUAL_SKILLS_VAR))
+        .unwrap_or_default();
+    let mut changed = false;
+    for (id, level) in known {
+        if world.data.skill_data.get(id, level).is_none() {
+            continue;
+        }
+        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
+            && book.0.insert(id, level) != Some(level)
+        {
+            changed = true;
+        }
+    }
+    if changed {
+        crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
+    }
+    changed
+}
+
+/// `player.sendPacket(new AcquireSkillList(player))`.
+pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
+    let Some(v) = crate::model::PlayerView::of_world(world, player_oid) else {
+        return;
+    };
+    let book = world.objects.get_component::<SkillBook>(&player_oid);
+    let packet = crate::network::enter_world::acquire_skill_list(
+        v.p,
+        book.unwrap_or(&SkillBook::default()),
+        world
+            .objects
+            .get_component::<crate::model::components::skills::ReplacedSkills>(&player_oid),
+        &world.data,
+        world.cfg.character.maximum_player_level,
+    );
+    crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+}
+
+/// `player.sendPacket(new ExSubjobInfo(player, type))`.
+pub(crate) fn send_subjob_info(world: &World, player_oid: i32, info_type: u8) {
+    if let Some(p) = world.objects.get_component::<Player>(&player_oid) {
+        let packet = crate::network::enter_world::ex_subjob_info(p, info_type);
+        crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+    }
+}
+
+/// Raina's change-subclass step: the replaced slot keeps the old slot's level
+/// and exp (`newClass.setExp(…)`, `setLevel(…)`). The slot is active, so the
+/// player's own progress moves.
+pub(crate) fn carry_progress(world: &mut World, player_oid: i32, level: i32, exp: i64) {
+    crate::game_loop::death::set_level(world, player_oid, level);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.exp = exp;
+    }
+    super::player_info::broadcast_user_info(world, player_oid);
 }

@@ -3,12 +3,14 @@
 //! `Instance` (create → spawn groups; addPlayer → enter location; on the last
 //! player leaving, the `<time empty>` grace period, then destroy).
 
-use crate::data::instance_data::ExitType;
+use crate::data::instance_data::{ExitType, ReenterType};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::{InstanceDoorOpen, InstanceId, Position, RegionCell};
+use crate::model::components::space::{
+    InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,
+};
 use crate::model::door::Door;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
@@ -20,38 +22,236 @@ use crate::world::{World, region_of};
 pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Option<i32> {
     let template = world.data.instance_templates.get(template_id)?.clone();
     let instance_id = world.instances.create(template_id);
-    for group in &template.groups {
+    // `new Instance`: duration, then doors, then the default spawns.
+    set_duration(world, instance_id, template.duration_min);
+    spawn_instance_doors(world, instance_id, &template.doors);
+    for (group_idx, group) in template.groups.iter().enumerate() {
         if !group.spawn_by_default {
             continue;
         }
-        for spawn in &group.npcs {
-            if let Some(oid) = crate::game_loop::npc::spawn_npc_at(
-                world,
-                spawn.npc_id,
-                spawn.x,
-                spawn.y,
-                spawn.z,
-                spawn.heading,
-            ) {
-                world.objects.add_components(&oid, InstanceId(instance_id));
-                world.instances.record_npc(instance_id, oid);
+        for (npc_idx, line) in group.npcs.iter().enumerate() {
+            for _ in 0..line.count {
+                spawn_template_npc(world, instance_id, group_idx, npc_idx);
             }
         }
     }
-    spawn_instance_doors(world, instance_id, &template.doors);
     Some(instance_id)
+}
+
+/// One NPC of a template spawn line into a live instance, tagged with its line so a
+/// `respawnTime` brings it back here. A no-op once the instance is gone.
+pub(crate) fn spawn_template_npc(
+    world: &mut World,
+    instance_id: i32,
+    group_idx: usize,
+    npc_idx: usize,
+) -> Option<i32> {
+    let template_id = world.instances.get(instance_id)?.template_id;
+    let spawn = world
+        .data
+        .instance_templates
+        .get(template_id)?
+        .groups
+        .get(group_idx)?
+        .npcs
+        .get(npc_idx)?
+        .clone();
+    let (x, y, z, heading) = if spawn.in_territory {
+        let group = world
+            .data
+            .instance_templates
+            .get(template_id)?
+            .groups
+            .get(group_idx)?;
+        let (x, y, z) = crate::game_loop::npc::random_territory_point(
+            &mut world.rng.borrow_mut(),
+            &world.geo,
+            &group.territories,
+            &group.banned_territories,
+        )?;
+        (x, y, z, -1)
+    } else {
+        (spawn.x, spawn.y, spawn.z, spawn.heading)
+    };
+    let oid = crate::game_loop::npc::spawn_npc_at(world, spawn.npc_id, x, y, z, heading)?;
+    world.objects.add_components(&oid, InstanceId(instance_id));
+    world
+        .objects
+        .add_components(&oid, InstanceSpawn { group_idx, npc_idx });
+    world.instances.record_npc(instance_id, oid);
+    // `Spawn.doSpawn` shows the NPC to whoever is already inside.
+    crate::game_loop::npc::introduce_npc(world, oid);
+    // `Monster.onSpawn`: a leader brings its escort, and the line's own.
+    crate::game_loop::npc::minions::spawn_minions(world, oid);
+    if !spawn.minions.is_empty() {
+        crate::game_loop::npc::minions::attach_minions(world, oid, spawn.minions);
+    }
+    Some(oid)
+}
+
+/// `Spawn.decreaseCount` for an instance spawn line: schedule the respawn
+/// back into the same instance when the line has a `respawnTime`.
+pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
+    let instance_id = instance_of(world, npc_oid);
+    let Some(&InstanceSpawn { group_idx, npc_idx }) =
+        world.objects.get_component::<InstanceSpawn>(&npc_oid)
+    else {
+        return;
+    };
+    let Some((respawn_secs, random_secs)) = world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .and_then(|t| t.groups.get(group_idx))
+        .and_then(|g| g.npcs.get(npc_idx))
+        .map(|n| (n.respawn_secs, n.respawn_random_secs))
+        .filter(|&(secs, _)| secs > 0)
+    else {
+        return;
+    };
+    let delay = if random_secs > 0 {
+        let earliest = (respawn_secs - random_secs).max(0);
+        commons::util::rnd::get_range(earliest, respawn_secs + random_secs)
+    } else {
+        respawn_secs
+    };
+    world.scheduler.schedule(
+        world.tick + delay as u64 * 10,
+        ScheduledTask::InstanceNpcRespawn {
+            instance_id,
+            group_idx,
+            npc_idx,
+        },
+    );
+}
+
+/// `Instance.setDuration`: a negative duration never ends; under a minute
+/// destroys at once; otherwise the end is set, the warning sent when it is at
+/// most five minutes off, and the clean-up armed one minute (≤ 5 min) or five
+/// minutes before the end.
+pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
+    if minutes < 0 {
+        if let Some(inst) = world.instances.get_mut(instance_id) {
+            inst.end_tick = None;
+        }
+        return;
+    }
+    end_in(world, instance_id, minutes as u64 * 600);
+}
+
+/// `minutes` more than the time left: Java's
+/// `setDuration(getRemainingTime() / 60000 + minutes)`, which lost the seconds.
+pub(crate) fn add_time(world: &mut World, instance_id: i32, minutes: i32) {
+    if let Some(end) = world.instances.get(instance_id).and_then(|i| i.end_tick) {
+        let left = end.saturating_sub(world.tick);
+        end_in(world, instance_id, left + minutes as u64 * 600);
+    }
+}
+
+fn end_in(world: &mut World, instance_id: i32, ticks: u64) {
+    let tick = world.tick;
+    let Some(seq) = world.instances.get_mut(instance_id).map(|inst| {
+        inst.cleanup_seq += 1;
+        inst.end_tick = Some(tick + ticks);
+        inst.cleanup_seq
+    }) else {
+        return;
+    };
+    if ticks < 600 {
+        destroy(world, instance_id);
+        return;
+    }
+    send_world_destroy_message(world, instance_id, ticks.div_ceil(600) as i32);
+    let lead = if ticks <= 5 * 600 { 600 } else { 5 * 600 };
+    world.scheduler.schedule(
+        tick + ticks - lead,
+        ScheduledTask::InstanceCleanUp { instance_id, seq },
+    );
+}
+
+/// `Instance.cleanUp`.
+pub(crate) fn handle_clean_up(world: &mut World, instance_id: i32, seq: u64) {
+    let Some(end) = world
+        .instances
+        .get(instance_id)
+        .filter(|i| i.cleanup_seq == seq)
+        .and_then(|i| i.end_tick)
+    else {
+        return;
+    };
+    if end.saturating_sub(world.tick) <= 600 {
+        send_world_destroy_message(world, instance_id, 1);
+        world.scheduler.schedule(
+            world.tick + 600,
+            ScheduledTask::InstanceDestroy { instance_id, seq },
+        );
+    } else {
+        send_world_destroy_message(world, instance_id, 5);
+        world.scheduler.schedule(
+            world.tick + 5 * 600,
+            ScheduledTask::InstanceCleanUp { instance_id, seq },
+        );
+    }
+}
+
+/// The destroy `cleanUp` armed, unless a later `setDuration` replaced it.
+pub(crate) fn handle_timed_destroy(world: &mut World, instance_id: i32, seq: u64) {
+    if world
+        .instances
+        .get(instance_id)
+        .is_some_and(|i| i.cleanup_seq == seq)
+    {
+        destroy(world, instance_id);
+    }
+}
+
+/// `Instance.sendWorldDestroyMessage`: SM 2107, only at five minutes or less.
+fn send_world_destroy_message(world: &World, instance_id: i32, minutes: i32) {
+    if minutes > 5 {
+        return;
+    }
+    let packet = server_packets::system_message_with(
+        server_packets::sm_ids::THIS_INSTANT_ZONE_WILL_BE_TERMINATED_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES,
+        &[server_packets::SmParam::Int(minutes)],
+    );
+    broadcast_to_instance(world, instance_id, &packet);
+}
+
+/// `Template.getReenterType()` of a live instance.
+fn reenter_type(world: &World, instance_id: i32) -> ReenterType {
+    world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .map_or(ReenterType::None, |t| t.reenter_type)
+}
+
+/// `Instance.finishInstance(delay)`: the `ON_FINISH` re-entry penalty, then
+/// the new duration.
+pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i32) {
+    if reenter_type(world, instance_id) == ReenterType::OnFinish {
+        set_reenter_time(world, instance_id);
+    }
+    set_duration(world, instance_id, delay_min);
 }
 
 /// Spawn this instance's private door copies from the template's doorlist (Java
 /// the instance clones its own door instances). Each copy carries its own
 /// [`InstanceDoorOpen`] state — starting at the door template's default — so
 /// concurrent instances toggle independently of the shared collision grid.
-fn spawn_instance_doors(world: &mut World, instance_id: i32, door_ids: &[i32]) {
-    for &door_id in door_ids {
+fn spawn_instance_doors(
+    world: &mut World,
+    instance_id: i32,
+    doors: &[crate::data::instance_data::TemplateDoor],
+) {
+    for door in doors {
+        let door_id = door.id;
         let Some(t) = world.data.door_data.get(door_id) else {
             continue;
         };
-        let (x, y, z, hp, default_open) = (t.x, t.y, t.z, t.hp_max, t.open_by_default);
+        // The instance node's `<openStatus>` merges over the door template's.
+        let default_open = door.open_by_default.unwrap_or(t.open_by_default);
+        let (x, y, z, hp) = (t.x, t.y, t.z, t.hp_max);
         let object_id = world.next_npc_object_id;
         world.next_npc_object_id += 1;
         let region = region_of(x, y);
@@ -81,6 +281,10 @@ fn spawn_instance_doors(world: &mut World, instance_id: i32, door_ids: &[i32]) {
             .or_default()
             .push(object_id);
         world.instances.record_door(instance_id, object_id);
+        world
+            .geo
+            .doors
+            .set_open_in(instance_id, door_id, default_open);
     }
 }
 
@@ -109,6 +313,7 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
     {
         state.0 = open;
     }
+    world.geo.doors.set_open_in(instance_id, door_id, open);
     broadcast_instance_door(world, instance_id, door_oid);
 }
 
@@ -149,22 +354,13 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
         return Vec::new();
     };
     let mut spawned = Vec::new();
-    for group in &template.groups {
+    for (group_idx, group) in template.groups.iter().enumerate() {
         if group.name != group_name {
             continue;
         }
-        for spawn in &group.npcs {
-            if let Some(oid) = crate::game_loop::npc::spawn_npc_at(
-                world,
-                spawn.npc_id,
-                spawn.x,
-                spawn.y,
-                spawn.z,
-                spawn.heading,
-            ) {
-                world.objects.add_components(&oid, InstanceId(instance_id));
-                world.instances.record_npc(instance_id, oid);
-                spawned.push(oid);
+        for (npc_idx, line) in group.npcs.iter().enumerate() {
+            for _ in 0..line.count {
+                spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
             }
         }
     }
@@ -185,6 +381,9 @@ pub(crate) fn spawn_npc(
     let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
     world.objects.add_components(&oid, InstanceId(instance_id));
     world.instances.record_npc(instance_id, oid);
+    crate::game_loop::npc::introduce_npc(world, oid);
+    // `Spawn.initializeNpc`: its escort comes with it.
+    crate::game_loop::npc::minions::spawn_minions(world, oid);
     Some(oid)
 }
 
@@ -212,13 +411,33 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     world
         .objects
         .add_components(&player, InstanceId(instance_id));
-    if let Some(loc) = world
+    if world
         .data
         .instance_templates
         .get(template_id)
-        .and_then(|t| t.enter)
+        .is_some_and(|t| t.remove_buffs)
     {
+        remove_player_buffs(world, player);
+    }
+    let loc = world
+        .data
+        .instance_templates
+        .get(template_id)
+        .cloned()
+        .and_then(|t| t.enter_location(|n| world.roll(n)));
+    if let Some(loc) = loc {
         crate::game_loop::death::teleport_player(world, player, loc.0, loc.1, loc.2);
+    }
+}
+
+/// `InstanceTemplate.removePlayerBuff`, type `ALL`: the player, their
+/// servitors and their pet lose every effect that does not outlast death.
+fn remove_player_buffs(world: &mut World, player: i32) {
+    let mut affected = vec![player];
+    affected.extend(crate::game_loop::servitor::servitors_of(world, player));
+    affected.extend(crate::game_loop::servitor::pet_of(world, player));
+    for oid in affected {
+        crate::game_loop::skills::effects::dispel_all(world, oid);
     }
 }
 
@@ -264,22 +483,38 @@ pub(crate) fn exit(world: &mut World, player: i32) {
         return;
     }
     let (template_id, dest) = leave_instance(world, player, instance_id);
+    crate::game_loop::quests::dispatch::notify_instance_leave(
+        world,
+        player,
+        instance_id,
+        template_id,
+    );
     if let Some((x, y, z)) = dest {
         crate::game_loop::death::teleport_player(world, player, x, y, z);
     }
 
     if world.instances.member_count(instance_id) == 0 {
-        let empty_min = world
+        // `Instance.removePlayer`: a zero duration or zero empty time tears
+        // down at once (next tick here), a positive empty time after that
+        // grace, and -1 never. A bare instance has no template and goes at once.
+        let (duration_min, empty_min) = world
             .data
             .instance_templates
             .get(template_id)
-            .map_or(0, |t| t.empty_destroy_min);
-        // minutes → ticks (10 ticks/s). A zero grace tears down next tick.
-        let delay = (empty_min.max(0) as u64) * 600;
-        world.scheduler.schedule(
-            world.tick + delay.max(1),
-            ScheduledTask::InstanceEmptyCheck { instance_id },
-        );
+            .map_or((0, 0), |t| (t.duration_min, t.empty_destroy_min));
+        let delay = if duration_min == 0 || empty_min == 0 {
+            Some(0)
+        } else if empty_min > 0 {
+            Some(empty_min as u64 * 600)
+        } else {
+            None
+        };
+        if let Some(delay) = delay {
+            world.scheduler.schedule(
+                world.tick + delay.max(1),
+                ScheduledTask::InstanceEmptyCheck { instance_id },
+            );
+        }
     }
 }
 
@@ -294,6 +529,16 @@ pub(crate) fn handle_empty_check(world: &mut World, instance_id: i32) {
 /// Tear an instance down: oust any members still inside, despawn its NPCs, and
 /// drop its bookkeeping (Java `Instance.destroy` teleports players out first).
 pub(crate) fn destroy(world: &mut World, instance_id: i32) {
+    // `Instance.destroy`: an instance that may stand empty a while counts as
+    // finished however it ends.
+    let lingers = world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .is_some_and(|t| t.empty_destroy_min > 0);
+    if lingers && reenter_type(world, instance_id) == ReenterType::OnFinish {
+        set_reenter_time(world, instance_id);
+    }
     let members: Vec<i32> = world
         .instances
         .get(instance_id)
@@ -318,7 +563,47 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
     for door_oid in doors {
         despawn_instance_door(world, instance_id, door_oid);
     }
+    crate::game_loop::items::ground_items::remove_of_instance(world, instance_id);
+    world.geo.doors.forget_instance(instance_id);
     world.instances.destroy(instance_id);
+}
+
+/// `Instance.despawnGroup(name)`: delete the NPCs every group of that name
+/// spawned (`SpawnTemplate.despawn`).
+pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {
+    let Some(inst) = world.instances.get(instance_id) else {
+        return;
+    };
+    let Some(template) = world.data.instance_templates.get(inst.template_id) else {
+        return;
+    };
+    let npcs: Vec<i32> = inst
+        .npcs
+        .iter()
+        .copied()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<InstanceSpawn>(oid)
+                .and_then(|s| template.groups.get(s.group_idx))
+                .is_some_and(|g| g.name == group_name)
+        })
+        .collect();
+    for npc_oid in npcs {
+        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+    }
+}
+
+/// `Instance.removeNpcs`: despawn every NPC of the instance and forget them.
+pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
+    let npcs = world
+        .instances
+        .get_mut(instance_id)
+        .map(|i| std::mem::take(&mut i.npcs))
+        .unwrap_or_default();
+    for npc_oid in npcs {
+        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+    }
 }
 
 /// Remove one instance door copy: DeleteObject to the instance, drop it from the
@@ -353,7 +638,7 @@ fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
 /// eject, matching Java's `> 0` guard.
 pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
-    if instance_id == 0 {
+    if instance_id == 0 || crate::game_loop::events::holds_fallen(world, player) {
         return;
     }
     let minutes = world.cfg.general.eject_dead_player_time_min;
@@ -363,7 +648,7 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     crate::game_loop::helpers::send_sm_to_player(
         world,
         player,
-        crate::network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MINUTES_YOU_WILL_BE_EXPELLED,
+        crate::network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MIN_YOU_WILL_BE_EXPELLED_FROM_THE_INSTANT_ZONE,
         &[crate::network::server_packets::SmParam::Int(minutes)],
     );
     world.scheduler.schedule(
@@ -471,4 +756,563 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
 #[cfg(test)]
 pub(crate) fn instance_of_for_test(world: &World, player: i32) -> i32 {
     instance_of(world, player)
+}
+
+/// Java `GroupType` masks.
+const GROUP_NONE: i32 = 1;
+const GROUP_PARTY: i32 = 2;
+const GROUP_COMMAND_CHANNEL: i32 = 4;
+
+/// `InstanceTemplate.setConditions`' group mask: who may enter together,
+/// from the `GroupMin`/`GroupMax`/`CommandChannel` conditions (1 and 1 when
+/// there are none — solo).
+fn group_mask(template: &crate::data::instance_data::InstanceTemplate, party_size: i32) -> i32 {
+    let mut only_cc = false;
+    let (mut min, mut max) = (1, 1);
+    for c in &template.conditions {
+        match c.kind.as_str() {
+            "CommandChannel" => only_cc = true,
+            "GroupMin" => min = c.int_param("limit").unwrap_or(min),
+            "GroupMax" => max = c.int_param("limit").unwrap_or(max),
+            _ => {}
+        }
+    }
+    let mut mask = 0;
+    if !only_cc {
+        if min == 1 {
+            mask |= GROUP_NONE;
+        }
+        if (max > 1 && max <= party_size) || (min <= party_size && max > party_size) {
+            mask |= GROUP_PARTY;
+        }
+    }
+    if only_cc || max > 7 {
+        mask |= GROUP_COMMAND_CHANNEL;
+    }
+    mask
+}
+
+/// `InstanceTemplate.getEnterGroup`: the requester first, then the rest of
+/// the party or command channel the mask lets in. `None` when no group type
+/// fits.
+fn enter_group(
+    world: &World,
+    template: &crate::data::instance_data::InstanceTemplate,
+    player: i32,
+) -> Option<Vec<i32>> {
+    let mask = group_mask(template, world.cfg.character.alt_party_max_members as i32);
+    if mask == 0 {
+        return None;
+    }
+    let party = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .map(|r| r.0);
+    let cc = party.and_then(|p| crate::game_loop::party::command_channel::cc_id_of_party(world, p));
+    // `Player.getGroupType`.
+    let own = match (party, cc) {
+        (Some(_), Some(_)) => GROUP_COMMAND_CHANNEL,
+        (Some(_), None) => GROUP_PARTY,
+        _ => GROUP_NONE,
+    };
+    // `getEnterGroupType`: a GM enters alone; else the player's own group if
+    // allowed, the mask's only group, or the nearest allowed one.
+    let kind = if crate::game_loop::helpers::is_gm(world, player) {
+        GROUP_NONE
+    } else if mask & own != 0 {
+        own
+    } else if [GROUP_NONE, GROUP_PARTY, GROUP_COMMAND_CHANNEL].contains(&mask) {
+        mask
+    } else {
+        [GROUP_NONE, GROUP_PARTY, GROUP_COMMAND_CHANNEL]
+            .into_iter()
+            .find(|&t| t != own && mask & t != 0)?
+    };
+    let mut group = vec![player];
+    let others = match kind {
+        GROUP_PARTY => party
+            .and_then(|_| crate::game_loop::party::party_members(world, player))
+            .unwrap_or_default(),
+        GROUP_COMMAND_CHANNEL => cc
+            .map(|cc| crate::game_loop::party::command_channel::cc_members(world, cc))
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    group.extend(others.into_iter().filter(|&m| m != player));
+    Some(group)
+}
+
+/// `InstanceTemplate.validateConditions` for the condition types the ported
+/// instances declare. The group types ask the requester alone and answer
+/// them; the others ask each member and put the failing one's name in the SM
+/// to the whole group (to that member alone for an `onlyLeader` one). Any
+/// other type refuses entry: its Java test is not ported, and letting the
+/// group through would skip it.
+fn validate_conditions(
+    world: &mut World,
+    template: &crate::data::instance_data::InstanceTemplate,
+    group: &[i32],
+    npc: i32,
+) -> bool {
+    use server_packets::{SmParam, sm_ids};
+    for c in &template.conditions {
+        // `ConditionNoParty` has a page and no message.
+        if c.kind == "NoParty" {
+            if crate::game_loop::party::command_channel::party_id_of(world, group[0]).is_none() {
+                continue;
+            }
+            refuse_with_html(world, template.id, c, group[0], npc);
+            return false;
+        }
+        // `ConditionHasResidence` too.
+        if c.kind == "HasResidence" {
+            let asked = if c.only_leader { &group[..1] } else { group };
+            if asked.iter().all(|&m| holds_residence(world, c, m)) {
+                continue;
+            }
+            refuse_with_html(world, template.id, c, group[0], npc);
+            return false;
+        }
+        let group_failure = match c.kind.as_str() {
+            "Party" => Some((sm_ids::YOU_ARE_NOT_CURRENTLY_IN_A_PARTY_SO_YOU_CANNOT_ENTER, None)),
+            "CommandChannel" => Some((
+                sm_ids::YOU_CANNOT_ENTER_BECAUSE_YOU_ARE_NOT_ASSOCIATED_WITH_THE_CURRENT_COMMAND_CHANNEL,
+                None,
+            )),
+            "CommandChannelLeader" | "PartyLeader" => {
+                Some((sm_ids::ONLY_A_PARTY_LEADER_CAN_MAKE_THE_REQUEST_TO_ENTER, None))
+            }
+            "GroupMin" => Some((
+                sm_ids::YOU_MUST_HAVE_A_MINIMUM_OF_S1_PEOPLE_TO_ENTER_THIS_INSTANCE_ZONE,
+                c.int_param("limit"),
+            )),
+            "GroupMax" => Some((
+                sm_ids::YOU_CANNOT_ENTER_DUE_TO_THE_PARTY_HAVING_EXCEEDED_THE_LIMIT,
+                None,
+            )),
+            _ => None,
+        };
+        if let Some((sm, limit)) = group_failure {
+            if group_condition_holds(world, c, group) {
+                continue;
+            }
+            if refuse_with_html(world, template.id, c, group[0], npc) {
+                return false;
+            }
+            let params: Vec<SmParam> = limit.map(SmParam::Int).into_iter().collect();
+            crate::game_loop::helpers::send_sm_to_player(world, group[0], sm, &params);
+            return false;
+        }
+        let sm = match c.kind.as_str() {
+            "Level" => sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
+            "Quest" => sm_ids::C1_S_QUEST_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
+            "Item" => sm_ids::C1_S_ITEM_REQUIREMENT_IS_NOT_SUFFICIENT_AND_CANNOT_BE_ENTERED,
+            "Reenter" => sm_ids::C1_MAY_NOT_RE_ENTER_YET,
+            "Distance" => {
+                sm_ids::C1_IS_IN_A_LOCATION_WHICH_CANNOT_BE_ENTERED_THEREFORE_IT_CANNOT_BE_PROCESSED
+            }
+            other => {
+                tracing::warn!(
+                    "Instance {}: entry condition {other} is not ported; entry refused.",
+                    template.id
+                );
+                return false;
+            }
+        };
+        let members: Vec<i32> = if c.only_leader {
+            group[..1].to_vec()
+        } else {
+            group.to_vec()
+        };
+        for member in members {
+            if condition_holds(world, template, c, member, npc) {
+                continue;
+            }
+            if refuse_with_html(world, template.id, c, group[0], npc) {
+                return false;
+            }
+            let name = crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
+            let to: &[i32] = if c.only_leader { &[member] } else { group };
+            for &p in to {
+                crate::game_loop::helpers::send_sm_to_player(
+                    world,
+                    p,
+                    sm,
+                    &[server_packets::SmParam::Text(name.clone())],
+                );
+            }
+            return false;
+        }
+    }
+    true
+}
+
+/// The HTML half of `Condition.sendMessage`: the condition's page, from the
+/// instance script's directory, to the player who asked. `true` when that is
+/// all the answer there is.
+fn refuse_with_html(
+    world: &mut World,
+    template_id: i32,
+    c: &crate::data::instance_data::EnterCondition,
+    requester: i32,
+    npc: i32,
+) -> bool {
+    let Some(html) = c.params.get("html") else {
+        return false;
+    };
+    crate::game_loop::quests::dispatch::show_instance_html(
+        world,
+        requester,
+        npc,
+        template_id,
+        html,
+    );
+    !c.show_message_and_html
+}
+
+/// `ConditionHasResidence`: the member's clan holds castle or fortress `id`.
+/// No template asks for a clan hall.
+fn holds_residence(
+    world: &World,
+    c: &crate::data::instance_data::EnterCondition,
+    member: i32,
+) -> bool {
+    let clan_id = crate::game_loop::clans::clan_of_or_zero(world, member);
+    let Some(id) = c.int_param("id").filter(|_| clan_id != 0) else {
+        return false;
+    };
+    match c.params.get("type").map(String::as_str) {
+        Some("CASTLE") => crate::game_loop::manor::castle_owner_clan_id(world, id) == Some(clan_id),
+        Some("FORTRESS") => crate::game_loop::fort::fort_of(world, clan_id) == id,
+        _ => false,
+    }
+}
+
+/// A group condition's test, `group[0]` being the requester.
+fn group_condition_holds(
+    world: &World,
+    c: &crate::data::instance_data::EnterCondition,
+    group: &[i32],
+) -> bool {
+    use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
+    let party = party_id_of(world, group[0]);
+    let channel = || party.and_then(|p| cc_id_of_party(world, p));
+    let size = group.len() as i32;
+    match c.kind.as_str() {
+        "Party" => party.is_some(),
+        "CommandChannel" => channel().is_some(),
+        "PartyLeader" => party
+            .and_then(|p| world.parties.get(&p))
+            .is_some_and(|p| p.leader() == group[0]),
+        "CommandChannelLeader" => channel()
+            .and_then(|cc| world.command_channels.get(&cc))
+            .is_some_and(|cc| cc.leader == group[0]),
+        "GroupMin" => c.int_param("limit").is_some_and(|limit| size >= limit),
+        "GroupMax" => c.int_param("limit").is_some_and(|limit| size <= limit),
+        _ => false,
+    }
+}
+
+/// One condition's `test(player, npc)`.
+fn condition_holds(
+    world: &mut World,
+    template: &crate::data::instance_data::InstanceTemplate,
+    c: &crate::data::instance_data::EnterCondition,
+    member: i32,
+    npc: i32,
+) -> bool {
+    match c.kind.as_str() {
+        "Level" => {
+            let max_level = world.cfg.character.maximum_player_level;
+            let min = c.int_param("min").unwrap_or(1).min(max_level);
+            let max = c.int_param("max").unwrap_or(i32::MAX).min(max_level);
+            let level = crate::game_loop::helpers::level_of(world, member).unwrap_or(0);
+            level >= min && level <= max
+        }
+        // `ConditionQuest`: a state for quest `id`, at `cond` when given.
+        "Quest" => {
+            let Some(quest) = c.int_param("id").and_then(|id| world.quests.by_id(id)) else {
+                return false;
+            };
+            let cond = c.int_param("cond").unwrap_or(-1);
+            world
+                .objects
+                .get_component::<crate::model::components::social::Quests>(&member)
+                .and_then(|q| q.0.get(quest.name()))
+                .is_some_and(|qs| cond == -1 || qs.is_cond(cond))
+        }
+        // `ConditionItem`: `count` of item `id`.
+        "Item" => c.int_param("id").is_some_and(|id| {
+            world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&member)
+                .map_or(0, |i| i.count_of(id))
+                >= i64::from(c.int_param("count").unwrap_or(1))
+        }),
+        // `ConditionReenter`: no running penalty for `instanceId` (this
+        // template by default).
+        "Reenter" => {
+            let id = c.int_param("instanceId").unwrap_or(template.id);
+            instance_time(world, member, id).is_none()
+        }
+        "Distance" => crate::geo::distance::within_3d(
+            world,
+            member,
+            npc,
+            f64::from(c.int_param("distance").unwrap_or(1000)),
+        ),
+        _ => false,
+    }
+}
+
+/// `InstanceManager.getInstanceTime`: the penalty end, `None` without one.
+/// A passed penalty is dropped, its row deleted.
+pub(crate) fn instance_time(world: &mut World, player: i32, template_id: i32) -> Option<i64> {
+    let now = world.now_millis();
+    let (time, expired) = world.instances.instance_time(player, template_id, now);
+    if expired {
+        let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+            char_id: player,
+            instance_id: template_id,
+        });
+    }
+    time
+}
+
+/// `InstanceManager.getAllInstanceTimes`: every running penalty as
+/// `(template id, end)`, the passed ones dropped and their rows deleted.
+pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i64)> {
+    let now = world.now_millis();
+    let (live, expired) = world.instances.all_instance_times(player, now);
+    for instance_id in expired {
+        let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+            char_id: player,
+            instance_id,
+        });
+    }
+    live
+}
+
+/// The same as `(template id, seconds left)`, the shape the client packets
+/// carry (`ExInzoneWaiting`, the party-room lists).
+pub(crate) fn instance_times_left(world: &mut World, player: i32) -> Vec<(i32, i32)> {
+    let now = world.now_millis();
+    all_instance_times(world, player)
+        .into_iter()
+        .map(|(id, end)| (id, ((end - now) / 1000) as i32))
+        .collect()
+}
+
+/// The template of the instance `player` stands in, `-1` in the overworld:
+/// Java's `getPlayerInstance(player, false).getTemplateId()` with its
+/// `>= 0` guard.
+pub(crate) fn current_template_id(world: &World, player: i32) -> i32 {
+    let instance_id = crate::game_loop::helpers::instance_of(world, player);
+    world
+        .instances
+        .get(instance_id)
+        .map(|i| i.template_id)
+        .filter(|&id| id >= 0)
+        .unwrap_or(-1)
+}
+
+/// `InstanceManager.deleteInstanceTime`.
+pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: i32) {
+    world.instances.remove_reenter_penalty(player, template_id);
+    let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+        char_id: player,
+        instance_id: template_id,
+    });
+}
+
+/// `Instance.setReenterTime()`: every player the instance lets in gets its
+/// template's penalty (`calculateReenterTime`), written `INSERT IGNORE` (a
+/// row already there stays) and set in memory, and each online one is told
+/// (SM 2720 with the instance's name). Nothing for a template without a
+/// `<reset>` (-1).
+pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
+    let Some(inst) = world.instances.get(instance_id) else {
+        return;
+    };
+    let template_id = inst.template_id;
+    let mut allowed: Vec<i32> = inst.allowed.iter().copied().collect();
+    allowed.sort_unstable();
+    let Some(template) = world.data.instance_templates.get(template_id) else {
+        return;
+    };
+    let time = template.calculate_reenter_time(world.now_millis());
+    if time <= 0 {
+        return;
+    }
+    let name_param = if world
+        .data
+        .instance_templates
+        .instance_name(template_id)
+        .is_some()
+    {
+        server_packets::SmParam::InstanceName(template_id)
+    } else {
+        server_packets::SmParam::Text(
+            template
+                .name
+                .clone()
+                .unwrap_or_else(|| "UnknownInstance".into()),
+        )
+    };
+    for player in allowed {
+        let _ = world.db.send(crate::db::DbCommand::InsertInstanceTime {
+            char_id: player,
+            instance_id: template_id,
+            time,
+        });
+        world
+            .instances
+            .set_reenter_penalty(player, template_id, time);
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player,
+            server_packets::sm_ids::INSTANT_ZONE_S1_S_ENTRY_HAS_BEEN_RESTRICTED_YOU_CAN_CHECK_THE_NEXT_POSSIBLE_ENTRY_TIME_BY_USING_THE_COMMAND_INSTANCEZONE,
+            std::slice::from_ref(&name_param),
+        );
+    }
+}
+
+/// `InstanceScript.enterInstance`: re-enter the instance that already lets the
+/// player in, or create one from `template_id` for the player's enter group
+/// and move them all in. Returns the instance entered.
+pub(crate) fn enter_instance(
+    world: &mut World,
+    player: i32,
+    npc: i32,
+    template_id: i32,
+) -> Option<i32> {
+    use server_packets::sm_ids;
+    if let Some(instance_id) = world.instances.allowed_instance_of(player) {
+        if world.instances.get(instance_id).map(|i| i.template_id) != Some(template_id) {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                player,
+                sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON,
+                &[],
+            );
+            return None;
+        }
+        teleport_in(world, player, instance_id);
+        crate::game_loop::quests::dispatch::notify_instance_enter(
+            world,
+            player,
+            instance_id,
+            false,
+        );
+        return Some(instance_id);
+    }
+    let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
+        tracing::warn!(
+            "Player {player} wants to create instance with unknown template id {template_id}!"
+        );
+        return None;
+    };
+    let Some(group) = enter_group(world, &template, player) else {
+        tracing::warn!("Instance {template_id} has invalid group size limits!");
+        return None;
+    };
+    if !crate::game_loop::helpers::is_gm(world, player)
+        && !validate_conditions(world, &template, &group, npc)
+    {
+        return None;
+    }
+    if template.max_worlds != -1
+        && world.instances.world_count(template_id) >= template.max_worlds as usize
+    {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player,
+            sm_ids::THE_NUMBER_OF_INSTANT_ZONES_THAT_CAN_BE_CREATED_HAS_BEEN_EXCEEDED_PLEASE_TRY_AGAIN_LATER,
+            &[],
+        );
+        return None;
+    }
+    if group
+        .iter()
+        .any(|&m| world.instances.allowed_instance_of(m).is_some())
+    {
+        for &m in &group {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                m,
+                sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON,
+                &[],
+            );
+        }
+        return None;
+    }
+    let instance_id = create_from_template(world, template_id)?;
+    for &member in &group {
+        world.instances.add_allowed(instance_id, member);
+        teleport_in(world, member, instance_id);
+        crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
+    }
+    apply_condition_effects(world, &template, &group);
+    if template.reenter_type == ReenterType::OnEnter {
+        set_reenter_time(world, instance_id);
+    }
+    Some(instance_id)
+}
+
+/// `instance.addPlayer(member)` and `addAllowed(member)` for someone brought
+/// in after the one who opened it; refused while another instance still lets
+/// them in.
+pub(crate) fn bring_in(world: &mut World, member: i32, instance_id: i32) {
+    if world.instances.allowed_instance_of(member).is_some() {
+        return;
+    }
+    world.instances.add_allowed(instance_id, member);
+    teleport_in(world, member, instance_id);
+    crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
+}
+
+/// `InstanceTemplate.applyConditionEffects`: an `Item` condition with `take`
+/// costs each member the items, the only success effect there is.
+fn apply_condition_effects(
+    world: &mut World,
+    template: &crate::data::instance_data::InstanceTemplate,
+    group: &[i32],
+) {
+    for c in &template.conditions {
+        let (Some(id), "Item", Some("true")) = (
+            c.int_param("id"),
+            c.kind.as_str(),
+            c.params.get("take").map(String::as_str),
+        ) else {
+            continue;
+        };
+        let count = i64::from(c.int_param("count").unwrap_or(1));
+        for &member in if c.only_leader { &group[..1] } else { group } {
+            let client_id =
+                crate::game_loop::helpers::client_for_player(world, member).unwrap_or(0);
+            crate::game_loop::character::inventory::take_items(world, client_id, member, id, count);
+        }
+    }
+}
+
+/// `InstanceScript.onEnter` → `teleportPlayerIn`. A player already inside
+/// keeps the origin they came from; they are only moved to the entrance.
+fn teleport_in(world: &mut World, player: i32, instance_id: i32) {
+    if instance_of(world, player) != instance_id {
+        enter(world, player, instance_id);
+        return;
+    }
+    let template_id = world
+        .instances
+        .get(instance_id)
+        .map_or(0, |i| i.template_id);
+    let loc = world
+        .data
+        .instance_templates
+        .get(template_id)
+        .cloned()
+        .and_then(|t| t.enter_location(|n| world.roll(n)));
+    if let Some((x, y, z)) = loc {
+        crate::game_loop::death::teleport_player(world, player, x, y, z);
+    }
 }

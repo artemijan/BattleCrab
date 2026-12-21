@@ -1,0 +1,16 @@
+{
+  "format": ["rust"],
+  "minTokens": 120,
+  "minLines": 12,
+  "ignore": [
+    "**/target/**",
+    "**/tests/**",
+    "**/*tests.rs",
+    "**/benches/**",
+    "**/system_messages/generated.rs",
+    "**/migration/src/m2026*"
+  ],
+  "reporters": ["json"],
+  "output": "target/static-report/jscpd",
+  "silent": true
+}

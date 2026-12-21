@@ -217,6 +217,9 @@ impl QuestScript for Q00111ElrokianHuntersProof {
             | "32113-22.html" | "32113-23.html" | "32113-24.html" | "32115-08.html"
             | "32116-03.html" => Some(event.to_string()),
             "32113-03.html" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
                 ctx.start_quest();
                 ctx.set_memo_state(1);
                 Some(event.to_string())
@@ -297,8 +300,7 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                         ctx.exit_quest(false, true);
                         Some(event.to_string())
                     } else {
-                        // `getNoQuestLevelRewardMsg` — unreachable (75+ to start).
-                        Some(ctx.no_quest_html())
+                        Some(ctx.no_quest_level_reward_html())
                     }
                 } else {
                     None
@@ -309,14 +311,13 @@ impl QuestScript for Q00111ElrokianHuntersProof {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(player, -1, 3, npc)`. Port is killer-only
-        // (G11 party deviation).
-        if !ctx.has_qs() {
-            return;
-        }
         let Some((item, chance, count)) = drop_for(ctx.npc_id) else {
             return;
         };
+        // `getRandomPartyMemberState(player, -1, 3, npc)`.
+        if !ctx.retarget_random_party_member(-1, 3) {
+            return;
+        }
         if count != ctx.memo_state() {
             return;
         }

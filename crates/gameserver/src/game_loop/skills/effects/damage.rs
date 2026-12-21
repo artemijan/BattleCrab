@@ -1,11 +1,11 @@
 use super::calc_general_trait_bonus;
 use super::calc_weakness_bonus;
 use super::calc_weapon_trait_bonus;
-use super::caster_display_name;
-use super::caster_str_bonus;
 use super::creature_name;
-use super::player_or_npc_level;
+use super::level_mod_of;
 use super::pvp_pve_bonus;
+use super::roll_physical_skill_crit;
+use super::skill_power_add;
 use super::skill_power_mul;
 use crate::game_loop::{helpers, npc, skills};
 use crate::model::components;
@@ -105,6 +105,21 @@ pub(crate) fn skill_trait_mod(
     weapon * general * calc_weakness_bonus(world, caster_oid, target_oid, skill.trait_type)
 }
 
+/// [`skill_trait_mod`]'s physical form **without** the `== 0 ? 1` guard —
+/// `weaponTraitMod · generalTraitMod · weaknessMod` as `calcBlowDamage`,
+/// `EnergyDamage`, `PhysicalDamageHpLink` and `PhysicalSoulDamage` multiply
+/// it, so an invulnerable trait zeroes their damage.
+pub(crate) fn skill_trait_mod_raw(
+    world: &World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) -> f64 {
+    calc_weapon_trait_bonus(world, caster_oid, target_oid)
+        * calc_general_trait_bonus(world, caster_oid, target_oid, skill.trait_type, true)
+        * calc_weakness_bonus(world, caster_oid, target_oid, skill.trait_type)
+}
+
 /// `Formulas.calcAttributeBonus(attacker, target, skill)` — the elemental
 /// damage/land-rate multiplier (PLAN_G19_ATTRIBUTES.md). With a skill element
 /// (Volcano FIRE 20): attacker's matching POWER stat + the skill's value vs
@@ -137,38 +152,62 @@ fn attribute_mod_of(
     target_oid: i32,
     skill_element: Option<(crate::model::stats::Element, f64)>,
 ) -> f64 {
-    use crate::model::stats::Element;
     let (attack, element) = match skill_element {
         Some((el, value)) => (element_stat(world, caster_oid, el, false) + value, el),
-        None => {
-            let mut best: Option<(Element, f64)> = None;
-            for el in Element::ALL {
-                let v = element_stat(world, caster_oid, el, false);
-                if v > best.map_or(0.0, |(_, b)| b) {
-                    best = Some((el, v));
-                }
-            }
-            match best {
-                Some((el, v)) => (v, el),
-                None => return 1.0,
-            }
-        }
+        None => match attack_element(world, caster_oid) {
+            Some(el) => (element_stat(world, caster_oid, el, false), el),
+            None => return 1.0,
+        },
     };
     let defence = element_stat(world, target_oid, element, true);
     formulas::land_rate::calc_attribute_bonus(attack, defence)
 }
 
-/// One element stat (`*_POWER` / `*_RES`) read the `AttributeFinalizer` way:
-/// template base (NPCs — players have none), then the merged modifiers.
-/// Players read their rebuilt `StatModifiers`; NPCs keep none, so their
-/// active buffs are folded on read (the abnormal-flags pattern) — which is
-/// what lets Day of Doom's −50s bite a mob.
+/// `Servitor.getAttack/DefenseElementValue` and `getAttackElement`: a
+/// servitor answers with its owner's.
+fn element_holder(world: &World, oid: i32) -> i32 {
+    crate::game_loop::servitor::owner_of(world, oid).unwrap_or(oid)
+}
+
+/// `getAttackElement`: the weapon's attribute, else the strongest attack.
+fn attack_element(world: &World, oid: i32) -> Option<crate::model::stats::Element> {
+    let oid = element_holder(world, oid);
+    if let Some(mods) = world
+        .objects
+        .get_component::<components::stats::StatModifiers>(&oid)
+    {
+        return crate::model::attributes::attack_element(mods);
+    }
+    crate::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false) as i32)
+}
+
+/// What the NPC info pages print: `getAttackElement().name()`, its
+/// `getAttackElementValue`, and the six `getDefenseElementValue`s in
+/// [`Element::ALL`](crate::model::stats::Element::ALL) order.
+pub(crate) fn element_readout(world: &World, oid: i32) -> (&'static str, i32, [i32; 6]) {
+    use crate::model::stats::Element;
+    let attack = attack_element(world, oid);
+    let defence = Element::ALL.map(|el| element_stat(world, oid, el, true) as i32);
+    (
+        attack.map_or("NONE", Element::xml_name),
+        attack.map_or(0, |el| element_stat(world, oid, el, false) as i32),
+        defence,
+    )
+}
+
+/// One element stat (`*_POWER` / `*_RES`) read the `AttributeFinalizer` way,
+/// as Java's `(int) getValue(stat)`: template base (NPCs) plus the worn gear
+/// (players), then the merged modifiers. Players read their rebuilt
+/// `StatModifiers`; NPCs keep none, so their active buffs are folded on read
+/// (the abnormal-flags pattern), which is what lets Day of Doom's −50s bite a
+/// mob.
 fn element_stat(
     world: &World,
     oid: i32,
     element: crate::model::stats::Element,
     defence: bool,
 ) -> f64 {
+    let oid = element_holder(world, oid);
     let stat = element.attribute_stat(defence);
     let base = npc::npc_template(world, oid)
         .map(|t| {
@@ -186,8 +225,9 @@ fn element_stat(
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
     {
-        return base * mods.mul.get(&stat).copied().unwrap_or(1.0)
-            + mods.add.get(&stat).copied().unwrap_or(0.0);
+        return f64::from(crate::model::attributes::element_value(
+            mods, element, defence, base,
+        ));
     }
     // NPC: fold the active buffs' stat modifiers for this stat.
     let (mut add, mut mul) = (0.0, 1.0);
@@ -206,7 +246,7 @@ fn element_stat(
             }
         }
     }
-    base * mul + add
+    f64::from((base * mul + add) as i32)
 }
 
 /// The caster's magic attack — the `mAtk` term of every magic formula
@@ -243,26 +283,6 @@ pub(crate) fn target_m_def(world: &World, target_oid: i32) -> f64 {
     1.0
 }
 
-/// `Player.sendDamageMessage`'s crit line: magic skills show `M_CRITICAL`,
-/// physical skills `C1_LANDED_A_CRITICAL_HIT` (named after the attacker).
-fn crit_message(is_magic: bool, caster_name: &str) -> Vec<u8> {
-    use server_packets::{SmParam, sm_ids};
-    if is_magic {
-        server_packets::system_message_with(sm_ids::M_CRITICAL, &[])
-    } else {
-        server_packets::system_message_with(
-            sm_ids::C1_LANDED_A_CRITICAL_HIT,
-            &[SmParam::PlayerName(caster_name.to_string())],
-        )
-    }
-}
-
-/// Port of `Creature.doAttack` → `reduceCurrentHp` for instant skill damage
-/// (magic and physical): the caster-side messages here, the victim-side
-/// application (CP soak, death, NPC hate/AI wake) shared with the auto-attack
-/// path in `combat::apply_physical_damage`'s per-kind receivers. `is_magic`
-/// picks the crit line (`Player.sendDamageMessage`: `M_CRITICAL` for magic,
-/// `C1_LANDED_A_CRITICAL_HIT` for physical skills).
 /// `Formulas.calcCounterAttack` — Shield of Revenge (439) and Counterattack
 /// (447), whose `CounterPhysicalSkill` effect grants a **chance** (20 % / 90 %),
 /// not a multiplier.
@@ -349,30 +369,34 @@ pub(crate) fn calc_counter_attack(
         server_packets::sm_ids::C1_IS_PERFORMING_A_COUNTERATTACK,
         &[server_packets::SmParam::Text(target_name)],
     );
+    // `attacker.reduceCurrentHp(counterdmg, target, skill)`.
     crate::game_loop::combat::apply_physical_damage(
         world,
         target_oid,
         attacker_oid,
         counter,
-        false,
-        true,
+        crate::game_loop::combat::DamageHit {
+            cast_range: skill.cast_range,
+            skill_id: skill.id,
+            overload: true,
+            ..crate::game_loop::combat::DamageHit::SKILL
+        },
     );
 }
 
 /// The per-hit half of [`apply_skill_damage`]'s arguments.
 ///
 /// Four of them are booleans standing next to each other, which at a call site
-/// reads `true, true, &caster_name, skill.over_hit, false` — impossible to
+/// reads `true, true, skill.over_hit, false` — impossible to
 /// check by eye and easy to transpose. Naming them costs nothing, and
 /// `..Default::default()` lets each site mention only what it actually varies.
 #[derive(Default)]
-pub(crate) struct SkillHit<'a> {
+pub(crate) struct SkillHit {
     /// Damage before the receiver's own reductions.
     pub damage: f64,
     /// The hit rolled a critical — `mcrit` for magic, `crit` for physical.
     pub crit: bool,
     pub is_magic: bool,
-    pub caster_name: &'a str,
     /// Java `AttackableStatus.reduceHp` consults the skill's `<overHit>` here.
     /// Passed explicitly rather than re-read, because the damage value this
     /// needs only exists at the call site.
@@ -385,92 +409,104 @@ pub(crate) struct SkillHit<'a> {
     /// The skill driving this hit, surfaced to quest `onAttack` handlers so they
     /// can distinguish a skill from a melee swing (Java's `onAttack(..., Skill)`).
     pub skill_id: i32,
+    /// The skill's cast range — `reduceCurrentHp` zeroes a hit on a player the
+    /// caster cannot see when it is positive.
+    pub cast_range: i32,
 }
 
+/// Port of `Creature.doAttack` → `reduceCurrentHp` for instant skill damage
+/// (magic and physical): the victim-side application (CP soak, death, NPC
+/// hate/AI wake) is shared with the auto-attack path in
+/// `combat::apply_physical_damage`'s per-kind receivers, which also send the
+/// caster's `sendDamageMessage`.
 pub(crate) fn apply_skill_damage(
     world: &mut World,
     caster_oid: i32,
     target_oid: i32,
-    hit: SkillHit<'_>,
+    hit: SkillHit,
 ) {
     let SkillHit {
         damage,
         crit,
         is_magic,
-        caster_name,
         over_hit,
         is_dot,
         skill_id,
+        cast_range,
     } = hit;
+    let damage = crate::game_loop::combat::do_attack_multipliers(
+        world, caster_oid, target_oid, damage, is_dot,
+    );
     record_overhit(world, caster_oid, target_oid, damage, over_hit);
-    use server_packets::{SmParam, sm_ids};
-
     // `Formulas.calcCounterAttack`, which Java runs from `reduceCurrentHp`
     // *before* the damage lands ("Counterattacks happen before damage
     // received") whenever a skill is involved (G34 S4).
     calc_counter_attack(world, caster_oid, target_oid, skill_id, is_dot);
+    // "Shield Deflect Magic: Reflect all damage on caster." — a magic skill
+    // the target rolls under its `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`)
+    // for lands on the caster instead, through `reduceCurrentHp` with the
+    // reflect flag, and the target takes nothing. `skill.isMagic()` is the
+    // skill's own `magicType == 1`, not this hit's `is_magic`.
+    let skill_is_magic = skills::skill_by_id(world, skill_id, 1).is_some_and(|s| s.magic_type == 1);
+    if !is_dot && skill_is_magic && !helpers::is_dead(world, target_oid) {
+        let chance = helpers::stat_value(
+            world,
+            target_oid,
+            crate::model::stats::Stat::VengeanceSkillMagicDamage,
+            0.0,
+        );
+        if chance > 0.0 && chance > f64::from(world.roll(100)) {
+            crate::game_loop::combat::apply_physical_damage(
+                world,
+                target_oid,
+                caster_oid,
+                damage,
+                crate::game_loop::combat::DamageHit {
+                    dot: false,
+                    skill: true,
+                    magic: true,
+                    critical: crit,
+                    reflect: true,
+                    cast_range,
+                    skill_id,
+                    overload: false,
+                },
+            );
+            return;
+        }
+    }
 
     // A siege door: route the hit straight to the gate's HP (no CP/hate/AI
-    // receivers) and refresh its HP bar, then report the damage to the caster.
+    // receivers) and refresh its HP bar.
     if world
         .objects
         .has_component::<crate::model::door::Door>(&target_oid)
     {
-        let door_name = world
-            .objects
-            .get_component::<crate::model::door::Door>(&target_oid)
-            .and_then(|d| world.data.door_data.get(d.door_id))
-            .map(|t| t.name.clone())
-            .unwrap_or_default();
-        if crit {
-            helpers::send_to_player(world, caster_oid, crit_message(is_magic, caster_name));
-        }
-        helpers::send_sm_to_player(
+        crate::game_loop::combat::apply_door_damage(
             world,
             caster_oid,
-            sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
-            &[
-                SmParam::PlayerName(caster_name.to_string()),
-                SmParam::Text(door_name),
-                SmParam::Int(damage as i32),
-            ],
-        );
-        crate::game_loop::combat::apply_door_damage(world, target_oid, damage as i32);
-        return;
-    }
-
-    let target_param = if let Some(p) = world
-        .objects
-        .get_component::<crate::model::Player>(&target_oid)
-    {
-        SmParam::PlayerName(p.name.clone())
-    } else if let Some(t) = npc::npc_template(world, target_oid) {
-        SmParam::NpcName(t.id)
-    } else {
-        return;
-    };
-    let dmg_int = damage as i32;
-
-    if crit {
-        helpers::send_to_player(world, caster_oid, crit_message(is_magic, caster_name));
-    }
-    helpers::send_sm_to_player(
-        world,
-        caster_oid,
-        sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
-        &[
-            SmParam::PlayerName(caster_name.to_string()),
-            target_param,
-            SmParam::Int(dmg_int),
-            // `sendDamageMessage`'s `addPopup(target, attacker, -damage)`
-            // — the on-screen floating damage number over the target.
-            SmParam::Popup {
-                target: target_oid,
-                attacker: caster_oid,
-                damage: -dmg_int,
+            target_oid,
+            damage as i32,
+            crate::game_loop::combat::DamageHit {
+                dot: is_dot,
+                skill: true,
+                magic: is_magic,
+                critical: crit,
+                reflect: false,
+                cast_range,
+                skill_id,
+                overload: false,
             },
-        ],
-    );
+        );
+        return;
+    }
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+        && npc::npc_template(world, target_oid).is_none()
+    {
+        return;
+    }
 
     // Victim-side application: CP soak/HP/death/cast-break for players
     // (including the C1_HAS_RECEIVED message), hate + AI wake + death for
@@ -484,7 +520,9 @@ pub(crate) fn apply_skill_damage(
         target_oid,
         damage,
         is_dot,
+        crit,
         Some(is_magic),
+        cast_range,
     );
     world.quest_attack_skill = None;
 }
@@ -588,12 +626,14 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) {
             .is_some_and(|n| n.champion),
         t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
     );
+    let shared = crate::game_loop::servitor::ability_change_pump(world, target_oid);
     crate::game_loop::npc::recompute_npc_stats(
         &mut world.objects,
         &world.data,
         target_oid,
         t,
         champion_mods,
+        shared,
     );
 }
 
@@ -621,11 +661,17 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
         let Some(mods) = world.objects.get_component::<StatModifiers>(&oid) else {
             return;
         };
+        let Some(base) = world
+            .objects
+            .get_component::<crate::model::components::stats::BaseStats>(&oid)
+        else {
+            return;
+        };
         let inv = world.objects.get_component::<Inventory>(&oid);
         (
-            crate::model::max_vitals::calc_max_hp(&world.data, &t, level, inv, mods),
-            crate::model::max_vitals::calc_max_mp(&world.data, &t, level, inv, mods),
-            crate::model::max_vitals::calc_max_cp(&world.data, &t, level, mods),
+            crate::model::max_vitals::calc_max_hp(&world.data, &t, base, level, inv, mods),
+            crate::model::max_vitals::calc_max_mp(&world.data, &t, base, level, inv, mods),
+            crate::model::max_vitals::calc_max_cp(&world.data, &t, base, level, mods),
         )
     };
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
@@ -667,28 +713,34 @@ pub(crate) fn dot_tick_damage(power: f64, ticks: i32, ratio_ms: i64) -> f64 {
 
 /// Arm the first `DamOverTimeTick` for a skill carrying a `DamOverTime` effect
 /// (Java `BuffInfo.scheduleEffects`). One recurring task per skill drives all
-/// its DoT effects; the cadence comes from the first such effect (Interlude
-/// poison/bleed skills carry exactly one). A no-op for skills without a DoT.
+/// its DoT effects; the cadence comes from the first such effect (the one skill
+/// with two, 1244 Freezing Flame, gives both the same ticks). A no-op for skills without a DoT.
 pub(crate) fn schedule_dam_over_time(
     world: &mut World,
     caster_oid: i32,
     target_oid: i32,
     skill: &Skill,
+    chain: u64,
 ) {
     let interval = skill
         .effects
         .iter()
         .find_map(|e| match e {
             SkillEffect::DamOverTime { ticks, .. }
+            | SkillEffect::DamOverTimePercent { ticks, .. }
+            | SkillEffect::MagicalDamageOverTime { ticks, .. }
             | SkillEffect::HealOverTime { ticks, .. }
             | SkillEffect::ManaDamOverTime { ticks, .. }
             | SkillEffect::MpConsumePerLevel { ticks, .. }
             | SkillEffect::Relax { ticks, .. }
             | SkillEffect::ChameleonRest { ticks, .. }
             | SkillEffect::ManaHealOverTime { ticks, .. }
+            | SkillEffect::RecoverVitalityInPeaceZone { ticks, .. }
             | SkillEffect::Fear { ticks }
             | SkillEffect::FakeDeath { ticks, .. }
             | SkillEffect::CallSkillOnActionTime { ticks, .. }
+            | SkillEffect::Synergy { ticks, .. }
+            | SkillEffect::SkillTurningOverTime { ticks, .. }
                 if *ticks > 0 =>
             {
                 Some(dot_interval_ticks(
@@ -709,8 +761,43 @@ pub(crate) fn schedule_dam_over_time(
             target: target_oid,
             skill_id: skill.id,
             skill_level: skill.level,
+            chain,
         },
     );
+}
+
+/// A new tick chain for `skill_id` on `target_oid`: the older one, if any,
+/// ends at its next tick.
+pub(crate) fn new_tick_chain(world: &mut World, target_oid: i32, skill_id: i32) -> u64 {
+    use crate::model::components::skills::TickChains;
+    if !world.objects.has_component::<TickChains>(&target_oid) {
+        world
+            .objects
+            .add_components(&target_oid, TickChains::default());
+    }
+    world
+        .objects
+        .get_component_mut::<TickChains>(&target_oid)
+        .map_or(0, |c| {
+            let seq = c.0.entry(skill_id).or_insert(0);
+            *seq += 1;
+            *seq
+        })
+}
+
+/// The buff's current tick chain; 0 before it has landed through the
+/// effect pipeline.
+pub(crate) fn tick_chain(world: &World, target_oid: i32, skill_id: i32) -> u64 {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::TickChains>(&target_oid)
+        .and_then(|c| c.0.get(&skill_id).copied())
+        .unwrap_or(0)
+}
+
+/// Whether a tick armed under `chain` is still the buff's current one.
+pub(crate) fn tick_chain_live(world: &World, target_oid: i32, skill_id: i32, chain: u64) -> bool {
+    tick_chain(world, target_oid, skill_id) == chain
 }
 
 pub(crate) fn broadcast_vitals(world: &World, target_oid: i32) {
@@ -734,11 +821,38 @@ pub(crate) fn broadcast_vitals(world: &World, target_oid: i32) {
     crate::game_loop::party::notify_party_vitals(world, target_oid);
 }
 
-/// `PhysicalAttack.instant()` — crit is rolled here (per-effect in Java), not
-/// the once-per-cast magic roll. `hp_link` is `PhysicalAttackHpLink`'s tail:
-/// the same formula with one extra multiplier at the end, keyed on the
-/// **caster's** missing HP — at full health the multiplier is 0, so Fatal
-/// Counter fired by a healthy archer does nothing at all.
+/// Which of the three physical-skill handlers [`physical_attack`] is running —
+/// they share Java's `77·((pAtk·pAtkMod)·levelMod + power + rangedBonus) /
+/// defence` core and differ only in the terms around it.
+pub(crate) enum PhysicalSkill<'a> {
+    /// `PhysicalDamage`: the abnormal power/damage mods, the guarded
+    /// `generalTraitMod`, the race mod, then `+critPSkillAdd` and `max(1, …)`.
+    Damage {
+        abnormals: &'a [String],
+        abnormal_damage_mod: f64,
+        abnormal_power_mod: f64,
+        races: &'a [crate::enums::Race],
+        race_modifier: f64,
+    },
+    /// `PhysicalDamageHpLink`: a raw `generalTraitMod`, then
+    /// `−(curHp·2 / maxHp) + 2` keyed on the **caster's** missing HP — at full
+    /// health that is 0, so Fatal Counter fired by a healthy archer does
+    /// nothing at all.
+    HpLink,
+    /// `PhysicalSoulDamage`: a raw `generalTraitMod` and `1 + souls·0.048`.
+    Soul { souls: i32 },
+    /// `PhysicalDamageWeaponBonus`: the guarded `generalTraitMod` and the
+    /// bonus for the caster's attack type, already looked up.
+    WeaponBonus { bonus: f64 },
+    /// `PhysicalDamageSaveHp`: a raw `generalTraitMod`, then the cut that
+    /// leaves the target `save_hp` percent of its max HP.
+    SaveHp { save_hp: f64 },
+}
+
+/// `PhysicalDamage.instant()` and its two siblings (see [`PhysicalSkill`]).
+/// Crit is rolled here (per-effect in Java), not the once-per-cast magic roll.
+/// A perfect shield block skips the whole damage block, leaving Java's
+/// `damage = 1` — no kind's tail applies to it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn physical_attack(
     world: &mut World,
@@ -751,22 +865,15 @@ pub(crate) fn physical_attack(
     p_def_mod: f64,
     critical_chance: f64,
     ignore_shield_defence: bool,
-    hp_link: bool,
+    kind: PhysicalSkill<'_>,
 ) {
-    let (p_atk, level, str_bonus, random_dmg, caster_name) = {
+    let (p_atk, level_mod, random_dmg) = {
         let cs = world
             .objects
             .get_component::<components::stats::CombatStats>(&caster_oid);
         let p_atk = cs.map(|c| c.p_atk).unwrap_or(0.0);
         let random_dmg = cs.map(|c| c.random_dmg).unwrap_or(0);
-        let str_bonus = caster_str_bonus(world, caster_oid);
-        (
-            p_atk,
-            player_or_npc_level(world, caster_oid),
-            str_bonus,
-            random_dmg,
-            caster_display_name(world, caster_oid),
-        )
+        (p_atk, level_mod_of(world, caster_oid), random_dmg)
     };
     // Java folds `pDefMod` in *before* the shield add, so the shield's own
     // sDef is never scaled by it.
@@ -778,17 +885,31 @@ pub(crate) fn physical_attack(
         base_defence,
         ignore_shield_defence,
     );
-    let crit =
-        formulas::physical::calc_physical_skill_crit(critical_chance, str_bonus, world.roll(100));
+    let crit = roll_physical_skill_crit(world, caster_oid, critical_chance);
     let rand_roll = if random_dmg > 0 {
         world.roll(2 * random_dmg + 1) - random_dmg
     } else {
         0
     };
-    // A perfect block is a flat 1, whatever the rest would say.
     let damage = match defence {
         None => 1.0,
         Some(defence) => {
+            let abnormal_hit = match kind {
+                PhysicalSkill::Damage { abnormals, .. } => {
+                    has_any_abnormal(world, target_oid, abnormals)
+                }
+                _ => false,
+            };
+            let (power, abnormal_damage) = match kind {
+                PhysicalSkill::Damage {
+                    abnormal_damage_mod,
+                    abnormal_power_mod,
+                    ..
+                } if abnormal_hit => (power * abnormal_power_mod, abnormal_damage_mod),
+                _ => (power, 1.0),
+            };
+            // `+ SKILL_POWER_ADD`, after the abnormal power mod.
+            let power = power + skill_power_add(world, caster_oid);
             // `weaponMod` is **70 with a `+pAtk+power` bonus term** for a
             // ranged weapon, 77 for melee — the difference between an
             // archer's skill and a swordsman's.
@@ -796,38 +917,102 @@ pub(crate) fn physical_attack(
                 crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
                     .unwrap_or_default(),
             );
-            formulas::physical::calc_physical_skill_damage(
+            let traits = match kind {
+                PhysicalSkill::Damage { .. } | PhysicalSkill::WeaponBonus { .. } => {
+                    skill_trait_mod(world, caster_oid, target_oid, skill, true)
+                }
+                PhysicalSkill::HpLink
+                | PhysicalSkill::Soul { .. }
+                | PhysicalSkill::SaveHp { .. } => {
+                    skill_trait_mod_raw(world, caster_oid, target_oid, skill)
+                }
+            };
+            let damage = formulas::physical::calc_physical_skill_damage(
                 p_atk,
                 p_atk_mod,
                 defence,
                 1.0, // already folded into `defence` above
                 power,
-                formulas::physical::level_mod(level),
+                level_mod,
                 formulas::physical::random_damage_multiplier(rand_roll),
                 crit,
                 crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, false),
-                ss,
-                // `Stat.SHOTS_BONUS` — the enchant-scaled shot multiplier
-                // (`ShotsBonusFinalizer`), read live off the attacker.
-                crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                formulas::physical::skill_ss_mod(
+                    ss,
+                    crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                ),
                 ranged,
-            ) * attribute_mod(world, caster_oid, target_oid, skill)
-                * skill_trait_mod(world, caster_oid, target_oid, skill, true)
+            ) * abnormal_damage
+                * attribute_mod(world, caster_oid, target_oid, skill)
+                * traits
                 * skill_power_mul(world, caster_oid, false)
-                * pvp_pve_bonus(world, caster_oid, target_oid, Some(skill))
+                * pvp_pve_bonus(world, caster_oid, target_oid, Some(skill));
+            match kind {
+                PhysicalSkill::Damage {
+                    races,
+                    race_modifier,
+                    ..
+                } => {
+                    let damage = if crate::game_loop::skills::conditions::race_of(world, target_oid)
+                        .is_some_and(|r| races.contains(&r))
+                    {
+                        damage * race_modifier
+                    } else {
+                        damage
+                    };
+                    let crit_add = if crit {
+                        crate::game_loop::combat::crit_damage_add_skill(
+                            world, caster_oid, target_oid, false,
+                        )
+                    } else {
+                        0.0
+                    };
+                    damage + crit_add
+                }
+                PhysicalSkill::HpLink => {
+                    let v = world
+                        .objects
+                        .get_component::<components::stats::Vitals>(&caster_oid)
+                        .copied();
+                    match v {
+                        Some(v) if v.max_hp > 0 => {
+                            damage * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0)
+                        }
+                        _ => damage,
+                    }
+                }
+                PhysicalSkill::Soul { souls } => damage * (1.0 + souls as f64 * 0.048),
+                PhysicalSkill::WeaponBonus { bonus } => damage * bonus,
+                PhysicalSkill::SaveHp { .. } => damage,
+            }
         }
     };
-    let damage = if hp_link {
-        let v = world
-            .objects
-            .get_component::<components::stats::Vitals>(&caster_oid)
-            .copied();
-        match v {
-            Some(v) if v.max_hp > 0 => damage * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0),
-            _ => damage,
+    // `PhysicalDamage` alone hands `doAttack` a `Math.max(1, damage)`.
+    // `PhysicalDamageSaveHp` cuts its damage — a perfect block's 1 included —
+    // so `curHp - damage` stays at or above `maxHp · saveHp / 100`.
+    //
+    // F33: a target already under that line makes Java's cut negative, and
+    // `PlayerStatus.reduceHp` takes `curHp - damage`, so the "damage" heals a
+    // player (an NPC's `reduceHp` skips a value ≤ 0). The port floors it at 0.
+    let damage = match kind {
+        PhysicalSkill::Damage { .. } => damage.max(1.0),
+        PhysicalSkill::SaveHp { save_hp } => {
+            match world
+                .objects
+                .get_component::<components::stats::Vitals>(&target_oid)
+            {
+                Some(v) => {
+                    let min_hp = f64::from(v.max_hp) * save_hp / 100.0;
+                    if v.cur_hp - damage < min_hp {
+                        (v.cur_hp - min_hp).max(0.0)
+                    } else {
+                        damage
+                    }
+                }
+                None => damage,
+            }
         }
-    } else {
-        damage
+        _ => damage,
     };
     apply_skill_damage(
         world,
@@ -836,12 +1021,22 @@ pub(crate) fn physical_attack(
         SkillHit {
             damage,
             crit,
-            caster_name: &caster_name,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            cast_range: skill.cast_range,
             ..Default::default()
         },
     );
+}
+
+/// `effected.hasAbnormalType(t)` for any `t` in `abnormals` — the check
+/// `PhysicalDamage` and `FatalBlow` gate their abnormal bonus on.
+pub(crate) fn has_any_abnormal(world: &World, target_oid: i32, abnormals: &[String]) -> bool {
+    !abnormals.is_empty()
+        && world
+            .objects
+            .get_component::<components::skills::Buffs>(&target_oid)
+            .is_some_and(|b| b.0.iter().any(|e| abnormals.contains(&e.abnormal_type)))
 }
 
 /// Java `AttackableStatus.reduceHp` + `Attackable.setOverhitValues`: bank the
@@ -880,4 +1075,98 @@ pub(crate) fn record_overhit(
             attacker: caster_oid,
         },
     );
+}
+
+/// `RealDamage.instant`: HP off the top — no CP soak, no damage events, no
+/// modifiers — then `doDie` below 0.5 HP (never for a player in an Olympiad
+/// match, who is left at 0), and the caster's damage message. Salvation's
+/// `PER` has none of Essence's level-gap scaling. The fake-player gate has
+/// nothing to gate: there are no fake players on this branch.
+pub(crate) fn real_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    power: f64,
+    per: bool,
+) {
+    use crate::game_loop::combat::is_npc_oid;
+    use crate::model::components::stats::Vitals;
+    if helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || npc::is_raid_npc(world, target_oid)
+    {
+        return;
+    }
+    // `isHpBlocked() || isInvul()`.
+    if crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+        || crate::game_loop::combat::damage_message::is_invul(world, target_oid)
+    {
+        return;
+    }
+    // `isNpc() && !isAttackable()`: a summon is not an `Npc`, a peaceful
+    // Folk is not an `Attackable`.
+    if is_npc_oid(target_oid)
+        && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
+        && !npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
+    {
+        return;
+    }
+    let cur_hp = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map_or(0.0, |v| v.cur_hp);
+    let damage = if per {
+        (cur_hp * power) / 100.0
+    } else {
+        let resist = helpers::stat_mul(
+            world,
+            target_oid,
+            crate::model::stats::Stat::RealDamageResist,
+        );
+        power - (power * (resist.min(1.8) - 1.0))
+    };
+    if damage > 0.0 {
+        let undying = crate::game_loop::combat::damage_message::is_undying(world, target_oid);
+        let new_hp = (cur_hp - damage).max(if undying { 1.0 } else { 0.0 });
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+            v.cur_hp = new_hp;
+        }
+        super::broadcast_vitals(world, target_oid);
+        let is_player = world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid);
+        if new_hp < 0.5 {
+            if is_player {
+                crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+            } else {
+                npc::npc_do_die(world, target_oid, caster_oid);
+            }
+        }
+    }
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+    {
+        crate::game_loop::combat::send_damage_message(
+            world,
+            caster_oid,
+            target_oid,
+            damage as i32,
+            crate::game_loop::combat::DamageHit {
+                magic: skill.magic_type == 1,
+                cast_range: skill.cast_range,
+                skill_id: skill.id,
+                ..crate::game_loop::combat::DamageHit::SKILL
+            },
+        );
+        crate::game_loop::olympiad::matches::add_damage(
+            world,
+            caster_oid,
+            target_oid,
+            damage as i32,
+        );
+    }
 }

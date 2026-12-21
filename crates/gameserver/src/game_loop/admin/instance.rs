@@ -59,11 +59,18 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
         send_message(world, client_id, "Wrong parameters! Please try again.");
         return;
     }
-    // Java's enter groups. Interlude has no command channels, so CommandChannel
-    // collapses to Party (which itself falls back to the GM alone).
+    // Java's enter groups: the channel falls back to the party, the party to
+    // the GM alone.
     let members: Vec<i32> = match args.get(1).copied().unwrap_or("Alone") {
         "Alone" => vec![gm_oid],
-        "Party" | "CommandChannel" => crate::game_loop::party::group_or_self(world, gm_oid),
+        "Party" => crate::game_loop::party::group_or_self(world, gm_oid),
+        "CommandChannel" => {
+            use crate::game_loop::party::command_channel as cc;
+            cc::party_id_of(world, gm_oid)
+                .and_then(|party| cc::cc_id_of_party(world, party))
+                .map(|channel| cc::cc_members(world, channel))
+                .unwrap_or_else(|| crate::game_loop::party::group_or_self(world, gm_oid))
+        }
         _ => {
             send_message(
                 world,
@@ -146,9 +153,12 @@ pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[
     send_template_details(world, client_id, template_id);
 }
 
-/// Java `sendTemplateList`: the non-ignored templates, most-populated first.
-/// (No next/prev pager yet — the Interlude template set fits one page.)
-fn send_template_list(world: &World, client_id: u32, _page: i32) {
+/// Templates per page of `//instancelist` (Java's `PageBuilder.newBuilder(…, 4, …)`).
+const TEMPLATES_PER_PAGE: usize = 4;
+
+/// Java `sendTemplateList`: the non-ignored templates, most-populated first,
+/// four a page under the next/prev strip.
+fn send_template_list(world: &World, client_id: u32, page: i32) {
     let mut templates: Vec<&InstanceTemplate> = world
         .data
         .instance_templates
@@ -157,8 +167,23 @@ fn send_template_list(world: &World, client_id: u32, _page: i32) {
         .collect();
     templates.sort_by_key(|t| std::cmp::Reverse(world.instances.world_count(t.id)));
 
+    let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE) as i32;
+    let current = page.clamp(0, (pages - 1).max(0));
+    let pager = if pages > 1 {
+        format!(
+            "<center><table width=\"100%\" cellspacing=0><tr>{}</tr></table></center>",
+            super::spawn::next_prev_pager("bypass -h admin_instancelist", current, pages, " page=")
+        )
+    } else {
+        String::new()
+    };
+
     let mut data = String::new();
-    for t in templates {
+    for t in templates
+        .into_iter()
+        .skip(current as usize * TEMPLATES_PER_PAGE)
+        .take(TEMPLATES_PER_PAGE)
+    {
         data.push_str(&format!(
             "<table border=0 cellpadding=0 cellspacing=0 bgcolor=\"363636\">\
              <tr><td align=center fixwidth=\"250\"><font color=\"LEVEL\">{name} ({id})</font></td></tr></table>\
@@ -176,7 +201,7 @@ fn send_template_list(world: &World, client_id: u32, _page: i32) {
         world,
         client_id,
         "instances_list.htm",
-        &[("pages", String::new()), ("data", data)],
+        &[("pages", pager), ("data", data)],
     );
 }
 
@@ -271,13 +296,6 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
 /// holding, as a page with a Clear button per row. Falls back to the current
 /// **target** when no name is given, and to the GM themself when there is no
 /// target either.
-///
-/// **The list is always empty on this dist, in Java as much as here.** The one
-/// template with a `<reenter>` block (LastImperialTomb, 136) declares no
-/// `apply` attribute, so its reenter type is `NONE` and `Instance.setReenterTime`
-/// — which only fires for `ON_ENTER`/`ON_FINISH` — never runs. Nothing ever
-/// writes `character_instance_time`, which is why the port has no reuse store
-/// to read: the page renders the header and no rows, exactly as Java's does.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
         Some(name) if !name.trim().is_empty() => {
@@ -303,12 +321,9 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
     display_instance_times(world, client_id, subject);
 }
 
-/// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry.
-///
-/// With nothing ever stored (see [`admin_instancezone`]), the clear has no row
-/// to remove; what it still does is Java's messaging — the GM is told, the
-/// player is told, and the panel is redrawn — so the button on the (empty)
-/// page behaves the same way it would with a row under it.
+/// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry,
+/// tell the GM and the player, and redraw the GM's own page (Java's
+/// `display(activeChar, activeChar)`).
 pub(super) fn admin_instancezone_clear(
     world: &mut World,
     client_id: u32,
@@ -328,12 +343,15 @@ pub(super) fn admin_instancezone_clear(
         send_message(world, client_id, usage);
         return;
     };
+    // `InstanceManager.getInstanceName` (`InstanceNames.xml`), Java's
+    // `null` printed as such.
     let instance_name: String = world
         .data
         .instance_templates
-        .get(template_id)
-        .and_then(|t| t.name.clone())
-        .unwrap_or_default();
+        .instance_name(template_id)
+        .unwrap_or("null")
+        .to_string();
+    crate::game_loop::space::instances::delete_instance_time(world, target, template_id);
     send_message(
         world,
         client_id,
@@ -351,8 +369,25 @@ pub(super) fn admin_instancezone_clear(
 }
 
 /// `AdminInstanceZone.display` — the page itself.
-fn display_instance_times(world: &World, client_id: u32, subject: i32) {
+fn display_instance_times(world: &mut World, client_id: u32, subject: i32) {
     let name = crate::game_loop::helpers::player_name_or_empty(world, subject);
+    let now = world.now_millis();
+    let mut rows = String::new();
+    for (id, end) in crate::game_loop::space::instances::all_instance_times(world, subject) {
+        let left = ((end - now) / 1000).max(0);
+        let instance = world
+            .data
+            .instance_templates
+            .instance_name(id)
+            .unwrap_or("null");
+        rows.push_str(&format!(
+            "<tr><td>{instance}</td><td>{}:{}</td><td><button value=\"Clear\" \
+             action=\"bypass -h admin_instancezone_clear {name} {id}\" width=60 height=15 \
+             back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>",
+            left / 3600,
+            (left % 3600) / 60
+        ));
+    }
     let html = format!(
         "<html><center><table width=260>\
          <tr><td width=40><button value=\"Main\" action=\"bypass admin_admin\" width=40 height=21 \
@@ -362,7 +397,7 @@ fn display_instance_times(world: &World, client_id: u32, subject: i32) {
          height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><br>\
          <font color=\"LEVEL\">Instances for {name}</font><center><br>\
          <table><tr><td width=150>Name</td><td width=50>Time</td><td width=70>Action</td></tr>\
-         </table></html>"
+         {rows}</table></html>"
     );
     super::menu::send_admin_html_content(world, client_id, &html);
 }

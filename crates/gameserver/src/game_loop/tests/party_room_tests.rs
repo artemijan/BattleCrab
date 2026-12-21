@@ -104,7 +104,20 @@ fn parse_room_list(p: &[u8]) -> (i32, Vec<(i32, String, String)>) {
         }
         rooms.push((id, title, leader));
     }
+    // Salvation's tail: the world's party and party-member counts.
+    r.read_i32().unwrap();
+    r.read_i32().unwrap();
+    assert_eq!(r.remaining(), 0, "ListPartyWaiting read to its end");
     (total, rooms)
+}
+
+/// The per-player block of re-entry penalties: a count, then
+/// `(template id, seconds left)` pairs.
+fn skip_instance_times(r: &mut commons::network::PacketReader) {
+    for _ in 0..r.read_i32().unwrap() {
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
+    }
 }
 
 /// Decode `ExListPartyMatchingWaitingRoom` (0xFE 0x36) into `(total, names)`.
@@ -122,7 +135,10 @@ fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
         names.push(r.read_string().unwrap());
         r.read_i32().unwrap(); // class
         r.read_i32().unwrap(); // level
+        r.read_i32().unwrap(); // instance template, -1 for none
+        skip_instance_times(&mut r);
     }
+    assert_eq!(r.remaining(), 0, "the waiting list read to its end");
     (total, names)
 }
 
@@ -144,8 +160,10 @@ fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
         r.read_i32().unwrap(); // level
         r.read_i32().unwrap(); // location
         let mtype = r.read_i32().unwrap();
+        skip_instance_times(&mut r);
         members.push((oid, mtype));
     }
+    assert_eq!(r.remaining(), 0, "ExPartyRoomMember read to its end");
     (recipient_type, members)
 }
 
@@ -859,7 +877,7 @@ fn inviting_a_player_and_accepting_puts_them_in_the_room() {
     let mut r = commons::network::PacketReader::new(&ask[3..]);
     assert_eq!(r.read_string().unwrap(), "P3001");
     assert_eq!(r.read_string().unwrap(), "hunting");
-    assert!(world.objects.has_component::<PendingRequest>(&3002));
+    assert!(requester_of(&world, 3002).is_some());
 
     on_packet(
         &mut world,
@@ -871,10 +889,10 @@ fn inviting_a_player_and_accepting_puts_them_in_the_room() {
         vec![3001, 3002]
     );
     assert!(
-        !world.objects.has_component::<PendingRequest>(&3002),
-        "the request slot is released on both sides"
+        !requester_of(&world, 3002).is_some(),
+        "the request is released on both sides"
     );
-    assert!(!world.objects.has_component::<PendingRequest>(&3001));
+    assert!(!own_request_pending(&world, 3001));
 }
 
 #[test]
@@ -913,10 +931,8 @@ fn declining_an_invitation_tells_the_inviter_and_frees_both_slots() {
             &sm_ids::THE_RECIPIENT_OF_YOUR_INVITATION_DID_NOT_ACCEPT_THE_PARTY_MATCHING_INVITATION
         )
     );
-    // Java's decline path leaves `activeRequester` set on one branch; both
-    // sides must be free here.
-    assert!(!world.objects.has_component::<PendingRequest>(&3001));
-    assert!(!world.objects.has_component::<PendingRequest>(&3002));
+    assert!(!own_request_pending(&world, 3001));
+    assert!(!requester_of(&world, 3002).is_some());
 }
 
 #[test]
@@ -938,7 +954,7 @@ fn inviting_without_a_room_is_dropped_rather_than_crashing() {
         ),
     );
     assert!(drain(&mut b_rx).is_empty());
-    assert!(!world.objects.has_component::<PendingRequest>(&3002));
+    assert!(!requester_of(&world, 3002).is_some());
 }
 
 #[test]
@@ -1060,4 +1076,20 @@ fn room_chat_reaches_every_member_and_nobody_else() {
         );
     }
     assert!(!has_opcode(&drain(&mut c_rx), opcodes::SAY2));
+}
+
+/// Java `_activeRequester`: who asked `oid`.
+fn requester_of(world: &World, oid: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .and_then(|p| p.active_requester)
+}
+
+/// Java `_requestExpireTime > now`: `oid`'s own request is still running.
+fn own_request_pending(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .is_some_and(|p| p.request_expire_tick > world.tick)
 }

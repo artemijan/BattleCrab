@@ -2,34 +2,10 @@
 
 use super::effect::Cx;
 use crate::model::skill;
-use crate::model::stats::Stat;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
-    let &Cx {
-        xml_name,
-        params,
-        mode,
-        groups,
-        armor_condition,
-        weapon_condition,
-        values,
-        level,
-        modifier_mode,
-        hp_percent,
-    } = cx;
-    let _ = (
-        params,
-        level,
-        mode,
-        groups,
-        armor_condition,
-        weapon_condition,
-        values,
-        modifier_mode,
-        hp_percent,
-    );
+    let &Cx { xml_name, .. } = cx;
     let param = |key: &str| cx.param(key);
-    let _stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);
 
     Some(match xml_name.as_str() {
         "TargetMe" => vec![skill::effects::SkillEffect::TargetMe],
@@ -55,6 +31,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             let chance = cx.int_param("chance", 100);
             vec![skill::effects::SkillEffect::DeleteHate { chance }]
         }
+        "DeleteTopAgro" => vec![skill::effects::SkillEffect::DeleteTopAgro {
+            chance: cx.int_param("chance", 100),
+        }],
         "DeleteHateOfMe" => {
             let chance = cx.int_param("chance", 100);
             vec![skill::effects::SkillEffect::DeleteHateOfMe { chance }]

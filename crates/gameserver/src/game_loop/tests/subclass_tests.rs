@@ -285,7 +285,32 @@ fn the_save_carries_every_slots_book() {
 use crate::model::components::player::Shortcuts;
 use crate::model::components::skills::HennaSlots;
 
+/// Wear `dye` in `slot`, registering it as a plain permanent dye first:
+/// `restoreHenna` files only dyes `HennaData` knows.
 fn set_henna(world: &mut World, slot: usize, dye: i32) {
+    world
+        .data
+        .hennas
+        .insert_for_test(crate::data::henna_data::Henna {
+            dye_id: dye,
+            dye_item_id: 0,
+            str_: 0,
+            con: 0,
+            dex: 0,
+            int_: 0,
+            men: 0,
+            wit: 0,
+            luc: 0,
+            cha: 0,
+            wear_count: 0,
+            wear_fee: 0,
+            cancel_count: 0,
+            cancel_fee: 0,
+            wear_classes: Vec::new(),
+            duration: -1,
+            is_premium: false,
+            skills: Vec::new(),
+        });
     world
         .objects
         .get_component_mut::<HennaSlots>(&PLAYER)
@@ -308,6 +333,7 @@ fn add_shortcut(world: &mut World, slot: i32, id: i32) {
         kind: ShortcutType::Skill,
         id,
         level: 1,
+        sub_level: 0,
         character_type: 1,
         shared_reuse_group: -1,
     };
@@ -398,70 +424,6 @@ fn the_save_carries_hennas_and_shortcuts_for_every_slot() {
     assert!(
         save.shortcuts_by_index.contains_key(&0),
         "and its shortcut bar"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// The village-master flow (slice 5).
-
-use crate::game_loop::character::subclass::{
-    SUBCLASS_MIN_LEVEL, available_subclasses, can_add_subclass,
-};
-
-#[test]
-fn adding_a_subclass_needs_level_75() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    crate::game_loop::death::set_level(&mut world, PLAYER, SUBCLASS_MIN_LEVEL - 1);
-    assert!(!can_add_subclass(&world, PLAYER), "74 is not enough");
-
-    crate::game_loop::death::set_level(&mut world, PLAYER, SUBCLASS_MIN_LEVEL);
-    assert!(can_add_subclass(&world, PLAYER), "75 is the gate");
-}
-
-#[test]
-fn a_full_slot_list_blocks_adding_even_at_level_75() {
-    let (mut world, _db, _l) = sub_world();
-    world.cfg.character.max_subclass = 1;
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    crate::game_loop::death::set_level(&mut world, PLAYER, SUBCLASS_MIN_LEVEL);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-
-    assert!(!can_add_subclass(&world, PLAYER));
-}
-
-#[test]
-fn the_available_list_excludes_the_base_lineage_and_held_classes() {
-    // Against the real datapack, so the class hierarchy and category groups
-    // are the shipped ones rather than a fixture's guess.
-    let (mut world, _db, _l) = combat_test_world();
-    world.data = dist::game_data_owned();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    // Human Fighter line: base class 0.
-    let avail = available_subclasses(&world, PLAYER);
-    assert!(
-        !avail.is_empty(),
-        "a human fighter has subclasses available"
-    );
-
-    // Every offering is a third-class group entry...
-    for c in &avail {
-        assert!(
-            world.data.categories.contains("THIRD_CLASS_GROUP", *c),
-            "class {c} is not a 3rd-class group entry"
-        );
-    }
-    // ...and none is Overlord or Warsmith.
-    assert!(!avail.contains(&91), "Overlord is never subclassable");
-    assert!(!avail.contains(&99), "Warsmith is never subclassable");
-
-    // Taking one removes it (and its lineage) from the next offering.
-    let taken = avail[0];
-    add_subclass(&mut world, PLAYER, taken).unwrap();
-    assert!(
-        !available_subclasses(&world, PLAYER).contains(&taken),
-        "a held class is not offered again"
     );
 }
 
@@ -645,7 +607,10 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     const ROW: usize = 13;
     let base_only = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(p)
+        crate::network::enter_world::ex_subjob_info(
+            p,
+            crate::network::enter_world::SUBJOB_NO_CHANGES,
+        )
     };
 
     world
@@ -659,6 +624,8 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
             level: 55,
             exp: 0,
             sp: 0,
+            vitality_points: 0,
+            dual: false,
         },
         SubClass {
             class_id: 30,
@@ -666,11 +633,16 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
             level: 60,
             exp: 0,
             sp: 0,
+            vitality_points: 0,
+            dual: false,
         },
     ];
     let with_subs = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(p)
+        crate::network::enter_world::ex_subjob_info(
+            p,
+            crate::network::enter_world::SUBJOB_NO_CHANGES,
+        )
     };
 
     assert_eq!(
@@ -707,7 +679,7 @@ fn modify_subclass_wipes_the_slot_and_replaces_it() {
     }
     drain_db(&mut db_rx);
 
-    assert!(modify_subclass(&mut world, PLAYER, 1, 4), "replaced");
+    assert!(modify_subclass(&mut world, PLAYER, 1, 4, false), "replaced");
     let pl = p(&world);
     assert_eq!(pl.subclasses.len(), 1, "still one slot");
     assert_eq!(pl.subclasses[0].class_id, 4, "the new class holds it");
@@ -729,8 +701,252 @@ fn modify_subclass_wipes_the_slot_and_replaces_it() {
     );
 
     // Replacing with an unknown class still costs the slot (Java's warning).
-    assert!(!modify_subclass(&mut world, PLAYER, 1, 9999), "refused");
+    assert!(
+        !modify_subclass(&mut world, PLAYER, 1, 9999, false),
+        "refused"
+    );
     let pl = p(&world);
     assert!(pl.subclasses.is_empty(), "the slot is gone even on failure");
     assert_eq!(pl.class_index, 0, "reverted to the base class");
+}
+
+// ---------------------------------------------------------------------------
+// `ClassChange` — the class panel's Class Change skills (1566–1569).
+
+fn class_change(world: &mut World, index: i32) {
+    let skill = dist::skills().get(1566 + index, 1).unwrap().clone();
+    crate::game_loop::skills::effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
+}
+
+fn crisis_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = sub_world();
+    let rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let crisis = dist::skills().get(1570, 1).unwrap().clone();
+    world.data.skill_data.insert_for_test(crisis);
+    let index = add_subclass(&mut world, PLAYER, 3).unwrap();
+    (world, rx, index)
+}
+
+/// The skill switches slots, reports both classes and lays on Identity Crisis.
+#[test]
+fn the_class_change_skill_switches_and_reports() {
+    let (mut world, mut rx, index) = crisis_world();
+    let base = p(&world).class_id;
+    drain(&mut rx);
+    class_change(&mut world, index);
+    assert_eq!(p(&world).class_index, index);
+    assert_eq!(p(&world).class_id, 3);
+    let out = drain(&mut rx);
+    let sm = out
+        .iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_SUCCESSFULLY_SWITCHED_S1_TO_S2
+        })
+        .expect("SM 1270");
+    // id, count 2, then (type 15, short class id) twice.
+    assert_eq!(&sm[3..], &[2, 15, base as u8, 0, 15, 3, 0]);
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::EX && p[1..3] == [0xEA, 0] && p[3] == 2),
+        "ExSubjobInfo CLASS_CHANGED"
+    );
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 1570
+    ));
+}
+
+/// Under Identity Crisis the next switch is refused.
+#[test]
+fn identity_crisis_blocks_the_next_switch() {
+    let (mut world, _rx, index) = crisis_world();
+    class_change(&mut world, index);
+    class_change(&mut world, 0);
+    assert_eq!(p(&world).class_index, index);
+}
+
+/// The client casts the Class Change skills without anyone knowing them.
+#[test]
+fn an_unlearned_class_change_skill_can_be_cast() {
+    let (mut world, mut rx, _) = crisis_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(dist::skills().get(1567, 1).unwrap().clone());
+    drain(&mut rx);
+    handle_request_magic_skill_use(&mut world, CID, &magic_skill_use_body(1567, false));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
+        "the cast starts"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Dual class and per-slot progress (R1a).
+
+use crate::game_loop::character::subclass::{add_subclass_at, modify_subclass};
+
+fn take_save(world: &mut World, db: &mut db::CmdRx) -> db::PlayerSaveData {
+    let _ = drain_db(db);
+    save_all_players(world);
+    drain_db(db)
+        .into_iter()
+        .find_map(|c| match c {
+            db::DbCommand::StorePlayer { save } => Some(*save),
+            _ => None,
+        })
+        .expect("a save went out")
+}
+
+/// Java `storeCharBase` writes the base class's level and exp
+/// (`getBaseLevel`/`getBaseExp`) and `storeCharSub` the active slot's. The
+/// port wrote the subclass's progress into the `characters` row and the slot
+/// only on a switch.
+#[test]
+fn a_save_on_a_subclass_keeps_the_base_row_and_writes_the_slot() {
+    let (mut world, mut db, _l) = sub_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let (base_level, base_exp) = (p(&world).level, p(&world).exp);
+    add_subclass(&mut world, PLAYER, 3).unwrap();
+    set_active_class(&mut world, PLAYER, 1);
+    {
+        let pl = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        pl.level = 52;
+        pl.exp = 123_456_789;
+        pl.vitality_points = 777;
+    }
+
+    let save = take_save(&mut world, &mut db);
+    assert_eq!(
+        save.base.level, base_level,
+        "the base row keeps the base level"
+    );
+    assert_eq!(save.base.exp, base_exp);
+    let slot = save.subclasses.iter().find(|s| s.class_index == 1).unwrap();
+    assert_eq!(
+        (slot.level, slot.exp, slot.vitality_points),
+        (52, 123_456_789, 777)
+    );
+}
+
+#[test]
+fn each_slot_keeps_its_own_vitality() {
+    let (mut world, _db, _l) = sub_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .vitality_points = 1000;
+    add_subclass(&mut world, PLAYER, 3).unwrap();
+    set_active_class(&mut world, PLAYER, 1);
+    assert_eq!(
+        p(&world).vitality_points,
+        crate::model::MAX_VITALITY_POINTS,
+        "a new subclass starts with a full pool"
+    );
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .vitality_points = 5;
+    set_active_class(&mut world, PLAYER, 0);
+    assert_eq!(p(&world).vitality_points, 1000);
+    set_active_class(&mut world, PLAYER, 1);
+    assert_eq!(p(&world).vitality_points, 5);
+}
+
+/// `addSubClass(…, true)`: the dual class starts at `BaseDualclassLevel` and
+/// is not held to `MaxSubclassLevel`.
+#[test]
+fn a_dual_class_starts_at_the_dual_level_and_reports_as_dual() {
+    let (mut world, _db, _l) = sub_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_subclass_at(&mut world, PLAYER, 3, 1, true).unwrap();
+    assert!(p(&world).has_dual_class());
+    assert!(!p(&world).is_dual_class_active());
+    assert_eq!(
+        p(&world).subclasses[0].level,
+        world.cfg.character.base_dualclass_level
+    );
+    set_active_class(&mut world, PLAYER, 1);
+    assert!(p(&world).is_dual_class_active());
+
+    let info = crate::network::enter_world::ex_subjob_info(
+        p(&world),
+        crate::network::enter_world::SUBJOB_NO_CHANGES,
+    );
+    // header 3 + type 1 + class 4 + race 4 + count 4, base row 13, then the
+    // slot's index, class, level and its type byte.
+    assert_eq!(
+        info[3 + 1 + 4 + 4 + 4 + 13 + 12],
+        1,
+        "SubclassType.DUALCLASS"
+    );
+}
+
+#[test]
+fn add_subclass_at_refuses_index_zero_and_a_taken_index() {
+    let (mut world, _db, _l) = sub_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    assert_eq!(
+        add_subclass_at(&mut world, PLAYER, 3, 0, false),
+        Err(AddError::SlotsFull)
+    );
+    add_subclass_at(&mut world, PLAYER, 3, 2, false).unwrap();
+    assert_eq!(
+        add_subclass_at(&mut world, PLAYER, 4, 2, false),
+        Err(AddError::SlotsFull)
+    );
+}
+
+/// `modifySubClass` keeps the index, and a dual slot takes its ability points
+/// and revelation skills with it.
+#[test]
+fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
+    use crate::game_loop::character::subclass as sc;
+    use crate::model::components::player::PlayerVariables;
+    let (mut world, _db, _l) = sub_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_subclass_at(&mut world, PLAYER, 3, 2, true).unwrap();
+    {
+        let vars = world
+            .objects
+            .get_component_mut::<PlayerVariables>(&PLAYER)
+            .unwrap();
+        vars.set_int(sc::ABILITY_POINTS_DUAL_CLASS, 4);
+        vars.set_int(
+            crate::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
+            2,
+        );
+        vars.set_int(sc::REVELATION_SKILL_1_DUAL_CLASS, 8001);
+    }
+    learn_by_hand(&mut world, 8001);
+
+    assert!(modify_subclass(&mut world, PLAYER, 2, 4, true));
+    let vars = world
+        .objects
+        .get_component::<PlayerVariables>(&PLAYER)
+        .unwrap();
+    assert_eq!(vars.get_int(sc::ABILITY_POINTS_DUAL_CLASS, -1), -1);
+    assert_eq!(
+        vars.get_int(
+            crate::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
+            -1
+        ),
+        -1
+    );
+    assert_eq!(p(&world).class_index, 2, "the replacement keeps the index");
+    assert!(p(&world).is_dual_class_active());
+    assert!(
+        !world
+            .objects
+            .get_component::<SkillBook>(&PLAYER)
+            .unwrap()
+            .0
+            .contains_key(&8001),
+        "the revelation skill is gone"
+    );
 }

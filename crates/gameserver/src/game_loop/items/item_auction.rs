@@ -429,7 +429,7 @@ pub(crate) fn register_bid(
         send_sm(
             world,
             client_id,
-            sm_ids::YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE,
+            sm_ids::YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE_CURRENTLY_BEING_BID,
         );
         return;
     }
@@ -437,7 +437,7 @@ pub(crate) fn register_bid(
         send_sm(
             world,
             client_id,
-            sm_ids::THE_HIGHEST_BID_IS_OVER_999_9_BILLION,
+            sm_ids::THE_HIGHEST_BID_IS_OVER_999_9_BILLION_THEREFORE_YOU_CANNOT_PLACE_A_BID,
         );
         return;
     }
@@ -586,13 +586,13 @@ fn apply_ending_extend(world: &mut World, auction_id: i32, player: i32) {
         broadcast_to_bidders(
             world,
             auction_id,
-            sm_ids::BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MINUTES,
+            sm_ids::BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MIN,
         );
     } else if extended_3 {
         broadcast_to_bidders(
             world,
             auction_id,
-            sm_ids::BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MINUTES,
+            sm_ids::BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MIN,
         );
     }
 }
@@ -853,4 +853,38 @@ fn broadcast_to_bidders(world: &World, auction_id: i32, sm_id: i16) {
             send_sm(world, cid, sm_id);
         }
     }
+}
+
+/// The auction manager NPC `ExItemAuctionStatus` reports on.
+const AUCTION_MANAGER: i32 = 34328;
+
+/// `RequestItemAuctionStatus`: where the auction manager stands and whether
+/// its auction is running (`SpawnTable.getAnySpawn` → the spawn point).
+pub(crate) fn handle_request_item_auction_status(world: &mut World, client_id: u32) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let spawn = world.npcs_with_id(AUCTION_MANAGER).first().and_then(|oid| {
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(oid)
+            .map(|npc| npc.spawn_loc)
+    });
+    let (pos, running) = match spawn {
+        Some(pos) => (
+            pos,
+            world.item_auctions.enabled
+                && world
+                    .item_auctions
+                    .instances
+                    .get(&AUCTION_MANAGER)
+                    .is_some_and(|i| i.current.is_some()),
+        ),
+        None => ((0, 0, 0), false),
+    };
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_item_auction_status(pos, running),
+    );
 }

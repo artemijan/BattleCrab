@@ -33,9 +33,12 @@ fn mk_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
         ally_name: ally_name.into(),
         ally_penalty_expiry_time: 0,
         ally_penalty_type: 0,
+        blood_oath_count: 0,
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }
@@ -55,7 +58,7 @@ fn time_reports_the_game_clock() {
     assert_eq!(ids.len(), 1, "one message");
     assert!(
         ids[0] == server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2
-            || ids[0] == server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2_NIGHT,
+            || ids[0] == server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2_2,
         "…and it is one of the two clock strings"
     );
 
@@ -68,7 +71,7 @@ fn time_reports_the_game_clock() {
     let (night_id, hour, _) = user_commands::time_message(60_000);
     assert_eq!(
         night_id,
-        server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2_NIGHT,
+        server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2_2,
         "just after in-game midnight it is night"
     );
     assert_eq!(hour, "0");
@@ -207,11 +210,10 @@ fn my_birthday_reports_the_creation_date() {
     );
 }
 
-/// **`/olympiadstat` needs a 2nd-class target.** Without one the client is told
-/// to complete the transfer first; with one it gets the record + the weekly
-/// allowance.
+/// **`/olympiadstat` needs a noble target.** Without one the client is told
+/// so; with one it gets the record + the weekly allowance.
 #[test]
-fn olympiad_stat_needs_a_second_class_target() {
+fn olympiad_stat_needs_a_noble_target() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
@@ -220,28 +222,29 @@ fn olympiad_stat_needs_a_second_class_target() {
     cmd(&mut world, 1, 109);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::COMMAND_AVAILABLE_AFTER_THE_2ND_CLASS_TRANSFER]
+        vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
     );
 
-    // Target a 2nd-class player. Java's `ClassId.level() >= 2` is the port's
-    // `THIRD_CLASS_GROUP` membership (base 0 → 1st transfer 1 → 2nd 2).
-    world
-        .data
-        .categories
-        .insert_for_test("THIRD_CLASS_GROUP", &[88]);
+    // A player who is not a noble is no better than no target.
     let _rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .class_id = 88;
     world.objects.add_components(&3001, TargetRef(Some(3002)));
     cmd(&mut world, 1, 109);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
+    );
+
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .is_noble = true;
+    cmd(&mut world, 1, 109);
+    assert_eq!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![
-            server_packets::sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED,
-            server_packets::sm_ids::THE_MATCHES_THIS_WEEK_ARE_ALL_CLASS_BATTLES
+            server_packets::sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED_IN_S1_MATCH_ES_AND_HAD_S2_WIN_S_AND_S3_DEFEAT_S_YOU_CURRENTLY_HAVE_S4_OLYMPIAD_POINT_S,
+            server_packets::sm_ids::THIS_WEEK_YOU_CAN_PARTICIPATE_IN_A_TOTAL_OF_S1_MATCHES
         ],
     );
 }
@@ -257,7 +260,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     cmd(&mut world, 1, 99);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::ONLY_A_NOBLE_CLAN_LEADER_CAN_VIEW_THE_SIEGE_STATUS],
+        vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
         "a plain player is refused"
     );
 
@@ -280,7 +283,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     cmd(&mut world, 1, 99);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::ONLY_A_NOBLE_CLAN_LEADER_CAN_VIEW_THE_SIEGE_STATUS],
+        vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
         "the noble + leader gate still refuses"
     );
 

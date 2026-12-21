@@ -71,6 +71,12 @@ impl QuestScript for Q00641AttackSailren {
         }
         match event {
             "32109-1.html" => {
+                if !ctx.is_created()
+                    || ctx.player_level() < MIN_LEVEL
+                    || !ctx.other_quest_completed(NAME_OF_EVIL_2)
+                {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }
@@ -86,7 +92,8 @@ impl QuestScript for Q00641AttackSailren {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_cond(1) {
+        // `getRandomPartyMember(player, 1)`.
+        if !ctx.retarget_random_party_member(1, 1) {
             return;
         }
         ctx.give_items(GAZKH_FRAGMENT, 1);

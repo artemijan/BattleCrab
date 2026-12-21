@@ -1,5 +1,7 @@
-# CI/CD: every push to main goes build -> test -> deploy; pull requests run
-# build + test only.
+# CI/CD: every push to `main` goes build -> test -> deploy; pull requests run
+# build + test only. Production (battlecrab.com) is the Salvation server.
+# The Interlude server is kept on the `interlude` branch, which neither runs
+# here nor deploys: deploy it by hand with ./deploy.sh from a checkout.
 #
 # The deploy job needs a GitHub Environment named "production" carrying the
 # deploy.env variables (see deploy.env.example) as individual secrets and/or

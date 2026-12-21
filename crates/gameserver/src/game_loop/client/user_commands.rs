@@ -229,7 +229,7 @@ fn time(world: &World, client_id: u32) {
 pub(in crate::game_loop) fn time_message(now_millis: i64) -> (i16, String, String) {
     let t = crate::game_loop::upkeep::game_time::game_time_minutes_at(now_millis);
     let message = if crate::game_loop::upkeep::game_time::is_night_at(now_millis) {
-        sm_ids::THE_CURRENT_TIME_IS_S1_S2_NIGHT
+        sm_ids::THE_CURRENT_TIME_IS_S1_S2_2
     } else {
         sm_ids::THE_CURRENT_TIME_IS_S1_S2
     };
@@ -326,27 +326,22 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 }
 
 /// Port of `usercommandhandlers/InstanceZone.java` — `ExInzoneWaiting`, the
-/// instance re-enter window. The penalty list is empty, and that is exact
-/// parity: the only template with a `<reenter>` block on this dist
-/// (LastImperialTomb 136) declares no `apply` attribute, which Java parses as
-/// `InstanceReenterType.NONE` — so `setReenterTime` never fires anywhere,
-/// `character_instance_time` stays empty, and Java's own list is permanently
-/// empty too (verified 2026-08-06). The current instance's template id is
-/// real.
-fn instance_zone(world: &World, client_id: u32, object_id: i32) {
-    // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
-    // -1 when the player is in the overworld.
-    let instance_id = helpers::instance_of(world, object_id);
-    let template_id = world
-        .instances
-        .get(instance_id)
-        .map(|i| i.template_id)
-        .filter(|&id| id >= 0)
-        .unwrap_or(-1);
+/// instance re-enter window: the current instance's template id and every
+/// running re-entry penalty, in seconds left.
+fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
+    send_inzone_waiting(world, client_id, object_id, false);
+}
+
+/// `ExInzoneWaiting(player, hide)`: the user command and
+/// `RequestInzoneWaitingTime` both send it.
+pub(crate) fn send_inzone_waiting(world: &mut World, client_id: u32, object_id: i32, hide: bool) {
+    use crate::game_loop::space::instances;
+    let template_id = instances::current_template_id(world, object_id);
+    let reuse = instances::instance_times_left(world, object_id);
     helpers::send_to_client(
         world,
         client_id,
-        server_packets::ex_inzone_waiting(template_id, &[]),
+        server_packets::ex_inzone_waiting(!hide, template_id, &reuse),
     );
 }
 
@@ -470,7 +465,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
         send_sm(
             world,
             client_id,
-            sm_ids::ONLY_A_NOBLE_CLAN_LEADER_CAN_VIEW_THE_SIEGE_STATUS,
+            sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR,
             &[],
         );
     };
@@ -489,7 +484,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
     let Some(castle_id) = world
         .sieges
         .values()
-        .filter(|s| s.in_progress)
+        .filter(|s| s.in_progress && !crate::data::zone_data::is_fort(s.castle_id))
         .find(|s| {
             s.clans.iter().any(|c| {
                 c.clan_id == clan_id
@@ -626,18 +621,18 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
         );
         return;
     }
-    // Java: the target must be a player who has completed the 2nd class transfer.
+    // `!target.isPlayer() || (getNobleLevel() == 0)`: the target must be a noble.
     let target = crate::game_loop::combat::target::current(world, object_id).filter(|oid| {
         world
             .objects
             .get_component::<crate::model::Player>(oid)
-            .is_some_and(|p| helpers::class_level(world, p.class_id) >= 2)
+            .is_some_and(|p| p.is_noble)
     });
     let Some(target) = target else {
         send_sm(
             world,
             client_id,
-            sm_ids::COMMAND_AVAILABLE_AFTER_THE_2ND_CLASS_TRANSFER,
+            sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED,
             &[],
         );
         return;
@@ -652,7 +647,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
     send_sm(
         world,
         client_id,
-        sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED,
+        sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED_IN_S1_MATCH_ES_AND_HAD_S2_WIN_S_AND_S3_DEFEAT_S_YOU_CURRENTLY_HAVE_S4_OLYMPIAD_POINT_S,
         &[
             SmParam::Int(done),
             SmParam::Int(won),
@@ -663,7 +658,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
     send_sm(
         world,
         client_id,
-        sm_ids::THE_MATCHES_THIS_WEEK_ARE_ALL_CLASS_BATTLES,
+        sm_ids::THIS_WEEK_YOU_CAN_PARTICIPATE_IN_A_TOTAL_OF_S1_MATCHES,
         &[SmParam::Int(world.olympiad.remaining_weekly_matches(
             object_id,
             world.cfg.olympiad.max_weekly_matches,
@@ -721,7 +716,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pet_npc_id) = npc::npc_id_of(world, pet) else {
         return;
     };
-    let Some(mount_type) = mount_type_of(world, pet_npc_id) else {
+    let Some(mount_type) = crate::game_loop::admin::mounts::mount_type_of(world, pet_npc_id) else {
         return; // `!pet.isMountable()`
     };
 
@@ -731,24 +726,24 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     };
     let dead = |world: &World, oid: i32| helpers::is_dead(world, oid);
     if dead(world, object_id) {
-        refuse(world, sm_ids::A_STRIDER_CANNOT_BE_RIDDEN_WHEN_DEAD);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_WHILE_DEAD);
         return;
     }
     if dead(world, pet) {
-        refuse(world, sm_ids::A_DEAD_STRIDER_CANNOT_BE_RIDDEN);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_DEAD_MOUNT);
         return;
     }
     if in_combat(world, pet) {
-        refuse(world, sm_ids::A_STRIDER_IN_BATTLE_CANNOT_BE_RIDDEN);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_THAT_IS_IN_BATTLE);
         return;
     }
     if in_combat(world, object_id) {
-        refuse(world, sm_ids::A_STRIDER_CANNOT_BE_RIDDEN_WHILE_IN_BATTLE);
+        refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_WHILE_IN_BATTLE);
         return;
     }
     // A seated rider is refused with its own message.
     if crate::game_loop::character::sit_stand::is_sitting(world, object_id) {
-        refuse(world, sm_ids::A_STRIDER_CAN_BE_RIDDEN_ONLY_WHEN_STANDING);
+        refuse(world, sm_ids::YOU_MUST_BE_STANDING_TO_USE_A_MOUNT);
         return;
     }
     //
@@ -784,22 +779,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         // other unsummon site — without this the ride dropped the pet's
         // hp/exp/fed deltas since its summon.
         crate::game_loop::servitor::sync_pet_row(world, object_id);
-        crate::game_loop::servitor::unsummon_servitor(world, object_id);
-    }
-}
-
-/// Java `MountType.findByNpcId` — the pet template's mount category
-/// (`STRIDER` / `WYVERN_GROUP` / `WOLF_GROUP`), `None` for an unrideable pet.
-fn mount_type_of(world: &World, npc_id: i32) -> Option<u8> {
-    let c = &world.data.categories;
-    if c.contains("STRIDER", npc_id) {
-        Some(1)
-    } else if c.contains("WYVERN_GROUP", npc_id) {
-        Some(2)
-    } else if c.contains("WOLF_GROUP", npc_id) {
-        Some(3)
-    } else {
-        None
+        crate::game_loop::servitor::unsummon(world, pet);
     }
 }
 

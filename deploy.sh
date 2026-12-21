@@ -88,7 +88,7 @@ echo "==> Syncing dist/login and dist/game"
 # with no fixup below — never overwrite a live one; *.db* and log/ are runtime
 # state, not datapack.
 #
-# LoginServer.ini, Server.ini and both Monitor.ini ARE synced. Their only
+# Both Server.ini, both Database.ini and both Monitor.ini ARE synced. Their only
 # per-environment keys are the addresses the topology decides, which the
 # set_ini calls below rewrite right after this sync. Excluding the whole file
 # instead used to strand every other setting at whatever was seeded on the
@@ -115,12 +115,12 @@ if ! on "$GAME_HOST" test -f "$REMOTE_PATH/dist/game/config/ipconfig.xml"; then
 fi
 
 # The addresses between services, whatever the dev-checked-in defaults
-# (LoginServer.ini's `*`, Server.ini's LAN IP) say: loopback where two services
+# (login Server.ini's `*`, game Server.ini's LAN IP) say: loopback where two services
 # share a machine, the private address where they don't (deploy-lib.sh).
 echo "==> Applying topology to the server configs"
-set_ini "$LOGIN_HOST" "$REMOTE_PATH/dist/login/config/LoginServer.ini" LoginHostname "$GS_LINK_ADDRESS"
+set_ini "$LOGIN_HOST" "$REMOTE_PATH/dist/login/config/Server.ini" LoginHostname "$GS_LINK_ADDRESS"
 set_ini "$GAME_HOST" "$REMOTE_PATH/dist/game/config/Server.ini" LoginHost "$GS_LINK_ADDRESS"
-set_ini "$LOGIN_HOST" "$REMOTE_PATH/dist/login/config/LoginServer.ini" InternalStatusBindAddress "$LOGIN_CHANNEL_ADDRESS"
+set_ini "$LOGIN_HOST" "$REMOTE_PATH/dist/login/config/Server.ini" InternalStatusBindAddress "$LOGIN_CHANNEL_ADDRESS"
 set_ini "$LOGIN_HOST" "$REMOTE_PATH/dist/login/config/Monitor.ini" InternalMonitorBindAddress "$LOGIN_CHANNEL_ADDRESS"
 set_ini "$GAME_HOST" "$REMOTE_PATH/dist/game/config/Monitor.ini" InternalMonitorBindAddress "$GAME_CHANNEL_ADDRESS"
 
@@ -130,9 +130,9 @@ if [[ "$GAME_MACHINE" != "$LOGIN_MACHINE" ]]; then
     deploy_database_env "$GAME_HOST"
 fi
 
-if [[ -n "$DB_IS_SQLITE" ]] && ! on "$LOGIN_HOST" test -f "$REMOTE_PATH/interlude_classic.db"; then
-    echo "    NOTE: no interlude_classic.db found at $REMOTE_PATH — create it with"
-    echo "    \`l2r-migrate up -u jdbc:sqlite:$REMOTE_PATH/interlude_classic.db\` (docs/DATABASE.md)"
+if [[ -n "$DB_IS_SQLITE" ]] && ! on "$LOGIN_HOST" test -f "$REMOTE_PATH/salvation.db"; then
+    echo "    NOTE: no salvation.db found at $REMOTE_PATH — create it with"
+    echo "    \`l2r-migrate up -u jdbc:sqlite:$REMOTE_PATH/salvation.db\` (docs/DATABASE.md)"
     echo "    before login will work."
 fi
 
@@ -229,30 +229,30 @@ if [[ -z "$DB_IS_SQLITE" ]]; then
         echo "       sudo systemctl start l2-gameserver (on $GAME_HOST)." >&2
         exit 1
     fi
-elif on "$LOGIN_HOST" test -f "$REMOTE_PATH/interlude_classic.db"; then
+elif on "$LOGIN_HOST" test -f "$REMOTE_PATH/salvation.db"; then
     # One rolling copy, overwritten each deploy: the last known-good state from
     # before the most recent schema change, without unbounded disk creep.
     echo "==> Backing up the database"
-    on "$LOGIN_HOST" cp "$REMOTE_PATH/interlude_classic.db" \
-        "$REMOTE_PATH/interlude_classic.db.pre-migrate.bak"
+    on "$LOGIN_HOST" cp "$REMOTE_PATH/salvation.db" \
+        "$REMOTE_PATH/salvation.db.pre-migrate.bak"
     echo "==> Applying database migrations"
     # `set -e` would abort here with both services still stopped and nothing
     # said about it, so the failure explains itself. Stopping is the right
     # outcome — booting against a database whose schema is half-moved is worse
     # than being down — but the operator has to be told that is where they are.
-    if ! on "$LOGIN_HOST" "$REMOTE_PATH/l2r-migrate" up -u "jdbc:sqlite:$REMOTE_PATH/interlude_classic.db"; then
+    if ! on "$LOGIN_HOST" "$REMOTE_PATH/l2r-migrate" up -u "jdbc:sqlite:$REMOTE_PATH/salvation.db"; then
         echo "" >&2
         echo "error: migration failed. Both services are STOPPED and were not started." >&2
         echo "       Each migration is applied in a transaction, so the database is" >&2
         echo "       either untouched or fully migrated — but verify before restarting." >&2
         echo "       Backup from just before this run:" >&2
-        echo "         $REMOTE_PATH/interlude_classic.db.pre-migrate.bak" >&2
+        echo "         $REMOTE_PATH/salvation.db.pre-migrate.bak" >&2
         echo "       Once resolved, bring the services back up with:" >&2
         echo "         sudo systemctl start l2-loginserver l2-gameserver" >&2
         exit 1
     fi
 else
-    echo "    no interlude_classic.db on remote — skipping migrations"
+    echo "    no salvation.db on remote — skipping migrations"
 fi
 
 echo "==> Starting l2-loginserver ($LOGIN_HOST)"

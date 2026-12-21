@@ -7,7 +7,7 @@ use super::notify_owner;
 use super::pet_of;
 use super::send_pet_info;
 use super::sync_pet_row;
-use super::unsummon_servitor;
+use super::unsummon;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_player;
@@ -156,10 +156,15 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
         if food_id == 0 {
             notify_owner(world, owner, sm_ids::THE_PET_IS_NOW_LEAVING, &[]);
             sync_pet_row(world, owner);
-            unsummon_servitor(world, owner);
+            unsummon(world, pet_oid);
             return;
         }
-        notify_owner(world, owner, sm_ids::YOUR_PET_IS_STARVING, &[]);
+        notify_owner(
+            world,
+            owner,
+            sm_ids::YOUR_PET_IS_STARVING_AND_WILL_NOT_OBEY_UNTIL_IT_GETS_IT_S_FOOD_FEED_YOUR_PET,
+            &[],
+        );
     } else if is_hungry(world, pet_oid) {
         notify_owner(
             world,
@@ -211,72 +216,155 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
 /// refuses an unmounted *player*, so the owner cannot eat it on the pet's
 /// behalf.
 pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::network::server_packets::sm_ids;
     let Some((object_id, amount)) = read_oid_and_count(body) else {
         return;
     };
     let Some(owner) = player_for_client(world, client_id) else {
         return;
     };
-    if amount <= 0 || pet_of(world, owner).is_none() {
+    let Some(pet_oid) = pet_of(world, owner) else {
+        return;
+    };
+    if amount <= 0 {
         return;
     }
-    // Java refuses to hand over equipped gear or a quest item.
-    let Some((item_id, held)) = world
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You are giving items to pet too fast.",
+        );
+        return;
+    }
+    if crate::game_loop::helpers::has_item_request(world, owner) {
+        return;
+    }
+    let Some((reputation, store_type)) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&owner)
-        .and_then(|inv| inv.by_object_id(object_id).map(|i| (i.item_id, i.count)))
+        .get_component::<crate::model::Player>(&owner)
+        .map(|p| (p.reputation, p.store_type))
     else {
         return;
     };
-    if world
+    if !world.cfg.character.alt_karma_player_can_trade && reputation < 0 {
+        return;
+    }
+    if store_type != 0 {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You cannot give items while trading.",
+        );
+        return;
+    }
+    let Some(item) = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&owner)
-        .is_some_and(|inv| inv.paperdoll_slot_of(object_id).is_some())
-    {
+        .and_then(|inv| inv.by_object_id(object_id).copied())
+    else {
         return;
-    }
-    if world
-        .data
-        .item_data
-        .get(item_id)
-        .is_some_and(|t| t.is_quest_item)
-    {
-        return;
-    }
-    // The collar itself must not go into the pet it summons — Java blocks it,
-    // and it would otherwise be unreachable when the pet is unsummoned.
-    if world.data.pet_data.is_pet_collar(item_id) {
-        return;
-    }
-    // Java: asking for more than the stack holds punishes.
-    if amount > held {
+    };
+    if amount > item.count {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             owner,
             &format!(
-                "RequestGiveItemToPet: player {owner} tried to give item with oid {object_id} to pet but has invalid count {amount} item count: {held}"
+                "RequestGiveItemToPet: player {owner} tried to give item with oid {object_id} to pet but has invalid count {amount} item count: {}",
+                item.count
             ),
         );
         return;
     }
-    let count = amount.min(held);
-    let changes = world
+    if item.is_augmented() {
+        return;
+    }
+    let Some(template) = world.data.item_data.get(item.item_id).cloned() else {
+        return;
+    };
+    if template.is_hero_item()
+        || !template.is_dropable()
+        || !template.is_destroyable()
+        || !crate::game_loop::items::item_lock::is_tradeable(world, &item, &template)
+    {
+        notify_owner(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
+        return;
+    }
+    if crate::game_loop::helpers::is_dead(world, pet_oid) {
+        notify_owner(
+            world,
+            owner,
+            sm_ids::YOUR_PET_IS_DEAD_AND_ANY_ATTEMPT_YOU_MAKE_TO_GIVE_IT_SOMETHING_GOES_UNRECOGNIZED,
+            &[],
+        );
+        return;
+    }
+    // `PetInventory.validateCapacity(item)` and `validateWeight(item, count)`.
+    let Some((pet_items, pet_holds_it, pet_load)) = world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&owner)
-        .map(|inv| inv.remove_item(item_id, count))
-        .unwrap_or_default();
+        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .map(|pi| {
+            (
+                pi.0.items().len(),
+                pi.0.count_of(item.item_id) > 0,
+                crate::game_loop::stats::weight::total_load(&pi.0, &world.data),
+            )
+        })
+    else {
+        return;
+    };
+    let slots =
+        usize::from(!(template.is_stackable && pet_holds_it) && !template.ex_immediate_effect);
+    if pet_items + slots > world.cfg.npc.inventory_maximum_pet {
+        notify_owner(
+            world,
+            owner,
+            sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS,
+            &[],
+        );
+        return;
+    }
+    let weight = amount.saturating_mul(i64::from(template.weight));
+    if pet_load + weight > i64::from(crate::game_loop::stats::weight::max_load(world, pet_oid)) {
+        notify_owner(
+            world,
+            owner,
+            sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS_2,
+            &[],
+        );
+        return;
+    }
+    // `player.transferItem`: `checkItemManipulation(objectId, count,
+    // "transfer")`, then the inventory's transfer, which takes a worn item
+    // off first (`Inventory.removeItem`).
+    if crate::game_loop::items::item_lock::check_item_manipulation(world, owner, object_id, amount)
+        .is_none()
+    {
+        tracing::warn!("Invalid item transfer request: pet {pet_oid} --> player {owner}");
+        return;
+    }
+    crate::game_loop::items::unequip_if_worn(world, client_id, owner, object_id);
+    let Some(change) = inventory::remove_inventory_item_change(world, owner, object_id, amount)
+    else {
+        return;
+    };
     let Some(next_oid) = world.alloc_object_id() else {
         return;
     };
     let World { data, objects, .. } = world;
     if let Some(pi) = objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner) {
-        pi.0.add_item(&data.item_data, next_oid, item_id, count);
+        pi.0.insert_moved(&data.item_data, next_oid, &item, amount);
     }
-    inventory::send_inventory_update(world, owner, changes);
+    inventory::send_inventory_update(world, owner, vec![change]);
     send_pet_item_list(world, owner);
 }
 
-/// `RequestGetItemFromPet` (0x2C) — the reverse transfer.
+/// `RequestGetItemFromPet` (0x2C) — the reverse transfer. Java's
+/// `Pet.transferItem` makes no weight or slot check on the owner.
 pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((object_id, amount)) = read_oid_and_count(body) else {
         return;
@@ -284,49 +372,86 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     let Some(owner) = player_for_client(world, client_id) else {
         return;
     };
-    if amount <= 0 || pet_of(world, owner).is_none() {
+    let Some(pet_oid) = pet_of(world, owner) else {
+        return;
+    };
+    if amount <= 0 {
         return;
     }
-    let Some((item_id, held)) = world
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You get items from pet too fast.",
+        );
+        return;
+    }
+    if crate::game_loop::helpers::has_item_request(world, owner) {
+        return;
+    }
+    let Some((item, worn)) = world
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner)
-        .and_then(|pi| pi.0.by_object_id(object_id).map(|i| (i.item_id, i.count)))
+        .and_then(|pi| {
+            pi.0.by_object_id(object_id)
+                .map(|it| (*it, pi.0.paperdoll_slot_of(object_id).is_some()))
+        })
     else {
         return;
     };
-    // Java: asking for more than the stack holds punishes.
-    if amount > held {
+    if amount > item.count {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             owner,
             &format!(
-                "RequestGetItemFromPet: player {owner} tried to get item with oid {object_id} from pet but has invalid count {amount} item count: {held}"
+                "RequestGetItemFromPet: player {owner} tried to get item with oid {object_id} from pet but has invalid count {amount} item count: {}",
+                item.count
             ),
         );
         return;
     }
-    let count = amount.min(held);
+    // The pet inventory's transfer takes a worn item off first.
+    if worn {
+        equip_pet_item(world, owner, pet_oid, object_id);
+    }
     if let Some(pi) = world
         .objects
         .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
     {
-        pi.0.remove_item(item_id, count);
+        pi.0.remove_by_object_id(object_id, amount);
     }
     let Some(next_oid) = world.alloc_object_id() else {
         return;
     };
     let World { data, objects, .. } = world;
+    // F131: Java sends the owner an `InventoryUpdate` only when the item
+    // merged into a stack they already held, so a new item stays out of the
+    // client's bag until the next full list. The port always sends it.
     let changes = objects
         .get_component_mut::<crate::model::inventory::Inventory>(&owner)
-        .map(|inv| {
-            let oid = inv.add_item(&data.item_data, next_oid, item_id, count);
-            inv.by_object_id(oid)
-                .cloned()
-                .map(crate::model::inventory::ItemChange::Modified)
-                .into_iter()
-                .collect::<Vec<_>>()
+        .and_then(|inv| {
+            let merged = inv.count_of(item.item_id) > 0
+                && data
+                    .item_data
+                    .get(item.item_id)
+                    .is_some_and(|t| t.is_stackable);
+            inv.insert_moved(&data.item_data, next_oid, &item, amount);
+            if merged {
+                inv.first_of_item(item.item_id)
+                    .copied()
+                    .map(crate::model::inventory::ItemChange::Modified)
+            } else {
+                inv.by_object_id(next_oid)
+                    .copied()
+                    .map(crate::model::inventory::ItemChange::Added)
+            }
         })
-        .unwrap_or_default();
+        .into_iter()
+        .collect::<Vec<_>>();
     inventory::send_inventory_update(world, owner, changes);
     send_pet_item_list(world, owner);
 }
@@ -360,6 +485,29 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     // else may be handed over.
     if !world.data.item_data.get(item_id).is_some_and(|t| t.for_npc) {
         notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
+        return;
+    }
+
+    // `player.isAlikeDead() || pet.isDead()`.
+    if crate::game_loop::helpers::is_alike_dead(world, owner)
+        || crate::game_loop::helpers::is_dead(world, pet_oid)
+    {
+        notify_owner(
+            world,
+            owner,
+            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
+        return;
+    }
+    // The pet's own stamp: a use still cooling down is dropped silently.
+    let reuse = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or(0, |t| t.reuse_delay);
+    if reuse > 0 && crate::game_loop::items::item_reuse::remaining_ms(world, pet_oid, object_id) > 0
+    {
         return;
     }
 
@@ -398,6 +546,30 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
+    // The handler, as Java's `useItem` dispatches it for a pet: food, the
+    // item-skill family, and the player-only shot handlers, which answer
+    // "cannot carry". An item with no handler "cannot use".
+    use crate::data::item_data::kinds::ItemHandler;
+    match template.as_ref().map(|t| t.handler) {
+        Some(ItemHandler::PetFood) => {}
+        Some(
+            h @ (ItemHandler::ItemSkills | ItemHandler::ItemSkillsTemplate | ItemHandler::Elixir),
+        ) => {
+            if super::pet_items::use_item(world, owner, pet_oid, object_id, h) {
+                finish_pet_use(world, owner, pet_oid, object_id, item_id, reuse);
+            }
+            return;
+        }
+        Some(ItemHandler::None) | None => {
+            notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
+            return;
+        }
+        Some(_) => {
+            notify_owner(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
+            return;
+        }
+    }
+
     // `if (playable.isPet() && !canEatFoodId(item.getId()))` → refuse.
     let eats = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
@@ -422,6 +594,31 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             owner,
             sm_ids::YOUR_PET_ATE_A_LITTLE_BUT_IS_STILL_HUNGRY,
             &[],
+        );
+    }
+    finish_pet_use(world, owner, pet_oid, object_id, item_id, reuse);
+}
+
+/// `useItem` after a handler answered `true`: the reuse stamp, `PetItemList`
+/// and `updateAndBroadcastStatus`.
+fn finish_pet_use(
+    world: &mut World,
+    owner: i32,
+    pet_oid: i32,
+    object_id: i32,
+    item_id: i32,
+    reuse: i32,
+) {
+    // Fixed (F134): Java stamps the owner, while the check above reads the
+    // pet, so a pet's item reuse never held. The stamp goes on the pet.
+    if reuse > 0 {
+        crate::game_loop::items::item_reuse::stamp(
+            world,
+            pet_oid,
+            object_id,
+            item_id,
+            reuse,
+            i64::from(reuse),
         );
     }
     send_pet_item_list(world, owner);

@@ -3,28 +3,31 @@
 //! to enter the world and display correctly. Inventory, skills, effects, and the
 //! full stat pipeline arrive in later milestones.
 
+pub mod attributes;
 pub mod boat;
+pub mod brooch_jewel;
 pub mod castle;
 pub mod clan;
 pub mod clan_entry;
 pub mod clan_hall;
 pub mod class_names;
 pub mod command_channel;
+pub mod commission;
 pub mod components;
 pub mod cursed_weapon;
 pub mod door;
 pub mod enchant_bonus;
 pub mod event;
 pub mod formulas;
+pub mod fort;
 pub mod grand_boss;
 pub mod instance;
 pub mod inventory;
 pub mod item_auction;
-pub mod lottery;
 pub mod mail;
 pub mod manor;
 pub mod matching_room;
-pub mod mob_group;
+pub mod mentoring;
 pub mod monster_race;
 pub mod movement;
 pub mod npc;
@@ -46,6 +49,20 @@ use crate::data::admin_data::AccessLevel;
 /// real UserInfo capture. See [`Player::name_color`].
 pub const DEFAULT_NAME_COLOR: i32 = 0x00FF_FFFF;
 pub const DEFAULT_TITLE_COLOR: i32 = 0x00FF_FF77;
+/// Java `PlayerAppearance.DEFAULT_TITLE_COLOR`: a stored `title_color` equal
+/// to it is not restored (the access level's color stands), and it is the
+/// column's default.
+pub const APPEARANCE_DEFAULT_TITLE_COLOR: i32 = 0x00EC_F9A2;
+
+/// Java `Creature.setTitle` for a player: over 21 characters keeps the first
+/// 20.
+pub fn player_title(value: &str) -> String {
+    if value.encode_utf16().count() > 21 {
+        String::from_utf16_lossy(&value.encode_utf16().take(20).collect::<Vec<u16>>())
+    } else {
+        value.to_string()
+    }
+}
 
 /// `PlayerStat.MAX_VITALITY_POINTS` / `MIN_VITALITY_POINTS` — the bounds every
 /// vitality read and write clamps to. Lives here (rather than in
@@ -67,8 +84,9 @@ pub mod player_load;
 pub mod player_stats;
 pub mod stat_finalize;
 
-/// Java `SkillCaster`'s per-cast state, one NORMAL casting slot (no dual
-/// casting in Interlude). Owned by the casting `Player`; the scheduler's
+/// Java `SkillCaster`'s per-cast state, one NORMAL casting slot. Java's second
+/// slot (`SkillCastingType.NORMAL_SECOND`) opens under the `DoubleCast` effect,
+/// which no skill on this dist carries. Owned by the casting `Player`; the scheduler's
 /// phase tasks carry `seq` and no-op when it no longer matches (see
 /// `Scheduler`'s dead-id contract) — that mismatch is how an aborted cast
 /// "cancels" its already-queued tasks without touching the heap.
@@ -96,6 +114,10 @@ pub struct CastState {
     /// one (spent by `finishSkill` if the cast lands, not at use). `0`
     /// otherwise, which is every other cast.
     pub trigger_item_object_id: i32,
+    /// Java `SkillCaster._item` reduced to what the heal handlers ask of it:
+    /// `item.isPotion() || item.isElixir()` — the cast came from drinking a
+    /// potion or elixir, so the `ADDITIONAL_POTION_*` bonuses apply.
+    pub item_potion: bool,
 }
 
 /// The player's current AI intention beyond standing/moving (Java
@@ -180,13 +202,34 @@ pub struct SubClass {
     pub level: i32,
     pub exp: i64,
     pub sp: i64,
+    /// `SubClassHolder._vitalityPoints`: each slot keeps its own pool.
+    pub vitality_points: i32,
+    /// `SubClassHolder._dualClass`: the Ertheia (or Raina-upgraded) dual
+    /// class. A dual slot is not held to `MaxSubclassLevel`.
+    pub dual: bool,
 }
+
+/// `Player.ORIGINAL_CLASS_VAR`.
+pub const ORIGINAL_CLASS_VAR: &str = "OriginalClass";
 
 /// The player residual core component: identity, class/appearance,
 /// progression counters, and the few flags nothing sweeps — everything
 /// system-shaped lives in the extracted components (`model/components.rs`;
 /// PLAN_ECS_STAGE2 §2). Owned by the `World` object registry once in game;
 /// the `InGame` session links to it by `object_id`.
+/// One saved My Teleport location (Java `TeleportBookmark`), a
+/// `character_tpbookmark` row.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TeleportBookmark {
+    pub id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub icon: i32,
+    pub tag: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
 pub struct Player {
     pub object_id: i32,
@@ -211,6 +254,9 @@ pub struct Player {
     /// Java `Player._noble` — Olympiad nobless. Grants the noble skill tree,
     /// unlocks the noblesse teleport lists and Advanced Headquarters (326).
     pub is_noble: bool,
+    /// Java `getNobleLevel() == 2`: one of the Exalted (quest 10823), which
+    /// every noble right goes with.
+    pub is_exalted: bool,
     /// Java `Player._classIndex` — 0 is the base class, 1..=`MaxSubclass` are
     /// the subclass slots. Everything the character *is* right now (class_id,
     /// level, exp, sp, learned skills) belongs to this slot.
@@ -238,6 +284,15 @@ pub struct Player {
     /// event but the fight hasn't teleported them in yet (TvT registration
     /// window, G28). Blocks registering for a second event. Transient.
     pub registered_on_event: bool,
+    /// Java `Player._activeRequester`: who asked this player to trade,
+    /// befriend, duel, join a command channel or a party room. Read through
+    /// `character::requests::active_requester`, which drops it once the
+    /// requester's request has expired. Transient.
+    pub active_requester: Option<i32>,
+    /// Java `Player._requestExpireTime`: the game tick until which this
+    /// player's own request is pending (`onTransactionRequest`,
+    /// `blockRequest`). Transient.
+    pub request_expire_tick: u64,
     /// Inactive indices' worn hennas — dyes are per-subclass.
     pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
     /// Inactive indices' shortcut bars.
@@ -245,6 +300,15 @@ pub struct Player {
     pub base_level: i32,
     pub base_exp: i64,
     pub base_sp: i64,
+    /// The base class's vitality pool while a subclass is active (the
+    /// `characters.vitality_points` column); `vitality_points` is the active
+    /// class's, as Java's `PlayerStat.getVitalityPoints` reads it.
+    pub base_vitality_points: i32,
+    /// Java `getOriginalClass()`: the class Hardin's re-awakening replaced,
+    /// stored as the `OriginalClass` variable. It names the base template
+    /// (`getBaseTemplate`): the root class the client is told and the
+    /// collision box.
+    pub original_class_id: Option<i32>,
     /// Java `Player._hero`. Set by the olympiad's period-end crowning
     /// (`olympiad::crown` → `admin::hero::set_hero`, G25) and cleared when the
     /// next period starts; a fresh session loads whatever was persisted.
@@ -257,9 +321,12 @@ pub struct Player {
     /// (`AdminAdmin`) and never persists it, so it is transient here too.
     /// The port had the byte hard-coded to 0, which made the flag untestable.
     pub true_hero: bool,
+    /// `PlayerAppearance.setVisibleName`: the name others read instead of the
+    /// real one. With it the title and the clan are hidden.
+    pub visible_name: Option<String>,
     /// Java `Player._teleportType` — the GM click-to-move latch armed from the
     /// "Additional Movement Options" window (`//instant_move`, `//teleto
-    /// sayune|charge|end`). Consumed by `MoveBackwardToLocation`. Transient,
+    /// sayune|charge|end`). Consumed by `MoveToLocation`. Transient,
     /// exactly like Java (a field, no DB column).
     pub tele_mode: crate::enums::AdminTeleportType,
     /// Java `Player._blinkActive`, set by every `FlyToLocation` sent for a
@@ -268,6 +335,14 @@ pub struct Player {
     /// server just performed is not immediately reverted to the position the
     /// client is still reporting from before the fly.
     pub blink_active: bool,
+    /// Java `Player._lastServerPosition`: the last place the server agreed
+    /// the player stood, with no closed door between it and where they are.
+    /// A door crossed on the client's word alone sends them back here.
+    pub last_server_position: (i32, i32, i32),
+    /// Java `Creature._cursorKeyMovement`: the walk was ordered with the
+    /// keyboard, so it takes no geodata on the way in and is held back by the
+    /// way ahead instead. Cleared by every stop.
+    pub cursor_key_movement: bool,
     /// Java `Player._fallingTimestamp` — the tick until which further
     /// `ValidatePosition` reports are ignored, so a fall in progress cannot be
     /// "corrected" into a jump. Armed by `setFalling()` for
@@ -297,6 +372,10 @@ pub struct Player {
     /// player currently wields (0 = none). Set by `CursedWeapon.activate`,
     /// cleared by `endOfLife`; suppresses karma decay and gates un-equip.
     pub cursed_weapon_equipped_id: i32,
+    /// Java `Player._enteredWorld` — set as `EnterWorld` finishes. Until then
+    /// `PlayerStat` reports the maximum talisman, brooch-jewel and agathion
+    /// slots, so the login burst's `UserInfo` shows 6/6/5 whatever is worn.
+    pub entered_world: bool,
     /// Java `Player._charges` — the warrior "Force" resource (Sonic Focus →
     /// Sonic Blaster/Buster, and the Orc/Dark Elf Force Burst/Storm/Blaster
     /// equivalents). Transient, never persisted (matches Java: an
@@ -314,6 +393,14 @@ pub struct Player {
     ///
     /// Transient, like `charges` itself.
     pub charges_seq: u64,
+    /// Java `Player._souls` — the Kamael soul counter, filled by `FocusSouls`
+    /// and `SoulEating` and spent by a skill's `soulMaxConsumeCount`.
+    /// Transient like `charges`, and cleared after ten minutes without a gain
+    /// or spend (`ResetSoulsTask`), which `souls_seq` implements the same way
+    /// `charges_seq` does.
+    pub souls: i32,
+    /// Which soul-decay timer is the live one — see `charges_seq`.
+    pub souls_seq: u64,
     /// `PlayerStat._vitalityPoints` — always clamped to
     /// [`MIN_VITALITY_POINTS`]..=[`MAX_VITALITY_POINTS`]. Persisted in
     /// `characters.vitality_points`; consumed on monster kills and spent as an
@@ -321,6 +408,13 @@ pub struct Player {
     pub vitality_points: i32,
     /// `characters.pccafe_points` — PC-cafe loyalty points (`//pccafepoints`).
     pub pccafe_points: i32,
+    /// `characters.bookmarkslot` — how many My Teleport locations the
+    /// character may save (Java `_bookmarkslot`), raised by the My Teleport
+    /// Book. See `game_loop::character::bookmarks`.
+    pub bookmark_slot: i32,
+    /// The saved My Teleport locations by id (Java `_tpbookmarks`, a sorted
+    /// map: the client lists them in id order).
+    pub bookmarks: std::collections::BTreeMap<i32, TeleportBookmark>,
     /// Account-scoped NCoin balance (`account_gsdata` "PRIME_POINTS",
     /// `//primepoints`). Mirror of the account var, loaded at enter-world.
     pub prime_points: i32,
@@ -434,6 +528,11 @@ pub struct Player {
     /// recorded here rather than the pre-death total because that difference is
     /// the only thing a resurrection reads. Cleared on revive.
     pub lost_exp_on_death: i64,
+    /// Java `_onlineTime`: the seconds played before this session, as
+    /// `characters.onlinetime` held them at load.
+    pub online_time: i64,
+    /// Java `_onlineBeginTime` (epoch ms), set by `setOnlineTime` at restore.
+    pub online_begin_ms: i64,
     /// A resurrection proposal awaiting this player's `ConfirmDlg` answer —
     /// Java's `_reviveRequested`/`_revivePower`/`_revive*Percent`/`_revivePet`
     /// block. The dialog always goes to the **player**, even when what is
@@ -544,10 +643,6 @@ pub struct Player {
     /// `Player.getTradeRefusal()` — `//tradeoff`: refuse incoming trade
     /// requests. Transient.
     pub trade_refusal: bool,
-    /// `PlayerCondOverride` bitmask (`//exceptions`). Bit N = ordinal N of
-    /// Java's enum; `SEE_ALL_PLAYERS` (13) is consumed by the visibility
-    /// describe path. Transient (Java re-grants per access level on login).
-    pub cond_overrides: u64,
     /// `Player._transformation` id (0 = not transformed). Drives the transform
     /// speed/collision override in `recalculate_stats` and the untransform
     /// logic (`AdminRide` checks the id). Transient (admin `//transform`).
@@ -556,6 +651,12 @@ pub struct Player {
     /// model shown in UserInfo/CharInfo. Equals `transform_id` on this dist (no
     /// template overrides `displayId`); 0 when not transformed.
     pub transform_display_id: i32,
+    /// The transform is of `type="FLYING"`: the player flies while in it.
+    pub transform_flying: bool,
+
+    /// `Player._agathionId`: the npc id of the summoned agathion, 0 for none.
+    /// Not saved; a worn charm's `ON_EQUIP` skill summons it again at login.
+    pub agathion_id: i32,
 
     /// `Player._privateStoreType` (Java `PrivateStoreType`): 0 none, 1 sell,
     /// 3 buy, … The CharInfo/UserInfo store byte; a non-zero value makes the
@@ -570,6 +671,10 @@ pub struct Player {
     /// Cleared by the first deliberate action, which is Java's
     /// `Player.onActionRequest`.
     pub spawn_protect_end_tick: u64,
+    /// Java `Player._teleportProtectEndTime`, as an absolute world tick (0 =
+    /// none): armed by a teleport when `PlayerTeleportProtection` is set, and
+    /// real invulnerability while it lasts (`Player.isInvul`).
+    pub teleport_protect_end_tick: u64,
 }
 
 /// Port of `enums/ShotType`, narrowed to the kinds this slice charges. The
@@ -592,20 +697,86 @@ impl ShotType {
 }
 
 impl Player {
+    /// Java `Player.isSubClassActive()`.
+    /// `getBaseTemplate().getPlayerClass()`: the original class, else the
+    /// base class.
+    pub fn base_template_class(&self) -> i32 {
+        self.original_class_id.unwrap_or(self.base_class_id)
+    }
+
+    pub fn is_subclass_active(&self) -> bool {
+        self.class_index > 0
+    }
+
+    /// Java `getAbilityPoints()`: one point per level past 84.
+    pub fn ability_points(&self) -> i32 {
+        (self.level - 84).max(0)
+    }
+
+    /// Java `Player.isDualClassActive()`: the active slot is the dual class.
+    pub fn is_dual_class_active(&self) -> bool {
+        self.class_index > 0
+            && self
+                .subclasses
+                .iter()
+                .any(|s| s.class_index == self.class_index && s.dual)
+    }
+
+    /// Java `Player.hasDualClass()`.
+    pub fn has_dual_class(&self) -> bool {
+        self.subclasses.iter().any(|s| s.dual)
+    }
+
+    /// Java `Player.getDualClass()`, with the live progress when it is the
+    /// active slot.
+    pub fn dual_class(&self) -> Option<SubClass> {
+        self.live_subclasses().into_iter().find(|s| s.dual)
+    }
+
+    /// The subclass slots with the active one's live level, exp, sp and
+    /// vitality folded in. The port keeps the active class's progress on the
+    /// player (`level`, `exp`, …) and banks it into the slot on a switch; Java
+    /// reads and writes the holder directly.
+    pub fn live_subclasses(&self) -> Vec<SubClass> {
+        self.subclasses
+            .iter()
+            .map(|s| {
+                if s.class_index == self.class_index {
+                    SubClass {
+                        class_id: self.class_id,
+                        level: self.level,
+                        exp: self.exp,
+                        sp: self.sp,
+                        vitality_points: self.vitality_points,
+                        ..*s
+                    }
+                } else {
+                    *s
+                }
+            })
+            .collect()
+    }
+
+    /// `PlayerAppearance.getVisibleName()`
+    pub fn shown_name(&self) -> &str {
+        self.visible_name.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Whether others see no pledge on this player.
+    pub fn hides_clan(&self) -> bool {
+        self.cursed_weapon_equipped_id != 0 || self.visible_name.is_some()
+    }
+
     /// Java `PlayerAppearance.getVisibleClanId()` and its crest/ally siblings:
     /// while a cursed weapon is held the wielder shows **no pledge at all** —
     /// clan id, both crests, ally id and ally crest all report 0. The demon is
     /// deliberately untraceable to their clan for as long as they carry it.
     pub fn visible_clan_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
-            0
-        } else {
-            self.clan_id
-        }
+        if self.hides_clan() { 0 } else { self.clan_id }
     }
 
     pub fn visible_clan_crest_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
+        if self.hides_clan() {
             0
         } else {
             self.clan_crest_id
@@ -613,7 +784,7 @@ impl Player {
     }
 
     pub fn visible_clan_crest_large_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
+        if self.hides_clan() {
             0
         } else {
             self.clan_crest_large_id
@@ -621,19 +792,21 @@ impl Player {
     }
 
     pub fn visible_ally_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
-            0
-        } else {
-            self.ally_id
-        }
+        if self.hides_clan() { 0 } else { self.ally_id }
     }
 
     pub fn visible_ally_crest_id(&self) -> i32 {
-        if self.cursed_weapon_equipped_id != 0 {
+        if self.hides_clan() {
             0
         } else {
             self.ally_crest_id
         }
+    }
+
+    /// Java `Player.isRegisteredOnEvent()`: signed up for an event, or
+    /// already in its arena.
+    pub fn is_registered_on_event(&self) -> bool {
+        self.registered_on_event || self.on_event
     }
 
     /// Java `Player.isGM()` — `getAccessLevel().isGm()`.
@@ -670,17 +843,12 @@ impl Player {
         self.mount_type != 0
     }
 
-    /// Java `canOverrideCond(PlayerCondOverride)` — bit = the enum ordinal.
-    pub fn can_override_cond(&self, ordinal: u8) -> bool {
-        self.cond_overrides & (1u64 << ordinal) != 0
-    }
-
     /// `Creature.isFlying()` for a player. Java flips an explicit `_isFlying`
-    /// in `setMount` — true exactly for `MountType.WYVERN` — so the port
-    /// derives it from the mount type and the flag can't drift. (Gracia
-    /// flying *transformations* would also set it; none exist on Interlude.)
+    /// in `setMount`, true exactly for `MountType.WYVERN`, and in
+    /// `Transform.onTransform`/`onUntransform` for a `FLYING` form (the Aura
+    /// Birds, Final Flying Form).
     pub fn is_flying(&self) -> bool {
-        self.mount_type == 2
+        self.mount_type == 2 || self.transform_flying
     }
 }
 
@@ -719,6 +887,9 @@ pub struct PlayerData {
     pub recipe_book: components::commerce::RecipeBook,
     /// `character_variables` key/value store (Java `PlayerVariables`).
     pub variables: components::player::PlayerVariables,
+    /// `character_daily_rewards` (Java `DailyMissionPlayerEntry`s).
+    pub daily_missions: components::player::DailyMissionEntries,
+    pub account_variables: components::player::AccountVariables,
     /// Saved pet rows, keyed by collar object id (Java's `pets` table).
     pub pets: components::summons::PlayerPets,
     /// The servitor that was out at logout (`character_summons`).
@@ -728,10 +899,16 @@ pub struct PlayerData {
     pub shortcuts: Shortcuts,
     pub macros: Macros,
     pub friends: components::social::Friends,
+    pub friend_memos: components::social::FriendMemos,
+    pub contacts: components::social::Contacts,
+    pub premium_items: components::social::PremiumItems,
     pub quests: components::social::Quests,
     /// Live skill-reuse cooldowns. Empty out of `from_char`; the real select
     /// path fills it from the DB via [`PlayerData::restore_reuses`].
     pub reuses: Reuses,
+    /// Item stamps (Java `_reuseTimeStampsItems`), filled by
+    /// [`PlayerData::restore_item_reuses`].
+    pub item_reuses: components::skills::ItemReuses,
     /// Persisted buffs waiting to be re-applied. Unlike every other field here
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and
@@ -776,8 +953,8 @@ pub struct PlayerView<'a> {
     /// (`Stat::InventoryNormal`/`StoragePrivate`/`TradeSell`/`TradeBuy`) that
     /// packet builders need but that don't have their own finalized field.
     pub mods: &'a StatModifiers,
-    /// The learned-skill map, for the STATUS block's craft byte
-    /// (`hasDwarvenCraft() || getSkillLevel(248) > 0`).
+    /// The learned-skill map, for the STATUS block's crystallize byte
+    /// (`getCrystallizeGrade() != NONE`, which skill 248 sets).
     pub skills: &'a SkillBook,
     /// `isCursedWeaponEquipped() ? CursedWeaponsManager.getLevel(id) : 0` — the
     /// INVENTORY_LIMIT block's trailing byte. Resolved by the caller because
@@ -792,9 +969,25 @@ pub struct PlayerView<'a> {
     /// `false` from the entity-store-only [`Self::of`], which is why every
     /// packet builder must go through [`Self::of_world`].
     pub in_water: bool,
+    /// The `character_variables` bag, for `isHairAccessoryEnabled()`; `None`
+    /// when the entity has none yet.
+    pub variables: Option<&'a components::player::PlayerVariables>,
+    /// `getVehicle()` / `getInVehiclePosition()`: the boat or airship ridden,
+    /// and the seat on it.
+    pub vehicle: Option<&'a crate::model::boat::InVehicle>,
 }
 
 impl<'a> PlayerView<'a> {
+    /// Java `getAbilityPointsUsed()`: the active class's variable.
+    pub fn ability_points_used(&self) -> i32 {
+        let key = if self.p.is_dual_class_active() {
+            components::player::ABILITY_POINTS_USED_DUAL_CLASS
+        } else {
+            components::player::ABILITY_POINTS_USED_MAIN_CLASS
+        };
+        self.variables.map_or(0, |v| v.get_int(key, 0))
+    }
+
     pub fn of(objects: &'a crate::store::EntityStore, object_id: i32) -> Option<Self> {
         Some(Self {
             p: objects.get_component::<Player>(&object_id)?,
@@ -816,6 +1009,8 @@ impl<'a> PlayerView<'a> {
             mods: objects.get_component::<StatModifiers>(&object_id)?,
             skills: objects.get_component::<SkillBook>(&object_id)?,
             cursed_weapon_level: 0,
+            variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
+            vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
         })
     }
 
@@ -861,6 +1056,8 @@ impl PlayerData {
             mods: &self.stat_modifiers,
             skills: &self.skills,
             cursed_weapon_level: 0,
+            variables: Some(&self.variables),
+            vehicle: None,
         }
     }
 }

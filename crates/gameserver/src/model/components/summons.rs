@@ -28,10 +28,8 @@ pub struct SummonPickup {
 /// A summoned servitor's link to its owner — Java `Summon._owner` plus the
 /// `Servitor` bookkeeping the `Summon` effect sets up.
 ///
-/// Lives on the servitor NPC entity. The owner side is [`ServitorOf`]'s inverse
-/// lookup (`Player.getServitors()`), which this port does by scanning rather
-/// than caching a second index: a player has at most one servitor on this
-/// dist, so there is nothing to iterate.
+/// Lives on the servitor NPC entity. The owner side is [`SummonRef`]
+/// (`Player.getServitors()` / `getPet()`).
 #[derive(Component, Debug, Clone, Copy)]
 pub struct ServitorOf {
     pub owner_object_id: i32,
@@ -63,6 +61,9 @@ pub struct ServitorOf {
     /// Absolute tick the next upkeep payment falls due; `u64::MAX` when there
     /// is no upkeep item.
     pub next_consume_tick: u64,
+    /// Java `Summon._summonPoints` — what a `SummonMulti` servitor counts
+    /// against its owner's `MAX_SUMMON_POINTS`; 0 for every other summon.
+    pub summon_points: i32,
 }
 
 /// The pet-specific half of an owned summon. The **owner link, follow state and
@@ -114,12 +115,16 @@ pub struct CubicOf {
 /// `&World`. Holding the reverse link is both faster and closer to Java, where
 /// `getPet()` is a field read, not a world scan.
 ///
-/// The ids are **validated on read** (`servitor_of`/`pet_of` check the entity
-/// still exists), so a despawn path that forgets to clear this yields `None`
-/// rather than a dangling reference.
-#[derive(Component, Debug, Clone, Copy, Default)]
+/// The ids are **validated on read** (`servitors_of`/`pet_of` check the
+/// entity still exists), so a despawn path that forgets to clear this yields
+/// nothing rather than a dangling reference.
+///
+/// `servitors` is Java's `_servitors` map in summon order. Java iterates a
+/// `ConcurrentHashMap` keyed by object id, whose order is the hash table's;
+/// summon order is the port's stand-in wherever Java takes "the first".
+#[derive(Component, Debug, Clone, Default)]
 pub struct SummonRef {
-    pub servitor: Option<i32>,
+    pub servitors: Vec<i32>,
     pub pet: Option<i32>,
 }
 
@@ -138,7 +143,7 @@ pub struct PlayerPets(pub HashMap<i32, crate::db::PetRow>);
 
 /// The servitor this character had out at logout (`character_summons`).
 ///
-/// At most one on this dist. Held on the owner because a servitor has no
+/// One row per servitor. Held on the owner because a servitor has no
 /// persistent identity of its own — it is rebuilt by re-casting the skill.
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
@@ -156,33 +161,43 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
-/// A Beast Farm tamed beast (Java `TamedBeast`): the top of the feeding
-/// chain — follows its tamer and lives on a spice clock.
+/// A Clone Attack clone (Java `Doppelganger`, from `SummonHallucination`):
+/// it follows its summoner and swings at `target` once a second until
+/// `expires_tick`. See `game_loop::npc::doppelganger`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Doppelganger {
+    pub owner: i32,
+    /// Java `_attackTarget`; `None` once the attack task has stopped.
+    pub target: Option<i32>,
+    pub expires_tick: u64,
+}
+
+/// A player's trap (Java `Trap`, from `SummonTrap`): hidden from all but its
+/// owner, the owner's party and whoever detected it, until it goes off.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Trap {
+    /// `_owner`; `None` once unsummoned.
+    pub owner: Option<i32>,
+    /// The template's `trap_skill` (id, level).
+    pub skill: Option<(i32, i32)>,
+    pub has_life_time: bool,
+    pub life_time_ms: i32,
+    pub remaining_ms: i32,
+    pub triggered: bool,
+    /// `_playersWhoDetectedMe`.
+    pub detected_by: Vec<i32>,
+    /// `_isInArena`: spawned in a PvP zone that is not a siege zone.
+    pub in_arena: bool,
+}
+
+/// A Beast Farm tamed beast (Java `TamedBeast`, Freya form): follows its
+/// tamer and eats from the tamer's bag.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct TamedBeastOf {
     /// The tamer's object id.
     pub owner: i32,
-    /// The spice *skill* (2188 golden / 2189 crystal) this beast eats.
-    pub food_skill: i32,
-    /// Java `_remainingTime` in ticks: starts at 20 min, -60 s per duration
-    /// check, +20 s per feeding, capped at 20 min. ≤ 0 → despawn.
-    pub remaining_ticks: i32,
-}
-
-/// Dr. Chaos's paranoia timer (Java `_pissedOffTimer`, starts at 30). Lives on
-/// the Dr. Chaos NPC (32033); lingering players drain it, and at ≤0 he becomes
-/// the Gigantic Chaos Golem. (G23 slice 22, PLAN_G23_DR_CHAOS.md.)
-#[derive(Component, Debug, Clone, Copy)]
-pub struct DrChaosState {
-    pub pissed_off: i32,
-}
-
-/// The Gigantic Chaos Golem's idle clock (Java `_lastAttackVsGolem`). Lives on
-/// the golem NPC (25512); 30 minutes with no refresh despawns it back to Dr.
-/// Chaos.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct DrChaosGolem {
-    pub last_attack_tick: u64,
+    /// The spice item it eats every minute (15474 golden / 15475 crystal).
+    pub food_item: i32,
 }
 
 /// Marks an NPC as part of the active Sailren wave encounter (its

@@ -97,6 +97,36 @@ pub(super) async fn delete_clan_skill(db: &DatabaseConnection, clan_id: i32, ski
     );
 }
 
+/// The table has no key on `(clanId, var)`, so a save is a delete and an
+/// insert (Java's `saveNow` runs `UPDATE` for known keys, `INSERT` for new).
+pub(super) async fn save_clan_variable(
+    db: &DatabaseConnection,
+    clan_id: i32,
+    var: String,
+    val: String,
+) {
+    delete_clan_variable(db, clan_id, &var).await;
+    warn_err(
+        entity::clan_variables::Entity::insert(entity::clan_variables::ActiveModel {
+            clan_id: Set(clan_id),
+            var: Set(var),
+            val: Set(val),
+        })
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_clan_variable(db: &DatabaseConnection, clan_id: i32, var: &str) {
+    warn_err(
+        entity::clan_variables::Entity::delete_many()
+            .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+            .filter(entity::clan_variables::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_clan_notice(
     db: &DatabaseConnection,
     clan_id: i32,
@@ -147,6 +177,16 @@ pub(super) async fn update_clan_blood_alliance(db: &DatabaseConnection, clan_id:
         db,
         clan_id,
         entity::clan_data::Column::BloodAllianceCount,
+        count.into(),
+    )
+    .await;
+}
+
+pub(super) async fn update_clan_blood_oath(db: &DatabaseConnection, clan_id: i32, count: i32) {
+    set_clan_col(
+        db,
+        clan_id,
+        entity::clan_data::Column::BloodOathCount,
         count.into(),
     )
     .await;
@@ -715,4 +755,5 @@ pub(super) async fn store_clan_warehouse(
                 .await,
         );
     }
+    warn_err(crate::db::queries::store_item_extras(db, &items).await);
 }

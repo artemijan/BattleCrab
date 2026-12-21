@@ -28,9 +28,12 @@ fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
         ally_penalty_type: 0,
+        blood_oath_count: 0,
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }
@@ -49,19 +52,24 @@ fn residence_learn() -> crate::data::pledge_skill_tree::PledgeSkillLearn {
     }
 }
 
-/// **Residential skills load per residence** — castle 1 grants Residence Health
-/// (593); an unknown residence grants nothing (Java `getAvailableResidentialSkills`).
+/// **Residential skills load per residence**: Gludio's territory (81) grants
+/// Gludio Territory Benefaction (848), and an unknown residence grants nothing
+/// (Java `getAvailableResidentialSkills`). Salvation's tree gives castles none.
 #[test]
-fn residential_skills_load_per_castle() {
+fn residential_skills_load_per_residence() {
     let trees = crate::data::pledge_skill_tree::PledgeSkillTreeData::load_from(DIST_RES);
+    assert!(
+        trees.available_residential_skills(1).is_empty(),
+        "castles grant none"
+    );
     let ids: Vec<i32> = trees
-        .available_residential_skills(1)
+        .available_residential_skills(81)
         .iter()
         .map(|l| l.skill_id)
         .collect();
     assert!(
-        ids.contains(&593),
-        "castle 1 grants Residence Health: {ids:?}"
+        ids == [848],
+        "territory 81 grants Gludio Territory Benefaction: {ids:?}"
     );
     assert!(
         trees.available_residential_skills(999).is_empty(),

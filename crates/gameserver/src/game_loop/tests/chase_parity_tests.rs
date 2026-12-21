@@ -647,7 +647,7 @@ fn a_shift_cast_refuses_without_collision_radii() {
         packets
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED),
+                && sm_id(p) == server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED),
         "with SM 748"
     );
 

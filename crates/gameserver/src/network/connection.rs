@@ -430,6 +430,15 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                     "Wrong protocol version {} from client {}",
                     pv.version, client.client_id
                 );
+                // `LOGGER_ACCOUNTING.warning("Wrong protocol version " + …)`.
+                commons::audit::record(
+                    commons::audit::Category::Accounting,
+                    serde_json::json!({
+                        "event": "wrong_protocol",
+                        "version": pv.version,
+                        "client_id": client.client_id,
+                    }),
+                );
                 client.protocol_ok = false;
                 let key = client.enable_crypt();
                 send(

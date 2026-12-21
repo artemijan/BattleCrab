@@ -4,7 +4,7 @@ One database holds both the login and the game schema. **SQLite is the default**
 and needs no setup; PostgreSQL is supported as an alternative backend for those
 who prefer a database server ([below](#postgresql)). The servers open it through
 `commons::db`, which accepts the JDBC-style URL the `.ini` files already carry
-(`jdbc:sqlite:interlude_classic.db?journal_mode=WAL&busy_timeout=5000`) and
+(`jdbc:sqlite:salvation.db?journal_mode=WAL&busy_timeout=5000`) and
 resolves a **relative SQLite path against the executable's directory** — so the
 database belongs beside the binaries, and one URL string is correct for the
 login server, the game server, the dashboard and the migration tool alike.
@@ -20,14 +20,14 @@ The binary is `l2r-migrate` (`cargo build -p migration --release` →
 `target/release/l2r-migrate`).
 
 ```bash
-l2r-migrate status -u jdbc:sqlite:interlude_classic.db   # what is applied
-l2r-migrate up     -u jdbc:sqlite:interlude_classic.db   # apply everything pending
+l2r-migrate status -u jdbc:sqlite:salvation.db   # what is applied
+l2r-migrate up     -u jdbc:sqlite:salvation.db   # apply everything pending
 l2r-migrate up     -n 1 -u …                             # apply one
 l2r-migrate down   -n 1 -u …                             # roll one back
 ```
 
 `-u` may be omitted when `DATABASE_URL` is set. During development,
-`cargo run -p migration -- status -u sqlite://./interlude_classic.db` works the
+`cargo run -p migration -- status -u sqlite://./salvation.db` works the
 same way.
 
 Destructive commands refuse to run without `--yes`:
@@ -41,10 +41,10 @@ l2r-migrate reset   --yes -u …    # roll all the way back
 ## Fresh install
 
 ```bash
-l2r-migrate up -u jdbc:sqlite:interlude_classic.db
+l2r-migrate up -u jdbc:sqlite:salvation.db
 ```
 
-That creates all 101 tables and their indexes. Add the one row the login server
+That creates all 107 tables and their indexes, and seeds the 13 grand-boss rows. Add the one row the login server
 needs to know about a game server — either through the server's own
 registration handshake, or by hand:
 
@@ -57,17 +57,24 @@ INSERT INTO gameservers (server_id, hexid, host) VALUES (1, '<hexid>', '127.0.0.
 This is the normal case for an existing deployment, and it is safe:
 
 ```bash
-cp interlude_classic.db interlude_classic.db.bak-$(date +%Y%m%d)
-l2r-migrate status -u jdbc:sqlite:interlude_classic.db   # all "Pending"
-l2r-migrate up     -u jdbc:sqlite:interlude_classic.db
+cp salvation.db salvation.db.bak-$(date +%Y%m%d)
+l2r-migrate status -u jdbc:sqlite:salvation.db   # all "Pending"
+l2r-migrate up     -u jdbc:sqlite:salvation.db
 ```
 
 Every baseline statement is `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT
 EXISTS`, and the master-account migration checks for its own column before
 touching anything. So `up` on a provisioned database creates the
-`seaql_migrations` bookkeeping table, records the three migrations as applied,
-and changes nothing else. `crates/migration/tests/idempotent.rs` checks that a
+`seaql_migrations` bookkeeping table, records the baselines as applied, and
+changes nothing else. `crates/migration/tests/idempotent.rs` checks that a
 second `up` is a no-op.
+
+`m20261028_000001_salvation` is the one migration that changes existing tables
+on an adopted database. It rebuilds `buffer_schemes` (`skills` becomes
+`VARCHAR(512)`) and `character_shortcuts` (`level` becomes `NOT NULL DEFAULT
+0`, and a stored `NULL` becomes 0). It also inserts Salvation's grand-boss rows
+without overwriting a row already there. `crates/migration/tests/salvation.rs`
+covers both on a database that already holds rows.
 
 A database still on the pre-dashboard `accounts` shape (login as a NOT NULL
 primary key) is the one case where `up` does rewrite a table: migration
@@ -128,7 +135,7 @@ instead, and applies the handful of overrides that the DDL cannot express:
 ## Backup and rollback
 
 Back the file up before every `up` — `deploy.sh` (untracked, per-operator) is
-the natural place for `cp interlude_classic.db interlude_classic.db.bak-$(date
+the natural place for `cp salvation.db salvation.db.bak-$(date
 +%Y%m%d)` followed by `l2r-migrate up`, before the services start. To go back a
 step, `l2r-migrate down -n 1`; to go back to a known-good file, stop the
 services and restore the copy. Note that rolling back
@@ -137,7 +144,7 @@ services and restore the copy. Note that rolling back
 
 ## Which tables are in use
 
-All 101 are created; the Rust server currently reads or writes 57 of them. The
+All 107 are created; the Rust server currently reads or writes 57 of them. The
 rest belong to features that are not ported yet (forums, offline trade, instance
 timers, …) and exist so that porting one of them needs no schema work.
 
@@ -154,7 +161,7 @@ PostgreSQL server, they can run on separate machines on a private network
 (`docs/MONITORING.md` §9 item 5; the deploy scripts take a host per service).
 
 ```ini
-# LoginServer.ini, Server.ini and Dashboard.ini — the same value in all three
+# login + game Database.ini and Dashboard.ini — the same value in all three
 URL = jdbc:postgresql://10.0.0.9:5432/l2?user=l2
 ```
 

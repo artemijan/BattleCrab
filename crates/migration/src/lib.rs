@@ -23,6 +23,10 @@ mod m20260801_000002_baseline_game;
 mod m20260801_000003_master_accounts;
 mod m20260908_000001_grandboss_real_hp;
 mod m20261007_000001_ip_bans;
+mod m20261028_000001_salvation;
+mod m20261029_000001_paperdoll_37;
+mod m20261030_000001_drop_interlude_tables;
+mod m20261220_000001_fort_seed;
 
 pub struct Migrator;
 
@@ -35,6 +39,10 @@ impl MigratorTrait for Migrator {
             Box::new(m20260801_000003_master_accounts::Migration),
             Box::new(m20260908_000001_grandboss_real_hp::Migration),
             Box::new(m20261007_000001_ip_bans::Migration),
+            Box::new(m20261028_000001_salvation::Migration),
+            Box::new(m20261029_000001_paperdoll_37::Migration),
+            Box::new(m20261030_000001_drop_interlude_tables::Migration),
+            Box::new(m20261220_000001_fort_seed::Migration),
         ]
     }
 }

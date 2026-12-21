@@ -95,10 +95,10 @@ impl EnchantHpBonusData {
     /// no-op below S, i.e. everywhere on this chronicle.
     ///
     /// Java reads `getOlyEnchantLevel()` rather than the raw level, which caps
-    /// the enchant during an Olympiad match at `AltOlyArmorEnchantLimit`. That
+    /// the enchant during an Olympiad match at `OlympiadArmorEnchantLimit`. That
     /// key is **-1 on this dist** (no limit), so the two are the same number
     /// here and the caller needs no Olympiad context.
-    pub fn bonus(&self, grade: CrystalType, enchant: i32, body_part: i32) -> f64 {
+    pub fn bonus(&self, grade: CrystalType, enchant: i32, body_part: i64) -> f64 {
         if enchant <= 0 {
             return 0.0;
         }
@@ -125,7 +125,7 @@ mod tests {
     use crate::data::DIST_GAME;
     use crate::data::item_data::SLOT_FULL_ARMOR;
 
-    /// The shipped table, read back at the grades and levels Interlude uses.
+    /// The shipped table, read back at a few grades and levels.
     #[test]
     fn real_dist_enchant_hp_bonus_loads() {
         let d = EnchantHpBonusData::load_from(DIST_GAME);

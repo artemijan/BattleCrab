@@ -545,15 +545,28 @@ const MOVIES: &[(i32, bool)] = &[
 /// `RequestExEscapeScene` can end it. `ExStartScenePlayer` is skipped while
 /// teleporting, as in Java.
 pub(super) fn admin_playmovie(world: &mut World, client_id: u32, args: &[&str]) {
-    use crate::model::components::space::InMovie;
-
-    let movie =
-        nth_arg::<i32>(args, 0).and_then(|id| MOVIES.iter().find(|&&(mid, _)| mid == id).copied());
-    let Some((movie_id, escapable)) = movie else {
+    let movie = nth_arg::<i32>(args, 0).filter(|&id| MOVIES.iter().any(|&(mid, _)| mid == id));
+    let Some(movie_id) = movie else {
         send_message(world, client_id, "Usage: //playmovie <id>");
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    play_movie(world, object_id, movie_id);
+}
+
+/// `Player.playMovie(holder)` — what both `//playmovie` and a script's
+/// `playMovie(player, movie)` reach. `movie_id` is a `Movie` client id.
+pub(crate) fn play_movie(world: &mut World, object_id: i32, movie_id: i32) {
+    use crate::model::components::space::InMovie;
+
+    let escapable = MOVIES
+        .iter()
+        .find(|&&(mid, _)| mid == movie_id)
+        .is_some_and(|&(_, escapable)| escapable);
+
+    let Some(client_id) = world.clients.client_of_player(object_id) else {
         return;
     };
     // `if (_movieHolder != null) return;`
@@ -683,12 +696,121 @@ pub(super) fn admin_set_displayeffect(
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     }
+    set_display_effect(world, target, state);
+}
+
+/// `Npc.setDisplayEffect(val)`: keep the state for later `NpcInfo`s and
+/// broadcast `ExChangeNpcState` from the NPC.
+pub(crate) fn set_display_effect(world: &mut World, npc_oid: i32, state: i32) {
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&target)
+        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
     {
         n.display_effect = state;
     }
-    let pkt = crate::network::enter_world::ex_change_npc_state(target, state);
-    broadcast::broadcast_including_self(world, object_id, &pkt);
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, npc_oid) else {
+        return;
+    };
+    let instance = crate::game_loop::helpers::instance_of(world, npc_oid);
+    broadcast::broadcast_near_region_in(
+        world,
+        region,
+        instance,
+        &crate::network::enter_world::ex_change_npc_state(npc_oid, state),
+    );
+}
+
+/// `AdminCamera`'s `//cam`, `//camex` and `//cam3`: a `SpecialCamera` on the
+/// GM's creature target, sent to the GM alone.
+///
+/// The three keep Java's constructors as written: `//cam` goes through the
+/// 11-argument overload that swaps `range` and `duration` (so the typed range
+/// is what the client reads as the duration), `//camex` through the talker
+/// overload (duration on the wire 0), `//cam3` straight through.
+///
+/// **F160:** Java's `//cam` demands 12 words, one more than the 10 numbers
+/// its usage names, and never reads the extra one; a `//cam` typed as the
+/// usage says is refused. Here `//cam` takes the 10 numbers. A word that
+/// isn't a number gets the usage line instead of Java's parse exception.
+pub(super) fn admin_camera(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    command: &str,
+    args: &[&str],
+) {
+    let Some(target) = target::current(world, object_id).filter(|&t| is_creature(world, t)) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOUR_TARGET_CANNOT_BE_FOUND);
+        return;
+    };
+    let (count, usage) = match command {
+        "admin_cam" => (
+            10,
+            "Usage: //cam force angle1 angle2 time range duration relYaw relPitch isWide relAngle",
+        ),
+        "admin_camex" => (
+            9,
+            "Usage: //camex force angle1 angle2 time duration relYaw relPitch isWide relAngle",
+        ),
+        _ => (
+            11,
+            "Usage: //cam3 force angle1 angle2 time range duration relYaw relPitch isWide relAngle unk",
+        ),
+    };
+    let values: Vec<i32> = args.iter().filter_map(|a| a.parse().ok()).collect();
+    if args.len() != count || values.len() != count {
+        send_message(world, client_id, usage);
+        return;
+    }
+    let v = |i: usize| values[i];
+    let packet = match command {
+        // `new SpecialCamera(creature, force, a1, a2, time, range, duration, …)`
+        // → `this(…, time, duration, range, …)`.
+        "admin_cam" => server_packets::special_camera(
+            target,
+            v(0),
+            v(1),
+            v(2),
+            v(3),
+            v(5),
+            v(4),
+            v(6),
+            v(7),
+            v(8),
+            v(9),
+            0,
+        ),
+        // `new SpecialCamera(creature, talker, force, a1, a2, time, duration, …)`
+        // → `this(…, time, duration, 0, …)`: range takes the duration, the
+        // written duration is 0.
+        "admin_camex" => server_packets::special_camera(
+            target,
+            v(0),
+            v(1),
+            v(2),
+            v(3),
+            v(4),
+            0,
+            v(5),
+            v(6),
+            v(7),
+            v(8),
+            0,
+        ),
+        _ => server_packets::special_camera(
+            target,
+            v(0),
+            v(1),
+            v(2),
+            v(3),
+            v(4),
+            v(5),
+            v(6),
+            v(7),
+            v(8),
+            v(9),
+            v(10),
+        ),
+    };
+    send_to_client(world, client_id, packet);
 }

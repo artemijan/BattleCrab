@@ -101,32 +101,55 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             id: template_id,
             name: Some("Test Instance".into()),
             max_worlds: -1,
-            duration_min: 0,
+            duration_min: -1,
             empty_destroy_min: 0,
-            enter: Some((5000, 5000, 100)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(5000, 5000, 100)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
+            reenter_type: Default::default(),
+            remove_buffs: false,
+            is_pvp: false,
+            params: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![
                 SpawnGroup {
                     name: "default".into(),
                     spawn_by_default: true,
+                    territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: vec![TemplateSpawn {
                         npc_id,
                         x: 5000,
                         y: 5000,
                         z: 100,
                         heading: 0,
+                        count: 1,
+                        respawn_secs: 0,
+                        respawn_random_secs: 0,
+                        in_territory: false,
+                        parameters: Default::default(),
+                        minions: Vec::new(),
                     }],
                 },
                 SpawnGroup {
                     name: "onDemand".into(),
                     spawn_by_default: false,
+                    territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: vec![TemplateSpawn {
                         npc_id,
                         x: 5100,
                         y: 5100,
                         z: 100,
                         heading: 0,
+                        count: 1,
+                        respawn_secs: 0,
+                        respawn_random_secs: 0,
+                        in_territory: false,
+                        parameters: Default::default(),
+                        minions: Vec::new(),
                     }],
                 },
             ],
@@ -138,6 +161,33 @@ use crate::game_loop::net::broadcast::broadcast_to_others;
 use crate::model::components::space::InstanceDoorOpen;
 
 const TEST_DOOR_ID: i32 = 24190001;
+
+/// The copies shut the way each in its own instance from the start.
+#[test]
+fn an_instance_door_shuts_its_own_way_alone() {
+    let (mut world, _tx, _db, _l) = test_world();
+    seed_door_template(&mut world);
+    let template = DoorTemplate {
+        node_x: [998, 1002, 1002, 998],
+        node_y: [950, 950, 1050, 1050],
+        node_z: -50,
+        open_by_default: true,
+        ..world.data.door_data.get(TEST_DOOR_ID).unwrap().clone()
+    };
+    crate::model::door::spawn_door_for_test(&mut world, template);
+    let mut instance = door_template_with_door(912);
+    instance.doors[0].open_by_default = Some(false);
+    world.data.instance_templates.insert_for_test(instance);
+    let a = instances::create_from_template(&mut world, 912).expect("instance a");
+    let b = instances::create_from_template(&mut world, 912).expect("instance b");
+    let free = |world: &World, instance| {
+        let geo = world.geo.within(instance);
+        geo.can_see_target(900, 1000, 0, 1100, 1000, 0)
+    };
+    assert!(free(&world, 0) && !free(&world, a) && !free(&world, b));
+    instances::open_close_door(&mut world, a, TEST_DOOR_ID, true);
+    assert!(free(&world, a) && !free(&world, b));
+}
 
 /// Register a door template (closed by default) so instance door copies resolve
 /// their coordinates, and add it to instance template 910's doorlist.
@@ -170,11 +220,21 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
         id: template_id,
         name: Some("Doored".into()),
         max_worlds: -1,
-        duration_min: 0,
+        duration_min: -1,
         empty_destroy_min: 0,
-        enter: Some((1000, 1000, 0)),
+        enter_type: crate::data::instance_data::EnterType::Fixed,
+        enter_locations: vec![(1000, 1000, 0)],
+        conditions: Vec::new(),
+        reenter: Vec::new(),
+        reenter_type: Default::default(),
+        remove_buffs: false,
+        is_pvp: false,
+        params: Default::default(),
         exit: ExitType::Origin,
-        doors: vec![TEST_DOOR_ID],
+        doors: vec![crate::data::instance_data::TemplateDoor {
+            id: TEST_DOOR_ID,
+            open_by_default: None,
+        }],
         groups: vec![],
     }
 }

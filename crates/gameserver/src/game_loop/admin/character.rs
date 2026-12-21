@@ -4,7 +4,6 @@
 
 use super::guard::{self, Guard, OrReject};
 use crate::game_loop::admin::target_player;
-use crate::game_loop::character::inventory;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::model::inventory::{Inventory, PaperdollSlot};
@@ -197,7 +196,7 @@ pub(super) fn admin_change_level(
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.exp = exp;
     }
-    super::death::set_level(world, target, new_level);
+    super::death::add_level(world, target, current, new_level);
 }
 
 /// The integer `Player` fields `//editchar` can set directly.
@@ -386,6 +385,21 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
         return;
     }
     let target = target_player(world, object_id);
+    // Java: a new class on the base class reverts Hardin's re-awakening
+    // (`resetOriginalClass`).
+    let reset = world
+        .objects
+        .get_component::<crate::model::Player>(&target)
+        .is_some_and(|p| p.class_id != class_id && p.class_index == 0);
+    if reset {
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&target)
+        {
+            p.original_class_id = None;
+        }
+        helpers::unset_player_var(world, target, crate::model::ORIGINAL_CLASS_VAR);
+    }
     // Routed through the shared occupation-change mechanic. This used to set
     // `base_class_id` unconditionally, which — now that subclasses exist —
     // would rewrite the character's *base* class while standing on a subclass.
@@ -464,16 +478,21 @@ pub(super) fn admin_set_enchant(
         return;
     };
     let target = target::current_player(world, object_id).unwrap_or(object_id);
-    let changed = world
+    let worn = world
         .objects
-        .get_component_mut::<Inventory>(&target)
-        .and_then(|inv| inv.set_paperdoll_enchant(slot, value));
-    let Some(item_oid) = changed else {
+        .get_component::<Inventory>(&target)
+        .and_then(|inv| inv.paperdoll_item(slot))
+        .map(|it| (it.object_id, it.enchant_level));
+    let Some((item_oid, old_level)) = worn else {
         helpers::send_message(world, client_id, "No item equipped in that slot.");
         return;
     };
-    let changes = inventory::modified_changes(world, target, &[item_oid]);
-    inventory::send_inventory_update(world, target, changes);
+    // Java takes the item off, sets the level and puts it back on.
+    let target_client = helpers::client_for_player(world, target).unwrap_or(0);
+    crate::game_loop::items::reequip_at_enchant(world, target_client, target, item_oid, value);
+    // The charm skills of the old level, which the re-equip does not revoke
+    // when the new level's ids differ.
+    crate::game_loop::items::agathion::on_enchant_change(world, target, item_oid, old_level);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     helpers::send_message(world, client_id, &format!("Enchant set to +{value}."));
 }
@@ -562,6 +581,120 @@ pub(super) fn admin_changesubclass(
             world,
             client_id,
             "No such subclass slot (or it is already active).",
+        );
+    }
+}
+
+/// `AdminElement`: `//setl<slot> <element> <0..450>` sets one element on the
+/// target's worn item (`none` clears every element, a value of 0 the named
+/// one), taking the item off and putting it back on around the change.
+///
+/// Fixed (F101): Java reads the new value back with
+/// `getAttribute(type).toString()`, which throws once that element is gone
+/// (a 0 value while others remain, or `none`); the change had been made, but
+/// the GM got the usage line instead of the report. The report reads "None"
+/// there.
+pub(super) fn admin_set_element(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    slot: PaperdollSlot,
+    args: &[&str],
+) {
+    use crate::model::stats::Element;
+    // `AttributeType.findByName`: any case, `NONE` included.
+    let element = args.first().and_then(|name| {
+        if name.eq_ignore_ascii_case("none") {
+            Some(None)
+        } else {
+            Element::ALL
+                .into_iter()
+                .find(|el| format!("{el:?}").eq_ignore_ascii_case(name))
+                .map(Some)
+        }
+    });
+    let value = helpers::nth_arg::<i32>(args, 1);
+    let (Some(element), Some(value)) = (element, value) else {
+        helpers::send_message(
+            world,
+            client_id,
+            "Usage: //setlh/setlc/setlg/setlb/setll/setlw/setls <element>[0-5] <value>[0-450]",
+        );
+        return;
+    };
+    if !(0..=450).contains(&value) {
+        helpers::send_message(
+            world,
+            client_id,
+            "Usage: //setlh/setlc/setlg/setlb/setll/setlw/setls <element> <value>[0-450]",
+        );
+        return;
+    }
+    let target = match target::current(world, object_id) {
+        None => object_id,
+        Some(t) if world.objects.has_component::<Player>(&t) => t,
+        Some(_) => {
+            helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+            return;
+        }
+    };
+    let worn = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .and_then(|inv| inv.paperdoll_item(slot))
+        .copied();
+    let Some(item) = worn else {
+        return;
+    };
+    let show = |el: Option<Element>, attrs: &crate::model::attributes::ItemAttributes| {
+        el.and_then(|el| {
+            attrs
+                .get(el)
+                .map(|v| format!("{} +{v}", format!("{el:?}").to_uppercase()))
+        })
+        .unwrap_or_else(|| "None".to_string())
+    };
+    let old = show(element, &item.attributes);
+    let target_client = helpers::client_for_player(world, target).unwrap_or(0);
+    crate::game_loop::items::reequip_with(world, target_client, target, item.object_id, |inv| {
+        if let Some(a) = inv.attributes_mut(item.object_id) {
+            match element {
+                None => a.clear(),
+                Some(el) if value < 1 => a.remove(el),
+                Some(el) => a.set(el, value),
+            }
+        }
+    });
+    let current = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .and_then(|inv| inv.by_object_id(item.object_id))
+        .map(|it| show(element, &it.attributes))
+        .unwrap_or_else(|| "None".to_string());
+    crate::game_loop::items::attributes::refresh_gear_elements(world, target);
+    let changes =
+        crate::game_loop::character::inventory::modified_changes(world, target, &[item.object_id]);
+    crate::game_loop::character::inventory::send_inventory_update(world, target, changes);
+    let item_name = world
+        .data
+        .item_data
+        .get(item.item_id)
+        .map(|t| t.name.clone())
+        .unwrap_or_default();
+    let target_name = helpers::player_name_or_empty(world, target);
+    helpers::send_message(
+        world,
+        client_id,
+        &format!("Changed elemental power of {target_name}'s {item_name} from {old} to {current}."),
+    );
+    if target != object_id {
+        let gm_name = helpers::player_name_or_empty(world, object_id);
+        helpers::send_message(
+            world,
+            target_client,
+            &format!(
+                "{gm_name} has changed the elemental power of your {item_name} from {old} to {current}."
+            ),
         );
     }
 }

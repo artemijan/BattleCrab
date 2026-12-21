@@ -1,9 +1,10 @@
+use super::add_level;
 use super::die_options;
 use super::level_for_exp;
 use super::on_die_drop_item;
-use super::set_level;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::clans::clan_of_or_zero;
+use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::model::Player;
@@ -19,6 +20,13 @@ use crate::world::World;
 /// `Player.doDie`: mark dead, stop everything, apply the XP penalty,
 /// broadcast `Die` with the to-village flag.
 pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32) {
+    // `PlayerStatus.reduceHp`: nobody dies in an Olympiad match.
+    if crate::game_loop::olympiad::in_match(world, player_oid) {
+        if !crate::game_loop::helpers::is_dead(world, player_oid) {
+            crate::game_loop::olympiad::matches::fall(world, player_oid);
+        }
+        return;
+    }
     // Every consequence of this death is Java's `killer.getActingPlayer()`, not
     // "the killer object": a kill landed by someone's **summon** carries the
     // same PK counter, karma, clan-war credit and exp-penalty relief as one
@@ -28,7 +36,13 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // shadowed part-way down, which happened to cover everything below it —
     // but any code added *above* that point would silently have used the raw
     // id, and there is no signal when that goes wrong.
+    let raw_killer_oid = killer_oid;
     let killer_oid = crate::game_loop::combat::pvp::acting_player(world, killer_oid);
+    // "It must happen right before death, because buffs aren't applied on
+    // dead characters." Java asks it of the killer itself, a summon included.
+    if !crate::game_loop::helpers::is_dead(world, player_oid) {
+        super::shilens_breath::on_death(world, player_oid, raw_killer_oid);
+    }
     {
         // The `Player` half is the "is this actually a player?" test —
         // `get_many_mut` yields `None` unless every component is present — so
@@ -51,6 +65,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
             .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
     }
+    // `Creature.doDie`'s `ON_CREATURE_KILLED`, notified on the killer itself.
+    crate::game_loop::skills::effects::fire_kill_triggers(world, raw_killer_oid, player_oid);
     // Any cast dies with the caster (`abortCast`; also stops pre-launch
     // packets via the seq mismatch).
     crate::game_loop::skills::cast::abort_cast(world, player_oid);
@@ -58,6 +74,14 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // `Playable.doDie`'s buff block: death normally strips everything, unless
     // Noblesse Blessing is up — then only the blessing goes.
     stop_effects_on_death(world, player_oid);
+    charm_of_courage_on_death(world, player_oid);
+    battleground_death_syndrome(world, player_oid);
+
+    // `Player.doDie`'s Doppelganger loop (F46: Java's list never holds them).
+    crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
+
+    // `Player.doDie`: `if (_agathionId != 0) setAgathionId(0)`, with no packet.
+    crate::game_loop::skills::cubic::clear_agathion(world, player_oid);
 
     // `Player.doDie`'s `stopWaterTask()`: a corpse doesn't drown. Without this
     // the breath gauge would keep ticking damage into a dead body, and the bar
@@ -84,6 +108,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
     if was_cursed {
         crate::game_loop::items::cursed_weapon::on_wielder_death(world, player_oid, killer_oid);
+    } else if crate::game_loop::npc::teleporter::has_combat_flag(world, player_oid) {
+        crate::game_loop::fort::flags::drop_flag(world, player_oid);
     } else {
         // `onDieDropItem` — a PK (or anyone a monster killed) can scatter part
         // of their inventory on the ground. Runs before the XP penalty.
@@ -134,8 +160,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
 
     // TvT scoring + respawn (Java's `onPlayerDeath` `ON_CREATURE_DEATH`
     // listener): a kill on the enemy team scores, and the victim is queued for
-    // a timed arena respawn. `killer_oid` is already the acting player.
-    crate::game_loop::events::tvt::on_player_death(world, player_oid, killer_oid);
+    // a timed arena respawn. `killer_oid` is already the acting player. The
+    // other arenas count the same way.
+    crate::game_loop::events::on_player_death(world, player_oid, killer_oid);
 
     // `Instance.onDeath`: a corpse in an instance is expelled after
     // `EjectDeadPlayerTime` minutes unless it is resurrected first.
@@ -162,6 +189,40 @@ pub(crate) fn stop_effects_on_death_for_test(world: &mut World, player_oid: i32)
     stop_effects_on_death(world, player_oid);
 }
 
+/// `SiegeZone.onDieInside`, from `ZoneRegion.onDeath`: one who falls in a
+/// running siege they take part in (`isRegisteredOnThisSiegeField`) gets
+/// Battleground Death Syndrome (5660), a level more each time, up to 5. It
+/// stays after death.
+fn battleground_death_syndrome(world: &mut World, player_oid: i32) {
+    const SYNDROME: i32 = 5660;
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, player_oid) else {
+        return;
+    };
+    let side = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.siege_side);
+    let fields: Vec<i32> = world
+        .data
+        .zone_data
+        .siege_residences_at(pos.x, pos.y, pos.z)
+        .filter(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
+        .filter(|&id| side == id || (81..=89).contains(&side))
+        .collect();
+    for _ in fields {
+        let level = world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&player_oid)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == SYNDROME))
+            .map_or(1, |e| (1 + e.skill_level).min(5));
+        if let Some(skill) = world.data.skill_data.get(SYNDROME, level).cloned() {
+            crate::game_loop::skills::effects::apply_skill_effects(
+                world, player_oid, player_oid, &skill,
+            );
+        }
+    }
+}
+
 fn stop_effects_on_death(world: &mut World, player_oid: i32) {
     use crate::model::skill::effect_flag;
 
@@ -184,6 +245,55 @@ fn stop_effects_on_death(world: &mut World, player_oid: i32) {
                     .is_some_and(|s| s.stay_after_death)
             }
     });
+}
+
+/// `Playable.doDie`'s Charm of Courage block: the charm is spent by any
+/// death, and a death in a siege first offers the on-the-spot resurrection.
+///
+/// Java routes the offer through `reviveRequest(self, false, 0, 0, 0, 0)`,
+/// which sees the charm still set and sends the charm's own dialog with a
+/// 60 s timer. Power 0 restores no XP; the answer takes the plain revive.
+fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
+    use crate::model::components::player::CharmOfCourage;
+    if world
+        .objects
+        .remove_component::<CharmOfCourage>(&player_oid)
+        .is_none()
+    {
+        return;
+    }
+    let offer = crate::game_loop::combat::pvp::is_in_siege(world, player_oid)
+        // `isResurrectionBlocked()`.
+        && crate::game_loop::abnormal::flags_of(world, player_oid)
+            & crate::model::skill::effect_flag::BLOCK_RESURRECTION
+            == 0;
+    if offer
+        && let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
+        && p.revive_request.is_none()
+    {
+        p.revive_request = Some(crate::model::ReviveRequest {
+            reviver: player_oid,
+            restore_percent: 0.0,
+            hp_percent: 0,
+            mp_percent: 0,
+            cp_percent: 0,
+            is_pet: false,
+        });
+        helpers::send_to_player(
+            world,
+            player_oid,
+            server_packets::confirm_dlg_with(
+                sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
+                    as i32,
+                &[],
+                60_000,
+                0,
+            ),
+        );
+    }
+    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
+        helpers::send_etc_status_update(world, client_id, player_oid);
+    }
 }
 
 /// Java `Player.isLucky()` — `getLevel() <= 9 && isAffectedBySkill(194)`.
@@ -263,7 +373,7 @@ pub(crate) fn apply_death_exp_penalty_ex(
         (p.level, p.exp)
     };
     let max_level = world.data.experience.max_level as i32;
-    let percent = world.data.xp_lost.xp_percent(level);
+    let percent = world.data.experience_loss.percent_lost(level);
     let (lo, hi) = if level < max_level {
         (
             world.data.experience.exp_for_level(level),
@@ -320,6 +430,6 @@ pub(crate) fn apply_death_exp_penalty_ex(
     );
     let new_level = level_for_exp(world, new_exp, max_level);
     if new_level != level {
-        set_level(world, player_oid, new_level);
+        add_level(world, player_oid, level, new_level);
     }
 }

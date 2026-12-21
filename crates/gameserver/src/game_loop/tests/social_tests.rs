@@ -134,7 +134,7 @@ fn shout_reaches_region_bucket_and_groupless_chats_reject() {
     let a_pkts = drain(&mut a_rx);
     assert_eq!(
         sm_id(&a_pkts[0]),
-        server_packets::sm_ids::KEYBOARD_INPUT_SPAM_WARNING
+        server_packets::sm_ids::WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD
     );
     assert!(
         drain(&mut c_rx).is_empty(),
@@ -727,7 +727,12 @@ fn party_loot_split_and_rotation() {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -748,20 +753,31 @@ fn party_loot_split_and_rotation() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            is_dragon_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
             mp_consume: 0,
             reduced_mp_consume: 0,
             reduced_mp_consume_chance: 0,
+            reduced_soulshot: 0,
+            reduced_soulshot_chance: 0,
             capsuled_items: Vec::new(),
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
+            enchant_options: Default::default(),
+            is_appearanceable: false,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -847,7 +863,9 @@ fn friend_invite_accept_and_whisper_mask() {
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
-        a_sms.contains(&server_packets::sm_ids::FRIEND_ADDED_SUCCESSFULLY),
+        a_sms.contains(
+            &server_packets::sm_ids::THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST
+        ),
         "{a_sms:?}"
     );
     assert!(a_sms.contains(&server_packets::sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST));
@@ -858,7 +876,7 @@ fn friend_invite_accept_and_whisper_mask() {
     let b_pkts = drain(&mut b_rx);
     assert!(
         ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_FRIENDS_LIST_2)
+            .contains(&server_packets::sm_ids::S1_HAS_JOINED_AS_A_FRIEND)
     );
     assert!(has_opcode(
         &b_pkts,
@@ -936,7 +954,7 @@ fn friend_delete_and_messages() {
     let a_pkts = drain(&mut a_rx);
     assert!(
         ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_BEEN_REMOVED_FROM_YOUR_FRIENDS_LIST_2)
+            .contains(&server_packets::sm_ids::S1_HAS_BEEN_DELETED_FROM_YOUR_FRIENDS_LIST)
     );
     assert!(has_opcode(&a_pkts, server_packets::opcodes::FRIEND_REMOVE));
     assert!(has_opcode(
@@ -1395,11 +1413,13 @@ fn a_private_store_needs_room_around_it() {
 #[test]
 fn a_disallowed_race_cannot_be_created() {
     let (mut world, ..) = test_world();
-    // Dark elf (race 2) barred; humans (0) still fine.
-    world.cfg.allowed_races =
-        crate::config::AllowedRacesConfig::with_allowed_for_test([true, true, false, true, true]);
+    // Dark elf (race 2) and Ertheia (6) barred; humans (0) still fine.
+    world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
+        true, true, false, true, true, true, false,
+    ]);
     assert!(world.cfg.allowed_races.allows(0));
     assert!(!world.cfg.allowed_races.allows(2));
+    assert!(!world.cfg.allowed_races.allows(6));
 }
 
 /// `Custom/PvpRewardItem.ini` — the killer is paid on a PvP kill (the victim

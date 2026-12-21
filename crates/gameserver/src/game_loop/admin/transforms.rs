@@ -10,8 +10,11 @@
 //! list on the way out), and applies the `<base>` combat overrides through
 //! `Player::recalculate_stats`.
 //!
+//! The template's `<items>` set the inventory block (whitelist, then
+//! blacklist) and the revert clears it.
+//!
 //! Still not applied, deliberately: the `<stats>`/`<defense>`/`<magicDefense>`/
-//! `<levels>` blocks and the additional-item inventory blocks. A reachability
+//! `<levels>` blocks. A reachability
 //! census found no template carrying any of them is enterable on this dist —
 //! the evidence lives in `data::transform_data`'s module header.
 
@@ -158,7 +161,7 @@ pub(super) fn admin_dismount_or_untransform(world: &mut World, object_id: i32) {
 /// already sending `UserInfo`/`CharInfo` for the buff that carries this.
 /// `game_loop::items::cursed_weapon` also calls it for `CursedWeapon.doTransform`.
 pub(crate) fn apply_transform(world: &mut World, target: i32, transform_id: i32) {
-    apply_transform_state(world, target, transform_id);
+    apply_transform_state(world, target, transform_id, true);
     broadcast_transform(world, target);
     // Java `Transform.onTransform` ends with the delayed
     // `updateAbnormalVisualEffects` ("you need to broadcast this to trigger the
@@ -167,10 +170,21 @@ pub(crate) fn apply_transform(world: &mut World, target: i32, transform_id: i32)
     crate::game_loop::abnormal::schedule_visual_refresh(world, target);
 }
 
+/// `Creature.transform(id, addSkills)` with `addSkills` false: the
+/// transform's skills were withheld (`ChangeBody`), so the revert has none to
+/// take back.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct TransformSkillsWithheld;
+
 /// The state half of [`apply_transform`], without the broadcast: set the
-/// display state, override collision, grant the template's transform skills,
-/// recompute speed.
-pub(crate) fn apply_transform_state(world: &mut World, target: i32, transform_id: i32) {
+/// display state, override collision, grant the template's transform skills
+/// (unless `add_skills` is false), recompute speed.
+pub(crate) fn apply_transform_state(
+    world: &mut World,
+    target: i32,
+    transform_id: i32,
+    add_skills: bool,
+) {
     let is_female = world
         .objects
         .get_component::<Player>(&target)
@@ -179,23 +193,52 @@ pub(crate) fn apply_transform_state(world: &mut World, target: i32, transform_id
         return;
     };
     let display_id = tf.display_id;
+    let flying = tf.flying;
     let tmpl = tf.template(is_female);
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
     let skills = tmpl.skills.clone();
     let actions = tmpl.actions.clone();
+    let items = tmpl.items.clone();
 
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.transform_id = transform_id;
         p.transform_display_id = display_id;
+        p.transform_flying = flying;
     }
     if radius > 0.0 || height > 0.0 {
         world
             .objects
             .add_components(&target, Collision { radius, height });
     }
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
+    if !add_skills {
+        world
+            .objects
+            .add_components(&target, TransformSkillsWithheld);
+    } else if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         for (id, level) in &skills {
             book.0.insert(*id, *level);
+        }
+    }
+    // `Set inventory blocks if needed`: the allowed ids as a whitelist, then
+    // the others as a blacklist, which replaces it when both are present.
+    if !items.is_empty()
+        && let Some(inv) = world
+            .objects
+            .get_component_mut::<crate::model::inventory::Inventory>(&target)
+    {
+        use crate::model::inventory::InventoryBlockType;
+        let (allowed, not_allowed): (Vec<_>, Vec<_>) = items.iter().partition(|(_, a)| *a);
+        if !allowed.is_empty() {
+            inv.set_block(
+                allowed.iter().map(|(id, _)| *id).collect(),
+                InventoryBlockType::Whitelist,
+            );
+        }
+        if !not_allowed.is_empty() {
+            inv.set_block(
+                not_allowed.iter().map(|(id, _)| *id).collect(),
+                InventoryBlockType::Blacklist,
+            );
         }
     }
     // Java `Transform.onTransform`: `if (template.hasBasicActionList())` — swap
@@ -274,10 +317,30 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
         .objects
         .get_component::<Player>(&target)
         .is_some_and(|p| p.is_female);
+    let withheld = world
+        .objects
+        .has_component::<TransformSkillsWithheld>(&target);
+    world
+        .objects
+        .remove_component::<TransformSkillsWithheld>(&target);
+    // `Remove inventory blocks if needed`.
+    let had_items = world
+        .data
+        .transforms
+        .get(transform_id)
+        .is_some_and(|tf| !tf.template(is_female).items.is_empty());
+    if had_items
+        && let Some(inv) = world
+            .objects
+            .get_component_mut::<crate::model::inventory::Inventory>(&target)
+    {
+        inv.unblock();
+    }
     let skills: Vec<i32> = world
         .data
         .transforms
         .get(transform_id)
+        .filter(|_| !withheld)
         .map(|tf| {
             tf.template(is_female)
                 .skills
@@ -294,6 +357,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.transform_id = 0;
         p.transform_display_id = 0;
+        p.transform_flying = false;
     }
     restore_class_collision(world, target);
     // Java `Transform.onUntransform`: `player.sendPacket(

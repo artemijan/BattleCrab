@@ -118,15 +118,37 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     {
         return send(world, fail(0));
     }
-    // Only base (creatable) classes; template must exist.
-    let Some(race) = crate::data::player_template::creatable_race(pkt.class_id) else {
+    if !(0..=6).contains(&pkt.race) {
+        return send(world, fail(0));
+    }
+    let account = match world.clients.get(&client_id) {
+        Some(ClientSession::InLobby(s)) => s.account().to_string(),
+        _ => return,
+    };
+    // Only base (creatable) classes; template must exist. F253: Java asks for
+    // the premium account of `BalthusKnightsEnabled = 1` on the selection
+    // screen alone.
+    let balthus = world
+        .data
+        .categories
+        .contains("ALLOWED_BALTHUS_CLASSES", pkt.class_id);
+    if balthus && !crate::game_loop::admin::premium::may_start_balthus_knight(world, &account) {
+        return send(world, fail(0));
+    }
+    let race = if balthus {
+        crate::data::player_template::balthus_race(pkt.class_id, pkt.race)
+    } else {
+        crate::data::player_template::creatable_race(pkt.class_id)
+    };
+    let Some(race) = race else {
         return send(world, fail(0));
     };
     // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
-    // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. All five
-    // races are allowed on this dist, so the gate is inert here; it exists so
-    // an operator turning one off is actually obeyed.
-    if !world.cfg.allowed_races.allows(race as i32) {
+    // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
+    // switches on the race the client sent, and its Ertheia arm also refuses
+    // a male character. Every race is allowed on this dist, so only the
+    // Ertheia rule bites unless an operator turns one off.
+    if !world.cfg.allowed_races.allows(pkt.race) || (pkt.race == 6 && !pkt.is_female) {
         return send(world, fail(0));
     }
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
@@ -137,19 +159,23 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .first()
         .copied()
         .unwrap_or((0, 0, 0));
-    let account = match world.clients.get(&client_id) {
-        Some(ClientSession::InLobby(s)) => s.account().to_string(),
-        _ => return,
+    let level = if balthus {
+        world.cfg.balthus_knights.level
+    } else {
+        1
     };
     // Created character starts at full HP/MP (Java: setCurrentHp(getMaxHp())).
     // No equipped gear yet (initial items are added below, then equipped at
     // enter-world where `from_char` recomputes max with the paperdoll).
     let no_mods = crate::model::components::stats::StatModifiers::default();
+    let stats = crate::model::components::stats::BaseStats::from_template(template);
     let max_hp =
-        crate::model::max_vitals::calc_max_hp(&world.data, template, 1, None, &no_mods) as i32;
+        crate::model::max_vitals::calc_max_hp(&world.data, template, &stats, level, None, &no_mods)
+            as i32;
     let max_mp =
-        crate::model::max_vitals::calc_max_mp(&world.data, template, 1, None, &no_mods) as i32;
-    // Initial skills for the class (Java: getAvailableSkills at level 1).
+        crate::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
+            as i32;
+    // Initial skills for the class (Java: getAvailableSkills at its level).
     let skills = world.data.skill_trees.initial_skills(pkt.class_id);
     let items = resolve_initial_items(world, pkt.class_id);
     let (shortcuts, macros) = resolve_initial_shortcuts(world, pkt.class_id, &skills);
@@ -165,6 +191,8 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         x: spawn.0,
         y: spawn.1,
         z: spawn.2,
+        level,
+        exp: world.data.experience.exp_for_level(level),
         max_hp,
         max_mp,
         skills,
@@ -182,6 +210,14 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         } else {
             0
         },
+        // The scripts' `ON_PLAYER_CREATE` listeners.
+        variables: [
+            crate::scripts::q10320_lets_go_to_the_central_square::on_player_create,
+            crate::scripts::ye_segira_teleport_device::on_player_create,
+        ]
+        .iter()
+        .flat_map(|listener| listener(race.ordinal()))
+        .collect(),
     };
     let _ = world
         .db
@@ -209,7 +245,11 @@ pub(crate) fn resolve_initial_items(world: &World, class_id: i32) -> Vec<db::New
     for entry in world.data.initial_equipment.get(class_id) {
         let object_id = inv.add_item(catalog, alloc(), entry.item_id, entry.count);
         if entry.equipped {
-            inv.equip_item(catalog, object_id);
+            inv.equip_item(
+                catalog,
+                object_id,
+                crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            );
         }
     }
     if world.starting_adena > 0 {
@@ -266,6 +306,56 @@ pub(crate) fn resolve_initial_shortcuts(
     (shortcuts, macros)
 }
 
+/// `CharacterDeleteFailType` ordinals, as `CharDeleteFail` writes them.
+const DELETE_FAIL_PLEDGE_MEMBER: i32 = 2;
+const DELETE_FAIL_PLEDGE_MASTER: i32 = 3;
+const DELETE_FAIL_COMMISSION: i32 = 5;
+const DELETE_FAIL_MENTOR: i32 = 6;
+const DELETE_FAIL_MENTEE: i32 = 7;
+const DELETE_FAIL_MAIL: i32 = 8;
+
+/// `MailManager.getMailsInProgress`: regular mail with attachments, still
+/// held by either side and not returned.
+fn mails_in_progress(world: &World, char_id: i32) -> usize {
+    world
+        .mail
+        .messages
+        .values()
+        .filter(|m| m.mail_type == crate::model::mail::MailType::Regular)
+        .filter(|m| m.has_attachments && !m.returned)
+        .filter(|m| {
+            (m.receiver_id == char_id && !m.deleted_by_receiver)
+                || (m.sender_id == char_id && !m.deleted_by_sender)
+        })
+        .count()
+}
+
+/// `GameClient.markToDeleteChar`'s refusals, in Java's order. Java's
+/// commission check compares an item's object id with the character's, so it
+/// never refuses; the port asks whether the character has anything listed
+/// (F115). Java looks the clan up by the character's *class* id, so its two
+/// clan refusals never fire either; the clan id is used here (F110).
+fn delete_refusal(world: &World, char_id: i32, clan_id: i32) -> Option<i32> {
+    if crate::game_loop::social::mentoring::is_mentor(world, char_id) {
+        return Some(DELETE_FAIL_MENTOR);
+    }
+    if crate::game_loop::social::mentoring::is_mentee(world, char_id) {
+        return Some(DELETE_FAIL_MENTEE);
+    }
+    if crate::game_loop::commerce::commission::has_listings(world, char_id) {
+        return Some(DELETE_FAIL_COMMISSION);
+    }
+    if mails_in_progress(world, char_id) > 0 {
+        return Some(DELETE_FAIL_MAIL);
+    }
+    let clan = world.clans.get(&clan_id).filter(|_| clan_id > 0)?;
+    Some(if clan.leader_id == char_id {
+        DELETE_FAIL_PLEDGE_MASTER
+    } else {
+        DELETE_FAIL_PLEDGE_MEMBER
+    })
+}
+
 /// Port of `CharacterDelete.runImpl`: mark the slot's character for deletion.
 pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(slot) = cp::session::read_char_slot(body) else {
@@ -282,7 +372,17 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
         return;
     };
     let (char_id, account, char_name) = (chr.object_id, s.account().to_string(), chr.name.clone());
+    if let Some(reason) = delete_refusal(world, char_id, chr.clan_id) {
+        s.send(server_packets::char_delete_fail(reason));
+        // Java sends the selection list whatever the outcome.
+        let _ = world
+            .db
+            .send(db::DbCommand::LoadCharacters { client_id, account });
+        return;
+    }
     s.send(server_packets::char_delete_success());
+    // `LOGGER_ACCOUNTING.info("Delete, " + objectId + ", " + this)`.
+    crate::game_loop::net::record_accounting(world, client_id, "char_delete", Some(&char_name));
     crate::game_loop::mail::on_character_deleted(world, &char_name);
     if world.delete_days == 0 {
         let _ = world.db.send(db::DbCommand::DeleteCharacter { char_id });
@@ -313,6 +413,8 @@ pub(crate) fn handle_character_restore(world: &mut World, client_id: u32, body: 
     };
     let Some(chr) = s.char_at(slot) else { return };
     let (char_id, account) = (chr.object_id, s.account().to_string());
+    // `LOGGER_ACCOUNTING.info("Restore, " + objectId + ", " + this)`.
+    crate::game_loop::net::record_accounting(world, client_id, "char_restore", Some(&chr.name));
     let _ = world.db.send(db::DbCommand::RestoreCharacter {
         client_id,
         account,
@@ -404,6 +506,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.
     bundle.restore_reuses(&chr, world.tick, commons::util::now_millis());
+    // Java `restoreItemReuse`, run by the same `restore`.
+    bundle.restore_item_reuses(&world.data, &chr, world.tick, commons::util::now_millis());
     // The buff half only rides along on the bundle here: a buff can't be applied
     // to a character that isn't in the world yet, so enter-world does it.
     bundle.restore_buffs(&chr);
@@ -425,6 +529,11 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // Transition InLobby → Entering, holding the built Player bundle.
     if let Some(ClientSession::InLobby(s)) = world.clients.remove(&client_id) {
         let s = s.into_entering(bundle);
+        // `cha.setOnlineStatus(true, true)`.
+        let _ = world.db.send(crate::db::DbCommand::UpdateOnlineStatus {
+            char_id: chr.object_id,
+            online: 1,
+        });
         s.send(selected);
         info!(
             "GameLoop: client {client_id} selected character '{}'.",
@@ -433,6 +542,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
         world
             .clients
             .insert(client_id, ClientSession::Entering(Box::new(s)));
+        // `LOGGER_ACCOUNTING.info("Logged in, " + client)`.
+        crate::game_loop::net::record_accounting(world, client_id, "logged_in", Some(&chr.name));
     }
 }
 
@@ -648,23 +759,33 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     for pkt in server_packets::send_all_macros(&bundle.macros) {
         session.send(pkt);
     }
-    session.send(ew::ex_get_bookmark_info());
-    session.send(ew::item_list(&bundle.inventory, data, false));
-    session.send(ew::ex_quest_item_list(&bundle.inventory, data));
-    session.send(server_packets::shortcut_init(&bundle.shortcuts));
+    session.send(ew::ex_get_bookmark_info(&bundle.player));
+    for pkt in ew::item_lists(&bundle.inventory, data) {
+        session.send(pkt);
+    }
+    session.send(server_packets::shortcut_init(
+        &bundle.shortcuts,
+        crate::game_loop::items::appearance::shortcut_item_tail(
+            Some(&bundle.inventory),
+            data,
+            player.race,
+        ),
+    ));
     session.send(ew::ex_basic_action_list(data));
     // Java `EnterWorld` sends `HennaInfo` here, inside the burst and ahead of
     // the welcome message — with the player's real worn dyes (their stat bonus
     // is already folded into the UserInfo above).
     session.send(crate::game_loop::character::henna::henna_info_packet(
-        &world.data,
+        world,
         player.class_id,
         &bundle.henna,
+        &bundle.variables,
     ));
     // Clan skills aren't applied yet (the clan login hook runs after the player
-    // is registered and re-sends the merged list) → empty clan set here. Augment
-    // option skills are empty for the same reason: `apply_item_options` runs off
-    // the equip pass, which likewise re-sends the list once it has granted them.
+    // is registered and re-sends the merged list) → empty clan set here. Option
+    // skills are empty for the same reason: `apply_item_options` and
+    // `ensoul::apply_equipped` run off the equip pass, which likewise re-sends
+    // the list once it has granted them.
     session.send(ew::skill_list(
         &bundle.skills,
         &bundle.skill_enchants,
@@ -672,13 +793,19 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         &crate::model::components::skills::OptionSkills::default(),
         data,
     ));
-    session.send(ew::acquire_skill_list(player, &bundle.skills, data));
-    // Initial burst carries 0 charges/0/0; a fresh login never has Force built
-    // up. `refresh_expertise_penalty` (after the player is registered below)
+    session.send(ew::acquire_skill_list(
+        player,
+        &bundle.skills,
+        None,
+        data,
+        world.cfg.character.maximum_player_level,
+    ));
+    // Initial burst carries 0 charges/souls/0/0; a fresh login never has Force
+    // or souls built up. `refresh_expertise_penalty` (after the player is registered below)
     // recomputes and resends if any gear is over-grade.
-    session.send(ew::etc_status_update(0, 0, 0, 0, false));
+    session.send(ew::etc_status_update(0, 0, 0, 0, 0, 0));
     session.send(ew::ex_pledge_waiting_list_alarm());
-    session.send(ew::ex_subjob_info(player));
+    session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
     session.send(ew::ex_user_info_inven_weight(
         player.object_id,
@@ -696,6 +823,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(ew::ex_user_info_equip_slot(
         player.object_id,
         &bundle.inventory,
+        &world.data.appearance,
+        player.race,
+        None,
     ));
     session.send(ew::quest_list(&bundle.quests, &world.quests));
     session.send(ew::ex_rotation(player.object_id, bundle.position.heading));
@@ -734,7 +864,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `giveAvailableSkills` notice (only the `AutoLearnSkills` path shows it).
     if world.cfg.character.auto_learn_skills && learned > 0 {
         session.send(server_packets::system_message_with(
-            server_packets::sm_ids::S1_TEXT,
+            server_packets::sm_ids::S1_2,
             &[server_packets::SmParam::Text(format!(
                 "You have learned {learned} new skills."
             ))],
@@ -786,6 +916,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `EnterWorld`'s instance restore (`RestorePlayerInstance`): put the player
     // back into the instance they logged out of, if it is still running.
     crate::game_loop::space::instances::restore_on_login(world, object_id);
+    // `EnterWorld`: the month's Ruler of the Ceremony of Chaos.
+    crate::game_loop::events::ceremony_of_chaos::on_login(world, object_id);
     // `EnterWorld`'s over-enchant sweep, before the protection window so a
     // punished login is still punished.
     enchant::over_enchant_sweep(world, object_id);
@@ -807,6 +939,36 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the player manually re-equipped it — the stat half included, not just the
     // G15.5 skill half this sits next to.
     crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
+    // `applyItemSkills`' `applyEnchantStats`, every worn item, no grade check.
+    crate::game_loop::items::enchant_options::apply_equipped(world, object_id);
+    // `applyItemSkills`' soul crystal half; its stats land with the passive
+    // pump below.
+    crate::game_loop::items::ensoul::apply_equipped(world, object_id);
+    let option_skills = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::components::skills::OptionSkills>(&object_id)
+            .map(|o| o.0.clone())
+    };
+    let before = option_skills(world);
+    // …and its agathion half: each worn charm's main and sub skills.
+    crate::game_loop::items::agathion::apply_equipped(world, object_id);
+    // The equip listener of the inventory restore, and `giveSkillsToOwner`.
+    crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
+    // `restoreHenna`'s dye skills.
+    crate::game_loop::character::henna::grant_worn_skills(world, object_id);
+    // `restoreSkills` ends with `restoreDualSkills`.
+    let dual_skills = crate::game_loop::character::subclass::restore_dual_skills(world, object_id);
+    // …and its ability-skill count check.
+    let abilities = crate::game_loop::skills::ability::check_ability_skill_count(world, object_id);
+    // Trandon's `onLogin`: the certification skills, never stored.
+    let certified = crate::game_loop::character::certification::restore(world, object_id);
+    // Java's restore grants these before `EnterWorld`'s `sendSkillList`; the
+    // burst's list here went out without them, so it goes again when they
+    // added anything.
+    if dual_skills || abilities || certified || option_skills(world) != before {
+        crate::game_loop::admin::refresh_skill_list(world, object_id);
+    }
     // Java `EnterWorld`'s clan-notice popup: an enabled notice greets every
     // member at login (`data/html/clanNotice.htm`).
     show_clan_notice_at_login(world, client_id, object_id);
@@ -821,6 +983,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // path would have seen, and before the spawn broadcast so nearby players
     // get a `CharInfo` that already carries the buffed speed and visuals.
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
+    crate::game_loop::items::item_reuse::send_restored_groups(world, client_id, object_id);
+    // `EnterWorld`: `ExBeautyItemList` when the race and sex have a list.
+    crate::game_loop::character::beauty_shop::send_item_list(world, object_id);
     // Java `EnterWorld.runImpl`'s GM branch: apply the configured default GM
     // state (builder-hide / invul / invis / silence / diet) before the spawn
     // broadcast, so an invisible GM is never described to nearby players.
@@ -851,6 +1016,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `restore` → `startRecoGiveTask`: the per-player fixed-rate task that
     // hands out recommendations-to-give (10 after 2 h, then 1 hourly).
     crate::game_loop::character::reco::start_reco_give_task(world, object_id);
+    crate::game_loop::siege::set_side_on_login(world, object_id);
     // Java `EnterWorld` → `player.revalidateZone(true)` — initial zone set +
     // compass code at the spawn point.
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
@@ -871,9 +1037,21 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::moderation::punishment::on_enter_world(world, client_id, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
-    // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the Q255
-    // newbie tutorial's entry point (it queues its own 5 s timer).
+    // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
+    // tutorial window's entry point (it queues its own 26 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    crate::game_loop::upkeep::announcements::show(world, client_id, object_id);
+    // `EnterWorld`'s `.expoff` notice.
+    if crate::game_loop::helpers::player_var(world, object_id, "EXPOFF") == Some("true") {
+        crate::game_loop::helpers::send_message(world, client_id, "Experience gain is disabled.");
+    }
+    // SkillTransfer's login listener (with `SkillCheckEnable`).
+    crate::game_loop::character::skill_transfer::on_enter_world(world, object_id);
+    // The `loginmonth` and `loginweekend` daily missions, on the same event.
+    crate::game_loop::clans::mission::on_login(world, object_id);
+    // `OnPlayerMenteeStatus` / `OnPlayerMentorStatus`, right after the login
+    // event.
+    crate::game_loop::social::mentoring::on_enter_world(world, object_id);
     // Java `EnterWorld`'s `onTransaction(player, true, false)`: this character
     // is back for real, so whatever offline-shop rows it left behind go away.
     crate::game_loop::commerce::offline_trade::on_enter_world(world, object_id);
@@ -883,6 +1061,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // point of mana on login and re-arms its 60 s beat, so a shadow weapon
     // can't be parked at the character screen to make it last forever.
     item_mana::on_enter_world(world, object_id);
+    // …and its `isTimeLimitedItem` half: what expired while away goes now.
+    crate::game_loop::items::life_time::on_enter_world(world, object_id);
 
     // Java `EnterWorld`: a character that logged out dead comes back dead —
     // re-open the death dialog.
@@ -891,6 +1071,16 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         // who logged out dead comes back to the *same* restart buttons.
         let opts = crate::game_loop::death::die_options(world, object_id);
         send_to_client(world, client_id, server_packets::die(object_id, opts));
+    }
+
+    crate::game_loop::siege::leave_battlefield_on_login(world, object_id);
+
+    // "EnterWorld has finished."
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&object_id)
+    {
+        p.entered_world = true;
     }
 }
 

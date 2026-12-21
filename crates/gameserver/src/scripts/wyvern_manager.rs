@@ -10,8 +10,8 @@
 //! flag gates on) — so only the clan-hall manager (35419, unspawned hall) and
 //! GM `//ride_wyvern` produce actual wyverns until the flag is flipped.
 //!
-//! Java's `FORT` manager type has no registered NPC id and is dead code; not
-//! ported.
+//! The fortress managers (36457–36477) answer to the leader of the clan that
+//! holds the fortress, and their wyverns fly whatever the flag says.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
@@ -29,20 +29,23 @@ const STRIDERS: &[i32] = &[12526, 12527, 12528, 16038, 16039, 16040, 16068, 1319
 
 /// Castle managers + the clan-hall manager (35419). `MANAGERS` in Java.
 const MANAGER_IDS: &[i32] = &[
-    35101, 35143, 35185, 35227, 35275, 35317, 35364, 35510, 35536, 35556, 35419,
+    35101, 35143, 35185, 35227, 35275, 35317, 35364, 35510, 35536, 35556, 35419, 36457, 36458,
+    36459, 36460, 36461, 36462, 36463, 36464, 36465, 36466, 36467, 36468, 36469, 36470, 36471,
+    36472, 36473, 36474, 36475, 36476, 36477,
 ];
 
 #[derive(PartialEq)]
 enum ManagerType {
     Castle,
     ClanHall,
+    Fort,
 }
 
 fn manager_type(npc_id: i32) -> ManagerType {
-    if npc_id == 35419 {
-        ManagerType::ClanHall
-    } else {
-        ManagerType::Castle
+    match npc_id {
+        35419 => ManagerType::ClanHall,
+        36457..=36477 => ManagerType::Fort,
+        _ => ManagerType::Castle,
     }
 }
 
@@ -115,7 +118,9 @@ impl QuestScript for WyvernManager {
             "Return" => Some(main_page(ctx)),
             "Help" => Some(match manager_type(ctx.npc_id) {
                 ManagerType::Castle => replace_part(ctx, "wyvernmanager-03.html"),
-                ManagerType::ClanHall => replace_part(ctx, "wyvernmanager-03b.html"),
+                ManagerType::ClanHall | ManagerType::Fort => {
+                    replace_part(ctx, "wyvernmanager-03b.html")
+                }
             }),
             "RideWyvern" => {
                 let cfg = &ctx.world.cfg.feature;
@@ -127,7 +132,7 @@ impl QuestScript for WyvernManager {
                         crate::game_loop::helpers::send_sm_to_client(
                             ctx.world,
                             ctx.client_id,
-                            sm_ids::S1_TEXT,
+                            sm_ids::S1_2,
                             &[SmParam::Text(
                                 "You cannot summon wyvern while in siege.".to_string(),
                             )],
@@ -180,7 +185,7 @@ fn mount_wyvern(ctx: &mut QuestCtx) -> String {
     let player = ctx.player;
     crate::game_loop::admin::mounts::dismount(ctx.world, player);
     // Java `player.mount(WYVERN, 0, true)` — MountType.WYVERN ordinal 2.
-    crate::game_loop::admin::mounts::mount_player(ctx.world, player, WYVERN, 2);
+    crate::game_loop::admin::mounts::mount(ctx.world, player, WYVERN, 2, true);
     "wyvernmanager-04.html".to_string()
 }
 
@@ -214,6 +219,7 @@ fn is_owner_clan(ctx: &QuestCtx) -> bool {
                 .get(&hall_id)
                 .is_some_and(|h| h.owner_id == p.clan_id)
         }),
+        ManagerType::Fort => super::fortress_services::owns_fort_of_npc(ctx),
     }
 }
 
@@ -227,6 +233,10 @@ fn hall_id_of_npc(ctx: &QuestCtx) -> Option<i32> {
 /// Java `isInSiege(npc)`: castle managers check their castle's siege zone;
 /// the clan-hall type is always false (hall sieges are off-dist).
 fn manager_in_siege(ctx: &QuestCtx) -> bool {
+    if manager_type(ctx.npc_id) == ManagerType::Fort {
+        return super::fortress_services::fort_id(ctx)
+            .is_some_and(|id| crate::game_loop::fort::is_under_siege(ctx.world, id));
+    }
     manager_castle_id(ctx.npc_id).is_some_and(|castle_id| {
         ctx.world
             .sieges
@@ -241,19 +251,11 @@ fn player_in_siege(ctx: &QuestCtx) -> bool {
     let Some(pos) = ctx.world.objects.get_component::<Position>(&ctx.player) else {
         return false;
     };
-    match ctx
-        .world
+    ctx.world
         .data
         .zone_data
-        .siege_castle_at(pos.x, pos.y, pos.z)
-    {
-        Some(castle_id) => ctx
-            .world
-            .sieges
-            .get(&castle_id)
-            .is_some_and(|s| s.in_progress),
-        None => false,
-    }
+        .siege_residences_at(pos.x, pos.y, pos.z)
+        .any(|id| ctx.world.sieges.get(&id).is_some_and(|s| s.in_progress))
 }
 
 /// Java `replaceAll` — the main console with the residence name filled in.
@@ -266,6 +268,10 @@ fn replace_all(ctx: &QuestCtx) -> String {
         ManagerType::ClanHall => hall_id_of_npc(ctx)
             .and_then(|id| ctx.world.clan_halls.get(&id))
             .map(|h| h.name.clone())
+            .unwrap_or_default(),
+        ManagerType::Fort => super::fortress_services::fort_id(ctx)
+            .and_then(|id| ctx.world.forts.get(&id))
+            .map(|f| f.name.clone())
             .unwrap_or_default(),
     };
     replace_part(ctx, "wyvernmanager-01.html").replace("%residence_name%", &residence)

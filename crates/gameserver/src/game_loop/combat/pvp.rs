@@ -23,13 +23,13 @@ use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::{clans, combat, siege};
 
 /// `RelationChanged.RELATION_INSIEGE` (0x200) — the "in a siege" bit.
-const RELATION_INSIEGE: i32 = 0x200;
+pub(crate) const RELATION_INSIEGE: i32 = 0x200;
 /// `RelationChanged.RELATION_ENEMY` (0x1000) — the red, attackable siege icon.
-const RELATION_ENEMY: i32 = 0x1000;
+pub(crate) const RELATION_ENEMY: i32 = 0x1000;
 /// `RelationChanged.RELATION_ALLY` (0x800) — the blue same-side siege icon.
-const RELATION_ALLY: i32 = 0x800;
+pub(crate) const RELATION_ALLY: i32 = 0x800;
 /// `RelationChanged.RELATION_ATTACKER` (0x400) — set on a besieger's own crown.
-const RELATION_ATTACKER: i32 = 0x400;
+pub(crate) const RELATION_ATTACKER: i32 = 0x400;
 /// `Player.getSiegeState()`'s attacker value.
 const ATTACKER_SIDE: u8 = 1;
 
@@ -68,11 +68,11 @@ pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
 /// The castle id of the active siege zone the creature stands in, if any. A
 /// `SiegeZone` is only "active" (PvP) while its castle's siege runs, so — unlike
 /// the static arena flag — this is a position + siege-state lookup.
-pub(crate) fn active_siege_castle(world: &World, oid: i32) -> Option<i32> {
+pub(crate) fn active_siege_residence(world: &World, oid: i32) -> Option<i32> {
     let pos = world
         .objects
         .get_component::<crate::model::components::space::Position>(&oid)?;
-    siege::active_siege_castle_at(world, pos.x, pos.y, pos.z)
+    siege::active_siege_residence_at(world, pos.x, pos.y, pos.z)
 }
 
 /// Java `Player.isInSiege()` as the UserInfo relation reads it: the player is a
@@ -102,7 +102,7 @@ pub(crate) fn has_siege_state(world: &World, oid: i32) -> bool {
 }
 
 pub(crate) fn is_in_siege(world: &World, oid: i32) -> bool {
-    let Some(castle_id) = active_siege_castle(world, oid) else {
+    let Some(castle_id) = active_siege_residence(world, oid) else {
         return false;
     };
     let clan_id = clan_of_or_zero(world, oid);
@@ -117,30 +117,46 @@ pub(crate) fn is_in_siege(world: &World, oid: i32) -> bool {
 /// `SiegeZone` active → siege PvP).
 fn in_active_siege_together(world: &World, a_oid: i32, b_oid: i32) -> bool {
     matches!(
-        (active_siege_castle(world, a_oid), active_siege_castle(world, b_oid)),
+        (active_siege_residence(world, a_oid), active_siege_residence(world, b_oid)),
         (Some(a), Some(b)) if a == b
     )
+}
+
+/// Java `Player.isOnDarkSide()`: the player's clan owns a castle and that
+/// castle is on the dark side.
+pub(crate) fn is_on_dark_side(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .and_then(|p| world.clans.get(&p.clan_id))
+        .filter(|c| c.castle_id != 0)
+        .and_then(|c| world.castle(c.castle_id))
+        .is_some_and(|c| c.side == crate::model::castle::CastleSide::Dark)
 }
 
 /// Java `Playable.checkIfPvP(target)`: is this a *legitimate* PvP engagement —
 /// one that shortens the attacker's flag to `PVP_PVP_TIME`, and (on a kill)
 /// costs them no karma?
 ///
-/// True when the target is already "in PvP": a PK or currently flagged. **Party
-/// mates are explicitly not** — killing one is a PK. A MUTUAL clan war makes
-/// the kill lawful (the tail below); Java's `isOnDarkSide()` faction leg has
-/// no Interlude counterpart — factions are a later-chronicle system with no
-/// state on this dist.
+/// True when the target is already "in PvP": a PK, currently flagged, or of a
+/// clan whose castle is on the dark side. **Party mates are explicitly not**
+/// — killing one is a PK. A MUTUAL clan war makes the kill lawful (the tail
+/// below).
 pub(crate) fn check_if_pvp(world: &World, self_oid: i32, target_oid: i32) -> bool {
     if self_oid == target_oid {
         return false;
     }
-    if is_pk(world, target_oid) || flag_of(world, target_oid) > 0 {
+    if is_pk(world, target_oid)
+        || flag_of(world, target_oid) > 0
+        || is_on_dark_side(world, target_oid)
+    {
         return true;
     }
-    // Party mates are explicitly not PvP (killing one is a PK) — checked
-    // before the war leg in Java; the fallthrough below covers it since a
-    // party mate in the same clan can't be at war with themselves.
+    // Party mates are not PvP, whatever their clans are to each other.
+    let party = |oid: i32| command_channel::party_id_of(world, oid);
+    if party(self_oid).is_some() && party(self_oid) == party(target_oid) {
+        return false;
+    }
     // The clan-war leg (Java `Playable.checkIfPvP`'s tail): a MUTUAL war
     // between the clans makes the kill lawful.
     // Java skips the whole leg for academy members on either side
@@ -184,6 +200,12 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if combat::is_npc_oid(attacker_oid) {
         return true;
     }
+    // "Check if the attacker is in olympia and olympia start": the opponent
+    // once the battle is on, and nobody else.
+    if crate::game_loop::olympiad::in_match(world, attacker_oid) {
+        return crate::game_loop::olympiad::matches::is_fighting(world, target_oid)
+            && crate::game_loop::olympiad::matches::same_match(world, attacker_oid, target_oid);
+    }
     // A target standing in a peace zone is never auto-attackable.
     if in_peace(world, target_oid) {
         return false;
@@ -224,7 +246,12 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             if siege.is_defender(a_clan) && siege.is_defender(t_clan) {
                 return false;
             }
-            if siege.is_attacker(a_clan) && siege.is_attacker(t_clan) {
+            // At a fortress Java's siege block finds no castle: the attackers
+            // are on their own from the start.
+            if !crate::data::zone_data::is_fort(castle_id)
+                && siege.is_attacker(a_clan)
+                && siege.is_attacker(t_clan)
+            {
                 return world
                     .castles
                     .iter()
@@ -278,12 +305,8 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
     ) {
         return false;
     }
-    let blessed = |oid: i32| {
-        world
-            .objects
-            .get_component::<crate::model::components::skills::Buffs>(&oid)
-            .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == "PK_PROTECT"))
-    };
+    let blessed =
+        |oid: i32| crate::game_loop::abnormal::has_abnormal_type(world, oid, "PK_PROTECT");
     (blessed(t) && ap.level - tp.level >= 10 && ap.reputation < 0)
         || (blessed(a) && tp.level - ap.level >= 10 && tp.reputation < 0)
 }
@@ -306,7 +329,7 @@ pub(crate) fn acting_player(world: &World, object_id: i32) -> i32 {
 pub(crate) fn update_pvp_status(world: &mut World, object_id: i32) {
     // `if (isInsideZone(ZoneId.PVP)) return;` — no flag inside an arena, nor in
     // an active siege zone (siege participants use siege relations, not flags).
-    if in_pvp_zone(world, object_id) || active_siege_castle(world, object_id).is_some() {
+    if in_pvp_zone(world, object_id) || active_siege_residence(world, object_id).is_some() {
         return;
     }
     let ticks = world.cfg.pvp.normal_ticks();
@@ -386,8 +409,8 @@ fn siege_state_of(world: &World, object_id: i32) -> u8 {
 /// The castle whose *active* siege zone both players stand in, if any.
 fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i32> {
     match (
-        active_siege_castle(world, a_oid),
-        active_siege_castle(world, b_oid),
+        active_siege_residence(world, a_oid),
+        active_siege_residence(world, b_oid),
     ) {
         (Some(a), Some(b)) if a == b => Some(a),
         _ => None,
@@ -806,4 +829,28 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
             ],
         );
     }
+}
+
+/// Java `Player.setReputation`: clamped to `MaxReputation`, and announced
+/// when it changes. The guards nearby turning on a player who just went
+/// negative are not ported.
+pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
+    let value = value.min(world.cfg.pvp.max_reputation);
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&oid)
+    else {
+        return;
+    };
+    if p.reputation == value {
+        return;
+    }
+    p.reputation = value;
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        oid,
+        server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
+        &[server_packets::SmParam::Int(value)],
+    );
+    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
 }

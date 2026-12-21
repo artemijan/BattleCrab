@@ -17,7 +17,7 @@ use crate::world::World;
 /// so the shared effect code stops panicking on a non-player caster.
 pub(crate) fn caster_display_name(world: &World, oid: i32) -> String {
     if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
-        return p.name.clone();
+        return p.shown_name().to_string();
     }
     npc_name_or_empty(world, oid)
 }
@@ -35,20 +35,70 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
     npc_template(world, oid).map(|t| t.level).unwrap_or(1)
 }
 
-/// The caster's STR bonus for `calcPhysicalSkillCrit`'s `critical_chance ×
-/// STR bonus`. A caster without `BaseStats` (nothing in the dist, but the
-/// component is optional) falls back to the neutral 1.0.
-pub(crate) fn caster_str_bonus(world: &World, oid: i32) -> f64 {
-    world
+/// Java `Creature.getLevelMod()`: `(level + 89) / 100`, or for a
+/// transformed player the form's own (`TransformData::level_mod`).
+pub(crate) fn level_mod_of(world: &World, oid: i32) -> f64 {
+    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+        return world
+            .data
+            .transforms
+            .level_mod(p.transform_id, p.is_female, p.level);
+    }
+    crate::model::formulas::physical::level_mod(player_or_npc_level(world, oid))
+}
+
+/// The `statBonus` of `calcCrit`'s physical-skill branch:
+/// `BaseStat.values()[(byte) getValue(STAT_BONUS_SKILL_CRITICAL)]
+/// .calcBonus(creature)` — STR unless `StatBonusSkillCritical` picked another
+/// stat, and STR again for any ordinal outside `0..8` (two DEX effects sum to
+/// CON's ordinal; Java's arithmetic, kept). A player reads its live
+/// `BaseStats`; an NPC or summon its template's base, which is what
+/// `getSTR()` & co. return for one (an NPC has no CHA or LUC, so 0).
+pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
+    use crate::model::stats::BaseStat;
+    let stat = BaseStat::from_java_ordinal(crate::game_loop::helpers::stat_value(
+        world,
+        oid,
+        crate::model::stats::Stat::StatBonusSkillCritical,
+        0.0,
+    ) as i8 as i32)
+    .unwrap_or(BaseStat::Str);
+    let value = match world.objects.get_component::<BaseStats>(&oid) {
+        Some(b) => Some(b.get(stat)),
+        None => npc_template(world, oid).map(|t| match stat {
+            BaseStat::Str => t.base_str,
+            BaseStat::Int => t.base_int,
+            BaseStat::Dex => t.base_dex,
+            BaseStat::Wit => t.base_wit,
+            BaseStat::Con => t.base_con,
+            BaseStat::Men => t.base_men,
+            BaseStat::Cha | BaseStat::Luc => 0,
+        }),
+    };
+    value.map_or(1.0, |v| world.data.stat_bonus.bonus(stat, v))
+}
+
+/// `Formulas.calcCrit(criticalChance, caster, target, skill)` for a physical
+/// skill, rolled here: the caster's finalized `CRITICAL_RATE_SKILL`, its STR
+/// bonus, and `MaxPSkillCritRate`, against `Rnd.get(1000)`.
+pub(crate) fn roll_physical_skill_crit(
+    world: &mut World,
+    caster_oid: i32,
+    critical_chance: f64,
+) -> bool {
+    let skill_crit_rate = world
         .objects
-        .get_component::<BaseStats>(&oid)
-        .map(|b| {
-            world
-                .data
-                .stat_bonus
-                .bonus(crate::model::stats::BaseStat::Str, b.str_)
-        })
-        .unwrap_or(1.0)
+        .get_component::<crate::model::components::stats::CombatStats>(&caster_oid)
+        .map_or(0.0, |c| c.p_skill_crit_rate);
+    let str_bonus = skill_crit_stat_bonus(world, caster_oid);
+    let max_rate = world.data.combat_caps.max_p_skill_crit_rate;
+    crate::model::formulas::physical::calc_physical_skill_crit(
+        critical_chance,
+        skill_crit_rate,
+        str_bonus,
+        max_rate,
+        world.roll(1000),
+    )
 }
 
 /// Java `Formulas.calcGeneralTraitBonus(attacker, target, traitType, false)` —
@@ -163,8 +213,7 @@ fn has_attack_trait(
 /// entry is a clean 1.0.
 pub(crate) fn calc_weapon_trait_bonus(world: &World, attacker_oid: i32, target_oid: i32) -> f64 {
     let weapon_trait = crate::model::skill::traits::TraitType::of_weapon(
-        crate::game_loop::combat::ranged::equipped_weapon_type(world, attacker_oid)
-            .unwrap_or_default(),
+        crate::game_loop::combat::ranged::attack_type(world, attacker_oid),
     );
     let defence = world
         .objects
@@ -269,16 +318,35 @@ pub(crate) fn pvp_pve_bonus(
             }
             Some(_) => (Stat::PvpPhysicalSkillDamage, Stat::PvpPhysicalSkillDefence),
         };
-        // Java folds in the class-balance config multipliers and a dragon
-        // weapon's `DRAGON_WEAPON_DEFENCE` here; the former are blank on this
-        // dist (every class 1.0) and dragon weapons post-date Interlude.
-        return formulas::progression::calculate_pvp_pve_bonus(
-            mul(attacker_oid, atk_stat),
-            mul(target_oid, def_stat),
-            1.0,
-            1.0,
-            1.0,
-        )
+        // Java also folds in the class-balance config multipliers, which are
+        // blank on this dist (every class 1.0).
+        //
+        // `dragonDefense`: the target's `DRAGON_WEAPON_DEFENCE` when the
+        // attacker's active weapon `isDragonWeapon()`, else 1.
+        let rhand = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+            .map_or(0, |inv| {
+                inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand)
+            });
+        let dragon_defense = if world
+            .data
+            .item_data
+            .get(rhand)
+            .is_some_and(|t| t.is_dragon_weapon)
+        {
+            mul(target_oid, Stat::DragonWeaponDefence)
+        } else {
+            1.0
+        };
+        return (dragon_defense
+            * formulas::progression::calculate_pvp_pve_bonus(
+                mul(attacker_oid, atk_stat),
+                mul(target_oid, def_stat),
+                1.0,
+                1.0,
+                1.0,
+            ))
         .max(0.05);
     }
 

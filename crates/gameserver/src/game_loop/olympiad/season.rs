@@ -7,7 +7,6 @@ use super::arm_comp_schedule;
 use super::compute_heroes;
 use super::fire_at;
 use super::is_online;
-use super::next_olympiad_end;
 use super::save_all;
 use crate::db::DbCommand;
 use crate::db::HeroRow;
@@ -18,6 +17,66 @@ use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+
+/// The item ids `Hero.DELETE_ITEMS` removes at a season's end — the hero
+/// weapons, cloak and circlet, plus the 30372-30405 block that
+/// `ItemTemplate.isHeroItem` does not cover.
+const HERO_ITEM_IDS: [i32; 31] = [
+    30392, 30393, 30394, 30395, 30396, 30397, 30398, 30399, 30400, 30401, 30402, 30403, 30404,
+    30405, 30372, 30373, 6842, 6611, 6612, 6613, 6614, 6615, 6616, 6617, 6618, 6619, 6620, 6621,
+    9388, 9389, 9390,
+];
+
+/// `Hero.computeNewHeroes`' strip of one online old hero, after `setHero(false)`:
+/// take every worn hero item off, destroy the hero items (F132: Java looks
+/// for them through `getAvailableItems(false, false, false)`, which leaves out
+/// untradeable items, hero items among them, so it destroys none and leaves
+/// them to the database delete), then `broadcastUserInfo`.
+fn strip_hero_items(world: &mut World, hero: i32) {
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, hero) else {
+        return;
+    };
+    let hero_items: Vec<(i32, i64)> = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&hero)
+        .map(|inv| {
+            inv.items()
+                .iter()
+                .filter(|it| {
+                    world
+                        .data
+                        .item_data
+                        .get(it.item_id)
+                        .is_some_and(|t| t.is_hero_item())
+                })
+                .map(|it| (it.object_id, it.count))
+                .collect()
+        })
+        .unwrap_or_default();
+    for &(object_id, _) in &hero_items {
+        crate::game_loop::items::unequip_if_worn(world, client_id, hero, object_id);
+    }
+    // `DELETE_ITEMS` spares characters with an access level above 0; the
+    // in-memory strip follows it.
+    let spared = world
+        .objects
+        .get_component::<crate::model::Player>(&hero)
+        .is_some_and(|p| p.access_level > 0);
+    if !spared {
+        let changes: Vec<_> = hero_items
+            .iter()
+            .filter_map(|&(object_id, count)| {
+                crate::game_loop::character::inventory::remove_inventory_item_change(
+                    world, hero, object_id, count,
+                )
+            })
+            .collect();
+        if !changes.is_empty() {
+            crate::game_loop::character::inventory::send_inventory_update(world, hero, changes);
+        }
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, hero);
+}
 /// `Olympiad.loadNoblesRank`: rank the classified nobles (≥ 10 matches) by points
 /// into percentile tiers — 1 (top 1 %), 2 (10 %), 3 (25 %), 4 (50 %), 5 (rest).
 fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
@@ -89,7 +148,12 @@ fn olympiad_trade_point(
     } else {
         0
     };
-    hero + world.cfg.olympiad.rank_points[(rank as usize) - 1]
+    let won = world
+        .olympiad
+        .nobles
+        .get(&object_id)
+        .is_some_and(|n| n.comp_won > 0);
+    hero + world.cfg.olympiad.rank_points[(rank as usize) - 1] + if won { 10 } else { 0 }
 }
 
 /// After a round ends, bank each noble's exchangeable points on their
@@ -103,6 +167,10 @@ fn store_trade_points(world: &mut World) {
         let points = olympiad_trade_point(world, &ranks, oid);
         if points <= 0 {
             continue;
+        }
+        // "This is a one time calculation."
+        if let Some(n) = world.olympiad.nobles.get_mut(&oid) {
+            n.points = 0;
         }
         if !crate::game_loop::helpers::set_player_var_int(world, oid, UNCLAIMED_POINTS_VAR, points)
         {
@@ -128,12 +196,44 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     for id in old {
         if is_online(world, id) {
             crate::game_loop::admin::hero::set_hero(world, id, false);
+            strip_hero_items(world, id);
         }
     }
+    // `deleteItemsInDb`: every stored hero item of a character whose access
+    // level is not above 0.
+    let _ = world.db.send(DbCommand::DeleteHeroItems {
+        item_ids: HERO_ITEM_IDS.to_vec(),
+    });
     // The new crown grants **no** status yet: Java's `computeNewHeroes` writes
     // `claimed = false` and stops, so each hero must collect the title at the
     // Monument of Heroes (`claim_hero`) before `setHero` runs.
+    // Java `sortHerosToBe`'s two `olympiad` logger blocks: the standings the
+    // crowns were decided on, then the heroes.
+    for (&char_id, n) in &world.olympiad.nobles {
+        commons::audit::record(
+            commons::audit::Category::Olympiad,
+            serde_json::json!({
+                "event": "noble",
+                "name": n.name,
+                "oid": char_id,
+                "class_id": n.class_id,
+                "comp_done": n.comp_done,
+                "points": n.points,
+            }),
+        );
+    }
     let heroes = compute_heroes(world);
+    for &(char_id, class_id) in &heroes {
+        commons::audit::record(
+            commons::audit::Category::Olympiad,
+            serde_json::json!({
+                "event": "hero",
+                "name": world.olympiad.nobles.get(&char_id).map(|n| n.name.clone()),
+                "oid": char_id,
+                "class_id": class_id,
+            }),
+        );
+    }
     world.olympiad.heroes = heroes;
     // Record each new hero's display data (name from the noble, clan from the
     // online player) for the `ExHeroList` window.
@@ -197,8 +297,8 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     world.olympiad.claimed_heroes.clear();
     let _ = world.db.send(DbCommand::SaveHeroes { heroes: hero_rows });
 
-    // Bank each noble's exchangeable points for the mark exchange at the manager.
-    store_trade_points(world);
+    load_hero_fights(world);
+
     // Announce the round's end to everyone online.
     let announce = sp::system_message_with(
         sm_ids::ROUND_S1_OF_THE_OLYMPIAD_GAMES_HAS_NOW_ENDED,
@@ -215,10 +315,22 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
     // until the next round ends. The DB half rides the same channel behind
     // `save_all`'s `SaveOlympiad`, so it copies rows that are already written.
     snapshot_eom(world);
+    // Bank each noble's exchangeable points for the mark exchange at the
+    // manager. This spends them, so the leaderboard is frozen before it.
+    store_trade_points(world);
+    save_all(world);
     world.scheduler.schedule(
         fire_at(world, validation_period),
         ScheduledTask::OlympiadValidationEnd,
     );
+}
+
+/// `Hero.loadFights` of the new heroes.
+fn load_hero_fights(world: &mut World) {
+    world.olympiad.hero_fights.clear();
+    let _ = world.db.send(DbCommand::LoadHeroFights {
+        char_ids: world.olympiad.heroes.iter().map(|&(id, _)| id).collect(),
+    });
 }
 
 /// Java `Olympiad.updateMonthlyData` — replace the end-of-cycle snapshot with a
@@ -240,7 +352,7 @@ fn snapshot_eom(world: &mut World) {
 }
 
 /// Java `Olympiad.getClassLeaderBoard(classId)` — the top ten of the last
-/// completed cycle for one class: at least `AltOlyMinMatchesForPoints` matches,
+/// completed cycle for one class: at least `OlympiadMinMatchesForPoints` matches,
 /// ordered by points, then matches played, then wins, all descending. The
 /// Soulhound branch (class 132/133) is Kamael-only and unreachable here.
 pub(crate) fn class_leader_board(world: &World, class_id: i32) -> Vec<String> {
@@ -270,8 +382,12 @@ pub(crate) fn handle_validation_end(world: &mut World) {
     world.olympiad.period = 0;
     world.olympiad.current_cycle += 1;
     world.olympiad.nobles.clear(); // `deleteNobles` (TRUNCATE olympiad_nobles)
+    crate::game_loop::helpers::announce_to_all_online(
+        world,
+        "Olympiad Validation Period has ended",
+    );
     let now = commons::util::now_millis();
-    world.olympiad.olympiad_end = next_olympiad_end(&world.cfg.olympiad, now);
+    super::begin_round(world, now);
     save_all(world);
     tracing::info!(
         "Olympiad: validation ended; cycle {} begins.",

@@ -36,71 +36,53 @@ impl QuestScript for Q00210ObtainAWolfPet {
         &[LUNDY, BELLA, BYNN, SYDNIA]
     }
 
+    /// `addCondMinLevel(15, "no_level.htm")`.
+    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
+        (ctx.player_level() < MIN_LEVEL).then(|| "no_level.htm".to_string())
+    }
+
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_created() {
-            // Only Lundy opens the quest; `addCondMinLevel(15, "no_level.htm")`.
-            if ctx.npc_id == LUNDY {
-                return Some(
-                    if ctx.player_level() < MIN_LEVEL {
-                        "no_level.htm"
-                    } else {
-                        "30827-01.htm"
-                    }
-                    .to_string(),
-                );
+        let page = if ctx.is_created() {
+            (ctx.npc_id == LUNDY).then_some("30827-01.htm")
+        } else if ctx.is_started() {
+            match ctx.npc_id {
+                LUNDY if ctx.is_cond(1) || ctx.is_cond(2) => Some("30827-07.html"),
+                LUNDY if ctx.is_cond(4) => Some("30827-04.html"),
+                BELLA if ctx.is_cond(1) => Some("30256-01.html"),
+                BYNN if ctx.is_cond(2) => Some("30335-01.html"),
+                SYDNIA if ctx.is_cond(3) => Some("30321-01.html"),
+                _ => None,
             }
-            return Some(ctx.no_quest_html());
-        }
-        if ctx.is_started() {
-            return Some(
-                match ctx.npc_id {
-                    LUNDY if ctx.is_cond(1) || ctx.is_cond(2) => "30827-07.html",
-                    LUNDY if ctx.is_cond(4) => "30827-04.html",
-                    BELLA if ctx.is_cond(1) => "30256-01.html",
-                    BYNN if ctx.is_cond(2) => "30335-01.html",
-                    SYDNIA if ctx.is_cond(3) => "30321-01.html",
-                    _ => return Some(ctx.no_quest_html()),
-                }
-                .to_string(),
-            );
-        }
-        if ctx.is_completed() {
+        } else if ctx.is_completed() {
             return Some(ctx.already_completed_html());
-        }
-        Some(ctx.no_quest_html())
+        } else {
+            None
+        };
+        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Java bails to the raw event page when there is no quest state.
         if !ctx.has_qs() {
-            return Some(event.to_string());
+            return None;
         }
         match event {
-            // Plain pages — shown as-is (`30827-04.htm` is dead: no button
-            // links it, but Java lists it, so it is kept).
+            // `30827-04.htm` is listed in Java but no file by that name ships.
             "30827-02.htm" | "30827-04.htm" | "30256-02.html" => {}
-            "30827-03.htm" => ctx.start_quest(),
-            "30256-03.html" => {
-                if ctx.is_cond(1) {
-                    ctx.set_cond(2, true);
+            "30827-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
                 }
+                ctx.start_quest();
             }
-            "30335-02.html" => {
-                if ctx.is_cond(2) {
-                    ctx.set_cond(3, true);
-                }
-            }
-            "30321-02.html" => {
-                if ctx.is_cond(3) {
-                    ctx.set_cond(4, true);
-                }
-            }
+            "30256-03.html" if ctx.is_cond(1) => ctx.set_cond(2, false),
+            "30335-02.html" if ctx.is_cond(2) => ctx.set_cond(3, false),
+            "30321-02.html" if ctx.is_cond(3) => ctx.set_cond(4, false),
             "30827-05.html" if ctx.is_cond(4) => {
                 ctx.reward_items(WOLF_COLLAR, 1);
                 ctx.exit_quest(false, true);
             }
-            _ => {}
+            _ => return None,
         }
         Some(event.to_string())
     }

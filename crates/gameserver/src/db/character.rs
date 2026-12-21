@@ -18,12 +18,21 @@ pub struct ItemRow {
     pub custom_type1: i32,
     pub custom_type2: i32,
     pub mana_left: i32,
-    pub time: i32,
+    pub time: i64,
     /// Augmentation from `item_variations` (life stone id + two option ids);
     /// all `0` when unaugmented.
     pub augment_mineral: i32,
     pub augment_option1: i32,
     pub augment_option2: i32,
+    /// Soul crystal options from `item_special_abilities`: the two regular
+    /// slots (`type` 1) and the special slot (`type` 2), `0` when empty.
+    pub ensoul_options: [i32; 2],
+    pub ensoul_special_option: i32,
+    /// The appearance from `item_variables` (`visualId`,
+    /// `visualAppearanceStoneId`, `visualAppearanceLifetime`).
+    pub appearance: crate::model::inventory::ItemAppearance,
+    /// Elemental attributes from `item_elementals`.
+    pub attributes: crate::model::attributes::ItemAttributes,
 }
 
 /// One `character_friends` row joined with the friend's character row
@@ -65,6 +74,8 @@ pub struct CharData {
     /// side keeps (`Player::lost_exp_on_death`) — how much exp a resurrection
     /// can still hand back. See [`crate::db::types::PlayerSnapshot`].
     pub lost_exp_on_death: i64,
+    /// `characters.onlinetime`: seconds played before this session.
+    pub online_time: i64,
     pub reputation: i32,
     pub pk_kills: i32,
     /// `characters.raidbossPoints`.
@@ -104,11 +115,21 @@ pub struct CharData {
     /// `characters.pccafe_points` (PC bang loyalty points; capped by
     /// `PC_CAFE_MAX_POINTS`). Character-scoped like vitality.
     pub pccafe_points: i32,
+    /// `characters.fame`.
+    pub fame: i32,
+    /// `characters.bookmarkslot` and the `character_tpbookmark` rows.
+    pub bookmark_slot: i32,
+    pub bookmarks: Vec<crate::model::TeleportBookmark>,
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,
+    /// Every `account_gsdata` row of the account (Java `AccountVariables`),
+    /// loaded beside `prime_points`.
+    pub account_vars: Vec<(String, String)>,
     pub access_level: i32,
     pub noble: bool,
+    /// `nobless` is 2: one of the Exalted.
+    pub exalted: bool,
     /// `character_subclasses` rows for this character (class index 1..N).
     pub subclasses: Vec<crate::model::SubClass>,
     pub char_slot: i32,
@@ -132,6 +153,9 @@ pub struct CharData {
     pub recipe_book: Vec<i32>,
     /// `character_variables` rows: (var, val) — the `PlayerVariables` store.
     pub variables: Vec<(String, String)>,
+    /// `character_daily_rewards` rows as `(reward id, status, progress,
+    /// lastCompleted)` — the `DailyMissionEntries` store.
+    pub daily_missions: Vec<(i32, i32, i32, i64)>,
     /// `pets` rows owned by this character — the `PlayerPets` store, keyed by
     /// collar object id.
     pub pets: Vec<crate::db::PetRow>,
@@ -144,6 +168,20 @@ pub struct CharData {
     /// `character_friends` joined with each friend's character row
     /// (`relation = 0`).
     pub friends: Vec<FriendInfo>,
+    /// `characters.title` / `title_color` (Java restores the color only when
+    /// it is not `PlayerAppearance.DEFAULT_TITLE_COLOR`).
+    pub title: String,
+    pub title_color: i32,
+    /// `character_friends.memo` of every row this character owns, friends
+    /// and blocks alike, keyed by the other character (Java
+    /// `CharInfoTable.getFriendMemo`, read on demand there).
+    pub friend_memos: Vec<(i32, String)>,
+    /// The mail contact list: the names behind `character_contacts`, minus
+    /// deleted characters and the owner (Java `ContactList.restore`).
+    pub contacts: Vec<String>,
+    /// `character_premium_items` rows: `(itemNum, itemId, itemCount,
+    /// itemSender)` (Java `Player.loadPremiumItemList`).
+    pub premium_items: Vec<(i32, i32, i64, String)>,
     /// `character_quests` rows grouped by quest name (Java
     /// `Quest.playerEnter`); only quests with a `<state>` row count.
     pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
@@ -154,4 +192,7 @@ pub struct CharData {
     /// Re-applied as live `Buffs` once the character has spawned at
     /// enter-world, each with its stored remaining time.
     pub skill_buffs: Vec<crate::db::SkillBuffRow>,
+    /// `character_item_reuse_save` rows still running (Java
+    /// `restoreItemReuse`); re-armed by `PlayerData::restore_item_reuses`.
+    pub item_reuses: Vec<crate::db::ItemReuseRow>,
 }

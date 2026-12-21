@@ -164,7 +164,7 @@ fn clan_master_dialog_gates_on_leadership() {
     };
 
     // Talk → the root menu (ClanMaster id -1 ⇒ plain NpcHtmlMessage).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest ClanMaster"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster"));
     let pkts = drain(&mut rx);
     let html = pkts
         .iter()
@@ -173,12 +173,12 @@ fn clan_master_dialog_gates_on_leadership() {
     assert_eq!(html, page("9000-01.htm"));
 
     // Leader-gated page as a non-leader → the -no variant.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest ClanMaster 9000-03.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-04.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("gated html");
-    assert_eq!(html, page("9000-03-no.htm"));
+    assert_eq!(html, page("9000-04-no.htm"));
 
     // As a leader → the real page.
     world
@@ -186,12 +186,80 @@ fn clan_master_dialog_gates_on_leadership() {
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .clan_leader = true;
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest ClanMaster 9000-03.htm"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-04.htm"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("leader html");
-    assert_eq!(html, page("9000-03.htm"));
+    assert_eq!(html, page("9000-04.htm"));
+}
+
+/// **The Salvation roster is one packet for the whole clan.** Every member is
+/// listed in `PledgeShowMemberListAll` with the unit, sex, race and sponsor
+/// fields zeroed; each member outside the main pledge then follows as a
+/// `PledgeShowMemberListUpdate` carrying their unit (Java `sendAllTo`).
+#[test]
+fn the_roster_lists_everyone_then_updates_the_unit_members() {
+    use commons::network::PacketReader;
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let clan_id = 5001;
+    let mut guard = clan_member_p(3002);
+    guard.pledge_type = 100;
+    guard.sex = 1;
+    let mut clan = test_clan(clan_id, 3001);
+    clan.members = vec![clan_member_p(3001), guard];
+    world.clans.insert(clan_id, clan);
+
+    let packets = server_packets::pledge_show_member_list_send_all(
+        world.server_id(),
+        world.clans.get(&clan_id).unwrap(),
+        crate::game_loop::clans::pledge_standing(&world, clan_id),
+        &world.objects,
+    );
+    assert_eq!(
+        packets.len(),
+        2,
+        "the roster, then the royal guard's update"
+    );
+
+    let mut r = PacketReader::new(&packets[0][1..]);
+    assert_eq!(r.read_i32().unwrap(), 0, "isSubPledge is always 0");
+    assert_eq!(r.read_i32().unwrap(), clan_id);
+    r.read_i32().unwrap(); // server id
+    assert_eq!(r.read_i32().unwrap(), 0, "no unit id");
+    assert_eq!(r.read_string().unwrap(), "Clan5001");
+    r.read_string().unwrap(); // leader
+    for _ in 0..11 {
+        r.read_i32().unwrap(); // crest … ally id
+    }
+    r.read_string().unwrap(); // ally name
+    for _ in 0..3 {
+        r.read_i32().unwrap();
+    }
+    assert_eq!(r.read_i32().unwrap(), 2, "both units in one list");
+    for (name, online) in [("P3001", 3001), ("P3002", 0)] {
+        assert_eq!(r.read_string().unwrap(), name);
+        r.read_i32().unwrap(); // level
+        r.read_i32().unwrap(); // class
+        assert_eq!(r.read_i32().unwrap(), 0, "sex");
+        assert_eq!(r.read_i32().unwrap(), 0, "race");
+        assert_eq!(r.read_i32().unwrap(), online);
+        assert_eq!(r.read_i32().unwrap(), 0);
+        assert_eq!(r.read_u8().unwrap(), 0);
+    }
+    assert_eq!(r.remaining(), 0);
+
+    let mut r = PacketReader::new(&packets[1][1..]);
+    assert_eq!(r.read_string().unwrap(), "P3002");
+    r.read_i32().unwrap();
+    r.read_i32().unwrap();
+    assert_eq!(r.read_i32().unwrap(), 0);
+    assert_eq!(r.read_i32().unwrap(), 0);
+    assert_eq!(r.read_i32().unwrap(), 0, "offline");
+    assert_eq!(r.read_i32().unwrap(), 100, "the unit");
+    drain(&mut a_rx);
 }
 
 /// Clan roster notifications + clan chat: enter-world sends the pledge
@@ -227,9 +295,12 @@ fn clan_roster_notifications_and_chat() {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -354,7 +425,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING
+            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN
         )
     );
     world
@@ -368,7 +439,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_THE_CLAN_MUST_WAIT_A_DAY
+            &server_packets::sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER
         )
     );
     world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = 0;
@@ -381,7 +452,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS
+            &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME
         )
     );
     world
@@ -542,9 +613,9 @@ fn clan_withdraw_and_oust() {
             .any(|p| p[0] == server_packets::opcodes::PLEDGE_SHOW_MEMBER_LIST_DELETE_ALL)
     );
     let b_sms = ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_WITHDRAWN_FROM_THE_CLAN));
+    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_LEFT_THE_CLAN));
     assert!(b_sms.contains(
-        &server_packets::sm_ids::AFTER_LEAVING_A_CLAN_YOU_MUST_WAIT_A_DAY_BEFORE_JOINING_ANOTHER
+        &server_packets::sm_ids::AFTER_LEAVING_OR_HAVING_BEEN_DISMISSED_FROM_A_CLAN_YOU_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_JOINING_ANOTHER_CLAN
     ));
     let a_pkts = drain(&mut a_rx);
     assert!(
@@ -577,7 +648,7 @@ fn clan_withdraw_and_oust() {
         "clan invite penalty stamped"
     );
     let a_sms = ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(a_sms.contains(&server_packets::sm_ids::CLAN_MEMBER_S1_HAS_BEEN_EXPELLED));
+    assert!(a_sms.contains(&server_packets::sm_ids::S1_HAS_BEEN_DISMISSED));
     assert!(
         a_sms.contains(&server_packets::sm_ids::YOU_HAVE_SUCCEEDED_IN_EXPELLING_THE_CLAN_MEMBER)
     );
@@ -888,9 +959,99 @@ fn castle_owning_clan(id: i32) -> Clan {
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
         ally_penalty_type: 0,
+        blood_oath_count: 0,
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
+}
+
+/// **The pledge windows carry the clan's castle, hall and war state** (Java
+/// `getCastleId`, `getHideoutId`, `isAtWar`), not hard zeros.
+#[test]
+fn pledge_info_reports_residences_and_war() {
+    use commons::network::PacketReader;
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let clan_id = 5002;
+    let mut clan = test_clan(clan_id, 3001);
+    clan.castle_id = 3;
+    world.clans.insert(clan_id, clan);
+    world.clan_halls.insert(36, hall(36, clan_id, (0, 0, 0)));
+    world.clan_wars.push(crate::model::clan::ClanWar::new(
+        clan_id,
+        5003,
+        crate::model::clan::ClanWarState::Declaration,
+        0,
+    ));
+
+    let standing = crate::game_loop::clans::pledge_standing(&world, clan_id);
+    let info = server_packets::pledge_show_info_update(
+        world.server_id(),
+        world.clans.get(&clan_id).unwrap(),
+        standing,
+    );
+    let mut r = PacketReader::new(&info[1..]);
+    for _ in 0..4 {
+        r.read_i32().unwrap(); // id, server, crest, level
+    }
+    assert_eq!(r.read_i32().unwrap(), 3, "castle");
+    r.read_i32().unwrap();
+    assert_eq!(r.read_i32().unwrap(), 36, "hideout");
+    for _ in 0..6 {
+        r.read_i32().unwrap(); // fort, rank, reputation, 0, 0, ally
+    }
+    r.read_string().unwrap();
+    r.read_i32().unwrap(); // ally crest
+    assert_eq!(r.read_i32().unwrap(), 1, "at war");
+}
+
+fn ask_by_name_body(name: &str, pledge_type: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_string(name);
+    w.write_i32(pledge_type);
+    w.into_bytes()
+}
+
+/// `RequestClanAskJoinByName` (R12): an unknown name answers through the join
+/// condition (wrong target), an online name gets the same `AskJoinPledge` as
+/// an invite by object id.
+#[test]
+fn clan_invite_by_name() {
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    drain_db(&mut db_rx);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+            &ask_by_name_body("Nobody", 0),
+        ),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
+    );
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+            &ask_by_name_body("P3002", 0),
+        ),
+    );
+    assert!(has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::ASK_JOIN_PLEDGE
+    ));
 }

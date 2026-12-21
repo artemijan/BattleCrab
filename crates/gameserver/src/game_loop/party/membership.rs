@@ -133,6 +133,10 @@ pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32)
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+    // Not during a match of the Underground Coliseum.
+    if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
+        return;
+    }
     if let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() {
         remove_party_member(world, party_id, player, LeaveType::Left);
     }
@@ -145,6 +149,10 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+    // Not during a match of the Underground Coliseum.
+    if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
+        return;
+    }
     let Some(name) = cp::social::read_name(body) else {
         return;
     };
@@ -196,7 +204,7 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         send_sm_to_player(
             world,
             player,
-            sm_ids::YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP,
+            sm_ids::YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_MEMBER_OF_THE_PARTY,
             &[],
         );
         return;
@@ -371,6 +379,32 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
     }
 }
 
+/// After `player` is renamed: the other members' party windows are wiped
+/// and redrawn (`broadcastToPartyMembers(player, PartySmallWindowDeleteAll)`,
+/// then `PartySmallWindowAll` to each of them).
+pub(crate) fn redraw_windows_of_others(world: &mut World, player: i32) {
+    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
+        return;
+    };
+    let Some(party) = world.parties.get(&party_id) else {
+        return;
+    };
+    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
+    for &m in members.iter().filter(|&&m| m != player) {
+        send_to_player(world, m, server_packets::party_small_window_delete_all());
+        let others: Vec<PartyMemberView> = members
+            .iter()
+            .filter(|&&o| o != m)
+            .filter_map(|&o| member_view(world, o))
+            .collect();
+        send_to_player(
+            world,
+            m,
+            server_packets::party_small_window_all(leader, rule.id(), &others),
+        );
+    }
+}
+
 /// Player left the world (logout/restart/disconnect): party + request
 /// cleanup. Called by `store_and_remove_player`.
 pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
@@ -382,5 +416,30 @@ pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
     }
     if let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&object_id).copied() {
         remove_party_member(world, party_id, object_id, LeaveType::Disconnected);
+    }
+}
+
+/// `ClassChange`'s party refresh: every other member drops its party window
+/// and rebuilds it, so the switched member's class shows.
+pub(crate) fn refresh_windows_after_class_change(world: &mut World, player: i32) {
+    let Some(party_id) = super::command_channel::party_id_of(world, player) else {
+        return;
+    };
+    let party = &world.parties[&party_id];
+    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
+    for &m in members.iter().filter(|&&m| m != player) {
+        send_to_player(world, m, server_packets::party_small_window_delete_all());
+    }
+    for &m in members.iter().filter(|&&m| m != player) {
+        let others: Vec<PartyMemberView> = members
+            .iter()
+            .filter(|&&o| o != m)
+            .filter_map(|&o| member_view(world, o))
+            .collect();
+        send_to_player(
+            world,
+            m,
+            server_packets::party_small_window_all(leader, rule.id(), &others),
+        );
     }
 }

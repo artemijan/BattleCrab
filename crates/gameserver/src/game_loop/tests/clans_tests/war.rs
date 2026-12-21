@@ -19,7 +19,7 @@ fn clan_war_declare_and_mutual() {
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_WAR_NEEDS_LEVEL_3_AND_15_MEMBERS)
+            .contains(&server_packets::sm_ids::A_CLAN_WAR_CAN_ONLY_BE_DECLARED_IF_THE_CLAN_IS_LEVEL_5_OR_ABOVE_AND_THE_NUMBER_OF_CLAN_MEMBERS_IS_FIFTEEN_OR_GREATER)
     );
 
     for id in [5000, 5001] {
@@ -31,7 +31,7 @@ fn clan_war_declare_and_mutual() {
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Ghosts"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_WAR_TARGET_DOES_NOT_EXIST)
+            .contains(&server_packets::sm_ids::A_CLAN_WAR_CANNOT_BE_DECLARED_AGAINST_A_CLAN_THAT_DOES_NOT_EXIST)
     );
 
     // Own clan.
@@ -46,7 +46,7 @@ fn clan_war_declare_and_mutual() {
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CANNOT_DECLARE_WAR_ON_DISSOLVING_CLAN)
+            .contains(&server_packets::sm_ids::A_CLAN_WAR_CAN_NOT_BE_DECLARED_AGAINST_A_CLAN_THAT_IS_BEING_DISSOLVED)
     );
     world.clans.get_mut(&5001).unwrap().dissolving_expiry_time = 0;
 
@@ -63,7 +63,7 @@ fn clan_war_declare_and_mutual() {
     assert!(a_pkts.iter().any(|p| is_ex(p, 0x40)), "war list sent");
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_DECLARED_A_CLAN_WAR_KILL_5_TO_START)
+            .contains(&server_packets::sm_ids::S1_HAS_DECLARED_A_CLAN_WAR_THE_WAR_WILL_AUTOMATICALLY_START_IF_YOU_KILL_S1_CLAN_MEMBERS_5_TIMES_WITHIN_A_WEEK)
     );
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
@@ -112,7 +112,7 @@ fn clan_war_declare_and_mutual() {
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_TEXT)
+            .contains(&server_packets::sm_ids::S1_2)
     );
 }
 
@@ -144,7 +144,7 @@ fn clan_war_kills_drive_state_and_reputation() {
     );
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_MEMBER_KILLED_S2_MORE_KILLS_TO_START_WAR)
+            .contains(&server_packets::sm_ids::A_CLAN_MEMBER_OF_S1_WAS_KILLED_BY_YOUR_CLAN_MEMBER_IF_YOUR_CLAN_KILLS_S2_MEMBERS_OF_CLAN_S1_A_CLAN_WAR_WITH_CLAN_S1_WILL_START)
     );
 
     // The fifth kill forces MUTUAL.
@@ -232,7 +232,7 @@ fn clan_war_stop_surrender_timeout() {
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOUR_CLAN_LOST_500_REPUTATION_FOR_WITHDRAWING_FROM_THE_WAR
+            &server_packets::sm_ids::YOUR_CLAN_LOST_10_000_REPUTATION_POINTS_FOR_WITHDRAWING_FROM_THE_CLAN_WAR
         )
     );
     assert!(
@@ -248,7 +248,7 @@ fn clan_war_stop_surrender_timeout() {
     clans::handle_request_surrender_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CANNOT_DECLARE_DEFEAT_BEFORE_7_DAYS_WITH_CLAN_S1)
+            .contains(&server_packets::sm_ids::YOU_CANNOT_DECLARE_DEFEAT_AS_IT_HAS_NOT_BEEN_7_DAYS_SINCE_STARTING_A_CLAN_WAR_WITH_CLAN_S1)
     );
     world.clan_wars.last_mut().unwrap().state = model::clan::ClanWarState::Mutual;
     world.clans.get_mut(&5000).unwrap().reputation_score = 1_000;
@@ -270,7 +270,7 @@ fn clan_war_stop_surrender_timeout() {
     );
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_WAR_ENDED_BY_THE_S1_CLAN_S_DEFEAT_DECLARATION)
+            .contains(&server_packets::sm_ids::THE_WAR_ENDED_BY_THE_S1_CLAN_S_DEFEAT_DECLARATION_YOU_HAVE_WON_THE_CLAN_WAR_OVER_THE_S1_CLAN)
     );
     // The WIN state blocks a redeclaration by the loser… er, by the winner side
     // (Java: state_for == WIN → the 21-day message).
@@ -281,7 +281,7 @@ fn clan_war_stop_surrender_timeout() {
     clans::handle_request_start_pledge_war(&mut world, 2, &name_body("Clan5000"));
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CANNOT_DECLARE_WAR_21_DAYS_AFTER_DEFEAT_WITH_S1)
+            .contains(&server_packets::sm_ids::YOU_CAN_T_DECLARE_A_WAR_BECAUSE_THE_21_DAY_PERIOD_HASN_T_PASSED_AFTER_A_DEFEAT_DECLARATION_WITH_THE_S1_CLAN)
     );
     // The delete task tears it down.
     clans::delete_clan_wars(&mut world, 5000, 5001);
@@ -296,7 +296,7 @@ fn clan_war_stop_surrender_timeout() {
     assert_eq!(war.state, model::clan::ClanWarState::Tie);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::BECAUSE_CLAN_S1_DID_NOT_FIGHT_BACK_THE_WAR_WAS_CANCELLED
+            &server_packets::sm_ids::BECAUSE_CLAN_S1_DID_NOT_FIGHT_BACK_FOR_1_WEEK_THE_CLAN_WAR_WAS_CANCELLED
         )
     );
     assert!(

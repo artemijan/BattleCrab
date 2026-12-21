@@ -170,7 +170,7 @@ fn parses_item_icons_with_fallback() {
 fn parses_weapon_and_armor_stats() {
     let data = dist::items();
 
-    // Short Sword (item 1): pAtk/mAtk/rCrit/pAtkSpd + range/random-damage.
+    // Short Sword (item 1): pAtk/mAtk/critRate/pAtkSpd + range/random-damage.
     let sword = data.item_stats(1).expect("item 1 <stats>");
     let get = |s: Stat| {
         sword
@@ -222,7 +222,7 @@ mod for_test_is_faithful {
         assert_eq!(t.duration, -1);
         assert!(!t.immediate_effect);
         assert!(!t.ex_immediate_effect);
-        assert_eq!(t.default_action, ActionType::Other);
+        assert_eq!(t.default_action, ActionType::None);
         assert_eq!(t.weight, 0);
         assert!(!t.is_infinite);
         assert_eq!(t.type1, 0);

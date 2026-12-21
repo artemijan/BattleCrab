@@ -116,7 +116,7 @@ pub(crate) fn handle_bot_report_action(world: &mut World, client_id: u32, player
         crate::game_loop::helpers::send_sm_to_player(
             world,
             player_oid,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text("This feature is disabled.".into())],
         );
         return;
@@ -140,7 +140,7 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
             crate::game_loop::helpers::send_sm_to_player(
                 world,
                 reporter_oid,
-                sm_ids::YOU_CAN_MAKE_ANOTHER_REPORT_IN_S1_MINUTES_S2_POINTS_LEFT,
+                sm_ids::YOU_CAN_MAKE_ANOTHER_REPORT_IN_S1_MIN_YOU_HAVE_S2_POINT_S_REMAINING_ON_THIS_ACCOUNT,
                 &[SmParam::Int(minutes), SmParam::Int(points)],
             );
             return false;
@@ -176,7 +176,7 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
     crate::game_loop::helpers::send_sm_to_player(
         world,
         reporter_oid,
-        sm_ids::YOU_REPORTED_C1_S2_POINTS_LEFT,
+        sm_ids::YOU_HAVE_USED_A_REPORT_POINT_ON_C1_YOU_HAVE_S2_POINTS_REMAINING_ON_THIS_ACCOUNT,
         &[SmParam::Text(bot_name), SmParam::Int(points_left as i32)],
     );
 
@@ -204,18 +204,20 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
             .any(|z| matches!(z.kind, ZoneKind::Peace | ZoneKind::Pvp));
         if protected {
             return Err(Refusal::Sm(
-                sm_ids::CANNOT_REPORT_IN_PEACE_ZONE_OR_BATTLEGROUND,
+                sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_IN_THIS_AREA,
             ));
         }
     }
 
-    if world.olympiad.is_in_competition(target_oid) || world.olympiad.is_registered(target_oid) {
-        return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT));
+    if world.olympiad.is_in_mode(target_oid) || world.olympiad.is_registered(target_oid) {
+        return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_YOU_CANNOT_MAKE_A_REPORT_WHILE_LOCATED_INSIDE_A_PEACE_ZONE_OR_A_BATTLEGROUND_WHILE_YOU_ARE_AN_OPPOSING_CLAN_MEMBER_DURING_A_CLAN_WAR_OR_WHILE_PARTICIPATING_IN_THE_OLYMPIAD));
     }
 
     // Clan war: you cannot report someone you are already at war with.
     if at_war_with(world, reporter_oid, target_oid) {
-        return Err(Refusal::Sm(sm_ids::CANNOT_REPORT_DURING_A_CLAN_WAR));
+        return Err(Refusal::Sm(
+            sm_ids::YOU_CANNOT_REPORT_WHEN_A_CLAN_WAR_HAS_BEEN_DECLARED,
+        ));
     }
 
     // Java: `bot.getExp() == bot.getStat().getStartingExp()` — "has not
@@ -233,7 +235,7 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         .is_some_and(|p| p.exp == 0);
     if gained_nothing {
         return Err(Refusal::Sm(
-            sm_ids::CANNOT_REPORT_A_CHARACTER_WITH_NO_XP_GAINED,
+            sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_WHO_HAS_NOT_ACQUIRED_ANY_XP_AFTER_CONNECTING,
         ));
     }
 
@@ -242,7 +244,9 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     // `_reports.containsKey(reporterId)` — the reporter's own object id in the
     // **reported** map.
     if table.reports.contains_key(&reporter_oid) {
-        return Err(Refusal::Sm(sm_ids::REPORTED_USERS_CANNOT_REPORT_OTHERS));
+        return Err(Refusal::Sm(
+            sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_REPORT_OTHER_USERS,
+        ));
     }
 
     let delay = world.cfg.bot_report.report_delay_millis;
@@ -251,23 +255,25 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     if let Some(&last) = table.ip_registry.get(&ip)
         && (now - last) <= delay
     {
-        return Err(Refusal::Sm(sm_ids::ALREADY_REPORTED_BY_CLAN_OR_IP));
+        return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_THE_TARGET_HAS_ALREADY_BEEN_REPORTED_BY_EITHER_YOUR_CLAN_OR_ALLIANCE_OR_HAS_ALREADY_BEEN_REPORTED_FROM_YOUR_CURRENT_IP));
     }
 
     if let Some(rcd) = table.reports.get(&target_oid) {
         if rcd.reporters.contains_key(&reporter_oid) {
-            return Err(Refusal::Sm(sm_ids::CANNOT_REPORT_THIS_PERSON_AGAIN));
+            return Err(Refusal::Sm(
+                sm_ids::YOU_CANNOT_REPORT_THIS_PERSON_AGAIN_AT_THIS_TIME,
+            ));
         }
         if !world.cfg.bot_report.allow_reports_from_same_clan_members
             && reported_by_same_clan(world, rcd, reporter_oid)
         {
-            return Err(Refusal::Sm(sm_ids::ALREADY_REPORTED_BY_CLAN_OR_IP));
+            return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_THE_TARGET_HAS_ALREADY_BEEN_REPORTED_BY_EITHER_YOUR_CLAN_OR_ALLIANCE_OR_HAS_ALREADY_BEEN_REPORTED_FROM_YOUR_CURRENT_IP));
         }
     }
 
     if let Some(rep) = table.reporters.get(&reporter_oid) {
         if rep.points == 0 {
-            return Err(Refusal::Sm(sm_ids::ALL_REPORT_POINTS_USED));
+            return Err(Refusal::Sm(sm_ids::YOU_SPENT_ALL_AVAILABLE_POINTS_THEY_WILL_BECOME_AVAILABLE_WHEN_THEY_ARE_RESET_AT_06_30_AM_EVERY_DAY));
         }
         let reuse = now - rep.last_report;
         if reuse < delay {

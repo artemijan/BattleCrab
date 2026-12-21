@@ -64,6 +64,8 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
     let room = |name: &str| SpawnGroup {
         name: name.to_string(),
         spawn_by_default: false,
+        territories: Vec::new(),
+        banned_territories: Vec::new(),
         npcs: (0..room_size)
             .map(|_| TemplateSpawn {
                 npc_id: TRASH,
@@ -71,6 +73,12 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 y: -141000,
                 z: -9168,
                 heading: 0,
+                count: 1,
+                respawn_secs: 0,
+                respawn_random_secs: 0,
+                in_territory: false,
+                parameters: Default::default(),
+                minions: Vec::new(),
             })
             .collect(),
     };
@@ -83,19 +91,37 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             max_worlds: 5,
             duration_min: 120,
             empty_destroy_min: 5,
-            enter: Some((-88015, -141153, -9168)),
+            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_locations: vec![(-88015, -141153, -9168)],
+            conditions: Vec::new(),
+            reenter: Vec::new(),
+            reenter_type: Default::default(),
+            remove_buffs: false,
+            is_pvp: false,
+            params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![FIRST_ROOM_DOOR],
+            doors: vec![crate::data::instance_data::TemplateDoor {
+                id: FIRST_ROOM_DOOR,
+                open_by_default: None,
+            }],
             groups: vec![
                 SpawnGroup {
                     name: "default".into(),
                     spawn_by_default: true,
+                    territories: Vec::new(),
+                    banned_territories: Vec::new(),
                     npcs: vec![TemplateSpawn {
                         npc_id: HALL_ALARM,
                         x: -87904,
                         y: -141296,
                         z: -9168,
                         heading: 0,
+                        count: 1,
+                        respawn_secs: 0,
+                        respawn_random_secs: 0,
+                        in_territory: false,
+                        parameters: Default::default(),
+                        minions: Vec::new(),
                     }],
                 },
                 room("room1"),
@@ -326,7 +352,7 @@ fn arena_with_scarlet(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::
 }
 
 /// Skill ids of every `MagicSkillUse` in a drained batch.
-fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
+pub(super) fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
     pkts.iter()
         .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
         .filter_map(|p| {
@@ -654,12 +680,9 @@ fn cameras(pkts: &[Vec<u8>]) -> Vec<(i32, i32, i32, i32, i32, i32)> {
 /// off five invisible dummy actors; the port used to send two and skip the
 /// dummies entirely, so the camera sat on Frintezza throughout.
 ///
-/// The assertion that matters is the **duration**: every shot in this script
-/// uses Java's 11-argument `SpecialCamera` overload, which forwards `duration`
-/// and `range` into each other's slots — so the argument the script writes as
-/// *range* is the one that reaches the wire. Transcribing the literals into the
-/// canonical 12-arg order instead would put a 0 there and the client would cut
-/// each shot instantly.
+/// The assertion that matters is the **duration**, the fifth number a shot is
+/// written with: a 0 there and the client would cut the shot instantly. The
+/// numbers after it keep their places too (F232): every shot is wide-screen.
 #[test]
 fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -688,16 +711,21 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     let overhead = world.instances.get_var(iid, "overheadDummy") as i32;
 
     // INTRO_2's own two shots, both anchored on the overhead dummy. The second
-    // is the swap's witness: written `(…, 6500, 7000, 0, …)`, it must reach the
+    // is the order's witness: written `(…, 6500, 7000, 0, …)`, it must reach the
     // wire as time 6500 / duration 7000, not duration 0.
-    let shots = cameras(&drain(&mut rx));
+    let pkts = drain(&mut rx);
+    for shot in pkts.iter().filter(|p| p[0] == 0xD6) {
+        let wide = i32::from_le_bytes(shot[1 + 8 * 4..5 + 8 * 4].try_into().unwrap());
+        assert_eq!(wide, 1, "F232");
+    }
+    let shots = cameras(&pkts);
     assert!(
         shots.contains(&(overhead, 0, 75, -89, 0, 100)),
         "the snap-in shot, duration 100 (its `range` argument): {shots:?}"
     );
     assert!(
         shots.contains(&(overhead, 300, 90, -10, 6500, 7000)),
-        "the 7 s hold — a 0 here means the 11-arg swap was missed: {shots:?}"
+        "the 7 s hold — a 0 here means the order was missed: {shots:?}"
     );
 
     // Run the rest, counting per step against Java's own tally. Written out

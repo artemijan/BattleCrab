@@ -1,12 +1,10 @@
 //! Shadow Weapons (`custom/ShadowWeapons/ShadowWeapons.java`) — the village
 //! master's "Use Shadow Weapon Exchange Coupon" desk.
 //!
-//! Every class transfer hands out 15 Shadow Item Exchange Coupons (8869
-//! D-grade at first transfer, 8870 C-grade at second — see
-//! [`crate::scripts::elf_human_change1`] and its siblings). This is where they
-//! are spent: the script itself only picks which of four pages to show, and the
-//! page's link opens the real exchange, one of three multisells, at 1 coupon
-//! per weapon.
+//! Shadow Item Exchange Coupons (8869 D-grade, 8870 C-grade) are spent here:
+//! the script itself only picks which of four pages to show, and the page's
+//! link opens the real exchange, one of three multisells, at 1 coupon per
+//! weapon.
 //!
 //! | coupons held | page | multisell |
 //! |---|---|---|
@@ -15,18 +13,10 @@
 //! | both | `exchange_both.html` | 306893003 (all 19) |
 //! | neither | `exchange_no.html` | — |
 //!
-//! **Restored, not ported.** This dist ships the coupons and the shadow items
-//! but not the desk that joins them: the script folder is absent and the
-//! `<Button …_Quest ShadowWeapons>` line is commented out in all 81
-//! `html/villagemaster/*.htm`, so a character could earn 15 coupons per
-//! transfer and never spend one. The script, its four htmls and the three
-//! multisells come from the authentic Interlude datapack
-//! (`L2J_Mobius_CT_0_Interlude`), and the button is uncommented for the 78
-//! masters that appear in *both* that script's NPC list and this dist's
-//! htmls. The three htmls whose master is in neither multisell's `<npcs>`
-//! allow-list (30508, 30594, 31279) keep their button commented — upstream
-//! never wired those, and an uncommented one would open a page whose exchange
-//! link then refuses.
+//! The script, its four htmls and the 103 village-master buttons are
+//! Salvation's as shipped. Multisell 306893001 is not: Java's `exchange_d.html`
+//! links it without shipping it, so the dist carries it as the D-coupon
+//! entries of 306893003 (plan F17).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -45,7 +35,8 @@ const NPCS: &[i32] = &[
     30847, 30849, 30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913, 31269,
     31272, 31276, 31285, 31288, 31314, 31317, 31321, 31324, 31326, 31328, 31331, 31334, 31336,
     31958, 31961, 31965, 31968, 31974, 31977, 31996, 32092, 32093, 32094, 32095, 32096, 32097,
-    32098,
+    32098, 32193, 32196, 32199, 32202, 32205, 32206, 32213, 32214, 32221, 32222, 32229, 32230,
+    32233, 32234,
 ];
 
 impl QuestScript for ShadowWeapons {

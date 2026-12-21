@@ -1,4 +1,5 @@
-//! `Character.ini` — port of the `CHARACTER_CONFIG_FILE` block of `Config.java`.
+//! `Player.ini` — Java's `PlayerConfig` (Interlude's `Character.ini`; the
+//! struct keeps that name).
 //!
 //! **Every key this file ships is read or accounted for**: into a field below,
 //! or listed as dead in Java just under this note. `MaximumPlayerLevel` was the
@@ -7,20 +8,12 @@
 //!
 //! # Parsed by Java and read by nothing
 //!
-//! These eight are assigned to a `Config` field and then consulted by no code
+//! These are assigned to a `Config` field and then consulted by no code
 //! outside `Config.java`, in Java as much as here. They are named here rather
 //! than in a field, because a field would imply something reads it:
 //!
-//! * `AbilityMaxPoints`, `AbilityPointsResetAdena` — the ability-point system
-//!   (Ertheia), whose fields nothing references.
-//! * `FeeDeleteSubClassSkills`, `FeeDeleteDualClassSkills`,
-//!   `FeeDeleteTransferSkills` — skill-reset fees with no reader.
-//! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; `newbie_guide` enforces
-//!   its own, and Java's field is unused.
-//! * `MentorPenaltyForMenteeComplete`, `MentorPenaltyForMenteeLeave` — the
-//!   mentor system, and dead twice over: **both keys assign to the same
-//!   field** (`MENTOR_PENALTY_FOR_MENTEE_COMPLETE`), so the "leave" penalty has
-//!   never done anything in any Mobius build.
+//! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; Java's field is
+//!   unused.
 
 use std::collections::HashMap;
 
@@ -28,8 +21,23 @@ use crate::config::common::parse_tuples_separated_by_semicolon;
 use crate::model::MAX_VITALITY_POINTS;
 use commons::config::PropertiesParser;
 
-pub const CHARACTER_CONFIG_FILE: &str = "config/Character.ini";
-/// `CharacterDataStoreInterval` lives in Java's `General.ini`, not `Character.ini`.
+/// `HardinRemovedSkills`: `classId,skillId,…;classId,…`. Java's
+/// `Integer.parseInt` fails the whole load on a bad number; a bad row is
+/// skipped here.
+fn parse_hardin_removed_skills(raw: &str) -> HashMap<i32, Vec<i32>> {
+    let mut out = HashMap::new();
+    for row in raw.split(';') {
+        let mut parts = row.split(',').map(str::trim);
+        let Some(Ok(class_id)) = parts.next().filter(|s| !s.is_empty()).map(str::parse) else {
+            continue;
+        };
+        out.insert(class_id, parts.filter_map(|s| s.parse().ok()).collect());
+    }
+    out
+}
+
+pub const CHARACTER_CONFIG_FILE: &str = "config/Player.ini";
+/// `CharacterDataStoreInterval` lives in Java's `General.ini`, not `Player.ini`.
 const GENERAL_CONFIG_FILE: &str = "config/General.ini";
 
 #[derive(Debug, Clone)]
@@ -51,6 +59,12 @@ pub struct CharacterConfig {
     pub remove_castle_circlets: bool,
     /// `DeleteCharAfterDays`: 0 = delete immediately, else mark with a timer.
     pub delete_days: i32,
+    /// `MentorPenaltyForMenteeComplete` (days, held in ms): how long a mentor
+    /// waits for a new mentee after one graduates.
+    pub mentor_penalty_for_mentee_complete: i64,
+    /// `MentorPenaltyForMenteeLeave` (days, held in ms): the wait after a bond
+    /// is cancelled from either side.
+    pub mentor_penalty_for_mentee_leave: i64,
     /// `StartingAdena`: adena a freshly created character receives.
     pub starting_adena: i64,
     /// `MaxAdena` (Java `Config.MAX_ADENA` → `Inventory.MAX_ADENA`): the ceiling
@@ -89,8 +103,8 @@ pub struct CharacterConfig {
     /// `AutoLootRaids`: the raid counterpart of `AutoLoot` — **off** on this
     /// dist, so raid drops fall to the ground even though `AutoLoot` is on.
     pub auto_loot_raids: bool,
-    /// `DisableTutorial`: skips the Q255 newbie tutorial login hook (False on
-    /// this dist).
+    /// `DisableTutorial`: skips the first-login tutorial window
+    /// (`ai/others/Tutorial`, F21). False on this dist.
     pub disable_tutorial: bool,
     /// `RaidLootRightsInterval` (seconds): how long a raid drop stays owned by
     /// the privileged command channel's leader.
@@ -116,6 +130,9 @@ pub struct CharacterConfig {
     /// `Delevel` + `DelevelMinimum`: whether death XP loss can drop a level,
     /// and the floor it can't drop below.
     pub player_delevel: bool,
+    /// `DeathPenaltyChance` (20): the base percent for Shilen's Breath on a
+    /// death.
+    pub death_penalty_chance: i32,
     pub delevel_minimum: i32,
     /// `RandomRespawnInTownEnabled`: pick a random town respawn point instead
     /// of the first.
@@ -176,26 +193,32 @@ pub struct CharacterConfig {
     /// `Stat.RECIPE_DWARVEN/COMMON` modifiers — no source grants those here).
     pub dwarf_recipe_limit: i32,
     pub common_recipe_limit: i32,
-    /// `CraftMasterwork` + `CraftMasterworkChance`: whether a recipe's rare
-    /// (`productionRare`) output can roll, and the fallback rarity when the
-    /// recipe omits its own.
-    pub craft_masterwork: bool,
-    /// `AltGameCreation` — the staged multi-pass craft: the create skill
-    /// animates per pass, materials are "equipped" in grabs, and the finish
-    /// awards XP/SP. `False` on this dist (crafts finish inline).
-    pub alt_game_creation: bool,
-    /// `AltSubClassWithoutQuests` — skip the Fate's Whisper + Mimir's Elixir
-    /// completion gate on adding a subclass. **True on this dist**, so the
-    /// quest gate is ported but inert.
+    /// `AltSubClassWithoutQuests`: Raina adds a subclass (or an Ertheia's
+    /// dual class) without Q10385 / Q10472 done.
     pub alt_sub_class_without_quests: bool,
-    /// `AltGameCreationSpeed` — per-pass delay multiplier (1 here).
-    pub alt_game_creation_speed: f64,
-    /// `AltGameCreationXpRate` / `AltGameCreationSpRate` /
-    /// `AltGameCreationRareXpSpRate` — the staged craft's reward scaling.
-    pub alt_game_creation_xp_rate: f64,
-    pub alt_game_creation_sp_rate: f64,
-    pub alt_game_creation_rare_xpsp_rate: f64,
-    pub craft_masterwork_chance: i32,
+    /// `AltDualClassWithoutQuest`: Raina greets with the subclass-to-dual
+    /// upgrade page instead.
+    pub alt_dual_class_without_quest: bool,
+    /// `FeeDeleteTransferSkills`: the healers' skill-transfer reset.
+    pub fee_delete_transfer_skills: i64,
+    /// `AbilityPointsResetSP`: the SP `RequestResetAbilityPoint` costs.
+    pub ability_points_reset_sp: i64,
+    /// `FeeDeleteSubClassSkills`, `FeeDeleteDualClassSkills`: Trandon's
+    /// certification-skill resets.
+    pub fee_delete_subclass_skills: i64,
+    pub fee_delete_dualclass_skills: i64,
+    /// Hardin (Agent of Chaos): `HardinEnableAllRaces`, `HardinEnableAllSpecs`,
+    /// `HardinSameAwakenGroup`, `HardinRetailLimitations`,
+    /// `HardinEnableDualClassChecks`, `HardinEnableErtheias`.
+    pub hardin_enable_all_races: bool,
+    pub hardin_enable_all_specs: bool,
+    pub hardin_same_awaken_group: bool,
+    pub hardin_retail_limitations: bool,
+    pub hardin_enable_dual_class_checks: bool,
+    pub hardin_enable_ertheias: bool,
+    /// `HardinRemovedSkills`: class → the skills the re-awakening into it
+    /// takes away.
+    pub hardin_removed_skills: HashMap<i32, Vec<i32>>,
     /// `AutoLearnSkills`: when true, `Player.rewardSkills` grants every class
     /// skill reachable at the player's level (not just autoGet skills), on
     /// enter-world and every level-up (Java `giveAvailableSkills`).
@@ -225,16 +248,6 @@ pub struct CharacterConfig {
     /// is downgraded to the highest still-reachable level, or removed if none
     /// remains (Java `Player.checkPlayerSkills`).
     pub decrease_skill_level: bool,
-    /// `StrictDelevelSkillRemoval`: drop the 9-level grace Java's
-    /// `checkPlayerSkills` normally applies, so a skill is downgraded/removed
-    /// the moment the character's level falls below its learn level (level-exact
-    /// matching, same rule Java uses for Expertise).
-    ///
-    /// **Ships and defaults to `false`, i.e. the Java-faithful grace.** A port
-    /// extension with no upstream key, so the default deliberately sits on the
-    /// retail branch: an operator who has never heard of this knob gets the
-    /// reference behaviour, and turning it on is the explicit choice.
-    pub strict_delevel_skill_removal: bool,
     /// `CharacterDataStoreInterval` (General.ini, minutes → game ticks): the
     /// period of the staggered per-player autosave flush (Java
     /// `PlayerAutoSaveTaskManager` / `CHAR_DATA_STORE_INTERVAL`). Character state
@@ -242,20 +255,22 @@ pub struct CharacterConfig {
     /// crash can lose. Expressed in 100 ms ticks (`minutes * 600`).
     pub character_data_store_interval_ticks: u64,
     /// Stat finalizer ceilings + the flat `RunSpeedBoost` (`MaxPAtk`,
-    /// `MaxMAtk`, `MaxPCritRate`, `MaxMCritRate`, `MaxPAtkSpeed`,
+    /// `MaxMAtk`, `MaxPCritRate`, `MaxMCritRate`, `MaxPSkillCritRate`, `MaxPAtkSpeed`,
     /// `MaxMAtkSpeed`, `MaxEvasion`, `RunSpeedBoost`). Consumed at boot into
     /// `GameData::combat_caps`, which the stat engine clamps/offsets with.
-    /// Defaults are this dist's Character.ini values.
+    /// Defaults are this dist's Player.ini values.
     pub run_spd_boost: f64,
     pub max_p_atk: f64,
     pub max_m_atk: f64,
     pub max_p_crit_rate: f64,
     pub max_m_crit_rate: f64,
+    pub max_p_skill_crit_rate: f64,
     pub max_p_atk_speed: f64,
     pub max_m_atk_speed: f64,
     pub max_evasion: f64,
     /// `MaxRunSpeed`: `SpeedFinalizer`'s player move-speed ceiling (300 on
-    /// this dist); GMs bypass it via the MAX_STATS_VALUE cond override.
+    /// this dist); a GM's ceiling is 10000 instead (`SpeedFinalizer`'s
+    /// `isGM()` arm).
     pub max_run_speed: f64,
     /// `MaxRunSpeedSummon`: `SummonStat`'s own ceiling, separate from the
     /// player's — Java's comment at the site: *"In retail maximum run speed is
@@ -287,16 +302,12 @@ pub struct CharacterConfig {
     /// `AltClanMembersForWar` — the member count both sides need before a clan
     /// war may be declared (alongside clan level 3).
     pub clan_members_for_war: usize,
-    /// `MaxEquipableItemGrade` — the highest crystal grade a shop, multisell
-    /// or recipe list will offer. Java parses it as a `CrystalType` name and
-    /// defaults to `EVENT` (i.e. no filtering); this dist ships **S**, which
-    /// is what makes the filter bite at all.
-    pub max_equipable_item_grade: crate::data::item_data::kinds::CrystalType,
     /// `MaxBuffAmount`: the good-buff slot cap (Java `Config.BUFFS_MAX_AMOUNT` →
     /// `getMaxBuffCount`; 24 on this dist). When exceeded the oldest buff is
     /// dropped (`EffectList.addActive`).
     pub max_buff_count: i32,
-    /// `MaxSubclass` (5) — how many subclass slots a character may hold.
+    /// `MaxSubclass` — how many subclass slots a character may hold; Java
+    /// clamps it to 3 (`Math.min(3, …)`).
     pub max_subclass: i32,
     /// `MaxDanceAmount`: the dance/song slot cap (Java `DANCES_MAX_AMOUNT`; 12
     /// on this dist). Dances/songs are counted separately from buffs.
@@ -306,7 +317,7 @@ pub struct CharacterConfig {
     /// gates it as `skill == null || VAMPIRIC_ATTACK_WORKS_WITH_SKILLS`, so with
     /// it off Vampiric Rage only feeds off auto-attacks.
     pub vampiric_attack_works_with_skills: bool,
-    /// `VampiricAttackAffectsPvP` — lives in **PVP.ini**, not Character.ini
+    /// `VampiricAttackAffectsPvP` — lives in **PVP.ini**, not Player.ini
     /// (**True** here). With it off, `isPlayable()` attacker + playable target
     /// absorbs nothing.
     pub vampiric_attack_affects_pvp: bool,
@@ -337,11 +348,14 @@ pub struct CharacterConfig {
     pub store_skill_cooltime: bool,
     /// `AltStoreDances`: whether dances/songs survive a relog. Off in retail
     /// (and Java's default) — `storeEffect` drops them at logout; this dist's
-    /// Character.ini turns them on.
+    /// Player.ini turns them on.
     pub alt_store_dances: bool,
+    /// `AltStoreToggles`: whether every toggle survives a relog. Off on this
+    /// dist, where only the necessary toggles do.
+    pub alt_store_toggles: bool,
     /// `DanceCancelBuff`: whether a dance/song may be stripped by the client's
     /// alt+click buff-cancel (`RequestDispel`). Java default False; this dist's
-    /// Character.ini sets it True.
+    /// Player.ini sets it True.
     pub dance_cancel_buff: bool,
     /// `MaxFreeTeleportLevel`: gatekeeper NORMAL/HUNTING teleports are free at
     /// or below this level (40 on this dist, Java default 99).
@@ -384,8 +398,7 @@ pub struct CharacterConfig {
     /// `PlayerTeleportProtection` (seconds) — the same idea after a teleport,
     /// except that this one *is* real invulnerability
     /// (`Player.isInvul() = super.isInvul() || isTeleportProtected()`).
-    /// **0 on this dist**, so it never arms; the port parses it and does not
-    /// wire the invulnerability, because that branch cannot fire here.
+    /// **0 on this dist**, so it never arms.
     pub player_teleport_protection: i32,
     /// `OffsetOnTeleportEnabled` / `MaxOffsetOnTeleport` — scatter a teleport
     /// arrival inside a radius instead of stacking everyone on the exact point
@@ -415,12 +428,8 @@ pub struct CharacterConfig {
     /// destroy anything enchanted past the ceilings derived from
     /// `EnchantItemGroups.xml`, and punish the owner.
     ///
-    /// **Read the deviation note before changing this.** On this dist the
-    /// derived accessory ceiling is **0**, because Java infers the three
-    /// ceilings from enchant-group *names* and none of this dist's four groups
-    /// matches its accessory patterns. Taken literally that destroys every
-    /// enchanted ring, earring and necklace on the server and jails the owner.
-    /// See `docs/CUSTOM_DIST_DEVIATIONS.md`.
+    /// The ceilings come from `EnchantData` (derived from group names; an
+    /// accessory ceiling with no group takes the armour one).
     pub over_enchant_protection: bool,
     /// `OverEnchantPunishment` — what the scan above does to the owner.
     /// `JAIL` here; shares the `Util.handleIllegalPlayerAction` plumbing with
@@ -512,6 +521,10 @@ pub struct CharacterConfig {
     /// `ticks="N"` effect fires every `N × ratio` ms and each tick is worth
     /// `power × N × ratio / 1000` (`AbstractEffect.getTicksMultiplier`).
     pub effect_tick_ratio_ms: i64,
+    /// `EnableAlterSkills` — **True**: the chain-skill prompts
+    /// (`ExAlterSkillRequest`) a `KnockBack` or `AirBind` offers nearby
+    /// Awakened players. Off, the packet writes nothing.
+    pub enable_alter_skills: bool,
     /// `MaxTriggeredBuffAmount` — `EffectList.isLimitExceeded`'s cap on
     /// concurrently active **trigger** buffs. Parsed and not wired: the port's
     /// buff list does not classify a buff as `SkillBuffType.TRIGGER`, so there
@@ -564,12 +577,6 @@ pub struct CharacterConfig {
     /// neutral 1 and 0, so neither add fires.
     pub starting_level: i32,
     pub starting_sp: i64,
-    /// `InitialEquipmentEvent` — picks `initialEquipmentEvent.xml` over
-    /// `initialEquipment.xml` for a new character's gear. **True** here, and
-    /// the two files are byte-identical on this dist, so it changes nothing
-    /// today; wired anyway, because editing the event file is the whole point
-    /// of having it.
-    pub initial_equipment_event: bool,
     /// `ForbiddenNames` — substrings a character name may not contain, matched
     /// case-insensitively. The shipped list is announcement lookalikes
     /// (`annou`, `ammou`, …), which stop a player naming themselves something
@@ -592,7 +599,7 @@ pub struct CharacterConfig {
     /// against the *quest* limit.
     pub auto_loot_slot_limit: bool,
 
-    /// `MaximumPlayerLevel` (dist **80**), **stored the way Java stores it**:
+    /// `MaximumPlayerLevel` (dist **110**), **stored the way Java stores it**:
     /// `Config.PLAYER_MAXIMUM_LEVEL` is the ini value **plus one**, because
     /// `Config.load` does `getByte(...)` and then `PLAYER_MAXIMUM_LEVEL++` on
     /// the next line. Every comparison in the Java tree is written against the
@@ -602,8 +609,8 @@ pub struct CharacterConfig {
     ///
     /// Read by [`crate::data::ExperienceData`], which is the only consumer in
     /// Java too: it clamps the experience table's own `maxLevel + 1` to this
-    /// and stops loading rows above it. 80 + 1 = 81 here, so the highest level
-    /// a character can reach is **80** — the Interlude cap.
+    /// and stops loading rows above it. 110 + 1 = 111 here, so the highest level
+    /// a character can reach is **110**.
     pub maximum_player_level: i32,
 
     // --- Subclasses, and what may be learned ------------------------------
@@ -615,14 +622,9 @@ pub struct CharacterConfig {
     /// main class's cap: a subclass stops at 80 here while the base class does
     /// not.
     pub max_subclass_level: i32,
-    /// `BaseDualclassLevel` — the dual-class starting level. Dual class is an
-    /// Ertheia system with no Interlude counterpart, so nothing reaches this.
+    /// `BaseDualclassLevel` — the level a new dual class starts at
+    /// (`Player.addSubClass` with `isDualClass`).
     pub base_dualclass_level: i32,
-    /// `AltSubclassEverywhere` — **True**, so `VillageMaster.checkVillageMaster`
-    /// returns `true` outright and *any* master will add a subclass, rather
-    /// than only one matching the class's race and teach type. The port has no
-    /// such gate, which is the same behaviour.
-    pub alt_game_subclass_everywhere: bool,
     /// `AutoLearnForgottenScrollSkills` — whether the `AutoLearnSkills` grant
     /// also hands out Forgotten Scroll skills. Reachable here (`AutoLearnSkills`
     /// is **True**) but empty-handed: this dist's base-class trees carry no
@@ -634,7 +636,7 @@ pub struct CharacterConfig {
     /// transformation skill is learnable and the gate has nothing to guard.
     pub allow_transform_without_quest: bool,
 
-    // --- The last of Character.ini ----------------------------------------
+    // --- The last of Player.ini ----------------------------------------
     /// `MaxPersonalFamePoints` — the ceiling `Player.setFame` clamps to
     /// (`[0, max]`). **0 on this dist**, which does not mean "no limit": it
     /// means fame is *disabled*, because every award is clamped straight back
@@ -643,7 +645,7 @@ pub struct CharacterConfig {
     pub max_personal_fame_points: i32,
     /// `FortressZoneFameTaskFrequency` / `FortressZoneFameAquirePoints` — the
     /// castle-zone fame pair's fortress twin (`FortSiege.startFameTask`).
-    /// Fortresses are off-chronicle here, and the award is **0** besides.
+    /// The award is **0** on this dist.
     pub fortress_zone_fame_task_frequency: i32,
     /// See [`Self::fortress_zone_fame_task_frequency`].
     pub fortress_zone_fame_acquire_points: i32,
@@ -714,6 +716,8 @@ impl Default for CharacterConfig {
             fame_for_dead_players: true,
             remove_castle_circlets: true,
             delete_days: 1,
+            mentor_penalty_for_mentee_complete: 86_400_000,
+            mentor_penalty_for_mentee_leave: 2 * 86_400_000,
             starting_adena: 0,
             max_adena: 99_900_000_000,
             warehouse_slots_clan: 150,
@@ -737,6 +741,7 @@ impl Default for CharacterConfig {
             max_pvtstore_sell_slots_dwarf: 4,
             max_pvtstore_sell_slots_other: 3,
             player_delevel: true,
+            death_penalty_chance: 20,
             delevel_minimum: 85,
             random_respawn_in_town: true,
             alt_party_max_members: 7,
@@ -763,14 +768,19 @@ impl Default for CharacterConfig {
             crafting_enabled: true,
             dwarf_recipe_limit: 100,
             common_recipe_limit: 100,
-            craft_masterwork: true,
-            alt_game_creation: false,
             alt_sub_class_without_quests: false,
-            alt_game_creation_speed: 1.0,
-            alt_game_creation_xp_rate: 1.0,
-            alt_game_creation_sp_rate: 1.0,
-            alt_game_creation_rare_xpsp_rate: 1.0,
-            craft_masterwork_chance: 10,
+            alt_dual_class_without_quest: false,
+            fee_delete_transfer_skills: 10_000_000,
+            ability_points_reset_sp: 500_000_000,
+            fee_delete_subclass_skills: 10_000_000,
+            fee_delete_dualclass_skills: 20_000_000,
+            hardin_enable_all_races: true,
+            hardin_enable_all_specs: false,
+            hardin_same_awaken_group: true,
+            hardin_retail_limitations: true,
+            hardin_enable_dual_class_checks: true,
+            hardin_enable_ertheias: false,
+            hardin_removed_skills: HashMap::new(),
             auto_learn_skills: false,
             auto_learn_skills_without_items: true,
             auto_learn_divine_inspiration: false,
@@ -779,13 +789,13 @@ impl Default for CharacterConfig {
             decrease_skill_level: true,
             // The retail branch — see the field doc. Flipping this default is a
             // behaviour change for every test world, not just a fallback tweak.
-            strict_delevel_skill_removal: false,
             character_data_store_interval_ticks: 15 * 600,
             run_spd_boost: 35.0,
             max_p_atk: 999_999.0,
             max_m_atk: 999_999.0,
             max_p_crit_rate: 500.0,
             max_m_crit_rate: 200.0,
+            max_p_skill_crit_rate: 2000.0,
             max_p_atk_speed: 1500.0,
             max_m_atk_speed: 1999.0,
             max_evasion: 250.0,
@@ -799,9 +809,8 @@ impl Default for CharacterConfig {
             warehouse_slots_no_dwarf: 100,
             max_num_of_clans_in_ally: 3,
             clan_members_for_war: 15,
-            max_equipable_item_grade: crate::data::item_data::kinds::CrystalType::S,
             max_buff_count: 24,
-            max_subclass: 5,
+            max_subclass: 3,
             max_dance_count: 12,
             vampiric_attack_works_with_skills: true,
             vampiric_attack_affects_pvp: false,
@@ -812,6 +821,7 @@ impl Default for CharacterConfig {
             dance_consume_additional_mp: false,
             store_skill_cooltime: true,
             alt_store_dances: false,
+            alt_store_toggles: false,
             dance_cancel_buff: false,
             max_free_teleport_level: 99,
             alt_karma_player_can_use_gk: false,
@@ -834,7 +844,7 @@ impl Default for CharacterConfig {
             alt_allow_augment_destroy: true,
             alt_clan_join_days: 1,
             alt_clan_create_days: 10,
-            alt_clan_dissolve_days: 1,
+            alt_clan_dissolve_days: 7,
             alt_ally_join_days_when_leaved: 1,
             alt_ally_join_days_when_dismissed: 1,
             alt_accept_clan_days_when_dismissed: 1,
@@ -851,6 +861,7 @@ impl Default for CharacterConfig {
             fake_death_untarget: false,
             player_fake_death_up_protection: 0,
             effect_tick_ratio_ms: 666,
+            enable_alter_skills: true,
             triggered_buffs_max_amount: 12,
             armor_set_equip_active_skill_reuse_ms: 60_000,
             item_equip_active_skill_reuse_ms: 300_000,
@@ -862,20 +873,18 @@ impl Default for CharacterConfig {
             store_recipe_shop_list: false,
             starting_level: 1,
             starting_sp: 0,
-            initial_equipment_event: true,
             forbidden_names: Vec::new(),
             auto_loot_herbs: false,
             auto_loot_item_ids: std::collections::HashSet::new(),
             auto_loot_slot_limit: true,
-            // The dist's 80, incremented as Java does.
-            maximum_player_level: 81,
+            // Java's default 99, incremented as Java does.
+            maximum_player_level: 100,
             base_subclass_level: 40,
             max_subclass_level: 80,
-            base_dualclass_level: 80,
-            alt_game_subclass_everywhere: true,
+            base_dualclass_level: 85,
             auto_learn_fs_skills: true,
             allow_transform_without_quest: false,
-            max_personal_fame_points: 0,
+            max_personal_fame_points: 100_000,
             fortress_zone_fame_task_frequency: 300,
             fortress_zone_fame_acquire_points: 0,
             max_bonus_exp: 0.0,
@@ -924,6 +933,14 @@ fn parse_id_list(raw: &str) -> Vec<i32> {
 }
 
 impl CharacterConfig {
+    /// Java `MAX_ITEM_IN_PACKET`: the largest of the three inventory sizes,
+    /// the cap on how many lines an item-list packet may carry.
+    pub fn max_item_in_packet(&self) -> i32 {
+        self.inventory_max_no_dwarf
+            .max(self.inventory_max_dwarf)
+            .max(self.inventory_max_gm)
+    }
+
     /// `(randomOffset) ? Config.MAX_OFFSET_ON_TELEPORT : 0`, with
     /// `OFFSET_ON_TELEPORT_ENABLED` folded in — the radius a *scattering*
     /// teleport lands within, or `0` when it should land on the exact point.
@@ -973,7 +990,7 @@ impl CharacterConfig {
     /// ```
     ///
     /// Every place that *reports* or *enforces* the bag size goes through this
-    /// so raising a `MaximumSlotsFor…` key in `Character.ini` moves all of them
+    /// so raising a `MaximumSlotsFor…` key in `Player.ini` moves all of them
     /// together; the `Stat::InventoryNormal` bonus (`EnlargeSlot`) is added on
     /// top by the caller, as Java does with `getValue(Stat.INVENTORY_NORMAL, 0)`.
     pub fn inventory_limit_for(&self, race: i32, is_gm: bool) -> i32 {
@@ -994,6 +1011,12 @@ impl CharacterConfig {
         let d = Self::default();
         Self {
             delete_days: p.get_int("DeleteCharAfterDays", 1),
+            // Java multiplies in `int` and wraps from 25 days up (F105).
+            mentor_penalty_for_mentee_complete: i64::from(
+                p.get_int("MentorPenaltyForMenteeComplete", 1),
+            ) * 86_400_000,
+            mentor_penalty_for_mentee_leave: i64::from(p.get_int("MentorPenaltyForMenteeLeave", 2))
+                * 86_400_000,
             starting_adena: p.get_int("StartingAdena", 0) as i64,
             // Java: `if (MAX_ADENA < 0) MAX_ADENA = Long.MAX_VALUE;`
             max_adena: match p.get_long("MaxAdena", d.max_adena) {
@@ -1038,6 +1061,7 @@ impl CharacterConfig {
                 .get_int("MaxPvtStoreSellSlotsOther", d.max_pvtstore_sell_slots_other),
             alt_party_range: p.get_int("AltPartyRange", d.alt_party_range),
             player_delevel: p.get_bool("Delevel", d.player_delevel),
+            death_penalty_chance: p.get_int("DeathPenaltyChance", d.death_penalty_chance),
             delevel_minimum: p.get_int("DelevelMinimum", d.delevel_minimum),
             random_respawn_in_town: p
                 .get_bool("RandomRespawnInTownEnabled", d.random_respawn_in_town),
@@ -1073,17 +1097,37 @@ impl CharacterConfig {
             crafting_enabled: p.get_bool("CraftingEnabled", d.crafting_enabled),
             dwarf_recipe_limit: p.get_int("DwarfRecipeLimit", d.dwarf_recipe_limit),
             common_recipe_limit: p.get_int("CommonRecipeLimit", d.common_recipe_limit),
-            craft_masterwork: p.get_bool("CraftMasterwork", d.craft_masterwork),
-            alt_game_creation: p.get_bool("AltGameCreation", d.alt_game_creation),
             alt_sub_class_without_quests: p
                 .get_bool("AltSubClassWithoutQuests", d.alt_sub_class_without_quests),
-            alt_game_creation_speed: f64::from(p.get_float("AltGameCreationSpeed", 1.0)),
-            alt_game_creation_xp_rate: f64::from(p.get_float("AltGameCreationXpRate", 1.0)),
-            alt_game_creation_sp_rate: f64::from(p.get_float("AltGameCreationSpRate", 1.0)),
-            alt_game_creation_rare_xpsp_rate: f64::from(
-                p.get_float("AltGameCreationRareXpSpRate", 1.0),
+            alt_dual_class_without_quest: p
+                .get_bool("AltDualClassWithoutQuest", d.alt_dual_class_without_quest),
+            ability_points_reset_sp: p.get_long("AbilityPointsResetSP", d.ability_points_reset_sp),
+            fee_delete_transfer_skills: p.get_int(
+                "FeeDeleteTransferSkills",
+                d.fee_delete_transfer_skills as i32,
+            ) as i64,
+            fee_delete_subclass_skills: p.get_int(
+                "FeeDeleteSubClassSkills",
+                d.fee_delete_subclass_skills as i32,
+            ) as i64,
+            fee_delete_dualclass_skills: p.get_int(
+                "FeeDeleteDualClassSkills",
+                d.fee_delete_dualclass_skills as i32,
+            ) as i64,
+            hardin_enable_all_races: p.get_bool("HardinEnableAllRaces", d.hardin_enable_all_races),
+            hardin_enable_all_specs: p.get_bool("HardinEnableAllSpecs", d.hardin_enable_all_specs),
+            hardin_same_awaken_group: p
+                .get_bool("HardinSameAwakenGroup", d.hardin_same_awaken_group),
+            hardin_retail_limitations: p
+                .get_bool("HardinRetailLimitations", d.hardin_retail_limitations),
+            hardin_enable_dual_class_checks: p.get_bool(
+                "HardinEnableDualClassChecks",
+                d.hardin_enable_dual_class_checks,
             ),
-            craft_masterwork_chance: p.get_int("CraftMasterworkChance", d.craft_masterwork_chance),
+            hardin_enable_ertheias: p.get_bool("HardinEnableErtheias", d.hardin_enable_ertheias),
+            hardin_removed_skills: parse_hardin_removed_skills(
+                &p.get_string("HardinRemovedSkills", ""),
+            ),
             auto_learn_skills: p.get_bool("AutoLearnSkills", d.auto_learn_skills),
             auto_learn_skills_without_items: p.get_bool(
                 "AutoLearnSkillsWithoutItems",
@@ -1099,8 +1143,6 @@ impl CharacterConfig {
             ),
             expertise_penalty: p.get_bool("ExpertisePenalty", d.expertise_penalty),
             decrease_skill_level: p.get_bool("DecreaseSkillOnDelevel", d.decrease_skill_level),
-            strict_delevel_skill_removal: p
-                .get_bool("StrictDelevelSkillRemoval", d.strict_delevel_skill_removal),
             character_data_store_interval_ticks: general
                 .get_int("CharacterDataStoreInterval", 15)
                 .max(1) as u64
@@ -1110,6 +1152,7 @@ impl CharacterConfig {
             max_m_atk: p.get_float("MaxMAtk", 999_999.0) as f64,
             max_p_crit_rate: p.get_float("MaxPCritRate", 500.0) as f64,
             max_m_crit_rate: p.get_float("MaxMCritRate", 200.0) as f64,
+            max_p_skill_crit_rate: f64::from(p.get_int("MaxPSkillCritRate", 2000)),
             max_p_atk_speed: p.get_float("MaxPAtkSpeed", 1500.0) as f64,
             max_m_atk_speed: p.get_float("MaxMAtkSpeed", 1999.0) as f64,
             max_evasion: p.get_float("MaxEvasion", 250.0) as f64,
@@ -1128,12 +1171,8 @@ impl CharacterConfig {
             warehouse_slots_no_dwarf: p.get_int("MaximumWarehouseSlotsForNoDwarf", 100),
             max_num_of_clans_in_ally: p.get_int("AltMaxNumOfClansInAlly", 3).max(0) as usize,
             clan_members_for_war: p.get_int("AltClanMembersForWar", 15).max(0) as usize,
-            // Java's default is `EVENT` — the top of the enum, i.e. no filter.
-            max_equipable_item_grade: crate::data::item_data::kinds::CrystalType::from_config_name(
-                p.get_string("MaxEquipableItemGrade", "EVENT").as_str(),
-            ),
             max_buff_count: p.get_int("MaxBuffAmount", 24),
-            max_subclass: p.get_int("MaxSubclass", 5),
+            max_subclass: p.get_int("MaxSubclass", 3).min(3),
             max_dance_count: p.get_int("MaxDanceAmount", 12),
             vampiric_attack_works_with_skills: p.get_bool(
                 "VampiricAttackWorkWithSkills",
@@ -1164,6 +1203,7 @@ impl CharacterConfig {
                 .get_bool("DanceConsumeAdditionalMP", d.dance_consume_additional_mp),
             store_skill_cooltime: p.get_bool("StoreSkillCooltime", d.store_skill_cooltime),
             alt_store_dances: p.get_bool("AltStoreDances", d.alt_store_dances),
+            alt_store_toggles: p.get_bool("AltStoreToggles", d.alt_store_toggles),
             dance_cancel_buff: p.get_bool("DanceCancelBuff", d.dance_cancel_buff),
             max_free_teleport_level: p.get_int("MaxFreeTeleportLevel", d.max_free_teleport_level),
             alt_karma_player_can_use_gk: p
@@ -1243,6 +1283,7 @@ impl CharacterConfig {
                 d.player_fake_death_up_protection,
             ),
             effect_tick_ratio_ms: p.get_long("EffectTickRatio", d.effect_tick_ratio_ms),
+            enable_alter_skills: p.get_bool("EnableAlterSkills", d.enable_alter_skills),
             triggered_buffs_max_amount: p
                 .get_int("MaxTriggeredBuffAmount", d.triggered_buffs_max_amount),
             armor_set_equip_active_skill_reuse_ms: p.get_int(
@@ -1269,7 +1310,6 @@ impl CharacterConfig {
             store_recipe_shop_list: p.get_bool("StoreRecipeShopList", d.store_recipe_shop_list),
             starting_level: p.get_int("StartingLevel", d.starting_level),
             starting_sp: p.get_long("StartingSP", d.starting_sp),
-            initial_equipment_event: p.get_bool("InitialEquipmentEvent", d.initial_equipment_event),
             forbidden_names: p
                 .get_string("ForbiddenNames", "")
                 .split(',')
@@ -1285,12 +1325,10 @@ impl CharacterConfig {
             auto_loot_slot_limit: p.get_bool("AutoLootSlotLimit", d.auto_loot_slot_limit),
             // `PLAYER_MAXIMUM_LEVEL = getByte("MaximumPlayerLevel", 90);
             // PLAYER_MAXIMUM_LEVEL++;` — the increment is part of the read.
-            maximum_player_level: p.get_int("MaximumPlayerLevel", 90) + 1,
+            maximum_player_level: p.get_int("MaximumPlayerLevel", 99) + 1,
             base_subclass_level: p.get_int("BaseSubclassLevel", d.base_subclass_level),
             max_subclass_level: p.get_int("MaxSubclassLevel", d.max_subclass_level),
             base_dualclass_level: p.get_int("BaseDualclassLevel", d.base_dualclass_level),
-            alt_game_subclass_everywhere: p
-                .get_bool("AltSubclassEverywhere", d.alt_game_subclass_everywhere),
             auto_learn_fs_skills: p
                 .get_bool("AutoLearnForgottenScrollSkills", d.auto_learn_fs_skills),
             allow_transform_without_quest: p.get_bool(

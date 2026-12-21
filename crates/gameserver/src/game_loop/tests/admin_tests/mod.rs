@@ -5,6 +5,7 @@ mod castle;
 mod character;
 mod cursed_weapons;
 mod effects;
+mod gm_tools;
 mod guard;
 mod items;
 mod skills;

@@ -12,7 +12,6 @@
 //! [`expertise::refresh_expertise_penalty`], and it is built the same
 //! way — swap a passive buff, then resend `EtcStatusUpdate` + `UserInfo`.
 
-use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
 use crate::model::components;
 
@@ -50,14 +49,31 @@ pub(crate) fn total_load(inventory: &Inventory, data: &crate::data::GameData) ->
 /// the whole penalty ladder is a ratio against this number, so a hard-coded
 /// 1.0 would put every character permanently overloaded on an operator's
 /// server that raised it.
+///
+/// Players and pets only, as Java's `isPlayer() || isPet()`: a pet has no
+/// `BaseStats` and takes its CON from its template.
 pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
-    let Some(base) = world
+    let con = if let Some(base) = world
         .objects
         .get_component::<components::stats::BaseStats>(&object_id)
-    else {
+    {
+        base.con
+    } else if world
+        .objects
+        .has_component::<components::summons::PetOf>(&object_id)
+    {
+        let Some(t) = world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&object_id)
+            .and_then(|n| n.template(world))
+        else {
+            return 0;
+        };
+        t.base_con
+    } else {
         return 0;
     };
-    let bonus = world.data.stat_bonus.con_bonus(base.con);
+    let bonus = world.data.stat_bonus.con_bonus(con);
     // Java: `getValue(Stat.WEIGHT_LIMIT, floor(CON bonus × 69000 × config))` —
     // the CON formula is the *base* the stat's add/mul apply to, and Java
     // floors it before the stat pass (G34 S4: Weight Limit 150, Quiver of
@@ -207,31 +223,8 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     );
 
     // Java: `sendPacket(new EtcStatusUpdate(this)); broadcastUserInfo();`
-    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
-        && let Some(view) = crate::model::PlayerView::of_world(world, object_id)
-    {
-        let flags = world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
-            .copied()
-            .unwrap_or_default();
-        let ep = world
-            .objects
-            .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
-            .copied()
-            .unwrap_or_default();
-        let charges = view.p.charges;
-        send_to_client(
-            world,
-            client_id,
-            crate::network::enter_world::etc_status_update(
-                charges,
-                level,
-                ep.weapon,
-                ep.armor,
-                flags.silence,
-            ),
-        );
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
+        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }
     // The weight bar itself rides in `ExUserInfoInvenWeight`, which the

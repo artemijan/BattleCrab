@@ -22,7 +22,9 @@ fn curse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     for (id, effects) in [
         (
             RAID_CURSE2,
-            vec![model::skill::effects::SkillEffect::BlockActions { conditional: false }],
+            vec![model::skill::effects::SkillEffect::BlockActions {
+                allowed_skills: vec![],
+            }],
         ),
         (
             RAID_CURSE,
@@ -168,7 +170,13 @@ fn a_real_hit_curses_and_still_deals_its_damage() {
     set_level(&mut world, PLAYER, 40);
 
     let before = world.objects.get_component::<Vitals>(&BOSS).unwrap().cur_hp;
-    combat::apply_physical_damage(&mut world, PLAYER, BOSS, 500.0, false, false);
+    combat::apply_physical_damage(
+        &mut world,
+        PLAYER,
+        BOSS,
+        500.0,
+        combat::DamageHit::default(),
+    );
 
     assert!(
         has_buff(&world, PLAYER, RAID_CURSE2),

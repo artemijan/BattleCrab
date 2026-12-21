@@ -1,0 +1,10 @@
+# A mystic's nuke: cast, damage, the mana it costs.
+login mage class=10 gm
+expect skill 1177
+gm spawn 20003
+target 20003
+cast 1177
+expect sm 46 skill:1177
+expect mp < 60 within=3000
+kill 20003
+expect exp > 0

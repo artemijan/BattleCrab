@@ -380,7 +380,16 @@ pub(crate) fn try_enter_with_occupancy(
         return EntryVerdict::LairFull;
     }
 
-    let group = crate::game_loop::party::leader_and_members(world, player_oid);
+    // `isInCC ? cc.getMembers() : party.getMembers()`, and the leader to
+    // match: the channel's for a party in one.
+    use crate::game_loop::party::command_channel as cc;
+    let group = cc::party_id_of(world, player_oid)
+        .and_then(|pid| cc::cc_id_of_party(world, pid))
+        .and_then(|cc_id| {
+            let leader = world.command_channels.get(&cc_id)?.leader;
+            Some((leader, cc::cc_members(world, cc_id)))
+        })
+        .or_else(|| crate::game_loop::party::leader_and_members(world, player_oid));
     if let Some((leader, members)) = group {
         if leader != player_oid {
             return EntryVerdict::NotLeader;
@@ -404,19 +413,6 @@ pub(crate) fn try_enter_with_occupancy(
     }
     EntryVerdict::Admitted(vec![player_oid])
 }
-
-// TODO(antharas-cc): the entry gate reads only the *party*.
-//
-// The doc that used to sit here claimed "the command channel wins over the
-// party: a CC leader brings everyone, and a party leader inside a CC is not a
-// leader for this purpose" — but the body never touched `command_channels`,
-// and was byte-identical to sailren's honestly-party-only version. Both now
-// call `party::leader_and_members`.
-//
-// So the described behaviour is unimplemented, not merely undocumented. Java's
-// Antharas entry does consult the CC, so this is a real gap; closing it means
-// deciding what a CC of 200 does to the lair cap, which is more than a
-// deduplication should carry.
 
 fn players_in_lair(world: &World) -> usize {
     let Some(zone) = world.data.zone_data.by_id(LAIR_ZONE_ID) else {

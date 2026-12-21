@@ -4,7 +4,8 @@
 //! selection-testing target types that share its resolver.
 
 use super::*;
-use crate::game_loop::skills::cast::{resolve_cast_target, selection_fits, use_magic_on};
+use crate::game_loop::skills::cast::target::selection_fits;
+use crate::game_loop::skills::cast::{resolve_cast_target, use_magic_on};
 use crate::model::castle::CastleSide;
 use crate::model::siege::{Siege, SiegeClanType};
 use crate::model::skill::target::TargetType;
@@ -184,7 +185,7 @@ fn only_an_attacking_leader_at_the_artifact_may_engrave() {
     assert_eq!(world.clans[&700].castle_id, 0, "out of reach");
     assert!(has_system_message(
         &drain(&mut rx),
-        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_CANCELLED
+        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED
     ));
 }
 
@@ -267,7 +268,7 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
 }
 
 /// The rest of the family: an outpost for `ADVANCE_BASE`, nothing at all for
-/// `FORTRESS_FLAGPOLE` (no FORT zones here), and the three handlers that
+/// `FORTRESS_FLAGPOLE` (the caster stands in no fortress), and the three handlers that
 /// resolve to null.
 #[test]
 fn the_remaining_narrow_target_types() {
@@ -303,12 +304,96 @@ fn the_remaining_narrow_target_types() {
         "a destroyed outpost"
     );
 
-    for t in [
-        TargetType::Item,
-        TargetType::MyMentor,
-        TargetType::WyvernTarget,
-    ] {
+    for t in [TargetType::Item, TargetType::WyvernTarget] {
         assert!(t.resolves_to_nothing());
     }
     assert!(!TargetType::HolyThing.resolves_to_nothing());
+}
+
+/// The Imprint's `<startEffects>`: as the cast begins, the castle's defenders
+/// (the owner here) hear "The opposing clan has started Imprint of Light".
+/// The attackers do not.
+#[test]
+fn starting_an_imprint_warns_the_defenders() {
+    let (mut world, mut rx) = engrave_world();
+    let mut owner_rx = ingame_caster(&mut world, 2, 8002, 100, 100);
+    world
+        .objects
+        .get_component_mut::<Player>(&8002)
+        .unwrap()
+        .clan_id = 500;
+    world.clans.get_mut(&500).unwrap().members = vec![clan_leader(8002)];
+    drain(&mut rx);
+    drain(&mut owner_rx);
+    use_magic_on(
+        &mut world,
+        CID,
+        LEADER,
+        IMPRINT_OF_LIGHT,
+        false,
+        false,
+        Some(ARTIFACT),
+    );
+    let warned = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx).iter().any(|p| {
+            p.first() == Some(&0x62) && sm_id(p) == sm_ids::THE_OPPOSING_CLAN_HAS_STARTED_S1
+        })
+    };
+    assert!(warned(&mut owner_rx), "the defender is told at the start");
+    assert!(!warned(&mut rx), "the attacker is not");
+    assert!(world.clans[&700].castle_id != 3, "nothing engraved yet");
+}
+
+/// `Castle.setSide` → `ExCastleState` to everyone and `spawnSideNpcs`: Giran's
+/// Chamberlain of Light and Proclaimer stand while it is on the light side,
+/// the Chamberlain of Darkness when it turns. `CastleSideEffect` repeats every
+/// castle's side to a player entering a castle town.
+#[test]
+fn a_castle_side_has_its_npcs_and_its_banner() {
+    use crate::game_loop::siege::side;
+    const CHAMBERLAIN_OF_LIGHT: i32 = 35184;
+    const PROCLAIMER: i32 = 36611;
+    const CHAMBERLAIN_OF_DARKNESS: i32 = 36655;
+    const GIRAN_TOWN_ZONE: i32 = 11020;
+
+    let (mut world, _db, _l) = quest_test_world();
+    world.data.castle_siege_guards =
+        crate::data::castle_siege_guards::CastleSiegeGuards::load_from(crate::data::DIST_GAME);
+    for id in [CHAMBERLAIN_OF_LIGHT, PROCLAIMER, CHAMBERLAIN_OF_DARKNESS] {
+        register_npc(&mut world, id, "Folk", 70);
+    }
+    world.castles = vec![castle_row(3, "Giran")];
+    let mut rx = ingame_caster(&mut world, CID, LEADER, 0, 0);
+    drain(&mut rx);
+    let state = |side: i32| {
+        let mut p = vec![0xFE, 0x2D, 0x01];
+        p.extend_from_slice(&3i32.to_le_bytes());
+        p.extend_from_slice(&side.to_le_bytes());
+        p
+    };
+    let standing = |world: &World, id: i32| world.npcs_with_id(id).len();
+
+    // Neutral: nobody.
+    side::spawn_side_npcs(&mut world, 3);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 0);
+
+    side::set_side(&mut world, 3, CastleSide::Light);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 1);
+    assert_eq!(standing(&world, PROCLAIMER), 1);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_DARKNESS), 0);
+    assert!(drain(&mut rx).contains(&state(1)), "light, to all online");
+
+    // The same side again changes nothing and says nothing.
+    side::set_side(&mut world, 3, CastleSide::Light);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 1);
+    assert!(!drain(&mut rx).contains(&state(1)));
+
+    side::set_side(&mut world, 3, CastleSide::Dark);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 0);
+    assert_eq!(standing(&world, PROCLAIMER), 0);
+    assert_eq!(standing(&world, CHAMBERLAIN_OF_DARKNESS), 1);
+    assert!(drain(&mut rx).contains(&state(2)));
+
+    crate::game_loop::quests::dispatch::notify_enter_zone(&mut world, LEADER, GIRAN_TOWN_ZONE);
+    assert!(drain(&mut rx).contains(&state(2)), "on entering the town");
 }

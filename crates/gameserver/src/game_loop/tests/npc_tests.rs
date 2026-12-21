@@ -4,7 +4,7 @@ use crate::game_loop;
 /// The queue slot is last-click-wins, both ways: a skill click supersedes a
 /// queued move (Java: the `stopCasting` skill launch makes the new cast
 /// forget `_nextIntention`), and a later move click wipes a queued skill
-/// (Java `MoveBackwardToLocation.runImpl`'s "remove queued skill upon move
+/// (Java `MoveToLocation.runImpl`'s "remove queued skill upon move
 /// request").
 #[test]
 fn queued_action_slot_is_last_click_wins() {
@@ -28,7 +28,7 @@ fn queued_action_slot_is_last_click_wins() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     drain(&mut a_rx);
 
-    handle_move_backward_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     assert!(matches!(
         world.objects.get_component::<QueuedAction>(&3001),
         Some(QueuedAction::Move { .. })
@@ -38,7 +38,7 @@ fn queued_action_slot_is_last_click_wins() {
         world.objects.get_component::<QueuedAction>(&3001),
         Some(QueuedAction::Skill { skill_id: 1015, .. })
     ));
-    handle_move_backward_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
     match world.objects.get_component::<QueuedAction>(&3001) {
         Some(&QueuedAction::Move { x, .. }) => {
             assert_eq!(x, 600, "move click wipes the queued skill")
@@ -354,6 +354,73 @@ fn shift_click_npc_opens_view_window_when_alt_game_view_npc() {
     );
 }
 
+/// The info pages print the NPC's own elements: the template's attack
+/// attribute and its six defence values.
+#[test]
+fn the_npc_info_pages_read_the_templates_elements() {
+    use crate::model::stats::Element;
+    let (mut world, ..) = test_world();
+    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
+    let mut t = world.data.npc_data.get(30001).unwrap().clone();
+    t.base_attack_element = Some((Element::Wind, 120));
+    t.base_element_res = [10, 20, 30, 40, 50, 60];
+    world.data.npc_data.insert_for_test(t);
+
+    assert_eq!(
+        crate::game_loop::skills::effects::damage::element_readout(&world, NPC_OID),
+        ("WIND", 120, [10, 20, 30, 40, 50, 60])
+    );
+}
+
+/// `<mpReward value="20" type="PER" ticks="10">`: the killer gains a fifth
+/// of their max MP, a tenth of it each effect tick.
+#[test]
+fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
+    use crate::model::components::stats::Vitals;
+    let (mut world, ..) = test_world();
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut t = world.data.npc_data.get(20001).unwrap().clone();
+    t.mp_reward = Some(crate::data::npc_data::MpReward {
+        value: 20,
+        percent: true,
+        ticks: 10,
+        party: false,
+    });
+    world.data.npc_data.insert_for_test(t);
+    let max_mp = {
+        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        v.max_mp = 1000;
+        v.cur_mp = 0.0;
+        f64::from(v.max_mp)
+    };
+    let mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().cur_mp;
+
+    crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
+    assert_eq!(mp(&world), 0.0, "nothing at once");
+
+    let period = crate::scheduler::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
+    advance_ticks(&mut world, period);
+    assert!((mp(&world) - max_mp * 0.02).abs() < 1e-6, "one tick: 2%");
+    advance_ticks(&mut world, period * 20);
+    assert!(
+        (mp(&world) - max_mp * 0.2).abs() < 1e-6,
+        "all ten: 20%, then it stops"
+    );
+}
+
+/// The shipped data carries the tag: a Salvation monster with a party reward.
+#[test]
+fn the_datapack_mp_reward_is_parsed() {
+    let data = crate::data::npc_data::NpcData::load_from(crate::data::DIST_GAME);
+    let with: Vec<_> = data.all().filter_map(|t| t.mp_reward).collect();
+    assert_eq!(with.len(), 890);
+    assert!(
+        with.iter()
+            .any(|r| r.percent && r.party && r.value == 20 && r.ticks == 10)
+    );
+}
+
 /// Without `AltGameViewNpc` (the default), a shift-click on an NPC is just a
 /// plain select (Java `onAction(player, false)`) — no info window.
 #[test]
@@ -448,6 +515,7 @@ fn gm_npc_info_names_the_spawn_file() {
         ai: None,
         parameters: Default::default(),
         territories: Vec::new(),
+        banned_territories: Vec::new(),
         groups: Vec::new(),
     });
     let template_idx = world.data.spawn_data.spawns.len();
@@ -457,10 +525,12 @@ fn gm_npc_info_names_the_spawn_file() {
         ai: None,
         parameters: Default::default(),
         territories: Vec::new(),
+        banned_territories: Vec::new(),
         groups: vec![SpawnGroup {
             name: Some("dayTime".to_string()),
             spawn_by_default: true,
             territories: Vec::new(),
+            banned_territories: Vec::new(),
             npcs: vec![NpcSpawnDef {
                 npc_id: 30001,
                 count: 1,
@@ -469,6 +539,9 @@ fn gm_npc_info_names_the_spawn_file() {
                 respawn_random_secs: 0,
                 chase_range: 0,
                 db_save: false,
+                locations: Vec::new(),
+                minions: Vec::new(),
+                parameters: Default::default(),
             }],
         }],
     });
@@ -672,12 +745,14 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
             min: 1,
             max: 1,
             chance: 0.0123,
+            lucky: false,
         },
         crate::data::npc_data::DropHolder {
             item_id: 57,
             min: 10,
             max: 20,
             chance: 1.5,
+            lucky: false,
         },
     ];
     world.data.npc_data.insert_for_test(t);
@@ -854,7 +929,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     // Bare `Quest` with no LastFolkNpc (fresh player who never clicked an
     // NPC): dropped, no packets, no panic.
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    handle_request_bypass_to_server(&mut world, 2, &bypass_body("Quest"));
+    handle_request_bypass_to_server(&mut world, 2, &bypass_body("Script"));
     assert!(rx2.try_recv().is_err());
 }
 
@@ -928,7 +1003,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         .0 = Some(6201);
 
     // Walk west: region 0 → -1 → -2; (−1,0) is no longer adjacent to (1,0).
-    handle_move_backward_to_location(&mut world, 1, &move_body((-2500, 0, 0), (0, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((-2500, 0, 0), (0, 0, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
@@ -977,7 +1052,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
 
     // Walk back east: crossing into region 0 re-enters the watcher's block —
     // CharInfo, then the in-flight move (describeStateToPlayer).
-    handle_move_backward_to_location(&mut world, 1, &move_body((500, 0, 0), (-2500, 0, 0), 1));
+    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (-2500, 0, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
@@ -1116,4 +1191,109 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     // Rolled per instance, not once per template: 60 draws over 18 values
     // practically never collapse to one (p < 18 * (1/18)^59).
     assert!(seen.len() > 1, "each instance rolls its own glow");
+}
+
+fn spawn_line_template(
+    def: crate::data::spawn_data::NpcSpawnDef,
+) -> crate::data::spawn_data::SpawnTemplate {
+    crate::data::spawn_data::SpawnTemplate {
+        file: "test/lines.xml".to_string(),
+        name: None,
+        ai: None,
+        parameters: Default::default(),
+        territories: Vec::new(),
+        banned_territories: Vec::new(),
+        groups: vec![crate::data::spawn_data::SpawnGroup {
+            name: None,
+            spawn_by_default: true,
+            territories: Vec::new(),
+            banned_territories: Vec::new(),
+            npcs: vec![def],
+        }],
+    }
+}
+
+fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
+    crate::data::spawn_data::NpcSpawnDef {
+        npc_id,
+        count: 1,
+        loc: None,
+        respawn_secs: 60,
+        respawn_random_secs: 0,
+        chase_range: 0,
+        db_save: false,
+        locations: Vec::new(),
+        minions: Vec::new(),
+        parameters: Default::default(),
+    }
+}
+
+/// `<locations>` (`NpcSpawnTemplate.getSpawnLocation`): a point is picked by
+/// cumulative chance, so a 0% point is passed over and the 100% one taken.
+#[test]
+fn a_chance_location_line_spawns_where_its_roll_lands() {
+    use crate::data::spawn_data::{ChanceLoc, FixedLoc};
+    let (mut world, ..) = admin_world();
+    register_npc_kind(&mut world, 90301, "Folk");
+    let at = |x: i32, chance: f64| ChanceLoc {
+        loc: FixedLoc {
+            x,
+            y: 0,
+            z: 0,
+            heading: 0,
+        },
+        chance,
+    };
+    let mut def = spawn_line(90301);
+    def.locations = vec![at(100, 0.0), at(2000, 100.0)];
+    world.data.spawn_data.spawns.push(spawn_line_template(def));
+    let idx = world.data.spawn_data.spawns.len() - 1;
+    for _ in 0..5 {
+        let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        assert_eq!(pos.x, 2000);
+    }
+}
+
+/// `<banned_territory>`: a territory spawn re-rolls points that land inside a
+/// banned area. The square's west half is banned, so every spawn lands east.
+#[test]
+fn a_territory_spawn_avoids_its_banned_territory() {
+    use crate::data::spawn_data::{Territory, ZoneForm};
+    let (mut world, ..) = admin_world();
+    register_npc_kind(&mut world, 90302, "Folk");
+    let square = |x1: i32, x2: i32| Territory {
+        form: ZoneForm::Cuboid {
+            x1,
+            x2,
+            y1: 0,
+            y2: 1000,
+        },
+        min_z: -20000,
+        max_z: 20000,
+    };
+    let mut t = spawn_line_template(spawn_line(90302));
+    t.groups[0].territories = vec![square(0, 1000)];
+    t.groups[0].banned_territories = vec![square(0, 500)];
+    world.data.spawn_data.spawns.push(t);
+    let idx = world.data.spawn_data.spawns.len() - 1;
+    for _ in 0..20 {
+        let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        assert!(pos.x > 500, "spawned inside the banned half at x={}", pos.x);
+    }
+}
+
+/// Goblins have 127.x HP: spawned with the fraction, one stood "above" its whole
+/// maximum, and `NpcInfo` left its HP out.
+#[test]
+fn an_npc_spawns_at_its_whole_maximum() {
+    let (mut world, ..) = quest_test_world();
+    world.data = dist::game_data_owned();
+    let mob = game_loop::npc::spawn_npc_at(&mut world, 20003, 0, 0, 0, 0).expect("spawned");
+    let v = world.objects.get_component::<Vitals>(&mob).unwrap();
+    assert_eq!(
+        (v.cur_hp, v.cur_mp),
+        (f64::from(v.max_hp), f64::from(v.max_mp))
+    );
 }

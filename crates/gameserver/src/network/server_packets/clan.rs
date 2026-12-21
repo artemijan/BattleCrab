@@ -5,20 +5,228 @@ use commons::network::PacketWriter;
 use super::ex;
 use super::opcodes;
 
-/// Port of `serverpackets/PledgeShowInfoUpdate` — the clan-info refresh
-/// sent to the new leader on creation. Castle/hideout/fort/rank/reputation/
-/// ally/war all zero (their systems are later milestones).
-pub fn pledge_show_info_update(clan: &crate::model::clan::Clan) -> Vec<u8> {
+/// Java `Clan.getCastleId`/`getHideoutId`/`isAtWar` — what the pledge windows
+/// show of the clan's residences and wars. The clan rank
+/// (`ClanTable.updateClanRanks`) is still written as 0.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PledgeStanding {
+    pub castle_id: i32,
+    pub hideout_id: i32,
+    pub fort_id: i32,
+    pub at_war: bool,
+}
+
+/// Port of `pledgeV2/ExPledgeMasteryInfo`: used and total development
+/// points, a fixed count of 16, then for each node with id below 17 its id, a
+/// zero, and a state byte. The state is 2 when learned, 1 when learnable
+/// (the clan level is met and the previous node, or either alternative, is
+/// known), else 0.
+pub fn ex_pledge_mastery_info(
+    clan: &crate::model::clan::Clan,
+    masteries: &crate::data::clan_mastery_data::ClanMasteryData,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_MASTERY_INFO);
+    w.write_i32(clan.used_development_points());
+    w.write_i32(clan.total_development_points());
+    w.write_i32(16);
+    for m in masteries.masteries().filter(|m| m.id < 17) {
+        w.write_i32(m.id);
+        w.write_i32(0);
+        let available = if clan.level < m.clan_level {
+            false
+        } else if m.previous_mastery_alt > 0 {
+            clan.has_mastery(m.previous_mastery) || clan.has_mastery(m.previous_mastery_alt)
+        } else if m.previous_mastery > 0 {
+            clan.has_mastery(m.previous_mastery)
+        } else {
+            true
+        };
+        w.write_u8(if clan.has_mastery(m.id) {
+            2
+        } else if available {
+            1
+        } else {
+            0
+        });
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeSkillInfo`.
+pub fn ex_pledge_skill_info(
+    skill_id: i32,
+    skill_level: i32,
+    time_left: i32,
+    availability: u8,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_SKILL_INFO);
+    w.write_i32(skill_id);
+    w.write_i32(skill_level);
+    w.write_i32(time_left);
+    w.write_u8(availability);
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeItemList`: the clan shop. Each product is the
+/// item block of a count-0 `TradeItem` (object id 0, mana -1, time -9999),
+/// then its state (0 locked below the product's clan level, 2 available),
+/// the adena and fame prices, the level, and the activation and stock fields
+/// Java leaves at zero.
+pub fn ex_pledge_item_list(
+    clan_level: i32,
+    shop: &crate::data::clan_shop_data::ClanShopData,
+    data: &crate::data::GameData,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_ITEM_LIST);
+    let products = shop.products();
+    w.write_i16(products.len() as i16);
+    for p in products {
+        if let Some(t) = data.item_data.get(p.item_id) {
+            let mut item = crate::model::inventory::ItemInstance::detached(0, p.item_id, 0, 0);
+            item.mana_left = -1;
+            crate::network::enter_world::write_item_entry(&mut w, &item, t, false);
+        }
+        w.write_u8(if clan_level < p.clan_level { 0 } else { 2 });
+        w.write_i64(p.adena);
+        w.write_i32(p.fame);
+        w.write_u8(p.clan_level as u8);
+        w.write_u8(0); // required mastery
+        w.write_i64(0); // activation price: adena
+        w.write_i32(0); // activation price: reputation
+        w.write_i32(0); // time to deactivation
+        w.write_i32(0); // time to restock
+        w.write_i16(0); // current stock
+        w.write_i16(0); // total stock
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeItemBuy`: 0 success, 1 invalid, 2 locked,
+/// 3 requirements not met.
+pub fn ex_pledge_item_buy(result: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_ITEM_BUY);
+    w.write_i32(result);
+    w.into_bytes()
+}
+
+/// `ExPledgeContributionInfo`'s first four reward tiers: the reputation shown
+/// as needed and the fame shown as the reward, by claims made.
+const CONTRIBUTION_REPUTATION_TIERS: [i32; 5] = [2000, 7000, 15000, 30000, 45000];
+const CONTRIBUTION_FAME_TIERS: [i32; 5] = [1300, 3300, 5400, 10300, 10600];
+
+/// Port of `pledgeV2/ExPledgeContributionInfo`: the cycle's score, the total,
+/// then the next tier as reputation, -1, 0 and fame. With four or more claims
+/// the tier is computed: `15000 × claims` and `10600 + (claims − 4) × 200`.
+/// These display figures are not what the reward pays.
+pub fn ex_pledge_contribution_info(score: i32, total: i32, claims: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_CONTRIBUTION_INFO);
+    w.write_i32(score);
+    w.write_i32(total);
+    let (reputation, fame) = if claims < 4 {
+        let i = claims.max(0) as usize;
+        (CONTRIBUTION_REPUTATION_TIERS[i], CONTRIBUTION_FAME_TIERS[i])
+    } else {
+        (15_000 * claims, 10_600 + (claims - 4) * 200)
+    };
+    w.write_i32(reputation);
+    w.write_i32(-1);
+    w.write_i32(0);
+    w.write_i32(fame);
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeContributionRank`: the cycle byte, the member
+/// count, then per member a 1-based order, the name padded to 24 characters
+/// (`%-24s`), the pledge type, and the cycle's two scores: current and total
+/// for cycle 1, previous and previous total for any other. Java wrote no
+/// scores for a cycle other than 0 or 1, which broke the rows (plan F11).
+pub fn ex_pledge_contribution_rank(
+    cycle: u8,
+    rows: &[(String, i32, crate::model::clan::MemberContribution)],
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_CONTRIBUTION_RANK);
+    w.write_u8(cycle);
+    w.write_i32(rows.len() as i32);
+    for (order, (name, pledge_type, c)) in rows.iter().enumerate() {
+        w.write_i32(order as i32 + 1);
+        w.write_string(&format!("{name:<24}"));
+        w.write_i32(*pledge_type);
+        match cycle {
+            1 => {
+                w.write_i32(c.current);
+                w.write_i32(c.total);
+            }
+            _ => {
+                w.write_i32(c.previous);
+                w.write_i32(c.total_previous);
+            }
+        }
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeMissionInfo`: the row count, then per mission
+/// its id, progress and client status byte (0 hidden, 1 locked, 2 available,
+/// 3 completed).
+pub fn ex_pledge_mission_info(rows: &[(i32, i32, u8)]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_MISSION_INFO);
+    w.write_i32(rows.len() as i32);
+    for &(id, progress, status) in rows {
+        w.write_i32(id);
+        w.write_i32(progress);
+        w.write_u8(status);
+    }
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeMissionRewardCount`: claims made, claims
+/// available.
+pub fn ex_pledge_mission_reward_count(done: i32, available: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_MISSION_REWARD_COUNT);
+    w.write_i32(done);
+    w.write_i32(available);
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeAnnounce`: the clan notice and its on/off flag.
+pub fn ex_pledge_announce(notice: &str, enabled: bool) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_ANNOUNCE);
+    w.write_sized_string(notice);
+    w.write_u8(u8::from(enabled));
+    w.into_bytes()
+}
+
+/// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
+/// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
+/// and elite caps at the clan's level.
+pub fn ex_pledge_show_info_update(
+    clan: &crate::model::clan::Clan,
+    levels: &crate::data::clan_level_data::ClanLevelData,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_SHOW_INFO_UPDATE);
+    w.write_i32(clan.id);
+    w.write_i32(levels.level_exp(clan.level));
+    w.write_i32(levels.common_member_limit(clan.level));
+    w.write_i32(levels.elite_member_limit(clan.level));
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/PledgeShowInfoUpdate` — the clan-info refresh.
+pub fn pledge_show_info_update(
+    server_id: i32,
+    clan: &crate::model::clan::Clan,
+    standing: PledgeStanding,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_INFO_UPDATE);
     w.write_i32(clan.id);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(clan.crest_id);
     w.write_i32(clan.level);
-    w.write_i32(0); // castle id
+    w.write_i32(standing.castle_id);
     w.write_i32(0); // castle state
-    w.write_i32(0); // hideout id
-    w.write_i32(0); // fort id
+    w.write_i32(standing.hideout_id);
+    w.write_i32(standing.fort_id);
     w.write_i32(0); // rank
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
@@ -26,7 +234,7 @@ pub fn pledge_show_info_update(clan: &crate::model::clan::Clan) -> Vec<u8> {
     w.write_i32(clan.ally_id);
     w.write_string(&clan.ally_name);
     w.write_i32(clan.ally_crest_id);
-    w.write_i32(0); // at war
+    w.write_i32(i32::from(standing.at_war));
     w.write_i32(0);
     w.write_i32(0);
     w.into_bytes()
@@ -36,44 +244,43 @@ pub fn pledge_show_info_update(clan: &crate::model::clan::Clan) -> Vec<u8> {
 /// to `RequestPledgeInfo`, sent when the client needs a clan's display names
 /// (e.g. rendering another player's pledge). Ally name is empty until the
 /// alliance system lands (a later milestone).
-pub fn pledge_info(clan: &crate::model::clan::Clan) -> Vec<u8> {
+pub fn pledge_info(server_id: i32, clan: &crate::model::clan::Clan) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_INFO);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(clan.id);
     w.write_string(&clan.name);
     w.write_string(&clan.ally_name);
     w.into_bytes()
 }
 
-/// Port of `serverpackets/PledgeShowMemberListAll` — the roster of one pledge
-/// tab, with per-member online status resolved live against the world registry.
+/// Port of `serverpackets/PledgeShowMemberListAll` — the whole clan roster,
+/// with per-member online status resolved live against the world registry.
 ///
-/// Java's `sendAllTo` sends **one packet per sub-unit and then one for the main
-/// pledge**, and the leading `!isSubPledge` int is what tells the client which
-/// is which — the main-pledge packet must go **last**, because the client uses
-/// it to close the set. `unit` names the sub-unit (id, name, leader name) or is
-/// `None` for the main pledge. See [`pledge_show_member_list_all_main`].
-pub fn pledge_show_member_list_all_of(
+/// Salvation sends one packet for every member whatever their unit: the
+/// sub-pledge flag, unit id, sex, race and sponsor fields are all hard 0, and
+/// the unit a member sits in follows as a [`pledge_show_member_list_update`]
+/// (see [`pledge_show_member_list_send_all`]).
+pub fn pledge_show_member_list_all(
+    server_id: i32,
     clan: &crate::model::clan::Clan,
+    standing: PledgeStanding,
     objects: &crate::store::EntityStore,
-    unit: Option<(i32, &str, &str)>,
 ) -> Vec<u8> {
-    let (pledge_id, unit_name, leader_name) = unit.unwrap_or((0, &clan.name, clan.leader_name()));
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL);
-    w.write_i32(i32::from(unit.is_none())); // !isSubPledge
+    w.write_i32(0); // isSubPledge
     w.write_i32(clan.id);
-    w.write_i32(1); // Config.SERVER_ID
-    w.write_i32(pledge_id);
-    w.write_string(unit_name);
-    w.write_string(leader_name);
+    w.write_i32(server_id); // Config.SERVER_ID
+    w.write_i32(0);
+    w.write_string(&clan.name);
+    w.write_string(clan.leader_name());
     w.write_i32(clan.crest_id);
     w.write_i32(clan.level);
-    w.write_i32(0); // castle id
+    w.write_i32(standing.castle_id);
     w.write_i32(0);
-    w.write_i32(0); // hideout id
-    w.write_i32(0); // fort id
+    w.write_i32(standing.hideout_id);
+    w.write_i32(standing.fort_id);
     w.write_i32(0); // rank
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
@@ -81,83 +288,56 @@ pub fn pledge_show_member_list_all_of(
     w.write_i32(clan.ally_id);
     w.write_string(&clan.ally_name);
     w.write_i32(clan.ally_crest_id);
-    w.write_i32(0); // at war
+    w.write_i32(i32::from(standing.at_war));
     w.write_i32(0); // territory castle id
-    let unit_members: Vec<_> = clan
-        .members
-        .iter()
-        .filter(|m| m.pledge_type == pledge_id)
-        .collect();
-    w.write_i32(unit_members.len() as i32);
-    for m in unit_members {
+    w.write_i32(clan.members.len() as i32);
+    for m in &clan.members {
         let online = objects.has_component::<crate::model::Player>(&m.char_id);
         w.write_string(&m.name);
         w.write_i32(m.level);
         w.write_i32(m.class_id);
-        w.write_i32(m.sex);
-        w.write_i32(m.race);
+        w.write_i32(0); // sex
+        w.write_i32(0); // race
         w.write_i32(if online { m.char_id } else { 0 });
-        // `m.getSponsor() != 0` — the client marks sponsored members.
-        let sponsored = objects
-            .get_component::<crate::model::Player>(&m.char_id)
-            .is_some_and(|p| p.sponsor != 0);
-        w.write_i32(i32::from(sponsored));
-        w.write_u8(online as u8);
+        w.write_i32(0);
+        w.write_u8(0);
     }
     w.into_bytes()
 }
 
-/// The main-pledge tab — the common case, and the one that must be sent last.
-pub fn pledge_show_member_list_all(
+/// Java `PledgeShowMemberListAll.sendAllTo(player)`: the roster, then an
+/// update for every member outside the main pledge so the client files them
+/// under their unit.
+pub fn pledge_show_member_list_send_all(
+    server_id: i32,
     clan: &crate::model::clan::Clan,
-    objects: &crate::store::EntityStore,
-) -> Vec<u8> {
-    pledge_show_member_list_all_of(clan, objects, None)
-}
-
-/// Java `PledgeShowMemberListAll.sendAllTo(player)`: every sub-unit tab, then
-/// the main pledge. A clan with no sub-units yields just the main packet, which
-/// is exactly what the port sent before sub-unit tabs existed.
-pub fn pledge_show_member_list_all_tabs(
-    clan: &crate::model::clan::Clan,
+    standing: PledgeStanding,
     objects: &crate::store::EntityStore,
 ) -> Vec<Vec<u8>> {
-    let mut out: Vec<Vec<u8>> = clan
-        .sub_pledges
-        .values()
-        .map(|sp| {
-            let leader = clan
-                .members
-                .iter()
-                .find(|m| m.char_id == sp.leader_id)
-                .map(|m| m.name.as_str())
-                .unwrap_or("");
-            pledge_show_member_list_all_of(clan, objects, Some((sp.id, &sp.name, leader)))
-        })
-        .collect();
-    out.push(pledge_show_member_list_all(clan, objects));
+    let mut out = vec![pledge_show_member_list_all(
+        server_id, clan, standing, objects,
+    )];
+    out.extend(clan.members.iter().filter(|m| m.pledge_type != 0).map(|m| {
+        let online = objects.has_component::<crate::model::Player>(&m.char_id);
+        pledge_show_member_list_update(m, online)
+    }));
     out
 }
 
 /// Port of `serverpackets/PledgeShowMemberListUpdate` — one member's
-/// online-status/level refresh, pushed to the rest of the clan.
+/// online-status/level/unit refresh, pushed to the rest of the clan.
 pub fn pledge_show_member_list_update(m: &crate::model::clan::ClanMember, online: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_UPDATE);
     w.write_string(&m.name);
     w.write_i32(m.level);
     w.write_i32(m.class_id);
-    w.write_i32(m.sex);
-    w.write_i32(m.race);
-    if online {
-        w.write_i32(m.char_id);
-        w.write_i32(0); // pledge type (main)
-    } else {
-        w.write_i32(0);
-        w.write_i32(0);
-    }
+    w.write_i32(0); // sex
+    w.write_i32(0); // race
+    w.write_i32(if online { m.char_id } else { 0 });
+    w.write_i32(m.pledge_type);
     w.write_i32(0); // has sponsor
-    w.write_u8(online as u8);
+    w.write_u8(0);
     w.into_bytes()
 }
 
@@ -191,7 +371,8 @@ pub fn join_pledge(clan_id: i32) -> Vec<u8> {
 }
 
 /// Port of `serverpackets/PledgeShowMemberListAdd` — one new member appended
-/// to the other members' open clan windows.
+/// to the other members' open clan windows. Only sent for a member who just
+/// accepted, so the online field is always their object id.
 pub fn pledge_show_member_list_add(m: &crate::model::clan::ClanMember) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_ADD);
@@ -200,8 +381,8 @@ pub fn pledge_show_member_list_add(m: &crate::model::clan::ClanMember) -> Vec<u8
     w.write_i32(m.class_id);
     w.write_i32(0);
     w.write_i32(1);
-    w.write_i32(1); // 1 = online (the member just accepted, so they are)
-    w.write_i32(0); // pledge type (main)
+    w.write_i32(m.char_id); // online
+    w.write_i32(m.pledge_type);
     w.into_bytes()
 }
 
@@ -266,6 +447,7 @@ pub fn pledge_skill_list_add(skill_id: i32, level: i32) -> Vec<u8> {
 /// later milestones); reputation and level are live.
 pub fn gm_view_pledge_info(
     clan: &crate::model::clan::Clan,
+    standing: PledgeStanding,
     viewer_name: &str,
     objects: &crate::store::EntityStore,
 ) -> Vec<u8> {
@@ -279,9 +461,9 @@ pub fn gm_view_pledge_info(
     w.write_string(clan.leader_name());
     w.write_i32(clan.crest_id);
     w.write_i32(clan.level);
-    w.write_i32(0); // castle id
-    w.write_i32(0); // hideout id
-    w.write_i32(0); // fort id
+    w.write_i32(standing.castle_id);
+    w.write_i32(standing.hideout_id);
+    w.write_i32(standing.fort_id);
     w.write_i32(0); // rank (reputation-derived; RankManager unported)
     w.write_i32(clan.reputation_score);
     w.write_i32(0);
@@ -290,7 +472,7 @@ pub fn gm_view_pledge_info(
     w.write_i32(clan.ally_id);
     w.write_string(&clan.ally_name);
     w.write_i32(clan.ally_crest_id);
-    w.write_i32(0); // at war
+    w.write_i32(i32::from(standing.at_war));
     w.write_i32(0); // T3 unknown
     w.write_i32(clan.members.len() as i32);
     for m in &clan.members {
@@ -300,8 +482,11 @@ pub fn gm_view_pledge_info(
         w.write_i32(m.class_id);
         w.write_i32(m.sex);
         w.write_i32(m.race);
-        w.write_i32(if online { m.char_id } else { 0 });
-        w.write_i32(0); // has sponsor
+        // Protocol 140 writes the online object id as a byte, so only its low
+        // eight bits reach the client, as in Java.
+        w.write_u8(if online { m.char_id as u8 } else { 0 });
+        w.write_i32((m.sponsor != 0) as i32);
+        w.write_i32(0);
     }
     w.into_bytes()
 }
@@ -425,13 +610,12 @@ pub fn pledge_receive_power_info(power_grade: i32, name: &str, privs: i32) -> Ve
 /// Port of `serverpackets/PledgeReceiveMemberInfo` — the member-detail pane of
 /// the clan window.
 ///
-/// `unit_name` is the clan's name for a main-pledge member and the sub-unit's
-/// own name otherwise (Java branches on `getPledgeType() != 0`).
-/// `partner_name` is Java's `getApprenticeOrSponsorName()`: this member's
-/// apprentice if they sponsor one, else their sponsor, else empty.
+/// `clan_name` is always the clan's own name; Salvation no longer names the
+/// sub-unit. `partner_name` is Java's `getApprenticeOrSponsorName()`: this
+/// member's apprentice if they sponsor one, else their sponsor, else empty.
 pub fn pledge_receive_member_info(
     m: &crate::model::clan::ClanMember,
-    unit_name: &str,
+    clan_name: &str,
     partner_name: &str,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -441,7 +625,7 @@ pub fn pledge_receive_member_info(
     w.write_string(&m.name);
     w.write_string(&m.title);
     w.write_i32(m.power_grade);
-    w.write_string(unit_name);
+    w.write_string(clan_name);
     w.write_string(partner_name);
     w.into_bytes()
 }
@@ -532,10 +716,10 @@ pub fn pledge_receive_sub_pledge_created(pledge_id: i32, name: &str, leader_name
 
 /// Port of `serverpackets/PledgeCrest` — the small clan-crest bitmap answer
 /// to `RequestPledgeCrest`. `data` is `None` for a missing/unset crest.
-pub fn pledge_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
+pub fn pledge_crest(server_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_CREST);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(crest_id);
     match data {
         Some(d) => {
@@ -549,10 +733,10 @@ pub fn pledge_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
 
 /// Port of `serverpackets/AllyCrest` — the ally-crest bitmap answer to
 /// `RequestAllyCrest`.
-pub fn ally_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
+pub fn ally_crest(server_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ALLIANCE_CREST);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(crest_id);
     match data {
         Some(d) => {
@@ -567,12 +751,18 @@ pub fn ally_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
 /// Port of `serverpackets/ExPledgeEmblem` — one 14336-byte chunk of the large
 /// clan-crest bitmap (Java sends up to 5 chunks; on this dist's 2176-byte cap
 /// a large crest always fits in a single chunk, but the loop is kept general).
-pub fn ex_pledge_emblem(clan_id: i32, crest_id: i32, chunk_id: i32, chunk: &[u8]) -> Vec<u8> {
+pub fn ex_pledge_emblem(
+    server_id: i32,
+    clan_id: i32,
+    crest_id: i32,
+    chunk_id: i32,
+    chunk: &[u8],
+) -> Vec<u8> {
     const TOTAL_SIZE: i32 = 65_664;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_PLEDGE_EMBLEM);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(clan_id);
     w.write_i32(crest_id);
     w.write_i32(chunk_id);

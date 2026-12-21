@@ -254,6 +254,11 @@ fn on_faction_call_script(world: &mut World, recruit_oid: i32, caller_oid: i32, 
     let recruit_id = npc_id_of(world, recruit_oid);
     let riba = crate::game_loop::orfen::RIBA_IREN;
     let Some(recruit_id) = recruit_id else { return };
+    crate::scripts::sel_mahum::on_faction_call(world, recruit_id, recruit_oid);
+    if crate::scripts::pailaka_injured_dragon::WARRIORS.contains(&recruit_id) {
+        crate::scripts::pailaka_injured_dragon::strike_back(world, recruit_oid, attacker_oid);
+        return;
+    }
     if !(recruit_id == NURSE || recruit_id == RAIKEL_LEOS || recruit_id == riba) {
         return;
     }

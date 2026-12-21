@@ -6,9 +6,9 @@ members = [
     "crates/migration",
     "crates/loginserver",
     "crates/gameserver",
-    "crates/launcher",
     "crates/dashboard_api",
     "crates/tools",
+    "crates/fake_client",
 ]
 
 [workspace.package]
@@ -50,7 +50,6 @@ base64 = "0.23.1"
 # the crypt code stores as-is, so a newer one here is a different type.
 num-bigint-dig = { version = "0.8.6", features = ["rand"] }
 rsa = "0.9"
-num-traits = "0.2.19"
 rand = "0.10.3"
 # Java `Say2.checkText` applies each `chatfilter.txt` line as a case-insensitive
 # regex, so the filter needs a real regex engine to stay faithful.

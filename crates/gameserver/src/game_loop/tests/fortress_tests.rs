@@ -1,0 +1,610 @@
+//! Fortresses and their sieges (R20), on the real NPCs, zones and seed rows.
+
+use super::*;
+use crate::db::DbCommand;
+use crate::game_loop::fort::{self, FortTimer, Registration};
+use crate::game_loop::items::ground_items;
+use crate::game_loop::npc::npc_do_die;
+use crate::model::castle::CastleFunc;
+use crate::model::fort::{COMBAT_FLAG, Fort, FortGuard, FortRole};
+use crate::model::siege::SiegeSpawn;
+use crate::network::server_packets::sm_ids;
+
+const ADENA: i32 = 57;
+/// Shanty: three barracks, sworn to Gludio alone.
+const SHANTY: i32 = 101;
+/// Southern: four commanders and five barracks.
+const SOUTHERN: i32 = 102;
+const LEADER: i32 = 7401;
+const OWNER: i32 = 7402;
+const ATTACKERS: i32 = 500;
+const OWNERS: i32 = 501;
+/// Shanty's flagpole.
+const POLE: (i32, i32, i32) = (-52761, 156493, -1071);
+const FAR_AWAY: (i32, i32, i32) = (83_400, 148_000, -3_400);
+
+/// The `fort_spawnlist` and `fort_siege_guards` rows the migration seeds.
+fn seeded_fort(id: i32, name: &str, fort_type: i32) -> Fort {
+    let rows = |csv: &'static str| {
+        csv.lines()
+            .skip(1)
+            .map(|l| l.split(',').map(|v| v.parse().unwrap()).collect())
+            .filter(move |r: &Vec<i32>| r[0] == id)
+    };
+    let spawn = |r: &[i32]| SiegeSpawn {
+        npc_id: r[1],
+        x: r[2],
+        y: r[3],
+        z: r[4],
+        heading: r[5],
+    };
+    let mut fort = Fort {
+        id,
+        name: name.into(),
+        fort_type,
+        ..Default::default()
+    };
+    for r in rows(include_str!(
+        "../../../../migration/src/seed/fort_spawnlist.csv"
+    )) {
+        match r[6] {
+            0 => fort.spawns.residents.push(spawn(&r)),
+            1 => fort.spawns.commanders.push(spawn(&r)),
+            2 => fort.spawns.merchants.push(spawn(&r)),
+            _ => fort.spawns.envoys.push((spawn(&r), r[7])),
+        }
+    }
+    for r in rows(include_str!(
+        "../../../../migration/src/seed/fort_siege_guards.csv"
+    )) {
+        fort.spawns.guards.push(FortGuard {
+            spawn: spawn(&r),
+            respawn_delay: r[6],
+        });
+    }
+    fort
+}
+
+struct Scene {
+    world: World,
+    db: db::CmdRx,
+    leader: UnboundedReceiver<bytes::Bytes>,
+    owner: UnboundedReceiver<bytes::Bytes>,
+}
+
+fn join(world: &mut World, oid: i32, clan: i32) {
+    let mut row = test_clan(clan, oid);
+    row.members.push(clan_leader(oid));
+    world.clans.insert(clan, row);
+    let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+    p.clan_id = clan;
+}
+
+/// Two clan leaders far from the two fortresses, which nobody holds.
+fn scene() -> Scene {
+    let (mut world, db, _) = quest_test_world();
+    world.data = dist::game_data_owned();
+    world.id_pool = 0x3000_0000..0x3000_1000;
+    model::door::spawn_doors(&mut world);
+    model::static_object::spawn_static_objects(&mut world);
+    let leader = ingame_player(&mut world, 1, LEADER, FAR_AWAY.0, FAR_AWAY.1, FAR_AWAY.2);
+    let owner = ingame_player(&mut world, 2, OWNER, FAR_AWAY.0, FAR_AWAY.1, FAR_AWAY.2);
+    join(&mut world, LEADER, ATTACKERS);
+    join(&mut world, OWNER, OWNERS);
+    world.castles = vec![castle_row(1, "Gludio")];
+    fort::load(
+        &mut world,
+        vec![
+            seeded_fort(SHANTY, "Shanty", 0),
+            seeded_fort(SOUTHERN, "Southern", 1),
+        ],
+        Vec::new(),
+    );
+    Scene {
+        world,
+        db,
+        leader,
+        owner,
+    }
+}
+
+fn standing(world: &World, role: FortRole) -> Vec<i32> {
+    world.forts[&SHANTY].standing(|r| r == role)
+}
+
+fn commanders(world: &World) -> Vec<i32> {
+    world.forts[&SHANTY].standing(|r| matches!(r, FortRole::Commander(_)))
+}
+
+fn attack(world: &mut World) {
+    assert_eq!(
+        fort::register(world, LEADER, SHANTY, false),
+        Registration::Done
+    );
+    fort::start_siege(world, SHANTY);
+    assert!(fort::is_under_siege(world, SHANTY));
+}
+
+fn take_the_barracks(world: &mut World) {
+    for oid in commanders(world) {
+        npc_do_die(world, oid, LEADER);
+    }
+}
+
+fn stand(world: &mut World, oid: i32, at: (i32, i32, i32)) {
+    let p = world.objects.get_component_mut::<Position>(&oid).unwrap();
+    (p.x, p.y, p.z) = at;
+    zones::revalidate_zone(world, oid, true);
+}
+
+fn fee(world: &mut World, adena: i64) {
+    give_item(world, LEADER, 0x2000_0001, ADENA, adena);
+}
+
+fn own(world: &mut World, clan: i32) {
+    assert!(fort::set_owner(world, SHANTY, clan, false));
+}
+
+/// Every fortress of `fort.sql` finds its pole, commanders and zones.
+#[test]
+fn a_fortress_stands_with_its_people_and_its_pole() {
+    let Scene { world, .. } = scene();
+    for id in [SHANTY, SOUTHERN] {
+        assert!(fort::flagpole(&world, id).is_some(), "{id}");
+        let spawns = &world.forts[&id].spawns;
+        assert!(!spawns.residents.is_empty() && !spawns.guards.is_empty());
+    }
+    let shanty = &world.forts[&SHANTY];
+    assert_eq!(
+        standing(&world, FortRole::Resident).len(),
+        shanty.spawns.residents.len()
+    );
+    assert_eq!(standing(&world, FortRole::Merchant).len(), 1);
+    assert!(standing(&world, FortRole::Guard).is_empty());
+    assert!(
+        standing(&world, FortRole::Envoy).is_empty(),
+        "nobody holds it, so nobody is courted"
+    );
+    assert!(!shanty.is_border());
+    assert_eq!(
+        world
+            .data
+            .zone_data
+            .siege_fort_at(POLE.0, POLE.1, POLE.2 + 10),
+        Some(SHANTY)
+    );
+}
+
+/// The first clan pays 250,000 and the battle begins an hour later; the
+/// merchant is gone for the last ten minutes.
+#[test]
+fn an_hour_after_the_first_registration_the_battle_begins() {
+    let mut s = scene();
+    assert_eq!(
+        fort::register(&mut s.world, LEADER, SHANTY, true),
+        Registration::NotEnoughAdena
+    );
+    fee(&mut s.world, 300_000);
+    assert_eq!(
+        fort::register(&mut s.world, LEADER, SHANTY, true),
+        Registration::Done
+    );
+    assert_eq!(
+        crate::game_loop::character::inventory::adena(&s.world, LEADER),
+        50_000
+    );
+    assert_eq!(
+        fort::register(&mut s.world, LEADER, SHANTY, true),
+        Registration::Already
+    );
+    assert!(s.world.forts[&SHANTY].siege_date > 0);
+
+    advance_ticks(&mut s.world, 49 * 600);
+    assert_eq!(standing(&s.world, FortRole::Merchant).len(), 1);
+    advance_ticks(&mut s.world, 2 * 600);
+    assert!(standing(&s.world, FortRole::Merchant).is_empty());
+    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    advance_ticks(&mut s.world, 10 * 600);
+    assert!(fort::is_under_siege(&s.world, SHANTY));
+    assert_eq!(commanders(&s.world).len(), 3);
+    assert_eq!(
+        standing(&s.world, FortRole::Guard).len(),
+        s.world.forts[&SHANTY].spawns.guards.len()
+    );
+    assert!(standing(&s.world, FortRole::NpcCommander).is_empty());
+    let out = drain(&mut s.leader);
+    assert!(has_sm(&out, sm_ids::THE_FORTRESS_BATTLE_S1_HAS_BEGUN));
+}
+
+/// F260: a battle called off in its last ten minutes brings the merchant back.
+#[test]
+fn a_battle_called_off_brings_the_merchant_back() {
+    let mut s = scene();
+    fee(&mut s.world, 300_000);
+    fort::register(&mut s.world, LEADER, SHANTY, true);
+    advance_ticks(&mut s.world, 55 * 600);
+    assert!(standing(&s.world, FortRole::Merchant).is_empty());
+    fort::remove_attacker(&mut s.world, SHANTY, ATTACKERS);
+    assert_eq!(standing(&s.world, FortRole::Merchant).len(), 1);
+    assert_eq!(s.world.forts[&SHANTY].siege_date, 0);
+    advance_ticks(&mut s.world, 10 * 600);
+    assert!(!fort::is_under_siege(&s.world, SHANTY));
+}
+
+/// One barracks taken starts ten minutes; not all taken, and they are back.
+#[test]
+fn the_barracks_come_back_unless_all_of_them_fall() {
+    let mut s = scene();
+    attack(&mut s.world);
+    let first = commanders(&s.world)[0];
+    npc_do_die(&mut s.world, first, LEADER);
+    assert_eq!(s.world.forts[&SHANTY].commanders().len(), 2);
+    assert!(
+        s.world.forts[&SHANTY]
+            .flags
+            .iter()
+            .all(|f| f.ground_oid == 0)
+    );
+    assert!(has_sm(
+        &drain(&mut s.leader),
+        sm_ids::THE_BARRACKS_HAVE_BEEN_SEIZED
+    ));
+    advance_ticks(&mut s.world, 10 * 600 + 5);
+    assert_eq!(s.world.forts[&SHANTY].commanders().len(), 3);
+    assert!(has_sm(
+        &drain(&mut s.leader),
+        sm_ids::THE_BARRACKS_FUNCTION_HAS_BEEN_RESTORED
+    ));
+}
+
+/// The whole way: the barracks, the flag, the pole, the fortress.
+#[test]
+fn the_flag_on_the_pole_takes_the_fortress() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    attack(&mut s.world);
+    assert!(s.world.sieges[&SHANTY].is_defender(OWNERS));
+    take_the_barracks(&mut s.world);
+    let flag = s.world.forts[&SHANTY].flags[0];
+    assert_ne!(flag.ground_oid, 0, "the flags lie there");
+    assert!(has_sm(
+        &drain(&mut s.leader),
+        sm_ids::ALL_BARRACKS_ARE_OCCUPIED
+    ));
+
+    // The owner's leader is no attacker.
+    stand(&mut s.world, OWNER, (flag.x, flag.y, flag.z));
+    ground_items::pickup_ground_item(&mut s.world, 2, OWNER, flag.ground_oid);
+    assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, 0);
+
+    stand(&mut s.world, LEADER, (flag.x, flag.y, flag.z));
+    ground_items::pickup_ground_item(&mut s.world, 1, LEADER, flag.ground_oid);
+    assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, LEADER);
+    let worn = |world: &World| {
+        let bag = world.objects.get_component::<Inventory>(&LEADER).unwrap();
+        bag.first_of_item(COMBAT_FLAG)
+            .map(|i| (i.object_id, bag.paperdoll_slot_of(i.object_id).is_some()))
+    };
+    let (item, equipped) = worn(&s.world).unwrap();
+    assert!(equipped);
+
+    // It stays in the hands, whatever is clicked.
+    crate::game_loop::items::handle_use_item(&mut s.world, 1, &use_item_body(item));
+    assert_eq!(worn(&s.world), Some((item, true)));
+
+    // The skill goes to the pole of this fortress, from close by.
+    let pole = fort::flagpole(&s.world, SHANTY).unwrap();
+    let skill = s.world.data.skill_data.get(3318, 1).unwrap().clone();
+    let allowed = |world: &World, target| {
+        crate::game_loop::skills::conditions::check_cast(world, LEADER, &skill, target)
+    };
+    assert!(allowed(&s.world, pole).is_err(), "too far");
+    stand(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
+    assert_eq!(
+        refusal_sms(&allowed(&s.world, LEADER)),
+        [sm_ids::INVALID_TARGET]
+    );
+    assert!(allowed(&s.world, pole).is_ok());
+
+    display_the_flag(&mut s.world, pole);
+    assert_eq!(s.world.forts[&SHANTY].owner_id, ATTACKERS);
+    assert_eq!(fort::fort_of(&s.world, OWNERS), 0);
+    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert_eq!(worn(&s.world), None, "the flag is gone");
+    assert!(s.world.sieges[&SHANTY].clans.is_empty());
+    let guards = standing(&s.world, FortRole::Guard);
+    assert!(guards.iter().all(|&g| nvit(&s.world, g).dead));
+    assert_eq!(
+        s.world.clans[&ATTACKERS].reputation_score,
+        s.world.cfg.feature.take_fort_points
+    );
+    let mesh = s
+        .world
+        .objects
+        .get_component::<model::static_object::StaticObj>(&pole);
+    assert_eq!(mesh.unwrap().mesh, 1, "their flag flies");
+    let saved = std::iter::from_fn(|| s.db.try_recv().ok())
+        .filter_map(|c| match c {
+            DbCommand::SaveFort(row) if row.id == SHANTY => Some(row.owner_id),
+            _ => None,
+        })
+        .last();
+    assert_eq!(saved, Some(ATTACKERS));
+}
+
+/// The three minutes at the pole, from the carrier's own click.
+fn display_the_flag(world: &mut World, pole: i32) {
+    world.objects.add_components(&LEADER, TargetRef(Some(pole)));
+    handle_request_magic_skill_use(world, 1, &magic_skill_use_body(3318, false));
+    advance_ticks(world, 1790);
+    assert!(
+        fort::is_under_siege(world, SHANTY),
+        "not a second too early"
+    );
+    advance_ticks(world, 60);
+}
+
+/// Dropped by death or by leaving the field, the flag lies at its place again.
+#[test]
+fn a_fallen_carrier_gives_the_flag_back() {
+    let mut s = scene();
+    attack(&mut s.world);
+    take_the_barracks(&mut s.world);
+    for leave in [true, false] {
+        let flag = s.world.forts[&SHANTY].flags[0];
+        stand(&mut s.world, LEADER, (flag.x, flag.y, flag.z));
+        ground_items::pickup_ground_item(&mut s.world, 1, LEADER, flag.ground_oid);
+        assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, LEADER);
+        if leave {
+            stand(&mut s.world, LEADER, FAR_AWAY);
+        } else {
+            crate::game_loop::death::player_do_die(&mut s.world, LEADER, OWNER);
+        }
+        let flag = s.world.forts[&SHANTY].flags[0];
+        assert_eq!(flag.carrier, 0);
+        assert_ne!(flag.ground_oid, 0);
+        assert!(!crate::game_loop::npc::teleporter::has_combat_flag(
+            &s.world, LEADER
+        ));
+    }
+}
+
+/// An hour without a winner: the owner keeps the fortress.
+#[test]
+fn after_an_hour_the_battle_is_over() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    attack(&mut s.world);
+    advance_ticks(&mut s.world, 60 * 600 + 5);
+    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert_eq!(s.world.forts[&SHANTY].owner_id, OWNERS);
+    assert!(commanders(&s.world).is_empty());
+    assert!(!standing(&s.world, FortRole::NpcCommander).is_empty());
+    let side = s.world.objects.get_component::<Player>(&LEADER).unwrap();
+    assert_eq!(side.siege_state, 0);
+}
+
+/// A lord's envoy waits for the owner's answer and the contract costs a fee
+/// every six hours, which fills the supplies.
+#[test]
+fn a_contract_pays_the_castle_and_fills_the_supplies() {
+    let mut s = scene();
+    own_castle(&mut s.world, 1);
+    let lord = *s
+        .world
+        .clans
+        .iter()
+        .find(|(_, c)| c.castle_id == 1)
+        .unwrap()
+        .0;
+    assert_ne!(lord, OWNERS);
+    own(&mut s.world, OWNERS);
+    assert_eq!(standing(&s.world, FortRole::Envoy).len(), 1);
+    fort::decide_contract(&mut s.world, SHANTY, 2, 1);
+    advance_ticks(&mut s.world, 35);
+    assert!(standing(&s.world, FortRole::Envoy).is_empty());
+
+    let fee = s.world.cfg.feature.fortress_fee_for_castle;
+    s.world
+        .clans
+        .get_mut(&OWNERS)
+        .unwrap()
+        .warehouse
+        .0
+        .add_item(&s.world.data.item_data, 0x2000_0002, ADENA, fee);
+    let period = s.world.cfg.feature.fortress_update_minutes as u64 * 600;
+    advance_ticks(&mut s.world, period);
+    let shanty = &s.world.forts[&SHANTY];
+    assert_eq!((shanty.supply_level, shanty.state), (1, 2));
+    assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 1);
+    assert_eq!(s.world.castles[0].treasury, fee);
+    // Nothing left to pay with.
+    advance_ticks(&mut s.world, period);
+    let shanty = &s.world.forts[&SHANTY];
+    assert_eq!((shanty.supply_level, shanty.state), (1, 1));
+    assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 2);
+}
+
+/// A clan with a castle takes nothing, and taking a castle gives a fortress up.
+#[test]
+fn a_clan_holds_a_castle_or_a_fortress() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    s.world.clans.get_mut(&ATTACKERS).unwrap().castle_id = 1;
+    assert!(!fort::set_owner(&mut s.world, SHANTY, ATTACKERS, true));
+    assert_eq!(s.world.forts[&SHANTY].owner_id, 0, "back to the rebels");
+
+    s.world.clans.get_mut(&ATTACKERS).unwrap().castle_id = 0;
+    own(&mut s.world, OWNERS);
+    s.world.sieges.insert(1, model::siege::Siege::new(1));
+    s.world.sieges.get_mut(&1).unwrap().in_progress = true;
+    crate::game_loop::siege::capture(&mut s.world, 1, OWNERS);
+    assert_eq!(s.world.clans[&OWNERS].castle_id, 1);
+    assert_eq!(fort::fort_of(&s.world, OWNERS), 0);
+}
+
+/// A clan that is gone attacks nothing and holds nothing.
+#[test]
+fn a_dissolved_clan_leaves_the_fortresses() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    fort::register(&mut s.world, OWNER, SOUTHERN, false);
+    fort::remove_clan_everywhere(&mut s.world, OWNERS);
+    assert_eq!(s.world.forts[&SHANTY].owner_id, 0);
+    assert!(!s.world.sieges[&SOUTHERN].has_attackers());
+    assert!(s.world.forts[&SOUTHERN].start_task.is_none());
+}
+
+/// A rented function ends with its period unless the warehouse pays again,
+/// and a stale timer takes nothing away (F260).
+#[test]
+fn a_function_lasts_as_long_as_it_is_paid() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    let func = CastleFunc {
+        level: 50,
+        lease: 100,
+        rate_ms: 60_000,
+        end_time: 42,
+    };
+    let shanty = s.world.forts.get_mut(&SHANTY).unwrap();
+    shanty.functions.insert(4, func);
+    let ended = |world: &mut World, due| {
+        fort::handle_timer(world, SHANTY, FortTimer::Function { func_type: 4, due });
+        world.forts[&SHANTY].functions.contains_key(&4)
+    };
+    assert!(ended(&mut s.world, 41));
+    assert!(!ended(&mut s.world, 42));
+}
+
+/// The owner restarts in their fortress, and the death window offers it.
+#[test]
+fn the_owner_rises_in_the_fortress() {
+    let mut s = scene();
+    let options = |world: &World| crate::game_loop::death::die_options(world, OWNER);
+    assert!(!options(&s.world).to_fortress);
+    own(&mut s.world, OWNERS);
+    assert!(options(&s.world).to_fortress);
+    let spot = crate::game_loop::death::fort_restart(&mut s.world, OWNER).unwrap();
+    assert_eq!(
+        s.world.data.zone_data.fort_zone_at(spot.0, spot.1, spot.2),
+        Some(SHANTY)
+    );
+    assert_eq!(
+        crate::game_loop::death::fort_restart(&mut s.world, LEADER),
+        None
+    );
+    assert_eq!(
+        crate::game_loop::death::castle_restart(&mut s.world, OWNER),
+        None
+    );
+}
+
+/// The fortress windows of the world map.
+#[test]
+fn the_map_shows_the_owner_and_the_barracks() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    attack(&mut s.world);
+    let first = commanders(&s.world)[0];
+    npc_do_die(&mut s.world, first, LEADER);
+
+    let ints = |pkt: Vec<u8>| -> Vec<i32> {
+        pkt[3..]
+            .chunks(4)
+            .map(|c| i32::from_le_bytes(c.try_into().unwrap()))
+            .collect()
+    };
+    let shanty = &s.world.forts[&SHANTY];
+    let info = crate::network::server_packets::ex_show_fortress_siege_info(&s.world, shanty);
+    assert_eq!(ints(info), [SHANTY, 3, 1]);
+    let map = crate::network::server_packets::ex_show_fortress_map_info(&s.world, shanty);
+    assert_eq!(ints(map), [SHANTY, 1, 3, 1, 0, 0]);
+    let quiet = &s.world.forts[&SOUTHERN];
+    let map = crate::network::server_packets::ex_show_fortress_map_info(&s.world, quiet);
+    assert_eq!(ints(map), [SOUTHERN, 0, 5, 0, 0, 0, 0, 0]);
+
+    let list = crate::network::server_packets::ex_show_fortress_info(&s.world);
+    let name: Vec<u8> = format!("Clan{OWNERS}\0")
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert!(list.windows(name.len()).any(|w| w == name));
+}
+
+/// Two clicks on a town map open it, and a flagpole can be aimed at.
+#[test]
+fn a_static_object_can_be_selected() {
+    let mut s = scene();
+    let pole = fort::flagpole(&s.world, SHANTY).unwrap();
+    stand(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
+    let click = |s: &mut Scene, oid| {
+        drain(&mut s.leader);
+        handle_action(&mut s.world, 1, &action_body(oid, 0));
+        drain(&mut s.leader)
+    };
+    click(&mut s, pole);
+    let selected = s.world.objects.get_component::<TargetRef>(&LEADER).unwrap();
+    assert_eq!(selected.0, Some(pole));
+}
+
+/// Whoever logs in during the battle is on their clan's side.
+#[test]
+fn a_late_attacker_is_on_the_attackers_side() {
+    let mut s = scene();
+    attack(&mut s.world);
+    let side = |world: &mut World, oid| {
+        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        (p.siege_state, p.siege_side) = (0, 0);
+        crate::game_loop::siege::set_side_on_login(world, oid);
+        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        (p.siege_state, p.siege_side)
+    };
+    assert_eq!(side(&mut s.world, LEADER), (1, SHANTY));
+    assert_eq!(side(&mut s.world, OWNER), (0, 0));
+    drain(&mut s.owner);
+}
+
+/// `StaticObjectClick`: the second click on a town map from afar walks the
+/// player there (`AI_INTENTION_INTERACT`), and the map opens on arrival.
+#[test]
+fn a_town_map_from_afar_is_walked_to_and_read() {
+    let mut s = scene();
+    let map = s
+        .world
+        .data
+        .static_object_data
+        .objects
+        .iter()
+        .find(|o| o.kind == 0)
+        .map(|o| o.id)
+        .unwrap();
+    let mut maps = Vec::new();
+    s.world
+        .objects
+        .for_each_mut::<&model::static_object::StaticObj>(|o| {
+            if o.static_id == map {
+                maps.push(o.object_id);
+            }
+        });
+    let oid = maps[0];
+    let at = pos_of(&s.world, oid).unwrap();
+    stand(&mut s.world, LEADER, (at.0 + 600, at.1, at.2));
+    crate::game_loop::space::visibility::update_region(&mut s.world, LEADER);
+    let opened = |out: &[Vec<u8>]| {
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::SHOW_TOWN_MAP)
+    };
+    handle_action(&mut s.world, 1, &action_body(oid, 0));
+    handle_action(&mut s.world, 1, &action_body(oid, 0));
+    assert!(!opened(&drain(&mut s.leader)), "too far yet");
+    let mut seen = false;
+    for _ in 0..300 {
+        advance_world(&mut s.world, 1);
+        if opened(&drain(&mut s.leader)) {
+            seen = true;
+            break;
+        }
+    }
+    assert!(seen, "the map opens on arrival");
+}

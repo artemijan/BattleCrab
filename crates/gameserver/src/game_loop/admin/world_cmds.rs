@@ -4,8 +4,7 @@
 //! `AdminPathNode`'s `//path_find`. The geodata *editor* half lives in
 //! [`super::geo_editor`].
 //!
-//! `AdminFence` needs a spawnable-fence runtime the server has not ported;
-//! quest-script reload / clan leadership ops / pledge editing likewise need
+//! `AdminFence` is [`super::fences`]. Quest-script reload / clan leadership ops / pledge editing likewise need
 //! systems (script engine, clan mutation) that are only partially present, so
 //! those siblings stay on the not-implemented path.
 
@@ -311,15 +310,19 @@ pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32)
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    // `claninfo.htm` (Java `AdminClan.admin_clan_info`). Castle/fort/reputation/
-    // ally aren't modelled yet → the Java "None"/0 defaults.
+    let fort = world
+        .forts
+        .get(&crate::game_loop::fort::fort_of(world, clan_id))
+        .map_or_else(|| "No".into(), |f| f.name.clone());
+    // `claninfo.htm` (Java `AdminClan.admin_clan_info`). Castle, reputation and
+    // ally are not filled in: the Java "None"/0 defaults.
     let r: Vec<(&str, String)> = vec![
         ("clan_name", clan.name.clone()),
         ("clan_leader", clan.leader_name().to_string()),
         ("clan_level", clan.level.to_string()),
         ("clan_has_castle", "No".into()),
         ("clan_has_clanhall", clan_hall),
-        ("clan_has_fortress", "No".into()),
+        ("clan_has_fortress", fort),
         ("clan_points", "0".into()),
         ("clan_players_count", clan.members.len().to_string()),
         ("clan_ally", "Not in ally".into()),
@@ -368,7 +371,9 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
     ) else {
         return;
     };
-    let visible = world.geo.can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
+    let visible = world
+        .geo_of(object_id)
+        .can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
     send_message(
         world,
         client_id,
@@ -430,7 +435,7 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
         return;
     };
     let path = crate::geo::path::find_path(
-        &world.geo,
+        world.geo_of(object_id),
         &world.path_cfg,
         (from.x, from.y, from.z),
         (to.x, to.y, to.z),
@@ -456,7 +461,7 @@ const SHUTDOWN_MARKS: &[u64] = &[
 
 fn announce_all(world: &World, text: &str) {
     let packet = server_packets::system_message_with(
-        server_packets::sm_ids::S1_TEXT,
+        server_packets::sm_ids::S1_2,
         &[server_packets::SmParam::Text(text.to_string())],
     );
     world.broadcast_to_all_online(&packet);

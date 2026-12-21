@@ -10,7 +10,6 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::space::position::{maybe_position, set_position};
-use std::sync::Arc;
 
 use crate::data::GameData;
 use crate::db;
@@ -39,17 +38,13 @@ pub struct BenchWorld {
     link_rx: tokio::sync::mpsc::UnboundedReceiver<LoginLinkCommand>,
 }
 
-/// Build a world from the real `dist` datapack + geodata and place the boot
+/// Build a world from the real `dist` datapack (no geodata) and place the boot
 /// spawns (the same static content `game_loop::run` starts with).
 pub fn dist_world() -> BenchWorld {
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = GameData::load_from(DIST_ROOT);
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
-    world.geo = Arc::new(crate::geo::GeoEngine::load(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../dist/game/data/geodata"
-    ))));
     crate::game_loop::npc::spawn_all(&mut world);
     crate::model::door::spawn_doors(&mut world);
     crate::model::static_object::spawn_static_objects(&mut world);
@@ -219,6 +214,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         exp: 0,
         sp: 0,
         lost_exp_on_death: 0,
+        online_time: 0,
         reputation: 0,
         pk_kills: 0,
         raidboss_points: 0,
@@ -239,9 +235,19 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         last_access: 0,
         vitality_points: 0,
         pccafe_points: 0,
+        fame: 0,
+        bookmark_slot: 0,
+        bookmarks: Vec::new(),
         prime_points: 0,
+        account_vars: Vec::new(),
+        title: String::new(),
+        title_color: crate::model::APPEARANCE_DEFAULT_TITLE_COLOR,
+        friend_memos: Vec::new(),
+        premium_items: Vec::new(),
+        contacts: Vec::new(),
         access_level: 0,
         noble: false,
+        exalted: false,
         subclasses: Vec::new(),
         lvl_joined_academy: 0,
         apprentice: 0,
@@ -255,6 +261,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         hennas: vec![],
         recipe_book: vec![],
         variables: vec![],
+        daily_missions: vec![],
         pets: vec![],
         summons: vec![],
         shortcuts: vec![],
@@ -263,5 +270,6 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         quests: Default::default(),
         skill_reuses: vec![],
         skill_buffs: vec![],
+        item_reuses: vec![],
     }
 }

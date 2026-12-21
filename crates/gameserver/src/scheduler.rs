@@ -67,9 +67,23 @@ pub enum ScheduledTask {
     ArrivedRevalidate {
         object_id: i32,
     },
+    /// The 300 ms follow-up of `RequestAcquireAbilityList` (`reset: false`)
+    /// or `RequestResetAbilityPoint`, which also ends the
+    /// `AbilityLearnRequest`.
+    AbilityLearnDone {
+        object_id: i32,
+        reset: bool,
+    },
     /// The `//server_shutdown|restart` countdown beat (announce marks + the
     /// final `Shutdown::request`).
     ServerShutdownTick,
+    /// One run of an `MpRewardTask`: add `per_tick_bits` (an `f64`'s bits) of
+    /// MP and go again while ticks are left.
+    MpReward {
+        object_id: i32,
+        ticks_left: i32,
+        per_tick_bits: u64,
+    },
     /// `ServerRestartManager`'s scheduled restart moment: begin the countdown
     /// and re-arm for the next slot.
     ServerRestartSchedule,
@@ -104,6 +118,28 @@ pub enum ScheduledTask {
     ItemManaTick {
         player_object_id: i32,
         item_object_id: i32,
+    },
+    /// A player's look at their time-limited items
+    /// ([`crate::game_loop::items::life_time`]).
+    ItemLifeTimeCheck {
+        player_object_id: i32,
+    },
+    /// One second of a captcha's countdown, `time` seconds before its end
+    /// ([`crate::game_loop::moderation::captcha`]). `seq` names the check, so
+    /// what an answered one left behind does nothing.
+    CaptchaCountdown {
+        player_object_id: i32,
+        time: i32,
+        seq: u64,
+    },
+    /// A captcha's time running out (Java `ReportCheckTask`).
+    CaptchaTimeout {
+        player_object_id: i32,
+        seq: u64,
+    },
+    /// The warning two seconds after a doubling jail sentence.
+    CaptchaJailWarning {
+        player_object_id: i32,
     },
     /// A grand boss's respawn window elapsing (Java's `*_unlock` quest timer).
     GrandBossRespawn {
@@ -169,22 +205,6 @@ pub enum ScheduledTask {
     },
     /// `remove_players` — 15 min after the death cubes appear, the lair empties.
     ValakasRemovePlayers,
-    /// Dr. Chaos's paranoia tick (1 s while NORMAL) — drains the timer by the
-    /// nearby-player count and transforms at ≤0 (G23 slice 22).
-    DrChaosParanoia {
-        dr_chaos_oid: i32,
-    },
-    /// One beat of Dr. Chaos's transformation cinematic (beat 5 spawns golem).
-    DrChaosTransform {
-        dr_chaos_oid: i32,
-        step: u8,
-    },
-    /// The golem's 60 s idle check — reverts to Dr. Chaos after 30 idle min.
-    DrChaosGolemDespawn {
-        golem_oid: i32,
-    },
-    /// `reset_drchaos` — the golem's death window elapsed; Dr. Chaos returns.
-    DrChaosReset,
     /// One of Antharas's five-minute minion waves.
     AntharasMinionWave {
         antharas_oid: i32,
@@ -246,12 +266,62 @@ pub enum ScheduledTask {
     },
     /// Clearing Core's minions 20 s after it dies.
     CoreDespawnMinions,
+    /// A `LongTimeEvent`'s `startEvent` / `stopEvent` fell due.
+    LongTimeEventStart {
+        idx: usize,
+    },
+    LongTimeEventEnd {
+        idx: usize,
+    },
     /// A one-shot "delete this NPC after N ms" — Java's
     /// `startQuestTimer("DESPAWN…", delay, npc, null)` / `deleteMe` pattern for
     /// quest-spawned actors on a lifespan (quest 421's Soul of Tree Guardian
     /// ambush). A no-op if the NPC is already gone, like every dead-id task here.
     DespawnNpc {
         npc_oid: i32,
+    },
+    /// An airship reached the point it flew to (`space::airships`); `seq`
+    /// names the flight, so a retargeted ship ignores the old arrival.
+    AirShipArrive {
+        ship: i32,
+        seq: u32,
+    },
+    /// A clan airship in flight crosses a dock zone's edge.
+    AirShipZoneEdge {
+        ship: i32,
+        seq: u32,
+    },
+    /// `AirShipController.DepartTask`: five minutes after an empty ship
+    /// docked, it leaves (`seq` is the docking it belongs to).
+    AirShipDepart {
+        dock: usize,
+        seq: u32,
+    },
+    /// `AirShipController.DecayTask`: a ship that docked with riders is gone a
+    /// second later.
+    AirShipDockDecay {
+        dock: usize,
+    },
+    /// `ControllableAirShip.CheckTask` (every 10 s): an empty ship away from a
+    /// dock is removed.
+    AirShipCheck {
+        ship: i32,
+    },
+    /// `ControllableAirShip.ConsumeFuelTask` (every minute).
+    AirShipConsumeFuel {
+        ship: i32,
+    },
+    /// `Vehicle.runEngine`: an airship's schedule takes its next step.
+    AirShipEngine {
+        ship: i32,
+    },
+    /// `ShuttleEngine.run`: a lift's schedule takes its next step.
+    ShuttleEngine {
+        shuttle: i32,
+    },
+    /// A lift on its way moves on, its riders with it.
+    ShuttleStep {
+        shuttle: i32,
     },
     /// Boats (G24.5): the ferry reached its current waypoint — snap there,
     /// broadcast its position, and set sail for the next one.
@@ -288,16 +358,18 @@ pub enum ScheduledTask {
     /// Olympiad: the match-making sweep (Java `OlympiadGameManager`, every 30 s
     /// while the window is open) — pair waiting nobles into stadium matches.
     OlympiadGameManager,
-    /// Olympiad: the pre-fight ceremony step (Java `OlympiadGameTask`'s teleport
-    /// + battle countdowns) — announce, teleport, or start the fight.
-    OlympiadCountdown {
+    /// Olympiad: one step of a stadium's clock (Java `OlympiadGameTask.run`).
+    OlympiadGameTask {
         arena: usize,
-        step: usize,
     },
-    /// Olympiad: poll a running match (Java `OlympiadGameTask`) — resolve it on
-    /// a death/disconnect or the battle timeout, otherwise keep watching.
-    OlympiadMatchTick {
-        arena: usize,
+    /// Olympiad: the registration period's end, ten minutes before the window's.
+    OlympiadRegistrationEnd,
+    /// Olympiad: the managers shout the next bout (Java `OlympiadAnnouncer`).
+    OlympiadAnnounce,
+    /// `AutoAnnouncement.run`; `run` is the restart it belongs to.
+    AutoAnnounce {
+        id: i32,
+        run: u32,
     },
     /// Olympiad: the monthly round ends (Java `OlympiadEndTask`) — enter the
     /// validation period and crown the new heroes.
@@ -315,6 +387,22 @@ pub enum ScheduledTask {
     },
     InstanceEmptyCheck {
         instance_id: i32,
+    },
+    /// `Instance.cleanUp`: the 5- and 1-minute termination warnings.
+    InstanceCleanUp {
+        instance_id: i32,
+        seq: u64,
+    },
+    /// The destroy `cleanUp` arms one minute before the end.
+    InstanceDestroy {
+        instance_id: i32,
+        seq: u64,
+    },
+    /// An instance spawn line's `respawnTime` respawn.
+    InstanceNpcRespawn {
+        instance_id: i32,
+        group_idx: usize,
+        npc_idx: usize,
     },
     /// Frintezza (G27 content): one beat of the intro cinematic step machine
     /// (step 0 = the 10-min-later start; the chain spawns the boss ensemble and
@@ -420,10 +508,82 @@ pub enum ScheduledTask {
     EffectPointCast {
         npc_oid: i32,
     },
+    /// A Clone Attack clone's second: its attack task's swing, or its
+    /// `scheduleDespawn` once its time is up (`npc::doppelganger`).
+    DoppelgangerTick {
+        npc_oid: i32,
+    },
+    /// Handy's Block Checker `SpawnRound`: blocks for round 1, 2 or 3 of
+    /// `game` in `arena`.
+    BlockCheckerRound {
+        arena: usize,
+        game: u32,
+        round: u8,
+    },
+    /// Handy's Block Checker `EndEvent`, scheduled by round 3.
+    BlockCheckerEnd {
+        arena: usize,
+        game: u32,
+    },
+    /// The half-hourly clock of Krateis' Cube.
+    KrateisClock {
+        seq: u32,
+        what: crate::model::event::KrateisClock,
+    },
+    /// A running match of Krateis' Cube.
+    KrateisMatch {
+        arena: usize,
+        game: u32,
+        step: crate::model::event::KrateisStep,
+    },
+    /// `UCRegistrationTask`: the Underground Coliseum opens or closes.
+    ColiseumPeriod {
+        open: bool,
+    },
+    /// An arena of the Underground Coliseum.
+    ColiseumArena {
+        arena: usize,
+        seq: u32,
+        step: crate::model::event::ColiseumStep,
+    },
+    /// The Ceremony of Chaos.
+    Ceremony(crate::model::event::CeremonyStep),
+    /// `CarryingGirlUnspawn`: the Block-Carrying Girl leaves after 9 s.
+    BlockCheckerGirlLeaves {
+        npc_oid: i32,
+    },
+    /// `TrapTask`: a trap's 1 s lifetime/trigger check.
+    TrapTick {
+        npc_oid: i32,
+    },
+    /// `TrapTriggerTask`: the triggered trap casts its skill.
+    TrapTrigger {
+        npc_oid: i32,
+    },
+    /// `TrapUnsummonTask`: the trap goes once its cast is done.
+    TrapUnsummon {
+        npc_oid: i32,
+    },
     /// `Npc.scheduleDespawn` for an `EffectPoint` totem — the seal's 15 s
     /// lifetime running out.
     EffectPointDespawn {
         npc_oid: i32,
+    },
+    /// `FlyMoveStartTask` — re-light a Sayune zone's jump button while the
+    /// player is still listed in zone `zone` (an index into
+    /// `ZoneData::zones`) and has not started a flight.
+    FlyMoveStart {
+        object_id: i32,
+        zone: usize,
+    },
+    /// A `CallSkill` whose called skill has a `hitTime`: the trigger cast that
+    /// lands once it has played out (`ThreadPool.schedule(() ->
+    /// SkillCaster.triggerCast(...), hitTime)`).
+    CallSkillCast {
+        caster: i32,
+        target: i32,
+        skill_id: i32,
+        skill_level: i32,
     },
     /// `BuffFinishTask`: an active buff's `abnormalTime` has elapsed.
     BuffExpire {
@@ -452,6 +612,8 @@ pub enum ScheduledTask {
         target: i32,
         skill_id: i32,
         skill_level: i32,
+        /// The `TickChains` value it was armed under.
+        chain: u64,
     },
     /// `CreatureAttackTaskManager.onHitTimeNotDual` — one auto-attack swing
     /// landing. The hit was rolled at swing start (Java
@@ -475,10 +637,25 @@ pub enum ScheduledTask {
     AttackFinish {
         object_id: i32,
     },
+    /// `GetMomentum`'s own `onActionTime` period on `target`'s buff of
+    /// `skill_id` (Momentum Charge 10280); ends with the buff.
+    GetMomentumTick {
+        target: i32,
+        skill_id: i32,
+        skill_level: i32,
+        /// The `TickChains` value it was armed under.
+        chain: u64,
+    },
     /// `ResetChargesTask` — the ten-minute Force decay. `seq` is the
     /// `Player::charges_seq` current when it was armed; a mismatch means a
     /// later gain or spend replaced it (see that field).
     ResetCharges {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `ResetSoulsTask` — the ten-minute soul decay, staled by
+    /// `Player::souls_seq` the same way `ResetCharges` is.
+    ResetSouls {
         player_oid: i32,
         seq: u64,
     },
@@ -588,20 +765,40 @@ pub enum ScheduledTask {
         npc: i32,
         seq: u64,
     },
-    /// `ai/areas` Toma: the 30-minute beat that despawns Toma and respawns
-    /// him at one of his three haunts (Java `RESPAWN_TOMA`); reschedules
-    /// itself.
-    TomaRelocate,
+    /// One 1 s pass of `CreatureFollowTaskManager`'s normal follow for an
+    /// NPC (`npc::ai::follow`); stale once `NpcFollow.seq` moved on.
+    NpcFollow {
+        npc_oid: i32,
+        seq: u64,
+    },
+    /// A `TimerExecutor` holder firing (`quests::timers`). `seq` is checked
+    /// against the holder still in `World::script_timers`; `period` is the
+    /// repeat interval of a repeating timer, `None` for a one-shot.
+    ScriptTimer {
+        script: &'static str,
+        event: String,
+        npc: i32,
+        player: i32,
+        seq: u64,
+        period: Option<u64>,
+    },
     /// A new connection's authentication deadline (`Security.ini`
     /// `UnauthenticatedTimeout`): drop it if it is still unauthenticated.
     AuthDeadline {
         client_id: u32,
     },
-    /// `ai/others/Mammons`: the 30-minute `RESPAWN_MERCHANT` / `_BLACKSMITH` /
-    /// `_PRIEST` beat — delete the script's copy of that Mammon and place it at
-    /// another haunt. Reschedules itself; `npc_id` says which merchant.
-    MammonRelocate {
-        npc_id: i32,
+    /// `ai/others/Mammons`: the hourly `RESPAWN_MAMMONS` beat — the three
+    /// Mammons move to another town together. Reschedules itself.
+    MammonRespawn,
+    /// `ReplaceSkillBySkill`'s `ThreadPool.schedule(ShortcutInit, 1100)`:
+    /// the whole panel again, once the client has the new skill list.
+    ShortcutInit {
+        player: i32,
+    },
+    /// `ExAlterSkillRequest`'s scheduled withdrawal: the chain-skill offer
+    /// leaves the bar and `Player._alterSkillActive` drops.
+    AlterSkillReset {
+        player: i32,
     },
     /// `ai/others/CastleTeleporter`: the mass gatekeeper's armed
     /// `MASS_TELEPORT` — pull everyone in the castle's owner-restart territory
@@ -649,18 +846,6 @@ pub enum ScheduledTask {
     /// Java's `ThreadPool.schedule(enableAllSkills, 3000)`.
     SkillsReenable {
         object_id: i32,
-    },
-    /// A tamed beast's 5 s `CheckOwnerBuffs` beat — when the tamer is
-    /// missing more than a third of the beast's template buffs, sit-cast a
-    /// random one on them. Reschedules itself.
-    TamedBeastBuffCheck {
-        beast_oid: i32,
-    },
-    /// Beast Farm: a "mad cow" reverts to the plain top-stage animal 10 s
-    /// after emerging, keeping its grudge against the feeder.
-    MadCowPolymorph {
-        cow_oid: i32,
-        feeder_oid: i32,
     },
     /// A Primeval Isle Sprigant's 15 s trap cast (Anesthesia / Deadly
     /// Poison); reschedules itself while the plant lives.
@@ -722,6 +907,18 @@ pub enum ScheduledTask {
         player_object_id: i32,
         seq: u64,
     },
+    /// `ItemCommissionManager.expireSale`: a listing's time is up. Stale once
+    /// the listing was bought or taken down (ids are never reused).
+    CommissionExpire {
+        commission_id: i64,
+    },
+    /// MentorGuide's `REMOVE_BUFFS <mentorId>` quest timer: five minutes
+    /// after a mentor logs out, their online mentees lose Mentor's Guidance.
+    /// Stale unless `seq` is still the mentor's in `Mentoring`.
+    MentorBuffsRemoval {
+        mentor: i32,
+        seq: u64,
+    },
     /// Java `DailyTaskManager.onReset`, fired daily at 06:30: the recommends
     /// reset + the vitality daily/weekly refill (G33). Reschedules itself 24 h
     /// out.
@@ -734,6 +931,11 @@ pub enum ScheduledTask {
     /// auto-end the siege.
     SiegeEnd {
         castle_id: i32,
+    },
+    /// Every timer of a fortress.
+    Fort {
+        fort_id: i32,
+        timer: crate::game_loop::fort::FortTimer,
     },
     /// A castle's scheduled weekly siege start (`SiegeSchedule.xml`) — begins
     /// the siege and re-arms next week (G24 slice 1).
@@ -825,13 +1027,6 @@ pub enum ScheduledTask {
     /// TvT's teleport-out (`startQuestTimer("TeleportOut", 7000)`, G28): unfreeze
     /// participants and tear the arena down.
     TvtTeleportOut,
-    /// Open a new Lucky Lottery round (Java `Lottery.startLottery`, G26.5): begin
-    /// selling + arm the stop-selling and draw timers. Singleton, so no key.
-    LotteryStart,
-    /// Suspend ticket sales 10 min before the draw (Java `stopSellingTickets`).
-    LotteryStopSelling,
-    /// Draw the round and roll over to the next (Java `finishLottery`).
-    LotteryFinish,
     /// The Monster Race's 1-second cycle beat (Java `MonsterRace.Announcement`
     /// at fixed 1 s rate, G26.5): advance the countdown timeline. Re-arms itself.
     MonsterRaceTick,
@@ -847,17 +1042,6 @@ pub enum ScheduledTask {
     /// row already removed by `//unjail`) no-ops.
     PunishmentExpire {
         punishment_id: i32,
-    },
-    /// One pass of the `AltGameCreation` staged craft (Java
-    /// `RecipeItemMaker.run` re-scheduling itself): grab materials, animate,
-    /// re-arm — or glide into `CraftFinish`.
-    CraftPass {
-        crafter_oid: i32,
-    },
-    /// The staged craft's settle after the last gauge (Java's post-sleep
-    /// `finishCrafting`).
-    CraftFinish {
-        crafter_oid: i32,
     },
     /// A castle function's renewal moment (Java `CastleFunction.FunctionTask`):
     /// charge the owning clan's warehouse and extend, or drop the function.

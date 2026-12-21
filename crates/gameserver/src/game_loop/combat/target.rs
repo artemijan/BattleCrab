@@ -26,8 +26,9 @@ pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
 /// place stops the melee and cast paths from drifting apart.
 ///
 /// * **Player** → the PvP/karma relation (`Player.isAutoAttackable`).
-/// * **Door** → only a castle door during an active siege (`Door.isAuto
-///   Attackable`; Interlude ships no always-`isAttackable` doors).
+/// * **Door** → a castle door during an active siege, or one a script flagged
+///   with `setIsAttackableDoor` (`Door.isAutoAttackable`; no door in
+///   `DoorData.xml` declares `attackable`).
 /// * **NPC** → an auto-attackable template (monsters), or a siege
 ///   control/flame tower, HQ flag, or stationed guard the attacker may engage —
 ///   *unless* the attacker is itself a wild monster, which sees other monsters
@@ -42,12 +43,46 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `UCTower`: for the other team only.
+    if let Some(enemy) = crate::game_loop::events::underground_coliseum::tower_attackable(
+        world,
+        target_oid,
+        attacker_oid,
+    ) {
+        return enemy;
+    }
+    // `Block.isAutoAttackable`: a player only from inside a match.
+    if crate::game_loop::events::block_checker::is_block(world, target_oid) {
+        return crate::game_loop::events::block_checker::block_attackable_by(world, attacker_oid);
+    }
+    // `Doppelganger.isAutoAttackable`: whatever its summoner is.
+    if let Some(owner) = crate::game_loop::npc::doppelganger::owner_of(world, target_oid) {
+        return is_auto_attackable(world, attacker_oid, owner);
+    }
+    // `Trap.isAutoAttackable`: open to whoever cannot see it.
+    if crate::game_loop::skills::trap::is_trap(world, target_oid) {
+        return !crate::game_loop::skills::trap::can_be_seen(world, target_oid, attacker_oid);
+    }
+    // `FriendlyNpc.isAutoAttackable`: open to anything but a playable or
+    // another friendly.
+    let friendly =
+        |oid: i32| npc_template(world, oid).is_some_and(|t| t.type_name == "FriendlyNpc");
+    if friendly(target_oid) {
+        return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
+    }
+    // `CommissionManager.isAutoAttackable`: open to a monster, otherwise the
+    // plain NPC's answer below.
+    if npc_template(world, target_oid).is_some_and(|t| t.type_name == "CommissionManager")
+        && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+    {
+        return true;
+    }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
     // attacker.isFakePlayer();` — for a plain monster attacker that is `false`.
     // Only ever consulted for an NPC attacker, so no player path changes.
     //
     // This became reachable when NPC casts started resolving through the
-    // target-type handlers (`npc_cast::resolve_npc_cast_target`): `Enemy.java`
+    // target-type handlers (`skills::cast::resolve_handler_target`): `Enemy.java`
     // asks exactly this question, and without the rule a mob's offensive skill
     // would happily accept a faction-mate the AI handed it. Siege towers, HQ
     // flags and stationed guards keep their own relations below — Java gates
@@ -64,8 +99,20 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .objects
             .has_component::<components::summons::PetOf>(&attacker_oid);
 
+    // "Anything considers monsters friendly except Players, Attackables (Guards,
+    // Friendly NPC), Traps and EffectPoints."
+    let bystander = npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && npc_template(world, attacker_oid)
+            .is_some_and(|t| !t.is_attackable_class() && t.type_name != "EffectPoint")
+        && !helpers::is_playable(world, attacker_oid)
+        && !crate::game_loop::skills::trap::is_trap(world, attacker_oid);
+
     (!attacker_is_wild_monster
-        && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable()))
+        && !bystander
+        && (npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable())
+            || world
+                .objects
+                .has_component::<components::combat::AutoAttackableNpc>(&target_oid)))
         || crate::game_loop::siege::attackable_siege_tower(world, target_oid)
         || crate::game_loop::siege::attackable_siege_flag(world, target_oid)
         || crate::game_loop::siege::attackable_siege_guard(world, target_oid, attacker_oid)
@@ -96,18 +143,45 @@ pub(crate) fn npc_can_be_attacked(world: &World, target_oid: i32) -> bool {
     }
 }
 
-/// `Npc.canInteract(player)`: 3D distance vs `INTERACTION_DISTANCE` between two
-/// world objects, plus the seated refusal. Shared by the interact path here and
-/// the bypass router (Java re-checks it on every `npc_…` bypass).
+/// `Npc.canInteract(player)`, in Java's order: the player is not casting,
+/// not dead or faking death, not seated (except at the Mystic Tavern globe,
+/// 34200, which wants them seated), not running a private store, within
+/// `INTERACTION_DISTANCE` in 3D, and in the NPC's instance. (Java's last
+/// term, the NPC's `_isBusy`, is only ever set by the Chamber of Delusion and
+/// Q00450 scripts, neither of which is ported.) Shared by the interact path
+/// here and the bypass router (Java re-checks it on every `npc_…` bypass).
 pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: i32) -> bool {
-    // `else if (player.isSitting()) return false;` — you talk to nobody from a
-    // chair. `combat::start_interact_intent` refuses the walk-over that a
-    // failed `canInteract` would otherwise trigger, so the click is inert
+    if world
+        .objects
+        .has_component::<components::combat::Casting>(&player_object_id)
+    {
+        return false;
+    }
+    if crate::game_loop::helpers::is_dead(world, player_object_id)
+        || crate::game_loop::abnormal::flags_of(world, player_object_id)
+            & crate::model::skill::effect_flag::FAKE_DEATH
+            != 0
+    {
+        return false;
+    }
+    // `combat::start_interact_intent` refuses the walk-over that a failed
+    // `canInteract` would otherwise trigger, so a click from a chair is inert
     // rather than turning into an approach.
-    if crate::game_loop::character::sit_stand::is_resting(world, player_object_id) {
+    if crate::game_loop::character::sit_stand::is_resting(world, player_object_id)
+        && crate::game_loop::npc::npc_template(world, npc_object_id).is_none_or(|t| t.id != 34200)
+    {
+        return false;
+    }
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&player_object_id)
+        .is_some_and(|p| p.store_type != 0)
+    {
         return false;
     }
     crate::geo::distance::within_3d(world, player_object_id, npc_object_id, INTERACTION_DISTANCE)
+        && crate::game_loop::helpers::instance_of(world, player_object_id)
+            == crate::game_loop::helpers::instance_of(world, npc_object_id)
 }
 
 /// Port of `clientpackets/Action.runImpl`, now resolving both players and NPCs.
@@ -163,6 +237,14 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // free-look camera would otherwise let a viewer target and act on whatever
     // it is pointed at.
     if crate::game_loop::space::observation::is_observing(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // `player.getActiveRequester() != null`: a player with a request waiting
+    // on them clicks nothing. Every Java gate before this one answers with a
+    // bare ActionFailed too, so its place among them does not show.
+    if crate::game_loop::character::requests::active_requester(world, object_id).is_some() {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -251,17 +333,18 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         {
             crate::game_loop::combat::start_pickup_intent(world, object_id, pkt.object_id);
         }
-    } else if world
+    } else if (world
         .objects
         .get_component::<components::player::AdminFlags>(&pkt.object_id)
         .is_some_and(|f| f.untargetable)
         // Java `Action`: `if ((!obj.isTargetable() || player.isTargetingDisabled())
-        // && !canOverrideCond(TARGET_ALL))` — the two effect-driven halves of the
-        // same gate the `//settargetable` admin flag already stands in for
-        // (G34 S3). `UNTARGETABLE` is on the *clicked* object,
-        // `TARGETING_DISABLED` on the *clicker*.
+        // && !player.isGM())` — the two effect-driven halves of the same gate
+        // the `//settargetable` admin flag already stands in for (G34 S3).
+        // `UNTARGETABLE` is on the *clicked* object, `TARGETING_DISABLED` on
+        // the *clicker*, and a GM passes all three.
         || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
+        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id))
+        && !helpers::is_gm(world, object_id)
     {
         // `//settargetable` off — Java's `isTargetable()` gate in `canTarget`.
         helpers::send_action_failed(world, client_id);
@@ -319,7 +402,10 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&pkt.object_id) {
         // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
         let targetable = npc.template(world).is_none_or(|t| t.targetable);
-        if targetable {
+        if crate::game_loop::skills::trap::is_trap(world, pkt.object_id) {
+            // `TrapClick`: select it, nothing more.
+            set_target(world, client_id, object_id, Some(pkt.object_id));
+        } else if targetable {
             // `NpcAction.action`: every click on an NPC records it as the
             // player's last folk NPC (bare-bypass origin resolution).
             world
@@ -363,6 +449,27 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         }
     } else if world
         .objects
+        .has_component::<model::static_object::StaticObj>(&pkt.object_id)
+    {
+        if !is_targeting(world, object_id, pkt.object_id) {
+            set_target(world, client_id, object_id, Some(pkt.object_id));
+        } else if !shift {
+            let near = matches!(
+                (
+                    maybe_position(world, object_id),
+                    maybe_position(world, pkt.object_id),
+                ),
+                (Some(a), Some(b)) if f64::from(a.x - b.x).hypot(f64::from(a.y - b.y))
+                    <= INTERACTION_DISTANCE
+            );
+            if near {
+                read_static_object(world, client_id, pkt.object_id);
+            } else {
+                crate::game_loop::combat::start_interact_intent(world, object_id, pkt.object_id);
+            }
+        }
+    } else if world
+        .objects
         .has_component::<model::door::Door>(&pkt.object_id)
     {
         // `DoorAction.action`: the first click selects the door; a second click
@@ -399,11 +506,51 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     helpers::send_action_failed(world, client_id);
 }
 
+/// `StaticObjectClick`'s second click within reach: a map or a sign. From
+/// afar the player walks there first (`AI_INTENTION_INTERACT`), and reads it
+/// on arrival.
+pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) {
+    let Some(object) = world
+        .objects
+        .get_component::<model::static_object::StaticObj>(&object_id)
+        .and_then(|s| world.data.static_object_data.get(s.static_id))
+    else {
+        return;
+    };
+    const CRYSTAL_GOLEM_TOMB: i32 = 24230101;
+    match object.kind {
+        0 => helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::show_town_map(&object.texture, object.map.0, object.map.1),
+        ),
+        2 => {
+            let page = if object.id == CRYSTAL_GOLEM_TOMB {
+                "tomb_of_crystalgolem.htm"
+            } else {
+                "pvp_signboard.htm"
+            };
+            let html = crate::data::htm_cache::read_htm_for_client(
+                world,
+                client_id,
+                format!("{}data/html/signboard/{page}", world.data.root),
+            )
+            .unwrap_or_default();
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::npc_html_message(object_id, &html),
+            );
+        }
+        _ => {}
+    }
+}
+
 /// Port of `clientpackets/RequestTargetCanceld.runImpl`: clear a queued
 /// skill (`setQueuedSkill(null, …)`), abort an in-flight cast (Java
 /// `abortAllSkillCasters`, regardless of the `targetLost` flag), then clear
-/// the target if `targetLost`. The locked-target/air-ship guards are
-/// features that don't exist yet.
+/// the target if `targetLost`, and on an airship tell everyone the target is
+/// dropped. The locked-target guard is a feature that doesn't exist yet.
 ///
 /// The client sends this packet on a plain target *switch* too, not just
 /// Esc — Java's handler never touches the AI intention, so a walk-to-cast
@@ -430,9 +577,24 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
             .remove_component::<components::combat::QueuedAction>(&object_id);
     }
     abort_cast(world, object_id);
-    if !pkt.target_lost {
-        return;
+    if pkt.target_lost {
+        drop_target(world, client_id, object_id);
     }
+    // `if (player.isInAirShip()) broadcastPacket(new TargetUnselected(player))`.
+    if crate::game_loop::space::airships::in_air_ship(world, object_id)
+        && let Some(p) = crate::game_loop::space::position::maybe_position(world, object_id)
+    {
+        crate::game_loop::net::broadcast::broadcast_including_self(
+            world,
+            object_id,
+            &crate::network::server_packets::target_unselected(object_id, p.x, p.y, p.z),
+        );
+    }
+}
+
+/// `setTarget(null)` for the target-cancel request; it also ends an attack
+/// loop on the old target.
+fn drop_target(world: &mut World, client_id: u32, object_id: i32) {
     if matches!(
         world
             .objects
@@ -501,6 +663,25 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             z: pos.z,
             max_hp,
             cur_hp: door.current_hp,
+            color: 0,
+            is_npc: true,
+            heading: pos.heading,
+            x: pos.x,
+            y: pos.y,
+        });
+    }
+    // A static object is a creature of one hit point that nothing touches.
+    if world
+        .objects
+        .has_component::<model::static_object::StaticObj>(&target_id)
+    {
+        let pos = world
+            .objects
+            .get_component::<components::space::Position>(&target_id)?;
+        return Some(TargetInfo {
+            z: pos.z,
+            max_hp: 1,
+            cur_hp: 1,
             color: 0,
             is_npc: true,
             heading: pos.heading,
@@ -656,7 +837,7 @@ pub(crate) fn drop_target_notify(world: &mut World, holder_object_id: i32) {
 /// [`drop_target_notify`]'s contract. Shared by corpse decay / `//delete`
 /// ([`npc::despawn_npc`]), NPC teleports ([`npc::relocate_npc`])
 /// and `//invis`.
-pub(crate) fn release_target_holders(world: &mut World, object_id: i32) {
+pub(crate) fn release_target_holders(world: &mut World, object_id: i32) -> Vec<i32> {
     let mut holders: Vec<i32> = Vec::new();
     world
         .objects
@@ -665,9 +846,10 @@ pub(crate) fn release_target_holders(world: &mut World, object_id: i32) {
                 holders.push(p.object_id);
             }
         });
-    for holder_oid in holders {
+    for &holder_oid in &holders {
         drop_target_notify(world, holder_oid);
     }
+    holders
 }
 
 /// The `NpcAction` interact branch (second click on the current NPC target):
@@ -701,6 +883,12 @@ pub(crate) fn interact_with_npc(
         return;
     };
     let Some(t) = npc.template(world) else { return };
+    // `Block.onAction`: a block is only ever selected; the second click does
+    // nothing.
+    if t.type_name == "Block" {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     // `Defender.onAction`: a siege guard is attacked on click (not talked to)
     // when the clicker is an attacker — same gate as the monster auto-attack.
     if t.is_auto_attackable()
@@ -727,6 +915,11 @@ pub(crate) fn interact_with_npc(
     // Everything below hands `world` out mutably, so take what we need off the
     // template first.
     let npc_id = t.id;
+    if world.quests.has_start_npc(npc_id) {
+        world
+            .objects
+            .add_components(&object_id, components::player::LastQuestNpc(npc_object_id));
+    }
     // `NpcAction`: an `ON_NPC_FIRST_TALK` listener replaces the chat window
     // outright. The check sits *before* `showChatWindow` in Java, so it also
     // fires for a non-talkable NPC (where `showChatWindow` would have bailed).
@@ -753,7 +946,9 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         return;
     };
     let Some(t) = npc.template(world) else { return };
-    if !t.talkable {
+    if !t.talkable
+        || crate::game_loop::fort::console::show_window(world, client_id, npc_object_id, value)
+    {
         return;
     }
     // `showChatWindow`'s reputation gate, before anything else it does. Java
@@ -845,6 +1040,18 @@ fn load_chat_window_html(
     } else {
         format!("{npc_id}-{value}")
     };
+    let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);
+    match type_name {
+        "KrateisCubeManager" | "KrateisMatchManager" => {
+            let page = crate::game_loop::events::krateis_cube::page(npc_id, value);
+            return read(format!("{root}data/html/{page}"));
+        }
+        "UCManager" | "UCHelper" => {
+            let page = crate::game_loop::events::underground_coliseum::page(npc_id, value);
+            return read(format!("{root}data/html/{page}"));
+        }
+        _ => {}
+    }
     let dir = match type_name {
         "Merchant" => Some("merchant"),
         "Fisherman" => Some("fisherman"),
@@ -852,10 +1059,9 @@ fn load_chat_window_html(
         "Warehouse" => Some("warehouse"),
         "Guard" => Some("guard"),
         "PetManager" => Some("petmanager"),
-        t if t.starts_with("VillageMaster") => Some("villagemaster"),
+        "VillageMaster" => Some("villagemaster"),
         _ => None,
     };
-    let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);
     match dir {
         Some(dir) => read(format!("{root}data/html/{dir}/{pom}.htm")),
         None => read(format!("{root}data/html/default/{pom}.htm"))
@@ -892,4 +1098,49 @@ pub(crate) fn current_player(world: &World, object_id: i32) -> Option<i32> {
 /// The current target, but only when it is an NPC.
 pub(crate) fn current_npc(world: &World, object_id: i32) -> Option<i32> {
     current(world, object_id).filter(|oid| world.objects.has_component::<npc::Npc>(oid))
+}
+
+/// `RequestTargetActionMenu`: target a visible object the player could attack
+/// (the client's "next target" menu). The first visible object with that id
+/// decides; none sends `ActionFailed`.
+pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(target) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    if crate::game_loop::abnormal::is_targeting_disabled(world, player) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    let Some(cell) = crate::game_loop::space::position::region_cell_of(world, player) else {
+        return;
+    };
+    let visible = target != player
+        && world
+            .players_visible_from(cell)
+            .chain(world.npcs_visible_from(cell))
+            .any(|oid| oid == target);
+    if !visible {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    if is_targetable(world, target) && is_auto_attackable(world, player, target) {
+        set_target(world, client_id, player, Some(target));
+    }
+}
+
+/// Java `WorldObject.isTargetable()`: the `//settargetable` flag, the
+/// `UNTARGETABLE` effect, and an NPC template's `targetable`.
+pub(crate) fn is_targetable(world: &World, object_id: i32) -> bool {
+    let flagged = world
+        .objects
+        .get_component::<components::player::AdminFlags>(&object_id)
+        .is_some_and(|f| f.untargetable);
+    let template_off = world
+        .objects
+        .get_component::<npc::Npc>(&object_id)
+        .is_some_and(|n| n.template(world).is_some_and(|t| !t.targetable));
+    !flagged && !template_off && !crate::game_loop::abnormal::is_untargetable(world, object_id)
 }

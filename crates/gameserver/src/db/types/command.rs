@@ -3,8 +3,8 @@
 
 use super::super::ItemRow;
 use super::rows::{
-    BirthdayDay, FreightItemRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
-    ManorProductionRow, OlympiadNobleRow,
+    BirthdayDay, FortRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
+    OlympiadNobleRow,
 };
 use super::save::{NewCharacter, PlayerSaveData};
 
@@ -36,6 +36,18 @@ pub enum DbCommand {
     /// Fire-and-forget delete of a `pets` row whose collar was destroyed (Java
     /// `RequestDestroyItem`). Object ids are recycled, so leaving the row would
     /// let a future item inherit a stale pet.
+    /// Java `Pet.storeMe` for one pet, now (the rename path).
+    StorePet {
+        owner_id: i32,
+        row: crate::db::PetRow,
+    },
+    /// Java `PetNameTable.doesPetNameExist`: is `name` taken by a pet whose
+    /// collar is `pet_item_id`? Answered with `DbEvent::PetNameChecked`.
+    CheckPetName {
+        client_id: u32,
+        name: String,
+        pet_item_id: i32,
+    },
     DeletePetRow {
         collar_object_id: i32,
     },
@@ -118,6 +130,28 @@ pub enum DbCommand {
         owner: i32,
         target: i32,
     },
+    /// `ConfirmMenteeAdd`: `INSERT INTO character_mentees (charId, mentorId)`.
+    InsertMentee {
+        char_id: i32,
+        mentor_id: i32,
+    },
+    /// `ItemCommissionManager.registerItem`: the listing's row, and its item
+    /// moved to `loc = COMMISSION` under the seller.
+    InsertCommissionItem {
+        row: crate::db::CommissionItemRow,
+    },
+    /// `ItemCommissionManager.deleteItemFromDB`: the listing's row. Its
+    /// `COMMISSION` item row goes too: the item is back in an inventory or
+    /// a mail now, whose own store writes it.
+    DeleteCommissionItem {
+        commission_id: i64,
+        object_id: i32,
+    },
+    /// `MentorManager.deleteMentor`: the one bond's row.
+    DeleteMentee {
+        mentor_id: i32,
+        char_id: i32,
+    },
     /// Fire-and-forget block delete (`BlockList.updateInDB`, remove branch).
     /// Relation-scoped, so it can never take a friendship row with it.
     DeleteBlock {
@@ -187,6 +221,20 @@ pub enum DbCommand {
         level: i32,
         exp: i64,
         sp: i64,
+        vitality_points: i32,
+        dual: bool,
+    },
+    /// `Instance.setReenterTime`'s `INSERT IGNORE INTO
+    /// character_instance_time`: a row already there is kept.
+    InsertInstanceTime {
+        char_id: i32,
+        instance_id: i32,
+        time: i64,
+    },
+    /// `InstanceManager.deleteInstanceTime` — a passed or cleared penalty.
+    DeleteInstanceTime {
+        char_id: i32,
+        instance_id: i32,
     },
     /// `DBSpawnManager.deleteSpawn` — drop a raid boss's respawn row.
     DeleteNpcRespawn {
@@ -209,6 +257,12 @@ pub enum DbCommand {
         reputation: i32,
         pk_kills: i32,
         skill_ids: Vec<i32>,
+    },
+    /// `Player.updateOnlineStatus` — `UPDATE characters SET online=?,
+    /// lastAccess=?`, sent by `CharacterSelect`'s `setOnlineStatus(true, true)`.
+    UpdateOnlineStatus {
+        char_id: i32,
+        online: i32,
     },
     /// `Castle.setSide`/`switchSide` — persist a castle's side.
     UpdateCastleSide {
@@ -279,7 +333,7 @@ pub enum DbCommand {
     /// component is updated instead, so the two paths never both fire.
     AddFreightItems {
         owner_id: i32,
-        items: Vec<FreightItemRow>,
+        items: Vec<crate::db::ItemRow>,
     },
     /// `OfflineTraderTable.onTransaction(trader, false, true)` — rewrite one
     /// unattended shop's two tables (status row + its item lines). Sent when a
@@ -335,9 +389,33 @@ pub enum DbCommand {
     /// this port writes each change through, matching how every other piece of
     /// small global state here is persisted (and removing the "lost the last
     /// 30 minutes on a crash" window).
+    /// `AirShipManager.registerLicense` / `storeInDb` — upsert one
+    /// `airships` row: a clan's airship licence and its fuel.
+    SaveAirShip {
+        owner_id: i32,
+        fuel: i32,
+    },
     SaveGlobalVariable {
         var: String,
         value: String,
+    },
+    /// `Announcement.storeMe` / `updateMe`: upsert one `announcements` row.
+    SaveAnnouncement {
+        id: i32,
+        kind: i32,
+        initial: i64,
+        delay: i64,
+        repeat: i32,
+        author: String,
+        content: String,
+    },
+    /// `Announcement.deleteMe`.
+    DeleteAnnouncement {
+        id: i32,
+    },
+    /// `GlobalVariablesManager.remove(var)`.
+    DeleteGlobalVariable {
+        var: String,
     },
     /// `Siege.saveSiegeClan` — register a clan for a castle's siege.
     SaveSiegeClan {
@@ -349,6 +427,35 @@ pub enum DbCommand {
     RemoveSiegeClan {
         castle_id: i32,
         clan_id: i32,
+    },
+    /// `Fort.updateOwnerInDB`, `setFortState`, `saveFortVariables` and
+    /// `FortSiege.saveSiegeDate`: everything of a fortress that changes.
+    SaveFort(FortRow),
+    /// `FortFunction.dbSave`.
+    SaveFortFunction {
+        fort_id: i32,
+        func_type: i32,
+        func: crate::model::castle::CastleFunc,
+    },
+    /// `Fort.removeFunction`.
+    DeleteFortFunction {
+        fort_id: i32,
+        func_type: i32,
+    },
+    /// `FortSiege.saveSiegeClan`.
+    SaveFortSiegeClan {
+        fort_id: i32,
+        clan_id: i32,
+    },
+    /// `FortSiege.removeSiegeClan`.
+    RemoveFortSiegeClan {
+        fort_id: i32,
+        clan_id: i32,
+    },
+    /// `Clan.increaseBloodOathCount` / `resetBloodOathCount`.
+    UpdateClanBloodOath {
+        clan_id: i32,
+        count: i32,
     },
     /// `ClanHallAuction.addBid` — upsert a `clanhall_auctions_bidders` row.
     SaveClanHallBid {
@@ -394,6 +501,11 @@ pub enum DbCommand {
         next_weekly_change: i64,
         nobles: Vec<OlympiadNobleRow>,
     },
+    /// `Hero.deleteItemsInDb`: delete the rows of these item ids owned by any
+    /// character whose access level is not above 0.
+    DeleteHeroItems {
+        item_ids: Vec<i32>,
+    },
     /// `Hero.computeNewHeroes` — replace the `heroes` table with the new crown
     /// (all `played = 1`, `claimed = 'false'`).
     SaveHeroes {
@@ -403,6 +515,11 @@ pub enum DbCommand {
     /// rewrites the row): flip `heroes.claimed` for one crowned character.
     ClaimHero {
         char_id: i32,
+    },
+    /// `Hero.saveHeroMessage`: `UPDATE heroes SET message=? WHERE charId=?`.
+    UpdateHeroMessage {
+        char_id: i32,
+        message: String,
     },
     /// `Olympiad.updateMonthlyData` — replace `olympiad_nobles_eom` with a copy
     /// of the live `olympiad_nobles`, run at the round end right after the
@@ -416,6 +533,27 @@ pub enum DbCommand {
         time: i64,
         action: i32,
         param: i32,
+    },
+    /// `UndergroundColiseumManager.saveBestTeam`, an upsert.
+    SaveUndergroundColiseum {
+        arena_id: i32,
+        leader: String,
+        wins: i32,
+    },
+    /// `OlympiadGameNormal.saveResults` — an `olympiad_fights` row. `winner` is
+    /// 1 or 2, or 0 for a draw; `start` and `time` are milliseconds.
+    SaveOlympiadFight {
+        char_ids: [i32; 2],
+        classes: [i32; 2],
+        winner: i32,
+        start: i64,
+        time: i64,
+        classed: bool,
+    },
+    /// `Hero.loadFights` of each of these; answered with
+    /// `DbEvent::HeroFightsLoaded`.
+    LoadHeroFights {
+        char_ids: Vec<i32>,
     },
     /// Fire-and-forget clan level persist (`Clan.changeLevel`'s single UPDATE).
     UpdateClanLevel {
@@ -436,6 +574,17 @@ pub enum DbCommand {
     DeleteClanSkill {
         clan_id: i32,
         skill_id: i32,
+    },
+    /// Java `ClanVariables.set` + store: one `clan_variables` row, replaced.
+    SaveClanVariable {
+        clan_id: i32,
+        var: String,
+        val: String,
+    },
+    /// Java `ClanVariables.remove` + store.
+    DeleteClanVariable {
+        clan_id: i32,
+        var: String,
     },
     /// Fire-and-forget clan reputation persist (`Clan.setReputationScore`, which
     /// Java writes via `updateClanScoreInDb`).
@@ -643,6 +792,10 @@ pub enum DbCommand {
         char_id: i32,
         level: i32,
     },
+    /// `LongTimeEvent.destroyItemsOnEnd`: every `items` row of one kind.
+    DeleteItemsByItemId {
+        item_id: i32,
+    },
     /// Upsert one `account_gsdata` row (Java `AccountVariables.storeMe`,
     /// write-through). Used by `//primepoints` for the account-scoped
     /// "PRIME_POINTS" variable.
@@ -660,6 +813,78 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// Java `AbstractDailyMissionHandler.storePlayerEntry`: `REPLACE INTO
+    /// character_daily_rewards`.
+    StoreDailyMission {
+        char_id: i32,
+        reward_id: i32,
+        status: i32,
+        progress: i32,
+        last_completed: i64,
+    },
+    /// Delete one `character_variables` row of one (possibly offline)
+    /// character.
+    DeleteCharVar {
+        char_id: i32,
+        var: String,
+    },
+    /// Delete one key for **every** character. The weekly clan contribution
+    /// reset clears the reward claim counter this way.
+    DeleteCharVarForAll {
+        var: String,
+    },
+    /// Delete one `account_gsdata` row (Java `AccountVariables.remove`).
+    DeleteAccountVar {
+        account_name: String,
+        var: String,
+    },
+    /// Every account's `account_gsdata` row named `var`.
+    DeleteAccountVarForAll {
+        var: String,
+    },
+    /// `UPDATE character_friends SET memo=? WHERE charId=? AND friendId=?`
+    /// (Java `Player.updateFriendMemo`): friends and blocks alike.
+    UpdateFriendMemo {
+        char_id: i32,
+        friend_id: i32,
+        memo: String,
+    },
+    /// `UPDATE character_premium_items SET itemCount=? WHERE charId=? AND
+    /// itemNum=?` (Java `Player.updatePremiumItem`).
+    UpdatePremiumItem {
+        char_id: i32,
+        item_num: i32,
+        count: i64,
+    },
+    /// `DELETE FROM character_premium_items WHERE charId=? AND itemNum=?`
+    /// (Java `Player.deletePremiumItem`).
+    DeletePremiumItem {
+        char_id: i32,
+        item_num: i32,
+    },
+    /// A new `party_matching_history` row, keeping only the newest
+    /// `HISTORY_SIZE` (Java rewrites the table from memory at shutdown).
+    InsertPartyMatchingHistory {
+        title: String,
+        leader: String,
+    },
+    /// `REPLACE INTO character_contacts` (Java `ContactList.add`).
+    StoreContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    /// `DELETE FROM character_contacts` (Java `ContactList.remove`).
+    DeleteContact {
+        char_id: i32,
+        contact_id: i32,
+    },
+    /// The offline half of `ExFriendDetailInfo`: the character row Java reads
+    /// through `CharInfoTable`. Answered with `DbEvent::CharDetailLoaded`.
+    LoadCharDetail {
+        client_id: u32,
+        name: String,
+        char_id: i32,
+    },
     /// Upsert / delete an `account_premium` row (Java `PremiumManager`
     /// UPDATE/DELETE). Used by `//premium_*`.
     StorePremium {
@@ -669,8 +894,6 @@ pub enum DbCommand {
     DeletePremium {
         account_name: String,
     },
-    /// Insert a fresh Lucky Lottery round (Java `Lottery.INSERT_LOTTERY`, G26.5).
-    /// `newprize` starts equal to `prize`.
     /// Persist a whole mail message (Java `Message.getStatement` INSERT) —
     /// G30. Attachments are separate `items` rows, written by `StoreMailItems`.
     StoreMail {
@@ -690,11 +913,13 @@ pub enum DbCommand {
     DeleteMail {
         message_id: i32,
     },
-    /// Park items in an **offline** character's warehouse (G30) — how expired
-    /// mail attachments get back to a sender who is not logged in. Additive:
-    /// the owner's other warehouse rows are untouched.
-    StoreOfflineWarehouseItems {
+    /// Park items with an **offline** character at `loc` (`"WAREHOUSE"` or
+    /// `"INVENTORY"`, location data 0) — how expired mail attachments get
+    /// back to a sender who is not logged in, and how a payment-request mail
+    /// pays one. Additive: the owner's other rows are untouched.
+    StoreOfflineItems {
         owner_id: i32,
+        loc: &'static str,
         items: Vec<ItemRow>,
     },
     /// Replace the `loc = 'MAIL'` item rows of one message (delete-then-insert,
@@ -704,32 +929,6 @@ pub enum DbCommand {
         owner_id: i32,
         items: Vec<ItemRow>,
     },
-    StoreLottery {
-        idnr: i32,
-        enddate: i64,
-        prize: i64,
-    },
-    /// Mark a lottery round drawn (Java `Lottery.UPDATE_LOTTERY`): winning
-    /// numbers + per-tier prizes + the pot carried to the next round.
-    FinishLottery {
-        idnr: i32,
-        prize: i64,
-        newprize: i64,
-        number1: i32,
-        number2: i32,
-        prize1: i64,
-        prize2: i64,
-        prize3: i64,
-    },
-    /// Grow the current round's pot after a ticket sale (Java
-    /// `Lottery.UPDATE_PRICE`).
-    IncreaseLotteryPrize {
-        idnr: i32,
-        prize: i64,
-    },
-    /// Query the sold tickets of a round for the draw (Java
-    /// `Lottery.SELECT_LOTTERY_ITEM`): the persisted item 4442 rows. Replies with
-    /// [`super::event::DbEvent::LotteryTicketsLoaded`].
     /// `CustomMailManager`'s poll: read every pending `custom_mail` row. The
     /// rows an operator (or a web shop) writes straight into the table are the
     /// whole interface — the game server only ever reads and deletes them.
@@ -746,9 +945,6 @@ pub enum DbCommand {
     DeleteCustomMail {
         date: String,
         receiver: i32,
-    },
-    LoadLotteryTickets {
-        round: i32,
     },
     /// Upsert a finished Monster Race result (Java `MonsterRace.saveHistory`).
     SaveMdtHistory {
@@ -882,6 +1078,22 @@ pub enum DbCommand {
     /// Harmless there and here: the online half runs straight after and writes
     /// the same 0 into memory.
     ResetWorldChatPoints,
+    /// `DELETE FROM character_variables WHERE var = ?`, every character's
+    /// copy: a daily flag the reset clears (F141).
+    DeleteCharacterVariableEverywhere {
+        var: String,
+    },
+    /// Java `DailyResetManager.resetDailySkills`' offline half: drop the
+    /// stored reuse rows of these skills. Java filters on `online = 0`; the
+    /// port keeps no such column, and an online player's rows are rewritten
+    /// from memory, which the online half has already cleared.
+    ResetDailySkillReuse {
+        skill_ids: Vec<i32>,
+    },
+    /// `resetDailyItems`' offline half, the same way for item reuse rows.
+    ResetDailyItemReuse {
+        item_ids: Vec<i32>,
+    },
     /// The offline-population vitality refill (Java `DailyTaskManager
     /// .resetVitalityDaily`/`resetVitalityWeekly`, G33): `weekly` sets the pool
     /// to max, otherwise adds `MAX/4`. Online players are refilled in memory on

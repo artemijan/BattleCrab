@@ -13,7 +13,56 @@ use crate::model::siege::SiegeSpawn;
 
 const SIEGE_CONFIG_FILE: &str = "config/Siege.ini";
 
-/// The nine Interlude castles, in `castle` table id order (the config keys are
+/// `SiegeManager.load`'s scalar settings from `Siege.ini`, with Java's
+/// defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SiegeSettings {
+    /// `AttackerMaxClans`.
+    pub attacker_max_clans: usize,
+    /// `DefenderMaxClans`.
+    pub defender_max_clans: usize,
+    /// `MaxFlags`: headquarters a clan may have standing at once.
+    pub max_flags: i32,
+    /// `SiegeClanMinLevel`: to register, and for the leader's siege skills.
+    pub siege_clan_min_level: i32,
+    /// `SiegeLength`, in minutes.
+    pub siege_length: i32,
+    /// `BloodAllianceReward`: what an owner that holds its castle gains.
+    pub blood_alliance_reward: i32,
+}
+
+impl Default for SiegeSettings {
+    fn default() -> Self {
+        Self {
+            attacker_max_clans: 500,
+            defender_max_clans: 500,
+            max_flags: 1,
+            siege_clan_min_level: 5,
+            siege_length: 120,
+            blood_alliance_reward: 1,
+        }
+    }
+}
+
+impl SiegeSettings {
+    pub fn load_from(file_path: &str) -> Self {
+        let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
+        let d = Self::default();
+        let count = |key: &str, default: usize| {
+            usize::try_from(p.get_int(key, default as i32)).unwrap_or(default)
+        };
+        Self {
+            attacker_max_clans: count("AttackerMaxClans", d.attacker_max_clans),
+            defender_max_clans: count("DefenderMaxClans", d.defender_max_clans),
+            max_flags: p.get_int("MaxFlags", d.max_flags),
+            siege_clan_min_level: p.get_int("SiegeClanMinLevel", d.siege_clan_min_level),
+            siege_length: p.get_int("SiegeLength", d.siege_length),
+            blood_alliance_reward: p.get_int("BloodAllianceReward", d.blood_alliance_reward),
+        }
+    }
+}
+
+/// The nine castles, in `castle` table id order (the config keys are
 /// prefixed with the castle name).
 const CASTLE_NAMES: [(&str, i32); 9] = [
     ("Gludio", 1),
@@ -62,6 +111,14 @@ pub fn load_siege_towers(file_path: &str) -> HashMap<i32, Vec<SiegeSpawn>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The shipped `Siege.ini`, which is also Java's defaults.
+    #[test]
+    fn loads_siege_settings_from_dist() {
+        let s = SiegeSettings::load_from(crate::data::DIST_GAME);
+        assert_eq!(s, SiegeSettings::default());
+        assert_eq!((s.siege_clan_min_level, s.blood_alliance_reward), (5, 1));
+    }
 
     #[test]
     fn loads_siege_towers_from_dist() {

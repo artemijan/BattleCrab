@@ -97,6 +97,44 @@ fn finishing_a_next_action_cast_starts_the_attack_intent() {
     );
 }
 
+/// `NextActionType.CAST`: the same skill goes out again on the same target
+/// (Elemental Spike, Hydro Attack), unless the player queued something else
+/// while casting.
+#[test]
+fn finishing_a_next_action_cast_casts_the_skill_again() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mob = NPC_OID;
+    add_test_npc(&mut world, mob, 20001, "Monster", 20, 60, 0, 0);
+
+    let mut spike = cc_skill(9451, SkillEffect::Root, "ROOT");
+    spike.next_action = model::skill::NextAction::Cast;
+    world.data.skill_data.insert_for_test(spike);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&CASTER)
+        .unwrap()
+        .0
+        .insert(9451, 1);
+    let casting = |world: &World| {
+        world
+            .objects
+            .get_component::<Casting>(&CASTER)
+            .map(|c| (c.0.skill_id, c.0.target_object_id))
+    };
+
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9451, 1);
+    assert_eq!(casting(&world), Some((9451, mob)), "cast again");
+
+    // A move clicked during the cast wins over the repeat.
+    world.objects.add_components(
+        &CASTER,
+        crate::model::components::combat::QueuedAction::Move { x: 500, y: 0, z: 0 },
+    );
+    advance_ticks(&mut world, 30);
+    assert_eq!(casting(&world), None, "the queued move ended the chain");
+}
+
 /// **`<abnormalResists>`** — `calcEffectSuccess`'s first resist clause: a
 /// target part-way through a cast whose skill names this abnormal type shrugs
 /// the debuff off outright, before any roll. That is what makes the long-ritual
@@ -115,7 +153,9 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     // The stun aimed at them.
     let mut stun = cc_skill(
         9452,
-        SkillEffect::BlockActions { conditional: false },
+        SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        },
         "STUN",
     );
     stun.is_debuff = true;
@@ -144,6 +184,7 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
     world.clear_forced_rolls();
@@ -201,6 +242,7 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     first.end_effects = vec![SkillEffect::CallSkill {
         skill_id: 9461,
         skill_level: 1,
+        skill_level_scale_to: 0,
         chance: 100,
     }];
     world.data.skill_data.insert_for_test(first.clone());
@@ -214,6 +256,10 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     effects::handle_buff_expire(&mut world, victim, 9460);
 
     assert!(!has(&world, 9460), "the first stage is gone");
+    // The second stage has a 100 ms `hitTime`: `CallSkill` plays it and
+    // lands it once that has run out.
+    assert!(!has(&world, 9461), "not before its hit time");
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(100));
     assert!(
         has(&world, 9461),
         "and its expiry fired the second — the half Anchor was missing"

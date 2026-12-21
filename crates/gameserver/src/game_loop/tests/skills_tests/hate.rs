@@ -229,6 +229,44 @@ mod hate_effects {
         );
     }
 
+    /// `DeleteTopAgro` (Mischief 10526): only the most-hated entry drops, to
+    /// 0 and still listed, and the mob disengages.
+    #[test]
+    fn delete_top_agro_drops_only_the_most_hated() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+        add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
+        add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
+        world
+            .objects
+            .get_component_mut::<NpcAi>(&npc_oid)
+            .unwrap()
+            .intention = NpcIntention::Attack;
+        world.force_rolls([999_999, 0]);
+
+        let skill = hate_skill(
+            &world,
+            10526,
+            "Mischief",
+            SkillEffect::DeleteTopAgro { chance: 100 },
+        );
+        assert!(skill.has_hate_effect());
+        effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+
+        let aggro = world.objects.get_component::<AggroList>(&npc_oid).unwrap();
+        assert_eq!(aggro.0[&DECOY].hate, 0.0, "the top entry stops hating");
+        assert_eq!(aggro.0[&3001].hate, 50.0, "the rest stay");
+        assert_eq!(
+            world
+                .objects
+                .get_component::<NpcAi>(&npc_oid)
+                .unwrap()
+                .intention,
+            NpcIntention::Active
+        );
+    }
+
     /// `DeleteHate` (Eva's Serenade 1273/Peace 1075/Repose 1034): a
     /// chance-rolled effect that wipes the target's *entire* aggro list and
     /// disengages its AI, even though only the caster cast the skill —

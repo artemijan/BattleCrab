@@ -3,7 +3,6 @@
 
 use super::capture;
 use super::teleport_all_to_town;
-use crate::db::DbCommand;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
@@ -14,7 +13,7 @@ use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
 /// Despawn every NPC spawned for this siege (Java `removeSiegeGuards` + the
 /// control/flame towers — the latter unported yet).
-pub(super) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
+pub(crate) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
     let oids = world
         .sieges
         .get_mut(&castle_id)
@@ -70,12 +69,32 @@ pub(super) fn spawn_castle_doors(world: &mut World, castle_id: i32, weak: bool) 
     }
 }
 
+/// `door.getCurrentHp() < door.getMaxHp()`.
+pub(crate) fn is_damaged(world: &World, door_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Door>(&door_oid)
+        .is_some_and(|d| {
+            let template = world.data.door_data.get(d.door_id);
+            template.is_some_and(|t| d.current_hp < t.hp_max)
+        })
+}
+
 /// Whether `door_oid` is a castle door standing in a siege zone whose siege is
 /// in progress — i.e. currently attackable/breachable (Java `Door.isAttackable`
-/// during a siege).
+/// during a siege) — or one a script has opened to attack.
 pub(crate) fn attackable_door(world: &World, door_oid: i32) -> bool {
+    if world
+        .objects
+        .has_component::<crate::model::door::AttackableDoor>(&door_oid)
+    {
+        return world
+            .objects
+            .get_component::<Door>(&door_oid)
+            .is_some_and(|d| d.current_hp > 0);
+    }
     world.objects.has_component::<Door>(&door_oid)
-        && crate::game_loop::combat::pvp::active_siege_castle(world, door_oid).is_some()
+        && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some()
 }
 
 /// Apply siege damage to a castle door; at 0 HP it's breached (opens). Returns
@@ -92,7 +111,13 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         d.current_hp = (d.current_hp - damage).max(0);
         d.current_hp == 0
     };
-    if breached {
+    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+    if breached && instance != 0 {
+        let door_id = world.objects.get_component::<Door>(&door_oid);
+        if let Some(door_id) = door_id.map(|d| d.door_id) {
+            crate::game_loop::space::instances::open_close_door(world, instance, door_id, true);
+        }
+    } else if breached {
         // `open_door` broadcasts the new state itself, HP included.
         crate::game_loop::npc::doors::open_door(world, door_oid); // breach — the gate swings open
     } else {
@@ -136,13 +161,7 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
     }
 
     // `setSide(side)`.
-    if let Some(castle) = world.castle_mut(castle_id) {
-        castle.side = side;
-    }
-    let _ = world.db.send(DbCommand::UpdateCastleSide {
-        castle_id,
-        side: side.as_db().to_string(),
-    });
+    super::side::set_side(world, castle_id, side);
     // `setOwner(clan)` → `Siege.midVictory()`.
     capture(world, castle_id, clan_id);
 
@@ -168,6 +187,59 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
     }
 }
 
+/// `TakeCastleStart.instant`, the Imprint skills' START scope: with the
+/// siege of the castle around `artifact_oid` running, its defenders hear
+/// `THE_OPPOSING_CLAN_HAS_STARTED_S1` naming the skill
+/// (`announceToPlayer(…, false)` — the defender side only).
+pub(crate) fn announce_engraving_start(
+    world: &mut World,
+    player_oid: i32,
+    artifact_oid: i32,
+    skill_id: i32,
+    skill_level: i32,
+) {
+    if !world.objects.has_component::<Player>(&player_oid) {
+        return;
+    }
+    let Some(castle_id) = maybe_position(world, artifact_oid)
+        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+    else {
+        return;
+    };
+    let Some(siege) = world.sieges.get(&castle_id).filter(|s| s.in_progress) else {
+        return;
+    };
+    let defenders: Vec<i32> = siege
+        .clans
+        .iter()
+        .map(|c| c.clan_id)
+        .filter(|&clan_id| siege.side_of(clan_id) == 2)
+        .collect();
+    let params = [SmParam::SkillName {
+        id: skill_id,
+        level: skill_level,
+    }];
+    for clan_id in defenders {
+        for oid in crate::game_loop::clans::online_members(world, clan_id) {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                oid,
+                sm_ids::THE_OPPOSING_CLAN_HAS_STARTED_S1,
+                &params,
+            );
+        }
+    }
+}
+
+/// `player` stands on the castle's battlefield.
+pub(super) fn on_battlefield(world: &World, player: i32, castle_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Position>(&player)
+        .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
+        == Some(castle_id)
+}
+
 /// `Siege.teleportPlayer(NotOwner, TOWN)`: send every player standing in the
 /// castle's siege zone who isn't in the owning clan (nor a GM) to their nearest
 /// town.
@@ -185,15 +257,11 @@ pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
             let Some(p) = world.objects.get_component::<Player>(&oid) else {
                 return false;
             };
-            // Owner clan stays; GMs (canOverrideCond CASTLE_CONDITIONS) stay.
+            // Owner clan stays; GMs (`isGM()`) stay.
             if (owner_clan_id != 0 && p.clan_id == owner_clan_id) || p.is_gm(&world.data) {
                 return false;
             }
-            world
-                .objects
-                .get_component::<Position>(&oid)
-                .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
-                == Some(castle_id)
+            on_battlefield(world, oid, castle_id)
         })
         .collect();
 

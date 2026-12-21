@@ -23,21 +23,14 @@ use crate::world::World;
 pub const ALIVE: i32 = 0;
 pub const DEAD: i32 = 1;
 
-/// Zaken (29022). His entire Java script is the shared lifecycle plus the two
-/// stock roars — the file's own comments leave the actual AI unwritten ("Skill cast?
-/// Day/Night spawn?") — so there is no `zaken` module; this constant and the
-/// roar hooks below are the whole boss.
-pub(crate) const ZAKEN: i32 = 29022;
-
 /// The bosses whose scripts play the stock roars — `BS01_A` on spawn, `BS02_D`
-/// on death: Queen Ant, Core, Orfen, Zaken. The cinematic bosses voice
+/// on death: Queen Ant, Core, Orfen. The cinematic bosses voice
 /// themselves (Baium roars `BS01_D` from his death tail, Antharas `BS01_D` and
 /// Valakas `B03_D` from theirs) and spawn silently, DORMANT.
 fn plays_stock_roars(boss_id: i32) -> bool {
     boss_id == crate::game_loop::queen_ant::QUEEN
         || boss_id == crate::game_loop::core_boss::CORE
         || boss_id == crate::game_loop::orfen::ORFEN
-        || boss_id == ZAKEN
 }
 
 /// `npc.broadcastPacket(new PlaySound(1, sound, 1, oid, x, y, z))` — the roar,
@@ -61,6 +54,13 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
     if boss_id == crate::game_loop::antharas::ANTHARAS
         || boss_id == crate::game_loop::valakas::VALAKAS
         || boss_id == crate::game_loop::baium::BAIUM
+        || boss_id == crate::scripts::trasken::TRASKEN
+        || boss_id == crate::scripts::beleth::BELETH
+        || boss_id == crate::scripts::lindvior::LINDVIOR
+        || boss_id == crate::scripts::helios::HELIOS
+        || boss_id == crate::scripts::kelbim::KELBIM
+        || boss_id == crate::scripts::anakim_and_lilith::ANAKIM
+        || boss_id == crate::scripts::anakim_and_lilith::LILITH
     {
         3
     } else {
@@ -143,21 +143,14 @@ pub(crate) fn leash_to_home(
     true
 }
 
-/// A grand boss died: mark it dead, roll the respawn window, persist, and arm
-/// the timer.
-///
-/// The window is Java's `(interval + getRandom(-random, random)) * 3600000`, so
-/// a boss is never up at a predictable hour — the whole point of the spread.
-pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
-    let Some(window) = world.cfg.grand_boss.window_for(boss_id) else {
-        return;
-    };
-    // The stock death roar, first thing in every simple script's `onKill`.
-    if plays_stock_roars(boss_id)
-        && let Some(oid) = find_by_npc_id(world, boss_id)
-    {
-        roar(world, oid, "BS02_D");
+/// How long a boss stays dead: until his day of the week, or as long as his
+/// window says. `None` for one this module does not drive.
+fn roll_respawn(world: &World, boss_id: i32) -> Option<i64> {
+    let returns = crate::scripts::anakim_and_lilith::returns_in(boss_id, now_millis());
+    if returns.is_some() {
+        return returns;
     }
+    let window = world.cfg.grand_boss.window_for(boss_id)?;
     // `getRandom(-r, r)` is inclusive on both ends.
     let spread = if window.random_hours > 0 {
         world.roll(window.random_hours * 2 + 1) - window.random_hours
@@ -165,8 +158,28 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
         0
     };
     let hours = (window.interval_hours + spread).max(1);
-    let respawn_millis = hours as i64 * MILLIS_PER_HOUR;
+    Some(hours as i64 * MILLIS_PER_HOUR)
+}
 
+/// A grand boss died: mark it dead, roll the respawn window, persist, and arm
+/// the timer.
+///
+/// The window is Java's `(interval + getRandom(-random, random)) * 3600000`, so
+/// a boss is never up at a predictable hour — the whole point of the spread.
+pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
+    let Some(respawn_millis) = roll_respawn(world, boss_id) else {
+        return;
+    };
+    // His body shown after the fight dies too, for the client's sake.
+    if boss_id == crate::scripts::beleth::BELETH && status(world, boss_id) == Some(3) {
+        return;
+    }
+    // The stock death roar, first thing in every simple script's `onKill`.
+    if plays_stock_roars(boss_id)
+        && let Some(oid) = find_by_npc_id(world, boss_id)
+    {
+        roar(world, oid, "BS02_D");
+    }
     let dead = dead_status(boss_id);
     if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
         b.status = dead;
@@ -221,7 +234,8 @@ pub(crate) fn handle_grand_boss_respawn(world: &mut World, boss_id: i32) {
 pub(crate) fn resolve_at_boot(world: &mut World) {
     let ids: Vec<i32> = world.grand_bosses.keys().copied().collect();
     for boss_id in ids {
-        if world.cfg.grand_boss.window_for(boss_id).is_none() {
+        let weekly = crate::scripts::anakim_and_lilith::returns_in(boss_id, 0).is_some();
+        if !weekly && world.cfg.grand_boss.window_for(boss_id).is_none() {
             continue; // not a boss this slice drives
         }
         match status(world, boss_id) {
@@ -256,6 +270,46 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     // the whole spawn, so hand off before the generic live-NPC spawn below.
     if boss_id == crate::game_loop::baium::BAIUM {
         crate::game_loop::baium::spawn_from_record(world, &b);
+        return;
+    }
+    // Trasken comes only in the course of a fight, and a fight does not outlast
+    // the server's run.
+    if boss_id == crate::scripts::trasken::TRASKEN {
+        world.trasken = None;
+        if b.status != ALIVE {
+            set_status(world, boss_id, ALIVE);
+        }
+        return;
+    }
+    // Nor does Lindvior.
+    if boss_id == crate::scripts::lindvior::LINDVIOR {
+        world.lindvior = None;
+        if b.status != ALIVE {
+            set_status(world, boss_id, ALIVE);
+        }
+        return;
+    }
+    // Nor does Helios.
+    if boss_id == crate::scripts::helios::HELIOS {
+        crate::scripts::helios::reset(world);
+        if b.status != ALIVE {
+            set_status(world, boss_id, ALIVE);
+        }
+        return;
+    }
+    // Nor does Kelbim; the doors to him open.
+    if boss_id == crate::scripts::kelbim::KELBIM {
+        crate::scripts::kelbim::reset(world);
+        return;
+    }
+    // Nor do Anakim and Lilith.
+    if crate::scripts::anakim_and_lilith::returns_in(boss_id, 0).is_some() {
+        crate::scripts::anakim_and_lilith::reset(world, boss_id);
+        return;
+    }
+    // Beleth neither; his chamber opens instead.
+    if boss_id == crate::scripts::beleth::BELETH {
+        crate::scripts::beleth::reset(world);
         return;
     }
     let Some(oid) =

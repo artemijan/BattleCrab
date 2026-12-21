@@ -73,7 +73,7 @@ pub(crate) fn tick(world: &mut World) {
             .get_component::<Vitals>(&player_oid)
             .is_some_and(|v| !v.dead);
         let online = client_for_player(world, player_oid).is_some();
-        let in_oly = world.olympiad.in_competition.contains(&player_oid);
+        let in_oly = world.olympiad.in_mode.contains(&player_oid);
         if !alive || !online || (!world.cfg.auto_potions.in_olympiad && in_oly) {
             world.auto_potion_players.remove(&player_oid);
             continue;
@@ -112,7 +112,11 @@ fn run_for_player(world: &mut World, player_oid: i32, cfg: &crate::config::AutoP
             };
             carries_any = true;
             if below {
-                crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id);
+                let _ = crate::game_loop::items::use_item_by_object_id(
+                    world,
+                    player_oid,
+                    item_object_id,
+                );
                 if let Some(cid) = client_for_player(world, player_oid) {
                     send_message(world, cid, &format!("Auto potion: Restored {label}."));
                 }

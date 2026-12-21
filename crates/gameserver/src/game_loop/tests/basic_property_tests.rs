@@ -89,7 +89,7 @@ fn mobs_accrue_resistance_and_players_do_not() {
     assert!(has_resist(&world, MOB), "every Creature has it by default");
     assert!(
         !has_resist(&world, PLAYER),
-        "no Interlude class is in SIXTH_CLASS_GROUP, so no player accrues"
+        "a class below awakening is not in SIXTH_CLASS_GROUP, so it does not accrue"
     );
 
     for _ in 0..4 {

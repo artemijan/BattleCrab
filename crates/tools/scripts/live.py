@@ -10,7 +10,7 @@ live      (here)    = learnable, OR on a pet, OR on an NPC that is spawned,
 import re, sys, os, json
 from collections import defaultdict
 
-DIST = os.environ.get("L2J_DIST", "../interlude_classic/dist/game/")
+DIST = os.environ.get("L2J_DIST", "dist/game/")
 D = DIST + "data/"
 
 def walk(sub, ext=".xml"):

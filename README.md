@@ -2,10 +2,10 @@
   <img src="docs/assets/battlecrab.png" alt="L2R Battlecrab — Lineage 2 Rust server" width="360">
 </p>
 
-<h1 align="center">l2r_interlude</h1>
+<h1 align="center">L2R</h1>
 
 <p align="center">
-  A Rust rewrite of the <b>L2J Mobius Interlude Classic</b> Lineage 2 server —
+  A Rust rewrite of the <b>L2J Mobius Salvation</b> Lineage 2 server —
   L2J, but in Rust.
 </p>
 
@@ -18,8 +18,8 @@
 
 ## A port, not a fork
 
-This is a 1:1 port of [L2J Mobius](https://l2jmobius.org) Interlude Classic. The
-Java server in the sibling `interlude_classic` tree is the reference
+This is a 1:1 port of [L2J Mobius](https://l2jmobius.org) Salvation
+(`L2J_Mobius_05.0_Salvation`, protocol 140). That Java server is the reference
 implementation, and it is the ground truth for every behavioural question.
 
 **It is backward compatible with your existing Mobius setup:**
@@ -40,10 +40,16 @@ implementation, and it is the ground truth for every behavioural question.
 
 Environment variables override any config value. The variable name is derived
 from the **config file's path** plus the uppercased key, so
-`dist/login/config/LoginServer.ini`'s `URL` is
-`DIST_LOGIN_CONFIG_LOGINSERVER_URL` — see
+`dist/login/config/Database.ini`'s `URL` is
+`DIST_LOGIN_CONFIG_DATABASE_URL` — see
 [the table below](#2-know-where-the-database-is-looked-for) for the three that
 matter.
+
+> **`main` is the Salvation server.** The earlier Interlude Classic server, the
+> one live on battlecrab.com, is frozen on the
+> [`interlude`](https://github.com/artemijan/BattleCrab/tree/interlude) branch
+> (tag `interlude-final`) and deploys from there. The move is recorded in
+> [docs/PLAN_SALVATION.md](docs/PLAN_SALVATION.md).
 
 ## Status
 
@@ -104,9 +110,9 @@ one overruns. Full reasoning, diagrams and trade-offs in
 - `crates/gameserver` — the game server binary
 - `crates/models` — SeaORM entities for every table, plus the shared repositories
 - `crates/migration` — the schema as migrations, and the `l2r-migrate` binary
-- `crates/tools` — offline datapack/client tools, and the `l2r-tools` binary
+- `crates/tools` — census and parity tests over the datapack
+- `crates/fake_client` — a scripted game client that plays text scenarios against a server
 - `crates/dashboard_api` + `web/dashboard` — the web dashboard and its API
-- `crates/launcher` — the player-facing updater
 
 ## How to run
 
@@ -120,7 +126,7 @@ only integration point between them, and there is no sync layer.
         L2 client ──▶ gameserver  :7777 ──┘
                             │
                             ▼
-                  interlude_classic.db  ◀── dashboard_api :8080 ◀── SPA :3000
+                      salvation.db  ◀── dashboard_api :8080 ◀── SPA :3000
 ```
 
 **You need:** a Rust toolchain (edition 2024), and [Bun](https://bun.sh) for the
@@ -140,7 +146,7 @@ about 16 s and ticks far slower under load.
 ### 1. Create the database
 
 ```sh
-./target/release/l2r-migrate up -u jdbc:sqlite:interlude_classic.db
+./target/release/l2r-migrate up -u jdbc:sqlite:salvation.db
 ```
 
 Running it against an existing database is safe — every statement is
@@ -155,7 +161,7 @@ database, adding a migration and regenerating entities.
 > That is deliberate — in a deployment all binaries sit next to the database, so
 > one URL string is correct for every one of them. But running out of a repo
 > checkout, `./target/release/gameserver` looks for
-> `target/release/interlude_classic.db`, does not find it, and **silently
+> `target/release/salvation.db`, does not find it, and **silently
 > creates an empty one** (SQLite creates rather than fails). The symptom is
 > "no such table" at runtime, or a login that accepts nobody.
 
@@ -165,12 +171,12 @@ from its **config file's path**, so the three prefixes differ:
 
 | Process | Environment variable |
 |---|---|
-| `loginserver` | `DIST_LOGIN_CONFIG_LOGINSERVER_URL` |
-| `gameserver` | `CONFIG_SERVER_URL` |
+| `loginserver` | `DIST_LOGIN_CONFIG_DATABASE_URL` |
+| `gameserver` | `CONFIG_DATABASE_URL` |
 | `dashboard_api` | `DIST_GAME_CONFIG_DASHBOARD_URL` |
 
 ```sh
-export DB="jdbc:sqlite:$PWD/interlude_classic.db?journal_mode=WAL&busy_timeout=5000"
+export DB="jdbc:sqlite:$PWD/salvation.db?journal_mode=WAL&busy_timeout=5000"
 ```
 
 (The game server's prefix is short because it loads its config *relative to the
@@ -182,17 +188,17 @@ variable is the prefix plus the uppercased ini key, so `GameserverPort` becomes
 ### 3. Login server — terminal 1
 
 ```sh
-DIST_LOGIN_CONFIG_LOGINSERVER_URL="$DB" ./target/release/loginserver
+DIST_LOGIN_CONFIG_DATABASE_URL="$DB" ./target/release/loginserver
 ```
 
 Run it **from the repository root**: it reads
-`dist/login/config/LoginServer.ini` by that exact relative path. It listens on
+`dist/login/config/Server.ini` and `Database.ini` by those exact relative paths. It listens on
 **2106** for game clients and **9014** for game servers to register on.
 
 ### 4. Game server — terminal 2
 
 ```sh
-CONFIG_SERVER_URL="$DB" \
+CONFIG_DATABASE_URL="$DB" \
 CONFIG_SERVER_LOGINHOST=127.0.0.1 \
   ./target/release/gameserver
 ```
@@ -252,31 +258,18 @@ itself — one origin, one process.
 
 ### Connecting a client
 
-Point an Interlude client at the login server and log in. Which address the
+Point a Salvation (protocol 140) client at the login server and log in. Which address the
 login server hands back for the game server comes from
 `dist/game/config/ipconfig.xml` — for an all-local setup that wants to be
 `127.0.0.1`. For accounts, either register through the dashboard, or set
-`AutoCreateAccounts = True` in `dist/login/config/LoginServer.ini` — this dist
-ships it **False**, so an unknown login is simply rejected.
-
-## Datapack & client tools
-
-`l2r-tools` answers questions about the datapack by running the *server's* own
-geo code over it, so a verdict from it is a verdict in game. It also unpacks and
-repacks the client's `system` directory, and reconciles the strings the client
-owns (NPC names, system messages) with the server's data.
-
-```sh
-cargo build --release -p tools
-./target/release/l2r-tools spawn-pockets --region 20_21   # mobs buried under the floor
-./target/release/l2r-tools client-dat decrypt             # system -> editable text
-./target/release/l2r-tools sync-npc --dry-run             # datapack names -> client
-```
-
-All six commands are documented in
-**[`crates/tools/README.md`](crates/tools/README.md)**.
+rely on `AutoCreateAccounts` in `dist/login/config/Server.ini` — this dist
+ships it **True** (Salvation's default), so an unknown login creates the account.
 
 ## Testing
+
+Two ways: the suite below, and `fake-client`, which logs in over the network and
+plays text scenarios — see
+**[`crates/fake_client/scenarios/README.md`](crates/fake_client/scenarios/README.md)**.
 
 The suite runs under [cargo-nextest](https://nexte.st) — ~3,700 tests:
 
@@ -307,15 +300,14 @@ parsing — it can cost time, never correctness. The cache is `#[cfg(test)]`: th
 server always parses the datapack it was pointed at. Delete `target/` if you
 ever want to prove a run from cold.
 
-Two integration tests copy the real `interlude_classic.db` (an untracked
-working-tree file); they run on a full checkout / CI and self-skip on a fresh
-checkout or `git worktree` that lacks it. Plain `cargo test` still works for a
-single filtered test, but prefer nextest for anything broad.
+Tests that need a database build a fresh one with the migrations, so the suite
+runs the same on a fresh clone, in a `git worktree` and in CI. Plain
+`cargo test` still works for a single filtered test, but prefer nextest for
+anything broad.
 
 `e2e_create::full_login_to_character_create` — the full path (login server →
 game server: create, relogin, restart, re-select, re-enter, logout, DB
-assertions) — runs green in the ordinary suite. It is one of the two tests above
-that need the untracked `interlude_classic.db` and self-skip without it.
+assertions) — runs green in the ordinary suite.
 
 It spent months timing out, and two recorded diagnoses were both wrong before a
 per-packet trace found the real one: the post-restart `CharacterSelect` was

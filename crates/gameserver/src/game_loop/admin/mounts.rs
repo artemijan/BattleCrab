@@ -22,7 +22,7 @@ use crate::model::Player;
 use crate::model::components::space::Collision;
 use crate::model::inventory::{Inventory, PaperdollSlot};
 use crate::model::skill::target::OperateType;
-use crate::network::server_packets::{self, SmParam, sm_ids};
+use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
 /// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
@@ -62,13 +62,14 @@ pub(super) fn ride_target(world: &World, object_id: i32) -> i32 {
 
 /// `AdminRide`'s `//ride_strider|ride_wolf|ride_wyvern` — mount the ride target
 /// on the fixed creature. Refused if already mounted or with a summon out.
-pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, mount: Mount) {
+pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, ride: Mount) {
     let target = ride_target(world, object_id);
     if has_mount_or_summon(world, target) {
         send_message(world, client_id, "Target already have a summon.");
         return;
     }
-    mount_player(world, target, mount.npc_id(), mount.mount_type());
+    // `player.mount(petRideId, 0, false)` — no siege gate, no feed clock.
+    mount(world, target, ride.npc_id(), ride.mount_type(), false);
 }
 
 /// Java `AdminRide`'s shared refusal gate — `player.isMounted() ||
@@ -80,8 +81,22 @@ pub(super) fn has_mount_or_summon(world: &World, target: i32) -> bool {
         .objects
         .get_component::<Player>(&target)
         .is_some_and(Player::is_mounted)
-        || crate::game_loop::servitor::servitor_of(world, target).is_some()
+        || crate::game_loop::servitor::first_servitor(world, target).is_some()
         || crate::game_loop::servitor::pet_of(world, target).is_some()
+}
+
+/// Java `Player.mount(Summon pet)`: the siege gate, then the shared mount
+/// body with the feed clock on. Only riding a summoned pet goes through here.
+pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_type: u8) -> bool {
+    // Java's first gate: `if (!ALLOW_MOUNTS_DURING_SIEGE && isInsideZone(SIEGE))
+    // return false;` — silent, no message. **False** on this dist, so a rider
+    // standing in a live siege zone simply cannot mount. Only the `Summon`
+    // overload has it: the wyvern manager, `//ride` and the `Ride` effect go
+    // through `mount(npcId, 0, useFood)`, which does not look at the zone.
+    if !world.cfg.feature.allow_ride_mounts_during_siege && in_active_siege(world, target) {
+        return false;
+    }
+    mount(world, target, npc_id, mount_type, true)
 }
 
 /// Java `Player.mount(npcId, controlItemObjId, useFood)` +
@@ -91,15 +106,17 @@ pub(super) fn has_mount_or_summon(world: &World, target: i32) -> bool {
 /// UserInfo/CharInfo. Returns whether the mount happened (Java returns false
 /// when the weapon can't be removed or the rider is transformed).
 ///
-/// Java also starts the feed clock here ([`start_feed`]) — the gauge that
-/// drains every 10 s and force-dismounts at zero.
-pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_type: u8) -> bool {
-    // Java's first gate: `if (!ALLOW_MOUNTS_DURING_SIEGE && isInsideZone(SIEGE))
-    // return false;` — silent, no message. **False** on this dist, so a rider
-    // standing in a live siege zone simply cannot mount.
-    if !world.cfg.feature.allow_ride_mounts_during_siege && in_active_siege(world, target) {
-        return false;
-    }
+/// `use_food` starts the feed clock ([`start_feed`]) — the gauge that drains
+/// every 10 s and force-dismounts at zero. A pet ride and the wyvern manager
+/// pass true; `//ride` and the `Ride` skill effect pass false, so their
+/// mounts never get hungry.
+pub(crate) fn mount(
+    world: &mut World,
+    target: i32,
+    npc_id: i32,
+    mount_type: u8,
+    use_food: bool,
+) -> bool {
     // Java: `if (!disarmWeapons() || !disarmShield() || isTransformed())
     // return false;` — then `getEffectList().stopAllToggles()`. The disarm is
     // load-bearing for the client, not cosmetic: a mounted paperdoll that
@@ -132,14 +149,16 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
     // `startFeed(pet.getId())` runs *before* Java unsummons the pet, so a live
     // pet's own food carries onto the mount's gauge; with no pet out (the
     // admin rides, the wyvern manager) the bar starts full.
-    let inherited = crate::game_loop::servitor::pet_of(world, target)
-        .and_then(|pet| {
-            world
-                .objects
-                .get_component::<crate::model::components::summons::PetOf>(&pet)
-        })
-        .map(|p| p.fed);
-    start_feed(world, target, inherited);
+    if use_food {
+        let inherited = crate::game_loop::servitor::pet_of(world, target)
+            .and_then(|pet| {
+                world
+                    .objects
+                    .get_component::<crate::model::components::summons::PetOf>(&pet)
+            })
+            .map(|p| p.fed);
+        start_feed(world, target, inherited);
+    }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
     broadcast_ride(world, target, true);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
@@ -154,9 +173,9 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
 /// before the `Ride` goes out, with the same client traffic as a manual
 /// unequip (InventoryUpdate/UserInfo/equip-slot via `finish_equip_change`)
 /// plus Java's per-item system message. Returns false when the weapon can't
-/// be removed: a cursed weapon refuses the whole mount (Java also refuses on
-/// an equipped Combat Flag and on force-equip weapons — neither state exists
-/// in the port yet). Java additionally calls `abortAttack()` here; the mount
+/// be removed: a cursed weapon or a force-equip weapon refuses the whole
+/// mount (Java also refuses on an equipped Combat Flag, a state the port does
+/// not have yet). Java additionally calls `abortAttack()` here; the mount
 /// paths can't currently be reached mid-swing, so that leg is skipped.
 fn disarm_hands(world: &mut World, target: i32) -> bool {
     if world
@@ -164,6 +183,16 @@ fn disarm_hands(world: &mut World, target: i32) -> bool {
         .get_component::<Player>(&target)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
     {
+        return false;
+    }
+    // "Don't allow disarming if the weapon is force equip."
+    let force_equip = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
+        .and_then(|id| world.data.item_data.get(id))
+        .is_some_and(|t| t.is_force_equip);
+    if force_equip {
         return false;
     }
     let client_id = super::helpers::client_for_player(world, target).unwrap_or(0);
@@ -185,21 +214,7 @@ fn disarm_hands(world: &mut World, target: i32) -> bool {
             continue;
         };
         crate::game_loop::items::unequip_if_worn(world, client_id, target, item_object_id);
-        if enchant > 0 {
-            super::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
-                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
-            );
-        } else {
-            super::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
-                &[SmParam::ItemName(item_id)],
-            );
-        }
+        crate::game_loop::items::send_equip_line(world, client_id, item_id, enchant, false);
     }
     true
 }
@@ -522,4 +537,19 @@ pub(crate) fn is_hungry(world: &World, target: i32) -> bool {
         return false;
     };
     (feed as f64) < (limit as f64 / 100.0) * max as f64
+}
+
+/// Java `MountType.findByNpcId` — the pet template's mount category
+/// (`STRIDER` / `WYVERN_GROUP` / `WOLF_GROUP`), `None` for an unrideable pet.
+pub(crate) fn mount_type_of(world: &World, npc_id: i32) -> Option<u8> {
+    let c = &world.data.categories;
+    if c.contains("STRIDER", npc_id) {
+        Some(1)
+    } else if c.contains("WYVERN_GROUP", npc_id) {
+        Some(2)
+    } else if c.contains("WOLF_GROUP", npc_id) {
+        Some(3)
+    } else {
+        None
+    }
 }

@@ -5,10 +5,11 @@ use super::super::HeroRow;
 use super::super::OlympiadEomRow;
 use super::super::OlympiadNobleRow;
 use super::character_load::characters_by_id;
+use crate::model::olympiad::FightRecord;
 use models::entity;
 
 use models::sea_orm::DatabaseConnection;
-use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+use models::sea_orm::{ColumnTrait, Condition, EntityTrait, QueryFilter, QueryOrder};
 
 /// `GrandBossManager.init`: every `grandboss_data` row. The NPC-template
 /// filter (`NpcData.getTemplate != null`) runs on the game thread, which owns
@@ -33,13 +34,24 @@ pub(crate) async fn load_olympiad(db: &DatabaseConnection) -> DbEvent {
         // Java's defaults for a database with no olympiad row yet.
         None => (1, 0, 0, 0, 0),
     };
-    let nobles = entity::olympiad_nobles::Entity::find()
+    let rows = entity::olympiad_nobles::Entity::find()
         .all(db)
         .await
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let chars = if rows.is_empty() {
+        Vec::new()
+    } else {
+        characters_by_id(db, rows.iter().map(|r| r.char_id)).await
+    };
+    let nobles = rows
         .into_iter()
         .map(|r| OlympiadNobleRow {
             char_id: r.char_id,
+            name: chars
+                .iter()
+                .find(|c| c.char_id == r.char_id)
+                .map(|c| c.char_name.clone())
+                .unwrap_or_default(),
             class_id: r.class_id,
             points: r.olympiad_points,
             comp_done: r.competitions_done,
@@ -129,4 +141,60 @@ pub(crate) async fn load_hero_diary(db: &DatabaseConnection) -> Vec<(i32, i64, i
         .into_iter()
         .map(|r| (r.char_id, r.time, r.action as i8, r.param))
         .collect()
+}
+
+/// `Hero.loadFights`: every bout of each of these characters, oldest first. A
+/// bout against somebody deleted since is left out, as in Java. F259: Java
+/// reads only those from before the current month, so a hero's page stays
+/// empty for what they fought since.
+pub(crate) async fn load_hero_fights(
+    db: &DatabaseConnection,
+    char_ids: &[i32],
+) -> Vec<(i32, FightRecord)> {
+    use entity::olympiad_fights::{Column, Entity};
+    if char_ids.is_empty() {
+        return Vec::new();
+    }
+    let rows = Entity::find()
+        .filter(
+            Condition::any()
+                .add(Column::CharOneId.is_in(char_ids.iter().copied()))
+                .add(Column::CharTwoId.is_in(char_ids.iter().copied())),
+        )
+        .order_by_asc(Column::Start)
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let chars =
+        characters_by_id(db, rows.iter().flat_map(|r| [r.char_one_id, r.char_two_id])).await;
+    let name_of = |id: i32| {
+        chars
+            .iter()
+            .find(|c| c.char_id == id)
+            .map(|c| c.char_name.clone())
+    };
+    let mut fights = Vec::new();
+    for r in rows {
+        let sides = [
+            (r.char_one_id, r.char_two_id, r.char_two_class, 1),
+            (r.char_two_id, r.char_one_id, r.char_one_class, 2),
+        ];
+        for (own, opponent, opponent_class, side) in sides {
+            let Some(opponent) = name_of(opponent).filter(|_| char_ids.contains(&own)) else {
+                continue;
+            };
+            fights.push((
+                own,
+                FightRecord {
+                    opponent,
+                    opponent_class,
+                    start: r.start,
+                    time: r.time,
+                    classed: r.classed > 0,
+                    won: (r.winner != 0).then_some(r.winner == side),
+                },
+            ));
+        }
+    }
+    fights
 }

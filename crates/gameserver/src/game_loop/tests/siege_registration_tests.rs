@@ -40,9 +40,12 @@ fn mk_clan(id: i32, level: i32, castle_id: i32, ally_id: i32) -> Clan {
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
         ally_penalty_type: 0,
+        blood_oath_count: 0,
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
 }
@@ -94,11 +97,11 @@ fn a_qualified_clan_registers_as_attacker() {
     );
 }
 
-/// A clan below the minimum level (3) is turned away.
+/// A clan below `Siege.ini SiegeClanMinLevel` (5) is turned away.
 #[test]
 fn a_low_level_clan_is_refused() {
     let (mut world, _db, _l) = siege_world();
-    world.clans.insert(10, mk_clan(10, 2, 0, 0));
+    world.clans.insert(10, mk_clan(10, 4, 0, 0));
 
     assert_eq!(
         register(&mut world, CASTLE, 10, true, OPEN_NOW),
@@ -830,6 +833,9 @@ fn a_headquarters_needs_an_hq_zone() {
             swamp: None,
             condition: None,
             mother_tree: None,
+            sayune_map_id: -1,
+            sayune_shut: false,
+            teleport: None,
         }
     }
 
@@ -873,7 +879,7 @@ fn a_headquarters_needs_an_hq_zone() {
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CAN_T_BUILD_HEADQUARTERS_HERE),
+            .contains(&server_packets::sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE),
         "and the client is told why"
     );
     assert_eq!(world.sieges[&CASTLE].flag_count(CLAN), 0);
@@ -906,13 +912,13 @@ fn each_registration_refusal_sends_its_own_message() {
     use crate::network::server_packets::sm_ids;
 
     // Defending an NPC-held castle → Java's free-text line, delivered as
-    // S1_TEXT because there is no message id for it.
+    // S1_2 because there is no message id for it.
     let (mut world, mut rx) = world_with_leader();
     drain(&mut rx);
     crate::game_loop::siege::handle_request_join_siege(&mut world, 5, &join_body(CASTLE, 0, 1));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::S1_TEXT),
+            .contains(&sm_ids::S1_2),
         "the NPC-castle refusal is a text line, not a message id"
     );
 
@@ -946,4 +952,47 @@ fn each_registration_refusal_sends_its_own_message() {
         attackers(&world, CASTLE).is_empty(),
         "and is not registered"
     );
+}
+
+/// `SiegeZone.onDieInside`: a player who falls in a running siege they take
+/// part in gets Battleground Death Syndrome (5660), a level more each time;
+/// one who does not take part gets nothing.
+#[test]
+fn falling_in_a_siege_brings_battleground_death_syndrome() {
+    use crate::game_loop::combat::death::{do_revive, player_do_die};
+    const FIGHTER: i32 = 8851;
+    const ONLOOKER: i32 = 8852;
+    const POS: (i32, i32, i32) = (-17964, 110730, -1000);
+    let (mut world, _tx, _db, _l) = test_world();
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.skill_data = crate::data::dist::skills_owned();
+    for (client, oid) in [(1, FIGHTER), (2, ONLOOKER)] {
+        let _rx = ingame_player(&mut world, client, oid, POS.0, POS.1, POS.2);
+    }
+    world
+        .objects
+        .get_component_mut::<Player>(&FIGHTER)
+        .unwrap()
+        .siege_side = CASTLE;
+    let mut siege = Siege::new(CASTLE);
+    siege.in_progress = true;
+    world.sieges.insert(CASTLE, siege);
+    let level = |w: &World, oid: i32| {
+        w.objects
+            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .and_then(|b| {
+                b.0.iter()
+                    .find(|e| e.skill_id == 5660)
+                    .map(|e| e.skill_level)
+            })
+    };
+
+    player_do_die(&mut world, FIGHTER, ONLOOKER);
+    assert_eq!(level(&world, FIGHTER), Some(1));
+    do_revive(&mut world, FIGHTER);
+    player_do_die(&mut world, FIGHTER, ONLOOKER);
+    assert_eq!(level(&world, FIGHTER), Some(2));
+
+    player_do_die(&mut world, ONLOOKER, FIGHTER);
+    assert_eq!(level(&world, ONLOOKER), None, "not registered");
 }

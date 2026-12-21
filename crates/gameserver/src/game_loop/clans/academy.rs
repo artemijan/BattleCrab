@@ -1,20 +1,19 @@
-//! Clan academy (G18.6) — the half of Java's clan system that G18's eight
-//! slices left behind.
+//! Clan academy: Java's academy members, graduation and the
+//! apprentice/sponsor pair.
 //!
-//! An **academy member** is a low-level, un-transferred character parked in a
-//! clan's `SUBUNIT_ACADEMY` (-1) sub-pledge. They are second-class citizens by
-//! design: rank 9, no rank promotion, no clan-leader nomination, exempt from
-//! clan-war kill accounting. What makes them worth having is
-//! [`graduate`]: when the character completes its **2nd class transfer** the
+//! An **academy member** is a young character in a clan's `SUBUNIT_ACADEMY`
+//! (-1) unit, below Lv 75 and the third class. They are second-class
+//! citizens by design: no rank promotion, no clan-leader nomination, exempt
+//! from clan-war kill accounting. What makes them worth having is
+//! [`graduate`]: when the character takes a class of `THIRD_CLASS_GROUP` the
 //! clan is paid reputation on a sliding scale and the graduate is ousted, free
-//! of the usual rejoin penalty.
+//! of the usual rejoin penalty, with the academy circlet.
 //!
 //! **`lvl_joined_academy` is the whole state machine.** Java's
 //! `isAcademyMember()` is literally `_lvlJoinedAcademy > 0`, and the graduation
 //! reward scales off the level the character *joined* at, not the level they
-//! graduate at — a level-10 recruit is worth 650 reputation and a level-39 one
-//! 190. That is why the field is set at join time and cleared in exactly three
-//! places (graduation, leaving the clan, clan dissolution).
+//! graduate at. That is why the field is set at join time and cleared in
+//! exactly three places (graduation, leaving the clan, clan dissolution).
 //!
 //! **Apprentice / sponsor** is the mentorship pair layered on top: a full
 //! member sponsors one academy member, each row holding the other's object id.
@@ -22,12 +21,8 @@
 //! are online* — "since both must match" — so the port does the same rather
 //! than waiting for an autosave.
 //!
-//! Out of scope, with reasons: **squad skills** (`subPledgeSkillTree.xml`) need
-//! clan level 8+ and Knight's Epaulettes (item 9910/9911), and the file's own
-//! comment marks the tree "Confirmed CT2.5" — later-chronicle content that no
-//! Interlude clan can reach (documented at the `RequestAcquireSkillInfo`
-//! SUBPLEDGE arm rather than deferred — it is a *verified skip*, not a
-//! gap).
+//! Squad skills (`AcquireSkillType.SUBPLEDGE`) have no tree: Salvation's
+//! datapack has no `subPledgeSkillTree`, so the list is always empty there too.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of;
@@ -143,7 +138,7 @@ pub(crate) fn graduate(world: &mut World, player_oid: i32) -> bool {
 
     // "Clan member $s1 has been expelled." + the roster delete, to the clan.
     let expelled = server_packets::system_message_with(
-        sm_ids::CLAN_MEMBER_S1_HAS_BEEN_EXPELLED,
+        sm_ids::S1_HAS_BEEN_DISMISSED,
         &[SmParam::Text(name.clone())],
     );
     crate::game_loop::clans::broadcast_to_clan(world, clan_id, &expelled);
@@ -160,7 +155,7 @@ pub(crate) fn graduate(world: &mut World, player_oid: i32) -> bool {
     send_sm_bare_to_player(
         world,
         player_oid,
-        sm_ids::CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY,
+        sm_ids::CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY_AND_LEAVE_YOUR_CURRENT_CLAN_YOU_CAN_NOW_JOIN_A_CLAN_WITHOUT_BEING_SUBJECT_TO_ANY_PENALTIES,
     );
     // The graduation gift.
     let _ = inventory::add_inventory_item(world, player_oid, ACADEMY_CIRCLET, 1);
@@ -293,7 +288,7 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
                 world,
                 player_oid,
                 server_packets::system_message_with(
-                    sm_ids::S1_TEXT,
+                    sm_ids::S1_2,
                     &[SmParam::Text("Remove previous connections first.".into())],
                 ),
             );

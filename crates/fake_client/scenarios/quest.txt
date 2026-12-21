@@ -1,0 +1,19 @@
+# Q10320 "Let's Go to the Central Square", as a new player does it, on foot.
+login novice class=0
+talk 32972
+click Quest
+click "What happened here"
+click "Where can I find him"
+expect quest 10320
+relog
+expect quest 10320 1
+move -114355 255120 -1528
+expect near -114355 255120 -1528 150
+talk 32975
+click Quest
+click "Ask about migration"
+expect not quest 10320
+expect exp > 0
+relog
+expect not quest 10320
+expect exp > 0

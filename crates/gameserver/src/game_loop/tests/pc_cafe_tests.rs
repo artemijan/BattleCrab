@@ -467,6 +467,7 @@ fn buying_premium_arms_the_timer_on_both_paths() {
     world.cfg.premium.pc_cafe_enabled = true;
     world.cfg.premium.pc_cafe_retail_like = true;
     world.cfg.community_board.enabled = true;
+    world.cfg.community_board.community_premium_system = true; // Java default: off
     world.cfg.community_board.premium_price_per_day = 0;
     drain(&mut out);
     assert!(!armed(&world, PLAYER), "nothing armed yet");

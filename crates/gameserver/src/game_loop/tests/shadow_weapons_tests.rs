@@ -34,12 +34,12 @@ fn shadow_test_world() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// Talk the desk: `bypass -h npc_<oid>_Quest ShadowWeapons`.
+/// Talk the desk: `bypass -h npc_<oid>_Script ShadowWeapons`.
 fn talk_shadow_desk(world: &mut World) {
     handle_request_bypass_to_server(
         world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ShadowWeapons")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ShadowWeapons")),
     );
 }
 
@@ -381,7 +381,7 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     let mut w = PacketWriter::new();
     w.write_i32(item_oid);
     w.write_i64(1);
-    items::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
+    items::crystallize::handle_request_crystallize_item(&mut world, 1, &w.into_bytes());
 
     assert_eq!(
         item_count(&world, PLAYER_OID, BASTARD_SWORD),
@@ -514,5 +514,122 @@ fn a_relog_inside_the_beat_window_leaves_exactly_one_beat_running() {
         mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
         Some(86),
         "one point per minute, not two"
+    );
+}
+
+/// `Item.scheduleLifeTimeTask` / `endOfLife`: an item whose template has a
+/// `time` is stamped when created, shows its seconds left, and is destroyed
+/// with `$s1 has expired.` once the stamp passes — also when that happened
+/// while the owner was away.
+#[test]
+fn a_time_limited_item_expires() {
+    use crate::game_loop::items::life_time;
+    let (mut world, _db_rx) = shadow_test_world();
+    let (item_id, minutes) = {
+        let t = world
+            .data
+            .item_data
+            .all()
+            .filter(|t| t.time > 0 && !t.is_stackable)
+            .min_by_key(|t| t.item_id)
+            .expect("a time-limited item on the dist");
+        (t.item_id, i64::from(t.time))
+    };
+    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
+    let before = commons::util::now_millis();
+    let item_oid = 0x7100_0001;
+    {
+        let World { objects, data, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&PLAYER_OID)
+            .unwrap()
+            .add_item(&data.item_data, item_oid, item_id, 1);
+    }
+    let stamp = world
+        .objects
+        .get_component::<Inventory>(&PLAYER_OID)
+        .unwrap()
+        .by_object_id(item_oid)
+        .unwrap()
+        .time;
+    assert!(
+        stamp >= before + minutes * 60_000,
+        "stamped {minutes} min out"
+    );
+
+    // Still good a second before the stamp.
+    world.forced_now_millis = Some(stamp - 1000);
+    life_time::on_enter_world(&mut world, PLAYER_OID);
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, PLAYER_OID, item_id),
+        1
+    );
+    drain(&mut rx);
+
+    // The armed check finds it expired.
+    world.forced_now_millis = Some(stamp);
+    advance_ticks(&mut world, 10);
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, PLAYER_OID, item_id),
+        0,
+        "destroyed"
+    );
+    let packets = drain(&mut rx);
+    assert!(
+        packets
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::S1_HAS_EXPIRED),
+        "$s1 has expired."
+    );
+}
+
+/// `Item.endOfLife`'s `WAREHOUSE` arm: Java's manager holds a stored item
+/// too, and destroys it in the warehouse when its stamp passes.
+#[test]
+fn a_time_limited_item_expires_in_the_warehouse() {
+    use crate::game_loop::items::life_time;
+    use crate::model::inventory::Warehouse;
+    let (mut world, _db_rx) = shadow_test_world();
+    let item_id = world
+        .data
+        .item_data
+        .all()
+        .filter(|t| t.time > 0 && !t.is_stackable)
+        .map(|t| t.item_id)
+        .min()
+        .expect("a time-limited item on the dist");
+    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
+    let item_oid = 0x7100_0002;
+    let mut warehouse = Warehouse::default();
+    warehouse
+        .0
+        .add_item(&world.data.item_data, item_oid, item_id, 1);
+    let stamp = warehouse.0.by_object_id(item_oid).unwrap().time;
+    world.objects.add_components(&PLAYER_OID, warehouse);
+    let stored = |world: &World| {
+        world
+            .objects
+            .get_component::<Warehouse>(&PLAYER_OID)
+            .unwrap()
+            .0
+            .by_object_id(item_oid)
+            .is_some()
+    };
+
+    world.forced_now_millis = Some(stamp - 1000);
+    life_time::on_enter_world(&mut world, PLAYER_OID);
+    assert!(stored(&world), "still good a second before the stamp");
+    drain(&mut rx);
+
+    world.forced_now_millis = Some(stamp);
+    advance_ticks(&mut world, 10);
+    assert!(!stored(&world), "destroyed where it lay");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::S1_HAS_EXPIRED),
+        "$s1 has expired."
     );
 }

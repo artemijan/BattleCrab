@@ -27,7 +27,7 @@ use crate::model::skill::effect_flag;
 use crate::world::World;
 
 /// The creature's live abnormal-state mask — Java `EffectList.getEffectFlags`.
-pub(crate) fn flags_of(world: &World, object_id: i32) -> u32 {
+pub(crate) fn flags_of(world: &World, object_id: i32) -> u64 {
     world
         .objects
         .get_component::<Buffs>(&object_id)
@@ -54,6 +54,15 @@ pub(crate) fn is_blocked_from_actions(world: &World, object_id: i32) -> bool {
 /// refused, a debuff still lands.
 pub(crate) fn is_buff_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::BUFF_BLOCK != 0
+}
+
+/// `Creature.hasAbnormalType(type)`: does `object_id` carry a buff of this
+/// abnormal type?
+pub(crate) fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool {
+    world
+        .objects
+        .get_component::<Buffs>(&object_id)
+        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
 }
 
 /// Java `Creature.getEffectList().isAffectedBySkill(id)` — whether a specific
@@ -215,18 +224,40 @@ pub(crate) fn is_debuff_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::DEBUFF_BLOCK != 0
 }
 
+/// `effector.isPlayer() && effected.isPlayer() &&
+/// effected.isAffected(DUELIST_FURY) && !effector.isAffected(DUELIST_FURY)` —
+/// the gate `Lethal`, `MagicalDamageMp`, `ModifyVital` and `EffectList.add`'s
+/// debuffs share.
+pub(crate) fn duelist_fury_shields(world: &World, effector: i32, effected: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::Player>(&effector)
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&effected)
+        && flags_of(world, effected) & effect_flag::DUELIST_FURY != 0
+        && flags_of(world, effector) & effect_flag::DUELIST_FURY == 0
+}
+
+/// `target.isAffected(DUELIST_FURY) && !attacker.isAffected(FACEOFF)` — a
+/// Duelist's Fury bearer is out of reach of anyone not faced off with them
+/// (`PlayerStatus.reduceHp`, and the "blocked" damage line).
+pub(crate) fn fury_unfaced(world: &World, target: i32, attacker: i32) -> bool {
+    flags_of(world, target) & effect_flag::DUELIST_FURY != 0
+        && flags_of(world, attacker) & effect_flag::FACEOFF == 0
+}
+
 /// Java `Creature.isControlBlocked()` — "out of control"; blocks item use here.
 pub(crate) fn is_control_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::BLOCK_CONTROL != 0
 }
 
-/// Java `Creature.isHpBlocked()` — incoming HP damage is refused outright
-/// (Celestial Shield, Flames of Invincibility, …). (Java also ORs
-/// `isInvul()`; GM invulnerability is checked separately at the one real
-/// consumer, `game_loop::combat::player_receive_damage`, which already has
-/// its own `AdminFlags.invul` gate right next to this one.)
+/// Java `Creature.isHpBlocked()`: `isInvul() || isAffected(HP_BLOCK)` —
+/// incoming HP damage is refused outright (Celestial Shield, Flames of
+/// Invincibility, a GM's `//invul`, a teleport in progress, …).
 pub(crate) fn is_hp_blocked(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::HP_BLOCK != 0
+        || crate::game_loop::combat::damage_message::is_invul(world, object_id)
 }
 
 /// Java `Creature.isMovementDisabled()`, effect-driven terms only: a stun

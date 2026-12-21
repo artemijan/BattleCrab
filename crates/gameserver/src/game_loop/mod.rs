@@ -19,8 +19,8 @@ pub mod bench_api;
 // Boss submodules keep their historical `game_loop::<boss>` paths; callers
 // (scripts, death, net, scheduler dispatch) address them through this re-export.
 pub(crate) use npc::bosses::{
-    antharas, baium, boss_respawn, common, core_boss, dr_chaos, frintezza, grand_boss, orfen,
-    queen_ant, raid_curse, sailren, valakas,
+    antharas, baium, boss_respawn, common, core_boss, frintezza, grand_boss, orfen, queen_ant,
+    raid_curse, sailren, valakas,
 };
 mod boot;
 pub(crate) mod character;
@@ -30,6 +30,7 @@ pub(crate) mod combat;
 pub(crate) mod commerce;
 mod community_board;
 pub(crate) mod events;
+pub(crate) mod fort;
 pub(crate) mod helpers;
 pub(crate) mod items;
 pub(crate) mod mail;
@@ -41,7 +42,7 @@ pub(crate) mod net;
 pub use net::register_metrics;
 pub mod npc;
 pub(crate) mod olympiad;
-mod party;
+pub(crate) mod party;
 pub mod quests;
 pub(crate) mod servitor;
 pub(crate) mod siege;
@@ -221,11 +222,11 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // despite the name it drops **every** script (AI and events included), not
     // only quests. The port's registry holds the same set, so emptying it is
     // the same switch.
-    if world.cfg.general.alt_dev_no_quests {
+    if world.cfg.general.no_quests {
         world.quests = Arc::new(quests::QuestRegistry::new(Vec::new()));
-        info!("ScriptEngine: AltDevNoQuests is set — no scripts registered.");
-    } else if world.cfg.general.alt_dev_show_quests_load_in_logs
-        || world.cfg.general.alt_dev_show_scripts_load_in_logs
+        info!("ScriptEngine: NoQuests is set — no scripts registered.");
+    } else if world.cfg.general.show_quest_load_in_logs
+        || world.cfg.general.show_script_load_in_logs
     {
         // Java logs one line per registration, and the two keys are **not**
         // synonyms: `Quest(int questId)` calls `addQuest` when the id is
@@ -236,10 +237,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         for name in world.quests.names() {
             let is_quest = world.quests.quest_id(name).is_some_and(|id| id > 0);
             if is_quest {
-                if world.cfg.general.alt_dev_show_quests_load_in_logs {
+                if world.cfg.general.show_quest_load_in_logs {
                     info!("Loaded quest {name}.");
                 }
-            } else if world.cfg.general.alt_dev_show_scripts_load_in_logs {
+            } else if world.cfg.general.show_script_load_in_logs {
                 info!("Loaded script {name}.");
             }
         }
@@ -327,6 +328,24 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
                 automation::use_items::tick(&mut world);
             });
         }
+        if world
+            .tick
+            .is_multiple_of(crate::game_loop::clans::mastery::SWEEP_PERIOD)
+        {
+            timed!(
+                "clan_mastery",
+                crate::game_loop::clans::mastery::sweep(&mut world)
+            );
+        }
+        if world
+            .tick
+            .is_multiple_of(crate::game_loop::items::appearance::SWEEP_PERIOD)
+        {
+            timed!(
+                "appearance",
+                crate::game_loop::items::appearance::sweep(&mut world)
+            );
+        }
         if world.tick.is_multiple_of(automation::potions::TICK_PERIOD) {
             timed!("auto_potions", automation::potions::tick(&mut world));
         }
@@ -368,6 +387,14 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         // records here, where the config gate and the owning player exist.
         // Every tick: a record that waits is a record that a crash loses.
         timed!("item_audit", inventory::drain_item_audit(&mut world));
+        timed!(
+            "item_lock",
+            items::item_lock::drop_requests_of_removed_sweep(&mut world)
+        );
+        timed!(
+            "rune_skills",
+            items::item_skills::sync_rune_skills_sweep(&mut world)
+        );
         // Monitoring: sessions per lifecycle stage (login / lobby / in game).
         timed!("session_gauges", net::refresh_session_gauges(&world));
         // 4. Flush outbound packets / DB commands — added in G3+.

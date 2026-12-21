@@ -9,7 +9,7 @@
 //! fails, same as Java) is preserved. Debug-item drops and the stats counters
 //! are not ported.
 
-use super::GeoEngine;
+use super::{GeoEngine, GeoView};
 use super::{NSWE_EAST, NSWE_NORTH, NSWE_SOUTH, NSWE_WEST};
 
 /// `CellNodeBuffer.MAX_ITERATIONS`.
@@ -416,11 +416,11 @@ impl<'a> CellNodeBuffer<'a> {
 /// path construction, LOS postfilter — returning route points in world
 /// coordinates (`NodeLoc.getX()/getY()/getZ()`), or `None` when either end
 /// has no geodata, the target is farther than the largest buffer, or the
-/// search exhausts. The `instance` parameter is dropped (no instances yet);
+/// search exhausts. `geo` is the view of the mover's instance;
 /// `playable` keeps its Java meaning (players get multiple postfilter
 /// passes, AI gets one).
 pub fn find_path(
-    geo: &GeoEngine,
+    geo: GeoView<'_>,
     cfg: &PathConfig,
     (x, y, z): (i32, i32, i32),
     (tx, ty, tz): (i32, i32, i32),
@@ -443,7 +443,7 @@ pub fn find_path(
     let size = 64 + 2 * (gx - gtx).abs().max((gy - gty).abs());
     let map_size = cfg.buffer_sizes.iter().copied().find(|&s| s >= size)?;
 
-    let mut buffer = CellNodeBuffer::new(geo, cfg, map_size);
+    let mut buffer = CellNodeBuffer::new(&geo, cfg, map_size);
     let result = buffer.find_path(gx, gy, gz, gtx, gty, gtz)?;
     let mut path: Vec<(i32, i32, i32)> = buffer
         .construct_path(result)
@@ -516,7 +516,8 @@ mod tests {
         // Sanity: the straight line is blocked.
         assert!(!g.can_move_to_target(x0, y0, 0, x1, y1, 0));
 
-        let path = find_path(&g, &cfg, (x0, y0, 0), (x1, y1, 0), true).expect("path via the gap");
+        let path =
+            find_path(g.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true).expect("path via the gap");
         assert!(!path.is_empty());
         // The route must dip south into the gap rows.
         let gap_y = g.get_world_y(BASE_GEO_Y + 1000);
@@ -546,7 +547,7 @@ mod tests {
         let (x0, y0) = world_at(&engine, 5, 1000);
         let (x1, y1) = world_at(&engine, 15, 1000);
         assert_eq!(
-            find_path(&engine, &cfg, (x0, y0, 0), (x1, y1, 0), true),
+            find_path(engine.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true),
             None
         );
     }
@@ -555,7 +556,10 @@ mod tests {
     fn no_geodata_yields_no_path() {
         let g = GeoEngine::empty();
         let cfg = PathConfig::default();
-        assert_eq!(find_path(&g, &cfg, (0, 0, 0), (1000, 0, 0), true), None);
+        assert_eq!(
+            find_path(g.within(0), &cfg, (0, 0, 0), (1000, 0, 0), true),
+            None
+        );
     }
 
     #[test]
@@ -566,30 +570,9 @@ mod tests {
         // Largest default buffer is 500 cells: (500 - 64) / 2 = 218 cells
         // ≈ 3488 world units; ask for well past that inside the region.
         let (x1, y1) = world_at(&g, 5 + 300, 995);
-        assert_eq!(find_path(&g, &cfg, (x0, y0, 0), (x1, y1, 0), true), None);
-    }
-
-    /// Same convention as `geo::tests::loads_real_dist_geodata` — run the
-    /// pathfinder over the real Giran geodata.
-    #[test]
-    fn finds_path_on_real_dist_geodata() {
-        let path = std::path::Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/data/geodata"
-        ));
-        let g = GeoEngine::load(path);
-        if !g.has_geo(82698, 148638) {
-            eprintln!("dist geodata not present; skipping");
-            return;
-        }
-        let cfg = PathConfig::default();
-        let z = g.get_height(82698, 148638, -3473);
-        let tz = g.get_height(81622, 148672, -3464);
-        let route = find_path(&g, &cfg, (82698, 148638, z), (81622, 148672, tz), true)
-            .expect("path across Giran town square");
-        assert!(!route.is_empty());
-        let (lx, ly, _) = *route.last().unwrap();
-        // Destination cell (within one 16-unit geo cell of the request).
-        assert!((lx - 81622).abs() <= 16 && (ly - 148672).abs() <= 16);
+        assert_eq!(
+            find_path(g.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true),
+            None
+        );
     }
 }

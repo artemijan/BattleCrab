@@ -1,19 +1,19 @@
-//! Port of `serverpackets/UserInfo` — the masked, multi-block packet that tells
-//! the client everything about its own character. We send **all 23
-//! `UserInfoType` blocks** (Java `new UserInfo(player)`), so the mask is
-//! `[0xFF, 0xFF, 0xFE]` (reversed bit order, see `masks`) and the packet is
-//! self-consistent. Clan (id, both crests, pledge type/class) and the
-//! inventory limits are real; the one block still written as its empty default
-//! is the **elemental** attack/defence attribute, which no Interlude item or
-//! skill sets. The armor-set min-enchant byte is likewise 0 — see the note at
-//! the ENCHANTLEVEL block, which now carries the worn armor sets' enchant
-//! floor (`game_loop::armor_sets`).
+//! Port of `serverpackets/UserInfo` (protocol 140) — the masked, multi-block
+//! packet that tells the client everything about its own character. We send
+//! **all 23 `UserInfoType` blocks** (Java `new UserInfo(player)`), so the mask
+//! is `[0xFF, 0xFF, 0xFE]` (reversed bit order, see `masks`). The values Rust
+//! cannot fill yet are the ones whose systems are unported: LUC/CHA (class
+//! templates, S5) and item attributes, which leave the element blocks to the
+//! stat modifiers alone.
 
 use commons::network::PacketWriter;
 
 use crate::data::GameData;
+use crate::data::item_data::kinds::CrystalType;
 use crate::enums::UserInfoType;
 use crate::model::inventory::PaperdollSlot;
+use crate::model::skill::effects::SkillEffect;
+use crate::model::stats::Element;
 use crate::network::masks::build_mask;
 use crate::network::server_packets::opcodes;
 
@@ -26,6 +26,21 @@ use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
 /// no transform field) and the abnormal-effect list, of which STEALTH
 /// (GM invisibility) is the only one we model (Java appends STEALTH whenever
 /// `isInvisible()`). Sent to the player's own client.
+/// `ExUserInfoCubic` — sent to the owner: its cubic template ids and its
+/// agathion's npc id.
+pub fn ex_user_info_cubic(object_id: i32, cubic_ids: &[i32], agathion_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_USER_INFO_CUBIC);
+    w.write_i32(object_id);
+    w.write_i16(cubic_ids.len() as i16);
+    for &id in cubic_ids {
+        w.write_i16(id as i16);
+    }
+    w.write_i32(agathion_id);
+    w.into_bytes()
+}
+
 pub fn ex_user_info_abnormal_visual_effect(
     object_id: i32,
     invisible: bool,
@@ -50,11 +65,28 @@ pub fn ex_user_info_abnormal_visual_effect(
     w.into_bytes()
 }
 
-/// `CommonSkill.CREATE_DWARVEN` — the Dwarven "Create Item" ability.
-const CREATE_DWARVEN_SKILL_ID: i32 = 172;
-/// Crystallize; Java ORs it in so a non-Dwarf who can crystallize also gets the
-/// window.
-const CRYSTALLIZE_SKILL_ID: i32 = 248;
+/// `Player.isHairAccessoryEnabled()`: the `HAIR_ACCESSORY_ENABLED`
+/// variable, shown when absent.
+pub(crate) fn hair_accessory_enabled(v: &crate::model::PlayerView) -> bool {
+    v.variables.is_none_or(|vars| {
+        vars.get_bool(
+            crate::model::components::player::HAIR_ACCESSORY_ENABLED,
+            true,
+        )
+    })
+}
+
+/// `Player.getVisualHair()`, `getVisualHairColor()`, `getVisualFace()`: the
+/// Beauty Shop's look where one is set, the character's own otherwise.
+pub(crate) fn visual_appearance(v: &crate::model::PlayerView) -> (i32, i32, i32) {
+    use crate::model::components::player::{VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID};
+    let get = |key, own| v.variables.map_or(own, |vars| vars.get_int(key, own));
+    (
+        get(VISUAL_HAIR_ID, v.p.hair_style),
+        get(VISUAL_HAIR_COLOR_ID, v.p.hair_color),
+        get(VISUAL_FACE_ID, v.p.face),
+    )
+}
 
 pub fn user_info(
     v: &crate::model::PlayerView,
@@ -75,7 +107,7 @@ pub fn user_info(
         inventory,
         ..
     } = v;
-    let name_units = p.name.encode_utf16().count() as i32;
+    let name_units = p.shown_name().encode_utf16().count() as i32;
     let title_units = p.title.encode_utf16().count() as i32;
 
     // Java `calcBlockSize`: 5 header bytes + every block's length, where
@@ -98,7 +130,9 @@ pub fn user_info(
     w.write_u8(OPCODE_USER_INFO);
     w.write_i32(p.object_id);
     w.write_i32(init_size);
-    w.write_i16(UserInfoType::VALUES.len() as i16); // number of mask bits
+    // The mask-bit count: Salvation hardcodes 24 though `UserInfoType` still
+    // has 23 entries in three mask bytes.
+    w.write_i16(24);
     w.write_bytes(&build_mask::<3>(
         UserInfoType::VALUES.iter().map(|t| t.mask()),
     ));
@@ -110,11 +144,14 @@ pub fn user_info(
 
     // BASIC_INFO (+ name*2)
     w.write_i16((UserInfoType::BasicInfo.block_length() + name_units * 2) as i16);
-    w.write_sized_string(&p.name);
+    w.write_sized_string(p.shown_name());
     w.write_u8(p.is_gm(data) as u8); // isGM — enables the client's `//command` bar
     w.write_u8(p.race as u8);
     w.write_u8(p.is_female as u8);
-    w.write_i32(p.base_class_id); // root class id
+    // `getBaseTemplate().getPlayerClass().getRootClass()`.
+    w.write_i32(crate::model::class_names::root_class(
+        p.base_template_class(),
+    ));
     w.write_i32(p.class_id);
     w.write_u8(p.level as u8);
 
@@ -126,8 +163,8 @@ pub fn user_info(
     w.write_i16(base.int_ as i16);
     w.write_i16(base.wit as i16);
     w.write_i16(base.men as i16);
-    w.write_i16(0);
-    w.write_i16(0);
+    w.write_i16(base.luc as i16);
+    w.write_i16(base.cha as i16);
 
     // MAX_HPCPMP
     w.write_i16(UserInfoType::MaxHpCpMp.block_length() as i16);
@@ -157,24 +194,29 @@ pub fn user_info(
 
     // APPAREANCE (sic)
     w.write_i16(UserInfoType::Appearance.block_length() as i16);
-    w.write_i32(p.hair_style);
-    w.write_i32(p.hair_color);
-    w.write_i32(p.face);
-    w.write_u8(1); // hair accessory enabled
+    let (hair, hair_color, face) = visual_appearance(v);
+    w.write_i32(hair);
+    w.write_i32(hair_color);
+    w.write_i32(face);
+    w.write_u8(hair_accessory_enabled(v) as u8);
 
     // STATUS
     w.write_i16(UserInfoType::Status.block_length() as i16);
     w.write_u8(p.mount_type); // mount type (0 none, 1 strider, 2 wyvern, 3 wolf)
     w.write_u8(p.store_type); // private store type
-    // Java: `hasDwarvenCraft() || getSkillLevel(248) > 0` — i.e. Create Item
-    // (172) or Crystallize (248). **This byte is what opens the client's
-    // create-item window**, so hard-coding it 0 left the whole (ported)
-    // crafting subsystem unreachable from the UI.
-    let can_craft = [CREATE_DWARVEN_SKILL_ID, CRYSTALLIZE_SKILL_ID]
-        .iter()
-        .any(|id| skills.0.get(id).is_some_and(|&lvl| lvl > 0));
-    w.write_u8(can_craft as u8);
-    w.write_u8(0);
+    // Java: `getCrystallizeGrade() != ItemGrade.NONE`. The grade is set by a
+    // passive's `Crystallize` effect while the skill is known (`addSkill`
+    // stops the old level's effects before it starts the new one's).
+    let can_crystallize = skills.0.iter().any(|(&id, &lvl)| {
+        data.skill_data.get(id, lvl).is_some_and(|s| {
+            s.effects.iter().any(
+                |e| matches!(e, SkillEffect::Crystallize { grade } if *grade != CrystalType::None),
+            )
+        })
+    });
+    w.write_u8(can_crystallize as u8);
+    // `getAbilityPoints() - getAbilityPointsUsed()`.
+    w.write_u8((p.ability_points() - v.ability_points_used()) as u8);
 
     // STATS — the finalized combat stats.
     //
@@ -199,13 +241,11 @@ pub fn user_info(
     w.write_i32(combat.magic_accuracy);
     w.write_i32(combat.m_crit_hit as i32);
 
-    // ELEMENTALS — six zeros, which is **Java's own block**: its writer emits
-    // `writeShort(0)` six times rather than reading the attribute stats. The
-    // port models the attributes themselves (`Stat::FirePower`…), so this is a
-    // deliberate match, not a gap.
+    // ELEMENTALS — `getDefenseElementValue` for the six attributes in client
+    // order: the worn armor's attributes and the modifiers.
     w.write_i16(UserInfoType::Elementals.block_length() as i16);
-    for _ in 0..6 {
-        w.write_i16(0);
+    for element in Element::ALL {
+        w.write_i16(crate::model::attributes::element_value(v.mods, element, true, 0.0) as i16);
     }
 
     // POSITION
@@ -213,7 +253,7 @@ pub fn user_info(
     w.write_i32(pos.x);
     w.write_i32(pos.y);
     w.write_i32(pos.z);
-    w.write_i32(0); // vehicle object id
+    w.write_i32(v.vehicle.map_or(0, |seat| seat.boat_object_id));
 
     // SPEED — sent divided by the move multiplier (Java `_runSpd = round(
     // getRunSpeed() / _moveMultiplier)`); the client multiplies it back.
@@ -244,10 +284,15 @@ pub fn user_info(
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
 
-    // ATK_ELEMENTAL
+    // ATK_ELEMENTAL — `CreatureStat.getAttackElement`: the weapon's own
+    // attribute, else the first attribute whose power is the strictly highest
+    // above 0; NONE (client id -2), with value 0, when there is none.
     w.write_i16(UserInfoType::AtkElemental.block_length() as i16);
-    w.write_u8(0);
-    w.write_i16(0);
+    let attack_element = crate::model::attributes::attack_element(v.mods);
+    w.write_u8(attack_element.map_or(-2i8, |el| el.index() as i8) as u8);
+    w.write_i16(attack_element.map_or(0, |el| {
+        crate::model::attributes::element_value(v.mods, el, false, 0.0)
+    }) as i16);
 
     // CLAN (+ title*2). The large crest is mirrored onto the player at
     // enter-world (and on every crest change), because this builder has no
@@ -268,7 +313,7 @@ pub fn user_info(
     w.write_i16(UserInfoType::Social.block_length() as i16);
     w.write_u8(v.pvp_flag); // pvp flag
     w.write_i32(p.reputation);
-    w.write_u8(p.is_noble as u8); // noble (Java isNoble) — the nobless sparkle
+    w.write_u8(p.is_noble as u8 + p.is_exalted as u8); // Java getNobleLevel — the nobless sparkle
     w.write_u8(p.hero_aura as u8); // hero (isHero || (isGM && GMHeroAura))
     w.write_u8(p.pledge_class); // clan rank → on-head crown (calculatePledgeClass)
     w.write_i32(p.pk_kills);
@@ -283,17 +328,19 @@ pub fn user_info(
     w.write_i32(p.fame);
     w.write_i32(p.raidboss_points);
 
-    // SLOTS. Talisman and brooch-jewel slots are 0 because nothing in this
-    // datapack grants `talismanSlots`/`broochJewels` — both are post-Interlude
-    // stats, so Java's `getTalismanSlots()` would return 0 here too. Byte 3 is
-    // the team aura (`//setteam`); the tail four stay Java's zeros.
-    w.write_i16(UserInfoType::Slots.block_length() as i16);
-    w.write_u8(0); // talisman slots
-    w.write_u8(0); // brooch jewel slots
+    // SLOTS, 11 bytes in protocol 140 (the init size above still counts
+    // `UserInfoType`'s 9, as Java's does). Byte 3 is the team aura
+    // (`//setteam`).
+    let open = crate::model::inventory::OpenSlots::of_player(p.entered_world, v.mods);
+    w.write_i16(11);
+    w.write_u8(open.talisman as u8);
+    w.write_u8(open.brooch_jewel as u8);
     w.write_u8(p.team);
-    for _ in 0..4 {
-        w.write_u8(0);
-    }
+    w.write_i32(0);
+    // Charm slots: the first agathion slot is the "main" one, so the client
+    // gets a flag for it and a count of the rest.
+    w.write_u8(u8::from(open.agathion > 0));
+    w.write_u8(open.agathion.saturating_sub(1) as u8);
 
     // MOVEMENTS
     w.write_i16(UserInfoType::Movements.block_length() as i16);

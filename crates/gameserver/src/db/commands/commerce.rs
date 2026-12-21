@@ -1,11 +1,11 @@
 //! Trading rows: offline traders, freight, buy-list stock, the manor and
 //! item auctions.
 
-use super::super::FreightItemRow;
 use super::super::ItemRow;
 use super::super::ManorProcureRow;
 use super::super::ManorProductionRow;
 use super::super::item_row_model;
+use super::super::item_row_upsert;
 use super::super::warn_err;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
@@ -43,31 +43,15 @@ pub(super) async fn save_buy_list_stock(
     );
 }
 
-pub(super) async fn add_freight_items(
-    db: &DatabaseConnection,
-    owner_id: i32,
-    items: Vec<FreightItemRow>,
-) {
+pub(super) async fn add_freight_items(db: &DatabaseConnection, owner_id: i32, items: Vec<ItemRow>) {
     for it in &items {
         warn_err(
-            entity::items::Entity::insert(entity::items::ActiveModel {
-                owner_id: Set(Some(owner_id)),
-                object_id: Set(it.object_id),
-                item_id: Set(Some(it.item_id)),
-                count: Set(it.count),
-                enchant_level: Set(Some(it.enchant_level)),
-                loc: Set(Some("FREIGHT".to_string())),
-                loc_data: Set(Some(0)),
-                custom_type1: Set(Some(0)),
-                custom_type2: Set(Some(0)),
-                mana_left: Set(-1),
-                time: Set(0),
-                ..Default::default()
-            })
-            .exec(db)
-            .await,
+            entity::items::Entity::insert(item_row_model(owner_id, it, Some(("FREIGHT", 0))))
+                .exec(db)
+                .await,
         );
     }
+    warn_err(crate::db::queries::store_item_extras(db, &items).await);
 }
 
 pub(super) async fn store_offline_trader(
@@ -188,34 +172,21 @@ pub(super) async fn store_manor(
     }
 }
 
-pub(super) async fn store_offline_warehouse_items(
+pub(super) async fn store_offline_items(
     db: &DatabaseConnection,
     owner_id: i32,
+    loc: &str,
     items: Vec<ItemRow>,
 ) {
     for it in &items {
         warn_err(
-            entity::items::Entity::insert(item_row_model(owner_id, it, Some(("WAREHOUSE", 0))))
-                .on_conflict(
-                    OnConflict::column(entity::items::Column::ObjectId)
-                        .update_columns([
-                            entity::items::Column::OwnerId,
-                            entity::items::Column::ItemId,
-                            entity::items::Column::Count,
-                            entity::items::Column::EnchantLevel,
-                            entity::items::Column::Loc,
-                            entity::items::Column::LocData,
-                            entity::items::Column::CustomType1,
-                            entity::items::Column::CustomType2,
-                            entity::items::Column::ManaLeft,
-                            entity::items::Column::Time,
-                        ])
-                        .to_owned(),
-                )
+            entity::items::Entity::insert(item_row_model(owner_id, it, Some((loc, 0))))
+                .on_conflict(item_row_upsert())
                 .exec(db)
                 .await,
         );
     }
+    warn_err(crate::db::queries::store_item_extras(db, &items).await);
 }
 
 pub(super) async fn store_item_auction(
@@ -336,5 +307,65 @@ pub(super) async fn store_offline_warehouse_item(
         )
         .exec(db)
         .await,
+    );
+}
+
+pub(super) async fn insert_commission_item(
+    db: &DatabaseConnection,
+    row: crate::db::CommissionItemRow,
+) {
+    // The item keeps its object id when a whole stack is listed, so its
+    // `INVENTORY` row may still be there: overwrite it.
+    warn_err(
+        entity::items::Entity::insert(item_row_model(
+            row.owner_id,
+            &row.item,
+            Some(("COMMISSION", 0)),
+        ))
+        .on_conflict(item_row_upsert())
+        .exec(db)
+        .await,
+    );
+    warn_err(crate::db::queries::store_item_extras(db, std::slice::from_ref(&row.item)).await);
+    warn_err(
+        entity::commission_items::Entity::insert(entity::commission_items::ActiveModel {
+            commission_id: Set(row.commission_id as i32),
+            item_object_id: Set(row.item.object_id),
+            price_per_unit: Set(row.price_per_unit),
+            start_time: Set(commons::util::format_datetime(row.start_millis)),
+            duration_in_days: Set(row.duration_days),
+            discount_in_percentage: Set(row.discount_percent),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_commission_item(
+    db: &DatabaseConnection,
+    commission_id: i64,
+    object_id: i32,
+) {
+    warn_err(
+        entity::commission_items::Entity::delete_by_id(commission_id as i32)
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::ObjectId.eq(object_id))
+            .filter(entity::items::Column::Loc.eq("COMMISSION"))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `LongTimeEvent.destroyItemsOnEnd`'s row delete.
+pub(super) async fn delete_items_by_item_id(db: &DatabaseConnection, item_id: i32) {
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::ItemId.eq(item_id))
+            .exec(db)
+            .await,
     );
 }

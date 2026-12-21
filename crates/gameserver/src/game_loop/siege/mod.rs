@@ -16,7 +16,7 @@
 
 mod battlefield;
 mod capture;
-mod doors;
+pub(crate) mod doors;
 mod mercenaries;
 // Unlike the tick drivers in `game_loop/mod.rs`, this re-export is load-bearing:
 // `game_loop::tests` is a **sibling** of `siege`, not a descendant, so it cannot
@@ -29,6 +29,7 @@ pub(crate) use mercenaries::use_ticket as use_mercenary_ticket;
 mod packets;
 mod registration;
 mod schedule;
+pub(crate) mod side;
 pub(crate) mod treasury;
 
 use crate::game_loop::combat::pvp;
@@ -40,12 +41,11 @@ use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 use battlefield::spawn_siege_npcs;
 pub(crate) use battlefield::{
-    active_siege_castle_at, active_siege_guard_castle, attackable_siege_flag,
+    active_siege_guard_residence, active_siege_residence_at, attackable_siege_flag,
     attackable_siege_guard, attackable_siege_tower, is_siege_defender, killed_control_tower,
     killed_siege_flag, place_siege_flag,
 };
 #[cfg(test)]
-pub(crate) use capture::BLOOD_ALLIANCE_REWARD;
 #[cfg(test)]
 pub(crate) use capture::spawn_towers_for_test;
 pub(crate) use capture::{capture, set_show_npc_crest};
@@ -65,13 +65,11 @@ pub(crate) use registration::check_can_register;
 pub(crate) use registration::{
     RegisterOutcome, approve_defender, is_registration_over, register, remove_registration,
 };
+use schedule::can_pick_siege_time;
+pub(crate) use schedule::effective_siege_millis;
 #[cfg(test)]
 pub(crate) use schedule::run_auto_task;
-use schedule::{can_pick_siege_time, effective_siege_millis};
 pub(crate) use schedule::{handle_scheduled_siege_start, next_siege_millis, schedule_all_at_boot};
-
-/// `SiegeManager.getSiegeLength()` — `SiegeLength = 120` (minutes) in Siege.ini.
-const SIEGE_LENGTH_MIN: i32 = 120;
 
 /// `Siege.startSiege` (lifecycle slice). Called only with a registered attacker
 /// (the admin path guards that).
@@ -112,10 +110,12 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     world.broadcast_to_all_online(&server_packets::play_sound("systemmsg_eu.17"));
 
     // Auto-end after the siege length (Java `ScheduleEndSiegeTask`).
-    let fire_at = world.tick + ms_to_ticks(SIEGE_LENGTH_MIN * 60 * 1000);
+    let fire_at = world.tick + ms_to_ticks(world.data.siege_settings.siege_length * 60 * 1000);
     world
         .scheduler
         .schedule(fire_at, ScheduledTask::SiegeEnd { castle_id });
+    // `ON_CASTLE_SIEGE_START`: the siege daily mission.
+    crate::game_loop::clans::mission::on_siege_start(world, castle_id);
 
     // `teleportPlayer(NotOwner, TOWN)` — Java clears the battlefield of
     // everyone but the owning clan at the bell, attackers included; they walk
@@ -145,6 +145,8 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     // `updatePlayerSiegeStateFlags(false)` — every online member of a
     // registered clan learns which side they are on.
     update_player_siege_state_flags(world, castle_id, false);
+
+    crate::scripts::venom::on_siege_start(world, castle_id);
 
     // The control-tower consequences are both live now: the guardian-tower
     // resurrection refusal (`death::siege_resurrect_refusal`) and the mass
@@ -181,15 +183,33 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
 /// written rather than short-circuited, because an operator raising the amount
 /// should get the behaviour without a code change.
 pub(crate) fn arm_fame_task(world: &mut World, player_oid: i32) {
-    if world.cfg.character.castle_zone_fame_task_frequency <= 0
-        || !world.siege_fame_armed.insert(player_oid)
-    {
+    let (frequency, _) = fame_rules(world, player_oid);
+    if frequency <= 0 || !world.siege_fame_armed.insert(player_oid) {
         return;
     }
-    let delay = world.cfg.character.castle_zone_fame_task_frequency as u64 * 10;
+    let delay = frequency as u64 * 10;
     world
         .scheduler
         .schedule(world.tick + delay, ScheduledTask::SiegeFame { player_oid });
+}
+
+/// `getFameFrequency()` (seconds) and `getFameAmount()` of the siege the
+/// player stands in.
+fn fame_rules(world: &World, player_oid: i32) -> (i32, i32) {
+    let cfg = &world.cfg.character;
+    let at_fort =
+        pvp::active_siege_residence(world, player_oid).is_some_and(crate::data::zone_data::is_fort);
+    if at_fort {
+        (
+            cfg.fortress_zone_fame_task_frequency,
+            cfg.fortress_zone_fame_acquire_points,
+        )
+    } else {
+        (
+            cfg.castle_zone_fame_task_frequency,
+            cfg.castle_zone_fame_acquire_points,
+        )
+    }
 }
 
 /// One firing of the fame task: pay, then decide whether there is a next one.
@@ -204,12 +224,12 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32) {
         world.siege_fame_armed.remove(&player_oid);
         return;
     }
+    let (frequency, amount) = fame_rules(world, player_oid);
     let dead = is_dead(world, player_oid);
     let detached = crate::game_loop::helpers::client_for_player(world, player_oid).is_none();
     let paid = !(dead && !world.cfg.character.fame_for_dead_players)
         && !(detached && !world.cfg.offline_trade.fame);
     if paid {
-        let amount = world.cfg.character.castle_zone_fame_acquire_points;
         set_fame_clamped(world, player_oid, |cur| cur + amount);
         send_sm_to_player(
             world,
@@ -220,7 +240,7 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32) {
         crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
     }
     // Still in the zone, so it keeps ticking either way.
-    let delay = world.cfg.character.castle_zone_fame_task_frequency as u64 * 10;
+    let delay = frequency.max(1) as u64 * 10;
     world
         .scheduler
         .schedule(world.tick + delay, ScheduledTask::SiegeFame { player_oid });
@@ -366,12 +386,23 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
         }
     }
 
+    // `ON_CASTLE_SIEGE_FINISH`, heard by 10825 while everyone who fought is
+    // still on the field (F237: Java sends the losers off first).
+    let fighters: Vec<i32> = world
+        .in_game_player_oids()
+        .filter(|&oid| doors::on_battlefield(world, oid, castle_id))
+        .collect();
+    for fighter in fighters {
+        crate::game_loop::quests::notify_castle_siege_finish(world, fighter);
+    }
+
     // `teleportPlayer(NotOwner, TOWN)` — clear the battlefield at the end too.
     teleport_non_owners(world, castle_id);
     // `_castle.spawnDoor()` — restore the gates to full HP + closed.
     spawn_castle_doors(world, castle_id, false);
     // Despawn the siege guards (+ any towers) from the battlefield.
     despawn_siege_npcs(world, castle_id);
+    crate::scripts::venom::on_siege_finish(world, castle_id);
     // Java `saveCastleSiege()` — reopen the owner's hour-picking window.
     reopen_time_registration(world, castle_id);
 }
@@ -406,4 +437,39 @@ fn registered_online_members(world: &World, castle_id: i32) -> Vec<i32> {
         .into_iter()
         .flat_map(|clan_id| super::clans::online_members(world, clan_id))
         .collect()
+}
+
+/// `EnterWorld`'s sieges: whoever logs in during one is on their clan's side.
+pub(crate) fn set_side_on_login(world: &mut World, player_oid: i32) {
+    let clan_id = super::clans::clan_of_or_zero(world, player_oid);
+    let side = world
+        .sieges
+        .values()
+        .filter(|s| s.in_progress && clan_id != 0)
+        .map(|s| (s.side_of(clan_id), s.castle_id))
+        .filter(|&(side, _)| side != 0)
+        .last();
+    if let Some((side, residence)) = side
+        && let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
+    {
+        p.siege_state = side;
+        p.siege_side = residence;
+    }
+}
+
+/// `EnterWorld`'s last look: a combat flag does not survive a relog, and only
+/// a defender may wake up on a battlefield.
+pub(crate) fn leave_battlefield_on_login(world: &mut World, player_oid: i32) {
+    crate::game_loop::fort::flags::drop_flag(world, player_oid);
+    let defends = pvp::is_in_siege(world, player_oid)
+        && world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(|p| p.siege_state >= 2);
+    if pvp::active_siege_residence(world, player_oid).is_some()
+        && !defends
+        && !crate::game_loop::helpers::is_gm(world, player_oid)
+    {
+        crate::game_loop::death::teleport_to_town(world, player_oid, 0);
+    }
 }

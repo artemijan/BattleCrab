@@ -37,9 +37,9 @@ use crate::world::World;
 use crate::game_loop::combat::death::is_lucky;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 
-/// `PlayerStat.getVitalityPoints` — the stored pool, clamped. (Java's
-/// subclass branch is absent: no subclasses on this dist, `class_index` is
-/// always 0.)
+/// `PlayerStat.getVitalityPoints` — the active class's pool, clamped. The
+/// player carries the active class's pool; a subclass slot banks its own on a
+/// switch (`subclass::set_active_class`).
 pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
     world
         .objects
@@ -52,36 +52,69 @@ pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
 }
 
 /// `PlayerStat.getVitalityExpBonus` — the exp/sp multiplier vitality itself
-/// contributes: `RateVitalityExpMultiplier` while any points remain, else 1.
+/// contributes while any points remain, else 1: `RateVitalityExpMultiplier`
+/// scaled by the `VITALITY_EXP_RATE` buffs (Vital Stones, the vitality
+/// circlets).
 ///
-/// Java reads it as `getMul(Stat.VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`,
-/// i.e. the config value is the *default* a `VITALITY_EXP_RATE` modifier could
-/// scale; nothing on this dist carries that stat, so the config value stands.
+/// F29: Java reads `getMul(VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`,
+/// where the config value is only the default — any buff *replaces* it, so a
+/// +30% stone turns ×2 into ×1.3. Fixed as later chronicles have it:
+/// `getMul(VITALITY_EXP_RATE, 1) × rate`.
 pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     if vitality_points(world, object_id) > 0 {
-        world.cfg.rates.rate_vitality_exp_multiplier
+        crate::game_loop::helpers::stat_mul(
+            world,
+            object_id,
+            crate::model::stats::Stat::VitalityExpRate,
+        ) * world.cfg.rates.rate_vitality_exp_multiplier
     } else {
         1.0
     }
 }
 
-/// `PlayerStat.getExpBonusMultiplier` / `getSpBonusMultiplier` — both are the
-/// same shape and, with `BONUS_EXP`/`BONUS_SP` unmodelled, the same value:
-/// start at 1, add the vitality bonus's *excess over 1*, floor at 1.
-///
-/// Java also clamps to `Config.MAX_BONUS_EXP`/`MAX_BONUS_SP` when those are
-/// non-zero; both are 0 (disabled) on this dist, so the clamp is a no-op and is
-/// not ported.
+/// `PlayerStat.getExpBonusMultiplier`: start at 1, add the vitality bonus's
+/// and `BONUS_EXP`'s excess over 1, floor at 1, and clamp to `MaxExpBonus`
+/// when that is positive.
 pub(crate) fn exp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
+    bonus_multiplier(
+        world,
+        object_id,
+        crate::model::stats::Stat::BonusExp,
+        world.cfg.character.max_bonus_exp,
+    )
+}
+
+/// `PlayerStat.getSpBonusMultiplier`, the same shape over `BONUS_SP` and
+/// `MaxSpBonus`.
+pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
+    bonus_multiplier(
+        world,
+        object_id,
+        crate::model::stats::Stat::BonusSp,
+        world.cfg.character.max_bonus_sp,
+    )
+}
+
+fn bonus_multiplier(
+    world: &World,
+    object_id: i32,
+    stat: crate::model::stats::Stat,
+    max: f64,
+) -> f64 {
     let vitality = vitality_exp_bonus(world, object_id);
+    let skills = 1.0 + crate::game_loop::helpers::stat_value(world, object_id, stat, 0.0) / 100.0;
     let mut bonus = 1.0;
     if vitality > 1.0 {
         bonus += vitality - 1.0;
     }
-    // Java adds `(1 + getValue(Stat.BONUS_EXP, 0) / 100) - 1` here (and
-    // `BONUS_SP` in the sp twin). Neither stat is modelled — and **no skill on
-    // this dist grants either**, so the term is identically 0.
-    bonus.max(1.0)
+    if skills > 1.0 {
+        bonus += skills - 1.0;
+    }
+    bonus = bonus.max(1.0);
+    if max > 0.0 {
+        bonus = bonus.min(max);
+    }
+    bonus
 }
 
 /// `PlayerStat.setVitalityPoints(value, quiet)` — clamp, store, and (unless
@@ -210,9 +243,8 @@ pub(crate) fn update_vitality_points(
 /// **negative** delta (Java returns `-points`; a zero means "no change").
 ///
 /// `npc_level`/`exp_reward` are the killed monster's; `player_level` the
-/// killer's. Below level 85 the divisor is a hard-coded 1000 — which is every
-/// character on an Interlude server — so `VitalityConsumeByMob`/`ByBoss` only
-/// matter for the 85+ branch, ported for faithfulness.
+/// killer's. Below level 85 the divisor is a hard-coded 1000; from 85 up it is
+/// `VitalityConsumeByMob` or `VitalityConsumeByBoss`.
 pub(crate) fn kill_vitality_delta(
     world: &World,
     npc_level: i32,
@@ -279,6 +311,25 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
         };
         // Java passes `quiet = false` — players see the vitality-increased line.
         set_vitality_points(world, oid, target, false);
+        // The banked pools: the base class's while a subclass is active, and
+        // every other slot's. F90: Java's loop also adds to the active
+        // subclass a second time; each pool gets the step once here.
+        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+            let refill = |v: i32| {
+                if weekly {
+                    MAX_VITALITY_POINTS
+                } else {
+                    (v + VITALITY_DAILY_ADD).min(MAX_VITALITY_POINTS)
+                }
+            };
+            let active = p.class_index;
+            if active != 0 {
+                p.base_vitality_points = refill(p.base_vitality_points);
+            }
+            for s in p.subclasses.iter_mut().filter(|s| s.class_index != active) {
+                s.vitality_points = refill(s.vitality_points);
+            }
+        }
     }
 
     // Offline characters + every subclass row (Java's two `CASE WHEN` UPDATEs).

@@ -4,7 +4,7 @@
 use super::PetInfoKind;
 use super::broadcast_summon_info;
 use super::send_pet_info;
-use super::servitor_of;
+use super::servitors_of;
 use super::summon_pet;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -53,31 +53,49 @@ pub(crate) fn restore_pet_on_login(world: &mut World, owner_oid: i32) {
     summon_pet(world, owner_oid);
 }
 
-/// Capture the owner's live servitor into `PlayerSummons` (Java's
-/// `character_summons` write). The pet counterpart is `sync_pet_row`; this runs
-/// in the same place, before the summon leaves the world.
+/// Capture the owner's live servitors into `PlayerSummons` (Java's
+/// `character_summons` write, one row per `Servitor.storeMe`). The pet
+/// counterpart is `sync_pet_row`; this runs in the same place, before the
+/// summons leave the world. A dead servitor stores nothing (`storeMe`'s
+/// `removeServitor`), and with none out any stale rows go, or a servitor
+/// dismissed before logout would come back anyway.
 pub(crate) fn sync_summon_row(world: &mut World, owner_oid: i32) {
     if !world.cfg.character.restore_servitor_on_reconnect {
         return;
     }
-    let Some(servitor_oid) = servitor_of(world, owner_oid) else {
-        // Nothing out: clear any stale row, or a servitor dismissed before
-        // logout would come back anyway.
-        if let Some(s) = world
-            .objects
-            .get_component_mut::<crate::model::components::summons::PlayerSummons>(&owner_oid)
-        {
-            s.0.clear();
-        }
-        return;
-    };
-    let Some(link) = world
+    let rows: Vec<crate::db::SummonRow> = servitors_of(world, owner_oid)
+        .into_iter()
+        .filter(|&oid| !crate::game_loop::helpers::is_dead(world, oid))
+        .filter_map(|oid| summon_row(world, oid))
+        .collect();
+    if world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerSummons>(&owner_oid)
+        .is_none()
+    {
+        world.objects.add_components(
+            &owner_oid,
+            crate::model::components::summons::PlayerSummons::default(),
+        );
+    }
+    if let Some(s) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PlayerSummons>(&owner_oid)
+    {
+        s.0 = rows;
+    }
+}
+
+/// One servitor's `character_summons` row.
+fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::db::SummonRow> {
+    let link = world
         .objects
         .get_component::<ServitorOf>(&servitor_oid)
-        .copied()
-    else {
-        return;
-    };
+        .copied()?;
+    // `_referenceSkill == 0` stores nothing.
+    if link.reference_skill == 0 {
+        return None;
+    }
     // A servitor summoned with no lifetime (`lifeTime <= 0` → `u64::MAX`) has
     // nothing to count down; store 0 and let the re-cast decide again.
     let remaining_secs = if link.expires_at_tick == u64::MAX {
@@ -93,13 +111,42 @@ pub(crate) fn sync_summon_row(world: &mut World, owner_oid: i32) {
     // The servitor's own buffs go with it — a Summoner's investment in
     // buffing their servitor should survive a relog, which is exactly why Java
     // keeps `character_summon_skills_save`.
+    //
+    // `Servitor.storeEffect`'s refusals, in its order: nothing at all with
+    // `SummonStoreSkillCooltime` off or the owner in an Olympiad match; then
+    // `isDeleteAbnormalOnLeave() || !isSharedWithSummon()`, the heal herbs,
+    // a toggle that is not a necessary one, a dance without `AltStoreDances`,
+    // and a second row for the same skill.
     let now = world.tick;
+    let stores = world.cfg.character.summon_store_skill_cooltime
+        && !crate::game_loop::olympiad::matches::in_match(world, link.owner_object_id);
+    let mut seen = std::collections::HashSet::new();
     let buffs = world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&servitor_oid)
+        .filter(|_| stores)
         .map(|b| {
             b.0.iter()
                 .filter(|buf| buf.expires_at_tick > now)
+                .filter(|buf| buf.abnormal_type != "LIFE_FORCE_OTHERS")
+                .filter(|buf| {
+                    buf.slot != crate::model::skill::BuffSlot::Dance
+                        || world.cfg.character.alt_store_dances
+                })
+                .filter(|buf| {
+                    world
+                        .data
+                        .skill_data
+                        .get(buf.skill_id, buf.skill_level)
+                        .is_none_or(|s| {
+                            !s.delete_abnormal_on_leave
+                                && s.shared_with_summon
+                                && (s.operate_type
+                                    != crate::model::skill::target::OperateType::Toggle
+                                    || s.necessary_toggle)
+                        })
+                })
+                .filter(|buf| seen.insert(buf.skill_id))
                 .map(|buf| crate::db::SkillBuffRow {
                     skill_id: buf.skill_id,
                     skill_level: buf.skill_level,
@@ -108,30 +155,13 @@ pub(crate) fn sync_summon_row(world: &mut World, owner_oid: i32) {
                 .collect()
         })
         .unwrap_or_default();
-    let row = crate::db::SummonRow {
+    Some(crate::db::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
         cur_mp,
         remaining_secs,
         buffs,
-    };
-    if world
-        .objects
-        .get_component::<crate::model::components::summons::PlayerSummons>(&owner_oid)
-        .is_none()
-    {
-        world.objects.add_components(
-            &owner_oid,
-            crate::model::components::summons::PlayerSummons::default(),
-        );
-    }
-    if let Some(s) = world
-        .objects
-        .get_component_mut::<crate::model::components::summons::PlayerSummons>(&owner_oid)
-    {
-        s.0.clear();
-        s.0.push(row);
-    }
+    })
 }
 
 /// Java `CharSummonTable.restoreServitor` — bring back the servitor that was
@@ -147,35 +177,42 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
     if !world.cfg.character.restore_servitor_on_reconnect {
         return;
     }
-    let Some(row) = world
-        .objects
-        .get_component::<crate::model::components::summons::PlayerSummons>(&owner_oid)
-        .and_then(|s| s.0.first().cloned())
-    else {
-        return;
-    };
-    // The row is consumed either way (Java `removeServitor` before the recast):
-    // a skill the player no longer knows must not be retried every login.
-    if let Some(s) = world
+    // The rows are consumed either way (Java `removeServitor` before each
+    // recast): a skill the player no longer knows must not be retried every
+    // login.
+    let Some(rows) = world
         .objects
         .get_component_mut::<crate::model::components::summons::PlayerSummons>(&owner_oid)
-    {
-        s.0.clear();
-    }
-    let Some(level) = world
-        .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&owner_oid)
-        .and_then(|b| b.0.get(&row.summon_skill_id).copied())
+        .map(|s| std::mem::take(&mut s.0))
     else {
-        return; // unlearned across a subclass change — nothing to restore
-    };
-    let Some(skill) = skill_by_id(world, row.summon_skill_id, level) else {
         return;
     };
-    crate::game_loop::skills::effects::apply_skill_effects(world, owner_oid, owner_oid, &skill);
+    for row in rows {
+        // `getSkill(skillId, getSkillLevel(skillId))` is null for a skill
+        // unlearned across a subclass change, and Java's loop `return`s there,
+        // abandoning the rows after it.
+        let Some(skill) = world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&owner_oid)
+            .and_then(|b| b.0.get(&row.summon_skill_id).copied())
+            .and_then(|level| skill_by_id(world, row.summon_skill_id, level))
+        else {
+            return;
+        };
+        crate::game_loop::skills::effects::apply_skill_effects(world, owner_oid, owner_oid, &skill);
+        restore_servitor_state(world, owner_oid, &row);
+    }
+}
 
-    // Stamp the saved state back over the fresh summon.
-    let Some(servitor_oid) = servitor_of(world, owner_oid) else {
+/// Stamp a saved row back over the servitor its recast produced — the first
+/// whose reference skill matches, as Java's loop finds it.
+fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &crate::db::SummonRow) {
+    let Some(servitor_oid) = servitors_of(world, owner_oid).into_iter().find(|oid| {
+        world
+            .objects
+            .get_component::<ServitorOf>(oid)
+            .is_some_and(|l| l.reference_skill == row.summon_skill_id)
+    }) else {
         return;
     };
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&servitor_oid) {

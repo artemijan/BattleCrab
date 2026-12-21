@@ -130,6 +130,30 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                             max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                         });
                     }
+                } else if in_effects
+                    && cur_effect_field == "templates"
+                    && path.len() == 4
+                    && e.name().as_ref() == "item"
+                {
+                    // `ChangeBody`'s `<templates><item templateId=".."
+                    // minChance=".." maxChance=".."/>`: kept as a scalar
+                    // `templates` param, `id,min,max` rows joined by `;`.
+                    if let (Some(id), Some(min), Some(max)) = (
+                        attr_i32(&e, "templateId"),
+                        attr_i32(&e, "minChance"),
+                        attr_i32(&e, "maxChance"),
+                    ) {
+                        let row = format!("{id},{min},{max}");
+                        let joined = cur_effect_params
+                            .entry("templates".to_string())
+                            .or_default()
+                            .entry(0)
+                            .or_default();
+                        if !joined.is_empty() {
+                            joined.push(';');
+                        }
+                        joined.push_str(&row);
+                    }
                 } else if in_effects && path.len() == 2 && e.name().as_ref() == "effect" {
                     // A param-less self-closing `<effect name="X" />` (Spoil,
                     // Sweeper, ConsumeBody, …). No Start/End pair fires for an
@@ -197,6 +221,12 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         in_effects = true;
                         cur_scope = EffectScope::from_xml(&name);
                     } else if name.ends_with("onditions") {
+                        // Salvation's legacy `<conditions msgId addName>`
+                        // blocks share this name with the skill-condition
+                        // block. Java's `SkillData` reads only `<condition>`
+                        // children of either, so a legacy block's `<and>`/
+                        // `<not>`/`<player>` tree yields nothing — the same
+                        // outcome here, since only `condition` is matched below.
                         cond_block = Some(name.clone());
                     }
                 } else if path.len() == 2 && name == "value" && !in_effects && cond_block.is_none()
@@ -300,13 +330,37 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         crate::data::item_data::kinds::WeaponType::from_name(text).mask_bit();
                 } else if in_effects {
                     match path.len() {
+                        // Kept in the params as well, as Java's `StatSet` has
+                        // it: the handlers that default an absent `<mode>` to
+                        // something other than `DIFF` (`AbnormalTimeChange`,
+                        // `KarmaCount`, `AbsorbDamage`) read it there.
                         4 if cur_effect_field == "mode" => {
                             cur_effect_mode = text.to_string();
+                            cur_effect_params
+                                .entry(cur_effect_field.clone())
+                                .or_default()
+                                .insert(0, text.to_string());
                         }
                         // Directly under `<effect><param>SCALAR</param>`.
                         4 => {
                             cur_effect_params
                                 .entry(cur_effect_field.clone())
+                                .or_default()
+                                .insert(0, text.to_string());
+                        }
+                        // `Restoration`'s `<items><itemId>…</itemId>…</items>`
+                        // (the 28 "+N … Pack" skills): read as the flat params
+                        // the handler asks for. F274: Java nests them in a
+                        // `StatSet` under `items`, reads itemId 0 and gives
+                        // nothing.
+                        5 if cur_effect_field == "items"
+                            && matches!(
+                                path.last().map(String::as_str),
+                                Some("itemId" | "itemCount" | "itemEnchantmentLevel")
+                            ) =>
+                        {
+                            cur_effect_params
+                                .entry(path.last().cloned().unwrap_or_default())
                                 .or_default()
                                 .insert(0, text.to_string());
                         }
@@ -436,12 +490,10 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
 /// * **Reachable** — the name sits on a skill some tree can actually put on a
 ///   character. That is real parity debt, so the line is a `warn!` naming the
 ///   exact skill ids: someone can hit it in game today.
-/// * **Off-chronicle** — everything else, and it is the bulk. The dist's
-///   `skills/*.xml` is shared with far later chronicles and carries Territory
-///   War / Gracia / Freya content (`StatUp`, `SummonAgathion`, `ExpModify`, …)
-///   that no Interlude tree references. Ignoring those is a *decision*, so the
-///   line is an `info!` — porting them would grow the port without changing
-///   anything a player can reach.
+/// * **Unreachable** — everything else: a name only on skills no tree
+///   references. Ignoring those is a *decision*, so the line is an `info!` —
+///   porting them would grow the port without changing anything a player can
+///   reach.
 ///
 /// The split needs the skill trees, which is why this runs from
 /// `GameData::load` once they are parsed rather than inside
@@ -571,9 +623,8 @@ pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
                 .collect();
             info!(
                 "SkillData: <{label}> — {} unhandled name(s) across {} skill(s), none reachable \
-                 from any skill tree. Ignored on purpose: the dist ships later chronicles' \
-                 skill data (Territory War / Gracia / Freya), which parses here but is not \
-                 Interlude content. {}",
+                 from any skill tree: item, NPC and event skills, which parse here but no \
+                 player learns. {}",
                 off_chronicle.len(),
                 skills.len(),
                 summarise(top, 12),

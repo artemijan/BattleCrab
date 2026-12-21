@@ -38,6 +38,16 @@ pub(crate) fn has_premium_status(world: &World, object_id: i32) -> bool {
     get_premium_expiration(world, &p.account) > commons::util::now_millis()
 }
 
+/// Whether the account may start a Balthus Knight: `BalthusKnightsEnabled` 2
+/// for all, 1 for those with premium.
+pub(crate) fn may_start_balthus_knight(world: &World, account: &str) -> bool {
+    match world.cfg.balthus_knights.enabled {
+        0 => false,
+        1 => get_premium_expiration(world, account) > commons::util::now_millis(),
+        _ => true,
+    }
+}
+
 /// One day of premium in milliseconds — the unit `_bbspremium` grants (Java
 /// `addPremiumTime(account, premiumDays, DAYS)`).
 pub(crate) const DAY_MILLIS: i64 = 86_400_000;

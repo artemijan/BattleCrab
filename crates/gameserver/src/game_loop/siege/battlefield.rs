@@ -36,16 +36,15 @@ pub(super) fn spawn_siege_npcs(world: &mut World, castle_id: i32, spawns: &[Sieg
     }
 }
 
-/// The castle whose siege is **currently running** over `(x, y, z)` — the siege
-/// zone lookup plus the `in_progress` test every "is this spot a live
-/// battlefield" check needs.
-pub(crate) fn active_siege_castle_at(world: &World, x: i32, y: i32, z: i32) -> Option<i32> {
-    let castle_id = world.data.zone_data.siege_castle_at(x, y, z)?;
+/// The castle or fortress whose siege is **currently running** over
+/// `(x, y, z)` — the siege zone lookup plus the `in_progress` test every "is
+/// this spot a live battlefield" check needs.
+pub(crate) fn active_siege_residence_at(world: &World, x: i32, y: i32, z: i32) -> Option<i32> {
     world
-        .sieges
-        .get(&castle_id)
-        .filter(|s| s.in_progress)
-        .map(|_| castle_id)
+        .data
+        .zone_data
+        .siege_residences_at(x, y, z)
+        .find(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
 }
 
 /// Whether an NPC is a siege tower (control / flame) standing in an active
@@ -53,7 +52,7 @@ pub(crate) fn active_siege_castle_at(world: &World, x: i32, y: i32, z: i32) -> O
 pub(crate) fn attackable_siege_tower(world: &World, npc_oid: i32) -> bool {
     npc_template(world, npc_oid)
         .is_some_and(|t| matches!(t.type_name.as_str(), "ControlTower" | "FlameTower"))
-        && crate::game_loop::combat::pvp::active_siege_castle(world, npc_oid).is_some()
+        && crate::game_loop::combat::pvp::active_siege_residence(world, npc_oid).is_some()
 }
 
 /// Java `Siege.killedCT` — a control tower fell; decrement its castle's live
@@ -81,8 +80,6 @@ pub(crate) fn killed_control_tower(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// Siege.ini `MaxFlags` (dist default) — HQ flags a clan may plant at once.
-const FLAG_MAX_COUNT: i32 = 1;
 /// Java `HeadquarterCreate.HQ_NPC_ID` — the "Headquarters" siege flag NPC.
 const HQ_NPC_ID: i32 = 35062;
 
@@ -111,15 +108,16 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     }
     // `BuildCampSkillCondition`: an active siege at this spot where the clan is
     // registered as an attacker.
-    let Some(castle_id) = world.data.zone_data.siege_castle_at(x, y, z) else {
+    let Some(castle_id) = active_siege_residence_at(world, x, y, z) else {
         return false;
     };
+    let max_flags = if crate::data::zone_data::is_fort(castle_id) {
+        world.data.fort_siege.max_flags
+    } else {
+        world.data.siege_settings.max_flags
+    };
     let ok = world.sieges.get(&castle_id).is_some_and(|s| {
-        s.in_progress
-            && s.clans
-                .iter()
-                .any(|c| c.clan_id == clan_id && c.kind == SiegeClanType::Attacker)
-            && s.flag_count(clan_id) < FLAG_MAX_COUNT // getNumFlags < MaxFlags
+        s.is_attacker(clan_id) && s.flag_count(clan_id) < max_flags // getNumFlags < MaxFlags
     });
     if !ok {
         return false;
@@ -128,8 +126,8 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     // may only go up inside the battlefield's marked headquarters areas
     // (`isInsideZone(ZoneId.HQ)`, `castle_hq.xml` — 19 patches across the
     // castles). Without it a base camp could be planted in the courtyard.
-    if world.data.zone_data.hq_castle_at(x, y, z) != Some(castle_id) {
-        send_sm_bare_to_player(world, player_oid, sm_ids::YOU_CAN_T_BUILD_HEADQUARTERS_HERE);
+    if world.data.zone_data.hq_residence_at(x, y, z) != Some(castle_id) {
+        send_sm_bare_to_player(world, player_oid, sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE);
         return false;
     }
     // Plant it at z+50 (Java `spawnMe(x, y, z + 50)`) and register it.
@@ -139,9 +137,8 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     };
     crate::game_loop::npc::introduce_npc(world, oid);
     // `new SiegeFlag(player, template, isAdvanced)` — skill 326's flag is the
-    // same NPC (35062) but takes half damage. See `AdvancedHeadquarter` and
-    // docs/CUSTOM_DIST_DEVIATIONS.md for why this halves rather than
-    // reproducing Java's arithmetic.
+    // same NPC (35062) but takes half damage (plan F16; see
+    // `AdvancedHeadquarter`).
     if advanced {
         world.objects.add_components(&oid, AdvancedHeadquarter);
     }
@@ -203,7 +200,7 @@ pub(crate) fn is_siege_defender(world: &World, castle_id: i32, player_oid: i32) 
 
 /// The castle whose active siege a stationed guard (`Defender`) is standing in,
 /// if any — the guard's employer.
-pub(crate) fn active_siege_guard_castle(world: &World, guard_oid: i32) -> Option<i32> {
+pub(crate) fn active_siege_guard_residence(world: &World, guard_oid: i32) -> Option<i32> {
     // No siege state anywhere (the overwhelming majority of uptime) answers
     // every guard with one map probe, and the `Defender` type test reads the
     // fact memoized on the `Npc` core instead of the template.
@@ -218,7 +215,7 @@ pub(crate) fn active_siege_guard_castle(world: &World, guard_oid: i32) -> Option
         return None;
     }
     let pos = world.objects.get_component::<Position>(&guard_oid)?;
-    active_siege_castle_at(world, pos.x, pos.y, pos.z)
+    active_siege_residence_at(world, pos.x, pos.y, pos.z)
 }
 
 /// Whether a stationed siege guard (`Defender`) is attackable by `attacker_oid`:
@@ -227,7 +224,7 @@ pub(crate) fn active_siege_guard_castle(world: &World, guard_oid: i32) -> Option
 /// siege by anyone who isn't a registered defender of this field). The same
 /// predicate decides who a guard aggros (its enemies).
 pub(crate) fn attackable_siege_guard(world: &World, guard_oid: i32, attacker_oid: i32) -> bool {
-    match active_siege_guard_castle(world, guard_oid) {
+    match active_siege_guard_residence(world, guard_oid) {
         Some(castle_id) => !is_siege_defender(world, castle_id, attacker_oid),
         None => false,
     }

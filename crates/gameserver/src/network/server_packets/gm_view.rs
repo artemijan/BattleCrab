@@ -7,9 +7,9 @@
 //! changes state, and the GM's own client renders whichever window it asked
 //! for.
 //!
-//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported — an
-//! extended opcode far past anything an Interlude client parses. Only the base
-//! `GM_VIEW_CHARACTER_INFO` (0x95) below is reachable here.
+//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported: nothing in
+//! Java sends it. The base `GM_VIEW_CHARACTER_INFO` (0x95) below is the one
+//! `//gmviewinfo` uses.
 
 use commons::network::PacketWriter;
 
@@ -29,6 +29,8 @@ pub fn gm_view_character_info(
     exp_percent: f64,
     load: (i64, i32),
     is_gm: bool,
+    // `getTalismanSlots()` and `canEquipCloak()`.
+    slots: (usize, bool),
 ) -> Vec<u8> {
     let PlayerView {
         p,
@@ -63,8 +65,8 @@ pub fn gm_view_character_info(
     w.write_i32(base.int_);
     w.write_i32(base.wit);
     w.write_i32(base.men);
-    w.write_i32(0); // LUC
-    w.write_i32(0); // CHA
+    w.write_i32(base.luc);
+    w.write_i32(base.cha);
     w.write_i32(vitals.max_hp);
     w.write_i32(vitals.cur_hp as i32);
     w.write_i32(vitals.max_mp);
@@ -85,8 +87,8 @@ pub fn gm_view_character_info(
         w.write_i32(o1);
         w.write_i32(o2);
     }
-    w.write_u8(0); // talisman slots (CT2.3)
-    w.write_u8(0); // canEquipCloak (CT2.3)
+    w.write_u8(slots.0 as u8);
+    w.write_u8(slots.1 as u8);
     w.write_i32(0);
     w.write_i16(0);
     w.write_i32(combat.p_atk as i32);
@@ -147,16 +149,18 @@ pub fn gm_view_character_info(
     w.write_u8(speeds.running as u8);
     w.write_u8(321u32 as u8); // Java's literal 321, truncated to a byte
     w.write_i32(i32::from(p.pledge_class));
-    w.write_u8(u8::from(p.is_noble));
+    w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted));
     w.write_u8(u8::from(p.is_hero));
     w.write_i32(p.name_color);
     w.write_i32(p.title_color);
-    // Attribute attack/defence — no elemental system on this dist, so the
-    // attack type is "none" (-2) and every defence is 0, matching `UserInfo`.
-    w.write_i16(-2);
-    w.write_i16(0);
-    for _ in 0..6 {
-        w.write_i16(0);
+    // `getAttackElement` and its value, then the six defences.
+    let attack_element = crate::model::attributes::attack_element(v.mods);
+    w.write_i16(attack_element.map_or(-2, |el| el.index() as i16));
+    w.write_i16(attack_element.map_or(0, |el| {
+        crate::model::attributes::element_value(v.mods, el, false, 0.0)
+    }) as i16);
+    for el in crate::model::stats::Element::ALL {
+        w.write_i16(crate::model::attributes::element_value(v.mods, el, true, 0.0) as i16);
     }
     w.write_i32(p.fame);
     w.write_i32(p.vitality_points);
@@ -165,28 +169,31 @@ pub fn gm_view_character_info(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/GMHennaInfo` (0xF0) — the target's dye totals and
-/// the three slots.
+/// Port of `serverpackets/GMHennaInfo` (0xF0) — the target's dye totals, the
+/// three regular slots, and the premium slot as `(dye_id, duration in
+/// minutes, allowed)` — the raw `getDuration()`, not the time left.
 ///
-/// `values` is `(INT, STR, CON, MEN, DEX, WIT)` in Java's write order; LUC and
-/// CHA are post-Interlude and always 0.
-pub fn gm_henna_info(values: (i16, i16, i16, i16, i16, i16), dye_ids: &[i32]) -> Vec<u8> {
+/// `values` is in [`super::HENNA_STAT_ORDER`].
+pub fn gm_henna_info(
+    values: super::HennaStatWire,
+    dye_ids: &[i32],
+    premium: Option<(i32, i32, bool)>,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_HENNA_INFO);
-    for v in [values.0, values.1, values.2, values.3, values.4, values.5] {
+    for v in values {
         w.write_i16(v);
     }
-    w.write_i16(0); // LUC
-    w.write_i16(0); // CHA
     w.write_i32(3); // slots
     w.write_i32(dye_ids.len() as i32);
     for &id in dye_ids {
         w.write_i32(id);
         w.write_i32(1);
     }
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
+    let (dye_id, duration, allowed) = premium.unwrap_or((0, 0, false));
+    w.write_i32(dye_id);
+    w.write_i32(duration);
+    w.write_i32(allowed as i32);
     w.into_bytes()
 }
 
@@ -232,9 +239,10 @@ pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
 }
 
 /// Port of `serverpackets/GMViewWarehouseWithdrawList` (0x9B) — the target's
-/// warehouse, with each entry's object id repeated after the item block (the
-/// withdraw window addresses items by it).
+/// warehouse, sent as `send_type` 1 (owner name, adena, count) and then 2 (the
+/// items, each with its object id repeated after the item block).
 pub fn gm_view_warehouse_withdraw_list(
+    send_type: u8,
     name: &str,
     adena: i64,
     items: &[ItemInstance],
@@ -242,16 +250,22 @@ pub fn gm_view_warehouse_withdraw_list(
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_VIEW_WAREHOUSE_WITHDRAW_LIST);
-    w.write_string(name);
-    w.write_i64(adena);
+    w.write_u8(send_type);
     let listed: Vec<_> = items
         .iter()
         .filter_map(|i| data.item_data.get(i.item_id).map(|t| (i, t)))
         .collect();
-    w.write_i16(listed.len() as i16);
-    for (item, template) in listed {
-        super::super::enter_world::write_item_entry(&mut w, item, template, false);
-        w.write_i32(item.object_id);
+    if send_type == 2 {
+        w.write_i32(listed.len() as i32);
+        w.write_i32(listed.len() as i32);
+        for (item, template) in listed {
+            super::super::enter_world::write_item_entry(&mut w, item, template, false);
+            w.write_i32(item.object_id);
+        }
+    } else {
+        w.write_string(name);
+        w.write_i64(adena);
+        w.write_i32(listed.len() as i32);
     }
     w.into_bytes()
 }

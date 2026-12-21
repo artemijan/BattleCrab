@@ -517,7 +517,7 @@ with the datapack.
   added later and runs on the defaults.
 - ⚠ **`MetricsDatabase` is a plain path, and a relative one resolves against the *executable's*
   directory**, exactly like the game database's `URL`, not the working directory. In production
-  that is next to `interlude_classic.db`; under `cargo run` it is `target/debug/metrics.db`. The
+  that is next to `salvation.db`; under `cargo run` it is `target/debug/metrics.db`. The
   absolute path is logged at boot. Both deploy scripts exclude `*.db` from their rsyncs.
 - There is no key naming log directories: each service finds its own (§6). An old `Dashboard.ini`
   that still sets `LogSearchRoots` is ignored.
@@ -647,7 +647,7 @@ level, hero/noble, PvP/PK, reputation, HP/MP/CP and position. On the login serve
 level, the last server and the server the client is joining.
 
 **HWID** is the MAC address from `RequestHardWareInfo`, the same key HWID punishments match on
-(G31). The stock Interlude client never sends that packet, so expect `null` unless a protection
+(G31). The stock client never sends that packet, so expect `null` unless a protection
 layer adds it. The login protocol has no hardware fingerprint at all. A client's own MAC can't be
 seen from the server's side of a TCP connection, so there is no other source for it.
 

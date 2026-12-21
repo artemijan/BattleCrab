@@ -108,7 +108,7 @@ fn summon_targeting_finds_the_casters_own_servitor() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
 
-    assert_eq!(servitor_of(&world, OWNER), Some(servitor));
+    assert_eq!(first_servitor(&world, OWNER), Some(servitor));
 }
 
 /// With no summon out there is nothing to target — the skill must fail rather
@@ -117,7 +117,7 @@ fn summon_targeting_finds_the_casters_own_servitor() {
 fn summon_targeting_without_a_summon_finds_nothing() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    assert!(servitor_of(&world, OWNER).is_none());
+    assert!(first_servitor(&world, OWNER).is_none());
 }
 
 /// The fixture above builds its own skill, so it cannot catch a parse-arm
@@ -282,7 +282,7 @@ fn an_unlearned_summon_skill_restores_nothing_and_is_not_retried() {
     // The owner never had the skill in their book.
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
-    assert!(servitor_of(&world, OWNER).is_none(), "nothing restored");
+    assert!(first_servitor(&world, OWNER).is_none(), "nothing restored");
     assert!(
         world
             .objects
@@ -329,7 +329,7 @@ fn a_servitors_buffs_survive_a_relog() {
     );
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
-    let back = servitor_of(&world, OWNER).expect("servitor restored");
+    let back = first_servitor(&world, OWNER).expect("servitor restored");
     assert_eq!(
         world
             .objects
@@ -370,7 +370,8 @@ fn a_servitor_casts_the_skill_its_action_button_names() {
         .unwrap()
         .cur_hp = 10.0;
 
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, SKILL);
+    let s = first_servitor(&world, OWNER).unwrap();
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
     // `start_cast` schedules the finish; run the scheduler out to land it.
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
@@ -429,7 +430,8 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
         .objects
         .add_components(&OWNER, TargetRef(Some(servitor)));
 
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, SKILL);
+    let s = first_servitor(&world, OWNER).unwrap();
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
     }
@@ -467,7 +469,8 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
         .unwrap()
         .cur_hp = 10.0;
 
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, SKILL);
+    let s = first_servitor(&world, OWNER).unwrap();
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
     }
@@ -505,39 +508,6 @@ fn the_real_action_data_binds_servitor_skills() {
 // ---------------------------------------------------------------------------
 // Summon spiritshots (slice 30)
 // ---------------------------------------------------------------------------
-
-/// **The community-board "Pet" button buffs the player's summon** (Java
-/// `getPet()`/`getServitors()`), not the player; with no summon it refuses.
-#[test]
-fn community_board_pet_buffer_targets_the_summon() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
-
-    // A one-buff scheme: Might (1068), a synthetic PA_UP buff in the test world.
-    world.data.scheme_buffer.insert_for_test(1068, 1);
-    world.cfg.community_board.available_buffs.insert(1068);
-    world
-        .buffer_schemes
-        .insert(OWNER, vec![("s".to_string(), vec![1068])]);
-
-    let has_buff = |world: &World, oid: i32| has_buff(world, oid, 1068);
-
-    crate::game_loop::community_board::apply_scheme(&mut world, CID, OWNER, "s", true)
-        .expect("applied to the summon");
-    assert!(has_buff(&world, servitor), "the summon got the scheme buff");
-    assert!(
-        !has_buff(&world, OWNER),
-        "the owner was not buffed by the Pet button"
-    );
-
-    // No summon → the Pet button refuses (Java's no-pet branch).
-    unsummon_servitor(&mut world, OWNER);
-    assert!(
-        crate::game_loop::community_board::apply_scheme(&mut world, CID, OWNER, "s", true).is_err(),
-        "with no summon the Pet button refuses"
-    );
-}
 
 // ---------------------------------------------------------------------------
 // Fear on a summon (Java Fear.canStart's isSummon leg)
@@ -811,4 +781,89 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
         targets_affected(&mut world, OWNER, OWNER, &skill).is_empty(),
         "out of affect_range of the target"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Servitor Share (`ServitorShare`, the owner's `ABILITY_CHANGE` buff)
+// ---------------------------------------------------------------------------
+
+/// Servitor Share 1557/1 shares 50 % of P. Atk/Def, 25 % of M. Atk/Def,
+/// 20 % of the critical rate, 10 % of max HP/MP and P. Atk speed, and 3 % of
+/// casting speed.
+#[test]
+fn servitor_share_parses_its_fractions() {
+    use crate::model::stats::Stat;
+    let share = dist::skills()
+        .get(1557, 1)
+        .cloned()
+        .expect("Servitor Share");
+    let [SkillEffect::ServitorShare { shares }] = share.effects.as_slice() else {
+        panic!("{:?}", share.effects);
+    };
+    let of = |stat| shares.iter().find(|&&(s, _)| s == stat).map(|&(_, f)| f);
+    assert_eq!(of(Stat::PhysicalAttack), Some(0.5));
+    assert_eq!(of(Stat::MagicalAttack), Some(0.25));
+    assert_eq!(of(Stat::CriticalRate), Some(0.2));
+    assert_eq!(of(Stat::MagicAttackSpeed), Some(0.03));
+    assert_eq!(of(Stat::MaxMp), Some(0.1));
+    assert_eq!(shares.len(), 9);
+}
+
+/// While the owner holds Servitor Share its servitors add half the owner's
+/// P. Atk; the owner's own stats don't move, and the share goes with the buff.
+#[test]
+fn servitor_share_lends_the_owners_stats_to_the_servitor() {
+    use crate::model::stats::Stat;
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let share = dist::skills().get(1557, 1).cloned().unwrap();
+    world.data.skill_data.insert_for_test(share.clone());
+    let p_atk = |world: &World, oid| {
+        world
+            .objects
+            .get_component::<crate::model::components::stats::CombatStats>(&oid)
+            .unwrap()
+            .p_atk
+    };
+    let (owner_before, servitor_before) = (p_atk(&world, OWNER), p_atk(&world, servitor));
+
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &share, None);
+    assert_eq!(p_atk(&world, OWNER), owner_before);
+    let lent = p_atk(&world, servitor) - servitor_before;
+    assert!(
+        (lent - owner_before * 0.5).abs() < 1.0,
+        "lent {lent} of the owner's {owner_before}"
+    );
+
+    // `PlayerStat.onRecalculateStats`: the owner's next recompute carries
+    // the servitor along.
+    let might = crate::model::skill::Skill {
+        id: 99_200,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: "PA_UP".into(),
+        effects: vec![SkillEffect::StatModifier(
+            model::skill::effects::StatModifierEffect {
+                stat: Stat::PhysicalAttack,
+                mode: model::stats::StatModifierType::Diff,
+                amount: 100.0,
+                ..Default::default()
+            },
+        )],
+        ..Default::default()
+    };
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &might, None);
+    let owner_now = p_atk(&world, OWNER);
+    assert!(owner_now > owner_before);
+    let lent = p_atk(&world, servitor) - servitor_before;
+    assert!(
+        (lent - owner_now * 0.5).abs() < 1.0,
+        "lent {lent} of {owner_now}"
+    );
+
+    effects::handle_buff_expire(&mut world, OWNER, 1557);
+    assert_eq!(p_atk(&world, servitor), servitor_before);
 }

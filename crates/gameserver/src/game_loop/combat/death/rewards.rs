@@ -141,11 +141,12 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
         // `Sweeper` cast claims it. The level-gap gate uses the same main
         // damage dealer as the death drops (Java passes the same `player`).
+        // `isSpoiled() && !_plundered`: a plundered mob rolled its spoil
+        // while alive and keeps whatever Plunder left.
         let spoiled = world
             .objects
             .get_component::<crate::model::npc::Npc>(&npc_oid)
-            .map(|n| n.spoiler_object_id != 0)
-            .unwrap_or(false);
+            .is_some_and(|n| n.spoiler_object_id != 0 && !n.plundered);
         if spoiled {
             let sweep = roll_spoil_drops(world, &t, looter);
             if let Some(npc) = world
@@ -163,12 +164,13 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // and picking its lock are two different loot tables, and only the
         // Unlock path (`setSpecialDrop`) gets the box's own.
         let drop_template = chest_drop_template(world, npc_oid, &t);
-        let drops = roll_drops(
+        let mut drops = roll_drops(
             world,
             drop_template.as_ref().unwrap_or(&t),
             looter,
             is_champion,
         );
+        drops.extend(event_drops(world, &t, looter));
         let party_id = world
             .objects
             .get_component::<crate::model::components::social::PartyRef>(&looter)
@@ -446,6 +448,8 @@ fn chest_drop_template(world: &World, npc_oid: i32, t: &NpcTemplate) -> Option<N
 /// world once, so the two loops below can take `&mut World` for their rolls
 /// without re-borrowing config out of it per item.
 struct DropCtx {
+    /// The killing player, whose `tryLuck` a LUCKY line asks.
+    killer_oid: i32,
     killer_level: i32,
     victim_level: i32,
     adena_gap_chance: f64,
@@ -466,6 +470,12 @@ struct DropCtx {
     by_id_chance: std::collections::HashMap<i32, f64>,
     by_id_amount: std::collections::HashMap<i32, f64>,
     champion_cfg: crate::config::ChampionConfig,
+    /// The killer's `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT`, `BONUS_DROP_ADENA`
+    /// and `BONUS_SPOIL_RATE` multipliers.
+    bonus_rate: f64,
+    bonus_amount: f64,
+    bonus_adena: f64,
+    bonus_spoil: f64,
 }
 
 impl DropCtx {
@@ -511,11 +521,8 @@ fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Chance);
     }
-    // Java also folds `Stat.BONUS_DROP_RATE` in here for a player killer. No
-    // skill, item or option on this dist declares `bonusDropRate` (nor
-    // `bonusDropAmount`/`bonusDropAdena`/`bonusSpoilRate`), so the term is a
-    // fixed 1.0 and is left out rather than plumbed to nothing.
-    rate
+    // "bonus drop rate effect".
+    rate * ctx.bonus_rate
 }
 
 /// The amount half of the same chain.
@@ -541,6 +548,11 @@ fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     };
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Amount);
+    }
+    // "bonus drop amount effect", and the adena one on adena.
+    rate *= ctx.bonus_amount;
+    if item_id == ADENA_ID {
+        rate *= ctx.bonus_adena;
     }
     rate
 }
@@ -714,7 +726,8 @@ fn calculate_ungrouped_drops(
             chance *= world.cfg.premium.rate_spoil_chance;
             amount *= world.cfg.premium.rate_spoil_amount;
         }
-        (chance, amount)
+        // "bonus spoil rate effect".
+        (chance * ctx.bonus_spoil, amount)
     } else {
         (1.0, 1.0)
     };
@@ -722,6 +735,17 @@ fn calculate_ungrouped_drops(
         for drop in list {
             budget.make_room(drop.chance, true);
             if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
+                continue;
+            }
+            // `case LUCKY`: its own chance, then Lady Luck; no rates.
+            if drop.lucky {
+                if world.roll_f64() * 100.0 >= drop.chance
+                    || !crate::game_loop::character::luck::try_luck(world, ctx.killer_oid)
+                {
+                    continue;
+                }
+                let item = (drop.item_id, rolled_count(world, drop, 1.0));
+                budget.record(ctx, drop.item_id, drop.chance, item, true);
                 continue;
             }
             let rate_chance = if spoil {
@@ -809,6 +833,31 @@ fn roll_drops(
     out
 }
 
+/// `EventDropManager.doEventDrop`: what the events add to a monster not too
+/// far below the player's level, each entry on a roll of its own.
+fn event_drops(world: &mut World, t: &NpcTemplate, killer: i32) -> Vec<(i32, i64)> {
+    let gap = world.cfg.rates.event_item_max_level_difference;
+    if world
+        .objects
+        .get_component::<Player>(&killer)
+        .is_none_or(|p| p.level - t.level > gap)
+    {
+        return Vec::new();
+    }
+    let now = commons::util::now_millis();
+    let mut out = Vec::new();
+    for drop in crate::game_loop::events::long_time_event::live_drops(world, now) {
+        if (drop.monster_ids.is_empty() || drop.monster_ids.contains(&t.id))
+            && (drop.min_level..=drop.max_level).contains(&t.level)
+            && world.roll_f64() * 100.0 < drop.chance
+        {
+            let count = drop.min + i64::from(world.roll((drop.max - drop.min + 1) as i32));
+            out.push((drop.item_id, count));
+        }
+    }
+    out
+}
+
 fn drop_ctx(
     world: &mut World,
     t: &NpcTemplate,
@@ -836,7 +885,9 @@ fn drop_ctx(
         100.0,
     );
     let is_raid = t.is_raid();
+    let bonus = |stat| crate::game_loop::helpers::stat_mul(world, killer_oid, stat);
     let ctx = DropCtx {
+        killer_oid,
         killer_level,
         victim_level: t.level,
         adena_gap_chance,
@@ -859,6 +910,10 @@ fn drop_ctx(
         by_id_chance: r.drop_chance_by_id.clone(),
         by_id_amount: r.drop_amount_by_id.clone(),
         champion_cfg: world.cfg.champion.clone(),
+        bonus_rate: bonus(crate::model::stats::Stat::BonusDropRate),
+        bonus_amount: bonus(crate::model::stats::Stat::BonusDropAmount),
+        bonus_adena: bonus(crate::model::stats::Stat::BonusDropAdena),
+        bonus_spoil: bonus(crate::model::stats::Stat::BonusSpoilRate),
     };
     Some(ctx)
 }
@@ -971,7 +1026,11 @@ fn auto_loots(world: &World, item_id: i32, is_raid: bool) -> bool {
 /// the shared ungrouped pass, which is exactly what Java does: same loop, same
 /// occurrence budget and level-gap gate, with the `SPOIL` arm of
 /// `calculateUngroupedDrop` supplying the rates.
-fn roll_spoil_drops(world: &mut World, t: &NpcTemplate, killer_oid: i32) -> Vec<(i32, i64)> {
+pub(crate) fn roll_spoil_drops(
+    world: &mut World,
+    t: &NpcTemplate,
+    killer_oid: i32,
+) -> Vec<(i32, i64)> {
     if t.drop_list_spoil.is_empty() {
         return Vec::new();
     }
@@ -1226,14 +1285,19 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         // after scattering it on the ground.
         if equipped {
             crate::game_loop::stats::options::remove_item_options(world, victim_oid, obj_id);
+            crate::game_loop::items::enchant_options::clear(world, victim_oid, obj_id);
         }
+        let src = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .and_then(|inv| inv.by_object_id(obj_id).copied());
         if let Some(inv) = world
             .objects
             .get_component_mut::<crate::model::inventory::Inventory>(&victim_oid)
         {
             inv.remove_item(item_id, count);
         }
-        crate::game_loop::items::ground_items::spawn_ground_item(
+        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
             world,
             item_id,
             count,
@@ -1244,18 +1308,13 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             victim_oid,
             crate::game_loop::items::ground_items::DropSource::Player,
         );
+        crate::game_loop::items::ground_items::set_carried(world, ground_oid, src);
         dropped += 1;
     }
     if dropped > 0
         && let Some(client_id) = client_for_player(world, victim_oid)
     {
-        if let Some(v) = crate::model::PlayerView::of_world(world, victim_oid) {
-            send_to_client(
-                world,
-                client_id,
-                crate::network::enter_world::item_list(v.inventory, &world.data, false),
-            );
-        }
+        crate::game_loop::character::inventory::send_inventory_item_list(world, victim_oid);
         // Anything that came off the paperdoll needs the client's own equip
         // snapshot resent, or the corpse keeps rendering gear it just scattered
         // on the ground (`ExUserInfoEquipSlot`, not `ItemList`, drives it).

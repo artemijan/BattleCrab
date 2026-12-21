@@ -12,10 +12,21 @@ use crate::network::masks;
 /// NPC_GENERAL, npcStringId)`): chat bubble over an NPC with a client-side
 /// localized string (no parameters).
 pub fn npc_say(npc_object_id: i32, npc_id: i32, npc_string_id: i32) -> Vec<u8> {
+    npc_say_typed(npc_object_id, npc_id, 22, npc_string_id) // ChatType.NPC_GENERAL
+}
+
+/// [`npc_say`] with an explicit `ChatType` client id (`NPC_SHOUT` 23,
+/// `WHISPER` 2, …).
+pub fn npc_say_typed(
+    npc_object_id: i32,
+    npc_id: i32,
+    chat_type: i32,
+    npc_string_id: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::NPC_SAY);
     w.write_i32(npc_object_id);
-    w.write_i32(22); // ChatType.NPC_GENERAL client id
+    w.write_i32(chat_type);
     w.write_i32(1_000_000 + npc_id);
     w.write_i32(npc_string_id);
     w.into_bytes()
@@ -26,6 +37,25 @@ pub fn npc_say(npc_object_id: i32, npc_id: i32, npc_string_id: i32) -> Vec<u8> {
 /// attacker's name filled in client-side.
 pub fn npc_say_param(npc_object_id: i32, npc_id: i32, npc_string_id: i32, param: &str) -> Vec<u8> {
     npc_say_param_typed(npc_object_id, npc_id, 22, npc_string_id, param)
+}
+
+/// [`npc_say`] with several `$s` parameters.
+pub fn npc_say_params(
+    npc_object_id: i32,
+    npc_id: i32,
+    npc_string_id: i32,
+    params: &[&str],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NPC_SAY);
+    w.write_i32(npc_object_id);
+    w.write_i32(22); // ChatType.NPC_GENERAL
+    w.write_i32(1_000_000 + npc_id);
+    w.write_i32(npc_string_id);
+    for param in params {
+        w.write_string(param);
+    }
+    w.into_bytes()
 }
 
 /// [`npc_say_param`] with an explicit `ChatType` client id — the castle mass
@@ -201,6 +231,8 @@ pub fn npc_info(
         pos,
         vitals,
         speeds,
+        untargetable,
+        in_combat,
     } = v;
     use NpcInfoType as T;
 
@@ -242,7 +274,9 @@ pub fn npc_info(
     if t.base_run_spd > 0.0 {
         b.add(T::SpeedMultiplier);
     }
-    if t.rhand > 0 || t.lhand > 0 {
+    let rhand = npc.rhand_override.unwrap_or(t.rhand);
+    let lhand = npc.lhand_override.unwrap_or(t.lhand);
+    if rhand > 0 || lhand > 0 {
         b.add(T::Equipped);
     }
     if vitals.max_hp > 0 {
@@ -273,11 +307,23 @@ pub fn npc_info(
     {
         b.add(T::Title);
     }
+    if npc.name_string > 0 {
+        b.add(T::NameNpcStringId);
+    }
+    if npc.title_string > 0 {
+        b.add(T::TitleNpcStringId);
+    }
     // Java `if (npc.getEnchantEffect() > 0)` — the weapon glow. Rolled per
     // instance at spawn (`EnableRandomEnchantEffect`), so it rides along on
     // every `NpcInfo` for this NPC's whole life.
     if npc.enchant_effect > 0 {
         b.add(T::Enchant);
+    }
+    if npc.clone_object_id > 0 {
+        b.add(T::CloneObj);
+    }
+    if npc.show_summon_animation {
+        b.add(T::Summoned);
     }
     // Java `if (npc.getTeam() != Team.NONE)` / `if (npc.getDisplayEffect() > 0)`
     // — the aura and the model's visual state. Both are *stored* on the NPC, so
@@ -295,17 +341,26 @@ pub fn npc_info(
         b.add(T::Clan);
     }
     b.add(T::PetEvolutionId);
+    if npc.pvp_flag > 0 {
+        b.add(T::PvpFlag);
+    }
     // Status mask: 0x01 in combat, 0x02 dead, 0x04 targetable, 0x08 show name.
     let mut status_mask = 0u8;
-    if t.targetable {
+    if *in_combat {
+        status_mask |= 0x01;
+    }
+    if vitals.dead {
+        status_mask |= 0x02;
+    }
+    if t.targetable && !untargetable {
         status_mask |= 0x04;
     }
     if t.show_name {
         status_mask |= 0x08;
     }
     // Java: `if (!_abnormalVisualEffects.isEmpty() || npc.isInvisible())`.
-    // Declared before VISUAL_STATE because that is the order the blocks are
-    // written in below, and the client reads them positionally.
+    // The mask bit is the same whatever order it is added in; what the client
+    // reads positionally is the write order below, VISUAL_STATE first.
     if !abnormal_visuals.is_empty() {
         b.add(T::Abnormals);
     }
@@ -318,7 +373,8 @@ pub fn npc_info(
     let mut w = PacketWriter::with_capacity(256);
     w.write_u8(opcodes::NPC_INFO);
     w.write_i32(npc.object_id);
-    w.write_u8(0); // 0=teleported 1=default 2=summoned
+    // 0=teleported 1=default 2=summoned
+    w.write_u8(if npc.show_summon_animation { 2 } else { 0 });
     w.write_i16(37); // mask_bits_37
     w.write_bytes(&b.mask_bytes);
 
@@ -349,11 +405,11 @@ pub fn npc_info(
         w.write_f32(1.0); // attack speed multiplier
     }
     if b.contains(T::Equipped) {
-        w.write_i32(t.rhand);
+        w.write_i32(rhand);
         w.write_i32(0); // armor id (Java writes 0)
-        w.write_i32(t.lhand);
+        w.write_i32(lhand);
     }
-    w.write_u8(1); // STOP_MODE: !isDead
+    w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
     w.write_u8(speeds.running as u8); // MOVE_MODE
     // Java's write order through here: SWIM_OR_FLY (never set — no NPC water/
     // fly state), TEAM, ENCHANT, FLYING, CLONE, PET_EVOLUTION_ID,
@@ -364,6 +420,9 @@ pub fn npc_info(
     }
     if b.contains(T::Enchant) {
         w.write_i32(npc.enchant_effect);
+    }
+    if b.contains(T::CloneObj) {
+        w.write_i32(npc.clone_object_id); // the player the clone looks like
     }
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::DisplayEffect) {
@@ -381,8 +440,20 @@ pub fn npc_info(
     if b.contains(T::MaxMp) {
         w.write_i32(vitals.max_mp);
     }
+    if b.contains(T::Summoned) {
+        w.write_u8(0); // Java writes 0 here ("2 - do some animation on spawn")
+    }
     if b.contains(T::Name) {
         w.write_string(&t.name);
+    }
+    if b.contains(T::NameNpcStringId) {
+        w.write_i32(npc.name_string);
+    }
+    if b.contains(T::TitleNpcStringId) {
+        w.write_i32(npc.title_string);
+    }
+    if b.contains(T::PvpFlag) {
+        w.write_u8(npc.pvp_flag);
     }
     if b.contains(T::Clan) {
         // clanId, clanCrest, clanLargeCrest, allyId, allyCrest.
@@ -390,14 +461,15 @@ pub fn npc_info(
             w.write_i32(v);
         }
     }
+    // Java writes VISUAL_STATE, then ABNORMALS.
+    if b.contains(T::VisualState) {
+        w.write_u8(status_mask);
+    }
     if b.contains(T::Abnormals) {
         w.write_i16(abnormal_visuals.len() as i16);
         for id in abnormal_visuals {
             w.write_i16(*id);
         }
-    }
-    if b.contains(T::VisualState) {
-        w.write_u8(status_mask);
     }
     w.into_bytes()
 }
@@ -465,6 +537,9 @@ pub fn summon_info(
     speeds: &crate::model::components::stats::Speeds,
     combat: &crate::model::components::stats::CombatStats,
     owner_name: &str,
+    // `Summon.getName()` for the `NAME` block: a pet's own name; a servitor
+    // (never named) the template's.
+    name: &str,
     relation: i32,
     summoned: bool,
     // `Summon.isBetrayed()` — Betray (1380) sets status bit `0x01`, which is
@@ -473,7 +548,7 @@ pub fn summon_info(
 ) -> Vec<u8> {
     use NpcInfoType as T;
 
-    let mut b = Blocks::new(owner_name, &t.name);
+    let mut b = Blocks::new(owner_name, name);
 
     // Java's unconditional set for a summon.
     b.add(T::Attackable);
@@ -628,13 +703,9 @@ pub fn pet_item_list(
 /// sites transcribe the Java argument list literally rather than silently
 /// shifting every following parameter by one.
 ///
-/// Java also ships an 11-arg overload that forwards `duration` and `range` into
-/// each other's slots, so a caller's *range* is what gets written as the
-/// duration. **The datapack uses it 38 times** — this doc used to claim nothing
-/// did — and every one of them is `LastImperialTomb`. The swap is applied there,
-/// at `game_loop::frintezza::camera_packet`, rather than here, so this function
-/// stays the canonical 12-arg order that Antharas, Valakas and Dr. Chaos (all
-/// 12-arg upstream, 36 sites) transcribe directly.
+/// Java also ships an 11-arg overload, used by `LastImperialTomb` and Beleth,
+/// whose callers write the wire's own order without a `range`; it passes them
+/// on one place off (F232). Those two leave `range` at 0 here.
 #[allow(clippy::too_many_arguments)]
 pub fn special_camera(
     object_id: i32,
@@ -683,7 +754,7 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
 /// (the client draws what the character actually wears there).
 ///
 /// The wire layout is Java's, quirks included: it leads with
-/// `PAPERDOLL_TOTALSLOTS` (**32**) but then writes only **19** ints, and the
+/// `PAPERDOLL_TOTALSLOTS` (**37**) but then writes only **19** ints, and the
 /// right hand is written **twice** — at the r-hand position and again where a
 /// second weapon slot would go. Neither is a transcription slip; the client
 /// reads a fixed 19 and this is the order it reads them in.
@@ -691,7 +762,7 @@ pub fn shop_preview_info(slots: &std::collections::HashMap<PaperdollSlot, i32>) 
     use PaperdollSlot as P;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHOP_PREVIEW_INFO);
-    w.write_i32(32); // Java's PAPERDOLL_TOTALSLOTS, not the count that follows
+    w.write_i32(crate::model::inventory::PAPERDOLL_TOTAL_SLOTS as i32); // not the count that follows
     let at = |s: PaperdollSlot| slots.get(&s).copied().unwrap_or(0);
     for slot in [
         P::Under,
@@ -715,6 +786,61 @@ pub fn shop_preview_info(slots: &std::collections::HashMap<PaperdollSlot, i32>) 
         P::LBracelet,
     ] {
         w.write_i32(at(slot));
+    }
+    w.into_bytes()
+}
+
+/// `ExRequestChangeNicknameColor`: open the title-color dialog for an item.
+pub fn ex_change_nickname_ncolor(item_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGE_NICKNAME_NCOLOR);
+    w.write_i32(item_id);
+    w.into_bytes()
+}
+
+/// `ExRaidBossSpawnInfo`: the ids of the asked bosses that are alive.
+pub fn ex_raid_boss_spawn_info(ids: &[i32]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_RAID_BOSS_SPAWN_INFO);
+    w.write_i32(ids.len() as i32);
+    for id in ids {
+        w.write_i32(*id);
+    }
+    w.into_bytes()
+}
+
+/// `ExGetCrystalizingEstimation`: what crystallizing an item may yield.
+pub fn ex_get_crystalizing_estimation(
+    items: &[crate::data::item_crystallization::ChanceItem],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_GET_CRYSTALIZING_ESTIMATION);
+    w.write_i32(items.len() as i32);
+    for i in items {
+        w.write_i32(i.id);
+        w.write_i64(i.count);
+        w.write_f64(i.chance);
+    }
+    w.into_bytes()
+}
+
+/// `ExGetPremiumItemList`: the Dimensional Merchant's waiting items.
+pub fn ex_get_premium_item_list(
+    items: &std::collections::BTreeMap<i32, crate::model::components::social::PremiumItem>,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_GET_PREMIUM_ITEM_LIST);
+    w.write_i32(items.len() as i32);
+    for (num, item) in items {
+        w.write_i64(i64::from(*num));
+        w.write_i32(item.item_id);
+        w.write_i64(item.count);
+        w.write_i32(0);
+        w.write_string(&item.sender);
     }
     w.into_bytes()
 }
@@ -744,6 +870,8 @@ mod tests {
             pos: &pos,
             vitals: &vitals,
             speeds: &speeds,
+            untargetable: false,
+            in_combat: false,
         };
 
         let mut w = PacketWriter::new();
@@ -793,6 +921,42 @@ mod tests {
         );
     }
 
+    /// Whoever arrives late must see a corpse lying and a fighter fighting.
+    #[test]
+    fn npc_info_says_dead_and_in_combat() {
+        let t = crate::data::npc_data::default_template(30001);
+        let (npc, (pos, _region, mut vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
+        let info = |vitals: &crate::model::components::stats::Vitals, in_combat| {
+            super::npc_info(
+                &crate::model::npc::NpcView {
+                    npc: &npc,
+                    pos: &pos,
+                    vitals,
+                    speeds: &speeds,
+                    untargetable: false,
+                    in_combat,
+                },
+                &t,
+                &crate::config::NpcConfig::default(),
+                &crate::config::ChampionConfig::default(),
+                &[],
+                None,
+            )
+        };
+        let alive = info(&vitals, false);
+        assert_eq!(*info(&vitals, true).last().unwrap(), 0x0D);
+        vitals.dead = true;
+        let dead = info(&vitals, false);
+        assert_eq!(
+            (*alive.last().unwrap(), *dead.last().unwrap()),
+            (0x0C, 0x0E)
+        );
+        // The stop mode is the one other byte that says it.
+        let differ = alive.iter().zip(&dead).filter(|(a, b)| a != b).count();
+        assert_eq!(differ, 2);
+    }
+
     /// `EnableRandomEnchantEffect`: an NPC whose weapon glows adds Java's
     /// `ENCHANT` block (component 0x10 → high bit of mask byte 2) and writes
     /// the level between `MOVE_MODE` and `PET_EVOLUTION_ID`. Same NPC as
@@ -814,6 +978,8 @@ mod tests {
             pos: &pos,
             vitals: &vitals,
             speeds: &speeds,
+            untargetable: false,
+            in_combat: false,
         };
 
         let mut w = PacketWriter::new();

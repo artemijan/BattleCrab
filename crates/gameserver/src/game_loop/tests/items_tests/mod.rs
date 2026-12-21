@@ -1,13 +1,21 @@
+mod appearance;
 mod augment;
+mod destroy;
 mod enchant;
+mod enchant_options;
 mod equip;
+mod equip_skills;
 mod granting;
 mod ground;
+mod item_reuse;
 mod item_skills;
+mod lists;
 mod session;
 mod shots;
 mod storage;
 mod trade;
+mod transform_block;
+mod use_item;
 
 use super::*;
 use crate::game_loop::character::inventory;

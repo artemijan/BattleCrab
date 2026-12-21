@@ -34,13 +34,7 @@ const RESTOCK_TICKS: u64 = 36_000;
 fn dist_shop_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     let items = dist::items_owned();
-    let lists = BuyListData::load_from(
-        crate::data::DIST_GAME,
-        &items,
-        crate::data::item_data::kinds::CrystalType::S,
-        true,
-        true,
-    );
+    let lists = BuyListData::load_from(crate::data::DIST_GAME, &items, true, true);
     world.data.item_data = items;
     world.data.buy_lists = lists;
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 5, 100, 0, 0);
@@ -82,6 +76,8 @@ fn a_line_with_no_declared_price_sells_at_the_reference_price() {
     let (mut world, _db, _rx) = dist_shop_world(COOPER);
     let before = adena_of(&world, 3001);
 
+    world.tick += 20; // past the Transaction flood protector
+
     shop::handle_request_buy_item(&mut world, 1, &buy_body(COOPER_LIST, &[(IRON_CANINE, 1)]));
 
     assert_eq!(count_of_item(&world, 3001, IRON_CANINE), 1, "delivered");
@@ -100,6 +96,8 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
     let (mut world, _db, mut rx) = dist_shop_world(HALL_MANAGER);
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), HALL_SOE_STOCK);
 
+    world.tick += 20; // past the Transaction flood protector
+
     shop::handle_request_buy_item(
         &mut world,
         1,
@@ -110,6 +108,7 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
 
     // One more is refused outright — nothing delivered, nothing charged.
     let adena = adena_of(&world, 3001);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(HALL_LIST, &[(HALL_SOE, 1)]));
     assert_eq!(
         count_of_item(&world, 3001, HALL_SOE),
@@ -140,8 +139,8 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
 /// the player is holding, so a byte scan finds the item either way.
 fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
     /// mask, oid, id, T1, count, type2, ct1, equipped, bodypart, enchant,
-    /// ct2, mana, time, available, price.
-    const PRODUCT_LEN: usize = 1 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 1 + 1 + 4 + 4 + 1 + 8;
+    /// ct2, mana, time, available, the two protocol-140 bytes, price.
+    const PRODUCT_LEN: usize = 1 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 1 + 1 + 4 + 4 + 1 + 2 + 8;
     /// 0xFE, 0x00B8, type, money, list id, slots, entry count.
     const HEADER_LEN: usize = 1 + 2 + 4 + 8 + 4 + 4 + 2;
     let i32_at = |p: &[u8], o: usize| i32::from_le_bytes(p[o..o + 4].try_into().unwrap());
@@ -175,6 +174,7 @@ fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
 #[test]
 fn stock_comes_back_after_the_restock_delay() {
     let (mut world, _db, _rx) = dist_shop_world(HALL_MANAGER);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(HALL_LIST, &[(HALL_SOE, 2)]));
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), 3);
 
@@ -200,10 +200,12 @@ fn stock_comes_back_after_the_restock_delay() {
 #[test]
 fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
     let (mut world, _db, _rx) = dist_shop_world(HALL_MANAGER);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(HALL_LIST, &[(HALL_SOE, 1)]));
 
     // Half the delay later, buy again.
     advance_ticks(&mut world, RESTOCK_TICKS / 2);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(HALL_LIST, &[(HALL_SOE, 1)]));
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), 3);
     assert_eq!(
@@ -319,18 +321,21 @@ fn the_siege_guard_rate_scales_only_castle_guard_items() {
     world.cfg.rates.rate_siege_guards_price = 3.0;
     let before = adena_of(&world, 3001);
 
+    world.tick += 20; // past the Transaction flood protector
+
     shop::handle_request_buy_item(&mut world, 1, &buy_body(MERC_LIST, &[(MERC_TICKET, 1)]));
     assert_eq!(count_of_item(&world, 3001, MERC_TICKET), 1);
     assert_eq!(
         before - adena_of(&world, 3001),
-        150_000,
-        "50 000 × 3, and this list declares no baseTax"
+        180_000,
+        "50 000 × 3, plus the list's 20% baseTax"
     );
 
     // A plain item on a plain list is untouched by the same rate.
     let (mut world, _db, _rx) = dist_shop_world(COOPER);
     world.cfg.rates.rate_siege_guards_price = 3.0;
     let before = adena_of(&world, 3001);
+    world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(COOPER_LIST, &[(IRON_CANINE, 1)]));
     assert_eq!(
         before - adena_of(&world, 3001),

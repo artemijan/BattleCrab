@@ -222,6 +222,9 @@ pub struct World {
     /// a beat left in flight by a previous session must not be mistaken for
     /// this one's. See [`crate::game_loop::items::item_mana`].
     pub item_mana_consuming: HashMap<i32, u64>,
+    /// Player → the tick their armed `ItemLifeTimeCheck` is due
+    /// (`game_loop::items::life_time`).
+    pub item_life_checks: HashMap<i32, u64>,
     /// Items shift-clicked into a chat line, as item object id → the object id
     /// of the player who linked it — Java's per-`Item` `_published` flag, set
     /// by `Say2.parseAndPublishItem` and read by `RequestExRqItemLink` before
@@ -239,17 +242,44 @@ pub struct World {
     /// still refused. Clearing it in `on_player_leave_world` would turn a
     /// logout into a way to skip the cooldown.
     pub world_chat_reuse: HashMap<i32, i64>,
+    /// `WorldObject._triggerCastQueue`, per object being drained: the
+    /// `(caster, skill, ignoreTargetType)` trigger casts aimed at it that
+    /// arrived while an earlier one was still running
+    /// (`skills::cast::trigger_cast`).
+    pub trigger_casts:
+        HashMap<i32, std::collections::VecDeque<(i32, crate::model::skill::Skill, bool)>>,
     pub minions_placed: usize,
     /// Forge of the Gods: kills since the last 15 s `FogRefresh` reset — the
     /// escalation counter behind the Lavasaurus ambush tiers (Java's static
     /// `_npcCount`).
     pub fog_kill_count: i32,
-    /// The Mammon merchants' script-owned spawns (`ai/others/Mammons/*`):
-    /// npc id → the object id of the copy this script placed, i.e. Java's
-    /// `_lastSpawn`. Tracked rather than looked up by npc id because the
-    /// Priest of Mammon (33511) also has seven *static* spawns in the dist —
-    /// searching by id would relocate one of those instead.
-    pub mammon_spawns: HashMap<i32, i32>,
+    /// The Mammons' script-owned spawns (`ai/others/Mammons`, Java's
+    /// `_mammons`): the copies the script placed and deletes on its next beat.
+    pub mammon_spawns: Vec<i32>,
+    /// The fight in Trasken's cave, while there is one.
+    pub trasken: Option<crate::scripts::trasken::Fight>,
+    /// The fight at the Altar of Sacrifice, while there is one.
+    pub lindvior: Option<crate::scripts::lindvior::Fight>,
+    /// The fight at Helios's throne, while there is one.
+    pub helios: Option<crate::scripts::helios::Fight>,
+    /// The fight in Queen Ramona's room, while there is one.
+    pub ramona: Option<crate::scripts::ramona::Fight>,
+    /// The fight in the Atelia Castle, while there is one.
+    pub kelbim: Option<crate::scripts::kelbim::Fight>,
+    /// What `EnergySeeds` has out, and the place in its list of each.
+    pub energy_seeds: HashMap<i32, usize>,
+    /// The raids on Anakim and on Lilith, while there are any.
+    pub necropolis: [Option<crate::scripts::anakim_and_lilith::Raid>; 2],
+    /// What goes on in Beleth's chamber.
+    pub beleth: crate::scripts::beleth::Chamber,
+    /// The alarm in the rooms of the Harnak Underground Ruins.
+    pub harnak_rooms: crate::scripts::harnak_ruins::Rooms,
+    /// The ceremony in Ancient Arcan City is under way.
+    pub arcan_ceremony: bool,
+    /// Killed at the Enchanted Megaliths since the last stage.
+    pub megalith_kills: u32,
+    /// Trial Guardian Captains killed since the doors they guard last shut.
+    pub atelia_captains_killed: u32,
     /// Four Sepulchers per-hall run state (progress, entry clock, tracked
     /// wave spawns).
     pub four_sepulchers: crate::game_loop::activities::four_sepulchers::FsState,
@@ -284,6 +314,19 @@ pub struct World {
     /// `boats::spawn_boats` at boot (tests register synthetic routes). `Boat`
     /// components and boat scheduler tasks refer to these by `RouteId`.
     pub boat_routes: crate::model::boat::BoatRoutes,
+    /// Every ferry in the world (`BoatManager._boats`), by object id.
+    pub boats: Vec<i32>,
+    /// Every airship in the world (`AirShipManager`'s ships), by object id.
+    pub air_ships: Vec<i32>,
+    /// The lifts (`ShuttleData._shuttleInstances`), by object id.
+    pub shuttles: Vec<i32>,
+    /// The fences (`FenceData._fences`), by object id.
+    pub fences: Vec<i32>,
+    /// `AirShipManager._airShipsInfo`: clan (or player) id → fuel, one per
+    /// airship licence.
+    pub air_ship_licenses: std::collections::HashMap<i32, i32>,
+    /// The four `AirShipController` docks, in `airships::DOCKS` order.
+    pub air_ship_docks: [crate::game_loop::space::clan_airships::Dock; 4],
     /// Geodata queries (LOS, walkability, heights). Constructed empty
     /// (`NullRegion` behaviour everywhere) and replaced with the loaded
     /// engine at boot — tests install synthetic regions instead. Shared with
@@ -316,7 +359,7 @@ pub struct World {
     /// A running `//server_shutdown|restart` countdown: (deadline tick,
     /// restart?). Cleared by `//server_abort`.
     pub pending_shutdown: Option<(u64, bool)>,
-    /// Combat/AI/reward config keys (`Character.ini`/`NPC.ini`/`Rates.ini`).
+    /// Combat/AI/reward config keys (`Player.ini`/`NPC.ini`/`Rates.ini`).
     /// Defaults (Java's, rates ×1) unless boot replaces it — same pattern as
     /// `geo`/`path_finding`.
     pub cfg: crate::config::CombatConfig,
@@ -326,6 +369,10 @@ pub struct World {
     /// the same reason as `geo`: call sites clone the handle, then hand
     /// `&mut World` into the script — no self-borrow. Immutable after boot.
     pub quests: std::sync::Arc<crate::game_loop::quests::QuestRegistry>,
+    /// Every script's `getTimers()` holders (see `quests::timers`).
+    pub script_timers: crate::game_loop::quests::timers::ScriptTimers,
+    pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
+    pub saving_santa: crate::scripts::saving_santa::SavingSantaState,
     /// Java `WorldRegion`'s activation state, one entry per region the grid
     /// currently cares about. See `npc::ai::refresh_active_regions`.
     pub region_activation: std::collections::HashMap<(i32, i32), RegionActivation>,
@@ -382,11 +429,17 @@ pub struct World {
     /// Loaded once at boot (`DbEvent::CastlesLoaded`); ownership is resolved
     /// against `clans` (the owning clan's `castle_id`).
     pub castles: Vec<crate::model::castle::Castle>,
+    /// Castle → the NPCs its side has standing (Java `Castle._sideNpcs`).
+    pub castle_side_npcs: HashMap<i32, Vec<i32>>,
 
     /// Each castle's siege (Java `Castle.getSiege()`), keyed by residence id.
     /// One per castle, built at boot (`DbEvent::SiegesLoaded`) from the
     /// `siege_clans` table. In-progress state is runtime-only.
     pub sieges: HashMap<i32, crate::model::siege::Siege>,
+
+    /// The fortresses (Java `FortManager._forts`) by residence id, loaded at
+    /// boot (`DbEvent::FortsLoaded`). Their sieges are in [`Self::sieges`].
+    pub forts: std::collections::BTreeMap<i32, crate::model::fort::Fort>,
 
     /// Castle-manor production/procure state (Java `CastleManorManager`), loaded
     /// at boot (`DbEvent::ManorLoaded`) from `castle_manor_production` /
@@ -459,9 +512,6 @@ pub struct World {
     /// The event engine's runtime (TvT and future events — G28).
     pub events: crate::model::event::EventManager,
 
-    /// The weekly Lucky Lottery runtime (G26.5).
-    pub lottery: crate::model::lottery::LotteryState,
-
     /// The item-auction house runtime (G30.5).
     pub item_auctions: crate::model::item_auction::ItemAuctionManager,
 
@@ -473,11 +523,20 @@ pub struct World {
     /// Java `MailManager`. Both parties to a message can be offline, so this
     /// is world state with write-through persistence, not a player component.
     pub mail: crate::model::mail::MailManager,
+    /// `MentorManager` (R7).
+    pub mentoring: crate::model::mentoring::Mentoring,
+    /// `ItemCommissionManager` (R9): the auction house listings.
+    pub commission: crate::model::commission::Commission,
 
     /// Offline character name -> object id, loaded once at boot (Java
     /// `CharInfoTable`). Mail is addressed by name to characters who need not
     /// be online, which is the only reason this exists. Keys are lowercased.
     pub char_ids_by_name: HashMap<String, i32>,
+    /// Java `CharInfoTable._accessLevels`: every character's access level,
+    /// for the checks that must answer it for an offline character (mail to
+    /// a GM, the block list). Loaded with [`Self::char_ids_by_name`] and
+    /// rewritten wherever the port changes an access level.
+    pub char_access_levels: HashMap<i32, i32>,
 
     /// Every character's ignore list — owner id → blocked ids (Java
     /// `BlockList`, the `relation = 1` rows of `character_friends`).
@@ -504,6 +563,9 @@ pub struct World {
     /// Java `BotReportTable`'s three registries — who reported whom, each
     /// reporter's daily point budget, and the per-address cooldown.
     pub bot_reports: crate::game_loop::moderation::bot_report::BotReportTable,
+    /// Java `CaptchaManager`'s maps: the kill counters and the checks awaiting
+    /// an answer.
+    pub captcha: crate::game_loop::moderation::captcha::CaptchaState,
 
     /// The in-memory GM petition queue (G31).
     pub petitions: crate::model::petition::PetitionManager,
@@ -567,10 +629,10 @@ pub struct World {
     /// [`crate::game_loop::upkeep::global_vars`], which owns the typed accessors and
     /// the write-through to the DB.
     pub global_vars: HashMap<String, String>,
+    /// Java `AnnouncementsTable`.
+    pub(crate) announcements: crate::game_loop::upkeep::announcements::Announcements,
     pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
-    /// GM mob groups (`MobGroupTable`), keyed by group id — `//mobgroup_*`.
-    pub mob_groups: HashMap<i32, crate::model::mob_group::MobGroup>,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
     /// `ItemsOnGroundManager` visibility index).
     pub ground_item_regions: HashMap<(i32, i32), Vec<i32>>,
@@ -622,6 +684,11 @@ pub struct World {
     /// `apply_physical_damage` and read by `quests::notify_attack`; `None` on
     /// the auto-attack path. Transient — never persisted, cleared after use.
     pub(crate) quest_attack_skill: Option<i32>,
+    /// Java's `Item item` argument to `instant`/`onStart`, reduced to
+    /// `item.isPotion() || item.isElixir()`: set while a potion or elixir's
+    /// skill lands, so the heal handlers add the `ADDITIONAL_POTION_*`
+    /// bonuses. Transient — set around the apply and cleared after it.
+    pub(crate) skill_item_potion: bool,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -646,9 +713,6 @@ impl World {
         data: GameData,
         db: db::CmdTx,
     ) -> Self {
-        // Quest 350's Soul Crystal kill/skill-see NPCs come from data, not a
-        // compile-time table, so gather them before `data` moves into the struct.
-        let soul_crystal_npc_ids: Vec<i32> = data.soul_crystal_data.leveling_npc_ids().collect();
         Self {
             tick: 0,
             scheduler: Scheduler::new(),
@@ -664,11 +728,25 @@ impl World {
             player_regions: rustc_hash::FxHashMap::default(),
             effect_zone_next_tick: HashMap::new(),
             item_mana_consuming: HashMap::new(),
+            item_life_checks: HashMap::new(),
             published_items: HashMap::new(),
             world_chat_reuse: HashMap::new(),
+            trigger_casts: HashMap::new(),
             minions_placed: 0,
             fog_kill_count: 0,
-            mammon_spawns: HashMap::new(),
+            mammon_spawns: Vec::new(),
+            trasken: None,
+            lindvior: None,
+            helios: None,
+            ramona: None,
+            kelbim: None,
+            energy_seeds: Default::default(),
+            necropolis: Default::default(),
+            beleth: Default::default(),
+            harnak_rooms: Default::default(),
+            arcan_ceremony: false,
+            megalith_kills: 0,
+            atelia_captains_killed: 0,
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
@@ -683,6 +761,12 @@ impl World {
             starting_adena,
             data,
             boat_routes: Default::default(),
+            boats: Vec::new(),
+            air_ships: Vec::new(),
+            shuttles: Vec::new(),
+            fences: Vec::new(),
+            air_ship_licenses: Default::default(),
+            air_ship_docks: Default::default(),
             geo: std::sync::Arc::new(GeoEngine::empty()),
             path_finding: 2,
             path: std::sync::mpsc::channel().0,
@@ -693,7 +777,10 @@ impl World {
             shutdown_signal: None,
             pending_shutdown: None,
             cfg: crate::config::CombatConfig::default(),
-            quests: std::sync::Arc::new(crate::scripts::build_registry(soul_crystal_npc_ids)),
+            quests: std::sync::Arc::new(crate::scripts::build_registry()),
+            script_timers: Default::default(),
+            long_time_events: Default::default(),
+            saving_santa: Default::default(),
             region_activation: std::collections::HashMap::new(),
             clans: HashMap::new(),
             clan_wars: Vec::new(),
@@ -708,7 +795,9 @@ impl World {
             valakas_entry_count: 0,
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
+            castle_side_npcs: HashMap::new(),
             sieges: HashMap::new(),
+            forts: std::collections::BTreeMap::new(),
             manor: crate::model::manor::ManorState::default(),
             clan_halls: HashMap::new(),
             clan_hall_bids: HashMap::new(),
@@ -722,13 +811,16 @@ impl World {
             zone_debug_items: Vec::new(),
             olympiad: crate::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),
+            captcha: Default::default(),
             instances: crate::model::instance::InstanceManager::default(),
             events: crate::model::event::EventManager::default(),
-            lottery: crate::model::lottery::LotteryState::default(),
             item_auctions: crate::model::item_auction::ItemAuctionManager::default(),
             matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
             mail: crate::model::mail::MailManager::default(),
+            mentoring: Default::default(),
+            commission: Default::default(),
             char_ids_by_name: HashMap::new(),
+            char_access_levels: HashMap::new(),
             block_lists: HashMap::new(),
             monster_race: crate::model::monster_race::MonsterRaceState::default(),
             punishments: crate::model::punishment::PunishmentManager::default(),
@@ -744,9 +836,9 @@ impl World {
             next_command_channel_id: 1,
             channelized: HashMap::new(),
             global_vars: HashMap::new(),
+            announcements: Default::default(),
             duels: HashMap::new(),
             next_duel_id: 1,
-            mob_groups: HashMap::new(),
             ground_item_regions: HashMap::new(),
             request_seq: 0,
             reco_give_seq: 0,
@@ -758,6 +850,7 @@ impl World {
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
+            skill_item_potion: false,
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]
@@ -1014,8 +1107,7 @@ impl World {
     /// one of these — which matches Java, where a detached client is not an
     /// online player.
     ///
-    /// This is the server-wide announcement channel: sieges, cursed weapons, the
-    /// lottery, TvT, GM `//announce`, raid-boss spawns. Anything a player could
+    /// This is the server-wide announcement channel: sieges, cursed weapons, TvT, GM `//announce`, raid-boss spawns. Anything a player could
     /// plausibly *see* belongs on a region broadcast instead.
     pub fn broadcast_to_all_online(&self, packet: &[u8]) {
         // One refcounted buffer rather than a `to_vec()` per recipient — this
@@ -1142,6 +1234,12 @@ impl World {
         self.castles.iter().find(|c| c.id == castle_id)
     }
 
+    /// The geodata with the doors of the instance `oid` is in.
+    pub(crate) fn geo_of(&self, oid: i32) -> crate::geo::GeoView<'_> {
+        self.geo
+            .within(crate::game_loop::helpers::instance_of(self, oid))
+    }
+
     /// The live NPCs carrying template id `npc_id` — spawned, possibly dead
     /// but not yet decayed. Backed by the spawn/despawn-maintained index.
     pub fn npcs_with_id(&self, npc_id: i32) -> &[i32] {
@@ -1151,6 +1249,12 @@ impl World {
     /// Mutable [`Self::castle`].
     pub fn castle_mut(&mut self, castle_id: i32) -> Option<&mut crate::model::castle::Castle> {
         self.castles.iter_mut().find(|c| c.id == castle_id)
+    }
+
+    /// Java `Config.SERVER_ID`: the id the login server registered this game
+    /// server under, 1 until it has answered. Crest names carry it.
+    pub fn server_id(&self) -> i32 {
+        self.login.server_id.unwrap_or(1)
     }
 
     pub fn roll(&self, bound: i32) -> i32 {

@@ -12,7 +12,7 @@
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::ZoneFlags;
+use crate::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
 use crate::model::components::stats::Speeds;
 use crate::network::server_packets::{self, compass_zone};
 use crate::world::World;
@@ -172,6 +172,11 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         crate::game_loop::events::tvt::on_hq_zone_change(world, object_id, flags.tvt_hq_zone, hq);
     }
 
+    // SayuneZone.onEnter/onExit, edge-triggered off the zone the player was
+    // listed in.
+    let sayune_zone = super::sayune::zone_of(world, object_id);
+    super::sayune::on_zone_change(world, object_id, flags.sayune_zone, sayune_zone);
+
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
     refresh_siege_zone_flag(world, object_id);
 
@@ -196,6 +201,146 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // JailZone.onExit (G31): a jailed player who has wandered out of the prison
     // is teleported straight back. Geometry-queried (jail claims no mask bit).
     crate::game_loop::moderation::punishment::enforce_jail_keep_in(world, object_id);
+
+    revalidate_script_zones(world, object_id, (pos.x, pos.y, pos.z));
+    revalidate_teleport_zones(world, object_id, (pos.x, pos.y, pos.z));
+}
+
+/// The instance variable that says zone `name` is off in that instance.
+fn teleport_zone_off_key(name: &str) -> String {
+    format!("zone_off {name}")
+}
+
+/// `zone.setEnabled(enabled, instanceId)` for the `TeleportZone` of that name.
+pub(crate) fn set_teleport_zone_enabled(
+    world: &mut World,
+    instance_id: i32,
+    name: &str,
+    enabled: bool,
+) {
+    let off = i64::from(!enabled);
+    world
+        .instances
+        .set_var(instance_id, &teleport_zone_off_key(name), off);
+}
+
+fn sayune_on_key(name: &str) -> String {
+    format!("zone_on {name}")
+}
+
+/// `zone.setEnabled(enabled, instanceId)` for the `SayuneZone` of that name.
+pub(crate) fn set_sayune_enabled(world: &mut World, instance_id: i32, name: &str, enabled: bool) {
+    world
+        .instances
+        .set_var(instance_id, &sayune_on_key(name), i64::from(enabled));
+}
+
+/// Whether the `SayuneZone` takes off here: one shut by default only where a
+/// script has opened it.
+pub(crate) fn sayune_enabled(world: &World, instance_id: i32, zone: usize) -> bool {
+    let zone = &world.data.zone_data.zones[zone];
+    !zone.sayune_shut
+        || (instance_id != 0
+            && world
+                .instances
+                .get_var(instance_id, &sayune_on_key(&zone.name))
+                != 0)
+}
+
+/// `TeleportZone.onEnter`: off with whoever steps in. One that names an
+/// instance template works there alone, and while it is on; the others in the
+/// open world alone (`ZoneType.isAffected`).
+fn revalidate_teleport_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) {
+    let inside: Vec<usize> = world
+        .data
+        .zone_data
+        .zone_indices_at(pos.0, pos.1, pos.2)
+        .filter(|&i| world.data.zone_data.zones[i].kind == ZoneKind::Teleport)
+        .collect();
+    let before = world
+        .objects
+        .get_component::<TeleportZones>(&object_id)
+        .map(|z| z.0.clone())
+        .unwrap_or_default();
+    if inside.is_empty() && before.is_empty() {
+        return;
+    }
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    let template = world.instances.get(instance).map_or(0, |i| i.template_id);
+    let mut listed: Vec<usize> = before
+        .iter()
+        .copied()
+        .filter(|i| inside.contains(i))
+        .collect();
+    let mut to = None;
+    for i in inside {
+        let zone = &world.data.zone_data.zones[i];
+        let Some(teleport) = zone.teleport.filter(|t| t.template_id == template) else {
+            continue;
+        };
+        let off = instance != 0
+            && world
+                .instances
+                .get_var(instance, &teleport_zone_off_key(&zone.name))
+                != 0;
+        if !off && !listed.contains(&i) {
+            listed.push(i);
+            to = Some(teleport.to);
+        }
+    }
+    world
+        .objects
+        .add_components(&object_id, TeleportZones(listed));
+    if let Some((x, y, z)) = to {
+        crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+    }
+}
+
+/// `ZoneType.revalidateInZone` for the zones a script listens on: enter
+/// for each newly containing zone, exit for each one left. Geometry only —
+/// none of these zones sets a parameter, so `_checkAffected` stays off and
+/// Java ignores the instance too.
+fn revalidate_script_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) {
+    let registry = world.quests.clone();
+    let now: Vec<i32> = world
+        .data
+        .zone_data
+        .zones_at(pos.0, pos.1, pos.2)
+        .map(|z| z.id)
+        .filter(|&id| registry.has_zone_listener(id))
+        .collect();
+    let before = world
+        .objects
+        .get_component::<ScriptZones>(&object_id)
+        .map(|z| z.0.clone())
+        .unwrap_or_default();
+    if now == before {
+        return;
+    }
+    world
+        .objects
+        .add_components(&object_id, ScriptZones(now.clone()));
+    for &zone in before.iter().filter(|z| !now.contains(z)) {
+        crate::game_loop::quests::dispatch::notify_exit_zone(world, object_id, zone);
+    }
+    for &zone in now.iter().filter(|z| !before.contains(z)) {
+        crate::game_loop::quests::dispatch::notify_enter_zone(world, object_id, zone);
+    }
+}
+
+/// `ZoneRegion.removeFromZones` on `Player.deleteMe`: exit every script
+/// zone the player is listed in.
+pub(crate) fn leave_script_zones(world: &mut World, object_id: i32) {
+    let Some(zones) = world
+        .objects
+        .get_component_mut::<ScriptZones>(&object_id)
+        .map(|z| std::mem::take(&mut z.0))
+    else {
+        return;
+    };
+    for zone in zones {
+        crate::game_loop::quests::dispatch::notify_exit_zone(world, object_id, zone);
+    }
 }
 
 /// `PeaceZone`/`NoPvPZone`'s `Config.PEACE_ZONE_MODE` branches and
@@ -240,13 +385,35 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
             _ => {}
         }
     }
+    // Block Checker `setUpPlayers`: `setInsideZone(ZoneId.PVP, true)` for the
+    // match.
+    if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
+        mask |= ZoneKind::Pvp.bit();
+    }
+    // `OlympiadStadiumZone.onEnter` and the end of a battle.
+    if crate::game_loop::olympiad::stadium::is_combat_zone(world, object_id) {
+        mask |= ZoneKind::Pvp.bit();
+    }
     // `JailZone.onEnter`: `if (JAIL_IS_PVP) setInsideZone(ZoneId.PVP, true)`.
     // The jail is geometry-queried rather than masked, so this asks the same
     // question the keep-in check does.
     if world.cfg.general.jail_is_pvp && world.data.zone_data.in_jail_zone(pos.0, pos.1, pos.2) {
         mask |= ZoneKind::Pvp.bit();
     }
+    if in_pvp_instance(world, object_id) {
+        mask = (mask & !peace_bit) | ZoneKind::Pvp.bit();
+    }
     mask
+}
+
+/// `getInstanceWorld().isPvP()`.
+fn in_pvp_instance(world: &World, object_id: i32) -> bool {
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    world
+        .instances
+        .get(instance)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .is_some_and(|t| t.is_pvp)
 }
 
 /// `SiegeZone.onEnter/onExit` for one player: a siege zone is a combat zone only
@@ -257,7 +424,7 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
 /// (the attackable siege icon), and — on exit — flag the player (`startPvPFlag`),
 /// which the PvP task then blinks out.
 pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
-    let now_active_siege = pvp::active_siege_castle(world, object_id).is_some();
+    let now_active_siege = pvp::active_siege_residence(world, object_id).is_some();
     let was = world
         .objects
         .get_component::<ZoneFlags>(&object_id)
@@ -283,6 +450,7 @@ pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
     pvp::broadcast_siege_relation(world, object_id);
     if !now_active_siege {
         pvp::start_pvp_flag_on_siege_exit(world, object_id);
+        crate::game_loop::fort::flags::leave_field(world, object_id);
     }
 }
 
@@ -391,6 +559,9 @@ pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bo
 /// the "am I in *a* water/peace/fishing zone?" checks that don't have a
 /// particular zone in hand. `false` for an object that has left the world.
 pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> bool {
+    if matches!(zone_kind, ZoneKind::Peace | ZoneKind::Pvp) && in_pvp_instance(world, object_id) {
+        return zone_kind == ZoneKind::Pvp;
+    }
     maybe_position(world, object_id).is_some_and(|p| {
         world
             .data

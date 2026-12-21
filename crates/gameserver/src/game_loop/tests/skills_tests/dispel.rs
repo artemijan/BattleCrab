@@ -23,7 +23,9 @@ fn cure_poison_dispels_matching_poison_debuff() {
     // values: Poison 129 (abnormalType POISON, abnormalLevel 3 @ lvl 1 / 7 @
     // lvl 4, a DamOverTime debuff) and Cure Poison 1012 (DispelBySlot POISON,3).
     let poison = |level: i32, abnormal_level: i32| Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -33,6 +35,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -47,6 +50,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         magic_type: 1,
         magic_level: 20,
         effect_point: -204,
+        blocked_in_olympiad: false,
         cast_range: 600,
         effect_range: 1100,
         hit_time: 3000,
@@ -65,6 +69,9 @@ fn cure_poison_dispels_matching_poison_debuff() {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -76,6 +83,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -86,6 +94,8 @@ fn cure_poison_dispels_matching_poison_debuff() {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -99,7 +109,9 @@ fn cure_poison_dispels_matching_poison_debuff() {
     world.data.skill_data.insert_for_test(poison(1, 3));
     world.data.skill_data.insert_for_test(poison(4, 7));
     world.data.skill_data.insert_for_test(Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -109,6 +121,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -123,6 +136,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         magic_type: 1,
         magic_level: 7,
         effect_point: 121,
+        blocked_in_olympiad: false,
         cast_range: 600,
         effect_range: 1100,
         hit_time: 4000,
@@ -141,6 +155,9 @@ fn cure_poison_dispels_matching_poison_debuff() {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -152,6 +169,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -162,6 +180,8 @@ fn cure_poison_dispels_matching_poison_debuff() {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -233,7 +253,9 @@ mod dispel_by_category {
     /// `can_be_dispelled`/`is_debuff`/`effects` per case.
     fn base_skill(id: i32, name: &str) -> Skill {
         Skill {
+            effect_names: Vec::new(),
             self_continuous: false,
+            synergy: false,
             not_broadcastable: false,
             necessary_toggle: false,
             fly: None,
@@ -243,6 +265,7 @@ mod dispel_by_category {
             passive_conditions: Vec::new(),
             without_action: false,
             is_suicide_attack: false,
+            is_mentoring: false,
             icon: String::from("icon.skill0000"),
             trait_type: model::skill::traits::TraitType::None,
             static_reuse: false,
@@ -257,6 +280,7 @@ mod dispel_by_category {
             magic_type: 1,
             magic_level: 20,
             effect_point: 100,
+            blocked_in_olympiad: false,
             cast_range: 600,
             effect_range: 900,
             hit_time: 1000,
@@ -275,6 +299,9 @@ mod dispel_by_category {
             activate_rate: -1,
             lvl_bonus_rate: 0,
             over_hit: false,
+            soul_max_consume_count: 0,
+            is_triggered_skill: false,
+            charge_consume_count: 0,
             abnormal_visuals: Vec::new(),
             toggle_group_id: 0,
             affect_scope: AffectScope::Single,
@@ -286,6 +313,7 @@ mod dispel_by_category {
             sub_level: 0,
             attribute_value: 0,
             end_effects: Vec::new(),
+            start_effects: Vec::new(),
             channeling_effects: Vec::new(),
             mp_per_channeling: 0,
             channeling_skill_id: 0,
@@ -296,6 +324,8 @@ mod dispel_by_category {
             excluded_from_check: false,
             shared_with_summon: true,
             stay_after_death: false,
+            delete_abnormal_on_leave: false,
+            can_cast_while_disabled: false,
             removed_on_damage: false,
             self_effects: Vec::new(),
             pve_effects: Vec::new(),
@@ -426,6 +456,60 @@ mod dispel_by_category {
             "the debuff is stripped, the buff stays"
         );
     }
+
+    /// `StealAbnormal`: from another player only, the picked buff moves to
+    /// the caster with its remaining time. Salvation's handler has no
+    /// unstealable abnormal types (Essence's leaves `STAT_SKILL` and its kin).
+    #[test]
+    fn steal_abnormal_moves_the_buff_to_the_caster() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
+
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.abnormal_time = 600;
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let mut stat_skill = base_skill(9002, "Stat Skill");
+        stat_skill.abnormal_type = "STAT_SKILL".into();
+        stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
+        let mut steal = base_skill(1440, "Soul Steal");
+        steal.target_type = TargetType::Target;
+        steal.magic_level = 40;
+        steal.effects = vec![SkillEffect::StealAbnormal {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max: 5,
+        }];
+        for s in [&buff, &stat_skill] {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None);
+        }
+        advance_ticks(&mut world, 100);
+
+        effects::apply_skill_effects(&mut world, 3001, 3002, &steal);
+        assert!(live_buffs(&world, 3002).is_empty());
+        let mut stolen = live_buffs(&world, 3001);
+        stolen.sort();
+        assert_eq!(stolen, vec![9001, 9002]);
+        let expires = world
+            .objects
+            .get_component::<Buffs>(&3001)
+            .unwrap()
+            .0
+            .iter()
+            .find(|b| b.skill_id == 9001)
+            .unwrap()
+            .expires_at_tick;
+        // 600 s less the 10 s that had run.
+        assert_eq!(
+            expires,
+            world.tick + 590 * crate::game_loop::time::TICKS_PER_SECOND
+        );
+
+        // Not from oneself.
+        effects::apply_skill_effects(&mut world, 3001, 3001, &steal);
+        assert_eq!(live_buffs(&world, 3001).len(), 2);
+    }
 }
 
 /// The `RequestDispel` ex body after the sub-opcode: objectId, skillId,
@@ -500,7 +584,7 @@ fn dispel_refuses_undispellable_buff() {
 }
 
 /// A dance/song (`magic_type == 3`) is only strippable when `DanceCancelBuff`
-/// is on — this dist's Character.ini sets it True.
+/// is on — this dist's Player.ini sets it True.
 #[test]
 fn dispel_dance_gated_by_config() {
     use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};

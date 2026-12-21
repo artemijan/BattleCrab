@@ -1,6 +1,7 @@
 /**
- * Interlude class and race names by id, as the client numbers them
+ * Class and race names by id, as the client numbers them
  * (`ClassId` / `Race`). The server sends ids only; names are display-side.
+ * Ids past 118 carry the names of the server's `classList.xml`.
  */
 
 const CLASS_NAMES: Record<number, string> = {
@@ -93,9 +94,75 @@ const CLASS_NAMES: Record<number, string> = {
   116: "Doomcryer",
   117: "Fortune Seeker",
   118: "Maestro",
+  123: "Male Kamael Soldier",
+  124: "Female Kamael Soldier",
+  125: "Trooper",
+  126: "Warder",
+  127: "Berserker",
+  128: "Male Soul Breaker",
+  129: "Female Soul Breaker",
+  130: "Arbalester",
+  131: "Doombringer",
+  132: "Male Soul Hound",
+  133: "Female Soul Hound",
+  134: "Trickster",
+  135: "Inspector",
+  136: "Judicator",
+  139: "Balthus Knight Sigel Knight",
+  140: "Balthus Knight Tyrr Warrior",
+  141: "Balthus Knight Othell Rogue",
+  142: "Balthus Knight Yul Archer",
+  143: "Balthus Knight Feoh Wizard",
+  144: "Balthus Knight Iss Enchanter",
+  145: "Balthus Knight Wynn Summoner",
+  146: "Balthus Knight Aeore Healer",
+  148: "Sigel Phoenix Knight",
+  149: "Sigel Hell Knight",
+  150: "Sigel Eva's Templar",
+  151: "Sigel Shillien Templar",
+  152: "Tyrr Duelist",
+  153: "Tyrr Dreadnought",
+  154: "Tyrr Titan",
+  155: "Tyrr Grand Khavatari",
+  156: "Tyrr Maestro",
+  157: "Tyrr Doombringer",
+  158: "Othell Adventurer",
+  159: "Othell Wind Rider",
+  160: "Othell Ghost Hunter",
+  161: "Othell Fortune Seeker",
+  162: "Yul Sagittarius",
+  163: "Yul Moonlight Sentinel",
+  164: "Yul Ghost Sentinel",
+  165: "Yul Trickster",
+  166: "Feoh Archmage",
+  167: "Feoh Soultaker",
+  168: "Feoh Mystic Muse",
+  169: "Feoh Storm Screamer",
+  170: "Feoh Soulhounds",
+  171: "Iss Hierophant",
+  172: "Iss Sword Muse",
+  173: "Iss Spectral Dancer",
+  174: "Iss Dominator",
+  175: "Iss Doomcryer",
+  176: "Wynn Arcana Lord",
+  177: "Wynn Elemental Master",
+  178: "Wynn Spectral Master",
+  179: "Aeore Cardinal",
+  180: "Aeore Eva's Saint",
+  181: "Aeore Shillien Saint",
+  182: "Ertheia Fighter",
+  183: "Ertheia Wizard",
+  184: "Marauder",
+  185: "Cloud Breaker",
+  186: "Ripper",
+  187: "Stratomancer",
+  188: "Eviscerator",
+  189: "Sayha's Seer",
+  190: "Balthus Knight Eviscerator",
+  191: "Balthus Knight Sayha's Seer",
 };
 
-const RACE_NAMES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf"];
+const RACE_NAMES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf", "Kamael", "Ertheia"];
 
 export function className(id: number): string {
   return CLASS_NAMES[id] ?? `Class #${id}`;

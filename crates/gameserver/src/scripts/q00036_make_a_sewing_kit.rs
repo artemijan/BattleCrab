@@ -1,9 +1,15 @@
-//! Make a Sewing Kit (36) — `quests/Q00036_MakeASewingKit`, restored to
-//! **authentic Interlude** (level 60; the shipped datapack is the level-85 Grand
-//! Crusade version). A [`Make Formal Wear`](super::q00037_make_formal_wear)
-//! component quest: Head Blacksmith Ferris needs five scraps of Reinforced Steel
-//! peeled from Iron Golems by the Ivory Tower, then 10 Oriharukon and 10
-//! Artisan's Frames, to forge the Sewing Kit.
+//! Make a Sewing Kit (36) — `quests/Q00036_MakeASewingKit`, Salvation's
+//! level-85 version. Head Blacksmith Ferris wants five Reinforced Iron from
+//! Reinforced Iron Golems, then 180 Iron Ore and 360 Cokes, for the Sewing
+//! Kit.
+//!
+//! As in Java, the events check no cond and the quest has no prerequisite.
+//! F58 (see `q00034_in_search_of_cloth`): the iron goes to the party member
+//! picked, not to the killer.
+//!
+//! F59: Java asks for 180 Iron Ore and 360 Cokes (its pages and its
+//! `takeItems`) but checks for only 10 of each, so ten of each made the kit
+//! and took what there was. The port checks for 180 and 360.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -11,21 +17,20 @@ use crate::network::server_packets::quest_sounds;
 // NPC
 const FERRIS: i32 = 30847;
 // Monster
-const IRON_GOLEM: i32 = 20566;
+const REINFORCED_IRON_GOLEM: i32 = 20566;
 // Items
-const REINFORCED_STEEL: i32 = 7163;
-const ORIHARUKON: i32 = 1893;
-const ARTISANS_FRAME: i32 = 1891;
+const IRON_ORE: i32 = 36521;
+const COKES: i32 = 36561;
 const SEWING_KIT: i32 = 7078;
+const REINFORCED_IRON: i32 = 7163;
 // Misc
-const MIN_LEVEL: i32 = 60;
-const STEEL_COUNT: i64 = 5;
-const MAT_COUNT: i64 = 10;
-const PARENT: &str = "Q00037_MakeFormalWear";
+const MIN_LEVEL: i32 = 85;
+const IRON_COUNT: i64 = 5;
+const IRON_ORE_COUNT: i64 = 180;
+const COKES_COUNT: i64 = 360;
 
-fn has_mats(ctx: &QuestCtx) -> bool {
-    ctx.quest_items_count(ORIHARUKON) >= MAT_COUNT
-        && ctx.quest_items_count(ARTISANS_FRAME) >= MAT_COUNT
+fn has_materials(ctx: &QuestCtx) -> bool {
+    ctx.quest_items_count(IRON_ORE) >= IRON_ORE_COUNT && ctx.quest_items_count(COKES) >= COKES_COUNT
 }
 
 pub struct Q00036MakeASewingKit;
@@ -47,20 +52,16 @@ impl QuestScript for Q00036MakeASewingKit {
         &[FERRIS]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[IRON_GOLEM]
+        &[REINFORCED_IRON_GOLEM]
     }
     fn quest_items(&self) -> &[i32] {
-        &[REINFORCED_STEEL]
+        &[REINFORCED_IRON]
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
         let html = if ctx.is_created() {
-            // Authentic Interlude: only offered while Make Formal Wear is at the
-            // "gather the components" stage (cond 6).
-            if ctx.other_quest_cond(PARENT) < 6 {
-                ctx.no_quest_html()
-            } else if ctx.player_level() >= MIN_LEVEL {
+            if ctx.player_level() >= MIN_LEVEL {
                 "30847-01.htm".to_string()
             } else {
                 "30847-02.html".to_string()
@@ -71,13 +72,8 @@ impl QuestScript for Q00036MakeASewingKit {
             match ctx.cond() {
                 1 => "30847-04.html".to_string(),
                 2 => "30847-05.html".to_string(),
-                3 => {
-                    if has_mats(ctx) {
-                        "30847-07.html".to_string()
-                    } else {
-                        "30847-08.html".to_string()
-                    }
-                }
+                3 if has_materials(ctx) => "30847-07.html".to_string(),
+                3 => "30847-08.html".to_string(),
                 _ => ctx.no_quest_html(),
             }
         };
@@ -90,39 +86,39 @@ impl QuestScript for Q00036MakeASewingKit {
         }
         match event {
             "30847-03.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
-                Some(event.to_string())
             }
             "30847-06.html" => {
-                if ctx.quest_items_count(REINFORCED_STEEL) < STEEL_COUNT {
+                if ctx.quest_items_count(REINFORCED_IRON) < IRON_COUNT {
                     return Some(ctx.no_quest_html());
                 }
-                ctx.take_items(REINFORCED_STEEL, -1);
+                ctx.take_items(REINFORCED_IRON, -1);
                 ctx.set_cond(3, true);
-                Some(event.to_string())
             }
             "30847-09.html" => {
-                if has_mats(ctx) {
-                    ctx.take_items(ORIHARUKON, MAT_COUNT);
-                    ctx.take_items(ARTISANS_FRAME, MAT_COUNT);
-                    ctx.give_items(SEWING_KIT, 1);
-                    ctx.exit_quest(false, true);
-                    Some(event.to_string())
-                } else {
-                    Some("30847-10.html".to_string())
+                if !has_materials(ctx) {
+                    return Some("30847-10.html".to_string());
                 }
+                ctx.take_items(IRON_ORE, IRON_ORE_COUNT);
+                ctx.take_items(COKES, COKES_COUNT);
+                ctx.give_items(SEWING_KIT, 1);
+                ctx.exit_quest(false, true);
             }
-            _ => None,
+            _ => return None,
         }
+        Some(event.to_string())
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Peel a scrap of Reinforced Steel (50%) until five are held.
-        if !ctx.has_qs() || !ctx.is_cond(1) || ctx.roll(2) != 0 {
+        // `getRandomPartyMember(player, 1)`, then a coin flip.
+        if !ctx.retarget_random_party_member(1, 1) || ctx.roll(2) != 0 {
             return;
         }
-        ctx.give_items(REINFORCED_STEEL, 1);
-        if ctx.quest_items_count(REINFORCED_STEEL) >= STEEL_COUNT {
+        ctx.give_items(REINFORCED_IRON, 1);
+        if ctx.quest_items_count(REINFORCED_IRON) >= IRON_COUNT {
             ctx.set_cond(2, true);
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);

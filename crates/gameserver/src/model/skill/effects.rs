@@ -109,10 +109,6 @@ pub struct RestorationItem {
 /// `item_data::template::CapsuledItem::chance`.
 /// `Escape.java`'s `escapeType`, i.e. the `TeleportWhereType` it hands to
 /// `teleToLocation` — see [`SkillEffect::Escape`].
-///
-/// `FORTRESS` is deliberately absent: the two scrolls carrying it are fortress
-/// content, which this chronicle has none of, so the effect drops as an
-/// unhandled name rather than pretending to a destination that cannot exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EscapeDest {
     /// `TOWN` — the enclosing map region's respawn point. 38 skills.
@@ -126,6 +122,8 @@ pub enum EscapeDest {
     /// also accepts a *defender* standing on castle ground during a live siege,
     /// not only the owning clan.
     Castle,
+    /// `FORTRESS` — the same for the fortress the clan holds.
+    Fortress,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -146,6 +144,23 @@ pub enum AppearancePart {
     HairColor,
 }
 
+/// `FlyToLocation`'s trailing fly speed, delay and animation speed, which the
+/// packet always carries (zero unless a `KnockBack` or `PullBack` sets them).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FlyTiming {
+    pub speed: i32,
+    pub delay: i32,
+    pub animation_speed: i32,
+}
+
+/// `ModifyVital`'s `<type>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum VitalModify {
+    Diff,
+    Set,
+    Per,
+}
+
 /// A skill effect the pipeline knows how to apply. Java registers ~380 effect
 /// handler scripts by name; here each supported kind is a variant —
 /// `StatModifier` covers the whole `AbstractStatAddEffect`/
@@ -159,27 +174,13 @@ pub enum SkillEffect {
     /// the target can neither act nor move for the buff's duration. Carries no
     /// stat modifier; the state lives in the [`super::effect_flag`] mask.
     ///
-    /// `conditional` mirrors Java's `allowedSkills` whitelist (a non-empty list
-    /// yields `CONDITIONAL_BLOCK_ACTIONS` instead). The whitelist contents are
-    /// not modelled — `hasBlockActions()` treats both flags the same.
-    /// SKIP(G19): every carrier on this dist lists the same ten ids
-    /// (10279, 10517, 10025, 10776, 11770, 1904, 11264, 11093, 13314, 1912 —
-    /// all post-Interlude), and none is reachable *by a player here*.
-    ///
-    /// **Re-verified 2026-08-07, and the earlier evidence was wrong.** It said
-    /// "no item `<skills>` grant"; in fact **13314 is granted by ten items** —
-    /// every Blessed Antharas' Earring variant (19463, 23637-8, 36241, 36409,
-    /// 37667, 37732, 47484-6). What actually holds is one step further out:
-    /// none of those ten items is obtainable, appearing in no NPC droplist, no
-    /// buylist and no multisell, and all carry post-Interlude ids. The other
-    /// nine skills have no skill-tree row, item grant or NPC template.
-    ///
-    /// So the conclusion stands — nobody can know a whitelisted skill, so
-    /// nobody can be wrongly blocked from casting one — but it rests on item
-    /// *reachability*, not on the absence of a grant. Re-check the droplists,
-    /// not the `<skills>` blocks, if this is ever revisited.
+    /// `allowed_skills` is Java's `allowedSkills` whitelist; a non-empty one
+    /// makes the effect `CONDITIONAL_BLOCK_ACTIONS`. `hasBlockActions()` reads
+    /// both forms alike. The difference is in `isSkillDisabled`: under the
+    /// conditional form a skill that may be cast while disabled (Crystal Form,
+    /// Strong Will) still needs to be on the list.
     BlockActions {
-        conditional: bool,
+        allowed_skills: Vec<i32>,
     },
     /// `handlers/effecthandlers/BlockChat.java` — the bot-report chat
     /// punishment (skill 6038). Starts a CHAT_BAN punishment on the bearer for
@@ -252,6 +253,11 @@ pub enum SkillEffect {
     CpHealPercent {
         power: f64,
     },
+    /// `CpHeal` — restore a flat `power` of CP, clamped the same way (Blessing
+    /// of Eva 1506, the CP potions).
+    CpHeal {
+        power: f64,
+    },
     /// `HpByLevel` — a flat HP restore on the **effector**, i.e. the caster,
     /// not the target (Life Scavenge 46, Corpse Life Drain 1151: you drain a
     /// corpse to heal *yourself*). Reads `<power>`, not `<amount>`.
@@ -264,10 +270,17 @@ pub enum SkillEffect {
     /// whole implementation; it exempts a newbie from the death exp penalty
     /// and from vitality consumption.
     Lucky,
+    /// `Crystallize` (248) — sets `Player._crystallizeGrade` on start and
+    /// clears it on exit. Its one reader is `UserInfo`'s "can crystallize"
+    /// byte, which [`crate::network::user_info`] answers from the known
+    /// passive carrying this effect.
+    Crystallize {
+        grade: crate::data::item_data::kinds::CrystalType,
+    },
     /// `DispelBySlotMyself` — strip the bearer's own buffs of the listed
     /// abnormal types (Flames of Invincibility 1427 clears `MAGICAL_STANCE`
     /// before it lands). Two differences from `DispelBySlot`: the list carries
-    /// **no levels**, and an `irreplacableBuff` is **spared**.
+    /// **no levels**, and an `irreplaceableBuff` is **spared**.
     DispelBySlotMyself {
         dispel: Vec<String>,
     },
@@ -302,7 +315,7 @@ pub enum SkillEffect {
     Passive,
     Untargetable,
     DisableTargeting,
-    PhysicalAttackMute,
+    PhysicalDamageMute,
     BlockResurrection,
     BlockEscape,
     AbnormalShield,
@@ -353,6 +366,12 @@ pub enum SkillEffect {
         wyvern: i32,
     },
 
+    /// `SummonAgathion` — sets the target player's agathion.
+    SummonAgathion {
+        npc_id: i32,
+    },
+    /// `UnsummonAgathion` — clears the caster's agathion.
+    UnsummonAgathion,
     /// `SummonCubic` — attaches a cubic to the caster (see `game_loop/cubic`).
     SummonCubic {
         cubic_id: i32,
@@ -362,91 +381,110 @@ pub enum SkillEffect {
         amount: f64,
         percent: bool,
     },
-    /// `handlers/effecthandlers/MagicalAttackMp.java` — an MP drain (Mana Burn
+    /// `handlers/skill/effects/MagicalDamageMp.java` — an MP drain (Mana Burn
     /// 1398, Mana Storm 1399, Aura Sink 1102, Seal of Gloom 1210). Damage is
     /// dealt to the target's **MP pool**, not HP, by its own `calcManaDam`
     /// formula. Mana Burn and Mana Storm carry only this effect, so both were
     /// dropped whole before it was ported.
-    MagicalAttackMp {
+    MagicalDamageMp {
         power: f64,
         critical: bool,
         critical_limit: f64,
     },
-    /// `handlers/effecthandlers/TriggerSkillByAttack.java` — a chance to fire
-    /// another skill when this creature lands a hit (Sword/Blunt Weapon Mastery
-    /// 205, Dagger Mastery 209, Dance of Shadows 366).
-    ///
-    /// Java's handler takes 15 params; the fields here are the subset the
-    /// reachable content actually uses. The rest keep Java's defaults and are
-    /// documented as deferred in the slice plan — notably `triggerSkills` (a
-    /// multi-skill ladder), `skillLevelScaleTo`, `min`/`maxAttackerLevel` and
-    /// `attackerType`, none of which any learnable skill sets.
-    TriggerSkillByAttack {
-        /// The hit must deal at least this much damage (Java default 1).
-        min_damage: i32,
-        /// Percent chance, rolled per landed hit.
-        chance: i32,
-        /// The skill to cast, and at what level.
-        skill_id: i32,
-        skill_level: i32,
-        /// `targetType`: `SELF` casts on the attacker, `MY_PARTY` on their
-        /// party. Those are the only two the reachable content uses.
-        on_party: bool,
+    /// `handlers/skill/effects/TriggerSkillByDamageDealt.java` — a chance to fire
+    /// another skill when the bearer **deals** damage (`OnCreatureDamageDealt`).
+    /// 137 carriers on the dist: weapon masteries, dances, item and NPC
+    /// passives.
+    TriggerSkillByDamageDealt {
+        trigger: DamageTrigger,
         /// Java compares this for **equality** with the hit's own criticality —
         /// `isCritical=false` means the trigger fires only on *non*-crits, not
-        /// "crits don't matter". Dance of Shadows 366 carries one of each.
+        /// "crits don't matter".
         is_critical: bool,
+        /// `allowNormalAttack` (default true) / `allowSkillAttack` (default
+        /// false): which kind of hit — `skill == null` or not — may fire it.
+        allow_normal_attack: bool,
+        allow_skill_attack: bool,
+        /// `allowReflect` (default false) — whether reflected damage counts.
+        allow_reflect: bool,
         /// `allowWeapons` as a `WeaponType` mask (0 = ALL).
         allow_weapons: u32,
     },
-    /// `handlers/effecthandlers/TriggerSkillByDamage.java` — the mirror of
-    /// [`SkillEffect::TriggerSkillByAttack`]: it fires when the bearer
-    /// **receives** a hit rather than lands one. Mirage (445) is the learnable
-    /// carrier — take a hit from a *Playable* and there is an 80 % chance to
-    /// cast Mirage (5144) back at the attacker.
-    ///
-    /// Two gates distinguish it from the attack-side twin and both are ported:
-    /// `attackerType` (Mirage restricts to `Playable`, so mobs never set it
-    /// off) and `hpPercent`, an *upper* bound — the trigger only arms once the
-    /// bearer is at or below that share of HP. Damage-over-time ticks are
-    /// excluded (`event.isDamageOverTime()`).
-    ///
-    /// `triggerSkills` (a multi-skill ladder), `skillLevelScaleTo` and the
-    /// attacker level window keep Java's defaults; no learnable carrier sets
-    /// them.
-    TriggerSkillByDamage {
-        min_damage: i32,
-        chance: i32,
-        skill_id: i32,
-        skill_level: i32,
+    /// `handlers/skill/effects/TriggerSkillByDamageReceived.java` — the mirror of
+    /// [`SkillEffect::TriggerSkillByDamageDealt`]: it fires when the bearer
+    /// **receives** a hit (`OnCreatureDamageReceived`). Mirage (445) is the
+    /// classic carrier — take a hit from a *Playable* and there is an 80 %
+    /// chance to cast Mirage (5144) back at the attacker.
+    TriggerSkillByDamageReceived {
+        trigger: DamageTrigger,
         /// `hpPercent` — an upper bound on the *bearer's* HP share (100 = no
         /// gate). Java compares `currentHpPercent > hpPercent` and bails.
         hp_percent: i32,
-        /// `attackerType` narrowed to the one distinction the dist draws:
-        /// `Playable` (Mirage) versus the default `Creature` (anything).
-        attacker_playable_only: bool,
-        /// `targetType`: `ENEMY` casts back at the attacker (Mirage), `SELF`
-        /// on the bearer. Those are the two the dist uses.
-        on_attacker: bool,
     },
-    /// `handlers/effecthandlers/TriggerSkillByMagicType.java` — fires when the
-    /// bearer **finishes casting** a skill whose `magicType` is in the list.
-    /// Dance of Shadows (366) is the learnable carrier: any ordinary cast
-    /// (types 0-4 and 22) fires Cancel Shadow Move (7097) on the party, which
-    /// is how the dance's stealth ends the moment you act.
+    /// `TriggerSkillBySkill` — fires when the bearer finishes casting
+    /// `cast_skill_id` (at `cast_skill_level` when that is positive).
+    /// Defaults as on [`SkillEffect::TriggerSkillByMagicType`]: `TARGET`,
+    /// `skillLevel` 0 disabling, `replace` true.
+    TriggerSkillBySkill {
+        cast_skill_id: i32,
+        cast_skill_level: i32,
+        chance: i32,
+        skill_id: i32,
+        skill_level: i32,
+        skill_level_scale_to: i32,
+        target_type: super::target::TargetType,
+        replace: bool,
+    },
+    /// `TriggerSkillBySkillDamage` — fires when the bearer's `attack_skill_id`
+    /// deals damage (`OnCreatureDamageDealt`). The shared [`DamageTrigger`]
+    /// knobs, with `targetType` defaulting to `TARGET` and no ladder.
+    TriggerSkillBySkillDamage {
+        attack_skill_id: i32,
+        trigger: DamageTrigger,
+    },
+    /// `TriggerSkillByKill` — fires when the bearer kills a `victim_type`
+    /// (`OnCreatureKilled`), cast by the bearer on itself. Salvation has no
+    /// `isToTarget`. `skillLevel` 0 disables it.
+    TriggerSkillByKill {
+        chance: i32,
+        skill_id: i32,
+        skill_level: i32,
+        victim_type: AttackerType,
+    },
+    /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
+    /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
+    /// side with the attacker as the selection, and the *attacker* casts.
+    /// `targetType` defaults to `TARGET`; `skillLevel` 0 disables it.
+    TriggerSkillByAvoid {
+        chance: i32,
+        skill_id: i32,
+        skill_level: i32,
+        target_type: super::target::TargetType,
+        skill_level_scale_to: i32,
+    },
+    /// `handlers/skill/effects/TriggerSkillByMagicType.java` — fires when the
+    /// bearer **finishes casting** a skill whose `magicType` is in the list
+    /// (`OnCreatureSkillFinishCast`). 16 carriers on the dist: dances, dual
+    /// passives, augment activations.
     ///
     /// Note the default `targetType` here is `TARGET`, not `SELF` as on the
-    /// damage twin — and the resolution runs against the *triggering cast's*
-    /// target, not the bearer.
+    /// damage twins — and the handler resolves it from the caster against the
+    /// *triggering cast's* target.
     TriggerSkillByMagicType {
         /// `magicTypes`, a `;`-separated list. An empty list disables it.
         magic_types: Vec<i32>,
         chance: i32,
         skill_id: i32,
+        /// `skillLevel` — Java's default here is 0, which disables the effect.
         skill_level: i32,
-        /// `targetType`: `MY_PARTY` (Dance of Shadows) versus the default
-        /// `TARGET`.
-        on_party: bool,
+        /// `skillLevelScaleTo` (default 0 = off): each fire steps the target's
+        /// copy one level up, to this cap.
+        skill_level_scale_to: i32,
+        /// `targetType` (default `TARGET`).
+        target_type: super::target::TargetType,
+        /// `replace` (default true): the target's copy is silently removed
+        /// before the re-cast, so a fire always restarts the buff.
+        replace: bool,
     },
     /// `handlers/effecthandlers/Resurrection.java` — Resurrection 1016, Mass
     /// Resurrection 1254. Does not revive directly: it *proposes* a revive, and
@@ -474,6 +512,26 @@ pub enum SkillEffect {
         consume_item_id: i32,
         consume_item_count: i64,
     },
+    /// `ServitorShare` — while its `ABILITY_CHANGE` buff is up on the owner,
+    /// each summon's stat recompute adds `owner.getValue(stat) × fraction`
+    /// for every `(stat, fraction)` here. The owner's own stats are untouched
+    /// (`canPump` wants a summon).
+    ServitorShare {
+        shares: Vec<(crate::model::stats::Stat, f64)>,
+    },
+    /// `handlers/skill/effects/UnsummonServitors.java` — the *effector's*
+    /// servitors go home (the Summoner's spirit transformations 929–931).
+    UnsummonServitors,
+    /// `handlers/skill/effects/SummonMulti.java` — [`Summon`](Self::Summon)
+    /// without unsummoning the servitors already out: the new one costs
+    /// `summon_points` against the owner's `MAX_SUMMON_POINTS`.
+    SummonMulti {
+        npc_id: i32,
+        life_time: i32,
+        consume_item_id: i32,
+        consume_item_count: i64,
+        summon_points: i32,
+    },
     /// `handlers/effecthandlers/SummonPet.java` — bring out the pet bound to
     /// the collar the player just used. Carries no params: the collar arrives
     /// through `Player.pending_pet_collar` (Java's `PetItemHolder`), and every
@@ -492,10 +550,32 @@ pub enum SkillEffect {
         magic: bool,
         amount: f64,
     },
+    /// `handlers/skill/effects/Distrust.java` — the effected monster turns on
+    /// a random monster near it for the debuff's length (Curse Discord 1163).
+    /// Its `onStart` picks the monster and its `onExit` sends the AI back to
+    /// ACTIVE; `DistrustAI.thinkAttack` swings at nothing else meanwhile.
+    Distrust,
+    /// The `onStart`/`onExit` half of `TransferDamageToPlayer` (Shelter
+    /// 47310): a playable effected by a player's buff sends its damage share
+    /// to that player. The `TRANSFER_DAMAGE_TO_PLAYER` pump is a sibling
+    /// `StatModifier`.
+    TransferDamageToPlayer,
+    /// `handlers/skill/effects/ChangeBody.java` — one `Rnd.get(100)` picks the
+    /// `(template, min, max)` row with `min <= roll < max`, and the effected
+    /// takes that transform **without** its skills (`transform(id, false)`);
+    /// `onExit` reverts it. Frantic Curse (14524), Change All (15073).
+    ChangeBody {
+        templates: Vec<(i32, i32, i32)>,
+    },
+    /// `handlers/skill/effects/AirBind.java` — no stat of its own (the
+    /// `BlockActions` beside it does the holding). Landing on a creature not
+    /// already bound offers nearby Awakened players their Heavy Hit chain
+    /// skill for 5 seconds.
+    AirBind,
     /// `handlers/effecthandlers/Confuse.java` — the victim turns on a random
-    /// bystander (Madness 1105, Curse Discord 1163, Seal of Mirage 1213).
-    /// Chance-gated by `calcProbability`. Madness and Curse Discord carry only
-    /// this effect, so both were dropped whole before it was ported.
+    /// bystander (Madness 1105, Seal of Mirage 1213). Chance-gated by
+    /// `calcProbability`. Madness carries only this effect, so it was dropped
+    /// whole before it was ported.
     Confuse {
         chance: i32,
     },
@@ -566,9 +646,63 @@ pub enum SkillEffect {
     /// `handlers/effecthandlers/Root.java` — immobilised. Unlike a stun the
     /// target may still attack and cast.
     Root,
-    /// `handlers/effecthandlers/MagicalAttack.java` — instant magic damage.
-    MagicalAttack {
+    /// `handlers/skill/effects/MagicalDamage.java` — instant magic damage.
+    /// `debuff_modifier` multiplies the hit when the target carries any
+    /// debuff (`getEffectList().getDebuffCount() > 0`); `race_modifier`
+    /// when the target's race is one of `races`.
+    MagicalDamage {
         power: f64,
+        debuff_modifier: f64,
+        races: Vec<crate::enums::Race>,
+        race_modifier: f64,
+    },
+    /// `handlers/skill/effects/MagicalSoulDamage.java` — [`SkillEffect::MagicalDamage`]'s
+    /// `calcMagicDam` core with mAtk scaled by `1 + souls·0.022`, where
+    /// `souls = min(skill.soul_max_consume_count, player.charges)` is spent
+    /// from the caster's **charges** (Mobius reads `getCharges`, not the soul
+    /// counter, here). No debuff or race terms, and no `overHit`.
+    MagicalSoulDamage {
+        power: f64,
+    },
+    /// `handlers/skill/effects/MagicalDamageByAbnormal.java` — the plain
+    /// `calcMagicDam`, scaled by `(buffCount · 0.3 + 1.3) / 4` over the
+    /// target's good buffs.
+    MagicalDamageByAbnormal {
+        power: f64,
+    },
+    /// `handlers/effecthandlers/RealDamage.java` — HP taken straight off,
+    /// past CP and every damage modifier. `DIFF` (the default) is `power`
+    /// less `power · (min(REAL_DAMAGE_RESIST mul, 1.8) − 1)`; `PER` is
+    /// `power`% of the current HP. Doors, raids, HP-blocked or invulnerable
+    /// targets and non-`Attackable` NPCs are spared.
+    RealDamage {
+        power: f64,
+        per: bool,
+    },
+    /// `handlers/skill/effects/SummonTrap.java` — lay a trap NPC at the
+    /// caster (`game_loop::skills::trap`). `despawn_ms` 0 is Java's 30 s
+    /// lifetime, a negative one no lifetime at all.
+    SummonTrap {
+        npc_id: i32,
+        despawn_ms: i32,
+    },
+    /// `handlers/skill/effects/SummonHallucination.java` — Clone Attack
+    /// (10532): `npc_count` Doppelganger clones of the caster beside the
+    /// target, for `despawn_ms` (`game_loop::npc::doppelganger`).
+    SummonHallucination {
+        npc_id: i32,
+        npc_count: i32,
+        despawn_ms: i32,
+    },
+    /// `handlers/skill/effects/TrapDetect.java` — reveal a trap of level
+    /// `power` or below to the caster.
+    TrapDetect {
+        power: i32,
+    },
+    /// `handlers/skill/effects/TrapRemove.java` — disarm a seen trap of level
+    /// `power` or below.
+    TrapRemove {
+        power: i32,
     },
     /// `handlers/effecthandlers/SummonNpc.java`, narrowed to the `EffectPoint`
     /// branch (PLAN_G19_SYMBOLS.md): drop a totem NPC at the aimed ground
@@ -582,28 +716,68 @@ pub enum SkillEffect {
         npc_count: i32,
         despawn_delay: i32,
     },
-    /// `handlers/effecthandlers/PhysicalAttack.java` — instant physical skill
-    /// damage (`77·((pAtk·pAtkMod)·levelMod + power) / (pDef·pDefMod)`, crit ×2,
-    /// soulshot ×2). Also backs `PhysicalSoulAttack` (identical formula; its
-    /// soul mAtk-style boost is ×1 until charges are modeled). The dagger-blow
-    /// skills (`FatalBlow`/`Backstab`/`SoulBlow`) use a different `calcBlowDamage`
-    /// formula and are NOT routed here.
+    /// `handlers/skill/effects/PhysicalDamage.java` — instant physical skill
+    /// damage (`77·((pAtk·pAtkMod)·levelMod + power) / (pDef·pDefMod)`). The
+    /// dagger-blow skills (`FatalBlow`/`Backstab`/`SoulBlow`) use a different
+    /// `calcBlowDamage` formula and are NOT routed here.
+    ///
+    /// When the target carries any of `abnormals`, `power` is scaled by
+    /// `abnormal_power_mod` and the result by `abnormal_damage_mod`; a target
+    /// whose race is in `races` takes `race_modifier` on top.
     ///
     /// `ignore_shield_defence` is `<ignoreShieldDefence>` (55 skills on this
     /// dist declare it): when false, `calcShldUse` runs and a normal block adds
     /// the shield's `sDef` to the divisor while a perfect block cuts the hit to
     /// **1**.
-    PhysicalAttack {
+    PhysicalDamage {
         power: f64,
         p_atk_mod: f64,
         p_def_mod: f64,
         critical_chance: f64,
         ignore_shield_defence: bool,
+        abnormals: Vec<String>,
+        abnormal_damage_mod: f64,
+        abnormal_power_mod: f64,
+        races: Vec<crate::enums::Race>,
+        race_modifier: f64,
     },
-    /// `handlers/effecthandlers/PhysicalAttackHpLink.java` — Fatal Counter
-    /// (314) and Fatal Arrow (10905). Structurally identical to
-    /// [`SkillEffect::PhysicalAttack`] — same fields, same formula, so the two
-    /// share one arm — with one extra multiplier at the end:
+    /// `handlers/skill/effects/PhysicalDamageWeaponBonus.java` — the
+    /// [`SkillEffect::PhysicalDamage`] core with a `pDefMod` but no pAtk mod,
+    /// abnormal, race or crit-add terms and no `max(1, …)`, times the bonus
+    /// for the caster's attack type (each `WeaponType` name is a param,
+    /// default 1). No carrier on this dist declares a bonus.
+    PhysicalDamageWeaponBonus {
+        power: f64,
+        p_def_mod: f64,
+        critical_chance: f64,
+        ignore_shield_defence: bool,
+        weapon_bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>,
+    },
+    /// `handlers/skill/effects/PhysicalDamageSaveHp.java` — Time Bomb and
+    /// Bullseye (fired from their debuffs' `<endEffects>`): the
+    /// [`SkillEffect::PhysicalDamage`] core with no pAtk/pDef mods, abnormal,
+    /// race or crit-add terms, a raw `generalTraitMod` and no `max(1, …)`,
+    /// then cut so the target keeps `save_hp` percent of its max HP.
+    PhysicalDamageSaveHp {
+        power: f64,
+        critical_chance: f64,
+        ignore_shield_defence: bool,
+        save_hp: f64,
+    },
+    /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
+    /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
+    /// abnormal, race and crit-add terms, times `1 + souls·0.048`, where
+    /// `souls = min(skill.soul_max_consume_count, player.charges)` is spent
+    /// from the caster's **charges**. Player casters only.
+    PhysicalSoulDamage {
+        power: f64,
+        critical_chance: f64,
+        ignore_shield_defence: bool,
+    },
+    /// `handlers/skill/effects/PhysicalDamageHpLink.java` — Fatal Counter
+    /// (314) and Fatal Arrow (10905). The [`SkillEffect::PhysicalDamage`]
+    /// formula (minus its abnormal, race and crit-add terms) with one extra
+    /// multiplier at the end:
     /// `−(curHp·2 / maxHp) + 2`, keyed on the **caster's** missing HP. At full
     /// health that is 0 and the shot does nothing; the skill's own description
     /// says "the power of the attack increases as your HP decreases".
@@ -612,7 +786,7 @@ pub enum SkillEffect {
     /// `criticalChance` default here is **0**, not 10 (and Fatal Counter
     /// declares none, so it never crits), and there is no
     /// `ignoreShieldDefence` param at all, so `calcShldUse` always runs.
-    PhysicalAttackHpLink {
+    PhysicalDamageHpLink {
         power: f64,
         p_atk_mod: f64,
         p_def_mod: f64,
@@ -651,12 +825,9 @@ pub enum SkillEffect {
     /// Fortune (610) and Noblesse Fortune (1325). Grants **two** stats per
     /// `type`: the exp-loss reduction and a death-penalty twin.
     ///
-    /// Only the exp half has a consumer. `REDUCE_DEATH_PENALTY_BY_MOB`/`_PVP`/
-    /// `_RAID` are merged by this handler and then read by **nothing in Java at
-    /// all** — so Noblesse Fortune, whose only param is `deathPenalty -100`
-    /// with `type RAID`, does *nothing whatever* on this dist. Ported as
-    /// written: the exp stat is granted and consumed, the dead twin is not
-    /// modelled, and the census stops counting the name.
+    /// The exp half scales the death exp loss; the death-penalty half scales
+    /// the Shilen's Breath roll (`death::shilens_breath`), so Noblesse
+    /// Fortune's `deathPenalty -100` against raids zeroes that chance.
     ///
     /// `type` selects which trio: `MOB` (the default), `PK` → the PvP stats,
     /// `RAID`.
@@ -664,6 +835,9 @@ pub enum SkillEffect {
         /// The exp-loss multiplier as Java merges it: `amount/100 + 1`, so
         /// `-12` becomes ×0.88.
         exp_mul: f64,
+        /// The Shilen's Breath chance multiplier, merged the same way from
+        /// `deathPenalty` (`REDUCE_DEATH_PENALTY_BY_*`).
+        death_penalty_mul: f64,
         kind: ReduceDropKind,
     },
     /// `handlers/effecthandlers/ResurrectionSpecial.java` — Salvation (1410),
@@ -719,13 +893,174 @@ pub enum SkillEffect {
         amount: f64,
         percent: bool,
     },
-    /// `handlers/effecthandlers/CallSkill.java` — cast another skill outright,
-    /// no cast time and no cost. Java guards against the obvious infinite loop
-    /// (a skill that calls itself at the same level returns immediately).
+    /// `handlers/skill/effects/CallLearnedSkill.java` — trigger-cast the
+    /// effector's own known level of `skill_id` at the effected; nothing when
+    /// the effector has not learned it (Ensemble Melody 19421 calls the four melodies).
+    CallLearnedSkill {
+        skill_id: i32,
+    },
+    /// `handlers/skill/effects/CallSkill.java` — trigger-cast another skill at
+    /// the effected, after its `hitTime` when it has one. Java guards against
+    /// the obvious infinite loop (a skill that calls itself at the same level
+    /// returns immediately).
     CallSkill {
         skill_id: i32,
+        /// 0 is Mobius's "the effector's own learned level".
         skill_level: i32,
+        /// `skillLevelScaleTo` (0 = off): step the effected's existing copy of
+        /// the called skill one level up, to this cap.
+        skill_level_scale_to: i32,
         chance: i32,
+    },
+    /// `handlers/skill/effects/AbnormalTimeChange.java` — reset the duration
+    /// of the effected's dispellable effects, those of `slots` when listed:
+    /// `DIFF` adds `time` seconds to what is left of every effect, `DEBUFF`
+    /// restarts each debuff from its full duration.
+    AbnormalTimeChange {
+        slots: Vec<String>,
+        time: i32,
+        debuff: bool,
+    },
+    /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
+    /// player.
+    Faceoff,
+    /// `handlers/skill/effects/Ride.java` — a player mounts `npc_id` through
+    /// `mount(npcId, 0, false)`: no siege gate, no feed clock.
+    Ride {
+        npc_id: i32,
+    },
+    /// `handlers/skill/effects/DuelistFury.java` — the `DUELIST_FURY` flag,
+    /// on a player.
+    DuelistFury,
+    /// `handlers/skill/effects/MagicalDamageByAbnormalSlot.java` — the plain
+    /// `calcMagicDam(mAtk, power, mDef)` nuke, landing only on a target that
+    /// carries one of `abnormals`.
+    MagicalDamageByAbnormalSlot {
+        power: f64,
+        abnormals: Vec<String>,
+    },
+    /// `handlers/skill/effects/ModifyVital.java` — set (`SET`, `-1` leaves a
+    /// pool alone), add (`DIFF`) or add a share of the max (`PER`, where
+    /// Java's `int / 100` truncates anything under 100 to nothing) of CP, HP
+    /// and MP. Raids and their minions are immune.
+    ModifyVital {
+        mode: VitalModify,
+        hp: i32,
+        mp: i32,
+        cp: i32,
+    },
+    /// `handlers/skill/effects/CallRandomSkill.java` — trigger-cast one of
+    /// `skills` (`(id, level)`), picked uniformly, at the effected.
+    CallRandomSkill {
+        skills: Vec<(i32, i32)>,
+    },
+    /// `handlers/skill/effects/CheapShot.java` — the `CHEAPSHOT` flag: bow
+    /// and crossbow shots cost no MP.
+    CheapShot,
+    /// `handlers/skill/effects/HairAccessorySet.java` — Change Hair Accessory
+    /// (17192): a live player shows or hides their hair accessories. Instant.
+    HairAccessorySet,
+    /// `handlers/skill/effects/ReplaceSkillBySkill.java` — while it lasts the
+    /// bearer's `existing_id` gives way to `replacement_id` (a level of `-1`
+    /// means the known one). See `game_loop::skills::replace`.
+    /// `handlers/skill/effects/TriggerSkill.java` — an instant that has the
+    /// player `triggerCast` `skill` on the effected. `target_type` and
+    /// `adjust_level` only gate it: the (adjusted) skill must exist and
+    /// `target_type` must resolve to a creature, yet Java casts the plain
+    /// `skill` either way.
+    TriggerSkill {
+        skill: (i32, i32),
+        target_type: super::target::TargetType,
+        adjust_level: bool,
+    },
+    ReplaceSkillBySkill {
+        existing_id: i32,
+        existing_level: i32,
+        replacement_id: i32,
+        replacement_level: i32,
+    },
+    /// `handlers/skill/effects/BlockSkill.java` — an `OnCreatureSkillUse`
+    /// listener on the bearer: a skill of one of `magic_types`, or one of
+    /// `skill_ids`, is refused at `checkUseConditions` (`ActionFailed`).
+    BlockSkill {
+        magic_types: Vec<i32>,
+        skill_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/DisableSkill.java` — the bearer's known
+    /// `skill_ids` are `disableSkill`ed for good on start and re-enabled on
+    /// exit (which also lifts any cooldown lock they carried).
+    DisableSkill {
+        skill_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/ResistSkill.java` — the bearer ignores the
+    /// listed skills' effects (`isIgnoringSkillEffects`, the first gate of
+    /// `Skill.applyEffects`); a level below 1 means every level. Java keys the
+    /// set by skill id, so the first holder of an id fixes its level.
+    ResistSkill {
+        skills: Vec<(i32, i32)>,
+    },
+    /// `handlers/skill/effects/TriggerSkillByHpPercent.java` — on every HP
+    /// change of the bearer (`OnCreatureHpChange`): inside
+    /// `percent_from..=percent_to` it casts `skill` on itself unless that is
+    /// already up, outside it removes it. Salvation's has none of Essence's
+    /// `isAffectedBySkillId` gates.
+    TriggerSkillByHpPercent {
+        skill: (i32, i32),
+        percent_from: i32,
+        percent_to: i32,
+    },
+    /// `handlers/skill/effects/SkillTurningOverTime.java` — each tick may
+    /// break the effected's magic cast (`breakCast`).
+    SkillTurningOverTime {
+        chance: i32,
+        static_chance: bool,
+        ticks: i32,
+    },
+    /// `handlers/skill/effects/HpCpHeal.java` — a `Heal` whose overflow past
+    /// the HP cap spills into CP.
+    HpCpHeal {
+        power: f64,
+    },
+    /// `handlers/skill/effects/TransferHate.java` — Shift Target: the
+    /// attackables near the caster move their hate of the caster onto the
+    /// effected.
+    TransferHate {
+        chance: i32,
+    },
+    /// `handlers/skill/effects/Disarmor.java` — a player's `slot` (a body-part
+    /// mask, `chest` by default) comes off and is blocked for the buff's
+    /// duration, then the same item goes back on.
+    Disarmor {
+        slot: i64,
+    },
+    /// `handlers/skill/effects/ConvertItem.java` — the effected player's
+    /// weapon becomes its template's `change_weapon_id`, keeping the enchant.
+    ConvertItem,
+    /// `handlers/skill/effects/Compelling.java` — the effected runs to where
+    /// the effector stood when it landed.
+    Compelling,
+    /// `handlers/skill/effects/BlinkSwap.java` — effector and effected trade
+    /// places.
+    BlinkSwap,
+    /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
+    /// soaks up to `damage` in all, `PER` cuts each hit by that many
+    /// percent; DoT ticks pass through.
+    AbsorbDamage {
+        damage: f64,
+        per: bool,
+    },
+    /// `handlers/skill/effects/CheatDeath.java` — a blow that would kill the
+    /// bearer leaves their HP as it was, then sets the listed pools (-1 =
+    /// untouched) and trigger-casts `trigger_skills` at them.
+    CheatDeath {
+        hp: i32,
+        mp: i32,
+        cp: i32,
+        hp_percent: i32,
+        mp_percent: i32,
+        cp_percent: i32,
+        removed: bool,
+        trigger_skills: Vec<(i32, i32)>,
     },
     /// `handlers/effecthandlers/Heal.java` — instant HP restore.
     Heal {
@@ -749,31 +1084,52 @@ pub enum SkillEffect {
     HealPercent {
         power: f64,
     },
-    /// `handlers/effecthandlers/FocusMomentum.java` — the "Force" gain half of
+    /// `handlers/skill/effects/FocusMomentum.java` — the "Force" gain half of
     /// the Sonic/Force skill family (Sonic Focus 8, Focus Force 50, Sonic Rage
     /// 345, Raging Force 346, …): `+amount` charges (default 1), capped at
-    /// `max_charges.min(8)` — Java's `MAX_MOMENTUM` stat is never set anywhere
-    /// in this datapack, so `8` (the hardcoded fallback `FocusMomentum.java`
-    /// itself passes to `getValue`) is the real cap on this build, not a
-    /// simplification. Already at the cap: refused with SM 324 (no gain).
-    /// Otherwise SM 323 (`"Your force has increased to level $s1"`) +
-    /// `EtcStatusUpdate` (the charge-count icon).
+    /// `min(max_charges, MAX_MOMENTUM)`. `MAX_MOMENTUM` has base 0 and is fed
+    /// by the `FocusEnergy` passives (Sonic/Force Mastery), so without one the
+    /// cap is 0. Already at the cap: SM 324 (unless the skill was triggered),
+    /// no gain. Otherwise SM 324 on reaching the cap, else SM 323
+    /// (`"Your force has increased to level $s1"`), then `EtcStatusUpdate`.
     FocusMomentum {
         amount: i32,
         max_charges: i32,
     },
-    /// `handlers/effecthandlers/EnergyAttack.java` — the "Force" *spend* half:
+    /// `handlers/skill/effects/FocusMaxMomentum.java` — Maximum Force/Sonic
+    /// Focus (918/919, 10276): charges set straight to `MAX_MOMENTUM`, SM 323
+    /// with the count, `EtcStatusUpdate`.
+    FocusMaxMomentum,
+    /// `handlers/skill/effects/GetMomentum.java` — Momentum Charge (10280),
+    /// a toggle: one more charge (up to `MAX_MOMENTUM`) every `ticks`, on its
+    /// own period — Java ticks each effect separately, so it does not share
+    /// the skill's `DamOverTime` interval.
+    GetMomentum {
+        ticks: i32,
+    },
+    /// `handlers/skill/effects/FocusSouls.java` — Soul Cry and friends (502,
+    /// 625, 939): `charge` more souls for a living player target, capped at
+    /// `MAX_SOULS`; already full → SM 2163.
+    FocusSouls {
+        charge: i32,
+    },
+    /// `handlers/skill/effects/SoulEating.java` — Soul Mastery (467). The
+    /// `maxSouls` pump is built as a sibling `MAX_SOULS` stat modifier; this
+    /// marker carries the exp-gain listener's threshold: an exp gain of at
+    /// least `exp_needed` absorbs a soul (`souls::on_exp_gained`).
+    SoulEating {
+        exp_needed: i64,
+    },
+    /// `handlers/skill/effects/EnergyDamage.java` — the "Force" *spend* half:
     /// instant physical damage (Double Sonic Slash 5, Sonic Blaster 6, Sonic
-    /// Buster 9, Force Burst/Storm/Blaster 17/35/54, …), sharing
-    /// [`SkillEffect::PhysicalAttack`]'s `77·((pAtk·levelMod) + power) /
-    /// (pDef·pDefMod)` core (same simplifications: no weapon/general trait,
-    /// weakness, attribute or PvP/PvE multiplier terms — none of those are
-    /// modeled here either) times `energyChargesBoost = 1 + charge·0.1`, where
+    /// Buster 9, Force Burst/Storm/Blaster 17/35/54, …): a melee-only
+    /// `77·((pAtk·levelMod) + power) / (pDef·pDefMod)` core with no random
+    /// term, times `energyChargesBoost = 1 + charge·0.1`, where
     /// `charge = min(charge_consume, player.charges)` is spent on landing.
-    /// `charge_consume` is a **skill-level** `<chargeConsume>` tag, not an
-    /// `<effect>` child — Java's effect constructors read the skill's whole
-    /// merged param set, not just their own element's children.
-    EnergyAttack {
+    /// `charge_consume` is the effect's own `<chargeConsume>`; a skill-level
+    /// `<chargeConsume>` is [`super::Skill::charge_consume_count`], spent by
+    /// the cast itself.
+    EnergyDamage {
         power: f64,
         critical_chance: f64,
         p_def_mod: f64,
@@ -783,16 +1139,20 @@ pub enum SkillEffect {
     /// Dagger blow skills (`FatalBlow`/`Backstab`/`SoulBlow`) — instant physical
     /// damage via `Formulas.calcBlowDamage`, gated by a `calcBlowSuccess` land
     /// roll (blows can miss). `critical_chance` is `Some` for FatalBlow/Backstab
-    /// (rolls `calcCrit` to double the hit) and `None` for SoulBlow (whose
-    /// charged-soul boost is ×1 until charges land). `backstab` requires the
-    /// caster to be outside the target's front arc.
-    /// SoulBlow's charged-soul boost is not ported: its only carrier here is
-    /// skill 505, which appears in no skill tree.
+    /// (rolls `calcCrit` to double the hit) and `None` for SoulBlow, which
+    /// instead multiplies by `1 + min(souls, soulMaxConsumeCount) · 0.048`
+    /// for a player caster. `backstab` requires the caster to be outside the
+    /// target's front arc.
+    ///
+    /// `FatalBlow` alone reads `abnormals`/`abnormal_power`: a target carrying
+    /// any of the listed abnormal types adds `abnormal_power` to `power`.
     Blow {
         power: f64,
         chance_boost: f64,
         critical_chance: Option<f64>,
         backstab: bool,
+        abnormals: Vec<String>,
+        abnormal_power: f64,
     },
     /// `handlers/effecthandlers/Lethal.java` — the instant-kill/half-kill
     /// secondary effect riding alongside `Backstab`/`FatalBlow`/
@@ -808,7 +1168,7 @@ pub enum SkillEffect {
     /// both kill chances, and both halves are real. Raid bosses are
     /// immune (`isLethalable()`, mirroring the same raid-immunity check
     /// `Mute`'s cast-interrupt already has); `INSTANT_KILL_RESIST` isn't
-    /// rolled at all — like `MAX_MOMENTUM`, no skill/item/npc in this
+    /// rolled at all — no skill/item/npc in this
     /// datapack ever sets it, so Java's own roll against it is unconditionally
     /// lost and would never change the outcome.
     /// The three checks this arm was once missing are all present now, and
@@ -838,6 +1198,26 @@ pub enum SkillEffect {
     /// so it leaves the target at 1 HP. Backs Curse Poison (1168), Poison,
     /// Bleed, etc.
     DamOverTime {
+        power: f64,
+        ticks: i32,
+        can_kill: bool,
+    },
+    /// `handlers/skill/effects/DamOverTimePercent.java` — [`DamOverTime`]
+    /// with the tick a share of the **current** HP: `curHp · power ·
+    /// getTicksMultiplier()`. No `onStart` crit burst.
+    ///
+    /// [`DamOverTime`]: SkillEffect::DamOverTime
+    DamOverTimePercent {
+        power: f64,
+        ticks: i32,
+        can_kill: bool,
+    },
+    /// `handlers/skill/effects/MagicalDamageOverTime.java` — [`DamOverTime`]
+    /// with each tick a magic hit: `calcMagicDam(mAtk, power, mDef)` with no
+    /// shots, crit or `bss`, times `getTicksMultiplier()`.
+    ///
+    /// [`DamOverTime`]: SkillEffect::DamOverTime
+    MagicalDamageOverTime {
         power: f64,
         ticks: i32,
         can_kill: bool,
@@ -878,6 +1258,14 @@ pub enum SkillEffect {
         distance: i32,
         knock_down: bool,
         fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
+    },
+    /// `handlers/skill/effects/PullBack.java` — an instant drag of the
+    /// effected creature onto the effector, behind `calcProbability(100, …)`.
+    /// `delay` defaults to `speed`, `type` to `WARP_FORWARD`.
+    PullBack {
+        fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
     },
     /// `handlers/effecthandlers/Blink.java` — warp the effected creature
     /// `range` along `angle` from its own heading (0 = straight back, 180 =
@@ -887,6 +1275,20 @@ pub enum SkillEffect {
         angle: i32,
         range: i32,
         fly_type: crate::enums::FlyType,
+    },
+    /// `handlers/skill/effects/Synergy.java` — a ticking dance/song effect:
+    /// with every `required_slots` abnormal on the caster and at least
+    /// `min_slot` of `optional_slots`, `party_buff_skill_id` at
+    /// `min(count − 1, skill_level_scale_to)` is trigger-cast — unless the
+    /// caster already holds that buff's abnormal at another level, which is
+    /// then only removed. Fewer than `min_slot` removes it.
+    Synergy {
+        required_slots: Vec<String>,
+        optional_slots: Vec<String>,
+        party_buff_skill_id: i32,
+        skill_level_scale_to: i32,
+        min_slot: i32,
+        ticks: i32,
     },
     /// `handlers/effecthandlers/CallSkillOnActionTime.java` — the pulse of an
     /// aura toggle (`operateType AU`). Every `ticks` it trigger-casts
@@ -944,6 +1346,14 @@ pub enum SkillEffect {
     /// is a redistribution, not a heal: the total does not change, so it robs
     /// the healthy to save the dying.
     RebalanceHp,
+    /// `handlers/skill/effects/RebalanceHPSummon.java` — Servitor Balance
+    /// Life (11299): the caster and their servitors in range share one HP
+    /// percentage.
+    RebalanceHpSummon,
+    /// `handlers/skill/effects/SacrificeSummon.java` — Sacrificial Soul
+    /// (11152): with a summon as the effected, every servitor of the
+    /// effector dies.
+    SacrificeSummon,
     /// `handlers/effecthandlers/MpConsumePerLevel.java` — periodic MP drain
     /// for fighter-class toggles (Accuracy 256, Guard Stance 288, Vicious
     /// Stance 312, Parry/Riposte Stance 339/340, War Frenzy 424, Super Haste
@@ -965,11 +1375,11 @@ pub enum SkillEffect {
         power: f64,
         ticks: i32,
     },
-    /// `handlers/effecthandlers/MagicalAttackRange.java` — the ranged nuke
+    /// `handlers/skill/effects/MagicalDamageRange.java` — the ranged nuke
     /// (Prominence 1230 family): `MagicalAttack`'s exact `calcMagicDam` core
     /// plus a shield term — a successful block adds `shldDef ·
     /// shieldDefPercent / 100` to mDef, a perfect block caps the hit at 1.
-    MagicalAttackRange {
+    MagicalDamageRange {
         power: f64,
         shield_def_percent: f64,
     },
@@ -1007,10 +1417,20 @@ pub enum SkillEffect {
     /// Chertuba of Great Soul, …) as a `POINT_BLANK`/`NOT_FRIEND` sweep.
     ///
     /// `stopAllEffects` is `stopEffects(b -> !b.getSkill().isIrreplacableBuff())`,
-    /// so an `irreplacableBuff` (Noblesse Blessing, the clan/pledge buffs) does
+    /// so an `irreplaceableBuff` (Noblesse Blessing, the clan/pledge buffs) does
     /// survive a raid-boss cancel — but nothing else does, at any abnormal
     /// level, which is what makes this far blunter than `DispelBySlot`.
     DispelAll,
+    /// `handlers/skill/effects/Disarm.java` — a player's right-hand weapon
+    /// comes off for the buff's length and goes back on after; `DISARMED`
+    /// keeps them from equipping another.
+    Disarm,
+    /// `Hide` — the bearer is invisible while it is up (`setInvisible`), and
+    /// whoever had them targeted lets go.
+    Hide,
+    /// `Detection` — strip `HIDE` off an invisible player outside the
+    /// caster's party, clan and alliance. Instant.
+    Detection,
     /// `handlers/effecthandlers/Grow.java` — an NPC-only pair of hooks:
     /// `onStart` swaps the collision cylinder for the template's `grown` one
     /// and `onExit` puts the normal one back. Nothing else; the visible swell
@@ -1036,12 +1456,91 @@ pub enum SkillEffect {
     SendSystemMessageToClan {
         message_id: i16,
     },
-    /// `handlers/effecthandlers/Recovery.java` — **an empty instant**: the
-    /// whole body of Java's `instant()` is commented out, so the effect exists
-    /// and does nothing. Registered rather than dropped so the census stops
-    /// reporting Scroll: Recovery (2286) as a skill that lost something —
-    /// it did not; there was nothing to lose.
+    /// `handlers/skill/effects/Recovery.java` — Scroll: Recovery and its
+    /// kin: a player's Shilen's Breath drops one level
+    /// (`Player.decreaseShilensBreathDebuff`, `death::shilens_breath`).
     Recovery,
+    /// `handlers/skill/effects/AttackBehind.java` — Distortion (30512). Its
+    /// whole body is the `ATTACK_BEHIND` flag, and the only reader in Java is
+    /// a commented-out line in `Formulas`, so the flag does nothing. The
+    /// buff's stat half lands as usual.
+    AttackBehind,
+    /// `handlers/skill/effects/HpCpHealCritical.java` — the
+    /// `HPCPHEAL_CRITICAL` flag.
+    HpCpHealCritical,
+    /// `handlers/skill/effects/ProtectDeathPenalty.java` — the
+    /// `PROTECT_DEATH_PENALTY` flag.
+    ProtectDeathPenalty,
+    /// `handlers/skill/effects/DeleteTopAgro.java` — Mischief (10526): the
+    /// attackable stops hating its most-hated and walks back to idle. Gated by
+    /// `calcProbability(chance)`, as `DeleteHate`.
+    DeleteTopAgro {
+        chance: i32,
+    },
+    /// `handlers/skill/effects/MagicalAbnormalDispelDamage.java` — Mark
+    /// Retriever (11271): strips the target's `abnormal_type` debuff and, only
+    /// if one was there, hits it with a bare `calcMagicDam`. A carrier with
+    /// `amount` throws in Java and is dropped.
+    MagicalAbnormalDispelDamage {
+        power: f64,
+        abnormal_type: String,
+    },
+    /// `handlers/skill/effects/RemoveEquipPenalty.java` — the Expertise
+    /// passive (239). Java's `onStart` sets the expertise grade from `grade`;
+    /// the port reads the same grade off the skill's level
+    /// (`skills::expertise::expertise_level`), so the effect has nothing to do.
+    RemoveEquipPenalty,
+    /// `handlers/skill/effects/DetectHiddenObjects.java` — Nornil's Power
+    /// (2353) reveals a stealth door. No door on this dist is `stealth`, so
+    /// the effect can never find one to reveal.
+    DetectHiddenObjects,
+    /// `handlers/skill/effects/ChangeFishingMastery.java` — the Fisherman's
+    /// Potions. An empty class in Java: the buff and its icon are all there is.
+    ChangeFishingMastery,
+    /// `handlers/skill/effects/TriggerSkillByDeathBlow.java` — the Empire
+    /// Legendary Cloak's augment (28009): a hit that would kill the bearer
+    /// (`damage >= currentHp`, a DoT tick included) casts `skill_id` from the
+    /// bearer. `min_damage`, `skill_level_scale_to` and `trigger_skills` are
+    /// unused. A carrier without `skillId` throws in Java and is dropped.
+    TriggerSkillByDeathBlow {
+        trigger: DamageTrigger,
+    },
+    /// `handlers/skill/effects/TeleportToPlayer.java` — Belief of the Exalted
+    /// (19223): the caster jumps to its selected player.
+    TeleportToPlayer,
+    /// `handlers/skill/effects/CallTargetParty.java` — Master's Call (23249):
+    /// the target's party is pulled to the target.
+    CallTargetParty,
+    /// `handlers/skill/effects/GiveItemByExp.java` — Nevit's Gold Hourglass
+    /// (18797): every `exp` gained while it is up earns one `item_id`.
+    GiveItemByExp {
+        exp: i64,
+        item_id: i32,
+    },
+    /// `handlers/skill/effects/CreateItem.java` / `CreateCommonItem.java` —
+    /// Create Item (172) and Create Common Item (1320). Java's `onStart` sets
+    /// the craft level to `value`, which on this dist equals the skill's level
+    /// at every level; `crafting` reads that level off the skill book, so the
+    /// effects have nothing to do.
+    CreateItem {
+        recipe_level: i32,
+    },
+    CreateCommonItem {
+        recipe_level: i32,
+    },
+    /// `handlers/skill/effects/AddTeleportBookmarkSlot.java` — the My
+    /// Teleport Book (2587, 2610): `amount` more My Teleport slots.
+    AddTeleportBookmarkSlot {
+        amount: i32,
+    },
+    /// `handlers/skill/effects/FlipBlock.java` — Flip Block (5852/5853): a
+    /// Block Checker player turns an enemy-coloured block
+    /// (`game_loop::events::block_checker`).
+    FlipBlock,
+    /// `handlers/skill/effects/AddPcCafePoints.java` — PA Points (2841).
+    AddPcCafePoints {
+        amount: i32,
+    },
     /// `handlers/effecthandlers/GiveSp.java` — a flat SP grant.
     ///
     /// Two Java quirks that read like bugs and are kept verbatim: the SP goes
@@ -1051,6 +1550,58 @@ pub enum SkillEffect {
     GiveSp {
         sp: i64,
     },
+    /// `handlers/effecthandlers/RefuelAirship.java` — `value` more fuel in the
+    /// effector's airship.
+    RefuelAirship {
+        value: i32,
+    },
+    /// `handlers/effecthandlers/VitalityPointUp.java` — the quiet-less,
+    /// rate-free `updateVitalityPoints(value)` on a player, then UserInfo.
+    VitalityPointUp {
+        value: i32,
+    },
+    /// `handlers/effecthandlers/PkCount.java` — the PK scrolls: a player with
+    /// any PK kills moves by `amount` (negative on this dist), floored at 0.
+    PkCount {
+        amount: i32,
+    },
+    /// `handlers/effecthandlers/KarmaCount.java` — a player with negative
+    /// reputation moves by `amount` (`DIFF`, capped at 0) or is cleared
+    /// (`RESET`).
+    KarmaCount {
+        amount: i32,
+        reset: bool,
+    },
+    /// `handlers/effecthandlers/GiveXp.java` — the XP scrolls. A player below
+    /// `level` gets only `xp / 100 · percentage`; the grant is the two-argument
+    /// `addExpAndSp(amount, 0)`, credited to the **effector**.
+    GiveXp {
+        xp: i64,
+        level: i32,
+        percentage: f64,
+    },
+    /// `handlers/effecthandlers/ReuseSkillById.java` — an instant on the
+    /// caster's own cooldowns: cut `skill_id`'s running reuse by `amount` ms,
+    /// or clear it when `amount` is 0.
+    ReuseSkillById {
+        skill_id: i32,
+        amount: i32,
+    },
+    /// `handlers/effecthandlers/ResetInstanceEntry.java` — for each listed
+    /// instance template, `deleteInstanceTime` on the effector and the
+    /// `"<name> entry has been reset."` line.
+    ResetInstanceEntry {
+        instance_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/TeleportToNpc.java` — the effected (or, with
+    /// `party`, the effected's whole party) goes to the NPC of `npc_id` that
+    /// the caster summoned: a hop within 900, a teleport further off.
+    /// Carriers: Power of Sayha (9373) to the T-shirt Portal, Instant Teleport
+    /// (11363) to the Instant Portal.
+    TeleportToNpc {
+        npc_id: i32,
+        party: bool,
+    },
     /// `handlers/effecthandlers/TeleportToTarget.java` — the caster jumps to a
     /// point 25 units **behind** the target (the target's heading, flipped),
     /// with a `FlyToLocation(DUMMY)` so the client animates the dash.
@@ -1058,6 +1609,69 @@ pub enum SkillEffect {
     /// Carrier on this dist: skill 4671, the "Teleport" the Splendor mobs
     /// (21524/21531/21539) use to close on a fleeing player.
     TeleportToTarget,
+    /// `handlers/skill/effects/EnableCloak.java` — the armor-set passives
+    /// (Dynasty, Vesper Noble, Moirai, Vorpal, Elegia, …) open the cloak slot:
+    /// `PlayerStat.setCloakSlotStatus(true)` on start, `false` on exit. Read by
+    /// the items' `cloakStatus` condition through `can_equip_cloak`.
+    EnableCloak,
+    /// `handlers/skill/effects/IgnoreDeath.java` — raises
+    /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
+    IgnoreDeath,
+    /// `handlers/skill/effects/ClassChange.java` — the class panel's Class
+    /// Change skills (1566–1569): switch to class slot `index`.
+    ClassChange {
+        index: i32,
+    },
+    /// `handlers/skill/effects/TrackLimitedSkill.java` — on the invincibility
+    /// buffs: see [`crate::game_loop::skills::limits`].
+    TrackLimitedSkill,
+    /// `handlers/skill/effects/LimitSkill.java` — on the Limit debuffs: see
+    /// [`crate::game_loop::skills::limits`].
+    LimitSkill,
+    /// `handlers/skill/effects/AddSkillBySkill.java` — while a player knows
+    /// `existing_id` at exactly `existing_level`, the carrier passive gives
+    /// it `added_id` at `added_level`, unsaved (see
+    /// [`crate::game_loop::skills::added`]).
+    AddSkillBySkill {
+        existing_id: i32,
+        existing_level: i32,
+        added_id: i32,
+        added_level: i32,
+    },
+    /// `handlers/skill/effects/GiveFame.java` — the fame scrolls: the
+    /// **effector** gains `fame`, when both sides are players and the
+    /// effected is not alike dead.
+    GiveFame {
+        fame: i32,
+    },
+    /// `handlers/skill/effects/RecoverVitalityInPeaceZone.java` — the
+    /// vitality treats: every `ticks` tick a living player inside a peace zone
+    /// gains `amount` vitality points, quietly.
+    RecoverVitalityInPeaceZone {
+        amount: f64,
+        ticks: i32,
+    },
+    /// `handlers/skill/effects/CrystalGradeModify.java` — the Expertise Rune
+    /// passives: `amount` grades added to the player's expertise for the
+    /// grade penalty (`Player.setExpertisePenaltyBonus`), 0 again on exit.
+    CrystalGradeModify {
+        amount: i32,
+    },
+    /// `handlers/skill/effects/FlyAway.java` — Gust (1672) and the boss
+    /// stuns: the effected is thrown to `effector radius + effected radius +
+    /// radius` from the effector, along the line through it (so one already
+    /// farther out is drawn in), `THROW_UP`, clipped by geodata.
+    FlyAway {
+        radius: i32,
+    },
+    /// `handlers/skill/effects/TeleportToSummon.java` — Return (11775): the
+    /// caster dashes to 25 units behind the effected player's first servitor.
+    /// Nothing when the servitor is `distance` or more away (2D; `-1` = any
+    /// range). Salvation's has none of Essence's `summonId` or recall-creature
+    /// targets.
+    TeleportToSummon {
+        max_distance: f64,
+    },
     /// `handlers/effecthandlers/SetSkill.java` — grant a skill outright
     /// (`addSkill(skill, true)`, so it persists). The Ancient Book: Divine
     /// Inspiration family (skills 9214-9217 → Divine Inspiration 1405 levels
@@ -1102,10 +1716,8 @@ pub enum SkillEffect {
     /// (`autoGet` in the noble tree) from the basic 247. Both plant the same
     /// NPC (35062); the advanced camp takes **half** incoming damage.
     ///
-    /// That halving is a **deliberate deviation** — Java's
-    /// `SiegeFlagStatus.reduceHp` omits an `else` and applies `value/2` *and*
-    /// `value`, i.e. 1.5x, which would make the noble-only skill worse than
-    /// the basic one. See `docs/CUSTOM_DIST_DEVIATIONS.md`.
+    /// Java's `SiegeFlagStatus.reduceHp` omits an `else` and applies
+    /// `value/2` *and* `value`, i.e. 1.5x; the port halves (plan F16).
     CreateHeadquarter {
         advanced: bool,
     },
@@ -1134,6 +1746,9 @@ pub enum SkillEffect {
     /// caster owns (or is in the spoiler's looter party), hands out the loot
     /// rolled at death (`takeSweep`), solo or party-distributed. Instant.
     Sweeper,
+    /// `handlers/skill/effects/Plunder.java` — Spoil and Sweeper at once on
+    /// a live monster, behind `calcMagicSuccess`. Instant.
+    Plunder,
     /// `handlers/effecthandlers/ConsumeBody.java` — decays the targeted corpse
     /// immediately (`Npc.endDecayTask`). Paired with `Sweeper` on skill 42 so
     /// the swept body vanishes at once. Instant.
@@ -1183,6 +1798,14 @@ pub enum SkillEffect {
     /// here too. `isIrreplacableBuff()`/hero/GM/static-skill exclusions
     /// aren't modeled, matching `DispelBySlotProbability`'s own precedent.
     DispelByCategory {
+        slot: DispelSlot,
+        rate: i32,
+        max: i32,
+    },
+    /// `handlers/skill/effects/StealAbnormal.java` — the
+    /// [`SkillEffect::DispelByCategory`] selection, moved onto the caster
+    /// rather than removed (Soul Steal, Buff Thief, Soul Snatch).
+    StealAbnormal {
         slot: DispelSlot,
         rate: i32,
         max: i32,
@@ -1284,6 +1907,21 @@ pub enum SkillEffect {
         magic_type: i32,
         amount: f64,
     },
+    /// `handlers/skill/effects/TakeCastleStart.java` — the Imprint skills'
+    /// `<startEffects>`: the castle's defenders are told the engraving began.
+    TakeCastleStart,
+    /// `handlers/skill/effects/TakeFort.java` — Flag Display (3318): the
+    /// fortress the caster stands in goes to their clan.
+    TakeFort,
+    /// `handlers/skill/effects/TakeFortStart.java` — its `<startEffects>`.
+    TakeFortStart,
+    /// `handlers/skill/effects/SphericBarrier.java` — Spallation (16843,
+    /// 30515) and the Legendary Cloak's (28015, 28019): `amount` onto
+    /// `SPHERIC_BARRIER_RANGE`, and a damage listener that zeroes any hit from
+    /// an attacker farther than `amount` (DoT ticks included).
+    SphericBarrier {
+        amount: f64,
+    },
     /// `handlers/effecthandlers/DamageShield.java` — `Stat.REFLECT_DAMAGE_PERCENT`:
     /// reflects `amount`% of received damage back at the attacker. Backs Song of
     /// Vengeance (305). The combat damage-reflect path isn't modeled yet, so this
@@ -1323,6 +1961,46 @@ pub enum SkillEffect {
     Transform {
         transformation_id: i32,
     },
+}
+
+/// The parameters both damage triggers read (Java declares them twice, field
+/// for field).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DamageTrigger {
+    /// `minAttackerLevel` (1) / `maxAttackerLevel` (`Integer.MAX_VALUE`) — the
+    /// window the *attacker's* level must sit in.
+    pub min_attacker_level: i32,
+    pub max_attacker_level: i32,
+    /// The hit must deal at least this much (default 1).
+    pub min_damage: i32,
+    /// Percent chance (default 100).
+    pub chance: i32,
+    /// `skillId` / `skillLevel` (default 1) — the skill to cast.
+    pub skill_id: i32,
+    pub skill_level: i32,
+    /// `targetType` (default `SELF`), resolved through Java's target handlers
+    /// from the attacker's side (dealt) or the bearer's (received).
+    pub target_type: super::target::TargetType,
+    /// `attackerType` (default `Creature`).
+    pub attacker_type: AttackerType,
+    /// `skillLevelScaleTo` (default 0 = off): each fire steps the target's
+    /// copy of the skill one level up, to this cap.
+    pub skill_level_scale_to: i32,
+    /// `triggerSkills` — `"id,level;id,level;…"`, a ladder that replaces
+    /// `skillId` when set: a target already under one entry has it silently
+    /// removed and gets the next.
+    pub trigger_skills: Vec<(i32, i32)>,
+}
+
+/// Java `InstanceType`, as `attackerType` and `victimType` use it — `isType`
+/// walks the class hierarchy, so each name stands for its whole subtree. The
+/// dist names only these four.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AttackerType {
+    Creature,
+    Playable,
+    Player,
+    Attackable,
 }
 
 /// Java `DispelSlotType` (`<effect name="DispelByCategory"><slot>…`) — which

@@ -259,6 +259,42 @@ fn loot_in_reach_is_picked_up() {
     );
 }
 
+/// `IgnoredAutoPickItems`: a listed item is skipped by the pickup pass.
+#[test]
+fn ignored_loot_is_left_on_the_ground() {
+    use crate::game_loop::items::ground_items::DropSource;
+    use crate::model::inventory::Inventory;
+
+    let (mut world, _rx) = play_world();
+    insert_adena_template(&mut world);
+    world.cfg.auto_play.ignored_pickup_items.insert(57);
+    crate::game_loop::items::ground_items::spawn_ground_item(
+        &mut world,
+        57,
+        100,
+        0,
+        30,
+        0,
+        0,
+        0,
+        DropSource::Npc,
+    );
+    set(&mut world, |s| {
+        s.active = true;
+        s.pickup = true;
+    });
+
+    crate::game_loop::automation::play::tick(&mut world);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&PLAYER)
+            .map_or(0, |i| i.count_of(57)),
+        0,
+        "an ignored item is never looted"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Auto use (slice 2)
 // ---------------------------------------------------------------------------
@@ -525,4 +561,37 @@ fn the_potion_page_is_one_slot() {
     assert_eq!(auto_use(&world).potion_item, SHOT, "replaced, not added");
     play(&mut world, &format!(".playpotion {SHOT}"));
     assert_eq!(auto_use(&world).potion_item, 0, "same row clears it");
+}
+
+/// `AutoPlayTaskManager.startAutoPlay` is the player's own action, so it ends
+/// spawn protection; `Player.onTeleported` stops the loop.
+#[test]
+fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
+    use crate::game_loop::automation::play::is_auto_playing;
+    use crate::game_loop::combat::spawn_protection;
+
+    let (mut world, mut rx) = play_world();
+    let play = |world: &mut World, arg: &str| {
+        on_packet(
+            world,
+            1,
+            [vec![cop::SAY2], say2_body(&format!(".play {arg}"), 0, None)].concat(),
+        );
+    };
+    world.cfg.character.player_spawn_protection = 600;
+    spawn_protection::arm(&mut world, PLAYER);
+    assert!(spawn_protection::is_protected(&world, PLAYER));
+
+    play(&mut world, "start");
+    assert!(is_auto_playing(&world, PLAYER));
+    assert!(!spawn_protection::is_protected(&world, PLAYER));
+
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .teleporting = true;
+    game_loop::death::handle_appearing(&mut world, 1);
+    assert!(!is_auto_playing(&world, PLAYER), "stopped on arrival");
+    drain(&mut rx);
 }

@@ -5,6 +5,7 @@ mod buffs;
 mod cast;
 mod charges;
 mod damage;
+mod damage_mods;
 mod debuffs;
 mod dispel;
 mod fly;
@@ -13,6 +14,7 @@ mod learning;
 mod npc;
 mod passives;
 mod reuse;
+mod souls;
 mod targeting;
 
 use super::*;
@@ -60,7 +62,9 @@ fn synthetic_buff(
     use model::skill::effects::{SkillEffect, StatModifierEffect};
     use model::stats::{Stat, StatModifierType};
     Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -70,6 +74,7 @@ fn synthetic_buff(
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -86,6 +91,7 @@ fn synthetic_buff(
         activate_rate: -1,
         lvl_bonus_rate: 0,
         effect_point: 100, // >= 0 → not a debuff
+        blocked_in_olympiad: false,
         cast_range: 0,
         effect_range: 0,
         hit_time: 0,
@@ -102,6 +108,9 @@ fn synthetic_buff(
         abnormal_level,
         abnormal_type: abnormal_type.into(),
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -113,6 +122,7 @@ fn synthetic_buff(
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -123,6 +133,8 @@ fn synthetic_buff(
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -156,6 +168,10 @@ fn arm(world: &mut World, object_id: i32, item_id: i32) {
         .expect("test player has an inventory")
         .clone();
     let oid = inv.add_item(&world.data.item_data, 0x5000_0001, item_id, 1);
-    inv.equip_item(&world.data.item_data, oid);
+    inv.equip_item(
+        &world.data.item_data,
+        oid,
+        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+    );
     world.objects.add_components(&object_id, inv);
 }

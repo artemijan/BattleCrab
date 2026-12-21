@@ -6,7 +6,6 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client};
-use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
 use crate::model::components::player::AdminFlags;
@@ -118,20 +117,10 @@ pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) 
 /// *sets* the state rather than toggling, so `//vis` while visible must stay
 /// visible (the old toggle alias here hid you instead).
 pub(super) fn set_hidden(world: &mut World, client_id: u32, object_id: i32, hidden: bool) {
-    let mut flags = world
-        .objects
-        .get_component::<AdminFlags>(&object_id)
-        .copied()
-        .unwrap_or_default();
-    flags.hidden = hidden;
-    world.objects.add_components(&object_id, flags);
+    crate::game_loop::space::visibility::set_invisible(world, object_id, hidden);
     if hidden {
-        // Everyone with the GM selected loses the selection first.
-        target::release_target_holders(world, object_id);
-        broadcast::broadcast_to_others(world, object_id, &server_packets::delete_object(object_id));
         helpers::send_message(world, client_id, "Now, you cannot be seen.");
     } else {
-        super::visibility::on_enter_world(world, client_id, object_id);
         helpers::send_message(world, client_id, "Now, you can be seen.");
     }
     send_invisible_visual(world, client_id, object_id, hidden);
@@ -393,7 +382,7 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
 /// A `UserInfo` on its own is **not** enough — the abnormal set rides its own
 /// packet — which is why `//para` used to change nothing a player could see
 /// (GitHub #10).
-pub(super) fn push_admin_visuals(world: &mut World, target: i32) {
+pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;

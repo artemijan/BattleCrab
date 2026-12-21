@@ -27,8 +27,8 @@ use crate::world::World;
 /// The `channelingSkillId > 0` branch applies a *named* skill to each target
 /// instead of channeling effects, at a level equal to how many casters are
 /// channeling it — see [`apply_channeled_skill`]. Battle Stance 426 (→ Battle
-/// Force 5104) and Spell Stance 427 (→ 5105) are the reachable carriers; the
-/// 3600-range Capture states and 14559 Soul Drain are off-chronicle.
+/// Force 5104) and Spell Stance 427 (→ 5105) are two of the 28 carriers; none
+/// of them is in a skill tree on this dist.
 pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, cast_seq: u64) {
     use server_packets::sm_ids;
 
@@ -164,7 +164,7 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
         {
             continue;
         }
-        if !world.geo.can_see_target(
+        if !world.geo_of(player_object_id).can_see_target(
             caster_pos.x,
             caster_pos.y,
             caster_pos.z,

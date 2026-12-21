@@ -2,12 +2,6 @@
 //! `PartyRoomInfo` (0x9D), `ExPartyRoomMember` (0xFE 0x08),
 //! `ExClosePartyRoom` (0xFE 0x09), `ExAskJoinPartyRoom` (0xFE 0x35) and
 //! `ExListPartyMatchingWaitingRoom` (0xFE 0x36).
-//!
-//! Interlude scoping (see PLAN_G30_MAIL_PARTY_MATCHING.md): the instance-time
-//! sub-blocks Java appends inside `ExPartyRoomMember` /
-//! `ExListPartyMatchingWaitingRoom`, and the two trailing party-count ints of
-//! `ListPartyWaiting` (its own source marks them `// Helios`), are **not**
-//! written — an Interlude client desyncs on them.
 
 use commons::network::PacketWriter;
 
@@ -27,6 +21,8 @@ pub struct RoomMemberView {
     pub location: i32,
     /// `MatchingMemberType` ordinal for this member.
     pub member_type: i32,
+    /// `(instance template id, seconds left)` re-entry penalties.
+    pub instance_times: Vec<(i32, i32)>,
 }
 
 /// One room row of the room-list packet.
@@ -47,11 +43,30 @@ pub struct WaitingPlayerView {
     pub name: String,
     pub class_id: i32,
     pub level: i32,
+    /// The template of the instance the player is in, `-1` for none.
+    pub instance_template_id: i32,
+    /// `(instance template id, seconds left)` re-entry penalties.
+    pub instance_times: Vec<(i32, i32)>,
+}
+
+/// The block both lists append per player: a count, then
+/// `(template id, seconds left)` pairs.
+fn write_instance_times(w: &mut PacketWriter, times: &[(i32, i32)]) {
+    w.write_i32(times.len() as i32);
+    for &(template_id, seconds_left) in times {
+        w.write_i32(template_id);
+        w.write_i32(seconds_left);
+    }
 }
 
 /// `ListPartyWaiting` (0x9C) — the room browser. `total` is the unpaged match
 /// count; `rooms` is the current page.
-pub fn list_party_waiting(total: usize, rooms: &[RoomListView]) -> Vec<u8> {
+pub fn list_party_waiting(
+    total: usize,
+    rooms: &[RoomListView],
+    party_count: i32,
+    party_member_count: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::LIST_PARTY_WAITING);
     w.write_i32(total as i32);
@@ -70,6 +85,8 @@ pub fn list_party_waiting(total: usize, rooms: &[RoomListView]) -> Vec<u8> {
             w.write_string(name);
         }
     }
+    w.write_i32(party_count);
+    w.write_i32(party_member_count);
     w.into_bytes()
 }
 
@@ -113,6 +130,7 @@ pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> 
         w.write_i32(m.level);
         w.write_i32(m.location);
         w.write_i32(m.member_type);
+        write_instance_times(&mut w, &m.instance_times);
     }
     w.into_bytes()
 }
@@ -139,6 +157,8 @@ pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlaye
         w.write_string(&p.name);
         w.write_i32(p.class_id);
         w.write_i32(p.level);
+        w.write_i32(p.instance_template_id);
+        write_instance_times(&mut w, &p.instance_times);
     }
     w.into_bytes()
 }

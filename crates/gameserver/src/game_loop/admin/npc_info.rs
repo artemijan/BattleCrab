@@ -7,15 +7,10 @@
 //! the `ALT_GAME_VIEWNPC` player view
 //! ([`npc_view`](crate::game_loop::npc::view)).
 //!
-//! Scope vs. Java, all of it html-cosmetic:
-//! - `%mpReward*%` — the MP-reward system is Goddess-era; no Interlude npc
-//!   template declares it and the port doesn't parse it, so the line shows
-//!   `0 NONE 0 NONE` (Java's own defaults for a template without one).
-//! - `%ele_*%` — Interlude Classic has no elemental attributes (same `NONE`/`0`
-//!   block the player view sends).
-//! - Basic stats (`%str%`…) come off the template rather than a finalized stat
-//!   pipeline: NPCs carry no `BaseStats` component here, and no Interlude npc
-//!   skill touches the base stats, so the two agree.
+//! Scope vs. Java: the basic stats (`%str%`…) come off the template rather
+//! than a finalized stat pipeline. NPCs carry no `BaseStats` component here,
+//! and no npc template lists a passive skill that changes the base stats, so
+//! the two agree.
 //!
 //! Every button on the window is live: `Kill`/`Delete`/`Recall`/`Buffs` reach
 //! their admin commands, `Quests` is `AdminQuest`'s `//show_quests` (the NPC
@@ -65,6 +60,9 @@ pub(crate) fn send_npc_info(
         ),
         None => (0, 0),
     };
+
+    let (ele_atk, ele_atk_value, ele_def) =
+        crate::game_loop::skills::effects::damage::element_readout(world, npc_object_id);
 
     // `ClanHallData.getClanHallByNpcId` — the hall this NPC is an agent of.
     let clan_hall = world
@@ -126,22 +124,42 @@ pub(crate) fn send_npc_info(
         ("collision_radius", t.collision_radius.to_string()),
         ("collision_height", t.collision_height.to_string()),
         ("clanHall", clan_hall),
-        // No MP-reward system in Interlude — Java's template defaults.
-        ("mpRewardValue", "0".to_string()),
-        ("mpRewardTicks", "0".to_string()),
-        ("mpRewardType", "DIFF".to_string()),
-        ("mpRewardAffectType", "SOLO".to_string()),
+        (
+            "mpRewardValue",
+            t.mp_reward.map_or(0, |r| r.value).to_string(),
+        ),
+        (
+            "mpRewardTicks",
+            t.mp_reward.map_or(0, |r| r.ticks).to_string(),
+        ),
+        (
+            "mpRewardType",
+            if t.mp_reward.is_some_and(|r| r.percent) {
+                "PER"
+            } else {
+                "DIFF"
+            }
+            .to_string(),
+        ),
+        (
+            "mpRewardAffectType",
+            if t.mp_reward.is_some_and(|r| r.party) {
+                "PARTY"
+            } else {
+                "SOLO"
+            }
+            .to_string(),
+        ),
         ("loc2d", d2d.to_string()),
         ("loc3d", d3d.to_string()),
-        // Interlude Classic has no elemental attributes.
-        ("ele_atk", "NONE".to_string()),
-        ("ele_atk_value", "0".to_string()),
-        ("ele_dfire", "0".to_string()),
-        ("ele_dwater", "0".to_string()),
-        ("ele_dwind", "0".to_string()),
-        ("ele_dearth", "0".to_string()),
-        ("ele_dholy", "0".to_string()),
-        ("ele_ddark", "0".to_string()),
+        ("ele_atk", ele_atk.to_string()),
+        ("ele_atk_value", ele_atk_value.to_string()),
+        ("ele_dfire", ele_def[0].to_string()),
+        ("ele_dwater", ele_def[1].to_string()),
+        ("ele_dwind", ele_def[2].to_string()),
+        ("ele_dearth", ele_def[3].to_string()),
+        ("ele_dholy", ele_def[4].to_string()),
+        ("ele_ddark", ele_def[5].to_string()),
         ("spawnfile", spawn_file),
         ("spawnname", spawn_name),
         ("spawngroup", spawn_group),
@@ -159,7 +177,7 @@ pub(crate) fn send_npc_info(
         // on the `Npc` component itself, so the `spawn == null` fallback branch
         // is unreachable.
         ("chaseRange", npc.chase_range.to_string()),
-        ("route", route_row(world, t.id)),
+        ("route", route_row(world, npc_object_id)),
     ];
 
     let mut replacements = replacements;
@@ -229,10 +247,15 @@ fn respawn_text(npc: &Npc) -> String {
     format!("{} sec", npc.respawn_secs)
 }
 
-/// `WalkingManager.getRouteName(npc)` — the patrol route row, or nothing.
-fn route_row(world: &World, npc_id: i32) -> String {
-    match world.data.routes.route_for_npc(npc_id) {
-        Some((_, route)) => format!(
+/// `WalkingManager.getRouteName(npc)` — the route this NPC is walking (its
+/// `_activeRoutes` entry, here the `WalkState`), or nothing.
+fn route_row(world: &World, npc_object_id: i32) -> String {
+    let route = world
+        .objects
+        .get_component::<crate::game_loop::npc::walkers::WalkState>(&npc_object_id)
+        .and_then(|w| world.data.routes.get(w.route_idx));
+    match route {
+        Some(route) => format!(
             "<tr><td><table width=270 border=0><tr><td width=100><font color=LEVEL>Route:</font>\
              </td><td align=right width=170>{}</td></tr></table></td></tr>",
             route.name

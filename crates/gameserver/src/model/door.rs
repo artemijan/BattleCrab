@@ -31,6 +31,11 @@ pub struct Door {
     pub current_hp: i32,
 }
 
+/// Java `Door.setIsAttackableDoor(true)`: anyone may break it down, siege or
+/// none.
+#[derive(Debug, Clone, Copy, Component)]
+pub struct AttackableDoor;
+
 /// Spawn every loaded door template as a world entity (Java `DoorData`'s
 /// `spawnDoor` pass at boot) and index them by region for visibility. The
 /// collision grid (`world.geo.doors`) was populated at boot in `main.rs`;

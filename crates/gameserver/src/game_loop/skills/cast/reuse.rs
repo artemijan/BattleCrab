@@ -20,23 +20,28 @@ pub(crate) fn check_skill_reuse(
 ) -> bool {
     use server_packets::{SmParam, sm_ids};
 
+    let name_param = SmParam::SkillName {
+        id: skill.id,
+        level: skill.level,
+    };
     let Some(&crate::model::SkillReuse {
         until_tick,
         total_ms,
         ..
-    }) = world
-        .objects
-        .get_component::<crate::model::components::skills::Reuses>(&object_id)
-        .and_then(|r| r.0.get(&skill.reuse_key()))
+    }) = live_timestamp(world, object_id, skill)
     else {
+        // Java's `hasSkillReuse` is false but `isSkillDisabled` still holds:
+        // a bare `disableSkill` lock, which has no time to report.
+        if disable_locked(world, object_id, skill) {
+            send_sm_and_action_failed(
+                world,
+                client_id,
+                sm_ids::S1_IS_NOT_AVAILABLE_AT_THIS_TIME_BEING_PREPARED_FOR_REUSE,
+                &[name_param],
+            );
+            return false;
+        }
         return true;
-    };
-    if until_tick <= world.tick {
-        return true;
-    }
-    let name_param = SmParam::SkillName {
-        id: skill.id,
-        level: skill.level,
     };
     if total_ms > 3000 {
         let remaining_ms = (until_tick - world.tick) * 100;
@@ -47,7 +52,7 @@ pub(crate) fn check_skill_reuse(
             send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::S2_HOURS_S3_MINUTES_S4_SECONDS_REMAINING_FOR_REUSE,
+                sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
                 &[
                     name_param,
                     SmParam::Int(hours),
@@ -59,14 +64,14 @@ pub(crate) fn check_skill_reuse(
             send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::S2_MINUTES_S3_SECONDS_REMAINING_FOR_REUSE,
+                sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
                 &[name_param, SmParam::Int(minutes), SmParam::Int(seconds)],
             );
         } else {
             send_sm_and_action_failed(
                 world,
                 client_id,
-                sm_ids::S2_SECONDS_REMAINING_FOR_REUSE,
+                sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
                 &[name_param, SmParam::Int(seconds)],
             );
         }
@@ -74,7 +79,7 @@ pub(crate) fn check_skill_reuse(
         send_sm_and_action_failed(
             world,
             client_id,
-            sm_ids::S1_IS_NOT_AVAILABLE_REUSE,
+            sm_ids::S1_IS_NOT_AVAILABLE_AT_THIS_TIME_BEING_PREPARED_FOR_REUSE,
             &[name_param],
         );
     }
@@ -133,5 +138,216 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
                 total_ms: reuse_delay,
             },
         );
+    }
+}
+
+/// The live `_reuseTimeStampsSkills` entry — Java `hasSkillReuse`.
+fn live_timestamp<'w>(
+    world: &'w World,
+    object_id: i32,
+    skill: &Skill,
+) -> Option<&'w crate::model::SkillReuse> {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::Reuses>(&object_id)
+        .and_then(|r| r.0.get(&skill.reuse_key()))
+        .filter(|r| r.until_tick > world.tick)
+}
+
+/// Java `Creature.hasSkillReuse` — a live reuse timestamp, not counting a
+/// `disableSkill` lock.
+pub(crate) fn has_skill_reuse(world: &World, object_id: i32, skill: &Skill) -> bool {
+    live_timestamp(world, object_id, skill).is_some()
+}
+
+/// Java `Player.addTimeStamp(skill, reuse)` with a delay given outright: the
+/// reuse entry, no `SkillCoolTime`.
+pub(crate) fn add_time_stamp(world: &mut World, object_id: i32, skill: &Skill, delay_ms: i32) {
+    let until_tick = world.tick + ms_to_ticks(delay_ms);
+    if let Some(reuses) = crate::game_loop::helpers::reuses_mut(world, object_id) {
+        reuses.0.insert(
+            skill.reuse_key(),
+            crate::model::SkillReuse {
+                skill_level: skill.level,
+                until_tick,
+                total_ms: delay_ms,
+            },
+        );
+    }
+}
+
+/// A live `_disabledSkills` lock (see [`disable_skill`]).
+fn disable_locked(world: &World, object_id: i32, skill: &Skill) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::DisabledSkills>(&object_id)
+        .and_then(|d| d.0.get(&skill.reuse_key()))
+        .is_some_and(|&until| until > world.tick)
+}
+
+/// The tail of Java `Creature.isSkillDisabled` — a live reuse timestamp or a
+/// live `disableSkill` lock.
+pub(crate) fn is_reuse_locked(world: &World, object_id: i32, skill: &Skill) -> bool {
+    live_timestamp(world, object_id, skill).is_some() || disable_locked(world, object_id, skill)
+}
+
+/// Java `Creature.isSkillDisabled(skill)`.
+pub(crate) fn is_skill_disabled(world: &World, object_id: i32, skill: &Skill) -> bool {
+    is_disabled_by_state(world, object_id, skill) || is_reuse_locked(world, object_id, skill)
+}
+
+/// The legs of `isSkillDisabled` that come before the reuse lookup: skills
+/// locked outright; a stun, sleep or paralysis, which a `canCastWhileDisabled`
+/// skill ignores; and `CONDITIONAL_BLOCK_ACTIONS`, under which even such a
+/// skill must be on the blocking effect's whitelist.
+pub(crate) fn is_disabled_by_state(world: &World, object_id: i32, skill: &Skill) -> bool {
+    let all_locked = world
+        .objects
+        .has_component::<crate::model::components::combat::SkillsDisabled>(&object_id);
+    if all_locked {
+        return true;
+    }
+    if !crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
+        return false;
+    }
+    !skill.can_cast_while_disabled || refused_by_conditional_block(world, object_id, skill.id)
+}
+
+/// `isAffected(CONDITIONAL_BLOCK_ACTIONS) && !isBlockedActionsAllowedSkill(skill)`.
+fn refused_by_conditional_block(world: &World, object_id: i32, skill_id: i32) -> bool {
+    use crate::model::skill::effects::SkillEffect;
+    let mut conditional = false;
+    for held in crate::game_loop::skills::effects::triggers::started_skills(world, object_id) {
+        for effect in &held.effects {
+            if let SkillEffect::BlockActions { allowed_skills } = effect
+                && !allowed_skills.is_empty()
+            {
+                if allowed_skills.contains(&skill_id) {
+                    return false;
+                }
+                conditional = true;
+            }
+        }
+    }
+    conditional
+}
+
+/// Java `Creature.disableSkill(skill, delay)` — the `_disabledSkills` half of a
+/// cooldown on its own, with no timestamp, no `SkillCoolTime` and nothing
+/// persisted. A non-positive delay locks the skill for good.
+pub(crate) fn disable_skill(world: &mut World, object_id: i32, skill: &Skill, delay_ms: i32) {
+    use crate::model::components::skills::DisabledSkills;
+    let until = if delay_ms > 0 {
+        world.tick + ms_to_ticks(delay_ms)
+    } else {
+        u64::MAX
+    };
+    if !world.objects.has_component::<DisabledSkills>(&object_id) {
+        world
+            .objects
+            .add_components(&object_id, DisabledSkills::default());
+    }
+    if let Some(d) = world
+        .objects
+        .get_component_mut::<DisabledSkills>(&object_id)
+    {
+        d.0.insert(skill.reuse_key(), until);
+    }
+}
+
+/// `Creature.getKnownSkill(id)`: a player's book (and option skills), or an
+/// NPC's template skill list.
+fn known_skill(world: &World, object_id: i32, skill_id: i32) -> Option<Skill> {
+    let level = super::known_skill_level(world, object_id, skill_id).or_else(|| {
+        crate::game_loop::npc::npc_template(world, object_id).and_then(|t| {
+            t.skill_list
+                .iter()
+                .find(|&&(id, _)| id == skill_id)
+                .map(|&(_, level)| level)
+        })
+    })?;
+    crate::game_loop::skills::skill_by_id(world, skill_id, level)
+}
+
+/// `DisableSkill.onStart`: every listed skill the effected knows is locked
+/// with no end (`disableSkill(skill, 0)`).
+pub(crate) fn disable_known_skills(world: &mut World, object_id: i32, skill_ids: &[i32]) {
+    for &id in skill_ids {
+        if let Some(skill) = known_skill(world, object_id, id) {
+            disable_skill(world, object_id, &skill, 0);
+        }
+    }
+}
+
+/// `DisableSkill.onExit`: `enableSkill` on each — the lock goes, and a
+/// player's reuse timestamp stays (`enableSkill(skill, false)`). It lifts
+/// any `disableSkill` lock on that reuse key, not just its own.
+pub(crate) fn enable_known_skills(world: &mut World, object_id: i32, skill_ids: &[i32]) {
+    use crate::model::components::skills::DisabledSkills;
+    for &id in skill_ids {
+        let Some(skill) = known_skill(world, object_id, id) else {
+            continue;
+        };
+        if let Some(d) = world
+            .objects
+            .get_component_mut::<DisabledSkills>(&object_id)
+        {
+            d.0.remove(&skill.reuse_key());
+        }
+    }
+}
+
+/// `ReuseSkillById.instant`: the effector player's known `skill_id` has its
+/// running cooldown cut by `amount` ms (a cooldown already over is left
+/// alone), or with `amount <= 0` cleared together with any `disableSkill`
+/// lock. Either way that sends `SkillCoolTime`.
+pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32, amount: i32) {
+    use crate::model::components::skills::{DisabledSkills, Reuses, SkillBook};
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&effector)
+    {
+        return;
+    }
+    let Some(level) = world
+        .objects
+        .get_component::<SkillBook>(&effector)
+        .and_then(|b| b.0.get(&skill_id).copied())
+    else {
+        return;
+    };
+    let Some(key) = world
+        .data
+        .skill_data
+        .get(skill_id, level)
+        .map(|s| s.reuse_key())
+    else {
+        return;
+    };
+    let now = world.tick;
+    if amount > 0 {
+        let Some(reuse) = world
+            .objects
+            .get_component_mut::<Reuses>(&effector)
+            .and_then(|r| r.0.get_mut(&key))
+            .filter(|r| r.until_tick > now)
+        else {
+            return;
+        };
+        let remaining = ((reuse.until_tick - now) * 100) as i32;
+        let cut = (remaining - amount).max(0);
+        reuse.until_tick = now + ms_to_ticks(cut);
+        reuse.total_ms = cut;
+    } else {
+        if let Some(r) = world.objects.get_component_mut::<Reuses>(&effector) {
+            r.0.remove(&key);
+        }
+        if let Some(d) = world.objects.get_component_mut::<DisabledSkills>(&effector) {
+            d.0.remove(&key);
+        }
+    }
+    if let Some(reuses) = world.objects.get_component::<Reuses>(&effector) {
+        let packet = server_packets::skill_cool_time(reuses, now);
+        crate::game_loop::helpers::send_to_player(world, effector, packet);
     }
 }

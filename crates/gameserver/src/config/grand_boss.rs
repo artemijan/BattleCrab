@@ -23,8 +23,20 @@ pub struct RespawnWindow {
     pub random_hours: i32,
 }
 
+/// Whom a gatekeeper lets through: how many, and of what levels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EntryLimits {
+    pub min_players: i32,
+    pub max_players: i32,
+    pub min_level: i32,
+    pub max_level: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GrandBossConfig {
+    /// These two return on days of the week, not after a window.
+    pub anakim: EntryLimits,
+    pub lilith: EntryLimits,
     pub antharas: RespawnWindow,
     /// `AntharasWaitTime` — minutes between the first group entering the lair
     /// (WAITING) and Antharas teleporting in (`SPAWN_ANTHARAS`).
@@ -37,7 +49,35 @@ pub struct GrandBossConfig {
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
-    pub zaken: RespawnWindow,
+    pub beleth: RespawnWindow,
+    /// Minutes from the first player in his chamber to Beleth.
+    pub beleth_wait_minutes: i32,
+    /// How many the Wormhole takes.
+    pub beleth_min_players: i32,
+    pub beleth_max_players: i32,
+    pub trasken: RespawnWindow,
+    /// How many Daichir lets in, and from what level.
+    pub trasken_min_players: i32,
+    pub trasken_max_players: i32,
+    pub trasken_min_level: i32,
+    pub lindvior: RespawnWindow,
+    /// How many Kato Sicanus lets in, and from what level.
+    pub lindvior_min_players: i32,
+    pub lindvior_max_players: i32,
+    pub lindvior_min_level: i32,
+    pub helios: RespawnWindow,
+    /// How long after Kekropus lets a raid up Helios shows himself.
+    pub helios_wait_minutes: i32,
+    pub helios_min_players: i32,
+    pub helios_min_level: i32,
+    pub ramona: RespawnWindow,
+    /// How many must be in her room before she can be fought.
+    pub ramona_min_players: i32,
+    pub kelbim: RespawnWindow,
+    /// How long after a raid is in the castle Kelbim comes.
+    pub kelbim_wait_minutes: i32,
+    pub kelbim_min_players: i32,
+    pub kelbim_max_players: i32,
 }
 
 impl Default for GrandBossConfig {
@@ -49,6 +89,18 @@ impl Default for GrandBossConfig {
         // Zaken's whole window had both drifted off the shipped values while
         // this comment went on asserting they had not.
         Self {
+            anakim: EntryLimits {
+                min_players: 98,
+                max_players: 120,
+                min_level: 90,
+                max_level: 94,
+            },
+            lilith: EntryLimits {
+                min_players: 98,
+                max_players: 120,
+                min_level: 85,
+                max_level: 89,
+            },
             antharas: RespawnWindow {
                 interval_hours: 264,
                 random_hours: 72,
@@ -61,7 +113,7 @@ impl Default for GrandBossConfig {
             valakas_wait_minutes: 30,
             baium: RespawnWindow {
                 interval_hours: 168,
-                random_hours: 0,
+                random_hours: 48,
             },
             core: RespawnWindow {
                 interval_hours: 60,
@@ -75,10 +127,46 @@ impl Default for GrandBossConfig {
                 interval_hours: 36,
                 random_hours: 17,
             },
-            zaken: RespawnWindow {
-                interval_hours: 168,
+            beleth: RespawnWindow {
+                interval_hours: 192,
+                random_hours: 148,
+            },
+            beleth_wait_minutes: 5,
+            beleth_min_players: 49,
+            beleth_max_players: 350,
+            trasken: RespawnWindow {
+                interval_hours: 264,
+                random_hours: 72,
+            },
+            trasken_min_players: 49,
+            trasken_max_players: 112,
+            trasken_min_level: 85,
+            lindvior: RespawnWindow {
+                interval_hours: 264,
+                random_hours: 72,
+            },
+            lindvior_min_players: 49,
+            lindvior_max_players: 112,
+            lindvior_min_level: 99,
+            helios: RespawnWindow {
+                interval_hours: 264,
+                random_hours: 72,
+            },
+            helios_wait_minutes: 10,
+            helios_min_players: 70,
+            helios_min_level: 99,
+            ramona: RespawnWindow {
+                interval_hours: 72,
                 random_hours: 48,
             },
+            ramona_min_players: 7,
+            kelbim: RespawnWindow {
+                interval_hours: 48,
+                random_hours: 24,
+            },
+            kelbim_wait_minutes: 5,
+            kelbim_min_players: 21,
+            kelbim_max_players: 35,
         }
     }
 }
@@ -98,6 +186,18 @@ impl GrandBossConfig {
                 .unwrap_or(def.random_hours),
         };
         Self {
+            anakim: EntryLimits {
+                min_players: p.get_int("AnakimMinPlayers", d.anakim.min_players),
+                max_players: p.get_int("AnakimMaxPlayers", d.anakim.max_players),
+                min_level: p.get_int("AnakimMinPlayerLvl", d.anakim.min_level),
+                max_level: p.get_int("AnakimMaxPlayerLvl", d.anakim.max_level),
+            },
+            lilith: EntryLimits {
+                min_players: p.get_int("LilithMinPlayers", d.lilith.min_players),
+                max_players: p.get_int("LilithMaxPlayers", d.lilith.max_players),
+                min_level: p.get_int("LilithMinPlayerLvl", d.lilith.min_level),
+                max_level: p.get_int("LilithMaxPlayerLvl", d.lilith.max_level),
+            },
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
             valakas: w("Valakas", d.valakas),
@@ -106,7 +206,28 @@ impl GrandBossConfig {
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
-            zaken: w("Zaken", d.zaken),
+            beleth: w("Beleth", d.beleth),
+            beleth_wait_minutes: p.get_int("BelethWaitTime", d.beleth_wait_minutes),
+            beleth_min_players: p.get_int("BelethMinPlayers", d.beleth_min_players),
+            beleth_max_players: p.get_int("BelethMaxPlayers", d.beleth_max_players),
+            trasken: w("Trasken", d.trasken),
+            trasken_min_players: p.get_int("TraskenMinPlayers", d.trasken_min_players),
+            trasken_max_players: p.get_int("TraskenMaxPlayers", d.trasken_max_players),
+            trasken_min_level: p.get_int("TraskenMinPlayerLvl", d.trasken_min_level),
+            lindvior: w("Lindvior", d.lindvior),
+            lindvior_min_players: p.get_int("LindviorMinPlayers", d.lindvior_min_players),
+            lindvior_max_players: p.get_int("LindviorMaxPlayers", d.lindvior_max_players),
+            lindvior_min_level: p.get_int("LindviorMinPlayerLvl", d.lindvior_min_level),
+            helios: w("Helios", d.helios),
+            helios_wait_minutes: p.get_int("HeliosWaitTime", d.helios_wait_minutes),
+            helios_min_players: p.get_int("HeliosMinPlayers", d.helios_min_players),
+            helios_min_level: p.get_int("HeliosMinPlayerLvl", d.helios_min_level),
+            ramona: w("Ramona", d.ramona),
+            ramona_min_players: p.get_int("RamonaMinPlayers", d.ramona_min_players),
+            kelbim: w("Kelbim", d.kelbim),
+            kelbim_wait_minutes: p.get_int("KelbimWaitTime", d.kelbim_wait_minutes),
+            kelbim_min_players: p.get_int("KelbimMinPlayers", d.kelbim_min_players),
+            kelbim_max_players: p.get_int("KelbimMaxPlayers", d.kelbim_max_players),
         }
     }
 
@@ -127,7 +248,11 @@ impl GrandBossConfig {
             29006 => self.core,
             29014 => self.orfen,
             29001 => self.queen_ant,
-            29022 => self.zaken,
+            29118 => self.beleth,
+            29197 => self.trasken,
+            29240 => self.lindvior,
+            29305 => self.helios,
+            26124 => self.kelbim,
             _ => return None,
         })
     }

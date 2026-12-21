@@ -10,7 +10,7 @@
 //!
 //! 1. **Severity.** `error!` puts it in `game_server_error.log`, next to the
 //!    failures an operator is paged for. A port scanner sending opcode `0xff`
-//!    — not a Interlude client opcode at all — is not a server fault, and
+//!    — not a client opcode at all — is not a server fault, and
 //!    training operators to skip that file is worse than logging nothing.
 //!    `warn!` is what the bypass router already chose for the same situation.
 //!
@@ -62,6 +62,10 @@ pub const PROBE_LOG_CAP: usize = 32;
 /// dialog-sized.
 const MAX_ECHO: usize = 80;
 
+/// The bound on a refusal's detail: the server's own sentence, with the
+/// client's values inside it.
+const MAX_REFUSAL_ECHO: usize = 200;
+
 /// How many bytes of an unhandled packet's body are hex-dumped into its line.
 ///
 /// Enough to identify what the packet actually was — an extended packet's
@@ -84,6 +88,12 @@ pub enum Probe<'a> {
     /// leading verb, so `Foo 1` and `Foo 2` are one entry; the first sighting
     /// logs the whole command.
     Bypass(&'a str),
+    /// A request the server recognised and refused because what it carried
+    /// cannot come from a well-behaved client: an item the sender does not
+    /// own, a list that does not exist, a malformed argument. Deduped on
+    /// `kind`, so one connection writes one line per kind of misuse however
+    /// many times, and with however many different details, it repeats it.
+    Refused { kind: &'static str, detail: &'a str },
 }
 
 impl Probe<'_> {
@@ -98,6 +108,7 @@ impl Probe<'_> {
                 let verb = cmd.split_whitespace().next().unwrap_or("");
                 2 << 32 | u64::from(fnv1a32(verb))
             }
+            Probe::Refused { kind, .. } => 3 << 32 | u64::from(fnv1a32(kind)),
         }
     }
 }
@@ -118,15 +129,21 @@ fn fnv1a32(s: &str) -> u32 {
 /// so it cannot forge a line in the plain-text sink, and truncated so it cannot
 /// flood one.
 fn echo(s: &str) -> String {
-    let mut out = String::with_capacity(s.len().min(MAX_ECHO) + 3);
-    for c in s.chars().take(MAX_ECHO) {
+    echo_up_to(s, MAX_ECHO)
+}
+
+/// [`echo`] with its own bound. A refusal's detail is the server's sentence
+/// with the client's values inside it, so it gets room for the sentence.
+fn echo_up_to(s: &str, max: usize) -> String {
+    let mut out = String::with_capacity(s.len().min(max) + 3);
+    for c in s.chars().take(max) {
         match c {
             '\n' | '\r' | '\t' => out.push_str(&c.escape_default().to_string()),
             c if c.is_control() => out.push('\u{fffd}'),
             c => out.push(c),
         }
     }
-    if s.chars().nth(MAX_ECHO).is_some() {
+    if s.chars().nth(max).is_some() {
         out.push('…');
     }
     out
@@ -207,6 +224,10 @@ impl ProbeLog {
                 "Bypass: client {client_id} sent unhandled bypass [{}].",
                 echo(cmd)
             ),
+            Probe::Refused { kind, detail } => warn!(
+                "GameLoop: client {client_id} sent a {kind} request the server refused: {}",
+                echo_up_to(detail, MAX_REFUSAL_ECHO)
+            ),
         }
         true
     }
@@ -219,6 +240,26 @@ mod tests {
     /// **The second sighting is silent.** The whole reason this type exists: a
     /// socket looping on one unknown opcode must cost one log line, not one per
     /// packet.
+    /// A refusal is one line per **kind** for the connection: the detail is
+    /// the client's to vary, so it cannot be part of the key.
+    #[test]
+    fn a_refusal_is_logged_once_per_kind() {
+        let mut log = ProbeLog::default();
+        let refused = |detail| Probe::Refused {
+            kind: "ensoul",
+            detail,
+        };
+        assert!(log.report(1, refused("item 1")));
+        assert!(!log.report(1, refused("item 2")));
+        assert!(log.report(
+            1,
+            Probe::Refused {
+                kind: "trade",
+                detail: "item 2"
+            }
+        ));
+    }
+
     #[test]
     fn a_repeated_probe_is_logged_once() {
         let mut log = ProbeLog::default();

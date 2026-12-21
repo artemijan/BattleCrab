@@ -109,6 +109,9 @@ impl QuestScript for Q00043HelpTheSister {
         }
         match event {
             "30829-01.htm" => {
+                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+                    return None;
+                }
                 ctx.start_quest();
                 Some(event.to_string())
             }
@@ -141,8 +144,12 @@ impl QuestScript for Q00043HelpTheSister {
                 }
             }
             "30829-09.html" => {
-                ctx.give_items(PET_TICKET, 1);
-                ctx.exit_quest(false, true);
+                // F60: Java hands the ticket out without checking the cond
+                // (Help the Uncle! checks for 5).
+                if ctx.is_cond(5) {
+                    ctx.give_items(PET_TICKET, 1);
+                    ctx.exit_quest(false, true);
+                }
                 Some(event.to_string())
             }
             _ => Some(event.to_string()),

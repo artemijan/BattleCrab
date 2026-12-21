@@ -41,6 +41,35 @@ pub(crate) fn equipped_weapon_type(world: &World, object_id: i32) -> Option<Weap
     Some(world.data.item_data.weapon_type(rhand))
 }
 
+/// `Creature.getAttackType` for an NPC template: the weapon in its right
+/// hand, else the template's `<attack type>` (Java's `baseAtkType`, `FIST`
+/// when the row names none).
+pub(crate) fn npc_attack_type(world: &World, t: &crate::data::npc_data::NpcTemplate) -> WeaponType {
+    let held = if t.rhand != 0 {
+        world.data.item_data.weapon_type(t.rhand)
+    } else {
+        WeaponType::None
+    };
+    match held {
+        WeaponType::None => match WeaponType::from_name(&t.base_attack_type) {
+            WeaponType::None => WeaponType::Fist,
+            base => base,
+        },
+        held => held,
+    }
+}
+
+/// `Creature.getAttackType`: the active weapon's type, else the template's
+/// base attack type — `FIST` for every player template. (A transform's own
+/// base attack type is not consulted.)
+pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
+    if let Some(held) = equipped_weapon_type(world, object_id).filter(|&t| t != WeaponType::None) {
+        return held;
+    }
+    crate::game_loop::npc::npc_template(world, object_id)
+        .map_or(WeaponType::Fist, |t| npc_attack_type(world, t))
+}
+
 /// Java `WeaponType.isRanged()` — bows and crossbows in all their variants.
 pub(crate) fn is_ranged(t: WeaponType) -> bool {
     matches!(
@@ -97,8 +126,12 @@ pub(crate) fn prepare_ranged_shot(
         },
     };
 
-    // 3. MP for the shot.
-    let mp_cost = shot_mp_cost(world, attacker_oid);
+    // 3. MP for the shot; `CHEAPSHOT` makes it free.
+    let mp_cost = if crate::game_loop::skills::effects::is_cheap_shot(world, attacker_oid) {
+        0.0
+    } else {
+        shot_mp_cost(world, attacker_oid)
+    };
     if mp_cost > 0.0 {
         let cur_mp = world
             .objects
@@ -190,22 +223,22 @@ fn equip_ammunition(world: &mut World, object_id: i32, kind: EtcItemType) -> Opt
         let rhand = inv.paperdoll_item_id(PaperdollSlot::RHand);
         world.data.item_data.get(rhand)?.crystal_type
     };
-    // Java matches on `getCrystalTypePlus()`, which collapses the S-grades; on
-    // an Interlude dist nothing above S exists, so plain grade equality is the
-    // same predicate.
-    let found = {
-        let inv = world.objects.get_component::<Inventory>(&object_id)?;
-        inv.items()
-            .iter()
-            .find(|i| {
-                world
-                    .data
-                    .item_data
-                    .get(i.item_id)
-                    .is_some_and(|t| t.etc_item_type == kind && t.crystal_type == bow_grade)
-            })
-            .map(|i| i.object_id)
-    }?;
+    // Java matches on `getCrystalTypePlus()` on both sides: an S80/S84 bow
+    // takes S arrows and an R95/R99 bow R arrows, the only grades ammunition
+    // comes in.
+    let bow_grade = bow_grade.plus();
+    let found =
+        {
+            let inv = world.objects.get_component::<Inventory>(&object_id)?;
+            inv.items()
+                .iter()
+                .find(|i| {
+                    world.data.item_data.get(i.item_id).is_some_and(|t| {
+                        t.etc_item_type == kind && t.crystal_type.plus() == bow_grade
+                    })
+                })
+                .map(|i| i.object_id)
+        }?;
     // Ammunition goes straight into the left hand: the general equip path
     // refuses `Etc` items and would displace the two-handed bow.
     world

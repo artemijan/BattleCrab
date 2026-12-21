@@ -28,6 +28,8 @@ pub struct PathRequest {
     pub to: (i32, i32, i32),
     /// Java `playable`: full postfilter for players, one pass for AI.
     pub playable: bool,
+    /// Whose doors block the way: the mover's instance, 0 the world.
+    pub instance: i32,
 }
 
 /// The reply: the request context echoed back plus the route (world
@@ -80,8 +82,9 @@ pub fn spawn(
                     from,
                     to,
                     playable,
+                    instance,
                 } = req;
-                let path = find_path(&geo, &cfg, from, to, playable);
+                let path = find_path(geo.within(instance), &cfg, from, to, playable);
                 if event_tx
                     .send(PathEvent {
                         seq,

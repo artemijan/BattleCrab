@@ -229,7 +229,7 @@ fn a_pet_is_not_a_summon_target() {
 
     assert!(pet_of(&world, OWNER).is_some(), "the pet is out");
     assert!(
-        servitor_of(&world, OWNER).is_none(),
+        first_servitor(&world, OWNER).is_none(),
         "but it is not what a SUMMON-target skill resolves to (pet {pet_oid})"
     );
 }
@@ -344,9 +344,8 @@ fn unsummoning_releases_the_collar_for_sale() {
         Some(collar)
     );
 
-    // Takes the owner, not the summon — one path retires either kind.
-    let _ = pet;
-    unsummon_servitor(&mut world, OWNER);
+    // One path retires either kind.
+    unsummon(&mut world, pet);
 
     assert_eq!(
         crate::game_loop::servitor::active_pet_collar(&world, OWNER),
@@ -525,4 +524,68 @@ fn a_seated_player_cannot_use_a_collar() {
     advance_ticks(&mut world, 60);
 
     assert!(pet_of(&world, OWNER).is_none(), "refused while seated");
+}
+
+/// The pet window's bar: `PetSummonInfo` carries the pet's sp, level, exp,
+/// the bar's two ends from its own exp table, and its load against its
+/// max load.
+#[test]
+fn pet_info_carries_the_exp_bar() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    let mut t = world.data.pet_data.get(WOLF_NPC).unwrap().clone();
+    for (lvl, exp) in [(1, 0), (2, 1_000)] {
+        let mut row = t.levels.get(&1).unwrap().clone();
+        row.exp = exp;
+        t.levels.insert(lvl, row);
+    }
+    world.data.pet_data.insert_for_test(t);
+    park_collar(&mut world, collar);
+    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let npc_id = crate::game_loop::npc::npc_id_of(&world, pet).unwrap();
+    let (level, this_level, next_level) = {
+        let p = world.objects.get_component::<PetOf>(&pet).unwrap();
+        let t = world.data.pet_data.get(npc_id).unwrap();
+        (
+            p.level,
+            t.exp_for_level(p.level),
+            t.exp_for_level(p.level + 1),
+        )
+    };
+    let exp = this_level + 7;
+    {
+        let p = world.objects.get_component_mut::<PetOf>(&pet).unwrap();
+        p.exp = exp;
+        p.sp = 1234;
+    }
+    let _ = drain(&mut rx);
+    crate::game_loop::servitor::send_pet_info(
+        &world,
+        OWNER,
+        pet,
+        crate::game_loop::servitor::PetInfoKind::Default,
+    );
+    let pkt = drain(&mut rx)
+        .into_iter()
+        .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
+        .expect("PetInfo");
+    let mut want = Vec::new();
+    want.extend_from_slice(&1234i64.to_le_bytes());
+    want.push(level as u8);
+    want.extend_from_slice(&exp.to_le_bytes());
+    want.extend_from_slice(&this_level.to_le_bytes());
+    want.extend_from_slice(&next_level.to_le_bytes());
+    want.extend_from_slice(&0i32.to_le_bytes());
+    let at = pkt
+        .windows(want.len())
+        .position(|w| w == want.as_slice())
+        .expect("sp, level, exp, the bar's ends and an empty bag");
+    let max_load = i32::from_le_bytes(
+        pkt[at + want.len()..at + want.len() + 4]
+            .try_into()
+            .unwrap(),
+    );
+    assert!(max_load > 0, "a pet has a max load");
+    assert_eq!((this_level, next_level), (0, 1_000));
 }

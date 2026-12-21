@@ -47,7 +47,12 @@ fn register(world: &mut World, t: CubicTemplate) {
     let skill = Skill {
         id: CUBIC_SKILL,
         level: 1,
-        effects: vec![model::skill::effects::SkillEffect::MagicalAttack { power: 50.0 }],
+        effects: vec![model::skill::effects::SkillEffect::MagicalDamage {
+            power: 50.0,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+        }],
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(skill);
@@ -72,7 +77,7 @@ fn summoning_attaches_a_cubic() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     assert_eq!(cubics(&world), vec![CUBIC_ID]);
 }
 
@@ -86,7 +91,7 @@ fn a_cubic_is_not_a_world_object() {
     let count = |w: &mut World| npc_oids_where(w, |_| true).len();
     let before = count(&mut world);
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     assert_eq!(count(&mut world), before, "no NPC entity was spawned");
 }
 
@@ -98,14 +103,62 @@ fn recasting_replaces_rather_than_stacks() {
     register(&mut world, attack_template(1));
     register(&mut world, attack_template(2));
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 2);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 2);
     assert_eq!(cubics(&world), vec![CUBIC_ID], "still exactly one");
     assert_eq!(
         world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].level,
         2,
         "upgraded to the newly cast level"
     );
+}
+
+/// A second, different cubic displaces the first: `Stat.MAX_CUBIC` is 1
+/// without a mastery.
+#[test]
+fn a_second_cubic_displaces_the_first() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    register(&mut world, attack_template(1));
+    register(
+        &mut world,
+        CubicTemplate {
+            id: CUBIC_ID + 1,
+            ..attack_template(1)
+        },
+    );
+
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID + 1, 1);
+    assert_eq!(cubics(&world), vec![CUBIC_ID + 1]);
+}
+
+/// `CubicMastery` raises `Stat.MAX_CUBIC`, and `SummonCubic` reads it: with
+/// one more allowed, the second cubic joins the first.
+#[test]
+fn cubic_mastery_allows_a_second_cubic() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    register(&mut world, attack_template(1));
+    register(
+        &mut world,
+        CubicTemplate {
+            id: CUBIC_ID + 1,
+            ..attack_template(1)
+        },
+    );
+    world
+        .objects
+        .get_component_mut::<model::components::stats::StatModifiers>(&OWNER)
+        .unwrap()
+        .add
+        .insert(model::stats::Stat::MaxCubic, 1.0);
+
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID + 1, 1);
+    let mut held = cubics(&world);
+    held.sort_unstable();
+    assert_eq!(held, vec![CUBIC_ID, CUBIC_ID + 1]);
 }
 
 /// Java returns outright when the existing cubic outranks the new one — a
@@ -117,8 +170,8 @@ fn a_weaker_recast_does_not_downgrade() {
     register(&mut world, attack_template(1));
     register(&mut world, attack_template(2));
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 2);
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 2);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     assert_eq!(
         world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].level,
         2,
@@ -139,7 +192,7 @@ fn the_cubic_attacks_the_owners_target() {
         .unwrap()
         .0 = Some(FOE);
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     let before = hp(&world, FOE);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert!(
@@ -156,7 +209,7 @@ fn a_cubic_with_no_target_does_nothing() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert_eq!(
         world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].remaining_count,
@@ -190,7 +243,7 @@ fn a_cubic_expires_after_max_count_actions() {
         v.cur_hp = 100_000.0;
     }
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert_eq!(cubics(&world), vec![CUBIC_ID], "one charge left");
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
@@ -207,7 +260,7 @@ fn a_cubic_expires_after_its_duration() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     world.tick += 900 * 10 + 1;
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert!(cubics(&world).is_empty(), "duration elapsed");
@@ -231,7 +284,7 @@ fn the_owner_hp_condition_gates_the_cast() {
         .get_component_mut::<TargetRef>(&OWNER)
         .unwrap()
         .0 = Some(FOE);
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     // Drop the owner to 10% — below the 33% floor.
     {
@@ -266,7 +319,7 @@ fn a_target_out_of_range_is_skipped() {
     // Shove the target well past the 1000-unit range.
     world.objects.get_component_mut::<Position>(&FOE).unwrap().x += 5000;
 
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     let before = hp(&world, FOE);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert_eq!(hp(&world, FOE), before, "out of range, no cast");
@@ -278,7 +331,7 @@ fn cubics_do_not_outlive_their_owner() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     crate::game_loop::skills::cubic::on_owner_leave_world(&mut world, OWNER);
     assert!(cubics(&world).is_empty());
@@ -292,7 +345,7 @@ fn char_info_carries_the_cubic_ids() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     let v = model::PlayerView::of(&world.objects, OWNER).unwrap();
     let with = crate::network::server_packets::char_info(&v, &[], &[CUBIC_ID], &Default::default());
@@ -317,7 +370,7 @@ fn a_dead_target_costs_no_charge() {
         .get_component_mut::<TargetRef>(&OWNER)
         .unwrap()
         .0 = Some(FOE);
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     world
         .objects
@@ -364,7 +417,7 @@ fn cubic_damage_scales_off_the_cubic_not_the_owner() {
             .unwrap()
             .m_atk = m_atk;
 
-        summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+        summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
         let before = hp(&world, FOE);
         handle_cubic_action(&mut world, OWNER, CUBIC_ID);
         before - hp(&world, FOE)
@@ -389,7 +442,7 @@ fn the_cubic_borrows_its_owners_level() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     let caster = world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].caster_oid;
     let owner_level = world.objects.get_component::<Player>(&OWNER).unwrap().level;
@@ -406,7 +459,7 @@ fn the_caster_entity_is_cleaned_up() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
-    summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
+    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     let caster = world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].caster_oid;
     assert!(
         world

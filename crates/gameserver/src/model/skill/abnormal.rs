@@ -175,6 +175,7 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("TORNADO", 161),
     ("SNOW_SLOW", 162),
     ("SNOW_HOLD", 163),
+    ("UNK_164", 164),
     ("TORNADO_SLOW", 165),
     ("ASTATINE_WATER", 166),
     ("BIG_BODY_COMBINATION_CAT_NPC", 167),
@@ -188,13 +189,21 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("PIRATE_SUIT", 175),
     ("DARK_ASSASSIN_SUIT", 176),
     ("WHITE_ASSASSIN_SUIT", 177),
+    ("UNK_178", 178),
+    ("UNK_179", 179),
+    ("UNK_180", 180),
     ("AVE_DRAGON_ULTIMATE", 181),
+    ("HALLOWEEN_SUIT", 182),
     ("INFINITE_SHIELD1_AVE", 183),
     ("INFINITE_SHIELD2_AVE", 184),
     ("INFINITE_SHIELD3_AVE", 185),
     ("INFINITE_SHIELD4_AVE", 186),
     ("AVE_ABSORB2_SHIELD", 187),
-    ("TALI_DECO_BAIUM", 190),
+    ("UNK_188", 188),
+    ("UNK_189", 189),
+    ("TALISMAN_BAIUM", 190),
+    ("BLUE_DYNASTY", 191),
+    ("RED_ZUBEI", 192),
     ("CHANGESHAPE_TRANSFORM", 193),
     ("ANGRY_GOLEM_AVE", 194),
     ("WA_UNBREAKABLE_SONIC_AVE", 195),
@@ -203,6 +212,7 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("HEROIC_FEAR_AVE_1", 198),
     ("HEROIC_FEAR_AVE_2", 199),
     ("AVE_BROOCH", 200),
+    ("AVE_BROOCH_B", 201),
     ("INFINITE_SHIELD4_AVE_2", 206),
     ("CHANGESHAPE_TRANSFORM_1", 207),
     ("CHANGESHAPE_TRANSFORM_2", 208),
@@ -212,6 +222,23 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("RO_GHOST_REFLECT", 217),
     ("CHANGESHAPE_TRANSFORM_5", 218),
     ("ICE_ELEMENTALDESTROY", 219),
+    ("DORMANT_USER", 220),
+    ("NUWBIE_USER", 221),
+    ("THIRTEENTH_BUFF", 222),
+    ("ARENA_UNSEAL_A", 224),
+    ("ARENA_UNSEAL_B", 225),
+    ("ARENA_UNSEAL_C", 226),
+    ("ARENA_UNSEAL_D", 227),
+    ("ARENA_UNSEAL_E", 228),
+    ("IN_BATTLE_RHAPSODY", 229),
+    ("IN_A_DECAL", 230),
+    ("IN_B_DECAL", 231),
+    ("CHANGESHAPE_TRANSFORM_6", 232),
+    ("CHANGESHAPE_TRANSFORM_7", 234),
+    ("FOCUS_SHIELD", 247),
+    ("RAISE_SHIELD", 248),
+    ("TRUE_VANGUARD", 249),
+    ("SHIELD_WALL", 250),
     ("DRAGON_ULTIMATE", 700),
     ("CHANGE_HALLOWEEN", 1000),
     ("BR_Y_1_ACCESSORY_R_RING", 10001),
@@ -223,6 +250,7 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("BR_Y_3_ACCESSORY_R_RING", 10007),
     ("BR_Y_3_ACCESSORY_EARRING", 10008),
     ("BR_Y_3_ACCESSORY_NECKRACE", 10009),
+    ("BR_Y_3_TALI_DECO_WING", 10019),
 ];
 
 /// Name → client id, or `None` for a name the enum doesn't have — which is
@@ -546,9 +574,21 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         "SYNERGY_IS" => 438,
         "SYNERGY_WYNN" => 439,
         "SYNERGY_EOLH" => 440,
-        "AGATHION_SONG_DANCE" => 444,
         "SYNERGY_PARTY_BUF" => 465,
+        "WIZARD_BUFF1" => 511,
+        "WIZARD_BUFF2" => 512,
+        "WIZARD_BUFF3" => 513,
+        "WIZARD_BUFF4" => 514,
+        "ARCHER_BUFF1" => 515,
+        "ARCHER_BUFF2" => 516,
+        "ARCHER_BUFF3" => 517,
+        "ARCHER_BUFF4" => 518,
+        "SUMMON_BUFF1" => 519,
+        "SUMMON_BUFF2" => 520,
+        "SUMMON_BUFF3" => 521,
+        "SUMMON_BUFF4" => 522,
         "POTION_OF_PROTECTION" => 552,
+        "SIGH_OF_STORM" => 580,
         "SYNERGY_LENKER" => 589,
         "SYNERGY_SEER" => 590,
         "INSIDE_POSITION" => 593,
@@ -559,6 +599,9 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         "SAYHA_AURA" => 600,
         "EVAS_DEBUFF" => 601,
         "RIGHT_SIDESTEP" => 602,
+        "GLOWING_DRAGON_POTION" => 604,
+        "SUMMONER_BIGBODY1" => 629,
+        "SUMMON_MASTER_BUFF1" => 630,
         _ => -1,
     }
 }
@@ -584,18 +627,26 @@ mod abnormal_type_tests {
     /// suite still runs standalone.
     #[test]
     fn abnormal_type_client_ids_match_java() {
-        // Walk up from this crate looking for a sibling `interlude_classic`.
-        // A fixed `../../../` breaks inside a git worktree (this repo's own
-        // workflow), where it resolves under `.claude/worktrees/` — and the
-        // skip-if-absent branch then hides the breakage: the test passed even
-        // with a deliberately wrong entry until this was fixed.
-        const REL: &str = "java/org/l2jmobius/gameserver/model/skill/AbnormalType.java";
+        // Walk up from this crate looking for the Salvation Java tree beside
+        // the repo. A fixed `../../../` breaks inside a git worktree (this
+        // repo's own workflow), where it resolves under `.claude/worktrees/` —
+        // and the skip-if-absent branch then hides the breakage: the test
+        // passed even with a deliberately wrong entry until this was fixed.
+        //
+        // Upstream moved the enum from `model/skill` to `mechanics/skill`
+        // after the revision this port follows, so both places are tried.
+        const TREE: &str =
+            "gitlab/L2J_Mobius/L2J_Mobius_05.0_Salvation/java/org/l2jmobius/gameserver";
+        const RELS: [&str; 2] = [
+            "model/skill/AbnormalType.java",
+            "mechanics/skill/AbnormalType.java",
+        ];
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
-            .map(|dir| dir.join("interlude_classic").join(REL))
+            .flat_map(|dir| RELS.map(|rel| dir.join(TREE).join(rel)))
             .find_map(|p| std::fs::read_to_string(p).ok());
         let Some(src) = src else {
-            eprintln!("skipping: no sibling interlude_classic checkout found");
+            eprintln!("skipping: no Salvation Java checkout found beside the repo");
             return;
         };
         let body = &src[src.find("NONE(-1)").expect("the enum starts at NONE")

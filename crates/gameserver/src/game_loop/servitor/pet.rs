@@ -8,12 +8,12 @@ use super::is_uncontrollable;
 use super::recalculate_pet_stats;
 use super::send_pet_info;
 use super::send_pet_item_list;
-use super::set_summon_link;
+use super::set_pet_link;
 use super::start_feed;
 use crate::game_loop::character::inventory;
+use crate::game_loop::helpers;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::{helpers, npc};
 
 use crate::model::components::stats::Vitals;
 use crate::model::components::summons::ServitorOf;
@@ -51,6 +51,27 @@ pub(crate) fn pet_of(world: &World, owner_oid: i32) -> Option<i32> {
 /// Called before every character save and on unsummon. A no-op when the player
 /// has no pet out, which is the common case, so it is cheap to call
 /// unconditionally rather than tracking a dirty flag.
+/// The pet's name (Java `Summon.getName()`): `None` until named.
+pub(crate) fn pet_name(world: &World, owner_oid: i32, collar_object_id: i32) -> Option<String> {
+    world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .and_then(|p| p.0.get(&collar_object_id))
+        .and_then(|r| r.name.clone())
+}
+
+/// [`pet_name`] for a live summon, `None` for a servitor or an unnamed pet.
+pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> {
+    let pet = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)?;
+    let owner = world
+        .objects
+        .get_component::<crate::model::components::summons::ServitorOf>(&summon_oid)?
+        .owner_object_id;
+    pet_name(world, owner, pet.collar_object_id)
+}
+
 pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return;
@@ -67,8 +88,8 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .get_component::<Vitals>(&pet_oid)
         .map(|v| (v.cur_hp, v.cur_mp))
         .unwrap_or((0.0, 0.0));
-    // Java stores `getName()`, which for an unnamed pet is the template name.
-    let name = npc::npc_name_or_empty(world, pet_oid);
+    // Java stores `getName()`: NULL until the owner names the pet.
+    let name = pet_name(world, owner_oid, pet.collar_object_id);
     let row = crate::db::PetRow {
         collar_object_id: pet.collar_object_id,
         name,
@@ -191,6 +212,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             consume_item_id: 0,
             consume_item_count: 0,
             next_consume_tick: u64::MAX,
+            summon_points: 0,
         },
     );
     world.objects.add_components(
@@ -244,7 +266,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         v.dead = true;
         v.cur_hp = 0.0;
     }
-    set_summon_link(world, owner_oid, None, Some(pet_oid), true);
+    set_pet_link(world, owner_oid, Some(pet_oid));
     // Java `PetInventory.restore`'s tail: "check for equipped items from other
     // pets" — every worn item is re-judged against the *summoned* pet and
     // unequipped if it fails, which is what stops a strider's saddle staying on
@@ -255,6 +277,16 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     unequip_items_this_pet_cannot_wear(world, owner_oid, pet_oid);
     // Java `Pet.spawnMe` → `startFeed()`: the food clock runs from summon.
     start_feed(world, pet_oid);
+    // `Pet.restore` → `setName(rset.getString("name"))`: the collar's named
+    // flag follows the saved name. A fresh pet never calls `setName`.
+    if let Some(row) = &saved {
+        crate::game_loop::servitor::pet_name::sync_collar_flag(
+            world,
+            owner_oid,
+            collar_object_id,
+            row.name.is_some(),
+        );
+    }
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Summoned);
     broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);
@@ -263,6 +295,9 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // `ai/areas/BeastFarm/BabyPets.onSummonSpawn` — the three baby pets heal
     // their owner on a 5 s timer. A no-op for every other species.
     crate::scripts::baby_pets::on_summon_spawn(world, pet_oid);
+    if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, pet_oid) {
+        crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, pet_oid, npc_id);
+    }
     Some(pet_oid)
 }
 
@@ -285,8 +320,14 @@ pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, ob
     if worn {
         pi.0.unequip_item(object_id);
     } else {
-        pi.0.equip_item(&data.item_data, object_id);
+        pi.0.equip_item(
+            &data.item_data,
+            object_id,
+            crate::model::inventory::OpenSlots::NONE,
+        );
     }
+    // `ItemSkillsListener` returns for a non-player owner.
+    pi.0.take_paperdoll_events();
     // Gear changes the pet's defences, so its stats and the client's view of
     // them both have to be rebuilt.
     recalculate_pet_stats(world, pet_oid);
@@ -303,10 +344,9 @@ const PET_PICKUP_RANGE: f64 = 36.0;
 /// `RequestPetGetItem` (0x98) — order the pet to fetch a ground item.
 ///
 /// Every guard here is Java's, in Java's order, and each answers with
-/// `ActionFailed` rather than a message except the hunger one. The
-/// fort-siege combat-flag check has no counterpart (forts are off-chronicle);
-/// the castle siege-guard *ticket* check does — a mercenary ticket lying in a
-/// castle's grounds may not be pocketed by a pet.
+/// `ActionFailed` rather than a message except the hunger one. A
+/// fortress' combat flag and a mercenary ticket lying in a castle's grounds may
+/// not be pocketed by a pet.
 pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner_oid) = world.player_oid(client_id) else {
         return;
@@ -340,7 +380,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
                 .by_item(castle_id, ground.item_id)
                 .is_some()
         });
-    if on_castle_ticket {
+    if on_castle_ticket || ground.item_id == crate::model::fort::COMBAT_FLAG {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
@@ -354,7 +394,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            server_packets::sm_ids::WHEN_YOUR_PETS_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET,
+            server_packets::sm_ids::WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET,
         );
         return;
     }
@@ -549,6 +589,8 @@ fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid
         for object_id in failing {
             pi.0.unequip_item(object_id);
         }
+        // `ItemSkillsListener` returns for a non-player owner.
+        pi.0.take_paperdoll_events();
     }
     recalculate_pet_stats(world, pet_oid);
 }

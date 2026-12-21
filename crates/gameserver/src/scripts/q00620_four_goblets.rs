@@ -5,6 +5,18 @@
 //! Boxes for a random treasure or trade 1,000 Relics for a Sealed-recipe; the
 //! four goblets returned to the Nameless Spirit yield the Antique Brooch (free
 //! tomb re-entry). Repeatable.
+//!
+//! F72: Java hands a boss's goblet to `getRandomPartyMember(killer, 3)`, but
+//! the quest only has conds 1 and 2, so no goblet ever drops. Here it goes
+//! to a cond-1 party member, still within Java's 1000 of the boss.
+//! F73: the 1000-relic recipe trade gives `qs.getInt(event)`, a variable
+//! never set, so item 0. Here it gives the recipe the button names.
+//! F74: the Chamberlain's box opening (`19`) takes a box without checking for
+//! one, and in its fourth roll branch a misplaced brace hands out an A/B/S
+//! weapon enchant scroll every time, on top of any armor scroll; Wigoth's
+//! opening (`11`) never shows its nothing-inside pages (`reward == 0` hangs
+//! off the roll chain). Both open a box only if there is one, with
+//! Wigoth's table, and show the empty-box pages when nothing came out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -313,7 +325,9 @@ impl QuestScript for Q00620FourGoblets {
         match event {
             "accept" => {
                 let lvl = ctx.player_level();
-                if (MIN_LEVEL..=MAX_LEVEL).contains(&lvl) {
+                if !ctx.is_created() {
+                    None
+                } else if (MIN_LEVEL..=MAX_LEVEL).contains(&lvl) {
                     ctx.start_quest();
                     ctx.give_items(ENTRANCE_PASS, 1);
                     Some("31453-13.htm".to_string())
@@ -385,9 +399,7 @@ impl QuestScript for Q00620FourGoblets {
                 }
                 .to_string(),
             ),
-            // Trade 1,000 Relics for a Sealed recipe (the event id is the recipe
-            // item id; Java's `getInt(event)` reads item 0 — a datapack bug we
-            // fix by honoring the button's intent).
+            // Trade 1,000 Relics for the recipe the button names (F73).
             "6881" | "6883" | "6885" | "6887" | "7580" | "6891" | "6893" | "6895" | "6897"
             | "6899" => {
                 if ctx.take_items(RELIC, 1000) {
@@ -404,11 +416,8 @@ impl QuestScript for Q00620FourGoblets {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
         let npc_id = ctx.npc_id;
-        if ctx.cond() > 0 && (TOMB_LO..=TOMB_HI).contains(&npc_id) {
+        if ctx.has_qs() && ctx.cond() > 0 && (TOMB_LO..=TOMB_HI).contains(&npc_id) {
             if ctx.roll(100) < 15 {
                 ctx.give_items(SEALED_BOX, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
@@ -420,18 +429,20 @@ impl QuestScript for Q00620FourGoblets {
                 ctx.give_items(RELIC, 1);
             }
         }
-        // A boss yields its king's goblet (once).
+        // A boss yields its king's goblet (once) to a cond-1 party member
+        // within 1000 (F72).
         let goblet = match npc_id {
-            BOSS_1 => Some(GOBLETS[0]),
-            BOSS_2 => Some(GOBLETS[1]),
-            BOSS_3 => Some(GOBLETS[2]),
-            BOSS_4 => Some(GOBLETS[3]),
-            _ => None,
+            BOSS_1 => GOBLETS[0],
+            BOSS_2 => GOBLETS[1],
+            BOSS_3 => GOBLETS[2],
+            BOSS_4 => GOBLETS[3],
+            _ => return,
         };
-        if let Some(g) = goblet
-            && count(ctx, g) < 1
+        if ctx.retarget_random_party_member(1, 1)
+            && crate::geo::distance::within_3d(ctx.world, ctx.npc, ctx.player, 1000.0)
+            && count(ctx, goblet) < 1
         {
-            ctx.give_items(g, 1);
+            ctx.give_items(goblet, 1);
         }
     }
 }

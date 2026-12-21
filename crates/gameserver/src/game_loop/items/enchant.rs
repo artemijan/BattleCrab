@@ -53,10 +53,15 @@ fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> 
 }
 
 /// `EnchantScrolls.useItem`: open the enchant window for a scroll — add the
-/// request and send `ChooseInventoryItem`. Blocked if another enchant is
-/// already in progress. (Called from `items::use_etc_item`.)
+/// request and send `ChooseInventoryItem`. Blocked, with Java's message, if
+/// any item window is already open. (Called from `items::use_etc_item`.)
 pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) {
-    if world.objects.has_component::<EnchantRequest>(&player) {
+    if crate::game_loop::helpers::has_item_request(world, player) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
+        );
         return;
     }
     let Some((scroll_item_id, _)) = item_facts(world, player, scroll_object_id) else {
@@ -296,7 +301,7 @@ fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool 
     )
 }
 
-/// The two `Character.ini` gates the data layer cannot reach, resolved for one
+/// The two `Player.ini` gates the data layer cannot reach, resolved for one
 /// item: `EnchantBlackList` membership and `DisableOverEnchanting`.
 fn target_gates(world: &World, item_id: i32) -> crate::data::enchant_data::TargetGates {
     crate::data::enchant_data::TargetGates {
@@ -343,7 +348,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         send(
             world,
             client_id,
-            enchant_result(enchant_result::ERROR, 0, 0, 0),
+            enchant_result(enchant_result::ERROR, 0, 0, 0, [0; 3]),
         );
     };
 
@@ -468,7 +473,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         send(
             world,
             client_id,
-            enchant_result(enchant_result::ERROR, 0, 0, 0),
+            enchant_result(enchant_result::ERROR, 0, 0, 0, [0; 3]),
         );
         return;
     }
@@ -516,8 +521,26 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     let support_bonus = support.map(|s| s.bonus_rate).unwrap_or(0.0);
-    let final_chance = (chance_no_bonus + scroll.bonus_rate + support_bonus).min(100.0);
-    let success = world.roll_f64() * 100.0 < final_chance;
+    // `ENCHANT_RATE` counts for a graded item only (above NONE, below EVENT).
+    let crystal_level = target_tpl.crystal_type.level();
+    let enchant_rate_stat = if crystal_level
+        > crate::data::item_data::kinds::CrystalType::None.level()
+        && crystal_level < crate::data::item_data::kinds::CrystalType::Event.level()
+    {
+        crate::game_loop::helpers::stat_value(
+            world,
+            player,
+            crate::model::stats::Stat::EnchantRate,
+            0.0,
+        )
+    } else {
+        0.0
+    };
+    let final_chance =
+        (chance_no_bonus + scroll.bonus_rate + support_bonus + enchant_rate_stat).min(100.0);
+    // `(random < finalChance) || player.tryLuck()`.
+    let success = world.roll_f64() * 100.0 < final_chance
+        || crate::game_loop::character::luck::try_luck(world, player);
 
     // Java `RequestEnchantItem` `Config.LOG_ITEM_ENCHANTS` — but recorded once
     // here, at the decision, rather than duplicated across Java's six
@@ -552,8 +575,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         // otherwise. The port had the support half and hard-coded the scroll
         // half to `+1`, which is right for every scroll that omits the
         // attributes (min defaults to 1, max to min) and wrong for the 20 that
-        // carry them — of which 5 are obtainable here, one through a quest this
-        // port ships: Q375 rewards 33808, `randomEnchantMin=1 max=3`.
+        // carry them.
         let (cap, min, max) = match &support {
             Some(s) => (s.max_enchant, s.random_min, s.random_max),
             None => (scroll.max_enchant, scroll.random_min, scroll.random_max),
@@ -569,6 +591,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             step,
             cap,
         );
+        crate::game_loop::quests::notify_item_improved(world, client_id, player, item_id);
     } else {
         apply_failure(
             world,
@@ -604,6 +627,22 @@ fn roll_enchant_step(world: &mut World, min: i32, max: i32) -> i32 {
     }
 }
 
+/// `EnchantResult(result, item)`'s options: the item's at its level now.
+fn shown_options(world: &World, player: i32, item_oid: i32) -> [i32; 3] {
+    world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(item_oid))
+        .and_then(|it| {
+            world
+                .data
+                .item_data
+                .get(it.item_id)
+                .map(|t| t.enchant_options_at(it.enchant_level))
+        })
+        .unwrap_or([0; 3])
+}
+
 fn apply_success(
     world: &mut World,
     client_id: u32,
@@ -622,10 +661,14 @@ fn apply_success(
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.set_item_enchant(item_oid, new_level);
     }
+    super::agathion::on_enchant_change(world, player, item_oid, current);
+    // `setEnchantLevel`: a worn item swaps its options for the new level's.
+    super::enchant_options::on_enchant_change(world, player, item_oid);
+    let options = shown_options(world, player, item_oid);
     send(
         world,
         client_id,
-        enchant_result(enchant_result::SUCCESS, 0, 0, new_level),
+        enchant_result(enchant_result::SUCCESS, 0, 0, new_level, options),
     );
     // If the item is equipped, its enchant glow + stat bonus must refresh.
     if world
@@ -633,6 +676,7 @@ fn apply_success(
         .get_component::<Inventory>(&player)
         .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some())
     {
+        super::item_skills::on_armor_enchanted(world, player, item_oid);
         finish_equip_change(world, client_id, player, &[item_oid]);
     }
 }
@@ -653,7 +697,13 @@ fn apply_failure(
         send(
             world,
             client_id,
-            enchant_result(enchant_result::SAFE_FAIL, 0, 0, current),
+            enchant_result(
+                enchant_result::SAFE_FAIL,
+                0,
+                0,
+                current,
+                shown_options(world, player, item_oid),
+            ),
         );
         return;
     }
@@ -675,7 +725,7 @@ fn apply_failure(
         send(
             world,
             client_id,
-            enchant_result(enchant_result::BLESSED_FAIL, 0, 0, 0),
+            enchant_result(enchant_result::BLESSED_FAIL, 0, 0, 0, [0; 3]),
         );
         return;
     }
@@ -697,46 +747,94 @@ fn apply_failure(
                 && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
             {
                 inv.add_item(&world.data.item_data, new_oid, cid, n);
+                crate::game_loop::character::inventory::record_item_change(
+                    world,
+                    player,
+                    cid,
+                    n,
+                    "enchant_fail",
+                );
             }
             send(
                 world,
                 client_id,
-                enchant_result(enchant_result::FAIL, cid, n, 0),
+                enchant_result(enchant_result::FAIL, cid, n, 0, [0; 3]),
             );
         }
         _ => send(
             world,
             client_id,
-            enchant_result(enchant_result::NO_CRYSTAL, 0, 0, 0),
+            enchant_result(enchant_result::NO_CRYSTAL, 0, 0, 0, [0; 3]),
         ),
     }
 }
 
 // ---------------------------------------------------------------------------
-// Over-enchant protection (`Character.ini`'s `OverEnchantProtection` /
+// Over-enchant protection (`Player.ini`'s `OverEnchantProtection` /
 // `OverEnchantPunishment`)
 // ---------------------------------------------------------------------------
 
-/// `EnterWorld`'s over-enchant sweep: destroy every equipable item enchanted
-/// past its category's ceiling, then punish the owner once if anything went.
-///
-/// Java runs the same sweep from `UseItem` as well; the port hooks only the
-/// login path, because the only way an item's enchant level changes in between
-/// is this module — which cannot exceed the ceiling it just checked. An item
-/// that arrives over the line got there out-of-band (a restored row, a GM
-/// `//enchant`), and login is where that shows up.
-///
-/// GMs are exempt (`&& !player.isGM()`), which is what makes `//enchant`
-/// testable at all.
-pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
-    if !world.cfg.character.over_enchant_protection {
+/// Java's over-enchant test, shared by `EnterWorld` and `UseItem`: the
+/// item's category ceiling when an equipable item is enchanted past it.
+fn over_enchant_ceiling(world: &World, item_id: i32, enchant_level: i32) -> Option<i32> {
+    let t = world.data.item_data.get(item_id)?;
+    if !t.is_equipable() {
+        return None;
+    }
+    let ceiling = world.data.enchant.max_enchant_for_type2(t.type2)?;
+    (enchant_level > ceiling).then_some(ceiling)
+}
+
+/// Whether protection applies to `player` at all: `OverEnchantProtection`
+/// and `!player.isGM()` (which is what makes `//enchant` testable).
+fn over_enchant_protects(world: &World, player: i32) -> bool {
+    world.cfg.character.over_enchant_protection
+        && !world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.is_gm(&world.data))
+}
+
+/// The punishment block of both Java paths: two chat lines, a 6 s banner,
+/// then `handleIllegalPlayerAction`, all only when a punishment is set.
+fn punish_over_enchant(world: &mut World, player: i32) {
+    let punishment = world.cfg.character.over_enchant_punishment;
+    if punishment == crate::model::punishment::IllegalActionPunishment::None {
         return;
     }
-    if world
-        .objects
-        .get_component::<crate::model::Player>(&player)
-        .is_some_and(|p| p.is_gm(&world.data))
-    {
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, player) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "[Server]: You have over-enchanted items!",
+        );
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "[Server]: Respect our server rules.",
+        );
+    }
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player,
+        crate::network::server_packets::ex_show_screen_message(
+            "You have over-enchanted items!",
+            2,
+            6000,
+        ),
+    );
+    crate::game_loop::moderation::punishment::handle_illegal_player_action(
+        world,
+        player,
+        "has over-enchanted items.",
+        punishment,
+    );
+}
+
+/// `EnterWorld`'s over-enchant sweep: destroy every equipable item enchanted
+/// past its category's ceiling, then punish the owner once if anything went.
+pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
+    if !over_enchant_protects(world, player) {
         return;
     }
     // Collect first: the destroy path takes `&mut world`. Keyed on the
@@ -750,12 +848,8 @@ pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
         inv.items()
             .iter()
             .filter_map(|it| {
-                let t = world.data.item_data.get(it.item_id)?;
-                if !t.is_equipable() {
-                    return None;
-                }
-                let ceiling = world.data.enchant.max_enchant_for_type2(t.type2)?;
-                (it.enchant_level > ceiling).then_some((
+                let ceiling = over_enchant_ceiling(world, it.item_id, it.enchant_level)?;
+                Some((
                     it.object_id,
                     it.item_id,
                     it.enchant_level,
@@ -774,13 +868,30 @@ pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
         );
         crate::game_loop::items::destroy_item_by_object_id(world, player, *object_id, *count);
     }
-    let punishment = world.cfg.character.over_enchant_punishment;
-    if punishment != crate::model::punishment::IllegalActionPunishment::None {
-        crate::game_loop::moderation::punishment::handle_illegal_player_action(
-            world,
-            player,
-            "has over-enchanted items.",
-            punishment,
-        );
+    punish_over_enchant(world, player);
+}
+
+/// `UseItem`'s over-enchant check on the clicked equipable item: destroy it
+/// and punish. Returns true when it fired, and the use stops there.
+pub(crate) fn over_enchant_on_use(world: &mut World, player: i32, item_object_id: i32) -> bool {
+    if !over_enchant_protects(world, player) {
+        return false;
     }
+    let Some((item_id, enchant, count)) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(item_object_id))
+        .map(|it| (it.item_id, it.enchant_level, it.count))
+    else {
+        return false;
+    };
+    let Some(ceiling) = over_enchant_ceiling(world, item_id, enchant) else {
+        return false;
+    };
+    tracing::info!(
+        "Over-enchanted (+{enchant}) item {item_id} (ceiling {ceiling}) removed from player {player}"
+    );
+    crate::game_loop::items::destroy_item_by_object_id(world, player, item_object_id, count);
+    punish_over_enchant(world, player);
+    true
 }

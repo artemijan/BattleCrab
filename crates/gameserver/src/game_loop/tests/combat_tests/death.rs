@@ -71,6 +71,7 @@ fn melee_kill_rewards_and_decay() {
         1.0,
         1.0,
         1.0,
+        1.0,
     );
     assert!(
         expected > 100.0,
@@ -78,9 +79,9 @@ fn melee_kill_rewards_and_decay() {
     );
 
     // Hit lands at timeToHit = 1666 × 0.644 ≈ 1073 ms ⇒ 11 ticks. Queue the
-    // drop rolls it will consume on death: level-gap pass (0), chance pass
-    // (0 < 70%).
-    world.force_rolls([0, 0]);
+    // rolls it will consume: `calcRealTargetBreak` (50, no break), then the
+    // drop rolls on death: level-gap pass (0), chance pass (0 < 70%).
+    world.force_rolls([50, 0, 0]);
     advance_world(&mut world, 12);
 
     // Monster died: Die broadcast, rewards granted.
@@ -293,7 +294,7 @@ fn player_death_penalty_and_revive_to_village() {
     );
     world.objects.add_components(&npc_oid, cs);
     // Wake the monster by damage (as if the player had hit it).
-    combat::npc_receive_damage(&mut world, npc_oid, 3001, 10.0, false);
+    combat::npc_receive_damage(&mut world, npc_oid, 3001, 10.0, combat::DamageHit::SKILL);
     drain(&mut a_rx);
 
     // Its swing kills the 1-HP player: force a clean hit.
@@ -372,6 +373,57 @@ fn player_death_penalty_and_revive_to_village() {
     );
 }
 
+/// `RequestRestartPoint` case 5, "Fixed": the Die packet offers the button to
+/// a player holding a Feather of Blessing, and pressing it spends the feather
+/// and raises them where they fell with the lost XP back.
+#[test]
+fn a_feather_of_blessing_resurrects_in_place() {
+    const FEATHER: i32 = 10649;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    let _rx = ingame_caster(&mut world, 1, 3001, 500, 600);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .dead = true;
+    {
+        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        p.level = 5;
+        p.exp = 4000;
+        p.lost_exp_on_death = 250;
+    }
+    let restart_fixed = 5i32.to_le_bytes();
+
+    // No feather, no button, and the request is refused.
+    assert!(!game_loop::combat::death::die_options(&world, 3001).use_feather);
+    handle_request_restart_point(&mut world, 1, &restart_fixed);
+    assert!(pvit(&world, 3001).dead);
+
+    {
+        let World { objects, data, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&3001)
+            .unwrap()
+            .add_item(&data.item_data, 0x5400_0001, FEATHER, 1);
+    }
+    assert!(game_loop::combat::death::die_options(&world, 3001).use_feather);
+    handle_request_restart_point(&mut world, 1, &restart_fixed);
+
+    assert!(!pvit(&world, 3001).dead, "risen");
+    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    assert_eq!((pos.x, pos.y), (500, 600), "where they fell");
+    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    assert_eq!(p.exp, 4250, "all the lost XP is back");
+    assert!(!p.teleporting);
+    let feathers = world
+        .objects
+        .get_component::<Inventory>(&3001)
+        .unwrap()
+        .count_of(FEATHER);
+    assert_eq!(feathers, 0, "the feather is spent");
+}
+
 /// The decay → respawn loop over a real spawn line: the corpse decays
 /// (`DeleteObject`), `Spawn.decreaseCount` schedules the respawn, and the
 /// respawned NPC (fresh object id) is announced with `NpcInfo`.
@@ -385,10 +437,12 @@ fn dead_monster_decays_and_respawns() {
             parameters: Default::default(),
             name: None,
             territories: vec![],
+            banned_territories: Vec::new(),
             groups: vec![crate::data::spawn_data::SpawnGroup {
                 name: None,
                 spawn_by_default: true,
                 territories: vec![],
+                banned_territories: Vec::new(),
                 npcs: vec![crate::data::spawn_data::NpcSpawnDef {
                     npc_id: 40001,
                     count: 1,
@@ -402,6 +456,9 @@ fn dead_monster_decays_and_respawns() {
                     respawn_random_secs: 0,
                     chase_range: 0,
                     db_save: false,
+                    locations: Vec::new(),
+                    minions: Vec::new(),
+                    parameters: Default::default(),
                 }],
             }],
         }],
@@ -417,7 +474,13 @@ fn dead_monster_decays_and_respawns() {
 
     // Kill it outright (drop level-gap roll forced to fail: no loot noise).
     world.force_roll(999_999);
-    combat::npc_receive_damage(&mut world, npc_oid, 3001, 1_000_000.0, false);
+    combat::npc_receive_damage(
+        &mut world,
+        npc_oid,
+        3001,
+        1_000_000.0,
+        combat::DamageHit::SKILL,
+    );
     assert!(nvit(&world, npc_oid).dead);
 
     // Decay at +2 s: corpse gone, DeleteObject seen, dangling target dropped,
@@ -454,23 +517,9 @@ fn dead_monster_decays_and_respawns() {
     );
 }
 
-/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
-/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
-/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
-/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
-/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
-#[test]
-fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
-    use crate::game_loop::npc;
-    use model::skill::Skill;
-    use model::skill::effects::SkillEffect;
-    use model::skill::target::TargetType;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    // A spoil-only monster next to the caster: no death drops, one guaranteed
-    // spoil item (Charcoal 1871, chance 100%). Register the item + template.
+/// A spoil-only monster next to the caster: no death drops, one guaranteed
+/// spoil item (Charcoal 1871 ×3, chance 100%).
+fn charcoal_spoil_mob(world: &mut World) -> i32 {
     world
         .data
         .item_data
@@ -480,7 +529,12 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
+            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
+            ensoul_normal_slots: 0,
+            ensoul_special_slots: 0,
+            elementable: false,
+            attributes: Default::default(),
             time: -1,
             duration: -1,
             immediate_effect: false,
@@ -501,20 +555,31 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
             price: 0,
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            blessed: false,
+            is_dragon_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
             mp_consume: 0,
             reduced_mp_consume: 0,
             reduced_mp_consume_chance: 0,
+            reduced_soulshot: 0,
+            reduced_soulshot_chance: 0,
             capsuled_items: Vec::new(),
             extractable_count_min: 0,
             extractable_count_max: 0,
             item_skills: Vec::new(),
+            typed_skills: Vec::new(),
+            equip_reuse_delay_ms: 0,
+            reuse_delay: 0,
+            shared_reuse_group: 0,
+            enchant_options: Default::default(),
+            is_appearanceable: false,
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
+            is_force_equip: false,
         });
     let mut t = crate::data::npc_data::default_template(40777);
     t.type_name = "Monster".into();
@@ -527,10 +592,30 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
         min: 3,
         max: 3,
         chance: 100.0,
+        lucky: false,
     });
     world.data.npc_data.insert_for_test(t);
     let npc_oid = NPC_OID + 77;
-    add_test_npc(&mut world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
+    add_test_npc(world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
+    npc_oid
+}
+
+/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
+/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
+/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
+/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
+/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
+#[test]
+fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
+    use crate::game_loop::npc;
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+
+    let npc_oid = charcoal_spoil_mob(&mut world);
 
     // A skill carrying just the Spoil effect (magic level 10 ⇒ near-certain
     // land on a level-5 mob), and the Sweeper skill (Sweeper then ConsumeBody).
@@ -594,4 +679,164 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     );
 }
 
+/// Plunder on a live mob: the spoil list rolls now and goes straight to the
+/// caster; the mob is marked spoiled, a second Plunder is refused, and its
+/// death rolls no second sweep.
+#[test]
+fn plunder_sweeps_a_live_mob_once() {
+    use crate::game_loop::npc;
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = charcoal_spoil_mob(&mut world);
+    // No Lady Luck: the counts stay as rolled.
+    world.cfg.rates.lucky_chance_multiplier = 0.0;
+    let plunder = Skill {
+        id: 45281,
+        target_type: TargetType::EnemyOnly,
+        magic_level: 10,
+        effect_point: -1,
+        cast_range: 400,
+        effect_range: 400,
+        effects: vec![SkillEffect::Plunder],
+        ..Default::default()
+    };
+    let charcoal = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .count_of(1871)
+    };
+
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(charcoal(&world), 3);
+    let mob = world
+        .objects
+        .get_component::<model::npc::Npc>(&npc_oid)
+        .unwrap();
+    assert_eq!((mob.spoiler_object_id, mob.plundered), (3001, true));
+    assert!(mob.sweep_items.is_none());
+
+    drain(&mut rx);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(charcoal(&world), 3);
+    assert!(drain(&mut rx).iter().any(|p| {
+        p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
+            && sm_id(p)
+                == server_packets::sm_ids::PLUNDER_SKILL_HAS_BEEN_ALREADY_USED_ON_THIS_TARGET
+    }));
+
+    npc::npc_do_die(&mut world, npc_oid, 3001);
+    assert!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&npc_oid)
+            .unwrap()
+            .sweep_items
+            .is_none(),
+        "a plundered mob's death rolls no sweep"
+    );
+}
+
+/// Salvation's `Plunder` asks `tryLuck` once for the sweep: when Lady Luck
+/// smiles, every count doubles.
+#[test]
+fn a_lucky_plunder_doubles_the_loot() {
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = charcoal_spoil_mob(&mut world);
+    // `CommonSkill.LUCKY_CLOVER`, which `tryLuck` trigger-casts.
+    world
+        .data
+        .skill_data
+        .insert_for_test(dist::skills().get(18103, 1).unwrap().clone());
+    world.cfg.rates.lucky_chance_multiplier = 1.0e9;
+    let plunder = Skill {
+        id: 45281,
+        target_type: TargetType::EnemyOnly,
+        magic_level: 10,
+        effect_point: -1,
+        cast_range: 400,
+        effect_range: 400,
+        effects: vec![SkillEffect::Plunder],
+        ..Default::default()
+    };
+    drain(&mut rx);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .count_of(1871),
+        6
+    );
+    assert!(drain(&mut rx).iter().any(|p| {
+        p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
+            && sm_id(p) == server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
+    }));
+}
+
+/// `DropType.LUCKY`: a `<lucky>` line rides the death list, but drops only
+/// when its chance hits **and** Lady Luck smiles on the killer.
+#[test]
+fn a_lucky_line_drops_only_when_lady_luck_smiles() {
+    use crate::data::npc_data::DropHolder;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world
+        .data
+        .skill_data
+        .insert_for_test(dist::skills().get(18103, 1).unwrap().clone());
+    let mut t = crate::data::npc_data::default_template(40778);
+    t.type_name = "Monster".into();
+    t.level = 1;
+    t.drop_list_death = vec![DropHolder {
+        item_id: 39629,
+        min: 1,
+        max: 1,
+        chance: 100.0,
+        lucky: true,
+    }];
+    let rolled = |world: &mut World| crate::game_loop::death::roll_drops_for_test(world, &t, 3001);
+
+    world.cfg.rates.lucky_chance_multiplier = 0.0;
+    assert!(rolled(&mut world).is_empty(), "no luck, no pocket");
+
+    world.cfg.rates.lucky_chance_multiplier = 1.0e9;
+    assert_eq!(rolled(&mut world), vec![(39629, 1)]);
+}
+
 // --- G24 sweep: siege sides ------------------------------------------------
+
+/// `PlayerStat.addLevel`: a level gained refills CP only; HP and MP stay
+/// where they were.
+#[test]
+fn level_up_refills_cp_but_not_hp_or_mp() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        v.cur_hp = 10.0;
+        v.cur_mp = 5.0;
+    }
+    world
+        .objects
+        .get_component_mut::<PlayerVitals>(&3001)
+        .unwrap()
+        .cur_cp = 1.0;
+    let level = world.objects.get_component::<Player>(&3001).unwrap().level;
+    crate::game_loop::combat::death::add_level(&mut world, 3001, level, level + 1);
+    let v = pvit(&world, 3001);
+    assert_eq!((v.cur_hp, v.cur_mp), (10.0, 5.0));
+    let cp = pcp(&world, 3001);
+    assert_eq!(cp.cur_cp, cp.max_cp as f64);
+}

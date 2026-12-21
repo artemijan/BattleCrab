@@ -29,9 +29,12 @@ fn pledge_class_table_matches_calculate_pledge_class() {
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
         ally_penalty_type: 0,
+        blood_oath_count: 0,
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
+        variables: Default::default(),
+        mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     };
     // (leader, member) expected pledge class per clan level.
@@ -61,10 +64,11 @@ fn pledge_class_table_matches_calculate_pledge_class() {
     }
 }
 
-/// Levelling a clan recomputes each online member's `pledge_class` (the on-head
-/// crown) and re-broadcasts UserInfo + CharInfo so the crown appears live.
+/// Java `Clan.changeLevel` touches no member: the leader's `pledge_class`
+/// (the on-head crown) keeps its old value and no UserInfo goes out, so the
+/// level-5 crown shows only at the next login.
 #[test]
-fn set_clan_level_updates_leader_pledge_class_and_rebroadcasts() {
+fn set_clan_level_leaves_member_pledge_class_alone() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -103,13 +107,13 @@ fn set_clan_level_updates_leader_pledge_class_and_rebroadcasts() {
             .get_component::<Player>(&3001)
             .unwrap()
             .pledge_class,
-        4,
-        "level-5 clan leader is pledge class 4"
+        0,
+        "no recompute on the level change"
     );
     let pkts = drain(&mut a_rx);
     assert!(
-        pkts.iter().any(|p| p[0] == 0x32),
-        "fresh UserInfo on the level change"
+        !pkts.iter().any(|p| p[0] == 0x32),
+        "no UserInfo on the level change"
     );
 }
 
@@ -155,9 +159,12 @@ fn clan_advent_aura_tracks_leader_online_state() {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -244,9 +251,12 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
             ally_penalty_type: 0,
+            blood_oath_count: 0,
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
     );
@@ -291,17 +301,14 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     assert!(has_advent(&world, 3001), "the leader re-lights their own");
 }
 
-/// The village-master `increase_clan_level` ladder: leader/dissolution gates,
-/// the not-met reject, and a successful 0→1 upgrade (SP + adena consumed,
-/// level broadcast + FX) and 2→3 (Blood Mark proof items).
+/// Salvation `Clan.levelUpClan` from the village master: leader and
+/// dissolution gates, the not-met reject on too little reputation, then
+/// 0 → 1 for `ClanLevelData`'s 35000 reputation (SM 1787, the clan-wide level
+/// line, `ExPledgeShowInfoUpdate` with level 1's 80000 / 15 / 0, the FX).
 #[test]
 fn clan_level_up_ladder() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    add_quest_items(
-        &mut world,
-        &[(57, "Adena", false), (1419, "Blood Mark", false)],
-    );
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001, 3002]);
@@ -327,38 +334,40 @@ fn clan_level_up_ladder() {
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = i64::MAX;
     bypass(&mut world, 1);
     assert!(ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-        &server_packets::sm_ids::AS_YOU_ARE_SCHEDULED_FOR_CLAN_DISSOLUTION_LEVEL_CANNOT_INCREASE
+        &server_packets::sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED
     ));
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = 0;
 
-    // No SP / no adena.
+    // One point short.
+    world.clans.get_mut(&5000).unwrap().reputation_score = 34_999;
     bypass(&mut world, 1);
+    assert_eq!(world.clans[&5000].level, 0);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
+            &server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
         )
     );
 
-    // 0 → 1: 1000 SP + 150k adena.
-    {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
-        p.sp = 5_000;
-    }
-    world
-        .objects
-        .get_component_mut::<Inventory>(&3001)
-        .unwrap()
-        .add_item(&world.data.item_data, 900_001, 57, 200_000);
+    // 0 → 1.
+    world.clans.get_mut(&5000).unwrap().reputation_score = 40_000;
     bypass(&mut world, 1);
     assert_eq!(world.clans[&5000].level, 1);
-    let p = world.objects.get_component::<Player>(&3001).unwrap();
-    assert_eq!(p.sp, 4_000, "1000 SP consumed");
-    assert_eq!(adena_of(&world, 3001), 50_000, "150k adena consumed");
+    assert_eq!(world.clans[&5000].reputation_score, 5_000);
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(a_sms.contains(&server_packets::sm_ids::S1_ADENA_DISAPPEARED));
-    assert!(a_sms.contains(&server_packets::sm_ids::YOUR_SP_HAS_DECREASED_BY_S1));
-    assert!(a_sms.contains(&server_packets::sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED));
+    assert!(a_sms.contains(
+        &server_packets::sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
+    ));
+    assert!(a_sms.contains(&server_packets::sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN));
+    let info = a_pkts
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_SHOW_INFO_UPDATE))
+        .expect("ExPledgeShowInfoUpdate");
+    let ints: Vec<i32> = info[3..]
+        .chunks(4)
+        .map(|c| i32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    assert_eq!(ints, vec![5000, 80_000, 15, 0]);
     assert!(
         a_pkts
             .iter()
@@ -367,41 +376,71 @@ fn clan_level_up_ladder() {
     );
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED)
+            .contains(&server_packets::sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN)
     );
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+    let cmds = drain_db(&mut db_rx);
+    assert!(cmds.iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateClanLevel {
             clan_id: 5000,
             level: 1
         }
     )));
+    assert!(cmds.iter().any(|c| matches!(
+        c,
+        db::DbCommand::UpdateClanReputation {
+            clan_id: 5000,
+            reputation: 5_000
+        }
+    )));
+}
 
-    // 2 → 3: 100k SP + 100 Blood Marks.
-    world.clans.get_mut(&5000).unwrap().level = 2;
+/// `RequestExPledgeLevelUp` (ex 0x141) levels the clan the same way, with no
+/// FX; level 15 is the top whatever the reputation.
+#[test]
+fn ex_pledge_level_up_packet() {
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
-        p.sp = 200_000;
+        let c = world.clans.get_mut(&5000).unwrap();
+        c.level = 5;
+        c.reputation_score = 1_000_000;
     }
-    world
-        .objects
-        .get_component_mut::<Inventory>(&3001)
-        .unwrap()
-        .add_item(&world.data.item_data, 900_002, 1419, 150);
-    bypass(&mut world, 1);
-    assert_eq!(world.clans[&5000].level, 3);
-    assert_eq!(
-        count_of_item(&world, 3001, 1419),
-        50,
-        "100 Blood Marks consumed"
+    drain_db(&mut db_rx);
+    drain(&mut a_rx);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP,
+            &[],
+        ),
     );
-    assert_eq!(
-        world.objects.get_component::<Player>(&3001).unwrap().sp,
-        100_000
-    );
+    assert_eq!(world.clans[&5000].level, 6);
+    assert_eq!(world.clans[&5000].reputation_score, 35_000);
+    let pkts = drain(&mut a_rx);
     assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_DISAPPEARED)
+        !pkts
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+    );
+
+    world.clans.get_mut(&5000).unwrap().level = 15;
+    world.clans.get_mut(&5000).unwrap().reputation_score = 100_000_000;
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP,
+            &[],
+        ),
+    );
+    assert_eq!(world.clans[&5000].level, 15);
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
+        )
     );
 }
 

@@ -16,7 +16,7 @@ pub(crate) fn on_loaded(
     world: &mut World,
     messages: Vec<Message>,
     attachments: Vec<(i32, Vec<crate::db::ItemRow>)>,
-    char_ids_by_name: Vec<(String, i32)>,
+    char_ids_by_name: Vec<(String, i32, i32)>,
     block_lists: Vec<(i32, std::collections::HashSet<i32>)>,
 ) {
     let mut mgr = MailManager::default();
@@ -34,7 +34,14 @@ pub(crate) fn on_loaded(
         char_ids_by_name.len()
     );
     world.mail = mgr;
-    world.char_ids_by_name = char_ids_by_name.into_iter().collect();
+    world.char_access_levels = char_ids_by_name
+        .iter()
+        .map(|(_, id, level)| (*id, *level))
+        .collect();
+    world.char_ids_by_name = char_ids_by_name
+        .into_iter()
+        .map(|(name, id, _)| (name, id))
+        .collect();
     tracing::info!("BlockList: loaded {} ignore list(s).", block_lists.len());
     world.block_lists = block_lists.into_iter().collect();
     schedule_all_expiries(world);
@@ -48,7 +55,9 @@ pub(crate) fn on_character_created(world: &mut World, name: &str, object_id: i32
 }
 
 pub(crate) fn on_character_deleted(world: &mut World, name: &str) {
-    world.char_ids_by_name.remove(&name.to_lowercase());
+    if let Some(id) = world.char_ids_by_name.remove(&name.to_lowercase()) {
+        world.char_access_levels.remove(&id);
+    }
 }
 
 /// Java `CharInfoTable.getIdByName` — works for offline characters, which is
@@ -98,6 +107,9 @@ pub(crate) fn persist_message(world: &World, message_id: i32) {
             deleted_by_receiver: m.deleted_by_receiver,
             send_by_system: m.mail_type.id(),
             returned: m.returned,
+            item_id: m.item_id,
+            enchant_lvl: m.enchant_lvl,
+            elementals: m.elementals,
         },
     });
 }

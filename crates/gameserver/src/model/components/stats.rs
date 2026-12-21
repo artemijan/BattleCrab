@@ -168,6 +168,10 @@ pub struct CombatStats {
     /// Per-mille (×10), like Java's `PCriticalRateFinalizer` output.
     pub crit_hit: f64,
     pub m_crit_hit: f64,
+    /// `Stat.CRITICAL_RATE_SKILL` as `PSkillCritRateFinalizer` leaves it —
+    /// `basePSkillCritRate` (5) × STR bonus, through the buff mul/add. The
+    /// physical-skill crit roll scales it by the effect's `criticalChance`.
+    pub p_skill_crit_rate: f64,
     pub evasion: i32,
     pub accuracy: i32,
     pub magic_evasion: i32,
@@ -200,18 +204,23 @@ impl CombatStats {
     }
 
     /// `Stat.SHOTS_BONUS` as the damage formulas read it — Java's
-    /// `ShotsBonusFinalizer` returns `1 + enchantLevel·0.003` for an enchanted
-    /// weapon and a flat 1 otherwise, and every `ssmod`/`mAtkMul` in the game
-    /// multiplies by it.
+    /// `ShotsBonusFinalizer` returns `1 + enchantLevel·0.007` for a player's
+    /// enchanted weapon and a flat 1 otherwise. The damage formulas add
+    /// `SHOTS_BONUS / 100` to their flat shot multiplier; `Heal` multiplies by it.
     pub fn shots_bonus(&self) -> f64 {
         1.0 + self.shots_bonus_add
     }
 }
 
-/// STR/DEX/CON/INT/WIT/MEN (player-only for now — NPC base stats stay on the
-/// template until something buffs them). Inputs to the stat finalizers and
-/// the regen bonuses.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+/// STR/DEX/CON/INT/WIT/MEN/LUC/CHA (player-only for now — NPC base stats stay
+/// on the template until something buffs them). Inputs to the stat finalizers
+/// and the regen bonuses.
+///
+/// The eight public fields are Java's `getSTR()` … `getCHA()`: the
+/// `BaseStatFinalizer` value. `composed` is what it starts from — template,
+/// hennas and armor sets — and [`BaseStats::refinalize`] folds the `StatUp`
+/// modifiers onto it whenever the modifier maps are rebuilt.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BaseStats {
     pub str_: i32,
     pub dex: i32,
@@ -219,6 +228,84 @@ pub struct BaseStats {
     pub int_: i32,
     pub wit: i32,
     pub men: i32,
+    pub luc: i32,
+    pub cha: i32,
+    composed: [i32; 8],
+}
+
+impl BaseStats {
+    /// A class template's own eight values, before dyes and armor sets.
+    pub fn from_template(t: &crate::data::player_template::PlayerTemplate) -> Self {
+        Self::composed([
+            t.base_str, t.base_dex, t.base_con, t.base_int, t.base_wit, t.base_men, t.base_luc,
+            t.base_cha,
+        ])
+    }
+
+    /// Composed `[STR, DEX, CON, INT, WIT, MEN, LUC, CHA]`, with no `StatUp` on top yet.
+    pub fn composed(v: [i32; 8]) -> Self {
+        Self {
+            str_: v[0],
+            dex: v[1],
+            con: v[2],
+            int_: v[3],
+            wit: v[4],
+            men: v[5],
+            luc: v[6],
+            cha: v[7],
+            composed: v,
+        }
+    }
+
+    /// `BaseStatFinalizer`'s tail over the composed values: `mul × base +
+    /// add`, validated to `1..=MAX_STAT_VALUE − 1` and read back as Java's
+    /// `(int)` getters do.
+    ///
+    /// With no `STAT_*` modifier at all the composed values stand as they are,
+    /// unclamped — every real template is inside the range, and the tests'
+    /// zeroed bases stay zero.
+    pub fn refinalize(&mut self, mods: &StatModifiers) {
+        use crate::model::stats::Stat;
+        const STATS: [Stat; 8] = [
+            Stat::StatStr,
+            Stat::StatDex,
+            Stat::StatCon,
+            Stat::StatInt,
+            Stat::StatWit,
+            Stat::StatMen,
+            Stat::StatLuc,
+            Stat::StatCha,
+        ];
+        let modified = STATS.iter().any(|s| {
+            mods.add.contains_key(s) || mods.mul.contains_key(s) || mods.fixed.contains_key(s)
+        });
+        let mut v = self.composed;
+        if modified {
+            for (value, stat) in v.iter_mut().zip(STATS) {
+                let finalized =
+                    crate::model::stat_finalize::finalize(mods, stat, f64::from(*value));
+                *value = finalized.clamp(1.0, 200.0) as i32;
+            }
+        }
+        let composed = self.composed;
+        *self = Self::composed(v);
+        self.composed = composed;
+    }
+
+    /// The value of one base stat (Java `getSTR()` … `getCHA()`).
+    pub fn get(&self, stat: crate::model::stats::BaseStat) -> i32 {
+        use crate::model::stats::BaseStat;
+        match stat {
+            BaseStat::Str => self.str_,
+            BaseStat::Dex => self.dex,
+            BaseStat::Con => self.con,
+            BaseStat::Int => self.int_,
+            BaseStat::Wit => self.wit,
+            BaseStat::Men => self.men,
+            BaseStat::Cha => self.cha,
+            BaseStat::Luc => self.luc,
+        }
+    }
 }
 
 /// Java `CreatureStat`'s two modifier maps — buffs/gear push entries here;
@@ -253,6 +340,10 @@ pub struct StatModifiers {
     /// identity from `by_move_type`, which is why Java keeps two maps and so
     /// does this.
     pub by_position: HashMap<(crate::model::stats::Stat, crate::model::movement::Position), f64>,
+    /// The worn gear's attributes, the base of the element stats (Java
+    /// `AttributeFinalizer`). Set by `rebuild_modifiers`, before the effects
+    /// merge, since `AttackAttributeAdd` reads the element values.
+    pub item_elements: crate::model::attributes::ItemElementBase,
 }
 
 impl StatModifiers {

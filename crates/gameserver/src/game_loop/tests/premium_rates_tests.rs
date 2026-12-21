@@ -14,7 +14,7 @@ const CID: u32 = 1;
 const ADENA: i32 = 57;
 const DIST: &str = crate::data::DIST_GAME;
 
-fn grant_premium(world: &mut World, oid: i32) {
+pub(super) fn grant_premium(world: &mut World, oid: i32) {
     world.cfg.premium.enabled = true;
     let account = world
         .objects
@@ -232,6 +232,7 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
             min: 5,
             max: 5,
             chance: 70.0,
+            lucky: false,
         });
         world.data.npc_data.insert_for_test(t);
     }

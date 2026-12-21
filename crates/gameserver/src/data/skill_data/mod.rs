@@ -67,9 +67,12 @@ pub fn stat_for_effect_name(name: &str) -> Option<Stat> {
 }
 
 pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
-    ("PAtk", Stat::PhysicalAttack),
+    // Salvation's `PhysicalAttack`/`MagicalAttack` are the P.Atk/M.Atk stat
+    // effects (Interlude's `PAtk`/`MAtk`); the damage handlers that used to
+    // carry these names are now `PhysicalDamage`/`MagicalDamage`.
+    ("PhysicalAttack", Stat::PhysicalAttack),
     ("PhysicalDefence", Stat::PhysicalDefence),
-    ("MAtk", Stat::MagicalAttack),
+    ("MagicalAttack", Stat::MagicalAttack),
     ("MagicalDefence", Stat::MagicalDefence),
     ("PhysicalAttackSpeed", Stat::PhysicalAttackSpeed),
     ("MagicalAttackSpeed", Stat::MagicAttackSpeed),
@@ -121,10 +124,9 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // registry wiring is all it needs.
     ("ManaCharge", Stat::ManaCharge),
     // Anti Magic (146), M. Def. (147): `ResistDDMagic` →
-    // `Stat.MAGIC_SUCCESS_RES`. An `AbstractStatPercentEffect`, so it is always
-    // `PER` and the generic registry wiring (which honours the effect's own
-    // `<mode>`, `PER` here) is all it needs.
-    ("ResistDDMagic", Stat::MagicSuccessRes),
+    // `Stat.MAGIC_SUCCESS_RES` (Interlude's `ResistDDMagic`). One of the
+    // [`PERCENT_EFFECTS`], so always `PER`.
+    ("MagicalSuccessResistance", Stat::MagicSuccessRes),
     // `PhysicalAbnormalResist` / `MagicalAbnormalResist` — both plain
     // `AbstractStatAddEffect`s over `Stat.ABNORMAL_RESIST_{PHYSICAL,MAGICAL}`,
     // which `Formulas.getAbnormalResist` subtracts from a mesmerizing debuff's
@@ -143,12 +145,12 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // physical branch.
     // G34 S4 sub-slice 4 — the mitigation/counter family.
     ("SkillMasteryRate", Stat::SkillMasteryRate),
-    // `CubicMastery` → `Stat.MAX_CUBIC`, which **nothing in Java reads** (the
-    // cubic limit is `Config.ALLOWED_CUBIC_COUNT`). Registered so the skill
-    // parses rather than losing its buff to the empty-effects guard; there is
-    // deliberately no consumer, because Java has none either.
+    // `CubicMastery` → `Stat.MAX_CUBIC`, which `SummonCubic` reads for the
+    // number of cubics a player may hold (`skills::cubic::max_cubics`).
     ("CubicMastery", Stat::MaxCubic),
     ("LimitHp", Stat::MaxRecoverableHp),
+    ("LimitMp", Stat::MaxRecoverableMp),
+    ("WorldChatPoints", Stat::WorldChatPoints),
     // The PvP/PvE balance family — every one an `AbstractStatPercentEffect`,
     // all consumed by `formulas::progression::calculate_pvp_pve_bonus`.
     (
@@ -197,19 +199,34 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("AreaDamage", Stat::DamageZoneVuln),
     ("TransferDamageToSummon", Stat::TransferDamageSummonPercent),
     ("CounterPhysicalSkill", Stat::VengeanceSkillPhysicalDamage),
+    // An `AbstractStatAddEffect`; no carrier declares a `<mode>` but `DIFF`.
+    ("ReflectMagic", Stat::VengeanceSkillMagicDamage),
     ("HateAttack", Stat::HateAttack),
+    ("AutoAttackDamageBonus", Stat::AutoAttackDamageBonus),
+    ("AddMaxMagicCriticalRate", Stat::AddMaxMagicCriticalRate),
+    // `AbstractStatPercentEffect`s (see [`PERCENT_EFFECTS`]).
+    ("BonusDropRate", Stat::BonusDropRate),
+    ("BonusDropAmount", Stat::BonusDropAmount),
+    ("BonusDropAdena", Stat::BonusDropAdena),
+    ("BonusSpoilRate", Stat::BonusSpoilRate),
+    ("BonusRaidPoints", Stat::BonusRaidPoints),
+    ("FishingExpSpBonus", Stat::FishingExpSpBonus),
+    ("RearDamage", Stat::RearDamageRate),
+    // `AbstractStatAddEffect`s; neither declares a `<mode>` on this dist.
+    ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
+    ("RealDamageResist", Stat::RealDamageResist),
+    ("EnchantRate", Stat::EnchantRate),
+    ("AdditionalPotionHp", Stat::AdditionalPotionHp),
+    ("AdditionalPotionMp", Stat::AdditionalPotionMp),
+    ("AdditionalPotionCp", Stat::AdditionalPotionCp),
     ("PhysicalSkillPower", Stat::PhysicalSkillPower),
     ("MagicalSkillPower", Stat::MagicalSkillPower),
-    (
-        "PhysicalSkillCriticalDamage",
-        Stat::PhysicalSkillCriticalDamage,
-    ),
-    (
-        "DefencePhysicalSkillCriticalDamage",
-        Stat::DefencePhysicalSkillCriticalDamage,
-    ),
+    // `SkillPowerAdd` — an `AbstractStatAddEffect` over `SKILL_POWER_ADD`.
+    ("SkillPowerAdd", Stat::SkillPowerAdd),
+    ("PhysicalSkillCriticalRate", Stat::CriticalRateSkill),
     ("Breath", Stat::Breath),
     ("VitalityPointsRate", Stat::VitalityConsumeRate),
+    ("VitalityExpRate", Stat::VitalityExpRate),
     // Acrobatics (173), the one learnable source: `SafeFallHeight` →
     // `Stat.FALL`, a plain single-stat `AbstractStatEffect` consumed by
     // `game_loop::space::falling`'s `calc_fall_dam`. It reduces fall *damage*, not
@@ -221,6 +238,57 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("WeightPenalty", Stat::WeightPenalty),
     ("PhysicalAbnormalResist", Stat::AbnormalResistPhysical),
     ("MagicalAbnormalResist", Stat::AbnormalResistMagical),
+    ("DragonWeaponDefence", Stat::DragonWeaponDefence),
+    // `GetDamageLimit` — an `AbstractStatAddEffect` over `DAMAGE_LIMIT`, read
+    // by `combat::damage::damage_taken`.
+    ("GetDamageLimit", Stat::DamageLimit),
+    // `FocusEnergy` — an `AbstractStatAddEffect` over `MAX_MOMENTUM`.
+    ("FocusEnergy", Stat::MaxMomentum),
+];
+
+/// Java's `AbstractStatPercentEffect` subclasses. Their constructor rejects
+/// any `<mode>` but `PER` and defaults to it, and `pump` is always
+/// `mergeMul(stat, (amount / 100) + 1)` with `amount` defaulting to 1 — so a
+/// registry entry named here is built as `PER` whatever the XML declares.
+/// (Two `PvpMagicalSkillDamageBonus` effects on this dist omit `<mode>`, which
+/// the ordinary path would read as `DIFF`.)
+pub(crate) const PERCENT_EFFECTS: &[&str] = &[
+    "AutoAttackDamageBonus",
+    "BonusDropAmount",
+    "BonusDropAdena",
+    "BonusRaidPoints",
+    "BonusDropRate",
+    "BonusSpoilRate",
+    "DragonWeaponDefence",
+    "FishingExpSpBonus",
+    "HateAttack",
+    "ImmobileDamageResist",
+    "ImmobileDamageBonus",
+    "MagicalSuccessResistance",
+    "PveMagicalSkillDefenceBonus",
+    "PveMagicalSkillDamageBonus",
+    "PvePhysicalAttackDefenceBonus",
+    "PvePhysicalSkillDefenceBonus",
+    "PvePhysicalAttackDamageBonus",
+    "PvePhysicalSkillDamageBonus",
+    "PveRaidMagicalSkillDefenceBonus",
+    "PveRaidPhysicalAttackDefenceBonus",
+    "PveRaidMagicalSkillDamageBonus",
+    "PveRaidPhysicalAttackDamageBonus",
+    "PveRaidPhysicalSkillDefenceBonus",
+    "PvpMagicalSkillDefenceBonus",
+    "PveRaidPhysicalSkillDamageBonus",
+    "PvpMagicalSkillDamageBonus",
+    "PvpPhysicalAttackDefenceBonus",
+    "PvpPhysicalSkillDefenceBonus",
+    "PvpPhysicalAttackDamageBonus",
+    "PvpPhysicalSkillDamageBonus",
+    "RearDamage",
+    "RealDamageResist",
+    "SkillMasteryRate",
+    "VitalityPointsRate",
+    "VampiricDefence",
+    "VitalityExpRate",
 ];
 
 /// One category of "the datapack said something this parser doesn't act on",
@@ -280,9 +348,8 @@ pub struct SkillGaps {
 ///
 /// `parse::log_gaps` warns about a reachable gap because a skill a
 /// player can learn is wrong in game. That is the right alarm for a gap nobody
-/// has looked at, and the wrong one for a decision — Sweeper's `OpSweeper`
-/// cast condition is *deliberately* left to apply time, and re-deciding it once
-/// per datapack load teaches operators to ignore the whole category.
+/// has looked at, and the wrong one for a decision: re-deciding one once per
+/// datapack load teaches operators to ignore the whole category.
 ///
 /// So the list lives here rather than only in the census, and both readers take
 /// it from one place:
@@ -297,30 +364,32 @@ pub struct SkillGaps {
 /// Adding an entry is therefore a deliberate act with a test behind it, which
 /// is the property the census was built for; what changes is only that the
 /// running server can now tell a decision from an unrecorded gap.
-pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
-    // `StatUp` — the nine "<Town> Territory Benefaction" skills, i.e.
-    // Territory War content, which this chronicle has none of.
-    (848, "StatUp: Gludio Territory Benefaction (Territory War)"),
-    (849, "StatUp: Dion Territory Benefaction (Territory War)"),
-    (850, "StatUp: Giran Territory Benefaction (Territory War)"),
-    (851, "StatUp: Oren Territory Benefaction (Territory War)"),
-    (852, "StatUp: Aden Territory Benefaction (Territory War)"),
-    (
-        853,
-        "StatUp: Innadril Territory Benefaction (Territory War)",
-    ),
-    (854, "StatUp: Goddard Territory Benefaction (Territory War)"),
-    (855, "StatUp: Rune Territory Benefaction (Territory War)"),
-    (
-        856,
-        "StatUp: Schuttgart Territory Benefaction (Territory War)",
-    ),
-    // `OpSweeper` — Sweeper (42), deliberate: Java's cast condition re-runs
-    // the whole per-corpse sweep that `effects::sweep` already does at apply
-    // time, with the right per-corpse messages. Gating the cast on it too
-    // would double every one of them.
-    (42, "OpSweeper: Sweeper — enforced at apply time instead"),
-];
+///
+/// Empty since S7 ported its last entry, `OpSweeper` on Sweeper (42): the
+/// target is every Java handler, so a new entry needs a reason Java itself
+/// gives.
+pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[];
+
+/// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
+/// `Stat.valueOf("STAT_" + name)`. `None` for a name that would throw, which
+/// fails the effect.
+pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<crate::model::stats::Stat>> {
+    use crate::model::stats::Stat;
+    names
+        .split(',')
+        .map(|n| match n {
+            "STR" => Some(Stat::StatStr),
+            "DEX" => Some(Stat::StatDex),
+            "CON" => Some(Stat::StatCon),
+            "INT" => Some(Stat::StatInt),
+            "WIT" => Some(Stat::StatWit),
+            "MEN" => Some(Stat::StatMen),
+            "LUC" => Some(Stat::StatLuc),
+            "CHA" => Some(Stat::StatCha),
+            _ => None,
+        })
+        .collect()
+}
 
 /// The recorded reason skill `id` is out of scope, if it is on
 /// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over ten entries, called once per
@@ -684,8 +753,9 @@ pub(crate) fn record_dropped_scope(
 /// first stage holds the body rigid, the end-effect fires skill 6091 for the
 /// paralysis its own description promises.
 ///
-/// `START` is still parsed as [`Self::Other`] and dropped — no reachable skill
-/// on this dist declares one. `CHANNELING` feeds `Skill.channeling_effects`,
+/// `START` feeds `Skill.start_effects`, applied when a cast begins
+/// (`SkillCaster.startCasting`): the Imprint skills' siege announcement.
+/// `CHANNELING` feeds `Skill.channeling_effects`,
 /// applied per `ChannelingTick` (PLAN_G19_GROUND_CHANNELING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EffectScope {
@@ -694,6 +764,7 @@ pub(crate) enum EffectScope {
     Pve,
     Pvp,
     Channeling,
+    Start,
     End,
     Other,
 }
@@ -706,6 +777,7 @@ impl EffectScope {
             "pveEffects" => Self::Pve,
             "pvpEffects" => Self::Pvp,
             "channelingEffects" => Self::Channeling,
+            "startEffects" => Self::Start,
             "endEffects" => Self::End,
             _ => Self::Other,
         }
@@ -1112,6 +1184,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "BuildCamp" => Some(SkillCondition::BuildCamp),
         "PossessHolything" => Some(SkillCondition::PossessHolything),
+        "OpCheckFlag" => Some(SkillCondition::CheckFlag),
         "OpSkillAcquire" => num("skillId").map(|skill_id| SkillCondition::SkillAcquire {
             skill_id,
             has_learned: flag("hasLearned", false),
@@ -1191,27 +1264,25 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "OpUsePraseed"
         | "CanChangeVitalItemCount"
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
+        "OpNeedAgathion" => Some(SkillCondition::OpNeedAgathion),
         // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: `getAgathionId() != 0` with no agathions; a
-        // `ControllableAirShip` to refuel; a mentee; a fortress under siege
-        // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
-        // every refusal already sends); an instance of a given template; and
-        // `getChargedSouls() < MAX_SOULS` with both at zero.
-        "OpCheckAccountType" | "OpNeedAgathion" | "CanRefuelAirship" | "TargetMyMentee"
-        | "OpCheckFlag" | "OpInstantzone" | "OpSoulMax" => {
-            Some(SkillCondition::Constant { passes: false })
-        }
+        // pinned here: an instance of a given template.
+        "OpSweeper" => Some(SkillCondition::OpSweeper),
+        "CanRefuelAirship" => Some(SkillCondition::CanRefuelAirship {
+            amount: num("amount").unwrap_or(0),
+        }),
+        "TargetMyMentee" => Some(SkillCondition::TargetMyMentee),
+        "OpCheckAccountType" | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.
         "OpNotInstantzone" => Some(SkillCondition::Constant { passes: true }),
-        // `getChargedSouls() >= amount` with no souls to charge.
-        "SoulSaved" => Some(SkillCondition::Constant {
-            passes: num("amount").unwrap_or(0) <= 0,
+        "SoulSaved" => Some(SkillCondition::SoulSaved {
+            amount: num("amount").unwrap_or(0),
         }),
-        // `getBookMarkSlot() + slots > 18` refuses; the slot count is always 0.
-        "CanBookmarkAddSlot" => Some(SkillCondition::Constant {
-            passes: num("teleportBookmarkSlots").unwrap_or(0) <= 18,
+        "OpSoulMax" => Some(SkillCondition::SoulMax),
+        "CanBookmarkAddSlot" => Some(SkillCondition::CanBookmarkAddSlot {
+            slots: num("teleportBookmarkSlots").unwrap_or(0),
         }),
-        "OpCanNotUseAirship" => Some(SkillCondition::CasterIsPlayer),
+        "OpCanNotUseAirship" => Some(SkillCondition::NotOnAirShip),
         // ---- world state --------------------------------------------------
         "OpCheckAbnormal" => {
             value_at(&params, "type", level).map(|t| SkillCondition::CheckAbnormal {
@@ -1287,6 +1358,10 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }
         "OpSubjob" => Some(SkillCondition::Subjob),
         "OpAffectedBySkill" => Some(SkillCondition::AffectedBySkill {
+            skill_id: num("skillId").unwrap_or(-1),
+            skill_level: num("skillLevel").unwrap_or(-1),
+        }),
+        "OpNotAffectedBySkill" => Some(SkillCondition::NotAffectedBySkill {
             skill_id: num("skillId").unwrap_or(-1),
             skill_level: num("skillLevel").unwrap_or(-1),
         }),

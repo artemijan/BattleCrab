@@ -1,5 +1,5 @@
-//! Shared test client: performs the protocol exactly as a real Interlude
-//! client — Init decode (static Blowfish + XOR unwrap), session-key packet
+//! Shared test client: performs the protocol exactly as a real client
+//! does — Init decode (static Blowfish + XOR unwrap), session-key packet
 //! encryption, RSA modulus unscramble and credential-block encryption.
 
 // Each test binary compiles this module separately and uses a different

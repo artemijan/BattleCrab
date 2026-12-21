@@ -134,12 +134,8 @@ fn switch_side(world: &mut World, client_id: u32, idx: usize) {
     };
     match next {
         Some(side) => {
-            world.castles[idx].side = side;
             let castle_id = world.castles[idx].id;
-            let _ = world.db.send(DbCommand::UpdateCastleSide {
-                castle_id,
-                side: side.as_db().to_string(),
-            });
+            crate::game_loop::siege::side::set_side(world, castle_id, side);
         }
         None => helpers::send_message(
             world,
@@ -185,11 +181,7 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
         return;
     };
     // castle.setSide(side) + castle.setOwner(clan).
-    world.castles[idx].side = side;
-    let _ = world.db.send(DbCommand::UpdateCastleSide {
-        castle_id,
-        side: side.as_db().to_string(),
-    });
+    crate::game_loop::siege::side::set_side(world, castle_id, side);
     if let Some(clan) = world.clans.get_mut(&target_clan_id) {
         clan.castle_id = castle_id;
     }
@@ -201,6 +193,10 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
     // new owner's online members get the castle's residential skills at once.
     super::super::siege::set_show_npc_crest(world, castle_id, false);
     super::super::clans::grant_residential_skills_to_clan(world, target_clan_id, castle_id);
+    let fort_id = crate::game_loop::fort::fort_of(world, target_clan_id);
+    if fort_id != 0 {
+        crate::game_loop::fort::remove_owner(world, fort_id);
+    }
     show_castle_menu(world, client_id, idx);
 }
 
@@ -217,11 +213,7 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
                 castle_id: 0,
             });
             // Java `removeOwner` reverts the castle to NEUTRAL (`setSide`).
-            world.castles[idx].side = CastleSide::Neutral;
-            let _ = world.db.send(DbCommand::UpdateCastleSide {
-                castle_id,
-                side: CastleSide::Neutral.as_db().to_string(),
-            });
+            crate::game_loop::siege::side::set_side(world, castle_id, CastleSide::Neutral);
             // `Castle.removeOwner` → `setOwner(null)`: the crest display
             // resets, then the skill half.
             super::super::siege::set_show_npc_crest(world, castle_id, false);

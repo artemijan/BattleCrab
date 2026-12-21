@@ -32,6 +32,28 @@ pub struct ClanMember {
     /// offline member's pane still shows their partner.
     pub apprentice: i32,
     pub sponsor: i32,
+    /// What the contribution rank shows for this member while offline. Java
+    /// `ClanMember`'s four contribution fields, filled from
+    /// `character_variables`; online members are read from their own
+    /// variables instead.
+    pub contribution: MemberContribution,
+}
+
+/// Java `ClanMember._clanContribution`, `…Total`, `…Previous` and
+/// `…TotalPrevious`.
+///
+/// Java reads each one from the DB the first time it is asked for and never
+/// again, except that logout copies the current pair in. The port loads all
+/// four with the clan and applies the same changes Java writes to the DB:
+/// logout, the weekly reset, and the leave wipe. A rank opened after one of
+/// those changes therefore shows the new values where Java would still show
+/// its first read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MemberContribution {
+    pub current: i32,
+    pub total: i32,
+    pub previous: i32,
+    pub total_previous: i32,
 }
 
 /// Java `Clan`, narrowed to the creation/display slice.
@@ -50,9 +72,12 @@ pub struct Clan {
     pub castle_id: i32,
     /// Java `Clan._bloodAllianceCount` (`clan_data.blood_alliance_count`):
     /// incremented by `SiegeManager.getBloodAllianceReward()` each time the clan
-    /// holds its castle through a siege. The Interlude reward is 0 (Siege.ini
-    /// `BloodAllianceReward = 0`), so it stays 0 unless an admin raises it.
+    /// holds its castle through a siege (`Siege.ini BloodAllianceReward`, 1 on
+    /// this dist).
     pub blood_alliance_count: i32,
+    /// Java `Clan._bloodOathCount` (`clan_data.blood_oath_count`): the Blood
+    /// Oaths the clan's fortress has earned and nobody has fetched.
+    pub blood_oath_count: i32,
     pub members: Vec<ClanMember>,
     /// The clan's learned skills (Java `Clan._skills`, `skillId → level`).
     /// Populated by `//give_clan_skills` and the boot-time `clan_skills` load;
@@ -100,6 +125,95 @@ pub struct Clan {
     pub crest_id: i32,
     pub crest_large_id: i32,
     pub ally_crest_id: i32,
+    /// Java `Clan.getVariables()` — the `clan_variables` rows.
+    pub variables: ClanVariables,
+    /// Java `masterySkillTasks`: the pending `removeMasterySkill(id)` timers as
+    /// `(skill id, fire at ms)`. Transient, rebuilt at load from the stored
+    /// end times (one already past is due at once). Removing a skill drops
+    /// its timers, which Java does not (plan F3).
+    pub mastery_skill_tasks: Vec<(i32, i64)>,
+}
+
+/// Java `ClanVariables` keys.
+pub const CLAN_DEVELOPMENT_POINTS: &str = "CLAN_DEVELOPMENT_POINTS";
+pub const CLAN_MASTERY: &str = "CLAN_MASTERY_";
+pub const CLAN_MASTERY_SKILL_TIME: &str = "CLAN_MASTERY_SKILL_TIME_";
+
+/// Java `ClanVariables` (an `AbstractVariables` string map). Values are
+/// stored the way Java's `StatSet` writes them: `"true"` and decimal numbers.
+/// Every change goes straight to the DB through the caller; Java instead
+/// flushes on `ClanVariablesStoreInterval`, one minute after a `storeMe`, and
+/// at shutdown.
+#[derive(Debug, Clone, Default)]
+pub struct ClanVariables {
+    vars: std::collections::BTreeMap<String, String>,
+}
+
+impl ClanVariables {
+    pub fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self {
+            vars: rows.into_iter().collect(),
+        }
+    }
+
+    pub fn get(&self, var: &str) -> Option<&str> {
+        self.vars.get(var).map(String::as_str)
+    }
+
+    /// `getBoolean(var, false)` — `Boolean.parseBoolean`, so only "true"
+    /// (any case) is true.
+    pub fn get_bool(&self, var: &str) -> bool {
+        self.get(var)
+            .is_some_and(|v| v.eq_ignore_ascii_case("true"))
+    }
+
+    /// `getInt(var, 0)`.
+    pub fn get_int(&self, var: &str) -> i32 {
+        self.get(var)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    /// `getLong(var, 0)`.
+    pub fn get_long(&self, var: &str) -> i64 {
+        self.get(var)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    pub fn set(&mut self, var: &str, val: String) {
+        self.vars.insert(var.to_string(), val);
+    }
+
+    pub fn remove(&mut self, var: &str) -> bool {
+        self.vars.remove(var).is_some()
+    }
+}
+
+impl Clan {
+    /// Java `hasMastery(id)`.
+    pub fn has_mastery(&self, id: i32) -> bool {
+        self.variables.get_bool(&format!("{CLAN_MASTERY}{id}"))
+    }
+
+    /// Java `getUsedDevelopmentPoints()`.
+    pub fn used_development_points(&self) -> i32 {
+        self.variables.get_int(CLAN_DEVELOPMENT_POINTS)
+    }
+
+    /// Java `getTotalDevelopmentPoints()` — one point per level past 4.
+    pub fn total_development_points(&self) -> i32 {
+        (self.level - 4).max(0)
+    }
+
+    /// Java `getMasterySkillRemainingTime(id)`: -1 when no end time is
+    /// stored, else the signed ms left (negative once past), cast to `int`.
+    pub fn mastery_skill_remaining_time(&self, id: i32, now_ms: i64) -> i32 {
+        let end = self
+            .variables
+            .get_long(&format!("{CLAN_MASTERY_SKILL_TIME}{id}"));
+        if end == 0 { -1 } else { (end - now_ms) as i32 }
+    }
 }
 
 impl Clan {
@@ -130,28 +244,6 @@ impl Clan {
         self.members
             .iter()
             .find(|m| m.name.eq_ignore_ascii_case(name))
-    }
-
-    /// A member eligible to be appointed captain of a sub-unit — Java's
-    /// `CreateSubPledgeLeader` / `AssignSubPledgeLeader` guard.
-    ///
-    /// Three conditions, and all three matter: the name has to resolve, the
-    /// member must sit in the **main** pledge (`pledge_type == 0` — someone
-    /// already in a royal guard or knight order cannot captain another), and
-    /// they must not already captain one. Both appointment paths check exactly
-    /// this, and both answer a failure with the same pair of system messages.
-    pub fn eligible_subunit_captain(&self, name: &str) -> Option<&ClanMember> {
-        self.member_by_name(name)
-            .filter(|m| m.pledge_type == 0)
-            .filter(|m| self.leader_sub_pledge_of(m.char_id) == 0)
-    }
-
-    /// The sub-unit holding `name`, matched case-insensitively like
-    /// [`member_by_name`](Self::member_by_name).
-    pub fn sub_pledge_by_name(&self, name: &str) -> Option<&SubPledge> {
-        self.sub_pledges
-            .values()
-            .find(|sp| sp.name.eq_ignore_ascii_case(name))
     }
 
     /// The pledge class a member of this clan holds — Java
@@ -251,22 +343,6 @@ impl Clan {
             .map(|sp| sp.id)
             .unwrap_or(0)
     }
-
-    /// Java `Clan.getAvailablePledgeTypes(pledgeType)`: 0 when every slot of
-    /// that family is taken, else the next open id in the chain (Royal 1→2,
-    /// Knight 1→2→3→4).
-    pub fn available_pledge_type(&self, requested: i32) -> i32 {
-        if !self.sub_pledges.contains_key(&requested) {
-            return requested;
-        }
-        match requested {
-            SUBUNIT_ROYAL1 => self.available_pledge_type(SUBUNIT_ROYAL2),
-            SUBUNIT_KNIGHT1 => self.available_pledge_type(SUBUNIT_KNIGHT2),
-            SUBUNIT_KNIGHT2 => self.available_pledge_type(SUBUNIT_KNIGHT3),
-            SUBUNIT_KNIGHT3 => self.available_pledge_type(SUBUNIT_KNIGHT4),
-            _ => 0, // SUBUNIT_ACADEMY, SUBUNIT_ROYAL2, SUBUNIT_KNIGHT4: no fallback
-        }
-    }
 }
 
 /// `ClanPrivilege.CL_JOIN_CLAN` (ordinal 1) — required to invite into the clan.
@@ -285,6 +361,20 @@ pub const CL_DISMISS: i32 = 1 << 6;
 /// The academy pledge type (Java `Clan.SUBUNIT_ACADEMY`).
 pub const SUBUNIT_ACADEMY: i32 = -1;
 
+/// The main pledge (0) or one of Java's `Clan.SUBUNIT_*` types.
+pub fn is_known_pledge_type(pledge_type: i32) -> bool {
+    matches!(
+        pledge_type,
+        0 | SUBUNIT_ACADEMY
+            | SUBUNIT_ROYAL1
+            | SUBUNIT_ROYAL2
+            | SUBUNIT_KNIGHT1
+            | SUBUNIT_KNIGHT2
+            | SUBUNIT_KNIGHT3
+            | SUBUNIT_KNIGHT4
+    )
+}
+
 /// `ClanPrivilege.CL_MANAGE_RANKS` (ordinal 4) — required to edit member ranks.
 pub const CL_MANAGE_RANKS: i32 = 1 << 4;
 
@@ -294,6 +384,10 @@ pub const CL_PLEDGE_WAR: i32 = 1 << 5;
 /// `ClanPrivilege.CL_APPRENTICE` (ordinal 8) — required to pair or unpair an
 /// academy member with a sponsor (`RequestPledgeSetAcademyMaster`).
 pub const CL_APPRENTICE: i32 = 1 << 8;
+
+/// `ClanAccess.MEMBER_FAME` (ordinal 9) — trade the clan's Blood Alliance,
+/// Blood Oaths and Knight's Epaulettes for reputation at the clan traders.
+pub const CL_MEMBER_FAME: i32 = 1 << 9;
 
 /// `ClanPrivilege.CL_REGISTER_CREST` (ordinal 7) — required to register/
 /// delete a clan or large crest.
@@ -377,38 +471,6 @@ impl Clan {
 }
 
 impl Clan {
-    /// Java `Clan.getMaxNrOfMembers(pledgeType)` — the member cap per pledge
-    /// type at this clan's level. The full retail table is ported even though
-    /// only the main pledge (0) can be joined until sub-units land (G18
-    /// slice 6).
-    pub fn max_members_of(&self, pledge_type: i32) -> usize {
-        match pledge_type {
-            0 => match self.level {
-                0 => 10,
-                1 => 15,
-                2 => 20,
-                3 => 30,
-                _ => 40,
-            },
-            -1 => 20,
-            100 | 200 => {
-                if self.level == 11 {
-                    30
-                } else {
-                    20
-                }
-            }
-            1001 | 1002 | 2001 | 2002 => {
-                if self.level >= 9 {
-                    25
-                } else {
-                    10
-                }
-            }
-            _ => 0,
-        }
-    }
-
     /// Java `getSubPledgeMembersCount(pledgeType)`.
     pub fn sub_pledge_members_count(&self, pledge_type: i32) -> usize {
         self.members
@@ -562,6 +624,7 @@ mod pledge_class_tests {
                     pledge_type: pt,
                     apprentice: 0,
                     sponsor: 0,
+                    contribution: Default::default(),
                 })
                 .collect(),
             skills: Default::default(),
@@ -578,7 +641,10 @@ mod pledge_class_tests {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
+            variables: Default::default(),
+            mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
+            blood_oath_count: 0,
         }
     }
 

@@ -6,7 +6,7 @@
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{disconnect_player, nth_arg};
 use crate::model::Player;
-use crate::network::server_packets::{self, sm_ids};
+use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
 
@@ -34,24 +34,6 @@ pub(super) fn admin_character_disconnect(world: &mut World, client_id: u32, obje
         return;
     };
     disconnect_player(world, target);
-}
-
-/// `AdminAnnouncements`'s `//announce <message>` — broadcast to every online
-/// player. Java sends a `ChatType.ANNOUNCEMENT` `CreatureSay`; we send it as a
-/// system-message text line (documented simplification — the announce chat
-/// type isn't wired yet).
-pub(super) fn admin_announce(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if args.is_empty() {
-        send_message(world, client_id, "Usage: //announce <message>");
-        return;
-    }
-    let packet = server_packets::system_message_with(
-        sm_ids::S1_TEXT,
-        &[server_packets::SmParam::Text(
-            super::gm_util::with_announcer_name(world, object_id, args.join(" ")),
-        )],
-    );
-    world.broadcast_to_all_online(&packet);
 }
 
 /// `AdminGmChat`'s `//gmchat <message>` — broadcast to every online GM
@@ -161,6 +143,8 @@ fn set_access(world: &mut World, target: i32, level: i32, persist: bool) {
         p.name_color = name_color;
         p.title_color = title_color;
     }
+    // `Player.setAccessLevel` → `CharInfoTable.addName(this)`.
+    world.char_access_levels.insert(target, level);
     if persist {
         let _ = world.db.send(crate::db::DbCommand::SetAccessLevel {
             char_id: target,
@@ -804,7 +788,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
         None => super::menu::show_admin_html_replace(
             world,
             client_id,
-            "punishment.htm",
+            "punishments/punishment.htm",
             &[
                 ("punishments", PUNISHMENT_TYPES.to_string()),
                 ("affects", PUNISHMENT_AFFECTS.to_string()),
@@ -851,7 +835,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
             super::menu::show_admin_html_replace(
                 world,
                 client_id,
-                "punishment-info.htm",
+                "punishments/punishment-info.htm",
                 &[
                     ("affect_type", af.to_string()),
                     ("player_name", key),
@@ -882,7 +866,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
             super::menu::show_admin_html_replace(
                 world,
                 client_id,
-                "punishment-player.htm",
+                "punishments/punishment-player.htm",
                 &[
                     ("player_name", name.clone()),
                     ("punishments", PUNISHMENT_TYPES.to_string()),

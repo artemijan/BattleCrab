@@ -47,7 +47,9 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     data.skill_trees
         .insert_for_test(0, skill_learn(91, 1, "Defense Aura", 5, 100));
     data.skill_data.insert_for_test(Skill {
+        effect_names: Vec::new(),
         self_continuous: false,
+        synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
         fly: None,
@@ -57,6 +59,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         passive_conditions: Vec::new(),
         without_action: false,
         is_suicide_attack: false,
+        is_mentoring: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,
@@ -71,6 +74,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         magic_type: 1,
         magic_level: 0,
         effect_point: 0,
+        blocked_in_olympiad: false,
         cast_range: 0,
         effect_range: 0,
         hit_time: 400,
@@ -89,6 +93,9 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         activate_rate: -1,
         lvl_bonus_rate: 0,
         over_hit: false,
+        soul_max_consume_count: 0,
+        is_triggered_skill: false,
+        charge_consume_count: 0,
         abnormal_visuals: Vec::new(),
         toggle_group_id: 0,
         affect_scope: AffectScope::Single,
@@ -100,6 +107,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         sub_level: 0,
         attribute_value: 0,
         end_effects: Vec::new(),
+        start_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
         channeling_skill_id: 0,
@@ -110,6 +118,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         excluded_from_check: false,
         shared_with_summon: true,
         stay_after_death: false,
+        delete_abnormal_on_leave: false,
+        can_cast_while_disabled: false,
         removed_on_damage: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
@@ -170,13 +180,16 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         100,
         "200 SP - levelUpSp(100)"
     );
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACQUIRE_SKILL_DONE
+    // Java's class learn: the SP `UserInfo`, "You have earned", the item
+    // list, the shortcuts, the action list, then `SkillList` and
+    // `AcquireSkillList`; no `AcquireSkillDone`.
+    let learned = drain(&mut out_rx);
+    assert!(learned.iter().any(|p| p[0] == 0x5F), "SkillList");
+    assert!(
+        !learned
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_DONE)
     );
-    assert_eq!(out_rx.try_recv().unwrap()[0], 0x5F); // SkillList
-    let _ = out_rx.try_recv().unwrap(); // AcquireSkillList
-    let _ = out_rx.try_recv().unwrap(); // UserInfo
 
     // --- Cast: RequestMagicSkillUse(91). ---
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
@@ -485,9 +498,11 @@ fn dances_and_toggles_are_not_stored_by_default() {
 
     // magic_type 3 = dance/song.
     let dance = synthetic_buff(9600, 1, "DANCE", 1, 3);
-    // A toggle-ish buff: 0 `abnormal_time` → no expiry (the `u64::MAX` sentinel).
+    // A toggle: no expiry (the `u64::MAX` sentinel).
     let mut toggle = synthetic_buff(9601, 1, "TOGGLE", 1, 1);
     toggle.abnormal_time = 0;
+    toggle.operate_type = OperateType::Toggle;
+    world.data.skill_data.insert_for_test(toggle.clone());
     apply_skill_effects(&mut world, 3001, 3001, &dance);
     apply_skill_effects(&mut world, 3001, 3001, &toggle);
     assert_eq!(pbuffs(&world, 3001), 2, "both landed");
@@ -507,6 +522,26 @@ fn dances_and_toggles_are_not_stored_by_default() {
         save.skill_buffs[0].skill_id, 9600,
         "only the dance came through"
     );
+
+    // `AltStoreToggles`, or a necessary toggle (the Feoh stances), keeps the
+    // toggle too, with no remaining time to speak of.
+    world.cfg.character.alt_store_toggles = true;
+    let save = build_save_data(&world, 3001).expect("save data");
+    assert_eq!(save.skill_buffs.len(), 2);
+    world.cfg.character.alt_store_toggles = false;
+    toggle.necessary_toggle = true;
+    world.data.skill_data.insert_for_test(toggle);
+    let save = build_save_data(&world, 3001).expect("save data");
+    let stored = save.skill_buffs.iter().find(|b| b.skill_id == 9601);
+    assert_eq!(stored.map(|b| b.remaining_time_secs), Some(-1));
+
+    // …and it comes back as the toggle it was, not as a timed buff.
+    let rows = save.skill_buffs.clone();
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, 3001, 9601);
+    crate::game_loop::skills::effects::restore_persisted_buffs(&mut world, 3001, &rows);
+    let buffs = world.objects.get_component::<Buffs>(&3001).unwrap();
+    let back = buffs.0.iter().find(|b| b.skill_id == 9601).expect("back");
+    assert_eq!(back.expires_at_tick, u64::MAX);
 }
 
 // --- Buff-slot stacking & count caps (Java `EffectList.addActive`) -----------
@@ -808,7 +843,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     assert!(
         has_system_message(
             &refused,
-            server_packets::sm_ids::YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING
+            server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING
         ),
         "sitting refusal sent"
     );

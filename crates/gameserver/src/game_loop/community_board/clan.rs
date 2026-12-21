@@ -7,7 +7,6 @@ use super::send_cb_html;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::send_to_client;
 use crate::world::World;
-use tracing::warn;
 
 /// `RegionBoard`: `_bbsloc` renders the nine regions off the castles — name
 /// fstring, owning clan + alliance, buy-tax. The per-region detail
@@ -16,7 +15,14 @@ use tracing::warn;
 pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i32, command: &str) {
     if let Some(id) = command.strip_prefix("_bbsloc;") {
         if id.parse::<u32>().is_err() {
-            warn!("CommunityBoard: player {object_id} sent an invalid region bypass [{command}].");
+            crate::game_loop::client::dispatch::report_refused(
+                world,
+                client_id,
+                "region-board",
+                &format!(
+                    "CommunityBoard: player {object_id} sent an invalid region bypass [{command}]."
+                ),
+            );
         }
         return;
     }
@@ -186,7 +192,7 @@ pub(super) fn clan_home(world: &mut World, client_id: u32, object_id: i32, clan_
             world,
             client_id,
             crate::network::server_packets::system_message_with(
-                crate::network::server_packets::sm_ids::NO_CLAN_COMMUNITY_UNDER_LEVEL_2,
+                crate::network::server_packets::sm_ids::THERE_ARE_NO_COMMUNITIES_IN_MY_CLAN_CLAN_COMMUNITIES_ARE_ALLOWED_FOR_CLANS_WITH_SKILL_LEVELS_OF_2_AND_HIGHER,
                 &[],
             ),
         );

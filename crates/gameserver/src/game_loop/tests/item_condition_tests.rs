@@ -18,7 +18,7 @@ const ITEM_OID: i32 = 9500;
 
 /// A one-block gated item. `msg_id` is the block's own refusal line, exactly as
 /// the datapack spells it.
-fn gated_item(world: &mut World, item_id: i32, body_part: i32, node: Cond, msg_id: i16) {
+fn gated_item(world: &mut World, item_id: i32, body_part: i64, node: Cond, msg_id: i16) {
     world.data.item_data.insert_for_test(ItemTemplate {
         item_id,
         name: format!("Gated {item_id}"),
@@ -192,14 +192,13 @@ fn a_clan_leader_passes_any_pledge_class_and_minus_one_means_leaders_only() {
 }
 
 /// `GMItemRestriction` is **True** on this dist, which is what makes the
-/// override inert here — the whole reason the key had nothing to gate before
-/// the conditions landed.
+/// GM exemption inert here — the whole reason the key had nothing to gate
+/// before the conditions landed.
 #[test]
-fn the_gm_override_is_switched_off_by_gm_item_restriction() {
+fn the_gm_exemption_is_switched_off_by_gm_item_restriction() {
     let (mut world, _rx, _db) = world_with_gated_item(Cond::Race(vec![Race::Kamael]), 1518);
-    set_player(&mut world, |p| {
-        p.cond_overrides = 1u64 << crate::game_loop::admin::ITEM_CONDITIONS_ORDINAL;
-    });
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    set_player(&mut world, |p| p.access_level = 100);
     // The shipped `General.ini` sets `GMItemRestriction = True`; the test
     // world builds a default config, so the dist value is set here rather
     // than assumed.
@@ -207,7 +206,7 @@ fn the_gm_override_is_switched_off_by_gm_item_restriction() {
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(
         !is_equipped(&world, ITEM_OID),
-        "GMItemRestriction=True puts the override-holder back under the rules"
+        "GMItemRestriction=True puts the GM back under the rules"
     );
 
     world.cfg.general.gm_item_restriction = false;
@@ -228,7 +227,7 @@ fn olympiad_restricted_and_hero_items_are_refused_inside_a_match() {
         is_oly_restricted: true,
         ..ItemTemplate::for_test()
     });
-    world.olympiad.in_competition.insert(PLAYER);
+    world.olympiad.in_mode.insert(PLAYER);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(!is_equipped(&world, ITEM_OID));
     assert!(
@@ -239,7 +238,7 @@ fn olympiad_restricted_and_hero_items_are_refused_inside_a_match() {
         "the equip wording, not the use one"
     );
 
-    world.olympiad.in_competition.remove(&PLAYER);
+    world.olympiad.in_mode.remove(&PLAYER);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(is_equipped(&world, ITEM_OID), "outside a match it is gear");
 }
@@ -262,7 +261,7 @@ fn a_hero_item_is_recognised_by_its_id_range() {
         .get_component_mut::<Inventory>(&PLAYER)
         .unwrap()
         .add_item(&data.item_data, ITEM_OID + 5, 6842, 1);
-    world.olympiad.in_competition.insert(PLAYER);
+    world.olympiad.in_mode.insert(PLAYER);
     drain(&mut rx);
 
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 5));
@@ -273,7 +272,7 @@ fn a_hero_item_is_recognised_by_its_id_range() {
     ));
 }
 
-/// `_isEventRestricted` answers with a plain `sendMessage`, which is `S1_TEXT`
+/// `_isEventRestricted` answers with a plain `sendMessage`, which is `S1_2`
 /// on the wire — not a `SystemMessageId` of its own.
 #[test]
 fn an_event_restricted_item_is_refused_while_on_an_event() {
@@ -289,7 +288,7 @@ fn an_event_restricted_item_is_refused_while_on_an_event() {
     set_player(&mut world, |p| p.on_event = true);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(!is_equipped(&world, ITEM_OID));
-    assert!(has_system_message(&drain(&mut rx), sm_ids::S1_TEXT));
+    assert!(has_system_message(&drain(&mut rx), sm_ids::S1_2));
 }
 
 /// The other half of the gate: what is already worn is re-judged when the
@@ -331,10 +330,7 @@ fn a_stripped_enchanted_item_gets_the_enchant_wording() {
     items::check_item_restriction(&mut world, PLAYER);
     let pkts = drain(&mut rx);
     assert!(!is_equipped(&world, ITEM_OID));
-    assert!(has_system_message(
-        &pkts,
-        sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED
-    ));
+    assert!(has_system_message(&pkts, sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED));
     assert!(!has_system_message(&pkts, sm_ids::S1_HAS_BEEN_UNEQUIPPED));
 }
 
@@ -420,6 +416,20 @@ fn the_vitality_gate_is_a_floor() {
     assert!(!is_equipped(&world, ITEM_OID));
 
     set_player(&mut world, |p| p.vitality_points = 35_000);
+    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    assert!(is_equipped(&world, ITEM_OID));
+}
+
+/// `MaximumVitalityPoints` (Salvation) is a strict ceiling: Java's
+/// `ConditionMaximumVitalityPoints` tests `getVitalityPoints() < count`.
+#[test]
+fn the_vitality_ceiling_is_strict() {
+    let (mut world, _rx, _db) = world_with_gated_item(Cond::MaximumVitalityPoints(140_000), 1518);
+    set_player(&mut world, |p| p.vitality_points = 140_000);
+    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    assert!(!is_equipped(&world, ITEM_OID));
+
+    set_player(&mut world, |p| p.vitality_points = 139_999);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(is_equipped(&world, ITEM_OID));
 }

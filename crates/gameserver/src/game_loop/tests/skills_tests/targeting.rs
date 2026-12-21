@@ -17,7 +17,7 @@ fn shift_cast_out_of_range_cancelled_without_moving() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body_shift(1177, true));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED
+        server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED
     );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
@@ -56,7 +56,7 @@ fn effect_range_recheck_cancels_when_target_moves_away() {
     apply_due_tasks(&mut world);
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED
+        server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED
     );
     assert!(
         a_rx.try_recv().is_err(),

@@ -1,0 +1,15 @@
+# What a character has is there after a restart, a running buff and its cooldown
+# with it: those two once broke the whole save.
+login keeper class=0 gm
+gm set_level 85
+gm create_item 57 1000000
+gm create_item 1060 5
+use 1060
+expect buff 2031
+drop 57 1000
+pickup 57
+restart
+expect level 85
+expect item 1060 4
+expect item 57 1000000
+expect buff 2031

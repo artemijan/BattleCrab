@@ -1,5 +1,6 @@
 //! Baby pets' auto-heal — port of
-//! `dist/game/data/scripts/ai/areas/BeastFarm/BabyPets.java`.
+//! `dist/game/data/scripts/ai/areas/BeastFarm/BabyPets.java` — and the
+//! improved ones that buff as well, `ImprovedBabyPets.java`, at the end.
 //!
 //! A Baby Buffalo, Kookaburra or Cougar watches its owner's health and heals
 //! them without being asked. Every 5 s it rolls twice: a 25 % chance at Heal
@@ -17,6 +18,11 @@
 //! lets it lapse when the pet is gone, which needs no logout hook — the pet is
 //! despawned before the player leaves in every path that removes either.
 
+use crate::game_loop::combat::has_attack_stance;
+use crate::game_loop::npc::cast::cast_checked;
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::skills::abnormal::has_abnormal_type;
+use crate::game_loop::skills::skill_by_id;
 use crate::model::components::stats::Vitals;
 use crate::model::components::summons::PetOf;
 use crate::scheduler::ScheduledTask;
@@ -150,4 +156,141 @@ fn cast_heal(
             level,
         }],
     );
+}
+
+/// Improved Baby Buffalo, Kookaburra and Cougar.
+const IMPROVED: [i32; 3] = [16034, 16035, 16036];
+/// The owner's order not to buff.
+const PET_CONTROL: i32 = 5771;
+
+/// The improved baby pets: every five seconds they look whether their owner,
+/// fighting, needs health or mana, and every ten whether a buff of theirs has
+/// run out. What they know at each step of five levels from 55 on is among the
+/// parameters of their NPC.
+pub struct ImprovedBabyPets;
+
+impl QuestScript for ImprovedBabyPets {
+    fn id(&self) -> i32 {
+        -1
+    }
+
+    fn name(&self) -> &'static str {
+        "ImprovedBabyPets"
+    }
+
+    fn html_dir(&self) -> &'static str {
+        "ai/areas/BeastFarm"
+    }
+
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn summon_spawn_npcs(&self) -> &[i32] {
+        &IMPROVED
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_summon_spawn(&self, ctx: &mut QuestCtx) {
+        ctx.add_repeating_timer("HEAL", 5000, ctx.npc, ctx.player);
+        ctx.add_repeating_timer("BUFF", 10_000, ctx.npc, ctx.player);
+    }
+
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        let (pet, owner) = (ctx.npc, ctx.player);
+        if crate::game_loop::servitor::pet_of(ctx.world, owner) != Some(pet) {
+            ctx.cancel_timer(event, pet, owner);
+            return;
+        }
+        let level = ctx.world.objects.get_component::<PetOf>(&pet);
+        let step = level.map_or(0, |p| p.level / 5 - 11);
+        if crate::game_loop::servitor::is_hungry(ctx.world, pet)
+            || ctx.is_oid_dead(owner)
+            || ctx.is_oid_dead(pet)
+        {
+            return;
+        }
+        if event == "BUFF" {
+            let step = step.clamp(0, 3);
+            if !ctx.is_affected_by_skill(pet, PET_CONTROL) {
+                let _ = (1..=2 * (1 + step)).any(|n| buff_owner(ctx, step, n));
+            }
+        } else if has_attack_stance(ctx.world, owner) {
+            let (hp, mp) = (ctx.hp_fraction_of(owner), ctx.mp_fraction_of(owner));
+            if hp < 0.3 {
+                heal_owner(ctx, step.clamp(0, 3), 2);
+            } else if ctx.npc_param_int(pet, "heal_type", 0) == 1 {
+                if hp < 0.7 {
+                    heal_owner(ctx, step.clamp(0, 3), 1);
+                }
+            } else if mp < 0.6 {
+                heal_owner(ctx, step.clamp(0, 5), 1);
+            }
+        }
+    }
+}
+
+/// One of the spells among the pet's parameters.
+fn spell(ctx: &QuestCtx, name: &str) -> Option<(i32, i32)> {
+    let template = ctx.world.data.npc_data.get(ctx.npc_id)?;
+    template.ai_skill_params.get(name).copied()
+}
+
+fn buff_owner(ctx: &mut QuestCtx, step: i32, n: i32) -> bool {
+    let merged = spell(ctx, &format!("step{step}_merged_buff0{n}"))
+        .and_then(|(id, level)| skill_by_id(ctx.world, id, level));
+    if merged.is_some_and(|m| has_abnormal_type(ctx.world, ctx.player, &m.abnormal_type)) {
+        return false;
+    }
+    pet_casts(
+        ctx,
+        &format!("step{step}_buff0{n}"),
+        &format!("step{step}_buff_target0{n}"),
+    )
+}
+
+fn heal_owner(ctx: &mut QuestCtx, step: i32, n: i32) {
+    pet_casts(
+        ctx,
+        &format!("step{step}_heal0{n}"),
+        &format!("step{step}_heal_target0{n}"),
+    );
+}
+
+/// The pet casts `name` on its owner, or on itself where `target` is 1, unless
+/// the owner has something of the kind already.
+fn pet_casts(ctx: &mut QuestCtx, name: &str, target: &str) -> bool {
+    let (pet, owner) = (ctx.npc, ctx.player);
+    let Some((id, level)) = spell(ctx, name) else {
+        return false;
+    };
+    let Some(skill) = skill_by_id(ctx.world, id, level) else {
+        return false;
+    };
+    if has_abnormal_type(ctx.world, owner, &skill.abnormal_type)
+        || !ctx.in_range_of_npc(owner, skill.cast_range, true)
+    {
+        return false;
+    }
+    let target = match ctx.npc_param_int(pet, target, 0) {
+        1 => pet,
+        _ => owner,
+    };
+    if !cast_checked(ctx.world, pet, target, &skill) {
+        return false;
+    }
+    crate::game_loop::helpers::send_sm_to_player(
+        ctx.world,
+        owner,
+        crate::network::server_packets::sm_ids::YOUR_PET_USES_S1,
+        &[crate::network::server_packets::SmParam::SkillName { id, level }],
+    );
+    true
 }

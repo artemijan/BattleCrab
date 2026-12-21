@@ -5,7 +5,8 @@
 //! Scope: display id (always == the transform id here; no template carries a
 //! `displayId` attribute), the `FLYING` flag, per-gender `collision` /
 //! `moving` (walk+run) / `skills`, the `<actions>` action-bar list
-//! (`ExBasicActionList`), and the `<base>` combat overrides.
+//! (`ExBasicActionList`), the `<items>` inventory block, and the `<base>`
+//! combat overrides.
 //!
 //! **Deliberately not ported: `<stats>`, `<defense>`, `<magicDefense>` and
 //! `<levels>`** — the `SKIP(census)` sits on the parser's element match, where
@@ -78,14 +79,15 @@ impl TransformKind {
 
     /// Java's `calcWeaponBaseValue` gate: `true` when the equipped weapon
     /// replaces the transform's `<base>` value rather than the other way round.
-    ///
-    /// Java's sibling `isStance()` (`PURE_STAT`) gates `calcWeaponPlusBaseValue`
-    /// instead, which reads accuracy/evasion/shield keys — all of them supplied
-    /// by `<stats>`, which this dist puts on no reachable template. Adding the
-    /// predicate here with nothing to consume it would be a registry line, not
-    /// a port, so it is left out until `<stats>` earns its way in.
     pub fn weapon_overrides_base(self) -> bool {
         matches!(self, Self::Combat | Self::ModeChange)
+    }
+
+    /// Java `Transform.isStance()` (`MODE_CHANGE`) — the sibling gate on
+    /// `calcWeaponPlusBaseValue`: a stance keeps the class template's values,
+    /// so its `<moving>` speeds never reach `SpeedFinalizer`.
+    pub fn is_stance(self) -> bool {
+        matches!(self, Self::ModeChange)
     }
 }
 
@@ -127,6 +129,11 @@ pub struct TransformTemplate {
     /// while transformed. `None` when the template omits `<moving>`.
     pub run_spd: Option<f64>,
     pub walk_spd: Option<f64>,
+    /// `<moving waterRun=… waterWalk=…>` → `SWIM_RUN_SPEED`/`SWIM_WALK_SPEED`.
+    #[serde(default)]
+    pub swim_run_spd: Option<f64>,
+    #[serde(default)]
+    pub swim_walk_spd: Option<f64>,
     /// `<skills>` granted on transform (Java `addTransformSkill`), `(id, level)`.
     pub skills: Vec<(i32, i32)>,
     /// `<base>` — see [`TransformBase`]. `None` when the template omits it
@@ -137,6 +144,21 @@ pub struct TransformTemplate {
     /// branch). All 174 templates carry one; untransforming restores the
     /// default list (`ExBasicActionList.STATIC_PACKET`).
     pub actions: Vec<i32>,
+    /// `<items>` — Java `AdditionalItemHolder`s, `(item id, allowed)`: the
+    /// allowed ones become the inventory whitelist on transform, the others
+    /// the blacklist (12 templates carry the block).
+    #[serde(default)]
+    pub items: Vec<(i32, bool)>,
+    /// `<defense>` and `<magicDefense>` (Java `getDefense(slot, default)`),
+    /// keyed by `PaperdollSlot as usize`: what an occupied slot takes off the
+    /// base pDef/mDef while transformed, in place of the class template's.
+    #[serde(default)]
+    pub base_def_by_slot: HashMap<usize, i32>,
+    /// `<levels>`: each `<level val levelMod>` row's `levelMod` (Java
+    /// `TransformLevelData`). The rows' hp/mp/cp and regen values are not
+    /// kept: no finalizer reads them in Java.
+    #[serde(default)]
+    pub level_mods: HashMap<i32, f64>,
 }
 
 /// A transform (`Transform`): id, display id, flying flag, and the two gender
@@ -175,6 +197,22 @@ impl Transform {
     /// The gender-appropriate template (Java `getTemplate(creature)`).
     pub fn template(&self, is_female: bool) -> &TransformTemplate {
         if is_female { &self.female } else { &self.male }
+    }
+
+    /// Java `Creature.getLevelMod()` while transformed: `None` for a stance,
+    /// which keeps `(level + 89) / 100`; otherwise `Transform.getLevelMod`,
+    /// the level row's `levelMod`, or 1 where the template has no row.
+    pub fn level_mod(&self, is_female: bool, level: i32) -> Option<f64> {
+        if self.kind.is_stance() {
+            return None;
+        }
+        Some(
+            self.template(is_female)
+                .level_mods
+                .get(&level)
+                .copied()
+                .unwrap_or(1.0),
+        )
     }
 }
 
@@ -224,6 +262,13 @@ impl TransformData {
         self.by_id.get(&id)
     }
 
+    /// Add one `<transform>` from XML text, as the loader would.
+    #[cfg(test)]
+    pub(crate) fn insert_xml_for_test(&mut self, xml: &str) {
+        let t = parse(xml).expect("test transform parses");
+        self.by_id.insert(t.id, t);
+    }
+
     /// Whether `id` is a transform-granted skill (Dismount 839, Dissonance
     /// 5437, …). These live in the `SkillBook` only while the transform is
     /// active and must never reach `character_skills` — a row that leaks there
@@ -231,6 +276,17 @@ impl TransformData {
     /// every login with no transform backing it.
     pub fn is_transform_skill(&self, id: i32) -> bool {
         self.skill_ids.contains(&id)
+    }
+
+    /// Java `Creature.getLevelMod()` for a player in transform `transform_id`
+    /// (0 = none): `(level + 89) / 100`, or the form's own (see
+    /// [`Transform::level_mod`]).
+    pub fn level_mod(&self, transform_id: i32, is_female: bool, level: i32) -> f64 {
+        (transform_id != 0)
+            .then(|| self.get(transform_id))
+            .flatten()
+            .and_then(|tf| tf.level_mod(is_female, level))
+            .unwrap_or((level as f64 + 89.0) / 100.0)
     }
 }
 
@@ -252,6 +308,7 @@ fn parse(content: &str) -> Option<Transform> {
     // so the text event that follows the open tag has to be routed to the
     // gender block that opened it.
     let mut in_actions = false;
+    let mut in_items = false;
 
     let handle =
         |e: &quick_xml::events::BytesStart, tmpl: &mut TransformTemplate, in_skills: &mut bool| {
@@ -277,6 +334,38 @@ fn parse(content: &str) -> Option<Transform> {
                         attack_type: attr(e, "attackType"),
                     });
                 }
+                "defense" | "magicDefense" => {
+                    // Java's `TransformTemplate` reads these twelve (no `hair`).
+                    for key in [
+                        "chest",
+                        "legs",
+                        "head",
+                        "feet",
+                        "gloves",
+                        "underwear",
+                        "cloak",
+                        "rear",
+                        "lear",
+                        "rfinger",
+                        "lfinger",
+                        "neck",
+                    ] {
+                        if let (Some(v), Some(slot)) = (
+                            attr(e, key).and_then(|s| s.trim().parse().ok()),
+                            crate::data::player_template::def_slot_index(key),
+                        ) {
+                            tmpl.base_def_by_slot.insert(slot, v);
+                        }
+                    }
+                }
+                "level" => {
+                    if let (Some(lvl), Some(m)) = (
+                        attr(e, "val").and_then(|s| s.trim().parse().ok()),
+                        attr(e, "levelMod").and_then(|s| s.trim().parse().ok()),
+                    ) {
+                        tmpl.level_mods.insert(lvl, m);
+                    }
+                }
                 "collision" => {
                     if let Some(r) = attr(e, "radius").and_then(|s| s.parse().ok()) {
                         tmpl.collision_radius = r;
@@ -288,6 +377,8 @@ fn parse(content: &str) -> Option<Transform> {
                 "moving" => {
                     tmpl.run_spd = attr(e, "run").and_then(|s| s.parse().ok());
                     tmpl.walk_spd = attr(e, "walk").and_then(|s| s.parse().ok());
+                    tmpl.swim_run_spd = attr(e, "waterRun").and_then(|s| s.parse().ok());
+                    tmpl.swim_walk_spd = attr(e, "waterWalk").and_then(|s| s.parse().ok());
                 }
                 "skills" => *in_skills = true,
                 "skill" if *in_skills => {
@@ -325,6 +416,15 @@ fn parse(content: &str) -> Option<Transform> {
                     in_skills = false;
                 }
                 "actions" => in_actions = true,
+                "items" => in_items = true,
+                "item" if in_items => {
+                    let tmpl = if gender == 0 { &mut male } else { &mut female };
+                    if let Some(item_id) = attr(&e, "id").and_then(|s| s.parse().ok()) {
+                        // `parseBoolean(attrs, "allowed")`: absent reads false.
+                        let allowed = attr(&e, "allowed").as_deref() == Some("true");
+                        tmpl.items.push((item_id, allowed));
+                    }
+                }
                 _ => {
                     let tmpl = if gender == 0 { &mut male } else { &mut female };
                     handle(&e, tmpl, &mut in_skills);
@@ -336,6 +436,7 @@ fn parse(content: &str) -> Option<Transform> {
                     .extend(t.split_whitespace().filter_map(|s| s.parse::<i32>().ok()));
             }
             Ok(Event::End(e)) if e.name().as_ref() == "actions" => in_actions = false,
+            Ok(Event::End(e)) if e.name().as_ref() == "items" => in_items = false,
             Ok(Event::End(e)) if e.name().as_ref() == "skills" => in_skills = false,
             Ok(Event::Eof) => break,
             Err(_) => break,
@@ -414,6 +515,40 @@ mod tests {
         assert_eq!(f.attack_type.as_deref(), Some("FIST"));
     }
 
+    /// `<items>` per gender, as `(id, allowed)`; a missing `allowed` reads
+    /// false, as Java's `parseBoolean` does.
+    #[test]
+    fn items_parse_per_gender() {
+        let xml = r#"
+        <list>
+          <transform id="4243" type="COMBAT">
+            <Male>
+              <items>
+                <item id="57" allowed="true" />
+                <item id="1463" />
+              </items>
+            </Male>
+            <Female>
+              <items>
+                <item id="1835" allowed="false" />
+              </items>
+            </Female>
+          </transform>
+        </list>"#;
+        let t = parse(xml).expect("parses");
+        assert_eq!(t.male.items, vec![(57, true), (1463, false)]);
+        assert_eq!(t.female.items, vec![(1835, false)]);
+    }
+
+    /// The dist's fortress forms carry a one-item whitelist.
+    #[test]
+    fn the_dist_frog_whitelists_adena() {
+        let data = TransformData::load_from(crate::data::DIST_GAME);
+        let frog = data.get(111).expect("transform 111");
+        assert_eq!(frog.male.items, vec![(57, true)]);
+        assert_eq!(frog.female.items, vec![(57, true)]);
+    }
+
     /// A template with no `<base>` must report `None`, not a zero-filled block:
     /// `Some(all zeroes)` would make `p_atk` 0 for every form that carries no
     /// base, which is a silent nerf rather than "no override".
@@ -429,5 +564,52 @@ mod tests {
         assert!(t.male.base.is_none(), "absent <base> stays None");
         assert!(t.male.actions.is_empty(), "absent <actions> stays empty");
         assert!(t.kind.weapon_overrides_base(), "COMBAT lets the weapon win");
+    }
+}
+
+#[cfg(test)]
+mod salvation_tests {
+    use super::*;
+
+    fn dist() -> TransformData {
+        TransformData::load_from(crate::data::DIST_GAME)
+    }
+
+    /// `<levels>` gives a transformed player the form's own level modifier,
+    /// `<defense>`/`<magicDefense>` its per-slot base defence; a stance keeps
+    /// `(level + 89) / 100`, and a form without a row for the level reads 1.
+    #[test]
+    fn transform_levels_and_slot_defence() {
+        use crate::model::inventory::PaperdollSlot;
+        let data = dist();
+        let one = data.get(1).unwrap();
+        let male = one.template(false);
+        assert_eq!(male.level_mods.get(&85), Some(&1.74));
+        assert_eq!(
+            male.base_def_by_slot.get(&(PaperdollSlot::Chest as usize)),
+            Some(&31)
+        );
+        assert_eq!(
+            male.base_def_by_slot.get(&(PaperdollSlot::Neck as usize)),
+            Some(&13)
+        );
+        assert_eq!(data.level_mod(1, false, 99), 1.88);
+        assert_eq!(data.level_mod(0, false, 99), 1.88, "(99 + 89) / 100");
+        assert_eq!(data.level_mod(1, false, 85), 1.74);
+        assert_eq!(data.level_mod(0, false, 85), 1.74);
+        assert_eq!(data.level_mod(1, false, 50), male.level_mods[&50]);
+        // Transform 312 is a stance (MODE_CHANGE).
+        assert_eq!(data.level_mod(312, false, 50), 1.39);
+        // A form without `<levels>`: Java's `getLevelMod` default of 1.
+        let bare = data
+            .by_id
+            .keys()
+            .copied()
+            .find(|&id| {
+                let tf = data.get(id).unwrap();
+                !tf.kind.is_stance() && tf.template(false).level_mods.is_empty()
+            })
+            .unwrap();
+        assert_eq!(data.level_mod(bare, false, 50), 1.0);
     }
 }

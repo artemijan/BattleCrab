@@ -13,9 +13,8 @@ use crate::world::World;
 /// Port of `SkillCaster.handleSkillFly`: work out the landing point,
 /// geo-validate it, drop the caster's intention and slide it there.
 ///
-/// Java sends `FlyToLocation` with a trailing `flySpeed 0, flyDelay 0,
-/// animationSpeed 333`; the Interlude packet has no such tail (see
-/// `server_packets::fly_to_location`), so only the fly type survives.
+/// Java sends `FlyToLocation(creature, destination, flyType, 0, 0, 333)`:
+/// no fly speed or delay, animation speed 333.
 pub(super) fn handle_skill_fly(
     world: &mut World,
     caster_oid: i32,
@@ -80,7 +79,7 @@ pub(super) fn handle_skill_fly(
         (x, y, z)
     } else {
         world
-            .geo
+            .geo_of(caster_oid)
             .get_valid_location(from.x, from.y, from.z, x, y, z)
     };
 
@@ -92,7 +91,11 @@ pub(super) fn handle_skill_fly(
         .objects
         .remove_component::<components::combat::Intent>(&caster_oid);
 
-    position::slide_to(world, caster_oid, dest, fly_type);
+    let timing = crate::model::skill::effects::FlyTiming {
+        animation_speed: 333,
+        ..Default::default()
+    };
+    position::slide_to_timed(world, caster_oid, dest, fly_type, timing);
     // Java's `revalidateZone(true)`: `slide_to` revalidates unforced, which
     // skips a landing less than 100 units from the last check.
     crate::game_loop::space::zones::revalidate_zone(world, caster_oid, true);

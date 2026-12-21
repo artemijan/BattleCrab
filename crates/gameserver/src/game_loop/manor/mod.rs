@@ -20,12 +20,13 @@
 //! and charged to that treasury, and the state is written back with
 //! `storeMe`).
 //!
-//! The player-facing Manor Manager trader is [`handle_request_buy_seed`]
-//! (`RequestBuySeed`, buy seeds from a castle's current production) and
+//! The Manor Managers answer the same bypass (`ManorManager.onNpcManorBypass`):
+//! their seed shop (`BuyListSeed`), crop sale (`ExShowSellCropList`), the
+//! harvester buylist and every castle's procure of a crop
+//! (`ExShowProcureCropDetail`). The purchases themselves are
+//! [`handle_request_buy_seed`] (`RequestBuySeed`) and
 //! [`handle_request_procure_crop_list`] (`RequestProcureCropList`, sell crops
-//! for the crop's reward item, with a 5 % adena fee across castles). Note that
-//! the reference build never sends the buy/sell *display* packets (`BuyListSeed`
-//! /`ExShowSellCropList` are dead), so the trader window is client-native.
+//! for the crop's reward item, with a 5 % adena fee across castles).
 
 use crate::game_loop::helpers::send_to_client;
 #[cfg(test)]
@@ -70,11 +71,10 @@ pub(crate) fn chamberlain_castle_id(npc_id: i32) -> Option<i32> {
     })
 }
 
-/// Port of `RequestBypassToServer`'s `manor_menu_select` branch feeding
-/// `CastleChamberlain.onNpcManorBypass`. Parses `ask=<request>&state=<manorId>
-/// &time=<0|1>` off the command, resolves the castle through the last folk NPC
-/// (the chamberlain), and dispatches the request. `-1` manor id falls back to
-/// the chamberlain's own castle (Java `(manorId == -1) ? npc.getCastle()…`).
+/// Port of `RequestBypassToServer`'s `manor_menu_select` branch: the
+/// `ON_NPC_MANOR_BYPASS` listeners of `CastleChamberlain` and
+/// `ManorManager`. Parses `ask=<request>&state=<manorId>&time=<0|1>` off the
+/// command and dispatches it to the player's last folk NPC.
 pub(crate) fn handle_manor_menu_select(
     world: &mut World,
     client_id: u32,
@@ -82,68 +82,141 @@ pub(crate) fn handle_manor_menu_select(
     command: &str,
 ) {
     // Java gate: `Config.ALLOW_MANOR && lastNpc != null && canInteract && has
-    // manor listener`. The caller (bypass.rs) verifies the folk NPC + range;
-    // here we re-check the manor toggle and that the NPC is a chamberlain.
+    // manor listener`.
     if !world.cfg.general.allow_manor {
         return;
     }
     let Some((request, manor_id, next_period)) = parse_manor_select(command) else {
-        warn!("Manor: malformed manor_menu_select [{command}].");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "manor",
+            &format!("Manor: malformed manor_menu_select [{command}]."),
+        );
         return;
     };
     let Some(&LastFolkNpc(npc_object_id)) = world.objects.get_component::<LastFolkNpc>(&object_id)
     else {
         return;
     };
+    if !crate::game_loop::combat::target::can_interact(world, object_id, npc_object_id) {
+        return;
+    }
     let Some(npc_id) = npc_id_of(world, npc_object_id) else {
         return;
     };
-    let Some(npc_castle) = chamberlain_castle_id(npc_id) else {
-        return;
+    let request = ManorRequest {
+        client_id,
+        player: object_id,
+        npc: npc_object_id,
+        request,
+        manor_id,
+        next_period,
     };
-    let castle_id = if manor_id == -1 { npc_castle } else { manor_id };
+    if let Some(castle) = chamberlain_castle_id(npc_id) {
+        chamberlain_manor_bypass(world, &request, castle);
+    } else if MANOR_MANAGERS.contains(&npc_id) {
+        manager_manor_bypass(world, &request, npc_id);
+    }
+}
 
-    match request {
-        // Request 3: the "Seed Purchase" view — the castle's live seed
-        // production (`ExShowSeedInfo`).
-        3 => {
-            let seeds = seed_info_entries(world, castle_id, next_period);
-            send_to_client(
-                world,
-                client_id,
-                server_packets::ex_show_seed_info(castle_id, true, Some(&seeds)),
-            );
-        }
-        // Request 4: the "Crop Sales" view — the castle's live crop procure
-        // (`ExShowCropInfo`).
-        4 => {
-            let crops = crop_info_entries(world, castle_id, next_period);
-            send_to_client(
-                world,
-                client_id,
-                server_packets::ex_show_crop_info(castle_id, true, Some(&crops)),
-            );
-        }
-        // Request 5: the seed/crop reference table (static catalogue).
-        5 => {
-            let crops = default_entries(world);
-            send_to_client(
-                world,
-                client_id,
-                server_packets::ex_show_manor_default_info(&crops, true),
-            );
-        }
-        // Request 7: the owner's "Edit Seed Setup" view (`ExShowSeedSetting`).
+/// `ManorManager.NPC`: the castles' Manor Managers.
+pub(crate) const MANOR_MANAGERS: [i32; 14] = [
+    35644, 35645, 35319, 35366, 36456, 35512, 35558, 35229, 35230, 35231, 35277, 35103, 35145,
+    35187,
+];
+
+/// One `OnNpcManorBypass` event.
+struct ManorRequest {
+    client_id: u32,
+    player: i32,
+    npc: i32,
+    request: i32,
+    manor_id: i32,
+    next_period: bool,
+}
+
+fn send_sm(world: &mut World, client_id: u32, id: i16) {
+    send_to_client(
+        world,
+        client_id,
+        server_packets::system_message_with(id, &[]),
+    );
+}
+
+/// `new ExShowSeedInfo(castleId, nextPeriod, hideButtons)`: no list for the
+/// next period until the manor is approved.
+fn send_seed_info(world: &mut World, client_id: u32, castle_id: i32, next: bool, hide: bool) {
+    let seeds = (!next || world.manor.is_manor_approved())
+        .then(|| seed_info_entries(world, castle_id, next));
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_show_seed_info(castle_id, hide, seeds.as_deref()),
+    );
+}
+
+/// `new ExShowCropInfo(castleId, nextPeriod, hideButtons)`.
+fn send_crop_info(world: &mut World, client_id: u32, castle_id: i32, next: bool, hide: bool) {
+    let crops = (!next || world.manor.is_manor_approved())
+        .then(|| crop_info_entries(world, castle_id, next));
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_show_crop_info(castle_id, hide, crops.as_deref()),
+    );
+}
+
+fn send_default_info(world: &mut World, client_id: u32, hide: bool) {
+    let crops = default_entries(world);
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_show_manor_default_info(&crops, hide),
+    );
+}
+
+/// `CastleChamberlain.onNpcManorBypass`: the castle owner's manor views and
+/// setup. `-1` manor id falls back to the chamberlain's own castle.
+fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32) {
+    // `isOwner`: a GM, or a member of the clan holding the castle.
+    let owner = world
+        .objects
+        .get_component::<crate::model::Player>(&r.player)
+        .is_some_and(|p| {
+            p.is_gm(&world.data)
+                || (p.clan_id != 0 && castle_owner_clan_id(world, npc_castle) == Some(p.clan_id))
+        });
+    if !owner {
+        return;
+    }
+    let client_id = r.client_id;
+    if world.manor.is_under_maintenance() {
+        send_sm(
+            world,
+            client_id,
+            sm_ids::THE_MANOR_SYSTEM_IS_CURRENTLY_UNDER_MAINTENANCE,
+        );
+        return;
+    }
+    let castle_id = if r.manor_id == -1 {
+        npc_castle
+    } else {
+        r.manor_id
+    };
+
+    match r.request {
+        3 => send_seed_info(world, client_id, castle_id, r.next_period, true),
+        4 => send_crop_info(world, client_id, castle_id, r.next_period, true),
+        5 => send_default_info(world, client_id, true),
+        // The owner's "Edit Seed Setup" view (`ExShowSeedSetting`), only in
+        // the modifiable period.
         7 => {
             if world.manor.is_manor_approved() {
-                // Java: no setup outside the modifiable period.
-                send_to_client(
+                send_sm(
                     world,
                     client_id,
-                    server_packets::system_message_with(
-                        sm_ids::A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM,
-                        &[],
-                    ),
+                    sm_ids::A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM,
                 );
                 return;
             }
@@ -154,17 +227,13 @@ pub(crate) fn handle_manor_menu_select(
                 server_packets::ex_show_seed_setting(castle_id, &seeds),
             );
         }
-        // Request 8: the owner's "Edit Crop Setup" view (`ExShowCropSetting`).
+        // "Edit Crop Setup" (`ExShowCropSetting`).
         8 => {
             if world.manor.is_manor_approved() {
-                // Same approved-period guard (and message) as request 7.
-                send_to_client(
+                send_sm(
                     world,
                     client_id,
-                    server_packets::system_message_with(
-                        sm_ids::A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM,
-                        &[],
-                    ),
+                    sm_ids::A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM,
                 );
                 return;
             }
@@ -175,10 +244,137 @@ pub(crate) fn handle_manor_menu_select(
                 server_packets::ex_show_crop_setting(castle_id, &crops),
             );
         }
-        _ => {
-            warn!("Manor: unknown manor request {request}.");
-        }
+        other => warn!("Manor: unknown chamberlain manor request {other}."),
     }
+}
+
+/// `ManorManager.onNpcManorBypass`: the trader's seed shop, crop sale,
+/// manor views and harvester shop, for the castle in its `manor_id`
+/// parameter.
+fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
+    let client_id = r.client_id;
+    if world.manor.is_under_maintenance() {
+        send_sm(
+            world,
+            client_id,
+            sm_ids::THE_MANOR_SYSTEM_IS_CURRENTLY_UNDER_MAINTENANCE,
+        );
+        return;
+    }
+    let template_id = crate::game_loop::npc::npc_template(world, r.npc)
+        .map_or(-1, |t| t.ai_param_i32("manor_id", -1));
+    let castle_id = if r.manor_id == -1 {
+        template_id
+    } else {
+        r.manor_id
+    };
+    match r.request {
+        // Seed purchase: only this manager's own castle.
+        1 => {
+            if template_id != castle_id {
+                send_to_client(
+                    world,
+                    client_id,
+                    server_packets::system_message_with(
+                        sm_ids::HERE_YOU_CAN_BUY_ONLY_SEEDS_OF_S1_MANOR,
+                        &[server_packets::SmParam::CastleName(template_id)],
+                    ),
+                );
+                return;
+            }
+            let seeds: Vec<server_packets::SeedForSale> = world
+                .manor
+                .seed_production(castle_id, false)
+                .iter()
+                .filter(|s| s.amount > 0 && s.price > 0)
+                .map(|s| (s.seed_id, s.amount, s.price))
+                .collect();
+            let money = crate::game_loop::character::inventory::adena(world, r.player);
+            send_to_client(
+                world,
+                client_id,
+                server_packets::buy_list_seed(money, castle_id, &seeds),
+            );
+        }
+        // Crop sales: the crops in the bag and this manor's procure.
+        2 => {
+            let crops = sell_crop_entries(world, r.player, castle_id);
+            send_to_client(
+                world,
+                client_id,
+                server_packets::ex_show_sell_crop_list(castle_id, &crops),
+            );
+        }
+        3 => send_seed_info(world, client_id, castle_id, r.next_period, false),
+        4 => send_crop_info(world, client_id, castle_id, r.next_period, false),
+        5 => send_default_info(world, client_id, false),
+        // Buy harvester: the manager's own buylist.
+        6 => crate::game_loop::commerce::shop::show_buy_window(
+            world,
+            client_id,
+            r.player,
+            r.npc,
+            300_000 + npc_id,
+        ),
+        // Every castle's procure of one crop; `state` carries the crop id.
+        9 => {
+            let crop_id = r.manor_id;
+            let castle_ids: Vec<i32> = world.castles.iter().map(|c| c.id).collect();
+            let castles: Vec<(i32, i64, i64, u8)> = castle_ids
+                .into_iter()
+                .filter_map(|castle| {
+                    world
+                        .manor
+                        .crop_procure_for(castle, crop_id, false)
+                        .filter(|c| c.amount > 0)
+                        .map(|c| (castle, c.amount, c.price, c.reward_type as u8))
+                })
+                .collect();
+            send_to_client(
+                world,
+                client_id,
+                server_packets::ex_show_procure_crop_detail(crop_id, &castles),
+            );
+        }
+        other => warn!("Manor: unknown manor manager request {other}."),
+    }
+}
+
+/// `ExShowSellCropList`'s list: one line per crop id the player carries (the
+/// first stack of it), with the manor's procure if it buys any.
+fn sell_crop_entries(
+    world: &World,
+    player: i32,
+    castle_id: i32,
+) -> Vec<server_packets::SellCropEntry> {
+    let Some(inventory) = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player)
+    else {
+        return Vec::new();
+    };
+    let mut crops = world.data.manor.all_crops();
+    crops.sort_by_key(|s| s.crop_id);
+    crops
+        .into_iter()
+        .filter_map(|seed| {
+            let item = inventory.first_of_item(seed.crop_id)?;
+            let procure = world
+                .manor
+                .crop_procure_for(castle_id, seed.crop_id, false)
+                .filter(|c| c.amount > 0)
+                .map(|c| (c.amount, c.price, c.reward_type as u8));
+            Some(server_packets::SellCropEntry {
+                object_id: item.object_id,
+                crop_id: seed.crop_id,
+                seed_level: seed.level,
+                reward1_item_id: seed.reward1,
+                reward2_item_id: seed.reward2,
+                procure,
+                count: item.count,
+            })
+        })
+        .collect()
 }
 
 mod entries;

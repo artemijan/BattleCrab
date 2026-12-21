@@ -1,0 +1,162 @@
+//! `MpShield` and `TransferDamageToPlayer` — the two shares
+//! `PlayerStatus.reduceHp` takes off a hit before the CP/HP pools.
+//!
+//! Arcane Shield (1556) pays part of the hit from MP; Shield of Faith (528)
+//! sends part of it to the party mate whose buff set it.
+
+use super::*;
+use crate::model::components::combat::TransferDamageTo;
+use crate::model::components::stats::{PlayerVitals, Vitals};
+use crate::model::party::LootRule;
+
+const PLAYER: i32 = 3001;
+const OTHER: i32 = 3002;
+const RIVAL: i32 = 3003;
+const MOB: i32 = NPC_OID;
+
+fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cast_test_world();
+    let skills = dist::skills();
+    for id in [1556, 528] {
+        world
+            .data
+            .skill_data
+            .insert_for_test(skills.get(id, 1).unwrap().clone());
+    }
+    let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB, 20001, "Monster", 5, 50, 0, 0);
+    (world, rx)
+}
+
+fn set_pools(world: &mut World, oid: i32, hp: f64, mp: f64) {
+    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    (v.max_hp, v.cur_hp, v.max_mp, v.cur_mp) = (5000, hp, 5000, mp);
+}
+
+fn pools(world: &World, oid: i32) -> (f64, f64) {
+    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    (v.cur_hp, v.cur_mp)
+}
+
+fn land(world: &mut World, caster: i32, target: i32, id: i32) {
+    let skill = skill_by_id(world, id, 1).unwrap();
+    effects::apply_skill_effects(world, caster, target, &skill);
+}
+
+/// Arcane Shield (`MpShield 70`): MP pays `amount − 70 %` of the hit, Java's
+/// own arithmetic, and HP takes nothing.
+#[test]
+fn arcane_shield_pays_the_hit_from_mp() {
+    let (mut world, mut rx) = world();
+    land(&mut world, PLAYER, PLAYER, 1556);
+    set_pools(&mut world, PLAYER, 5000.0, 1000.0);
+    drain(&mut rx);
+    combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
+    assert_eq!(pools(&world, PLAYER), (5000.0, 970.0));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::ARCANE_SHIELD_DECREASED_YOUR_MP_BY_S1_INSTEAD_OF_HP
+    ));
+}
+
+/// When MP cannot cover its part, MP empties, the shield drops, and HP takes
+/// what MP lacked.
+#[test]
+fn arcane_shield_breaks_when_mp_runs_out() {
+    let (mut world, mut rx) = world();
+    land(&mut world, PLAYER, PLAYER, 1556);
+    set_pools(&mut world, PLAYER, 5000.0, 10.0);
+    drain(&mut rx);
+    combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
+    // Dropping the shield recomputes the max pools, so read HP off the
+    // recomputed max rather than the hand-set one.
+    let max_hp = f64::from(
+        world
+            .objects
+            .get_component::<Vitals>(&PLAYER)
+            .unwrap()
+            .max_hp,
+    );
+    assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 20.0, 0.0));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING
+    ));
+    assert!(
+        !world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&PLAYER)
+            .unwrap()
+            .0
+            .iter()
+            .any(|b| b.skill_id == 1556)
+    );
+}
+
+/// Shield of Faith (`TransferDamageToPlayer 90`), cast by a party mate: 90 %
+/// of the hit goes to the caster, and the link ends with the buff.
+#[test]
+fn shield_of_faith_sends_its_share_to_the_caster() {
+    let (mut world, _rx) = world();
+    let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
+    land(&mut world, OTHER, PLAYER, 528);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<TransferDamageTo>(&PLAYER)
+            .map(|t| t.0),
+        Some(OTHER)
+    );
+    set_pools(&mut world, PLAYER, 5000.0, 0.0);
+    set_pools(&mut world, OTHER, 5000.0, 0.0);
+    combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
+    assert_eq!(pools(&world, PLAYER).0, 4990.0);
+    assert_eq!(pools(&world, OTHER).0, 4910.0);
+
+    effects::handle_buff_expire(&mut world, PLAYER, 528);
+    assert!(!world.objects.has_component::<TransferDamageTo>(&PLAYER));
+    // The buff's end recomputes the max pools, so measure from here.
+    let (hp, other_hp) = (pools(&world, PLAYER).0, pools(&world, OTHER).0);
+    combat::player_receive_damage(&mut world, PLAYER, MOB, 40.0);
+    assert_eq!(hp - pools(&world, PLAYER).0, 40.0);
+    assert_eq!(pools(&world, OTHER).0, other_hp);
+}
+
+/// F26: against a playable attacker the caster's CP pays first, and HP
+/// takes only what CP did not — Salvation charged the whole share to both.
+#[test]
+fn the_casters_cp_pays_first_and_only_once() {
+    let (mut world, _rx) = world();
+    let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    let _rival = ingame_caster(&mut world, 3, RIVAL, 0, 80);
+    make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
+    land(&mut world, OTHER, PLAYER, 528);
+    set_pools(&mut world, PLAYER, 5000.0, 0.0);
+    set_pools(&mut world, OTHER, 5000.0, 0.0);
+    {
+        let pv = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&OTHER)
+            .unwrap();
+        (pv.max_cp, pv.cur_cp) = (1000, 50.0);
+    }
+    {
+        let pv = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&PLAYER)
+            .unwrap();
+        (pv.max_cp, pv.cur_cp) = (1000, 0.0);
+    }
+    combat::player_receive_damage(&mut world, PLAYER, RIVAL, 100.0);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&OTHER)
+            .unwrap()
+            .cur_cp,
+        0.0
+    );
+    assert_eq!(pools(&world, OTHER).0, 4960.0, "90 − 50 CP");
+    assert_eq!(pools(&world, PLAYER).0, 4990.0);
+}

@@ -47,7 +47,7 @@ dashboard's monitoring page.
 
 ### Why files rather than the game database
 
-`interlude_classic.db` is opened by the login server, the game server and the
+`salvation.db` is opened by the login server, the game server and the
 dashboard at once. SQLite allows one writer per *file*, and the connection
 string sets `busy_timeout=5000` — so an audit insert contending with a
 player-persistence flush does not fail fast, it parks the caller for up to five
@@ -126,7 +126,7 @@ journalctl -u l2-gameserver -f
 | game server | ✓ | ✓ | 6 categories | ✓ | ✓ per packet |
 | login server | ✓ | ✓ | accounting (every auth attempt) | ✓ | — |
 | dashboard API | ✓ | ✓ | accounting + gmaudit (account lifecycle) | — | — |
-| launcher, migration | plain `fmt()` | — | — | — | — |
+| migration | plain `fmt()` | — | — | — | — |
 
 The gaps are deliberate, not oversights:
 
@@ -138,10 +138,10 @@ The gaps are deliberate, not oversights:
 - **Spans outside the game server.** The game server's span exists because a
   packet is a unit of work with no other identity. HTTP requests already have
   one, and axum carries it.
-- **Launcher and migration** still use a bare `tracing_subscriber::fmt()`. A
-  desktop app and a one-shot CLI have no rotation or retention problem to
-  solve; giving them a datapack-relative log directory would be worse than
-  leaving them printing to stdout.
+- **Migration** still uses a bare `tracing_subscriber::fmt()`. A one-shot
+  CLI has no rotation or retention problem to solve; giving it a
+  datapack-relative log directory would be worse than leaving it printing
+  to stdout.
 
 **The dashboard writes to its own audit directory** (`log/audit-dashboard`),
 not the game server's. Both resolve against `dist/game`, so sharing one
@@ -158,7 +158,7 @@ rest of the diagnostic log does not.
 
 **Severity is `warn!`, never `error!`.** Every opcode this chronicle defines has
 a dispatch arm, so the fallback arm is only ever reached by something that is
-not a well-behaved Interlude client — the log excerpt this policy came from had
+not a well-behaved client — the log excerpt this policy came from had
 opcode `0xff`, which does not exist in the protocol, arriving alongside a
 connection-flood warning from the same window. `error!` routes to
 `game_server_error.log`, next to the failures an operator is paged for, and
@@ -194,6 +194,14 @@ for the same reason the bypass echo is escaped: it reaches a plain-text sink and
 must not be able to forge a line. The preview is deliberately **not** part of
 the dedupe key — one opcode stays one line however many different bodies it
 arrives with, or the per-connection cap becomes spendable on a single opcode.
+
+**A request the server understood and refused is the same family.** An item
+the sender does not own, a teleport list that does not exist, a malformed
+argument: Java logs each as a warning, and each is a line the client can
+repeat at will. They go through `dispatch::report_refused(world, client_id,
+kind, detail)`, which writes one line per *kind* per connection (`ensoul`,
+`trade`, `teleport`, …). The detail is not part of the key, for the reason the
+payload preview is not.
 
 The same reasoning applies to any future line whose trigger is remote: ask who
 chooses the severity and who chooses the rate. If the answer to either is "the
@@ -266,6 +274,22 @@ Accounting and olympiad records are always written when the sink is on. Who
 logged in, and who won a match, are not debugging aids — Java has no config
 switch for them either.
 
+### What each category holds
+
+| Category | Records |
+|---|---|
+| `accounting` | game server: `logged_in` (character select), `logout`, `restart`, `disconnect`, `offline_mode`, `kicked_by_login`, `char_create`, `char_delete`, `char_restore`, `wrong_protocol` — all through `net::record_accounting`; login server: `login_attempt` |
+| `chat` | every `Say2` line after the filters, and friend messages (`chat_type: "PRIV_MSG"`) |
+| `item` | gains (`add`, `transfer`, `enchant_fail`, `pet_death`) and losses (`consume`), signed counts |
+| `enchant` | `kind: "item"` (`LogItemEnchants`) and `kind: "skill"` (`LogSkillEnchants`), one record per attempt |
+| `olympiad` | each match's verdict; at the period's end one `noble` record per ranked noble and one `hero` record per crown |
+| `gmaudit` | every admin command; a GM's own item gains and losses (Java's `ItemManager`); automatic IP bans |
+| `audit` | illegal-action punishments (`moderation::punishment`) |
+
+The dashboard also reads two `characters` columns the game server keeps:
+`online` (1 from character select, 2 for an offline shop, 0 on leaving and at
+boot) and `onlinetime` (seconds played, written with every save).
+
 ## Metrics
 
 Counters and gauges in a name-keyed registry (`commons::metrics`). They are
@@ -304,8 +328,6 @@ which races with in-flight writes and silently loses lines.
 
 ## Gaps
 
-- **The `audit` (illegal actions) category has no call site**: no
-  `IllegalPlayerActionTask` equivalent is ported. The category is kept so the
-  filename and the Java category stay aligned for when it lands.
-- **No dashboard UI for metrics.** The counters exist and are emitted; wiring
-  them into the React dashboard is not done.
+- Other containers than a player's own inventory (warehouses, mail, the
+  commission house, pet inventories) do not write `item` records; the
+  player-side half of each move does.

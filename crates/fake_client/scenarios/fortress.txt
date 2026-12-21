@@ -1,0 +1,43 @@
+# The Shanty Fortress from the first sword stroke to the flag on its pole. The
+# three minutes of Flag Display are real, so this one takes its time.
+login wolf class=0 gm
+gm set_level 85
+target self
+gm pledge create Wolves
+gm add_fortattacker 101
+expect sm 2169
+
+gm startfortsiege 101
+gm teleport -52435 155188 -1768
+target 35683
+gm kill
+gm teleport -52128 157752 -2024
+target 35677
+gm kill
+gm teleport -53944 155433 -2024
+target 35680
+gm kill
+expect sm 2166
+
+gm teleport -53086 156493 -1896
+pickup 9819
+expect worn 9819
+expect skill 3318
+# It stays in the hands.
+use 9819
+wait 500
+expect worn 9819
+
+gm teleport -52721 156493 -1060
+target 18220500
+# A weapon's skills wait a moment after it is put on.
+wait 4000
+cast 3318
+expect sm 2184 within=200000
+expect not item 9819
+
+# Theirs, after a restart too.
+restart
+gm teleport -53273 156650 -1896
+talk 35658
+expect html "Receive Report"

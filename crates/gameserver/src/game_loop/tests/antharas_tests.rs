@@ -406,6 +406,44 @@ fn a_group_too_large_for_the_remaining_room_is_refused() {
     ));
 }
 
+/// In a command channel the **channel** leader brings the whole channel, and
+/// a party leader inside it is not a leader here (`isInCC ?
+/// cc.getMembers() : party.getMembers()`).
+#[test]
+fn a_command_channel_enters_under_its_leader() {
+    let (mut world, _db, _l) = gate_world();
+    let other_leader = MEMBER + 1;
+    let other_member = MEMBER + 2;
+    let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
+    let _rx2 = ingame_caster(&mut world, 2, MEMBER, 20, 0);
+    let _rx3 = ingame_caster(&mut world, 3, other_leader, 40, 0);
+    let _rx4 = ingame_caster(&mut world, 4, other_member, 60, 0);
+    let first = make_party(&mut world, &[LEADER, MEMBER], LootRule::FindersKeepers);
+    let second = make_party(
+        &mut world,
+        &[other_leader, other_member],
+        LootRule::FindersKeepers,
+    );
+    use crate::game_loop::party::command_channel as cc;
+    let cc_id = cc::create_channel(&mut world, LEADER, first);
+    cc::add_party_to_channel(&mut world, cc_id, second);
+    give_stone(&mut world, LEADER);
+    give_stone(&mut world, other_leader);
+
+    assert_eq!(
+        crate::game_loop::antharas::try_enter(&mut world, other_leader),
+        EntryVerdict::NotLeader,
+        "a party leader inside a channel does not lead it"
+    );
+    match crate::game_loop::antharas::try_enter(&mut world, LEADER) {
+        EntryVerdict::Admitted(mut v) => {
+            v.sort_unstable();
+            assert_eq!(v, vec![LEADER, MEMBER, other_leader, other_member]);
+        }
+        other => panic!("expected admission, got {other:?}"),
+    }
+}
+
 /// A full lair refuses before anything else is considered.
 #[test]
 fn a_full_lair_refuses_immediately() {
@@ -889,7 +927,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
         .objects
         .add_components(&LEADER, LastFolkNpc(heart_oid));
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest Antharas enter"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Antharas enter"));
 
     let pos = world
         .objects
@@ -926,7 +964,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
         pos.z,
     );
     world.objects.add_components(&LEADER, LastFolkNpc(cube_oid));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest Antharas teleportOut"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Antharas teleportOut"));
     let pos = world
         .objects
         .get_component::<Position>(&LEADER)
@@ -1046,7 +1084,7 @@ fn the_death_cube_teleports_out_through_the_router() {
 
     // The killer stands beside the cube; the named bypass reaches teleportOut.
     world.objects.add_components(&KILLER, LastFolkNpc(cube_oid));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Quest Antharas teleportOut"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Antharas teleportOut"));
 
     let pos = world
         .objects

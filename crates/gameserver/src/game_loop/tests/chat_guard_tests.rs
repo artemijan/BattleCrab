@@ -68,11 +68,11 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
             drain(&mut listener_rx).is_empty(),
             "{ty:?} must not reach anyone from jail"
         );
-        // Java answers with `sendMessage(String)`, which is SM `S1_TEXT` — not
+        // Java answers with `sendMessage(String)`, which is SM `S1_2` — not
         // one of the prohibition SystemMessages the chat-ban path sends.
         assert_eq!(
             ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
-            vec![sm_ids::S1_TEXT],
+            vec![sm_ids::S1_2],
             "{ty:?} refused with Java's literal jail line"
         );
     }

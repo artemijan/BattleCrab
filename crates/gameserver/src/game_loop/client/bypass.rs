@@ -2,7 +2,7 @@
 //! `action="bypass -h …"` button. Port of
 //! `clientpackets/RequestBypassToServer.runImpl` narrowed to the command
 //! families this slice serves: `npc_<objectId>_<command>` (dialog verbs on a
-//! specific NPC) and the bare `Quest …` links the quest htmls use.
+//! specific NPC) and the bare `Script …` links the quest htmls use.
 //!
 //! Deliberate deviations from Java (documented in the G11 plan):
 //! - `validateHtmlAction` (the sent-action anti-cheat registry) is not
@@ -38,9 +38,17 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     };
 
     if command.is_empty() {
-        warn!("Bypass: client {client_id} sent empty bypass, dropped.");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "bypass",
+            &format!("Bypass: client {client_id} sent empty bypass, dropped."),
+        );
         return;
     }
+
+    // `ON_PLAYER_BYPASS` (no shipped listener terminates the routing).
+    crate::game_loop::quests::dispatch::notify_player_bypass(world, client_id, object_id, &command);
 
     if let Some(rest) = command.strip_prefix("npc_") {
         // `npc_<objectId>_<command>`: Java parses the id between the two
@@ -56,11 +64,44 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             npc_bypass(world, client_id, object_id, npc_object_id, npc_command);
         }
         send_action_failed(world, client_id);
-    } else if command == "Quest" || command.starts_with("Quest ") {
-        // Bare quest link (`bypass -h Quest <Name> [<event>]`) — the form
-        // the quest/script htmls use. Java recovers the NPC from the
-        // validateHtmlAction origin; we use the last folk NPC (set on every
-        // NPC click) and re-check range like Java does after validation.
+    } else if let Some(rest) = command.strip_prefix("item_") {
+        // `item_<objectId>_Script <Name> [<event>]` → `Item.onBypassFeedback`
+        // on an item of the player's. Without an event it is the template's
+        // `ON_ITEM_TALK`; with one, `ON_ITEM_BYPASS_EVENT`, for which
+        // Salvation ships no listener (the Name Change Ticket acts through
+        // `ON_PLAYER_BYPASS` above).
+        if let Some((id, tail)) = rest.split_once('_')
+            && let Some(name) = tail.strip_prefix("Script")
+            && !name.trim().contains(' ')
+            && let Ok(item_oid) = id.parse::<i32>()
+            && let Some(item_id) = world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&object_id)
+                .and_then(|inv| inv.items().iter().find(|i| i.object_id == item_oid))
+                .map(|i| i.item_id)
+        {
+            crate::game_loop::quests::dispatch::notify_item_talk(
+                world, client_id, object_id, item_id,
+            );
+        }
+        send_action_failed(world, client_id);
+    } else if command == "Script" || command.starts_with("Script ") {
+        // Bare script link (`bypass -h Script <Name> [<event>]`) — the form
+        // the quest/script htmls use. An event resolves its own NPC
+        // (`processScriptEvent`); the chooser and talk forms need the bypass
+        // origin, which Java recovers from validateHtmlAction — we use the
+        // last folk NPC (set on every NPC click) and re-check range like Java
+        // does after validation.
+        if let Some((name, event)) = command["Script".len()..].trim().split_once(' ') {
+            crate::game_loop::quests::process_script_event(
+                world,
+                client_id,
+                object_id,
+                name,
+                event.trim(),
+            );
+            return;
+        }
         let Some(&LastFolkNpc(npc_object_id)) =
             world.objects.get_component::<LastFolkNpc>(&object_id)
         else {
@@ -103,28 +144,57 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         crate::game_loop::commerce::sell_buffs::handle_bypass(
             world, client_id, object_id, cmd, rest,
         );
+    } else if command == "pledgegame?command=apply" {
+        // The invitation to the Ceremony of Chaos.
+        crate::game_loop::events::ceremony_of_chaos::handle_join(world, client_id);
     } else if command.starts_with("_bbs") {
         // Community-board buttons (`RequestBypassToServer`'s
         // `isCommunityBoardCommand` branch) — home, buffs, heal, teleport, …
         crate::game_loop::community_board::handle_parse_command(world, client_id, &command);
     } else if command == "watchmatch" {
         // Olympiad spectate: the OlyManager's "watch a match" → the arena list.
-        crate::game_loop::olympiad::send_match_list(world, client_id);
+        crate::game_loop::olympiad::watch_match(world, client_id);
     } else if let Some(arg) = command.strip_prefix("arenachange ") {
         // Jump to (or between) an arena's spectator stand.
-        if let Ok(arena) = arg.trim().parse::<i32>() {
-            crate::game_loop::olympiad::enter_observer(world, client_id, object_id, arena);
+        if let Ok(arena) = arg.trim().parse::<usize>() {
+            crate::game_loop::olympiad::change_arena(world, client_id, object_id, arena);
         }
     } else if let Some(field) = command.strip_prefix("_olympiad?command=move_op_field&field=") {
         // The match-list window's arena buttons (Java translates `field N` to
         // `arenachange N-1`).
-        if let Ok(n) = field.trim().parse::<i32>() {
-            crate::game_loop::olympiad::enter_observer(world, client_id, object_id, n - 1);
+        if let Some(arena) = field
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+        {
+            crate::game_loop::olympiad::change_arena(world, client_id, object_id, arena);
         }
+    } else if let Some(args) = command.strip_prefix("_match") {
+        // The hero's bouts (Java `Hero.showHeroFights`).
+        crate::game_loop::olympiad::show_hero_fights(world, client_id, args);
     } else if let Some(args) = command.strip_prefix("_diary") {
         // The hero-diary window (Java `Hero.showHeroDiary`): a hero-list link
         // `_diary?class=<classId>&page=<n>`.
         crate::game_loop::olympiad::show_hero_diary(world, client_id, object_id, args);
+    } else if command.starts_with("menu_select") {
+        // Java: the last folk NPC, `canInteract`, and an `ON_NPC_MENU_SELECT`
+        // listener on it.
+        if let Some(&LastFolkNpc(npc_object_id)) =
+            world.objects.get_component::<LastFolkNpc>(&object_id)
+            && can_interact(world, object_id, npc_object_id)
+        {
+            crate::game_loop::quests::dispatch::notify_menu_select(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+                &command,
+            );
+        }
+    } else if command.starts_with("report") {
+        // The captcha's two buttons.
+        crate::game_loop::moderation::captcha::on_bypass(world, client_id, object_id, &command);
     } else if command.starts_with("manor_menu_select") {
         // The chamberlain's manor.html buttons (Java `RequestBypassToServer`'s
         // `manor_menu_select` branch → `OnNpcManorBypass`). The folk NPC and
@@ -141,14 +211,29 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
 /// generic `Link <file>` bypass (everything else answers the empty-html
 /// window, like Java's null content).
 const VALID_LINKS: &[&str] = &[
-    "common/craft_01.htm",
-    "common/craft_02.htm",
+    "common/attribute_info.htm",
+    "common/augmentation_01.htm",
+    "common/augmentation_02.htm",
+    "common/augmentation_exchange.htm",
+    "common/crafting_01.htm",
+    "common/crafting_02.htm",
+    "common/crafting_03.htm",
+    "common/cursed_to_unidentified.htm",
+    "common/duals_01.htm",
+    "common/duals_02.htm",
+    "common/duals_03.htm",
+    "common/g_cube_warehouse001.htm",
+    "common/skill_enchant_help.htm",
     "common/skill_enchant_help_01.htm",
     "common/skill_enchant_help_02.htm",
     "common/skill_enchant_help_03.htm",
+    "common/smelting_trade001.htm",
     "common/weapon_sa_01.htm",
+    "common/welcomeback002.htm",
+    "common/welcomeback003.htm",
     "default/BlessingOfProtection.htm",
     "default/SupportMagic.htm",
+    "default/SupportMagicServitor.htm",
     "fisherman/exchange_old_items.htm",
     "fisherman/fish_appearance_exchange.htm",
     "fisherman/fishing_manual001.htm",
@@ -159,14 +244,30 @@ const VALID_LINKS: &[&str] = &[
     "fisherman/fishing_manual009.htm",
     "fisherman/fishing_manual010.htm",
     "fortress/foreman.htm",
+    "guard/kamaloka_help.htm",
+    "guard/kamaloka_level.htm",
     "petmanager/evolve.htm",
     "petmanager/exchange.htm",
-    "petmanager/evolve_no.htm",
-    "petmanager/exchange_no.htm",
     "petmanager/instructions.htm",
-    "petmanager/restore_no.htm",
+    "teleporter/separatedsoul.htm",
     "warehouse/clanwh.htm",
     "warehouse/privatewh.htm",
+    "teleporter/30006.htm",
+    "teleporter/30006-Q561.htm",
+    "teleporter/30006-Q561-1.htm",
+    "teleporter/30006-Q561-2.htm",
+    "teleporter/30134.htm",
+    "teleporter/30134-Q562.htm",
+    "teleporter/30134-Q562-1.htm",
+    "teleporter/30134-Q562-2.htm",
+    "teleporter/30256.htm",
+    "teleporter/30256-Q562.htm",
+    "teleporter/30256-Q562-1.htm",
+    "teleporter/30256-Q562-2.htm",
+    "teleporter/30848.htm",
+    "teleporter/30848-Q561-Q562.htm",
+    "teleporter/30848-Q561-Q562-1.htm",
+    "teleporter/30848-Q561-Q562-2.htm",
 ];
 
 /// Port of `bypasshandlers/Link.java`: serve a whitelisted `data/html/`
@@ -174,14 +275,28 @@ const VALID_LINKS: &[&str] = &[
 /// and the html window's owner) is `useBypass`'s `target` — the NPC the
 /// bypass was invoked on for the `npc_<id>_Link` form, and the last clicked
 /// NPC (Java: the `validateHtmlAction` origin, 0 when there is none) for the
-/// bare form. The teleporter precaution is skipped (no teleporter pages are
-/// in the whitelist).
+/// bare form. A `teleporter/` page is only served while the player targets a
+/// teleporter (Java's "precaution").
 fn handle_link(world: &mut World, client_id: u32, npc_object_id: i32, html_path: &str) {
     if html_path.is_empty() || html_path.contains("..") {
-        warn!("Bypass: client {client_id} sent invalid link html [{html_path}].");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Bypass: client {client_id} sent invalid link html [{html_path}]."),
+        );
         return;
     }
-    let content = if VALID_LINKS.contains(&html_path) {
+    let targets_teleporter = || {
+        world
+            .player_oid(client_id)
+            .and_then(|player| crate::game_loop::combat::target::current(world, player))
+            .and_then(|target| crate::game_loop::npc::npc_template(world, target))
+            .is_some_and(|t| t.type_name == "Teleporter")
+    };
+    let allowed = VALID_LINKS.contains(&html_path)
+        && (!html_path.starts_with("teleporter/") || targets_teleporter());
+    let content = if allowed {
         crate::data::htm_cache::read_htm_for_client(
             world,
             client_id,
@@ -310,6 +425,12 @@ fn npc_bypass(
     npc_object_id: i32,
     command: &str,
 ) {
+    if crate::game_loop::fort::console::bypass(world, client_id, npc_object_id, command) {
+        return;
+    }
+    if crate::game_loop::events::npc_bypass(world, client_id, object_id, npc_object_id, command) {
+        return;
+    }
     let raw_verb = command.split(' ').next().unwrap_or("");
     // `BypassHandler` registers every handler verb lower-cased *and* lower-cases
     // the incoming one before the map lookup, so the whole `bypasshandlers/` set
@@ -330,7 +451,7 @@ fn npc_bypass(
         recased.as_str()
     };
     match verb {
-        "Quest" => crate::game_loop::quests::quest_link(
+        "Script" => crate::game_loop::quests::quest_link(
             world,
             client_id,
             object_id,
@@ -360,14 +481,6 @@ fn npc_bypass(
                 args,
             );
         }
-        // `bypasshandlers/Loto.java` — the Lucky Lottery ticket seller dialog.
-        "Loto" => crate::game_loop::activities::lottery::loto_bypass(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-            command,
-        ),
         // `bypasshandlers/ItemAuctionLink.java` — the auctioneer NPC (G30.5).
         "ItemAuction" => {
             item_auction::link_bypass(world, client_id, object_id, npc_object_id, command)
@@ -416,18 +529,6 @@ fn npc_bypass(
         // `VillageMaster.onBypassFeedback` verbs — gated on the instance
         // class like Java's subclass override (`type_name` check stands in
         // for `instanceof VillageMaster`).
-        // `VillageMaster.onBypassFeedback`'s `Subclass` verb — the in-game
-        // add/change flow over the G17 subclass mechanic.
-        "Subclass" if is_village_master(world, npc_object_id) => {
-            let args = command.strip_prefix("Subclass").unwrap_or("").trim();
-            crate::game_loop::character::subclass::handle_village_master_bypass(
-                world,
-                client_id,
-                object_id,
-                npc_object_id,
-                args,
-            );
-        }
         "create_clan" if is_village_master(world, npc_object_id) => {
             let args = command.strip_prefix("create_clan").unwrap_or("").trim();
             crate::game_loop::clans::handle_create_clan(world, client_id, object_id, args);
@@ -481,39 +582,14 @@ fn npc_bypass(
         "dissolve_ally" if is_village_master(world, npc_object_id) => {
             crate::game_loop::clans::handle_dissolve_ally(world, client_id, object_id);
         }
-        // `VillageMaster`: sub-pledge (academy/royal-guard/knight-order)
-        // creation, renaming, and captain assignment.
-        "create_academy" if is_village_master(world, npc_object_id) => {
-            let args = command.strip_prefix("create_academy").unwrap_or("").trim();
-            crate::game_loop::clans::handle_create_academy(world, client_id, object_id, args);
-        }
-        "create_royal" if is_village_master(world, npc_object_id) => {
-            let args = command.strip_prefix("create_royal").unwrap_or("").trim();
-            crate::game_loop::clans::handle_create_royal(world, client_id, object_id, args);
-        }
-        "create_knight" if is_village_master(world, npc_object_id) => {
-            let args = command.strip_prefix("create_knight").unwrap_or("").trim();
-            crate::game_loop::clans::handle_create_knight(world, client_id, object_id, args);
-        }
-        "rename_pledge" if is_village_master(world, npc_object_id) => {
-            let args = command.strip_prefix("rename_pledge").unwrap_or("").trim();
-            crate::game_loop::clans::handle_rename_pledge(world, client_id, object_id, args);
-        }
-        "assign_subpl_leader" if is_village_master(world, npc_object_id) => {
-            let args = command
-                .strip_prefix("assign_subpl_leader")
-                .unwrap_or("")
-                .trim();
-            crate::game_loop::clans::handle_assign_subpledge_leader(
-                world, client_id, object_id, args,
-            );
-        }
         // `bypasshandlers/PrivateWarehouse.java` / `ClanWarehouse.java`: all
         // four open with `if (!Config.ALLOW_WAREHOUSE) return false;`, which
         // refuses the *bypass* — the keeper still shows the button and the
-        // click does nothing, rather than the link disappearing.
+        // click does nothing, rather than the link disappearing. So does an
+        // open item window (`hasItemRequest()`).
         "WithdrawP" | "DepositP" | "WithdrawC" | "DepositC"
-            if !world.cfg.general.allow_warehouse => {}
+            if !world.cfg.general.allow_warehouse
+                || crate::game_loop::helpers::has_item_request(world, object_id) => {}
         "WithdrawP" => {
             crate::game_loop::commerce::warehouse::set_active(
                 world,
@@ -556,6 +632,18 @@ fn npc_bypass(
                 .unwrap_or(true);
             augment::open_window(world, client_id, make);
         }
+        // `bypass/npc/ReleaseAttribute.java`: the attribute removal window.
+        "ReleaseAttribute" => {
+            crate::game_loop::items::attributes::show_cancel_window(world, client_id, object_id)
+        }
+        // `bypass/npc/EnsoulWindow.java`. Java matches with `startsWith` on the
+        // lower-cased command, so trailing text is ignored.
+        "show_ensoul_window" => {
+            crate::game_loop::items::ensoul::open_window(world, client_id, false)
+        }
+        "show_extract_ensoul_window" => {
+            crate::game_loop::items::ensoul::open_window(world, client_id, true)
+        }
         // `Teleporter.onBypassFeedback` (G15.5): the gatekeeper verbs —
         // list windows + the actual teleport, gated on the instance class
         // like Java's subclass override.
@@ -579,30 +667,6 @@ fn npc_bypass(
                 );
             }
         }
-        // `bypasshandlers/SupportBlessing.java`: the Newbie Helper / Gatekeeper
-        // Blessing of Protection (the `default/BlessingOfProtection.htm` button).
-        "GiveBlessing" => crate::game_loop::npc::support_magic::give_blessing(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-        ),
-        // `bypasshandlers/SupportMagic.java`: the newbie support buffs (the
-        // `default/SupportMagic.htm` / `SupportMagicServitor.htm` buttons).
-        "SupportMagic" => crate::game_loop::npc::support_magic::support_magic(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-            false,
-        ),
-        "SupportMagicServitor" => crate::game_loop::npc::support_magic::support_magic(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-            true,
-        ),
         // `bypasshandlers/Multisell.java`: the exchange windows every merchant,
         // pet manager, fisherman and Mammon html opens (`multisell <id>` full /
         // `exc_multisell <id>` inventory-only). Java parses the id off a fixed
@@ -651,6 +715,23 @@ fn npc_bypass(
         ),
         // `ai/others/SymbolMaker`: the dye-symbol NPC's "Draw"/"Remove" buttons
         // (only that script's htms emit these verbs).
+        // `bypasshandlers/npc/SkillList.java` → `Folk.showSkillList`.
+        "SkillList" => {
+            crate::game_loop::skills::acquire::show_skill_list(world, object_id, npc_object_id)
+        }
+        // `Fisherman.onBypassFeedback` (`equalsIgnoreCase`).
+        v if v.eq_ignore_ascii_case("FishSkillList")
+            && npc_template(world, npc_object_id).is_some_and(|t| t.type_name == "Fisherman") =>
+        {
+            crate::game_loop::skills::acquire::show_fish_skill_list(world, object_id)
+        }
+        // `CommissionManager.onBypassFeedback` (`equalsIgnoreCase`).
+        v if v.eq_ignore_ascii_case("show_commission")
+            && npc_template(world, npc_object_id)
+                .is_some_and(|t| t.type_name == "CommissionManager") =>
+        {
+            crate::game_loop::commerce::commission::show_commission(world, client_id)
+        }
         "Draw" => crate::game_loop::character::henna::handle_item_list(world, client_id),
         "Remove" => crate::game_loop::character::henna::handle_remove_list(world, client_id),
         // Same treatment as the top-level router's fallback: an unrecognised
@@ -670,10 +751,9 @@ fn npc_bypass(
 /// through case-sensitive `startsWith` checks in Java, so they stay exact.
 fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
     const HANDLER_VERBS: &[&str] = &[
-        "Quest",
+        "Script",
         "Link",
         "Chat",
-        "Loto",
         "ItemAuction",
         "TerritoryStatus",
         "observe",
@@ -681,6 +761,9 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "observeoracle",
         "Buy",
         "Augment",
+        "ReleaseAttribute",
+        "show_ensoul_window",
+        "show_extract_ensoul_window",
         "multisell",
         "exc_multisell",
         "WithdrawP",
@@ -689,9 +772,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "DepositC",
         "package_withdraw",
         "package_deposit",
-        "GiveBlessing",
-        "SupportMagic",
-        "SupportMagicServitor",
+        "SkillList",
     ];
     HANDLER_VERBS
         .iter()
@@ -700,7 +781,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
 }
 
 fn is_village_master(world: &World, npc_object_id: i32) -> bool {
-    npc_template(world, npc_object_id).is_some_and(|t| t.type_name.starts_with("VillageMaster"))
+    npc_template(world, npc_object_id).is_some_and(|t| t.type_name == "VillageMaster")
 }
 
 /// `RequestLinkHtml` (0x22) — an html `<a action="link ...">`, which serves a
@@ -722,13 +803,23 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
         return;
     };
     if link.is_empty() {
-        warn!("Player {player} sent empty html link!");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Player {player} sent empty html link!"),
+        );
         return;
     }
     // Path traversal — Java's own check, and the only thing between the
     // client and the rest of the filesystem.
     if link.contains("..") {
-        warn!("Player {player} sent invalid html link: link {link}");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Player {player} sent invalid html link: link {link}"),
+        );
         return;
     }
     // Java's origin id: 0 when the page came from no NPC, which skips the
@@ -743,7 +834,12 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
     }
     let path = format!("{}data/html/{link}", world.data.root);
     let Some(html) = crate::data::htm_cache::read_htm_for_client(world, client_id, path) else {
-        warn!("Player {player} requested missing html link: {link}");
+        crate::game_loop::client::dispatch::report_refused(
+            world,
+            client_id,
+            "link",
+            &format!("Player {player} requested missing html link: {link}"),
+        );
         return;
     };
     let html = html.replace("%objectId%", &npc_object_id.to_string());

@@ -191,7 +191,7 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
         return;
     }
     // Java `PlayerInventory.getAvailableItems(allowAdena=true,
-    // allowNonTradeable=false)`: everything unequipped and tradeable.
+    // allowNonTradeable=false)`: `Item.isAvailable` over the unequipped items.
     let items: Vec<(
         &ItemInstance,
         &crate::data::item_data::template::ItemTemplate,
@@ -200,13 +200,77 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
         .get_component::<Inventory>(&player)
         .map(|inv| {
             inv.unequipped_with_templates(&world.data.item_data)
-                .filter(|(_, t)| !t.is_quest_item && t.is_tradable())
+                .filter(|(it, t)| {
+                    crate::game_loop::items::item_lock::in_available_items(
+                        world, player, it, t, true, false,
+                    )
+                })
                 .collect()
         })
         .unwrap_or_default();
+    let packets = [1, 2].map(|phase| server_packets::ex_reply_post_item_list(phase, &items));
+    for packet in packets {
+        send_to_player(world, player, packet);
+    }
+}
+
+/// Java `MailManager.sendMessage` of a system letter carrying one item
+/// (`new Message(receiver, subject, body, type)`, `createAttachments()`,
+/// `addItem`): stored at once, and an online receiver gets the chime and the
+/// unread count; an offline one finds it at login. The birthday gift and the
+/// Mentor Guide's letters.
+pub(crate) fn send_system_mail(
+    world: &mut World,
+    char_id: i32,
+    subject: String,
+    text: String,
+    mail_type: crate::model::mail::MailType,
+    (item_id, count): (i32, i64),
+) -> bool {
+    let Some(message_id) = world.alloc_object_id() else {
+        return false;
+    };
+    let mut msg = crate::model::mail::Message::new_system_mail(
+        message_id,
+        char_id,
+        subject,
+        text,
+        mail_type,
+        commons::util::now_millis(),
+    );
+    msg.has_attachments = true;
+    world.mail.insert(msg);
+    let Some(object_id) = world.alloc_object_id() else {
+        return false;
+    };
+    let catalog = &world.data.item_data;
+    world
+        .mail
+        .attachments
+        .entry(message_id)
+        .or_default()
+        .insert_instance(catalog, object_id, item_id, count, 0, -1);
+    deliver(world, message_id);
+    true
+}
+
+/// Java `MailManager.sendMessage` for a message already in `world.mail`:
+/// store it and its attachments, arm its expiry, and give an online receiver
+/// the chime and the unread count. An offline one finds the mail waiting at
+/// login, which [`on_enter_world`] sends then.
+pub(crate) fn deliver(world: &mut World, message_id: i32) {
+    let Some(receiver) = world.mail.get(message_id).map(|m| m.receiver_id) else {
+        return;
+    };
+    persist_message(world, message_id);
+    if world.mail.attachments.contains_key(&message_id) {
+        persist_attachments(world, message_id);
+    }
+    schedule_expiry(world, message_id);
     send_to_player(
         world,
-        player,
-        server_packets::ex_reply_post_item_list(&items),
+        receiver,
+        crate::network::server_packets::ex_notice_post_arrived(true),
     );
+    send_unread_count(world, receiver);
 }

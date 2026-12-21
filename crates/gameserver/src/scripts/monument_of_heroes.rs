@@ -1,36 +1,26 @@
-//! Monument of Heroes NPC (31690) — where a hero claims their rewards: an
-//! Infinity weapon, the Wings of Destiny Circlet, and (for the Olympiad's #1)
-//! the Hero Cloak. Port of `dist/game/data/scripts/ai/others/MonumentOfHeroes/
-//! MonumentOfHeroes.java`.
+//! Monument of Heroes NPCs — port of
+//! `dist/game/data/scripts/ai/others/MonumentOfHeroes/MonumentOfHeroes.java`:
+//! the certification of a new hero, an Infinity weapon and the Wings of Destiny
+//! Circlet for a hero, and a cloak for the first three of each class.
 //!
-//! The reward claims + the `heroList` roll (`ExHeroList`) are wired here. The
-//! `heroCertification`/`heroConfirm` claim flow is adapted: this port auto-crowns
-//! heroes at the Olympiad period end (there is no unclaimed-hero step to certify).
+//! **F259:** Java hands out the weapon of a `give_` bypass to anyone who sends
+//! one, as often as they like; here the gates of the weapon list hold for it.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::Player;
-use crate::model::inventory::Inventory;
 use crate::network::server_packets::sm_ids;
-use crate::scripts::quest_common::olympiad_eligible;
 
 pub struct MonumentOfHeroes;
 
-const MONUMENT: i32 = 31690;
+const MONUMENTS: &[i32] = &[31690, 31769, 31770, 31771, 31772];
 const HERO_CLOAK: i32 = 30372;
+const GLORIOUS_CLOAK: i32 = 30373;
 const WINGS_OF_DESTINY_CIRCLET: i32 = 6842;
-/// `MonumentOfHeroes.WEAPONS` — the Infinity hero weapons (one per weapon type).
-const HERO_WEAPONS: &[i32] = &[
-    6611, // Infinity Blade
-    6612, // Infinity Cleaver
-    6613, // Infinity Axe
-    6614, // Infinity Rod
-    6616, // Infinity Scepter
-    6617, // Infinity Stinger
-    6618, // Infinity Fang
-    6619, // Infinity Bow
-    6620, // Infinity Wing
-    6621, // Infinity Spear
-];
+/// `MonumentOfHeroes.WEAPONS`: the Infinity weapons, 30392 to 30405.
+const HERO_WEAPONS: std::ops::RangeInclusive<i32> = 30392..=30405;
+/// The first of the "a new hero" lines, one a class.
+const HERO_LINE_OF_CLASS_0: i32 = 13357;
+/// `ExShowScreenMessage.TOP_CENTER`.
+const TOP_CENTER: i32 = 2;
 
 impl QuestScript for MonumentOfHeroes {
     fn id(&self) -> i32 {
@@ -43,13 +33,13 @@ impl QuestScript for MonumentOfHeroes {
         "ai/others/MonumentOfHeroes"
     }
     fn start_npcs(&self) -> &[i32] {
-        &[MONUMENT]
+        MONUMENTS
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[MONUMENT]
+        MONUMENTS
     }
     fn first_talk_npcs(&self) -> &[i32] {
-        &[MONUMENT]
+        MONUMENTS
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
@@ -61,18 +51,18 @@ impl QuestScript for MonumentOfHeroes {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event.ends_with(".html") || event.ends_with(".htm") {
-            return Some(event.to_string());
-        }
-        // `give_<weaponId>`: hand over the chosen Infinity weapon (only the
-        // listed ids — Java's fixed `give_...` case labels).
         if let Some(id) = event.strip_prefix("give_").and_then(|s| s.parse().ok()) {
-            if HERO_WEAPONS.contains(&id) {
+            if HERO_WEAPONS.contains(&id)
+                && is_hero(ctx)
+                && !has_weapon(ctx)
+                && ctx.is_inventory_under_80()
+            {
                 ctx.give_items(id, 1);
             }
             return None;
         }
         match event {
+            "MonumentOfHeroes-reward.html" => Some(event.to_string()),
             "index" => Some(first_talk_page(ctx).to_string()),
             "heroWeapon" => hero_weapon(ctx),
             "heroCirclet" => hero_circlet(ctx),
@@ -89,7 +79,7 @@ impl QuestScript for MonumentOfHeroes {
 }
 
 fn first_talk_page(ctx: &QuestCtx) -> &'static str {
-    if olympiad_eligible(ctx) {
+    if ctx.is_noble() {
         "MonumentOfHeroes-noblesse.html"
     } else {
         "MonumentOfHeroes-noNoblesse.html"
@@ -101,34 +91,18 @@ fn is_hero(ctx: &QuestCtx) -> bool {
 }
 
 fn has_item(ctx: &QuestCtx, item_id: i32) -> bool {
-    ctx.world
-        .objects
-        .get_component::<Inventory>(&ctx.player)
-        .is_some_and(|inv| inv.count_of(item_id) > 0)
+    ctx.quest_items_count(item_id) > 0
 }
 
-/// `Player.isInventoryUnder80(false)`: the non-quest slot count is within 80 %
-/// of the inventory limit.
-fn inventory_under_80(ctx: &QuestCtx) -> bool {
-    let used = ctx
-        .world
-        .objects
-        .get_component::<Inventory>(&ctx.player)
-        .map_or(0, |inv| inv.non_quest_size(&ctx.world.data.item_data));
-    let race = ctx
-        .world
-        .objects
-        .get_component::<Player>(&ctx.player)
-        .map_or(0, |p| p.race);
-    let limit = ctx.world.cfg.character.inventory_limit(race);
-    used as f64 <= limit as f64 * 0.8
+fn has_weapon(ctx: &QuestCtx) -> bool {
+    HERO_WEAPONS.into_iter().any(|w| has_item(ctx, w))
 }
 
 fn send_inventory_full(ctx: &QuestCtx) {
     crate::game_loop::helpers::send_sm_bare_to_client(
         ctx.world,
         ctx.client_id,
-        sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT,
+        sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
     );
 }
 
@@ -138,12 +112,12 @@ fn hero_weapon(ctx: &QuestCtx) -> Option<String> {
     if !is_hero(ctx) {
         return Some("MonumentOfHeroes-weaponNo.html".to_string());
     }
-    if !inventory_under_80(ctx) {
+    if !ctx.is_inventory_under_80() {
         send_inventory_full(ctx);
         return None;
     }
     Some(
-        if HERO_WEAPONS.iter().any(|&w| has_item(ctx, w)) {
+        if has_weapon(ctx) {
             "MonumentOfHeroes-weaponHave.html"
         } else {
             "MonumentOfHeroes-weaponList.html"
@@ -160,7 +134,7 @@ fn hero_circlet(ctx: &mut QuestCtx) -> Option<String> {
     if has_item(ctx, WINGS_OF_DESTINY_CIRCLET) {
         return Some("MonumentOfHeroes-circletHave.html".to_string());
     }
-    if !inventory_under_80(ctx) {
+    if !ctx.is_inventory_under_80() {
         send_inventory_full(ctx);
         return None;
     }
@@ -168,21 +142,27 @@ fn hero_circlet(ctx: &mut QuestCtx) -> Option<String> {
     None
 }
 
-/// `receiveCloak`: the Olympiad's #1 (a hero, in this port) receives the Hero
-/// Cloak once. Java gates on `getOlympiadRank == 1`; a crowned hero is exactly
-/// the rank-1 noble of their class, so `is_hero` stands in for it.
+/// `receiveCloak`: the first of the player's class on the leaderboard gets the
+/// Hero Cloak, the second and third the Glorious Cloak.
 fn receive_cloak(ctx: &mut QuestCtx) -> Option<String> {
-    if !is_hero(ctx) {
-        return Some("MonumentOfHeroes-cloakNo.html".to_string());
-    }
-    if has_item(ctx, HERO_CLOAK) {
+    let name = ctx.player_name();
+    let place = crate::game_loop::olympiad::class_leader_board(ctx.world, ctx.player_class_id())
+        .iter()
+        .take(3)
+        .position(|n| *n == name);
+    let cloak = match place {
+        Some(0) => HERO_CLOAK,
+        Some(_) => GLORIOUS_CLOAK,
+        None => return Some("MonumentOfHeroes-cloakNo.html".to_string()),
+    };
+    if has_item(ctx, HERO_CLOAK) || has_item(ctx, GLORIOUS_CLOAK) {
         return Some("MonumentOfHeroes-cloakHave.html".to_string());
     }
-    if !inventory_under_80(ctx) {
+    if !ctx.is_inventory_under_80() {
         send_inventory_full(ctx);
         return None;
     }
-    ctx.give_items(HERO_CLOAK, 1);
+    ctx.give_items(cloak, 1);
     None
 }
 
@@ -200,7 +180,7 @@ fn hero_certification(ctx: &QuestCtx) -> &'static str {
 }
 
 /// `heroConfirm` — the button on `MonumentOfHeroes-heroCertification.html`: a
-/// crowned-but-unclaimed noble on their **base** class, level 55+, collects
+/// crowned-but-unclaimed noble on their **base** class, level 85+, collects
 /// hero status here (Java `Hero.claimHero` plus its fanfare).
 fn hero_confirm(ctx: &mut QuestCtx) -> &'static str {
     if !ctx.world.olympiad.is_unclaimed_hero(ctx.player) {
@@ -209,12 +189,16 @@ fn hero_confirm(ctx: &mut QuestCtx) -> &'static str {
     if ctx.is_subclass_active() {
         return "MonumentOfHeroes-heroCertificationSub.html";
     }
-    if ctx.player_level() < 55 {
+    if ctx.player_level() < 85 {
         return "MonumentOfHeroes-heroCertificationLevel.html";
     }
     crate::game_loop::olympiad::claim_hero(ctx.world, ctx.player);
-    // Java also shows an on-screen `NpcStringId` keyed by class
-    // (`13357 + classId`); that table isn't ported, so only the fanfare plays.
-    ctx.play_sound("ns01_f");
+    let line = HERO_LINE_OF_CLASS_0 + ctx.player_class_id();
+    ctx.send_screen_message_npc_string(line, TOP_CENTER, 5000);
+    crate::game_loop::net::broadcast::broadcast_including_self(
+        ctx.world,
+        ctx.player,
+        &crate::network::server_packets::play_sound("ns01_f"),
+    );
     "MonumentOfHeroes-heroCertificationsDone.html"
 }

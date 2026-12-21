@@ -443,7 +443,7 @@ impl QuestScript for FleeMonsters {
         let dest_y = (npc_pos.y as f64 + FLEE_DISTANCE * radians.sin()) as i32;
         let (vx, vy, vz) = ctx
             .world
-            .geo
+            .geo_of(ctx.npc)
             .get_valid_location(npc_pos.x, npc_pos.y, npc_pos.z, dest_x, dest_y, npc_pos.z);
         crate::game_loop::npc::ai::set_move_to_intention(ctx.world, ctx.npc, vx, vy, vz);
     }

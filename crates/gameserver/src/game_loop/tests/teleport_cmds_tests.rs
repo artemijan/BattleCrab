@@ -242,7 +242,7 @@ fn unstuck_casts_escape_and_teleports_to_town() {
         .expect("YOU_USE_S1 for the escape skill");
     let chat = sms
         .iter()
-        .position(|id| *id == server_packets::sm_ids::S1_TEXT)
+        .position(|id| *id == server_packets::sm_ids::S1_2)
         .expect("'You use Escape: 30 seconds.' chat line");
     assert!(
         use_s1 < chat,
@@ -330,7 +330,7 @@ fn unstuck_says_nothing_when_the_cast_is_refused() {
     );
     assert!(
         !ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_TEXT),
+            .contains(&server_packets::sm_ids::S1_2),
         "no 'You use Escape' line when the escape was refused"
     );
     assert!(

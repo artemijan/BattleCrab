@@ -6,8 +6,7 @@
 
 use enum_ordinalize::Ordinalize;
 
-/// The six primary stats used by G6 (Java's `BaseStat` also has `CHA`/`LUC`,
-/// unused by anything ported so far).
+/// The eight primary stats (Java `BaseStat`).
 ///
 /// `SkillMastery` round-trips a stat through a stored number, so this enum
 /// needs an ordinal both ways — but **this enum's**, not Java's (see
@@ -25,14 +24,32 @@ pub enum BaseStat {
     Int = 3,
     Wit = 4,
     Men = 5,
+    Cha = 6,
+    Luc = 7,
 }
 
 impl BaseStat {
+    /// Java's `BaseStat.values()[ordinal]`, in Java's order (`STR, INT, DEX,
+    /// WIT, CON, MEN, CHA, LUC`); `None` outside it.
+    pub fn from_java_ordinal(ordinal: i32) -> Option<BaseStat> {
+        Some(match ordinal {
+            0 => BaseStat::Str,
+            1 => BaseStat::Int,
+            2 => BaseStat::Dex,
+            3 => BaseStat::Wit,
+            4 => BaseStat::Con,
+            5 => BaseStat::Men,
+            6 => BaseStat::Cha,
+            7 => BaseStat::Luc,
+            _ => return None,
+        })
+    }
+
     /// Parse the `<stat>` name a `SkillMastery` effect declares.
     ///
     /// **Deliberately by name, never by ordinal.** Java's `BaseStat` is
     /// `STR, INT, DEX, WIT, CON, MEN, CHA, LUC`; this enum is
-    /// `Str, Dex, Con, Int, Wit, Men`. `SkillMastery` stores the *ordinal* and
+    /// `Str, Dex, Con, Int, Wit, Men, Cha, Luc`. `SkillMastery` stores the *ordinal* and
     /// `calcSkillMastery` reads it back with `BaseStat.values()[val]`, so
     /// copying Java's number across would silently select the wrong stat —
     /// Skill Mastery 331 (INT) would come out as DEX.
@@ -44,8 +61,8 @@ impl BaseStat {
             "INT" => Self::Int,
             "WIT" => Self::Wit,
             "MEN" => Self::Men,
-            // CHA and LUC exist in Java's enum but have no `statBonus` table
-            // here and no skill on this dist names them.
+            "CHA" => Self::Cha,
+            "LUC" => Self::Luc,
             _ => return None,
         })
     }
@@ -59,6 +76,8 @@ impl BaseStat {
             BaseStat::Int => "INT",
             BaseStat::Wit => "WIT",
             BaseStat::Men => "MEN",
+            BaseStat::Cha => "CHA",
+            BaseStat::Luc => "LUC",
         }
     }
 }
@@ -127,7 +146,7 @@ pub enum Stat {
     /// `Formulas.getAbnormalResist` and subtracted from a mesmerizing debuff's
     /// base landing chance. Fed by the `PhysicalAbnormalResist` /
     /// `MagicalAbnormalResist` effects. Neither has a **learnable** source; each
-    /// has three reachable carriers and all six are post-Interlude items —
+    /// has three carriers, all six of them items —
     /// Sayha's Ring (27658), Maphr's Ring (27664) and the 13311/13312 armour
     /// special abilities (G34 S2).
     /// Java `Stat.BREATH` — how long a swimmer can hold their breath, in ms,
@@ -164,12 +183,6 @@ pub enum Stat {
     /// Java `Stat.SKILL_MASTERY_RATE` — the multiplier on that chance
     /// (Focus Skill Mastery 334).
     SkillMasteryRate,
-    /// Java `Stat.MAX_CUBIC` — **dead in Java**. `CubicMastery` (143) is the
-    /// only writer and *nothing in the entire tree reads it* (grepped `java/`
-    /// and `dist/game/data/scripts/`); the cubic limit comes from
-    /// `Config.ALLOWED_CUBIC_COUNT` instead. Registered so the effect parses
-    /// and the skill's buff is not dropped whole, with no consumer — the same
-    /// shape as `effect_flag::ABNORMAL_SHIELD`.
     /// Java `Stat.MAX_RECOVERABLE_HP` / `_CP` — the ceiling a **heal** may
     /// restore to, `getValue(stat, getMaxHp())` so identity is the full pool.
     /// Noblesse Harmony (1326) and Symphony (1327) grant them **negative**
@@ -178,7 +191,25 @@ pub enum Stat {
     /// restrictions rather than bonuses.
     MaxRecoverableHp,
     MaxRecoverableCp,
+    /// Java `MAX_RECOVERABLE_MP` (`LimitMp`: Seal of Limit 1509, Seal of
+    /// Extortion 11603) — the MP twin.
+    MaxRecoverableMp,
+    /// Java `Stat.MAX_CUBIC` — how many cubics a player may hold, read by
+    /// `SummonCubic` with a base of 1 and raised by the `CubicMastery` effect.
     MaxCubic,
+    /// How many talisman, brooch-jewel and agathion slots are open. Java keeps
+    /// talismans in a plain counter (`PlayerStat._talismanSlots`, bumped by
+    /// `TalismanSlot` on start and back on exit) and the other two as the
+    /// stats `BROOCH_JEWELS` / `AGATHION_SLOTS`. All three are flat sums of
+    /// what is currently pumped, so one additive stat each says the same.
+    TalismanSlots,
+    BroochJewels,
+    AgathionSlots,
+    /// Java `Stat.CRAFT_RATE` / `CRAFTING_CRITICAL`: a flat bonus to a craft's
+    /// success chance, and the chance (percent) that a successful craft gives
+    /// its product twice. Crafting Mastery (10312) carries the critical.
+    CraftRate,
+    CraftingCritical,
     MaxBuffSlots,
     DamageZoneVuln,
     /// Java `Stat.TRANSFER_DAMAGE_SUMMON_PERCENT` — the share of incoming
@@ -188,15 +219,97 @@ pub enum Stat {
     /// multiplier) that a **melee physical skill** hitting its bearer is
     /// countered (Shield of Revenge 439 at 20 %, Counterattack 447 at 90 %).
     VengeanceSkillPhysicalDamage,
+    /// Essence `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`) — the chance a
+    /// magic skill hitting its bearer lands on the caster instead.
+    VengeanceSkillMagicDamage,
+    /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).
+    ManaShieldPercent,
+    /// Java `MAX_SUMMON_POINTS` (`SummonPoints`, Superior Summon Mastery).
+    MaxSummonPoints,
+    /// Java `TRANSFER_DAMAGE_TO_PLAYER` — the share of the bearer's damage
+    /// sent to the player whose buff set it.
+    TransferDamageToPlayer,
+    /// Java `Stat.DAMAGE_LIMIT` ("damageCap") — `reduceCurrentHp` caps every
+    /// hit at it when positive, unless the attacker is a GM. Fed by
+    /// `GetDamageLimit`.
+    DamageLimit,
+    /// Java `Stat.PVP_DAMAGE_TAKEN` / `PVE_DAMAGE_TAKEN` /
+    /// `PVE_DAMAGE_TAKEN_MONSTER` / `PVE_DAMAGE_TAKEN_RAID` — percentage
+    /// adjustments `reduceCurrentHp` applies to a hit after the damage events,
+    /// each floored at -80. Fed by `DamageByAttack`.
+    PvpDamageTaken,
+    PveDamageTaken,
+    PveDamageTakenMonster,
+    PveDamageTakenRaid,
+    /// Java `Stat.MAX_MOMENTUM` — the Force cap `FocusMomentum`,
+    /// `FocusMaxMomentum` and `GetMomentum` read. Base 0; fed by the
+    /// `FocusEnergy` passives (Sonic/Force Mastery, …).
+    MaxMomentum,
+    /// Java `Stat.MAX_SOULS` — the soul cap `FocusSouls`, `SoulEating` and
+    /// `OpSoulMax` read. Base 0; fed only by `SoulEating`'s pump.
+    MaxSouls,
     HateAttack,
+    /// Java `AUTO_ATTACK_DAMAGE_BONUS` — `calcAutoAttackDamage`'s last
+    /// multiplier, the attacker's `getMul` (`AutoAttackDamageBonus`).
+    AutoAttackDamageBonus,
+    /// Java `ADD_MAX_MAGIC_CRITICAL_RATE` (`AddMaxMagicCriticalRate`),
+    /// raising the playable `MaxMCritRate` cap in `MCritRateFinalizer`.
+    AddMaxMagicCriticalRate,
+    /// Java `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT` and `BONUS_DROP_ADENA`
+    /// (`getMul`): the killer's death-drop chance, drop amount and adena
+    /// amount, also shown by the drop views.
+    BonusDropRate,
+    BonusDropAmount,
+    BonusDropAdena,
+    /// Java `BONUS_SPOIL_RATE` (`getMul`), the killer's spoil chance.
+    BonusSpoilRate,
+    /// Java `BONUS_RAID_POINTS` (`getValue(…, 1)`), each earner's raid points.
+    BonusRaidPoints,
+    /// Java `FISHING_EXP_SP_BONUS` (`getMul`), a fishing reward's XP and SP.
+    FishingExpSpBonus,
+    /// Java `REAR_DAMAGE_RATE` (`RearDamage`), `doAttack`'s from-behind
+    /// multiplier.
+    RearDamageRate,
+    /// Java `REAL_DAMAGE_RESIST`, the `RealDamage` effect's resistance.
+    RealDamageResist,
+    /// Java `INSTANT_KILL_RESIST`: the percent chance `Lethal` is evaded
+    /// outright, a flat add from the `InstantKillResist` effect.
+    InstantKillResist,
+    /// Java `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), read off
+    /// the attacker and subtracted from the target's reflect percent.
+    ReflectDamagePercentDefense,
+    /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
+    /// enchant chance.
+    EnchantRate,
+    /// Java `ADDITIONAL_POTION_HP` / `_MP` / `_CP`: added to a heal whose
+    /// skill came from a potion or elixir.
+    AdditionalPotionHp,
+    AdditionalPotionMp,
+    AdditionalPotionCp,
     PhysicalSkillPower,
     MagicalSkillPower,
+    /// Java `Stat.SKILL_POWER_ADD` — flat power added to a damage skill's
+    /// `power` before the formula runs. Read by `calcMagicDam`,
+    /// `calcBlowDamage`, `PhysicalDamage`, `PhysicalDamageHpLink`,
+    /// `PhysicalSoulDamage` and `EnergyDamage`. Fed by `SkillPowerAdd` (the R
+    /// weapons' special abilities) and by a `DIFF` `PhysicalSkillPower` /
+    /// `MagicalSkillPower`, which this dist never declares.
+    SkillPowerAdd,
     /// Java `Stat.PHYSICAL_SKILL_CRITICAL_DAMAGE` and its defence twin — the
     /// crit multiplier for a *physical skill*, which `Formulas.calcCritDamage`
     /// reads instead of `CRITICAL_DAMAGE` when a skill is involved. Heroic
     /// Berserker (396) is the learnable source.
     PhysicalSkillCriticalDamage,
     DefencePhysicalSkillCriticalDamage,
+    /// `PHYSICAL_SKILL_CRITICAL_DAMAGE_ADD` and its defence twin — the flat
+    /// pair `calcCritDamageAdd` reads for a physical skill; `PhysicalDamage`
+    /// adds `max(0, add − defAdd)` to a critical hit.
+    PhysicalSkillCriticalDamageAdd,
+    DefencePhysicalSkillCriticalDamageAdd,
+    /// Java `Stat.CRITICAL_RATE_SKILL` ("physicalSkillCriticalRate") — the
+    /// physical-skill crit rate, finalized by `PSkillCritRateFinalizer` from the
+    /// template's `basePSkillCritRate` (5) and fed by `PhysicalSkillCriticalRate`.
+    CriticalRateSkill,
     /// Java's PvP/PvE damage balance stats, read by one function each —
     /// `Formulas.calculatePvpPveBonus`, which is a term in *every* damage
     /// formula. All of them are `AbstractStatPercentEffect`s, so they merge as
@@ -228,6 +341,10 @@ pub enum Stat {
     PveRaidPhysicalAttackDefence,
     PveRaidPhysicalSkillDefence,
     PveRaidMagicalSkillDefence,
+    /// Java `Stat.DRAGON_WEAPON_DEFENCE` — the target's multiplier on the PvP
+    /// bonus when the attacker's weapon `isDragonWeapon()`. `DragonWeaponDefence`
+    /// declares it; no skill on this dist carries that effect, so it is 1.
+    DragonWeaponDefence,
     /// Java `Stat.PHYSICAL_POLEARM_TARGET_SINGLE` — read in exactly one place,
     /// `Creature.generateAttackTargetData`, which skips the whole polearm
     /// sweep while `getValue(stat, 0) > 0`. Focus Attack (317) is the only
@@ -239,12 +356,18 @@ pub enum Stat {
     /// playable. `calculateDeathExpPenalty` multiplies the lost-exp percentage
     /// by whichever one matches (`getValue(stat, 1)`, so identity is 1.0).
     ///
-    /// The `REDUCE_DEATH_PENALTY_BY_*` twins that the same handler grants are
-    /// **read by nothing in Java** — the third dead stat this epic has turned
-    /// up. Not modelled here; see the note on `SkillEffect::ReduceDropPenalty`.
     ReduceExpLostByMob,
     ReduceExpLostByPvp,
     ReduceExpLostByRaid,
+    /// The `REDUCE_DEATH_PENALTY_BY_*` twins the same handler grants, keyed
+    /// the same way: they scale the Shilen's Breath chance
+    /// (`Player.calculateShilensBreathDebuffLevel`).
+    ReduceDeathPenaltyByMob,
+    ReduceDeathPenaltyByPvp,
+    ReduceDeathPenaltyByRaid,
+    /// Java `Stat.SPHERIC_BARRIER_RANGE`, from `SphericBarrier` (Spallation):
+    /// a debuff cast from farther away is resisted (`calcEffectSuccess`).
+    SphericBarrierRange,
     Breath,
     /// Java `Stat.FALL` ("fall") — despite the name of its only effect
     /// (`SafeFallHeight`), this modifies the **damage** a fall deals, not the
@@ -265,6 +388,8 @@ pub enum Stat {
     /// Schuttgart on this dist, so it is reachable content, not Gracia-only
     /// data.
     VitalityConsumeRate,
+    /// Java `VITALITY_EXP_RATE`: scales the vitality exp/sp multiplier.
+    VitalityExpRate,
     /// Java `Stat.WEIGHT_LIMIT` / `WEIGHT_PENALTY` — `Creature.getMaxLoad()`
     /// (`getValue(WEIGHT_LIMIT, CON bonus × 69000 × config)`) and
     /// `getBonusWeightPenalty()` (`getValue(WEIGHT_PENALTY, 1)`), the extra
@@ -317,6 +442,14 @@ pub enum Stat {
     /// learnable skill grants it on this dist (7 non-learnable ones do), so it
     /// is folded for completeness and reads as the 1.0 default in practice.
     DefenceMagicCriticalDamage,
+    /// `MAGIC_CRITICAL_DAMAGE_ADD` and its defence twin — `calcMagicDam` adds
+    /// `max(0, add − defAdd)` to a magic crit (`critMagicAdd`).
+    MagicCriticalDamageAdd,
+    DefenceMagicCriticalDamageAdd,
+    /// Java `Stat.DEFENCE_MAGIC_CRITICAL_RATE` / `_ADD` — the defender's side of
+    /// the magic-crit roll for a skill with a negative effect.
+    DefenceMagicCriticalRate,
+    DefenceMagicCriticalRateAdd,
     /// Java `Stat.REFLECT_SKILL_PHYSIC` / `REFLECT_SKILL_MAGIC` — the percent
     /// chance that an incoming **debuff** is bounced back onto its caster
     /// (Riposte Stance 340, Physical Mirror 350, Magical Mirror 351). Additive,
@@ -425,6 +558,33 @@ pub enum Stat {
     EarthRes,
     HolyRes,
     DarkRes,
+    /// Java `STAT_STR` … `STAT_CHA` (`BaseStatFinalizer`): the `StatUp`
+    /// modifiers on the eight base stats, folded by [`BaseStats::refinalize`].
+    ///
+    /// [`BaseStats::refinalize`]: crate::model::components::stats::BaseStats::refinalize
+    StatStr,
+    StatDex,
+    StatCon,
+    StatInt,
+    StatWit,
+    StatMen,
+    StatLuc,
+    StatCha,
+    /// Java `BONUS_EXP` / `BONUS_SP` (`ExpModify` / `SpModify`), percent
+    /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
+    BonusExp,
+    BonusSp,
+    /// Java `STAT_BONUS_SKILL_CRITICAL`: the Java `BaseStat` **ordinal**
+    /// (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`) whose bonus replaces STR's
+    /// in the physical skill-crit roll. `StatBonusSkillCritical` adds it.
+    StatBonusSkillCritical,
+    /// Java `STAT_BONUS_SPEED`: the `BaseStat` ordinal (Java order) whose
+    /// value over 55 `SpeedFinalizer` adds to the base speeds.
+    /// `StatBonusSpeed` adds it.
+    StatBonusSpeed,
+    /// Java `WORLD_CHAT_POINTS` (`WorldChatPoints`), around the daily quota
+    /// in `Player.getWorldChatPoints`.
+    WorldChatPoints,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the
@@ -461,6 +621,32 @@ impl Element {
         })
     }
 
+    /// `AttributeType.name()`, the inverse of [`Element::from_xml`].
+    pub fn xml_name(self) -> &'static str {
+        match self {
+            Element::Fire => "FIRE",
+            Element::Water => "WATER",
+            Element::Wind => "WIND",
+            Element::Earth => "EARTH",
+            Element::Holy => "HOLY",
+            Element::Dark => "DARK",
+        }
+    }
+
+    /// `AttributeType.findByClientId` for the six elements.
+    pub fn from_index(index: i32) -> Option<Self> {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| Self::ALL.get(i))
+            .copied()
+    }
+
+    /// `AttributeType.getOpposite`: fire/water, wind/earth, holy/dark.
+    pub fn opposite(self) -> Self {
+        let i = self.index();
+        Self::ALL[if i.is_multiple_of(2) { i + 1 } else { i - 1 }]
+    }
+
     /// Index into per-element arrays (client-id order).
     pub fn index(self) -> usize {
         match self {
@@ -492,17 +678,27 @@ impl Element {
 impl Stat {
     /// Java `Stat.valueOf(name)` — the datapack's `<stat>` element name.
     ///
-    /// Java's enum covers all ~200 stats; only the names actually used by a
-    /// `<stat>` element in this dist are mapped, since that is the sole caller
-    /// (`StatByMoveType`). An unmapped name yields `None` and the effect is
-    /// dropped, matching Java's own behaviour on an unknown enum constant
-    /// (`getEnum` throws and the handler is skipped with a log).
+    /// Java's enum covers all ~200 stats; only the names the dist's
+    /// `<stat>` elements and `ServitorShare`'s param names use are mapped.
+    /// An unmapped name yields `None` and the effect is dropped, matching
+    /// Java's own behaviour on an unknown enum constant (`getEnum` throws and
+    /// the handler is skipped with a log).
     pub fn from_xml(name: &str) -> Option<Self> {
         Some(match name {
             "REGENERATE_HP_RATE" => Stat::RegenerateHpRate,
             "REGENERATE_MP_RATE" => Stat::RegenerateMpRate,
             "REGENERATE_CP_RATE" => Stat::RegenerateCpRate,
             "EVASION_RATE" => Stat::EvasionRate,
+            "MAX_HP" => Stat::MaxHp,
+            "PHYSICAL_ATTACK" => Stat::PhysicalAttack,
+            "PHYSICAL_DEFENCE" => Stat::PhysicalDefence,
+            "MAGIC_ATTACK" => Stat::MagicalAttack,
+            "MAGICAL_DEFENCE" => Stat::MagicalDefence,
+            "MAX_MP" => Stat::MaxMp,
+            "PHYSICAL_ATTACK_SPEED" => Stat::PhysicalAttackSpeed,
+            "MAGIC_ATTACK_SPEED" => Stat::MagicAttackSpeed,
+            "CRITICAL_RATE" => Stat::CriticalRate,
+            "CRITICAL_DAMAGE" => Stat::CriticalDamage,
             _ => return None,
         })
     }
@@ -558,6 +754,13 @@ pub enum StatQualifier {
     /// `CriticalDamagePosition` — counts only when the *attacker* stands in
     /// this position relative to the target (Focus Death 355, Focus Power 357).
     Position(crate::model::movement::Position),
+    /// `AttackAttributeAdd`: the contribution goes to this element's power
+    /// only if it is the one the `pump` picks — the strictly highest positive
+    /// `getAttackElementValue` in `AttributeType` order over what is folded so
+    /// far, or `FIRE` when none is positive. One qualified contribution per
+    /// element stands in for Java's single computed `mergeAdd`; unlike the
+    /// other two it merges into the ordinary `add` map.
+    StrongestAttackAttribute(Element),
 }
 
 /// Java `StatModifierType` (`AbstractStatAddEffect`/`AbstractStatPercentEffect`):
@@ -577,7 +780,7 @@ mod tests {
     /// enum's, deliberately not Java's — see [`BaseStat::from_name`].
     #[test]
     fn base_stat_ordinals_round_trip() {
-        for name in ["STR", "DEX", "CON", "INT", "WIT", "MEN"] {
+        for name in ["STR", "DEX", "CON", "INT", "WIT", "MEN", "CHA", "LUC"] {
             let stat = BaseStat::from_name(name).expect(name);
             assert_eq!(BaseStat::from_ordinal(stat.ordinal()), Some(stat), "{name}");
         }
@@ -585,7 +788,7 @@ mod tests {
         // across, INT would come out as DEX. Ordinal 1 must stay DEX.
         assert_eq!(BaseStat::from_ordinal(1), Some(BaseStat::Dex));
         assert_eq!(BaseStat::Men.ordinal(), 5);
-        assert_eq!(BaseStat::from_ordinal(6), None);
+        assert_eq!(BaseStat::from_ordinal(8), None);
         assert_eq!(BaseStat::from_ordinal(-1), None);
     }
 }

@@ -882,7 +882,7 @@ function HardwareSection({ c }: { c: ConnectedClient }) {
       ) : (
         <p className="text-(--text-muted)">
           Not reported. Hardware info and the HWID come from the client's RequestHardWareInfo
-          packet, which the stock Interlude client does not send.
+          packet, which the stock client does not send.
         </p>
       )}
     </Section>

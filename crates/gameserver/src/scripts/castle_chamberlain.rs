@@ -7,11 +7,6 @@
 //! the lord's cloak + crown. The function *effects* live with their systems:
 //! regen in [`crate::game_loop::stats::regen`], the revive exp-restore in the
 //! restart path, teleport/buffer right here.
-//!
-//! Fort status (`fort_status` / `chamberlain-28.html`) renders an empty list:
-//! Java iterates its castle→fortress table and skips every fortress
-//! `FortManager` can't produce — and this port has no fortresses, so the page
-//! is what Java shows with none loaded.
 
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::format_amount;
@@ -30,6 +25,7 @@ use crate::model::clan::{
     CS_DISMISS, CS_MANAGE_SIEGE, CS_MANOR_ADMIN, CS_OPEN_DOOR, CS_SET_FUNCTIONS, CS_TAXES,
     CS_USE_FUNCTIONS,
 };
+use crate::model::fort::{STATE_CONTRACTED, STATE_INDEPENDENT};
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 
@@ -278,7 +274,7 @@ fn manor(ctx: &mut QuestCtx) -> Option<String> {
         crate::game_loop::helpers::send_sm_to_client(
             ctx.world,
             ctx.client_id,
-            sm_ids::S1_TEXT,
+            sm_ids::S1_2,
             &[SmParam::Text("Manor system is deactivated.".to_string())],
         );
         return None;
@@ -297,13 +293,58 @@ fn manor(ctx: &mut QuestCtx) -> Option<String> {
 // Reports, banish, doors
 // ---------------------------------------------------------------------------
 
-/// `fort_status` (`chamberlain-28.html`): this port has no fortresses, so the
-/// contract list renders exactly as Java does with none loaded — empty.
+/// `FORTRESS`: the fortresses of a castle's land.
+fn domain_forts(castle_id: i32) -> &'static [i32] {
+    match castle_id {
+        1 => &[101, 102, 112, 113],
+        2 => &[103, 112, 114, 115],
+        3 => &[104, 114, 116, 118, 119],
+        4 => &[105, 113, 115, 116, 117],
+        5 => &[106, 107, 117, 118],
+        6 => &[108, 119],
+        7 => &[109, 117, 120],
+        8 => &[110, 120, 121],
+        9 => &[111, 121],
+        _ => &[],
+    }
+}
+
+/// `fort_status` (`chamberlain-28.html`): what each fortress of the land said
+/// to the castle's envoy.
 fn fort_status(ctx: &mut QuestCtx) -> Option<String> {
     if !is_my_lord(ctx) {
         return Some("chamberlain-21.html".to_string());
     }
-    Some(ctx.get_htm("chamberlain-28.html").replace("%list%", ""))
+    let castle_id = chamberlain_castle_id(ctx.npc_id)?;
+    let mut list = String::new();
+    for fort in domain_forts(castle_id)
+        .iter()
+        .filter_map(|id| ctx.world.forts.get(id))
+    {
+        let kind = if fort.id < 112 { 1300133 } else { 1300134 };
+        let status = match fort.state {
+            STATE_INDEPENDENT => 1300122,
+            STATE_CONTRACTED => 1300124,
+            _ => 1300123,
+        };
+        list.push_str(&format!(
+            "<fstring>1300{}</fstring> (<fstring>{kind}</fstring>) : \
+             <font color=\"00FFFF\"><fstring>{status}</fstring></font><br>",
+            fort.id
+        ));
+    }
+    Some(ctx.get_htm("chamberlain-28.html").replace("%list%", &list))
+}
+
+/// `isDomainFortressInContractStatus`: one of the castle's own fortresses (the
+/// first, or the first two of Gludio and Aden) signed.
+fn has_contracted_fort(ctx: &QuestCtx, castle_id: i32) -> bool {
+    let own = if matches!(castle_id, 1 | 5) { 2 } else { 1 };
+    domain_forts(castle_id)
+        .iter()
+        .take(own)
+        .filter_map(|id| ctx.world.forts.get(id))
+        .any(|f| f.state == STATE_CONTRACTED)
 }
 
 fn siege_functions(ctx: &mut QuestCtx) -> Option<String> {
@@ -312,6 +353,9 @@ fn siege_functions(ctx: &mut QuestCtx) -> Option<String> {
             "chamberlain-21.html"
         } else if siege_in_progress(ctx) {
             "chamberlain-08.html"
+        } else if !chamberlain_castle_id(ctx.npc_id).is_some_and(|id| has_contracted_fort(ctx, id))
+        {
+            "chamberlain-27.html"
         } else {
             "chamberlain-12.html"
         }
@@ -664,7 +708,7 @@ fn func_replace(ctx: &QuestCtx, html: String, func: i32, tag: &str) -> String {
             .replace(
                 &format!("%{tag}Reset%"),
                 &format!(
-                    "[<a action=\"bypass -h Quest CastleChamberlain {tag} 0\">Deactivate</a>]"
+                    "[<a action=\"bypass -h Script CastleChamberlain {tag} 0\">Deactivate</a>]"
                 ),
             )
         }
@@ -788,7 +832,7 @@ fn teleport(ctx: &mut QuestCtx) -> Option<String> {
         player,
         npc,
         &format!("tel{}", func.level),
-        "Quest CastleChamberlain goto",
+        "Script CastleChamberlain goto",
     );
     None
 }
@@ -855,12 +899,7 @@ fn cast_buff<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>)
         .unwrap_or(0.0);
     let file = if cost < npc_mp(ctx) {
         let (npc, player) = (ctx.npc, ctx.player);
-        crate::game_loop::npc::support_magic::cast_from_npc(
-            ctx.world,
-            npc,
-            player,
-            (skill_id, skill_lvl),
-        );
+        crate::game_loop::npc::cast::cast_from_npc(ctx.world, npc, player, (skill_id, skill_lvl));
         crate::game_loop::helpers::spend_mp(ctx.world, npc, cost);
         "castleafterbuff.html"
     } else {
@@ -1010,7 +1049,7 @@ fn castle_name(ctx: &QuestCtx) -> String {
         .unwrap_or_default()
 }
 
-/// Java `isOwner`: `canOverrideCond(CASTLE_CONDITIONS)` (a GM here) or the
+/// Java `isOwner`: `isGM()` or the
 /// player's clan owns this chamberlain's castle.
 fn is_owner(ctx: &QuestCtx) -> bool {
     let Some(player) = ctx.world.objects.get_component::<Player>(&ctx.player) else {

@@ -19,9 +19,9 @@ module that departs.
 | `crates/gameserver` | The game server binary — the bulk of the port. |
 | `crates/models` | SeaORM entities for every table, plus thin shared repositories. |
 | `crates/migration` | The schema as SeaORM migrations, and the `l2r-migrate` binary. |
-| `crates/tools` | Offline datapack/client tools and the `l2r-tools` binary ([README](../crates/tools/README.md)). |
+| `crates/tools` | Census and parity tests over the datapack ([README](../crates/tools/README.md)). |
+| `crates/fake_client` | A scripted game client and its text scenarios ([README](../crates/fake_client/scenarios/README.md)). |
 | `crates/dashboard_api` | HTTP API behind the web dashboard ([DASHBOARD.md](DASHBOARD.md)). |
-| `crates/launcher` | The player-facing updater/launcher (egui). |
 | `web/dashboard` | The dashboard SPA (React + Bun + Biome). |
 | `dist/` | The runtime tree — datapack, configs, SQL. **Not ours to change**; see §6. |
 
@@ -133,8 +133,7 @@ Java side effect — that is how parity bugs like the missing
 `TargetUnselected`-on-visibility-drop happen.
 
 These markers are load-bearing, not litter: they are counted by
-`deferral_markers_match_the_recorded_inventory`, which currently expects exactly
-one (`TODO(antharas-cc)`). Adding a gap without recording it there fails the
+`deferral_markers_match_the_recorded_inventory`, which currently expects none. Adding a gap without recording it there fails the
 build; so does closing one without taking it off. See [SCOPE.md](SCOPE.md).
 
 ### `PLAN_*.md` in a comment means a retired plan
@@ -192,5 +191,6 @@ code, and do not write off a datapack value as wrong — the Elven Ruins
 "to village" bug looked like a bad `respawn.xml` and was a missing `RespawnZone`
 port.
 
-The Java tree in the sibling `interlude_classic` repository is the reference
+The L2J Mobius Salvation Java tree (`L2J_Mobius_05.0_Salvation`, checked out
+beside this repository under `gitlab/L2J_Mobius`) is the reference
 implementation to port *from*; work happens here.

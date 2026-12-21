@@ -3,17 +3,6 @@
 use super::QuestScript;
 use std::collections::HashMap;
 use std::sync::Arc;
-use tracing::warn;
-/// The village-master `onEvent` tail: a dialog page of one of `npcs`
-/// (`<npcId>-xx.htm`) coming back through a `Quest <name> <page>` bypass,
-/// which the script simply echoes for [`show_result`] to render. `None` for
-/// anything else, so the caller can fall through to its own handling.
-pub fn echoed_page(event: &str, npcs: &[i32]) -> Option<String> {
-    let own_page =
-        event.ends_with(".htm") && npcs.iter().any(|id| event.starts_with(&id.to_string()));
-    own_page.then(|| event.to_string())
-}
-
 /// Java `QuestManager` + the per-`NpcTemplate` listener containers, built
 /// once at boot: name lookup plus npc-id → script indexes for the
 /// start/talk/kill event routes.
@@ -27,12 +16,29 @@ pub struct QuestRegistry {
     spawn: HashMap<i32, Vec<usize>>,
     skill_see: HashMap<i32, Vec<usize>>,
     aggro_enter: HashMap<i32, Vec<usize>>,
+    npc_hate: HashMap<i32, Vec<usize>>,
+    summon_spawn: HashMap<i32, Vec<usize>>,
     spell_finished: HashMap<i32, Vec<usize>>,
     creature_see: HashMap<i32, Vec<usize>>,
-    first_talk: HashMap<i32, usize>,
+    move_finished: HashMap<i32, Vec<usize>>,
+    traps: HashMap<i32, Vec<usize>>,
+    node_arrived: HashMap<i32, Vec<usize>>,
+    route_finished: HashMap<i32, Vec<usize>>,
+    menu_select: HashMap<i32, Vec<usize>>,
+    enter_zone: HashMap<i32, Vec<usize>>,
+    exit_zone: HashMap<i32, Vec<usize>>,
+    creature_death: HashMap<i32, Vec<usize>>,
+    damage_received: HashMap<i32, Vec<usize>>,
+    instance_enter: HashMap<i32, Vec<usize>>,
+    first_talk: HashMap<i32, Vec<usize>>,
+    item_talk: HashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
+    /// Scripts with `handles_olympiad_results()`.
+    olympiad_results: Vec<usize>,
+    /// Scripts with `handles_ceremony_results()`.
+    ceremony_results: Vec<usize>,
 }
 
 impl QuestRegistry {
@@ -45,16 +51,38 @@ impl QuestRegistry {
         let mut spawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut skill_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut aggro_enter: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut npc_hate: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut summon_spawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
-        // One entry per NPC: the first-talk listener owns the whole chat
-        // window, so two scripts claiming the same NPC is a bug, not a fan-out.
-        let mut first_talk: HashMap<i32, usize> = HashMap::new();
+        let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut traps: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut node_arrived: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut route_finished: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut menu_select: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut damage_received: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut instance_enter: HashMap<i32, Vec<usize>> = HashMap::new();
+        // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
+        // page. Only the Mysterious Wizard (33980) has two (its AI and
+        // `ChamberOfProphecies`), whose pages never apply at the same time.
+        let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut item_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
+        let mut olympiad_results: Vec<usize> = Vec::new();
+        let mut ceremony_results: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {
             by_name.insert(s.name(), idx);
             if s.handles_global_events() {
                 global_events.push(idx);
+            }
+            if s.handles_olympiad_results() {
+                olympiad_results.push(idx);
+            }
+            if s.handles_ceremony_results() {
+                ceremony_results.push(idx);
             }
             for &id in s.start_npcs() {
                 start.entry(id).or_default().push(idx);
@@ -77,22 +105,53 @@ impl QuestRegistry {
             for &id in s.aggro_enter_npcs() {
                 aggro_enter.entry(id).or_default().push(idx);
             }
+            for &id in s.npc_hate_npcs() {
+                npc_hate.entry(id).or_default().push(idx);
+            }
+            for &id in s.summon_spawn_npcs() {
+                summon_spawn.entry(id).or_default().push(idx);
+            }
             for &id in s.spell_finished_npcs() {
                 spell_finished.entry(id).or_default().push(idx);
             }
             for &id in s.creature_see_npcs() {
                 creature_see.entry(id).or_default().push(idx);
             }
+            for &id in s.trap_npcs() {
+                traps.entry(id).or_default().push(idx);
+            }
+            for &id in s.move_finished_npcs() {
+                move_finished.entry(id).or_default().push(idx);
+            }
+            for &id in s.node_arrived_npcs() {
+                node_arrived.entry(id).or_default().push(idx);
+            }
+            for &id in s.route_finished_npcs() {
+                route_finished.entry(id).or_default().push(idx);
+            }
+            for &id in s.menu_select_npcs() {
+                menu_select.entry(id).or_default().push(idx);
+            }
+            for &id in s.enter_zone_ids() {
+                enter_zone.entry(id).or_default().push(idx);
+            }
+            for &id in s.exit_zone_ids() {
+                exit_zone.entry(id).or_default().push(idx);
+            }
+            for &id in s.creature_death_npcs() {
+                creature_death.entry(id).or_default().push(idx);
+            }
             for &id in s.first_talk_npcs() {
-                if let Some(&prev) = first_talk.get(&id) {
-                    warn!(
-                        "QuestRegistry: npc {id} first-talk claimed by both [{}] and [{}]; keeping the first.",
-                        scripts[prev].name(),
-                        s.name(),
-                    );
-                    continue;
-                }
-                first_talk.insert(id, idx);
+                first_talk.entry(id).or_default().push(idx);
+            }
+            for &id in s.item_talk_items() {
+                item_talk.entry(id).or_default().push(idx);
+            }
+            for &id in s.damage_received_npcs() {
+                damage_received.entry(id).or_default().push(idx);
+            }
+            for &id in s.instance_templates() {
+                instance_enter.entry(id).or_default().push(idx);
             }
         }
         Self {
@@ -105,11 +164,42 @@ impl QuestRegistry {
             spawn,
             skill_see,
             aggro_enter,
+            npc_hate,
+            summon_spawn,
             creature_see,
+            move_finished,
+            traps,
+            node_arrived,
+            route_finished,
+            menu_select,
+            enter_zone,
+            exit_zone,
+            creature_death,
+            damage_received,
+            instance_enter,
             spell_finished,
             first_talk,
+            item_talk,
             global_events,
+            olympiad_results,
+            ceremony_results,
         }
+    }
+
+    /// Scripts listening to Olympiad match results.
+    pub fn olympiad_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
+        self.olympiad_results
+            .iter()
+            .map(|&i| self.scripts[i].clone())
+            .collect()
+    }
+
+    /// Scripts listening to Ceremony of Chaos match results.
+    pub fn ceremony_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
+        self.ceremony_results
+            .iter()
+            .map(|&i| self.scripts[i].clone())
+            .collect()
     }
 
     /// Scripts subscribed to the GLOBAL_PLAYERS event stream.
@@ -122,10 +212,19 @@ impl QuestRegistry {
 
     /// The script owning `npc_id`'s chat window, if any (Java
     /// `npc.hasListener(ON_NPC_FIRST_TALK)` + the listener itself).
-    pub fn first_talk_quest(&self, npc_id: i32) -> Option<Arc<dyn QuestScript>> {
+    pub fn first_talk_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.first_talk
             .get(&npc_id)
-            .map(|&i| self.scripts[i].clone())
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_ITEM_TALK` listener on item `id`.
+    pub fn item_talk_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.item_talk
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
     }
 
     pub fn by_name(&self, name: &str) -> Option<Arc<dyn QuestScript>> {
@@ -210,6 +309,22 @@ impl QuestRegistry {
             .unwrap_or_default()
     }
 
+    /// Scripts listing `npc_id` as an `onNpcHate` NPC.
+    pub fn npc_hate_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.npc_hate
+            .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as an `onSummonSpawn` summon.
+    pub fn summon_spawn_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.summon_spawn
+            .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
     /// Scripts listing `npc_id` as a spell-finished NPC.
     pub fn spell_finished_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.spell_finished
@@ -224,6 +339,90 @@ impl QuestRegistry {
             .get(&npc_id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as a move-finished NPC.
+    pub fn trap_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.traps
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn move_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.move_finished
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as a node-arrived NPC.
+    pub fn node_arrived_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.node_arrived
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as a route-finished NPC.
+    pub fn route_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.route_finished
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_NPC_MENU_SELECT` listener on NPC `id`.
+    pub fn menu_select_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.menu_select
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listening for entry into zone `id`.
+    pub fn enter_zone_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.enter_zone
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listening for exit from zone `id`.
+    pub fn exit_zone_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.exit_zone
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_CREATURE_DAMAGE_RECEIVED` listener on `npc_id`.
+    pub fn damage_received_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.damage_received
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts whose `InstanceScript.onEnter` serves template `id`.
+    pub fn instance_enter_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.instance_enter
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_CREATURE_DEATH` listener on `npc_id`.
+    pub fn creature_death_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.creature_death
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Whether any script listens for entry into or exit from zone `id`.
+    pub fn has_zone_listener(&self, id: i32) -> bool {
+        self.enter_zone.contains_key(&id) || self.exit_zone.contains_key(&id)
     }
 
     /// Whether any script watches `npc_id` for creatures entering sight.
@@ -245,6 +444,12 @@ impl QuestRegistry {
         self.start
             .get(&npc_id)
             .is_some_and(|v| v.iter().any(|&i| self.scripts[i].name() == name))
+    }
+
+    /// Whether any script starts a quest at `npc_id` (`npc.hasListener(
+    /// ON_NPC_QUEST_START)`).
+    pub fn has_start_npc(&self, npc_id: i32) -> bool {
+        self.start.contains_key(&npc_id)
     }
 
     pub fn len(&self) -> usize {

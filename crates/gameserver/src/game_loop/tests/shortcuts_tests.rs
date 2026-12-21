@@ -275,9 +275,10 @@ fn skill_upgrade_updates_matching_shortcuts() {
     drain(&mut rx);
     drain_db(&mut db_rx);
 
-    shortcuts::update_skill_shortcuts(&mut world, 3001, 1177, 2);
+    shortcuts::update_skill_shortcuts(&mut world, 3001, 1177, 2, 1003);
     let scs = player_shortcuts(&world, 3001);
-    assert_eq!(scs.iter().find(|sc| sc.id == 1177).unwrap().level, 2);
+    let skill = scs.iter().find(|sc| sc.id == 1177).unwrap();
+    assert_eq!((skill.level, skill.sub_level), (2, 1003));
     assert_eq!(
         scs.iter()
             .find(|sc| sc.kind == ShortcutType::Action)
@@ -288,6 +289,12 @@ fn skill_upgrade_updates_matching_shortcuts() {
     let packets = drain(&mut rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
+    // type, slot, id, then the level and the enchant sub-level as shorts.
+    assert_eq!(
+        i16::from_le_bytes([packets[0][15], packets[0][16]]),
+        1003,
+        "the echo carries the sub-level"
+    );
     // Memory-first: the level bump is in the Shortcuts component; no per-action write.
     assert!(
         drain_db(&mut db_rx).is_empty(),
@@ -295,7 +302,7 @@ fn skill_upgrade_updates_matching_shortcuts() {
     );
 
     // No matching slot → no traffic.
-    shortcuts::update_skill_shortcuts(&mut world, 3001, 9999, 1);
+    shortcuts::update_skill_shortcuts(&mut world, 3001, 9999, 1, 0);
     assert!(drain(&mut rx).is_empty());
     assert!(drain_db(&mut db_rx).is_empty());
 }
@@ -315,6 +322,7 @@ fn from_char_restores_and_prunes_shortcuts() {
         kind,
         id,
         level: 1,
+        sub_level: 0,
         character_type: 1,
         shared_reuse_group: -1,
     };
@@ -368,6 +376,7 @@ fn enter_world_sends_macros_and_shortcut_panel() {
         kind: ShortcutType::Action,
         id: 2,
         level: 0,
+        sub_level: 0,
         character_type: 1,
         shared_reuse_group: -1,
     }];

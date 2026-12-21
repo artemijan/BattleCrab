@@ -11,13 +11,38 @@ use std::collections::HashMap;
 /// character, so no dirty tracking is needed.
 ///
 /// Only the keys a ported subsystem reads live here today —
-/// [`VITALITY_ITEMS_USED`]. The rest of Java's key set (instance origin/restore,
+/// [`VITALITY_ITEMS_USED`] and [`HAIR_ACCESSORY_ENABLED`]. The rest of Java's key set (instance origin/restore,
 /// UI key mapping, ability points, auto-use settings, …) belongs to subsystems
 /// that are not ported; they will land as their milestones do. Player-only.
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
+/// Java `AccountVariables`: the account's `account_gsdata` rows, held by its
+/// character in the world and written through on every change.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AccountVariables(pub HashMap<String, String>);
+
+/// `Player._handysBlockCheckerEventArena` while a Block Checker match holds
+/// the player (Java's `-1` is the component's absence).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct BlockCheckerPlayer {
+    pub arena: usize,
+}
+
 impl PlayerVariables {
+    /// Java `AbstractVariables.getBoolean(key, default)` — `"true"` in any
+    /// case is true, anything else present is false.
+    pub fn get_bool(&self, key: &str, default: bool) -> bool {
+        self.0
+            .get(key)
+            .map_or(default, |v| v.eq_ignore_ascii_case("true"))
+    }
+
+    /// Java `AbstractVariables.set(key, boolean)`.
+    pub fn set_bool(&mut self, key: &str, value: bool) {
+        self.0.insert(key.to_string(), value.to_string());
+    }
+
     /// Java `AbstractVariables.getInt(key, default)` — a non-numeric or absent
     /// value yields the default.
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
@@ -31,12 +56,161 @@ impl PlayerVariables {
     pub fn set_int(&mut self, key: &str, value: i32) {
         self.0.insert(key.to_string(), value.to_string());
     }
+
+    /// Java `AbstractVariables.getLong(key, default)`.
+    pub fn get_long(&self, key: &str, default: i64) -> i64 {
+        self.0
+            .get(key)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    }
+
+    /// Java `AbstractVariables.set(key, long)`.
+    pub fn set_long(&mut self, key: &str, value: i64) {
+        self.0.insert(key.to_string(), value.to_string());
+    }
+
+    /// Java `AbstractVariables.remove(key)`.
+    pub fn remove(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+
+    /// Java `StatSet.getIntegerMap(key)`: `k-v` pairs joined by commas, in
+    /// stored order. Java throws on a bad pair; the port skips it.
+    pub fn get_int_map(&self, key: &str) -> Vec<(i32, i32)> {
+        self.0
+            .get(key)
+            .map(|v| {
+                v.split(',')
+                    .filter_map(|pair| {
+                        let (k, v) = pair.split_once('-')?;
+                        Some((k.parse().ok()?, v.parse().ok()?))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Java `StatSet.setIntegerMap(key, map)`: an empty map removes the key.
+    pub fn set_int_map(&mut self, key: &str, map: &[(i32, i32)]) {
+        if map.is_empty() {
+            self.0.remove(key);
+            return;
+        }
+        let joined = map
+            .iter()
+            .map(|(k, v)| format!("{k}-{v}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        self.0.insert(key.to_string(), joined);
+    }
+
+    /// Java `StatSet.getIntegerList(key)`: the comma-joined ids, or empty.
+    /// Java throws on a bad element; the port skips it.
+    pub fn get_int_list(&self, key: &str) -> Vec<i32> {
+        self.0
+            .get(key)
+            .map(|v| v.split(',').filter_map(|s| s.parse().ok()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Java `StatSet.setIntegerList(key, list)`: an empty list removes the key.
+    pub fn set_int_list(&mut self, key: &str, list: &[i32]) {
+        if list.is_empty() {
+            self.0.remove(key);
+            return;
+        }
+        let joined: Vec<String> = list.iter().map(i32::to_string).collect();
+        self.0.insert(key.to_string(), joined.join(","));
+    }
 }
+
+/// Java `DailyMissionStatus`, by client id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissionStatus {
+    Available = 1,
+    NotAvailable = 2,
+    Completed = 3,
+}
+
+impl MissionStatus {
+    pub fn client_id(self) -> i32 {
+        self as i32
+    }
+
+    /// Java `DailyMissionStatus.valueOf(clientId)`. Java gets `null` for an
+    /// unknown id; the port reads it as not available.
+    pub fn from_client_id(id: i32) -> Self {
+        match id {
+            1 => Self::Available,
+            3 => Self::Completed,
+            _ => Self::NotAvailable,
+        }
+    }
+}
+
+/// Java `DailyMissionPlayerEntry`: one `character_daily_rewards` row, plus the
+/// in-memory `recentlyCompleted` flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MissionEntry {
+    pub status: MissionStatus,
+    pub progress: i32,
+    pub last_completed: i64,
+    /// Set on a claim, never saved: a claimed one-time mission stays listed
+    /// until the next login.
+    pub recently_completed: bool,
+}
+
+impl Default for MissionEntry {
+    fn default() -> Self {
+        Self {
+            status: MissionStatus::NotAvailable,
+            progress: 0,
+            last_completed: 0,
+            recently_completed: false,
+        }
+    }
+}
+
+/// The player's daily mission entries by reward id. Java caches them per
+/// handler and reads each from the DB on first use; the port loads the
+/// character's rows with it.
+#[derive(Component, Debug, Clone, Default)]
+pub struct DailyMissionEntries(pub HashMap<i32, MissionEntry>);
 
 /// `PlayerVariables.VITALITY_ITEMS_USED_VARIABLE_NAME` — how many
 /// vitality-restoring items the character has consumed this week, capped by
 /// `Config.VITALITY_MAX_ITEMS_ALLOWED` and reported by `ExVitalityEffectInfo`.
 pub const VITALITY_ITEMS_USED: &str = "VITALITY_ITEMS_USED";
+
+/// `PlayerVariables.HAIR_ACCESSORY_VARIABLE_NAME` — whether the hair
+/// accessory is drawn (absent = shown). Read by `CharSelectionInfo`.
+pub const HAIR_ACCESSORY_ENABLED: &str = "HAIR_ACCESSORY_ENABLED";
+
+/// Java `Player._hasCharmOfCourage`: a Charm of Courage is held. Not
+/// stored, as in Java; dying ends it.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CharmOfCourage;
+
+/// `//zone_build`'s working set: Java `ZoneBuildManager.PLAYER_LOCATIONS`
+/// for this GM, plus `PlayerAction.ADMIN_SAVE_ZONE` while the "save the
+/// zone?" dialog is open. Never stored.
+#[derive(Component, Debug, Default)]
+pub struct ZoneBuilder {
+    pub points: Vec<(i32, i32, i32)>,
+    pub save_pending: bool,
+}
+
+/// `Player.setVisualHair`/`setVisualHairColor`/`setVisualFace`: the Beauty
+/// Shop's look, over the character's own while set.
+pub const VISUAL_HAIR_ID: &str = "visualHairId";
+pub const VISUAL_HAIR_COLOR_ID: &str = "visualHairColorId";
+pub const VISUAL_FACE_ID: &str = "visualFaceId";
+
+/// `PlayerVariables.ABILITY_POINTS_USED_MAIN_CLASS` /
+/// `ABILITY_POINTS_USED_DUAL_CLASS`: the ability points spent, per class.
+pub const ABILITY_POINTS_USED_MAIN_CLASS: &str = "ABILITY_POINTS_USED";
+pub const ABILITY_POINTS_USED_DUAL_CLASS: &str = "ABILITY_POINTS_DUAL_CLASS_USED";
 
 /// `PlayerVariables.UI_KEY_MAPPING` — the client's saved key layout, stored as
 /// Java stores it: the raw bytes joined by tabs (`RequestSaveKeyMapping`'s
@@ -120,13 +294,19 @@ pub struct Macros {
 }
 
 /// Abnormal visual effects a GM pinned on this creature with `//ave_abnormal`,
-/// independent of any buff. Java has no such component — it calls
+/// or a script on an NPC, independent of any buff. Java has no such component — it calls
 /// `startAbnormalVisualEffect` directly, which mutates the same
 /// `EffectList._abnormalVisualEffects` set the buffs feed. This port keeps the
 /// buff-derived set computed (a fold, never stored), so the manual ones need
 /// somewhere of their own to live.
 #[derive(Component, Debug, Clone, Default)]
 pub struct AdminVisuals(pub Vec<i16>);
+
+/// Java `Player._inCrystallize`: a crystallization estimate is open. Set by
+/// `RequestCrystallizeEstimate`, cleared by the crystallize itself or
+/// `RequestCrystallizeItemCancel`; `RequestCrystallizeItem` needs it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct InCrystallize;
 
 /// GM-toggled state on a player (Java `Creature._isInvul`, `_isUndying`,
 /// `Player.setInvisible`/`setSilenceMode`/`setDietMode`). Presence-based:
@@ -158,13 +338,6 @@ pub struct AdminFlags {
     pub untargetable: bool,
 }
 
-/// The player's in-progress Lucky Lottery number picks (Java `Player._loto[5]`,
-/// G26.5) — the five 1–20 numbers chosen through the Loto NPC dialog before a
-/// ticket is bought. Transient; presence-based (added on first pick, reset to
-/// zeros each time the buy window is (re)opened). `0` = an empty slot.
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct LotoPicks(pub [i32; 5]);
-
 /// The player's in-progress Monster Race bet (Java `Player._raceTickets[2]`,
 /// G26.5): slot 0 = the chosen lane (1–8), slot 1 = the price tier (1–8) picked
 /// through the RaceManager dialog before the ticket is bought. `0` = unset.
@@ -173,12 +346,19 @@ pub struct RaceTicket(pub [i32; 2]);
 
 /// Object id of the last NPC this player clicked/talked to (Java
 /// `Player._lastFolkNpc`, set by `NpcAction.action`). Bare (non-`npc_`-
-/// prefixed) HTML bypasses like `Quest ClanMaster 9000-02.htm` resolve their
+/// prefixed) HTML bypasses like `Script ClanMaster 9000-02.htm` resolve their
 /// NPC through this — Java uses the `validateHtmlAction` origin id there,
 /// which we don't port (see `game_loop/client/bypass.rs`); the distance re-check at
 /// use time is the guard either way. Player-only.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LastFolkNpc(pub i32);
+
+/// Java `Player._questNpcObject`: the NPC of the last quest talk
+/// (`Quest.notifyTalk`) or the last click on an NPC that starts a quest.
+/// `processScriptEvent` falls back to it when the last folk NPC is out of
+/// range. Player-only.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LastQuestNpc(pub i32);
 
 /// Java `Player._fishing` (G32): the active fishing session. `cast_seq`
 /// invalidates stale scheduled reel/cast tasks — a fresh cast (or a stop) bumps
@@ -192,6 +372,14 @@ pub struct FishingSession {
     pub bait_x: i32,
     pub bait_y: i32,
     pub bait_z: i32,
+}
+
+/// Present while a character trains in the Royal Training Camp
+/// (`game_loop::character::training_camp`).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct InTrainingCamp {
+    /// Java `_lastLoc`: where the character entered from.
+    pub return_pos: (i32, i32, i32),
 }
 
 /// Java `Player._observerMode` for the **plain** flavour — the Broadcasting
@@ -220,8 +408,7 @@ pub struct OlympiadObserver {
 /// (Java `SiegeFlag._isAdvanced`). Same NPC as the basic camp (35062); the
 /// flag only changes how much damage the thing takes.
 ///
-/// **Deliberate deviation from Java** — see `docs/CUSTOM_DIST_DEVIATIONS.md`.
-/// `SiegeFlagStatus.reduceHp` reads:
+/// A Java bug fixed (plan F16). `SiegeFlagStatus.reduceHp` reads:
 ///
 /// ```text
 /// if (isAdvancedHeadquarter()) super.reduceHp(value / 2, …);

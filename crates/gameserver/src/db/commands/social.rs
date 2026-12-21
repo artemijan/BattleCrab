@@ -10,6 +10,7 @@ use super::super::EventTx;
 use super::super::ItemRow;
 use super::super::MailRow;
 use super::super::item_row_model;
+use super::super::item_row_upsert;
 use super::super::warn_err;
 use super::clear_mail_items;
 use models::entity;
@@ -84,6 +85,35 @@ pub(super) async fn delete_block(db: &DatabaseConnection, owner: i32, target: i3
     );
 }
 
+pub(super) async fn insert_mentee(db: &DatabaseConnection, char_id: i32, mentor_id: i32) {
+    warn_err(
+        entity::character_mentees::Entity::insert(entity::character_mentees::ActiveModel {
+            char_id: Set(char_id),
+            mentor_id: Set(mentor_id),
+        })
+        .on_conflict(
+            OnConflict::columns([
+                entity::character_mentees::Column::CharId,
+                entity::character_mentees::Column::MentorId,
+            ])
+            .do_nothing()
+            .to_owned(),
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_mentee(db: &DatabaseConnection, mentor_id: i32, char_id: i32) {
+    warn_err(
+        entity::character_mentees::Entity::delete_many()
+            .filter(entity::character_mentees::Column::MentorId.eq(mentor_id))
+            .filter(entity::character_mentees::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
 /// NOTE: this one is deliberately **not** filtered by `relation`,
 /// matching Java's `RequestFriendDel`
 /// (`DELETE ... WHERE (charId=? AND friendId=?) OR (...)`). So
@@ -131,6 +161,16 @@ pub(super) async fn store_mail(db: &DatabaseConnection, message: MailRow) {
             is_deleted_by_receiver: Set(b(message.deleted_by_receiver)),
             send_by_system: Set(message.send_by_system),
             is_returned: Set(b(message.returned)),
+            item_id: Set(message.item_id),
+            enchant_lvl: Set(message.enchant_lvl),
+            elementals: Set(Some(
+                message
+                    .elementals
+                    .iter()
+                    .map(i32::to_string)
+                    .collect::<Vec<_>>()
+                    .join(";"),
+            )),
             ..Default::default()
         })
         .on_conflict(
@@ -148,6 +188,9 @@ pub(super) async fn store_mail(db: &DatabaseConnection, message: MailRow) {
                     entity::messages::Column::IsDeletedByReceiver,
                     entity::messages::Column::SendBySystem,
                     entity::messages::Column::IsReturned,
+                    entity::messages::Column::ItemId,
+                    entity::messages::Column::EnchantLvl,
+                    entity::messages::Column::Elementals,
                 ])
                 .to_owned(),
         )
@@ -204,11 +247,15 @@ pub(super) async fn store_mail_items(
     clear_mail_items(db, message_id).await;
     for it in &items {
         warn_err(
+            // An attachment that kept its object id may still have its
+            // sender's `INVENTORY` row: overwrite it.
             entity::items::Entity::insert(item_row_model(owner_id, it, Some(("MAIL", message_id))))
+                .on_conflict(item_row_upsert())
                 .exec(db)
                 .await,
         );
     }
+    warn_err(crate::db::queries::store_item_extras(db, &items).await);
 }
 
 pub(super) async fn load_custom_mail(db: &DatabaseConnection, event_tx: &EventTx) {
@@ -353,4 +400,173 @@ pub(super) async fn store_petition_feedback(
         .exec(db)
         .await,
     );
+}
+
+pub(super) async fn update_friend_memo(
+    db: &DatabaseConnection,
+    char_id: i32,
+    friend_id: i32,
+    memo: String,
+) {
+    use models::sea_orm::sea_query::Expr;
+    warn_err(
+        entity::character_friends::Entity::update_many()
+            .col_expr(entity::character_friends::Column::Memo, Expr::value(memo))
+            .filter(entity::character_friends::Column::CharId.eq(char_id))
+            .filter(entity::character_friends::Column::FriendId.eq(friend_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn update_premium_item(
+    db: &DatabaseConnection,
+    char_id: i32,
+    item_num: i32,
+    count: i64,
+) {
+    use models::sea_orm::sea_query::Expr;
+    warn_err(
+        entity::character_premium_items::Entity::update_many()
+            .col_expr(
+                entity::character_premium_items::Column::ItemCount,
+                Expr::value(count),
+            )
+            .filter(entity::character_premium_items::Column::CharId.eq(char_id))
+            .filter(entity::character_premium_items::Column::ItemNum.eq(item_num))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_premium_item(db: &DatabaseConnection, char_id: i32, item_num: i32) {
+    warn_err(
+        entity::character_premium_items::Entity::delete_many()
+            .filter(entity::character_premium_items::Column::CharId.eq(char_id))
+            .filter(entity::character_premium_items::Column::ItemNum.eq(item_num))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn store_contact(db: &DatabaseConnection, char_id: i32, contact_id: i32) {
+    warn_err(
+        entity::character_contacts::Entity::insert(entity::character_contacts::ActiveModel {
+            char_id: Set(char_id),
+            contact_id: Set(contact_id),
+        })
+        .on_conflict(
+            OnConflict::columns([
+                entity::character_contacts::Column::CharId,
+                entity::character_contacts::Column::ContactId,
+            ])
+            .do_nothing()
+            .to_owned(),
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_contact(db: &DatabaseConnection, char_id: i32, contact_id: i32) {
+    warn_err(
+        entity::character_contacts::Entity::delete_many()
+            .filter(entity::character_contacts::Column::CharId.eq(char_id))
+            .filter(entity::character_contacts::Column::ContactId.eq(contact_id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `SELECT p.name FROM pets p JOIN items i ON p.item_obj_id = i.object_id
+/// WHERE p.name=? AND i.item_id=?`.
+pub(super) async fn check_pet_name(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    name: String,
+    pet_item_id: i32,
+) {
+    let collars: Vec<i32> = entity::pets::Entity::find()
+        .filter(entity::pets::Column::Name.eq(name.clone()))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| p.item_obj_id)
+        .collect();
+    let exists = !collars.is_empty()
+        && entity::items::Entity::find()
+            .filter(entity::items::Column::ObjectId.is_in(collars))
+            .filter(entity::items::Column::ItemId.eq(pet_item_id))
+            .one(db)
+            .await
+            .ok()
+            .flatten()
+            .is_some();
+    let _ = event_tx.send(DbEvent::PetNameChecked {
+        client_id,
+        name,
+        exists,
+    });
+}
+
+pub(super) async fn load_char_detail(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    name: String,
+    char_id: i32,
+) {
+    let detail = entity::characters::Entity::find_by_id(char_id)
+        .one(db)
+        .await
+        .ok()
+        .flatten()
+        .map(|row| crate::db::CharDetailRow {
+            char_id,
+            level: row.level.unwrap_or(0),
+            class_id: row.classid.unwrap_or(0),
+            clan_id: row.clanid.unwrap_or(0),
+            create_date: row.create_date,
+            last_access: row.last_access,
+        });
+    let _ = event_tx.send(DbEvent::CharDetailLoaded {
+        client_id,
+        name,
+        detail,
+    });
+}
+
+pub(super) async fn insert_party_matching_history(
+    db: &DatabaseConnection,
+    title: String,
+    leader: String,
+) {
+    use entity::party_matching_history::{ActiveModel, Column, Entity};
+    use models::sea_orm::{QueryOrder, QuerySelect};
+    warn_err(
+        Entity::insert(ActiveModel {
+            id: NotSet,
+            title: Set(Some(title)),
+            leader: Set(Some(leader)),
+        })
+        .exec(db)
+        .await,
+    );
+    // Keep the newest rows only: everything below the oldest one kept goes.
+    let keep = crate::model::matching_room::HISTORY_SIZE as u64;
+    if let Ok(Some(oldest_kept)) = Entity::find()
+        .order_by_desc(Column::Id)
+        .offset(keep - 1)
+        .one(db)
+        .await
+    {
+        warn_err(
+            Entity::delete_many()
+                .filter(Column::Id.lt(oldest_kept.id))
+                .exec(db)
+                .await,
+        );
+    }
 }

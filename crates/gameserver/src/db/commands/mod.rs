@@ -4,11 +4,13 @@ use super::DbCommand;
 use super::DbEvent;
 use super::EventTx;
 use super::ID_BLOCK_SIZE;
+use super::IdManagerBoot;
 use super::boot;
 use super::clean_up_database;
 use super::clear_ground_items;
 use super::create_character;
 use super::delete_char;
+use super::load_hero_fights;
 use super::load_next_id;
 use super::reload;
 use super::send_boot_events;
@@ -34,11 +36,24 @@ mod residences;
 mod social;
 mod world;
 
+/// Take up to `count` ids `[start, end)` off the counter, never past
+/// `LastObjectId`. A short or empty block is Java's "Ran out of valid ids":
+/// the game thread skips what it cannot number and logs it.
+fn reserve_ids(next_id: &mut i64, count: i64, last_object_id: i64) -> (i64, i64) {
+    let start = *next_id;
+    let end = (start + count).min(last_object_id + 1).max(start);
+    if end - start < count {
+        error!("IdManager: Ran out of valid ids.");
+    }
+    *next_id = end;
+    (start, end)
+}
+
 pub(crate) async fn run(
     url: String,
     max_connections: u32,
     max_characters: i32,
-    clean_up: bool,
+    ids: IdManagerBoot,
     ground_items: GroundItemBootConfig,
     mut cmd_rx: CmdRx,
     event_tx: EventTx,
@@ -73,19 +88,19 @@ pub(crate) async fn run(
     // Java `IdManager`'s constructor order: clean the orphans first, *then*
     // walk the tables for used object ids. Doing it the other way round would
     // reserve ids belonging to rows this is about to delete.
-    if clean_up {
+    if ids.clean_up {
         clean_up_database(&db).await;
     }
+    // `DatabaseIdManager`'s `UPDATE characters SET online = 0`: nobody is in a
+    // world that has just started, whatever a crash left in the column.
+    characters::set_all_offline(&db).await;
 
-    let mut next_id = load_next_id(&db).await;
+    let mut next_id = load_next_id(&db, ids.first_object_id).await;
 
     // Hand the game thread its initial runtime-id block unprompted (it can't
     // ask before it knows the DB thread is up; see `DbCommand::ReserveIds`).
-    let _ = event_tx.send(DbEvent::IdBlock {
-        start: next_id,
-        end: next_id + ID_BLOCK_SIZE,
-    });
-    next_id += ID_BLOCK_SIZE;
+    let (start, end) = reserve_ids(&mut next_id, ID_BLOCK_SIZE, ids.last_object_id);
+    let _ = event_tx.send(DbEvent::IdBlock { start, end });
 
     send_boot_events(&db, &ground_items, &event_tx).await;
 
@@ -95,12 +110,19 @@ pub(crate) async fn run(
                 reload(&db, &event_tx, client_id, account, true).await
             }
             DbCommand::CreateCharacter { client_id, data } => {
-                let result = create_character(&db, &mut next_id, max_characters, &data).await;
-                let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
+                let result = if next_id > ids.last_object_id {
+                    error!("IdManager: Ran out of valid ids.");
+                    CreateResult::Fail
+                } else {
+                    create_character(&db, &mut next_id, max_characters, &data).await
+                };
                 if result == CreateResult::Ok {
-                    // Java caches the list after creation but does not re-send it.
-                    reload(&db, &event_tx, client_id, data.account, false).await;
+                    // Java caches the list after creation but does not re-send it. Cache it BEFORE the
+                    // CharCreateOk goes out: the client answers that with RequestGotoLobby, which is
+                    // served from this cache (events are handled in order on the game loop).
+                    reload(&db, &event_tx, client_id, data.account.clone(), false).await;
                 }
+                let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
             }
             DbCommand::MarkDelete {
                 client_id,
@@ -135,11 +157,8 @@ pub(crate) async fn run(
             DbCommand::ClearGroundItems => clear_ground_items(&db).await,
             DbCommand::StorePlayer { save } => store_player(&db, &save).await,
             DbCommand::ReserveIds { count } => {
-                let _ = event_tx.send(DbEvent::IdBlock {
-                    start: next_id,
-                    end: next_id + count,
-                });
-                next_id += count;
+                let (start, end) = reserve_ids(&mut next_id, count, ids.last_object_id);
+                let _ = event_tx.send(DbEvent::IdBlock { start, end });
             }
             DbCommand::InsertFriendPair { a, b } => social::insert_friend_pair(&db, a, b).await,
             DbCommand::InsertBlock { owner, target } => {
@@ -147,6 +166,19 @@ pub(crate) async fn run(
             }
             DbCommand::DeleteBlock { owner, target } => {
                 social::delete_block(&db, owner, target).await
+            }
+            DbCommand::InsertMentee { char_id, mentor_id } => {
+                social::insert_mentee(&db, char_id, mentor_id).await
+            }
+            DbCommand::InsertCommissionItem { row } => {
+                commerce::insert_commission_item(&db, row).await
+            }
+            DbCommand::DeleteCommissionItem {
+                commission_id,
+                object_id,
+            } => commerce::delete_commission_item(&db, commission_id, object_id).await,
+            DbCommand::DeleteMentee { mentor_id, char_id } => {
+                social::delete_mentee(&db, mentor_id, char_id).await
             }
             DbCommand::DeleteFriendPair { a, b } => social::delete_friend_pair(&db, a, b).await,
             DbCommand::InsertClan {
@@ -167,6 +199,12 @@ pub(crate) async fn run(
             } => clans::save_clan_skill(&db, clan_id, skill_id, skill_level, skill_name).await,
             DbCommand::DeleteClanSkill { clan_id, skill_id } => {
                 clans::delete_clan_skill(&db, clan_id, skill_id).await
+            }
+            DbCommand::SaveClanVariable { clan_id, var, val } => {
+                clans::save_clan_variable(&db, clan_id, var, val).await
+            }
+            DbCommand::DeleteClanVariable { clan_id, var } => {
+                clans::delete_clan_variable(&db, clan_id, &var).await
             }
             DbCommand::StoreCursedWeapon {
                 item_id,
@@ -221,11 +259,34 @@ pub(crate) async fn run(
                 level,
                 exp,
                 sp,
+                vitality_points,
+                dual,
             } => {
-                characters::store_sub_class(&db, char_id, class_id, class_index, level, exp, sp)
-                    .await
+                characters::store_sub_class(
+                    &db,
+                    char_id,
+                    crate::model::SubClass {
+                        class_id,
+                        class_index,
+                        level,
+                        exp,
+                        sp,
+                        vitality_points,
+                        dual,
+                    },
+                )
+                .await
             }
             DbCommand::DeleteNpcRespawn { npc_id } => world::delete_npc_respawn(&db, npc_id).await,
+            DbCommand::InsertInstanceTime {
+                char_id,
+                instance_id,
+                time,
+            } => world::insert_instance_time(&db, char_id, instance_id, time).await,
+            DbCommand::DeleteInstanceTime {
+                char_id,
+                instance_id,
+            } => world::delete_instance_time(&db, char_id, instance_id).await,
             DbCommand::RemoveCursedWeapon { item_id } => {
                 residences::remove_cursed_weapon(&db, item_id).await
             }
@@ -240,6 +301,9 @@ pub(crate) async fn run(
                     &db, char_id, item_id, reputation, pk_kills, skill_ids,
                 )
                 .await
+            }
+            DbCommand::UpdateOnlineStatus { char_id, online } => {
+                characters::update_online_status(&db, char_id, online).await
             }
             DbCommand::UpdateCastleSide { castle_id, side } => {
                 residences::update_castle_side(&db, castle_id, side).await
@@ -318,8 +382,32 @@ pub(crate) async fn run(
                 )
                 .await
             }
+            DbCommand::SaveAirShip { owner_id, fuel } => {
+                world::save_air_ship(&db, owner_id, fuel).await
+            }
             DbCommand::SaveGlobalVariable { var, value } => {
                 world::save_global_variable(&db, var, value).await
+            }
+            DbCommand::SaveUndergroundColiseum {
+                arena_id,
+                leader,
+                wins,
+            } => world::save_underground_coliseum(&db, arena_id, leader, wins).await,
+            DbCommand::SaveAnnouncement {
+                id,
+                kind,
+                initial,
+                delay,
+                repeat,
+                author,
+                content,
+            } => {
+                world::save_announcement(&db, id, kind, initial, delay, repeat, author, content)
+                    .await
+            }
+            DbCommand::DeleteAnnouncement { id } => world::delete_announcement(&db, id).await,
+            DbCommand::DeleteGlobalVariable { var } => {
+                world::delete_global_variable(&db, var).await
             }
             DbCommand::SaveSiegeClan {
                 castle_id,
@@ -328,6 +416,24 @@ pub(crate) async fn run(
             } => residences::save_siege_clan(&db, castle_id, clan_id, kind).await,
             DbCommand::RemoveSiegeClan { castle_id, clan_id } => {
                 residences::remove_siege_clan(&db, castle_id, clan_id).await
+            }
+            DbCommand::SaveFort(row) => residences::save_fort(&db, row).await,
+            DbCommand::SaveFortFunction {
+                fort_id,
+                func_type,
+                func,
+            } => residences::save_fort_function(&db, fort_id, func_type, func).await,
+            DbCommand::DeleteFortFunction { fort_id, func_type } => {
+                residences::delete_fort_function(&db, fort_id, func_type).await
+            }
+            DbCommand::SaveFortSiegeClan { fort_id, clan_id } => {
+                residences::save_fort_siege_clan(&db, fort_id, clan_id).await
+            }
+            DbCommand::RemoveFortSiegeClan { fort_id, clan_id } => {
+                residences::remove_fort_siege_clan(&db, fort_id, clan_id).await
+            }
+            DbCommand::UpdateClanBloodOath { clan_id, count } => {
+                clans::update_clan_blood_oath(&db, clan_id, count).await
             }
             DbCommand::SaveClanHallBid {
                 hall_id,
@@ -379,14 +485,32 @@ pub(crate) async fn run(
                 .await
             }
             DbCommand::SaveHeroes { heroes } => olympiad::save_heroes(&db, heroes).await,
+            DbCommand::DeleteHeroItems { item_ids } => {
+                olympiad::delete_hero_items(&db, item_ids).await
+            }
             DbCommand::SnapshotOlympiadEom => olympiad::snapshot_olympiad_eom(&db).await,
             DbCommand::ClaimHero { char_id } => olympiad::claim_hero(&db, char_id).await,
+            DbCommand::UpdateHeroMessage { char_id, message } => {
+                olympiad::update_hero_message(&db, char_id, message).await
+            }
             DbCommand::SaveHeroDiary {
                 char_id,
                 time,
                 action,
                 param,
             } => olympiad::save_hero_diary(&db, char_id, time, action, param).await,
+            DbCommand::SaveOlympiadFight {
+                char_ids,
+                classes,
+                winner,
+                start,
+                time,
+                classed,
+            } => olympiad::save_fight(&db, char_ids, classes, winner, start, time, classed).await,
+            DbCommand::LoadHeroFights { char_ids } => {
+                let fights = load_hero_fights(&db, &char_ids).await;
+                let _ = event_tx.send(DbEvent::HeroFightsLoaded { fights });
+            }
             DbCommand::UpdateClanLevel { clan_id, level } => {
                 clans::update_clan_level(&db, clan_id, level).await
             }
@@ -589,6 +713,76 @@ pub(crate) async fn run(
                 var,
                 value,
             } => characters::store_account_var(&db, account_name, var, value).await,
+            DbCommand::DeleteCharVarForAll { var } => {
+                characters::delete_char_var_for_all(&db, var).await
+            }
+            DbCommand::DeleteAccountVar { account_name, var } => {
+                characters::delete_account_var(&db, account_name, var).await
+            }
+            DbCommand::DeleteAccountVarForAll { var } => {
+                characters::delete_account_var_for_all(&db, var).await
+            }
+            DbCommand::UpdateFriendMemo {
+                char_id,
+                friend_id,
+                memo,
+            } => social::update_friend_memo(&db, char_id, friend_id, memo).await,
+            DbCommand::UpdatePremiumItem {
+                char_id,
+                item_num,
+                count,
+            } => social::update_premium_item(&db, char_id, item_num, count).await,
+            DbCommand::DeletePremiumItem { char_id, item_num } => {
+                social::delete_premium_item(&db, char_id, item_num).await
+            }
+            DbCommand::InsertPartyMatchingHistory { title, leader } => {
+                social::insert_party_matching_history(&db, title, leader).await
+            }
+            DbCommand::StoreContact {
+                char_id,
+                contact_id,
+            } => social::store_contact(&db, char_id, contact_id).await,
+            DbCommand::DeleteContact {
+                char_id,
+                contact_id,
+            } => social::delete_contact(&db, char_id, contact_id).await,
+            DbCommand::StorePet { owner_id, row } => {
+                if let Err(e) =
+                    crate::db::queries::character_store::upsert_pet(&db, owner_id, &row).await
+                {
+                    tracing::warn!("DB thread: store pet {} failed: {e}", row.collar_object_id);
+                }
+            }
+            DbCommand::CheckPetName {
+                client_id,
+                name,
+                pet_item_id,
+            } => social::check_pet_name(&db, &event_tx, client_id, name, pet_item_id).await,
+            DbCommand::LoadCharDetail {
+                client_id,
+                name,
+                char_id,
+            } => social::load_char_detail(&db, &event_tx, client_id, name, char_id).await,
+            DbCommand::StoreDailyMission {
+                char_id,
+                reward_id,
+                status,
+                progress,
+                last_completed,
+            } => {
+                characters::store_daily_mission(
+                    &db,
+                    char_id,
+                    reward_id,
+                    status,
+                    progress,
+                    last_completed,
+                )
+                .await
+            }
+            DbCommand::DeleteCharVar { char_id, var } => {
+                characters::delete_char_var(&db, char_id, var).await
+            }
             DbCommand::StoreCharVar {
                 char_id,
                 var,
@@ -620,44 +814,23 @@ pub(crate) async fn run(
                 .await
             }
             DbCommand::DeleteMail { message_id } => social::delete_mail(&db, message_id).await,
-            DbCommand::StoreOfflineWarehouseItems { owner_id, items } => {
-                commerce::store_offline_warehouse_items(&db, owner_id, items).await
-            }
+            DbCommand::StoreOfflineItems {
+                owner_id,
+                loc,
+                items,
+            } => commerce::store_offline_items(&db, owner_id, loc, items).await,
             DbCommand::StoreMailItems {
                 message_id,
                 owner_id,
                 items,
             } => social::store_mail_items(&db, message_id, owner_id, items).await,
-            DbCommand::StoreLottery {
-                idnr,
-                enddate,
-                prize,
-            } => minigames::store_lottery(&db, idnr, enddate, prize).await,
-            DbCommand::FinishLottery {
-                idnr,
-                prize,
-                newprize,
-                number1,
-                number2,
-                prize1,
-                prize2,
-                prize3,
-            } => {
-                minigames::finish_lottery(
-                    &db, idnr, prize, newprize, number1, number2, prize1, prize2, prize3,
-                )
-                .await
-            }
-            DbCommand::IncreaseLotteryPrize { idnr, prize } => {
-                minigames::increase_lottery_prize(&db, idnr, prize).await
-            }
             DbCommand::LoadCustomMail => social::load_custom_mail(&db, &event_tx).await,
+            DbCommand::DeleteItemsByItemId { item_id } => {
+                commerce::delete_items_by_item_id(&db, item_id).await
+            }
             DbCommand::LoadBirthdays { days } => social::load_birthdays(&db, &event_tx, days).await,
             DbCommand::DeleteCustomMail { date, receiver } => {
                 social::delete_custom_mail(&db, date, receiver).await
-            }
-            DbCommand::LoadLotteryTickets { round } => {
-                minigames::load_lottery_tickets(&db, &event_tx, round).await
             }
             DbCommand::SaveMdtHistory {
                 race_id,
@@ -768,6 +941,15 @@ pub(crate) async fn run(
             }
             DbCommand::ResetRecommends => characters::reset_recommends(&db).await,
             DbCommand::ResetWorldChatPoints => characters::reset_world_chat_points(&db).await,
+            DbCommand::DeleteCharacterVariableEverywhere { var } => {
+                characters::delete_character_variable_everywhere(&db, var).await
+            }
+            DbCommand::ResetDailySkillReuse { skill_ids } => {
+                characters::reset_daily_skill_reuse(&db, skill_ids).await
+            }
+            DbCommand::ResetDailyItemReuse { item_ids } => {
+                characters::reset_daily_item_reuse(&db, item_ids).await
+            }
             DbCommand::ResetVitality { weekly } => characters::reset_vitality(&db, weekly).await,
             DbCommand::RepairCharacter { char_name } => {
                 characters::repair_character(&db, char_name).await

@@ -1,5 +1,4 @@
-//! `ai/others` slice 1 — the `multisell` NPC bypass and the three wandering
-//! Mammon merchants.
+//! `ai/others` slice 1 — the `multisell` NPC bypass and the Mammons.
 
 use super::*;
 use crate::game_loop::character::inventory;
@@ -132,40 +131,44 @@ fn register_mammon_templates(world: &mut World) {
     }
 }
 
-/// Boot places exactly one of each Mammon, and the 30-minute beat moves them
-/// instead of piling up copies (Java deletes `_lastSpawn` first).
+/// Boot places one of each Mammon, all in the same town, and the hourly beat
+/// moves the three together instead of piling up copies (Java deletes
+/// `_mammons` first).
 #[test]
-fn mammons_spawn_at_boot_and_relocate_without_duplicating() {
+fn mammons_spawn_together_and_move_without_duplicating() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
 
+    world.force_roll(2); // Rune
     area::spawn_at_boot(&mut world);
     for npc_id in [MERCHANT_OF_MAMMON, BLACKSMITH_OF_MAMMON, PRIEST_OF_MAMMON] {
-        assert_eq!(
-            insert_positions_for(&mut world, npc_id).len(),
-            1,
-            "exactly one {npc_id} after boot"
-        );
+        let at = insert_positions_for(&mut world, npc_id);
+        assert_eq!(at.len(), 1, "exactly one {npc_id} after boot");
+        assert!((42_700..42_900).contains(&at[0].0), "{npc_id} is in Rune");
     }
 
-    for _ in 0..5 {
-        area::relocate_mammon(&mut world, MERCHANT_OF_MAMMON);
-        assert_eq!(
-            insert_positions_for(&mut world, MERCHANT_OF_MAMMON).len(),
-            1,
-            "relocation never duplicates the Merchant"
-        );
+    for town in [0, 1, 0] {
+        world.force_roll(town);
+        area::respawn_mammons(&mut world);
+        for npc_id in [MERCHANT_OF_MAMMON, BLACKSMITH_OF_MAMMON, PRIEST_OF_MAMMON] {
+            let at = insert_positions_for(&mut world, npc_id);
+            assert_eq!(at.len(), 1, "the move never duplicates {npc_id}");
+            let x = if town == 0 {
+                146_800..146_900
+            } else {
+                81_200..81_300
+            };
+            assert!(x.contains(&at[0].0), "{npc_id} moved to town {town}");
+        }
     }
 }
 
-/// The Priest of Mammon (33511) also has seven *static* spawns in the dist.
-/// The script must delete the copy it placed — tracked in `World.mammon_spawns`
-/// — not whichever 33511 it finds, or every relocation would eat a town NPC.
+/// The script deletes the copies it placed (`World.mammon_spawns`), never
+/// another NPC with a Mammon's id.
 #[test]
-fn relocating_the_priest_leaves_static_spawns_alone() {
+fn moving_the_mammons_leaves_other_copies_alone() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
-    // A "static" Priest, as the spawn data would place him.
     add_test_npc(
         &mut world,
         NPC_OID,
@@ -178,18 +181,12 @@ fn relocating_the_priest_leaves_static_spawns_alone() {
     );
 
     area::spawn_at_boot(&mut world);
-    assert_eq!(
-        insert_positions_for(&mut world, PRIEST_OF_MAMMON).len(),
-        2,
-        "the static Priest plus the script's own"
-    );
-
     for _ in 0..3 {
-        area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
+        area::respawn_mammons(&mut world);
         assert_eq!(
             insert_positions_for(&mut world, PRIEST_OF_MAMMON).len(),
             2,
-            "still the static Priest plus exactly one script copy"
+            "the other Priest plus exactly one script copy"
         );
     }
     assert!(
@@ -197,19 +194,19 @@ fn relocating_the_priest_leaves_static_spawns_alone() {
             .objects
             .get_component::<model::npc::Npc>(&NPC_OID)
             .is_some(),
-        "the static Priest is never the one deleted"
+        "the other Priest is never the one deleted"
     );
 }
 
-/// `findNearestCastle` over the real siege zones: each Priest haunt names the
-/// town it stands in.
+/// `findNearestCastle` over the real siege zones: each Mammon town names its
+/// castle.
 #[test]
-fn nearest_castle_resolves_the_mammon_haunts() {
+fn nearest_castle_resolves_the_mammon_towns() {
     let zones = ZoneData::load_from(DIST);
     for (x, y, z, expected) in [
-        (146882, 29665, -2264, 5), // Aden
-        (81284, 150155, -3528, 3), // Giran
-        (42784, -41236, -2192, 8), // Rune
+        (146873, 29448, -2264, 5), // Aden
+        (81266, 150091, -3528, 3), // Giran
+        (42825, -41337, -2184, 8), // Rune
     ] {
         assert_eq!(
             zones.nearest_castle_at(x, y, z),
@@ -219,10 +216,9 @@ fn nearest_castle_resolves_the_mammon_haunts() {
     }
 }
 
-/// With `AnnounceMammonSpawn` on, each relocation shouts the merchant's line
-/// naming the castle it landed near. The roll is forced onto the Giran haunt.
+/// With `AnnounceMammonSpawn` on, each move announces the Blacksmith's town.
 #[test]
-fn mammon_spawn_announces_the_nearest_castle() {
+fn mammon_spawn_announces_the_town() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
     world.data.zone_data = ZoneData::load_from(DIST);
@@ -231,32 +227,60 @@ fn mammon_spawn_announces_the_nearest_castle() {
     let mut rx = ingame_player(&mut world, 1, 8804, 0, 0, 0);
     drain(&mut rx);
 
-    // Haunt index 1 = Giran.
-    world.force_roll(1);
-    area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
+    world.force_roll(1); // Giran
+    area::respawn_mammons(&mut world);
 
     let said: Vec<Vec<u8>> = drain(&mut rx)
         .into_iter()
         .filter(|p| p[0] == server_packets::opcodes::SAY2)
         .collect();
-    assert_eq!(said.len(), 1, "one announcement per relocation");
+    assert_eq!(said.len(), 1, "one announcement per move");
     assert!(
-        contains_utf16(
-            &said[0],
-            "Priest of Mammon has been spawned in Town of Giran."
-        ),
-        "the line names the castle nearest the haunt he picked"
+        contains_utf16(&said[0], "Mammon's has been spawned in Town of Giran."),
+        "the line names the Blacksmith's castle"
     );
 
-    // And with the config off, nothing is said.
     world.cfg.npc.announce_mammon_spawn = false;
-    world.force_roll(1);
-    area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
+    area::respawn_mammons(&mut world);
     assert!(
         !drain(&mut rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SAY2),
-        "AnnounceMammonSpawn=False keeps the relocation quiet"
+        "AnnounceMammonSpawn=False keeps the move quiet"
+    );
+}
+
+/// First talk opens `<npcId>.html`, and the Blacksmith's page buttons
+/// (`Script Mammons 31126-01.html`) are served.
+#[test]
+fn the_mammons_pages_open() {
+    let (mut world, _db, _l) = quest_test_world();
+    register_mammon_templates(&mut world);
+    add_test_npc(
+        &mut world,
+        NPC_OID,
+        BLACKSMITH_OF_MAMMON,
+        "Merchant",
+        70,
+        100,
+        0,
+        0,
+    );
+    let mut rx = ingame_player(&mut world, 1, 8805, 60, 0, 0);
+    drain(&mut rx);
+
+    let page = talk_to_npc(&mut world, 1, &mut rx);
+    assert!(
+        page.contains("Script Mammons 31126-01.html"),
+        "31126.html: {page}"
+    );
+
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Mammons 31126-01.html"));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| contains_utf16(p, "Craft R-Grade Dual Weapon")),
+        "31126-01.html"
     );
 }
 
@@ -333,7 +357,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     // A clanless passer-by is turned away.
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        !html.is_empty() && !html.contains("Quest CastleBlacksmith"),
+        !html.is_empty() && !html.contains("Script CastleBlacksmith"),
         "the refusal page has no console buttons: {html}"
     );
 
@@ -341,7 +365,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     make_castle_lord(&mut world, 8810);
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        html.contains("Quest CastleBlacksmith"),
+        html.contains("Script CastleBlacksmith"),
         "the lord sees the console: {html}"
     );
 }
@@ -378,7 +402,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
         &mut world,
         1,
         &bypass_body(&format!(
-            "npc_{NPC_OID}_Quest CastleDoorManager manageDoors 1"
+            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"
         )),
     );
     assert!(!world.geo.doors.is_open(door1), "a stranger opens nothing");
@@ -389,7 +413,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
         &mut world,
         1,
         &bypass_body(&format!(
-            "npc_{NPC_OID}_Quest CastleDoorManager manageDoors 1"
+            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"
         )),
     );
     assert!(world.geo.doors.is_open(door1), "gate 1 opened");
@@ -400,7 +424,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
         &mut world,
         1,
         &bypass_body(&format!(
-            "npc_{NPC_OID}_Quest CastleDoorManager manageDoors 0"
+            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 0"
         )),
     );
     assert!(!world.geo.doors.is_open(door1), "gate 1 closed");
@@ -412,7 +436,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
         &mut world,
         1,
         &bypass_body(&format!(
-            "npc_{NPC_OID}_Quest CastleDoorManager manageDoors 1"
+            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"
         )),
     );
     assert!(
@@ -481,7 +505,9 @@ fn mercenary_manager_limit_page_names_the_castle() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest CastleMercenaryManager limit")),
+        &bypass_body(&format!(
+            "npc_{NPC_OID}_Script CastleMercenaryManager limit"
+        )),
     );
     let html = drain(&mut rx)
         .iter()
@@ -518,7 +544,7 @@ fn mercenary_manager_needs_its_privilege() {
 
     let refused = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        !refused.contains("Quest CastleMercenaryManager"),
+        !refused.contains("Script CastleMercenaryManager"),
         "no console without CS_MERCENARIES: {refused}"
     );
 
@@ -529,7 +555,7 @@ fn mercenary_manager_needs_its_privilege() {
         .clan_privs = CS_MERCENARIES;
     let allowed = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
-        allowed.contains("Quest CastleMercenaryManager"),
+        allowed.contains("Script CastleMercenaryManager"),
         "the privilege opens the console: {allowed}"
     );
 }
@@ -557,7 +583,7 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest CastleWarehouse Receive")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script CastleWarehouse Receive")),
     );
     assert_eq!(
         world
@@ -578,7 +604,7 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest CastleWarehouse Receive")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script CastleWarehouse Receive")),
     );
     assert_eq!(
         world
@@ -707,7 +733,7 @@ fn a_wounded_mob_polymorphs_into_its_next_form() {
 
     // 20% chance → a roll of 0 fires it; the bark group rolls next.
     world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false);
+    quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false, 1.0);
 
     assert_eq!(
         npc_count(&mut world, TRANSCENDER_1),
@@ -746,7 +772,7 @@ fn a_failed_chance_roll_leaves_the_mob_alone() {
 
     // chance is 20 — a roll of 20 misses.
     world.force_roll(20);
-    quests::notify_attack(&mut world, 8831, NPC_OID, TRANSCENDER_1, None, false);
+    quests::notify_attack(&mut world, 8831, NPC_OID, TRANSCENDER_1, None, false, 1.0);
 
     assert_eq!(
         npc_count(&mut world, TRANSCENDER_1),
@@ -803,7 +829,7 @@ fn timak_leader_calls_privates_one_at_a_time() {
 
     // rate 100 always passes; the second roll picks the bark.
     world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false);
+    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false, 1.0);
     assert_eq!(npc_count(&mut world, PRIVATE_A), 1, "one private answered");
     assert_eq!(
         npc_count(&mut world, PRIVATE_B),
@@ -812,7 +838,7 @@ fn timak_leader_calls_privates_one_at_a_time() {
     );
 
     world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false);
+    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false, 1.0);
     assert_eq!(
         npc_count(&mut world, PRIVATE_B),
         1,
@@ -830,7 +856,7 @@ fn an_elpy_flees_from_its_attacker() {
     // The attacker stands to the west, so the mob should run east.
     let _rx = ingame_player(&mut world, 1, 8834, -100, 0, 0);
 
-    quests::notify_attack(&mut world, 8834, NPC_OID, ELPY, None, false);
+    quests::notify_attack(&mut world, 8834, NPC_OID, ELPY, None, false, 1.0);
 
     let intention = world
         .objects
@@ -944,18 +970,16 @@ fn the_dist_ships_day_night_templates_and_non_default_groups() {
         .iter()
         .filter(|t| t.ai.as_deref() == Some("DayNightSpawns"))
         .count();
-    assert_eq!(day_night, 50, "DayNightSpawns templates");
-    // Not 2 groups apiece: the Interlude map tiles ship their day and night
-    // halves in separate files (one group each), and Devil's Isle has a
-    // template with two `dayTime` groups. `manageSpawns` works per group, so
-    // both shapes are fine.
+    assert_eq!(day_night, 231, "DayNightSpawns templates");
+    // Not 2 groups apiece: most templates carry only a `nightTime` group.
+    // `manageSpawns` works per group, so every shape is fine.
     let phase_groups = spawns
         .spawns
         .iter()
         .flat_map(|t| &t.groups)
         .filter(|g| matches!(g.name.as_deref(), Some("dayTime") | Some("nightTime")))
         .count();
-    assert_eq!(phase_groups, 94, "dayTime + nightTime groups");
+    assert_eq!(phase_groups, 236, "dayTime + nightTime groups");
     let non_default = spawns
         .spawns
         .iter()
@@ -963,7 +987,7 @@ fn the_dist_ships_day_night_templates_and_non_default_groups() {
         .filter(|g| !g.spawn_by_default)
         .count();
     assert_eq!(
-        non_default, 95,
+        non_default, 34,
         "groups a script owns rather than the boot pass"
     );
     assert!(
@@ -1009,6 +1033,40 @@ fn only_the_in_phase_half_of_a_day_night_template_stands() {
     spawn_scripts::on_day_night_change(&mut world, true);
     assert_eq!(npc_count(&mut world, NIGHT_MOB), 1);
     assert_eq!(npc_count(&mut world, DAY_MOB), 0);
+}
+
+/// F20: Salvation's phase groups mostly spawn by default, so the boot pass
+/// has already placed them when the script activates. Java's activation then
+/// spawns the in-phase group a second time and leaves the other standing until
+/// the first transition; the port ends boot with exactly the in-phase half.
+#[test]
+fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
+    const DAY_MOB: i32 = 24052;
+    const NIGHT_MOB: i32 = 24055;
+    let (mut world, _db, _l) = combat_test_world();
+    register_monster(&mut world, DAY_MOB);
+    register_monster(&mut world, NIGHT_MOB);
+    let mut template = day_night_test_template(DAY_MOB, NIGHT_MOB);
+    for g in &mut template.groups {
+        g.spawn_by_default = true;
+    }
+    world.data.spawn_data.spawns = vec![template];
+
+    crate::game_loop::npc::spawn_all(&mut world);
+    assert_eq!(
+        npc_count(&mut world, DAY_MOB) + npc_count(&mut world, NIGHT_MOB),
+        2
+    );
+    spawn_scripts::activate_at_boot(&mut world);
+
+    let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+    let (stays, goes) = if night {
+        (NIGHT_MOB, DAY_MOB)
+    } else {
+        (DAY_MOB, NIGHT_MOB)
+    };
+    assert_eq!(npc_count(&mut world, stays), 1, "the in-phase half, once");
+    assert_eq!(npc_count(&mut world, goes), 0, "the other half is gone");
 }
 
 /// **A phase change under a live player has to be visible.** Placing an NPC
@@ -1184,7 +1242,7 @@ fn arena_manager_charges_for_cp_recovery() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ArenaManager CPrecovery")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager CPrecovery")),
     );
     assert_eq!(adena_of(&mut world, 8850), 0, "nothing to take");
 
@@ -1192,7 +1250,7 @@ fn arena_manager_charges_for_cp_recovery() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ArenaManager CPrecovery")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager CPrecovery")),
     );
     assert_eq!(
         adena_of(&mut world, 8850),
@@ -1215,7 +1273,7 @@ fn arena_manager_sells_the_buff_package() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ArenaManager Buff")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager Buff")),
     );
     assert_eq!(
         adena_of(&mut world, 8851),
@@ -1245,7 +1303,7 @@ fn toi_vortex_trades_a_stone_for_a_ride() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ToIVortex 1")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex 1")),
     );
     let html = drain(&mut rx)
         .iter()
@@ -1260,7 +1318,7 @@ fn toi_vortex_trades_a_stone_for_a_ride() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ToIVortex 1")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex 1")),
     );
     assert_eq!(
         world
@@ -1293,7 +1351,7 @@ fn toi_vortex_sells_dimension_stones() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Quest ToIVortex GREEN")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex GREEN")),
     );
     assert_eq!(adena_of(&mut world, 8853), 50_000, "100k for a stone");
     assert_eq!(
@@ -1376,30 +1434,13 @@ fn choose_body(list_id: i32, entry_id: i32, amount: i64, enchant: i16) -> Vec<u8
     w.write_i16(enchant);
     w.write_i32(0); // augment 1
     w.write_i32(0); // augment 2
-    for _ in 0..8 {
+    w.write_i16(-2); // no attack attribute: `AttributeType.NONE`
+    for _ in 0..7 {
         w.write_i16(0);
     }
+    w.write_u8(0); // no soul crystal options
+    w.write_u8(0);
     w.into_bytes()
-}
-
-/// A world with the real catalogue and the Blacksmith of Mammon in front of
-/// player 8801.
-fn mammon_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        BLACKSMITH_OF_MAMMON,
-        "Merchant",
-        70,
-        100,
-        0,
-        0,
-    );
-    world.id_pool = 0x7000_0000..0x7000_1000;
-    let rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
-    (world, rx)
 }
 
 fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::PreparedRow> {
@@ -1410,15 +1451,31 @@ fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::Prepa
         .unwrap_or_default()
 }
 
+/// Pinter (Blacksmith) and his unsealing exchange list.
+const EXCHANGE_NPC: i32 = 30298;
+const EXCHANGE_LIST: i32 = 311262506;
+/// Sealed Dark Crystal Breastplate: 1 + 347,250 adena → Dark Crystal Breastplate.
+const SEALED_BREASTPLATE: i32 = 5287;
+
+fn exchange_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    load_real_multisell_data(&mut world, DIST);
+    add_test_npc(&mut world, NPC_OID, EXCHANGE_NPC, "Merchant", 70, 100, 0, 0);
+    world.id_pool = 0x7000_0000..0x7000_1000;
+    let rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
+    (world, rx)
+}
+
 /// **An `exc_multisell` window shows only what the player is carrying.** The
-/// Blacksmith's SA-removal list has hundreds of entries; a player holding one
-/// SA weapon (Stormbringer — Critical Anger, 4681) sees exactly the row for it,
-/// carrying that instance's enchant level. The plain `multisell` verb still
-/// opens the whole list.
+/// blacksmith's unsealing list has 153 entries; a player holding one sealed
+/// Dark Crystal Breastplate (5287) sees exactly the row for it, carrying that
+/// instance's enchant level. The plain `multisell` verb still opens the whole
+/// list.
 #[test]
 fn an_exchange_window_lists_only_the_players_own_items() {
-    let (mut world, mut rx) = mammon_world();
-    let oids = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon");
+    let (mut world, mut rx) = exchange_world();
+    let oids = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+        .expect("sealed armour");
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(oids[0], 5);
     }
@@ -1427,7 +1484,7 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
 
     let rows = rows_of(&world, 8801);
@@ -1439,7 +1496,7 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_multisell {EXCHANGE_LIST}")),
     );
     assert!(
         rows_of(&world, 8801).len() > 100,
@@ -1448,49 +1505,57 @@ fn an_exchange_window_lists_only_the_players_own_items() {
 }
 
 /// **An equipped item is not offered for exchange** (Java skips
-/// `item.isEquipped()`), so a player wearing their only SA weapon sees an empty
-/// window.
+/// `item.isEquipped()`), so a player wearing their only sealed armour sees an
+/// empty window.
 #[test]
 fn an_equipped_item_is_not_offered() {
-    let (mut world, mut rx) = mammon_world();
-    let oids = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon");
+    let (mut world, mut rx) = exchange_world();
+    let oids = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+        .expect("sealed armour");
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&8801).unwrap();
-        inv.equip_item(&data.item_data, oids[0]);
+        inv.equip_item(
+            &data.item_data,
+            oids[0],
+            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
     drain(&mut rx);
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
 
     assert!(
         rows_of(&world, 8801).is_empty(),
-        "an equipped weapon is not exchangeable"
+        "an equipped item is not exchangeable"
     );
 }
 
 /// **The exchange consumes the exact instance the row was paired with.** With
-/// two Stormbringers of different enchant in the bag, taking the row for the +0
-/// one leaves the +5 alone — the case that fails if the ingredient is taken by
-/// item id.
+/// two sealed breastplates of different enchant in the bag, taking the row for
+/// the +0 one leaves the +5 alone — the case that fails if the ingredient is
+/// taken by item id.
 #[test]
 fn the_exchange_consumes_the_paired_instance() {
-    let (mut world, mut rx) = mammon_world();
-    let plain = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("first")[0];
-    let enchanted = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("second")[0];
+    let (mut world, mut rx) = exchange_world();
+    let plain =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1).expect("first")[0];
+    let enchanted =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1).expect("second")[0];
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(enchanted, 5);
     }
+    inventory::add_inventory_item(&mut world, 8801, 57, 347_250);
     drain(&mut rx);
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
     let rows = rows_of(&world, 8801);
     assert_eq!(rows.len(), 2, "one row per instance");
@@ -1499,7 +1564,7 @@ fn the_exchange_consumes_the_paired_instance() {
     handle_multi_sell_choose(
         &mut world,
         1,
-        &choose_body(BLACKSMITH_LIST, plain_row as i32 + 1, 1, 0),
+        &choose_body(EXCHANGE_LIST, plain_row as i32 + 1, 1, 0),
     );
 
     let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
@@ -1511,7 +1576,11 @@ fn the_exchange_consumes_the_paired_instance() {
         inv.item_by_object_id(enchanted).is_some(),
         "the other one is untouched"
     );
-    assert_eq!(inv.count_of(72), 1, "and the plain Stormbringer arrived");
+    assert_eq!(
+        inv.count_of(365),
+        1,
+        "and the Dark Crystal Breastplate arrived"
+    );
 }
 
 /// **A forged choose on an item-paired row is refused.** Java compares the
@@ -1519,17 +1588,18 @@ fn the_exchange_consumes_the_paired_instance() {
 /// above 1 is refused the same way. Neither takes anything.
 #[test]
 fn a_mismatched_echo_is_refused() {
-    let (mut world, mut rx) = mammon_world();
-    let oid = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon")[0];
+    let (mut world, mut rx) = exchange_world();
+    let oid = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+        .expect("sealed armour")[0];
     drain(&mut rx);
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
     );
 
     // The row's item is +0; claim +9.
-    handle_multi_sell_choose(&mut world, 1, &choose_body(BLACKSMITH_LIST, 1, 1, 9));
+    handle_multi_sell_choose(&mut world, 1, &choose_body(EXCHANGE_LIST, 1, 1, 9));
     assert!(
         world
             .objects

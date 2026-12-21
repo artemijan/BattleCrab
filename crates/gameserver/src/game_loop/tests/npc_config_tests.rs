@@ -124,42 +124,27 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
         let sweeper = Skill {
             id: 42,
             target_type: TargetType::NpcBody,
+            conditions: vec![crate::model::skill::condition::SkillCondition::OpSweeper],
             effects: vec![SkillEffect::Sweeper],
             ..Default::default()
         };
-        let caster = world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("caster")
-            .clone();
-        let caster_pos = *world
-            .objects
-            .get_component::<Position>(&3001)
-            .expect("caster pos");
-        resolve_cast_target(
-            &world,
-            &caster,
-            &caster_pos,
-            Some(npc_oid),
-            &sweeper,
-            false,
-            false,
-        )
-        .map(|_| ())
+        refusal_sms(&crate::game_loop::skills::conditions::check_cast(
+            &world, 3001, &sweeper, npc_oid,
+        ))
     };
 
     // 5 s left — comfortably above the 2 s floor.
-    assert!(attempt(Some(50)).is_ok(), "a fresh corpse sweeps");
+    assert!(attempt(Some(50)).is_empty(), "a fresh corpse sweeps");
     // 1 s left — under the floor.
     assert_eq!(
         attempt(Some(10)),
-        Err(sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED),
+        [sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED],
         "a corpse inside CorpseConsumeSkillAllowedTimeBeforeDecay is refused"
     );
     // No decay scheduled: `getRemainingTime` is `Long.MAX_VALUE`, so the gate
     // must let it through rather than reading the sentinel as "0 ms left".
     assert!(
-        attempt(None).is_ok(),
+        attempt(None).is_empty(),
         "a corpse with no decay scheduled is never too old"
     );
 }
@@ -322,8 +307,7 @@ fn the_thirteen_npc_keys_parse_to_the_shipped_values() {
         c.raid_max_respawn_multiplier, 1.0,
         "RaidMaxRespawnMultiplier"
     );
-    // Shipped off (retail: on) — a Ctrl-attack on folk needs allowPeaceAttack.
-    assert!(!c.alt_attackable_npcs, "AltAttackableNpcs");
+    assert!(c.alt_attackable_npcs, "AltAttackableNpcs");
     // The three inert ones, at the values that make them inert.
     assert!(c.alt_mob_agro_in_peace_zone, "AltMobAgroInPeaceZone");
     assert!(
@@ -331,4 +315,34 @@ fn the_thirteen_npc_keys_parse_to_the_shipped_values() {
         "AttackablesCampPlayerCorpses"
     );
     assert!(!c.guard_attack_aggro_mob, "GuardAttackAggroMob");
+}
+
+/// `isPlayable() ? Max… : Double.MAX_VALUE`: a monster's P.Atk and crit run
+/// past the player caps, a servitor's or pet's stop at them.
+#[test]
+fn only_a_playable_npc_is_held_to_the_player_caps() {
+    let (world, _db_rx, _link_rx) = combat_test_world();
+    let mut t = crate::data::npc_data::default_template(40905);
+    t.level = 80;
+    t.base_p_atk = 1.0e9;
+    t.base_crit_rate = 10_000.0;
+    let caps = &world.data.combat_caps;
+    let stats = |playable: bool| {
+        model::npc_stats::npc_finalized_stats(
+            &world.data,
+            &t,
+            &Buffs::default(),
+            model::npc_stats::NpcStatMods {
+                playable,
+                ..Default::default()
+            },
+        )
+        .0
+    };
+    let monster = stats(false);
+    assert!(monster.p_atk > caps.max_p_atk);
+    assert!(monster.crit_hit > caps.max_p_crit_rate);
+    let summon = stats(true);
+    assert_eq!(summon.p_atk, caps.max_p_atk);
+    assert_eq!(summon.crit_hit, caps.max_p_crit_rate);
 }
