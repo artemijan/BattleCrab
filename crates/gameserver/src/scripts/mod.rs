@@ -61,8 +61,10 @@ mod castle_services;
 pub mod cavern_of_the_pirate_captain;
 mod celestiel;
 mod cerenas;
+mod chain_key_quest;
 pub mod chamber_of_delusion;
 mod chamber_of_prophecies;
+mod chief_assassination;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
@@ -71,9 +73,11 @@ mod clan_trader;
 mod class_transfer_talk;
 mod combat_npcs;
 mod command_post;
+mod commander_assassination;
 mod cruma_alarm;
 pub mod crystal_caverns;
 mod crystal_caverns_coral_garden;
+mod crystal_caverns_daily;
 mod crystal_caverns_emerald_square;
 mod crystal_caverns_steam_corridor;
 pub mod dark_cloud_mansion;
@@ -82,14 +86,20 @@ mod delusion_teleport;
 mod den_of_evil;
 mod dimension_makkum;
 pub mod dimensional_merchant;
+mod dimensional_warp;
 mod dimensional_wrap;
 mod dinford;
+mod dragon_valley_hunt;
 mod elroki_teleporters;
+mod embryo_supporters;
 pub(crate) mod enchanted_megaliths;
 pub mod endrigos_hunts;
 pub(crate) mod energy_seeds;
+mod ertheia_assassination;
+mod ertheia_dragon_valley_hunt;
 mod evas_hidden_space;
 mod evil_incubator;
+mod faction_hunt_daily;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
 mod fame_manager;
@@ -130,6 +140,8 @@ pub mod kartia_helpers;
 pub mod kartia_incarnations;
 pub mod kartia_missions;
 pub mod kartias_labyrinth;
+mod kekropus_boss_quest;
+mod kekropus_letter_wall_of_argos;
 pub(crate) mod kelbim;
 pub mod kimerian;
 pub(crate) mod krateis_cube;
@@ -697,6 +709,7 @@ mod servitor_npcs;
 pub mod shadow_weapons;
 mod siege_guards;
 pub(crate) mod sin_eater;
+mod soul_cloak;
 pub mod special_boss_missions;
 pub mod spezion_cannons;
 pub mod ssq_disciples_necropolis_past;
@@ -730,11 +743,14 @@ pub(crate) mod trasken;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
+mod under_foot;
 mod valakas_teleporters;
 pub(crate) mod venom;
 mod warrior_fishing_block;
+mod weakening_forces;
 mod weaver_olf;
 mod wild_areas;
+mod within_the_darkness;
 pub mod wyvern_manager;
 pub mod ye_segira_teleport_device;
 mod zenya;
@@ -838,8 +854,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10792_letters_from_the_queen_forest_of_the_dead::Q10792LettersFromTheQueenForestOfTheDead),
         Arc::new(q10793_save_the_souls::Q10793SaveTheSouls),
         Arc::new(q10794_investigate_the_forest::Q10794InvestigateTheForest),
-        Arc::new(q10414_kekropus_letter_with_courage::Q10414KekropusLetterWithCourage),
-        Arc::new(q10415_kekropus_letter_with_wisdom::Q10415KekropusLetterWithWisdom),
+        Arc::new(q10414_kekropus_letter_with_courage::QUEST),
+        Arc::new(q10415_kekropus_letter_with_wisdom::QUEST),
         Arc::new(q10416_in_search_of_the_eye_of_argos::Q10416InSearchOfTheEyeOfArgos),
         Arc::new(q10417_daimon_the_white_eyed::Q10417DaimonTheWhiteEyed),
         Arc::new(q10795_letters_from_the_queen_wall_of_agros::Q10795LettersFromTheQueenWallOfAgros),
@@ -861,28 +877,28 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00551_olympiad_starter::Q00551OlympiadStarter),
         Arc::new(q00553_olympiad_undefeated::Q00553OlympiadUndefeated),
         Arc::new(q10419_kekropus_letter_kampfs_whereabouts::Q10419KekropusLetterKampfsWhereabouts),
-        Arc::new(q10420_the_varka_silenos_supporters::Q10420TheVarkaSilenosSupporters),
-        Arc::new(q10421_assassination_of_the_varka_silenos_commander::Q10421AssassinationOfTheVarkaSilenosCommander),
-        Arc::new(q10422_assassination_of_the_varka_silenos_chief::Q10422AssassinationOfTheVarkaSilenosChief),
+        Arc::new(q10420_the_varka_silenos_supporters::QUEST),
+        Arc::new(q10421_assassination_of_the_varka_silenos_commander::QUEST),
+        Arc::new(q10422_assassination_of_the_varka_silenos_chief::QUEST),
         Arc::new(q10424_kekropus_letter_belos_whereabouts::Q10424KekropusLetterBelosWhereabouts),
-        Arc::new(q10425_the_ketra_orc_supporters::Q10425TheKetraOrcSupporters),
-        Arc::new(q10426_assassination_of_the_ketra_orc_commander::Q10426AssassinationOfTheKetraOrcCommander),
-        Arc::new(q10427_assassination_of_the_ketra_orc_chief::Q10427AssassinationOfTheKetraOrcChief),
+        Arc::new(q10425_the_ketra_orc_supporters::QUEST),
+        Arc::new(q10426_assassination_of_the_ketra_orc_commander::QUEST),
+        Arc::new(q10427_assassination_of_the_ketra_orc_chief::QUEST),
         Arc::new(q10521_queen_navaris_letter_varka_silenos_barracks::Q10521QueenNavarisLetterVarkaSilenosBarracks),
         Arc::new(q10522_the_dark_secret_of_varka_silenos::Q10522TheDarkSecretOfVarkaSilenos),
-        Arc::new(q10523_the_assassination_of_the_varka_silenos_commander::Q10523TheAssassinationOfTheVarkaSilenosCommander),
-        Arc::new(q10524_the_assassination_of_the_varka_silenos_commander_chief::Q10524TheAssassinationOfTheVarkaSilenosCommanderChief),
+        Arc::new(q10523_the_assassination_of_the_varka_silenos_commander::QUEST),
+        Arc::new(q10524_the_assassination_of_the_varka_silenos_commander_chief::QUEST),
         Arc::new(q10525_queen_navaris_letter_ketra_orc_outpost::Q10525QueenNavarisLetterKetraOrcOutpost),
         Arc::new(q10526_the_dark_secret_of_the_ketra_orcs::Q10526TheDarkSecretOfTheKetraOrcs),
-        Arc::new(q10527_the_assassination_of_the_ketra_orc_commander::Q10527TheAssassinationOfTheKetraOrcCommander),
-        Arc::new(q10528_the_assassination_of_the_ketra_orc_chief::Q10528TheAssassinationOfTheKetraOrcChief),
+        Arc::new(q10527_the_assassination_of_the_ketra_orc_commander::QUEST),
+        Arc::new(q10528_the_assassination_of_the_ketra_orc_chief::QUEST),
         Arc::new(q00491_in_nomine_patris::Q00491InNominePatris),
         Arc::new(q10370_menacing_times::Q10370MenacingTimes),
         Arc::new(q10371_grasp_thy_power::Q10371GraspThyPower),
         Arc::new(q10372_purgatory_volvere::Q10372PurgatoryVolvere),
         Arc::new(q00061_law_enforcement::Q00061LawEnforcement),
-        Arc::new(q00764_weakening_the_varka_silenos_forces::Q00764WeakeningTheVarkaSilenosForces),
-        Arc::new(q00765_weakening_the_ketra_orc_forces::Q00765WeakeningTheKetraOrcForces),
+        Arc::new(q00764_weakening_the_varka_silenos_forces::QUEST),
+        Arc::new(q00765_weakening_the_ketra_orc_forces::QUEST),
         Arc::new(q00901_how_lavasauruses_are_made::Q00901HowLavasaurusesAreMade),
         Arc::new(q00254_legendary_tales::Q00254LegendaryTales),
         Arc::new(q00450_grave_robber_rescue::Q00450GraveRobberRescue),
@@ -891,8 +907,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00492_tomb_raiders::Q00492TombRaiders),
         Arc::new(q00645_ghosts_of_batur::Q00645GhostsOfBatur),
         Arc::new(q00902_reclaim_our_era::Q00902ReclaimOurEra),
-        Arc::new(q10501_zaken_embroidered_soul_cloak::Q10501ZakenEmbroideredSoulCloak),
-        Arc::new(q10503_frintezza_embroidered_soul_cloak::Q10503FrintezzaEmbroideredSoulCloak),
+        Arc::new(q10501_zaken_embroidered_soul_cloak::QUEST),
+        Arc::new(q10503_frintezza_embroidered_soul_cloak::QUEST),
         Arc::new(q00192_seven_signs_series_of_doubt::Q00192SevenSignsSeriesOfDoubt),
         Arc::new(q00193_seven_signs_dying_message::Q00193SevenSignsDyingMessage),
         Arc::new(q00194_seven_signs_mammons_contract::Q00194SevenSignsMammonsContract),
@@ -901,17 +917,17 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00197_seven_signs_the_sacred_book_of_seal::Q00197SevenSignsTheSacredBookOfSeal),
         Arc::new(q10452_is_it_edible::Q10452IsItEdible),
         Arc::new(q10530_kekropus_letter_the_dragons_transition::Q10530KekropusLetterTheDragonsTransition),
-        Arc::new(q10531_odd_happenings_at_dragon_valley::Q10531OddHappeningsAtDragonValley),
-        Arc::new(q10532_uncovering_the_conspiracy::Q10532UncoveringTheConspiracy),
+        Arc::new(q10531_odd_happenings_at_dragon_valley::QUEST),
+        Arc::new(q10532_uncovering_the_conspiracy::QUEST),
         Arc::new(q10534_hatchling_research::Q10534HatchlingResearch),
         Arc::new(q10798_letters_from_the_queen_dragon_valley::Q10798LettersFromTheQueenDragonValley),
-        Arc::new(q10799_strange_things_afoot_in_the_valley::Q10799StrangeThingsAfootInTheValley),
-        Arc::new(q10800_reconnaissance_at_dragon_valley::Q10800ReconnaissanceAtDragonValley),
+        Arc::new(q10799_strange_things_afoot_in_the_valley::QUEST),
+        Arc::new(q10800_reconnaissance_at_dragon_valley::QUEST),
         Arc::new(q00146_the_zero_hour::Q00146TheZeroHour),
         Arc::new(q00240_im_the_only_one_you_can_trust::Q00240ImTheOnlyOneYouCanTrust),
         Arc::new(q00310_only_what_remains::Q00310OnlyWhatRemains),
         Arc::new(q00787_the_role_of_a_watcher::Q00787TheRoleOfAWatcher),
-        Arc::new(q10502_freya_embroidered_soul_cloak::Q10502FreyaEmbroideredSoulCloak),
+        Arc::new(q10502_freya_embroidered_soul_cloak::QUEST),
         Arc::new(q00019_go_to_the_pastureland::Q00019GoToThePastureland),
         Arc::new(q00020_bring_up_with_love::Q00020BringUpWithLove),
         Arc::new(q00237_winds_of_change::Q00237WindsOfChange),
@@ -1043,16 +1059,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00453_not_strong_enough_alone::Q00453NotStrongEnoughAlone),
         Arc::new(q00456_dont_know_dont_care::Q00456DontKnowDontCare),
         Arc::new(q00458_perfect_form::Q00458PerfectForm),
-        Arc::new(q00471_breaking_through_the_emerald_square::Q00471BreakingThroughTheEmeraldSquare),
-        Arc::new(q00472_challenge_steam_corridor::Q00472ChallengeSteamCorridor),
-        Arc::new(q00473_in_the_coral_garden::Q00473InTheCoralGarden),
+        Arc::new(q00471_breaking_through_the_emerald_square::QUEST),
+        Arc::new(q00472_challenge_steam_corridor::QUEST),
+        Arc::new(q00473_in_the_coral_garden::QUEST),
         Arc::new(q00500_brothers_bound_in_chains::Q00500BrothersBoundInChains),
-        Arc::new(q00511_awl_under_foot::Q00511AwlUnderFoot),
-        Arc::new(q00512_blade_under_foot::Q00512BladeUnderFoot),
+        Arc::new(q00511_awl_under_foot::QUEST),
+        Arc::new(q00512_blade_under_foot::QUEST),
         Arc::new(q00674_changes_in_the_shadow_of_the_mother_tree::Q00674ChangesInTheShadowOfTheMotherTree),
         Arc::new(q00675_what_the_thread_of_the_past_shows::Q00675WhatTheThreadOfThePastShows),
-        Arc::new(q00726_light_within_the_darkness::Q00726LightWithinTheDarkness),
-        Arc::new(q00727_hope_within_the_darkness::Q00727HopeWithinTheDarkness),
+        Arc::new(q00726_light_within_the_darkness::QUEST),
+        Arc::new(q00727_hope_within_the_darkness::QUEST),
         Arc::new(q00737_a_sword_hidden_in_a_smile::Q00737ASwordHiddenInASmile),
         Arc::new(q00738_dimensional_exploration_of_the_unworldly_visitors::Q00738DimensionalExplorationOfTheUnworldlyVisitors),
         Arc::new(q00743_at_the_altar_of_oblivion::Q00743AtTheAltarOfOblivion),
@@ -1082,7 +1098,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00833_devils_treasure_tauti::Q00833DevilsTreasureTauti),
         Arc::new(q00835_pitiable_melisa::Q00835PitiableMelisa),
         Arc::new(q00841_contamination_containment::Q00841ContaminationContainment),
-        Arc::new(q00842_captive_demons::Q00842CaptiveDemons),
+        Arc::new(q00842_captive_demons::QUEST),
         Arc::new(q00843_giant_evolution_control::Q00843GiantEvolutionControl),
         Arc::new(q00844_giants_treasure::Q00844GiantsTreasure),
         Arc::new(q00845_sabotage_the_embryo_supplies::Q00845SabotageTheEmbryoSupplies),
@@ -1096,7 +1112,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00928_100_day_subjugation_operation::Q00928100DaySubjugationOperation),
         Arc::new(q00930_disparaging_the_phantoms::Q00930DisparagingThePhantoms),
         Arc::new(q00931_memories_of_the_wind::Q00931MemoriesOfTheWind),
-        Arc::new(q00932_sayhas_energy::Q00932SayhasEnergy),
+        Arc::new(q00932_sayhas_energy::QUEST),
         Arc::new(q00937_to_revive_the_fishing_guild::Q00937ToReviveTheFishingGuild),
         Arc::new(q00938_the_fishermans_other_hobby::Q00938TheFishermansOtherHobby),
         Arc::new(q10282_to_the_seed_of_annihilation::Q10282ToTheSeedOfAnnihilation),
@@ -1151,13 +1167,13 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10749_mysterious_suggestion_2::Q10749MysteriousSuggestion2),
         Arc::new(q10766_a_new_craft::Q10766ANewCraft),
         Arc::new(q10767_a_whole_new_level_of_alchemy::Q10767AWholeNewLevelOfAlchemy),
-        Arc::new(q10801_the_dimensional_warp_part_1::Q10801TheDimensionalWarpPart1),
-        Arc::new(q10802_the_dimensional_warp_part_2::Q10802TheDimensionalWarpPart2),
-        Arc::new(q10803_the_dimensional_warp_part_3::Q10803TheDimensionalWarpPart3),
-        Arc::new(q10804_the_dimensional_warp_part_4::Q10804TheDimensionalWarpPart4),
-        Arc::new(q10805_the_dimensional_warp_part_5::Q10805TheDimensionalWarpPart5),
-        Arc::new(q10806_the_dimensional_warp_part_6::Q10806TheDimensionalWarpPart6),
-        Arc::new(q10807_the_dimensional_warp_part_7::Q10807TheDimensionalWarpPart7),
+        Arc::new(q10801_the_dimensional_warp_part_1::QUEST),
+        Arc::new(q10802_the_dimensional_warp_part_2::QUEST),
+        Arc::new(q10803_the_dimensional_warp_part_3::QUEST),
+        Arc::new(q10804_the_dimensional_warp_part_4::QUEST),
+        Arc::new(q10805_the_dimensional_warp_part_5::QUEST),
+        Arc::new(q10806_the_dimensional_warp_part_6::QUEST),
+        Arc::new(q10807_the_dimensional_warp_part_7::QUEST),
         Arc::new(q10811_exalted_one_who_faces_the_limit::Q10811ExaltedOneWhoFacesTheLimit),
         Arc::new(q10812_facing_sadness::Q10812FacingSadness),
         Arc::new(q10813_for_glory::Q10813ForGlory),
@@ -1196,8 +1212,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10854_to_seize_the_fortress::Q10854ToSeizeTheFortress),
         Arc::new(q10856_superion_appears::Q10856SuperionAppears),
         Arc::new(q10857_secret_teleport::Q10857SecretTeleport),
-        Arc::new(q10858_queen_ramona_controller_of_the_vessel::Q10858QueenRamonaControllerOfTheVessel),
-        Arc::new(q10859_own_the_earth_and_the_heavens::Q10859OwnTheEarthAndTheHeavens),
+        Arc::new(q10858_queen_ramona_controller_of_the_vessel::QUEST),
+        Arc::new(q10859_own_the_earth_and_the_heavens::QUEST),
         Arc::new(q10873_exalted_reaching_another_level::Q10873ExaltedReachingAnotherLevel),
         Arc::new(q10874_against_the_new_enemy::Q10874AgainstTheNewEnemy),
         Arc::new(q10875_for_reputation::Q10875ForReputation),
@@ -1532,8 +1548,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10758_the_oath_of_the_wind::Q10758TheOathOfTheWind),
         Arc::new(q10760_letters_from_the_queen_orc_barracks::Q10760LettersFromTheQueenOrcBarracks),
         Arc::new(q10761_an_orc_in_love::Q10761AnOrcInLove),
-        Arc::new(q10762_marionette_spirit::Q10762MarionetteSpirit),
-        Arc::new(q10763_terrifying_chertuba::Q10763TerrifyingChertuba),
+        Arc::new(q10762_marionette_spirit::QUEST),
+        Arc::new(q10763_terrifying_chertuba::QUEST),
         Arc::new(q10764_free_spirit::Q10764FreeSpirit),
         Arc::new(q10769_letters_from_the_queen_cruma_tower_part1::Q10769LettersFromTheQueenCrumaTowerPart1),
         Arc::new(q10770_in_search_of_the_grail::Q10770InSearchOfTheGrail),

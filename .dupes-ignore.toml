@@ -1097,3 +1097,875 @@ reason = "same shape over different components, fields or constants"
 [[ignore]]
 fingerprint = "fd5f8bb0f51cb4f7"
 reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "28390379e513672e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6dcd0e27dd98b943"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9de18888f9894856"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f4b2c2678b3e8658"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "794eb07e50f132b3"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c3d0f9c031c13211"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ffcc274c00d11c79"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1ff17a3f33ce8cc5"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "64016885dd565fc7"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9c531232f87e8346"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e53899584fedaf71"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3a9c4e06c124d9a4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "703edbe2f464b301"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a35379310c14d3be"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "04a3abeaf39b5caf"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2bf7bc48ba40633c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "703f6577c4a8b0f0"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c18b2ccc64ead5fa"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d61c0bb64623f71c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "fb688fead31d946c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0bd052a92ae4105c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "35b6ccc6d20015ba"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6d793fc01f5b905d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "70e87312d96e678e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9374657abcd06b33"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "dc8c157c9b113e9a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f042682a43bdcaeb"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "03e704443977c58f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1e603bde0555381a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "238aea141ffe20b8"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6807b6a9452da0bd"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a34d5d389e773d0e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "cc48d51adac22a0d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e8053ff9595b4852"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "eba8983e5edb3ffa"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f8f8f665dc9ff4ba"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "05566f9fd595e915"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "05dbbdb560b20ec8"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0688d74c3f18055b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "139ab061b57360fe"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "14603b072699b0f4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "273fdf5077b1ef64"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "4266cd1e6c21d06c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5ab6cf89a7e14e5d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "71deae5dc72b67d3"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "86fee0f585d10c43"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "8797830770299b02"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "aa25dab0cff8e9c2"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "bf8df898a28529ad"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "05759c64ba75c744"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "21f2da9fc8ea576f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "318fba7d7d90584b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3877ae9cf35569cb"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "46b323afd0f1b836"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "520573e8796f1e34"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "57533a872c2fc09b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "750e080ffa74fc5b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "792b3dcdee7c504e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "847ec9c4dd434c40"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a928dddcd44aa82f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ae4ec7c83962297d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b41252ecce01a562"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c9c8b0ea91fd747c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ca5c5fc354e0cf90"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d1cd760124395cf2"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e8dc608a24913529"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f8e491465a32b72e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "01d727067109b966"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0b764de146daa8c6"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "115e87368b9927ec"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "124e26f696ea0967"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1372461a6ecbc746"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "140a9b03c5133a75"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1530ccc81719277e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "19bcdf64d5819117"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2ca66f873f8c02ac"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3a122a68ab2bfb47"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "45bfe073f5067834"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "4c256cd514fd2562"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "56fcec2cb14f9735"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5c6131cca651a4b6"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5ed5c417d19c7ec2"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "65808a6a508ff354"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6eac09d9344d3642"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "766d319c9208f501"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "8677b813efb4af74"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "87b3af5a22194217"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a02c61bd549857f4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d090e62c429920ac"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d5a7890542d4fc94"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e760367ffc8ac22f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f1a3ad4166b43863"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f80d41835494f74b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "fd406ad6931c5328"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0169ce8a1bab48c7"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0350d3c90e6b2d96"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "042cb124feab8bd2"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "05801c01cf47fe61"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0910e93c2615fc6f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0a38a8655cc93838"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0f1e54086d9b818e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "10df3d5ab74cfffe"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1160cf544b838bd9"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1298e76cf62e4c61"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1392fa5440462ef9"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1c44d8cfd84edf74"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1c5261160baa92d3"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1d4edec89f467b51"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1d954462c93f3c2b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1e1b4d63c64c7831"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2800a778c2ec5cc7"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2c8c941322f6ebb1"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2dd63c54decef3dc"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2e1f3184515a0068"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3071d59abd727768"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "30afd4c5d1437513"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "32d0c1760e33494e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "32f9ca1937970122"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "33c42f40a23724ad"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "33d7c23324c9f24f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "35623f067f39a66e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "369f613420aadbb5"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "37325cd380b8ca09"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "380567212b29a4d4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "38396485f0e1d9fb"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3aa872253e734169"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3d030a793204f68f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3e3fd0103042c589"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "42063dfae376fb7a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "450d8242688c9fac"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "466898c71bddba6f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "47eeeaac11522fab"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "482fdf27a63435a2"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "484a362b5361db0e"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "4a1f395f76dcdd21"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "4c0f3d1de22d072c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "57fcfc596465cac8"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "58132438fb8f1035"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5a3e3bd37fc727d6"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5af3ae46ba8a795b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "61c16a999e9e8a71"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "656c39a766a15c6d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "65fb17d3639cf375"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6750c16e238d8c09"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "690749e005f21200"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6ecc9ecbe3eb2933"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6f42d363d8734840"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "704dac0805a5d058"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "7201853c884e6521"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "7272070849fb5597"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "730034e1206f3d48"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "74ace39a00c6f4b6"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "75e47b8f12fa86c6"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "7649ce970358e41c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "76a85f0ad7a7e222"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "794fd92480817ad8"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "7bafade07e1b69a8"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "813680bc86c02aa4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "835bc57f1dcc094f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "91b1495764425e56"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "93a6dc2a5a59addd"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "95b7b91a2e456aca"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "977a1e2d2b44708b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9b755019ef714336"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9bc4616f3a092377"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9e9da38921144a07"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9ebf754d0a9b8e22"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a24d74cfb02ccbe1"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a81bb4094fc8754d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a864f9605d03f8a9"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a8a3b13b863da1b4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "adf5f979c614e053"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "aea93baf509d274a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "afa9c641ba5b63c5"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "affa74654ae1d5d2"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b003dfd62172ca88"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b00f93cf66c1cc8c"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b6f6b9d99f8b0b4d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b9cda22aac80405f"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "be9b5bd377197463"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "bf23a053a12f50f9"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c105ff2620fe0194"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c1cd6aa85ab2da96"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c1f40bbf6ec564e1"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c28509b98a4ac986"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c47eaf859f27d8c5"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c4eb2cd47c23a0ce"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c587fea858ab4ca4"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c758a65b9712e34a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "cb462c58e74e4838"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "cc58550d28c12666"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d23e044fa92a648b"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d33fd092a3d7d6da"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d510a146a11c3d1a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d7c7907fb275f368"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "dc91e0e059fc81cd"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "dd20d28e3eaf87a7"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "def61400c936e5ad"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e6a2451e2b0d3873"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e7663dca860fceb9"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "eaa003c7160a15bf"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ec209994aed8384d"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f563e7de04a41061"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f58b99e3bc74419a"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "fb7e190fdcb9f925"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "fdcf878ec6c9f946"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "fe02f4d134eb6b53"
+reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "edd1a81c0478664c"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "a8c87363cc0b3387"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "855b31179d9c2440"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "a2f35ae04f6bf6a0"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "00064802fb0dc922"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "1fb49a2460adb379"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "35d603d9a53c69db"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "c4ec58ba60bc7e88"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "d4bdace8f379f8e4"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "ec0100a51f471511"
+reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "ed237e149fc4b005"
+reason = "same text over different types, or a small closure repeated in place"

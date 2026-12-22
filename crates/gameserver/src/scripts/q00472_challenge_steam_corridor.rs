@@ -4,96 +4,13 @@
 //! F237: the reward button paid at any step, and the quest could be done once
 //! only, though it is a daily one.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use super::crystal_caverns_daily::CrystalCavernsDaily;
 
-const FIOREN: i32 = 33044;
 const KECHI: i32 = 25532;
-const MIN_LEVEL: i32 = 97;
-const CERTIFICATE: i32 = 30387;
 
-pub struct Q00472ChallengeSteamCorridor;
-
-impl QuestScript for Q00472ChallengeSteamCorridor {
-    fn id(&self) -> i32 {
-        472
-    }
-
-    fn name(&self) -> &'static str {
-        "Q00472_ChallengeSteamCorridor"
-    }
-
-    fn html_dir(&self) -> &'static str {
-        "quests/Q00472_ChallengeSteamCorridor"
-    }
-
-    fn start_npcs(&self) -> &[i32] {
-        &[FIOREN]
-    }
-
-    fn talk_npcs(&self) -> &[i32] {
-        &[FIOREN]
-    }
-
-    fn kill_npcs(&self) -> &[i32] {
-        &[KECHI]
-    }
-
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33044-02.html".to_string())
-    }
-
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33044-03.htm" => {}
-            "33044-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-            }
-            "33044-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(CERTIFICATE, 8);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
-    }
-
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33044-08.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33044-01.htm",
-            (_, 1) if ctx.is_started() => "33044-05.html",
-            (_, 2) if ctx.is_started() => "33044-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
-    }
-
-    fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.set_cond(2, true);
-            }
-        }
-    }
-}
+pub(super) const QUEST: CrystalCavernsDaily = CrystalCavernsDaily {
+    id: 472,
+    name: "Q00472_ChallengeSteamCorridor",
+    html_dir: "quests/Q00472_ChallengeSteamCorridor",
+    boss: KECHI,
+};

@@ -7,12 +7,10 @@
 //! named; the port shows the page and pays only the six stones Namo
 //! offers.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use super::ertheia_dragon_valley_hunt::ErtheiaDragonValleyHunt;
 
 pub const QUEST_NAME: &str = "Q10799_StrangeThingsAfootInTheValley";
 
-const NAMO: i32 = 33973;
 const MONSTERS: [i32; 11] = [
     23423, // Mesmer Dragon
     23424, // Gargoyle Dragon
@@ -26,112 +24,22 @@ const MONSTERS: [i32; 11] = [
     23439, // Iron Cave Servant
     23440, // Headless Knight
 ];
-/// The stones `33973-07.html` offers.
-const STONES: [i32; 6] = [9546, 9547, 9548, 9549, 9550, 9551];
-const ERTHEIA: i32 = 6;
 const MIN_LEVEL: i32 = 81;
 const MAX_LEVEL: i32 = 84;
-const KILLS: i32 = 200;
 const COUNT: &str = "KillCount";
 const SUBJUGATION: i32 = 579911;
 
-pub struct Q10799StrangeThingsAfootInTheValley;
-
-impl QuestScript for Q10799StrangeThingsAfootInTheValley {
-    fn id(&self) -> i32 {
-        10799
-    }
-    fn name(&self) -> &'static str {
-        QUEST_NAME
-    }
-    fn html_dir(&self) -> &'static str {
-        "quests/Q10799_StrangeThingsAfootInTheValley"
-    }
-    fn start_npcs(&self) -> &[i32] {
-        &[NAMO]
-    }
-    fn talk_npcs(&self) -> &[i32] {
-        &[NAMO]
-    }
-    fn kill_npcs(&self) -> &[i32] {
-        &MONSTERS
-    }
-
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33973-00.htm".to_string());
-        }
-        let level = ctx.player_level();
-        (!(MIN_LEVEL..=MAX_LEVEL).contains(&level)).then(|| "33973-09.htm".to_string())
-    }
-
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33973-02.htm" | "33973-03.htm" | "33973-07.html" => {}
-            "33973-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-            }
-            _ => {
-                let stone = event
-                    .strip_prefix("giveReward_")?
-                    .parse::<i32>()
-                    .ok()
-                    .filter(|id| STONES.contains(id))?;
-                if !ctx.is_started() || !ctx.is_cond(2) || ctx.player_level() < MIN_LEVEL {
-                    return None;
-                }
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                ctx.give_items(stone, 30);
-                ctx.add_exp_and_sp(543080087, 23435);
-                return Some("33973-08.html".to_string());
-            }
-        }
-        Some(event.to_string())
-    }
-
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        } else if ctx.is_created() {
-            "33973-01.htm"
-        } else if ctx.is_cond(1) {
-            "33973-05.html"
-        } else {
-            "33973-06.html"
-        };
-        Some(page.to_string())
-    }
-
-    fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let count = ctx.get_int(COUNT) + 1;
-        ctx.set_var(COUNT, count.to_string());
-        if count >= KILLS {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
-    }
-
-    fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        let count = ctx.get_int(COUNT);
-        if count > 0 {
-            vec![(SUBJUGATION, true, count)]
-        } else {
-            Vec::new()
-        }
-    }
-}
+pub(super) const QUEST: ErtheiaDragonValleyHunt = ErtheiaDragonValleyHunt {
+    id: 10799,
+    name: QUEST_NAME,
+    html_dir: "quests/Q10799_StrangeThingsAfootInTheValley",
+    monsters: &MONSTERS,
+    min_level: MIN_LEVEL,
+    max_level: MAX_LEVEL,
+    no_ertheia_page: "33973-00.htm",
+    no_level_page: "33973-09.htm",
+    previous: None,
+    count_var: COUNT,
+    subjugation: SUBJUGATION,
+    sp: 23435,
+};
