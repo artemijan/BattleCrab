@@ -395,7 +395,7 @@ mod tests {
             !cfg.enable_random_enchant_effect,
             "EnableRandomEnchantEffect=False"
         );
-        assert!(!cfg.show_npc_level, "ShowNpcLevel=False");
-        assert!(!cfg.show_npc_aggression, "ShowNpcAggression=False");
+        assert!(cfg.show_npc_level, "ShowNpcLevel=True");
+        assert!(cfg.show_npc_aggression, "ShowNpcAggression=True");
     }
 }
