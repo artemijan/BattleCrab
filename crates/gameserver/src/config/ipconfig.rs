@@ -72,10 +72,13 @@ impl IpConfig {
                 Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                     let name = e.name();
                     if name.as_ref().eq_ignore_ascii_case("gameserver") {
-                        default_address = attr(&e, "address").or(default_address);
+                        default_address =
+                            crate::data::xml::attr_str_ci(&e, "address").or(default_address);
                     } else if name.as_ref().eq_ignore_ascii_case("define")
-                        && let (Some(subnet), Some(address)) =
-                            (attr(&e, "subnet"), attr(&e, "address"))
+                        && let (Some(subnet), Some(address)) = (
+                            crate::data::xml::attr_str_ci(&e, "subnet"),
+                            crate::data::xml::attr_str_ci(&e, "address"),
+                        )
                     {
                         self.subnets.push(subnet);
                         self.hosts.push(address);
@@ -128,13 +131,6 @@ impl IpConfig {
         self.subnets.push("0.0.0.0/0".to_string());
         info!("Network Config: Adding new subnet: 0.0.0.0/0 address: {external_ip}");
     }
-}
-
-fn attr(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
-    e.attributes()
-        .flatten()
-        .find(|a| a.key.as_ref().eq_ignore_ascii_case(key))
-        .map(|a| a.value.into_owned())
 }
 
 /// Count the leading one-bits of an IPv4 netmask → prefix length.

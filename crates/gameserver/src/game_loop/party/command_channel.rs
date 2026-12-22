@@ -36,16 +36,6 @@ const CLAN_IMPERIUM_SKILL_ID: i32 = 391;
 const FORMING_CLAN_LEVEL: i32 = 5;
 const FORMING_PLEDGE_CLASS: u8 = 5;
 
-/// Java `Player.sendMessage` — the plain-text `$s1` system message.
-fn send_text(world: &World, object_id: i32, text: &str) {
-    send_sm(
-        world,
-        object_id,
-        sm_ids::S1_2,
-        &[SmParam::Text(text.to_string())],
-    );
-}
-
 pub(crate) fn party_id_of(world: &World, object_id: i32) -> Option<u32> {
     world
         .objects
@@ -198,7 +188,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
 
     // Target-side checks.
     let Some(target_party) = party_id_of(world, target) else {
-        send_text(
+        crate::game_loop::helpers::send_text(
             world,
             requestor,
             &format!(
@@ -259,7 +249,7 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
         target_leader,
         server_packets::ex_ask_join_mpcc(&requestor_name),
     );
-    send_text(
+    crate::game_loop::helpers::send_text(
         world,
         requestor,
         &format!(
@@ -332,7 +322,7 @@ pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u
     if pkt.response == 1 {
         join_channel(world, requestor, answerer);
     } else {
-        send_text(
+        crate::game_loop::helpers::send_text(
             world,
             requestor,
             "The player declined to join your Command Channel.",

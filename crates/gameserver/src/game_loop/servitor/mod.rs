@@ -108,6 +108,13 @@ const LEASH_DISTANCE: f64 = 2000.0;
 /// level rather than its template level (`Pet`'s three-arg constructor).
 const SIN_EATER_DISPLAY_ID: i32 = 12564;
 
+/// The owner's servitors and pet.
+pub(crate) fn summons_of(world: &World, owner_oid: i32) -> Vec<i32> {
+    let mut all = servitors_of(world, owner_oid);
+    all.extend(pet_of(world, owner_oid));
+    all
+}
+
 /// Java `Player.getServitors().values()` — the owner's live servitors, pet
 /// excluded, in summon order.
 pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {

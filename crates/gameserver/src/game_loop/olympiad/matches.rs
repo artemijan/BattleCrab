@@ -743,15 +743,9 @@ pub(crate) fn fall(world: &mut World, oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.pending_revive = true;
     }
-    for summon in summons(world, oid) {
+    for summon in servitor::summons_of(world, oid) {
         servitor::summon_stop(world, summon);
     }
-}
-
-fn summons(world: &World, oid: i32) -> Vec<i32> {
-    let mut all = servitor::servitors_of(world, oid);
-    all.extend(servitor::pet_of(world, oid));
-    all
 }
 
 // --- and out again ----------------------------------------------------------
@@ -767,7 +761,7 @@ fn clean_effects(world: &mut World, oid: i32) {
     crate::game_loop::skills::effects::clear_charges(world, oid);
     // `setAgathionId(0)`, with no packet.
     crate::game_loop::skills::cubic::clear_agathion(world, oid);
-    for summon in summons(world, oid) {
+    for summon in servitor::summons_of(world, oid) {
         if !helpers::is_dead(world, summon) {
             crate::game_loop::combat::attack::abort_attack(world, summon);
             crate::game_loop::skills::cast::abort_cast(world, summon);

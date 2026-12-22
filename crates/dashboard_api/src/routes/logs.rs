@@ -138,7 +138,7 @@ async fn search(
         Some(m) if m.is_target(&service) => Some(m.clone()),
         _ => return Err(ApiError::NotFound),
     };
-    let (request, query, bounds) = resolve(&q, crate::monitor::epoch_ms(), &ls.bounds)?;
+    let (request, query, bounds) = resolve(&q, commons::util::now_millis(), &ls.bounds)?;
 
     // Refuse rather than queue: a queued search would still be holding the
     // admin's request open past any useful wait.

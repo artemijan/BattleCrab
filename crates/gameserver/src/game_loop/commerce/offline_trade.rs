@@ -56,14 +56,6 @@ pub struct OfflineTrader {
     pub start_time_millis: i64,
 }
 
-pub(crate) fn now_millis() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 /// Java `Player.isInOfflineMode()` — is this player one of the session-less
 /// shops? Used to keep the disconnect path from deleting them.
 pub(crate) fn is_offline_trader(world: &World, object_id: i32) -> bool {
@@ -185,7 +177,7 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
     // Java `sitDown()`s the trader — an unattended shop sits behind its wares.
     crate::game_loop::character::sit_stand::sit_down(world, object_id);
 
-    let start_time_millis = now_millis();
+    let start_time_millis = commons::util::now_millis();
     world
         .offline_traders
         .insert(object_id, OfflineTrader { start_time_millis });
@@ -466,7 +458,7 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
     if !cfg.any_enabled() || !cfg.restore_offliners {
         return;
     }
-    let now = now_millis();
+    let now = commons::util::now_millis();
     let mut restored = 0usize;
     for row in traders {
         // Java `OFFLINE_MAX_DAYS`: a shop older than the limit is not brought
@@ -505,8 +497,13 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
     // Same construction as character-select → enter-world: the bundle carries
     // every child collection, and the store byte rides `Player.store_type`.
     let mut bundle = Player::from_char(&world.data, &row.char);
-    bundle.restore_reuses(&row.char, world.tick, now_millis());
-    bundle.restore_item_reuses(&world.data, &row.char, world.tick, now_millis());
+    bundle.restore_reuses(&row.char, world.tick, commons::util::now_millis());
+    bundle.restore_item_reuses(
+        &world.data,
+        &row.char,
+        world.tick,
+        commons::util::now_millis(),
+    );
     bundle.restore_buffs(&row.char);
     bundle.player.store_type = store_type;
     if world.cfg.offline_trade.set_name_color {

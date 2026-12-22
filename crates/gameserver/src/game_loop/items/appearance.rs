@@ -113,14 +113,6 @@ fn remove_request(world: &mut World, player: i32) {
     world.objects.remove_component::<ShapeShiftRequest>(&player);
 }
 
-fn item(world: &World, player: i32, oid: i32) -> Option<ItemInstance> {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.by_object_id(oid))
-        .copied()
-}
-
 fn is_equipped(world: &World, player: i32, oid: i32) -> bool {
     world
         .objects
@@ -271,7 +263,11 @@ fn check_conditions(
 /// The stone of the open request, re-read from the inventory, with its
 /// `AppearanceStone`.
 fn request_stone(world: &World, player: i32) -> Option<(ItemInstance, AppearanceStone)> {
-    let stone_item = item(world, player, request(world, player).stone_oid)?;
+    let stone_item = crate::game_loop::character::inventory::item_copy(
+        world,
+        player,
+        request(world, player).stone_oid,
+    )?;
     let stone = world.data.appearance.stone(stone_item.item_id)?.clone();
     Some((stone_item, stone))
 }
@@ -307,7 +303,8 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
             sm_ids::YOU_CANNOT_USE_THIS_SYSTEM_DURING_TRADING_PRIVATE_STORE_AND_WORKSHOP_SETUP,
         );
     }
-    let Some(target) = item(world, player, target_oid) else {
+    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_oid)
+    else {
         failed(world);
         return remove_request(world, player);
     };
@@ -362,8 +359,8 @@ pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8])
         failed(world);
     };
     let (Some(target), Some(extract)) = (
-        item(world, player, target_oid),
-        item(world, player, extract_oid),
+        crate::game_loop::character::inventory::item_copy(world, player, target_oid),
+        crate::game_loop::character::inventory::item_copy(world, player, extract_oid),
     ) else {
         return remove_request(world, player);
     };
@@ -479,7 +476,8 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
         close(world);
         remove_request(world, player);
     };
-    let Some(target) = item(world, player, target_oid) else {
+    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_oid)
+    else {
         return abort(world);
     };
     if !is_appearanceable(world, &target) {
@@ -501,7 +499,7 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
     };
     let race = race(world, player);
     let extract_oid = request(world, player).extract_oid;
-    let extract = item(world, player, extract_oid);
+    let extract = crate::game_loop::character::inventory::item_copy(world, player, extract_oid);
     let mut extract_item_id = 0;
     if !matches!(stone.kind, AppearanceType::Restore | AppearanceType::Fixed) {
         let Some(extract) = extract else {
@@ -621,7 +619,10 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
 }
 
 fn with_appearance(world: &mut World, player: i32, oid: i32, f: impl FnOnce(&mut ItemAppearance)) {
-    let Some(mut appearance) = item(world, player, oid).map(|it| it.appearance) else {
+    let Some(mut appearance) =
+        crate::game_loop::character::inventory::item_copy(world, player, oid)
+            .map(|it| it.appearance)
+    else {
         return;
     };
     f(&mut appearance);
@@ -646,7 +647,7 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
     if is_equipped(world, player, oid) {
         items::armor_sets::refresh_armor_sets(world, player);
     }
-    let Some(it) = item(world, player, oid) else {
+    let Some(it) = crate::game_loop::character::inventory::item_copy(world, player, oid) else {
         return;
     };
     crate::game_loop::character::player_info::broadcast_user_info(world, player);

@@ -383,7 +383,7 @@ fn the_offline_command_confirms_before_detaching() {
 fn stored_shops_come_back_at_boot() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     enable_offline(&mut world);
-    let now = offline_trade::now_millis();
+    let now = commons::util::now_millis();
 
     let mut chr = dummy_char(5001, "Shopkeeper");
     chr.x = 100;
@@ -493,7 +493,7 @@ fn a_restored_line_needs_the_item_to_still_exist() {
         &mut world,
         vec![db::OfflineTraderRow {
             char: chr,
-            time: offline_trade::now_millis(),
+            time: commons::util::now_millis(),
             store_type: 1,
             title: "half gone".into(),
             items: vec![(4242, 5, 250), (9999, 1, 100)],

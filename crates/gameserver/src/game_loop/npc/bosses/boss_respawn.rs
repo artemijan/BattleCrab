@@ -37,7 +37,7 @@ use crate::world::World;
 ///   insert a row, matching Java's `addNewSpawn(..., storeInDb = true)`.
 pub(crate) fn resolve_boot(world: &mut World, rows: Vec<NpcRespawnRow>) {
     let pending = std::mem::take(&mut world.pending_boss_spawns);
-    let now = now_millis();
+    let now = commons::util::now_millis();
     let mut spawned = 0usize;
     let mut scheduled = 0usize;
 
@@ -129,7 +129,7 @@ pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respaw
         y: pos.y,
         z: pos.z,
         heading: pos.heading,
-        respawn_time: now_millis() + respawn_delay_secs as i64 * 1000,
+        respawn_time: commons::util::now_millis() + respawn_delay_secs as i64 * 1000,
         cur_hp: 0.0,
         cur_mp: 0.0,
     });
@@ -193,17 +193,6 @@ fn npc_spawn_def(
         .get(spawn_ref.0)
         .and_then(|t| t.groups.get(spawn_ref.1))
         .and_then(|g| g.npcs.get(spawn_ref.2))
-}
-
-/// Java stores absolute unix millis in `npc_respawns.respawnTime`, with 0
-/// meaning "alive". The world clock is a tick counter, so the two are bridged
-/// here at boot (and only here).
-fn now_millis() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 /// `RequestRaidBossSpawnInfo`: of the asked ids, those alive. A raid boss the

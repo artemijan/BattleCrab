@@ -1,0 +1,99 @@
+[[ignore]]
+fingerprint = "ea085273f2ce66e5"
+reason = " one loader per config/data type; each builds its own type "
+
+[[ignore]]
+fingerprint = "765699a5333162eb"
+reason = " packet readers with the same field layout; each is its own packet "
+
+[[ignore]]
+fingerprint = "dc1e174558c90a16"
+reason = " one sender per channel type "
+
+[[ignore]]
+fingerprint = "fe8387b8dfc3632b"
+reason = " empty constructor per data table type "
+
+[[ignore]]
+fingerprint = "00aede413351d1de"
+reason = " each server counts on its own metrics "
+
+[[ignore]]
+fingerprint = "01b16a44fe7ed2d7"
+reason = " each walks worn items for its own apply "
+
+[[ignore]]
+fingerprint = "03ac13a24e235282"
+reason = " parsers of unrelated enums "
+
+[[ignore]]
+fingerprint = "08fca8786246d594"
+reason = " empty constructor per data table type "
+
+[[ignore]]
+fingerprint = "15f4a54fa066bb5e"
+reason = " two unrelated listeners; only the accept skeleton matches "
+
+[[ignore]]
+fingerprint = "289eb6cdb8e1f666"
+reason = " one loader per config/data type; each builds its own type "
+
+[[ignore]]
+fingerprint = "2cd36cf2313687ac"
+reason = " one loader per config/data type; each builds its own type "
+
+[[ignore]]
+fingerprint = "6c51b62961b8c852"
+reason = " different audiences "
+
+[[ignore]]
+fingerprint = "84465060a710a797"
+reason = " different vehicle sets "
+
+[[ignore]]
+fingerprint = "a59ac430da98770e"
+reason = " different window packets "
+
+[[ignore]]
+fingerprint = "b45967b29d1e80c2"
+reason = " one loader per config/data type; each builds its own type "
+
+[[ignore]]
+fingerprint = "bd900c4cf129dc7e"
+reason = " packet readers with the same field layout; each is its own packet "
+
+[[ignore]]
+fingerprint = "c872679f4b80570d"
+reason = " one loader per config/data type; each builds its own type "
+
+[[ignore]]
+fingerprint = "d7f09f7a7fe0728e"
+reason = " different html folders "
+
+[[ignore]]
+fingerprint = "d97a150e81fb09ab"
+reason = " one router per route module "
+
+[[ignore]]
+fingerprint = "487590f82ad88860"
+reason = " packet readers with the same field layout; each is its own packet "
+
+[[ignore]]
+fingerprint = "dd0389cbe815153d"
+reason = " packet readers with the same field layout; each is its own packet "
+
+[[ignore]]
+fingerprint = "457af947c038584f"
+reason = " Default impls of unrelated config types "
+
+[[ignore]]
+fingerprint = "b8eab31e84bb365b"
+reason = " Default impls of unrelated config types "
+
+[[ignore]]
+fingerprint = "1a2b6dd9b7b4520f"
+reason = " empty constructor per data table type "
+
+[[ignore]]
+fingerprint = "62aebccf061ce68e"
+reason = " Default impls of unrelated config types "

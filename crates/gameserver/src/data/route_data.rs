@@ -90,16 +90,18 @@ impl RouteData {
             };
             match e.name().as_ref() {
                 "route" => {
-                    let repeat = attr(&e, "repeat").as_deref() == Some("true");
-                    let repeat_style = match attr(&e, "repeatStyle").as_deref() {
-                        Some("back") => RepeatStyle::GoBack,
-                        Some("cycle") => RepeatStyle::GoFirst,
-                        Some("conveyor") => RepeatStyle::TeleportFirst,
-                        Some("random") => RepeatStyle::Random,
-                        _ => RepeatStyle::None,
-                    };
+                    let repeat =
+                        crate::data::xml::attr_str_ci(&e, "repeat").as_deref() == Some("true");
+                    let repeat_style =
+                        match crate::data::xml::attr_str_ci(&e, "repeatStyle").as_deref() {
+                            Some("back") => RepeatStyle::GoBack,
+                            Some("cycle") => RepeatStyle::GoFirst,
+                            Some("conveyor") => RepeatStyle::TeleportFirst,
+                            Some("random") => RepeatStyle::Random,
+                            _ => RepeatStyle::None,
+                        };
                     cur = Some(WalkRoute {
-                        name: attr(&e, "name").unwrap_or_default(),
+                        name: crate::data::xml::attr_str_ci(&e, "name").unwrap_or_default(),
                         repeat,
                         repeat_style,
                         nodes: Vec::new(),
@@ -108,7 +110,9 @@ impl RouteData {
                 "target" => {
                     // Java parses all four with `Integer.parseInt` and skips the
                     // target on any failure.
-                    let num = |k: &str| attr(&e, k).and_then(|v| v.parse::<i32>().ok());
+                    let num = |k: &str| {
+                        crate::data::xml::attr_str_ci(&e, k).and_then(|v| v.parse::<i32>().ok())
+                    };
                     if let (Some(id), Some(x), Some(y), Some(z)) =
                         (num("id"), num("spawnX"), num("spawnY"), num("spawnZ"))
                     {
@@ -126,9 +130,12 @@ impl RouteData {
                             x: attr_i(&e, "X"),
                             y: attr_i(&e, "Y"),
                             z: attr_i(&e, "Z"),
-                            delay: attr(&e, "delay").and_then(|v| v.parse().ok()).unwrap_or(0),
-                            run: attr(&e, "run").as_deref() == Some("true"),
-                            chat: attr(&e, "string").unwrap_or_default(),
+                            delay: crate::data::xml::attr_str_ci(&e, "delay")
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(0),
+                            run: crate::data::xml::attr_str_ci(&e, "run").as_deref()
+                                == Some("true"),
+                            chat: crate::data::xml::attr_str_ci(&e, "string").unwrap_or_default(),
                         });
                     }
                 }
@@ -184,15 +191,10 @@ impl RouteData {
     }
 }
 
-fn attr(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
-    e.attributes()
-        .flatten()
-        .find(|a| a.key.as_ref().eq_ignore_ascii_case(key))
-        .map(|a| a.value.into_owned())
-}
-
 fn attr_i(e: &quick_xml::events::BytesStart, key: &str) -> i32 {
-    attr(e, key).and_then(|v| v.parse().ok()).unwrap_or(0)
+    crate::data::xml::attr_str_ci(e, key)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

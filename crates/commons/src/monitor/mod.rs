@@ -18,7 +18,7 @@ pub mod process;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use tokio::net::TcpListener;
 use tracing::{info, warn};
@@ -203,10 +203,7 @@ fn until_next_boundary(now_ms: u64, period_ms: u64) -> u64 {
 }
 
 fn epoch_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    crate::util::now_millis() as u64
 }
 
 /// The sampler's state between ticks.

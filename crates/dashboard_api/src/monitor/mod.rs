@@ -14,7 +14,7 @@ pub mod wire;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -180,7 +180,7 @@ impl Monitor {
         let mut status = self.lock_status();
         let st = status.entry(target.service.clone()).or_default();
         let was_failing = st.last_error.is_some();
-        st.last_poll_ms = Some(epoch_ms());
+        st.last_poll_ms = Some(commons::util::now_millis());
         match outcome {
             Ok(newest) => {
                 st.up = true;
@@ -355,7 +355,7 @@ impl Monitor {
     }
 
     pub async fn prune(&self) {
-        let cutoff = epoch_ms() - self.retention_days as i64 * 86_400_000;
+        let cutoff = commons::util::now_millis() - self.retention_days as i64 * 86_400_000;
         match self.db.prune(cutoff).await {
             Ok(n) if n > 0 => tracing::info!("monitor: pruned {n} sample(s) past retention"),
             Ok(_) => {}
@@ -368,7 +368,7 @@ impl Monitor {
         let period_ms = self.poll_seconds * 1000;
         let mut last_prune: Option<Instant> = None;
         loop {
-            let now = epoch_ms() as u64;
+            let now = commons::util::now_millis() as u64;
             let wait = (period_ms - now % period_ms + POLL_OFFSET_MS) % period_ms;
             tokio::time::sleep(Duration::from_millis(wait.max(1))).await;
 
@@ -463,13 +463,6 @@ async fn log_search(
             target.service
         )),
     }
-}
-
-pub fn epoch_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 /// The bucket width for a `range_ms` query returning at most `max_points`.

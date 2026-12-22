@@ -537,7 +537,7 @@ fn resurrect(world: &mut World, i: usize, player: i32) {
     arena::raise(world, player);
     let (dx, dy) = (2 + world.roll(49), 10 + world.roll(91));
     death::teleport_player(world, player, x + dx, y + dy, z);
-    for summon in arena::summons(world, player) {
+    for summon in crate::game_loop::servitor::summons_of(world, player) {
         crate::game_loop::combat::attack::abort_attack(world, summon);
         crate::game_loop::skills::cast::abort_cast(world, summon);
         if !helpers::is_dead(world, summon) {

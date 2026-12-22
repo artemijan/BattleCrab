@@ -463,7 +463,7 @@ fn set_up_players(world: &mut World, i: usize) {
             } else {
                 a.blue_scores.insert(player, 0);
             }
-            set_team(world, player, if is_red { TEAM_RED } else { TEAM_BLUE });
+            super::arena::set_team(world, player, if is_red { TEAM_RED } else { TEAM_BLUE });
             crate::game_loop::skills::effects::expire_active_buffs(world, player);
             if let Some(pet) = crate::game_loop::servitor::pet::pet_of(world, player) {
                 crate::game_loop::servitor::unsummon(world, pet);
@@ -499,14 +499,6 @@ fn cast_on_self(world: &mut World, player: i32, skill_id: i32) {
     if let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, 1) {
         crate::game_loop::skills::effects::apply_skill_effects(world, player, player, &skill);
     }
-}
-
-/// `Player.setTeam`: the aura, shown at once.
-fn set_team(world: &mut World, player: i32, team: u8) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.team = team;
-    }
-    crate::game_loop::character::player_info::broadcast_user_info(world, player);
 }
 
 /// `broadcastRelationChanged(plr)`: how `plr` stands to each arena player.

@@ -68,6 +68,19 @@ pub(crate) fn count_of(world: &World, player_oid: i32, item_id: i32) -> i64 {
         .get_component::<Inventory>(&player_oid)
         .map_or(0, |inv| inv.count_of(item_id))
 }
+/// A copy of the `player`'s item `object_id`, when they hold it.
+pub(crate) fn item_copy(
+    world: &World,
+    player: i32,
+    object_id: i32,
+) -> Option<crate::model::inventory::ItemInstance> {
+    world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(object_id))
+        .copied()
+}
+
 /// How much adena `object_id` is carrying — Java `Inventory.getAdena`. Zero for
 /// anything with no [`Inventory`] at all, which is what every caller wants.
 pub(crate) fn adena(world: &World, object_id: i32) -> i64 {

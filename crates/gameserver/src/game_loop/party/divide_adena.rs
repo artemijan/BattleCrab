@@ -13,13 +13,6 @@ use crate::model::inventory::Inventory;
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
-fn adena(world: &World, player: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .map_or(0, |inv| inv.adena())
-}
-
 fn send_sm(world: &World, player: i32, sm: i16) {
     if let Some(client) = client_for_player(world, player) {
         send_sm_bare_to_client(world, client, sm);
@@ -88,7 +81,7 @@ pub(crate) fn handle_request_divide_adena_start(world: &mut World, client_id: u3
     let Some(split) = split_of(world, player) else {
         return;
     };
-    let adena_count = adena(world, player);
+    let adena_count = inventory::adena(world, player);
     if adena_count < split.targets.len() as i64 {
         send_sm_bare_to_client(
             world,
@@ -184,7 +177,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
         cancel(world, &request);
         return;
     };
-    let have = adena(world, player);
+    let have = inventory::adena(world, player);
     let refusal = if have < split.targets.len() as i64 {
         Some(sm_ids::YOU_CANNOT_PROCEED_AS_THERE_IS_INSUFFICIENT_ADENA)
     } else if have < request.adena_count {

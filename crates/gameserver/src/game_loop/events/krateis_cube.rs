@@ -272,7 +272,7 @@ fn to_battle(world: &mut World, i: usize, player: i32) {
     if let Some((x, y, z)) = one_of(world, &template(world, i).battle) {
         death::teleport_player_scattered(world, player, x, y, z);
     }
-    let mut all = arena::summons(world, player);
+    let mut all = crate::game_loop::servitor::summons_of(world, player);
     all.push(player);
     for oid in all {
         crate::game_loop::admin::vitals::heal_creature(world, oid);

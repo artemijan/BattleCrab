@@ -120,6 +120,14 @@ pub(crate) fn attr_str(e: &BytesStart, key: &str) -> Option<String> {
         .map(|a| a.value.into_owned())
 }
 
+/// [`attr_str`] with the attribute name matched whatever its case.
+pub(crate) fn attr_str_ci(e: &BytesStart, key: &str) -> Option<String> {
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.as_ref().eq_ignore_ascii_case(key))
+        .map(|a| a.value.into_owned())
+}
+
 /// Attribute `key` parsed as `i32` — `None` if absent *or* unparseable, which
 /// every caller treats the same way: fall back to a default, or skip the entry.
 pub(crate) fn attr_i32(e: &BytesStart, key: &str) -> Option<i32> {

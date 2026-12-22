@@ -43,14 +43,6 @@ pub(crate) fn open_window(world: &mut World, client_id: u32, make: bool) {
     send_to_client(world, client_id, packet);
 }
 
-fn item(world: &World, player: i32, object_id: i32) -> Option<ItemInstance> {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.by_object_id(object_id))
-        .copied()
-}
-
 /// Java `Item.getItemLocation() == INVENTORY`: in the bag, not worn.
 fn in_bag(world: &World, player: i32, object_id: i32) -> bool {
     world
@@ -184,7 +176,8 @@ pub(crate) fn handle_confirm_target_item(world: &mut World, client_id: u32, body
     let Some(target_obj) = PacketReader::new(body).read_i32() else {
         return;
     };
-    let Some(target) = item(world, player, target_obj) else {
+    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_obj)
+    else {
         return;
     };
     if !world.data.variations.has_fee_data(target.item_id) {
@@ -218,8 +211,8 @@ pub(crate) fn handle_confirm_refiner(world: &mut World, client_id: u32, body: &[
         return;
     };
     let (Some(target), Some(refiner)) = (
-        item(world, player, target_obj),
-        item(world, player, refiner_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, target_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, refiner_obj),
     ) else {
         return;
     };
@@ -259,9 +252,9 @@ pub(crate) fn handle_confirm_gemstone(world: &mut World, client_id: u32, body: &
         return;
     };
     let (Some(target), Some(mineral), Some(gemstone)) = (
-        item(world, player, target_obj),
-        item(world, player, mineral_obj),
-        item(world, player, fee_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, target_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, mineral_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, fee_obj),
     ) else {
         return;
     };
@@ -310,9 +303,9 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     let (Some(target), Some(mineral), Some(fee_item)) = (
-        item(world, player, target_obj),
-        item(world, player, mineral_obj),
-        item(world, player, fee_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, target_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, mineral_obj),
+        crate::game_loop::character::inventory::item_copy(world, player, fee_obj),
     ) else {
         return;
     };
@@ -389,7 +382,8 @@ pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body
     let Some(target_obj) = PacketReader::new(body).read_i32() else {
         return;
     };
-    let Some(target) = item(world, player, target_obj) else {
+    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_obj)
+    else {
         return;
     };
     if !target.is_augmented() {
@@ -441,7 +435,8 @@ pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8
     };
     let fail =
         |world: &World| send_to_client(world, client_id, sp::ex_variation_cancel_result(false));
-    let Some(target) = item(world, player, target_obj) else {
+    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_obj)
+    else {
         fail(world);
         return;
     };

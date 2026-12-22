@@ -65,7 +65,7 @@ async fn services(
     headers: HeaderMap,
 ) -> ApiResult<Json<ServicesResponse>> {
     let m = monitor(&app, &headers).await?;
-    let now = monitor::epoch_ms();
+    let now = commons::util::now_millis();
     let services = m
         .statuses()
         .into_iter()
@@ -181,7 +181,7 @@ async fn series(
     if !m.is_target(service) {
         return Err(ApiError::NotFound);
     }
-    let w = window(&q, monitor::epoch_ms(), m.retention_days)?;
+    let w = window(&q, commons::util::now_millis(), m.retention_days)?;
     let cols = metrics(q.metrics.as_deref())?;
     let buckets =
         m.db.series(service, w.from, w.to, w.bucket_ms, &cols)
@@ -226,7 +226,7 @@ async fn clients(
     let m = monitor(&app, &headers).await?;
     let (clients, sources) = m.clients().await;
     Ok(Json(ClientsResponse {
-        now_ms: monitor::epoch_ms(),
+        now_ms: commons::util::now_millis(),
         clients,
         sources,
     }))

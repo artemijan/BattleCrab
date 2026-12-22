@@ -41,17 +41,10 @@ pub(super) fn is_engaged_elsewhere(world: &World, player: i32) -> bool {
         || super::block_checker::arena_of(world, player).is_some()
 }
 
-/// The player's servitors and pet.
-pub(super) fn summons(world: &World, player: i32) -> Vec<i32> {
-    let mut all = servitor::servitors_of(world, player);
-    all.extend(servitor::pet_of(world, player));
-    all
-}
-
 /// `EffectList.stopAllEffects`, the player's summons with them.
 pub(super) fn strip(world: &mut World, player: i32) {
     crate::game_loop::skills::effects::expire_active_buffs(world, player);
-    for summon in summons(world, player) {
+    for summon in servitor::summons_of(world, player) {
         crate::game_loop::skills::effects::expire_active_buffs(world, summon);
     }
 }

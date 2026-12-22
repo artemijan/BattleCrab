@@ -12,12 +12,11 @@ use crate::model::Player;
 use crate::model::punishment::{
     IllegalActionPunishment, Punishment, PunishmentAffect, PunishmentType,
 };
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
 
-use crate::game_loop::helpers::{client_for_player, send_sm_to_player};
+use crate::game_loop::helpers::client_for_player;
 
 /// Java `JailZone.JAIL_IN_LOC` — where a jailed player is teleported.
 const JAIL_IN_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
@@ -135,7 +134,7 @@ fn apply_effect(world: &mut World, task: &Punishment) {
     for oid in players_matching(world, task) {
         match task.ptype {
             PunishmentType::Jail => apply_jail_to_player(world, oid, task.expiration),
-            PunishmentType::Ban => disconnect_player(world, oid),
+            PunishmentType::Ban => crate::game_loop::helpers::disconnect_player(world, oid),
             PunishmentType::ChatBan => apply_chatban_to_player(world, oid, task.expiration),
             PunishmentType::PartyBan => {}
         }
@@ -288,7 +287,7 @@ fn apply_jail_to_player(world: &mut World, player_oid: i32, expiration: i64) {
     } else {
         "You've been jailed forever.".to_string()
     };
-    send_text(world, player_oid, &text);
+    crate::game_loop::helpers::send_text(world, player_oid, &text);
 }
 
 /// Java `JailHandler.removeFromPlayer`: clear the flag and teleport the player
@@ -304,7 +303,7 @@ fn remove_jail_from_player(world: &mut World, player_oid: i32) {
         JAIL_OUT_LOC.1,
         JAIL_OUT_LOC.2,
     );
-    send_text(
+    crate::game_loop::helpers::send_text(
         world,
         player_oid,
         "You are free for now, respect server rules!",
@@ -314,19 +313,6 @@ fn remove_jail_from_player(world: &mut World, player_oid: i32) {
 // ---------------------------------------------------------------------------
 // Ban (Java `BanHandler`) + chat-ban (Java `ChatBanHandler`)
 // ---------------------------------------------------------------------------
-
-/// Java `BanHandler.applyToPlayer`: `Disconnection.of(player)` — the clean
-/// logout teardown (persist, despawn, drop the session). The login gate at
-/// character-select ([`is_banned`]) then refuses re-entry.
-fn disconnect_player(world: &mut World, target: i32) {
-    let Some(tcid) = client_for_player(world, target) else {
-        return;
-    };
-    if let Some(ClientSession::InGame(session)) = world.clients.remove(&tcid) {
-        crate::game_loop::net::store_and_remove_player(world, target);
-        session.send(crate::network::server_packets::leave_world());
-    }
-}
 
 /// Java `ChatBanHandler.applyToPlayer`: tell the player, and refresh the
 /// chat-block icon (`EtcStatusUpdate`, whose mask now reads `is_chat_banned`).
@@ -342,13 +328,13 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
     } else {
         "You've been chat banned forever.".to_string()
     };
-    send_text(world, player_oid, &text);
+    crate::game_loop::helpers::send_text(world, player_oid, &text);
     refresh_etc_status(world, player_oid);
 }
 
 /// Java `ChatBanHandler.removeFromPlayer`.
 fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
-    send_text(world, player_oid, "Your Chat ban has been lifted");
+    crate::game_loop::helpers::send_text(world, player_oid, "Your Chat ban has been lifted");
     refresh_etc_status(world, player_oid);
 }
 
@@ -433,7 +419,7 @@ pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
         .punishments
         .has_punishment(&hwid, PunishmentAffect::Hwid, PunishmentType::Ban)
     {
-        disconnect_player(world, object_id);
+        crate::game_loop::helpers::disconnect_player(world, object_id);
         return;
     }
     if !world
@@ -544,7 +530,7 @@ pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32) {
         JAIL_IN_LOC.1,
         JAIL_IN_LOC.2,
     );
-    send_text(
+    crate::game_loop::helpers::send_text(
         world,
         object_id,
         "You cannot cheat your way out of here. You must wait until your jail time is over.",
@@ -588,7 +574,7 @@ pub(crate) fn handle_illegal_player_action(
         .is_some_and(|p| p.is_gm(&world.data));
     match punishment {
         IllegalActionPunishment::Kick => {
-            send_text(
+            crate::game_loop::helpers::send_text(
                 world,
                 object_id,
                 "You will be kicked for illegal action, GM informed.",
@@ -617,15 +603,15 @@ pub(crate) fn handle_illegal_player_action(
                     );
                 }
             }
-            send_text(
+            crate::game_loop::helpers::send_text(
                 world,
                 object_id,
                 "You are banned for illegal action, GM informed.",
             );
         }
         IllegalActionPunishment::Jail => {
-            send_text(world, object_id, "Illegal action performed!");
-            send_text(
+            crate::game_loop::helpers::send_text(world, object_id, "Illegal action performed!");
+            crate::game_loop::helpers::send_text(
                 world,
                 object_id,
                 "You will be teleported to GM Consultation Service area and jailed.",
@@ -676,7 +662,9 @@ pub(crate) fn on_illegal_action_punish(
     match punishment {
         IllegalActionPunishment::None => {}
         IllegalActionPunishment::Broadcast => broadcast_message_to_gms(world, message),
-        IllegalActionPunishment::Kick => disconnect_player(world, object_id),
+        IllegalActionPunishment::Kick => {
+            crate::game_loop::helpers::disconnect_player(world, object_id)
+        }
         IllegalActionPunishment::KickBan => {
             start_punishment(
                 world,
@@ -687,7 +675,7 @@ pub(crate) fn on_illegal_action_punish(
                 message.to_string(),
                 "IllegalPlayerActionTask".to_string(),
             );
-            disconnect_player(world, object_id);
+            crate::game_loop::helpers::disconnect_player(world, object_id);
         }
         IllegalActionPunishment::Jail => {
             start_punishment(
@@ -717,17 +705,8 @@ pub(crate) fn broadcast_message_to_gms(world: &World, message: &str) {
         })
         .collect();
     for gm in gms {
-        send_text(world, gm, message);
+        crate::game_loop::helpers::send_text(world, gm, message);
     }
-}
-
-fn send_text(world: &World, player_oid: i32, text: &str) {
-    send_sm_to_player(
-        world,
-        player_oid,
-        sm_ids::S1_2,
-        &[SmParam::Text(text.to_string())],
-    );
 }
 
 /// Redraw the chat-block icon (Java `sendPacket(new EtcStatusUpdate(this))`) —

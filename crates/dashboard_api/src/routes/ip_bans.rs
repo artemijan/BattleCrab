@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::ip_bans::{self, BanFields, IpBan};
 use crate::error::{ApiError, ApiResult};
-use crate::monitor;
 use crate::routes::require_admin;
 use crate::state::AppState;
 
@@ -40,7 +39,7 @@ struct ListResponse {
 async fn list(State(app): State<AppState>, headers: HeaderMap) -> ApiResult<Json<ListResponse>> {
     require_admin(&app, &headers).await?;
     Ok(Json(ListResponse {
-        now_ms: monitor::epoch_ms(),
+        now_ms: commons::util::now_millis(),
         bans: ip_bans::list(&app.db).await?,
     }))
 }
@@ -127,7 +126,7 @@ async fn create(
     Json(body): Json<CreateRequest>,
 ) -> ApiResult<(StatusCode, Json<CreateResponse>)> {
     let actor = require_admin(&app, &headers).await?;
-    let now = monitor::epoch_ms();
+    let now = commons::util::now_millis();
     let fields = fields(&body.ban, now)?;
     let ban = ip_bans::upsert(&app.db, &fields, actor.subject(), now).await?;
 
@@ -185,7 +184,7 @@ async fn update(
     Json(body): Json<BanRequest>,
 ) -> ApiResult<Json<IpBan>> {
     let actor = require_admin(&app, &headers).await?;
-    let now = monitor::epoch_ms();
+    let now = commons::util::now_millis();
     let fields = fields(&body, now)?;
     let ban = ip_bans::update(&app.db, &ip, &fields, actor.subject(), now).await?;
     tracing::info!(admin = %actor.subject(), ip = %ip, "admin: edited an IP ban");

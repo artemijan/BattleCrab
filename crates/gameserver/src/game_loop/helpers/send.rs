@@ -86,6 +86,16 @@ pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
     );
 }
 
+/// [`send_message`] by player object id.
+pub(crate) fn send_text(world: &World, player_object_id: i32, text: &str) {
+    send_sm_to_player(
+        world,
+        player_object_id,
+        server_packets::sm_ids::S1_2,
+        &[server_packets::SmParam::Text(text.to_string())],
+    );
+}
+
 /// Java `Broadcast.toAllOnlinePlayers(text, false)` — a yellow announcement
 /// line to every player in the world.
 pub(crate) fn announce_to_all_online(world: &World, text: &str) {
