@@ -1042,12 +1042,10 @@ pub(crate) fn roll_spoil_drops(
 }
 
 /// `Player.addItem` (auto-loot path): stack or create, persist, notify.
-/// Ground drops (`AutoLoot = False`) are not ported — with the dist config's
-/// `AutoLoot = True` this is the live path.
+/// Whether a drop is auto-looted at all is [`auto_loots`]'s call, made by the
+/// caller: with `AutoLoot = False` the listed ids (adena on this dist) still
+/// come here.
 pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count: i64) {
-    if !world.cfg.character.auto_loot {
-        return; // ground-drop path unported.
-    }
     let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
     else {
         tracing::warn!("give_item: object-id pool exhausted, dropping loot {item_id}×{count}");

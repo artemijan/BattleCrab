@@ -1125,3 +1125,20 @@ fn the_subclass_ceiling_sits_under_the_main_cap() {
         75
     );
 }
+
+/// The shipped pair, `AutoLoot = False` with `AutoLootItemIds = 57`: adena
+/// still goes straight to the killer. It used to vanish, for the giving end
+/// looked at `AutoLoot` again.
+#[test]
+fn listed_ids_are_auto_looted_with_auto_loot_off() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world.cfg.character.auto_loot = false;
+    world.cfg.character.auto_loot_item_ids.insert(57);
+    add_test_npc(&mut world, NPC_OID + 40, 40001, "Monster", 5, 30, 0, 0);
+    add_hate(&mut world, NPC_OID + 40, 3001, 100.0, 100.0);
+    // Every roll of the kill passes (the 70% adena line among them).
+    world.force_rolls([0; 12]);
+    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    assert_eq!(adena_of(&world, 3001), 5);
+}

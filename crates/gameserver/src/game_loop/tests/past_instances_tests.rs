@@ -595,13 +595,21 @@ fn the_nursery() {
     );
     let maguen = maguens[0];
     // It comes, steals, and is gone in three seconds; or caught, gives half.
+    // The pile may have shrunk by the time it steals, and the size of the
+    // theft goes by the pile then: 21 to 100 of more than a hundred, else
+    // any part of it.
     let stolen = (0..30).find_map(|_| {
+        let pile = var(&world, tie, "GAME_POINTS");
         pass(&mut world, 1);
         let count = var(&world, maguen, "MAGUEN_STOLEN_COUNT");
-        (count > 0).then_some(count)
+        (count > 0).then_some((count, pile))
     });
-    let stolen = stolen.expect("the theft");
-    assert!((21..=100).contains(&stolen));
+    let (stolen, pile) = stolen.expect("the theft");
+    if pile > 100 {
+        assert!((21..=100).contains(&stolen), "{stolen} of {pile}");
+    } else {
+        assert!((1..=pile).contains(&stolen), "{stolen} of {pile}");
+    }
     let before = var(&world, tie, "GAME_POINTS");
     if !is_dead(&world, maguen) {
         strike(&mut world, maguen, 1.0);
