@@ -261,9 +261,10 @@ itself — one origin, one process.
 Point a Salvation (protocol 140) client at the login server and log in. Which address the
 login server hands back for the game server comes from
 `dist/game/config/ipconfig.xml` — for an all-local setup that wants to be
-`127.0.0.1`. For accounts, either register through the dashboard, or set
-rely on `AutoCreateAccounts` in `dist/login/config/Server.ini` — this dist
-ships it **True** (Salvation's default), so an unknown login creates the account.
+`127.0.0.1`. Accounts are registered through the dashboard: this dist ships
+`AutoCreateAccounts` in `dist/login/config/Server.ini` as **False**, so an
+unknown login is refused. For a local test server it can be set to `True`, and
+an unknown login then creates the account.
 
 #### macOS client: overriding the server address
 
