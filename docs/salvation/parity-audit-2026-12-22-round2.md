@@ -2,6 +2,41 @@
 
 Read-only comparison with Java at 368d1d560b0. Severity: V visible in ordinary play, M minor, J Java's own bug.
 
+## Status, 2026-12-23
+
+The fourth parity pass (cec82f15a) fixed most of the findings below; each
+was re-checked against the code on 2026-12-23. Of 125 numbered findings
+(plus one unnumbered, pets 5), 101 are fixed, 11 of them Java bugs the port
+does not copy. What is **not** fixed:
+
+- **Java bugs still copied** (to fix, per the quirks rule): skill learning
+  6 (a learned skill's shortcut loses its enchant); skill enchant 8 (items
+  taken before the SP check), 9 (no step check at +0), 10 (`<=` roll, raw
+  fail level on a CHANGE failure); hennas 4 (expiry overflows), 5 (a timed
+  dye never comes off online), 6 (premium time left wraps); clan halls 3.10
+  (cancelling the top bid refunds nobody).
+- **Skill learning:** 7 is half done (the login path still counts upgrades
+  as new skills in the notice); 8, auto-got skills bump shortcut levels
+  every time (kept as the sane behaviour, not decided); 9, the port-only
+  clan skill learn path is still there.
+- **Crafting 4:** a crafted item, or a compound result, into a full
+  inventory is not dropped on the ground.
+- **Augmentation 6:** the item's unequip update goes out before the result
+  packet.
+- **Pets:** 1.1 summon-type byte (kept until checked in the client); 1.4
+  buffs not kept across unsummon; 1.7 attack-speed multiplier fixed at 1.0;
+  1.8 no ±100 spawn offset; 1.9 restore at EnterWorld, not on the first
+  action; 1.10 a servitor saved in its last seconds gets a full lifetime;
+  1.12 no pet-inventory message and flag on unsummon; 2.9 no passive
+  sidestep; 3.12 no pet weight penalty; 4.1 first upkeep at 240 s, not
+  235 s; 4.2 transfer-damage rounding in floats; 5, a dead summon's hate
+  is not handed to the owner.
+- **Chat:** 1.12 snoop mirrors only one direction; 1.14 a bad type or empty
+  text is dropped, not disconnected (deliberate); 1.15 voiced commands run
+  before the item-link publish and the say filter.
+- **Clan halls:** 3.22 banishing has no random offset; 3.8's dates are UTC
+  (the hosts run in UTC).
+
 # Parity audit 2: skill learning, skill enchant, hennas
 
 Java = L2J_Mobius 368d1d560b0, `L2J_Mobius_05.0_Salvation`. Port = `/Users/artem/dev/l2/l2r/crates/gameserver/src`.
