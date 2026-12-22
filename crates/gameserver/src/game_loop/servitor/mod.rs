@@ -41,7 +41,9 @@ pub(crate) use ai::{
 pub(crate) use ai::{summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
 pub(crate) use death::{pet_decay, pet_do_die, pet_restore_exp};
-pub(crate) use exp::{add_pet_exp, split_exp_with_pet, sync_collar_enchant};
+pub(crate) use exp::{
+    add_pet_exp, split_exp_with_pet, sync_collar_enchant, sync_pet_level_with_owner,
+};
 #[cfg(test)]
 pub(crate) use feeding::apply_feed;
 use feeding::npc_template_id;

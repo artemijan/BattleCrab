@@ -93,6 +93,10 @@ pub struct PetTemplate {
     pub hungry_limit: i32,
     /// Inventory weight limit.
     pub load: i32,
+    /// `sync_level` — the pet's level follows its owner's (Java
+    /// `PetData.isSynchLevel`), at summon and whenever the owner's changes.
+    #[serde(default)]
+    pub sync_level: bool,
     /// Per-level rows, indexed by level.
     pub levels: HashMap<i32, PetLevel>,
     /// `<skills>` — what this species can be ordered to cast from the pet
@@ -124,6 +128,19 @@ impl PetTemplate {
     /// leave every per-level lookup falling off the bottom.
     pub fn min_level(&self) -> i32 {
         self.levels.keys().copied().min().unwrap_or(1)
+    }
+
+    /// Java `PetData.getMaxLevel` — the highest level this species has a row
+    /// for.
+    pub fn max_level(&self) -> i32 {
+        self.levels.keys().copied().max().unwrap_or(1)
+    }
+
+    /// The level a level-synced pet takes beside an owner of `owner_level`:
+    /// `Math.min(getMaxLevel(), owner.getLevel())`, held to the rows this
+    /// species has (Java leaves a pet under its first row with no stats).
+    pub fn synced_level(&self, owner_level: i32) -> i32 {
+        owner_level.min(self.max_level()).max(self.min_level())
     }
 
     /// Cumulative experience required to *be* `level` — Java
@@ -335,6 +352,7 @@ fn parse_str(
                                 "food" => t.food_item_id = val.parse().unwrap_or(0),
                                 "hungry_limit" => t.hungry_limit = val.parse().unwrap_or(0),
                                 "load" => t.load = val.parse().unwrap_or(0),
+                                "sync_level" => t.sync_level = val.parse() == Ok(1),
                                 _ => {}
                             }
                         } else if let Some(row) = t.levels.get_mut(&cur_level) {

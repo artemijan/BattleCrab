@@ -46,6 +46,7 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             )]
             .into_iter()
             .collect(),
+            sync_level: false,
             skills: vec![
                 crate::data::pet_data::PetSkillLearn {
                     skill_id: 4717,

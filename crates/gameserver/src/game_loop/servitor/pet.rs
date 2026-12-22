@@ -180,10 +180,18 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         None if display_id == SIN_EATER_DISPLAY_ID => owner_level,
         None => template_level,
     };
+    let mut synced = false;
     let (level, max_fed, exp_floor) = {
         let t = world.data.pet_data.by_item_id(collar_item_id)?;
         // `Math.max(level, getPetMinLevel(id))` — see `PetTemplate::min_level`.
         let level = level.max(t.min_level());
+        // `Pet.spawnPet`: a level-synced species takes its owner's level.
+        let level = if t.sync_level && level != owner_level {
+            synced = true;
+            t.synced_level(owner_level)
+        } else {
+            level
+        };
         (level, t.max_meal(level), t.exp_for_level(level))
     };
 
@@ -229,8 +237,11 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             // to exp per level values changed." — a stored exp below what this
             // level now costs is raised to the level's floor, so a retuned
             // datapack curve can't demote a pet the player already levelled.
+            // A synced level brings its own exp
+            // (`setExp(getExpForLevel(availableLevel))`).
             exp: saved
                 .as_ref()
+                .filter(|_| !synced)
                 .map(|r| r.exp.max(exp_floor))
                 .unwrap_or(exp_floor),
             sp: saved.as_ref().map(|r| r.sp).unwrap_or(0),

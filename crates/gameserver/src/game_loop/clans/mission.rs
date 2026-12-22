@@ -382,6 +382,9 @@ pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
         .get_component::<Player>(&oid)
         .is_some_and(|p| p.clan_id != 0);
     if !in_clan {
+        // `PlayerStat.addLevel` sends `ExPledgeMissionRewardCount` whether or
+        // not the player is in a clan.
+        send_reward_count(world, oid);
         return;
     }
     let missions: Vec<DailyMission> = world

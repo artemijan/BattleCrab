@@ -706,6 +706,24 @@ impl SkillTreeData {
         out
     }
 
+    /// Java `SkillTreeData.hasAvailableSkills`: some complete-tree entry the
+    /// level reaches is one level past what is known. No auto-get, forgotten
+    /// scroll or Divine Inspiration entry counts.
+    pub fn has_available_skills(
+        &self,
+        class_id: i32,
+        level: i32,
+        known: &HashMap<i32, i32>,
+    ) -> bool {
+        self.complete_entries(class_id).into_iter().any(|s| {
+            s.skill_id != DIVINE_INSPIRATION_SKILL_ID
+                && !s.auto_get
+                && !s.learned_by_fs
+                && s.get_level <= level
+                && known.get(&s.skill_id).copied().unwrap_or(0) == s.skill_level - 1
+        })
+    }
+
     /// Java `SkillTreeData.getNextAvailableSkills(player, playerClass, false,
     /// false)` — what the learner will be offered later. From
     /// `getMinLevelForNewSkill` (the lowest `getLevel` above theirs, over the

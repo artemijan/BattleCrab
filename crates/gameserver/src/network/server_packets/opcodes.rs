@@ -300,6 +300,8 @@ pub const EX_SERVER_PRIMITIVE: i16 = 0x11;
 pub const EX_SET_COMPASS_ZONE_CODE: i16 = 0x33;
 pub const EX_PCCAFE_POINT_INFO: i16 = 0x32;
 pub const EX_VOTE_SYSTEM_INFO: i16 = 0xCA;
+/// `ExNewSkillToLearnByLevelUp` — the "new skill to learn" notice.
+pub const EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP: i16 = 0xFD;
 /// `ExSpawnEmitter` — the soul-absorb trail from a dying NPC to the player.
 pub const EX_SPAWN_EMITTER: i16 = 0x5E;
 pub const EX_FISHING_START: i16 = 0x1E;

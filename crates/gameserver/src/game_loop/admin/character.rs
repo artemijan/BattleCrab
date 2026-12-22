@@ -197,6 +197,9 @@ pub(super) fn admin_change_level(
         p.exp = exp;
     }
     super::death::add_level(world, target, current, new_level);
+    // Java's `//set_level` goes through `addExpAndSp`, so `addExp`'s notice
+    // follows a level gained here too.
+    super::death::notify_new_skills(world, target, current);
 }
 
 /// The integer `Player` fields `//editchar` can set directly.

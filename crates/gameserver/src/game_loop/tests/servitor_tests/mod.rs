@@ -136,6 +136,7 @@ fn give_collar(world: &mut World) -> i32 {
             )]
             .into_iter()
             .collect(),
+            sync_level: false,
             skills: Vec::new(),
         });
     let World { data, objects, .. } = world;
@@ -378,6 +379,7 @@ fn add_great_wolf(world: &mut World) {
             levels: [(55, lvl(1_000_000)), (56, lvl(1_200_000))]
                 .into_iter()
                 .collect(),
+            sync_level: false,
             skills: Vec::new(),
         });
 }

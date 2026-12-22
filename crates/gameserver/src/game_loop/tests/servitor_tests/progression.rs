@@ -167,6 +167,55 @@ fn a_pet_levels_when_it_earns_enough() {
     assert_eq!(pet.max_fed, 300, "food capacity follows the level");
 }
 
+/// `Pet.spawnPet` and `PlayerStat.addLevel`: a `sync_level` species is
+/// summoned at its owner's level, held to the rows it has, and follows the
+/// owner's level from then on with its exp and full HP and MP.
+#[test]
+fn a_level_synced_pet_follows_its_owners_level() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&OWNER)
+        .unwrap()
+        .level = 2;
+    let collar = give_collar(&mut world);
+    wolf_with_exp_curve(&mut world);
+    let mut t = world.data.pet_data.get(WOLF_NPC).cloned().unwrap();
+    t.sync_level = true;
+    world.data.pet_data.insert_for_test(t);
+    park_collar(&mut world, collar);
+    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    assert_eq!(
+        (pet.level, pet.exp),
+        (2, 5_000),
+        "summoned at the owner's level"
+    );
+
+    world
+        .objects
+        .get_component_mut::<Vitals>(&pet_oid)
+        .unwrap()
+        .cur_hp = 1.0;
+    crate::game_loop::combat::death::add_level(&mut world, OWNER, 2, 3);
+    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    assert_eq!((pet.level, pet.exp, pet.max_fed), (3, 20_000, 340));
+    let v = *world.objects.get_component::<Vitals>(&pet_oid).unwrap();
+    assert_eq!(v.cur_hp, v.max_hp as f64, "a synced level refills the pet");
+
+    // The species has rows up to 4: a higher owner level stops there.
+    crate::game_loop::combat::death::add_level(&mut world, OWNER, 3, 40);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PetOf>(&pet_oid)
+            .unwrap()
+            .level,
+        4
+    );
+}
+
 /// A pet stops one below `MAX_PET_LEVEL` (`PetStat.getMaxLevel() - 1`), with
 /// its exp one short of that level's row.
 #[test]
@@ -727,6 +776,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             )]
             .into_iter()
             .collect(),
+            sync_level: false,
             skills: Vec::new(),
         });
     world
@@ -748,6 +798,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             )]
             .into_iter()
             .collect(),
+            sync_level: false,
             skills: Vec::new(),
         });
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 1_150_000);

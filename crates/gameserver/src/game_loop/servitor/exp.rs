@@ -178,6 +178,65 @@ fn level_up_pet(world: &mut World, owner_oid: i32, pet_oid: i32, max_level: i32)
     }
 }
 
+/// `PlayerStat.addLevel`'s "Synchronize level with pet if possible": a
+/// level-synced pet moves to its owner's new level, up or down, with full HP
+/// and MP.
+///
+/// Java reads the level's exp and discards it, and plays the level-up
+/// animation on the owner's object id; here the exp follows the level, as
+/// `Pet.spawnPet` does, and the pet plays the animation.
+pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
+    let Some(pet_oid) = pet_of(world, owner_oid) else {
+        return;
+    };
+    let Some(owner_level) = world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid)
+        .map(|p| p.level)
+    else {
+        return;
+    };
+    let Some(pet_level) = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .map(|p| p.level)
+    else {
+        return;
+    };
+    let Some(t) = npc_template_id(world, pet_oid).and_then(|id| world.data.pet_data.get(id)) else {
+        return;
+    };
+    if !t.sync_level || pet_level == owner_level {
+        return;
+    }
+    let level = t.synced_level(owner_level);
+    let (max_fed, exp) = (t.max_meal(level), t.exp_for_level(level));
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+    {
+        p.level = level;
+        p.exp = exp;
+        p.max_fed = max_fed;
+        p.fed = p.fed.min(max_fed);
+    }
+    recalculate_pet_stats(world, pet_oid);
+    // `setCurrentHp(getMaxHp())` / `setCurrentMp(getMaxMp())`, which do
+    // nothing on a dead pet.
+    if !is_dead(world, pet_oid)
+        && let Some(v) = world
+            .objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&pet_oid)
+    {
+        v.cur_hp = v.max_hp as f64;
+        v.cur_mp = v.max_mp as f64;
+    }
+    let pkt = server_packets::social_action(pet_oid, SOCIAL_LEVEL_UP);
+    broadcast::broadcast_including_self(world, owner_oid, &pkt);
+    sync_collar_enchant(world, owner_oid, pet_oid);
+    send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
+}
+
 /// `getControlItem().setEnchantLevel(getLevel())` — the collar's enchant level
 /// *is* the pet's level, which is how the client shows "Wolf Collar +12" and
 /// how a traded pet advertises what it is without being summoned.

@@ -553,6 +553,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
             )]
             .into_iter()
             .collect(),
+            sync_level: false,
             skills: Vec::new(),
         });
     let World { data, objects, .. } = &mut world;

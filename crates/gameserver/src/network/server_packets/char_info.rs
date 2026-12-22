@@ -5,6 +5,14 @@ use commons::network::PacketWriter;
 use super::opcodes;
 use crate::model::inventory::PaperdollSlot;
 
+/// Port of `serverpackets/ExNewSkillToLearnByLevelUp` — no body.
+pub fn ex_new_skill_to_learn_by_level_up() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExVoteSystemInfo` — the recommendation panel state.
 /// The bonus fields (`bonusTime`/`bonusVal`/`bonusType`) are always 0, as
 /// Java's constructor hard-codes them.

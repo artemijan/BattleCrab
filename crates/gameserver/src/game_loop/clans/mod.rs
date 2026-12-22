@@ -637,6 +637,30 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32, clan_id: i32) {
 
 /// `PledgeShowMemberListUpdate` about `subject` to every *other* online
 /// clan member.
+/// `PlayerStat.addLevel`'s clan block: `clan.updateClanMember(player)` then
+/// `PledgeShowMemberListUpdate` to every online member, the player included.
+pub(crate) fn on_member_level_changed(world: &mut World, object_id: i32) {
+    let Some((clan_id, level)) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| (p.clan_id, p.level))
+    else {
+        return;
+    };
+    let Some(clan) = world.clans.get_mut(&clan_id) else {
+        return;
+    };
+    let Some(m) = clan.members.iter_mut().find(|m| m.char_id == object_id) else {
+        return;
+    };
+    m.level = level;
+    let pkt = server_packets::pledge_show_member_list_update(m, true);
+    let ids: Vec<i32> = clan.members.iter().map(|m| m.char_id).collect();
+    for id in ids {
+        send_to_player(world, id, pkt.clone());
+    }
+}
+
 fn notify_members(world: &World, clan_id: i32, subject: i32, online: bool) {
     let Some(clan) = world.clans.get(&clan_id) else {
         return;

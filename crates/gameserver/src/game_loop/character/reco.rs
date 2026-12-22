@@ -33,7 +33,7 @@ fn update_user_info(world: &World, object_id: i32) {
     super::player_info::send_user_info(world, object_id);
 }
 
-fn send_ex_vote(world: &World, object_id: i32) {
+pub(crate) fn send_ex_vote(world: &World, object_id: i32) {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };

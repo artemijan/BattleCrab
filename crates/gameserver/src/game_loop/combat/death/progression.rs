@@ -387,6 +387,7 @@ pub(crate) fn remove_exp_and_sp(world: &mut World, player_oid: i32, exp: i64, sp
 fn apply_level_change(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
     if new_level != old_level {
         add_level(world, player_oid, old_level, new_level);
+        notify_new_skills(world, player_oid, old_level);
         return;
     }
     crate::game_loop::character::player_info::send_user_info(world, player_oid);
@@ -445,12 +446,41 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
     apply_level(world, player_oid, new_level, false);
 }
 
-/// `refill_hp_mp` is `PlayableStat.addLevel`'s tail: a level gained through
-/// `addLevel` sets HP and MP to their new maximum.
-fn apply_level(world: &mut World, player_oid: i32, new_level: i32, refill_hp_mp: bool) {
+/// `PlayableStat.addExp`'s tail: a player who gained a level and has a skill
+/// to learn gets `ExNewSkillToLearnByLevelUp`.
+pub(crate) fn notify_new_skills(world: &World, player_oid: i32, old_level: i32) {
+    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
+        return;
+    };
+    if p.level <= old_level {
+        return;
+    }
+    let has = world
+        .objects
+        .get_component::<components::skills::SkillBook>(&player_oid)
+        .is_some_and(|book| {
+            world
+                .data
+                .skill_trees
+                .has_available_skills(p.class_id, p.level, &book.0)
+        });
+    if has {
+        helpers::send_to_player(
+            world,
+            player_oid,
+            server_packets::ex_new_skill_to_learn_by_level_up(),
+        );
+    }
+}
+
+/// `via_add_level` marks the `addLevel` route, which does more than a bare
+/// `setLevel`: HP and MP go to their new maximum (`PlayableStat.addLevel`),
+/// friends and the clan are told, the weight and grade penalties are
+/// rechecked and the recommendation panel is resent (`PlayerStat.addLevel`).
+fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level: bool) {
     let new_level = cap_level(world, new_level);
     // `setCurrentHp` / `setCurrentMp` do nothing on a dead character.
-    let refill_hp_mp = refill_hp_mp && !helpers::is_dead(world, player_oid);
+    let refill_hp_mp = via_add_level && !helpers::is_dead(world, player_oid);
     let leveled_up = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return;
@@ -520,6 +550,13 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, refill_hp_mp:
             player_oid,
             &server_packets::social_action(player_oid, server_packets::SOCIAL_ACTION_LEVEL_UP),
         );
+        if via_add_level {
+            crate::game_loop::social::friends::on_level_up(world, player_oid);
+        }
+    }
+    if via_add_level {
+        crate::game_loop::clans::on_member_level_changed(world, player_oid);
+        crate::game_loop::servitor::sync_pet_level_with_owner(world, player_oid);
     }
     // Status + full info refresh (`broadcastStatusUpdate` + `updateUserInfo`
     // + `SkillList`).
@@ -552,6 +589,11 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, refill_hp_mp:
     );
     // Java `PlayerStat.addLevel` → `PartySmallWindowUpdate(this, true)`.
     crate::game_loop::party::notify_party_all(world, player_oid);
+    if via_add_level {
+        // `refreshOverloaded(true)` + `refreshExpertisePenalty()`.
+        crate::game_loop::stats::weight::refresh_weight_penalty(world, player_oid);
+        crate::game_loop::skills::expertise::refresh_expertise_penalty(world, player_oid);
+    }
     if let Some(client_id) = helpers::client_for_player(world, player_oid)
         && let Some(user_info) =
             crate::game_loop::character::player_info::user_info_packet(world, player_oid)
@@ -561,6 +603,9 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, refill_hp_mp:
         }
         helpers::send_to_client(world, client_id, user_info);
         refresh_skill_list(world, player_oid);
+        if via_add_level {
+            crate::game_loop::character::reco::send_ex_vote(world, player_oid);
+        }
     }
 }
 
