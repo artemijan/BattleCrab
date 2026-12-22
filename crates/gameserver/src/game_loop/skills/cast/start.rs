@@ -129,9 +129,22 @@ pub(crate) fn start_casting(
     crate::game_loop::raid_curse::on_skill_cast_near_raid(world, object_id, skill.is_bad());
 
     // A new cast wipes the queue slot — Java clears `_queuedSkill` on every
-    // successful `useMagic`, `changeIntention` drops `_nextIntention` for
-    // offensive skills, and `setIntention(CAST)` cancels a pending equip.
+    // successful `useMagic`, and `changeIntention` drops `_nextIntention` for
+    // offensive skills.
     world.objects.remove_component::<QueuedAction>(&object_id);
+
+    // The cast takes the intention over. An offensive skill's CAST replaces
+    // ATTACK (`PlayerAI.changeIntention` forgets the interrupted action), and
+    // for any other skill `startCasting` sets IDLE on a player ("Also replace
+    // other intentions with idle"). Either way the attack loop does not come
+    // back by itself: after the cast the skill's `nextAction` or a queued
+    // order decides, and failing both the player stands idle. A
+    // `withoutAction` skill is an instant cast and leaves the intention be.
+    if !skill.without_action {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::Intent>(&object_id);
+    }
 
     // Stop movement (`clientStopMoving`) — the client freezes on its own; the
     // broadcast pins the position for everyone else. The interrupted manual
@@ -324,6 +337,6 @@ pub(crate) fn stop_casting(world: &mut World, object_id: i32) {
     world.objects.remove_component::<Casting>(&object_id);
     // Java `stopChanneling()` runs off the same stop path.
     stop_channelizing(world, object_id);
-    run_queued_action(world, object_id);
+    run_queued_action(world, object_id, true);
     crate::game_loop::social::couple_action::on_finish_casting(world, object_id);
 }

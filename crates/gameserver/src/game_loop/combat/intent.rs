@@ -537,7 +537,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
         .objects
         .has_component::<crate::model::components::combat::QueuedAction>(&object_id)
     {
-        run_queued_action(world, object_id);
+        run_queued_action(world, object_id, false);
         if world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
@@ -1332,11 +1332,23 @@ pub(crate) fn stationary_pawn(pos: components::space::Position) -> Combatant {
 /// handler pipeline, so it re-validates everything exactly like a fresh
 /// click. No-op while still busy (casting or mid-swing) or dead — the slot
 /// stays for the later stop.
-pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
-    use crate::model::components::combat::{AttackState, Casting, QueuedAction};
-    let Some(&action) = world.objects.get_component::<QueuedAction>(&object_id) else {
+///
+/// `after_cast` tells the two stops apart where Java does: a queued skill's
+/// CAST intention drops an equip held back mid-cast, and `thinkAttack` drops
+/// a queued skill the player has no MP to start, without a word.
+pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: bool) {
+    use crate::model::components::combat::{AttackState, Casting, PendingEquip, QueuedAction};
+    let action = world
+        .objects
+        .get_component::<QueuedAction>(&object_id)
+        .copied();
+    let equip = world
+        .objects
+        .get_component::<PendingEquip>(&object_id)
+        .copied();
+    if action.is_none() && equip.is_none() {
         return;
-    };
+    }
     if world.objects.has_component::<Casting>(&object_id)
         || world
             .objects
@@ -1347,7 +1359,16 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
         return;
     }
     world.objects.remove_component::<QueuedAction>(&object_id);
+    world.objects.remove_component::<PendingEquip>(&object_id);
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
+        return;
+    };
+    if let Some(PendingEquip { item_object_id }) = equip
+        && !(after_cast && matches!(action, Some(QueuedAction::Skill { .. })))
+    {
+        crate::game_loop::items::use_equipable_item(world, client_id, object_id, item_object_id);
+    }
+    let Some(action) = action else {
         return;
     };
     match action {
@@ -1368,16 +1389,30 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
             ctrl,
             shift,
         } => {
+            // `PlayerAI.thinkAttack`: "Check if player has the needed MP for
+            // the queued skill" — short of it the skill is forgotten and the
+            // attack goes on.
+            if !after_cast {
+                let level = world
+                    .objects
+                    .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+                    .and_then(|b| b.0.get(&skill_id).copied())
+                    .unwrap_or(1);
+                let needed = world
+                    .data
+                    .skill_data
+                    .get(skill_id, level)
+                    .map_or(0, |s| s.mp_initial_consume);
+                let mp = world
+                    .objects
+                    .get_component::<components::stats::Vitals>(&object_id)
+                    .map_or(0.0, |v| v.cur_mp);
+                if mp < f64::from(needed) {
+                    return;
+                }
+            }
             crate::game_loop::skills::cast::use_magic(
                 world, client_id, object_id, skill_id, ctrl, shift,
-            );
-        }
-        QueuedAction::UseItem { item_object_id } => {
-            crate::game_loop::items::use_equipable_item(
-                world,
-                client_id,
-                object_id,
-                item_object_id,
             );
         }
     }

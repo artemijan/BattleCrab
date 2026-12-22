@@ -463,6 +463,9 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     world
         .objects
         .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::PendingEquip>(&player_oid);
     // The rest of `teleToLocation`'s prologue, in Java's order: cancel the
     // client's pending action, `abortCast()`, then `setTarget(null)` — all
     // before `decayMe`. The abort is what tells the client to stop drawing

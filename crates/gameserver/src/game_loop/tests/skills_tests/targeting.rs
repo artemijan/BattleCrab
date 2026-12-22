@@ -264,9 +264,12 @@ fn skill_mid_swing_is_queued_until_swing_end() {
         .get_component::<Casting>(&3001)
         .expect("queued skill fired at swing end");
     assert_eq!(cast.0.skill_id, 91);
+    // `PlayerAI.changeIntention` / `SkillCaster.startCasting`: the cast takes
+    // the intention over. Whether the player swings again afterwards is the
+    // skill's `nextAction` or a queued order, not the old attack loop.
     assert!(
-        world.objects.has_component::<Intent>(&3001),
-        "attack resumes after the cast"
+        !world.objects.has_component::<Intent>(&3001),
+        "the cast replaces the attack intention"
     );
 }
 

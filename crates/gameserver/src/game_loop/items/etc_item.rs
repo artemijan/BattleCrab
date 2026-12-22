@@ -516,10 +516,10 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
 /// whose conditions fail never gets here. Java's pet and Olympiad legs are not
 /// narrowings either — both subsystems landed (G29, G25) — but this path has
 /// never routed to them; wiring them is the open half, not their absence.
-/// A timed item skill that loses the race against a running cast is queued as
-/// `QueuedAction::UseItem` and replayed when the cast ends — the port's
-/// equivalent of Java's `_queuedSkill` (an immediate-effect item, a potion,
-/// never raced: its branch bypasses `Casting` entirely).
+/// A timed item skill that meets a running cast or swing is dropped, as in
+/// Java, which never queues a skill that came from an item (an
+/// immediate-effect item, a potion, never raced: its branch bypasses
+/// `Casting` entirely).
 /// Port of `handlers/itemhandlers/Seed.useItem` — sow a manor seed on the
 /// player's targeted monster: validate the target, flag the mob with the seed
 /// (`Attackable.setSeeded(seed, player)`), then cast the item's Sow skill (which
@@ -754,15 +754,29 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 );
             }
         } else {
-            if world.objects.has_component::<Casting>(&object_id) {
-                // Java's `useMagic` queues the skill that loses this race
-                // (`Player._queuedSkill`); the port queues the *item use* and
-                // replays it when the running cast ends — same observable,
-                // and the consume happens on the replay's own branch.
-                world.objects.add_components(
-                    &object_id,
-                    crate::model::components::combat::QueuedAction::UseItem { item_object_id },
-                );
+            // A timed item skill that meets a running cast or swing is
+            // dropped, not held back: `ItemSkillsTemplate` skips it outright
+            // mid-cast unless the item is a potion, elixir or scroll, and
+            // `Player.useMagic` never queues a skill that came from an item
+            // ("Do not queue skill if called by an item") — it answers
+            // `ActionFailed` and that is all.
+            let casting = world.objects.has_component::<Casting>(&object_id);
+            let mid_swing = world
+                .objects
+                .get_component::<crate::model::components::combat::AttackState>(&object_id)
+                .is_some_and(|st| st.attack_end_tick > world.tick);
+            if casting || mid_swing {
+                let scroll = world
+                    .objects
+                    .get_component::<Inventory>(&object_id)
+                    .and_then(|inv| inv.by_object_id(item_object_id))
+                    .and_then(|it| world.data.item_data.get(it.item_id))
+                    .is_some_and(|t| {
+                        t.etc_item_type == crate::data::item_data::kinds::EtcItemType::Scroll
+                    });
+                if item_potion || scroll || !casting {
+                    helpers::send_action_failed(world, client_id);
+                }
                 continue;
             }
             // `useMagic` → `SkillCaster.checkUseConditions`.

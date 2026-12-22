@@ -81,16 +81,14 @@ pub struct Casting(pub crate::model::CastState);
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Intent(pub crate::model::PlayerIntent);
 
-/// The one action a busy actor holds back — Java's three queue slots
-/// (`PlayerAI._nextIntention` MOVE_TO, `Player._queuedSkill`,
-/// `AbstractAI._nextAction` equip) folded into a single presence-based slot.
-/// Written while a cast or attack swing is in flight, consumed when it stops
-/// (`stop_casting` / the `AttackFinish` task), dropped on death/teleport.
-/// The slot is last-click-wins, matching Java's observable outcomes: a move
-/// packet wipes `_queuedSkill` (`MoveToLocation.runImpl`), and a
-/// queued skill's `stopCasting` launch supersedes the saved move. Known
-/// narrowing: Java keeps the equip in its own slot and can fire it
-/// *alongside* a queued move; this single slot keeps only the last click.
+/// The one order a busy actor holds back — Java's `PlayerAI._nextIntention`
+/// MOVE_TO and `Player._queuedSkill` folded into a single presence-based
+/// slot. Written while a cast or attack swing is in flight, consumed when it
+/// stops (`stop_casting` / the `AttackFinish` task), dropped on
+/// death/teleport. The slot is last-click-wins, matching Java's observable
+/// outcomes: a move packet wipes `_queuedSkill` (`MoveToLocation.runImpl`),
+/// and a queued skill's `stopCasting` launch supersedes the saved move. A
+/// held-back equip has its own slot, [`PendingEquip`], as in Java.
 #[derive(Component, Debug, Clone, Copy)]
 pub enum QueuedAction {
     /// A move click swallowed while busy (`onIntentionMoveTo` →
@@ -106,9 +104,15 @@ pub enum QueuedAction {
         ctrl: bool,
         shift: bool,
     },
-    /// An equipable `UseItem` click (Java defers it via
-    /// `NextAction(EVT_FINISH_CASTING, …)` / a swing-end schedule).
-    UseItem { item_object_id: i32 },
+}
+
+/// An equipable `UseItem` click made while busy. Java defers it on its own:
+/// mid-cast as `NextAction(FINISH_CASTING, CAST, …)`, mid-swing as a task at
+/// the swing's end. It fires beside a queued move, and a queued skill's CAST
+/// intention drops the mid-cast one.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct PendingEquip {
+    pub item_object_id: i32,
 }
 
 /// Java `Attackable`'s over-hit trio (`_overhitEnabled` / `_overhitDamage` /

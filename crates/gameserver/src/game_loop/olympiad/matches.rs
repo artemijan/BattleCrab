@@ -789,6 +789,9 @@ pub(crate) fn stop(world: &mut World, oid: i32) {
     world
         .objects
         .remove_component::<crate::model::components::combat::QueuedAction>(&oid);
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::PendingEquip>(&oid);
 }
 
 /// `AbstractOlympiadGame.playerStatusBack`.

@@ -63,6 +63,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         world
             .objects
             .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::PendingEquip>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
     }
     // `Creature.doDie`'s `ON_CREATURE_KILLED`, notified on the killer itself.

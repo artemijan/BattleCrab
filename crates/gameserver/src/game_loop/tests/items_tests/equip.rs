@@ -8,7 +8,6 @@ use super::*;
 /// at click time, the equip lands when the cast stops.
 #[test]
 fn equip_click_during_cast_is_deferred_to_cast_end() {
-    use crate::model::components::combat::QueuedAction;
     use crate::model::inventory::Inventory;
 
     let (mut world, ..) = cast_test_world();
@@ -89,8 +88,10 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
         "no packet at click time (Java sends none)"
     );
     assert!(matches!(
-        world.objects.get_component::<QueuedAction>(&3001),
-        Some(QueuedAction::UseItem {
+        world
+            .objects
+            .get_component::<model::components::combat::PendingEquip>(&3001),
+        Some(model::components::combat::PendingEquip {
             item_object_id: 9001
         })
     ));
@@ -105,7 +106,9 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
     // Cast ends (hit 9500 + finish 500 ms): the equip fires.
     advance_ticks(&mut world, 101);
     assert!(
-        !world.objects.has_component::<QueuedAction>(&3001),
+        !world
+            .objects
+            .has_component::<model::components::combat::PendingEquip>(&3001),
         "queue consumed"
     );
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();

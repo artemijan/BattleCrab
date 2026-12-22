@@ -677,6 +677,24 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         items::send_item_message(world, client_id, &text);
         return;
     }
+    // The same refusal for a known skill waiting in the queue
+    // (`player.getQueuedSkill()`), which a swing can hold with no cast on.
+    if let Some(crate::model::components::combat::QueuedAction::Skill { skill_id, .. }) = world
+        .objects
+        .get_component::<crate::model::components::combat::QueuedAction>(&player_oid)
+        .copied()
+        && world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+            .is_some_and(|book| book.0.contains_key(&skill_id))
+    {
+        let text = match world.data.skill_data.name(skill_id) {
+            Some(name) => format!("You cannot drop an item while casting {name}."),
+            None => "You cannot drop an item while casting.".to_string(),
+        };
+        items::send_item_message(world, client_id, &text);
+        return;
+    }
     let count = pkt.count;
 
     // Unequip first if worn (Java unequips before the drop, with its own update).

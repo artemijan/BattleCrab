@@ -19,7 +19,7 @@ pub(crate) fn use_equipable_item(
     object_id: i32,
     item_object_id: i32,
 ) {
-    use crate::model::components::combat::{AttackState, Casting, QueuedAction};
+    use crate::model::components::combat::{AttackState, Casting, PendingEquip};
 
     let is_equipable = {
         let catalog = &world.data.item_data;
@@ -51,7 +51,7 @@ pub(crate) fn use_equipable_item(
     if mid_swing || world.objects.has_component::<Casting>(&object_id) {
         world
             .objects
-            .add_components(&object_id, QueuedAction::UseItem { item_object_id });
+            .add_components(&object_id, PendingEquip { item_object_id });
         return;
     }
     use_equippable_item_now(world, client_id, object_id, item_object_id);
