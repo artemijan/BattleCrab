@@ -1,16 +1,15 @@
 //! Queen Ramona in the controller room, and quests 10858 and 10569.
 
 use super::talking_island_tests::{PLAYER, SPOT};
-use super::tauti_tests::{RAID, appear, casts, give_quest, pass, raid, strike};
+use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::abnormal::has_buff;
-use crate::game_loop::helpers::{in_zone, is_dead};
+use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
 use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
 use crate::scripts::ramona::{self, RAMONA, ROOM};
 
 const CONTROLLER: i32 = 19642;
@@ -22,12 +21,6 @@ const PLACE: (i32, i32, i32) = (86_432, 171_983, -10_592);
 const DOOR: i32 = 22_230_711;
 const Q10858: &str = "Q10858_QueenRamonaControllerOfTheVessel";
 const Q10569: &str = "Q10569_DeclarationOfWar";
-
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !is_dead(world, o));
-    all
-}
 
 fn put(world: &mut World, members: &[i32], at: (i32, i32, i32)) {
     for &member in members {
@@ -63,11 +56,6 @@ fn escort(world: &World) -> Vec<i32> {
     ESCORT.iter().flat_map(|&n| living(world, n)).collect()
 }
 
-fn share(world: &World, oid: i32) -> f64 {
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
-    v.cur_hp / f64::from(v.max_hp)
-}
-
 #[test]
 fn seven_open_the_fight() {
     let (mut world, mut rx, controller) = room();
@@ -85,7 +73,7 @@ fn seven_open_the_fight() {
     drain(&mut rx);
     notify_attack(&mut world, PLAYER, controller, CONTROLLER, None, false, 1.0);
     let out = drain(&mut rx);
-    assert!(super::ai_others_tests::says(&out, 3_000_097));
+    assert!(says(&out, 3_000_097));
     put(&mut world, &RAID[6..7], BESIDE);
     pass(&mut world, 11);
     assert!(!invul(&world));
@@ -122,7 +110,7 @@ fn the_queen_changes_twice_and_falls() {
     strike(&mut world, first, 0.2);
     pass(&mut world, 2);
     let second = living(&world, SECOND)[0];
-    assert!((share(&world, second) - 0.75).abs() < 0.01);
+    assert!((health(&world, second) - 0.75).abs() < 0.01);
     assert!(pos_of(&world, first).is_none());
     pass(&mut world, 5);
     let guards = escort(&world);
@@ -135,7 +123,7 @@ fn the_queen_changes_twice_and_falls() {
     npc_do_die(&mut world, second, 0);
     pass(&mut world, 2);
     let third = living(&world, RAMONA)[0];
-    assert!((share(&world, third) - 0.5).abs() < 0.01);
+    assert!((health(&world, third) - 0.5).abs() < 0.01);
     assert!(pos_of(&world, second).is_none());
     pass(&mut world, 5);
     assert!(escort(&world).len() > 7);

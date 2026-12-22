@@ -210,14 +210,6 @@ fn the_login_check_tops_the_pomanders_up() {
     assert_eq!(count(&world, CARDINAL_POMANDER), 5);
 }
 
-fn say(world: &mut World, text: &str) {
-    on_packet(
-        world,
-        1,
-        [vec![cop::SAY2], say2_body(text, 0, None)].concat(),
-    );
-}
-
 /// `.expoff` stops exp (SP still comes, with the SP-only line) until
 /// `.expon`.
 #[test]

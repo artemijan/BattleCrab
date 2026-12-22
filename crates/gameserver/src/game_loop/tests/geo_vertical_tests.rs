@@ -32,14 +32,6 @@ fn aggressive_template(world: &mut World, aggro_range: i32) {
     world.data.npc_data.insert_for_test(t);
 }
 
-fn intention(world: &World, oid: i32) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
-}
-
 fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
     world
         .objects

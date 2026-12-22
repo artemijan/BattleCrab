@@ -67,11 +67,6 @@ fn aboard(world: &World, oid: i32) -> bool {
     world.objects.has_component::<InVehicle>(&oid)
 }
 
-fn at(world: &World, oid: i32) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
-    (p.x, p.y, p.z)
-}
-
 fn ex_packets(out: &[Vec<u8>], op: i16) -> Vec<Vec<i32>> {
     out.iter()
         .filter(|p| p[0] == 0xFE && p[1..3] == op.to_le_bytes())

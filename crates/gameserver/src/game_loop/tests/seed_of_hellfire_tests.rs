@@ -4,7 +4,7 @@
 use super::hunters_guild_tests::{MATE, mate_on};
 use super::level_80_tests::{kill_until, new_day};
 use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::model::components::social::Quests;
 

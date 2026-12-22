@@ -94,11 +94,6 @@ fn started(world: &mut World) {
     assert!(arena(world).started);
 }
 
-fn pos(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
-    (p.x, p.y)
-}
-
 #[test]
 fn flip_block_parses() {
     for id in [5852, 5853] {

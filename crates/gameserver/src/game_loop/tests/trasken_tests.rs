@@ -2,8 +2,8 @@
 
 use super::level_80_tests::new_day;
 use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk};
-use super::tauti_tests::{RAID, appear, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
+use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::combat::target::is_targetable;

@@ -52,10 +52,6 @@ fn wound_to_half(world: &mut World, oid: i32) -> f64 {
     v.cur_hp
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
 /// The Queen brings out her larva when she spawns — it is script-spawned, not
 /// a minion, so nothing else would place it.
 #[test]

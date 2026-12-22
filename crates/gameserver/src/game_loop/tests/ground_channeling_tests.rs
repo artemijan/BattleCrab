@@ -58,14 +58,6 @@ fn ground_body(x: i32, y: i32, z: i32, skill_id: i32, shift: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-fn hp_of(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
-fn mp_of(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
-}
-
 // ---------------------------------------------------------------------------
 // Dist parse
 // ---------------------------------------------------------------------------
@@ -134,9 +126,9 @@ fn ground_channel_burns_the_point_not_the_caster() {
     drain(&mut out);
 
     let mp_before = mp_of(&world, CASTER);
-    let hp_before = hp_of(&world, in_fire);
-    let outside_before = hp_of(&world, outside);
-    let caster_hp_before = hp_of(&world, CASTER);
+    let hp_before = hp(&world, in_fire);
+    let outside_before = hp(&world, outside);
+    let caster_hp_before = hp(&world, CASTER);
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9200, false));
     assert!(
         world.objects.has_component::<Casting>(&CASTER),
@@ -154,11 +146,11 @@ fn ground_channel_burns_the_point_not_the_caster() {
     // 10 ticks = 1 s: first channel tick at 100 ms, then every 200 ms.
     advance_ticks(&mut world, 10);
     assert!(
-        hp_of(&world, in_fire) < hp_before,
+        hp(&world, in_fire) < hp_before,
         "the mob at the ground point burns"
     );
     assert_eq!(
-        hp_of(&world, outside),
+        hp(&world, outside),
         outside_before,
         "400 units outside the circle: untouched"
     );
@@ -223,12 +215,12 @@ fn ticks_stop_when_the_cast_ends() {
         !world.objects.has_component::<Casting>(&CASTER),
         "the cast is long over"
     );
-    let hp_after_cast = hp_of(&world, mob);
+    let hp_after_cast = hp(&world, mob);
     assert!(hp_after_cast < 100_000.0, "sanity: the channel did damage");
 
     advance_ticks(&mut world, 20);
     assert_eq!(
-        hp_of(&world, mob),
+        hp(&world, mob),
         hp_after_cast,
         "no tick survives the cast that owned it"
     );
@@ -262,7 +254,7 @@ fn a_mob_walking_in_mid_channel_burns() {
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9202, false));
     advance_ticks(&mut world, 5);
     assert_eq!(
-        hp_of(&world, latecomer),
+        hp(&world, latecomer),
         100_000.0,
         "outside the circle: safe so far"
     );
@@ -275,7 +267,7 @@ fn a_mob_walking_in_mid_channel_burns() {
         .x = 500;
     advance_ticks(&mut world, 10);
     assert!(
-        hp_of(&world, latecomer) < 100_000.0,
+        hp(&world, latecomer) < 100_000.0,
         "the re-sweep catches the latecomer"
     );
 }

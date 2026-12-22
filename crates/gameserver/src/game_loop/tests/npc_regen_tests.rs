@@ -40,14 +40,6 @@ fn place(world: &mut World, npc_id: i32, cur_hp: f64) -> i32 {
     NPC_OID
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
-fn mp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
-}
-
 /// Run the NPC regen tick `n` times.
 fn regen(world: &mut World, n: usize) {
     for _ in 0..n {
@@ -112,7 +104,7 @@ fn mp_regenerates_too() {
     regen(&mut world, 1);
 
     assert_eq!(
-        mp(&world, oid),
+        mp_of(&world, oid),
         102.0,
         "one tick of the template's 2.0 mpRegen"
     );

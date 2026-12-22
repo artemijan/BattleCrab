@@ -239,7 +239,7 @@ fn ally_crest_set_and_sync_on_membership_change() {
     let mut c_rx = ingame_player(&mut world, 3, 3005, 0, 0, 0);
     install_clan(&mut world, 5002, &[3005]);
     world.clans.get_mut(&5002).unwrap().level = 5;
-    clans::handle_request_join_ally(&mut world, 1, &oid_body(3005));
+    clans::handle_request_join_ally(&mut world, 1, &int_body(3005));
     drain(&mut c_rx);
     clans::handle_request_answer_join_ally(&mut world, 3, &answer_body(1));
     assert_eq!(world.clans[&5002].ally_crest_id, crest_id);

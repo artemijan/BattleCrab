@@ -1,8 +1,8 @@
 //! Lindvior at the Altar of Sacrifice, Kato Sicanus, and quest 10453.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here};
-use super::tauti_tests::{RAID, appear, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
+use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{in_zone, is_dead};
@@ -47,12 +47,6 @@ fn altar() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     }
     let kato = npc_here(&mut world, KATO);
     (world, rx, kato)
-}
-
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !is_dead(world, o));
-    all
 }
 
 fn within(world: &World) -> usize {

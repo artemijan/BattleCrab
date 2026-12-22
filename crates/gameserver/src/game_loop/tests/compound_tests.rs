@@ -43,10 +43,6 @@ fn send(world: &mut World, op: u16, oids: &[i32]) {
     on_packet(world, CID, ex_packet(op, &oid_body(oids)));
 }
 
-fn got(out: &[Vec<u8>], op: i16) -> bool {
-    out.iter().any(|p| is_ex(p, op))
-}
-
 fn count(world: &World, item_id: i32) -> i64 {
     world
         .objects

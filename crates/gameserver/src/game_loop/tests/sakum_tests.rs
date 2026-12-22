@@ -1,7 +1,7 @@
 //! The Sakum line (10332–10337): Kakai and Bathis, Windmill Hill, the Ruins
 //! of Agony, Kanilov, and Sakum's Impact.
 
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
 use crate::model::components::space::InMovie;

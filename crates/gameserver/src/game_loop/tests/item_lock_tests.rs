@@ -36,16 +36,6 @@ fn enchanting(world: &mut World, scroll: i32, item: i32) {
     );
 }
 
-fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
-    let mut p = vec![crate::network::client_packets::opcodes::REQUEST_DROP_ITEM];
-    p.extend_from_slice(&oid.to_le_bytes());
-    p.extend_from_slice(&count.to_le_bytes());
-    for v in [1010i32, 1000, -3000] {
-        p.extend_from_slice(&v.to_le_bytes());
-    }
-    p
-}
-
 #[test]
 fn an_enchant_holds_its_scroll_and_item() {
     let (mut world, _rx, adena, sword, scroll) = world();

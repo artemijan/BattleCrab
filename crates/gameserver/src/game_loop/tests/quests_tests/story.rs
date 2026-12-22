@@ -279,7 +279,7 @@ fn quest_q00111_elrokian_hunters_proof() {
     ev(&mut world, marquez, "32113-15.html"); // memo 3 → 4, cond 4
     assert_eq!(quest_cond(&world, 3001, q), Some(4));
     // Diary stage: 49 + one kill topping to 50 → cond 5.
-    inject(&mut world, 3001, 0x0111_0000, 8768, 49);
+    give_item(&mut world, 3001, 0x0111_0000, 8768, 49);
     kill_mob(&mut world, NPC_OID + 10, 22196, 75, 0); // give_item_randomly roll_f64 (0.0 < 0.51)
     assert_eq!(item_count(&world, 3001, 8768), 50, "diary tops to 50");
     assert_eq!(quest_cond(&world, 3001, q), Some(5));
@@ -305,9 +305,9 @@ fn quest_q00111_elrokian_hunters_proof() {
     ev(&mut world, asamah, "32115-09.html"); // memo 10 → 11, cond 10
     assert_eq!(quest_cond(&world, 3001, q), Some(10));
     // Trophy stage: 9 claws + one kill to 10, with bone/skin already full → cond 11.
-    inject(&mut world, 3001, 0x0111_1000, 8770, 9);
-    inject(&mut world, 3001, 0x0111_2000, 8771, 10);
-    inject(&mut world, 3001, 0x0111_3000, 8772, 10);
+    give_item(&mut world, 3001, 0x0111_1000, 8770, 9);
+    give_item(&mut world, 3001, 0x0111_2000, 8771, 10);
+    give_item(&mut world, 3001, 0x0111_3000, 8772, 10);
     kill_mob(&mut world, NPC_OID + 11, 22200, 75, 0); // give_item_randomly roll_f64 (0.0 < 0.66)
     assert_eq!(item_count(&world, 3001, 8770), 10, "claws top to 10");
     assert_eq!(quest_cond(&world, 3001, q), Some(11));
@@ -432,7 +432,7 @@ fn run_help_quest(p: HelpQuest) {
         "{q}: no early ticket"
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1), "{q}: still running");
-    inject(&mut world, 3001, 0x0044_1000, p.weapon, 1);
+    give_item(&mut world, 3001, 0x0044_1000, p.weapon, 1);
     ev(&mut world, start, p.weapon_ev);
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -668,9 +668,9 @@ fn quest_q00037_make_formal_wear() {
 
     quest_event(&mut world, q, leikar, "31520-08.html");
     assert_eq!(cond(&world), Some(6), "no components yet");
-    inject(&mut world, 3001, 0x0037_1000, MYSTERIOUS_CLOTH, 1);
-    inject(&mut world, 3001, 0x0037_2000, JEWEL_BOX, 1);
-    inject(&mut world, 3001, 0x0037_3000, SEWING_KIT, 1);
+    give_item(&mut world, 3001, 0x0037_1000, MYSTERIOUS_CLOTH, 1);
+    give_item(&mut world, 3001, 0x0037_2000, JEWEL_BOX, 1);
+    give_item(&mut world, 3001, 0x0037_3000, SEWING_KIT, 1);
     quest_event(&mut world, q, leikar, "31520-08.html");
     assert_eq!(cond(&world), Some(7));
     assert_eq!(
@@ -678,7 +678,7 @@ fn quest_q00037_make_formal_wear() {
         0,
         "components consumed"
     );
-    inject(&mut world, 3001, 0x0037_4000, DRESS_SHOES_BOX, 1);
+    give_item(&mut world, 3001, 0x0037_4000, DRESS_SHOES_BOX, 1);
     quest_event(&mut world, q, leikar, "31520-12.html");
     assert_eq!(item_count(&world, 3001, FORMAL_WEAR), 1, "Formal Wear made");
     assert_eq!(
@@ -723,8 +723,8 @@ fn quest_q00036_make_a_sewing_kit() {
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
     quest_event(&mut world, q, ferris, "30847-06.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
-    inject(&mut world, 3001, 0x0036_1000, IRON_ORE, 10);
-    inject(&mut world, 3001, 0x0036_2000, COKES, 10);
+    give_item(&mut world, 3001, 0x0036_1000, IRON_ORE, 10);
+    give_item(&mut world, 3001, 0x0036_2000, COKES, 10);
     quest_event(&mut world, q, ferris, "30847-09.html");
     assert_eq!(
         item_count(&world, 3001, SEWING_KIT),
@@ -732,8 +732,8 @@ fn quest_q00036_make_a_sewing_kit() {
         "ten of each is not enough"
     );
     assert_eq!(item_count(&world, 3001, IRON_ORE), 10, "nothing taken");
-    inject(&mut world, 3001, 0x0036_3000, IRON_ORE, 170);
-    inject(&mut world, 3001, 0x0036_4000, COKES, 350);
+    give_item(&mut world, 3001, 0x0036_3000, IRON_ORE, 170);
+    give_item(&mut world, 3001, 0x0036_4000, COKES, 350);
     quest_event(&mut world, q, ferris, "30847-09.html");
     assert_eq!(item_count(&world, 3001, SEWING_KIT), 1, "Sewing Kit made");
     assert_eq!(
@@ -782,9 +782,9 @@ fn quest_q00035_find_glittering_jewelry() {
     assert_eq!(quest_cond(&world, 3001, q), Some(4));
     quest_event(&mut world, q, ellie, "30091-11.html");
     assert_eq!(item_count(&world, 3001, JEWEL_BOX), 0, "no materials");
-    inject(&mut world, 3001, 0x0035_1000, IRON_ORE, 95);
-    inject(&mut world, 3001, 0x0035_2000, ACCESSORY_GEM, 385);
-    inject(&mut world, 3001, 0x0035_3000, ARMOR_FRAGMENT, 405);
+    give_item(&mut world, 3001, 0x0035_1000, IRON_ORE, 95);
+    give_item(&mut world, 3001, 0x0035_2000, ACCESSORY_GEM, 385);
+    give_item(&mut world, 3001, 0x0035_3000, ARMOR_FRAGMENT, 405);
     quest_event(&mut world, q, ellie, "30091-11.html");
     assert_eq!(item_count(&world, 3001, JEWEL_BOX), 1, "Jewel Box made");
     assert_eq!(item_count(&world, 3001, ARMOR_FRAGMENT), 0);
@@ -834,8 +834,8 @@ fn quest_q00034_in_search_of_cloth() {
         0,
         "no materials"
     );
-    inject(&mut world, 3001, 0x0034_1000, ARMOR_FRAGMENT, 420);
-    inject(&mut world, 3001, 0x0034_2000, ACCESSORY_GEM, 750);
+    give_item(&mut world, 3001, 0x0034_1000, ARMOR_FRAGMENT, 420);
+    give_item(&mut world, 3001, 0x0034_2000, ACCESSORY_GEM, 750);
     quest_event(&mut world, q, radia, "30088-10.html");
     assert_eq!(item_count(&world, 3001, MYSTERIOUS_CLOTH), 1, "cloth made");
     assert_eq!(item_count(&world, 3001, SKEIN_OF_YARN), 0);
@@ -942,7 +942,7 @@ fn quest_q00033_make_a_pair_of_dress_shoes() {
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
     quest_event(&mut world, q, ian, "30164-02.html");
     assert_eq!(item_count(&world, 3001, LEATHER), 0, "no sale without 300k");
-    inject(&mut world, 3001, 0x0033_1000, ADENA, 500_000);
+    give_item(&mut world, 3001, 0x0033_1000, ADENA, 500_000);
     quest_event(&mut world, q, ian, "30164-02.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(5));
     assert_eq!(
@@ -1371,7 +1371,7 @@ fn quest_q00032_an_obvious_lie() {
         0,
         "herbs consumed"
     );
-    inject(&mut world, 3001, 0x0032_1000, SPIRIT_ORE, 500);
+    give_item(&mut world, 3001, 0x0032_1000, SPIRIT_ORE, 500);
     ev(&mut world, gentler, "30094-09.html");
     assert_eq!(cond(&world), Some(6));
     assert_eq!(
@@ -1394,11 +1394,11 @@ fn quest_q00032_an_obvious_lie() {
         "no ears without materials"
     );
     // With them, the Cat Ears are crafted and the quest completes.
-    inject(&mut world, 3001, 0x0032_2000, ARMOR_FRAGMENTS, 70);
-    inject(&mut world, 3001, 0x0032_3000, GEMS, 144);
+    give_item(&mut world, 3001, 0x0032_2000, ARMOR_FRAGMENTS, 70);
+    give_item(&mut world, 3001, 0x0032_3000, GEMS, 144);
     ev(&mut world, gentler, "cat");
     assert_eq!(item_count(&world, 3001, CAT_EARS), 0, "one gem short");
-    inject(&mut world, 3001, 0x0032_4000, GEMS, 1);
+    give_item(&mut world, 3001, 0x0032_4000, GEMS, 1);
     ev(&mut world, gentler, "cat");
     assert_eq!(item_count(&world, 3001, CAT_EARS), 1, "Cat Ears crafted");
     assert_eq!(

@@ -35,14 +35,6 @@ fn npc_world(level: i32, class: i32, npc_id: i32) -> (World, UnboundedReceiver<b
     (world, rx, npc)
 }
 
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
-}
-
 fn learn(world: &mut World, id: i32, level: i32, kind: i32) {
     handle_request_acquire_skill(world, 1, &acquire_skill_body(id, level, kind));
 }

@@ -1,7 +1,7 @@
 //! The raids on Anakim and on Lilith.
 
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk};
-use super::tauti_tests::{RAID, appear, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
+use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{is_dead, update_admin_flags};
@@ -71,12 +71,6 @@ fn at_the_gate(case: &Case) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     }
     let gate = npc_here(&mut world, case.cubics[0]);
     (world, rx, gate)
-}
-
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !is_dead(world, o));
-    all
 }
 
 fn status(world: &World, case: &Case) -> i32 {

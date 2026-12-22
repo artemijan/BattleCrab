@@ -1,11 +1,10 @@
 //! Level 82: the Beast Farm (19, 20, 631) and Winds of Change with its
 //! two sequels (237–239). Level 84: Completely Lost (454).
 
-use super::ai_others_tests::says;
 use super::freya_line_tests::{beside, seconds};
 use super::level_80_tests::new_day;
 use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const TUNATUN: i32 = 31537;

@@ -29,14 +29,6 @@ fn world_with(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, npc)
 }
 
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
-}
-
 fn breathe(world: &mut World, levels: i32) {
     for _ in 0..levels {
         shilens_breath::increase(world, PLAYER);

@@ -3,7 +3,7 @@
 
 use super::crystal_caverns_tests::stand;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::pass;
+
 use super::*;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::npc::spawn_npc_at;

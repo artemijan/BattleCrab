@@ -8,10 +8,6 @@ use crate::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 #[test]
 fn the_carriers_parse() {
     // Steel Mind: +400 % auto-attack damage.

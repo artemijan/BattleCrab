@@ -21,10 +21,6 @@ fn set_hp(world: &mut World, oid: i32, hp: f64) {
     (v.max_hp, v.cur_hp) = (100_000, hp);
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
 #[test]
 fn the_carriers_parse() {
     let skills = dist::skills();

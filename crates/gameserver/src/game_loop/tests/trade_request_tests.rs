@@ -5,7 +5,6 @@
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::model::components::commerce::Trade;
-use crate::model::inventory::Inventory;
 use crate::network::client_packets::opcodes as cop;
 use crate::network::server_packets::{opcodes, sm_ids};
 
@@ -51,14 +50,6 @@ fn open_trade(world: &mut World) {
     on_packet(world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
     assert!(world.objects.has_component::<Trade>(&A));
     assert!(world.objects.has_component::<Trade>(&B));
-}
-
-fn count(world: &World, oid: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .unwrap()
-        .count_of(item_id)
 }
 
 fn trade_done_sent(out: &[Vec<u8>], success: bool) -> bool {
@@ -157,8 +148,14 @@ fn a_full_bag_fails_the_exchange_for_both() {
         assert!(!has_sm(&out, sm_ids::YOUR_TRADE_WAS_SUCCESSFUL));
         assert!(trade_done_sent(&out, true));
     }
-    assert_eq!((count(&world, A, 1458), count(&world, A, 1459)), (10, 0));
-    assert_eq!((count(&world, B, 1458), count(&world, B, 1459)), (0, 10));
+    assert_eq!(
+        (item_count(&world, A, 1458), item_count(&world, A, 1459)),
+        (10, 0)
+    );
+    assert_eq!(
+        (item_count(&world, B, 1458), item_count(&world, B, 1459)),
+        (0, 10)
+    );
     assert!(!world.objects.has_component::<Trade>(&A));
     assert!(!world.objects.has_component::<Trade>(&B));
 }
@@ -180,8 +177,8 @@ fn a_successful_exchange_says_so_to_both() {
         assert!(has_sm(&out, sm_ids::YOUR_TRADE_WAS_SUCCESSFUL));
         assert!(trade_done_sent(&out, true));
     }
-    assert_eq!(count(&world, A, 1458), 6);
-    assert_eq!(count(&world, B, 1458), 4);
+    assert_eq!(item_count(&world, A, 1458), 6);
+    assert_eq!(item_count(&world, B, 1458), 4);
 }
 
 #[test]

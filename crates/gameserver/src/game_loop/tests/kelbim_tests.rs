@@ -1,11 +1,11 @@
 //! Kelbim in the Atelia Castle, the Teleport Devices, and quest 10841.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, npc_here, talk};
-use super::tauti_tests::{RAID, appear, casts, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, npc_here};
+use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
-use crate::game_loop::helpers::{in_zone, is_dead};
+use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::minions::is_raid_minion;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
@@ -40,12 +40,6 @@ fn fortress() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     model::door::spawn_door_for_test(&mut world, door);
     let device = npc_here(&mut world, DEVICE);
     (world, rx, device)
-}
-
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !is_dead(world, o));
-    all
 }
 
 fn status(world: &World) -> i32 {

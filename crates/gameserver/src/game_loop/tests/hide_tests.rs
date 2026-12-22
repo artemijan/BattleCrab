@@ -33,11 +33,6 @@ fn hidden(world: &World, oid: i32) -> bool {
         .is_some_and(|f| f.hidden)
 }
 
-fn land(world: &mut World, caster: i32, target: i32, id: i32) {
-    let skill = skill_by_id(world, id, 1).unwrap();
-    effects::apply_skill_effects(world, caster, target, &skill);
-}
-
 /// Hide: invisible while it is up; a player targeting the hider loses the
 /// selection and a monster hating them forgets. Visible again at the end.
 #[test]

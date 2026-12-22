@@ -1,14 +1,13 @@
 //! Balok's prison (instance 167) and the kill that Fioren's quest (181) asks for.
 
-use super::talking_island_tests::{PLAYER, event, npc_here};
-use super::tauti_tests::{RAID, alive, appear, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, npc_here};
+use super::tauti_tests::{RAID, alive, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::stats::Vitals;
 
 const SCRIPT: &str = "BalokWarzone";
 const BALOK: i32 = 29218;
@@ -48,11 +47,6 @@ fn balok(world: &mut World, id: i32) -> i32 {
 
 fn invincible(world: &World, npc: i32) -> bool {
     has_buff(world, npc, INVINCIBILITY)
-}
-
-fn health(world: &World, npc: i32) -> f64 {
-    let v = world.objects.get_component::<Vitals>(&npc).unwrap();
-    v.cur_hp / f64::from(v.max_hp)
 }
 
 /// Seconds until one of the wardens can be hurt, and that one.

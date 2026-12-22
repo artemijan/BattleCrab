@@ -2,8 +2,8 @@
 //! quests that open a subclass and a dual class (10385, 10472). F246.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk, ti_world};
-use super::tauti_tests::{alive, give_quest, pass, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{despawn_npc_by_oid, npc_do_die};
@@ -11,7 +11,7 @@ use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::combat::TargetRef;
 use crate::model::components::player::AdminFlags;
-use crate::model::components::space::{InMovie, InstanceDoorOpen};
+use crate::model::components::space::InMovie;
 use crate::model::components::stats::Vitals;
 
 const Q195: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
@@ -68,20 +68,6 @@ fn movie(world: &mut World) -> Option<i32> {
     let id = movie.map(|m| m.movie_id);
     world.objects.remove_component::<InMovie>(&PLAYER);
     id
-}
-
-fn door_open(world: &World, id: i32, door: i32) -> bool {
-    let doors = &world.instances.get(id).unwrap().doors;
-    doors.iter().any(|oid| {
-        world
-            .objects
-            .get_component::<model::door::Door>(oid)
-            .is_some_and(|d| d.door_id == door)
-            && world
-                .objects
-                .get_component::<InstanceDoorOpen>(oid)
-                .is_some_and(|o| o.0)
-    })
 }
 
 /// The item from the bag, used on `target`, and its cast over.

@@ -7,7 +7,6 @@ use super::*;
 use crate::model::commission::CommissionItem;
 use crate::model::components::commerce::LastCommissionInfos;
 use crate::model::components::player::LastFolkNpc;
-use crate::model::inventory::Inventory;
 use crate::model::mail::MailType;
 use crate::network::client_packets::ex_opcodes as exop;
 use crate::network::server_packets::{self as sp, opcodes, sm_ids};
@@ -60,18 +59,6 @@ fn fixture() -> Fixture {
     };
     drain_db(&mut f.db_rx);
     f
-}
-
-fn count(world: &World, player: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .unwrap()
-        .count_of(item_id)
-}
-
-fn got(out: &[Vec<u8>], op: i16) -> bool {
-    out.iter().any(|p| is_ex(p, op))
 }
 
 /// The first `i32` after the ex header of the first `op` packet.
@@ -127,8 +114,8 @@ fn registering_lists_part_of_a_stack_and_charges_the_fee() {
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_REGISTER), 1);
 
     // 4000 total over 3 days: max(1000, 4000 * 0.0001 * 3) = 1000.
-    assert_eq!(count(&f.world, SELLER, ADENA), 99_000);
-    assert_eq!(count(&f.world, SELLER, ORE), 6);
+    assert_eq!(item_count(&f.world, SELLER, ADENA), 99_000);
+    assert_eq!(item_count(&f.world, SELLER, ORE), 6);
     let listing = only_listing(&f.world);
     assert_eq!(listing.owner_id, SELLER);
     assert_eq!(listing.item.count, 4);
@@ -246,7 +233,7 @@ fn an_extension_and_a_discount_are_both_spent() {
         sm_ids::THE_ITEM_HAS_BEEN_SUCCESSFULLY_REGISTERED
     ));
     assert_eq!(
-        count(
+        item_count(
             &f.world,
             SELLER,
             crate::model::commission::EXTENSION_30_DAYS
@@ -254,7 +241,7 @@ fn an_extension_and_a_discount_are_both_spent() {
         0
     );
     assert_eq!(
-        count(&f.world, SELLER, crate::model::commission::DISCOUNT_30),
+        item_count(&f.world, SELLER, crate::model::commission::DISCOUNT_30),
         0
     );
     let listing = only_listing(&f.world);
@@ -310,8 +297,8 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
     );
     let out = drain(&mut f.buyer_rx);
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_BUY_ITEM), 1);
-    assert_eq!(count(&f.world, BUYER, ORE), 4);
-    assert_eq!(count(&f.world, BUYER, ADENA), 6_000);
+    assert_eq!(item_count(&f.world, BUYER, ORE), 4);
+    assert_eq!(item_count(&f.world, BUYER, ADENA), 6_000);
     assert!(f.world.commission.items.is_empty());
     assert!(drain_db(&mut f.db_rx).iter().any(|c| matches!(
         c,
@@ -362,7 +349,7 @@ fn a_buyer_short_of_adena_gets_nothing() {
     let out = drain(&mut f.buyer_rx);
     assert!(has_sm(&out, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA));
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_BUY_ITEM), 0);
-    assert_eq!(count(&f.world, BUYER, ADENA), 10_000);
+    assert_eq!(item_count(&f.world, BUYER, ADENA), 10_000);
     assert_eq!(f.world.commission.items.len(), 1);
 }
 
@@ -394,7 +381,7 @@ fn the_seller_takes_a_listing_down() {
     ));
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_DELETE), 1);
     assert!(f.world.commission.items.is_empty());
-    assert_eq!(count(&f.world, SELLER, ORE), 10, "back on the stack");
+    assert_eq!(item_count(&f.world, SELLER, ORE), 10, "back on the stack");
 }
 
 #[test]
@@ -607,7 +594,7 @@ fn owning_an_item_counts_listings_letters_and_the_warehouse() {
     assert!(!owns(&f.world, BUYER, &[ORE]));
 
     register(&mut f, 1000, 10, 0, 0);
-    assert_eq!(count(&f.world, SELLER, ORE), 0);
+    assert_eq!(item_count(&f.world, SELLER, ORE), 0);
     assert!(owns(&f.world, SELLER, &[ORE]), "listed");
 
     let id = only_listing(&f.world).commission_id;

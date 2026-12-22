@@ -1,10 +1,9 @@
 //! Levels 82–84: the Monastery of Silence (270, 457, 464, 10288), Tunatun's
 //! Home Security (278), the Lost Soldiers (452) and Zaken (10418).
 
-use super::ai_others_tests::says;
 use super::level_80_tests::{kill_until, new_day};
 use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::model::components::space::Position;
 

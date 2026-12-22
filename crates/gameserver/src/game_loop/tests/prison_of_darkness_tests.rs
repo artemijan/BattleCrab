@@ -3,7 +3,7 @@
 
 use super::ai_others_tests::first_talk;
 use super::instance_script_tests::door_open;
-use super::talking_island_tests::{PLAYER, event, npc_here, ti_world};
+use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_id_of;

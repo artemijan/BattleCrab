@@ -1,10 +1,10 @@
 //! The small scripts of `ai/areas`: those with a page and a button, and the
 //! monsters with something of their own to do. F255.
 
-use super::ai_others_tests::{first_talk, says};
+use super::ai_others_tests::first_talk;
 use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, complete, event, npc_here, talk, ti_world};
-use super::tauti_tests::pass;
+use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
+
 use super::*;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;

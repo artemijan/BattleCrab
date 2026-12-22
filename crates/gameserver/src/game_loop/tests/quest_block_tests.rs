@@ -3,7 +3,7 @@
 //! a raid's corpse, and that the engine really tells the quests of a line on
 //! the world channel, of learned abilities and of a siege's end.
 
-use super::talking_island_tests::{PLAYER, SPOT, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, SPOT, kill, npc_here, ti_world};
 use super::tauti_tests::{RAID, alive, give_quest, raid};
 use super::*;
 use crate::game_loop::quests::notify_skill_see;

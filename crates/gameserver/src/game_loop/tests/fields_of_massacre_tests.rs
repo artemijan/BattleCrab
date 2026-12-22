@@ -3,7 +3,7 @@
 //! 10786, 10787).
 
 use super::forsaken_plains_tests::{first_of, stand_at};
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q10404: &str = "Q10404_KekropusLetterAHiddenMeaning";

@@ -2,9 +2,7 @@
 //! on the ported `LetterQuest` base), Pio's Windy Hill line (10756–10758)
 //! and Vorbos's line (10761–10764).
 
-use super::ertheia_newbie_tests::{
-    ERTHEIA_FIGHTER, PLAYER, complete, ertheia_world, event, npc_here, talk,
-};
+use super::ertheia_newbie_tests::{ERTHEIA_FIGHTER, PLAYER, complete, ertheia_world, npc_here};
 use super::*;
 use crate::game_loop::quests::dispatch;
 use crate::game_loop::space::position::pos_of;

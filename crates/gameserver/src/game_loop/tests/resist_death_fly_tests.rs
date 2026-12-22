@@ -11,10 +11,6 @@ use crate::model::stats::{Stat, StatModifierType};
 const ATTACKER: i32 = 3001;
 const VICTIM: i32 = 3002;
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 #[test]
 fn the_carriers_parse() {
     // The Half-kill/Lethal Strike Resistance talisman's active: a flat +30.
@@ -58,10 +54,6 @@ fn lethal() -> Skill {
         }],
         ..Default::default()
     }
-}
-
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
 }
 
 /// `INSTANT_KILL_RESIST` 100 always evades: the victim reads "has evaded",

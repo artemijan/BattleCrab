@@ -32,13 +32,6 @@ fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-fn mp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
-}
-
 /// Wound the player so every regen branch has headroom to work in.
 fn wound(world: &mut World, oid: i32) {
     let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
@@ -92,9 +85,9 @@ fn hp_gain_per_tick(world: &mut World) -> f64 {
 
 fn mp_gain_per_tick(world: &mut World) -> f64 {
     wound(world, PLAYER);
-    let before = mp(world, PLAYER);
+    let before = mp_of(world, PLAYER);
     run_regen_tick(world);
-    mp(world, PLAYER) - before
+    mp_of(world, PLAYER) - before
 }
 
 // ---------------------------------------------------------------------------

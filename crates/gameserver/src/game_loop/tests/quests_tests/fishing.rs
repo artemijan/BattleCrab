@@ -247,7 +247,7 @@ fn fishing_shots_double_the_win_chance() {
         item_row(0x4700_0022, BAIT, 5, PaperdollSlot::LHand),
     ]);
     world.objects.add_components(&3001, inv);
-    inject(&mut world, 3001, 0x4700_0023, FISH_SHOT, 10);
+    give_item(&mut world, 3001, 0x4700_0023, FISH_SHOT, 10);
     insert_zone(&mut world, ZoneKind::Fishing, 0, 160, 0, 1000);
     insert_zone(&mut world, ZoneKind::Water, 160, 1000, 0, 1000);
 

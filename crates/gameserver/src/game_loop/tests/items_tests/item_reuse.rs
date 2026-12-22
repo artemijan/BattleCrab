@@ -76,10 +76,6 @@ fn count(world: &World, item_id: i32) -> i64 {
         .map_or(0, |i| i.count_of(item_id))
 }
 
-fn use_item(world: &mut World, item_oid: i32) {
-    items::handle_use_item(world, 1, &use_item_body(item_oid));
-}
-
 /// A used potion is stamped and its group announced; a second click within
 /// the reuse is refused with the time left, and once it runs out the potion
 /// works again.

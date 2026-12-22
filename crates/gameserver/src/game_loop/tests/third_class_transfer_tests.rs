@@ -101,19 +101,6 @@ fn class_id(world: &World) -> i32 {
         .class_id
 }
 
-/// The instance's NPCs with `npc_id` still in the world.
-fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
-    world
-        .instances
-        .get(id)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
-        .collect()
-}
-
 fn alive_monsters(world: &World, id: i32) -> Vec<i32> {
     MONSTERS
         .iter()

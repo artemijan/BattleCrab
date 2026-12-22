@@ -22,16 +22,6 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, adena)
 }
 
-fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
-    let mut p = vec![crate::network::client_packets::opcodes::REQUEST_DROP_ITEM];
-    p.extend_from_slice(&oid.to_le_bytes());
-    p.extend_from_slice(&count.to_le_bytes());
-    for v in [1010i32, 1000, -3000] {
-        p.extend_from_slice(&v.to_le_bytes());
-    }
-    p
-}
-
 fn held(world: &World, oid: i32) -> i64 {
     world
         .objects

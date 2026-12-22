@@ -1,7 +1,7 @@
 //! Temple Champion (137, 138) and Shadow Fox (139–141): Sylvain's two
 //! quests in Giran, then Mia, Kluck and Natools.
 
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::space::position::pos_of;
 

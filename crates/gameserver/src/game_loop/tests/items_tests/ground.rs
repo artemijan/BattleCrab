@@ -242,18 +242,6 @@ fn drop_adena(world: &mut World, client_id: u32, player_oid: i32, count: i64) ->
     item_oid
 }
 
-/// Build a `RequestDropItem` body for `item_oid` at an explicit location.
-fn drop_item_packet(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_DROP_ITEM);
-    w.write_i32(item_oid);
-    w.write_i64(count);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
-}
-
 /// Give the player adena and return its inventory object id.
 fn give_adena(world: &mut World, player_oid: i32, count: i64) -> i32 {
     inventory::add_inventory_item(world, player_oid, 57, count).expect("adena");
@@ -278,7 +266,7 @@ fn dropped_item_lands_at_the_requested_location() {
     on_packet(
         &mut world,
         1,
-        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+        drop_packet_for(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
     );
 
     let pos = world
@@ -312,7 +300,7 @@ fn drop_beyond_150_units_is_refused() {
     let ground_oid = world.next_npc_object_id;
 
     // (1, 2, 3) → (401, 2, 3) is 400 units out.
-    on_packet(&mut world, 1, drop_item_packet(adena_oid, 100, 401, 2, 3));
+    on_packet(&mut world, 1, drop_packet_for(adena_oid, 100, 401, 2, 3));
 
     assert!(
         !world
@@ -345,11 +333,7 @@ fn drop_more_than_50_units_below_is_refused() {
     let adena_oid = give_adena(&mut world, 9300, 100);
     let ground_oid = world.next_npc_object_id;
 
-    on_packet(
-        &mut world,
-        1,
-        drop_item_packet(adena_oid, 100, 11, 12, -300),
-    );
+    on_packet(&mut world, 1, drop_packet_for(adena_oid, 100, 11, 12, -300));
 
     assert!(
         !world
@@ -366,7 +350,7 @@ fn drop_more_than_50_units_below_is_refused() {
     // …while the same request at the player's own height is accepted, so the
     // refusal is the z test and not something else in the chain.
     let ground_oid = world.next_npc_object_id;
-    on_packet(&mut world, 1, drop_item_packet(adena_oid, 100, 11, 12, 13));
+    on_packet(&mut world, 1, drop_packet_for(adena_oid, 100, 11, 12, 13));
     assert!(
         world
             .objects
@@ -419,7 +403,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
     on_packet(
         &mut world,
         1,
-        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+        drop_packet_for(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
     );
 
     assert!(
@@ -481,7 +465,7 @@ fn drop_while_casting_a_known_skill_is_refused_by_name() {
     on_packet(
         &mut world,
         1,
-        drop_item_packet(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+        drop_packet_for(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
     );
 
     assert!(
@@ -519,7 +503,7 @@ fn drop_of_more_than_is_held_is_refused() {
     on_packet(
         &mut world,
         1,
-        drop_item_packet(adena_oid, 500, DROP_AT.0, DROP_AT.1, DROP_AT.2),
+        drop_packet_for(adena_oid, 500, DROP_AT.0, DROP_AT.1, DROP_AT.2),
     );
 
     assert!(

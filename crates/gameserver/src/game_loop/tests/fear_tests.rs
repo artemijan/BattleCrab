@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
-use crate::model::components::space::{Movement, Position};
+use crate::model::components::space::Movement;
 use crate::model::npc::{NpcAi, NpcIntention};
 use crate::model::skill::Skill;
 use crate::model::skill::effects::SkillEffect;
@@ -79,31 +79,10 @@ fn dest(world: &World, oid: i32) -> Option<(i32, i32)> {
         .map(|Movement(m)| (m.dest_x, m.dest_y))
 }
 
-fn pos(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
-    (p.x, p.y)
-}
-
 /// One fear beat is `5 * 666 ms` ≈ 3330 ms ≈ 34 game ticks. A 500-unit leg
 /// takes a little longer than that at ordinary run speed, so a beat generally
 /// lands mid-leg and re-aims it — which is exactly Java's behaviour.
 const ONE_BEAT: u64 = 40;
-
-/// Advance with the scheduler **and** the movement/AI systems running, the way
-/// the real loop does. Plain `advance_ticks` only fires due tasks, so a fear
-/// beat would arm a move that never actually travels — and the mob AI would
-/// never get the chance to chase back that
-/// `feared_mob_stops_thinking_until_it_arrives` needs it to have.
-fn advance_moving(world: &mut World, n: u64) {
-    for _ in 0..n {
-        world.tick += 1;
-        apply_due_tasks(world);
-        if world.tick.is_multiple_of(ai::NPC_THINK_PERIOD) {
-            ai::npc_ai_tick(world);
-        }
-        visibility::movement_tick(world);
-    }
-}
 
 // ---------------------------------------------------------------------------
 // The shove itself

@@ -47,18 +47,6 @@ pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
 }
 
-pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
-}
-
-pub(super) fn talk(world: &mut World, npc: i32, quest: &str) {
-    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {quest}")));
-}
-
 pub(super) fn complete(world: &mut World, quest: &str) {
     let qs = world
         .objects

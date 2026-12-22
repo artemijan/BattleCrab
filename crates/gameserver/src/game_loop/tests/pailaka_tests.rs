@@ -3,8 +3,8 @@
 //! instance's floor.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk, ti_world};
-use super::tauti_tests::{alive, give_quest, pass, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;

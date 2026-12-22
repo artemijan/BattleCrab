@@ -878,14 +878,6 @@ fn a_synergy_pulse_lands_on_the_holder() {
 // The four narrow affect objects
 // ---------------------------------------------------------------------------
 
-fn mark_dead(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
-}
-
 /// Sweeper Festival (444): `SELF` + `POINT_BLANK` + `OBJECT_DEAD_NPC_BODY`.
 /// `PointBlank.java` drops the dead for every affect object but this one, so
 /// the sweep comes back with the corpses and nothing else.

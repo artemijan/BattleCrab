@@ -5,7 +5,7 @@ use super::hunters_guild_tests::{MATE, mate_on};
 use super::isle_of_souls_tests::kill_rolling;
 use super::level_80_tests::new_day;
 use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
 
@@ -32,11 +32,6 @@ fn cond(world: &World, quest: &str) -> Option<i32> {
 
 fn have(world: &World, item: i32) -> i64 {
     item_count(world, PLAYER, item)
-}
-
-/// A double click on the item.
-fn use_item(world: &mut World, object_id: i32) {
-    items::handle_use_item(world, 1, &use_item_body(object_id));
 }
 
 /// Lada's letter comes with the mark once, its page starts the quest, and the

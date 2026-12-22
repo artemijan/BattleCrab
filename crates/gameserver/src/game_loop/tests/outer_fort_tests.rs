@@ -1,9 +1,8 @@
 //! Messiah Castle's outer fort (265) and the castle dungeons (13–21). F251.
 
-use super::ai_others_tests::says;
 use super::crystal_caverns_tests::{pass, stand};
 use super::pailaka_tests::lords;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::instance_of;

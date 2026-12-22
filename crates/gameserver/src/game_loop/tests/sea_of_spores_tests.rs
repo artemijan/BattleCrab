@@ -3,7 +3,7 @@
 //! Andy (10397, 10779) and the badge, alphabet and barrier quests after them
 //! (10398, 10399, 10708; 10780, 10781).
 
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 
 const Q745: &str = "Q00745_TheOutlawsAreIncoming";

@@ -1,9 +1,8 @@
 //! Memory of Disaster (200), the Mystic Tavern and its stories of Freya (263)
 //! and Tauti (261). F252.
 
-use super::ai_others_tests::says;
 use super::crystal_caverns_tests::{pass, stand};
-use super::talking_island_tests::{PLAYER, SPOT, event, ti_world};
+use super::talking_island_tests::{PLAYER, SPOT, ti_world};
 use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::character::sit_stand;
@@ -108,11 +107,6 @@ fn conds(world: &World, quest: &str) -> Vec<Option<i32>> {
         .iter()
         .map(|&p| quest_cond(world, p, quest))
         .collect()
-}
-
-fn hp(world: &World, npc: i32) -> f64 {
-    let v = world.objects.get_component::<Vitals>(&npc).unwrap();
-    v.cur_hp / f64::from(v.max_hp)
 }
 
 #[test]
@@ -224,7 +218,7 @@ fn the_story_of_freya() {
     event(&mut world, sayan, "StoryOfFreya", "startFreya");
     pass(&mut world, 21);
     let freya = alive(&world, id, 23689)[0];
-    assert!((hp(&world, freya) - 0.5).abs() < 0.01);
+    assert!((health(&world, freya) - 0.5).abs() < 0.01);
     npc_do_die(&mut world, freya, PLAYER);
     assert_eq!(conds(&world, Q835), vec![Some(5); 5]);
     pass(&mut world, 6);
@@ -248,7 +242,7 @@ fn the_story_of_tauti() {
         }
     };
     let flower = alive(&world, id, 19606)[0];
-    assert!(hp(&world, flower) < 0.3);
+    assert!(health(&world, flower) < 0.3);
     go(&mut world, (142_640, -151_090, -7598));
     assert_eq!(status(&world), 1);
     pass(&mut world, 23);
@@ -269,7 +263,7 @@ fn the_story_of_tauti() {
     assert_eq!(item_count(&world, PLAYER, 46554), 1);
     let hurt = |world: &World| {
         let flowers = alive(world, id, 19606);
-        flowers.iter().filter(|&&f| hp(world, f) < 0.18).count() + 8 - flowers.len()
+        flowers.iter().filter(|&&f| health(world, f) < 0.18).count() + 8 - flowers.len()
     };
     pass(&mut world, 30);
     assert!(hurt(&world) > 0, "the Stakatos eat");
@@ -348,7 +342,7 @@ fn the_story_of_tauti() {
 
     wave(&mut world, id, 23685);
     let last = alive(&world, id, 23683)[0];
-    assert!((hp(&world, last) - 0.5).abs() < 0.01);
+    assert!((health(&world, last) - 0.5).abs() < 0.01);
     strike(&mut world, last, 0.2);
     assert_eq!(status(&world), 11);
     strike(&mut world, last, 0.04);

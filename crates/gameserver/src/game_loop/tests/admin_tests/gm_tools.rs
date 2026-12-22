@@ -11,10 +11,6 @@ fn gm(world: &mut World, client_id: u32, oid: i32) -> UnboundedReceiver<bytes::B
     rx
 }
 
-fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
-    pkts.iter().filter_map(|p| system_message_text(p)).collect()
-}
-
 /// `(name, shape count)` of every `ExServerPrimitive` in `pkts`.
 fn primitives(pkts: &[Vec<u8>]) -> Vec<(String, i32)> {
     pkts.iter()

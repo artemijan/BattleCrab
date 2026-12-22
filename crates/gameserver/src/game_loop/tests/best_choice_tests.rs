@@ -4,7 +4,7 @@
 use super::ensoul_tests::ensoul_body;
 use super::penny_missions_tests::page;
 use super::premium_rates_tests::grant_premium;
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::items::{attributes, augment, enchant, ensoul};
 use crate::game_loop::quests;

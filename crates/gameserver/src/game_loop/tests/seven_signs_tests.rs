@@ -4,7 +4,7 @@
 use super::forsaken_plains_tests::stand_at;
 use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_by};
 use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::model::components::space::Position;
 use crate::scheduler::ms_to_ticks;

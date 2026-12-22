@@ -10,10 +10,6 @@ use crate::model::stats::{Stat, StatQualifier};
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 #[test]
 fn the_carriers_parse() {
     // Battle Ditty: one qualified +10 per element.

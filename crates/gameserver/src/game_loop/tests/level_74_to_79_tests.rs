@@ -8,7 +8,7 @@
 
 use super::forsaken_plains_tests::stand_at;
 use super::swamp_and_forest_tests::letter;
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q13: &str = "Q00013_ParcelDelivery";

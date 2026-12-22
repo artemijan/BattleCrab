@@ -29,14 +29,6 @@ fn distance_2d(world: &World, a: i32, b: i32) -> f64 {
     f64::from(pa.x - pb.x).hypot(f64::from(pa.y - pb.y))
 }
 
-fn intention(world: &World, oid: i32) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
-}
-
 /// `startFollow`: the NPC walks back to within 50–100 of its target every
 /// second, and gives up once the target is more than 3000 away.
 #[test]

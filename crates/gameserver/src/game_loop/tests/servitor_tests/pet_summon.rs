@@ -369,7 +369,7 @@ fn the_pet_window_orders_reach_the_pet() {
 
     handle_pet_action(&mut world, CID, OWNER, "PetAttack", 0);
     assert!(
-        hate_for(&world, pet, FOE) > 0.0,
+        hate_on(&world, pet, FOE) > 0.0,
         "PetAttack takes the target"
     );
     assert!(
@@ -382,7 +382,7 @@ fn the_pet_window_orders_reach_the_pet() {
     );
 
     handle_pet_action(&mut world, CID, OWNER, "PetStop", 0);
-    assert_eq!(hate_for(&world, pet, FOE), 0.0, "PetStop drops the target");
+    assert_eq!(hate_on(&world, pet, FOE), 0.0, "PetStop drops the target");
     assert!(
         world
             .objects

@@ -1,10 +1,9 @@
 //! The end of the Seven Signs story, 10293–10296, in the Library of Sages
 //! and the Monastery of Silence.
 
-use super::ai_others_tests::says;
 use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_by};
 use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, complete, event, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, ti_world};
 use super::*;
 use crate::model::components::player::{AdminFlags, AdminVisuals};
 use crate::model::components::space::{InMovie, Position};

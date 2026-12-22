@@ -34,14 +34,6 @@ fn fate_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
-}
-
 fn talk(world: &mut World, npc: i32) {
     handle_request_bypass_to_server(
         world,
@@ -70,29 +62,12 @@ fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
         .expect("spawned")
 }
 
-/// The NPCs of the instance with `npc_id` that are still in the world.
-fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
-    world
-        .instances
-        .get(id)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
-        .collect()
-}
-
 fn script_value(world: &World, npc: i32) -> i32 {
     world
         .objects
         .get_component::<crate::model::npc::Npc>(&npc)
         .unwrap()
         .script_value
-}
-
-fn status(world: &World, id: i32) -> i32 {
-    world.instances.status(id)
 }
 
 /// A started Q10331 and a fresh Labyrinth with the player beside the officer.

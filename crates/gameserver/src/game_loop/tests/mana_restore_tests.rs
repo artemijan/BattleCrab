@@ -24,10 +24,6 @@ const CID: u32 = 1;
 const TCID: u32 = 2;
 const DIST: &str = crate::data::DIST_GAME;
 
-fn mp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
-}
-
 /// Register a one-effect skill and cast it from `CASTER` at `target`.
 fn cast(
     world: &mut World,
@@ -132,7 +128,7 @@ fn a_high_level_target_is_recharged_less() {
         5,
         TARGET,
     );
-    let unpenalised = mp(&world, TARGET);
+    let unpenalised = mp_of(&world, TARGET);
     assert!(unpenalised > 0.0, "sanity: the recharge lands");
 
     // Same skill, magicLevel 5 lower than the target by 10 → ×0.5.
@@ -144,7 +140,7 @@ fn a_high_level_target_is_recharged_less() {
         5 - 10,
         TARGET,
     );
-    let penalised = mp(&world, TARGET);
+    let penalised = mp_of(&world, TARGET);
     assert!(
         (penalised - unpenalised * 0.5).abs() < 1e-6,
         "a 10-level gap halves it: {unpenalised} -> {penalised}"
@@ -159,7 +155,11 @@ fn a_high_level_target_is_recharged_less() {
         5 - 20,
         TARGET,
     );
-    assert_eq!(mp(&world, TARGET), 0.0, "a 20-level gap restores nothing");
+    assert_eq!(
+        mp_of(&world, TARGET),
+        0.0,
+        "a 20-level gap restores nothing"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +190,7 @@ fn restore_never_overheals() {
         1,
         CASTER,
     );
-    assert_eq!(mp(&world, CASTER), max_mp, "clamped exactly to full");
+    assert_eq!(mp_of(&world, CASTER), max_mp, "clamped exactly to full");
 }
 
 /// `isMpBlocked()` refuses the restore outright — the gate this slice closes
@@ -212,7 +212,7 @@ fn mp_block_refuses_a_restore() {
         CASTER,
     );
     assert_eq!(
-        mp(&world, CASTER),
+        mp_of(&world, CASTER),
         0.0,
         "MP_BLOCK blocks restoration, not just drain"
     );
@@ -238,7 +238,7 @@ fn a_dead_target_is_not_recharged() {
         1,
         TARGET,
     );
-    assert_eq!(mp(&world, TARGET), 0.0, "the dead are not recharged");
+    assert_eq!(mp_of(&world, TARGET), 0.0, "the dead are not recharged");
 }
 
 /// `Stat::MANA_CHARGE` — Higher Mana Gain 285's flat bonus, read off the
@@ -257,7 +257,7 @@ fn mana_charge_adds_to_the_recharged_amount() {
         1,
         TARGET,
     );
-    let bare = mp(&world, TARGET);
+    let bare = mp_of(&world, TARGET);
 
     // The bonus belongs to the *recipient*: put it on the target, not the caster.
     set_add_modifier(&mut world, TARGET, Stat::ManaCharge, 22.0);
@@ -270,9 +270,9 @@ fn mana_charge_adds_to_the_recharged_amount() {
         TARGET,
     );
     assert!(
-        (mp(&world, TARGET) - bare - 22.0).abs() < 1e-9,
+        (mp_of(&world, TARGET) - bare - 22.0).abs() < 1e-9,
         "+22 flat: {bare} -> {}",
-        mp(&world, TARGET)
+        mp_of(&world, TARGET)
     );
 
     // And it does nothing when it sits on the caster instead.
@@ -292,7 +292,7 @@ fn mana_charge_adds_to_the_recharged_amount() {
         TARGET,
     );
     assert!(
-        (mp(&world, TARGET) - bare).abs() < 1e-9,
+        (mp_of(&world, TARGET) - bare).abs() < 1e-9,
         "the caster's own MANA_CHARGE is irrelevant"
     );
 }
@@ -317,7 +317,7 @@ fn percent_restores_scale_off_max_mp() {
         CASTER,
     );
     assert!(
-        (mp(&world, CASTER) - max_mp * 0.25).abs() < 1e-9,
+        (mp_of(&world, CASTER) - max_mp * 0.25).abs() < 1e-9,
         "25% of max"
     );
 
@@ -333,7 +333,7 @@ fn percent_restores_scale_off_max_mp() {
         CASTER,
     );
     assert!(
-        (mp(&world, CASTER) - max_mp * 0.5).abs() < 1e-9,
+        (mp_of(&world, CASTER) - max_mp * 0.5).abs() < 1e-9,
         "Mp PER is also a share of max"
     );
 
@@ -349,7 +349,10 @@ fn percent_restores_scale_off_max_mp() {
         1,
         CASTER,
     );
-    assert!((mp(&world, CASTER) - 7.0).abs() < 1e-9, "Mp DIFF is flat");
+    assert!(
+        (mp_of(&world, CASTER) - 7.0).abs() < 1e-9,
+        "Mp DIFF is flat"
+    );
 }
 
 // ---------------------------------------------------------------------------

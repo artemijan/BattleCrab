@@ -2,7 +2,7 @@
 //! (470), Waiting for the Summer (474), Into the Flame (618) and Heart in
 //! Search of Power (627).
 
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q15: &str = "Q00015_SweetWhispers";

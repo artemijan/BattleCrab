@@ -2,8 +2,8 @@
 //! quests 777 and 779.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, event, npc_here, talk};
-use super::tauti_tests::{RAID, appear, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, npc_here};
+use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::data::seed_of_destruction::SodPlace;
 use crate::game_loop::helpers::{instance_of, is_dead};

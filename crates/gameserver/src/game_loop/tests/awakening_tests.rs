@@ -116,28 +116,10 @@ fn class_id(world: &World) -> i32 {
         .class_id
 }
 
-/// The instance's living NPCs with `npc_id`.
-fn alive(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
-    world
-        .instances
-        .get(id)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
-        .filter(|&oid| !game_loop::helpers::is_dead(world, oid))
-        .collect()
-}
-
 fn kill_all(world: &mut World, id: i32, npc_id: i32) {
     for npc in alive(world, id, npc_id) {
         game_loop::npc::npc_do_die(world, npc, PLAYER);
     }
-}
-
-fn status(world: &World, id: i32) -> i32 {
-    world.instances.status(id)
 }
 
 /// Strike `npc` at `hp_percent` of its HP (`onAttack`).

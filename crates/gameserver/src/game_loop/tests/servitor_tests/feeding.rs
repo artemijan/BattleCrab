@@ -442,7 +442,7 @@ fn a_starving_pet_ignores_its_owner() {
 
     handle_pet_action(&mut world, CID, OWNER, "PetAttack", 0);
 
-    assert_eq!(hate_for(&world, pet, FOE), 0.0, "the order is refused");
+    assert_eq!(hate_on(&world, pet, FOE), 0.0, "the order is refused");
     assert!(
         drain(&mut rx)
             .iter()

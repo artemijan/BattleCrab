@@ -38,11 +38,6 @@ fn pools(world: &World, oid: i32) -> (f64, f64) {
     (v.cur_hp, v.cur_mp)
 }
 
-fn land(world: &mut World, caster: i32, target: i32, id: i32) {
-    let skill = skill_by_id(world, id, 1).unwrap();
-    effects::apply_skill_effects(world, caster, target, &skill);
-}
-
 /// Arcane Shield (`MpShield 70`): MP pays `amount − 70 %` of the hit, Java's
 /// own arithmetic, and HP takes nothing.
 #[test]

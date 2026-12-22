@@ -10,10 +10,6 @@ use crate::model::skill::effects::SkillEffect;
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 fn instant(effects: Vec<SkillEffect>) -> Skill {
     Skill {
         id: 9794,

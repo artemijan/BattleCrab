@@ -17,10 +17,6 @@ const ATTACKER: i32 = 4001;
 const CID: u32 = 1;
 const DIST: &str = crate::data::DIST_GAME;
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
 fn set_hp(world: &mut World, oid: i32, value: f64) {
     world
         .objects

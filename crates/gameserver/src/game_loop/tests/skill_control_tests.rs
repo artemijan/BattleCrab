@@ -18,10 +18,6 @@ fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     (world, [a, b])
 }
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 #[test]
 fn the_carriers_parse() {
     // Identity Crisis: every magic type but 6.

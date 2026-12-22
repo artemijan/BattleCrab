@@ -2,7 +2,7 @@
 //! (10353), its daily repeat (482) and Ende's daily blood hunt (483). None
 //! of their NPCs spawn in Salvation; the tests place them.
 
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q10353: &str = "Q10353_CertificationOfValue";

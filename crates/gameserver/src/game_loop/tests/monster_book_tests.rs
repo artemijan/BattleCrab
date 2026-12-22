@@ -35,10 +35,6 @@ fn reward(world: &mut World, card: i16) {
     monster_book::handle_reward(world, 1, &card.to_le_bytes());
 }
 
-fn ex(out: &[Vec<u8>], opcode: i16) -> bool {
-    out.iter().any(|p| is_ex(p, opcode))
-}
-
 #[test]
 fn a_kill_counts_for_the_party_near_and_pays_four_times() {
     let (mut world, mut rxs) = hunters();
@@ -49,25 +45,25 @@ fn a_kill_counts_for_the_party_near_and_pays_four_times() {
     // The first reward is due with the first kill.
     assert_eq!(rewards[0].kills, 1);
     reward(&mut world, 1);
-    assert!(!ex(&drain(&mut rxs[0]), opcodes::EX_MONSTER_BOOK), "early");
+    assert!(!got(&drain(&mut rxs[0]), opcodes::EX_MONSTER_BOOK), "early");
 
     monster_book::on_kill(&mut world, KILLER, MONSTER);
     let out = drain(&mut rxs[0]);
-    assert!(ex(&out, opcodes::EX_MONSTER_BOOK_CLOSE_FORCE));
-    assert!(ex(&out, opcodes::EX_MONSTER_BOOK_REWARD_ICON));
+    assert!(got(&out, opcodes::EX_MONSTER_BOOK_CLOSE_FORCE));
+    assert!(got(&out, opcodes::EX_MONSTER_BOOK_REWARD_ICON));
     assert_eq!(kills(&world, KILLER), rewards[0].kills);
     assert_eq!(kills(&world, FRIEND), rewards[0].kills);
     assert_eq!(kills(&world, FAR), 0);
 
     reward(&mut world, 1);
-    assert!(ex(&drain(&mut rxs[0]), opcodes::EX_MONSTER_BOOK));
+    assert!(got(&drain(&mut rxs[0]), opcodes::EX_MONSTER_BOOK));
     let points =
         |world: &World| game_loop::helpers::player_var_int(world, KILLER, "BLACKBIRD_CLAN", 0);
     assert_eq!(points(&world), rewards[0].points);
 
     monster_book::on_kill(&mut world, KILLER, MONSTER);
     let out = drain(&mut rxs[0]);
-    assert!(!ex(&out, opcodes::EX_MONSTER_BOOK_REWARD_ICON), "far off");
+    assert!(!got(&out, opcodes::EX_MONSTER_BOOK_REWARD_ICON), "far off");
 
     // To the last reward, after which neither a kill nor a request counts.
     game_loop::helpers::set_player_var_int(
@@ -94,7 +90,7 @@ fn the_book_lists_what_was_begun_and_pays_from_99() {
     drain(&mut rxs[0]);
     monster_book::handle_open(&world, 1);
     let out = drain(&mut rxs[0]);
-    assert!(ex(&out, opcodes::EX_MONSTER_BOOK_OPEN_RESULT));
+    assert!(got(&out, opcodes::EX_MONSTER_BOOK_OPEN_RESULT));
     let book = out
         .iter()
         .find(|p| is_ex(p, opcodes::EX_MONSTER_BOOK))

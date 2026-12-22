@@ -2,11 +2,10 @@
 //! the Mithril Mine and the Ice Queen's Castle, the fight with Freya and its
 //! two quests (10286, 10287), and Fade to Black (10289).
 
-use super::ai_others_tests::says;
 use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, complete, event, kill, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, ti_world};
 use super::*;
-use crate::model::components::space::{InMovie, Position};
+use crate::model::components::space::InMovie;
 use game_loop::space::instances;
 
 const ADENA: i32 = 57;
@@ -21,11 +20,6 @@ const Q10287: &str = "Q10287_StoryOfThoseLeft";
 const BATTLE: &str = "IceQueensCastleBattle";
 const Q10288: &str = "Q10288_SecretMission";
 const Q10289: &str = "Q10289_FadeToBlack";
-
-fn at(world: &World, oid: i32) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
-    (p.x, p.y, p.z)
-}
 
 /// A new NPC wherever the player now stands.
 pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {

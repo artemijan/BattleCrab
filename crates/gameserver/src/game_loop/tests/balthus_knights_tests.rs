@@ -2,9 +2,9 @@
 //! Cage (270), Antharas' Nest (271), the halls of the powers (272–279) and
 //! Faeron Village (280). F253.
 
-use super::ai_others_tests::{first_talk, says};
+use super::ai_others_tests::first_talk;
 use super::crystal_caverns_tests::{pass, stand};
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::client::lobby::handle_character_create;
@@ -73,10 +73,6 @@ fn one(world: &World, id: i32, npc: i32) -> i32 {
 
 fn phase(world: &World) -> Option<&str> {
     game_loop::helpers::player_var(world, PLAYER, "BALTHUS_PHASE")
-}
-
-fn hp(world: &World, npc: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&npc).unwrap().cur_hp
 }
 
 /// Three hatchlings, then one after another until the scales are had; Tarti

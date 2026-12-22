@@ -37,9 +37,9 @@ fn quest_q00623_the_finest_food() {
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Two ingredients full and horn one short, so a single antelope kill tops
     // horn to its cap and flips cond → 2.
-    inject(&mut world, 3001, 0x7199_0000, 7199, 100);
-    inject(&mut world, 3001, 0x7200_0000, 7200, 100);
-    inject(&mut world, 3001, 0x7201_0000, 7201, 99);
+    give_item(&mut world, 3001, 0x7199_0000, 7199, 100);
+    give_item(&mut world, 3001, 0x7200_0000, 7200, 100);
+    give_item(&mut world, 3001, 0x7201_0000, 7201, 99);
     kill_mob(&mut world, NPC_OID + 1, 21318, 71, 0); // give_item_randomly roll_f64 → hit
     assert_eq!(
         item_count(&world, 3001, 7201),
@@ -108,7 +108,7 @@ fn quest_q00617_gather_the_flames() {
         "22634 drops 2 torches on a low roll"
     );
     // Vulcan: 1000 torches → one random S-grade recipe (force index 0 → 6881).
-    inject(&mut world, 3001, 0x7264_0000, 7264, 998);
+    give_item(&mut world, 3001, 0x7264_0000, 7264, 998);
     // F67: "I don't want to trade right now" keeps the torches.
     handle_request_bypass_to_server(
         &mut world,
@@ -129,7 +129,7 @@ fn quest_q00617_gather_the_flames() {
     assert_eq!(item_count(&world, 3001, 6881), 1, "random S-grade recipe");
     assert_eq!(item_count(&world, 3001, 7264), 0, "1000 torches consumed");
     // Rooney: 1200 torches → the chosen recipe 6883.
-    inject(&mut world, 3001, 0x7264_0001, 7264, 1200);
+    give_item(&mut world, 3001, 0x7264_0001, 7264, 1200);
     // F67: "Receive reward again" reopens Rooney's list; it sells nothing.
     drain(&mut rx);
     handle_request_bypass_to_server(
@@ -179,7 +179,7 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     kill_mob(&mut world, NPC_OID + 1, 22214, 75, 0);
     assert_eq!(item_count(&world, 3001, 8785), 1, "Elroki drops a necklace");
     // Per-necklace turn-in: 10 necklaces → 30000 adena.
-    inject(&mut world, 3001, 0x0688_0000, 8785, 9);
+    give_item(&mut world, 3001, 0x0688_0000, 8785, 9);
     let a = item_count(&world, 3001, 57);
     handle_request_bypass_to_server(
         &mut world,
@@ -193,7 +193,7 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     );
     assert_eq!(item_count(&world, 3001, 8785), 0, "necklaces consumed");
     // Donation: 100 necklaces, roll(1000)=0 < 500 → 450000 adena.
-    inject(&mut world, 3001, 0x0688_0001, 8785, 100);
+    give_item(&mut world, 3001, 0x0688_0001, 8785, 100);
     let b = item_count(&world, 3001, 57);
     world.force_roll(0);
     handle_request_bypass_to_server(
@@ -371,7 +371,7 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     );
     assert_eq!(item_count(&world, 3001, 8776), 0, "bones consumed");
     // Exchange 300 bones for 5 of a random weapon piece (force index 0 → 8712).
-    inject(&mut world, 3001, 0x0643_0000, 8776, 300);
+    give_item(&mut world, 3001, 0x0643_0000, 8776, 300);
     world.force_roll(0);
     handle_request_bypass_to_server(
         &mut world,
@@ -727,7 +727,7 @@ fn quest_q00620_four_goblets() {
     );
 
     // Trade 1,000 Relics for a Sealed recipe.
-    inject(&mut world, 3001, 0x0620_1000, RELIC, 1000);
+    give_item(&mut world, 3001, 0x0620_1000, RELIC, 1000);
     ev(&mut world, wigoth2, "6881");
     assert_eq!(
         item_count(&world, 3001, RECIPE),
@@ -802,7 +802,7 @@ fn quest_q00662_a_game_of_cards() {
 
     // Stake 50 chips and deal a forced hand: raw [1,15,2,3,4] folds to values
     // [1,1,2,3,4] — a single pair (i1 == i2).
-    inject(&mut world, 3001, 0x0066_2000, RED_GEM, 49); // top up to 50
+    give_item(&mut world, 3001, 0x0066_2000, RED_GEM, 49); // top up to 50
     drain(&mut rx);
     talk(&mut world);
     assert!(any_html(&mut rx).contains("Ready to play some cards"));

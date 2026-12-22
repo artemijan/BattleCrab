@@ -34,10 +34,6 @@ fn cw_idx(world: &World, item_id: i32) -> usize {
         .unwrap()
 }
 
-fn ground_item_count(world: &World) -> usize {
-    world.ground_item_regions.values().map(|v| v.len()).sum()
-}
-
 /// `(object_id, item_id)` reported for one paperdoll slot by the most recent
 /// `ExUserInfoEquipSlot` (Ex 0x156) in `packets` — the packet that actually
 /// paints the client's own paperdoll. `None` when no such packet was sent.

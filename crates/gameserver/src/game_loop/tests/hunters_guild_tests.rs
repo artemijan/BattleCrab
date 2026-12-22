@@ -2,7 +2,7 @@
 
 use super::affect_tests::put_in_party;
 use super::level_80_tests::new_day;
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::character::faction::{self, Faction};
 use crate::game_loop::quests;

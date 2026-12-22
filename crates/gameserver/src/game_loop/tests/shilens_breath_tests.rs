@@ -35,10 +35,6 @@ fn sms(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i16> {
         .collect()
 }
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 #[test]
 fn the_carriers_parse() {
     assert!(

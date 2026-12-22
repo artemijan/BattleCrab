@@ -41,14 +41,6 @@ fn set_points(world: &mut World, oid: i32, points: i32) {
         .vitality_points = points;
 }
 
-fn points(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .vitality_points
-}
-
 // ---------------------------------------------------------------------------
 // The pool itself (`PlayerStat.setVitalityPoints` / `updateVitalityPoints`)
 // ---------------------------------------------------------------------------
@@ -66,7 +58,7 @@ fn set_clamps_and_announces() {
     assert!(vitality::set_vitality_points(
         &mut world, OID, 999_999, false
     ));
-    assert_eq!(points(&world, OID), MAX_VITALITY_POINTS);
+    assert_eq!(vitality_of(&world, OID), MAX_VITALITY_POINTS);
     let packets = drain(&mut out);
     assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_INCREASED));
     assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_IS_AT_MAXIMUM));
@@ -75,7 +67,7 @@ fn set_clamps_and_announces() {
     // `YOUR_VITALITY_HAS_DECREASED` here; it is suppressed on purpose (it would
     // fire on nearly every monster kill), so this pins its absence.
     assert!(vitality::set_vitality_points(&mut world, OID, -50, false));
-    assert_eq!(points(&world, OID), MIN_VITALITY_POINTS);
+    assert_eq!(vitality_of(&world, OID), MIN_VITALITY_POINTS);
     let packets = drain(&mut out);
     assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_DECREASED));
     assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_IS_FULLY_EXHAUSTED));
@@ -116,7 +108,7 @@ fn quiet_set_skips_messages_but_updates_gauge() {
 
     vitality::set_vitality_points(&mut world, OID, 5000, true);
     let packets = drain(&mut out);
-    assert_eq!(points(&world, OID), 5000);
+    assert_eq!(vitality_of(&world, OID), 5000);
     assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_INCREASED));
     // 0xFE extended packet 0xA1 = ExVitalityPointInfo.
     assert!(
@@ -147,11 +139,11 @@ fn update_applies_delta_and_floors_at_zero() {
     drain(&mut out);
 
     vitality::update_vitality_points(&mut world, OID, -200, true, true);
-    assert_eq!(points(&world, OID), 300);
+    assert_eq!(vitality_of(&world, OID), 300);
 
     // Overdraw: floored, not negative.
     vitality::update_vitality_points(&mut world, OID, -9999, true, true);
-    assert_eq!(points(&world, OID), MIN_VITALITY_POINTS);
+    assert_eq!(vitality_of(&world, OID), MIN_VITALITY_POINTS);
 }
 
 /// With `EnableVitality = False` the whole update path is inert (Java's first
@@ -166,7 +158,7 @@ fn update_is_inert_when_the_system_is_off() {
     assert!(!vitality::update_vitality_points(
         &mut world, OID, -200, true, true
     ));
-    assert_eq!(points(&world, OID), 500);
+    assert_eq!(vitality_of(&world, OID), 500);
 }
 
 /// `RateVitalityLost` scales a consumption; `RateVitalityGain` a restore.
@@ -180,21 +172,21 @@ fn gain_and_lost_rates_scale_the_delta() {
 
     vitality::update_vitality_points(&mut world, OID, -100, true, true);
     assert_eq!(
-        points(&world, OID),
+        vitality_of(&world, OID),
         700,
         "-100 at RateVitalityLost=3 spends 300"
     );
 
     vitality::update_vitality_points(&mut world, OID, 30, true, true);
     assert_eq!(
-        points(&world, OID),
+        vitality_of(&world, OID),
         1000,
         "+30 at RateVitalityGain=10 restores 300"
     );
 
     // `useRates = false` bypasses both.
     vitality::update_vitality_points(&mut world, OID, -100, false, true);
-    assert_eq!(points(&world, OID), 900);
+    assert_eq!(vitality_of(&world, OID), 900);
 }
 
 // ---------------------------------------------------------------------------
@@ -345,7 +337,7 @@ fn killing_a_monster_drains_vitality() {
     crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, OID);
 
     assert!(
-        points(&world, OID) < 10_000,
+        vitality_of(&world, OID) < 10_000,
         "the kill should have spent vitality"
     );
 }

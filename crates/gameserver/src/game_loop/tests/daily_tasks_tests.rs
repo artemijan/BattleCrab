@@ -17,14 +17,6 @@ fn set_vitality(world: &mut World, oid: i32, points: i32) {
         .vitality_points = points;
 }
 
-fn vitality_of(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .vitality_points
-}
-
 #[test]
 fn daily_refill_adds_a_quarter_and_updates_offline_rows() {
     let (mut world, _tx, mut db_rx, _link) = test_world();

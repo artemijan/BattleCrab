@@ -1,12 +1,12 @@
 //! Emperor Helios at his throne, Kekropus, and quest 10859.
 
-use super::ai_others_tests::{first_talk, says};
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here};
-use super::tauti_tests::{RAID, appear, casts, give_quest, pass, raid, strike};
+use super::ai_others_tests::first_talk;
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
+use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::grand_boss;
-use crate::game_loop::helpers::{in_zone, is_dead};
+use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::player::AdminFlags;
@@ -51,12 +51,6 @@ fn superion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     }
     let kekropus = npc_here(&mut world, KEKROPUS);
     (world, rx, kekropus)
-}
-
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !is_dead(world, o));
-    all
 }
 
 fn status(world: &World) -> i32 {

@@ -1,8 +1,8 @@
 //! Baylor's prison (instance 166) and Fioren's quest about him (180).
 
 use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, event, npc_here, talk};
-use super::tauti_tests::{RAID, alive, appear, give_quest, pass, raid};
+use super::talking_island_tests::{PLAYER, npc_here};
+use super::tauti_tests::{RAID, alive, appear, give_quest, raid};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_do_die;

@@ -62,10 +62,6 @@ fn inventory_len(world: &World, oid: i32) -> usize {
         .unwrap_or(0)
 }
 
-fn ground_item_count(world: &World) -> usize {
-    world.ground_item_regions.values().map(|v| v.len()).sum()
-}
-
 fn register_loot(world: &mut World, stacks: i32) {
     for i in 0..stacks {
         let mut t = crate::data::item_data::template::ItemTemplate {

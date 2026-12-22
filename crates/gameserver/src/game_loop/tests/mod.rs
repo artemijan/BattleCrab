@@ -3681,3 +3681,213 @@ fn day_night_test_template(day_npc: i32, night_npc: i32) -> SpawnTemplate {
         ],
     }
 }
+
+// Helpers several test files used to carry their own copy of.
+
+fn hp(world: &World, oid: i32) -> f64 {
+    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
+}
+
+fn effects_of(id: i32) -> Vec<crate::model::skill::effects::SkillEffect> {
+    dist::skills().get(id, 1).unwrap().effects.clone()
+}
+
+fn living(world: &World, npc: i32) -> Vec<i32> {
+    let mut all = world.npcs_with_id(npc).to_vec();
+    all.retain(|&o| !crate::game_loop::helpers::is_dead(world, o));
+    all
+}
+
+fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+    handle_request_bypass_to_server(
+        world,
+        1,
+        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
+    );
+}
+
+fn mp_of(world: &World, oid: i32) -> f64 {
+    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
+}
+
+fn health(world: &World, npc: i32) -> f64 {
+    let v = world.objects.get_component::<Vitals>(&npc).unwrap();
+    v.cur_hp / f64::from(v.max_hp)
+}
+
+fn got(out: &[Vec<u8>], op: i16) -> bool {
+    out.iter().any(|p| is_ex(p, op))
+}
+
+fn door_open(world: &World, id: i32, door: i32) -> bool {
+    let doors = &world.instances.get(id).unwrap().doors;
+    doors.iter().any(|oid| {
+        world
+            .objects
+            .get_component::<model::door::Door>(oid)
+            .is_some_and(|d| d.door_id == door)
+            && world
+                .objects
+                .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
+                .is_some_and(|o| o.0)
+    })
+}
+
+fn intention(world: &World, oid: i32) -> NpcIntention {
+    world
+        .objects
+        .get_component::<NpcAi>(&oid)
+        .unwrap()
+        .intention
+}
+
+/// `RequestDropItem` body.
+fn drop_packet_for(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_DROP_ITEM);
+    w.write_i32(item_oid);
+    w.write_i64(count);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.into_bytes()
+}
+
+fn pass(world: &mut World, seconds: u64) {
+    for _ in 0..seconds {
+        advance_world(world, 10);
+    }
+}
+
+fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+    pkts.iter().filter_map(|p| system_message_text(p)).collect()
+}
+
+fn mark_dead(world: &mut World, oid: i32) {
+    world
+        .objects
+        .get_component_mut::<Vitals>(&oid)
+        .unwrap()
+        .dead = true;
+}
+
+fn talk(world: &mut World, npc: i32, quest: &str) {
+    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {quest}")));
+}
+
+fn says(out: &[Vec<u8>], npc_string: i32) -> bool {
+    let id = npc_string.to_le_bytes();
+    out.iter().any(|p| p.windows(4).any(|w| w == id))
+}
+
+fn say(world: &mut World, text: &str) {
+    on_packet(
+        world,
+        1,
+        [vec![cop::SAY2], say2_body(text, 0, None)].concat(),
+    );
+}
+
+/// The instance's living NPCs with `npc_id`.
+fn alive(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
+    world
+        .instances
+        .get(id)
+        .unwrap()
+        .npcs
+        .iter()
+        .copied()
+        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
+        .filter(|&oid| !game_loop::helpers::is_dead(world, oid))
+        .collect()
+}
+
+fn status(world: &World, id: i32) -> i32 {
+    world.instances.status(id)
+}
+
+fn pos(world: &World, oid: i32) -> (i32, i32) {
+    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    (p.x, p.y)
+}
+
+/// `(id, progress, status)` rows of the first `ExPledgeMissionInfo`.
+fn info(pkts: &[Vec<u8>]) -> Option<Vec<(i32, i32, u8)>> {
+    let p = pkts
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_MISSION_INFO))?;
+    let mut r = commons::network::PacketReader::new(&p[3..]);
+    let n = r.read_i32()?;
+    Some(
+        (0..n)
+            .map(|_| {
+                (
+                    r.read_i32().unwrap(),
+                    r.read_i32().unwrap(),
+                    r.read_u8().unwrap(),
+                )
+            })
+            .collect(),
+    )
+}
+
+fn ground_item_count(world: &World) -> usize {
+    world.ground_item_regions.values().map(|v| v.len()).sum()
+}
+
+fn vitality_of(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .unwrap()
+        .vitality_points
+}
+
+fn land(world: &mut World, caster: i32, target: i32, id: i32) {
+    let skill = skill_by_id(world, id, 1).unwrap();
+    effects::apply_skill_effects(world, caster, target, &skill);
+}
+
+fn advance_moving(world: &mut World, n: u64) {
+    for _ in 0..n {
+        world.tick += 1;
+        apply_due_tasks(world);
+        if world.tick.is_multiple_of(ai::NPC_THINK_PERIOD) {
+            ai::npc_ai_tick(world);
+        }
+        visibility::movement_tick(world);
+    }
+}
+
+/// A double click on the item.
+fn use_item(world: &mut World, object_id: i32) {
+    items::handle_use_item(world, 1, &use_item_body(object_id));
+}
+
+/// The NPCs of the instance with `npc_id` that are still in the world.
+fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
+    world
+        .instances
+        .get(id)
+        .unwrap()
+        .npcs
+        .iter()
+        .copied()
+        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
+        .collect()
+}
+
+fn at(world: &World, oid: i32) -> (i32, i32, i32) {
+    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    (p.x, p.y, p.z)
+}
+
+fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
+    let mut p = vec![crate::network::client_packets::opcodes::REQUEST_DROP_ITEM];
+    p.extend_from_slice(&oid.to_le_bytes());
+    p.extend_from_slice(&count.to_le_bytes());
+    for v in [1010i32, 1000, -3000] {
+        p.extend_from_slice(&v.to_le_bytes());
+    }
+    p
+}

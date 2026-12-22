@@ -1,7 +1,7 @@
 //! Levels 40–45 on Alligator Island: Kekropus' Letter (10390), Eli's and
 //! Iason's quests (10391, 10392), Enron's two leather hunts (10460, 744).
 
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 
 const Q10390: &str = "Q10390_KekropusLetter";

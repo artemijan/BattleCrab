@@ -6,7 +6,6 @@ use crate::game_loop::sailren;
 use crate::model::components::combat::Immobilized;
 use crate::model::components::player::AdminFlags;
 use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
 use crate::model::components::summons::SailrenWaveMob;
 
 const SAILREN: i32 = 29065;
@@ -38,14 +37,6 @@ fn tagged(world: &mut World, npc_id: i32) -> Vec<i32> {
     v
 }
 
-fn kill(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
-}
-
 #[test]
 fn the_wave_climbs_from_raptors_up_to_sailren() {
     let (mut world, _db, _l) = sailren_world();
@@ -55,25 +46,25 @@ fn the_wave_climbs_from_raptors_up_to_sailren() {
 
     // The first two deaths leave raptors standing → no Pterosaur yet.
     for &r in &raptors[..2] {
-        kill(&mut world, r);
+        mark_dead(&mut world, r);
         sailren::on_wave_kill(&mut world, KILLER, VELOCIRAPTOR);
     }
     assert_eq!(npc_count(&mut world, PTEROSAUR), 0, "raptors remain");
 
     // The third clears them → the Pterosaur enters.
-    kill(&mut world, raptors[2]);
+    mark_dead(&mut world, raptors[2]);
     sailren::on_wave_kill(&mut world, KILLER, VELOCIRAPTOR);
     assert_eq!(npc_count(&mut world, PTEROSAUR), 1, "pterosaur summoned");
 
     // Pterosaur → Tyrannosaurus.
     let ptero = tagged(&mut world, PTEROSAUR)[0];
-    kill(&mut world, ptero);
+    mark_dead(&mut world, ptero);
     sailren::on_wave_kill(&mut world, KILLER, PTEROSAUR);
     assert_eq!(npc_count(&mut world, TREX), 1, "trex summoned");
 
     // Trex falling arms Sailren's entrance (on a timer, not immediate).
     let trex = tagged(&mut world, TREX)[0];
-    kill(&mut world, trex);
+    mark_dead(&mut world, trex);
     sailren::on_wave_kill(&mut world, KILLER, TREX);
     assert_eq!(
         npc_count(&mut world, SAILREN),

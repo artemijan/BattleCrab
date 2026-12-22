@@ -2,7 +2,7 @@
 
 use super::ai_others_tests::first_talk;
 use super::crystal_caverns_tests::{MATE, arrive, pass, seven, stand, step_to, targetable};
-use super::talking_island_tests::{PLAYER, event, npc_here};
+use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{alive, strike};
 use super::*;
 use crate::data::zone_data::ZoneKind;

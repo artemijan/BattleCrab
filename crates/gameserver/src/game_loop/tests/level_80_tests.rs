@@ -3,7 +3,7 @@
 //! 451, 455, 492, 645, 902).
 
 use super::affect_tests::put_in_party;
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::model::components::social::Quests;
 use crate::model::components::space::Position;

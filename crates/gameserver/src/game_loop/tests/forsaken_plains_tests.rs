@@ -2,7 +2,7 @@
 //! (10401, 10782), Eblune's and Novian's quests after them (10402, 10403,
 //! 10709; 10783, 10784) and Paterson's repeatable hunt (747).
 
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q747: &str = "Q00747_DefendingTheForsakenPlains";

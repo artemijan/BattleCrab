@@ -51,10 +51,6 @@ fn setup(
     (world, db_rx, a, b)
 }
 
-fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
-    pkts.iter().filter_map(|p| system_message_text(p)).collect()
-}
-
 fn mastery_info(pkts: &[Vec<u8>]) -> Option<(i32, i32, Vec<(i32, u8)>)> {
     let p = pkts
         .iter()

@@ -2,7 +2,7 @@
 
 use super::kimerian_apherus_tests::affected;
 use super::penny_missions_tests::{PENNY, guild_points, page};
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
 

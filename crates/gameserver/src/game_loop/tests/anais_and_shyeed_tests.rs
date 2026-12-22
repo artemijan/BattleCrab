@@ -1,10 +1,9 @@
 //! Anais and his furnaces; Queen Shyeed, her return and what she leaves.
 
 use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{casts, pass, raid, strike};
+use super::tauti_tests::{casts, raid, strike};
 use super::*;
 use crate::game_loop::abnormal::has_buff;
-use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::{npc_do_die, on_decay};
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
@@ -15,12 +14,6 @@ const ANAIS: i32 = 25701;
 const FURNACE: i32 = 18915;
 const WARD: i32 = 18929;
 const NOVA: i32 = 6326;
-
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !is_dead(world, o));
-    all
-}
 
 /// The furnaces' states, 1 lit and 2 out, as the player sees them change.
 fn changes(rx: &mut UnboundedReceiver<bytes::Bytes>, furnaces: &[i32]) -> Vec<(usize, i32)> {

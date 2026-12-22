@@ -10,10 +10,6 @@ use crate::model::skill::target::OperateType;
 const A: i32 = 3001;
 const B: i32 = 3002;
 
-fn effects_of(id: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, 1).unwrap().effects.clone()
-}
-
 fn timed(id: i32, abnormal: &str, effect: SkillEffect, debuff: bool) -> Skill {
     Skill {
         id,
@@ -55,10 +51,6 @@ fn reset_pools(world: &mut World) {
             .unwrap();
         pv.cur_cp = 0.0;
     }
-}
-
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
 }
 
 fn two_players() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) {

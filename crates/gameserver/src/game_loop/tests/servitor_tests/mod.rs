@@ -303,10 +303,6 @@ fn summoned_pet(world: &mut World) -> i32 {
     summon_pet(world, OWNER).unwrap()
 }
 
-fn combat(world: &World, oid: i32) -> CombatStats {
-    *world.objects.get_component::<CombatStats>(&oid).unwrap()
-}
-
 fn pet_exp(world: &World, pet_oid: i32) -> i64 {
     world.objects.get_component::<PetOf>(&pet_oid).unwrap().exp
 }
@@ -393,15 +389,6 @@ fn hit(world: &mut World, summon_oid: i32, attacker: i32) {
         50.0,
         combat::DamageHit::default(),
     );
-}
-
-fn hate_for(world: &World, summon_oid: i32, foe: i32) -> f64 {
-    world
-        .objects
-        .get_component::<AggroList>(&summon_oid)
-        .and_then(|a| a.0.get(&foe))
-        .map(|i| i.hate)
-        .unwrap_or(0.0)
 }
 
 /// Servitor Wind Walk's shape: a flat run-speed increase on the summon, lasting

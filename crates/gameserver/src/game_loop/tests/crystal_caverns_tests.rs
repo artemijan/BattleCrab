@@ -2,7 +2,7 @@
 //! F248.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, ti_world};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::{alive, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
@@ -10,7 +10,7 @@ use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::player::AdminFlags;
-use crate::model::components::space::{InstanceDoorOpen, Movement};
+use crate::model::components::space::Movement;
 use crate::model::components::stats::Vitals;
 use crate::scripts::crystal_caverns::{CORAL_GARDEN, EMERALD_SQUARE, STEAM_CORRIDOR, open_cavern};
 
@@ -91,20 +91,6 @@ pub(super) fn step_to(world: &mut World, npc: i32) {
     stand(world, PLAYER, at);
 }
 
-fn door_open(world: &World, id: i32, door: i32) -> bool {
-    let doors = &world.instances.get(id).unwrap().doors;
-    doors.iter().any(|oid| {
-        world
-            .objects
-            .get_component::<model::door::Door>(oid)
-            .is_some_and(|d| d.door_id == door)
-            && world
-                .objects
-                .get_component::<InstanceDoorOpen>(oid)
-                .is_some_and(|o| o.0)
-    })
-}
-
 /// A parameter of the NPC's spawn line.
 fn param(world: &World, npc: i32, name: &str) -> Option<String> {
     let at = world
@@ -123,11 +109,6 @@ pub(super) fn targetable(world: &World, npc: i32) -> bool {
 fn minutes_left(world: &World, id: i32) -> u64 {
     let end = world.instances.get(id).unwrap().end_tick.unwrap();
     end.saturating_sub(world.tick) / 600
-}
-
-fn hp(world: &World, npc: i32) -> f64 {
-    let v = world.objects.get_component::<Vitals>(&npc).unwrap();
-    v.cur_hp / f64::from(v.max_hp)
 }
 
 #[test]
@@ -415,7 +396,7 @@ fn fire_and_traps() {
     let mut burnt = false;
     for _ in 0..40 {
         pass(&mut world, 1);
-        burnt |= is_dead(&world, PLAYER) || hp(&world, PLAYER) < 0.95;
+        burnt |= is_dead(&world, PLAYER) || health(&world, PLAYER) < 0.95;
     }
     assert!(burnt, "a minute and a half, and the room burns");
 
@@ -576,9 +557,9 @@ fn the_altar_of_shilen() {
         .cur_hp = 100_000.0;
     stand(&mut world, PLAYER, (179_354, 12922, -12776));
     pass(&mut world, 180);
-    assert!(hp(&world, maliss) < 0.3);
+    assert!(health(&world, maliss) < 0.3);
     pass(&mut world, 8);
-    assert!(hp(&world, maliss) > 0.5);
+    assert!(health(&world, maliss) > 0.5);
     npc_do_die(&mut world, maliss, PLAYER);
     npc_do_die(&mut world, isadora, PLAYER);
     pass(&mut world, 2);

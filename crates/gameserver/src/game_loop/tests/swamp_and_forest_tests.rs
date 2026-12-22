@@ -3,7 +3,7 @@
 //! 10792–10794), with 31, 761 and 762.
 
 use super::forsaken_plains_tests::{first_of, stand_at};
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q10408: &str = "Q10408_KekropusLetterTheSwampOfScreams";

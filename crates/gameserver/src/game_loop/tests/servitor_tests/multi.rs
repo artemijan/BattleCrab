@@ -183,10 +183,6 @@ fn set_hp(world: &mut World, oid: i32, cur: f64, max: i32) {
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
 /// Servitor Balance Life (11299): the owner and both bears end on the
 /// pooled HP percentage — here (250 + 1000 + 1000) / 3000 = 75 %.
 #[test]

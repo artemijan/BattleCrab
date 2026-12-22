@@ -1,7 +1,7 @@
 //! Relic Exploration (183) and the Nikola/Lorain series after it (184–191),
 //! with the Giant's alarm in Cruma Tower.
 
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const Q183: &str = "Q00183_RelicExploration";

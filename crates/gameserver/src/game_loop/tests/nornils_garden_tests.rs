@@ -3,7 +3,7 @@
 use super::ai_others_tests::first_talk;
 use super::hunters_guild_tests::{MATE, mate_on};
 use super::instance_script_tests::door_open;
-use super::talking_island_tests::{PLAYER, event, npc_here, ti_world};
+use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{npc_do_die, npc_id_of};
@@ -41,12 +41,6 @@ fn stand_at(world: &mut World, npc: i32) {
     let (x, y, z) = pos_of(world, npc).unwrap();
     game_loop::combat::death::teleport_player(world, PLAYER, x + 100, y, z);
     game_loop::death::handle_appearing(world, 1);
-}
-
-fn pass(world: &mut World, seconds: u64) {
-    for _ in 0..seconds {
-        advance_world(world, 10);
-    }
 }
 
 fn targetable(world: &World, npc: i32) -> bool {

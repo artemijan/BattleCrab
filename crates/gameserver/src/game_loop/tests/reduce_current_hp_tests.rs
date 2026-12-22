@@ -4,17 +4,13 @@
 
 use super::*;
 use crate::game_loop::helpers;
-use crate::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
+use crate::model::components::stats::{PlayerVitals, StatModifiers};
 use crate::model::stats::Stat;
 
 const ATTACKER: i32 = 4101;
 const VICTIM: i32 = 4102;
 const CID: u32 = 1;
 const VICTIM_CID: u32 = 2;
-
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
 
 /// HP and CP lost together — a playable attacker's hit lands on CP first.
 fn hp_cp(world: &World, oid: i32) -> f64 {

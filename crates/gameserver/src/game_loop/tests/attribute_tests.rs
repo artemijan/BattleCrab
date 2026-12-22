@@ -51,19 +51,15 @@ fn fire_nuke(id: i32) -> Skill {
     }
 }
 
-fn hp_of(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
 /// One cast with a pinned RNG tape, returning the HP it removed. Both sides
 /// of every comparison use the same tape, so crit/failure rolls cancel out.
 fn cast_damage(world: &mut World, caster: i32, target: i32, skill: &Skill) -> f64 {
-    let before = hp_of(world, target);
+    let before = hp(world, target);
     world.clear_forced_rolls();
     world.force_rolls([0, 0, 0, 0, 0, 0]);
     effects::apply_skill_effects(world, caster, target, skill);
     world.clear_forced_rolls();
-    before - hp_of(world, target)
+    before - hp(world, target)
 }
 
 // ---------------------------------------------------------------------------

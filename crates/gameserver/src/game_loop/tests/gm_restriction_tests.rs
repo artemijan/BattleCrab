@@ -31,18 +31,6 @@ fn level_gated_skill() -> Skill {
 /// both gates the key covers.
 const BOUND_QUEST_ITEM: i32 = 687;
 
-/// `RequestDropItem` for `item_oid` at an explicit location.
-fn drop_packet(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_DROP_ITEM);
-    w.write_i32(item_oid);
-    w.write_i64(count);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
-}
-
 /// The `S1_TEXT` payload of a `SystemMessage`, or `None` for any other shape.
 fn sm_text(pkt: &[u8]) -> Option<String> {
     if pkt[0] != server_packets::opcodes::SYSTEM_MESSAGE {
@@ -150,7 +138,11 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
             .objects
             .get_component::<crate::model::components::space::Position>(&7306)
             .unwrap();
-        on_packet(&mut world, 1, drop_packet(bound, 1, pos.x, pos.y, pos.z));
+        on_packet(
+            &mut world,
+            1,
+            drop_packet_for(bound, 1, pos.x, pos.y, pos.z),
+        );
         let dropped = world
             .objects
             .get_component::<crate::model::inventory::Inventory>(&7306)

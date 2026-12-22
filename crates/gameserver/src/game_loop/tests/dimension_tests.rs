@@ -1,10 +1,10 @@
 //! The Dimensional Warp (250), Makkum in the Dimension (10658) and the Tainted
 //! Dimension (192). F250.
 
-use super::ai_others_tests::{first_talk, says};
+use super::ai_others_tests::first_talk;
 use super::crystal_caverns_tests::{MATE, arrive, pass, stand, step_to};
 use super::kimerian_apherus_tests::affected;
-use super::talking_island_tests::{PLAYER, SPOT, complete, event, npc_here, ti_world};
+use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
 use super::tauti_tests::{alive, give_quest};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};

@@ -13,18 +13,6 @@ use crate::network::server_packets::sm_ids;
 
 const STRATEGY_GUIDE: i32 = 8871;
 
-fn name_body(name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.into_bytes()
-}
-
-fn i32_body(v: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(v);
-    w.into_bytes()
-}
-
 /// Two two-man parties: A = 3001 (leader) + 3002, B = 3003 (leader) + 3004.
 /// Returns the four receivers in that order.
 fn two_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
@@ -58,7 +46,7 @@ fn form_channel(world: &mut World) {
     on_packet(
         world,
         3,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &i32_body(1)),
+        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &int_body(1)),
     );
 }
 
@@ -126,7 +114,7 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     on_packet(
         &mut world,
         3,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &i32_body(1)),
+        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &int_body(1)),
     );
     assert_eq!(world.command_channels.len(), 1);
     let cc = world.command_channels.values().next().unwrap();
@@ -252,7 +240,7 @@ fn roster_query_answers_with_the_party_members() {
         1,
         ex_packet(
             cp::ex_opcodes::REQUEST_EX_MPCC_SHOW_PARTY_MEMBERS_INFO,
-            &i32_body(3003),
+            &int_body(3003),
         ),
     );
     let pkts = drain(&mut rxs[0]);
@@ -389,7 +377,7 @@ fn mpcc_room_lifecycle() {
         5,
         ex_packet(
             cp::ex_opcodes::REQUEST_EX_JOIN_MPCC_ROOM,
-            &i32_body(room_id),
+            &int_body(room_id),
         ),
     );
     let joiner_pkts = drain(&mut solo_rx);

@@ -63,11 +63,6 @@ fn run_until(f: &mut Fixture, step: u8) -> Vec<Vec<u8>> {
     panic!("the airship never reached step {step}");
 }
 
-fn says(out: &[Vec<u8>], npc_string: i32) -> bool {
-    let id = npc_string.to_le_bytes();
-    out.iter().any(|p| p.windows(4).any(|w| w == id))
-}
-
 fn aboard(world: &World, oid: i32) -> bool {
     world.objects.get_component::<InVehicle>(&oid).is_some()
 }

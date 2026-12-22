@@ -347,7 +347,7 @@ fn levelling_makes_the_pet_stronger() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
 
-    let before = combat(&world, pet_oid);
+    let before = pcs(&world, pet_oid);
     let hp_before = world
         .objects
         .get_component::<Vitals>(&pet_oid)
@@ -365,7 +365,7 @@ fn levelling_makes_the_pet_stronger() {
         "it levelled"
     );
 
-    let after = combat(&world, pet_oid);
+    let after = pcs(&world, pet_oid);
     let hp_after = world
         .objects
         .get_component::<Vitals>(&pet_oid)

@@ -4,8 +4,8 @@
 use super::ai_others_tests::first_talk;
 use super::instance_script_tests::door_open;
 use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk};
-use super::tauti_tests::{RAID, alive, appear, casts, give_quest, pass, raid, strike};
+use super::talking_island_tests::{PLAYER, complete, npc_here};
+use super::tauti_tests::{RAID, alive, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::instance_of;

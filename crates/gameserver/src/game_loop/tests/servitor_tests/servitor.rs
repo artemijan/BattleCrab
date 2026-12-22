@@ -200,7 +200,7 @@ fn an_ordered_attack_targets_the_owners_target() {
         "the order was accepted"
     );
 
-    assert!(hate_for(&world, oid, FOE) > 0.0, "the target is now hated");
+    assert!(hate_on(&world, oid, FOE) > 0.0, "the target is now hated");
     assert_eq!(
         world
             .objects
@@ -731,7 +731,7 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
         "and it has turned on someone"
     );
     assert!(
-        hate_for(&world, servitor, OWNER) > 0.0,
+        hate_on(&world, servitor, OWNER) > 0.0,
         "specifically its own owner"
     );
     // 3. It no longer obeys.
@@ -773,7 +773,7 @@ fn a_passive_summon_does_not_fight_back() {
 
     hit(&mut world, oid, FOE);
 
-    assert_eq!(hate_for(&world, oid, FOE), 0.0, "no hate is taken");
+    assert_eq!(hate_on(&world, oid, FOE), 0.0, "no hate is taken");
     assert_ne!(
         world
             .objects
@@ -817,7 +817,7 @@ fn servitor_mode_defending_makes_it_fight_back() {
 
     hit(&mut world, oid, FOE);
 
-    assert!(hate_for(&world, oid, FOE) > 0.0, "it takes the attacker");
+    assert!(hate_on(&world, oid, FOE) > 0.0, "it takes the attacker");
     assert_eq!(
         world
             .objects
@@ -849,7 +849,7 @@ fn a_defending_summon_never_turns_on_its_owner() {
 
     hit(&mut world, oid, OWNER);
 
-    assert_eq!(hate_for(&world, oid, OWNER), 0.0, "its master is exempt");
+    assert_eq!(hate_on(&world, oid, OWNER), 0.0, "its master is exempt");
 }
 
 /// `Summon.instant`'s upkeep period:

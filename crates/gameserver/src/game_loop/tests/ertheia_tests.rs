@@ -156,20 +156,6 @@ fn position(world: &World) -> (i32, i32) {
     (p.x, p.y)
 }
 
-/// The instance's living NPCs with `npc_id`.
-fn alive(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
-    world
-        .instances
-        .get(id)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
-        .filter(|&oid| !game_loop::helpers::is_dead(world, oid))
-        .collect()
-}
-
 /// Kill every living monster of the instance.
 fn clear_monsters(world: &mut World, id: i32) {
     let monsters: Vec<i32> = world

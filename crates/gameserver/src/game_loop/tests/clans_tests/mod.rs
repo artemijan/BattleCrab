@@ -106,15 +106,3 @@ fn pad_clan(world: &mut World, clan_id: i32, to: usize) {
         i += 1;
     }
 }
-
-fn name_body(name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.into_bytes()
-}
-
-fn oid_body(oid: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(oid);
-    w.into_bytes()
-}

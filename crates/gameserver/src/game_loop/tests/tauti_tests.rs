@@ -4,7 +4,7 @@ use super::ai_others_tests::first_talk;
 use super::instance_script_tests::door_open;
 use super::level_80_tests::kill_until;
 use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_do_die;
@@ -33,12 +33,6 @@ pub(super) const RAID: [i32; 14] = [
 
 fn cond(world: &World, quest: &str) -> Option<i32> {
     quest_cond(world, PLAYER, quest)
-}
-
-pub(super) fn pass(world: &mut World, seconds: u64) {
-    for _ in 0..seconds {
-        advance_world(world, 10);
-    }
 }
 
 pub(super) fn alive(world: &World, id: i32, npc: i32) -> Vec<i32> {

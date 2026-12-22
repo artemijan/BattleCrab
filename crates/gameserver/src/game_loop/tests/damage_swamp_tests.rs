@@ -10,19 +10,6 @@ const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 const CASTLE: i32 = 5;
 
-fn cuboid() -> Territory {
-    Territory {
-        form: crate::data::spawn_data::ZoneForm::Cuboid {
-            x1: -500,
-            x2: 500,
-            y1: -500,
-            y2: 500,
-        },
-        min_z: -1000,
-        max_z: 1000,
-    }
-}
-
 fn damage_params(castle_id: i32) -> DamageZoneParams {
     DamageZoneParams {
         // Java's default, and the value every zone on this dist uses — none
@@ -41,7 +28,7 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
         id: 0,
         name: "test_damage".into(),
         kind: ZoneKind::Damage,
-        territory: cuboid(),
+        territory: test_territory(),
         castle_id: p.castle_id,
         clan_hall_id: 0,
         effect: None,
@@ -61,7 +48,7 @@ fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
         id: 0,
         name: "test_swamp".into(),
         kind: ZoneKind::Swamp,
-        territory: cuboid(),
+        territory: test_territory(),
         castle_id: p.castle_id,
         clan_hall_id: 0,
         effect: None,

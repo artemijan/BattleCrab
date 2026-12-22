@@ -15,18 +15,6 @@ use crate::model::boat::Boat;
 /// drop gates; adena is the droppable control.
 const ADENA: i32 = 57;
 
-/// `RequestDropItem` body.
-fn drop_packet_for(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_DROP_ITEM);
-    w.write_i32(item_oid);
-    w.write_i64(count);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
-}
-
 fn gated_world() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
     world.data.item_data = crate::data::dist::items_owned();

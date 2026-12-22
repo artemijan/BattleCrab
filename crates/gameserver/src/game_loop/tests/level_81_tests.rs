@@ -2,7 +2,7 @@
 //! hunts (240, 310) and Freya's soul cloak (10502).
 
 use super::level_80_tests::kill_until;
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 
 /// A quest state left CREATED, as by an earlier talk while eligible: the

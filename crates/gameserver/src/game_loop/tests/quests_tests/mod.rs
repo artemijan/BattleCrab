@@ -16,11 +16,3 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::{npc, quests};
-
-fn inject(world: &mut World, oid: i32, obj: i32, item: i32, count: i64) {
-    let World { objects, data, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&oid)
-        .unwrap()
-        .add_item(&data.item_data, obj, item, count);
-}

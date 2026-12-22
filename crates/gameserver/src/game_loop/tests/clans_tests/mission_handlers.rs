@@ -84,26 +84,6 @@ fn claim(world: &mut World, client_id: u32, id: i32) {
     );
 }
 
-/// `(id, progress, status)` rows of the first `ExPledgeMissionInfo`.
-fn info(pkts: &[Vec<u8>]) -> Option<Vec<(i32, i32, u8)>> {
-    let p = pkts
-        .iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_MISSION_INFO))?;
-    let mut r = commons::network::PacketReader::new(&p[3..]);
-    let n = r.read_i32()?;
-    Some(
-        (0..n)
-            .map(|_| {
-                (
-                    r.read_i32().unwrap(),
-                    r.read_i32().unwrap(),
-                    r.read_u8().unwrap(),
-                )
-            })
-            .collect(),
-    )
-}
-
 /// A script with nothing in it, to own a `QuestState`.
 struct Daily;
 

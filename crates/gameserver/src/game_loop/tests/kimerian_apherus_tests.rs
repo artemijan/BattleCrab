@@ -2,7 +2,7 @@
 //! with the keys to it.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, complete, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;

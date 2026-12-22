@@ -54,14 +54,6 @@ fn forced(world: &World, oid: i32) -> Option<i32> {
         .map(|&DistrustTarget(t)| t)
 }
 
-fn intention(world: &World, oid: i32) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
-}
-
 /// Aggro `npc` onto the caster, the way the debuff's landing would.
 fn hate_caster(world: &mut World, npc: i32) {
     world
@@ -77,17 +69,6 @@ fn hate_caster(world: &mut World, npc: i32) {
         .entry(CASTER)
         .or_default()
         .hate = 500.0;
-}
-
-fn advance(world: &mut World, n: u64) {
-    for _ in 0..n {
-        world.tick += 1;
-        apply_due_tasks(world);
-        if world.tick.is_multiple_of(ai::NPC_THINK_PERIOD) {
-            ai::npc_ai_tick(world);
-        }
-        visibility::movement_tick(world);
-    }
 }
 
 /// The distrusted mob swings at its neighbour, not at the caster it hates.
@@ -115,7 +96,7 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
     // leaves room for a handful of swings, and left to chance they all miss
     // about once in a hundred runs.
     world.force_rolls(std::iter::repeat_n(0, 10_000));
-    advance(&mut world, 100);
+    advance_moving(&mut world, 100);
     assert!(world.forced_rolls_len() > 0, "the whole fight was pinned");
     world.clear_forced_rolls();
 
@@ -181,7 +162,7 @@ fn a_dead_forced_target_sends_the_mob_active() {
     world.objects.get_component_mut::<Vitals>(&B).unwrap().dead = true;
 
     hate_caster(&mut world, A);
-    advance(&mut world, ai::NPC_THINK_PERIOD);
+    advance_moving(&mut world, ai::NPC_THINK_PERIOD);
     assert_eq!(intention(&world, A), NpcIntention::Active);
     assert_eq!(forced(&world, A), Some(B), "the debuff still holds");
 }

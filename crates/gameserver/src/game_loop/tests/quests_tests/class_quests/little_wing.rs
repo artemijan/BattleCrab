@@ -99,11 +99,11 @@ fn quest_q00420_little_wing() {
     );
 
     // Gather the materials, then Maria forges the Fairy Stone (cond 3).
-    inject(&mut world, 3001, 0x0420_1000, ACCESSORY_GEM, 4);
-    inject(&mut world, 3001, 0x0420_2000, ARMOR_FRAGMENT, 2);
-    inject(&mut world, 3001, 0x0420_3000, GEMSTONE_D, 1);
-    inject(&mut world, 3001, 0x0420_4000, COKES, 1);
-    inject(&mut world, 3001, 0x0420_5000, TOAD_SKIN, 10);
+    give_item(&mut world, 3001, 0x0420_1000, ACCESSORY_GEM, 4);
+    give_item(&mut world, 3001, 0x0420_2000, ARMOR_FRAGMENT, 2);
+    give_item(&mut world, 3001, 0x0420_3000, GEMSTONE_D, 1);
+    give_item(&mut world, 3001, 0x0420_4000, COKES, 1);
+    give_item(&mut world, 3001, 0x0420_5000, TOAD_SKIN, 10);
     ev(&mut world, maria, "30608-03.html");
     assert_eq!(cond(&world), Some(3));
     assert_eq!(
@@ -186,7 +186,7 @@ fn quest_q00420_little_wing() {
         qs.state = model::quest::state::STARTED;
         qs.vars.insert("cond".to_string(), "6".to_string());
     }
-    inject(&mut w2, 3001, 0x0420_9000, DELUXE_FAIRY_STONE, 1);
+    give_item(&mut w2, 3001, 0x0420_9000, DELUXE_FAIRY_STONE, 1);
     // `calcRealTargetBreak` (50, no break), then onAttack roll(100)==0 < 30 →
     // shatter.
     w2.force_rolls([50, 0]);
@@ -231,8 +231,8 @@ fn little_wing_at(cond: i32, vars: &[(&str, &str)]) -> World {
 #[test]
 fn q00420_fairy_dust_reward_is_one_flute() {
     let mut world = little_wing_at(8, &[("fairy_stone", "2")]);
-    inject(&mut world, 3001, 0x0420_a000, 3499, 1);
-    inject(&mut world, 3001, 0x0420_a001, 3831, 1);
+    give_item(&mut world, 3001, 0x0420_a000, 3499, 1);
+    give_item(&mut world, 3001, 0x0420_a001, 3831, 1);
     world.force_roll(0);
     handle_request_bypass_to_server(
         &mut world,
@@ -317,7 +317,7 @@ fn quest_q00421_little_wings_big_adventure() {
         .unwrap()
         .level = 45;
     // One Dragonflute of Wind, enchant 60 (its enchant level is the hatchling's).
-    inject(&mut world, 3001, FLUTE_OID, FLUTE, 1);
+    give_item(&mut world, 3001, FLUTE_OID, FLUTE, 1);
 
     let set_enchant = |w: &mut World, level: i32| {
         w.objects

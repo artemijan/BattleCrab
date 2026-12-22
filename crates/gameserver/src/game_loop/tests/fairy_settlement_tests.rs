@@ -5,7 +5,7 @@ use super::ai_others_tests::first_talk;
 use super::hunters_guild_tests::{MATE, mate_on};
 use super::level_80_tests::new_day;
 use super::penny_missions_tests::{ADEN_SCROLL, PENNY, guild_points, page};
-use super::talking_island_tests::{PLAYER, event, kill, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
 const CITIZEN: i32 = 32921;

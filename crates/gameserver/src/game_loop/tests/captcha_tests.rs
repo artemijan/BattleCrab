@@ -25,10 +25,6 @@ fn kill(world: &mut World, times: usize) {
     }
 }
 
-fn has(packets: &[Vec<u8>], opcode: u8) -> bool {
-    packets.iter().any(|p| p[0] == opcode)
-}
-
 /// `KillCounter + Rnd.get(randomization) < count`: with 2 and a roll of 0 the
 /// third kill starts the check, which sends the picture and the notice.
 #[test]
@@ -48,8 +44,11 @@ fn the_check_starts_past_the_kill_counter() {
         "the count starts over"
     );
     let packets = drain(&mut rx);
-    assert!(has(&packets, server_packets::opcodes::PLEDGE_CREST));
-    assert!(has(&packets, server_packets::opcodes::NPC_HTML_MESSAGE));
+    assert!(has_opcode(&packets, server_packets::opcodes::PLEDGE_CREST));
+    assert!(has_opcode(
+        &packets,
+        server_packets::opcodes::NPC_HTML_MESSAGE
+    ));
 
     // Kills during a check are not counted.
     kill(&mut world, 5);
@@ -81,7 +80,7 @@ fn the_right_answer_ends_the_check() {
     drain(&mut rx);
     captcha::on_bypass(&mut world, CID, PLAYER, "report_continue");
     assert!(!world.captcha.pending[&PLAYER].first_window);
-    assert!(has(
+    assert!(has_opcode(
         &drain(&mut rx),
         server_packets::opcodes::NPC_HTML_MESSAGE
     ));
@@ -111,7 +110,7 @@ fn wrong_answers_run_out() {
 
     captcha::on_bypass(&mut world, CID, PLAYER, "report_ 12345");
     assert_eq!(world.captcha.pending[&PLAYER].retries, 1);
-    assert!(has(
+    assert!(has_opcode(
         &drain(&mut rx),
         server_packets::opcodes::NPC_HTML_MESSAGE
     ));

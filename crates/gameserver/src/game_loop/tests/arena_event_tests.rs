@@ -587,7 +587,7 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     assert_eq!(shown(&world, who[1]), "Challenger2");
     assert_eq!(flags(&world, who[0]), (false, true));
     assert_eq!(game_loop::helpers::instance_of(&world, who[0]), m.instance);
-    assert_eq!(count(&world, who[0], 35991), 1);
+    assert_eq!(item_count(&world, who[0], 35991), 1);
     let out = drain(&mut rx[0]);
     for opcode in [
         opcodes::EX_CURIOUS_HOUSE_ENTER,
@@ -617,7 +617,7 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     assert!(!is_dead(&world, who[1]));
     assert_eq!(shown(&world, who[1]), format!("P{}", who[1]));
     assert!((pos_of(&world, who[1]).unwrap().0 - 43_201).abs() < 50);
-    assert_eq!(count(&world, who[1], 35991), 0);
+    assert_eq!(item_count(&world, who[1], 35991), 0);
     drain(&mut rx[0]);
     player_do_die(&mut world, who[2], who[0]);
     advance_ticks(&mut world, 11);
@@ -630,10 +630,10 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     };
     assert_eq!(result(&out), Some(1));
     assert_eq!(result(&drain(&mut rx[2])), Some(2));
-    assert_eq!(count(&world, who[0], 45584), 5);
-    assert_eq!(count(&world, who[0], 36333), 1);
-    assert_eq!(count(&world, who[0], 35982), 1);
-    assert_eq!(count(&world, who[2], 35982), 0);
+    assert_eq!(item_count(&world, who[0], 45584), 5);
+    assert_eq!(item_count(&world, who[0], 36333), 1);
+    assert_eq!(item_count(&world, who[0], 35982), 1);
+    assert_eq!(item_count(&world, who[2], 35982), 0);
     assert_eq!(
         player_var_int(&world, who[0], "CEREMONY_OF_CHAOS_MARKS", 0),
         5
@@ -653,14 +653,6 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     }
 }
 
-fn count(world: &World, who: i32, item: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&who)
-        .unwrap()
-        .count_of(item)
-}
-
 #[test]
 fn a_ceremony_ends_when_its_time_is_up() {
     let (mut world, _, who, mut rx) = ceremony(2);
@@ -675,7 +667,7 @@ fn a_ceremony_ends_when_its_time_is_up() {
         &drain(&mut rx[0]),
         sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE
     ));
-    assert_eq!(count(&world, who[0], 45584), 0);
+    assert_eq!(item_count(&world, who[0], 45584), 0);
     // Who logs out now wakes up where they came from.
     ceremony_of_chaos::on_logout(&mut world, who[0]);
     assert!((pos_of(&world, who[0]).unwrap().0 - ADEN.0).abs() < 100);
@@ -702,8 +694,8 @@ fn the_month_crowns_its_ruler_once() {
             .true_hero
     };
     assert!(ruler(who[0]) && !ruler(who[1]));
-    assert_eq!(count(&world, who[0], 35565), 1);
-    assert_eq!(count(&world, who[0], 35564), 1);
+    assert_eq!(item_count(&world, who[0], 35565), 1);
+    assert_eq!(item_count(&world, who[0], 35564), 1);
     assert_eq!(fame(&world, who[0]), 5000);
     assert_eq!(world.clans[&7000].reputation_score - reputation, 150_000);
 }
@@ -721,7 +713,7 @@ fn a_ceremony_fought_counts_for_the_butler() {
     ctx.start_quest();
     for expected in [1, 2, 2] {
         crate::game_loop::quests::dispatch::notify_ceremony_match_result(&mut world, who[0]);
-        assert_eq!(count(&world, who[0], 35544), expected);
+        assert_eq!(item_count(&world, who[0], 35544), expected);
     }
     let ctx = crate::game_loop::quests::QuestCtx::new_for_test(&mut world, 1, who[0], script);
     assert_eq!(ctx.cond(), 2);

@@ -1,9 +1,9 @@
 //! The people of Talking Island and the alarm in the Harnak Underground
 //! Ruins. F254.
 
-use super::ai_others_tests::{first_talk, says};
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, ti_world};
-use super::tauti_tests::pass;
+use super::ai_others_tests::first_talk;
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+
 use super::*;
 use crate::game_loop::npc::{npc_do_die, npc_id_of, spawn_npc_at, spawn_scripts};
 use crate::game_loop::space::position::pos_of;

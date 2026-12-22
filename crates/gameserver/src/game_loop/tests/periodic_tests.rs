@@ -73,12 +73,6 @@ fn periodic_skill(id: i32, effects: Vec<SkillEffect>, toggle: bool) -> Skill {
     }
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-fn mp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
-}
 /// Ticks are `ticks * 666 ms`; 5 ticks ≈ 3330 ms ≈ 34 game ticks. Advance
 /// generously so exactly one periodic tick has certainly fired.
 const ONE_TICK: u64 = 40;
@@ -173,10 +167,10 @@ fn mana_dam_over_time_drains_mp() {
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    let before = mp(&world, CASTER);
+    let before = mp_of(&world, CASTER);
     land_skill_on_target(&mut world, 9510, CASTER);
     advance_ticks(&mut world, ONE_TICK);
-    assert!(mp(&world, CASTER) < before, "MP upkeep drained");
+    assert!(mp_of(&world, CASTER) < before, "MP upkeep drained");
 }
 
 /// **Running out of MP switches the toggle off** and tells the player — Java's
@@ -245,7 +239,7 @@ fn non_toggle_mp_drain_does_not_self_cancel() {
     land_skill_on_target(&mut world, 9512, CASTER);
     advance_ticks(&mut world, ONE_TICK);
     assert!(has_buff(&world, CASTER, 9512), "a non-toggle keeps ticking");
-    assert_eq!(mp(&world, CASTER), 0.0, "MP floors at 0");
+    assert_eq!(mp_of(&world, CASTER), 0.0, "MP floors at 0");
 }
 
 // ---------------------------------------------------------------------------
@@ -417,13 +411,13 @@ fn relax_drains_mp_while_seated() {
     wound(&mut world, CASTER);
 
     land_skill_on_target(&mut world, RELAX, CASTER);
-    let before = mp(&world, CASTER);
+    let before = mp_of(&world, CASTER);
     advance_ticks(&mut world, ONE_TICK);
 
     assert!(
-        mp(&world, CASTER) < before,
+        mp_of(&world, CASTER) < before,
         "MP upkeep is paid: {before} -> {}",
-        mp(&world, CASTER)
+        mp_of(&world, CASTER)
     );
     assert!(
         has_buff(&world, CASTER, RELAX),
@@ -585,16 +579,16 @@ fn chameleon_rest_keeps_running_at_full_hp_where_relax_would_stop() {
         "it seats its caster, like Relax"
     );
 
-    let before = mp(&world, CASTER);
+    let before = mp_of(&world, CASTER);
     advance_ticks(&mut world, ONE_TICK);
     assert!(
         has_buff(&world, CASTER, CHAMELEON),
         "full HP does not retire it — that stop belongs to Relax alone"
     );
     assert!(
-        mp(&world, CASTER) < before,
+        mp_of(&world, CASTER) < before,
         "and the upkeep is still being paid: {before} -> {}",
-        mp(&world, CASTER)
+        mp_of(&world, CASTER)
     );
 }
 
@@ -644,7 +638,7 @@ fn mana_heal_over_time_restores_mp_and_stops_at_full() {
 
     land_skill_on_target(&mut world, MANA_HOT, CASTER);
     advance_ticks(&mut world, ONE_TICK);
-    let after_one = mp(&world, CASTER);
+    let after_one = mp_of(&world, CASTER);
     assert!(
         after_one > 1.0,
         "a tick restores MP, it does not drain it: 1 -> {after_one}"
@@ -655,8 +649,8 @@ fn mana_heal_over_time_restores_mp_and_stops_at_full() {
         advance_ticks(&mut world, ONE_TICK);
     }
     assert!(
-        mp(&world, CASTER) <= max_mp,
+        mp_of(&world, CASTER) <= max_mp,
         "and it clamps at the pool: {} > {max_mp}",
-        mp(&world, CASTER)
+        mp_of(&world, CASTER)
     );
 }

@@ -1,10 +1,10 @@
 //! The Seed of Annihilation, the Enchanted Megaliths, the Atelia Fortress,
 //! Fantasy Isle, Venom and the last small areas. F257.
 
-use super::ai_others_tests::{first_talk, says};
+use super::ai_others_tests::first_talk;
 use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk, ti_world};
-use super::tauti_tests::{pass, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::tauti_tests::strike;
 use super::*;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::helpers::is_dead;

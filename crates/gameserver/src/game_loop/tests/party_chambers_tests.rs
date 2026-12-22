@@ -2,8 +2,8 @@
 //! Mansion (9). F247.
 
 use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, event, npc_here, talk, ti_world};
-use super::tauti_tests::{alive, pass, strike};
+use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::tauti_tests::{alive, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;
@@ -11,7 +11,6 @@ use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::commerce::GroundItem;
 use crate::model::components::player::AdminFlags;
-use crate::model::components::space::InstanceDoorOpen;
 
 const MATE: i32 = 7_902;
 
@@ -45,20 +44,6 @@ fn step_to(world: &mut World, player: i32, npc: i32) {
     let at = pos_of(world, npc).unwrap();
     set_position(world, player, at);
     world.set_player_region(player, crate::world::region_of(at.0, at.1));
-}
-
-fn door_open(world: &World, id: i32, door: i32) -> bool {
-    let doors = &world.instances.get(id).unwrap().doors;
-    doors.iter().any(|oid| {
-        world
-            .objects
-            .get_component::<model::door::Door>(oid)
-            .is_some_and(|d| d.door_id == door)
-            && world
-                .objects
-                .get_component::<InstanceDoorOpen>(oid)
-                .is_some_and(|o| o.0)
-    })
 }
 
 fn value(world: &World, npc: i32) -> i32 {

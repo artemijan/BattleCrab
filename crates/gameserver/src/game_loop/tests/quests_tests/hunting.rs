@@ -44,7 +44,7 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
         "Cave Servant drops an Article"
     );
     // Turn-in gamble: 5 articles, roll(1000)=0 < 5 → relic; roll(4)=0 → Old Hilt (memo 1, cond 2).
-    inject(&mut world, 3001, 0x0344_0000, 4269, 4); // 5 total
+    give_item(&mut world, 3001, 0x0344_0000, 4269, 4); // 5 total
     world.force_roll(0); // roll(1000) < count → relic path
     world.force_roll(0); // roll(4) → Old Hilt
     handle_request_bypass_to_server(
@@ -82,7 +82,7 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     assert_eq!(item_count(&world, 3001, 4271), 0, "hilt consumed");
     assert_eq!(quest_cond(&world, 3001, q), Some(1), "back to collecting");
     // Adena path: 3 articles, roll(1000)=500 ≥ 3 → 3*60 = 180 adena.
-    inject(&mut world, 3001, 0x0344_0001, 4269, 3);
+    give_item(&mut world, 3001, 0x0344_0001, 4269, 3);
     let a = item_count(&world, 3001, 57);
     world.force_roll(500);
     handle_request_bypass_to_server(

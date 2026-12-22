@@ -6,7 +6,7 @@ use super::hunters_guild_tests::MATE;
 use super::instance_script_tests::door_open;
 use super::level_80_tests::new_day;
 use super::penny_missions_tests::{PENNY, guild_points};
-use super::talking_island_tests::{PLAYER, complete, event, npc_here, talk, ti_world};
+use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::space::instances;

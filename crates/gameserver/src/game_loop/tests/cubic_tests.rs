@@ -66,10 +66,6 @@ fn cubics(world: &World) -> Vec<i32> {
         .unwrap_or_default()
 }
 
-fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
-}
-
 /// The baseline: summoning attaches a cubic to the player.
 #[test]
 fn summoning_attaches_a_cubic() {
