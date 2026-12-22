@@ -190,12 +190,6 @@ fn screen_message(ctx: &QuestCtx, world: i32, npc_string_id: i32) {
     ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 6000, false, &[]);
 }
 
-fn movie(ctx: &mut QuestCtx, world: i32, movie: i32) {
-    for player in ctx.instance_players(world) {
-        ctx.play_movie(player, movie);
-    }
-}
-
 /// `npc.getSpawn().setLocation(loc)`: an idle NPC goes there, not to where
 /// it appeared.
 fn set_home(ctx: &mut QuestCtx, npc: i32, home: (i32, i32, i32)) {
@@ -477,7 +471,7 @@ fn call_support(ctx: &mut QuestCtx, world: i32) {
         // Each on their own clock, so that leaving does not keep it.
         ctx.add_timer("VULNERABLE", 27_000, 0, player);
     }
-    movie(ctx, world, SC_BOSS_KEGOR_INTRUSION);
+    ctx.play_movie_in_instance(world, SC_BOSS_KEGOR_INTRUSION);
     let control = controller(ctx, world);
     ctx.add_timer("SPAWN_SUPPORT", 27_000, control, 0);
 }
@@ -518,7 +512,7 @@ fn freya_falls(ctx: &mut QuestCtx, world: i32) {
             ctx.spawn_in_instance(world, SUPP_KEGOR, (x, y, z, 0));
         }
     }
-    movie(ctx, world, SC_BOSS_FREYA_ENDING_A);
+    ctx.play_movie_in_instance(world, SC_BOSS_FREYA_ENDING_A);
     ctx.add_timer("FINISH_WORLD", 300_000, control, 0);
     let delay = ctx.world.cfg.general.instance_finish_time_min;
     ctx.finish_instance(world, delay);
@@ -626,7 +620,7 @@ impl QuestScript for IceQueensCastleBattle {
                 let freya = freya(ctx, world);
                 ctx.delete_npc();
                 ctx.delete_npc_of(freya);
-                movie(ctx, world, SC_BOSS_FREYA_ENDING_B);
+                ctx.play_movie_in_instance(world, SC_BOSS_FREYA_ENDING_B);
                 let control = controller(ctx, world);
                 ctx.add_timer("FINISH_WORLD", 58_500, control, 0);
             }
@@ -659,7 +653,7 @@ impl QuestScript for IceQueensCastleBattle {
             "STAGE_1_MOVIE" => {
                 ctx.set_instance_status(world, 1);
                 ctx.open_close_instance_door(world, DOOR_ID, false);
-                movie(ctx, world, SC_BOSS_FREYA_OPENING);
+                ctx.play_movie_in_instance(world, SC_BOSS_FREYA_OPENING);
                 ctx.add_timer("STAGE_1_START", 53_500, control, 0);
             }
             "STAGE_1_START" => {
@@ -720,13 +714,13 @@ impl QuestScript for IceQueensCastleBattle {
                 ctx.instance_countdown(world, left as i32, BATTLE_END_LIMIT_TIME);
             }
             "STAGE_2_FAILED" => {
-                movie(ctx, world, SC_BOSS_FREYA_DEFEAT);
+                ctx.play_movie_in_instance(world, SC_BOSS_FREYA_DEFEAT);
                 ctx.add_timer("STAGE_2_FAILED2", 22_000, control, 0);
             }
             "STAGE_2_FAILED2" => ctx.destroy_instance(world),
             "STAGE_3_MOVIE" => {
                 ctx.delete_npc_of(freya);
-                movie(ctx, world, SC_BOSS_FREYA_PHASECH_B);
+                ctx.play_movie_in_instance(world, SC_BOSS_FREYA_PHASECH_B);
                 ctx.add_timer("STAGE_3_START", 21_500, control, 0);
             }
             "STAGE_3_START" => {
@@ -920,7 +914,7 @@ impl QuestScript for IceQueensCastleBattle {
                 ctx.set_instance_param(world, FREYA, 0);
                 ctx.delete_npc();
                 despawn_minions(ctx, world);
-                movie(ctx, world, SC_BOSS_FREYA_PHASECH_A);
+                ctx.play_movie_in_instance(world, SC_BOSS_FREYA_PHASECH_A);
                 ctx.cancel_timer("CAST_BLIZZARD", control, 0);
                 ctx.add_timer("STAGE_1_PAUSE", 23_100, control, 0);
             }
@@ -993,7 +987,7 @@ impl QuestScript for IceQueensCastleBattle {
             ctx.set_npc_var_int_of(control, KNIGHT_COUNT, count);
             if count == 10 {
                 ctx.set_instance_status(world, 3);
-                movie(ctx, world, SC_ICE_HEAVYKNIGHT_SPAWN);
+                ctx.play_movie_in_instance(world, SC_ICE_HEAVYKNIGHT_SPAWN);
                 ctx.add_timer("STAGE_2_GLAKIAS", 7000, control, 0);
             }
         }

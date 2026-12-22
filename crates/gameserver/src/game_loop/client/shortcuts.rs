@@ -11,17 +11,7 @@ use crate::model::components::player::{Macros, Shortcuts};
 use crate::model::shortcut::{MacroType, MacroUpdateType, Shortcut, ShortcutType};
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, sm_ids, system_message_with};
-use crate::session::ClientSession;
 use crate::world::World;
-
-/// The in-game player behind a client, or `None` (Java's `getPlayer() ==
-/// null` gate).
-fn ingame_object_id(world: &World, client_id: u32) -> Option<i32> {
-    match world.clients.get(&client_id) {
-        Some(ClientSession::InGame(s)) => Some(s.player_object_id()),
-        _ => None,
-    }
-}
 
 /// Port of `clientpackets/RequestShortCutReg.runImpl` +
 /// `ShortCuts.registerShortCut`: verify ITEM slots against the inventory
@@ -35,7 +25,7 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     if !(0..=19).contains(&pkt.page) {
         return;
     }
-    let Some(object_id) = ingame_object_id(world, client_id) else {
+    let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };
 
@@ -90,7 +80,7 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
     if !(0..=19).contains(&pkt.page) {
         return;
     }
-    let Some(object_id) = ingame_object_id(world, client_id) else {
+    let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };
     delete_shortcut(world, client_id, object_id, pkt.slot, pkt.page);
@@ -137,7 +127,7 @@ pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body:
     let Some(pkt) = cp::shortcuts::RequestMakeMacro::read(body) else {
         return;
     };
-    let Some(object_id) = ingame_object_id(world, client_id) else {
+    let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };
 
@@ -202,7 +192,7 @@ pub(crate) fn handle_request_delete_macro(world: &mut World, client_id: u32, bod
     let Some(pkt) = cp::shortcuts::RequestDeleteMacro::read(body) else {
         return;
     };
-    let Some(object_id) = ingame_object_id(world, client_id) else {
+    let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };
 

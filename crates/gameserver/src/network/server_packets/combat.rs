@@ -210,7 +210,7 @@ pub mod magic_attack_info {
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.
 pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_MAGIC_ATTACK_INFO);
+    let mut w = super::ex(opcodes::EX_MAGIC_ATTACK_INFO);
     w.write_i32(caster);
     w.write_i32(target);
     w.write_i32(kind);
@@ -221,16 +221,9 @@ pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
 // Duels (G20)
 // ---------------------------------------------------------------------------
 
-fn ex(opcode: i16) -> PacketWriter {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcode);
-    w
-}
-
 /// `ExDuelAskStart` — "X challenges you to a duel" prompt.
 pub fn ex_duel_ask_start(requestor_name: &str, party_duel: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_DUEL_ASK_START);
+    let mut w = super::ex(opcodes::EX_DUEL_ASK_START);
     w.write_string(requestor_name);
     w.write_i32(party_duel);
     w.into_bytes()
@@ -238,21 +231,21 @@ pub fn ex_duel_ask_start(requestor_name: &str, party_duel: i32) -> Vec<u8> {
 
 /// `ExDuelReady` — the countdown finished; the client shows "ready".
 pub fn ex_duel_ready(party_duel: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_DUEL_READY);
+    let mut w = super::ex(opcodes::EX_DUEL_READY);
     w.write_i32(party_duel);
     w.into_bytes()
 }
 
 /// `ExDuelStart` — the duel is live.
 pub fn ex_duel_start(party_duel: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_DUEL_START);
+    let mut w = super::ex(opcodes::EX_DUEL_START);
     w.write_i32(party_duel);
     w.into_bytes()
 }
 
 /// `ExDuelEnd` — closes the duel UI.
 pub fn ex_duel_end(party_duel: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_DUEL_END);
+    let mut w = super::ex(opcodes::EX_DUEL_END);
     w.write_i32(party_duel);
     w.into_bytes()
 }
@@ -271,7 +264,7 @@ pub fn ex_duel_update_user_info(
     max_cp: i32,
     level: i32,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_DUEL_UPDATE_USER_INFO);
+    let mut w = super::ex(opcodes::EX_DUEL_UPDATE_USER_INFO);
     w.write_string(name);
     w.write_i32(object_id);
     w.write_i32(class_id);

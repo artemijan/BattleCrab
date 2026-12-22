@@ -952,7 +952,7 @@ pub(crate) async fn run(
             DbCommand::ResetRecommends => characters::reset_recommends(&db).await,
             DbCommand::ResetWorldChatPoints => characters::reset_world_chat_points(&db).await,
             DbCommand::DeleteCharacterVariableEverywhere { var } => {
-                characters::delete_character_variable_everywhere(&db, var).await
+                characters::delete_char_var_for_all(&db, var).await
             }
             DbCommand::ResetDailySkillReuse { skill_ids } => {
                 characters::reset_daily_skill_reuse(&db, skill_ids).await

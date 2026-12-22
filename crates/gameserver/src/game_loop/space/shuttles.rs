@@ -365,7 +365,7 @@ pub(crate) fn handle_get_off(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     if distance(world, shuttle, (x, y, z)) >= REACH {
-        let seat = seat(world, player);
+        let seat = super::airships::seat_of(world, player);
         helpers::send_to_player(
             world,
             player,
@@ -380,13 +380,6 @@ pub(crate) fn handle_get_off(world: &mut World, client_id: u32, body: &[u8]) {
         &sp::ex_shuttle_get_on_off(player, shuttle, (x, y, z), false),
     );
     put(world, player, (x, y, z));
-}
-
-fn seat(world: &World, player: i32) -> Point {
-    world
-        .objects
-        .get_component::<InVehicle>(&player)
-        .map_or((0, 0, 0), |v| (v.seat_x, v.seat_y, v.seat_z))
 }
 
 fn set_seat(world: &mut World, player: i32, (x, y, z): Point) {
@@ -419,7 +412,7 @@ pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
         let stop = sp::ex_stop_move_in_shuttle(
             player,
             shuttle,
-            seat(world, player),
+            super::airships::seat_of(world, player),
             heading(world, player),
         );
         helpers::send_to_player(world, player, stop);

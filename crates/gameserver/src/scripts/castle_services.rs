@@ -54,17 +54,10 @@ fn is_gm(ctx: &QuestCtx) -> bool {
         .is_some_and(|p| p.is_gm(&ctx.world.data))
 }
 
-fn player_clan_id(ctx: &QuestCtx) -> i32 {
-    ctx.world
-        .objects
-        .get_component::<Player>(&ctx.player)
-        .map_or(0, |p| p.clan_id)
-}
-
 /// `npc.getCastle().getOwnerId() == player.getClanId()` (with the clanless
 /// player excluded, as every Java caller does).
 fn is_owning_clan(ctx: &QuestCtx) -> bool {
-    let clan_id = player_clan_id(ctx);
+    let clan_id = ctx.player_clan_id();
     if clan_id == 0 {
         return false;
     }
@@ -108,7 +101,7 @@ fn towers_down(ctx: &QuestCtx) -> bool {
 /// `player.getSiegeState() == 2` — a defender: the flag Java stamps on the
 /// owner clan and the approved defender clans while their siege runs.
 fn is_defender(ctx: &QuestCtx) -> bool {
-    let clan_id = player_clan_id(ctx);
+    let clan_id = ctx.player_clan_id();
     if clan_id == 0 {
         return false;
     }
@@ -290,7 +283,7 @@ impl QuestScript for CastleWarehouse {
 
 /// `player.getClan().getBloodAllianceCount()`.
 fn blood_alliance_count(ctx: &QuestCtx) -> i32 {
-    let clan_id = player_clan_id(ctx);
+    let clan_id = ctx.player_clan_id();
     ctx.world
         .clans
         .get(&clan_id)
@@ -300,7 +293,7 @@ fn blood_alliance_count(ctx: &QuestCtx) -> i32 {
 /// `Clan.resetBloodAllianceCount()` — mirrors `siege::increase_blood_alliance`
 /// on the way down: update the live clan and write the column through.
 fn set_blood_alliance_count(ctx: &mut QuestCtx, value: i32) {
-    let clan_id = player_clan_id(ctx);
+    let clan_id = ctx.player_clan_id();
     let Some(clan) = ctx.world.clans.get_mut(&clan_id) else {
         return;
     };
@@ -1009,7 +1002,7 @@ fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
     let leader = ctx
         .world
         .clans
-        .get(&player_clan_id(ctx))
+        .get(&ctx.player_clan_id())
         .map_or(0, |c| c.leader_id);
     let gate_up = ctx.world.objects.has_component::<Player>(&leader)
         && crate::game_loop::skills::abnormal::has_buff(ctx.world, leader, CLAN_GATE);

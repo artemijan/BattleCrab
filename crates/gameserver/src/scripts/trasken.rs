@@ -303,14 +303,6 @@ pub fn raid(world: &World) -> Vec<i32> {
     players
 }
 
-fn living(world: &World, npc_id: i32) -> Option<i32> {
-    world
-        .npcs_with_id(npc_id)
-        .iter()
-        .copied()
-        .find(|&oid| instance_of(world, oid) == 0 && !is_dead(world, oid))
-}
-
 fn announce(ctx: &QuestCtx, to: &[i32], message: i32, ms: i32) {
     for &player in to {
         let pkt = sp::ex_show_screen_message_npc_string_effect(message, 5, ms, true, &[]);
@@ -682,7 +674,9 @@ impl QuestScript for Trasken {
             }
             SWALLOW => swallow(ctx),
             FINISH => {
-                if let Some(trasken) = living(ctx.world, TRASKEN) {
+                if let Some(trasken) =
+                    crate::game_loop::npc::bosses::common::living_npc(ctx.world, TRASKEN)
+                {
                     let killer = ctx.player;
                     ctx.npc_do_die(trasken, killer);
                 }

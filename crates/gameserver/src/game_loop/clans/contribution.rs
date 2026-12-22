@@ -164,12 +164,6 @@ pub(crate) fn weekly_reset(world: &mut World) {
     tracing::info!("Clan contributions have been reset.");
 }
 
-fn sender_in_clan(world: &World, client_id: u32) -> Option<(i32, i32)> {
-    let oid = world.player_oid(client_id)?;
-    let clan_id = world.objects.get_component::<Player>(&oid)?.clan_id;
-    world.clans.contains_key(&clan_id).then_some((oid, clan_id))
-}
-
 fn send_info(world: &World, client_id: u32, oid: i32, cycle: bool) {
     let c = of_player(world, oid);
     let claims = var(world, oid, CLAN_CONTRIBUTION_REWARDED_COUNT);
@@ -187,7 +181,7 @@ pub(crate) fn handle_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(cycle) = PacketReader::new(body).read_u8() else {
         return;
     };
-    if let Some((oid, _)) = sender_in_clan(world, client_id) {
+    if let Some((oid, _)) = super::mastery::sender_clan(world, client_id) {
         send_info(world, client_id, oid, cycle != 0);
     }
 }
@@ -199,7 +193,7 @@ pub(crate) fn handle_rank(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(cycle) = PacketReader::new(body).read_u8() else {
         return;
     };
-    let Some((_, clan_id)) = sender_in_clan(world, client_id) else {
+    let Some((_, clan_id)) = super::mastery::sender_clan(world, client_id) else {
         return;
     };
     let rows: Vec<(String, i32, MemberContribution)> = world.clans[&clan_id]
@@ -222,7 +216,7 @@ pub(crate) fn handle_rank(world: &mut World, client_id: u32, body: &[u8]) {
 /// claim and the fame reward, then resend the info for this cycle. A total
 /// short of the requirement ends silently.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32) {
-    let Some((oid, _)) = sender_in_clan(world, client_id) else {
+    let Some((oid, _)) = super::mastery::sender_clan(world, client_id) else {
         return;
     };
     let required = world.cfg.feature.clan_contribution_required;

@@ -1090,14 +1090,6 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
     broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, &title));
 }
 
-/// `RequestPrivateStoreQuitBuy` (0x9C).
-pub(crate) fn handle_quit_buy(world: &mut World, client_id: u32) {
-    let Some(owner) = player_of(world, client_id) else {
-        return;
-    };
-    quit_store(world, owner);
-}
-
 /// `SetPrivateStoreMsgBuy` (0x9D) / `SetPrivateStoreMsgSell` (0x97): name the
 /// store. Java's `TradeList.setTitle` always stores — the client sends the
 /// title before the first list of a session — and `PrivateStoreMsgSell`/`Buy`

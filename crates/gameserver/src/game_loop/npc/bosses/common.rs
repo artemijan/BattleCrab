@@ -1,4 +1,4 @@
-use crate::game_loop::helpers::send_sm_bare_to_player;
+use crate::game_loop::helpers::{instance_of, is_dead, send_sm_bare_to_player};
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 /// Gather range for the leader's party (Java `isInsideRadius3D(npc, 1000)`).
@@ -56,4 +56,20 @@ pub(crate) fn in_boss_zone_strict(world: &World, zone_id: i32, oid: i32) -> bool
         .zone_data
         .by_id(zone_id)
         .is_some_and(|z| z.contains(pos.x, pos.y, pos.z))
+}
+
+/// The `npc_id`s alive in the open world (no instance).
+pub(crate) fn living_npcs(world: &World, npc_id: i32) -> Vec<i32> {
+    let mut all = world.npcs_with_id(npc_id).to_vec();
+    all.retain(|&n| instance_of(world, n) == 0 && !is_dead(world, n));
+    all
+}
+
+/// The first of [`living_npcs`].
+pub(crate) fn living_npc(world: &World, npc_id: i32) -> Option<i32> {
+    world
+        .npcs_with_id(npc_id)
+        .iter()
+        .copied()
+        .find(|&oid| instance_of(world, oid) == 0 && !is_dead(world, oid))
 }

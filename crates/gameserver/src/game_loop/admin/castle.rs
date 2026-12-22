@@ -31,16 +31,6 @@ fn resolve(world: &World, param: &str) -> Option<usize> {
     }
 }
 
-/// The clan id that owns `castle_id` (the clan whose `castle_id` matches), or
-/// `None` for an unowned castle.
-fn owner_clan(world: &World, castle_id: i32) -> Option<i32> {
-    world
-        .clans
-        .values()
-        .find(|c| c.castle_id == castle_id)
-        .map(|c| c.id)
-}
-
 /// Java `checkTarget`: the GM's target is a player that belongs to a clan.
 fn clanned_target(world: &World, gm_object_id: i32) -> Option<i32> {
     let target = target::current(world, gm_object_id)?;
@@ -84,7 +74,9 @@ fn show_castle_menu(world: &mut World, client_id: u32, idx: usize) {
         (c.id, c.name.clone(), c.side)
     };
     let (owner_name, owner_clan) =
-        match owner_clan(world, castle_id).and_then(|cid| world.clans.get(&cid)) {
+        match crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
+            .and_then(|cid| world.clans.get(&cid))
+        {
             Some(clan) => (clan.leader_name().to_string(), clan.name.clone()),
             None => ("NPC".to_string(), "NPC".to_string()),
         };
@@ -166,7 +158,7 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
         show_castle_menu(world, client_id, idx);
         return;
     }
-    if owner_clan(world, castle_id).is_some() {
+    if crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_some() {
         helpers::send_message(
             world,
             client_id,
@@ -203,7 +195,7 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
 /// Java `takeCastle`: strip the current owner (`Castle.removeOwner`).
 fn take_castle(world: &mut World, client_id: u32, idx: usize) {
     let castle_id = world.castles[idx].id;
-    match owner_clan(world, castle_id) {
+    match crate::game_loop::siege::owner_clan_id_opt(world, castle_id) {
         Some(clan_id) => {
             if let Some(clan) = world.clans.get_mut(&clan_id) {
                 clan.castle_id = 0;
@@ -284,7 +276,7 @@ fn siege_register(
     let clan_id = clan_of_or_zero(world, target);
 
     // registerDefender: only when the castle has an owner.
-    if !attacker && owner_clan(world, castle_id).is_none() {
+    if !attacker && crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_none() {
         let name = world.castles[idx].name.clone();
         helpers::send_message(
             world,

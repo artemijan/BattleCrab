@@ -15,13 +15,6 @@ const BLOOD_ALLIANCE: (i32, i64) = (9911, 1);
 const BLOOD_OATH: (i32, i64) = (9910, 10);
 const KNIGHTS_EPAULETTE: (i32, i64) = (9912, 100);
 
-fn clan_id(ctx: &QuestCtx) -> i32 {
-    ctx.world
-        .objects
-        .get_component::<crate::model::Player>(&ctx.player)
-        .map_or(0, |p| p.clan_id)
-}
-
 /// `giveReputation`: the items for `points` of reputation, or the
 /// not-enough page.
 fn give_reputation(
@@ -29,7 +22,7 @@ fn give_reputation(
     points: i32,
     (item_id, count): (i32, i64),
 ) -> Option<String> {
-    let clan = clan_id(ctx);
+    let clan = ctx.player_clan_id();
     // `player.getClan()` is null for a clanless player: Java throws.
     ctx.world.clans.get(&clan)?;
     if ctx.quest_items_count(item_id) < count {
@@ -82,7 +75,7 @@ impl QuestScript for ClanTrader {
                 Some(event.to_string())
             }
             "repinfo" => {
-                let level = ctx.world.clans.get(&clan_id(ctx))?.level;
+                let level = ctx.world.clans.get(&ctx.player_clan_id())?.level;
                 let page = if level > 4 { "-02" } else { "-05" };
                 Some(format!("{}{page}.html", ctx.npc_id))
             }
@@ -94,7 +87,7 @@ impl QuestScript for ClanTrader {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let page = if clan_id(ctx) <= 0 {
+        let page = if ctx.player_clan_id() <= 0 {
             "-01"
         } else if ctx.is_clan_leader() || ctx.has_clan_privilege(CL_MEMBER_FAME) {
             ""

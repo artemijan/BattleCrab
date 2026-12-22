@@ -19,14 +19,6 @@ use crate::world::World;
 const MIN_DISTANCE: i32 = 15;
 const MAX_DISTANCE: i32 = 125;
 
-fn player_name(world: &World, oid: i32) -> String {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .map(|p| p.name.clone())
-        .unwrap_or_default()
-}
-
 fn position(world: &World, oid: i32) -> Option<Position> {
     world.objects.get_component::<Position>(&oid).copied()
 }
@@ -51,13 +43,6 @@ fn in_battle(world: &World, oid: i32) -> bool {
     crate::game_loop::client::user_commands::in_combat(world, oid)
         || crate::game_loop::combat::duel::is_in_duel(world, oid)
         || crate::game_loop::combat::has_attack_stance(world, oid)
-}
-
-fn chaotic(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.reputation < 0)
 }
 
 /// `isMounted() || isFlyingMounted() || isInBoat() || isInAirShip()`.
@@ -101,7 +86,7 @@ fn requester_refusal(world: &World, player: i32) -> Option<i16> {
         // Sent bare: no name.
         return Some(sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3);
     }
-    if chaotic(world, player) {
+    if crate::game_loop::pvp::is_pk(world, player) {
         return Some(sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
     if crate::game_loop::olympiad::in_match(world, player) {
@@ -144,7 +129,7 @@ fn partner_refusal(world: &World, partner: i32) -> Option<i16> {
     if crate::game_loop::activities::fishing::is_fishing(world, partner) {
         return Some(sm_ids::C1_IS_FISHING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
-    if chaotic(world, partner) {
+    if crate::game_loop::pvp::is_pk(world, partner) {
         return Some(sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
     if crate::game_loop::olympiad::in_match(world, partner) {
@@ -196,13 +181,13 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
         if sm == sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3 {
             send_sm_bare_to_client(world, client_id, sm);
         } else {
-            let name = player_name(world, player);
+            let name = helpers::player_name_or_empty(world, player);
             send_sm_to_client(world, client_id, sm, &[SmParam::PlayerName(name)]);
         }
         return;
     }
     if let Some(sm) = partner_refusal(world, target) {
-        let name = player_name(world, target);
+        let name = helpers::player_name_or_empty(world, target);
         send_sm_to_client(world, client_id, sm, &[SmParam::PlayerName(name)]);
         return;
     }
@@ -215,7 +200,7 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
     world
         .objects
         .add_components(&player, MultiSocial { action, target });
-    let name = player_name(world, target);
+    let name = helpers::player_name_or_empty(world, target);
     send_sm_to_client(
         world,
         client_id,
@@ -334,7 +319,7 @@ pub(crate) fn handle_answer_couple_action(world: &mut World, client_id: u32, bod
             );
         }
         -1 => {
-            let name = player_name(world, player);
+            let name = helpers::player_name_or_empty(world, player);
             send_sm_to_client(
                 world,
                 requester_client,

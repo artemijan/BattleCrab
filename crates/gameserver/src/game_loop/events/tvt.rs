@@ -154,7 +154,7 @@ pub(crate) fn event_stop(world: &mut World) -> bool {
     // re-enable skills + servitor reset — that fight-state teardown lands with
     // slice 4, once those disables are applied at `EndFight`).
     for player in world.events.tvt.player_list.clone() {
-        set_registered(world, player, false);
+        super::arena::set_registered(world, player, false);
         set_on_event(world, player, false);
         set_team(world, player, TEAM_NONE);
     }
@@ -210,7 +210,7 @@ pub(crate) fn teleport_to_arena(world: &mut World) {
     world.events.tvt.player_list = roster.clone();
     let mut to_blue = rnd::chance(50.0);
     for player in roster {
-        set_registered(world, player, false);
+        super::arena::set_registered(world, player, false);
         set_on_event(world, player, true);
         // `participant.leaveParty()` — Java's `Player.leaveParty` leaves with
         // `PartyMessageType.DISCONNECTED`, before the arena teleport.
@@ -787,7 +787,7 @@ pub(crate) fn on_manager_event(
                 }
                 world.events.tvt.player_list.push(player);
                 world.events.tvt.scores.insert(player, 0);
-                set_registered(world, player, true);
+                super::arena::set_registered(world, player, true);
                 // (`addLogoutListener` — the port hooks every disconnect
                 // through `on_player_logout` instead of per-player listeners.)
                 Some("registration-success.html".to_string())
@@ -802,7 +802,7 @@ pub(crate) fn on_manager_event(
             }
             world.events.tvt.player_list.retain(|&p| p != player);
             world.events.tvt.scores.remove(&player);
-            set_registered(world, player, false);
+            super::arena::set_registered(world, player, false);
             Some("registration-canceled.html".to_string())
         }
         "BuffHeal" => {
@@ -1089,12 +1089,6 @@ fn group_team(world: &mut World, team: &[i32]) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn set_registered(world: &mut World, player: i32, value: bool) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.registered_on_event = value;
-    }
-}
-
 fn set_on_event(world: &mut World, player: i32, value: bool) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.on_event = value;
@@ -1192,7 +1186,7 @@ pub(crate) fn is_on_event(world: &World, player: i32) -> bool {
 /// `participant.setRegisteredOnEvent(false)` cleanup loops).
 fn clear_registrations(world: &mut World) {
     for player in world.events.tvt.player_list.clone() {
-        set_registered(world, player, false);
+        super::arena::set_registered(world, player, false);
     }
 }
 

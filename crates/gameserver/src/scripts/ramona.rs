@@ -135,12 +135,6 @@ fn raid(world: &World) -> Vec<i32> {
     players
 }
 
-fn living(world: &World, npc_id: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc_id).to_vec();
-    all.retain(|&oid| instance_of(world, oid) == 0 && !is_dead(world, oid));
-    all
-}
-
 fn light(world: &World, emitter: i32, on: bool) {
     broadcast_to_zone(world, ROOM, &enter_world::event_trigger(emitter, on));
 }
@@ -157,7 +151,7 @@ pub(crate) fn start(world: &mut World) {
 }
 
 fn place_controller(world: &mut World) {
-    if !living(world, CONTROLLER).is_empty() {
+    if !crate::game_loop::npc::bosses::common::living_npcs(world, CONTROLLER).is_empty() {
         return;
     }
     if let Some(controller) = place(world, CONTROLLER, PLACE) {
@@ -200,7 +194,7 @@ fn end(world: &mut World) {
         crate::game_loop::combat::death::teleport_to_town(world, player, pick);
     }
     let (x, y, z, _) = IMAGE_PLACE;
-    let shown = living(world, IMAGE)
+    let shown = crate::game_loop::npc::bosses::common::living_npcs(world, IMAGE)
         .into_iter()
         .any(|image| pos_of(world, image) == Some((x, y, z)));
     if !shown {
@@ -214,7 +208,7 @@ fn end(world: &mut World) {
 /// Are there enough of them yet?
 fn gather(ctx: &mut QuestCtx) {
     let players = raid(ctx.world).len() as i32;
-    let controllers = living(ctx.world, CONTROLLER);
+    let controllers = crate::game_loop::npc::bosses::common::living_npcs(ctx.world, CONTROLLER);
     if players == 0 || controllers.is_empty() {
         ctx.cancel_timer(GATHER, 0, 0);
         return;
@@ -236,7 +230,7 @@ fn appear(ctx: &mut QuestCtx) {
         return;
     };
     if form == 0 {
-        for image in living(ctx.world, IMAGE) {
+        for image in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, IMAGE) {
             let (x, y, z, _) = PLACE;
             if crate::geo::distance::within_3d_xyz(ctx.world, image, x, y, z, 3000.0) {
                 ctx.delete_npc_of(image);
@@ -311,7 +305,7 @@ fn leak(ctx: &mut QuestCtx) {
         if npc_id == CONTROLLER {
             continue;
         }
-        for npc in living(ctx.world, npc_id) {
+        for npc in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, npc_id) {
             for skill in &LEAKS[..running] {
                 ctx.apply_skill_effects(*skill, 1, npc, npc);
             }

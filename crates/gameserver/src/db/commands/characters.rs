@@ -487,15 +487,6 @@ pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
     );
 }
 
-pub(super) async fn delete_character_variable_everywhere(db: &DatabaseConnection, var: String) {
-    warn_err(
-        entity::character_variables::Entity::delete_many()
-            .filter(entity::character_variables::Column::Var.eq(var))
-            .exec(db)
-            .await,
-    );
-}
-
 pub(super) async fn reset_daily_skill_reuse(db: &DatabaseConnection, skill_ids: Vec<i32>) {
     warn_err(
         entity::character_skills_save::Entity::delete_many()

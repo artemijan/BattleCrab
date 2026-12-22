@@ -130,18 +130,6 @@ impl FsState {
     }
 }
 
-/// The manager NPC whose key holds a hall's entry stamp — Java keys the global
-/// variable by *manager id*, not by hall index, so the mapping is part of the
-/// storage format rather than an internal detail.
-fn manager_npc_id_of(sepulcher: i32) -> i32 {
-    match sepulcher {
-        1 => CONQUEROR_MANAGER,
-        2 => EMPEROR_MANAGER,
-        3 => GREAT_SAGES_MANAGER,
-        _ => JUDGE_MANAGER,
-    }
-}
-
 /// Reload the per-hall entry stamps from `global_variables` at boot.
 ///
 /// Without this the 60-minute re-entry gate reset on every restart. Java has no
@@ -150,7 +138,7 @@ fn manager_npc_id_of(sepulcher: i32) -> i32 {
 /// hydrated once here.
 pub(crate) fn restore_entry_times(world: &mut World) {
     for sepulcher in 1..=4 {
-        let key = crate::game_loop::upkeep::global_vars::four_sepulchers_key(manager_npc_id_of(
+        let key = crate::game_loop::upkeep::global_vars::four_sepulchers_key(sepulcher_manager(
             sepulcher,
         ));
         let stamp = crate::game_loop::upkeep::global_vars::get_i64(world, &key, 0);
@@ -288,7 +276,7 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
     // everyone a free re-entry.
     crate::game_loop::upkeep::global_vars::set(
         world,
-        &crate::game_loop::upkeep::global_vars::four_sepulchers_key(manager_npc_id_of(sepulcher)),
+        &crate::game_loop::upkeep::global_vars::four_sepulchers_key(sepulcher_manager(sepulcher)),
         now,
     );
     world.four_sepulchers.progress[idx] = 1;

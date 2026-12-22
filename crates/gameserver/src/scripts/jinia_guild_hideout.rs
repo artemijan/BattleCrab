@@ -95,7 +95,7 @@ impl QuestScript for JiniaGuildHideout {
             q10285::QUEST_NAME if q10285::hideout_step(qs) == q10285::SIRRA_WAITS => {
                 q10285::bring_sirra(qs, world);
             }
-            q10286::QUEST_NAME if q10286::hideout_step(qs) == q10286::SIRRA_WAITS => {
+            q10286::QUEST_NAME if q10285::hideout_step(qs) == q10286::SIRRA_WAITS => {
                 q10286::bring_sirra(qs, world);
             }
             _ => {}

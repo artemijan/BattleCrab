@@ -36,7 +36,7 @@ const ERTHEIA: i32 = 6;
 /// Revelation skills need an awakened class of this level.
 const REVELATION_MIN_LEVEL: i32 = 85;
 
-fn known(world: &World, oid: i32) -> HashMap<i32, i32> {
+pub(super) fn known(world: &World, oid: i32) -> HashMap<i32, i32> {
     world
         .objects
         .get_component::<SkillBook>(&oid)

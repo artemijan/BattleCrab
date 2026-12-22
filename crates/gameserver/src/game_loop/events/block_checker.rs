@@ -113,14 +113,6 @@ fn broadcast(world: &World, i: usize, pkt: &[u8]) {
     }
 }
 
-fn name_of(world: &World, oid: i32) -> String {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .map(|p| p.name.clone())
-        .unwrap_or_default()
-}
-
 fn seconds_left(world: &World, i: usize) -> i32 {
     (arena(world, i).ends_at_tick.saturating_sub(world.tick) / ms_to_ticks(1000u64)) as i32
 }
@@ -154,7 +146,9 @@ pub(crate) fn on_manager_first_talk(world: &mut World, player: i32, npc_id: i32)
         return;
     }
     let roster = |ids: &[i32]| -> Vec<(i32, String)> {
-        ids.iter().map(|&o| (o, name_of(world, o))).collect()
+        ids.iter()
+            .map(|&o| (o, crate::game_loop::helpers::player_name_or_empty(world, o)))
+            .collect()
     };
     let a = arena(world, i);
     let list = server_packets::ex_cube_game_team_list(i as i32, &roster(&a.red), &roster(&a.blue));
@@ -179,7 +173,7 @@ fn add_player(world: &mut World, player: i32, i: usize) -> bool {
         .iter()
         .any(|a| a.red.contains(&player) || a.blue.contains(&player))
     {
-        let name = name_of(world, player);
+        let name = crate::game_loop::helpers::player_name_or_empty(world, player);
         helpers::send_sm_to_player(
             world,
             player,
@@ -242,7 +236,7 @@ fn add_player(world: &mut World, player: i32, i: usize) -> bool {
     } else {
         a.blue.push(player);
     }
-    let name = name_of(world, player);
+    let name = crate::game_loop::helpers::player_name_or_empty(world, player);
     broadcast(
         world,
         i,

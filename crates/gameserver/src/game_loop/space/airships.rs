@@ -730,7 +730,7 @@ pub(crate) fn riders(world: &mut World, ship: i32) -> Vec<i32> {
     out
 }
 
-fn seat_of(world: &World, player: i32) -> (i32, i32, i32) {
+pub(super) fn seat_of(world: &World, player: i32) -> (i32, i32, i32) {
     world
         .objects
         .get_component::<InVehicle>(&player)

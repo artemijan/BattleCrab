@@ -190,14 +190,6 @@ fn raid(world: &World) -> Vec<i32> {
     players
 }
 
-fn living(world: &World, npc_id: i32) -> Option<i32> {
-    world
-        .npcs_with_id(npc_id)
-        .iter()
-        .copied()
-        .find(|&oid| instance_of(world, oid) == 0 && !is_dead(world, oid))
-}
-
 fn message(id: i32) -> Vec<u8> {
     sp::ex_show_screen_message_npc_string_effect(id, 2, 10_000, true, &[])
 }
@@ -388,7 +380,8 @@ fn anyone(ctx: &mut QuestCtx) -> Option<i32> {
 
 /// He throws one of the spears, for as long as it is there.
 fn throw(ctx: &mut QuestCtx, lightning: i32, spear: (i32, i32), line: i32) {
-    let Some(lightning) = living(ctx.world, lightning) else {
+    let Some(lightning) = crate::game_loop::npc::bosses::common::living_npc(ctx.world, lightning)
+    else {
         return;
     };
     if let Some(target) = anyone(ctx) {
@@ -398,7 +391,7 @@ fn throw(ctx: &mut QuestCtx, lightning: i32, spear: (i32, i32), line: i32) {
 }
 
 fn fire(ctx: &mut QuestCtx) {
-    let Some(cannon) = living(ctx.world, LEOPOLD) else {
+    let Some(cannon) = crate::game_loop::npc::bosses::common::living_npc(ctx.world, LEOPOLD) else {
         return;
     };
     let Some(target) = anyone(ctx) else {
@@ -412,7 +405,8 @@ fn fire(ctx: &mut QuestCtx) {
 
 /// A watchman is dead: his spear is gone.
 fn vanish(ctx: &mut QuestCtx, lightning: i32, line: i32) {
-    if let Some(lightning) = living(ctx.world, lightning) {
+    if let Some(lightning) = crate::game_loop::npc::bosses::common::living_npc(ctx.world, lightning)
+    {
         ctx.delete_npc_of(lightning);
         announce(ctx, line);
     }
@@ -508,7 +502,9 @@ impl QuestScript for Helios {
         ctx.add_timer(VANISH, 100, npc, 0);
         if form == 1 {
             ctx.cancel_timer(FIRE, 0, 0);
-            if let Some(cannon) = living(ctx.world, LEOPOLD) {
+            if let Some(cannon) =
+                crate::game_loop::npc::bosses::common::living_npc(ctx.world, LEOPOLD)
+            {
                 ctx.delete_npc_of(cannon);
             }
         }
@@ -563,7 +559,10 @@ impl QuestScript for Helios {
                 ctx.add_spawn(MIMILLUS, MIMILLUS_PLACE, false, 0, 0);
                 ctx.add_timer(LEOPOLD_APPEARS, 10_000, 0, 0);
             }
-            LEOPOLD_APPEARS if living(ctx.world, LEOPOLD).is_none() => {
+            LEOPOLD_APPEARS
+                if crate::game_loop::npc::bosses::common::living_npc(ctx.world, LEOPOLD)
+                    .is_none() =>
+            {
                 emplace(ctx, LEOPOLD, LEOPOLD_PLACE);
                 announce(ctx, LEOPOLD_PREPARES_TO_FIRE);
             }

@@ -97,3 +97,1003 @@ reason = " empty constructor per data table type "
 [[ignore]]
 fingerprint = "62aebccf061ce68e"
 reason = " Default impls of unrelated config types "
+
+[[ignore]]
+fingerprint = "3b8e476fd198f6d1"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "abfcab4b74900884"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "41fd5dbcfe001206"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "5cc5265912a94604"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "1cc6cfc9eb6c7acb"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "ee4face3c423f786"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "3ee7e9270811090f"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "46be062053c867f4"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b5ccde3e38d454d6"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0a75f6d09e2f181f"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "18310383aff5963e"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5546b9a18b1b3e51"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "d913b0862ad31c73"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "e36fb671f1d89392"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "059be23bf80feef4"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "0d6e3a4522586e4b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4c4174d9b8920886"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "d9bba70790e00492"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "1267059b4a9d170c"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "17ed5b91ab24c314"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "59aeaa7451f31461"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "79319096bab91ace"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "82357ca88bf46920"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "aaaa4af046164c2f"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "afdeea99f77f3ad0"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "b55613b185da27bf"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "0248928eaf406bde"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "2fcc55283b4a1fa8"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "314668105aeae58f"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4b4e63bff707df42"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "559d36ad2df82dc9"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "56d3fadd8ff941a1"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5cfe5da59fa93493"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "76a86335321080e3"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "772c46c1b62f3732"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "8c2156e9d1055384"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "97809ecc627b70af"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f92873e4ef3301c6"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "00e6c4c78e34f11d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "104f84e6cd847949"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "12f5d6f63d697997"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "20d8cd5720f184e2"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2317c5fd97c891ff"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "25600314ecefdfde"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "2b479e83242a640a"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2bf591e66a72b2aa"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "317021cfa73b8be3"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "39a9c355697874a0"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "3addf8884fd368ed"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "42c76b5230a731c9"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "48a834b067104d55"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "49ef2cd15d71b8b2"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "5ca0c89d44432ef5"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "638afa586ca471c6"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6496049559a25e11"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "69e10995f3a94f5d"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "6cbb32e537314c61"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "76b5b43899008fee"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "7815616510c143e7"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "80371d27d0f97d55"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "8c33b62bbdfd2a42"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "9e691596c5a248f8"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "9ff84c1831668602"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a61cc1506493e214"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "af653b5550bdb7a0"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "d2a3d5318e3d9a74"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "d85f5ba4af1867f2"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "df893123b646bbb7"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "e4592b6dd7ecc26d"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "00fa4439fa4fa39f"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "02f14f2942e61866"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "067536b2cd369e0b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "067c7a68b899d99b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "07efac71883313aa"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0a71b0829c4aa533"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "0ab54de766671934"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "0d44353a4db1acd9"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0dd3266320a2993d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0ee5c7b395b2dbd9"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1027450685dce8eb"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "10b3c720ebcf754f"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "12b8142ce1d603a3"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "13f78d3901142247"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "14a62ec73d0ee0b0"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "1526e02a3f3eba41"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "157413fc179d1de2"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "165894e0d769f20c"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "16e7f6233f964c9e"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "17384d812ba7e120"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "188d27aa8accdf2b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1ae864ee0d5faa75"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "1c4a397a1e1fce13"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "1e919c284a319f62"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1f6361f57bbba455"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "20f13616ba5978fd"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "22673bbc270a41fe"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "26bae82bc064e6b7"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "27fe9a785c7ffe90"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "2a1576ac03fb4c7d"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "2b6cd0bdd3cdae81"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2da59f05781d7764"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2dd067a29b18b404"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2f158e9db8fac9c9"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "31bf4639e7e024cc"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "320a81d497fb2a9d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "3241a9ecaba7c068"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "34e3dc71e3d3271d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "35b5dd241201e130"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "3805e6822338cc96"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "3afcb83cf33df9a0"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "3b18707c4211e65e"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "3c947428f71cd93d"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "3cc6441b2518b5cb"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "3f8feab6c7f83a4a"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4102a6b21ce41872"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "42bcfe6a60e57b3d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "430cb41601828589"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "442de945ebcf18f0"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "4483de5ca768e561"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "479569874683d8b9"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "4a30f0315ac4793e"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4c7e69634d64b12b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4d1c33a80d3b2092"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4fa4d4d2f5aabf4e"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "513e1a9d5ddcbe23"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "53ef600bc2c8dd86"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "5418b095108dd019"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "546cba612a3db30b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "547af90246c31c5e"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "549586d154f82967"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "54a46970c4aca46d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "554f219f571367c5"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "56364a03d39a20c3"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "572b7eb38358b0af"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "57988770cccf4e49"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "5de74c7d73317986"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5e4f961d5123f7c2"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5ed6fe4a98be947f"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "614110440c1878bc"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "61f9b8bbbd96198d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6570fe246dcae3e2"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "660b03f79d4318ff"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "663fc9993598c903"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "697e0ec84c7d16c9"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "69e056bcc027756e"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "6a00f78dde9725c1"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6adc507529a6cd33"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "6d50459c0edbc65c"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "6d72bebd99ce6183"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "6ef72cc0872bd815"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "6f0906e3a15dbfbb"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6f1c840dd1e60db8"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "6f1f0b04cfd26857"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "6f3afcf2ce5c0a28"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "70a75fead51534c9"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "70d6876b73c98a6f"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "7346dbc31de87bf3"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "74067794df7028fc"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "7614e0745097bb92"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "76243acfe19ad5df"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "78151a2faa225fc9"
+reason = "config: same shape over different keys or types"
+
+[[ignore]]
+fingerprint = "7875bbcf8dddbdc0"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7894eec0efcbf6ea"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "790f3d771258443e"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7ae54423c5eac628"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "7b7fefe7a7954ab5"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7c16e33418d5412f"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "7d3aac8fc92e8171"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7f0227b41fadcab6"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "7f2ab949ab491197"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "82b55baa2e01a537"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "82c07de159103254"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "83315919f4a4125b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "8380901584fdb152"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "86aee8128602100b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "8734605f84529977"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "87d36b764f1f1880"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "89d050187c64e3c8"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "8a8319bbb78af1f9"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "8b000eddcd061c67"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "8bbcd776bc125036"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "8d3ea06925793638"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "90a780341c553fe4"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "920d0501ce3e9ba6"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "9476eb3d7dc5f6fb"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "95fea739709cb9ed"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "98cbc696e1475ffa"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "9a432b191757f222"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "9d5ec0c509100f20"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "9f32ae36ad4f3428"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "9fde87cecdc196ff"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a22dcee50feb2c52"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "a64f322a146ea65b"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "a7a4f852e523da64"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a9777baa98ea785a"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a9a6eb90140bfced"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "aab6924393f6bd10"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ab70a78eabe76ebc"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "ad880474b85d5ed1"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "ae571099d0b051d9"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "b1d49bc447cc6746"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b4b8fa81bdbdca9c"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "bb34faa3156e4f56"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "bf9575a86a924f61"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "c007c6b6bce3f6c7"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "c24d5f2a799d0f6c"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "c2b93e8b0d5cae3f"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "c2d0641f8aa6a2d6"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "c37b25f2f1abcc6d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "c4b3a9e7a5b0e856"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "c526355df520c355"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "c633ad17783bc186"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ca679d1dee3061f1"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "cae3a59544199b79"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "cb0c0bd4a9cfee55"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "cbb73d4fdc8543a3"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "cd1a08da59cf30e8"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "cf6ee93ae9f14294"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "d0436f072927ad30"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "d0b9b1daa46b97db"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "d304a9546602fa88"
+reason = "one command or query per table; same shape, different entity"
+
+[[ignore]]
+fingerprint = "d45e7c06c3694b41"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "d6cc2754c6039dc9"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "d8167f79b3db4dab"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "d866f10f995e67e1"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "d9d0e4a094894511"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "dad2a403a1fee991"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "df3a3c6db90dac92"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "dfc458cc397526dc"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e06626dba027c866"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e08eeb8c026e7744"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e108c912fe155e4c"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "e292bb63d9fe7fb5"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e59352a67b94fcaa"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e691605b13aa06c9"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e6aba30e5ccf4d6f"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e76c4a6130fbcd8a"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ea5d8ae5fe4c3cb8"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "eb1170a264b6a40d"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ec9653d1ed54431f"
+reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "eef4b7191f0213bc"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "ef23ea24f8d37dd7"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "f158dde3d31b2bbc"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f281638558a825c5"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f45a7024f6861f7a"
+reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "f496483f7aa257ec"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f647431a88555177"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "fc7b8ce9dd083523"
+reason = "quest engine: one function per event or ctx call, same shape"
+
+[[ignore]]
+fingerprint = "fd423b4066e0035b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "fd5f8bb0f51cb4f7"
+reason = "same shape over different components, fields or constants"

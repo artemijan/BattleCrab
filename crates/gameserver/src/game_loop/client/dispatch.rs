@@ -342,7 +342,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             crate::game_loop::commerce::private_store::handle_set_list_buy(world, client_id, body)
         }
         cop::REQUEST_PRIVATE_STORE_QUIT_BUY => {
-            crate::game_loop::commerce::private_store::handle_quit_buy(world, client_id)
+            crate::game_loop::commerce::private_store::handle_quit(world, client_id)
         }
         cop::REQUEST_PRIVATE_STORE_SELL => {
             crate::game_loop::commerce::private_store::handle_store_sell(world, client_id, body)

@@ -14,15 +14,6 @@ const MIN_LEVEL: i32 = 85;
 
 const CLAN_LEVEL: i32 = 3;
 const FAME: i32 = 3000;
-/// The level of the player's clan, 0 without one.
-fn clan_level(ctx: &QuestCtx) -> i32 {
-    let clan = ctx
-        .world
-        .objects
-        .get_component::<crate::model::Player>(&ctx.player)
-        .map_or(0, |p| p.clan_id);
-    ctx.world.clans.get(&clan).map_or(0, |clan| clan.level)
-}
 pub struct Q10749MysteriousSuggestion2;
 
 impl QuestScript for Q10749MysteriousSuggestion2 {
@@ -51,7 +42,7 @@ impl QuestScript for Q10749MysteriousSuggestion2 {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || clan_level(ctx) < CLAN_LEVEL)
+        (ctx.player_level() < MIN_LEVEL || ctx.player_clan_level() < CLAN_LEVEL)
             .then(|| "grankain_lumiere_q10749_04.htm".to_string())
     }
 
@@ -90,7 +81,7 @@ impl QuestScript for Q10749MysteriousSuggestion2 {
                 ctx.exit_quest_type(QuestType::Daily, true);
                 if !ctx.has_clan() {
                     "grankain_lumiere_q10749_08.htm"
-                } else if clan_level(ctx) < CLAN_LEVEL {
+                } else if ctx.player_clan_level() < CLAN_LEVEL {
                     "grankain_lumiere_q10749_09.htm"
                 } else {
                     let player = ctx.player;

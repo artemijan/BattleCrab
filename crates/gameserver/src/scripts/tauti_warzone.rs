@@ -82,12 +82,6 @@ const WITH_THE_AXE: i32 = 6;
 
 pub struct TautiWarzone;
 
-fn play_to_all(ctx: &mut QuestCtx, world: i32, movie: i32) {
-    for player in ctx.instance_players(world) {
-        ctx.play_movie(player, movie);
-    }
-}
-
 /// One of `attacks` that reaches whom the NPC in context hates most.
 pub fn cast_something(ctx: &mut QuestCtx, attacks: &[Attack]) {
     let npc = ctx.npc;
@@ -219,7 +213,7 @@ impl QuestScript for TautiWarzone {
                 }
                 _ => {}
             },
-            PLAY_OPENING_B => play_to_all(ctx, world, MOVIE_OPENING_B),
+            PLAY_OPENING_B => ctx.play_movie_in_instance(world, MOVIE_OPENING_B),
             SPAWN_TAUTI => {
                 for tauti in ctx.spawn_instance_group(world, "boss") {
                     ctx.add_repeating_timer(CAST, CAST_PERIOD, tauti, 0);
@@ -268,7 +262,7 @@ impl QuestScript for TautiWarzone {
                 }
                 ctx.delete_npc();
                 ctx.add_timer(SPAWN_AXE, 15_000, device, 0);
-                play_to_all(ctx, world, MOVIE_PHASE);
+                ctx.play_movie_in_instance(world, MOVIE_PHASE);
             }
             _ => {}
         }
@@ -283,7 +277,7 @@ impl QuestScript for TautiWarzone {
         if ![COMMON, EXTREME].contains(&ctx.instance_template(world)) {
             return;
         }
-        play_to_all(ctx, world, MOVIE_ENDING);
+        ctx.play_movie_in_instance(world, MOVIE_ENDING);
         // `deleteMe`, once the quests have seen him die.
         ctx.schedule_despawn(ctx.npc, 100);
         let minutes = ctx.world.cfg.general.instance_finish_time_min;

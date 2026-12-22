@@ -297,12 +297,6 @@ pub fn raid(world: &World) -> Vec<i32> {
     players
 }
 
-fn living(world: &World, npc_id: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc_id).to_vec();
-    all.retain(|&oid| instance_of(world, oid) == 0 && !is_dead(world, oid));
-    all
-}
-
 fn announce(ctx: &QuestCtx, message: i32, ms: i32, params: &[&str]) {
     let pkt = sp::ex_show_screen_message_npc_string_effect(message, 2, ms, true, params);
     broadcast_to_zone(ctx.world, LAIR, &pkt);
@@ -334,7 +328,7 @@ fn spawn_brood(ctx: &mut QuestCtx, count: i32, radius: i32, npc_ids: &[i32]) {
 }
 
 fn say_all(ctx: &mut QuestCtx, lines: &[i32]) {
-    for guard in living(ctx.world, GUARD) {
+    for guard in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, GUARD) {
         let line = lines[ctx.roll(lines.len() as i32) as usize];
         ctx.npc_say_of(guard, line);
     }
@@ -464,7 +458,7 @@ fn charge_up(ctx: &mut QuestCtx) {
         for player in ctx.visible_players(generator, RECHARGE_RANGE) {
             recharge(ctx, player, generator);
         }
-        for guard in living(ctx.world, GUARD) {
+        for guard in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, GUARD) {
             if !within_3d(ctx.world, guard, generator, f64::from(RECHARGE_RANGE)) {
                 continue;
             }
@@ -878,7 +872,8 @@ impl QuestScript for Lindvior {
                 say_all(ctx, &[THE_GENERATOR_IS_CONNECTED_TO_THE_CANNON]);
             }
             MOVIE => {
-                for camera in living(ctx.world, CAMERA) {
+                for camera in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, CAMERA)
+                {
                     ctx.delete_npc_of(camera);
                 }
                 for player in raid(ctx.world) {
@@ -960,7 +955,7 @@ fn attack_generator(ctx: &mut QuestCtx) {
     let Some((x, y, _)) = pos_of(ctx.world, draco) else {
         return;
     };
-    let nearest = living(ctx.world, GENERATOR)
+    let nearest = crate::game_loop::npc::bosses::common::living_npcs(ctx.world, GENERATOR)
         .into_iter()
         .filter_map(|g| pos_of(ctx.world, g).map(|at| (g, at)))
         .min_by_key(|(_, at)| i64::from(at.0 - x).pow(2) + i64::from(at.1 - y).pow(2));

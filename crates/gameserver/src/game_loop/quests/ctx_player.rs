@@ -180,6 +180,22 @@ impl<'w> QuestCtx<'w> {
             .is_some_and(|p| p.clan_id != 0)
     }
 
+    /// `Player.getClanId`, 0 without a clan.
+    pub fn player_clan_id(&self) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::Player>(&self.player)
+            .map_or(0, |p| p.clan_id)
+    }
+
+    /// The level of the player's clan, 0 without one.
+    pub fn player_clan_level(&self) -> i32 {
+        self.world
+            .clans
+            .get(&self.player_clan_id())
+            .map_or(0, |clan| clan.level)
+    }
+
     /// `Player.isClanLeader` (ClanMaster's LEADER_REQUIRED gate).
     pub fn is_clan_leader(&self) -> bool {
         self.world

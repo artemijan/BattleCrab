@@ -192,7 +192,7 @@ pub(crate) fn sweep(world: &mut World) {
 
 /// The sender's clan id, or `None` when clanless (every handler's first
 /// gate).
-fn sender_clan(world: &World, client_id: u32) -> Option<(i32, i32)> {
+pub(super) fn sender_clan(world: &World, client_id: u32) -> Option<(i32, i32)> {
     let oid = world.player_oid(client_id)?;
     let clan_id = world.objects.get_component::<Player>(&oid)?.clan_id;
     world.clans.contains_key(&clan_id).then_some((oid, clan_id))

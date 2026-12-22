@@ -228,12 +228,6 @@ fn there(world: &World, npc_id: i32) -> Option<i32> {
     all.iter().copied().find(|&n| instance_of(world, n) == 0)
 }
 
-fn living(world: &World, npc_id: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc_id).to_vec();
-    all.retain(|&n| instance_of(world, n) == 0 && !is_dead(world, n));
-    all
-}
-
 fn remove(world: &mut World, npc_ids: &[i32]) {
     for &npc_id in npc_ids {
         for npc in world.npcs_with_id(npc_id).to_vec() {
@@ -247,7 +241,7 @@ fn remove(world: &mut World, npc_ids: &[i32]) {
 /// `deleteAll()`: the corpses go in their own time.
 fn remove_likenesses(world: &mut World) {
     world.beleth.right = 0;
-    for npc in living(world, LIKENESS) {
+    for npc in crate::game_loop::npc::bosses::common::living_npcs(world, LIKENESS) {
         crate::game_loop::npc::on_decay(world, npc);
     }
 }
@@ -748,8 +742,10 @@ impl QuestScript for Beleth {
             return;
         }
         if !within_3d(ctx.world, npc, attacker, 500.0) || ctx.roll(100) < 80 {
-            let mut all = living(ctx.world, LIKENESS);
-            all.extend(living(ctx.world, BELETH));
+            let mut all = crate::game_loop::npc::bosses::common::living_npcs(ctx.world, LIKENESS);
+            all.extend(crate::game_loop::npc::bosses::common::living_npcs(
+                ctx.world, BELETH,
+            ));
             for one in all {
                 if within_3d(ctx.world, one, attacker, 900.0) {
                     cast(ctx, one, attacker, FIREBALL);

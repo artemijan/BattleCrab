@@ -261,6 +261,13 @@ impl QuestCtx<'_> {
             .unwrap_or_default()
     }
 
+    /// A movie for everybody in `instance_id`.
+    pub fn play_movie_in_instance(&mut self, instance_id: i32, movie: i32) {
+        for player in self.instance_players(instance_id) {
+            self.play_movie(player, movie);
+        }
+    }
+
     /// `Instance.getPlayers()`, by object id.
     pub fn instance_players(&self, instance_id: i32) -> Vec<i32> {
         let mut players: Vec<i32> = self

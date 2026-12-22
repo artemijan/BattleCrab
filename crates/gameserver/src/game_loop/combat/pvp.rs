@@ -37,7 +37,7 @@ const ATTACKER_SIDE: u8 = 1;
 const PVP_BLINK_TICKS: u64 = 200;
 
 /// Java `Player.reputation < 0` ⇒ the player is a PK (red name).
-fn is_pk(world: &World, oid: i32) -> bool {
+pub(crate) fn is_pk(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<Player>(&oid)

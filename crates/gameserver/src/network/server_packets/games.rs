@@ -193,26 +193,19 @@ pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u
 
 /// `ExCuriousHouseState`: 0 idle, 1 registration, 2 registered, 3 starting.
 pub fn ex_curious_house_state(state: i32) -> Vec<u8> {
-    let mut w = curious(opcodes::EX_CURIOUS_HOUSE_STATE);
+    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_STATE);
     w.write_i32(state);
     w.into_bytes()
 }
 
-fn curious(opcode: i16) -> PacketWriter {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcode);
-    w
-}
-
 /// `ExCuriousHouseEnter`
 pub fn ex_curious_house_enter() -> Vec<u8> {
-    curious(opcodes::EX_CURIOUS_HOUSE_ENTER).into_bytes()
+    super::ex(opcodes::EX_CURIOUS_HOUSE_ENTER).into_bytes()
 }
 
 /// `ExCuriousHouseLeave`
 pub fn ex_curious_house_leave() -> Vec<u8> {
-    curious(opcodes::EX_CURIOUS_HOUSE_LEAVE).into_bytes()
+    super::ex(opcodes::EX_CURIOUS_HOUSE_LEAVE).into_bytes()
 }
 
 /// A challenger's bars in the Ceremony of Chaos.
@@ -236,7 +229,7 @@ impl CuriousMember {
 
 /// `ExCuriousHouseMemberList`
 pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember]) -> Vec<u8> {
-    let mut w = curious(opcodes::EX_CURIOUS_HOUSE_MEMBER_LIST);
+    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_MEMBER_LIST);
     w.write_i32(0); // arena
     w.write_i32(max_players);
     w.write_i32(members.len() as i32);
@@ -250,7 +243,7 @@ pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember])
 
 /// `ExCuriousHouseMemberUpdate`
 pub fn ex_curious_house_member_update(member: &CuriousMember) -> Vec<u8> {
-    let mut w = curious(opcodes::EX_CURIOUS_HOUSE_MEMBER_UPDATE);
+    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_MEMBER_UPDATE);
     w.write_i32(member.object_id);
     member.write_bars(&mut w);
     w.into_bytes()
@@ -258,7 +251,7 @@ pub fn ex_curious_house_member_update(member: &CuriousMember) -> Vec<u8> {
 
 /// `ExCuriousHouseRemainTime`, in seconds.
 pub fn ex_curious_house_remain_time(time: i32) -> Vec<u8> {
-    let mut w = curious(opcodes::EX_CURIOUS_HOUSE_REMAIN_TIME);
+    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_REMAIN_TIME);
     w.write_i32(time);
     w.into_bytes()
 }
@@ -271,7 +264,7 @@ pub fn ex_curious_house_result(
     winners: &[(i32, i32, i32)],
     time: i32,
 ) -> Vec<u8> {
-    let mut w = curious(opcodes::EX_CURIOUS_HOUSE_RESULT);
+    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_RESULT);
     w.write_i32(0); // arena
     w.write_i16(result);
     w.write_i32(max_players);
@@ -288,7 +281,7 @@ pub fn ex_curious_house_result(
 
 /// `ExCuriousHouseObserveMode`: the byte is 0 while watching.
 pub fn ex_curious_house_observe_mode(watching: bool) -> Vec<u8> {
-    let mut w = curious(opcodes::EX_CURIOUS_HOUSE_OBSERVE_MODE);
+    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_OBSERVE_MODE);
     w.write_u8(u8::from(!watching));
     w.into_bytes()
 }

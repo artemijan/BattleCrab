@@ -33,15 +33,6 @@ const YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO: i32 = 528651;
 
 pub struct Q10286ReunionWithSirra;
 
-/// [`STEP`], -1 when the hideout talk is not on.
-pub fn hideout_step(ctx: &QuestCtx) -> i32 {
-    if ctx.is_started() && ctx.is_memo_state(1) {
-        ctx.get_int(STEP)
-    } else {
-        -1
-    }
-}
-
 /// Sirra appears in hideout `world`.
 pub fn bring_sirra(ctx: &mut QuestCtx, world: i32) {
     if let Some(sirra) = ctx.add_spawn(SIRRA, SIRRA_LOC, false, 0, world) {
@@ -82,7 +73,7 @@ impl QuestScript for Q10286ReunionWithSirra {
         if !ctx.has_qs() {
             return None;
         }
-        let step = hideout_step(ctx);
+        let step = super::q10285_meeting_sirra::hideout_step(ctx);
         match event {
             "32020-02.htm" => {
                 if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
@@ -133,7 +124,11 @@ impl QuestScript for Q10286ReunionWithSirra {
             };
             return Some(page.to_string());
         }
-        let page = match (ctx.npc_id, ctx.memo_state(), hideout_step(ctx)) {
+        let page = match (
+            ctx.npc_id,
+            ctx.memo_state(),
+            super::q10285_meeting_sirra::hideout_step(ctx),
+        ) {
             (RAFFORTY, 1, _) if ctx.player_level() >= MIN_LEVEL => "32020-06.html",
             (RAFFORTY, 1, _) => "32020-08.html",
             (RAFFORTY, 2, _) => "32020-07.html",

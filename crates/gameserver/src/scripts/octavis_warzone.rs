@@ -107,12 +107,6 @@ const LAST_STAGE: i32 = 3;
 
 pub struct OctavisWarzone;
 
-fn play_to_all(ctx: &mut QuestCtx, world: i32, movie: i32) {
-    for player in ctx.instance_players(world) {
-        ctx.play_movie(player, movie);
-    }
-}
-
 /// 0 in the common arena, 1 in the extreme one.
 fn mode(ctx: &QuestCtx, world: i32) -> Option<usize> {
     match ctx.instance_template(world) {
@@ -338,7 +332,7 @@ fn stage_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str) {
                     teleport_player(ctx.world, player, x, y, z);
                 }
             }
-            play_to_all(ctx, world, MOVIE_OPENING);
+            ctx.play_movie_in_instance(world, MOVIE_OPENING);
             ctx.add_timer(START_STAGE_1, 26_500, manager, 0);
         }
         START_STAGE_1 => {
@@ -366,11 +360,11 @@ fn stage_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str) {
             }
         }
         END_STAGE_1 => {
-            play_to_all(ctx, world, MOVIE_PHASE_A);
+            ctx.play_movie_in_instance(world, MOVIE_PHASE_A);
             ctx.add_timer(START_STAGE_2, 12_000, manager, 0);
         }
         END_STAGE_2 => {
-            play_to_all(ctx, world, MOVIE_PHASE_B);
+            ctx.play_movie_in_instance(world, MOVIE_PHASE_B);
             ctx.add_timer(START_STAGE_3, 15_000, manager, 0);
         }
         START_STAGE_2 | START_STAGE_3 => {
@@ -385,7 +379,7 @@ fn stage_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str) {
             }
         }
         END_STAGE_3 => {
-            play_to_all(ctx, world, MOVIE_ENDING);
+            ctx.play_movie_in_instance(world, MOVIE_ENDING);
             ctx.add_timer(USM_SCENE, 40_000, manager, 0);
         }
         USM_SCENE => ctx.instance_show_usm(world, USM_ENDING),

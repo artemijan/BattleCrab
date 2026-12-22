@@ -132,12 +132,6 @@ fn charged_percent(score: i64, extreme: bool) -> i32 {
     (score * 100 / full).min(100) as i32
 }
 
-fn play_to_all(ctx: &mut QuestCtx, world: i32, movie: i32) {
-    for player in ctx.instance_players(world) {
-        ctx.play_movie(player, movie);
-    }
-}
-
 fn banner(ctx: &QuestCtx, world: i32, text: i32, position: i32, time: i32, params: &[&str]) {
     ctx.instance_screen_message_npc_string(world, text, position, time, false, params);
 }
@@ -420,7 +414,7 @@ fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     ctx.npc_teleport(istina, BOUND);
     ctx.npc_set_display_effect(istina, 3);
     ctx.npc_set_targetable(istina, false);
-    play_to_all(ctx, world, MOVIE_BRIDGE);
+    ctx.play_movie_in_instance(world, MOVIE_BRIDGE);
     ctx.finish_instance(world, 15);
 }
 
@@ -611,7 +605,7 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
             } else {
                 (MOVIE_ESCAPED, ESCAPED, 22_000)
             };
-            play_to_all(ctx, world, movie);
+            ctx.play_movie_in_instance(world, movie);
             ctx.set_instance_status(world, status);
             ctx.add_timer(INSTANCE_FINISH, wait, ballista, 0);
             // Out of sight while the movie plays.

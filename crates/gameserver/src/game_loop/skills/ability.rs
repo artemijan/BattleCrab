@@ -7,8 +7,6 @@
 //! `AbilityLearnRequest` for 300 ms, until its follow-up packets go out:
 //! another learn or reset in that window is ignored.
 
-use std::collections::HashMap;
-
 use commons::network::PacketReader;
 
 use crate::game_loop::character::subclass;
@@ -56,14 +54,6 @@ pub(crate) fn set_ability_points_used(world: &mut World, oid: i32, points: i32) 
     set_player_var_int(world, oid, var, points);
 }
 
-fn known(world: &World, oid: i32) -> HashMap<i32, i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&oid)
-        .map(|b| b.0.clone())
-        .unwrap_or_default()
-}
-
 fn skill_level(world: &World, oid: i32, id: i32) -> i32 {
     world
         .objects
@@ -97,7 +87,7 @@ pub(crate) fn send_ap_skill_list(world: &World, oid: i32) {
     let skills = world
         .data
         .skill_trees
-        .known_ability_skills(&known(world, oid));
+        .known_ability_skills(&super::acquire::known(world, oid));
     send_to_player(
         world,
         oid,
@@ -120,7 +110,7 @@ fn remove_skill(world: &mut World, oid: i32, id: i32) {
 
 /// Every ability skill known, at any level, removed (`removeSkill(skill)`).
 fn remove_ability_skills(world: &mut World, oid: i32) {
-    let book = known(world, oid);
+    let book = super::acquire::known(world, oid);
     let mut ids: Vec<i32> = world
         .data
         .skill_trees
@@ -151,7 +141,7 @@ pub(crate) fn check_ability_skill_count(world: &mut World, oid: i32) -> bool {
     let skills = world
         .data
         .skill_trees
-        .known_ability_skills(&known(world, oid));
+        .known_ability_skills(&super::acquire::known(world, oid));
     let count = skills.len() as i32;
     let max = world.cfg.character.maximum_player_level - ABILITY_MIN_LEVEL;
     if count > max || count > ability_points_used(world, oid) {
