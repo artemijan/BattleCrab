@@ -935,3 +935,126 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
         "deactivation SystemMessage sent"
     );
 }
+
+/// A world whose class table has a second class to take as a subclass.
+fn class_switch_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (mut world, db, l) = combat_test_world();
+    let base = world.data.player_templates.get(0).unwrap().clone();
+    let mut other = base.clone();
+    other.class_id = 3;
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![base, other]);
+    (world, db, l)
+}
+
+/// Java `setActiveClass` stores the outgoing class with
+/// `store(SUBCLASS_STORE_SKILL_COOLTIME)`: with the option off (the default)
+/// only the reuses are written, and a logout's buff rows are deleted by the
+/// login that restores them. So an inactive class index never holds a buff
+/// row; one that an older build of this server left behind must not bring
+/// its buff back on the first switch to that class. `restoreEffects` ends
+/// with `DELETE_SKILL_SAVE` for the index either way.
+#[test]
+fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
+    use crate::game_loop::character::subclass::{add_subclass, set_active_class};
+    use crate::model::components::skills::ClassBank;
+
+    let (mut world, mut db, _l) = class_switch_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    assert!(!world.cfg.character.subclass_store_skill_cooltime);
+    world
+        .data
+        .skill_data
+        .insert_for_test(synthetic_buff(9500, 1, "STALE", 1, 1));
+    add_subclass(&mut world, 3001, 3).unwrap();
+    let stale = db::SkillBuffRow {
+        skill_id: 9500,
+        skill_level: 1,
+        remaining_time_secs: 70,
+    };
+    if !world.objects.has_component::<ClassBank>(&3001) {
+        world.objects.add_components(&3001, ClassBank::default());
+    }
+    world
+        .objects
+        .get_component_mut::<ClassBank>(&3001)
+        .unwrap()
+        .effects
+        .insert(1, (vec![stale], Vec::new()));
+    let _ = drain_db(&mut db);
+
+    assert!(set_active_class(&mut world, 3001, 1));
+
+    assert!(
+        !world
+            .objects
+            .get_component::<Buffs>(&3001)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 9500)),
+        "the stale row's buff is not applied"
+    );
+    assert!(
+        drain_db(&mut db).iter().any(|c| matches!(
+            c,
+            db::DbCommand::DeleteSkillSave {
+                char_id: 3001,
+                class_index: 1
+            }
+        )),
+        "restoreEffects deletes the incoming index's rows"
+    );
+}
+
+/// With `SubclassStoreSkillCooltime` the outgoing class's buffs are stored
+/// and come back, with the time they had left, on the switch back; the rows
+/// are deleted once restored.
+#[test]
+fn a_class_switch_stores_and_restores_buffs_when_configured() {
+    use crate::game_loop::character::subclass::{add_subclass, set_active_class};
+    use crate::game_loop::skills::effects::apply_skill_effects;
+    use crate::model::components::skills::ClassBank;
+
+    let (mut world, mut db, _l) = class_switch_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world.cfg.character.subclass_store_skill_cooltime = true;
+    // `synthetic_buff` lasts 100 s; 30 s of it are gone at the switch.
+    let buff = synthetic_buff(9500, 1, "SWITCH", 1, 1);
+    world.data.skill_data.insert_for_test(buff.clone());
+    add_subclass(&mut world, 3001, 3).unwrap();
+    apply_skill_effects(&mut world, 3001, 3001, &buff);
+    world.tick += 300;
+
+    assert!(set_active_class(&mut world, 3001, 1));
+    assert!(
+        !world
+            .objects
+            .get_component::<Buffs>(&3001)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 9500)),
+        "the base class's buff does not follow onto the subclass"
+    );
+    let _ = drain_db(&mut db);
+
+    assert!(set_active_class(&mut world, 3001, 0));
+
+    let restored = world
+        .objects
+        .get_component::<Buffs>(&3001)
+        .and_then(|b| b.0.iter().find(|x| x.skill_id == 9500).cloned())
+        .expect("the buff is back with the base class");
+    assert_eq!(restored.expires_at_tick - world.tick, 700);
+    assert!(
+        drain_db(&mut db).iter().any(|c| matches!(
+            c,
+            db::DbCommand::DeleteSkillSave {
+                char_id: 3001,
+                class_index: 0
+            }
+        )),
+        "the restored rows are deleted"
+    );
+    assert!(
+        !world
+            .objects
+            .get_component::<ClassBank>(&3001)
+            .is_some_and(|b| b.effects.contains_key(&0)),
+        "and are gone from the in-memory bank"
+    );
+}

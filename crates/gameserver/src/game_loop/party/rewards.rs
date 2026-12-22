@@ -19,6 +19,8 @@ pub(crate) fn distribute_xp_and_sp(
     // The killed monster's template — needed for the per-member vitality
     // charge (`target.getVitalityPoints(...)` in Java's loop).
     target: &crate::data::npc_data::NpcTemplate,
+    // `target.isRaid()`, the `isBoss` of that call: a boss or a raid minion.
+    target_is_raid: bool,
     // Java `Attackable.useVitalityRate()` — false for a champion unless
     // `ChampionEnableVitality`. It gates three things at once: the bonus
     // multiplier inside `addExpAndSp`, the vitality charge, and the PA points.
@@ -77,7 +79,14 @@ pub(crate) fn distribute_xp_and_sp(
         // and awards that member's PA points from the same value — both inside
         // the same `if (useVitalityRate())`.
         if xp > 0.0 && use_vitality_rate {
-            crate::game_loop::death::consume_kill_vitality(world, member, level, target, xp);
+            crate::game_loop::death::consume_kill_vitality(
+                world,
+                member,
+                level,
+                target,
+                xp,
+                target_is_raid,
+            );
             crate::game_loop::character::pc_cafe::give_point(world, member, xp);
         }
     }

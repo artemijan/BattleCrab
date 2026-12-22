@@ -472,6 +472,8 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
         }
     }
     world.clans.remove(&clan_id);
+    // The clan's `_siegeKills` / `_siegeDeaths` die with the `Clan` object.
+    world.siege_kill_counts.remove(&clan_id);
     let _ = world.db.send(DbCommand::DestroyClan {
         clan_id,
         leader_id,

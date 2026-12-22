@@ -1,5 +1,6 @@
 //! Heal, mana, CP and the restore/resurrect effects.
 
+use super::super::value_at;
 use super::effect::Cx;
 use crate::model::skill;
 use crate::model::stats::{Stat, StatModifierType};
@@ -138,11 +139,22 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }]
         }
         "ResurrectionSpecial" => {
+            // `instanceId` is a `;` list; Java keeps it in a set.
+            let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(|id| id.trim().parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            instance_ids.sort_unstable();
+            instance_ids.dedup();
             vec![skill::effects::SkillEffect::ResurrectionSpecial {
                 power: param("power").unwrap_or(0.0) as i32,
                 hp_percent: param("hpPercent").unwrap_or(0.0) as i32,
                 mp_percent: param("mpPercent").unwrap_or(0.0) as i32,
                 cp_percent: param("cpPercent").unwrap_or(0.0) as i32,
+                instance_ids,
             }]
         }
         "Restoration" => match (param("itemId"), param("itemCount")) {

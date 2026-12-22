@@ -322,14 +322,27 @@ fn update_clans_reputation(world: &mut World, former_owner: i32, new_owner: Opti
 }
 
 pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
-    let first_owner = match world.sieges.get_mut(&castle_id) {
+    let (first_owner, fought) = match world.sieges.get_mut(&castle_id) {
         Some(siege) if siege.in_progress => {
             siege.in_progress = false;
-            siege.clear_kill_counts();
-            siege.first_owner_clan_id
+            // `getAttackerClans()` + `getDefenderClans()` (the owner is a
+            // defender); a defender still awaiting approval is in neither.
+            let fought: Vec<i32> = siege
+                .clans
+                .iter()
+                .filter(|c| c.kind != crate::model::siege::SiegeClanType::DefenderPending)
+                .map(|c| c.clan_id)
+                .collect();
+            (siege.first_owner_clan_id, fought)
         }
         _ => return, // unknown castle or not in progress
     };
+    // `clan.clearSiegeKills()` + `clearSiegeDeaths()` over both rosters — the
+    // only place the counters reset. A clan that only passed through the
+    // field, or one counting from another siege, keeps its numbers.
+    for clan_id in fought {
+        world.siege_kill_counts.remove(&clan_id);
+    }
 
     // Java `updatePlayerSiegeStateFlags(true)`: the siege is over, so clear the
     // side off every registered clan's members (and the in-siege crown/icon

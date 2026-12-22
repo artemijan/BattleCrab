@@ -868,7 +868,7 @@ impl Default for CharacterConfig {
             store_ui_settings: true,
             enable_modify_skill_reuse: false,
             skill_reuse_list: HashMap::new(),
-            subclass_store_skill_cooltime: true,
+            subclass_store_skill_cooltime: false,
             summon_store_skill_cooltime: true,
             store_recipe_shop_list: false,
             starting_level: 1,

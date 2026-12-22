@@ -57,6 +57,10 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             .objects
             .get_component::<crate::model::npc::Npc>(&npc_oid)
             .is_some_and(|n| n.champion);
+    // `_isRaid`, the `isBoss` of `getVitalityPoints(level, exp, _isRaid)`: the
+    // two boss classes set it in their constructors, `Monster.onSpawn` on a
+    // raid's minion (`setIsRaidMinion(_master.isRaid())`).
+    let is_raid = t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, npc_oid);
     // `useVitalityRate()` is overridden by the two boss classes:
     // `RaidBoss` returns `RaidbossUseVitality` (False on this dist) and
     // `GrandBoss` a flat `false`, so their exp carries no vitality or exp
@@ -366,7 +370,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             // `addExpAndSp`. A champion kill skips the whole block unless
             // `ChampionEnableVitality` (Java `useVitalityRate()`).
             if exp > 0.0 && use_vitality_rate {
-                consume_kill_vitality(world, player_oid, player_level, &t, exp);
+                consume_kill_vitality(world, player_oid, player_level, &t, exp, is_raid);
                 // Java pairs the PA-point award with `updateVitalityPoints`
                 // inside `if (useVitalityRate())` — but it is *not* behind
                 // `Config.ENABLE_VITALITY`, which `consume_kill_vitality`
@@ -478,6 +482,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             exp,
             sp,
             &t,
+            is_raid,
             use_vitality_rate,
         );
     }

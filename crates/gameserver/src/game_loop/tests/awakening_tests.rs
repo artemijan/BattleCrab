@@ -181,6 +181,61 @@ fn cellphine_gates_on_race_level_and_class() {
     );
 }
 
+/// The start conditions with an empty page: a Judicator, a subclass and a
+/// dual class (`addCondIsNotSubClassActive` is
+/// `!isSubClassActive() && !isDualClassActive()`) get no window at all; a
+/// level-85 third class gets `-07`. None of them starts the quest by the
+/// button's bypass.
+#[test]
+fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
+    const JUDICATOR: i32 = 136;
+    const GLADIATOR: i32 = 2;
+    let (mut world, mut rx) = destiny_world();
+    let cellphine = spawn(&mut world, CELLPHINE);
+
+    set_level_race_class(&mut world, PLAYER, 85, HUMAN, JUDICATOR);
+    drain(&mut rx);
+    talk(&mut world, cellphine);
+    assert_eq!(served_any_html(&mut rx), None, "a Judicator: no page");
+    event(&mut world, cellphine, Q10338, "33477-03.html");
+    assert_eq!(cond(&world), None);
+
+    set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
+    for dual in [false, true] {
+        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        p.class_index = 1;
+        p.subclasses = vec![model::SubClass {
+            class_id: DUELIST,
+            class_index: 1,
+            level: 85,
+            exp: 0,
+            sp: 0,
+            vitality_points: 0,
+            dual,
+        }];
+        drain(&mut rx);
+        talk(&mut world, cellphine);
+        assert_eq!(served_any_html(&mut rx), None, "dual {dual}: no page");
+        event(&mut world, cellphine, Q10338, "33477-03.html");
+        assert_eq!(cond(&world), None, "dual {dual}");
+    }
+    let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+    p.class_index = 0;
+    p.subclasses.clear();
+
+    set_level_race_class(&mut world, PLAYER, 85, HUMAN, GLADIATOR);
+    drain(&mut rx);
+    talk(&mut world, cellphine);
+    assert_eq!(any_html(&mut rx), page("33477-07.html", cellphine));
+    event(&mut world, cellphine, Q10338, "33477-03.html");
+    assert_eq!(cond(&world), None);
+
+    set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
+    talk(&mut world, cellphine);
+    event(&mut world, cellphine, Q10338, "33477-03.html");
+    assert_eq!(cond(&world), Some(1));
+}
+
 /// The whole quest: Harnak's three rooms on a Duelist (the warrior wave is
 /// Krakia Bathus), the Wraith's fall (cond 3) and Hermuncus, then the
 /// Scroll of Afterlife.

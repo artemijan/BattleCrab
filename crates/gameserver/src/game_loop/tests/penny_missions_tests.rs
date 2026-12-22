@@ -334,6 +334,81 @@ fn q581_window_and_pages() {
     assert!(!page(&mut world, &mut rx, lapathia, Q581).contains("34414-07.html"));
 }
 
+/// `Teleporter.getHtmlPath`: while 562 is at one of a gatekeeper's conds
+/// (Elisa 2 and 4, Bella 3, the teleport device 4) her landing page is the
+/// mission's, and her own at every other step.
+#[test]
+fn q562_gatekeepers_recommend_the_mission() {
+    use crate::game_loop::npc::teleporter::quest_recommendation_page;
+    let (mut world, mut rx) = ti_world(85);
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let penny = npc_here(&mut world, PENNY);
+    let elisa = npc_here(&mut world, 30848);
+    let bella = npc_here(&mut world, 30256);
+    let device = npc_here(&mut world, 30134);
+    assert_eq!(quest_recommendation_page(&world, 30256, PLAYER), None);
+
+    talk(&mut world, penny, Q562);
+    event(&mut world, penny, Q562, "34413-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(1));
+    for gatekeeper in [30848, 30256, 30134] {
+        assert_eq!(quest_recommendation_page(&world, gatekeeper, PLAYER), None);
+    }
+
+    event(&mut world, penny, Q562, "34413-09.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(2));
+    assert_eq!(
+        quest_recommendation_page(&world, 30848, PLAYER),
+        Some("30848-Q561-Q562")
+    );
+    assert_eq!(quest_recommendation_page(&world, 30256, PLAYER), None);
+    drain(&mut rx);
+    show_chat_window(&mut world, 1, bella, 0);
+    let own = served_html(&mut rx).unwrap_or_default();
+    assert!(own.contains("showTeleports"), "her own page: {own}");
+
+    event(&mut world, elisa, Q562, "30848-02.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(3));
+    assert_eq!(quest_recommendation_page(&world, 30848, PLAYER), None);
+    assert_eq!(
+        quest_recommendation_page(&world, 30256, PLAYER),
+        Some("30256-Q562")
+    );
+    assert_eq!(quest_recommendation_page(&world, 30134, PLAYER), None);
+    drain(&mut rx);
+    show_chat_window(&mut world, 1, bella, 0);
+    let recommended = served_html(&mut rx).unwrap_or_default();
+    assert!(
+        recommended.contains("teleporter/30256-Q562-1.htm"),
+        "the mission's page: {recommended}"
+    );
+
+    event(&mut world, bella, Q562, "30256-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(4));
+    assert_eq!(quest_recommendation_page(&world, 30256, PLAYER), None);
+    assert_eq!(
+        quest_recommendation_page(&world, 30848, PLAYER),
+        Some("30848-Q561-Q562")
+    );
+    assert_eq!(
+        quest_recommendation_page(&world, 30134, PLAYER),
+        Some("30134-Q562")
+    );
+    drain(&mut rx);
+    show_chat_window(&mut world, 1, device, 0);
+    let recommended = served_html(&mut rx).unwrap_or_default();
+    assert!(
+        recommended.contains("teleporter/30134-Q562-1.htm"),
+        "the mission's page: {recommended}"
+    );
+
+    talk(&mut world, device, Q562);
+    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(5));
+    for gatekeeper in [30848, 30256, 30134] {
+        assert_eq!(quest_recommendation_page(&world, gatekeeper, PLAYER), None);
+    }
+}
+
 /// With the trophies in hand early, the hundred kills are still owed.
 #[test]
 fn q583_wants_the_kills_too() {

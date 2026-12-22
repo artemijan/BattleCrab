@@ -12,12 +12,6 @@ use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
-/// Java `SystemMessageId`s `sm_ids` does not carry yet.
-const PETS_AND_SERVITORS_ARE_NOT_AVAILABLE_AT_THIS_TIME: i16 = 574;
-const THAT_IS_THE_WRONG_GRADE_OF_SOULSHOT_FOR_THAT_FISHING_POLE: i16 = 1479;
-const SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT: i16 =
-    1598;
-const YOU_DON_T_HAVE_ENOUGH_SPIRITSHOTS_NEEDED_FOR_A_PET_SERVITOR: i16 = 1700;
 
 /// The Golden Fishing Shot, `FishShots`' "Gold Fish Shot".
 const GOLD_FISH_SHOT: i32 = 29186;
@@ -346,7 +340,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         // Java answers with the soulshot line for both kinds.
         let needed: i64 = summons
             .iter()
-            .map(|&summon| summon_shots_per_hit(world, summon, physical))
+            .map(|&summon| crate::game_loop::servitor::shots_per_hit(world, summon, physical))
             .sum();
         let have = world
             .objects
@@ -452,30 +446,6 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
     }
 }
 
-/// Java `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()`: a pet's
-/// level row, one for a servitor — the same cost
-/// [`servitor::recharge_shots`](crate::game_loop::servitor::recharge_shots)
-/// charges.
-fn summon_shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i64 {
-    world
-        .objects
-        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
-        .and_then(|p| {
-            crate::game_loop::npc::npc_id_of(world, summon_oid)
-                .and_then(|id| world.data.pet_data.get(id))
-                .and_then(|t| t.levels.get(&p.level))
-                .map(|l| {
-                    if physical {
-                        l.soulshot_count
-                    } else {
-                        l.spiritshot_count
-                    }
-                })
-        })
-        .unwrap_or(1)
-        .max(1) as i64
-}
-
 /// `summon.isChargedShot(SOULSHOTS)` / `(SPIRITSHOTS)` /
 /// `(BLESSED_SPIRITSHOTS)`.
 fn summon_shot_charged(world: &World, summon_oid: i32, physical: bool, blessed: bool) -> bool {
@@ -518,7 +488,7 @@ pub(crate) fn use_beast_shot(
         crate::game_loop::helpers::send_sm_to_player(
             world,
             object_id,
-            PETS_AND_SERVITORS_ARE_NOT_AVAILABLE_AT_THIS_TIME,
+            sm_ids::PETS_AND_SERVITORS_ARE_NOT_AVAILABLE_AT_THIS_TIME,
             &[],
         );
         return false;
@@ -527,7 +497,7 @@ pub(crate) fn use_beast_shot(
         crate::game_loop::helpers::send_sm_to_player(
             world,
             object_id,
-            SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT,
+            sm_ids::SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT,
             &[],
         );
         return false;
@@ -540,7 +510,7 @@ pub(crate) fn use_beast_shot(
         crate::game_loop::helpers::send_sm_to_player(
             world,
             object_id,
-            SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT,
+            sm_ids::SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT,
             &[],
         );
         return false;
@@ -554,7 +524,7 @@ pub(crate) fn use_beast_shot(
         .collect();
     let consumption: i64 = to_charge
         .iter()
-        .map(|&(summon, _)| summon_shots_per_hit(world, summon, physical))
+        .map(|&(summon, _)| crate::game_loop::servitor::shots_per_hit(world, summon, physical))
         .sum();
     let have = world
         .objects
@@ -570,7 +540,7 @@ pub(crate) fn use_beast_shot(
                 if physical {
                     sm_ids::YOU_DON_T_HAVE_ENOUGH_SOULSHOTS_NEEDED_FOR_A_PET_SERVITOR
                 } else {
-                    YOU_DON_T_HAVE_ENOUGH_SPIRITSHOTS_NEEDED_FOR_A_PET_SERVITOR
+                    sm_ids::YOU_DON_T_HAVE_ENOUGH_SPIRITSHOTS_NEEDED_FOR_A_PET_SERVITOR
                 },
                 &[],
             );
@@ -714,7 +684,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
         crate::game_loop::helpers::send_sm_to_player(
             world,
             object_id,
-            THAT_IS_THE_WRONG_GRADE_OF_SOULSHOT_FOR_THAT_FISHING_POLE,
+            sm_ids::THAT_IS_THE_WRONG_GRADE_OF_SOULSHOT_FOR_THAT_FISHING_POLE,
             &[],
         );
         return false;

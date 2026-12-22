@@ -457,9 +457,9 @@ fn leading_channel(world: &World, object_id: i32) -> Option<u32> {
 /// clan is attacking or defending a running siege sees where each online member
 /// stands relative to the battlefield.
 ///
-/// The kill/death counters are Java's `Clan.getSiegeKills()`/`getSiegeDeaths()`,
-/// kept per siege here (`Siege::kill_counts`) and counted in `pvp`'s siege
-/// branch.
+/// The kill/death counters are Java's `Clan.getSiegeKills()`/`getSiegeDeaths()`
+/// — the clan's own (`World::siege_kill_counts`), counted in `pvp`'s siege
+/// branch and not tied to the siege the page is drawn for.
 fn siege_status(world: &World, client_id: u32, object_id: i32) {
     let refuse = |world: &World| {
         send_sm(
@@ -480,12 +480,13 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
         refuse(world);
         return;
     }
-    // The first running siege this clan is registered in, either side.
+    // The first running siege this clan is registered in, either side — in
+    // `SiegeManager.getSieges()` order, which is by castle id.
     let Some(castle_id) = world
         .sieges
         .values()
         .filter(|s| s.in_progress && !crate::data::zone_data::is_fort(s.castle_id))
-        .find(|s| {
+        .filter(|s| {
             s.clans.iter().any(|c| {
                 c.clan_id == clan_id
                     && matches!(
@@ -497,6 +498,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
             })
         })
         .map(|s| s.castle_id)
+        .min()
     else {
         refuse(world);
         return;
@@ -520,9 +522,10 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
         ));
     }
     let (kills, deaths) = world
-        .sieges
-        .get(&castle_id)
-        .map_or((0, 0), |s| (s.kills_of(clan_id), s.deaths_of(clan_id)));
+        .siege_kill_counts
+        .get(&clan_id)
+        .copied()
+        .unwrap_or((0, 0));
     let page = page
         .replace("%kill_count%", &kills.to_string())
         .replace("%death_count%", &deaths.to_string())

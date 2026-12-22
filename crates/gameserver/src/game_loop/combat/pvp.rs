@@ -799,12 +799,13 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     }
     // "If both players are in SIEGE zone just increase siege kills/deaths."
     // `Clan.addSiegeKill` / `addSiegeDeath`, unless the two are siege friends
-    // and only when both have a clan; the counters sit with the siege whose
-    // field the killer stands on (`Siege::kill_counts`). A slain summon skips
-    // this branch in Java and is stopped by the PVP test below, which an
-    // active siege zone also satisfies.
+    // and only when both have a clan. The counters are the clans' own
+    // (`World::siege_kill_counts`): which siege zone each stands in, and
+    // whether either clan is registered for it, does not matter. A slain
+    // summon skips this branch in Java and is stopped by the PVP test below,
+    // which an active siege zone also satisfies.
     if target_is_player
-        && let Some(residence_id) = active_siege_residence(world, killer_oid)
+        && active_siege_residence(world, killer_oid).is_some()
         && active_siege_residence(world, killed_player).is_some()
     {
         if !is_siege_friend(world, killer_oid, killed_player) {
@@ -812,11 +813,10 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
                 clan_of_or_zero(world, killer_oid),
                 clan_of_or_zero(world, killed_player),
             );
-            if killer_clan != 0
-                && killed_clan != 0
-                && let Some(siege) = world.sieges.get_mut(&residence_id)
-            {
-                siege.add_kill(killer_clan, killed_clan);
+            if killer_clan != 0 && killed_clan != 0 {
+                // `_clan.addSiegeKill()` + `targetClan.addSiegeDeath()`.
+                world.siege_kill_counts.entry(killer_clan).or_default().0 += 1;
+                world.siege_kill_counts.entry(killed_clan).or_default().1 += 1;
             }
         }
         return;

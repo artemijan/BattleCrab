@@ -129,6 +129,8 @@ pub mod sm_ids {
     /// destroy, or trade an item.`
     pub const WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM: i16 = 1065;
     /// `You cannot do that while fishing.` (Java's `_2` variant.)
+    pub const YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE: i16 =
+        1638;
     pub const YOU_CANNOT_DO_THAT_WHILE_FISHING_2: i16 = 1470;
     /// `You cannot do that while fishing.` — Java's `_3` variant, same text on
     /// the next id. `SocialAction.useSocial` sends this one.
@@ -1211,6 +1213,10 @@ pub mod sm_ids {
     pub const YOU_DO_NOT_HAVE_A_SERVITOR_OR_PET_AND_THEREFORE_CANNOT_USE_THE_AUTOMATIC_USE_FUNCTION: i16 = 1676;
     /// "You don't have enough soulshots needed for a servitor."
     pub const YOU_DON_T_HAVE_ENOUGH_SOULSHOTS_NEEDED_FOR_A_PET_SERVITOR: i16 = 1701;
+    pub const YOU_DON_T_HAVE_ENOUGH_SPIRITSHOTS_NEEDED_FOR_A_PET_SERVITOR: i16 = 1700;
+    pub const PETS_AND_SERVITORS_ARE_NOT_AVAILABLE_AT_THIS_TIME: i16 = 574;
+    pub const SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT: i16 = 1598;
+    pub const THAT_IS_THE_WRONG_GRADE_OF_SOULSHOT_FOR_THAT_FISHING_POLE: i16 = 1479;
     pub const THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED: i16 = 1434;
     pub const DUE_TO_INSUFFICIENT_S1_THE_AUTOMATIC_USE_FUNCTION_HAS_BEEN_DEACTIVATED: i16 = 1435;
     pub const DUE_TO_INSUFFICIENT_S1_THE_AUTOMATIC_USE_FUNCTION_CANNOT_BE_ACTIVATED: i16 = 1436;

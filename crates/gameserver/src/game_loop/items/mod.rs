@@ -47,5 +47,5 @@ pub(crate) use handlers::{
 };
 pub(crate) use shots::{
     auto_shots, broadcast_shot_visual, charge_fish_shot, charge_shot, disable_auto_shots_all,
-    handle_request_auto_soul_shot, recharge_shots, remove_auto_shot, shot_visual,
+    handle_request_auto_soul_shot, recharge_shots, remove_auto_shot, use_beast_shot,
 };

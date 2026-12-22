@@ -436,6 +436,13 @@ pub struct World {
     /// One per castle, built at boot (`DbEvent::SiegesLoaded`) from the
     /// `siege_clans` table. In-progress state is runtime-only.
     pub sieges: HashMap<i32, crate::model::siege::Siege>,
+    /// Java `Clan._siegeKills` / `_siegeDeaths` as `clan id → (kills,
+    /// deaths)`. They belong to the **clan**, not to a siege: any kill between
+    /// two clanned non-friends standing in an active siege zone (castle or
+    /// fortress, registered or not) counts (`Player.onPlayerKill`), and only
+    /// `Siege.endSiege` zeroes them, for that castle siege's attacker and
+    /// defender clans. Runtime only; a destroyed clan's entry goes with it.
+    pub siege_kill_counts: HashMap<i32, (i32, i32)>,
 
     /// The fortresses (Java `FortManager._forts`) by residence id, loaded at
     /// boot (`DbEvent::FortsLoaded`). Their sieges are in [`Self::sieges`].
@@ -797,6 +804,7 @@ impl World {
             castles: Vec::new(),
             castle_side_npcs: HashMap::new(),
             sieges: HashMap::new(),
+            siege_kill_counts: HashMap::new(),
             forts: std::collections::BTreeMap::new(),
             manor: crate::model::manor::ManorState::default(),
             clan_halls: HashMap::new(),

@@ -1138,3 +1138,39 @@ fn region_board_renders_the_castles() {
     assert!(html.contains("NPC"), "unowned regions say NPC");
     assert!(html.contains('%'), "the tax column renders");
 }
+
+/// Java `MultisellData.separateAndSend`: a list restricted to its `<npcs>`
+/// is not opened without one of them, except for a GM, who is told the list
+/// is restricted and gets it all the same.
+#[test]
+fn a_restricted_multisell_opens_without_its_npc_only_for_a_gm() {
+    const PLAYER: i32 = 7291;
+    /// 1235 names the two Clan Traders and no `-1` sentinel.
+    const LIST: i32 = 1235;
+
+    let (mut world, ..) = test_world();
+    load_real_multisell_data(&mut world, DIST);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+
+    multisell::separate_and_send(&mut world, 1, PLAYER, None, LIST, false);
+    assert!(
+        !world.objects.has_component::<ActiveMultisell>(&PLAYER),
+        "a player is refused"
+    );
+
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .access_level = world.data.admin.highest_level();
+    multisell::separate_and_send(&mut world, 1, PLAYER, None, LIST, false);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<ActiveMultisell>(&PLAYER)
+            .map(|a| (a.list_id, a.npc_oid)),
+        Some((LIST, 0)),
+        "a GM gets the list"
+    );
+}

@@ -252,6 +252,10 @@ pub(crate) async fn run(
                 class_index,
                 old_class_id,
             } => characters::wipe_subclass_slot(&db, char_id, class_index, old_class_id).await,
+            DbCommand::DeleteSkillSave {
+                char_id,
+                class_index,
+            } => characters::delete_skill_save(&db, char_id, class_index).await,
             DbCommand::StoreSubClass {
                 char_id,
                 class_id,

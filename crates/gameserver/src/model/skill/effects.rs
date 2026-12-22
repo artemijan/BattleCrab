@@ -850,6 +850,11 @@ pub enum SkillEffect {
         hp_percent: i32,
         mp_percent: i32,
         cp_percent: i32,
+        /// Java `_instanceId` — the `;`-separated `<instanceId>` list of
+        /// instance **template** ids (Burning Blood 15401 names
+        /// 205;206;207). Non-empty: the revive is proposed only while the
+        /// caster stands in an instance of one of them. Sorted, deduplicated.
+        instance_ids: Vec<i32>,
     },
     /// `handlers/effecthandlers/NightStatModify.java` — Shadow Sense (294),
     /// "increases Accuracy by 3 **at night**".

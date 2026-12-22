@@ -390,3 +390,83 @@ fn a_siege_stamps_and_clears_each_members_side() {
     assert_eq!(state(&world, 4001), (0, 0), "cleared when the siege ends");
     assert_eq!(state(&world, 4002), (0, 0));
 }
+
+/// **Siege kills and deaths belong to the clan** (Java `Clan._siegeKills` /
+/// `_siegeDeaths`, bumped by `Player.onPlayerKill`): a kill between two
+/// clanned players in an active siege zone counts one each way, siege friends
+/// and clanless players count nothing.
+#[test]
+fn a_siege_field_kill_counts_for_both_clans() {
+    use model::siege::SiegeClanType::{Attacker, Defender, Owner};
+    let kill =
+        |w: &mut World| crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(w, 4001, 4002);
+
+    let mut world = siege_sides_world(Owner, Attacker);
+    kill(&mut world);
+    kill(&mut world);
+    assert_eq!(world.siege_kill_counts.get(&500), Some(&(2, 0)));
+    assert_eq!(world.siege_kill_counts.get(&700), Some(&(0, 2)));
+
+    // `targetClan == null` — nothing moves for either.
+    world
+        .objects
+        .get_component_mut::<Player>(&4002)
+        .unwrap()
+        .clan_id = 0;
+    kill(&mut world);
+    assert_eq!(world.siege_kill_counts.get(&500), Some(&(2, 0)));
+
+    // Two defender clans are siege friends (`isSiegeFriend`).
+    let mut world = siege_sides_world(Owner, Defender);
+    crate::game_loop::siege::update_player_siege_state_flags(&mut world, 3, false);
+    kill(&mut world);
+    assert!(world.siege_kill_counts.is_empty(), "friends do not count");
+}
+
+/// **Only `Siege.endSiege` resets them, and only for that siege's attacker
+/// and defender clans.** A clan counting from another siege, a defender still
+/// awaiting approval and a clan that is not registered at all keep theirs.
+#[test]
+fn ending_a_siege_clears_only_its_own_clans_counters() {
+    use model::siege::SiegeClanType::{Attacker, DefenderPending, Owner};
+    let mut world = siege_sides_world(Owner, Attacker);
+    // `endSiege` sends the field's non-owners to town.
+    world.data.map_region = crate::data::MapRegionData::load_from(crate::data::DIST_GAME);
+    world
+        .sieges
+        .get_mut(&3)
+        .unwrap()
+        .add_clan(800, DefenderPending);
+    // A second siege running at the same time, with its own attacker.
+    let mut other = model::siege::Siege::new(5);
+    other.add_clan(900, Attacker);
+    other.in_progress = true;
+    world.sieges.insert(5, other);
+    for clan in [500, 700, 800, 900, 950] {
+        world.siege_kill_counts.insert(clan, (3, 1));
+    }
+
+    crate::game_loop::siege::end_siege(&mut world, 3);
+
+    assert_eq!(
+        world.siege_kill_counts.get(&500),
+        None,
+        "the owner defended"
+    );
+    assert_eq!(world.siege_kill_counts.get(&700), None, "the attacker");
+    assert_eq!(
+        world.siege_kill_counts.get(&800),
+        Some(&(3, 1)),
+        "a pending defender is on neither roster"
+    );
+    assert_eq!(
+        world.siege_kill_counts.get(&900),
+        Some(&(3, 1)),
+        "the other siege is still running"
+    );
+    assert_eq!(
+        world.siege_kill_counts.get(&950),
+        Some(&(3, 1)),
+        "an unregistered clan is never reset"
+    );
+}

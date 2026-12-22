@@ -66,30 +66,32 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
 /// * the party branch asks nothing but `exp > 0`, so every rewarded member of
 ///   a party that kills a boss gets the restore, whatever the key says.
 ///
-/// Not modelled: a raid *minion* is a `Monster` with `_isRaid` set, so Java
-/// charges it at the boss divisor; the template cannot tell, and it is
-/// charged at the mob divisor here.
+/// `is_raid` is Java's `_isRaid` / `target.isRaid()`: a `RaidBoss`, a
+/// `GrandBoss`, **or a raid minion** (`Monster.onSpawn`:
+/// `setIsRaidMinion(_master.isRaid())` sets `_isRaid` too). It picks the
+/// divisor only. The sign flip is the two boss *classes'* override, so a
+/// minion — a plain `Monster` — is charged, at the boss divisor.
 pub(crate) fn consume_kill_vitality(
     world: &mut World,
     player_oid: i32,
     player_level: i32,
     t: &NpcTemplate,
     exp: f64,
+    is_raid: bool,
 ) {
     if !world.cfg.character.enable_vitality {
         return;
     }
-    let is_boss = t.is_raid();
     let delta = crate::game_loop::character::vitality::kill_vitality_delta(
         world,
         t.level,
         t.exp,
         player_level,
         exp,
-        is_boss,
+        is_raid,
     );
     // `RaidBoss.getVitalityPoints` / `GrandBoss.getVitalityPoints`.
-    let delta = if is_boss { -delta } else { delta };
+    let delta = if t.is_raid() { -delta } else { delta };
     crate::game_loop::character::vitality::update_vitality_points(
         world, player_oid, delta, true, false,
     );

@@ -454,9 +454,24 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     }
     // 5. `restoreEffects()` for the incoming class, once its skills and stats
     //    are in place: the reuses still running (Java's `time > 10`), then the
-    //    stored buffs with their remaining time. Java deletes the rows it
-    //    restored; here the bank entry was taken, and the next flush rewrites
-    //    the index's rows from the live state.
+    //    stored buffs with their remaining time. Java then deletes the index's
+    //    rows (`DELETE_SKILL_SAVE`): the bank entry was taken above, and the
+    //    rows go here, so nothing restored once can be restored again.
+    //
+    //    Without `SubclassStoreSkillCooltime` Java's switch stores the reuses
+    //    alone (`storeEffect(false)`), and a logout's buff rows are deleted
+    //    by the login that restores them, so an inactive index never holds a
+    //    buff row. One found here was written by an older build of this
+    //    server and is dropped, not applied.
+    let _ = world.db.send(crate::db::DbCommand::DeleteSkillSave {
+        char_id: player_oid,
+        class_index,
+    });
+    let incoming_buffs = if world.cfg.character.subclass_store_skill_cooltime {
+        incoming_buffs
+    } else {
+        Vec::new()
+    };
     let now_ms = commons::util::now_millis();
     let now_tick = world.tick;
     if let Some(reuses) = world

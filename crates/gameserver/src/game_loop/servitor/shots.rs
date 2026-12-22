@@ -1,7 +1,5 @@
 //! Summon shots: Beast Soulshot/Spiritshot charging and spending.
 
-use super::npc_template_id;
-use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::network::server_packets;
 use crate::world::World;
@@ -21,14 +19,6 @@ impl SummonShot {
         match self {
             SummonShot::Soulshot => ActionType::SummonSoulshot,
             SummonShot::Spiritshot => ActionType::SummonSpiritshot,
-        }
-    }
-
-    /// The pet level row's per-swing cost column.
-    fn per_hit(self, level: &crate::data::pet_data::PetLevel) -> i32 {
-        match self {
-            SummonShot::Soulshot => level.soulshot_count,
-            SummonShot::Spiritshot => level.spiritshot_count,
         }
     }
 
@@ -64,19 +54,52 @@ fn disable_auto_shot(world: &mut World, owner: i32, item_id: i32, shot_type: i32
     );
 }
 
-/// Java `Summon.rechargeShots` plus the `BeastSoulShot`/`BeastSpiritShot`
-/// handler it delegates to — charge a summon from its **owner's** Beast shots.
+/// Java `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()` — how many
+/// of the owner's Beast shots one charge of this summon costs.
+///
+/// A `Pet` overrides both with its level row (`getPetLevelData()`); every
+/// other summon reads its NPC template's `<shots soul= spirit=>`, with 1
+/// standing in for an unset (non-positive) value.
+pub(crate) fn shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i64 {
+    let pet_level = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .map(|p| p.level);
+    if let Some(level) = pet_level {
+        return crate::game_loop::npc::npc_id_of(world, summon_oid)
+            .and_then(|id| world.data.pet_data.get(id))
+            .and_then(|t| t.levels.get(&level))
+            .map(|l| {
+                if physical {
+                    l.soulshot_count
+                } else {
+                    l.spiritshot_count
+                }
+            })
+            .unwrap_or(1)
+            .max(1) as i64;
+    }
+    let per_hit = crate::game_loop::npc::npc_template(world, summon_oid)
+        .map(|t| if physical { t.soul_shot } else { t.spirit_shot })
+        .unwrap_or(0);
+    if per_hit > 0 { per_hit as i64 } else { 1 }
+}
+
+/// Java `Summon.rechargeShots` — run the `BeastSoulShot`/`BeastSpiritShot`
+/// handler for every Beast shot of this kind the **owner** has armed.
 ///
 /// The owner's auto-shot list is the switch: a Beast shot only fires if the
-/// player toggled it on. Each charge costs the *pet's current level row*
-/// count, so a high-level pet is markedly more expensive to keep shotted —
-/// which is the mechanic, not an incidental detail.
+/// player toggled it on. The handler
+/// ([`use_beast_shot`](crate::game_loop::items::use_beast_shot)) is the same
+/// one a click by hand runs, so one pass charges the pet **and every living
+/// servitor** not charged yet, for the sum of their [`shots_per_hit`] — and
+/// charges none of them when the stack is short of that sum, retiring the
+/// toggle through `disableAutoShot` instead.
 ///
-/// Both ways of coming up short retire the toggle, as Java does: the item gone
-/// from the bag entirely is `Summon.rechargeShots`'s own `removeAutoSoulShot`,
-/// and a stack too thin for one swing is the handler's `destroyItemWithoutTrace`
-/// failing into `disableAutoShot`. Without them a player who runs dry keeps a
-/// lit toggle over a summon that silently stopped using shots.
+/// An armed item gone from the bag entirely is `Summon.rechargeShots`'s own
+/// `removeAutoSoulShot`; the port echoes that one to the client too, or a
+/// player who runs dry keeps a lit toggle over a summon that silently stopped
+/// using shots.
 ///
 /// Java prunes *every* absent entry on this pass, ours only this kind's — the
 /// rest are the player's own shots, which [`crate::game_loop::items::recharge_shots`]
@@ -89,8 +112,6 @@ fn disable_auto_shot(world: &mut World, owner: i32, item_id: i32, shot_type: i32
 fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) -> bool {
     use crate::model::components::combat::ChargedShots;
 
-    // `summon.isChargedShot(type)`, the type being the item's: a Blessed
-    // Beast Spiritshot asks for, and charges, `BLESSED_SPIRITSHOTS`.
     let charged = |world: &World, blessed: bool| {
         if blessed {
             return blessed_spiritshot_charged(world, summon_oid);
@@ -106,30 +127,20 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
     let Some(owner) = super::owner_of(world, summon_oid) else {
         return charged(world, false) || charged(world, kind == SummonShot::Spiritshot);
     };
-    // How many the swing costs: from the pet's level row. A servitor has no
-    // pet row, so it uses one — Java reads `getSoulShotsPerHit()`, which for a
-    // plain servitor is its template's.
-    let per_hit = world
-        .objects
-        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
-        .and_then(|p| {
-            npc_template_id(world, summon_oid)
-                .and_then(|id| world.data.pet_data.get(id))
-                .and_then(|t| t.levels.get(&p.level))
-                .map(|l| kind.per_hit(l))
-        })
-        .unwrap_or(1)
-        .max(1) as i64;
 
     // Java iterates the owner's auto-shot list and picks the entries whose
-    // `default_action` marks them as *summon* shots; the handler of each one
-    // charges its own shot type unless that one is charged already.
+    // `default_action` marks them as *summon* shots; each one's handler does
+    // the rest.
     for item_id in crate::game_loop::items::auto_shots(world, owner) {
-        if world.data.item_data.get(item_id).map(|t| t.default_action) != Some(kind.action()) {
+        let Some((action, handler)) = world
+            .data
+            .item_data
+            .get(item_id)
+            .map(|t| (t.default_action, t.handler))
+        else {
             continue;
-        }
-        let blessed = kind == SummonShot::Spiritshot && is_blessed_beast_spiritshot(item_id);
-        if charged(world, blessed) {
+        };
+        if action != kind.action() {
             continue;
         }
         let have = world
@@ -137,43 +148,11 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
             .get_component::<crate::model::inventory::Inventory>(&owner)
             .map(|inv| inv.count_of(item_id))
             .unwrap_or(0);
-        if have < per_hit {
+        if have == 0 {
             disable_auto_shot(world, owner, item_id, kind.shot_type());
             continue;
         }
-        let changes = world
-            .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&owner)
-            .map(|inv| inv.remove_item(item_id, per_hit))
-            .unwrap_or_default();
-        inventory::send_inventory_update(world, owner, changes);
-        if blessed {
-            charge_blessed_spiritshot(world, summon_oid);
-        } else {
-            if world
-                .objects
-                .get_component::<ChargedShots>(&summon_oid)
-                .is_none()
-            {
-                world
-                    .objects
-                    .add_components(&summon_oid, ChargedShots::default());
-            }
-            if let Some(c) = world.objects.get_component_mut::<ChargedShots>(&summon_oid) {
-                match kind {
-                    SummonShot::Soulshot => c.soulshot = true,
-                    SummonShot::Spiritshot => c.spiritshot = true,
-                }
-            }
-        }
-        // The owner's ruby or sapphire shows on the summon as on themselves.
-        let visual = crate::game_loop::items::shot_visual(
-            world,
-            owner,
-            item_id,
-            matches!(kind, SummonShot::Soulshot),
-        );
-        crate::game_loop::items::broadcast_shot_visual(world, summon_oid, &visual);
+        crate::game_loop::items::use_beast_shot(world, owner, item_id, handler);
     }
     charged(world, false) || charged(world, kind == SummonShot::Spiritshot)
 }

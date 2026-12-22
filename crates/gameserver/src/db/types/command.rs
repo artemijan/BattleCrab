@@ -214,6 +214,14 @@ pub enum DbCommand {
         class_index: i32,
         old_class_id: i32,
     },
+    /// `Player.restoreEffects`' closing `DELETE_SKILL_SAVE`: drop every
+    /// `character_skills_save` row of one class index, once a class switch
+    /// has restored them. The next flush under that index writes the live
+    /// state back.
+    DeleteSkillSave {
+        char_id: i32,
+        class_index: i32,
+    },
     StoreSubClass {
         char_id: i32,
         class_id: i32,

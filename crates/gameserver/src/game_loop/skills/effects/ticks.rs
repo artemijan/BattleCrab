@@ -634,15 +634,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
 
     // `ResurrectionSpecial.onExit` — the auto-resurrect. The buff does nothing
     // while it is up; what fires it is being *stripped*, which is what death
-    // does.
-    //
-    // Java refuses in an olympiad match (`isInOlympiadMode()`), which matters:
-    // an auto-resurrect inside a duel-to-the-death would decide the match. The
-    // `instanceId` allow-list is the other half and stays unmodelled — no
-    // carrier on this dist declares one, so the list is empty everywhere.
-    if crate::game_loop::olympiad::in_match(world, player_object_id) {
-        return;
-    }
+    // does. Java's order: the bearer's player in an olympiad match → nothing;
+    // then the `instanceId` allow-list against the **caster's** instance
+    // template; then the proposal.
     if let Some(res) = world.data.skill_data.get(skill_id, 1).and_then(|s| {
         s.effects.iter().find_map(|e| match e {
             SkillEffect::ResurrectionSpecial {
@@ -650,41 +644,73 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                 hp_percent,
                 mp_percent,
                 cp_percent,
-            } => Some((*power, *hp_percent, *mp_percent, *cp_percent)),
+                instance_ids,
+            } => Some((
+                *power,
+                *hp_percent,
+                *mp_percent,
+                *cp_percent,
+                instance_ids.clone(),
+            )),
             _ => None,
         })
     }) {
-        let (power, hp, mp, cp) = res;
-        // `target.reviveRequest(caster, false, …)`: the proposal is made in
-        // the name of whoever cast the buff (Salvation 1410 and the Marks of
-        // Resurrection land on someone else). A dead pet's goes out in its
-        // owner's name, `target.reviveRequest(target, true, …)`. A buff with
-        // no recorded caster, or one whose caster has left the world, falls
-        // back to the bearer, which is what a self-buff's caster is.
-        let reviver = if world
+        let (power, hp, mp, cp, instance_ids) = res;
+        // `effected.asPlayer()` — a pet's is its owner.
+        let pet_owner = if world
             .objects
             .has_component::<crate::model::components::summons::PetOf>(&player_object_id)
         {
             crate::game_loop::servitor::owner_of(world, player_object_id)
         } else {
-            world
+            None
+        };
+        // `effector.asPlayer()`: whoever cast the buff (Salvation 1410 and the
+        // Marks of Resurrection land on someone else). A buff with no recorded
+        // caster, or one whose caster has left the world, falls back to the
+        // bearer, which is what a self-buff's caster is.
+        let caster = world
+            .objects
+            .get_component::<crate::model::skill::active_buff::BuffCasters>(&player_object_id)
+            .and_then(|c| c.0.get(&skill_id).copied())
+            .filter(|caster| world.objects.has_component::<crate::model::Player>(caster))
+            .unwrap_or(player_object_id);
+        // `target.isInOlympiadMode()` — an auto-resurrect inside a match
+        // would decide it.
+        let in_olympiad =
+            crate::game_loop::olympiad::in_match(world, pet_owner.unwrap_or(player_object_id));
+        // `!_instanceId.isEmpty() && (instance == null ||
+        // !_instanceId.contains(instance.getTemplateId()))`, on
+        // `caster.getInstanceWorld()`.
+        let instance_allowed = instance_ids.is_empty()
+            || world
+                .instances
+                .get(helpers::instance_of(world, caster))
+                .is_some_and(|i| instance_ids.contains(&i.template_id));
+        if !in_olympiad && instance_allowed {
+            // `target.reviveRequest(caster, false, …)` for a player; a dead
+            // pet's goes out in its owner's name,
+            // `target.reviveRequest(target, true, …)`.
+            let reviver = if world
                 .objects
-                .get_component::<crate::model::skill::active_buff::BuffCasters>(&player_object_id)
-                .and_then(|c| c.0.get(&skill_id).copied())
-                .filter(|caster| world.objects.has_component::<crate::model::Player>(caster))
+                .has_component::<crate::model::components::summons::PetOf>(&player_object_id)
+            {
+                pet_owner.unwrap_or(player_object_id)
+            } else {
+                caster
+            };
+            crate::game_loop::death::revive_request(
+                world,
+                reviver,
+                player_object_id,
+                power,
+                hp,
+                mp,
+                cp,
+                skill_id,
+                0, // no affectRange bypass — this is a self-revive, not a mass one
+            );
         }
-        .unwrap_or(player_object_id);
-        crate::game_loop::death::revive_request(
-            world,
-            reviver,
-            player_object_id,
-            power,
-            hp,
-            mp,
-            cp,
-            skill_id,
-            0, // no affectRange bypass — this is a self-revive, not a mass one
-        );
     }
     // `SkillEvasion.onExit` — `removeSkillEvasionTypeValue(magicType, amount)`.
     // Merged onto a per-bucket map rather than a `Stat`, so it needs its own

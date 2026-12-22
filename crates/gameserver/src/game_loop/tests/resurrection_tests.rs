@@ -486,9 +486,82 @@ fn salvation_skill() -> Skill {
             hp_percent: 0,
             mp_percent: 0,
             cp_percent: 0,
+            instance_ids: Vec::new(),
         }],
         ..Default::default()
     }
+}
+
+/// Burning Blood (15401) — the one carrier with an `<instanceId>` list.
+fn burning_blood_skill() -> Skill {
+    Skill {
+        id: 15401,
+        level: 1,
+        target_type: TargetType::Self_,
+        abnormal_time: 2400,
+        abnormal_type: "RESURRECTION_SPECIAL".into(),
+        effects: vec![SkillEffect::ResurrectionSpecial {
+            power: 100,
+            hp_percent: 0,
+            mp_percent: 0,
+            cp_percent: 0,
+            instance_ids: vec![205, 206, 207],
+        }],
+        ..Default::default()
+    }
+}
+
+/// Buff [`CORPSE`] with Burning Blood while it stands in a fresh instance
+/// of `template` (`None` = the overworld), kill it and strip the buff.
+fn die_under_burning_blood(template: Option<i32>) -> bool {
+    let (mut world, _db, _l) = cast_test_world();
+    let _c = ingame_caster(&mut world, CID, CORPSE, 0, 0);
+    if let Some(template) = template {
+        let instance = world.instances.create(template);
+        world.objects.add_components(
+            &CORPSE,
+            crate::model::components::space::InstanceId(instance),
+        );
+    }
+    self_buff_the_corpse(&mut world, &burning_blood_skill());
+    kill(&mut world, CORPSE, 10_000);
+    effects::handle_buff_expire(&mut world, CORPSE, 15401);
+    proposed(&world)
+}
+
+/// Java `ResurrectionSpecial.onExit`: a non-empty `_instanceId` proposes only
+/// while `caster.getInstanceWorld()` is an instance of a listed **template**.
+#[test]
+fn an_instance_listed_auto_resurrect_fires_only_in_those_instances() {
+    assert!(
+        die_under_burning_blood(Some(206)),
+        "inside a listed instance template it proposes"
+    );
+    assert!(
+        !die_under_burning_blood(Some(208)),
+        "another instance template is refused"
+    );
+    assert!(
+        !die_under_burning_blood(None),
+        "`instance == null` — the overworld — is refused"
+    );
+}
+
+/// The dist's `<instanceId>205;206;207</instanceId>` reaches the effect, and
+/// the carriers without one keep an empty list (no restriction).
+#[test]
+fn real_dist_resurrection_special_reads_its_instance_list() {
+    let skills = dist::skills();
+    let list = |id: i32| {
+        skills.get(id, 1).and_then(|s| {
+            s.effects.iter().find_map(|e| match e {
+                SkillEffect::ResurrectionSpecial { instance_ids, .. } => Some(instance_ids.clone()),
+                _ => None,
+            })
+        })
+    };
+    assert_eq!(list(15401), Some(vec![205, 206, 207]));
+    assert_eq!(list(1410), Some(Vec::new()));
 }
 
 /// Register `skill` and land it on [`CORPSE`], who is the caster and the target

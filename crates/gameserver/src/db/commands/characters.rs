@@ -116,6 +116,16 @@ pub(super) async fn delete_quest_rows(
     );
 }
 
+pub(super) async fn delete_skill_save(db: &DatabaseConnection, char_id: i32, class_index: i32) {
+    warn_err(
+        entity::character_skills_save::Entity::delete_many()
+            .filter(entity::character_skills_save::Column::CharId.eq(char_id))
+            .filter(entity::character_skills_save::Column::ClassIndex.eq(class_index))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn wipe_subclass_slot(
     db: &DatabaseConnection,
     char_id: i32,

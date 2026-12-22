@@ -87,15 +87,27 @@ pub(crate) fn separate_and_send(
 
     // `!isNpcAllowed(-1) && ((npc == null) || !isNpcAllowed(npc.getId()))` —
     // a list without the `-1` sentinel is restricted to its `<npcs>`
-    // allow-list, and with no npc at all it is out of reach. (The GM bypass
-    // Java grants here is omitted.)
+    // allow-list, and with no npc at all it is out of reach. A GM is told so
+    // and gets the list all the same (`player.isGM()`).
     let restricted = match npc_id {
         Some(id) => !list.is_npc_allowed(id),
         None => true,
     };
     if !list.is_npc_allowed(-1) && restricted {
-        warn!("Multisell: list {list_id} is not allowed from npc {npc_id:?} (player {player}).",);
-        return;
+        if crate::game_loop::helpers::is_gm(world, player) {
+            crate::game_loop::helpers::send_message(
+                world,
+                client_id,
+                &format!(
+                    "Multisell {list_id} is restricted. Under current conditions cannot be used. Only GMs are allowed to use it."
+                ),
+            );
+        } else {
+            warn!(
+                "Multisell: list {list_id} is not allowed from npc {npc_id:?} (player {player}).",
+            );
+            return;
+        }
     }
 
     let rows = if inventory_only {

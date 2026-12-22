@@ -293,12 +293,19 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
         p.is_noble = true;
         p.clan_leader = true;
     }
+    // The counters are the clan's own (Java `Clan.getSiegeKills()` /
+    // `getSiegeDeaths()`), wherever they were earned.
+    world.siege_kill_counts.insert(10, (7, 4));
     cmd(&mut world, 1, 99);
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("the siege status page");
     assert!(page.contains("Siege Status Report"), "{page}");
+    assert!(
+        page.contains("Kills: 7<br1>") && page.contains("Deaths: 4<br>"),
+        "the clan's counters: {page}"
+    );
     assert!(
         page.contains("Not in the siege zone"),
         "the online member is listed, outside the zone: {page}"

@@ -305,6 +305,40 @@ fn kill_cost_floors_at_one_and_skips_worthless_mobs() {
     );
 }
 
+/// From level 85 the divisor is `VitalityConsumeByBoss` for anything Java
+/// flags `_isRaid` — which `Monster.onSpawn` sets on a raid's minion — and
+/// `VitalityConsumeByMob` otherwise. The minion is still a plain `Monster`,
+/// so the kill is a charge, not the boss classes' restore.
+#[test]
+fn a_raid_minion_is_charged_at_the_boss_divisor() {
+    let (mut world, _tx, _rx, _l) = vitality_world();
+    let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
+    world.cfg.npc.vitality_consume_by_mob = 2250;
+    world.cfg.npc.vitality_consume_by_boss = 1125;
+    drain(&mut out);
+
+    let mut t = crate::data::npc_data::default_template(20003);
+    t.type_name = "Monster".into();
+    t.level = 85;
+    t.exp = 5000.0;
+
+    // exp 11 250 at level 85, gap floored to 1: 11250 / 2250 = 5 as a mob.
+    set_points(&mut world, OID, 10_000);
+    crate::game_loop::death::consume_kill_vitality(&mut world, OID, 85, &t, 11_250.0, false);
+    assert_eq!(vitality_of(&world, OID), 9_995);
+
+    // The same monster as a raid's minion: 11250 / 1125 = 10, still a charge.
+    set_points(&mut world, OID, 10_000);
+    crate::game_loop::death::consume_kill_vitality(&mut world, OID, 85, &t, 11_250.0, true);
+    assert_eq!(vitality_of(&world, OID), 9_990);
+
+    // A `RaidBoss` restores by the boss amount (`-super.getVitalityPoints`).
+    t.type_name = "RaidBoss".into();
+    set_points(&mut world, OID, 10_000);
+    crate::game_loop::death::consume_kill_vitality(&mut world, OID, 85, &t, 11_250.0, true);
+    assert_eq!(vitality_of(&world, OID), 10_010);
+}
+
 /// A real kill drains the killer's pool through the full `calculate_rewards`
 /// path, and the drained pool then stops doubling the reward.
 #[test]

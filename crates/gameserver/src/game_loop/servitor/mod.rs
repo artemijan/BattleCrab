@@ -60,7 +60,7 @@ pub(crate) use pet::{
 pub(crate) use restore::{restore_pet_on_login, restore_servitor_on_login, sync_summon_row};
 pub(crate) use shots::{
     blessed_spiritshot_charged, charge_blessed_spiritshot, is_blessed_beast_spiritshot,
-    recharge_shots, recharge_spiritshots, uncharge_soulshot, uncharge_spiritshot,
+    recharge_shots, recharge_spiritshots, shots_per_hit, uncharge_soulshot, uncharge_spiritshot,
 };
 pub(crate) use stats::{ability_change_pump, recalculate_pet_stats, recompute_servitors};
 
@@ -487,8 +487,9 @@ fn build_pet_info(
     w.write_i32(cs.m_atk_spd);
     w.write_u8(0); // ride status
     w.write_u8(0); // team
-    w.write_u8(0); // soulshots per hit
-    w.write_u8(0); // spiritshots per hit
+    // `getSoulShotsPerHit()` / `getSpiritShotsPerHit()`.
+    w.write_u8(shots_per_hit(world, servitor_oid, true) as u8);
+    w.write_u8(shots_per_hit(world, servitor_oid, false) as u8);
     w.write_i32(0);
     w.write_i32(0); // transformation id
     w.write_u8(summon_points_used(world, owner_oid) as u8);

@@ -34,9 +34,6 @@ const REASON_WIN: u8 = 0;
 const REASON_LOSE: u8 = 1;
 const REASON_STOP: u8 = 2;
 
-/// Java `SystemMessageId` 1638, not in `sm_ids` yet.
-const YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE: i16 = 1638;
-
 /// `Player.isFishing()`.
 pub(crate) fn is_fishing(world: &World, player: i32) -> bool {
     world
@@ -166,7 +163,7 @@ fn cast_line(world: &mut World, player: i32) {
             world,
             player,
             sp::system_message_with(
-                YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE,
+                sp::sm_ids::YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE,
                 &[],
             ),
         );
