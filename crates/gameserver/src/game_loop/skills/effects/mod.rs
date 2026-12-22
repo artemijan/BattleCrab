@@ -52,8 +52,8 @@ use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::npc::ai::force_attack_target;
 pub(crate) use aggro::{add_hate, delete_hate, delete_hate_of_me, randomize_hate, target_me};
 pub(crate) use continuous::{
-    apply_continuous_effects, broadcast_change_wait_type, refresh_abnormal_visuals,
-    restore_persisted_buffs, set_collision_grown, stop_fake_death,
+    apply_continuous_effects, refresh_abnormal_visuals, restore_persisted_buffs,
+    set_collision_grown, stop_fake_death,
 };
 pub(crate) use control::{
     apply_block_actions_interrupt, apply_mute_interrupt, blink, bluff, break_fake_death_on_damage,

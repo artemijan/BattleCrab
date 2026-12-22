@@ -43,6 +43,15 @@ if echo "$staged" | grep -q '\.rs$'; then
     # -D warnings so a warning fails the commit rather than scrolling past.
     cargo clippy --workspace --all-targets -- -D warnings \
         || fail "clippy found lint errors" "cargo clippy --workspace --all-targets  (then fix or #[allow] with a reason)"
+
+    # Duplicate code, against dupes.toml and .dupes-ignore.toml. A new group
+    # is either a copy to remove or a same-shaped pair to record with
+    # `cargo dupes ignore <fingerprint> --reason "..."`. Skipped where the
+    # tool is not installed (`cargo install cargo-dupes`).
+    if command -v cargo-dupes >/dev/null 2>&1; then
+        cargo dupes check >/dev/null 2>&1 \
+            || fail "cargo dupes found duplicated code" "cargo dupes report  (remove the copy, or cargo dupes ignore <fingerprint> --reason ...)"
+    fi
 fi
 
 # ---- Frontend --------------------------------------------------------------

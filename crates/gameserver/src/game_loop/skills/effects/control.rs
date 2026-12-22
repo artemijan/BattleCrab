@@ -1,5 +1,4 @@
 use super::attribute_mod;
-use super::broadcast_change_wait_type;
 use super::calc_general_trait_bonus;
 use super::expire_buffs_where;
 use super::player_or_npc_level;
@@ -508,7 +507,7 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     world
         .objects
         .remove_component::<crate::model::components::space::Movement>(&target_oid);
-    broadcast_change_wait_type(
+    crate::game_loop::character::sit_stand::broadcast_wait_type(
         world,
         target_oid,
         server_packets::wait_type::START_FAKEDEATH,

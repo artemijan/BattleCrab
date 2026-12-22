@@ -331,7 +331,9 @@ fn set_action_block(world: &mut World, object_id: i32, blocked: bool) {
     }
 }
 
-fn broadcast_wait_type(world: &World, object_id: i32, wait_type: i32) {
+/// `broadcastPacket(new ChangeWaitType(creature, waitType))`, the creature
+/// included.
+pub(crate) fn broadcast_wait_type(world: &World, object_id: i32, wait_type: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };

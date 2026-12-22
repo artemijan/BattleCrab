@@ -6,8 +6,7 @@
 //! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
-use super::q10751_winds_of_fate_encounters::TOP_CENTER;
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use super::letters_from_the_queen::{Answers, QueenLetter};
 
 pub const QUEST_NAME: &str = "Q10798_LettersFromTheQueenDragonValley";
 
@@ -18,102 +17,26 @@ const NAMO: i32 = 33973;
 const SOE_TOWN_OF_GIRAN: i32 = 39586;
 const SOE_DRAGON_VALLEY: i32 = 39587;
 
-const LETTER: Letter = Letter {
-    quest_id: 10798,
-    start_soe: SOE_TOWN_OF_GIRAN,
-    teleport: (86674, 148630, -3401),
-    ertheia: true,
-    start_sound: "Npcdialog1.serenia_quest_11",
-    min_level: 81,
-    max_level: 84,
-    mark: Mark::Anyone,
-};
 const YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER: i32 = 1802678;
 
-pub struct Q10798LettersFromTheQueenDragonValley;
-
-impl QuestScript for Q10798LettersFromTheQueenDragonValley {
-    fn id(&self) -> i32 {
-        10798
-    }
-    fn name(&self) -> &'static str {
-        QUEST_NAME
-    }
-    fn html_dir(&self) -> &'static str {
-        "quests/Q10798_LettersFromTheQueenDragonValley"
-    }
-    fn start_npcs(&self) -> &[i32] {
-        &[]
-    }
-    fn talk_npcs(&self) -> &[i32] {
-        &[MAXIMILIAN, NAMO]
-    }
-    fn quest_items(&self) -> &[i32] {
-        &[SOE_TOWN_OF_GIRAN, SOE_DRAGON_VALLEY]
-    }
-    fn handles_global_events(&self) -> bool {
-        true
-    }
-
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        LETTER.start_condition_html(ctx)
-    }
-
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30120-02.html" | "33973-02.html" => {}
-            "30120-03.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-                ctx.give_items(SOE_DRAGON_VALLEY, 1);
-            }
-            "33973-03.html" if ctx.is_cond(3) => {
-                ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(1277640, 306);
-                ctx.send_screen_message_npc_string(
-                    YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER,
-                    TOP_CENTER,
-                    8000,
-                );
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
-    }
-
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let mut html = ctx.no_quest_html();
-        if ctx.has_qs() && ctx.is_started() {
-            if ctx.npc_id == MAXIMILIAN {
-                html = if ctx.is_cond(2) {
-                    "30120-01.html"
-                } else {
-                    "30120-04.html"
-                }
-                .to_string();
-            } else if ctx.is_cond(3) {
-                html = "33973-01.html".to_string();
-            }
-        }
-        Some(html)
-    }
-
-    fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
-        LETTER.on_tutorial_mark(ctx, mark_id);
-    }
-    fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {
-        LETTER.on_player_bypass(ctx, command);
-    }
-    fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {
-        LETTER.on_level_changed(ctx, old_level, new_level);
-    }
-    fn on_login(&self, ctx: &mut QuestCtx) {
-        LETTER.on_login(ctx);
-    }
-    fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
-        LETTER.on_quest_aborted(ctx);
-    }
-}
+pub(super) const QUEST: QueenLetter = QueenLetter {
+    name: QUEST_NAME,
+    html_dir: "quests/Q10798_LettersFromTheQueenDragonValley",
+    letter: Letter {
+        quest_id: 10798,
+        start_soe: SOE_TOWN_OF_GIRAN,
+        teleport: (86674, 148630, -3401),
+        ertheia: true,
+        start_sound: "Npcdialog1.serenia_quest_11",
+        min_level: 81,
+        max_level: 84,
+        mark: Mark::Anyone,
+    },
+    npcs: [MAXIMILIAN, NAMO],
+    scrolls: [SOE_TOWN_OF_GIRAN, SOE_DRAGON_VALLEY],
+    scroll_hint: None,
+    reward_exp: 1277640,
+    reward_sp: 306,
+    farewell: YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER,
+    answers: Answers::PagesOnly,
+};

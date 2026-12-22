@@ -220,15 +220,9 @@ pub(crate) fn reequip_at_enchant(
     item_oid: i32,
     level: i32,
 ) {
-    let open = open_slots(world, owner_oid);
-    let World { data, objects, .. } = world;
-    let Some(inv) = objects.get_component_mut::<Inventory>(&owner_oid) else {
-        return;
-    };
-    let mut changed = inv.unequip_item(item_oid);
-    inv.set_item_enchant(item_oid, level);
-    changed.extend(inv.equip_item(&data.item_data, item_oid, open));
-    finish_equip_change(world, client_id, owner_oid, &changed);
+    reequip_with(world, client_id, owner_oid, item_oid, |inv| {
+        inv.set_item_enchant(item_oid, level);
+    });
 }
 
 /// [`reequip_at_enchant`] for any change to the item: off, `change`, back on.

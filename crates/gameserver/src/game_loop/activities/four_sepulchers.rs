@@ -228,7 +228,7 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
         if !quest_started_or_completed(world, mem, "Q00620_FourGoblets") {
             return EnterOutcome::NoQuest(player_name_or_empty(world, mem));
         }
-        if item_count(world, mem, ENTRANCE_PASS) < 1 {
+        if crate::game_loop::character::inventory::count_of(world, mem, ENTRANCE_PASS) < 1 {
             return EnterOutcome::NoPass(player_name_or_empty(world, mem));
         }
     }
@@ -264,7 +264,7 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
         crate::game_loop::death::teleport_player(world, mem, hx, hy, hz);
         take_item(world, mem, ENTRANCE_PASS, 1);
         take_item(world, mem, CHAPEL_KEY, -1);
-        if item_count(world, mem, ANTIQUE_BROOCH) < 1 {
+        if crate::game_loop::character::inventory::count_of(world, mem, ANTIQUE_BROOCH) < 1 {
             give_item(world, mem, USED_PASS, 1);
         }
     }
@@ -552,17 +552,9 @@ pub(crate) fn disable_charm_zone(world: &mut World, killer: i32, charm_skill: i3
     }
 }
 
-fn item_count(world: &World, player: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
-        .map(|inv| inv.count_of(item_id))
-        .unwrap_or(0)
-}
-
 fn take_item(world: &mut World, player: i32, item_id: i32, count: i64) {
     let count = if count < 0 {
-        item_count(world, player, item_id)
+        crate::game_loop::character::inventory::count_of(world, player, item_id)
     } else {
         count
     };

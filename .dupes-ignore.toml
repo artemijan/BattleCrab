@@ -1969,3 +1969,895 @@ reason = "same text over different types, or a small closure repeated in place"
 [[ignore]]
 fingerprint = "ed237e149fc4b005"
 reason = "same text over different types, or a small closure repeated in place"
+
+[[ignore]]
+fingerprint = "6962706e4995f2f0"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ff585982cc6aa27b"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "db2e851e7f98e651"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e8295a177efcb869"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "139e0444ee9e2e09"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "8fa1bac53a730cb9"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "8323cd634bfdd2a6"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2991480f940c24ac"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "ff9d5d807fc086db"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "37dee2185aacf16d"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "0f0731821da0bb13"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2abf1b9623848c9f"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "0f626a7e9aaaf892"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0fbd1733c9eb16c3"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "dedad5dd60c6f7b2"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "2329ce3c6d9070f4"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "80f1d932e62238cb"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "af06e6382e89968e"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f19b1dace7603ef2"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "6bf7ebbf512574de"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f6e47cf0ad19969b"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e9625ad704675014"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "9ad1a28d8ef74ca0"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ee0314a537bcdff5"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2123409d54188b07"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "42ea785cb079c028"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "8cb122a149418798"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ba3723376495d6e2"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "c09887fc36ff9700"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7ef45e792b1ed27f"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7660ba5073d65fac"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f0dc2815a2d225c2"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "189833c110bb0fe6"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "2f32fd86604bd6b7"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "32e9563da312993f"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "ae27d834c12cfc67"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "65c5848b2380b909"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "2c18dc8349c4526d"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "74af4aa189408e5d"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7e1dcc1f1e1a81a2"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "480d5cf6d5563d8e"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "635e463c3a70d70c"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4740b260b2a49c03"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "7d16511accec71b9"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1b4ce308688067a8"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "7ef215123cd93b4b"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ff09306465bd6188"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c204436bc753be1e"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6f26fc04910b6af7"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "cb1c8b18208dbc25"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "1222993aa4083738"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "4c60713b86fc048e"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "eea87381042df1f0"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "6e2da97876345972"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "5e87d03386adaa65"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "fe764647a7d650b6"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "017bb451d8047d52"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "578eb8d498453339"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "bd5f53248460f4e8"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f99d7bf1350ea553"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f03b819294c0f064"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "0483f23bfaad5a69"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "cf83f51ceba7c823"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0596f3a51591010d"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5c92020f78306eb3"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "614e6b2c14c3d482"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7749ebdfbbb96313"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "84b83cbc6c2f57f4"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a48e85e773b91724"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b53bbb89baf5db0e"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "b9634d5dfb25adc2"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "d517906166cb42f9"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e49390b4a632d7c0"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f179b20e7d46c27e"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f22d7ed15fcfb3ed"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2a6998aad4dc0216"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "edd9d101d4dbaec4"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "86423f72da53ac8d"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "310496f4a2b62896"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9e748e98d850075a"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "81f0418d82ed4b38"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "fef589ff64f3c0d6"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "543694bfe8bbfecc"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "81ccdbdf4ad84b10"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ba97d49ea9c96af8"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c861d0316ce47915"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "3baa7f45f85b399d"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1c17a9b7f5e08188"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "e9391f64230def65"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "86b030c70833bf06"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "fa2b15ac704218c3"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b07443d78e36e9fc"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2bc38fb876f66fa0"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "30833f9fa24ec10d"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "66742c205ba483fe"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "92102bcf3527126d"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "09267f48d6eeed5b"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "92a1127affa4ca60"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "df3c04c0161a7384"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ce818c24cb0ebcef"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "972e47d8aca9b495"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "17c4404cdb9800bd"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "8f0e106198cecb41"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "86111753c81cc3a0"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "ab27ac697cb03148"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ef6b0c415ef82748"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "05aa1bf7e70f3ae4"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "3dde263093221d73"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "86699c71ceb4f0ec"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "fd1cb439cc1cc260"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "96bdb3aaabdbec92"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "17e88625c97f799c"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "64f66b5190cbcaaa"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "e09da02ee6edafed"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1504da3d257dfdfa"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "3115c770afab24f6"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "46becb6dd586418f"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "8addbed13a02a935"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "d1a3bb6251a69848"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1ef4f4c155960e44"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "7344db08abcca79b"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "1a08f3c37576e047"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b46f4f4cf92b778e"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "4340b5e96ba8f093"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6fdd4b024daf9b08"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "75f167551cd4b7a4"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "972c85965d6ef27b"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ce36dec07ef121fb"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "cca85583dd64fc58"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "37c28830de6df7c2"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "682daf9334ce9481"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b82f7e85472b200a"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "bd3e5d84a828928f"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "72e272bc762deeee"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "e0c6403010035b9a"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "69dfaf4a6bee53e8"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "6afdcb538695e85a"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "deda5a8c77548a65"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "67b3174cc8709732"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5d3630f492124f5d"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "80276cf0c6244d55"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5b74c4f109745c14"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "5024df8c6e8b5a83"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b34efa31508d5227"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "7c57acfb973f5cba"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "56dca70c209f85c1"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "e982346187b55d8c"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "1b0d08d7cb37413b"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "99c996c218af8a60"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "dd73c67cec0485cf"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b0a5b7716a3db55c"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "0daf62397339ca74"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "f80acf129563a28c"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0a50fef9523a03db"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "1052d7a24e20e593"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f08b67b6f7465553"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "00a3e7ca7c8e7526"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "cdcfd397393bfac2"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "80c28f7b1f7a25bb"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "157cf1771da34f51"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "61da65bc4ccf2523"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "6ccaf08b7017419f"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "9de9ead28a7f229e"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ca9091abe37735f7"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "c1ba06ff8b13d5d7"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "d05b1f4c3d614587"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "2baf7454e17cbbae"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "32a130a22e151d16"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "6b617074710dcbae"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9c375e53ffd85bd3"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "d4bcbd07c4a46920"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e5f8aa75af5104da"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "e6711c9752cf5a48"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b848b8985da2a70d"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "b9a12e6883675b05"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "70fbb01adb6e7293"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "4045da554ef9bef5"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "49b12861b44f9437"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "f999f5be1f84f6e1"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "324bbd2e65215b7f"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "47440fa8a0e67dd9"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "a2bf2d65dcbc2925"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "7f6430ad740c581a"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "46d5bb4d3c81b222"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "5bec12d69c3c9bee"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "87e72748aa9224a0"
+reason = "quest engine: one function per event or ctx call, similar shape"
+
+[[ignore]]
+fingerprint = "6749324a3f460739"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "426f81b467e11a42"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "b2a5895298f84d1c"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6cc0f28c23fc6062"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a085ff519592608e"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "df65481ec07542c0"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "46ad34a0844e262c"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "ed7006e91ee9258c"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "626966ee36cf4c0a"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "d7e19b2e894eada2"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "6e2d52cfab94bc7b"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "f1d2d8b2834edf52"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "3e40e24ca002e1ed"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7b1273c6692117db"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "ad6cca4059b150c6"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "4009039080370b41"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "25353cf2c176b023"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0449c0615e31e4c2"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "af79d0f0cbc4f77f"
+reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "11fb9fb91ddf60ab"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "06b80ddcd1309566"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "082695d76603e688"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "0ebc1e1969cd4d2b"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "19de5f29a9202f41"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "7c42d77fccb515f5"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "85deacbd7f595274"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "c95298eca75b4f95"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "fe5cf7ed3a25aeb1"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "fb3bfc208b6517e8"
+reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "a95f840f1cf5d136"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "e5f2daf8cb5599a5"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "abe1f7ce69c3dfc7"
+reason = "one command or query per table; similar shape, different entity"
+
+[[ignore]]
+fingerprint = "0f1084375d22a1b7"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "40ba2db51305e826"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9810ff3501f207c1"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "3e08bb1ec250da61"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "5907d6f0ca652da9"
+reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
