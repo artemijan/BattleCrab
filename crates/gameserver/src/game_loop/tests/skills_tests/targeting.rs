@@ -385,6 +385,16 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
         &world.data.stat_bonus,
     );
     world.objects.add_components(&far, cs);
+    // The nuked monster hits back, and a swing already in the air when it is
+    // called off below still lands: now and then hard enough to kill the
+    // 100 HP caster on the walk. The retaliation is not what is measured.
+    world.objects.add_components(
+        &3001,
+        AdminFlags {
+            invul: true,
+            ..Default::default()
+        },
+    );
 
     // Nuke the near monster (hit 3500 + finish 500 ms = 40 ticks).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));

@@ -1,5 +1,8 @@
 # CI/CD: every push to `main` goes build -> test -> deploy; pull requests run
 # build + test only. Production (battlecrab.com) is the Salvation server.
+# A push that changes nothing the host receives — tests, docs, this folder —
+# is built and tested but not deployed: a deploy restarts the game server
+# (the `changes` job below; run the workflow by hand to deploy anyway).
 # The Interlude server is kept on the `interlude` branch, which neither runs
 # here nor deploys: deploy it by hand with ./deploy.sh from a checkout.
 #
@@ -99,10 +102,45 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
 
+  # Does this push change anything a deploy would send to the host? Not when
+  # every changed file is a test (a `tests/` folder or a `tests.rs`, which are
+  # compiled only under `cfg(test)`), documentation, or CI configuration.
+  # Anything it cannot tell — a manual run, a first push, a missing base
+  # commit — deploys.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.diff.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          deploy=true
+          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" "$AFTER")
+            shipped=$(printf '%s\n' "$changed" | grep -Ev \
+              -e '(^|/)tests/' -e '(^|/)tests\.rs$' \
+              -e '^docs/' -e '\.md$' -e '^\.github/' || true)
+            printf 'changed files:\n%s\n\nof those, deployed:\n%s\n' "$changed" "${shipped:-(none)}"
+            if [ -n "$changed" ] && [ -z "$shipped" ]; then deploy=false; fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Deploy
-    needs: build-test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [build-test, changes]
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:

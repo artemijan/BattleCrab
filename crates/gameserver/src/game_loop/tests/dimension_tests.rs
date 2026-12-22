@@ -258,13 +258,20 @@ fn the_traps_of_the_warp() {
     for player in [PLAYER, MATE] {
         stand(&mut world, player, (p.0 + 20, p.1, p.2));
     }
-    // A skill may be resisted; not five times over.
+    // The eye rolls one of its two skills for each player in turn, and both
+    // have a 10 s reuse: the second player is hit only when the roll picks
+    // the other skill. Left to chance, the same one is skipped five rounds
+    // running about three times in a hundred. The round is pinned: the stun
+    // for the first (0) and the poison for the second (9), each followed by
+    // its cast's own two rolls.
+    world.force_rolls([0, 0, 0, 9, 0, 0]);
     let mut hit = [false; 2];
-    for _ in 0..50 {
+    for _ in 0..12 {
         pass(&mut world, 1);
         hit[0] |= hurt(&world, PLAYER);
         hit[1] |= hurt(&world, MATE);
     }
+    assert_eq!(world.forced_rolls_len(), 0, "the eye took its round");
     assert_eq!(hit, [true, true], "F250: both");
 }
 

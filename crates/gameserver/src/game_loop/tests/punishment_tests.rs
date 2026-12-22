@@ -528,6 +528,11 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
     let (mut world, _tx, mut db_rx, link_rx) = test_world();
     let _rx = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
     drain_db(&mut db_rx);
+    // The ban's end is stamped off the wall clock when the action is caught
+    // and armed five seconds of ticks later. At the dist's one second, a test
+    // process that sat unscheduled that long on a loaded machine had the ban
+    // expire inside the same advance, before the assert read it.
+    world.cfg.general.default_punish_param = 3600;
 
     punishment::handle_illegal_player_action(
         &mut world,

@@ -349,6 +349,9 @@ fn q198_franz_stands_by() {
     assert!(heals(&mut world, 31), "a heal within half a minute");
     seconds(&mut world, 270);
     assert!(inner(&world, EVIL_THOUGHTS).is_empty(), "it has left");
+    // A heal begun in the monster's last second is still being cast (2 s)
+    // when it goes, once in a couple of hundred runs: let that one run out.
+    seconds(&mut world, 3);
     assert!(!heals(&mut world, 60), "F209: and Franz rests");
     assert_eq!(quest_cond(&world, PLAYER, Q198), Some(1));
 }
