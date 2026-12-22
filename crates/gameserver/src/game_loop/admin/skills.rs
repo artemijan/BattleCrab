@@ -417,7 +417,11 @@ fn remove_skills_page(world: &mut World, client_id: u32, page: usize) {
     super::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// Resend a player's `SkillList` after a skill-book change.
+/// Java `Player.sendSkillList()`: the `SkillList`, then the `AcquireSkillList`
+/// (the learnable skills at the player's level now). Without the second the
+/// client's skill window keeps the learn tree it built at login: after a
+/// level-up the skills that became learnable stayed under "Skill to be
+/// Learned", where a click does nothing.
 pub(crate) fn refresh_skill_list(world: &World, target: i32) {
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;
@@ -426,6 +430,7 @@ pub(crate) fn refresh_skill_list(world: &World, target: i32) {
         return;
     };
     send_to_client(world, cid, packet);
+    crate::game_loop::character::subclass::send_acquire_skill_list(world, target);
 }
 
 /// `AdminBuffs`'s `//buff <skillId> [level]` — apply a skill's effects to the

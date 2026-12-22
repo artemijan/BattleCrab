@@ -466,7 +466,7 @@ pub fn acquire_skill_list(
         learnable.retain(|s| !replaced.is_some_and(|r| r.replaced.contains_key(&s.skill_id)));
     }
     let mut w = PacketWriter::new();
-    w.write_u8(0x90);
+    w.write_u8(crate::network::server_packets::opcodes::ACQUIRE_SKILL_LIST);
     w.write_i16(learnable.len() as i16);
     for s in &learnable {
         w.write_i32(s.skill_id);

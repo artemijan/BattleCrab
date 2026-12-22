@@ -82,8 +82,8 @@ pub(crate) fn take_skills(world: &mut World, player_oid: i32, var: &str) {
         vars.remove(var);
     }
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
+    // `sendSkillList()`: the skill list, then `AcquireSkillList`.
     crate::game_loop::admin::refresh_skill_list(world, player_oid);
-    super::subclass::send_acquire_skill_list(world, player_oid);
 }
 
 /// Trandon's `onLogin` / `onSubChange`: the dual-class list on the base or

@@ -567,6 +567,8 @@ impl<'w> QuestCtx<'w> {
         );
         if let Some(pkt) = crate::game_loop::helpers::skill_list_packet(self.world, self.player) {
             self.send(pkt);
+            // Java `sendSkillList`: the `AcquireSkillList` after the `SkillList`.
+            crate::game_loop::character::subclass::send_acquire_skill_list(self.world, self.player);
         }
         crate::game_loop::net::store_player_now(self.world, self.player);
     }

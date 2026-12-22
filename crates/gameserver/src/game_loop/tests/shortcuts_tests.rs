@@ -1,8 +1,8 @@
 use super::*;
 use crate::game_loop::client::shortcuts;
 
-/// Registering a skill shortcut echoes `ShortCutRegister` + a `SkillList`
-/// re-send (Java's quirk) and persists; deleting it re-sends the whole
+/// Registering a skill shortcut echoes `ShortCutRegister` + a `SkillList` /
+/// `AcquireSkillList` re-send (Java's quirk) and persists; deleting it re-sends the whole
 /// (now empty) `ShortCutInit` and deletes the row.
 #[test]
 fn register_and_delete_shortcut_round_trip() {
@@ -11,7 +11,7 @@ fn register_and_delete_shortcut_round_trip() {
 
     shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(2, 13, 1177, 1));
     let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 2);
+    assert_eq!(packets.len(), 3);
     assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
     assert_eq!(
         i32::from_le_bytes([packets[0][1], packets[0][2], packets[0][3], packets[0][4]]),
@@ -19,6 +19,8 @@ fn register_and_delete_shortcut_round_trip() {
         "SKILL type"
     );
     assert_eq!(packets[1][0], 0x5F, "SkillList re-send");
+    // `sendSkillList()`: the `AcquireSkillList` after the `SkillList`.
+    assert_eq!(packets[2][0], server_packets::opcodes::ACQUIRE_SKILL_LIST);
     let scs = player_shortcuts(&world, 3001);
     assert_eq!(scs.len(), 1);
     assert_eq!(
@@ -62,7 +64,8 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
 
     shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(1, 0, 999_999, 0));
     let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 2);
+    // `ShortcutRegister`, then `sendSkillList()`: `SkillList` + `AcquireSkillList`.
+    assert_eq!(packets.len(), 3);
     assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
     assert!(player_shortcuts(&world, 3001).is_empty(), "not stored");
     assert!(drain_db(&mut db_rx).is_empty(), "not persisted");

@@ -126,6 +126,15 @@ fn melee_kill_rewards_and_decay() {
                 && sm_id(p) == server_packets::sm_ids::YOUR_LEVEL_HAS_INCREASED),
         "level-up message"
     );
+    // `PlayerStat.addLevel` → `sendPacket(new AcquireSkillList(player))`: the
+    // client's learn tree moves the skills the new level unlocks to the
+    // learnable branch only on a fresh list.
+    assert!(
+        packets
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_LIST),
+        "learnable skill list after the level-up"
+    );
     // Auto-loot: 5 adena in the inventory, SM 28, persisted via InsertItem.
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     let adena = inv

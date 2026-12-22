@@ -424,7 +424,6 @@ impl Learn {
         );
         // `sendSkillList(id)`: the skill list, then `AcquireSkillList`.
         crate::game_loop::admin::refresh_skill_list(world, oid);
-        subclass::send_acquire_skill_list(world, oid);
         self.show_skill_list(world);
         // Expand Dwarven Craft / Common Craft / Trade / Warehouse / Inventory
         // raise a capacity the client caches.

@@ -93,6 +93,7 @@ pub const AUTO_ATTACK_START: u8 = 0x25;
 pub const AUTO_ATTACK_STOP: u8 = 0x26;
 pub const RELATION_CHANGED: u8 = 0xCE;
 pub const SOCIAL_ACTION: u8 = 0x27;
+pub const ACQUIRE_SKILL_LIST: u8 = 0x90;
 pub const CHANGE_MOVE_TYPE: u8 = 0x28;
 pub const CHANGE_WAIT_TYPE: u8 = 0x29;
 /// `PetSummonInfo` — what a summon's **owner** sees (others get `SummonInfo`).
