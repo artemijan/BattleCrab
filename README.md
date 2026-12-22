@@ -265,6 +265,22 @@ login server hands back for the game server comes from
 rely on `AutoCreateAccounts` in `dist/login/config/Server.ini` — this dist
 ships it **True** (Salvation's default), so an unknown login creates the account.
 
+#### macOS client: overriding the server address
+
+The macOS client (`BattleCrab.app`) takes the login server's address on the
+command line, so it can be pointed at a local or test server without editing
+its files. Replace `IP` with the login server's address:
+
+```sh
+open -a BattleCrab --args -L2LoginHost=IP
+```
+
+or run the binary directly:
+
+```sh
+/Applications/BattleCrab.app/Contents/MacOS/BattleCrab -L2LoginHost=IP
+```
+
 ## Testing
 
 Two ways: the suite below, and `fake-client`, which logs in over the network and
