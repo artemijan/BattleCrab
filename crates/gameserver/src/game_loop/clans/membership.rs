@@ -21,7 +21,6 @@ use super::sync_clan_insignia;
 use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::game_loop::helpers::class_level;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
@@ -31,6 +30,7 @@ use crate::model::clan::CL_DISMISS;
 use crate::model::clan::CL_JOIN_CLAN;
 use crate::model::clan::ClanMember;
 use crate::model::clan::SUBUNIT_ACADEMY;
+use crate::model::class_names::class_level;
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
@@ -122,7 +122,7 @@ fn check_clan_join_condition(
         return false;
     }
     // Salvation's academy bound: Lv 75 / third class (Interlude's was 40 / second).
-    if (target.level > 75 || class_level(world, target.class_id) >= 3) && pledge_type == -1 {
+    if (target.level > 75 || class_level(target.class_id) >= 3) && pledge_type == -1 {
         send_sm_with(
             world,
             requestor_oid,

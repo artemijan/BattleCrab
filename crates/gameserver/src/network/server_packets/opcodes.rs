@@ -38,6 +38,8 @@ pub const RESTART_RESPONSE: u8 = 0x71;
 pub const LOG_OUT_OK: u8 = 0x84;
 pub const SETUP_GAUGE: u8 = 0x6B;
 pub const SKILL_COOL_TIME: u8 = 0xC7;
+/// `ServerPackets.AGIT_DECO_INFO` — a clan hall's decoration stages.
+pub const AGIT_DECO_INFO: u8 = 0xFD;
 pub const HENNA_ITEM_INFO: u8 = 0xE4;
 pub const HENNA_INFO: u8 = 0xE5;
 pub const HENNA_UNEQUIP_LIST: u8 = 0xE6;
@@ -98,6 +100,10 @@ pub const CHANGE_MOVE_TYPE: u8 = 0x28;
 pub const CHANGE_WAIT_TYPE: u8 = 0x29;
 /// `PetSummonInfo` — what a summon's **owner** sees (others get `SummonInfo`).
 pub const PET_INFO: u8 = 0xB2;
+/// `PetStatusUpdate` — the owner's pet/servitor status window refresh.
+pub const PET_STATUS_UPDATE: u8 = 0xB6;
+/// `PetDelete` — closes the owner's pet/servitor status window.
+pub const PET_DELETE: u8 = 0xB7;
 pub const ATTACK: u8 = 0x33;
 pub const MOVE_TO_PAWN: u8 = 0x72;
 pub const SHORT_CUT_REGISTER: u8 = 0x44;
@@ -225,6 +231,11 @@ pub const EX_REPLY_WRITE_POST: i16 = 0xB5;
 pub const EX_UN_READ_MAIL_COUNT: i16 = 0x13C;
 /// `ExPartyRoomMember` — the matching room's member list (G30).
 pub const EX_PARTY_ROOM_MEMBER: i16 = 0x08;
+/// `ExPartyPetWindowAdd` / `Update` / `Delete` — a party member's summon in
+/// the other members' party window.
+pub const EX_PARTY_PET_WINDOW_ADD: i16 = 0x18;
+pub const EX_PARTY_PET_WINDOW_UPDATE: i16 = 0x19;
+pub const EX_PARTY_PET_WINDOW_DELETE: i16 = 0x6B;
 /// `ExClosePartyRoom` — close the matching-room window (G30).
 pub const EX_CLOSE_PARTY_ROOM: i16 = 0x09;
 /// `ExAskJoinPartyRoom` — matching-room invitation dialog (G30).

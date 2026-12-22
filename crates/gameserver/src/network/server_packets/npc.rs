@@ -675,6 +675,154 @@ pub fn set_summon_remain_time(max_time: i32, remaining: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `serverpackets/PetDelete` (0xB7) — `Summon.unSummon` / `deleteMe` tell the
+/// owner's client to close the pet/servitor status window.
+pub fn pet_delete(summon_type: i32, object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_DELETE);
+    w.write_i32(summon_type);
+    w.write_i32(object_id);
+    w.into_bytes()
+}
+
+/// What `PetStatusUpdate` writes, gathered by `game_loop::servitor`.
+#[derive(Debug, Clone)]
+pub struct PetStatusView {
+    pub summon_type: i32,
+    pub object_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    /// `Summon.getTitle()` — the owner's name.
+    pub title: String,
+    /// A pet's food pair; a servitor's remaining / full lifetime.
+    pub cur_fed: i32,
+    pub max_fed: i32,
+    pub cur_hp: i32,
+    pub max_hp: i32,
+    pub cur_mp: i32,
+    pub max_mp: i32,
+    pub level: i32,
+    pub exp: i64,
+    /// `getExpForThisLevel()` / `getExpForNextLevel()`.
+    pub exp_this_level: i64,
+    pub exp_next_level: i64,
+}
+
+/// `serverpackets/PetStatusUpdate` (0xB6) — the owner's status window, sent
+/// with every `PetSummonInfo` by `Summon.updateAndBroadcastStatus`.
+pub fn pet_status_update(v: &PetStatusView) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_STATUS_UPDATE);
+    w.write_i32(v.summon_type);
+    w.write_i32(v.object_id);
+    w.write_i32(v.x);
+    w.write_i32(v.y);
+    w.write_i32(v.z);
+    w.write_string(&v.title);
+    w.write_i32(v.cur_fed);
+    w.write_i32(v.max_fed);
+    w.write_i32(v.cur_hp);
+    w.write_i32(v.max_hp);
+    w.write_i32(v.cur_mp);
+    w.write_i32(v.max_mp);
+    w.write_i32(v.level);
+    w.write_i64(v.exp);
+    w.write_i64(v.exp_this_level);
+    w.write_i64(v.exp_next_level);
+    w.write_i32(1); // Java: "TODO: Find me!"
+    w.into_bytes()
+}
+
+/// The body `ExPartyPetWindowAdd` and `ExPartyPetWindowUpdate` share.
+#[allow(clippy::too_many_arguments)]
+fn ex_party_pet_window(
+    sub: i16,
+    object_id: i32,
+    display_id: i32,
+    summon_type: u8,
+    owner_object_id: i32,
+    cur_hp: i32,
+    max_hp: i32,
+    cur_mp: i32,
+    max_mp: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(sub);
+    w.write_i32(object_id);
+    w.write_i32(display_id + 1_000_000);
+    w.write_u8(summon_type);
+    w.write_i32(owner_object_id);
+    w.write_i32(cur_hp);
+    w.write_i32(max_hp);
+    w.write_i32(cur_mp);
+    w.write_i32(max_mp);
+    w.into_bytes()
+}
+
+/// `serverpackets/ExPartyPetWindowAdd` (0xFE:0x18) — a party member's summon
+/// appears in the others' party window.
+#[allow(clippy::too_many_arguments)]
+pub fn ex_party_pet_window_add(
+    object_id: i32,
+    display_id: i32,
+    summon_type: u8,
+    owner_object_id: i32,
+    cur_hp: i32,
+    max_hp: i32,
+    cur_mp: i32,
+    max_mp: i32,
+) -> Vec<u8> {
+    ex_party_pet_window(
+        opcodes::EX_PARTY_PET_WINDOW_ADD,
+        object_id,
+        display_id,
+        summon_type,
+        owner_object_id,
+        cur_hp,
+        max_hp,
+        cur_mp,
+        max_mp,
+    )
+}
+
+/// `serverpackets/ExPartyPetWindowUpdate` (0xFE:0x19) — its bars changed.
+#[allow(clippy::too_many_arguments)]
+pub fn ex_party_pet_window_update(
+    object_id: i32,
+    display_id: i32,
+    summon_type: u8,
+    owner_object_id: i32,
+    cur_hp: i32,
+    max_hp: i32,
+    cur_mp: i32,
+    max_mp: i32,
+) -> Vec<u8> {
+    ex_party_pet_window(
+        opcodes::EX_PARTY_PET_WINDOW_UPDATE,
+        object_id,
+        display_id,
+        summon_type,
+        owner_object_id,
+        cur_hp,
+        max_hp,
+        cur_mp,
+        max_mp,
+    )
+}
+
+/// `serverpackets/ExPartyPetWindowDelete` (0xFE:0x6B) — it is gone.
+pub fn ex_party_pet_window_delete(
+    object_id: i32,
+    summon_type: u8,
+    owner_object_id: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PARTY_PET_WINDOW_DELETE);
+    w.write_i32(object_id);
+    w.write_u8(summon_type);
+    w.write_i32(owner_object_id);
+    w.into_bytes()
+}
+
 /// `PetItemList` (0xB3) — the contents of the pet's own inventory.
 ///
 /// Just a count and the standard item entries; unlike the player's

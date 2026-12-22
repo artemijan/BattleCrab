@@ -27,6 +27,9 @@ pub(crate) fn rename(world: &mut World, object_id: i32, new_name: &str) {
     world
         .char_ids_by_name
         .insert(new_name.to_lowercase(), object_id);
+    world
+        .char_names_by_id
+        .insert(object_id, new_name.to_string());
     crate::game_loop::net::store_player_now(world, object_id);
     broadcast_user_info(world, object_id);
     crate::game_loop::party::membership::redraw_windows_of_others(world, object_id);

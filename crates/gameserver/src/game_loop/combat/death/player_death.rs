@@ -96,6 +96,10 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // `Player.doDie`: `if (_agathionId != 0) setAgathionId(0)`, with no packet.
     crate::game_loop::skills::cubic::clear_agathion(world, player_oid);
 
+    // `Player.doDie`: every servitor `cancelAction()`s (a betrayed one says
+    // it is not listening instead).
+    crate::game_loop::servitor::on_owner_death(world, player_oid);
+
     // `Player.doDie`'s `stopWaterTask()`: a corpse doesn't drown. Without this
     // the breath gauge would keep ticking damage into a dead body, and the bar
     // would still be on screen at the death dialog.

@@ -46,7 +46,9 @@ pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(Strin
         .into_iter()
         .map(|row| {
             (
-                row.char_name.to_lowercase(),
+                // The name as stored: `mail::on_loaded` lowercases it for the
+                // lookup key and keeps this spelling for display.
+                row.char_name,
                 row.char_id,
                 row.accesslevel.unwrap_or(0),
             )

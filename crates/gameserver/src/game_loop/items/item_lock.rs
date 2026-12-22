@@ -231,3 +231,33 @@ pub(crate) fn is_available(
 pub(crate) fn is_tradeable(world: &World, item: &ItemInstance, template: &ItemTemplate) -> bool {
     template.is_tradable() && (!item.is_augmented() || world.cfg.character.alt_allow_augment_trade)
 }
+
+/// Java `Item.isDropable` for an item `owner` holds: the template's flag;
+/// then an augmented item follows `AltAllowAugmentTrade`, and any other item
+/// is refused while it has a visual id (`getVisualId() == 0`).
+/// (`getTransmogId()` is 0 with the custom transmog feature off.)
+pub(crate) fn is_dropable(
+    world: &World,
+    owner: i32,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+) -> bool {
+    if !template.is_dropable() {
+        return false;
+    }
+    if item.is_augmented() {
+        return world.cfg.character.alt_allow_augment_trade;
+    }
+    let race = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .map_or(0, |p| p.race);
+    world.data.appearance.visual_id(&item.appearance, race) == 0
+}
+
+/// Java `Item.isDestroyable`: the template's flag, refused for an augmented
+/// item unless `AltAllowAugmentDestroy`.
+pub(crate) fn is_destroyable(world: &World, item: &ItemInstance, template: &ItemTemplate) -> bool {
+    template.is_destroyable()
+        && (!item.is_augmented() || world.cfg.character.alt_allow_augment_destroy)
+}

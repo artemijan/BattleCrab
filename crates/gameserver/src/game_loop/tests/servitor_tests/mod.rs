@@ -26,12 +26,14 @@ use crate::game_loop::servitor::pet_restore_exp;
 use crate::game_loop::servitor::{add_pet_exp, split_exp_with_pet};
 use crate::game_loop::servitor::{
     first_servitor, handle_life_tick, on_owner_leave_world, pet_of, servitor_follow_tick,
-    summon_attack, summon_pet, summon_servitor, summon_stop, summon_toggle_follow, unsummon,
+    summon_attack, summon_attack_order, summon_cast_think, summon_pet, summon_servitor,
+    summon_stop, summon_toggle_follow, unsummon,
 };
 use crate::game_loop::servitor::{handle_pet_action, handle_servitor_action};
 use crate::game_loop::skills::skill_by_id;
 use crate::model::components::summons::ServitorOf;
 use crate::model::components::summons::{PetOf, PlayerPets};
+use crate::model::components::summons::{SummonCastOrder, SummonHold};
 use crate::model::inventory::PetInventory;
 use crate::model::skill::effects::SkillEffect;
 
@@ -122,7 +124,7 @@ fn give_collar(world: &mut World) -> i32 {
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: WOLF_NPC,
             item_id: WOLF_COLLAR,
-            food_item_id: 2515,
+            food: vec![2515],
             hungry_limit: 55,
             load: 54_510,
             levels: [(
@@ -369,7 +371,7 @@ fn add_great_wolf(world: &mut World) {
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: GREAT_WOLF_NPC,
             item_id: GREAT_WOLF_COLLAR,
-            food_item_id: 2515,
+            food: vec![2515],
             hungry_limit: 55,
             load: 54_510,
             levels: [(55, lvl(1_000_000)), (56, lvl(1_200_000))]

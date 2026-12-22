@@ -20,9 +20,9 @@
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::{adena, send_inventory_item_list};
-use crate::game_loop::helpers::class_level;
 use crate::game_loop::helpers::{is_gm, player_of, send_action_failed, send_to_client as send};
 use crate::model::Player;
+use crate::model::class_names::class_level;
 use crate::model::components;
 
 use crate::model::inventory::Inventory;
@@ -85,11 +85,11 @@ fn empty_slots(world: &World, oid: i32) -> i32 {
         .get_component::<components::skills::HennaSlots>(&oid)
         .cloned()
         .unwrap_or_default();
-    empty_slots_for(world, class_id, &slots)
+    empty_slots_for(class_id, &slots)
 }
 
-fn empty_slots_for(world: &World, class_id: i32, slots: &components::skills::HennaSlots) -> i32 {
-    let total = match class_level(world, class_id) {
+fn empty_slots_for(class_id: i32, slots: &components::skills::HennaSlots) -> i32 {
+    let total = match class_level(class_id) {
         1 => 2,
         n if n > 1 => 3,
         _ => 0,
@@ -166,6 +166,7 @@ pub(crate) fn handle_item_info(world: &mut World, client_id: u32, symbol_id: i32
         return;
     };
     let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
+        send_action_failed(world, client_id);
         return;
     };
     let class_id = class_id_of(world, oid);
@@ -194,6 +195,7 @@ pub(crate) fn handle_item_remove_info(world: &mut World, client_id: u32, symbol_
         return;
     }
     let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
+        send_action_failed(world, client_id);
         return;
     };
     let class_id = class_id_of(world, oid);
@@ -233,7 +235,7 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
         let open = (premium.henna_slot_for_all
             || crate::game_loop::admin::premium::has_premium_status(world, oid))
             && premium.henna_slot_enabled
-            && class_level(world, class_id) > 1;
+            && class_level(class_id) > 1;
         if !open {
             send_action_failed(world, client_id);
             return;
@@ -291,6 +293,11 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
         inv.remove_item(ADENA_ID, henna.wear_fee);
     }
     send_inventory_item_list(world, oid);
+    // `destroyItemByItemId(…, sendMessage = true)` for the dyes; the fee
+    // goes through `reduceAdena` on the inventory, which says nothing.
+    if henna.wear_count > 0 {
+        inventory::send_disappeared(world, client_id, henna.dye_item_id, henna.wear_count);
+    }
     send(
         world,
         client_id,
@@ -569,12 +576,7 @@ pub(crate) fn henna_info_packet(
         }
         (id, time_left, allowed(id))
     });
-    sp::henna_info(
-        wire,
-        3 - empty_slots_for(world, class_id, slots),
-        &dyes,
-        premium,
-    )
+    sp::henna_info(wire, 3 - empty_slots_for(class_id, slots), &dyes, premium)
 }
 
 /// `HennaInfo` — the worn-dye panel. Sent after any dye change (the

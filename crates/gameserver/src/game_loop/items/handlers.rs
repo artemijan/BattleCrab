@@ -464,7 +464,9 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     };
     let (is_stackable, destroyable, hero, pet_item) = (
         template.is_stackable,
-        template.is_destroyable(),
+        // `Item.isDestroyable()`: an augmented item follows
+        // `AltAllowAugmentDestroy`.
+        super::item_lock::is_destroyable(world, &item, template),
         template.is_hero_item(),
         world.data.pet_data.is_pet_collar(item_id),
     );

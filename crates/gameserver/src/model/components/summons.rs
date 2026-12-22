@@ -25,6 +25,27 @@ pub struct SummonPickup {
     pub item_object_id: i32,
 }
 
+/// Java `SummonAI._startFollow == false` — the summon was told to hold its
+/// ground (the Hold toggle, a Move order, or a refused attack that left it
+/// trailing the target). Java keeps this apart from the current intention:
+/// [`ServitorOf::following`] says whether the summon trails its owner *right
+/// now*, this says whether it goes back to trailing once it has nothing else
+/// to do. Absent = `_startFollow` true, the default of a fresh summon.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SummonHold;
+
+/// Java `Intention.CAST` on a `SummonAI` — an owner-ordered skill the summon
+/// has not cast yet because its target is out of range. `SummonAI.thinkCast`
+/// walks it in (`maybeMoveToPawn(target, getMagicalAttackRange(skill))`) and
+/// casts on arrival. Dropped on the cast, on the target vanishing, and on any
+/// other order.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SummonCastOrder {
+    pub skill_id: i32,
+    pub skill_level: i32,
+    pub target_object_id: i32,
+}
+
 /// A summoned servitor's link to its owner — Java `Summon._owner` plus the
 /// `Servitor` bookkeeping the `Summon` effect sets up.
 ///

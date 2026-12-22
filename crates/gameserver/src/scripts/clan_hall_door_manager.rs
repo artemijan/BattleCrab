@@ -50,14 +50,29 @@ impl QuestScript for ClanHallDoorManager {
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let (owner_id, _) = hall_ownership(ctx.world, ctx.npc_id)?;
-        let page = if ctx.is_owning_clan(owner_id) {
-            "01" // your hall — the door controls
-        } else if owner_id <= 0 {
-            "02" // unowned
+        if !ctx.is_owning_clan(owner_id) && owner_id <= 0 {
+            return Some("ClanHallDoorManager-02.html".to_string()); // unowned
+        }
+        // Both remaining pages name the owner (`clanHall.getOwner()`).
+        let (clan_name, leader_name) = ctx
+            .world
+            .clans
+            .get(&owner_id)
+            .map(|c| (c.name.clone(), c.leader_name().to_string()))?;
+        if ctx.is_owning_clan(owner_id) {
+            // Your hall — the door controls.
+            Some(
+                ctx.get_htm("ClanHallDoorManager-01.html")
+                    .replace("%ownerClanName%", &clan_name),
+            )
         } else {
-            "03" // someone else's hall
-        };
-        Some(format!("ClanHallDoorManager-{page}.html"))
+            // Someone else's hall.
+            Some(
+                ctx.get_htm("ClanHallDoorManager-03.html")
+                    .replace("%ownerName%", &leader_name)
+                    .replace("%ownerClanName%", &clan_name),
+            )
+        }
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,10 +80,16 @@ impl QuestScript for ClanHallDoorManager {
         match parts.next() {
             Some("index") => self.on_first_talk(ctx),
             Some("manageDoors") => {
-                let open = parts.next() == Some("1");
+                let token = parts.next();
                 let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc_id)?;
-                // Owning clan + CH_OPEN_DOOR privilege, else "no authority".
-                if ctx.is_owning_clan(owner_id) && has_open_door(ctx) {
+                // Owning clan + an open/close token + CH_OPEN_DOOR privilege,
+                // else "no authority" (Java tests all three before touching a
+                // door, so a bare `manageDoors` closes nothing).
+                if ctx.is_owning_clan(owner_id)
+                    && let Some(token) = token
+                    && has_open_door(ctx)
+                {
+                    let open = token == "1";
                     open_close_hall_doors(ctx.world, hall_id, open);
                     Some(format!(
                         "ClanHallDoorManager-{}.html",

@@ -88,15 +88,43 @@ pub(super) fn has_mount_or_summon(world: &World, target: i32) -> bool {
 /// Java `Player.mount(Summon pet)`: the siege gate, then the shared mount
 /// body with the feed clock on. Only riding a summoned pet goes through here.
 pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_type: u8) -> bool {
-    // Java's first gate: `if (!ALLOW_MOUNTS_DURING_SIEGE && isInsideZone(SIEGE))
-    // return false;` — silent, no message. **False** on this dist, so a rider
-    // standing in a live siege zone simply cannot mount. Only the `Summon`
-    // overload has it: the wyvern manager, `//ride` and the `Ride` effect go
-    // through `mount(npcId, 0, useFood)`, which does not look at the zone.
+    // Java's first gate, `!ALLOW_MOUNTS_DURING_SIEGE && isInsideZone(SIEGE)`
+    // (**False** on this dist): only the lord of the castle under siege may
+    // mount there, and only a Strider — everyone else is told so. Only the
+    // `Summon` overload has it: the wyvern manager, `//ride` and the `Ride`
+    // effect go through `mount(npcId, 0, useFood)`, which does not look at
+    // the zone.
     if !world.cfg.feature.allow_ride_mounts_during_siege && in_active_siege(world, target) {
-        return false;
+        const MOUNT_STRIDER: u8 = 1;
+        // `CastleManager.getCastle(this)`, `isClanLeader()`, `getClanId() ==
+        // castle.getOwnerId()`.
+        let lord_of_this_castle =
+            crate::game_loop::combat::pvp::active_siege_residence(world, target)
+                .and_then(|castle_id| crate::game_loop::siege::owner_clan_id_opt(world, castle_id))
+                .is_some_and(|owner_clan| {
+                    crate::game_loop::clans::is_clan_leader(world, target)
+                        && world
+                            .objects
+                            .get_component::<Player>(&target)
+                            .is_some_and(|p| p.clan_id == owner_clan)
+                });
+        if !(mount_type == MOUNT_STRIDER && lord_of_this_castle) {
+            if let Some(client_id) = super::helpers::client_for_player(world, target) {
+                send_message(world, client_id, "You cannot mount during a siege.");
+            }
+            return false;
+        }
     }
-    mount(world, target, npc_id, mount_type, true)
+    // `setMount(pet.getId(), pet.getLevel())`: the mount is the pet's level,
+    // not the rider's.
+    let pet_level = crate::game_loop::servitor::pet_of(world, target)
+        .and_then(|pet| {
+            world
+                .objects
+                .get_component::<crate::model::components::summons::PetOf>(&pet)
+        })
+        .map(|p| p.level);
+    mount_at_level(world, target, npc_id, mount_type, true, pet_level)
 }
 
 /// Java `Player.mount(npcId, controlItemObjId, useFood)` +
@@ -117,6 +145,20 @@ pub(crate) fn mount(
     mount_type: u8,
     use_food: bool,
 ) -> bool {
+    mount_at_level(world, target, npc_id, mount_type, use_food, None)
+}
+
+/// The mount body both Java overloads share. `mount_level` is the second
+/// argument of `setMount`: the pet's level when a summoned pet is ridden,
+/// `None` for the rider's own (`mount(npcId, controlItemObjId, useFood)`).
+fn mount_at_level(
+    world: &mut World,
+    target: i32,
+    npc_id: i32,
+    mount_type: u8,
+    use_food: bool,
+    mount_level: Option<i32>,
+) -> bool {
     // Java: `if (!disarmWeapons() || !disarmShield() || isTransformed())
     // return false;` — then `getEffectList().stopAllToggles()`. The disarm is
     // load-bearing for the client, not cosmetic: a mounted paperdoll that
@@ -136,7 +178,7 @@ pub(crate) fn mount(
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.mount_type = mount_type;
         p.mount_npc_id = npc_id;
-        p.mount_level = p.level;
+        p.mount_level = mount_level.unwrap_or(p.level);
     }
     // Java `Player.getCollisionRadius/Height`: while mounted, the mount NPC
     // template's cylinder replaces the class template's.

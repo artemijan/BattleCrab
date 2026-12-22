@@ -8,28 +8,32 @@
 //!   100.
 //! - **Items are consumed before the SP check** (`RequestExEnchantSkill`
 //!   consumes, then tests `getSp()`): a codex can be lost to insufficient SP.
-//! - From +2 onward the item consume charges **adena in each holder's
-//!   count** (`destroyItemByItemId(57, holder.getCount())` for every holder,
-//!   codex included) — the codex itself is only ever consumed on the +1 step
-//!   (`skill.getSubLevel() <= 1001` gates the has-items check too).
 //! - `NORMAL` failure resets the route to `enchantFailLevel` (0 = unenchanted);
 //!   `BLESSED` failure keeps the current step; `CHANGE` failure sets the raw
 //!   `enchantFailLevel` as the sub-level.
-//! - A sub-level change orphans a running cooldown (Java's reuse hash spans
-//!   level and sub-level) — mirrored by dropping the reuse entry whenever the
-//!   sub-level moves.
 //!
-//! `UNTRAIN` is refused exactly like Java: the `SkillEnchantType` value
-//! exists there, but `RequestExEnchantSkill.runImpl`'s switch has no UNTRAIN
-//! case — parity, not a narrowing. The one Java gate without a port
-//! equivalent is the subclass lock (see [`busy_for_enchant`]).
+//! Every required item is checked and destroyed as the cost row lists it
+//! (codex and adena at every step), and a running cooldown follows the skill
+//! to its new sub-level (`addTimeStamp(enchantedSkill, remaining)`).
+//!
+//! `UNTRAIN` does nothing, as in Java: the `SkillEnchantType` value exists
+//! there, but `RequestExEnchantSkill.runImpl`'s switch has no UNTRAIN case, so
+//! such a request pays its (empty) cost row and only gets the closing refresh.
+//! The one Java gate without a port equivalent is the subclass lock (see
+//! [`busy_for_enchant`]).
+//!
+//! One Java slip is not copied: the closing `ExEnchantSkillInfoDetail` is
+//! built with `Math.min(subLevel + 1, MAX_ENCHANT_LEVEL)`, comparing a full
+//! sub-level (1001…) with a step count, so it always names sub-level
+//! `MAX_ENCHANT_LEVEL`. The port caps the step inside the route instead.
 
+use crate::data::enchant_skill_groups::EnchantSkillCost;
+use crate::data::item_data::ADENA_ID;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::character::inventory::take_items;
-use crate::game_loop::helpers::send_sm_and_action_failed;
+use crate::game_loop::character::inventory::{count_of, destroy_item_by_item_id, reduce_adena};
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client, send_to_client};
 use crate::model::Player;
-use crate::model::components::skills::{SkillBook, SkillEnchants};
+use crate::model::components::skills::{Reuses, SkillBook, SkillEnchants};
 use crate::network::server_packets;
 use crate::world::World;
 use commons::network::PacketReader;
@@ -37,6 +41,7 @@ use commons::network::PacketReader;
 /// `SkillEnchantType` ordinals (Java enum order).
 const NORMAL: i32 = 0;
 const BLESSED: i32 = 1;
+const UNTRAIN: i32 = 2;
 const CHANGE: i32 = 3;
 const IMMORTAL: i32 = 4;
 
@@ -44,16 +49,17 @@ fn type_name(t: i32) -> Option<&'static str> {
     match t {
         NORMAL => Some("NORMAL"),
         BLESSED => Some("BLESSED"),
+        UNTRAIN => Some("UNTRAIN"),
         CHANGE => Some("CHANGE"),
         IMMORTAL => Some("IMMORTAL"),
-        _ => None, // UNTRAIN (2) and out-of-range: unhandled
+        _ => None, // out of the enum's range
     }
 }
 
-/// The gate every enchant packet shares: a 3rd-class player
-/// (`CategoryType.FOURTH_CLASS_GROUP`). The busy-state refusals live only on
-/// the transaction packet, as in Java — `RequestExEnchantSkillInfo` carries
-/// nothing but this class check.
+/// The gate `RequestExEnchantSkillInfo` and `RequestExEnchantSkill` share: an
+/// awakened player (`CategoryType.SIXTH_CLASS_GROUP`). The busy-state refusals
+/// live only on the transaction packet, as in Java — `RequestExEnchantSkillInfo`
+/// carries nothing but this class check.
 fn may_enchant(world: &World, object_id: i32) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return false;
@@ -61,7 +67,7 @@ fn may_enchant(world: &World, object_id: i32) -> bool {
     world
         .data
         .categories
-        .contains("FOURTH_CLASS_GROUP", p.class_id)
+        .contains("SIXTH_CLASS_GROUP", p.class_id)
 }
 
 /// `RequestExEnchantSkill.runImpl`'s busy-state refusals, transaction-only:
@@ -121,17 +127,52 @@ pub(crate) fn handle_request_enchant_skill_info(world: &mut World, client_id: u3
     if known != Some((level, sub)) {
         return;
     }
-    let route_starts: Vec<i32> = routes.iter().map(|&(first, _)| first).collect();
+    let pkt = info_packet(world, skill_id, level, sub);
+    send_to_client(world, client_id, pkt);
+}
+
+/// `new ExEnchantSkillInfo(skillId, level, sub, sub)` — the routes come from
+/// `getRouteForSkill(skillId, level)`, the cap from `MAX_ENCHANT_LEVEL` (the
+/// number of cost rows).
+fn info_packet(world: &World, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
+    let route_starts: Vec<i32> = world
+        .data
+        .skill_data
+        .enchant_routes(skill_id, level)
+        .iter()
+        .map(|&(first, _)| first)
+        .collect();
     let max_enchant = world.data.enchant_skill_groups.len() as i32;
-    let pkt = crate::network::enter_world::ex_enchant_skill_info(
+    crate::network::enter_world::ex_enchant_skill_info(
         skill_id,
         level,
         sub,
         sub,
         &route_starts,
         max_enchant,
-    );
-    send_to_client(world, client_id, pkt);
+    )
+}
+
+/// `new ExEnchantSkillInfoDetail(type, skillId, level, sub, player)` — the
+/// cost row is `getEnchantSkillHolder(sub % 1000)`; without one the packet is
+/// its four header fields. A type the row does not list reads SP 0, chance
+/// 100 and no items (`EnchantSkillHolder`'s defaults).
+fn info_detail_packet(world: &World, ty: i32, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
+    let name = type_name(ty).unwrap_or("");
+    let cost = world.data.enchant_skill_groups.cost_for(sub % 1000);
+    crate::network::enter_world::ex_enchant_skill_info_detail(
+        ty,
+        skill_id,
+        level,
+        sub,
+        cost.map(|c| {
+            (
+                c.sp.get(name).copied().unwrap_or(0),
+                c.chance.get(name).copied().unwrap_or(100),
+                c.items.get(name).map(Vec::as_slice).unwrap_or(&[]),
+            )
+        }),
+    )
 }
 
 /// The `d type, d skillId, h level, h sub` body both enchant requests carry,
@@ -152,7 +193,9 @@ fn read_enchant_request(ex_body: &[u8]) -> Option<(i32, i32, i32, i32)> {
 }
 
 /// `RequestExEnchantSkillInfoDetail` (ex 0x43: `d type, d skillId, h level,
-/// h sub`) — the cost preview for one step → `ExEnchantSkillInfoDetail`.
+/// h sub`) — the cost preview for one step → `ExEnchantSkillInfoDetail`. No
+/// class gate and no skill lookup in Java: any in-range type (UNTRAIN
+/// included) with a sane id, level and sub-level is answered.
 pub(crate) fn handle_request_enchant_skill_info_detail(
     world: &mut World,
     client_id: u32,
@@ -161,16 +204,10 @@ pub(crate) fn handle_request_enchant_skill_info_detail(
     let Some((ty, skill_id, level, sub)) = read_enchant_request(ex_body) else {
         return;
     };
-    let Some(name) = type_name(ty) else { return };
-    let Some(cost) = world.data.enchant_skill_groups.cost_for(sub % 1000) else {
+    if world.player_oid(client_id).is_none() {
         return;
-    };
-    let sp = cost.sp.get(name).copied().unwrap_or(0);
-    let chance = cost.chance.get(name).copied().unwrap_or(100);
-    let items: Vec<(i32, i64)> = cost.items.get(name).cloned().unwrap_or_default();
-    let pkt = crate::network::enter_world::ex_enchant_skill_info_detail(
-        ty, skill_id, level, sub, sp, chance, &items,
-    );
+    }
+    let pkt = info_detail_packet(world, ty, skill_id, level, sub);
     send_to_client(world, client_id, pkt);
 }
 
@@ -193,7 +230,7 @@ fn known_skill(world: &World, object_id: i32, skill_id: i32) -> Option<(i32, i32
 /// `RequestExEnchantSkill` (ex 0x0F: `d type, d skillId, h level, h sub`) —
 /// the transaction: validate the step, pay, roll, apply.
 pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex_body: &[u8]) {
-    use server_packets::{SmParam, sm_ids};
+    use server_packets::sm_ids;
 
     let Some((ty, skill_id, level, target_sub)) = read_enchant_request(ex_body) else {
         return;
@@ -247,31 +284,28 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
     };
     let required: Vec<(i32, i64)> = cost.items.get(type_key).cloned().unwrap_or_default();
 
-    // Item gate — Java only checks inventory on the first step (`getSubLevel()
-    // <= 1001`); later steps go straight to the adena-flavored consume.
-    if cur_sub <= 1001 {
-        for &(item_id, count) in &required {
-            let have = world
-                .objects
-                .get_component::<crate::model::inventory::Inventory>(&object_id)
-                .map(|inv| inv.count_of(item_id))
-                .unwrap_or(0);
-            if have < count {
-                send_sm_and_action_failed(
-                    world,
-                    client_id,
-                    sm_ids::YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL,
-                    &[],
-                );
-                return;
-            }
+    // "Verify if player has all the ingredients" — every holder of the row,
+    // at every step.
+    for &(item_id, count) in &required {
+        if count_of(world, object_id, item_id) < count {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL,
+            );
+            return;
         }
     }
-    // The consume. Java's `+2`-onward branch charges **adena** with each
-    // holder's count instead of the holder's own item — ported as written.
+    // "Consume all ingredients" — `destroyItemByItemId(FEE, id, count, player,
+    // true)`: each holder's own item, with its `InventoryUpdate` and its
+    // disappear message (adena goes through `reduceAdena`).
     for &(item_id, count) in &required {
-        let charged = if cur_sub + 1 >= 1002 { 57 } else { item_id };
-        if !take_items(world, client_id, object_id, charged, count) {
+        let taken = if item_id == ADENA_ID {
+            reduce_adena(world, client_id, object_id, count)
+        } else {
+            destroy_item_by_item_id(world, object_id, item_id, count)
+        };
+        if !taken {
             return;
         }
     }
@@ -282,11 +316,10 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         .get_component::<Player>(&object_id)
         .is_some_and(|p| p.sp >= sp_cost);
     if !enough_sp {
-        send_sm_and_action_failed(
+        send_sm_bare_to_client(
             world,
             client_id,
             sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_ENCHANT_THAT_SKILL,
-            &[],
         );
         return;
     }
@@ -294,6 +327,53 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         p.sp -= sp_cost;
     }
 
+    // Java's switch has no UNTRAIN case: nothing is rolled or applied.
+    if ty != UNTRAIN {
+        roll_and_apply(
+            world, client_id, object_id, ty, skill_id, level, cur_sub, target_sub, &cost,
+        );
+    }
+
+    // `broadcastUserInfo()` + `sendSkillList()`.
+    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    refresh_skill_list(world, object_id);
+
+    // The window's refresh, then `updateShortcuts`, all off the skill as the
+    // player now knows it.
+    if let Some((level, sub_level)) = known_skill(world, object_id, skill_id) {
+        let info = info_packet(world, skill_id, level, sub_level);
+        send_to_client(world, client_id, info);
+        // The next step of the same route, capped at the route's last one
+        // (see the module header for Java's own argument).
+        let max_enchant = world.data.enchant_skill_groups.len() as i32;
+        let step = sub_level % 1000;
+        let next_sub = sub_level - step + (step + 1).min(max_enchant);
+        let detail = info_detail_packet(world, ty, skill_id, level, next_sub);
+        send_to_client(world, client_id, detail);
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, object_id, skill_id, level, sub_level,
+        );
+    }
+}
+
+/// The `switch (_type)` of `RequestExEnchantSkill.runImpl`: the roll, the new
+/// sub-level, the carried cooldown, the outcome message and
+/// `ExEnchantSkillResult`.
+#[allow(clippy::too_many_arguments)]
+fn roll_and_apply(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    ty: i32,
+    skill_id: i32,
+    level: i32,
+    cur_sub: i32,
+    target_sub: i32,
+    cost: &EnchantSkillCost,
+) {
+    use server_packets::{SmParam, sm_ids};
+
+    let type_key = type_name(ty).unwrap_or("");
     // The roll: `Rnd.get(100) <= chance` (absent chance rows — CHANGE,
     // IMMORTAL — never fail: 100).
     let chance = cost.chance.get(type_key).copied().unwrap_or(100);
@@ -348,24 +428,25 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
             ench.0.remove(&skill_id);
         }
     }
-    // Java keys reuse stamps by `SkillData.getSkillHashCode(id|group, level,
-    // subLevel)`, so the moment the sub-level moves — success *or* a
-    // NORMAL/CHANGE failure reset — a running cooldown is orphaned under the
-    // old hash and the skill is castable at once. The port's `Player.reuses`
-    // is keyed per skill; dropping the entry on a sub-level change mirrors
-    // the observable.
-    if new_sub.is_some_and(|s| s != cur_sub) {
+    // `reuse = getSkillRemainingReuseTime(skill.getReuseHashCode())`, then
+    // `addTimeStamp(enchantedSkill, reuse)` when positive — on success and on
+    // a NORMAL or CHANGE failure, the three branches that `addSkill`. Java
+    // re-stamps under the new sub-level's hash; `Reuses` is keyed per skill,
+    // so the entry stays and, like the new `TimeStamp`, takes the remaining
+    // time as its full duration.
+    if new_sub.is_some() {
         let key = world
             .data
             .skill_data
             .get(skill_id, level)
             .map(|s| s.reuse_key());
+        let now = world.tick;
         if let Some(key) = key
-            && let Some(reuses) = world
-                .objects
-                .get_component_mut::<crate::model::components::skills::Reuses>(&object_id)
+            && let Some(reuses) = world.objects.get_component_mut::<Reuses>(&object_id)
+            && let Some(reuse) = reuses.0.get_mut(&key)
+            && reuse.until_tick > now
         {
-            reuses.0.remove(&key);
+            reuse.total_ms = ((reuse.until_tick - now) * 100) as i32;
         }
     }
 
@@ -375,16 +456,17 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         } else {
             sm_ids::SKILL_ENCHANT_WAS_SUCCESSFUL_S1_HAS_BEEN_ENCHANTED
         };
+        // `sm.addSkillName(_skillId)` — the id-only overload, level 1.
         send_sm_to_client(
             world,
             client_id,
             sm,
             &[SmParam::SkillName {
                 id: skill_id,
-                level,
+                level: 1,
             }],
         );
-    } else if ty == BLESSED || ty == IMMORTAL {
+    } else if ty == BLESSED {
         send_sm_to_client(
             world,
             client_id,
@@ -394,27 +476,17 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
                 level,
             }],
         );
-    } else {
+    } else if ty == NORMAL || ty == CHANGE {
         send_sm_bare_to_client(
             world,
             client_id,
             sm_ids::SKILL_ENCHANT_FAILED_THE_SKILL_WILL_BE_INITIALIZED,
         );
     }
+    // An IMMORTAL failure has no message in Java.
     send_to_client(
         world,
         client_id,
         crate::network::enter_world::ex_enchant_skill_result(success),
     );
-
-    // `broadcastUserInfo()` + `sendSkillList()`.
-    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
-    refresh_skill_list(world, object_id);
-
-    // `player.updateShortcuts(skill.getId(), skill.getLevel(), skill.getSubLevel())`.
-    if let Some((level, sub_level)) = known_skill(world, object_id, skill_id) {
-        crate::game_loop::client::shortcuts::update_skill_shortcuts(
-            world, object_id, skill_id, level, sub_level,
-        );
-    }
 }

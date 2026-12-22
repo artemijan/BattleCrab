@@ -196,7 +196,8 @@ fn all_block_blocks_everyone_without_touching_the_list() {
         world
             .objects
             .get_component::<AdminFlags>(&2001)
-            .is_some_and(|f| f.silence)
+            .is_some_and(|f| f.message_refusal && !f.silence),
+        "ALLBLOCK sets message refusal, not the GM's silence mode"
     );
     assert!(
         block_list::is_blocked(&world, 2001, 2002),
@@ -314,9 +315,9 @@ fn a_whisper_to_a_blocker_is_refused_indistinguishably() {
     assert!(drain(&mut rx_b).is_empty(), "nothing delivered");
 }
 
-/// Mail consults the **persisted list only**, and must work when the addressee
-/// is offline — the case a per-player component could not answer, and the
-/// reason the list is world state.
+/// Mail asks through Java's static `isInBlockList(ownerId, targetId)`, which
+/// must work when the addressee is offline — the case a per-player component
+/// could not answer, and the reason the list is world state.
 #[test]
 fn mail_is_refused_by_an_offline_addressees_block_list() {
     let (mut world, ..) = test_world();
@@ -330,7 +331,256 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
         block_list::is_in_block_list(&world, 2002, 2001),
         "an offline character's list is still readable"
     );
+    assert!(
+        block_list::is_in_block_list_by_id(&world, 2002, 2001),
+        "the static lookup reads an offline owner's stored list"
+    );
     // Message-refusal mode is a live flag, so an offline player cannot be in
-    // it — which is exactly why mail uses `isInBlockList`, not `isBlocked`.
+    // it: for them the stored list is the whole answer.
     assert!(!world.objects.has_component::<AdminFlags>(&2002),);
+    assert!(!block_list::is_in_block_list_by_id(&world, 2002, 2003));
+}
+
+/// For an owner who is online the static lookup is `isBlocked`: message-refusal
+/// mode answers for everyone while the stored list stays empty.
+#[test]
+fn the_static_lookup_reads_refusal_mode_for_an_online_owner() {
+    let (mut world, ..) = test_world();
+    let (_rx_a, _rx_b) = two_players(&mut world);
+    assert!(!block_list::is_in_block_list_by_id(&world, 2002, 2001));
+
+    block_list::handle_request_block(&mut world, 2, &block_body(ALLBLOCK, None));
+    assert!(
+        !block_list::is_in_block_list(&world, 2002, 2001),
+        "the stored list stays empty"
+    );
+    assert!(block_list::is_in_block_list_by_id(&world, 2002, 2001));
+}
+
+/// `Player.setMessageRefusal` sends `EtcStatusUpdate` after the system message,
+/// with mask bit 1 following the flag.
+#[test]
+fn the_block_all_toggle_refreshes_the_chat_block_icon() {
+    let (mut world, ..) = test_world();
+    let (mut rx_a, _rx_b) = two_players(&mut world);
+    drain(&mut rx_a);
+
+    for (kind, bit) in [(ALLBLOCK, 1), (ALLUNBLOCK, 0)] {
+        block_list::handle_request_block(&mut world, 1, &block_body(kind, None));
+        let pkts = drain(&mut rx_a);
+        let sm_at = pkts
+            .iter()
+            .position(|p| p[0] == opcodes::SYSTEM_MESSAGE)
+            .expect("system message");
+        // 0xF9 = `EtcStatusUpdate`, the opcode `etc_status_mask` reads.
+        let etc_at = pkts
+            .iter()
+            .position(|p| p[0] == 0xF9)
+            .expect("EtcStatusUpdate");
+        assert!(sm_at < etc_at, "message first, then the icon refresh");
+        assert_eq!(etc_status_mask(&pkts).map(|m| m & 1), Some(bit));
+    }
+}
+
+/// `RequestBlock` runs the same refusals for UNBLOCK as for BLOCK before it
+/// reads the list: unknown name, GM, self (silent).
+#[test]
+fn unblock_runs_the_same_refusals_as_block() {
+    let (mut world, ..) = test_world();
+    let (mut rx_a, _rx_b) = two_players(&mut world);
+
+    drain(&mut rx_a);
+    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("Nobody")));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
+        vec![sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST]
+    );
+
+    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2001")));
+    assert!(drain(&mut rx_a).is_empty(), "naming yourself is silent");
+
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world
+        .objects
+        .get_component_mut::<Player>(&2002)
+        .unwrap()
+        .access_level = world.data.admin.highest_level();
+    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2002")));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
+        vec![sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM]
+    );
+}
+
+/// A blocked character who is offline is shown under the stored spelling of
+/// the name (`CharInfoTable.getNameById`), not the lowercased lookup key.
+#[test]
+fn an_offline_blocked_character_keeps_the_stored_case_of_its_name() {
+    let (mut world, ..) = test_world();
+    let (mut rx_a, _rx_b) = two_players(&mut world);
+    // 2003 never logs in; the boot load registers it as stored.
+    crate::game_loop::mail::on_loaded(
+        &mut world,
+        vec![],
+        vec![],
+        vec![
+            ("P2001".to_string(), 2001, 0),
+            ("MixedCase".to_string(), 2003, 0),
+        ],
+        vec![],
+    );
+    assert_eq!(
+        crate::game_loop::mail::char_id_by_name(&world, "mixedcase"),
+        Some(2003),
+        "the lookup key stays lowercased"
+    );
+    assert_eq!(
+        crate::game_loop::mail::char_name_by_id(&world, 2003),
+        "MixedCase"
+    );
+
+    drain(&mut rx_a);
+    block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("mixedcase")));
+    let pkts = drain(&mut rx_a);
+    let added = pkts
+        .iter()
+        .find(|p| p[0] == opcodes::SYSTEM_MESSAGE)
+        .expect("added notice");
+    assert_eq!(sm_id(added), sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_IGNORE_LIST);
+    assert!(
+        contains_utf16(added, "MixedCase"),
+        "the notice names the character as stored"
+    );
+
+    block_list::handle_request_block(&mut world, 1, &block_body(BLOCKLIST, None));
+    let pkts = drain(&mut rx_a);
+    let p = pkts
+        .iter()
+        .find(|p| p[0] == opcodes::BLOCK_LIST)
+        .expect("BlockListPacket");
+    let mut r = commons::network::PacketReader::new(&p[1..]);
+    assert_eq!(r.read_i32().unwrap(), 1);
+    assert_eq!(r.read_string().unwrap(), "MixedCase");
+}
+
+/// Party, clan and command-channel lines skip a member who blocked the
+/// speaker (`broadcastCreatureSay(cs, broadcaster)` /
+/// `broadcastCSToOnlineMembers`); alliance chat reaches every online member of
+/// every allied clan.
+#[test]
+fn group_channels_skip_a_member_who_blocked_the_speaker() {
+    let (mut world, ..) = test_world();
+    let (mut rx_a, mut rx_b) = two_players(&mut world);
+
+    // One clan for the pair, in alliance 77 with a second clan holding 2003.
+    let mut rx_c = ingame_player(&mut world, 3, 2003, 0, 0, 0);
+    let mut clan = test_clan(900, 2001);
+    clan.ally_id = 77;
+    clan.members = vec![clan_member_p(2001), clan_member_p(2002)];
+    world.clans.insert(900, clan);
+    let mut other = test_clan(901, 2003);
+    other.ally_id = 77;
+    other.members = vec![clan_member_p(2003)];
+    world.clans.insert(901, other);
+    for (oid, clan_id) in [(2001, 900), (2002, 900), (2003, 901)] {
+        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        p.clan_id = clan_id;
+        p.ally_id = 77;
+    }
+
+    // Alliance: both clans hear it, speaker included.
+    for rx in [&mut rx_a, &mut rx_b, &mut rx_c] {
+        drain(rx);
+    }
+    chat::handle_say2(
+        &mut world,
+        1,
+        &say2_body("ally", ChatType::Alliance.client_id(), None),
+    );
+    for (rx, who) in [
+        (&mut rx_a, "speaker"),
+        (&mut rx_b, "clan mate"),
+        (&mut rx_c, "ally"),
+    ] {
+        assert!(
+            drain(rx).iter().any(|p| p[0] == opcodes::SAY2),
+            "alliance chat reaches the {who}"
+        );
+    }
+
+    // 2002 blocks 2001: clan chat no longer reaches 2002.
+    block_list::handle_request_block(&mut world, 2, &block_body(BLOCK, Some("P2001")));
+    drain(&mut rx_a);
+    drain(&mut rx_b);
+    chat::handle_say2(
+        &mut world,
+        1,
+        &say2_body("clan", ChatType::Clan.client_id(), None),
+    );
+    assert!(drain(&mut rx_a).iter().any(|p| p[0] == opcodes::SAY2));
+    assert!(
+        !drain(&mut rx_b).iter().any(|p| p[0] == opcodes::SAY2),
+        "clan chat skips the blocker"
+    );
+
+    // Alliance chat has no block-list filter in Java.
+    chat::handle_say2(
+        &mut world,
+        1,
+        &say2_body("ally", ChatType::Alliance.client_id(), None),
+    );
+    assert!(
+        drain(&mut rx_b).iter().any(|p| p[0] == opcodes::SAY2),
+        "alliance chat is not filtered"
+    );
+}
+
+/// A speaker whose clan is in no alliance is told so and nothing is sent.
+#[test]
+fn alliance_chat_outside_an_alliance_is_refused() {
+    let (mut world, ..) = test_world();
+    let (mut rx_a, mut rx_b) = two_players(&mut world);
+    world.clans.insert(900, test_clan(900, 2001));
+    world
+        .objects
+        .get_component_mut::<Player>(&2001)
+        .unwrap()
+        .clan_id = 900;
+    drain(&mut rx_a);
+    drain(&mut rx_b);
+
+    chat::handle_say2(
+        &mut world,
+        1,
+        &say2_body("ally", ChatType::Alliance.client_id(), None),
+    );
+    assert_eq!(
+        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
+        vec![sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE]
+    );
+    assert!(drain(&mut rx_b).is_empty());
+}
+
+/// `RequestFriendInvite` toward a player you blocked: `YOU_HAVE_BLOCKED_C1`
+/// carries `friend.getName()`, the stored spelling, not the typed one.
+#[test]
+fn a_friend_invite_to_a_blocked_player_names_them_as_stored() {
+    let (mut world, ..) = test_world();
+    let (mut rx_a, _rx_b) = two_players(&mut world);
+    block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2002")));
+    drain(&mut rx_a);
+
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::REQUEST_FRIEND_INVITE], name_body("p2002")].concat(),
+    );
+    let pkts = drain(&mut rx_a);
+    let sm = pkts
+        .iter()
+        .find(|p| p[0] == opcodes::SYSTEM_MESSAGE)
+        .expect("refusal");
+    assert_eq!(sm_id(sm), sm_ids::YOU_HAVE_BLOCKED_C1);
+    assert!(contains_utf16(sm, "P2002"));
+    assert!(!contains_utf16(sm, "p2002"));
 }

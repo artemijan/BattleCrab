@@ -398,26 +398,28 @@ pub fn ex_enchant_skill_info(
 }
 
 /// `ExEnchantSkillInfoDetail` (0xFE 0x5F) — one step's SP/chance/item cost.
+/// `cost` is `(sp, chance, items)` off the step's `EnchantSkillGroups` row;
+/// Java writes the four header fields alone when the row does not exist.
 pub fn ex_enchant_skill_info_detail(
     enchant_type: i32,
     skill_id: i32,
     level: i32,
     sub: i32,
-    sp: i64,
-    chance: i32,
-    items: &[(i32, i64)],
+    cost: Option<(i64, i32, &[(i32, i64)])>,
 ) -> Vec<u8> {
     let mut w = ex(0x5F);
     w.write_i32(enchant_type);
     w.write_i32(skill_id);
     w.write_i16(level as i16);
     w.write_i16(sub as i16);
-    w.write_i64(sp);
-    w.write_i32(chance);
-    w.write_i32(items.len() as i32);
-    for &(id, count) in items {
-        w.write_i32(id);
-        w.write_i32(count as i32);
+    if let Some((sp, chance, items)) = cost {
+        w.write_i64(sp);
+        w.write_i32(chance);
+        w.write_i32(items.len() as i32);
+        for &(id, count) in items {
+            w.write_i32(id);
+            w.write_i32(count as i32);
+        }
     }
     w.into_bytes()
 }

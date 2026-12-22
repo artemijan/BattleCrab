@@ -359,6 +359,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ClanHallAuctionEnd => {
                 clans::hall_auction::handle_auction_end(world);
             }
+            ScheduledTask::ClanHallAuctionStart => {
+                clans::hall_auction::handle_auction_start(world);
+            }
             ScheduledTask::ClanHallLeaseCheck { hall_id } => {
                 clans::hall_auction::handle_lease_check(world, hall_id);
             }

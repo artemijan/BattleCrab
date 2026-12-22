@@ -576,8 +576,8 @@ fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
     let mut rx = ingame_player(&mut world, 1, 100, bx + 200_000, by, -3600);
     drain(&mut rx);
 
-    crate::game_loop::space::position::set_position(&mut world, 100, (bx + 100, by, -3600));
-    crate::game_loop::space::visibility::update_region(&mut world, 100);
+    set_position(&mut world, 100, (bx + 100, by, -3600));
+    visibility::update_region(&mut world, 100);
     let seen = drain(&mut rx);
     assert!(
         seen.iter()
@@ -586,8 +586,8 @@ fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
         "VehicleInfo on coming into range"
     );
 
-    crate::game_loop::space::position::set_position(&mut world, 100, (bx + 200_000, by, -3600));
-    crate::game_loop::space::visibility::update_region(&mut world, 100);
+    set_position(&mut world, 100, (bx + 200_000, by, -3600));
+    visibility::update_region(&mut world, 100);
     assert!(
         drain(&mut rx)
             .iter()

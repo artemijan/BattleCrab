@@ -629,6 +629,8 @@ pub(crate) fn reward_skill_grants(
     data: &crate::data::GameData,
     cfg: &crate::config::CharacterConfig,
     class_id: i32,
+    // `player.getRace()`, which a subclass of another race does not change.
+    race: i32,
     level: i32,
     known: &std::collections::HashMap<i32, i32>,
     is_gm: bool,
@@ -644,7 +646,16 @@ pub(crate) fn reward_skill_grants(
     }
     let mut granted = Vec::new();
     let mut seen: std::collections::HashMap<i32, i32> = std::collections::HashMap::new();
-    for learn in data.skill_trees.auto_get_skills(class_id, level) {
+    let learner = crate::data::skill_tree::Learner {
+        class_id,
+        level,
+        known,
+        awakened: data.categories.contains("SIXTH_CLASS_GROUP", class_id),
+    };
+    let auto_get = data
+        .skill_trees
+        .auto_get_skills(&learner, race, |id| data.skill_data.max_level(id));
+    for learn in auto_get {
         let cur = seen
             .get(&learn.skill_id)
             .copied()
@@ -657,12 +668,30 @@ pub(crate) fn reward_skill_grants(
     granted
 }
 
+/// The race-tree loop of `Player.rewardSkills`: every `raceSkillTree` entry of
+/// `race` whose `getLevel` the character has reached, awakened or not
+/// (`addSkill(getSkill(id, level), true)`). Returns the `(id, level)` pairs
+/// `known` does not already hold at that level.
+pub(crate) fn race_skill_grants(
+    data: &crate::data::GameData,
+    race: i32,
+    level: i32,
+    known: &std::collections::HashMap<i32, i32>,
+) -> Vec<(i32, i32)> {
+    data.skill_trees
+        .race_skill_tree(race)
+        .iter()
+        .filter(|s| level >= s.get_level && known.get(&s.skill_id) != Some(&s.skill_level))
+        .map(|s| (s.skill_id, s.skill_level))
+        .collect()
+}
+
 /// `Player.rewardSkills` for a live in-world player: grant the reachable
 /// skills, persist them, and roll any upgrades into panel shortcuts. With
 /// `AutoLearnSkills` it mirrors Java's `ShortCutInit` + "learned N skills"
 /// notice.
 pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
-    let (class_id, level, known, is_gm) = {
+    let (class_id, race, level, known, is_gm) = {
         let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
             return;
         };
@@ -671,12 +700,13 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .get_component::<components::skills::SkillBook>(&player_oid)
             .cloned()
             .unwrap_or_default();
-        (p.class_id, p.level, skills.0, p.is_gm(&world.data))
+        (p.class_id, p.race, p.level, skills.0, p.is_gm(&world.data))
     };
     let mut granted = reward_skill_grants(
         &world.data,
         &world.cfg.character,
         class_id,
+        race,
         level,
         &known,
         is_gm,
@@ -696,6 +726,18 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
     // the tail for exactly that reason: the port returns early when nothing
     // was granted, which is the common case on a class change.
     crate::game_loop::items::check_item_restriction(world, player_oid);
+    // The race tree, after the grants above and outside their count: no
+    // shortcut update and no notice.
+    let race_skills = race_skill_grants(&world.data, race, level, &known);
+    if !race_skills.is_empty() {
+        if let Some(book) = world
+            .objects
+            .get_component_mut::<components::skills::SkillBook>(&player_oid)
+        {
+            book.0.extend(race_skills);
+        }
+        crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, player_oid);
+    }
     if granted.is_empty() {
         return;
     }
@@ -719,11 +761,17 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
     if world.cfg.character.auto_learn_skills
         && let Some(client_id) = helpers::client_for_player(world, player_oid)
     {
+        // `skillCounter`: the skills not known before, upgrades left out; no
+        // panel and no notice when there is none.
         let count = granted
             .iter()
             .map(|&(id, _)| id)
+            .filter(|id| known.get(id).copied().unwrap_or(0) == 0)
             .collect::<std::collections::HashSet<_>>()
             .len();
+        if count == 0 {
+            return;
+        }
         if let Some(shortcuts) = world
             .objects
             .get_component::<crate::model::components::player::Shortcuts>(&player_oid)

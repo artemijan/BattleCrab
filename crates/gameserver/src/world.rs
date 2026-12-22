@@ -539,6 +539,11 @@ pub struct World {
     /// `CharInfoTable`). Mail is addressed by name to characters who need not
     /// be online, which is the only reason this exists. Keys are lowercased.
     pub char_ids_by_name: HashMap<String, i32>,
+    /// Object id -> the character's name as stored (Java
+    /// `CharInfoTable.getNameById`), for showing an offline character. Kept
+    /// beside [`Self::char_ids_by_name`], whose keys are lowercased and so
+    /// cannot be shown.
+    pub char_names_by_id: HashMap<i32, String>,
     /// Java `CharInfoTable._accessLevels`: every character's access level,
     /// for the checks that must answer it for an offline character (mail to
     /// a GM, the block list). Loaded with [`Self::char_ids_by_name`] and
@@ -828,6 +833,7 @@ impl World {
             mentoring: Default::default(),
             commission: Default::default(),
             char_ids_by_name: HashMap::new(),
+            char_names_by_id: HashMap::new(),
             char_access_levels: HashMap::new(),
             block_lists: HashMap::new(),
             monster_race: crate::model::monster_race::MonsterRaceState::default(),

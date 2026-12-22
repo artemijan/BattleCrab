@@ -112,7 +112,7 @@ fn orders_reach_every_servitor() {
     cast_bear(&mut world);
     cast_bear(&mut world);
     let bears = servitors_of(&world, OWNER);
-    handle_servitor_action(&mut world, CID, OWNER, "ServitorHold", 0);
+    handle_servitor_action(&mut world, CID, OWNER, "ServitorHold", 0, false, false);
     for bear in &bears {
         assert!(
             !world
@@ -127,12 +127,12 @@ fn orders_reach_every_servitor() {
         &OWNER,
         crate::model::components::combat::TargetRef(Some(bears[1])),
     );
-    handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0);
+    handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0, false, false);
     assert_eq!(servitors_of(&world, OWNER), vec![bears[0]]);
     world
         .objects
         .add_components(&OWNER, crate::model::components::combat::TargetRef(None));
-    handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0);
+    handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0, false, false);
     assert!(servitors_of(&world, OWNER).is_empty());
 }
 

@@ -344,14 +344,17 @@ fn a_pet_put_away_before_logout_stays_away() {
     // Put it away by hand first, *then* log out.
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
     unsummon(&mut world, pet);
-    world
-        .objects
-        .get_component_mut::<PlayerPets>(&OWNER)
-        .unwrap()
-        .0
-        .get_mut(&collar)
-        .unwrap()
-        .restore = false;
+    assert!(
+        !world
+            .objects
+            .get_component::<PlayerPets>(&OWNER)
+            .unwrap()
+            .0
+            .get(&collar)
+            .unwrap()
+            .restore,
+        "a pet stored mid-session is not marked for restore"
+    );
     on_owner_leave_world(&mut world, OWNER);
 
     crate::game_loop::servitor::restore_pet_on_login(&mut world, OWNER);
@@ -540,7 +543,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: GREAT_WOLF_NPC + 12,
             item_id: 10307,
-            food_item_id: 2515,
+            food: vec![2515],
             hungry_limit: 55,
             load: 54_510,
             levels: [(

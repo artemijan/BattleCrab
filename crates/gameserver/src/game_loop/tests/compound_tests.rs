@@ -62,6 +62,9 @@ fn a_successful_try_turns_two_into_the_next_level() {
         .find(|p| is_ex(p, opcodes::EX_ENCHANT_SUCESS))
         .expect("ExEnchantSucess");
     assert_eq!(&ok[3..7], &TOPAZ_2.to_le_bytes());
+    // `addItem(REWARD, …, true)`: "You have obtained $s1.", not "earned".
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1));
+    assert!(!has_sm(&out, sm_ids::YOU_HAVE_EARNED_S1));
     assert_eq!(item_count(&world, PLAYER, TOPAZ), 0);
     assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 1);
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
@@ -83,6 +86,7 @@ fn a_failed_try_gives_the_failure_reward() {
         &fail[3..11],
         &[TOPAZ.to_le_bytes(), TOPAZ.to_le_bytes()].concat()[..]
     );
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1));
     assert_eq!(item_count(&world, PLAYER, TOPAZ), 1);
     assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 0);
 }

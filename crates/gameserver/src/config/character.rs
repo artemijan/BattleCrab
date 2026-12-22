@@ -439,15 +439,13 @@ pub struct CharacterConfig {
     /// the gate is `item.isPvp() && !config`, and no item in
     /// `data/stats/items` declares `is_pvp` at all.
     pub alt_allow_augment_pvp_items: bool,
-    /// `AltAllowAugmentTrade` — **True**. Java's `Item.isTradeable`,
-    /// `isSellable` and `isDropable` each open with
-    /// `if (config && isAugmented()) return true`, so at this value an
-    /// augmented item trades *regardless of its template's own flag*. The port
-    /// applies no augmentation gate on those paths, which is the same answer;
-    /// turning it off would need one added at each.
+    /// `AltAllowAugmentTrade` — **False** (Java's code default too). For an
+    /// augmented item `Item.isTradeable`, `isSellable` and `isDropable`
+    /// return this value once the template's own flag has passed.
     pub alt_allow_augment_trade: bool,
-    /// `AltAllowAugmentDestroy` — **True**, so `Item.isDestroyable`'s
-    /// `if (!config && isAugmented()) return false` never fires.
+    /// `AltAllowAugmentDestroy` — **True**. For an augmented item
+    /// `Item.isDestroyable` returns this value once the template's flag has
+    /// passed.
     pub alt_allow_augment_destroy: bool,
 
     // --- Clan and alliance timers -----------------------------------------
@@ -840,7 +838,7 @@ impl Default for CharacterConfig {
             over_enchant_protection: true,
             over_enchant_punishment: crate::model::punishment::IllegalActionPunishment::Jail,
             alt_allow_augment_pvp_items: false,
-            alt_allow_augment_trade: true,
+            alt_allow_augment_trade: false,
             alt_allow_augment_destroy: true,
             alt_clan_join_days: 1,
             alt_clan_create_days: 10,

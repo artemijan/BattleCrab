@@ -88,6 +88,11 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
         if game_loop::servitor::pet_pickup_think(world, npc_oid) {
             return;
         }
+        // `SummonAI.thinkCast`: an ordered skill it is still walking up to
+        // cast outranks both the follow and the attack.
+        if game_loop::servitor::summon_cast_think(world, npc_oid) {
+            return;
+        }
         game_loop::servitor::servitor_follow_tick(world, npc_oid);
         if world
             .objects

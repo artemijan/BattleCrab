@@ -39,8 +39,8 @@ pub(crate) use player_death::{apply_death_exp_penalty, is_lucky, player_do_die};
 pub(crate) use progression::check_player_skills;
 pub(crate) use progression::{
     add_exp_and_sp, add_level, cap_level, consume_kill_vitality, level_for_exp,
-    maybe_skill_remove_on_delevel, notify_new_skills, overhit_bonus, remove_exp_and_sp,
-    reward_skill_grants, reward_skills, set_level,
+    maybe_skill_remove_on_delevel, notify_new_skills, overhit_bonus, race_skill_grants,
+    remove_exp_and_sp, reward_skill_grants, reward_skills, set_level,
 };
 pub(crate) use restart::{
     TELEPORT_WATCHDOG_PERIOD, castle_restart, die_options, fort_restart, handle_appearing,

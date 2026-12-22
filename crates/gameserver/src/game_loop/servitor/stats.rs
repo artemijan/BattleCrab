@@ -107,7 +107,11 @@ pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
 }
 
 /// Recompute a live pet's stats for its current level, preserving the HP/MP
-/// *fraction* across a max-HP change so levelling neither heals nor wounds it.
+/// *fraction* across a max-HP change (a level-up's refill is the caller's).
+///
+/// The hunger penalties are folded in here: Java halves the attack speeds in
+/// `PetStat.getPAtkSpd`/`getMAtkSpd` while `isHungry()`, and the run and walk
+/// speeds in `Pet.getRunSpeed`/`getWalkSpeed` while `isUncontrollable()`.
 pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let Some(level) = world
         .objects
@@ -180,9 +184,13 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
         }
     }
 
+    if super::is_hungry(world, pet_oid) {
+        combat.p_atk_spd /= 2;
+        combat.m_atk_spd /= 2;
+    }
+
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
-        // Keep the bar where it was proportionally — Java's stat recompute does
-        // not refill a pet on level-up.
+        // Keep the bar where it was proportionally.
         let hp_frac = if v.max_hp > 0 {
             v.cur_hp / v.max_hp as f64
         } else {
@@ -207,5 +215,19 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let summon_cap = world.data.combat_caps.max_run_speed_summon;
     speeds.run_spd = speeds.run_spd.min(summon_cap);
     speeds.walk_spd = speeds.walk_spd.min(summon_cap);
+    // `super.getRunSpeed() * (isUncontrollable() ? 0.5d : 1.0d)`, after the cap.
+    if super::is_uncontrollable(world, pet_oid) {
+        speeds.run_spd *= 0.5;
+        speeds.walk_spd *= 0.5;
+    }
+    // The movement state is not a stat: it outlives the recompute.
+    if let Some(old) = world
+        .objects
+        .get_component::<crate::model::components::stats::Speeds>(&pet_oid)
+    {
+        speeds.running = old.running;
+        speeds.swimming = old.swimming;
+        speeds.swamp_multiplier = old.swamp_multiplier;
+    }
     world.objects.add_components(&pet_oid, speeds);
 }

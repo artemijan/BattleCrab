@@ -149,3 +149,27 @@ fn a_gm_can_destroy_another_player_s_item() {
     destroy(&mut world, 60_041, 3);
     assert_eq!(count(&world, 8931, ARROWS), 7, "the GM's reach");
 }
+
+/// `Item.isDestroyable()`: an augmented item follows `AltAllowAugmentDestroy`.
+#[test]
+fn an_augmented_item_follows_alt_allow_augment_destroy() {
+    let (mut world, mut rx) = setup();
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .set_augmentation(60_032, 0, 111, 222);
+    world.cfg.character.alt_allow_augment_destroy = false;
+    drain(&mut rx);
+    destroy(&mut world, 60_032, 1);
+    assert_eq!(count(&world, PLAYER, SWORD), 1);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THIS_ITEM_CANNOT_BE_DESTROYED
+    ));
+
+    world.tick += 20; // past the Transaction flood protector
+    world.cfg.character.alt_allow_augment_destroy = true;
+    destroy(&mut world, 60_032, 1);
+    assert_eq!(count(&world, PLAYER, SWORD), 0);
+}

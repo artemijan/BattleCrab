@@ -846,3 +846,195 @@ fn the_manufacture_back_button_needs_a_targeted_player() {
         "the click is answered"
     );
 }
+
+/// The `RecipeShopManageList` in `out`: its type field, the book's recipe ids
+/// and the shop list's recipe ids.
+fn manage_list(out: &[Vec<u8>]) -> (i32, Vec<i32>, Vec<i32>) {
+    let p = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::RECIPE_SHOP_MANAGE_LIST)
+        .expect("a RecipeShopManageList");
+    let int = |at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    let kind = int(9);
+    let recipes = int(13) as usize;
+    let book = (0..recipes).map(|i| int(17 + i * 8)).collect();
+    let shop_at = 17 + recipes * 8;
+    let shop = (0..int(shop_at) as usize)
+        .map(|i| int(shop_at + 4 + i * 16))
+        .collect();
+    (kind, book, shop)
+}
+
+/// A common recipe next to the dwarven fixtures.
+const RECIPE_LIST_COMMON: i32 = 40;
+
+fn install_common_recipe(world: &mut World) {
+    let mut common = recipe(RECIPE_LIST_COMMON, 100, vec![product(PRODUCT, 100.0)]);
+    common.is_common_recipe = true;
+    world.data.recipes.insert_for_test(common);
+}
+
+/// Java keeps `_manufactureItems` after the store closes, so the setup window
+/// lists the previous shop when it is opened again.
+#[test]
+fn the_manufacture_setup_shows_the_previous_shop() {
+    let (mut world, ..) = cast_test_world();
+    let mut rx = self_crafter(&mut world, RECIPE_LIST);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        Some(vec![cp::commerce::ManufactureLine {
+            recipe_id: RECIPE_LIST,
+            cost: 1000,
+        }]),
+    );
+    crafting::handle_manage_quit(&mut world, 1);
+    assert!(
+        !crafting::is_manufacture_owner(&world, 3001),
+        "store closed"
+    );
+    drain(&mut rx);
+
+    crafting::open_manage(&mut world, 1);
+
+    let (kind, book, shop) = manage_list(&drain(&mut rx));
+    assert_eq!(kind, 0, "the dwarven workshop");
+    assert_eq!(book, vec![RECIPE_LIST]);
+    assert_eq!(shop, vec![RECIPE_LIST], "the last shop is listed again");
+}
+
+/// Action 51 sends `RecipeShopManageList(player, false)`: a dwarf gets the
+/// common book, type 1, and only the common lines of the last shop.
+#[test]
+fn general_manufacture_opens_the_common_workshop_for_a_dwarf() {
+    let (mut world, ..) = cast_test_world();
+    let mut rx = self_crafter(&mut world, RECIPE_LIST);
+    install_common_recipe(&mut world);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .common
+        .push(RECIPE_LIST_COMMON);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        Some(vec![
+            cp::commerce::ManufactureLine {
+                recipe_id: RECIPE_LIST,
+                cost: 1000,
+            },
+            cp::commerce::ManufactureLine {
+                recipe_id: RECIPE_LIST_COMMON,
+                cost: 500,
+            },
+        ]),
+    );
+    drain(&mut rx);
+
+    crafting::open_general_manufacture(&mut world, 1);
+
+    assert!(
+        !crafting::is_manufacture_owner(&world, 3001),
+        "the open store closes"
+    );
+    let (kind, book, shop) = manage_list(&drain(&mut rx));
+    assert_eq!(kind, 1, "the common workshop");
+    assert_eq!(book, vec![RECIPE_LIST_COMMON]);
+    assert_eq!(shop, vec![RECIPE_LIST_COMMON]);
+}
+
+/// Action 51 has none of `RequestRecipeShopManageList`'s refusals: an empty
+/// book still opens the window. Playing dead is refused.
+#[test]
+fn general_manufacture_checks_only_alike_dead() {
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    drain(&mut rx);
+
+    crafting::open_general_manufacture(&mut world, 1);
+    let (kind, book, shop) = manage_list(&drain(&mut rx));
+    assert_eq!(kind, 1);
+    assert!(book.is_empty() && shop.is_empty());
+
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .dead = true;
+    crafting::open_general_manufacture(&mut world, 1);
+    let out = drain(&mut rx);
+    assert!(has_opcode(&out, server_packets::opcodes::ACTION_FAIL));
+    assert!(!has_opcode(
+        &out,
+        server_packets::opcodes::RECIPE_SHOP_MANAGE_LIST
+    ));
+}
+
+/// `RequestRecipeShopManageList` always builds `RecipeShopManageList(player,
+/// true)`: without Create Item the common book is sent, but the type field
+/// stays 0 and the shop list is filtered to dwarven recipes.
+#[test]
+fn the_manufacture_setup_without_create_item_keeps_the_dwarven_type() {
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    install_common_recipe(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .common
+        .push(RECIPE_LIST_COMMON);
+    crafting::handle_list_set(
+        &mut world,
+        1,
+        Some(vec![cp::commerce::ManufactureLine {
+            recipe_id: RECIPE_LIST_COMMON,
+            cost: 500,
+        }]),
+    );
+    drain(&mut rx);
+
+    crafting::open_manage(&mut world, 1);
+
+    let (kind, book, shop) = manage_list(&drain(&mut rx));
+    assert_eq!(kind, 0);
+    assert_eq!(book, vec![RECIPE_LIST_COMMON]);
+    assert!(shop.is_empty(), "common lines are filtered out");
+}
+
+/// The back button is refused beyond 250 units, and a target with no shop is
+/// answered with an empty `RecipeShopSellList`.
+#[test]
+fn the_manufacture_back_button_checks_range_not_the_shop() {
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let _near = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _far = ingame_caster(&mut world, 3, 3003, 251, 0);
+    let mut c_rx = ingame_caster(&mut world, 2, 3002, 0, 0);
+    drain(&mut c_rx);
+
+    world.objects.add_components(&3002, TargetRef(Some(3003)));
+    on_packet(&mut world, 2, vec![cop::REQUEST_RECIPE_SHOP_MANAGE_PREV]);
+    let out = drain(&mut c_rx);
+    assert!(has_opcode(&out, server_packets::opcodes::ACTION_FAIL));
+    assert!(!has_opcode(
+        &out,
+        server_packets::opcodes::RECIPE_SHOP_SELL_LIST
+    ));
+
+    world.objects.add_components(&3002, TargetRef(Some(3001)));
+    on_packet(&mut world, 2, vec![cop::REQUEST_RECIPE_SHOP_MANAGE_PREV]);
+    let out = drain(&mut c_rx);
+    let list = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::RECIPE_SHOP_SELL_LIST)
+        .expect("the list goes out without a shop");
+    assert_eq!(
+        i32::from_le_bytes(list[21..25].try_into().unwrap()),
+        0,
+        "an empty list"
+    );
+}

@@ -436,7 +436,7 @@ fn siege_state_of(world: &World, object_id: i32) -> u8 {
 /// the same castle, the asker stands on a running siege's field, and the two
 /// are defenders — or attackers before the castle's first mid victory, or
 /// attackers of a castle nobody owns.
-fn is_siege_friend(world: &World, player_oid: i32, target_oid: i32) -> bool {
+pub(crate) fn is_siege_friend(world: &World, player_oid: i32, target_oid: i32) -> bool {
     let Some((state, side)) = world
         .objects
         .get_component::<Player>(&player_oid)

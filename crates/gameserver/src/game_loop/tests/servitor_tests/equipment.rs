@@ -427,3 +427,170 @@ fn only_a_for_npc_item_reaches_the_pet_at_all() {
         crate::network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
     ));
 }
+
+/// `RequestPetUseItem.useItem`: `YOUR_PET_PUT_ON_S1` / `YOUR_PET_TOOK_OFF_S1`.
+#[test]
+fn equipping_through_the_pet_window_says_so() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    register_gated_pet_armor(&mut world, "WOLF_GROUP");
+    world
+        .data
+        .categories
+        .insert_for_test("WOLF_GROUP", &[WOLF_NPC]);
+    let _pet = summoned_pet(&mut world);
+    let armor = give_pet_armor(&mut world);
+    drain(&mut rx);
+
+    pet_use_item(&mut world, armor);
+    assert!(pet_wears(&world, armor));
+    let put_on = server_packets::system_message_with(
+        server_packets::sm_ids::YOUR_PET_PUT_ON_S1,
+        &[server_packets::SmParam::ItemName(WOLF_ARMOR)],
+    );
+    assert!(drain(&mut rx).contains(&put_on));
+
+    pet_use_item(&mut world, armor);
+    assert!(!pet_wears(&world, armor));
+    let took_off = server_packets::system_message_with(
+        server_packets::sm_ids::YOUR_PET_TOOK_OFF_S1,
+        &[server_packets::SmParam::ItemName(WOLF_ARMOR)],
+    );
+    assert!(drain(&mut rx).contains(&took_off));
+}
+
+/// Drop `count` of `item_id` under the pet and have it lift the item.
+fn pet_lifts(world: &mut World, pet: i32, item_id: i32, count: i64, enchant: i32) -> i32 {
+    use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
+    let at = *world.objects.get_component::<Position>(&pet).unwrap();
+    let item = spawn_ground_item(
+        world,
+        item_id,
+        count,
+        enchant,
+        at.x,
+        at.y,
+        at.z,
+        0,
+        DropSource::Npc,
+    );
+    let mut body = vec![cop::REQUEST_PET_GET_ITEM];
+    body.extend_from_slice(&item.to_le_bytes());
+    on_packet(world, CID, body);
+    item
+}
+
+/// `Pet.doPickupItem`'s four messages: Adena, an enchanted item, a stack and
+/// a single item.
+#[test]
+fn a_pet_pickup_names_what_it_lifted() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    park_collar(&mut world, collar);
+    let pet = summon_pet(&mut world, OWNER).unwrap();
+    use server_packets::{SmParam, sm_ids, system_message_with};
+
+    drain(&mut rx);
+    pet_lifts(&mut world, pet, 57, 100, 0);
+    assert!(drain(&mut rx).contains(&system_message_with(
+        sm_ids::YOUR_PET_PICKED_UP_S1_ADENA,
+        &[SmParam::Long(100)]
+    )));
+
+    pet_lifts(&mut world, pet, 3891, 1, 3);
+    assert!(drain(&mut rx).contains(&system_message_with(
+        sm_ids::YOUR_PET_PICKED_UP_S1_S2,
+        &[SmParam::Int(3), SmParam::ItemName(3891)]
+    )));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PetInventory>(&OWNER)
+            .unwrap()
+            .0
+            .first_of_item(3891)
+            .unwrap()
+            .enchant_level,
+        3,
+        "the enchant reaches the pet's bag"
+    );
+
+    pet_lifts(&mut world, pet, 1061, 5, 0);
+    assert!(drain(&mut rx).contains(&system_message_with(
+        sm_ids::YOUR_PET_PICKED_UP_S2_S1_S,
+        &[SmParam::Long(5), SmParam::ItemName(1061)]
+    )));
+
+    pet_lifts(&mut world, pet, 1062, 1, 0);
+    assert!(drain(&mut rx).contains(&system_message_with(
+        sm_ids::YOUR_PET_PICKED_UP_S1,
+        &[SmParam::ItemName(1062)]
+    )));
+}
+
+/// In a party that is not finders-keepers the lifted item goes to
+/// `Party.distributeItem`, not the pet's bag.
+#[test]
+fn a_pet_pickup_in_a_sharing_party_is_distributed() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mate = OWNER + 5;
+    let _rx2 = ingame_caster(&mut world, CID + 5, mate, 20, 0);
+    let collar = give_collar(&mut world);
+    park_collar(&mut world, collar);
+    let pet = summon_pet(&mut world, OWNER).unwrap();
+    make_party(&mut world, &[OWNER, mate], LootRule::Random);
+
+    // An even pile: `distributeAdena` rolls only for a remainder.
+    pet_lifts(&mut world, pet, 57, 100, 0);
+
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PetInventory>(&OWNER)
+            .unwrap()
+            .0
+            .count_of(57),
+        0,
+        "nothing went into the pet's bag"
+    );
+    let adena = |oid: i32| {
+        world
+            .objects
+            .get_component::<Inventory>(&oid)
+            .unwrap()
+            .count_of(57)
+    };
+    assert_eq!((adena(OWNER), adena(mate)), (50, 50));
+}
+
+/// A pet never lifts a cursed weapon: `YOU_HAVE_FAILED_TO_PICK_UP_S1` and the
+/// item stays on the ground.
+#[test]
+fn a_pet_does_not_lift_a_cursed_weapon() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    park_collar(&mut world, collar);
+    let pet = summon_pet(&mut world, OWNER).unwrap();
+    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME);
+    world.cursed_weapons = crate::game_loop::items::cursed_weapon::from_config(&world.data);
+    let zariche = world.cursed_weapons[0].item_id;
+    drain(&mut rx);
+
+    let item = pet_lifts(&mut world, pet, zariche, 1, 0);
+
+    assert!(
+        world
+            .objects
+            .has_component::<model::components::commerce::GroundItem>(&item),
+        "still on the ground"
+    );
+    assert!(
+        drain(&mut rx).contains(&server_packets::system_message_with(
+            server_packets::sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+            &[server_packets::SmParam::ItemName(zariche)]
+        ))
+    );
+}

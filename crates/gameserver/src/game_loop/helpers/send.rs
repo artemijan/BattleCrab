@@ -152,7 +152,7 @@ pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i
     let silence = world
         .objects
         .get_component::<AdminFlags>(&object_id)
-        .is_some_and(|f| f.silence)
+        .is_some_and(|f| f.silence || f.message_refusal)
         || crate::game_loop::moderation::punishment::is_chat_banned(world, object_id);
     let (charges, souls) = world
         .objects

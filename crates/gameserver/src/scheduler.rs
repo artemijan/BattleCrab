@@ -239,6 +239,9 @@ pub enum ScheduledTask {
     /// The weekly clan-hall auction close (`ClanHallAuctionManager.onEnd`):
     /// finalize every hall's auction, then re-arm for next week.
     ClanHallAuctionEnd,
+    /// The weekly clan-hall auction start (`ClanHallAuctionManager.onStart`):
+    /// open an auction over every free auctionable hall, then re-arm.
+    ClanHallAuctionStart,
     /// A clan hall's lease check (`ClanHall.CheckPaymentTask`): charge the weekly
     /// rent from the owner's warehouse, or revoke the hall if a week overdue.
     ClanHallLeaseCheck {

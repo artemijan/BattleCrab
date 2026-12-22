@@ -314,6 +314,8 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
     }
     // "Notify instance": `Instance.doRevive` cancels the eject-on-death task.
     crate::game_loop::space::instances::on_revive(world, player_oid);
+    // "Teleport summons to player" — in a peace zone only.
+    crate::game_loop::servitor::on_owner_revived(world, player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::revive(player_oid));
     crate::game_loop::party::notify_party_vitals(world, player_oid);
     let Some((vitals, pvitals)) = helpers::vitals_pair(world, player_oid) else {

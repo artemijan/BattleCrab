@@ -329,7 +329,8 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
             NOW,
         )],
         vec![(5, rows)],
-        vec![("Alice".to_lowercase(), 9001, 0)],
+        // The name as the DB stores it; the load lowercases its lookup key.
+        vec![("Alice".to_string(), 9001, 0)],
         Vec::new(),
     );
 
@@ -343,7 +344,8 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
     );
     assert_eq!(
         crate::game_loop::mail::char_name_by_id(&world, 9001),
-        "alice"
+        "Alice",
+        "an offline character is shown under its stored spelling"
     );
 }
 
@@ -528,6 +530,38 @@ fn attached_adena_cannot_also_pay_the_fee() {
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
             .contains(&sm_ids::YOU_CANNOT_FORWARD_BECAUSE_YOU_DON_T_HAVE_ENOUGH_ADENA)
     );
+}
+
+/// `RequestSendPost` asks the static `BlockList.isInBlockList(ownerId,
+/// targetId)`, which for an online addressee is `isBlocked`: message-refusal
+/// mode refuses the mail though the stored list is empty.
+#[test]
+fn mail_to_an_online_addressee_in_refusal_mode_is_refused() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    world.objects.add_components(
+        &3002,
+        model::components::player::AdminFlags {
+            message_refusal: true,
+            ..Default::default()
+        },
+    );
+    drain(&mut a_rx);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            cp::ex_opcodes::REQUEST_SEND_POST,
+            &send_post_body("P3002", false, "hi", "there", &[], 0),
+        ),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
+            .contains(&sm_ids::C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1)
+    );
+    assert!(world.mail.inbox(3002).is_empty());
+    assert_eq!(adena_of(&world, 3001), 10_000, "no fee charged");
 }
 
 #[test]

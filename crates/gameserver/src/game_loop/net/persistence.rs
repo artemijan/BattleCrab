@@ -566,6 +566,8 @@ pub(crate) fn save_all_players(world: &mut World) {
         // As `store_player_now`, but nobody is online once the server is down
         // (Java's shutdown disconnects every character first).
         crate::game_loop::servitor::sync_pet_row(world, oid);
+        // Shutdown logs every character out: the pet that is out comes back.
+        crate::game_loop::servitor::pet::mark_pet_for_restore(world, oid);
         if let Some(mut save) = build_save_data(world, oid) {
             save.base.online = 0;
             let _ = world.db.send(db::DbCommand::StorePlayer {

@@ -11,6 +11,12 @@
 //!
 //! Reachable through the Clan Hall Auctioneer NPC (bid/cancel) and the weekly
 //! [`ScheduledTask::ClanHallAuctionEnd`] close (finalize).
+//!
+//! **Which halls are up for auction** (Java `ClanHallAuctionManager.AUCTIONS`)
+//! is the key set of `World.clan_hall_bids`: [`open_auctions`] gives every free
+//! auctionable hall an entry (empty until someone bids), the weekly close
+//! empties the map, and between the close (Wednesday 11:00) and the next start
+//! (Wednesday 19:00) no hall has one.
 
 use crate::data::item_data::ADENA_ID;
 use crate::db::DbCommand;
@@ -19,21 +25,23 @@ use crate::model::clan_hall::{ClanHallBid, ClanHallType};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-/// Java: only a clan of level 2+ may bid.
-const MIN_CLAN_LEVEL: i32 = 2;
-/// The auction cycle length — one week (Java `ClanHallAuctionManager`'s
-/// `604800000` ms). The port re-arms this from boot rather than aligning to a
-/// fixed wall-clock instant (documented divergence, like the siege schedule's).
-const WEEK_TICKS: u64 = 7 * 24 * 60 * 60 * 10;
+/// Java `clan.getLevel() < 4`: only a clan of level 4+ may bid or cancel.
+pub(crate) const MIN_CLAN_LEVEL: i32 = 4;
+/// `Calendar.WEDNESDAY` in `siege::next_siege_millis`'s `Mon=0..Sun=6` numbering.
+const AUCTION_WEEKDAY: u32 = 2;
+/// Java `ClanHallAuctionManager`: the auctions end every Wednesday at 11:00...
+const AUCTION_END_HOUR: u32 = 11;
+/// ...and start again the same Wednesday at 19:00.
+const AUCTION_START_HOUR: u32 = 19;
 
 /// What the auctioneer decided about a bid (each is one Java refusal branch).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BidOutcome {
     /// The bid was placed (and any previous highest bidder refunded).
     Accepted,
-    /// The hall isn't up for auction (unknown, not auctionable, already owned).
+    /// The hall is unknown, or has no auction running.
     HallUnavailable,
-    /// No clan, or a clan below level 2.
+    /// No clan, or a clan below level 4.
     ClanTooLow,
     /// The clan already owns a hall.
     AlreadyOwnsHall,
@@ -163,6 +171,33 @@ pub(crate) fn open_close_hall_doors(world: &mut World, hall_id: i32, open: bool)
     }
 }
 
+/// Whether a hall has an auction running (Java `getClanHallAuctionById(id) !=
+/// null`).
+pub(crate) fn has_auction(world: &World, hall_id: i32) -> bool {
+    world.clan_hall_bids.contains_key(&hall_id)
+}
+
+/// The refusals `processBidBypass` runs before it shows the bid form or reads
+/// the amount, in Java's order: clan level, already owns a hall, bidding on
+/// another hall. `None` when the clan may go on. (The clan-leader half of
+/// Java's level test is the NPC handler's, being a per-player question.)
+pub(crate) fn bidder_refusal(world: &World, hall_id: i32, clan_id: i32) -> Option<BidOutcome> {
+    if world
+        .clans
+        .get(&clan_id)
+        .is_none_or(|c| c.level < MIN_CLAN_LEVEL)
+    {
+        return Some(BidOutcome::ClanTooLow);
+    }
+    if owns_a_hall(world, clan_id) {
+        return Some(BidOutcome::AlreadyOwnsHall);
+    }
+    if is_bidding_elsewhere(world, hall_id, clan_id) {
+        return Some(BidOutcome::BiddingElsewhere);
+    }
+    None
+}
+
 /// `processBidBypass` minus the leadership check (a per-player concern the NPC
 /// handler does): validate, take the bidder's adena, refund the previous
 /// highest, and record the bid.
@@ -173,26 +208,21 @@ pub(crate) fn place_bid(
     amount: i64,
     now: i64,
 ) -> BidOutcome {
-    // The hall must be a free, auctionable residence.
-    match world.clan_halls.get(&hall_id) {
-        Some(h) if h.hall_type == ClanHallType::Auctionable && h.owner_id == 0 => {}
-        _ => return BidOutcome::HallUnavailable,
+    // Java `getClanHallById(id) == null` -> return.
+    if !world.clan_halls.contains_key(&hall_id) {
+        return BidOutcome::HallUnavailable;
     }
-    if world
-        .clans
-        .get(&clan_id)
-        .is_none_or(|c| c.level < MIN_CLAN_LEVEL)
-    {
-        return BidOutcome::ClanTooLow;
-    }
-    if owns_a_hall(world, clan_id) {
-        return BidOutcome::AlreadyOwnsHall;
-    }
-    if is_bidding_elsewhere(world, hall_id, clan_id) {
-        return BidOutcome::BiddingElsewhere;
+    if let Some(refusal) = bidder_refusal(world, hall_id, clan_id) {
+        return refusal;
     }
     if amount > world.cfg.character.max_adena {
         return BidOutcome::BidTooHigh;
+    }
+    // Java reads `getClanHallAuctionById(id)` here and throws on a hall that has
+    // no auction (owned, not auctionable, or between Wednesday's close and
+    // start); the bid simply does not happen.
+    if !has_auction(world, hall_id) {
+        return BidOutcome::HallUnavailable;
     }
     if amount < highest_bid(world, hall_id) {
         return BidOutcome::BidTooLow;
@@ -206,6 +236,18 @@ pub(crate) fn place_bid(
         give_clan_adena(world, prev_clan, prev_amount);
         if prev_clan != clan_id {
             crate::game_loop::commerce::warehouse::persist_clan_warehouse(world, prev_clan);
+            // Java tells the outbid clan's leader, if online. It sends the bare
+            // message id, leaving `$s1` unfilled; the new highest bid is what
+            // the text asks for. A clan raising its own bid is not "outbid".
+            let prev_leader = world.clans.get(&prev_clan).map_or(0, |c| c.leader_id);
+            crate::game_loop::helpers::send_to_player(
+                world,
+                prev_leader,
+                crate::network::server_packets::system_message_with(
+                    crate::network::server_packets::sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA,
+                    &[commons::system_messages::SmParam::Long(amount)],
+                ),
+            );
         }
     }
     world.clan_hall_bids.entry(hall_id).or_default().insert(
@@ -266,7 +308,7 @@ const FAIL_LIMIT_DAYS: i64 = 8;
 /// `ClanHall.setOwner(clan)`: give the hall to a clan and (re)start its lease
 /// clock. A fresh owner's first rent is due in a week.
 pub(crate) fn set_hall_owner(world: &mut World, hall_id: i32, clan_id: i32) {
-    let now = commons::util::now_millis();
+    let now = world.now_millis();
     let paid_until = {
         let Some(hall) = world.clan_halls.get_mut(&hall_id) else {
             return;
@@ -316,7 +358,7 @@ pub(crate) fn revoke_hall(world: &mut World, hall_id: i32) {
 }
 
 /// Java `getCostFailDay` — whole days the rent is overdue (0 if not yet due).
-fn cost_fail_days(paid_until: i64, now: i64) -> i64 {
+pub(crate) fn cost_fail_days(paid_until: i64, now: i64) -> i64 {
     if now > paid_until {
         (now - paid_until) / DAY_MS
     } else {
@@ -324,16 +366,56 @@ fn cost_fail_days(paid_until: i64, now: i64) -> i64 {
     }
 }
 
-/// Arm the next lease check at the hall's `paidUntil` (immediately if overdue).
+/// The lease check `ClanHall.setOwner(clan)` arms, also on the boot load:
+/// `failDays > 0 ? (failDays > 8 ? now : paidUntil + (failDays + 1) days) :
+/// paidUntil`. An owner already in arrears keeps its daily rhythm across a
+/// restart (the next check is the next whole day after `paidUntil`) instead of
+/// being charged, and reminded, at every boot.
 pub(crate) fn arm_lease_check(world: &mut World, hall_id: i32) {
-    let now = commons::util::now_millis();
+    let now = world.now_millis();
     let Some(paid_until) = world.clan_halls.get(&hall_id).map(|h| h.paid_until) else {
         return;
     };
-    let delay_ms = (paid_until - now).max(0).min(i32::MAX as i64) as i32;
+    let fail_days = cost_fail_days(paid_until, now);
+    let at = if fail_days > FAIL_LIMIT_DAYS {
+        now
+    } else if fail_days > 0 {
+        paid_until + (fail_days + 1) * DAY_MS
+    } else {
+        paid_until
+    };
+    schedule_lease_check(world, hall_id, at - now);
+}
+
+/// Queue a hall's lease check `delay_ms` from now (at once if not positive).
+fn schedule_lease_check(world: &mut World, hall_id: i32, delay_ms: i64) {
     world.scheduler.schedule(
         world.tick + crate::scheduler::ms_to_ticks(delay_ms),
         ScheduledTask::ClanHallLeaseCheck { hall_id },
+    );
+}
+
+/// Java `EnterWorld`: a member logging in while the hall's rent is a day or
+/// more overdue (`getCostFailDay() > 0`, hall id below 186) is told to bank the
+/// lease.
+pub(crate) fn send_overdue_reminder(world: &World, clan_id: i32, player_oid: i32) {
+    let now = world.now_millis();
+    let Some(lease) = world
+        .clan_halls
+        .values()
+        .find(|h| h.owner_id == clan_id)
+        .filter(|h| cost_fail_days(h.paid_until, now) > 0 && h.id < 186)
+        .map(|h| h.lease)
+    else {
+        return;
+    };
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player_oid,
+        crate::network::server_packets::system_message_with(
+            crate::network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
+            &[commons::system_messages::SmParam::Int(lease as i32)],
+        ),
     );
 }
 
@@ -341,7 +423,7 @@ pub(crate) fn arm_lease_check(world: &mut World, hall_id: i32) {
 /// warehouse. If it can't pay, retry tomorrow — unless the rent is more than a
 /// week overdue, in which case the hall is revoked.
 pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
-    let now = commons::util::now_millis();
+    let now = world.now_millis();
     let Some((owner_id, paid_until, lease)) = world
         .clan_halls
         .get(&hall_id)
@@ -381,10 +463,7 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
                     &[commons::system_messages::SmParam::Int(lease as i32)],
                 ),
             );
-            world.scheduler.schedule(
-                world.tick + crate::scheduler::ms_to_ticks(DAY_MS),
-                ScheduledTask::ClanHallLeaseCheck { hall_id },
-            );
+            schedule_lease_check(world, hall_id, DAY_MS);
         }
         return;
     }
@@ -405,25 +484,82 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
         owner_id,
         paid_until: new_paid_until,
     });
-    arm_lease_check(world, hall_id);
+    // Java: `schedule(new CheckPaymentTask(), _paidUntil - now)` — the plain
+    // due date, not `setOwner`'s arrears formula.
+    schedule_lease_check(world, hall_id, new_paid_until - now);
 }
 
-/// The weekly close (`ClanHallAuctionManager.onEnd`): finalize every hall that
-/// has bids, then re-arm for next week.
+/// The weekly close (`ClanHallAuctionManager.onEnd`, Wednesday 11:00): finalize
+/// every auction, leave no auction standing until the evening start, and arm
+/// next week's close.
 pub(crate) fn handle_auction_end(world: &mut World) {
-    let halls: Vec<i32> = world.clan_hall_bids.keys().copied().collect();
+    let mut halls: Vec<i32> = world.clan_hall_bids.keys().copied().collect();
+    halls.sort_unstable();
     for hall_id in halls {
         finalize_auction(world, hall_id);
     }
-    schedule_weekly_close(world);
+    world.clan_hall_bids.clear();
+    arm_auction_end(world);
 }
 
-/// Arm the next weekly auction close.
+/// The weekly start (`ClanHallAuctionManager.onStart`, Wednesday 19:00): open
+/// the auctions over the halls that are free now, and arm next week's start.
+pub(crate) fn handle_auction_start(world: &mut World) {
+    open_auctions(world);
+    arm_auction_start(world);
+}
+
+/// `ClanHallAuctionManager.onStart`: `AUCTIONS.clear()`, then one auction per
+/// `getFreeAuctionableHall()`. Java's `ClanHallAuction` constructor reloads
+/// that hall's bidders from the table; here the loaded bids of a hall that is
+/// still on offer simply stay.
+pub(crate) fn open_auctions(world: &mut World) {
+    let free: Vec<i32> = world
+        .clan_halls
+        .values()
+        .filter(|h| h.owner_id == 0 && h.hall_type == ClanHallType::Auctionable)
+        .map(|h| h.id)
+        .collect();
+    world.clan_hall_bids.retain(|id, _| free.contains(id));
+    for hall_id in free {
+        world.clan_hall_bids.entry(hall_id).or_default();
+    }
+}
+
+/// The boot half of the `ClanHallAuctionManager` constructor, run once the
+/// bidders are loaded: `onStart()` at once (Java does so whenever the next
+/// start is not this very instant), then both weekly timers.
 pub(crate) fn schedule_weekly_close(world: &mut World) {
-    world.auction_end_tick = world.tick + WEEK_TICKS;
+    open_auctions(world);
+    arm_auction_start(world);
+    arm_auction_end(world);
+}
+
+/// Arm the next Wednesday 11:00 close; `auction_end_tick` is what Java's
+/// `getRemainingTime` reads.
+fn arm_auction_end(world: &mut World) {
+    let now = world.now_millis();
+    let end = crate::game_loop::siege::next_siege_millis(now, AUCTION_WEEKDAY, AUCTION_END_HOUR);
+    world.auction_end_tick = world.tick + crate::scheduler::ms_to_ticks(end - now);
     world
         .scheduler
         .schedule(world.auction_end_tick, ScheduledTask::ClanHallAuctionEnd);
+}
+
+/// Arm the next Wednesday 19:00 start.
+fn arm_auction_start(world: &mut World) {
+    let now = world.now_millis();
+    let start =
+        crate::game_loop::siege::next_siege_millis(now, AUCTION_WEEKDAY, AUCTION_START_HOUR);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(start - now),
+        ScheduledTask::ClanHallAuctionStart,
+    );
+}
+
+/// Milliseconds until the auctions close (Java `getRemainingTime`).
+pub(crate) fn auction_remaining_millis(world: &World) -> i64 {
+    (world.auction_end_tick.saturating_sub(world.tick) * 100) as i64
 }
 
 /// How many clans have a standing bid on a hall (Java `getBidCount`).

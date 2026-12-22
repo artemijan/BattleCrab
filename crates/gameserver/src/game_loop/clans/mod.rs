@@ -436,6 +436,14 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
         clan_id,
         &crate::network::enter_world::system_message(sm_ids::CLAN_HAS_DISPERSED),
     );
+    // Java `ClanHallData.getClanHallByClan(clan)` -> `hall.setOwner(null)`: the
+    // clan's hall goes back to the free pool, its functions removed. Done
+    // while the roster still stands, as in Java, so the members' clan window
+    // is told.
+    let hall_id = hideout_of(world, clan_id);
+    if hall_id != 0 {
+        hall_auction::revoke_hall(world, hall_id);
+    }
 
     // Java stamps the recreate cooldown on the (online) leader in removeClanMember.
     let leader_expiry = now_millis() + clan_create_cooldown_ms(world);
@@ -616,6 +624,8 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     // Siege/leader skills — Java `EnterWorld`: `if (clan.getLevel() >=
     // siegeClanMinLevel && isClanLeader()) addSiegeSkills(player)`.
     apply_siege_skills_to_leader(world, clan_id, object_id);
+    // Java `EnterWorld`: the overdue clan-hall rent reminder.
+    hall_auction::send_overdue_reminder(world, clan_id, object_id);
 }
 
 /// `Player.deleteMe`'s clan half: the offline ping to online members, plus the

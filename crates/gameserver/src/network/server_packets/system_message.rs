@@ -558,6 +558,19 @@ pub mod sm_ids {
     pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA_FOR_THIS_BID: i16 = 2078;
     pub const YOU_CURRENTLY_HAVE_THE_HIGHEST_BID_BUT_THE_RESERVE_HAS_NOT_BEEN_MET: i16 = 2079;
     pub const YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA: i16 = 2080;
+    // Clan-hall auction (`ClanHallAuctioneer`).
+    pub const YOU_CAN_PARTICIPATE_IN_THE_CLAN_HALL_AUCTION_IF_YOUR_CLAN_LEVEL_IS_4_OR_ABOVE_AND_YOU_ARE_THE_CLAN_LEADER_OR_HAVE_THE_AUCTION_RIGHT: i16 =
+        673;
+    pub const THERE_ARE_NO_CLAN_HALLS_UP_FOR_AUCTION: i16 = 675;
+    pub const SINCE_YOU_HAVE_ALREADY_SUBMITTED_A_BID_YOU_ARE_NOT_ALLOWED_TO_PARTICIPATE_IN_ANOTHER_AUCTION_AT_THIS_TIME: i16 =
+        676;
+    pub const YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_PARTICIPATE_IN_AN_AUCTION: i16 = 680;
+    pub const YOU_HAVE_REGISTERED_FOR_A_CLAN_HALL_AUCTION: i16 = 1004;
+    pub const THERE_IS_NOT_ENOUGH_ADENA_IN_THE_CLAN_HALL_WAREHOUSE: i16 = 1005;
+    pub const YOUR_BID_HAS_BEEN_SUCCESSFULLY_PLACED: i16 = 1006;
+    pub const YOU_MUST_HAVE_RIGHTS_TO_A_CLAN_HALL_AUCTION_IN_ORDER_TO_MAKE_A_BID_FOR_PROVISIONAL_CLAN_HALL: i16 =
+        3472;
+    pub const YOU_ALREADY_HAVE_A_CLAN_HALL_SO_YOU_CANNOT_BID: i16 = 7451;
     pub const BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MIN: i16 = 2159;
     pub const BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MIN: i16 = 2160;
     // Instances (G27 / Frintezza).
@@ -663,6 +676,22 @@ pub mod sm_ids {
     pub const THIS_PET_CANNOT_USE_THIS_ITEM: i16 = 972;
     /// "Your pet was hungry so it ate $s1."
     pub const YOUR_PET_WAS_HUNGRY_SO_IT_ATE_S1: i16 = 1527;
+    /// "Your pet is tired of starving and has left you."
+    pub const YOUR_PET_IS_TIRED_OF_STARVING_AND_HAS_LEFT_YOU: i16 = 593;
+    /// "Your pet is very hungry. Please be careful."
+    pub const YOUR_PET_IS_VERY_HUNGRY_PLEASE_BE_CAREFUL: i16 = 597;
+    /// "Your pet picked up $s1."
+    pub const YOUR_PET_PICKED_UP_S1: i16 = 1020;
+    /// "Your pet picked up $s2 $s1(s)."
+    pub const YOUR_PET_PICKED_UP_S2_S1_S: i16 = 1021;
+    /// "Your pet picked up +$s1 $s2."
+    pub const YOUR_PET_PICKED_UP_S1_S2: i16 = 1022;
+    /// "Your pet picked up $s1 Adena."
+    pub const YOUR_PET_PICKED_UP_S1_ADENA: i16 = 1023;
+    /// "Your pet put on $s1."
+    pub const YOUR_PET_PUT_ON_S1: i16 = 1024;
+    /// "Your pet took off $s1."
+    pub const YOUR_PET_TOOK_OFF_S1: i16 = 1025;
     /// "There is not much time remaining until the pet leaves."
     pub const THERE_IS_NOT_MUCH_TIME_REMAINING_UNTIL_THE_PET_LEAVES: i16 = 2372;
     /// "The pet is now leaving."
@@ -722,6 +751,13 @@ pub mod sm_ids {
     pub const YOU_MAY_NOT_RESTORE_A_HUNGRY_PET: i16 = 594;
     /// "Your pet is too high level to control."
     pub const YOUR_PET_IS_TOO_HIGH_LEVEL_TO_CONTROL: i16 = 1918;
+    /// "Force attack is impossible against a temporary allied member during a
+    /// siege." — `Summon.canAttack` on a siege friend.
+    pub const FORCE_ATTACK_IS_IMPOSSIBLE_AGAINST_A_TEMPORARY_ALLIED_MEMBER_DURING_A_SIEGE: i16 =
+        2158;
+    /// "That pet/servitor skill cannot be used because it is recharging." —
+    /// `Summon.useMagic` on a skill still on reuse.
+    pub const THAT_PET_SERVITOR_SKILL_CANNOT_BE_USED_BECAUSE_IT_IS_RECHARGING: i16 = 2396;
     /// "A servitor whom is engaged in battle cannot be de-activated."
     pub const A_SERVITOR_WHOM_IS_ENGAGED_IN_BATTLE_CANNOT_BE_DE_ACTIVATED: i16 = 1724;
     /// "Resurrection has already been proposed."
@@ -1082,6 +1118,8 @@ pub mod sm_ids {
     pub const C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1: i16 = 1228;
     // Punishment / moderation (G31)
     pub const CHATTING_IS_CURRENTLY_PROHIBITED: i16 = 147;
+    pub const CHATTING_IS_CURRENTLY_PROHIBITED_IF_YOU_TRY_TO_CHAT_BEFORE_THE_PROHIBITION_IS_REMOVED_THE_PROHIBITION_TIME_WILL_INCREASE_EVEN_FURTHER_CHATTING_BAN_TIME_REMAINING_S1_SEC: i16 = 966;
+    pub const YOU_ARE_CURRENTLY_NOT_IN_A_PETITION_CHAT: i16 = 745;
     // Petitions (G31)
     pub const THE_GAME_CLIENT_ENCOUNTERED_AN_ERROR_AND_WAS_UNABLE_TO_CONNECT_TO_THE_PETITION_SERVER: i16 = 381;
     pub const THIS_ENDS_THE_GM_PETITION_CONSULTATION_NPLEASE_GIVE_US_FEEDBACK_ON_THE_PETITION_SERVICE: i16 = 387;

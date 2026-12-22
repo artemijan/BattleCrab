@@ -1,20 +1,23 @@
 //! The Clan Hall Manager (`ai/others/ClanHallManager`) — the owning clan's
-//! console: door control and function-upgrade purchase/removal. The auction /
-//! ownership / function state lives in [`crate::game_loop::clans::hall_auction`]
-//! and [`crate::game_loop::clans::hall_function`].
+//! console: door control, expelling outsiders, the bought benefits
+//! (`useFunctions`), the warehouse page with the rent, and buying / removing
+//! function upgrades (`manageFunctions`). The auction / ownership / function
+//! state lives in [`crate::game_loop::clans::hall_auction`] and
+//! [`crate::game_loop::clans::hall_function`].
 //!
-//! Wired here: `manageDoors`, `manageFunctions setFunction/removeFunction`, the
-//! static function menus, `expel` (banishOthers), and all three `useFunctions`
-//! benefits — `teleport` (the hall's TELEPORT-level `tel<n>` list), `buffs`
-//! (the BUFF-function support-magic menu), and `items` (the ITEM-function
-//! merchant buy window).
+//! Ported branch by branch from Java's `onEvent` / `onFirstTalk` /
+//! `onCreatureSee`; a branch that leaves Java's `htmltext` null answers
+//! `None` here (no window). The Provisional Hall Manager (33360) and its
+//! `-01b` / `-11b` pages are not ported.
 
 use crate::game_loop::clans::hall_auction::{banish_others, hall_ownership, open_close_hall_doors};
 use crate::game_loop::clans::hall_function;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::clan::{CH_DISMISS, CH_OPEN_DOOR, CH_OTHER_RIGHTS, CH_SET_FUNCTIONS};
+use crate::model::clan_hall::ClanHallGrade;
 use crate::model::components::stats::Vitals;
+use crate::world::World;
 
 /// `CLANHALL_MANAGERS` — every clan-hall manager NPC.
 const MANAGERS: &[i32] = &[
@@ -32,6 +35,36 @@ const MANAGERS: &[i32] = &[
 ];
 
 const NO_AUTHORITY: &str = "ClanHallManager-noAuthority.html";
+
+/// Java `ResidenceFunctionType` — the names `removeFunction` accepts
+/// (`ResidenceFunctionType.valueOf`; any other name throws and no page opens).
+const FUNCTION_TYPES: &[&str] = &[
+    "NONE",
+    "HP_REGEN",
+    "MP_REGEN",
+    "CP_REGEN",
+    "EXP_RESTORE",
+    "TELEPORT",
+    "BROADCAST",
+    "CURTAIN",
+    "HANGING",
+    "BUFF",
+    "OUTERFLAG",
+    "PLATFORM",
+    "ITEM",
+];
+
+// `NpcStringId`s the function pages put in `<fstring>` tags.
+/// `NONE_2` — "none".
+const FSTRING_NONE: i32 = 4;
+/// `FONT_COLOR_FFAABB_S1_FONT_ADENA_S2_DAY_S` — "($s1 Adena/$s2 Day(s))".
+const FSTRING_ADENA_PER_DAYS: i32 = 6;
+/// `STAGE_S1` — "Stage $s1".
+const FSTRING_STAGE: i32 = 9;
+/// `S1` — "$s1%".
+const FSTRING_PERCENT: i32 = 10;
+
+const DAY_MS: i64 = 86_400_000;
 
 pub struct ClanHallManager;
 
@@ -59,28 +92,56 @@ impl QuestScript for ClanHallManager {
         None
     }
 
+    fn creature_see_npcs(&self) -> &[i32] {
+        MANAGERS
+    }
+
+    /// Java `onCreatureSee`: a player coming into a manager's sight is sent
+    /// the hall's decorations.
+    fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
+        if !ctx
+            .world
+            .objects
+            .has_component::<crate::model::Player>(&creature)
+        {
+            return;
+        }
+        let Some((_, hall_id)) = hall_ownership(ctx.world, ctx.npc_id) else {
+            return;
+        };
+        let pkt = crate::network::server_packets::agit_deco_info(ctx.world, hall_id);
+        crate::game_loop::helpers::send_to_player(ctx.world, creature, pkt);
+    }
+
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let owner_id = hall_ownership(ctx.world, ctx.npc_id)
-            .map(|(o, _)| o)
-            .unwrap_or(0);
-        // Your hall's console, or the "not the owner" page.
-        Some(page(if ctx.is_owning_clan(owner_id) {
-            "01"
-        } else {
-            "03"
-        }))
+        let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc_id).unwrap_or((0, 0));
+        if !ctx.is_owning_clan(owner_id) {
+            return Some(page("03"));
+        }
+        // Your hall's console — or the overdue-rent notice with the days left
+        // before the hall is taken back.
+        let fail_days = cost_fail_days(ctx.world, hall_id);
+        if fail_days == 0 {
+            return Some(page("01"));
+        }
+        Some(
+            ctx.get_htm("ClanHallManager-02.html")
+                .replace("%costFailDayLeft%", &(8 - fail_days).to_string()),
+        )
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc_id)?;
-        // The whole console is owner-only (Java's outer `isOwningClan` gate).
+        // The whole console is owner-only (Java's outer
+        // `clanHall != null && isOwningClan` gate; anyone else gets no page).
         if !ctx.is_owning_clan(owner_id) {
-            return Some(page("03"));
+            return None;
         }
         let mut parts = event.split_whitespace();
-        match parts.next() {
-            Some("index") => Some(page("01")),
-            Some("manageDoors") => {
+        match parts.next()? {
+            // Back to the console — not while the rent is overdue.
+            "index" => (cost_fail_days(ctx.world, hall_id) == 0).then(|| page("01")),
+            "manageDoors" => {
                 if !ctx.has_clan_privilege(CH_OPEN_DOOR) {
                     return Some(NO_AUTHORITY.to_string());
                 }
@@ -93,13 +154,7 @@ impl QuestScript for ClanHallManager {
                     None => Some(page("04")),
                 }
             }
-            Some("manageFunctions") => {
-                if !ctx.has_clan_privilege(CH_SET_FUNCTIONS) {
-                    return Some(NO_AUTHORITY.to_string());
-                }
-                self.manage_functions(ctx, hall_id, &mut parts)
-            }
-            Some("expel") => {
+            "expel" => {
                 if !ctx.has_clan_privilege(CH_DISMISS) {
                     return Some(NO_AUTHORITY.to_string());
                 }
@@ -111,29 +166,63 @@ impl QuestScript for ClanHallManager {
                     Some(page("07"))
                 }
             }
-            Some("useFunctions") => {
+            "useFunctions" => {
                 if !ctx.has_clan_privilege(CH_OTHER_RIGHTS) {
                     return Some(NO_AUTHORITY.to_string());
                 }
                 self.use_functions(ctx, hall_id, &mut parts)
             }
-            Some(e) if e.ends_with(".html") => Some(e.to_string()),
-            _ => Some(page("01")),
+            // The clan-warehouse page: the weekly rent and when it is next due.
+            "warehouse" => {
+                let (lease, paid_until) = ctx
+                    .world
+                    .clan_halls
+                    .get(&hall_id)
+                    .map(|h| (h.lease, h.paid_until))?;
+                let pay_date = next_payment(paid_until, commons::util::now_millis());
+                Some(
+                    ctx.get_htm("ClanHallManager-10.html")
+                        .replace("%lease%", &lease.to_string())
+                        .replace("%payDate%", &commons::util::format_datetime(pay_date)),
+                )
+            }
+            "manageFunctions" => {
+                if !ctx.has_clan_privilege(CH_SET_FUNCTIONS) {
+                    return Some(NO_AUTHORITY.to_string());
+                }
+                self.manage_functions(ctx, hall_id, &mut parts)
+            }
+            _ => None,
         }
     }
 }
 
 impl ClanHallManager {
-    /// `useFunctions` — the benefits the hall has bought. Only `teleport` is
-    /// wired so far; the buff/item consoles are later slices.
+    /// `useFunctions` — the benefits the hall has bought: the summary page,
+    /// `teleport`, `buffs` and `items`.
     fn use_functions(
         &self,
         ctx: &mut QuestCtx,
         hall_id: i32,
         parts: &mut std::str::SplitWhitespace,
     ) -> Option<String> {
-        match parts.next() {
-            Some("teleport") => {
+        let Some(verb) = parts.next() else {
+            // The summary: what the recovery functions currently give.
+            let hp = hall_function::active_function_value(ctx.world, hall_id, "HP_REGEN");
+            let mp = hall_function::active_function_value(ctx.world, hall_id, "MP_REGEN");
+            let xp = hall_function::active_function_value(ctx.world, hall_id, "EXP_RESTORE");
+            return Some(
+                ctx.get_htm("ClanHallManager-09.html")
+                    .replace("%hpFunction%", &regen_bonus(hp))
+                    .replace("%mpFunction%", &regen_bonus(mp))
+                    .replace(
+                        "%resFunction%",
+                        &xp.map_or("0".to_string(), |v| format!("{}%", v as i32)),
+                    ),
+            );
+        };
+        match verb {
+            "teleport" => {
                 // The hall's TELEPORT function level picks the `tel<level>` list.
                 let func_id = ctx.world.data.residence_functions.id_of_type("TELEPORT")?;
                 let level = hall_function::function_level(ctx.world, hall_id, func_id);
@@ -141,27 +230,10 @@ impl ClanHallManager {
                     // No teleport function bought.
                     return Some("ClanHallManager-noFunction.html".to_string());
                 }
+                let list = format!("tel{level}");
                 match (parts.next(), parts.next()) {
-                    // A picked destination: `useFunctions teleport tel<n> <loc>`.
-                    // Java guards the list token's level against the hall's own
-                    // (`teleportLevel == funcLvl`) before teleporting.
-                    (Some(list), Some(loc)) => {
-                        let func_lvl = list.strip_prefix("tel").and_then(|n| n.parse().ok());
-                        if func_lvl == Some(level) {
-                            crate::game_loop::npc::teleporter::do_teleport(
-                                ctx.world,
-                                ctx.client_id,
-                                ctx.player,
-                                ctx.npc,
-                                list,
-                                loc.parse().ok(),
-                            );
-                        }
-                        None
-                    }
                     // No destination yet: show the list, routed back through us.
-                    _ => {
-                        let list = format!("tel{level}");
+                    (None, _) => {
                         let bypass = format!(
                             "npc_{}_Script ClanHallManager useFunctions teleport",
                             ctx.npc
@@ -176,9 +248,29 @@ impl ClanHallManager {
                         );
                         None
                     }
+                    // A picked destination: `useFunctions teleport tel<n> <loc>`.
+                    // Java reads the level after the list token's first three
+                    // characters and teleports only when it is the hall's own
+                    // (`teleportLevel == funcLvl`), always from the hall's list.
+                    (Some(list_name), Some(loc)) => {
+                        let func_lvl = list_name.get(3..).and_then(|n| n.parse::<i32>().ok());
+                        if func_lvl == Some(level) {
+                            crate::game_loop::npc::teleporter::do_teleport(
+                                ctx.world,
+                                ctx.client_id,
+                                ctx.player,
+                                ctx.npc,
+                                &list,
+                                loc.parse().ok(),
+                            );
+                        }
+                        None
+                    }
+                    // A list token without a destination: Java does nothing.
+                    (Some(_), None) => None,
                 }
             }
-            Some("buffs") => {
+            "buffs" => {
                 let func_id = ctx.world.data.residence_functions.id_of_type("BUFF")?;
                 let level = hall_function::function_level(ctx.world, hall_id, func_id);
                 if level == 0 {
@@ -194,8 +286,8 @@ impl ClanHallManager {
                         let page = match hall_function::cast_hall_buff(
                             ctx.world, ctx.npc, ctx.player, token,
                         ) {
-                            // Java silently ignores an unlisted/bad skill.
-                            hall_function::BuffCastOutcome::NotAllowed => return Some(page("01")),
+                            // Java opens no page for an unlisted / bad skill.
+                            hall_function::BuffCastOutcome::NotAllowed => return None,
                             hall_function::BuffCastOutcome::NotEnoughMp => {
                                 "ClanHallManager-funcBuffsNoMp.html"
                             }
@@ -210,7 +302,7 @@ impl ClanHallManager {
                     }
                 }
             }
-            Some("items") => {
+            "items" => {
                 let func_id = ctx.world.data.residence_functions.id_of_type("ITEM")?;
                 match hall_function::function_level(ctx.world, hall_id, func_id) {
                     // Java `showBuyWindow(player, npcId·"0"·(level-1))` — the
@@ -229,7 +321,7 @@ impl ClanHallManager {
                     _ => Some("ClanHallManager-noFunction.html".to_string()),
                 }
             }
-            _ => Some(page("01")),
+            _ => None,
         }
     }
 
@@ -242,78 +334,248 @@ impl ClanHallManager {
             .get_component::<Vitals>(&ctx.npc)
             .map(|v| v.cur_mp as i32)
             .unwrap_or(0);
-        crate::data::htm_cache::read_htm_for(
-            ctx.world,
-            ctx.player,
-            format!(
-                "{}data/scripts/{}/{file}",
-                ctx.world.data.root,
-                self.html_dir()
-            ),
-        )
-        .unwrap_or_default()
-        .replace("%manaLeft%", &mana.to_string())
+        ctx.get_htm(file).replace("%manaLeft%", &mana.to_string())
     }
 
+    /// `manageFunctions` — the function shop: the menu, the three category
+    /// pages, and `selectFunction` / `setFunction` / `removeFunction`.
     fn manage_functions(
         &self,
         ctx: &mut QuestCtx,
         hall_id: i32,
         parts: &mut std::str::SplitWhitespace,
     ) -> Option<String> {
-        match parts.next() {
-            // Buy a function level: `setFunction <funcId> <funcLv>`.
-            Some("setFunction") => {
-                let (Some(func_id), Some(level)) = (next_i32(parts), next_i32(parts)) else {
-                    return Some(page("01"));
-                };
-                let now = commons::util::now_millis();
-                let outcome = hall_function::buy_function(
-                    ctx.world, hall_id, ctx.player, func_id, level, now,
-                );
-                Some(match outcome {
-                    hall_function::FunctionOutcome::Bought => {
-                        "ClanHallManager-manageFuncDone.html".to_string()
-                    }
-                    hall_function::FunctionOutcome::NotEnough => {
-                        "ClanHallManager-noAdena.html".to_string()
-                    }
-                    // AlreadyActive / NoSuchFunction → back to the console.
-                    _ => page("01"),
-                })
-            }
-            // `removeFunction confirm|remove <TYPE>`.
-            Some("removeFunction") => {
-                let act = parts.next().unwrap_or("");
-                let type_name = parts.next().unwrap_or("");
-                if act == "remove" {
-                    if let Some(func_id) = ctx.world.data.residence_functions.id_of_type(type_name)
-                        && hall_function::remove_function(ctx.world, hall_id, func_id)
-                    {
-                        return Some("ClanHallManager-removeFunctionDone.html".to_string());
-                    }
-                    Some("ClanHallManager-removeFunctionFail.html".to_string())
+        let Some(verb) = parts.next() else {
+            return Some(page("11"));
+        };
+        // Java tests `st.countTokens()` before reading any argument.
+        let args: Vec<&str> = parts.collect();
+        match verb {
+            "recovery" => {
+                let s_grade = ctx
+                    .world
+                    .clan_halls
+                    .get(&hall_id)
+                    .is_some_and(|h| h.grade == ClanHallGrade::S);
+                let mut html = ctx.get_htm(if s_grade {
+                    "ClanHallManager-manageFuncRecoverySGrade.html"
                 } else {
-                    Some("ClanHallManager-removeFunctionConfirm.html".to_string())
+                    "ClanHallManager-manageFuncRecoveryBGrade.html"
+                });
+                html = function_info(ctx.world, hall_id, html, "HP_REGEN", "HP");
+                html = function_info(ctx.world, hall_id, html, "MP_REGEN", "MP");
+                html = function_info(ctx.world, hall_id, html, "EXP_RESTORE", "XP");
+                Some(html)
+            }
+            "other" => {
+                let mut html = ctx.get_htm("ClanHallManager-manageFuncOther.html");
+                html = function_info(ctx.world, hall_id, html, "TELEPORT", "TP");
+                html = function_info(ctx.world, hall_id, html, "BUFF", "BUFF");
+                html = function_info(ctx.world, hall_id, html, "ITEM", "ITEM");
+                Some(html)
+            }
+            "decor" => {
+                let mut html = ctx.get_htm("ClanHallManager-manageFuncDecor.html");
+                html = function_info(ctx.world, hall_id, html, "CURTAIN", "CURTAIN");
+                html = function_info(ctx.world, hall_id, html, "PLATFORM", "PODIUM");
+                Some(html)
+            }
+            // `selectFunction <funcId> <funcLv>` — the confirmation page with
+            // its price, or "already set" when that exact level is active.
+            "selectFunction" => {
+                if args.len() != 2 {
+                    return None;
+                }
+                let func_id = args[0].parse::<i32>().ok()?;
+                let level = args[1].parse::<i32>().ok()?;
+                let template = ctx
+                    .world
+                    .data
+                    .residence_functions
+                    .level(func_id, level)
+                    .copied();
+                let active = ctx
+                    .world
+                    .clan_hall_functions
+                    .get(&hall_id)
+                    .and_then(|f| f.get(&func_id))
+                    .is_some_and(|f| f.level == level);
+                if active {
+                    let func_val = template.map_or(0, |t| t.value as i32);
+                    let (p1, fstring) = if func_val > 0 {
+                        (func_val, FSTRING_PERCENT)
+                    } else {
+                        (level, FSTRING_STAGE)
+                    };
+                    return Some(
+                        ctx.get_htm("ClanHallManager-manageFuncAlreadySet.html")
+                            .replace(
+                                "%funcEffect%",
+                                &format!("<fstring p1=\"{p1}\">{fstring}</fstring>"),
+                            ),
+                    );
+                }
+                if !(1..=8).contains(&func_id) {
+                    return None;
+                }
+                let template = template?;
+                Some(
+                    ctx.get_htm(&format!("ClanHallManager-funcConfirm{func_id}.html"))
+                        .replace("%funcId%", &func_id.to_string())
+                        .replace("%funcLv%", &level.to_string())
+                        .replace("%funcCost%", &price_fstring(&template)),
+                )
+            }
+            // Buy a function level: `setFunction <funcId> <funcLv>`.
+            "setFunction" => {
+                if args.len() != 2 {
+                    return None;
+                }
+                let func_id = args[0].parse::<i32>().ok()?;
+                let level = args[1].parse::<i32>().ok()?;
+                let now = commons::util::now_millis();
+                match hall_function::buy_function(
+                    ctx.world, hall_id, ctx.player, func_id, level, now,
+                ) {
+                    hall_function::FunctionOutcome::Bought => {
+                        update_visual_effects(ctx, hall_id);
+                        Some("ClanHallManager-manageFuncDone.html".to_string())
+                    }
+                    // No such function level, or the buyer can't pay.
+                    hall_function::FunctionOutcome::NoSuchFunction
+                    | hall_function::FunctionOutcome::NotEnough => {
+                        Some("ClanHallManager-noAdena.html".to_string())
+                    }
+                    // Java returns null here — no page.
+                    hall_function::FunctionOutcome::AlreadyActive => None,
                 }
             }
-            // The static sub-menus (recovery / other / decor / selectFunction).
-            Some("recovery") => Some("ClanHallManager-manageFuncRecoveryBGrade.html".to_string()),
-            Some("other") => Some("ClanHallManager-manageFuncOther.html".to_string()),
-            Some("decor") => Some("ClanHallManager-manageFuncDecor.html".to_string()),
-            Some("selectFunction") => {
-                let func_id = next_i32(parts).unwrap_or(0);
-                Some(format!("ClanHallManager-funcConfirm{func_id}.html"))
+            // `removeFunction confirm|remove <TYPE>`.
+            "removeFunction" => {
+                const FAIL: &str = "ClanHallManager-removeFunctionFail.html";
+                if args.len() != 2 {
+                    return Some(FAIL.to_string());
+                }
+                let (act, type_name) = (args[0], args[1]);
+                // `ResidenceFunctionType.valueOf` throws on an unknown name.
+                if !FUNCTION_TYPES.contains(&type_name) {
+                    return None;
+                }
+                match act {
+                    "confirm" => Some(
+                        ctx.get_htm("ClanHallManager-removeFunctionConfirm.html")
+                            .replace("%FUNC_TYPE%", type_name),
+                    ),
+                    "remove" => {
+                        if let Some(func_id) =
+                            ctx.world.data.residence_functions.id_of_type(type_name)
+                            && hall_function::remove_function(ctx.world, hall_id, func_id)
+                        {
+                            update_visual_effects(ctx, hall_id);
+                            return Some("ClanHallManager-removeFunctionDone.html".to_string());
+                        }
+                        Some(FAIL.to_string())
+                    }
+                    _ => Some(FAIL.to_string()),
+                }
             }
-            _ => Some(page("01")),
+            _ => None,
         }
+    }
+}
+
+fn cost_fail_days(world: &World, hall_id: i32) -> i64 {
+    let paid_until = world.clan_halls.get(&hall_id).map_or(0, |h| h.paid_until);
+    crate::game_loop::clans::hall_auction::cost_fail_days(paid_until, world.now_millis())
+}
+
+/// Java `ClanHall.getNextPayment` — when the payment check next runs: at
+/// `paidUntil`, and after a failed payment once a day from there.
+fn next_payment(paid_until: i64, now: i64) -> i64 {
+    if now < paid_until {
+        paid_until
+    } else {
+        paid_until + ((now - paid_until) / DAY_MS + 1) * DAY_MS
+    }
+}
+
+/// `%hpFunction%` / `%mpFunction%`: the regen bonus in percent, `"0"` without
+/// the function. Java prints `round((value - 1) * 100)` over a `value` the
+/// data gives as a percentage (200 = x2), which reads "19900%"; that is the
+/// same scale slip as its regen finalizers, and like there the port takes
+/// `value / 100` as the multiplier, so 200 reads "100%".
+fn regen_bonus(value: Option<f64>) -> String {
+    match value {
+        Some(v) => format!("{}%", ((v / 100.0 - 1.0) * 100.0).round() as i64),
+        None => "0".to_string(),
+    }
+}
+
+/// `<fstring>` for a function level's price: "(<cost> Adena/<days> Day(s))".
+fn price_fstring(template: &crate::data::residence_function_data::FunctionLevel) -> String {
+    format!(
+        "<fstring p1=\"{}\" p2=\"{}\">{FSTRING_ADENA_PER_DAYS}</fstring>",
+        template.cost_count,
+        template.duration_ms / DAY_MS
+    )
+}
+
+/// Java `getFunctionInfo`: fill one function's `%<name>recovery%`,
+/// `%<name>price%`, `%<name>expire%` and `%<name>deactive%` on a category
+/// page — its effect, price, next fee date and Deactivate link when the hall
+/// has it, "none" and three blanks when it has not.
+fn function_info(world: &World, hall_id: i32, html: String, type_name: &str, name: &str) -> String {
+    let active = world
+        .data
+        .residence_functions
+        .id_of_type(type_name)
+        .and_then(|func_id| {
+            let func = world
+                .clan_hall_functions
+                .get(&hall_id)
+                .and_then(|f| f.get(&func_id))
+                .copied()?;
+            let template = world
+                .data
+                .residence_functions
+                .level(func_id, func.level)
+                .copied()?;
+            Some((func, template))
+        });
+    let (recovery, price, expire, deactive) = match active {
+        Some((func, template)) => (
+            format!("{}%", template.value as i32),
+            price_fstring(&template),
+            format!(
+                "Withdraw the fee for the next time at {}",
+                commons::util::format_datetime(func.expiration)
+            ),
+            format!(
+                "[<a action=\"bypass -h Script ClanHallManager manageFunctions removeFunction confirm {type_name}\">Deactivate</a>]"
+            ),
+        ),
+        None => (
+            format!("<fstring p1=\"\" p2=\"\">{FSTRING_NONE}</fstring>"),
+            String::new(),
+            String::new(),
+            String::new(),
+        ),
+    };
+    html.replace(&format!("%{name}recovery%"), &recovery)
+        .replace(&format!("%{name}price%"), &price)
+        .replace(&format!("%{name}expire%"), &expire)
+        .replace(&format!("%{name}deactive%"), &deactive)
+}
+
+/// Java `updateVisualEffects`: every player who sees the manager gets the
+/// hall's `AgitDecoInfo` after a function is bought or removed.
+fn update_visual_effects(ctx: &QuestCtx, hall_id: i32) {
+    let pkt = crate::network::server_packets::agit_deco_info(ctx.world, hall_id);
+    for player in ctx.visible_players(ctx.npc, i32::MAX) {
+        crate::game_loop::helpers::send_to_player(ctx.world, player, pkt.clone());
     }
 }
 
 fn page(n: &str) -> String {
     format!("ClanHallManager-{n}.html")
-}
-
-fn next_i32(parts: &mut std::str::SplitWhitespace) -> Option<i32> {
-    parts.next().and_then(|t| t.parse().ok())
 }

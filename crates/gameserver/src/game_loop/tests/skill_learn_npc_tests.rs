@@ -239,3 +239,155 @@ fn fisherman_lists_the_fishing_skills() {
     );
     assert_eq!(skill_list_type(&mut rx), Some(10));
 }
+
+const AGGRESSION_AURA: i32 = 18;
+const SUPERIOR_AGGRESSION_AURA: i32 = 10027;
+const SHIELD_CHARGE: i32 = 10008;
+
+/// An awakened Sigel Phoenix Knight with SP to spend, next to Trandon.
+fn sigel_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx, npc) = npc_world(level, SIGEL_PHOENIX_KNIGHT, TRANDON);
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .sp = 1_000_000;
+    (world, rx, npc)
+}
+
+fn teach(world: &mut World, id: i32, level: i32) {
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(id, level);
+}
+
+/// A learn with `<removeSkill>` takes the old skill out as `removeSkill`
+/// does, its shortcut with it, and the `SkillList` that follows closes with
+/// the learned id.
+#[test]
+fn a_learn_removes_the_replaced_skill_and_its_shortcut() {
+    use crate::model::components::player::Shortcuts;
+    use crate::model::shortcut::{Shortcut, ShortcutType};
+
+    let (mut world, mut rx, _npc) = sigel_world(85);
+    teach(&mut world, AGGRESSION_AURA, 1);
+    let sc = Shortcut {
+        slot: 0,
+        page: 0,
+        kind: ShortcutType::Skill,
+        id: AGGRESSION_AURA,
+        level: 1,
+        sub_level: 0,
+        character_type: 1,
+        shared_reuse_group: -1,
+    };
+    let mut panel = Shortcuts::default();
+    panel.0.insert(sc.client_slot(), sc);
+    world.objects.add_components(&PLAYER, panel);
+    drain(&mut rx);
+
+    learn(&mut world, SUPERIOR_AGGRESSION_AURA, 1, 0);
+
+    assert_eq!(knows(&world, SUPERIOR_AGGRESSION_AURA), Some(1));
+    assert_eq!(knows(&world, AGGRESSION_AURA), None);
+    assert!(
+        world
+            .objects
+            .get_component::<Shortcuts>(&PLAYER)
+            .unwrap()
+            .0
+            .is_empty(),
+        "the old skill's shortcut is deleted"
+    );
+    let out = drain(&mut rx);
+    let list = out.iter().find(|p| p[0] == 0x5F).expect("SkillList");
+    assert_eq!(
+        list[list.len() - 4..],
+        SUPERIOR_AGGRESSION_AURA.to_le_bytes(),
+        "lastLearnedSkillId"
+    );
+}
+
+/// `getSkill(id, level, existingSubLevel)`: the next level of an enchanted
+/// skill is learned only where that level has the same enchant.
+#[test]
+fn an_enchanted_skill_needs_its_enchant_at_the_next_level() {
+    use crate::model::components::skills::SkillEnchants;
+
+    let (mut world, _rx, _npc) = sigel_world(86);
+    teach(&mut world, SHIELD_CHARGE, 1);
+    world.objects.add_components(
+        &PLAYER,
+        SkillEnchants(std::collections::HashMap::from([(SHIELD_CHARGE, 1001)])),
+    );
+    learn(&mut world, SHIELD_CHARGE, 2, 0);
+    assert_eq!(
+        knows(&world, SHIELD_CHARGE),
+        Some(1),
+        "level 2 has no +1 variant"
+    );
+
+    world
+        .objects
+        .add_components(&PLAYER, SkillEnchants::default());
+    learn(&mut world, SHIELD_CHARGE, 2, 0);
+    assert_eq!(knows(&world, SHIELD_CHARGE), Some(2));
+}
+
+/// `Folk.showSkillList` leaves out a skill a `ReplaceSkillBySkill` swapped
+/// out (`hasReplacedSkill`).
+#[test]
+fn the_trainer_list_skips_a_replaced_skill() {
+    use crate::model::components::skills::ReplacedSkills;
+
+    let (mut world, mut rx, npc) = sigel_world(85);
+    let offered = |world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<i32> {
+        game_loop::skills::acquire::show_skill_list(world, PLAYER, npc);
+        let list = drain(rx)
+            .into_iter()
+            .find(|p| {
+                p[0] == server_packets::opcodes::EX
+                    && i16::from_le_bytes([p[1], p[2]])
+                        == server_packets::opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS
+            })
+            .expect("the CLASS list");
+        // Header: opcode, ex opcode, type, count; then 18 bytes a row.
+        list[7..]
+            .chunks(18)
+            .map(|row| i32::from_le_bytes([row[0], row[1], row[2], row[3]]))
+            .collect()
+    };
+    drain(&mut rx);
+    assert!(offered(&world, &mut rx).contains(&SUPERIOR_AGGRESSION_AURA));
+
+    let mut replaced = ReplacedSkills::default();
+    replaced.replaced.insert(SUPERIOR_AGGRESSION_AURA, 1);
+    world.objects.add_components(&PLAYER, replaced);
+    let ids = offered(&world, &mut rx);
+    assert!(!ids.is_empty());
+    assert!(!ids.contains(&SUPERIOR_AGGRESSION_AURA));
+}
+
+/// `rewardSkills` hands out the race tree from its `getLevel` (85), awakened
+/// or not.
+#[test]
+fn reward_skills_grants_the_race_tree_from_85() {
+    const AIM: i32 = 1901;
+    const MENTAL_FORTRESS: i32 = 1902;
+
+    let (mut world, _rx, _npc) = npc_world(84, PHOENIX_KNIGHT, TRANDON);
+    crate::game_loop::death::reward_skills(&mut world, PLAYER);
+    assert_eq!(knows(&world, AIM), None, "not before 85");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .level = 85;
+    crate::game_loop::death::reward_skills(&mut world, PLAYER);
+    assert_eq!(knows(&world, AIM), Some(1));
+    assert_eq!(knows(&world, MENTAL_FORTRESS), Some(1));
+}

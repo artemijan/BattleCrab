@@ -1207,8 +1207,7 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     }
     let is_player = |oid: i32| world.objects.has_component::<Player>(&oid);
     if !is_player(caster_oid) || !is_player(candidate) {
-        let monster =
-            crate::game_loop::npc::npc_template(world, candidate).is_some_and(|t| t.is_monster());
+        let monster = npc_template(world, candidate).is_some_and(|t| t.is_monster());
         return !(is_player(caster_oid) && monster)
             && !crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
     }

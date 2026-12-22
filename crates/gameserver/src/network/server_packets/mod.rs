@@ -193,6 +193,10 @@ pub use movement::{
 };
 pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{
+    PetStatusView, ex_party_pet_window_add, ex_party_pet_window_delete, ex_party_pet_window_update,
+    pet_delete, pet_status_update,
+};
+pub use npc::{
     ex_change_nickname_ncolor, ex_get_crystalizing_estimation, ex_get_premium_item_list,
     ex_raid_boss_spawn_info, nickname_changed, npc_html_message, npc_html_message_item, npc_info,
     npc_say, npc_say_param, npc_say_param_typed, npc_say_params, npc_say_text, npc_say_typed,
@@ -239,8 +243,8 @@ pub use recipe::{
     recipe_shop_msg, recipe_shop_sell_list,
 };
 pub use residence::{
-    ex_item_auction_status, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
-    ex_show_fortress_map_info, ex_show_fortress_siege_info,
+    agit_deco_info, ex_item_auction_status, ex_show_agit_info, ex_show_castle_info,
+    ex_show_fortress_info, ex_show_fortress_map_info, ex_show_fortress_siege_info,
 };
 pub use shortcut::{send_all_macros, send_macro_list, shortcut_init, shortcut_register};
 pub use siege::ex_castle_state;

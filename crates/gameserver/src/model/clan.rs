@@ -432,6 +432,8 @@ pub const CH_OPEN_DOOR: i32 = 1 << 11;
 /// `ClanPrivilege.CH_OTHER_RIGHTS` (ordinal 12) — use hall functions
 /// (teleport / buffs / item creation).
 pub const CH_OTHER_RIGHTS: i32 = 1 << 12;
+/// `ClanAccess.HALL_AUCTION` (ordinal 13) — bid in clan-hall auctions.
+pub const CH_AUCTION: i32 = 1 << 13;
 /// `ClanPrivilege.CH_DISMISS` (ordinal 14) — banish non-members from the hall.
 pub const CH_DISMISS: i32 = 1 << 14;
 /// `ClanPrivilege.CH_SET_FUNCTIONS` (ordinal 15) — buy/remove hall functions.

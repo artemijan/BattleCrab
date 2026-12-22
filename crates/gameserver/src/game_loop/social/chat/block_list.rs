@@ -8,9 +8,11 @@
 //! isBlocked(owner, target) = owner.isBlockAll() || owner.isInBlockList(target)
 //! ```
 //!
-//! `isBlockAll()` is `Player.getMessageRefusal()` — message-refusal / silence
-//! mode, which this port already had as [`AdminFlags::silence`] and which the
-//! whisper handler was already honouring. `isInBlockList` is the persisted list
+//! `isBlockAll()` is `Player.getMessageRefusal()` — message-refusal mode,
+//! [`AdminFlags::message_refusal`], toggled by `RequestBlock`'s ALLBLOCK. It is
+//! a different flag from the GM's silence mode ([`AdminFlags::silence`]), which
+//! only makes a whisper answer "not online" and blocks nothing here.
+//! `isInBlockList` is the persisted list
 //! this module adds ([`World::block_lists`]). A player in refusal mode has an
 //! *empty* block list and still blocks everyone, which is exactly why
 //! [`is_blocked`] exists rather than callers reading either source directly.
@@ -48,8 +50,21 @@ pub(crate) fn is_blocked(world: &World, owner_oid: i32, target_oid: i32) -> bool
     let block_all = world
         .objects
         .get_component::<AdminFlags>(&owner_oid)
-        .is_some_and(|f| f.silence);
+        .is_some_and(|f| f.message_refusal);
     block_all || is_in_block_list(world, owner_oid, target_oid)
+}
+
+/// Java's static `BlockList.isInBlockList(ownerId, targetId)`: for an owner who
+/// is in the world it is [`is_blocked`] (block-all or the list), for an offline
+/// owner the stored list alone. `RequestSendPost` asks through this.
+pub(crate) fn is_in_block_list_by_id(world: &World, owner_oid: i32, target_oid: i32) -> bool {
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&owner_oid)
+    {
+        return is_blocked(world, owner_oid, target_oid);
+    }
+    is_in_block_list(world, owner_oid, target_oid)
 }
 
 /// The persisted half — Java `BlockList.isInBlockList`. Works for an offline
@@ -83,10 +98,32 @@ pub(crate) fn handle_request_block(world: &mut World, client_id: u32, body: &[u8
             let Some(name) = r.read_string() else {
                 return;
             };
+            // Java `RequestBlock` runs the same three refusals for BLOCK and
+            // UNBLOCK before it looks at the list: unknown name, then a
+            // target with an access level above 0, then self (silent).
+            let Some(target_oid) = resolve(world, &name) else {
+                // Java: "can't use block/unblock for locating invisible
+                // characters" — an unknown name and a hidden one answer
+                // identically on purpose.
+                send_sm(
+                    world,
+                    client_id,
+                    sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST,
+                );
+                return;
+            };
+            if is_gm(world, target_oid) {
+                send_sm(world, client_id, sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM);
+                return;
+            }
+            // Java returns silently here — no message for naming yourself.
+            if target_oid == player_oid {
+                return;
+            }
             if kind == BLOCK {
-                add_to_block_list(world, client_id, player_oid, &name);
+                add_to_block_list(world, client_id, player_oid, target_oid);
             } else {
-                remove_from_block_list(world, client_id, player_oid, &name);
+                remove_from_block_list(world, client_id, player_oid, target_oid);
             }
         }
         BLOCKLIST => send_list_to_owner(world, client_id, player_oid),
@@ -98,28 +135,9 @@ pub(crate) fn handle_request_block(world: &mut World, client_id: u32, body: &[u8
     }
 }
 
-/// Java `RequestBlock`'s BLOCK arm + `BlockList.addToBlockList`, in Java's
-/// refusal order: unknown name, then GM, then self, then already-a-friend,
-/// then already-blocked.
-fn add_to_block_list(world: &mut World, client_id: u32, owner_oid: i32, name: &str) {
-    let Some(target_oid) = resolve(world, name) else {
-        // Java: "can't use block/unblock for locating invisible characters" —
-        // an unknown name and a hidden one answer identically on purpose.
-        send_sm(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST,
-        );
-        return;
-    };
-    if is_gm(world, target_oid) {
-        send_sm(world, client_id, sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM);
-        return;
-    }
-    // Java returns silently here — no message for blocking yourself.
-    if target_oid == owner_oid {
-        return;
-    }
+/// Java `BlockList.addToBlockList`: already-a-friend, then already-blocked.
+/// The name, GM and self refusals are `RequestBlock`'s, run by the caller.
+fn add_to_block_list(world: &mut World, client_id: u32, owner_oid: i32, target_oid: i32) {
     if is_friend(world, owner_oid, target_oid) {
         send_sm(
             world,
@@ -166,16 +184,12 @@ fn add_to_block_list(world: &mut World, client_id: u32, owner_oid: i32, name: &s
 }
 
 /// Java `BlockList.removeFromBlockList`.
-fn remove_from_block_list(world: &mut World, client_id: u32, owner_oid: i32, name: &str) {
-    let target_oid = resolve(world, name);
-    let present = target_oid.is_some_and(|id| is_in_block_list(world, owner_oid, id));
-    if !present {
-        // Java checks list membership, not name validity, so an unknown name
-        // and a known-but-unblocked one both answer SM 144.
+fn remove_from_block_list(world: &mut World, client_id: u32, owner_oid: i32, target_oid: i32) {
+    if !is_in_block_list(world, owner_oid, target_oid) {
+        // A known character who is not on the list answers SM 144.
         send_sm(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         return;
     }
-    let target_oid = target_oid.expect("checked above");
 
     if let Some(set) = world.block_lists.get_mut(&owner_oid) {
         set.remove(&target_oid);
@@ -215,8 +229,9 @@ fn send_list_to_owner(world: &World, client_id: u32, owner_oid: i32) {
 }
 
 /// Java `BlockList.setBlockAll` — message-refusal mode, the `isBlockAll()`
-/// half of `isBlocked`. Shares its flag with the GM `//silence` toggle, as
-/// Java shares `getMessageRefusal()`.
+/// half of `isBlocked`. `RequestBlock` sends the system message first, then
+/// `Player.setMessageRefusal` stores the flag and sends `EtcStatusUpdate`
+/// (mask bit 1, the chat-block icon).
 fn set_block_all(world: &mut World, client_id: u32, owner_oid: i32, on: bool) {
     send_sm(
         world,
@@ -232,8 +247,9 @@ fn set_block_all(world: &mut World, client_id: u32, owner_oid: i32, on: bool) {
         .get_component::<AdminFlags>(&owner_oid)
         .copied()
         .unwrap_or_default();
-    flags.silence = on;
+    flags.message_refusal = on;
     world.objects.add_components(&owner_oid, flags);
+    crate::game_loop::helpers::send_etc_status_update(world, client_id, owner_oid);
 }
 
 // ---------------------------------------------------------------------------

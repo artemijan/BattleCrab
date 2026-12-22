@@ -1,8 +1,9 @@
 //! Skill enchanting slice 2 (PLAN_G19_SKILL_ENCHANT.md): the
 //! `RequestExEnchantSkill` transaction — success, the NORMAL/BLESSED failure
-//! split, the step validation, the Java payment quirks (items before SP,
-//! adena-flavored +2 consume), and the enchanted variant reaching both the
-//! cast pipeline and the load path.
+//! split, the step validation, the payment (every listed item at every step,
+//! Java's items-before-SP order), the window refresh after an attempt, the
+//! carried cooldown, and the enchanted variant reaching both the cast pipeline
+//! and the load path.
 
 use super::*;
 
@@ -73,11 +74,11 @@ fn install_enchant_data(world: &mut World) {
     }
 }
 
-/// A 3rd-class caster who knows the skill, with SP and reagents.
+/// An awakened caster who knows the skill, with SP and reagents.
 fn enchanter(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     let out = ingame_caster(world, CID, CASTER, 0, 0);
     install_enchant_data(world);
-    // The gate reads `FOURTH_CLASS_GROUP` off CategoryData; the fixture
+    // The gate reads `SIXTH_CLASS_GROUP` off CategoryData; the fixture
     // player's class id must be a member.
     let class_id = world
         .objects
@@ -87,7 +88,7 @@ fn enchanter(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     world
         .data
         .categories
-        .insert_for_test("FOURTH_CLASS_GROUP", &[class_id]);
+        .insert_for_test("SIXTH_CLASS_GROUP", &[class_id]);
     world
         .objects
         .get_component_mut::<SkillBook>(&CASTER)
@@ -100,7 +101,7 @@ fn enchanter(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     {
         let World { objects, data, .. } = world;
         let inv = objects.get_component_mut::<Inventory>(&CASTER).unwrap();
-        inv.add_item(&data.item_data, 990_101, CODEX, 5);
+        inv.add_item(&data.item_data, 990_101, CODEX, 10);
         inv.add_item(&data.item_data, 990_102, ADENA, 100_000);
     }
     out
@@ -167,7 +168,7 @@ fn a_successful_enchant_applies_and_casts_stronger() {
     assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "+1 landed");
     assert_eq!(
         count_of(&world, CASTER, CODEX),
-        4,
+        9,
         "one codex consumed on the +1 step"
     );
     assert_eq!(
@@ -195,28 +196,200 @@ fn a_successful_enchant_applies_and_casts_stronger() {
     );
 }
 
-/// From +2 onward Java charges **adena** with every holder's count — the
-/// codex stays, the wallet pays its count as adena on top.
+/// Every step takes each item its cost row lists — the codex and the adena
+/// — and says so (`destroyItemByItemId(…, sendMessage = true)`).
 #[test]
-fn later_steps_charge_adena_instead_of_the_codex() {
+fn every_step_takes_the_codex_and_the_adena() {
     let (mut world, _db, _l) = cast_test_world();
-    let _out = enchanter(&mut world);
+    let mut out = enchanter(&mut world);
     enchant(&mut world, 0, 1001, 0);
-    assert_eq!(count_of(&world, CASTER, CODEX), 4);
+    assert_eq!(count_of(&world, CASTER, CODEX), 9);
     let adena_after_first = count_of(&world, CASTER, ADENA);
+    drain(&mut out);
 
     enchant(&mut world, 0, 1002, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 1002);
     assert_eq!(
         count_of(&world, CASTER, CODEX),
-        4,
-        "the codex is never consumed past +1"
+        8,
+        "the +2 step takes a codex too"
     );
     assert_eq!(
         count_of(&world, CASTER, ADENA),
-        adena_after_first - 501,
-        "both holders charged as adena: the codex's count (1) + the adena row (500)"
+        adena_after_first - 500,
+        "and the row's adena, nothing more"
     );
+    let pkts = drain(&mut out);
+    assert!(
+        has_sm(&pkts, server_packets::sm_ids::S1_DISAPPEARED),
+        "the codex's disappear message"
+    );
+    assert!(
+        has_sm(&pkts, server_packets::sm_ids::S1_ADENA_DISAPPEARED),
+        "the fee's adena message"
+    );
+}
+
+/// A missing item refuses the attempt at any step, with the message and
+/// nothing taken.
+#[test]
+fn a_missing_item_refuses_a_later_step() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    enchant(&mut world, 0, 1001, 0);
+    // Spend the rest of the codices.
+    let left = count_of(&world, CASTER, CODEX);
+    assert!(crate::game_loop::character::inventory::take_items(
+        &mut world, CID, CASTER, CODEX, left
+    ));
+    let adena_before = count_of(&world, CASTER, ADENA);
+    let sp_before = world.objects.get_component::<Player>(&CASTER).unwrap().sp;
+    drain(&mut out);
+
+    enchant(&mut world, 0, 1002, 0);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "still +1");
+    assert_eq!(
+        count_of(&world, CASTER, ADENA),
+        adena_before,
+        "no adena taken"
+    );
+    assert_eq!(
+        world.objects.get_component::<Player>(&CASTER).unwrap().sp,
+        sp_before,
+        "no SP taken"
+    );
+    let pkts = drain(&mut out);
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::YOU_DO_NOT_HAVE_ALL_OF_THE_ITEMS_NEEDED_TO_ENCHANT_THAT_SKILL
+    ));
+    assert!(
+        !pkts.iter().any(|p| is_ex(p, 0xA8)),
+        "no ExEnchantSkillResult: the attempt never happened"
+    );
+}
+
+/// After the attempt the window is refreshed: `ExEnchantSkillResult`, then
+/// `ExEnchantSkillInfo` for the skill as now known, then
+/// `ExEnchantSkillInfoDetail` for the next step of its route.
+#[test]
+fn the_window_is_refreshed_after_an_attempt() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    drain(&mut out);
+
+    enchant(&mut world, 0, 1001, 0);
+    let pkts = drain(&mut out);
+    let pos = |sub: i16| pkts.iter().position(|p| is_ex(p, sub));
+    let (result, info, detail) = (pos(0xA8), pos(0x2A), pos(0x5F));
+    assert!(result.is_some(), "ExEnchantSkillResult");
+    assert!(result < info, "ExEnchantSkillInfo follows the result");
+    assert!(info < detail, "ExEnchantSkillInfoDetail follows the info");
+
+    let info = &pkts[info.unwrap()];
+    assert_eq!(i32::from_le_bytes(info[3..7].try_into().unwrap()), SKILL);
+    assert_eq!(i16::from_le_bytes([info[7], info[8]]), 40);
+    assert_eq!(i16::from_le_bytes([info[9], info[10]]), 1001, "now +1");
+
+    let detail = &pkts[detail.unwrap()];
+    assert_eq!(i32::from_le_bytes(detail[3..7].try_into().unwrap()), 0);
+    assert_eq!(i32::from_le_bytes(detail[7..11].try_into().unwrap()), SKILL);
+    assert_eq!(i16::from_le_bytes([detail[11], detail[12]]), 40);
+    assert_eq!(
+        i16::from_le_bytes([detail[13], detail[14]]),
+        1002,
+        "the next step"
+    );
+    assert_eq!(
+        i64::from_le_bytes(detail[15..23].try_into().unwrap()),
+        1000,
+        "its SP price"
+    );
+    assert_eq!(i32::from_le_bytes(detail[23..27].try_into().unwrap()), 90);
+    assert_eq!(
+        i32::from_le_bytes(detail[27..31].try_into().unwrap()),
+        2,
+        "codex + adena"
+    );
+}
+
+/// At the route's last step the refreshed detail stays on that step.
+#[test]
+fn the_refreshed_detail_stops_at_the_last_step() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    for step in 0..5 {
+        enchant(&mut world, 0, 1001 + step, 0);
+    }
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1005);
+    let pkts = drain(&mut out);
+    let detail = pkts.iter().rev().find(|p| is_ex(p, 0x5F)).unwrap();
+    assert_eq!(i16::from_le_bytes([detail[13], detail[14]]), 1005);
+}
+
+/// `RequestExEnchantSkillInfoDetail` answers any in-range type — UNTRAIN
+/// included — and sends the bare header when the step has no cost row.
+#[test]
+fn info_detail_answers_untrain_and_unknown_steps() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    drain(&mut out);
+
+    // UNTRAIN (ordinal 2): the row lists nothing for it — SP 0, chance 100,
+    // no items.
+    enchant::handle_request_enchant_skill_info_detail(
+        &mut world,
+        CID,
+        &enchant_body(2, SKILL, 40, 1002),
+    );
+    let pkts = drain(&mut out);
+    let detail = pkts.iter().find(|p| is_ex(p, 0x5F)).expect("answered");
+    assert_eq!(i32::from_le_bytes(detail[3..7].try_into().unwrap()), 2);
+    assert_eq!(i64::from_le_bytes(detail[15..23].try_into().unwrap()), 0);
+    assert_eq!(i32::from_le_bytes(detail[23..27].try_into().unwrap()), 100);
+    assert_eq!(i32::from_le_bytes(detail[27..31].try_into().unwrap()), 0);
+
+    // Step 9 has no cost row here: the four header fields and nothing else.
+    enchant::handle_request_enchant_skill_info_detail(
+        &mut world,
+        CID,
+        &enchant_body(0, SKILL, 40, 1009),
+    );
+    let pkts = drain(&mut out);
+    let detail = pkts.iter().find(|p| is_ex(p, 0x5F)).expect("answered");
+    assert_eq!(detail.len(), 15, "opcode + type, skill id, level, sub");
+
+    // An ordinal past the enum is not answered.
+    enchant::handle_request_enchant_skill_info_detail(
+        &mut world,
+        CID,
+        &enchant_body(5, SKILL, 40, 1002),
+    );
+    assert!(!drain(&mut out).iter().any(|p| is_ex(p, 0x5F)));
+}
+
+/// Only NORMAL and BLESSED failures carry a message; an IMMORTAL failure
+/// sends the result alone and leaves the step.
+#[test]
+fn an_immortal_failure_has_no_message() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    enchant(&mut world, 0, 1001, 0);
+    drain(&mut out);
+
+    // No IMMORTAL chance row → 100; only a roll above it fails.
+    enchant(&mut world, 4, 1002, 101);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "the step is kept");
+    let pkts = drain(&mut out);
+    assert!(pkts.iter().any(|p| is_ex(p, 0xA8)), "the result is sent");
+    assert!(!has_sm(
+        &pkts,
+        server_packets::sm_ids::SKILL_ENCHANT_FAILED_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_WILL_REMAIN_UNCHANGED
+    ));
+    assert!(!has_sm(
+        &pkts,
+        server_packets::sm_ids::SKILL_ENCHANT_FAILED_THE_SKILL_WILL_BE_INITIALIZED
+    ));
 }
 
 /// A NORMAL failure drops the route to the row's `enchantFailLevel`; a
@@ -279,7 +452,7 @@ fn items_are_consumed_before_the_sp_check() {
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "no enchant");
     assert_eq!(
         count_of(&world, CASTER, CODEX),
-        4,
+        9,
         "…but the codex is gone (Java's order)"
     );
     assert_eq!(
@@ -289,13 +462,22 @@ fn items_are_consumed_before_the_sp_check() {
     );
 }
 
-/// A non-3rd-class player is refused outright.
+/// Only an awakened class may enchant: a third-class player
+/// (`FOURTH_CLASS_GROUP`) is refused outright.
 #[test]
 fn the_class_gate_refuses_lower_classes() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     install_enchant_data(&mut world);
-    // No FOURTH_CLASS_GROUP membership registered for this class.
+    let class_id = world
+        .objects
+        .get_component::<Player>(&CASTER)
+        .unwrap()
+        .class_id;
+    world
+        .data
+        .categories
+        .insert_for_test("FOURTH_CLASS_GROUP", &[class_id]);
     world
         .objects
         .get_component_mut::<SkillBook>(&CASTER)
@@ -305,8 +487,15 @@ fn the_class_gate_refuses_lower_classes() {
     if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
         p.sp = 100_000;
     }
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&CASTER).unwrap();
+        inv.add_item(&data.item_data, 990_101, CODEX, 10);
+        inv.add_item(&data.item_data, 990_102, ADENA, 100_000);
+    }
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 0);
+    assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing consumed");
 }
 
 /// The load path: `character_skills` rows with a sub-level rebuild both the
@@ -357,7 +546,7 @@ fn enchant_refused_while_busy() {
         .selling_buffs = true;
     enchant(&mut world, 0, 1001, 0); // the roll would succeed if it got that far
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "sell-buff store refusal");
-    assert_eq!(count_of(&world, CASTER, CODEX), 5, "nothing consumed");
+    assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing consumed");
 
     {
         let p = world.objects.get_component_mut::<Player>(&CASTER).unwrap();
@@ -380,57 +569,59 @@ fn enchant_refused_while_busy() {
     );
 }
 
-/// Java's reuse hash spans the sub-level (`SkillData.getSkillHashCode`), so
-/// any sub-level move orphans a running cooldown — the enchanted skill is
-/// castable at once. A BLESSED failure keeps the step, so it also keeps the
-/// cooldown.
+/// A running cooldown follows the skill through the enchant
+/// (`addTimeStamp(enchantedSkill, remaining)`): the end tick stays, and the
+/// stamp's full duration becomes the time that was left. A BLESSED failure
+/// adds no skill, so it leaves the stamp as it was.
 #[test]
-fn enchant_rekeys_the_running_cooldown() {
+fn enchant_carries_the_running_cooldown() {
     use crate::model::components::skills::Reuses;
 
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);
 
+    let until = world.tick + 1_000;
     let arm_reuse = |world: &mut World| {
-        let until = world.tick + 1_000;
         let mut map = std::collections::HashMap::new();
         map.insert(
             SKILL,
             model::SkillReuse {
                 skill_level: 40,
                 until_tick: until,
-                total_ms: 60_000,
+                total_ms: 600_000,
             },
         );
         world.objects.add_components(&CASTER, Reuses(map));
     };
-    let has_reuse = |world: &World| {
+    let reuse = |world: &World| {
         world
             .objects
             .get_component::<Reuses>(&CASTER)
-            .is_some_and(|r| r.0.contains_key(&SKILL))
+            .and_then(|r| r.0.get(&SKILL).copied())
+            .map(|r| (r.until_tick, r.total_ms))
     };
+    // 1000 ticks of 100 ms left.
+    let carried = Some((until, 100_000));
 
     arm_reuse(&mut world);
     enchant(&mut world, 0, 1001, 0); // NORMAL success: 0 → 1001
     assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
-    assert!(
-        !has_reuse(&world),
-        "the sub-level moved — the old cooldown is orphaned"
-    );
+    assert_eq!(reuse(&world), carried, "success carries the cooldown");
 
     arm_reuse(&mut world);
     enchant(&mut world, 1, 1002, 95); // BLESSED failure: stays at 1001
     assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
-    assert!(
-        has_reuse(&world),
-        "a BLESSED failure keeps the step, so it keeps the cooldown"
+    assert_eq!(
+        reuse(&world),
+        Some((until, 600_000)),
+        "a BLESSED failure touches nothing"
     );
 
     enchant(&mut world, 0, 1002, 95); // NORMAL failure: 1001 → fail level 1003
     assert_eq!(sub_of(&world, CASTER, SKILL), 1003);
-    assert!(
-        !has_reuse(&world),
-        "a NORMAL failure also moves the sub-level, orphaning the cooldown"
+    assert_eq!(
+        reuse(&world),
+        carried,
+        "a NORMAL failure carries the cooldown to the reset skill"
     );
 }

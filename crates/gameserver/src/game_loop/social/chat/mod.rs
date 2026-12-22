@@ -8,10 +8,11 @@
 //! channel name finds nothing and reads the channel as unimplemented. That is
 //! how world chat sat unported behind an enabled config for so long.
 //!
-//! Every guard `Say2` and the handlers apply is now ported: the say filter and
+//! The guards `Say2` and the handlers apply are ported: the say filter and
 //! voiced commands landed with G33's `Custom/*.ini` audit, chat bans with G31,
 //! and the jail gate, the olympiad gate and the block-list filter with the
-//! 2026-08-07 sweep. See PLAN_G10_SOCIAL.md §2/§4 for the original scope, and
+//! 2026-08-07 sweep. Each handler's own ban and jail tests are
+//! `handler_refuses`. See PLAN_G10_SOCIAL.md §2/§4 for the original scope, and
 //! `game_loop::block_list` for why `isBlocked` must never be read in halves.
 
 use crate::enums::ChatType;
@@ -19,6 +20,8 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
 use crate::model::Player;
+use crate::model::components::player::AdminFlags;
+use crate::model::components::social::{PartyRef, Whisperers};
 use crate::model::components::space::{Position, RegionCell};
 use crate::model::inventory::{Inventory, ItemInstance};
 use crate::model::skill::effect_flag;
@@ -136,8 +139,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     // Java's `return` is unconditional — and only the *message* varies:
     //   * under a `BlockChat` debuff (the bot-report punishment) the player is
     //     told they were reported as an illegal-program user;
-    //   * otherwise the prohibition notice, but only on a `BanChatChannels`
-    //     channel. On any other channel the line vanishes silently.
+    //   * otherwise the prohibition notice (SM 966, sent without its `$s1`
+    //     as Java sends it), but only on a `BanChatChannels` channel. On any
+    //     other channel the line vanishes silently.
+    //
+    // A `.`-line passes here; each channel handler then repeats the ban test
+    // (`handler_refuses`), so only a real voiced command gets through.
     if !pkt.text.starts_with('.')
         && super::super::moderation::punishment::is_chat_banned(world, sender_oid)
     {
@@ -148,11 +155,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_CHATTING_IS_NOT_ALLOWED,
             );
         } else if world.cfg.chat_filter.ban_chat_channels.contains(&chat_type) {
-            helpers::send_sm_bare_to_client(
-                world,
-                client_id,
-                sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED,
-            );
+            helpers::send_sm_bare_to_client(world, client_id, CHAT_BAN_NOTICE);
         }
         return;
     }
@@ -171,40 +174,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // `Config.MINIMUM_CHAT_LEVEL` (**0** here, so inert). Three of Java's chat
-    // handlers open with the same test and **each sends a different system
-    // message** naming its own channel — `ChatGeneral`, `ChatShout` and
-    // `ChatWhisper`. Trade has no such gate; it has a hard-coded level 20 of
-    // its own, below.
-    //
-    // A GM is exempt, the same `isGM()` the scope branches read.
-    if let Some(sm) = match chat_type {
-        ChatType::General => Some(sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER),
-        ChatType::Shout => Some(sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER),
-        ChatType::Whisper => Some(sm_ids::NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT),
-        _ => None,
-    } && let Some(p) = world.objects.get_component::<Player>(&sender_oid)
-        && p.level < world.cfg.general.minimum_chat_level
-        && !p.is_gm(&world.data)
-    {
-        helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm,
-            &[server_packets::SmParam::Int(
-                world.cfg.general.minimum_chat_level,
-            )],
-        );
-        return;
-    }
-
     // Java `Say2`'s jail gate, and note how it differs from the *other*
     // `JailDisableChat` check in `world_chat` below — the two are not copies:
     //
     //   * this one covers **four channels only** (whisper, shout, trade, hero
-    //     voice). WORLD is absent, which is exactly why `ChatWorld` carries its
-    //     own check; ordinary, party and clan chat stay open to a prisoner on
-    //     both paths.
+    //     voice). The other channels are closed to a prisoner by their own
+    //     handlers (`handler_refuses`, SM 147, GM exempt); only ordinary chat
+    //     stays open.
     //   * it has **no GM escape**, where `ChatWorld`'s does — so a jailed GM
     //     may use world chat but not a whisper.
     //   * it answers with `sendMessage(String)`, a literal line, not a
@@ -228,14 +204,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Petition consultation chat (Java `Say2` → `sendActivePetitionMessage`,
-    // G31): route the line to both participants, don't broadcast it.
-    if matches!(chat_type, ChatType::PetitionPlayer | ChatType::PetitionGm) {
-        super::super::moderation::petition::send_active_petition_message(
-            world, sender_oid, &pkt.text,
-        );
-        return;
-    }
+    // Java `Say2`: a GM typing on the petition channel speaks as the GM side.
+    let chat_type = if chat_type == ChatType::PetitionPlayer && is_gm {
+        ChatType::PetitionGm
+    } else {
+        chat_type
+    };
 
     let Some(p) = world.objects.get_component::<Player>(&sender_oid) else {
         return;
@@ -371,8 +345,24 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 
     match chat_type {
         ChatType::General => {
-            // ChatGeneral: everyone within 1250 units + the speaker, under
-            // the name they show.
+            // ChatGeneral, once the voiced-command lookup above has found
+            // nothing: the ban test, then `MinimumChatLevel` (0 on this dist),
+            // then everyone within 1250 units + the speaker, under the name
+            // they show. No jail test on this channel.
+            if handler_refuses(world, client_id, sender_oid, chat_type, false) {
+                return;
+            }
+            if sender_level < world.cfg.general.minimum_chat_level && !is_gm {
+                helpers::send_sm_to_client(
+                    world,
+                    client_id,
+                    sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
+                    &[server_packets::SmParam::Int(
+                        world.cfg.general.minimum_chat_level,
+                    )],
+                );
+                return;
+            }
             let shown = helpers::shown_name_or_empty(world, sender_oid);
             let say = server_packets::creature_say(sender_oid, chat_type, &shown, &pkt.text, None);
             let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
@@ -383,6 +373,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             else {
                 return;
             };
+            // `World.forEachVisibleObjectInRange`: same instance world, and
+            // `calculateDistance3D <= 1250` — height counts.
+            let from_instance = helpers::instance_of(world, sender_oid);
             for cs in world.clients.values() {
                 let ClientSession::InGame(s) = cs else {
                     continue;
@@ -390,6 +383,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 let other_oid = s.player_object_id();
                 if other_oid == sender_oid {
                     cs.send(say.clone());
+                    continue;
+                }
+                if helpers::instance_of(world, other_oid) != from_instance {
                     continue;
                 }
                 // `ChatGeneral`: `!BlockList.isBlocked(player, activeChar)` —
@@ -408,16 +404,34 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 let Some(other_pos) = world.objects.get_component::<Position>(&other_oid) else {
                     continue;
                 };
-                if from_pos.distance_2d(other_pos) <= GENERAL_CHAT_RANGE {
+                let dz = f64::from(other_pos.z - from_pos.z);
+                if from_pos.distance_2d(other_pos).hypot(dz) <= GENERAL_CHAT_RANGE {
                     cs.send(say.clone());
                 }
             }
         }
         ChatType::Shout | ChatType::Trade => {
-            // `ChatTrade` alone has a **hard-coded** level gate before its
-            // scope branch — not `MinimumChatLevel`, a literal 20. Shout has
-            // none. Ported here rather than with the config gate above,
-            // because it is not configurable.
+            // Both handlers open with the ban and jail tests. Then each has
+            // its own level gate: `ChatShout` reads `MinimumChatLevel` (0 on
+            // this dist) with a GM exemption, `ChatTrade` a **hard-coded** 20
+            // with none.
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
+            if chat_type == ChatType::Shout
+                && sender_level < world.cfg.general.minimum_chat_level
+                && !is_gm
+            {
+                helpers::send_sm_to_client(
+                    world,
+                    client_id,
+                    sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
+                    &[server_packets::SmParam::Int(
+                        world.cfg.general.minimum_chat_level,
+                    )],
+                );
+                return;
+            }
             if chat_type == ChatType::Trade
                 && world
                     .objects
@@ -441,10 +455,6 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             } else {
                 world.cfg.general.global_chat
             };
-            let is_gm = world
-                .objects
-                .get_component::<Player>(&sender_oid)
-                .is_some_and(|p| p.is_gm(&world.data));
             let region_scoped = match scope {
                 crate::config::general::ChatScope::Region => true,
                 crate::config::general::ChatScope::GmOnly => is_gm,
@@ -454,10 +464,30 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             if !region_scoped && !server_wide {
                 return;
             }
+            // `GLOBAL` scope: a non-GM must pass `canUseGlobalChat()`. The
+            // gate carries the GM exemption; Java answers with a literal line.
+            if server_wide
+                && !super::super::client::flood::gate(
+                    world,
+                    client_id,
+                    crate::config::flood_protector::FloodAction::GlobalChat,
+                )
+            {
+                helpers::send_message(
+                    world,
+                    client_id,
+                    if chat_type == ChatType::Trade {
+                        "Do not spam trade channel."
+                    } else {
+                        "Do not spam shout channel."
+                    },
+                );
+                return;
+            }
             // With `ON` (this dist): everyone whose position maps to the same
-            // map-region *tile group* (`MapRegionManager.getMapRegionLocId`),
-            // speaker included. Region identity = the region entry; two off-map
-            // players share Java's `0` bucket (both `None` here).
+            // `MapRegionData.getMapRegionLocId` and who is in the speaker's
+            // instance, speaker included. Several regions share one locId and
+            // are one audience; a position on no region is locId 0.
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
             let Some(from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
@@ -467,22 +497,34 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 .data
                 .map_region
                 .region_at(from_pos.x, from_pos.y)
-                .map(|r| r.name.clone());
+                .map_or(0, |r| r.loc_id);
+            let from_instance = helpers::instance_of(world, sender_oid);
             for cs in world.clients.values() {
                 let ClientSession::InGame(s) = cs else {
                     continue;
                 };
                 let other_oid = s.player_object_id();
+                if block_list::is_blocked(world, other_oid, sender_oid) {
+                    continue;
+                }
+                // The server-wide branch tests the listener's list and
+                // nothing else.
+                if server_wide {
+                    cs.send(say.clone());
+                    continue;
+                }
                 // **Shout and Trade differ here, and it is not an oversight.**
                 // `ChatShout`'s in-region branch tests *both* directions —
                 // `!isBlocked(player, activeChar) && !isBlocked(activeChar,
                 // player)` — so either party's list suppresses the line.
                 // `ChatTrade`'s otherwise-identical branch tests only the
                 // listener's. Collapsing them would silently change one.
-                if block_list::is_blocked(world, other_oid, sender_oid)
-                    || (chat_type == ChatType::Shout
-                        && block_list::is_blocked(world, sender_oid, other_oid))
+                if chat_type == ChatType::Shout
+                    && block_list::is_blocked(world, sender_oid, other_oid)
                 {
+                    continue;
+                }
+                if helpers::instance_of(world, other_oid) != from_instance {
                     continue;
                 }
                 let Some(other_pos) = world.objects.get_component::<Position>(&other_oid) else {
@@ -492,25 +534,48 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     .data
                     .map_region
                     .region_at(other_pos.x, other_pos.y)
-                    .map(|r| r.name.clone());
-                if server_wide || from_region == other_region {
+                    .map_or(0, |r| r.loc_id);
+                if from_region == other_region {
                     cs.send(say.clone());
                 }
             }
         }
         ChatType::Whisper => {
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
             let target_name = pkt.target.as_deref().unwrap_or_default();
-            // World.getPlayer(name) — case-insensitive, so the reply must echo
-            // the name as stored, not as the sender typed it.
-            let receiver = super::super::party::find_player_by_name(world, target_name).and_then(
-                |(cid, oid)| {
+            // `World.getPlayer(name)` — case-insensitive, so the reply must
+            // echo the name as stored, not as the sender typed it. It also
+            // finds an offline shop, whose `Player` is still in the world.
+            let receiver_oid = super::super::party::find_player_by_name(world, target_name)
+                .map(|(_, oid)| oid)
+                .or_else(|| {
+                    world.offline_traders.keys().copied().find(|oid| {
+                        world
+                            .objects
+                            .get_component::<Player>(oid)
+                            .is_some_and(|p| p.name.eq_ignore_ascii_case(target_name))
+                    })
+                });
+            // `receiver != null && !receiver.isSilenceMode(...)`: a receiver in
+            // silence mode (the GM toggle) answers exactly like an absent one.
+            // `SilenceModeExclude` is `False` on this dist, so the per-sender
+            // exclusion list is not kept.
+            let receiver = receiver_oid
+                .filter(|oid| {
+                    !world
+                        .objects
+                        .get_component::<AdminFlags>(oid)
+                        .is_some_and(|f| f.silence)
+                })
+                .and_then(|oid| {
                     world
                         .objects
                         .get_component::<Player>(&oid)
-                        .map(|p| (cid, oid, p.name.clone()))
-                },
-            );
-            let Some((receiver_cid, receiver_oid, receiver_name)) = receiver else {
+                        .map(|p| (oid, p.name.clone(), p.jailed))
+                });
+            let Some((receiver_oid, receiver_name, receiver_jailed)) = receiver else {
                 helpers::send_sm_bare_to_client(
                     world,
                     client_id,
@@ -518,12 +583,49 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 );
                 return;
             };
+            // The receiver tests, in Java's order. Two are literal lines.
+            if world.cfg.general.jail_disable_chat && receiver_jailed && !is_gm {
+                helpers::send_message(world, client_id, "Player is in jail.");
+                return;
+            }
+            if super::super::moderation::punishment::is_chat_banned(world, receiver_oid) {
+                helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE,
+                );
+                return;
+            }
+            // `receiver.getClient() == null || isDetached()` — an offline shop.
+            let Some(receiver_cid) = helpers::client_for_player(world, receiver_oid) else {
+                helpers::send_message(world, client_id, "Player is in offline mode.");
+                return;
+            };
+            // `MinimumChatLevel` (0 on this dist): a low character may answer
+            // someone who whispered to them, but not start a conversation.
+            if sender_level < world.cfg.general.minimum_chat_level
+                && !world
+                    .objects
+                    .get_component::<Whisperers>(&sender_oid)
+                    .is_some_and(|w| w.0.contains(&receiver_oid))
+                && !is_gm
+            {
+                helpers::send_sm_to_client(
+                    world,
+                    client_id,
+                    sm_ids::NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT,
+                    &[server_packets::SmParam::Int(
+                        world.cfg.general.minimum_chat_level,
+                    )],
+                );
+                return;
+            }
             // Java `ChatWhisper`: `BlockList.isBlocked(receiver, activeChar)`
             // refuses the PM — the sender gets the refusal notice, nothing is
-            // delivered. **Both halves matter**: message-refusal mode (which is
-            // all this used to check) *and* the receiver having the sender on
-            // their ignore list. Java answers with the same message either way,
-            // so a blocked sender cannot tell which it was.
+            // delivered. **Both halves matter**: message-refusal mode *and*
+            // the receiver having the sender on their ignore list. Java
+            // answers with the same message either way, so a blocked sender
+            // cannot tell which it was.
             if block_list::is_blocked(world, receiver_oid, sender_oid) {
                 helpers::send_sm_bare_to_client(
                     world,
@@ -531,6 +633,16 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE,
                 );
                 return;
+            }
+            // `receiver.getWhisperers().add(activeChar.getObjectId())`.
+            match world.objects.get_component_mut::<Whisperers>(&receiver_oid) {
+                Some(w) => {
+                    w.0.insert(sender_oid);
+                }
+                None => world.objects.add_components(
+                    &receiver_oid,
+                    Whisperers(std::collections::HashSet::from([sender_oid])),
+                ),
             }
             let mask = whisper_relation_mask(world, sender_oid, receiver_oid);
             helpers::send_to_client(
@@ -557,19 +669,26 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             );
         }
         ChatType::Party => {
-            // ChatParty — `party.broadcastCreatureSay` (speaker included).
+            // ChatParty: not in a party, then the ban and jail tests, then
+            // `party.broadcastCreatureSay` (speaker included, blockers
+            // skipped).
+            if !world.objects.has_component::<PartyRef>(&sender_oid) {
+                helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
+                return;
+            }
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
-            if !super::super::party::party_say(world, sender_oid, &say) {
-                helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
-            }
+            super::super::party::party_say(world, sender_oid, &say);
         }
         ChatType::PartyroomCommander | ChatType::PartyroomAll => {
             // ChatPartyRoomCommander / ChatPartyRoomAll: command channel chat.
             // Commander (15) — only the CC leader may speak; All (16) — any
             // party leader in the channel. Silently ignored otherwise (Java).
-            // Every CC member receives it (the block-list skip is the same
-            // absent-system gap as the other channels, see the module header).
+            // Then the ban and jail tests, and every CC member who has not
+            // blocked the speaker receives it.
             let Some(party_id) =
                 super::super::party::command_channel::party_id_of(world, sender_oid)
             else {
@@ -593,16 +712,25 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             if !may_speak {
                 return;
             }
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
-            super::super::party::command_channel::broadcast_to_cc(world, cc_id, &say);
+            super::super::party::command_channel::broadcast_creature_say_to_cc(
+                world, cc_id, &say, sender_oid,
+            );
         }
         ChatType::PartyMatchRoom => {
             // ChatPartyMatchRoom — `CreatureSay` to every member of the room the
-            // speaker is in (speaker included), G30.
+            // speaker is in (speaker included), G30. The ban and jail tests
+            // run only for a speaker who is in a room.
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
             if let Some(room_id) = world.matching_rooms.room_id_of(sender_oid) {
+                if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                    return;
+                }
                 let members = world
                     .matching_rooms
                     .get(room_id)
@@ -614,35 +742,116 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             }
         }
         ChatType::Clan => {
-            // ChatClan — `clan.broadcastToOnlineMembers` (speaker included).
+            // ChatClan: no clan, then the ban and jail tests, then
+            // `clan.broadcastCSToOnlineMembers` (speaker included, blockers
+            // skipped).
             let clan_id = clan_of_or_zero(world, sender_oid);
-            if clan_id != 0 && world.clans.contains_key(&clan_id) {
-                let say = server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &sender_name,
-                    &pkt.text,
-                    None,
-                );
-                super::super::clans::broadcast_to_clan(world, clan_id, &say);
-            } else {
+            let Some(clan) = world.clans.get(&clan_id).filter(|_| clan_id != 0) else {
                 helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_CLAN);
+                return;
+            };
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
+            let say =
+                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            for m in &clan.members {
+                if block_list::is_blocked(world, m.char_id, sender_oid) {
+                    continue;
+                }
+                helpers::send_to_player(world, m.char_id, say.clone());
             }
         }
         ChatType::Alliance => {
-            helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE)
+            // ChatAlliance: no clan or a clan outside any alliance, then the
+            // ban and jail tests, then `clan.broadcastToOnlineAllyMembers` —
+            // every online member of every clan of the alliance, speaker
+            // included. Unlike clan chat, Java applies no block-list filter
+            // here.
+            let clan_id = clan_of_or_zero(world, sender_oid);
+            let ally_id = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
+            if clan_id == 0 || ally_id == 0 {
+                helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE,
+                );
+                return;
+            }
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
+            let say =
+                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            for ally_clan in super::super::clans::ally_clan_ids(world, ally_id) {
+                super::super::clans::broadcast_to_clan(world, ally_clan, &say);
+            }
         }
         ChatType::World => world_chat(world, client_id, sender_oid, &sender_name, &pkt.text),
         ChatType::HeroVoice => hero_voice(world, client_id, sender_oid, &sender_name, &pkt.text),
-        // Server-sent only (ferry announcements / event announcements) or handled
-        // before the match (petition consultation chat); a client never
-        // legitimately originates these here, so drop them.
-        ChatType::Boat
-        | ChatType::Announcement
-        | ChatType::CriticalAnnounce
-        | ChatType::PetitionPlayer
-        | ChatType::PetitionGm => {}
+        ChatType::PetitionPlayer | ChatType::PetitionGm => {
+            // ChatPetition: the ban and jail tests, then a speaker outside a
+            // consultation is told so; otherwise the line goes to both
+            // participants (`sendActivePetitionMessage`, G31).
+            if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+                return;
+            }
+            if !world.petitions.is_player_in_consultation(sender_oid) {
+                helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::YOU_ARE_CURRENTLY_NOT_IN_A_PETITION_CHAT,
+                );
+                return;
+            }
+            super::super::moderation::petition::send_active_petition_message(
+                world, sender_oid, &pkt.text,
+            );
+        }
+        // Server-sent only (ferry announcements / event announcements); a
+        // client never legitimately originates these, so drop them.
+        ChatType::Boat | ChatType::Announcement | ChatType::CriticalAnnounce => {}
     }
+}
+
+/// SM 966, the notice a chat-banned speaker gets on a `BanChatChannels`
+/// channel — from `Say2` and from every channel handler. Java sends it without
+/// filling its `$s1`.
+const CHAT_BAN_NOTICE: i16 = sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED_IF_YOU_TRY_TO_CHAT_BEFORE_THE_PROHIBITION_IS_REMOVED_THE_PROHIBITION_TIME_WILL_INCREASE_EVEN_FURTHER_CHATTING_BAN_TIME_REMAINING_S1_SEC;
+
+/// The two tests the channel handlers open with, answered for the speaker:
+///
+/// * `isChatBanned() && BAN_CHAT_CHANNELS.contains(type)` → SM 966. `Say2`
+///   has already stopped a banned speaker's ordinary line, so this is what
+///   stops a line that starts with "." and is not a voiced command.
+/// * with `check_jail`: `JAIL_DISABLE_CHAT && isJailed() && !isGM()` → SM 147.
+///   `ChatGeneral` has no such test, so it passes `false`.
+///
+/// Returns true when the line was refused.
+fn handler_refuses(
+    world: &World,
+    client_id: u32,
+    sender_oid: i32,
+    chat_type: ChatType,
+    check_jail: bool,
+) -> bool {
+    if world.cfg.chat_filter.ban_chat_channels.contains(&chat_type)
+        && super::super::moderation::punishment::is_chat_banned(world, sender_oid)
+    {
+        helpers::send_sm_bare_to_client(world, client_id, CHAT_BAN_NOTICE);
+        return true;
+    }
+    if check_jail
+        && world.cfg.general.jail_disable_chat
+        && world
+            .objects
+            .get_component::<Player>(&sender_oid)
+            .is_some_and(|p| p.jailed && !p.is_gm(&world.data))
+    {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+        return true;
+    }
+    false
 }
 
 /// `ChatTrade`'s own level gate — a literal 20 in Java, unrelated to
@@ -686,17 +895,15 @@ pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
 /// the jail and quota checks, so an under-levelled character is told to level
 /// up rather than told their quota is spent.
 ///
-/// Two of Java's branches are deliberately absent:
+/// Its `isChatBanned() && BAN_CHAT_CHANNELS.contains(type)` branch sits between
+/// the level and jail tests. `Say2` stops a banned speaker's ordinary line
+/// first, so the branch is reached only by a line that starts with ".".
 ///
-/// * Its `isChatBanned() && BAN_CHAT_CHANNELS.contains(type)` branch is **dead
-///   code upstream** — `Say2` returns unconditionally for a chat-banned
-///   speaker long before dispatching to any handler, which is exactly what
-///   this port does above. Porting it would be unreachable code that reads
-///   like a live rule.
-/// * Its `FACTION_SYSTEM_ENABLED && FACTION_SPECIFIC_CHAT` split (broadcast to
-///   good or evil players only) is unreachable on this dist:
-///   `Custom/FactionSystem.ini` ships `EnableFactionSystem = False`, so Java
-///   takes the `else` — every online player — which is what runs here.
+/// One Java branch is deliberately absent: the `FACTION_SYSTEM_ENABLED &&
+/// FACTION_SPECIFIC_CHAT` split (broadcast to good or evil players only) is
+/// unreachable on this dist: `Custom/FactionSystem.ini` ships
+/// `EnableFactionSystem = False`, so Java takes the `else` — every online
+/// player — which is what runs here.
 fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
     // Java returns *silently* when the system is off — no notice to the
     // speaker, so the line simply vanishes.
@@ -714,7 +921,7 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     let Some(p) = world.objects.get_component::<Player>(&sender_oid) else {
         return;
     };
-    let (level, jailed, is_gm) = (p.level, p.jailed, p.is_gm(&world.data));
+    let level = p.level;
 
     let min_level = world.cfg.general.world_chat_min_level;
     if level < min_level {
@@ -729,11 +936,9 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         return;
     }
 
-    // The second of Java's two `JailDisableChat` gates — `Say2`'s is up in
-    // `handle_say2`, over a different channel set and *without* the
-    // GM escape this one has. See the note there.
-    if world.cfg.general.jail_disable_chat && jailed && !is_gm {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+    // The ban test, then the handler's own `JailDisableChat` test — `Say2`'s
+    // jail gate does not cover this channel. Both are `handler_refuses`.
+    if handler_refuses(world, client_id, sender_oid, ChatType::World, true) {
         return;
     }
 
@@ -813,12 +1018,11 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 /// Port of `handlers/chathandlers/ChatHeroVoice` — the hero channel (`%`):
 /// server-wide, heroes only, one line per ten seconds.
 ///
-/// Java's chat-ban and jail branches are deliberately absent for the same
-/// reason as `world_chat`'s chat-ban branch: both are dead code upstream.
-/// `Say2` returns for a chat-banned speaker before dispatching to any handler,
-/// and its `JailDisableChat` gate already covers `HeroVoice` (see the note in
-/// `handle_say2`). The faction split is unreachable on this dist
-/// (`EnableFactionSystem = False`), so the broadcast is unconditional.
+/// The ban and jail tests follow the hero test. `Say2` has already stopped a
+/// banned speaker's ordinary line and every jailed speaker on this channel,
+/// so only the ban test can still fire, for a line that starts with ".". The
+/// faction split is unreachable on this dist (`EnableFactionSystem = False`),
+/// so the broadcast is unconditional.
 fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
     // `!activeChar.isHero() && !activeChar.isGM()`.
     let may_speak = world
@@ -831,6 +1035,9 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
             client_id,
             sm_ids::ONLY_HEROES_CAN_ENTER_THE_HERO_CHANNEL,
         );
+        return;
+    }
+    if handler_refuses(world, client_id, sender_oid, ChatType::HeroVoice, true) {
         return;
     }
     // `canUseHeroVoice()` — the one chat channel this dist rate-limits

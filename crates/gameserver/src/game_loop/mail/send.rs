@@ -210,12 +210,14 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     // Java `RequestSendPost`: `BlockList.isInBlockList(receiverId, senderId)`,
     // immediately before the outbox-size check.
     //
-    // **`isInBlockList`, not `isBlocked`** — the persisted list only. Mail is
-    // deliberately not refused just because the addressee sits in
-    // message-refusal mode: that is a live chat toggle, and the static
-    // `isInBlockList` is what Java reaches for here precisely because the
-    // receiver may be offline, where no such flag exists to read.
-    if crate::game_loop::social::chat::block_list::is_in_block_list(world, receiver_id, player) {
+    // This is the static, id-based `isInBlockList`: for an addressee who is
+    // online it is `isBlocked` (message-refusal mode or the list), for an
+    // offline one the stored list alone.
+    if crate::game_loop::social::chat::block_list::is_in_block_list_by_id(
+        world,
+        receiver_id,
+        player,
+    ) {
         send_sm_to_player(
             world,
             player,

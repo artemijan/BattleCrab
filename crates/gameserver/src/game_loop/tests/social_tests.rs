@@ -946,11 +946,27 @@ fn friend_delete_and_messages() {
     assert_eq!(r.read_string().unwrap(), "P3001");
     assert_eq!(r.read_string().unwrap(), "meet at giran");
 
-    // Delete: both lists + both clients + the DB pair.
+    // Delete: both lists + both clients + the DB pair, and the remover's
+    // memo on the ex-friend (`CharInfoTable.removeFriendMemo`).
+    world
+        .objects
+        .get_component_mut::<crate::model::components::social::FriendMemos>(&3001)
+        .expect("memos")
+        .0
+        .insert(3002, "old note".into());
     on_packet(
         &mut world,
         1,
         [vec![cop::REQUEST_FRIEND_DEL], name_body("p3002")].concat(),
+    );
+    assert!(
+        !world
+            .objects
+            .get_component::<crate::model::components::social::FriendMemos>(&3001)
+            .expect("memos")
+            .0
+            .contains_key(&3002),
+        "the memo goes with the friendship"
     );
     let a_pkts = drain(&mut a_rx);
     assert!(
@@ -1091,8 +1107,9 @@ fn friend_login_logout_notifications() {
     );
 }
 
-/// A whisper to a player in silence mode is refused — the sender gets the
-/// refusal notice and nothing is delivered to the receiver.
+/// A whisper to a player in silence mode (the GM toggle, Java `_silenceMode`)
+/// is answered as if they were absent — `THAT_PLAYER_IS_NOT_ONLINE`, not the
+/// message-refusal notice — and nothing is delivered to the receiver.
 #[test]
 fn whisper_to_silenced_player_is_refused() {
     let (mut world, ..) = admin_world();
@@ -1116,8 +1133,12 @@ fn whisper_to_silenced_player_is_refused() {
     );
     let sender_pkts = drain(&mut sender_rx);
     assert!(
-        has_system_message(&sender_pkts, 176),
-        "sender told: person in refusal mode"
+        has_system_message(&sender_pkts, 145),
+        "sender told: that player is not online"
+    );
+    assert!(
+        !has_system_message(&sender_pkts, 176),
+        "silence mode is not message-refusal mode"
     );
     assert!(
         drain(&mut recv_rx)

@@ -218,7 +218,7 @@ pub(crate) fn handle_store_action(world: &mut World, client_id: u32, option: i32
             set_store_type(world, owner, STORE_TYPE_BUY_MANAGE);
             send_manage_buy_window(world, client_id);
         }
-        5 => super::crafting::send_manage_list(world, client_id, owner),
+        5 => super::crafting::send_manage_list(world, client_id, owner, true),
         _ => {}
     }
 }

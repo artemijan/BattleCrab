@@ -395,26 +395,62 @@ fn levelling_makes_the_pet_stronger() {
     );
 }
 
-/// Levelling must neither heal nor wound the pet — Java's stat recompute keeps
-/// the bar where it was, and a level-up that silently full-heals would be a
-/// free heal on demand.
+/// `PlayableStat.addLevel`: a level gained refills HP and MP.
 #[test]
-fn levelling_preserves_the_hp_fraction() {
+fn levelling_refills_hp_and_mp() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     {
         let v = world.objects.get_component_mut::<Vitals>(&pet_oid).unwrap();
         v.cur_hp = v.max_hp as f64 / 2.0;
+        v.cur_mp = 1.0;
     }
 
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
-    let frac = v.cur_hp / v.max_hp as f64;
-    assert!(
-        (frac - 0.5).abs() < 0.01,
-        "still at half health after levelling ({frac})"
+    assert_eq!(v.cur_hp, v.max_hp as f64, "full HP at the new level");
+    assert_eq!(v.cur_mp, v.max_mp as f64, "and full MP");
+}
+
+/// `Pet.addExpAndSp` passes the exp on alone — a pet never gains SP — and the
+/// gain is announced as a long (`YOUR_PET_GAINED_S1_XP`, `addLong`).
+#[test]
+fn a_pet_gains_exp_but_never_sp() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let pet_oid = summoned_pet(&mut world);
+    drain(&mut rx);
+
+    add_pet_exp(&mut world, OWNER, 1_000.0, 500.0);
+    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    assert_eq!((pet.exp, pet.sp), (1_000, 0));
+    let expected = server_packets::system_message_with(
+        server_packets::sm_ids::YOUR_PET_GAINED_S1_XP,
+        &[server_packets::SmParam::Long(1_000)],
     );
+    assert!(
+        drain(&mut rx).contains(&expected),
+        "the gain is written as a long"
+    );
+}
+
+/// `PlayerStat.addExpAndSp`: a dead pet in range earns nothing, but the
+/// owner's award is still cut to `get_exp_type` percent.
+#[test]
+fn a_dead_pet_still_costs_its_owner_the_share() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let pet_oid = summoned_pet(&mut world);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&pet_oid)
+        .unwrap()
+        .dead = true;
+
+    let (owner_ratio, pet_exp, pet_sp) = split_exp_with_pet(&world, OWNER, 1000.0, 100.0);
+    assert_eq!(owner_ratio, 0.73);
+    assert_eq!((pet_exp, pet_sp), (0.0, 0.0));
 }
 
 /// A row missing a stat falls back to the NPC template rather than zeroing it.
@@ -763,7 +799,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: 12780,
             item_id: 6648,
-            food_item_id: 2515,
+            food: vec![2515],
             hungry_limit: 55,
             load: 54_510,
             levels: [(
@@ -785,7 +821,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
         .insert_for_test(crate::data::pet_data::PetTemplate {
             npc_id: 16034,
             item_id: 10311,
-            food_item_id: 2515,
+            food: vec![2515],
             hungry_limit: 55,
             load: 54_510,
             levels: [(

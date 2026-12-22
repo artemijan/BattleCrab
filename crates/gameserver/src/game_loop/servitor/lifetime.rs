@@ -176,29 +176,33 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         }
     }
 
-    // 3. The remaining-time bar.
+    // 3. The remaining-time bar — `new SetSummonRemainTime(_lifeTime,
+    // _lifeTimeRemaining)`, both in milliseconds.
     if link.life_time_secs > 0 {
-        let remaining = (link.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND) as i32;
         helpers::send_to_player(
             world,
             owner,
-            server_packets::set_summon_remain_time(link.life_time_secs, remaining),
+            server_packets::set_summon_remain_time(
+                link.life_time_secs.saturating_mul(1000),
+                super::remaining_life_ms(world, &link),
+            ),
         );
     }
 
     // 4. The leash — "using same task to check if owner is in visible range".
     // A servitor left too far behind is dragged back into follow whatever it
     // was doing, so an ordered attack can't strand it across the map.
+    //
+    // `getAI().setIntention(Intention.FOLLOW, getOwner())`: the intention
+    // only. The Hold toggle (`_startFollow`, [`SummonHold`]) is not touched,
+    // so a servitor on Hold trails its owner from here until Hold is pressed
+    // again, exactly as it does in Java.
+    //
+    // [`SummonHold`]: components::summons::SummonHold
     if crate::geo::distance::distance_3d(world, servitor_oid, owner)
         .is_some_and(|d| d > LEASH_DISTANCE)
     {
-        if let Some(l) = world
-            .objects
-            .get_component_mut::<components::summons::ServitorOf>(&servitor_oid)
-        {
-            l.following = true;
-        }
-        crate::game_loop::npc::ai::set_active_intention(world, servitor_oid);
+        super::ai::set_follow_intention(world, servitor_oid);
     }
 
     world.scheduler.schedule(
@@ -223,6 +227,8 @@ pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
     // Capture the summon's state before the entity goes away — after
     // `unsummon` there is nothing left to read it from.
     sync_pet_row(world, owner_oid);
+    // `Player.deleteMe`: `pet.setRestoreSummon(true)`.
+    super::pet::mark_pet_for_restore(world, owner_oid);
     sync_summon_row(world, owner_oid);
     for summon in super::pet_of(world, owner_oid)
         .into_iter()

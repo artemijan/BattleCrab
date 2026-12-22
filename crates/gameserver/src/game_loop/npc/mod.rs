@@ -1327,6 +1327,18 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
 }
 
 pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
+    // A summon is never shown with `NpcInfo`: `Summon.sendInfo` gives its
+    // owner `PetSummonInfo` and everyone else `SummonInfo`.
+    if let Some(owner) = crate::game_loop::servitor::owner_of(world, object_id) {
+        crate::game_loop::servitor::send_pet_info(
+            world,
+            owner,
+            object_id,
+            crate::game_loop::servitor::PetInfoKind::Default,
+        );
+        crate::game_loop::servitor::broadcast_summon_info(world, object_id, false);
+        return;
+    }
     let Some(v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {
         return;
     };

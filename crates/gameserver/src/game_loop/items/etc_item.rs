@@ -472,7 +472,7 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             .data
             .pet_data
             .get(mount_npc_id)
-            .is_some_and(|t| t.food_item_id == item_id);
+            .is_some_and(|t| t.food.contains(&item_id));
     if !eats {
         // Java's fall-through for every other case, mount or not.
         helpers::send_sm_to_player(

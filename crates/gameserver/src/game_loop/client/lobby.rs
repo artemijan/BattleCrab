@@ -680,10 +680,19 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             &world.data,
             &world.cfg.character,
             bundle.player.class_id,
+            bundle.player.race,
             bundle.player.level,
             &bundle.skills.0,
             bundle.player.is_gm(&world.data),
         );
+        // `rewardSkills`' race-tree loop: outside the count below.
+        let race_skills = crate::game_loop::death::race_skill_grants(
+            &world.data,
+            bundle.player.race,
+            bundle.player.level,
+            &bundle.skills.0,
+        );
+        bundle.skills.0.extend(race_skills);
         for &(id, lvl) in &granted {
             bundle.skills.0.insert(id, lvl);
             // Memory-first: the grant and any matching shortcut level-bump land

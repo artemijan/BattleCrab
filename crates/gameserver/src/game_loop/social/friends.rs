@@ -206,11 +206,12 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     }
     if block_list::is_blocked(world, player, friend) {
+        // `sm.addString(friend.getName())` — the stored name, not the typed one.
         send_sm_to_player(
             world,
             player,
             sm_ids::YOU_HAVE_BLOCKED_C1,
-            &[SmParam::Text(name.clone())],
+            &[SmParam::Text(player_name_or_empty(world, friend))],
         );
         return;
     }
@@ -416,6 +417,11 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
             friend.char_id,
             server_packets::friend_remove(&player_name, 1),
         );
+    }
+    // `CharInfoTable.removeFriendMemo(player, id)`: the remover's memo on the
+    // ex-friend goes too, so adding them back starts with an empty one.
+    if let Some(memos) = world.objects.get_component_mut::<FriendMemos>(&player) {
+        memos.0.remove(&friend.char_id);
     }
 }
 

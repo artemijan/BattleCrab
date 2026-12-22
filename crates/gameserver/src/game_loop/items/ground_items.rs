@@ -566,7 +566,11 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     let enchant = item.map_or(0, |it| it.enchant_level);
     let is_stackable = template.is_some_and(|t| t.is_stackable);
     let is_quest = template.is_some_and(|t| t.is_quest_item);
-    let dropable = template.is_some_and(|t| t.is_dropable());
+    // `Item.isDropable()`: the instance's rule (augmented, visual id), not
+    // only the template's flag.
+    let dropable = item.zip(template).is_some_and(|(it, t)| {
+        crate::game_loop::items::item_lock::is_dropable(world, player_oid, &it, t)
+    });
     let consumed_on_success =
         template.is_some_and(|t| t.default_action == ActionType::SkillReduceOnSkillSuccess);
     let Some(ppos) = maybe_position(world, player_oid) else {

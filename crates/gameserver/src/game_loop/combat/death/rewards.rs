@@ -1347,10 +1347,19 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         // through the snapshot rather than read off the template — 295 shadow
         // items are reachable on this chronicle, and without this a Shadow
         // weapon scattered on a karma death.
+        // `Item.isDropable()` is the instance's rule too: an augmented item
+        // (`AltAllowAugmentTrade`) or one with a visual id never scatters.
+        let dropable = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .and_then(|inv| inv.by_object_id(obj_id))
+            .is_some_and(|it| {
+                crate::game_loop::items::item_lock::is_dropable(world, victim_oid, it, t)
+            });
         if item_id == ADENA_ID
             || t.is_quest_item
             || t.type2 == item_data::TYPE2_QUEST
-            || !t.is_dropable()
+            || !dropable
             || t.is_time_limited()
             || crate::game_loop::items::item_mana::is_shadow_item(mana_left)
             // `PVP.ini`'s two lists (`KARMA_LIST_NONDROPPABLE_ITEMS` and its

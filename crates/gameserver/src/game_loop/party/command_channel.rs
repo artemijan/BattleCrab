@@ -87,6 +87,22 @@ pub(crate) fn broadcast_to_cc(world: &World, cc_id: u32, packet: &[u8]) {
     }
 }
 
+/// `AbstractPlayerGroup.broadcastCreatureSay(cs, broadcaster)` on the channel:
+/// members for whom `BlockList.isBlocked(member, broadcaster)` are skipped.
+pub(crate) fn broadcast_creature_say_to_cc(
+    world: &World,
+    cc_id: u32,
+    packet: &[u8],
+    broadcaster: i32,
+) {
+    for m in cc_members(world, cc_id) {
+        if crate::game_loop::social::chat::block_list::is_blocked(world, m, broadcaster) {
+            continue;
+        }
+        send_to_player(world, m, packet.to_vec());
+    }
+}
+
 pub(crate) fn broadcast_sm_to_cc(world: &World, cc_id: u32, message_id: i16, params: &[SmParam]) {
     broadcast_to_cc(
         world,

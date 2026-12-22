@@ -19,11 +19,12 @@ use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-/// Java `ALLOWED_BUFFS` — the support-magic skills the BUFF function may cast
-/// (the standard NPC-buff line, skills 4342–4360).
+/// Java `ALLOWED_BUFFS` — the support-magic skills the BUFF function may cast:
+/// the standard NPC-buff line (4342–4360) and the Melody / Harmony buffs
+/// (15374–15377, 15380–15382) of `funcBuffs_1..4.html`.
 const ALLOWED_BUFFS: &[i32] = &[
-    4342, 4343, 4344, 4346, 4345, 4347, 4349, 4350, 4348, 4351, 4352, 4353, 4358, 4354, 4355, 4356,
-    4357, 4359, 4360,
+    4342, 4343, 4344, 4346, 4345, 15374, 15375, 4347, 4349, 4350, 4348, 15376, 15377, 4351, 4352,
+    4353, 4358, 4354, 15380, 15381, 15382, 4355, 4356, 4357, 4359, 4360,
 ];
 
 /// What a buff-function cast decided (Java `ClanHallManager` `buffs` branch).
@@ -127,6 +128,9 @@ pub(crate) fn active_function_value(world: &World, hall_id: i32, type_name: &str
 /// `ClanHallManager.setFunction`: the owning-clan buyer purchases a function
 /// level, paying its cost from **their own inventory**. The function then rents
 /// for its `duration` before the expiry check.
+///
+/// Java's order: no template or not enough of the cost item first (both end on
+/// the `noAdena` page), and only then "this level is already active".
 pub(crate) fn buy_function(
     world: &mut World,
     hall_id: i32,
@@ -143,11 +147,7 @@ pub(crate) fn buy_function(
     else {
         return FunctionOutcome::NoSuchFunction;
     };
-    // Already at exactly this level? Java refuses (`getFunction(id, lv) != null`).
-    if function_level(world, hall_id, func_id) == level {
-        return FunctionOutcome::AlreadyActive;
-    }
-    // Pay from the buyer's inventory.
+    // `getQuestItemsCount(player, costId) >= costCount`.
     let has = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&buyer_oid)
@@ -155,11 +155,33 @@ pub(crate) fn buy_function(
     if !has {
         return FunctionOutcome::NotEnough;
     }
-    if let Some(inv) = world
-        .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&buyer_oid)
-    {
-        inv.remove_item(tpl.cost_id, tpl.cost_count);
+    // Already at exactly this level? Java refuses (`getFunction(id, lv) != null`).
+    if function_level(world, hall_id, func_id) == level {
+        return FunctionOutcome::AlreadyActive;
+    }
+    // `takeItems(player, costId, count)` → `destroyItemByItemId(…, true)`: the
+    // `InventoryUpdate`, then the "disappeared" message (adena has its own).
+    let client_id = crate::game_loop::helpers::client_for_player(world, buyer_oid).unwrap_or(0);
+    if tpl.cost_id == ADENA_ID {
+        crate::game_loop::character::inventory::reduce_adena(
+            world,
+            client_id,
+            buyer_oid,
+            tpl.cost_count,
+        );
+    } else if crate::game_loop::character::inventory::take_items(
+        world,
+        client_id,
+        buyer_oid,
+        tpl.cost_id,
+        tpl.cost_count,
+    ) {
+        crate::game_loop::character::inventory::send_disappeared(
+            world,
+            client_id,
+            tpl.cost_id,
+            tpl.cost_count,
+        );
     }
 
     let expiration = now + tpl.duration_ms;
@@ -223,9 +245,23 @@ pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32)
     );
 }
 
+/// The `!reactivate()` arm of `ResidenceFunction.onFunctionExpiration`:
+/// `removeFunction`, then `AgitDecoInfo` to the owning clan's online members.
+fn remove_expired_function(world: &mut World, hall_id: i32, func_id: i32) {
+    remove_function(world, hall_id, func_id);
+    let owner_id = world
+        .clan_halls
+        .get(&hall_id)
+        .map(|h| h.owner_id)
+        .unwrap_or(0);
+    let pkt = crate::network::server_packets::agit_deco_info(world, hall_id);
+    crate::game_loop::clans::broadcast_to_clan(world, owner_id, &pkt);
+}
+
 /// `ResidenceFunction.onFunctionExpiration` → `reactivate`: charge the rental
 /// again from the owning clan's warehouse and extend it; if the warehouse can't
-/// pay, the function is removed.
+/// pay, the function is removed and the clan's online members get the hall's
+/// `AgitDecoInfo` so the decoration disappears for them.
 pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i32) {
     let now = commons::util::now_millis();
     // Still the active function? (A newer purchase may have replaced it.)
@@ -244,7 +280,7 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
         .level(func_id, level)
         .copied()
     else {
-        remove_function(world, hall_id, func_id);
+        remove_expired_function(world, hall_id, func_id);
         return;
     };
     let owner_id = world
@@ -256,10 +292,10 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
         && world
             .clans
             .get(&owner_id)
-            .is_some_and(|c| c.warehouse.0.count_of(ADENA_ID) >= tpl.cost_count);
+            .is_some_and(|c| c.warehouse.0.count_of(tpl.cost_id) >= tpl.cost_count);
 
     if !can_pay {
-        remove_function(world, hall_id, func_id);
+        remove_expired_function(world, hall_id, func_id);
         return;
     }
     if let Some(clan) = world.clans.get_mut(&owner_id) {

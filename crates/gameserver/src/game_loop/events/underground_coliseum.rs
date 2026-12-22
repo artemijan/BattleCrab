@@ -341,7 +341,7 @@ fn fits(world: &World, i: usize, player: i32) -> bool {
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| {
-            helpers::class_level(world, p.class_id) >= 2
+            crate::model::class_names::class_level(p.class_id) >= 2
                 && (t.min_level..=t.max_level).contains(&p.level)
         })
 }

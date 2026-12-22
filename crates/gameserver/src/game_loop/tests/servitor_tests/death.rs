@@ -3,10 +3,10 @@
 
 use super::*;
 
-/// The penalty can never drop the pet below its current level's floor —
-/// otherwise dying would de-level it, and Java's `addExp(-lost)` does not.
+/// `Pet.deathPenalty` → `PlayableStat.addExp(-lost)`: the level follows the
+/// exp down, and `restoreExp` brings it back.
 #[test]
-fn the_death_penalty_cannot_delevel_a_pet() {
+fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
@@ -23,11 +23,14 @@ fn the_death_penalty_cannot_delevel_a_pet() {
 
     crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
     let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
-    assert_eq!(pet.level, 2, "still level 2");
-    assert_eq!(
-        pet.exp, 5_000,
-        "held at the level floor rather than dropping below it"
-    );
+    // (20000 - 5000) × (6.5 - 0.07 × 2) % = 954.
+    assert_eq!(pet.exp, 4_046);
+    assert_eq!(pet.level, 1, "below level 2's floor, so level 1");
+    assert_eq!(pet.max_fed, 248, "with level 1's food capacity");
+
+    pet_restore_exp(&mut world, pet_oid, 100.0);
+    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    assert_eq!((pet.level, pet.exp), (2, 5_000));
 }
 
 /// A partial-power resurrection restores proportionally.
@@ -422,4 +425,40 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
         check_cast(&world, OWNER, res, pet).is_err(),
         "a resurrection-blocked servitor stays down"
     );
+}
+
+/// `transferItemsToOwner` moves the items themselves, so an enchant survives
+/// the pet's decay; `destroyControlItem` tells the owner the collar is gone.
+#[test]
+fn a_decayed_pet_hands_back_enchanted_items_and_announces_the_collar() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    wolf_with_exp_curve(&mut world);
+    park_collar(&mut world, collar);
+    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    {
+        let World { data, objects, .. } = &mut world;
+        let bag = &mut objects.get_component_mut::<PetInventory>(&OWNER).unwrap().0;
+        let oid = bag.add_item(&data.item_data, 7_200_050, 3891, 1);
+        bag.set_item_enchant(oid, 4);
+    }
+
+    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    drain(&mut rx);
+    crate::game_loop::npc::handle_npc_decay(&mut world, pet_oid);
+
+    let back = world
+        .objects
+        .get_component::<Inventory>(&OWNER)
+        .unwrap()
+        .first_of_item(3891)
+        .copied()
+        .expect("the item is with the owner");
+    assert_eq!(back.enchant_level, 4, "enchant intact");
+    let expected = server_packets::system_message_with(
+        server_packets::sm_ids::S1_DISAPPEARED,
+        &[server_packets::SmParam::ItemName(WOLF_COLLAR)],
+    );
+    assert!(drain(&mut rx).contains(&expected), "S1_DISAPPEARED(collar)");
 }

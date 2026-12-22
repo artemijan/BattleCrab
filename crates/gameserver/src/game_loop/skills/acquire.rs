@@ -210,7 +210,15 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
             .contains("SIXTH_CLASS_GROUP", p.class_id)
             && (p.race != ERTHEIA || p.is_dual_class_active()),
     };
-    let skills = trees.available_skills(&learner, |id| world.data.skill_data.max_level(id));
+    let mut skills = trees.available_skills(&learner, |id| world.data.skill_data.max_level(id));
+    // `hasReplacedSkill`: an original a `ReplaceSkillBySkill` swapped out is
+    // not offered again.
+    if let Some(r) = world
+        .objects
+        .get_component::<crate::model::components::skills::ReplacedSkills>(&oid)
+    {
+        skills.retain(|s| !r.replaced.contains_key(&s.skill_id));
+    }
     if !skills.is_empty() {
         send_list(world, oid, AcquireSkillType::Class, &skills);
         return;
@@ -379,12 +387,14 @@ impl Learn {
                 }
             }
         }
-        if !s.remove_skills.is_empty()
-            && let Some(book) = world.objects.get_component_mut::<SkillBook>(&oid)
-        {
-            for &(id, _) in &s.remove_skills {
-                book.0.remove(&id);
+        // `player.removeSkill(skillToRemove, true)` for each one known: out of
+        // the book, its effects stopped, its shortcuts gone.
+        for &(id, _) in &s.remove_skills {
+            if !known(world, oid).contains_key(&id) {
+                continue;
             }
+            super::remove_player_skill(world, oid, id);
+            crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, oid, id);
         }
         if sp > 0 {
             if let Some(p) = world
@@ -422,8 +432,14 @@ impl Learn {
             oid,
             crate::network::enter_world::ex_basic_action_list(&world.data),
         );
-        // `sendSkillList(id)`: the skill list, then `AcquireSkillList`.
-        crate::game_loop::admin::refresh_skill_list(world, oid);
+        // `sendSkillList(id)`: the skill list with the learned id as its
+        // closing int (`lastLearnedSkillId`), then `AcquireSkillList`.
+        if let Some(mut packet) = crate::game_loop::helpers::skill_list_packet(world, oid) {
+            let tail = packet.len() - 4;
+            packet[tail..].copy_from_slice(&id.to_le_bytes());
+            send_to_player(world, oid, packet);
+        }
+        subclass::send_acquire_skill_list(world, oid);
         self.show_skill_list(world);
         // Expand Dwarven Craft / Common Craft / Trade / Warehouse / Inventory
         // raise a capacity the client caches.
@@ -554,10 +570,17 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     if kind != AcquireSkillType::Class && trainer.is_none() {
         return;
     }
+    // `getSkill(id, level, existingSubLevel)`: an enchanted skill learns its
+    // next level only where that level has the same enchant.
+    let sub_level = world
+        .objects
+        .get_component::<crate::model::components::skills::SkillEnchants>(&oid)
+        .and_then(|e| e.0.get(&pkt.skill_id).copied())
+        .unwrap_or(0);
     if world
         .data
         .skill_data
-        .get(pkt.skill_id, pkt.skill_level)
+        .get_enchanted(pkt.skill_id, pkt.skill_level, sub_level)
         .is_none()
     {
         return;

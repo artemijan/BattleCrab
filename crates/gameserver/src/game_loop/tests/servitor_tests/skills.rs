@@ -371,7 +371,7 @@ fn a_servitor_casts_the_skill_its_action_button_names() {
         .cur_hp = 10.0;
 
     let s = first_servitor(&world, OWNER).unwrap();
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
     // `start_cast` schedules the finish; run the scheduler out to land it.
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
@@ -431,7 +431,7 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
         .add_components(&OWNER, TargetRef(Some(servitor)));
 
     let s = first_servitor(&world, OWNER).unwrap();
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
     }
@@ -470,7 +470,7 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
         .cur_hp = 10.0;
 
     let s = first_servitor(&world, OWNER).unwrap();
-    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL);
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
     }

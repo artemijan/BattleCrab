@@ -206,6 +206,65 @@ fn auto_learn_grants_all_reachable_class_skills() {
     }
 }
 
+/// `giveAvailableSkills`' `skillCounter` counts the skills not known before:
+/// an upgrade alone brings no `ShortCutInit` and no "learned N new skills"
+/// line.
+#[test]
+fn auto_learn_notice_counts_new_skills_only() {
+    use crate::data::skill_tree::SkillLearn;
+
+    let mut data = GameData::for_test();
+    data.player_templates =
+        crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+    data.skill_trees.insert_for_test(
+        0,
+        SkillLearn {
+            auto_get: true,
+            ..skill_learn(1000, 1, "Auto", 1, 0)
+        },
+    );
+    data.skill_trees
+        .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
+    data.skill_trees
+        .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
+    let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
+    let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
+    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    world.cfg.character.auto_learn_skills = true;
+    let mut chr = dummy_char(2001, "Al");
+    chr.level = 5;
+    let bundle = Player::from_char(&world.data, &chr);
+    let mut rx = ingame_bundle(&mut world, 1, vec![], bundle);
+    drain(&mut rx);
+
+    death::reward_skills(&mut world, 2001);
+    assert!(
+        has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
+        "two new skills are announced"
+    );
+
+    world
+        .objects
+        .get_component_mut::<Player>(&2001)
+        .unwrap()
+        .level = 10;
+    death::reward_skills(&mut world, 2001);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<SkillBook>(&2001)
+            .unwrap()
+            .0
+            .get(&91),
+        Some(&2),
+        "the upgrade is granted"
+    );
+    assert!(
+        !has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
+        "an upgrade is not a new skill"
+    );
+}
+
 /// `Player.checkPlayerSkills` on delevel: a skill above the `(level − 9)` grace
 /// is downgraded to the highest still-reachable level, then removed once even
 /// level 1 is out of range — and kept untouched when `DecreaseSkillOnDelevel`

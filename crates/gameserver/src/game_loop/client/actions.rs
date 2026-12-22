@@ -100,7 +100,7 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
     let Some(row) = world.data.action_data.row(pkt.action_id).cloned() else {
         // No row at all — Java's fallback switch.
         if pkt.action_id == action::GENERAL_MANUFACTURE {
-            general_manufacture(world, client_id, object_id);
+            general_manufacture(world, client_id);
         } else {
             // An action id is the client's number, sent as often as it likes.
             super::dispatch::report_probe(
@@ -154,6 +154,8 @@ fn dispatch(
                 object_id,
                 &row.handler,
                 row.option,
+                pkt.ctrl_pressed,
+                pkt.shift_pressed,
             )
         }
         "PetHold" | "PetAttack" | "PetStop" | "PetMove" | "UnsummonPet" | "PetSkillUse" => {
@@ -163,6 +165,8 @@ fn dispatch(
                 object_id,
                 &row.handler,
                 row.option,
+                pkt.ctrl_pressed,
+                pkt.shift_pressed,
             )
         }
         other => {
@@ -335,72 +339,19 @@ fn private_store(world: &mut World, client_id: u32, option: i32) {
     crate::game_loop::commerce::private_store::handle_store_action(world, client_id, option);
 }
 
-/// `RequestActionUse.runImpl`'s fallback for action 51 — the manufacture
-/// window opened by `/generalmanufacture` rather than by a store type.
-///
-/// SKIP(census): Java sends `new RecipeShopManageList(player, false)` — the
-/// *common* book — where the port's opener derives the book from the player's
-/// craft skill. The two agree for everyone without Create Item; a dwarf gets
-/// their dwarven book here and the common one in Java.
-fn general_manufacture(world: &mut World, client_id: u32, object_id: i32) {
-    if is_alike_dead(world, object_id) {
-        send_action_failed(world, client_id);
-        return;
-    }
-    crate::game_loop::commerce::crafting::open_manage(world, client_id);
+/// `RequestActionUse.runImpl`'s fallback for action 51 — the common-recipe
+/// workshop setup opened by `/generalmanufacture` rather than by a store type.
+fn general_manufacture(world: &mut World, client_id: u32) {
+    crate::game_loop::commerce::crafting::open_general_manufacture(world, client_id);
 }
 
 // ---------------------------------------------------------------------------
 // `handlers/playeractions/Ride`
 // ---------------------------------------------------------------------------
 
-/// `Ride.useAction` — `/dismount`. Dismounting a mounted player is live;
-/// *mounting* an owned strider/wolf runs through the `/mount` user command
-/// (`user_commands`, Java `mountPlayer(getPet())` with its level/range/combat
-/// gates).
+/// `Ride.useAction` — `player.mountPlayer(player.getPet())`: mount a
+/// mountable pet standing by, else dismount. The whole ladder is the `/mount`
+/// user command's, which calls the same Java method.
 fn ride(world: &mut World, client_id: u32, object_id: i32) {
-    if !world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(Player::is_mounted)
-    {
-        return;
-    }
-    // Java checks NO_LANDING **before** the hungry branch: a wyvern rider over
-    // a no-landing zone is refused outright. Unlike the hungry branch below,
-    // this one really fires — `no_landing.xml` covers the airspace around the
-    // four Grand Boss lairs.
-    const MOUNT_WYVERN: u8 = 2;
-    let over_no_landing = world
-        .objects
-        .get_component::<crate::model::components::space::Position>(&object_id)
-        .is_some_and(|p| world.data.zone_data.in_no_landing_zone(p.x, p.y, p.z));
-    if over_no_landing
-        && world
-            .objects
-            .get_component::<Player>(&object_id)
-            .is_some_and(|p| p.mount_type == MOUNT_WYVERN)
-    {
-        send_action_failed(world, client_id);
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION,
-        );
-        return;
-    }
-    // Java's other refusal, ported for shape: a hungry mount cannot be
-    // dismounted. The branch never fires — `isHungry()` requires a live pet and
-    // `mount()` unsummons it (see `mounts::is_hungry`) — but a silently-omitted
-    // branch is how parity bugs start.
-    if crate::game_loop::admin::mounts::is_hungry(world, object_id) {
-        send_action_failed(world, client_id);
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_CAN_NEITHER_MOUNT_NOR_DISMOUNT_WHILE_HUNGRY,
-        );
-        return;
-    }
-    crate::game_loop::admin::mounts::dismount(world, object_id);
+    super::user_commands::mount(world, client_id, object_id);
 }

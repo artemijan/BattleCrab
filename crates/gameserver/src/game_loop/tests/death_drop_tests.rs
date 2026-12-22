@@ -461,3 +461,57 @@ fn the_non_droppable_lists_survive_a_pk_death() {
     // has to reach the filter.
     assert_eq!(kill_with_lists(false), (0, 3), "unlisted, everything drops");
 }
+
+/// `Item.isDropable()` in `Player.onDieDropItem` is the instance's rule: an
+/// augmented item (`AltAllowAugmentTrade = False`) and one with a visual id
+/// stay with the PK.
+#[test]
+fn augmented_and_reskinned_items_never_drop() {
+    let (mut world, _db, _l) = drop_world();
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
+    let _k = ingame_caster(&mut world, KILLER_CID, KILLER, 50, 0);
+    for (i, name) in ["Augmented", "Reskinned", "Plain Loot"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut t = items_tests_template();
+        t.item_id = LOOT_ITEM + i as i32;
+        t.name = name.into();
+        world.data.item_data.insert_for_test(t);
+    }
+
+    pk_victim(&mut world, 0);
+    give(&mut world, VICTIM, LOOT_ITEM, 1, 0x6200_0000);
+    give(&mut world, VICTIM, LOOT_ITEM + 1, 1, 0x6200_0001);
+    give(&mut world, VICTIM, LOOT_ITEM + 2, 1, 0x6200_0002);
+    {
+        let inv = world
+            .objects
+            .get_component_mut::<Inventory>(&VICTIM)
+            .unwrap();
+        inv.set_augmentation(0x6200_0000, 0, 111, 222);
+        inv.set_item_appearance(
+            0x6200_0001,
+            crate::model::inventory::ItemAppearance {
+                visual_id: LOOT_ITEM + 2,
+                stone_id: 0,
+                life_time: 0,
+            },
+        );
+    }
+
+    kill_by_player(&mut world);
+
+    assert_eq!(ground_item_count(&world), 1, "only the plain item falls");
+    let kept: Vec<i32> = world
+        .objects
+        .get_component::<Inventory>(&VICTIM)
+        .unwrap()
+        .items()
+        .iter()
+        .map(|it| it.item_id)
+        .collect();
+    assert!(kept.contains(&LOOT_ITEM), "the augmented item stayed");
+    assert!(kept.contains(&(LOOT_ITEM + 1)), "the reskinned item stayed");
+    assert!(!kept.contains(&(LOOT_ITEM + 2)));
+}

@@ -53,7 +53,7 @@ mod pledge;
 mod points;
 pub(crate) mod premium;
 mod skills;
-mod spawn;
+pub(crate) mod spawn;
 mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;

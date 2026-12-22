@@ -749,7 +749,8 @@ fn mounting_and_dismounting_resend_the_visual_effects() {
 
 /// `AllowRideMountsDuringSiege = False` (this dist) has three consumers, two of
 /// which are reachable here: `Player.mount` refuses inside a live siege zone,
-/// and `SiegeZone.onEnter` dismounts a rider who walks in. Both are silent.
+/// (telling the rider so, unless they are the castle lord on a Strider) and
+/// `SiegeZone.onEnter` dismounts a rider who walks in.
 #[test]
 fn a_siege_zone_refuses_and_strips_mounts() {
     use crate::model::components::space::ZoneFlags;

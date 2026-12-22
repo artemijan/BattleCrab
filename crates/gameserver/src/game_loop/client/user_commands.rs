@@ -701,11 +701,11 @@ fn my_birthday(world: &World, client_id: u32, object_id: i32) {
     );
 }
 
-/// Port of `usercommandhandlers/Mount.java` → `Player.mountPlayer(getPet())`:
-/// ride the summoned pet. The gate ladder is Java's, in order; each refusal has
-/// its own "strider" message. A player who is *already* mounted dismounts
-/// instead (Java's `else if (isMounted())` branch), minus its NO_LANDING /
-/// hungry guards — no landing zones are loaded and mount feeding is unported.
+/// Port of `usercommandhandlers/Mount.java` and `actions/user/Ride.java`, both
+/// `Player.mountPlayer(getPet())`: ride the summoned pet. The gate ladder is
+/// Java's, in order; each refusal has its own "strider" message. A player who
+/// is *already* mounted dismounts instead (Java's `else if (isMounted())`
+/// branch, with its NO_LANDING and hungry guards).
 pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     use crate::model::Player;
 
@@ -714,12 +714,57 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         .get_component::<Player>(&object_id)
         .is_some_and(Player::is_mounted)
     {
+        // `(_mountType == WYVERN) && isInsideZone(NO_LANDING) && !isGM()`: a
+        // wyvern rider over a no-landing zone is refused outright —
+        // `no_landing.xml` covers the airspace around the four Grand Boss
+        // lairs.
+        const MOUNT_WYVERN: u8 = 2;
+        let over_no_landing = world
+            .objects
+            .get_component::<Position>(&object_id)
+            .is_some_and(|p| world.data.zone_data.in_no_landing_zone(p.x, p.y, p.z));
+        if over_no_landing
+            && !helpers::is_gm(world, object_id)
+            && world
+                .objects
+                .get_component::<Player>(&object_id)
+                .is_some_and(|p| p.mount_type == MOUNT_WYVERN)
+        {
+            helpers::send_action_failed(world, client_id);
+            send_sm(
+                world,
+                client_id,
+                sm_ids::YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION,
+                &[],
+            );
+            return;
+        }
+        // Java's other refusal, ported for shape: a hungry mount cannot be
+        // dismounted. The branch never fires — `isHungry()` requires a live
+        // pet and `mount()` unsummons it (see `mounts::is_hungry`).
+        if crate::game_loop::admin::mounts::is_hungry(world, object_id) {
+            helpers::send_action_failed(world, client_id);
+            send_sm(
+                world,
+                client_id,
+                sm_ids::YOU_CAN_NEITHER_MOUNT_NOR_DISMOUNT_WHILE_HUNGRY,
+                &[],
+            );
+            return;
+        }
         crate::game_loop::admin::mounts::dismount(world, object_id);
         return;
     }
     let Some(pet) = crate::game_loop::servitor::pet_of(world, object_id) else {
         return; // Java: no pet → the whole branch is skipped
     };
+    // `&& !isBetrayed()` — the *player's* flag closes the mount branch.
+    if crate::game_loop::abnormal::flags_of(world, object_id)
+        & crate::model::skill::effect_flag::BETRAYED
+        != 0
+    {
+        return;
+    }
     let Some(pet_npc_id) = npc::npc_id_of(world, pet) else {
         return;
     };
@@ -740,7 +785,13 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         refuse(world, sm_ids::YOU_CANNOT_USE_A_DEAD_MOUNT);
         return;
     }
-    if in_combat(world, pet) {
+    // `pet.isInCombat() || pet.isRooted()`. `Summon.isInCombat()` is its
+    // *owner's* attack stance, so the next rung's message is never reached.
+    if in_combat(world, object_id)
+        || crate::game_loop::abnormal::flags_of(world, pet)
+            & crate::model::skill::effect_flag::ROOTED
+            != 0
+    {
         refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_THAT_IS_IN_BATTLE);
         return;
     }
@@ -753,17 +804,44 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         refuse(world, sm_ids::YOU_MUST_BE_STANDING_TO_USE_A_MOUNT);
         return;
     }
-    //
-    // Fishing and transformation refuse with a bare `ActionFailed`, as in Java.
+    // "You can't mount, dismount, break and drop items while fishing".
     if world
         .objects
         .has_component::<crate::model::components::player::FishingSession>(&object_id)
-        || world
-            .objects
-            .get_component::<Player>(&object_id)
-            .is_some_and(|p| p.transform_id != 0)
+    {
+        refuse(world, sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_2);
+        return;
+    }
+    // Transformation and a cursed weapon refuse with a bare `ActionFailed`,
+    // as in Java.
+    if world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.transform_id != 0 || p.cursed_weapon_equipped_id != 0)
     {
         helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `_inventory.getItemByItemId(9819) != null` — the Combat Flag.
+    const COMBAT_FLAG: i32 = 9819;
+    if world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .is_some_and(|inv| inv.count_of(COMBAT_FLAG) > 0)
+    {
+        helpers::send_action_failed(world, client_id);
+        send_message(
+            world,
+            client_id,
+            "You cannot mount a steed while holding a flag.",
+        );
+        return;
+    }
+    if crate::game_loop::servitor::is_hungry(world, pet) {
+        refuse(
+            world,
+            sm_ids::YOU_CAN_NEITHER_MOUNT_NOR_DISMOUNT_WHILE_HUNGRY,
+        );
         return;
     }
     if !crate::geo::distance::within_3d(world, object_id, pet, MOUNT_RANGE) {

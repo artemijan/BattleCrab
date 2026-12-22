@@ -86,8 +86,11 @@ pub struct PetTemplate {
     /// the *object id* of one such item, which is how two collars of the same
     /// kind stay two different pets.
     pub item_id: i32,
-    /// The food item this pet eats (`PetFood` handler checks it).
-    pub food_item_id: i32,
+    /// The food items this pet eats (Java `PetData.getFood()`, the `food` set
+    /// split on `;`). Empty for the species that declare none. Held in the
+    /// order Java's `HashSet<Integer>` iterates, because `Pet.FeedTask` eats
+    /// the first of them it finds in the pet's bag.
+    pub food: Vec<i32>,
     /// Below this percentage of `max_meal` the pet is "hungry" and loses its
     /// buffs / refuses to act in Java.
     pub hungry_limit: i32,
@@ -349,7 +352,19 @@ fn parse_str(
                         // they belong to the level being built.
                         if !in_stats {
                             match key.as_str() {
-                                "food" => t.food_item_id = val.parse().unwrap_or(0),
+                                // `for (String foodId : val.split(";")) data.addFood(...)`.
+                                // Java's set is a `HashSet<Integer>` at its
+                                // default 16 buckets, which iterates by
+                                // `hash & 15` and then by insertion; the stable
+                                // sort reproduces that order.
+                                "food" => {
+                                    for id in val.split(';').filter_map(|v| v.trim().parse().ok()) {
+                                        if !t.food.contains(&id) {
+                                            t.food.push(id);
+                                        }
+                                    }
+                                    t.food.sort_by_key(|&id| (id ^ (id >> 16)) & 15);
+                                }
                                 "hungry_limit" => t.hungry_limit = val.parse().unwrap_or(0),
                                 "load" => t.load = val.parse().unwrap_or(0),
                                 "sync_level" => t.sync_level = val.parse() == Ok(1),
@@ -430,7 +445,13 @@ mod tests {
 
         let wolf = d.get(12077).expect("Wolf 12077 loads");
         assert_eq!(wolf.item_id, 2375, "summoned by the Wolf Collar");
-        assert_eq!(wolf.food_item_id, 2515, "eats Pet Food");
+        assert_eq!(wolf.food, vec![2515], "eats Pet Food");
+        // `food` is a `;`-separated list: the Strider's three and the Great
+        // Wolf's three, in Java's `HashSet` iteration order.
+        let strider = d.get(12526).expect("Wind Strider 12526 loads");
+        assert_eq!(strider.food, vec![5168, 5169, 6316]);
+        let great_wolf = d.get(16025).expect("Great Wolf 16025 loads");
+        assert_eq!(great_wolf.food, vec![14818, 2515, 9668]);
         assert_eq!(wolf.hungry_limit, 55);
 
         // The per-level combat stats (slice 13) — a pet's real bases, which

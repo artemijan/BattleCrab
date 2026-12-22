@@ -864,3 +864,90 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
         "and the coin is never scheduled at all"
     );
 }
+
+/// A player holding one Short Sword (item 1) runs `prepare` and sends one
+/// `RequestDropItem` for it: the packets the player got, and whether the
+/// sword is still in the inventory.
+fn drop_a_short_sword(prepare: impl FnOnce(&mut World, i32)) -> (Vec<Vec<u8>>, bool) {
+    const SHORT_SWORD: i32 = 1;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9300, 0);
+    inventory::add_inventory_item(&mut world, 9300, SHORT_SWORD, 1).expect("sword");
+    let sword_oid = item_oid(&world, 9300, SHORT_SWORD);
+    prepare(&mut world, sword_oid);
+    drain(&mut rx);
+
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_DROP_ITEM);
+    w.write_i32(sword_oid);
+    w.write_i64(1);
+    w.write_i32(DROP_AT.0);
+    w.write_i32(DROP_AT.1);
+    w.write_i32(DROP_AT.2);
+    on_packet(&mut world, 1, w.into_bytes());
+
+    let kept = world
+        .objects
+        .get_component::<Inventory>(&9300)
+        .unwrap()
+        .by_object_id(sword_oid)
+        .is_some();
+    (drain(&mut rx), kept)
+}
+
+fn augment_item(world: &mut World, oid: i32) {
+    world
+        .objects
+        .get_component_mut::<Inventory>(&9300)
+        .unwrap()
+        .set_augmentation(oid, 0, 111, 222);
+}
+
+/// `Item.isDropable()` is false for an augmented item at
+/// `AltAllowAugmentTrade = False`, and `RequestDropItem` says so.
+#[test]
+fn an_augmented_item_cannot_be_discarded() {
+    let (out, kept) = drop_a_short_sword(augment_item);
+    assert!(kept, "the augmented sword stays in the inventory");
+    assert!(
+        ids_after_opcode(&out, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_AUGMENTED_ITEM_CANNOT_BE_DISCARDED)
+    );
+}
+
+/// With `AltAllowAugmentTrade = True` the augmented item drops like any other.
+#[test]
+fn an_augmented_item_drops_when_augment_trade_is_allowed() {
+    let (_, kept) = drop_a_short_sword(|world, oid| {
+        world.cfg.character.alt_allow_augment_trade = true;
+        augment_item(world, oid);
+    });
+    assert!(!kept, "the sword left the inventory");
+}
+
+/// `Item.isDropable()` ends with `getVisualId() == 0`: an item wearing another
+/// item's look cannot be dropped.
+#[test]
+fn an_item_with_a_visual_id_cannot_be_discarded() {
+    let (out, kept) = drop_a_short_sword(|world, oid| {
+        world
+            .objects
+            .get_component_mut::<Inventory>(&9300)
+            .unwrap()
+            .set_item_appearance(
+                oid,
+                model::inventory::ItemAppearance {
+                    visual_id: 2,
+                    stone_id: 0,
+                    life_time: 0,
+                },
+            );
+    });
+    assert!(kept, "the sword stays in the inventory");
+    assert!(
+        ids_after_opcode(&out, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED)
+    );
+}

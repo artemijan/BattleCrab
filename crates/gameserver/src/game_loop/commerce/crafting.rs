@@ -12,7 +12,7 @@ use crate::data::item_data::ADENA_ID;
 use crate::data::recipe_data::{RecipeHolder, RecipeProduct};
 use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::helpers::{
-    is_alike_dead, is_dead, player_name_or_empty, player_of, send_message, send_sm_to_client,
+    is_alike_dead, player_name_or_empty, player_of, send_message, send_sm_to_client,
     send_sm_to_player, send_to_client, send_to_player,
 };
 use crate::game_loop::moderation::punishment;
@@ -323,8 +323,8 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
 // --- manufacture store -----------------------------------------------------
 
 /// `RequestRecipeShopManageList` — open the manufacture-store setup window.
-/// Java always asks for the dwarven book; the packet builder falls back to the
-/// common one when the seller cannot craft dwarven.
+/// Java always asks for the dwarven workshop; the packet falls back to the
+/// common book when the seller has no Create Item.
 pub(crate) fn open_manage(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -356,14 +356,36 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32) {
             crate::game_loop::character::sit_stand::stand_up(world, oid);
         }
     }
-    send_manage_list(world, client_id, oid);
+    send_manage_list(world, client_id, oid, true);
 }
 
-/// `RecipeShopManageList(player, true)`: the setup window, the book chosen
-/// by `_isDwarven && getCreateItemLevel() > 0`.
-pub(crate) fn send_manage_list(world: &mut World, client_id: u32, oid: i32) {
-    let is_dwarven = craft_skill_level(world, oid, true) > 0;
-    let recipes = book_ids(world, oid, is_dwarven);
+/// `RequestActionUse` action 51 (`/generalmanufacture`): the common-recipe
+/// workshop setup. Java checks only `isAlikeDead` and `isSellingBuffs` here,
+/// closes whatever store was up, stands the player and sends
+/// `RecipeShopManageList(player, false)`.
+pub(crate) fn open_general_manufacture(world: &mut World, client_id: u32) {
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    if is_alike_dead(world, oid) || crate::game_loop::commerce::sell_buffs::is_selling(world, oid) {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        return;
+    }
+    if store_type(world, oid) != 0 {
+        close_store(world, oid);
+    }
+    if crate::game_loop::character::sit_stand::is_sitting(world, oid) {
+        crate::game_loop::character::sit_stand::stand_up(world, oid);
+    }
+    send_manage_list(world, client_id, oid, false);
+}
+
+/// `RecipeShopManageList(player, isDwarven)`: the setup window. The book is
+/// the dwarven one only for `isDwarven && getCreateItemLevel() > 0`, while
+/// the type field and the shop-list filter follow `isDwarven` itself.
+pub(crate) fn send_manage_list(world: &mut World, client_id: u32, oid: i32, is_dwarven: bool) {
+    let dwarven_book = is_dwarven && craft_skill_level(world, oid, true) > 0;
+    let recipes = book_ids(world, oid, dwarven_book);
     let store = active_store_items(world, oid, is_dwarven);
     send_to_client(
         world,
@@ -563,6 +585,12 @@ pub(crate) fn open_sell_list(world: &mut World, client_id: u32, buyer: i32, manu
     if store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
         return;
     }
+    send_sell_list(world, client_id, buyer, manufacturer);
+}
+
+/// `RecipeShopSellList(buyer, manufacturer)`: the manufacturer's list, empty
+/// when they have none.
+fn send_sell_list(world: &mut World, client_id: u32, buyer: i32, manufacturer: i32) {
     let (cur_mp, max_mp) = mp_gauge(world, manufacturer);
     let store = current_store_items(world, manufacturer);
     send_to_client(
@@ -1253,8 +1281,10 @@ fn manufacture_price(world: &World, oid: i32, recipe_id: i32) -> Option<i64> {
         })
 }
 
-/// The seller's active manufacture list `(recipe_id, cost)`, filtered to the
-/// book side being shown and recipes still in the book (Java `RecipeShopManageList`).
+/// The seller's last manufacture list `(recipe_id, cost)`, filtered to the
+/// workshop kind being shown and recipes still in the book (Java
+/// `RecipeShopManageList`). Java keeps `_manufactureItems` after the store
+/// closes, so the setup window shows the previous shop again.
 fn active_store_items(world: &World, oid: i32, is_dwarven: bool) -> Vec<(i32, i64)> {
     let Some(store) = world
         .objects
@@ -1262,9 +1292,6 @@ fn active_store_items(world: &World, oid: i32, is_dwarven: bool) -> Vec<(i32, i6
     else {
         return Vec::new();
     };
-    if store_type(world, oid) != STORE_TYPE_MANUFACTURE {
-        return Vec::new();
-    }
     store
         .items
         .iter()
@@ -1297,11 +1324,10 @@ pub(crate) fn is_manufacture_owner(world: &World, oid: i32) -> bool {
 /// store's browse window, which re-opens the seller's list.
 ///
 /// Java reads the *target*, not a packet field, and requires it to be a
-/// player; a dead or untargeted requester gets `ActionFailed`. Note it does
-/// **not** re-check that the target is actually running a store — Java hands
-/// `RecipeShopSellList` a player whose manufacture list may be empty, and
-/// [`open_sell_list`]'s own `store_type` guard is what makes that a no-op
-/// here rather than an empty window.
+/// player; a requester who is dead or playing dead, has no such target, or
+/// stands more than 250 away in 2D gets `ActionFailed`. It does **not** check
+/// that the target is running a store: `RecipeShopSellList` goes out with an
+/// empty list then.
 pub(crate) fn handle_request_recipe_shop_manage_prev(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -1309,9 +1335,14 @@ pub(crate) fn handle_request_recipe_shop_manage_prev(world: &mut World, client_i
     let target = crate::game_loop::combat::target::current(world, player);
     // `isAlikeDead() || getTarget() == null || !getTarget().isPlayer()`.
     let target = target.filter(|t| world.objects.has_component::<crate::model::Player>(t));
-    let Some(manufacturer) = target.filter(|_| !is_dead(world, player)) else {
+    let Some(manufacturer) = target.filter(|_| !is_alike_dead(world, player)) else {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     };
-    open_sell_list(world, client_id, player, manufacturer);
+    // `calculateDistance2D(getTarget()) > 250`.
+    if crate::geo::distance::distance_2d(world, player, manufacturer).is_none_or(|d| d > 250.0) {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        return;
+    }
+    send_sell_list(world, client_id, player, manufacturer);
 }

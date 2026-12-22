@@ -132,6 +132,8 @@ fn auction_world() -> World {
     let (mut world, _db, _l) = combat_test_world();
     world.id_pool = 0x3000_0000..0x3000_1000;
     world.clan_halls = load_clan_halls(DIST);
+    // Java `ClanHallAuctionManager.onStart`: every free auctionable hall is up.
+    crate::game_loop::clans::hall_auction::open_auctions(&mut world);
     world
 }
 
@@ -335,6 +337,7 @@ fn placing_a_bid_persists_it() {
     let (mut world, mut db, _l) = combat_test_world();
     world.id_pool = 0x3100_0000..0x3100_1000;
     world.clan_halls = load_clan_halls(DIST);
+    crate::game_loop::clans::hall_auction::open_auctions(&mut world);
     world.clans.insert(10, mk_clan(10, 5));
     fund_clan(&mut world, 10, 200_000_000);
 
@@ -1177,7 +1180,7 @@ fn the_hall_list_lists_free_halls_with_bids() {
     put_bid(&mut world, ONYX, 10, 120_000_000, 100);
     world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 99; // owned → excluded
 
-    let html = render_hall_list(&world, 0);
+    let html = render_hall_list(&world, 0, 0).expect("a hall is free");
     assert!(!html.contains("%agitList%"), "the row template is filled");
     assert!(!html.contains("%pages%"), "the pager placeholder is filled");
     assert!(
@@ -1227,7 +1230,7 @@ fn the_bidder_list_orders_by_most_recent() {
     put_bid(&mut world, ONYX, 10, 100_000_000, 100); // older
     put_bid(&mut world, ONYX, 20, 120_000_000, 200); // newer
 
-    let html = render_bidder_list(&world, ONYX, 0).expect("bidder list");
+    let html = render_bidder_list(&world, ONYX, 0, 0).expect("bidder list");
     assert!(!html.contains("%bidderList%"), "the rows are filled");
     let i20 = html.find("Clan20").expect("clan 20 listed");
     let i10 = html.find("Clan10").expect("clan 10 listed");
@@ -1251,4 +1254,767 @@ fn the_bid_form_shows_clan_adena() {
         html.contains("id=27"),
         "the hall id is baked into the bypass"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The Clan Hall Manager console and the Door Manager pages
+// ---------------------------------------------------------------------------
+
+/// The leader of the clan that owns Onyx Hall (`mk_clan` makes `id * 10` the
+/// leader), and the hall's two agents.
+const MGR_CLAN: i32 = 890;
+const MGR_PLAYER: i32 = 8900;
+const ONYX_MANAGER: i32 = 35394;
+const ONYX_DOORMAN: i32 = 35395;
+
+/// Onyx Hall owned by `MGR_CLAN` with the rent paid for three more days, its
+/// leader in game as client 1, and the agent `npc_id` standing next to them.
+fn manager_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, db) = function_world();
+    world.data.root = DIST.to_string();
+    let mut clan = mk_clan(MGR_CLAN, 5);
+    clan.members.push(member(MGR_PLAYER));
+    world.clans.insert(MGR_CLAN, clan);
+    let rx = ingame_player(&mut world, 1, MGR_PLAYER, 120, 100, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&MGR_PLAYER)
+        .unwrap()
+        .clan_id = MGR_CLAN;
+    let now = commons::util::now_millis();
+    own_hall(&mut world, ONYX, MGR_CLAN, now + 3 * DAY_MS);
+    let npc = NPC_OID + 600;
+    add_test_npc(&mut world, npc, npc_id, "Merchant", 70, 100, 100, 0);
+    (world, db, rx, npc)
+}
+
+/// The twelve decoration bytes of the first `AgitDecoInfo` in `pkts`, after
+/// checking it names `hall_id`.
+fn deco_bytes(pkts: &[Vec<u8>], hall_id: i32) -> Option<Vec<u8>> {
+    pkts.iter()
+        .find(|p| p[0] == server_packets::opcodes::AGIT_DECO_INFO)
+        .map(|p| {
+            assert_eq!(i32::from_le_bytes(p[1..5].try_into().unwrap()), hall_id);
+            p[5..].to_vec()
+        })
+}
+
+/// **`AgitDecoInfo` is opcode 0xFD, the hall id and twelve stage bytes in
+/// Java's order**, with the stage-1/stage-2 thresholds of a B-grade hall.
+#[test]
+fn agit_deco_info_writes_the_function_stages() {
+    let (mut world, _db) = function_world();
+    let far = commons::util::now_millis() + 30 * DAY_MS;
+    set_function(&mut world, ONYX, 1, 4, far); // HP_REGEN 4 of B: below 5, stage 1
+    set_function(&mut world, ONYX, 2, 4, far); // MP_REGEN 4 of B: not below 4, stage 2
+    set_function(&mut world, ONYX, 4, 1, far); // TELEPORT 1: stage 1
+    set_function(&mut world, ONYX, 6, 3, far); // ITEM 3: not below 3, stage 2
+    set_function(&mut world, ONYX, 8, 2, far); // PLATFORM 2: stage 2
+
+    let pkt = server_packets::agit_deco_info(&world, ONYX);
+
+    assert_eq!(pkt[0], 0xFD);
+    assert_eq!(i32::from_le_bytes(pkt[1..5].try_into().unwrap()), ONYX);
+    assert_eq!(
+        &pkt[5..],
+        // fireplace, carpet, statue, chandelier, mirror, crystal, curtain,
+        // magic curtain, support, flag, platform, item create
+        &[1, 2, 2, 0, 1, 0, 0, 2, 0, 0, 2, 2]
+    );
+}
+
+/// **An owner whose rent is overdue gets the notice page** with the days left
+/// (`8 - failDays`), and `index` opens nothing until the rent is paid.
+#[test]
+fn an_overdue_owner_sees_the_payment_notice() {
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
+    let now = commons::util::now_millis();
+    own_hall(&mut world, ONYX, MGR_CLAN, now - 2 * DAY_MS - DAY_MS / 2);
+    drain(&mut rx);
+
+    first_talk(&mut world, MGR_PLAYER, npc);
+    let html = served_html(&mut rx).expect("the overdue notice");
+    assert!(html.contains("Overdue Clan Hall Payment Notice"));
+    assert!(
+        html.contains("<font color=\"FF9999\">6</font> days"),
+        "two whole days overdue leaves six: {html}"
+    );
+
+    event(&mut world, npc, "ClanHallManager", "index");
+    assert!(served_html(&mut rx).is_none(), "no console while overdue");
+}
+
+/// **The three main-menu buttons open their own pages**: the function summary
+/// with the recovery figures, the warehouse page with the rent, and the
+/// function shop menu.
+#[test]
+fn the_main_menu_buttons_open_their_pages() {
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
+    let far = commons::util::now_millis() + 30 * DAY_MS;
+    set_function(&mut world, ONYX, 1, 1, far); // HP_REGEN 1: value 200
+    set_function(&mut world, ONYX, 3, 1, far); // EXP_RESTORE 1: value 35
+    drain(&mut rx);
+
+    event(&mut world, npc, "ClanHallManager", "useFunctions");
+    let html = served_html(&mut rx).expect("the function summary");
+    for ph in ["%hpFunction%", "%mpFunction%", "%resFunction%"] {
+        assert!(!html.contains(ph), "placeholder {ph} was filled");
+    }
+    assert!(html.contains("100%"), "HP regen is doubled: {html}");
+    assert!(html.contains("35%"), "the EXP restore percent: {html}");
+
+    event(&mut world, npc, "ClanHallManager", "warehouse");
+    let html = served_html(&mut rx).expect("the warehouse page");
+    assert!(!html.contains("%lease%") && !html.contains("%payDate%"));
+    assert!(html.contains("40000000"), "Onyx's weekly rent: {html}");
+    let paid_until = world.clan_halls[&ONYX].paid_until;
+    assert!(
+        html.contains(&commons::util::format_datetime(paid_until)),
+        "the next payment is the paid-until date: {html}"
+    );
+
+    event(&mut world, npc, "ClanHallManager", "manageFunctions");
+    let html = served_html(&mut rx).expect("the function shop");
+    assert!(html.contains("[Manage Clan Hall]"), "{html}");
+}
+
+/// **A function is bought and removed through the dialog**: the confirm page
+/// carries the function id, level and price; the purchase updates the buyer's
+/// inventory window, tells them the adena is gone and shows the decoration;
+/// the category page then offers Deactivate, which removes it again.
+#[test]
+fn a_function_is_bought_and_removed_through_the_dialog() {
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
+    fund_inventory(&mut world, MGR_PLAYER, 20_000);
+    drain(&mut rx);
+
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions selectFunction 1 1",
+    );
+    let html = served_html(&mut rx).expect("the confirm page");
+    assert!(html.contains("setFunction 1 1"), "the OK button: {html}");
+    assert!(
+        html.contains("<fstring p1=\"14000\" p2=\"1\">6</fstring>"),
+        "the price line: {html}"
+    );
+
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions setFunction 1 1",
+    );
+    let out = drain(&mut rx);
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 1, "bought");
+    assert_eq!(inv_adena(&world, MGR_PLAYER), 6_000, "price charged");
+    assert!(
+        has_opcode(&out, 0x21), // InventoryUpdate
+        "the inventory window is updated"
+    );
+    assert!(
+        ids_after_opcode(&out, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&sm_ids::S1_ADENA_DISAPPEARED),
+        "and the adena is reported gone"
+    );
+    assert_eq!(
+        deco_bytes(&out, ONYX).expect("AgitDecoInfo to the players around"),
+        vec![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "the fireplace is lit"
+    );
+    assert!(
+        out.iter().any(|p| decode_npc_html(p).is_some()),
+        "done page"
+    );
+
+    // The same level again: "already set", with its effect.
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions selectFunction 1 1",
+    );
+    let html = served_html(&mut rx).expect("the already-set page");
+    assert!(
+        html.contains("<fstring p1=\"200\">10</fstring>"),
+        "the active effect: {html}"
+    );
+
+    // The recovery page lists it with a Deactivate link, and "none" for the rest.
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions recovery",
+    );
+    let html = served_html(&mut rx).expect("the recovery page");
+    for ph in [
+        "%HPrecovery%",
+        "%HPprice%",
+        "%HPexpire%",
+        "%HPdeactive%",
+        "%MPrecovery%",
+        "%XPdeactive%",
+    ] {
+        assert!(!html.contains(ph), "placeholder {ph} was filled");
+    }
+    assert!(html.contains("removeFunction confirm HP_REGEN"), "{html}");
+    assert!(
+        html.contains("<fstring p1=\"\" p2=\"\">4</fstring>"),
+        "{html}"
+    );
+    let expiration = world.clan_hall_functions[&ONYX][&HP_REGEN].expiration;
+    assert!(
+        html.contains(&format!(
+            "Withdraw the fee for the next time at {}",
+            commons::util::format_datetime(expiration)
+        )),
+        "{html}"
+    );
+
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions removeFunction confirm HP_REGEN",
+    );
+    let html = served_html(&mut rx).expect("the removal confirm page");
+    assert!(html.contains("removeFunction remove HP_REGEN"), "{html}");
+
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions removeFunction remove HP_REGEN",
+    );
+    let out = drain(&mut rx);
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0, "removed");
+    assert_eq!(
+        deco_bytes(&out, ONYX).expect("AgitDecoInfo after the removal"),
+        vec![0; 12],
+        "the fireplace is out"
+    );
+}
+
+/// **An S-grade hall gets the S-grade recovery page** — the only one that
+/// sells HP recovery level 2.
+#[test]
+fn an_s_grade_hall_gets_its_own_recovery_page() {
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
+    drain(&mut rx);
+
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions recovery",
+    );
+    let html = served_html(&mut rx).expect("the B-grade page");
+    assert!(!html.contains("selectFunction 1 2\""), "{html}");
+
+    world.clan_halls.get_mut(&ONYX).unwrap().grade = ClanHallGrade::S;
+    event(
+        &mut world,
+        npc,
+        "ClanHallManager",
+        "manageFunctions recovery",
+    );
+    let html = served_html(&mut rx).expect("the S-grade page");
+    assert!(html.contains("selectFunction 1 2\""), "{html}");
+}
+
+/// **Java's refusal order for `setFunction`**: not enough adena is answered
+/// before "this level is already active".
+#[test]
+fn a_poor_buyer_of_an_active_level_is_told_about_the_adena() {
+    let (mut world, _db) = function_world();
+    let _rx = ingame_player(&mut world, 9, FUNC_PLAYER, 0, 0, 0);
+    let now = commons::util::now_millis();
+    set_function(&mut world, ONYX, HP_REGEN, 1, now + DAY_MS);
+
+    assert_eq!(
+        buy_function(&mut world, ONYX, FUNC_PLAYER, HP_REGEN, 1, now),
+        FunctionOutcome::NotEnough
+    );
+    fund_inventory(&mut world, FUNC_PLAYER, 20_000);
+    assert_eq!(
+        buy_function(&mut world, ONYX, FUNC_PLAYER, HP_REGEN, 1, now),
+        FunctionOutcome::AlreadyActive
+    );
+    assert_eq!(inv_adena(&world, FUNC_PLAYER), 20_000, "nothing charged");
+}
+
+/// **The Melody and Harmony buffs are on the allowed list** — a listed id gets
+/// as far as the MP test instead of being refused outright.
+#[test]
+fn the_melody_buffs_are_castable() {
+    let (mut world, _db, _l, npc, player) = buff_world(1000.0);
+    for id in [15374, 15375, 15376, 15377, 15380, 15381, 15382] {
+        let mut buff = world.data.skill_data.get(4342, 2).unwrap().clone();
+        buff.id = id;
+        buff.level = 1;
+        buff.mp_consume = 5000; // more than the manager has
+        world.data.skill_data.insert_for_test(buff);
+        assert_eq!(
+            cast_hall_buff(&mut world, npc, player, &format!("{id}_1")),
+            BuffCastOutcome::NotEnoughMp,
+            "skill {id} is allowed"
+        );
+    }
+}
+
+/// **A function the clan cannot renew is removed and the clan sees the
+/// decoration go** (`AgitDecoInfo` to its online members).
+#[test]
+fn a_lapsed_function_updates_the_clans_decorations() {
+    let (mut world, _db, mut rx, _npc) = manager_world(ONYX_MANAGER);
+    let now = commons::util::now_millis();
+    set_function(&mut world, ONYX, HP_REGEN, 1, now - 1000); // lapsed, empty warehouse
+    drain(&mut rx);
+
+    handle_function_expiry(&mut world, ONYX, HP_REGEN);
+
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0, "dropped");
+    assert_eq!(
+        deco_bytes(&drain(&mut rx), ONYX).expect("AgitDecoInfo to the clan"),
+        vec![0; 12]
+    );
+}
+
+/// **A player coming into a manager's sight is sent the hall's decorations.**
+#[test]
+fn a_manager_shows_the_decorations_to_a_newcomer() {
+    let (mut world, _db, mut rx, _npc) = manager_world(ONYX_MANAGER);
+    let far = commons::util::now_millis() + 30 * DAY_MS;
+    set_function(&mut world, ONYX, 7, 2, far); // CURTAIN 2
+    drain(&mut rx);
+
+    crate::game_loop::quests::dispatch::handle_creature_see_sweep(&mut world);
+
+    assert_eq!(
+        deco_bytes(&drain(&mut rx), ONYX).expect("AgitDecoInfo on sight"),
+        vec![0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0]
+    );
+}
+
+/// **The door manager's pages name the owner**: the owning clan's own page
+/// its clan, a stranger's page the clan and its leader.
+#[test]
+fn the_door_manager_names_the_owner() {
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_DOORMAN);
+    drain(&mut rx);
+
+    first_talk(&mut world, MGR_PLAYER, npc);
+    let html = served_html(&mut rx).expect("the owner's page");
+    assert!(!html.contains("%ownerClanName%"));
+    assert!(html.contains(&format!("Clan{MGR_CLAN}")), "{html}");
+
+    // The same player as a stranger to the hall.
+    world
+        .objects
+        .get_component_mut::<Player>(&MGR_PLAYER)
+        .unwrap()
+        .clan_id = 0;
+    first_talk(&mut world, MGR_PLAYER, npc);
+    let html = served_html(&mut rx).expect("the stranger's page");
+    assert!(!html.contains("%ownerClanName%") && !html.contains("%ownerName%"));
+    assert!(html.contains(&format!("Clan{MGR_CLAN}")), "{html}");
+    assert!(
+        html.contains(&format!("P{MGR_PLAYER}")),
+        "the leader: {html}"
+    );
+}
+
+/// **A bare `manageDoors` at the door manager touches no door** — Java wants
+/// the open/close token before it acts, and answers with page 04 without it.
+#[test]
+fn a_bare_door_request_closes_nothing() {
+    use crate::data::door_data::DoorOpenMethod;
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_DOORMAN);
+    let door_id = 24190001;
+    model::door::spawn_door_for_test(&mut world, test_door(door_id, DoorOpenMethod::None));
+    world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
+    open_close_hall_doors(&mut world, ONYX, true);
+    drain(&mut rx);
+
+    event(&mut world, npc, "ClanHallDoorManager", "manageDoors");
+    assert!(world.geo.doors.is_open(door_id), "still open");
+    let html = served_html(&mut rx).expect("page 04");
+    assert!(html.contains("You aren't authorized to do that."), "{html}");
+
+    event(&mut world, npc, "ClanHallDoorManager", "manageDoors 2");
+    assert!(!world.geo.doors.is_open(door_id), "closed on request");
+}
+
+// ---------------------------------------------------------------------------
+// Auction parity: gates, the Wednesday schedule, system messages, arrears
+// ---------------------------------------------------------------------------
+
+use crate::game_loop::clans::hall_auction as ha;
+
+/// Monday 2026-12-21 08:30 UTC. The next close (Wednesday 11:00) is 50 h 30 min
+/// on, the next start (Wednesday 19:00) 58 h 30 min.
+const MONDAY_0830: i64 = 1_797_841_800_000;
+/// Wednesday 2026-12-23 12:00 UTC — after that day's close, before its start.
+const WEDNESDAY_1200: i64 = 1_798_027_200_000;
+const AUCTION_PLAYER: i32 = 3001;
+
+/// Put the online test player in clan 10, as its leader or a plain member.
+fn join_clan_10(world: &mut World, level: i32, leader: bool) {
+    let mut clan = mk_clan(10, level);
+    if leader {
+        clan.leader_id = AUCTION_PLAYER;
+    }
+    world.clans.insert(10, clan);
+    let p = world
+        .objects
+        .get_component_mut::<Player>(&AUCTION_PLAYER)
+        .unwrap();
+    p.clan_id = 10;
+    p.clan_leader = leader;
+}
+
+/// Send the auctioneer one bypass event from the test player.
+fn ask_auctioneer(world: &mut World, event: &str) -> Option<String> {
+    use crate::game_loop::quests::QuestScript as _;
+    let script = std::sync::Arc::new(crate::scripts::clan_hall_auctioneer::ClanHallAuctioneer);
+    let mut ctx =
+        crate::game_loop::quests::QuestCtx::new_for_test(world, 1, AUCTION_PLAYER, script.clone());
+    script.on_event(&mut ctx, event)
+}
+
+/// The system-message ids waiting on `rx`, in order.
+fn auction_sms(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i16> {
+    ids_after_opcode(&drain(rx), server_packets::opcodes::SYSTEM_MESSAGE)
+}
+
+/// **Clan level 4, not 2** (Java `clan.getLevel() < 4`).
+#[test]
+fn bidding_needs_a_level_four_clan() {
+    let mut world = auction_world();
+    world.clans.insert(10, mk_clan(10, 3));
+    world.clans.insert(20, mk_clan(20, 4));
+    fund_clan(&mut world, 10, 200_000_000);
+    fund_clan(&mut world, 20, 200_000_000);
+
+    assert_eq!(
+        place_bid(&mut world, ONYX, 10, 100_000_000, 0),
+        BidOutcome::ClanTooLow
+    );
+    assert_eq!(
+        place_bid(&mut world, ONYX, 20, 100_000_000, 0),
+        BidOutcome::Accepted
+    );
+}
+
+/// **The outbid clan's leader is told** the new highest bid, and refunded.
+#[test]
+fn the_outbid_leader_is_told_the_new_highest_bid() {
+    use crate::network::server_packets::sm_ids;
+    let mut world = auction_world();
+    let mut first = mk_clan(10, 5);
+    first.leader_id = AUCTION_PLAYER;
+    world.clans.insert(10, first);
+    world.clans.insert(20, mk_clan(20, 5));
+    let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
+    fund_clan(&mut world, 10, 200_000_000);
+    fund_clan(&mut world, 20, 400_000_000);
+    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
+    drain(&mut rx);
+
+    place_bid(&mut world, ONYX, 20, 120_000_000, 1);
+
+    assert!(
+        auction_sms(&mut rx).contains(&sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA),
+        "the previous highest bidder's leader hears of it"
+    );
+    assert_eq!(clan_adena(&world, 10), 200_000_000, "and has its bid back");
+}
+
+/// **The auctions close Wednesday 11:00 and start Wednesday 19:00**, counted
+/// from the wall clock and not from boot; booting opens them at once over the
+/// free halls only.
+#[test]
+fn the_auction_closes_wednesday_morning_and_restarts_that_evening() {
+    use crate::scheduler::ScheduledTask;
+    let (mut world, _db, _l) = combat_test_world();
+    world.clan_halls = load_clan_halls(DIST);
+    world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 99;
+    world.forced_now_millis = Some(MONDAY_0830);
+    let tick = world.tick;
+
+    ha::schedule_weekly_close(&mut world);
+
+    let pending = world.scheduler.pending_for_test();
+    assert!(
+        pending.contains(&(tick + 1_818_000, ScheduledTask::ClanHallAuctionEnd)),
+        "the close is 50 h 30 min away: {pending:?}"
+    );
+    assert!(
+        pending.contains(&(tick + 2_106_000, ScheduledTask::ClanHallAuctionStart)),
+        "the start is 58 h 30 min away: {pending:?}"
+    );
+    assert_eq!(world.auction_end_tick, tick + 1_818_000);
+    assert!(ha::has_auction(&world, ONYX), "a free hall is up at boot");
+    assert!(!ha::has_auction(&world, OTHER_HALL), "an owned one is not");
+}
+
+/// **No auction stands between the close and the evening start**; the start
+/// opens the halls that are free by then.
+#[test]
+fn no_auction_stands_between_the_close_and_the_start() {
+    use crate::scheduler::ScheduledTask;
+    let mut world = auction_world();
+    world.forced_now_millis = Some(WEDNESDAY_1200);
+    world.clans.insert(10, mk_clan(10, 5));
+    world.clans.insert(20, mk_clan(20, 5));
+    fund_clan(&mut world, 10, 200_000_000);
+    fund_clan(&mut world, 20, 200_000_000);
+    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
+    let tick = world.tick;
+
+    ha::handle_auction_end(&mut world);
+
+    assert_eq!(world.clan_halls[&ONYX].owner_id, 10, "the bidder won");
+    assert!(world.clan_hall_bids.is_empty(), "every auction is gone");
+    assert_eq!(
+        place_bid(&mut world, OTHER_HALL, 20, 100_000_000, 0),
+        BidOutcome::HallUnavailable,
+        "nothing to bid on until the start"
+    );
+    assert_eq!(clan_adena(&world, 20), 200_000_000, "and nothing is taken");
+    assert!(
+        world
+            .scheduler
+            .pending_for_test()
+            .contains(&(tick + 6_012_000, ScheduledTask::ClanHallAuctionEnd)),
+        "the next close is next Wednesday 11:00"
+    );
+
+    ha::handle_auction_start(&mut world);
+
+    assert!(
+        ha::has_auction(&world, OTHER_HALL),
+        "free halls are up again"
+    );
+    assert!(!ha::has_auction(&world, ONYX), "the hall just won is not");
+    assert!(
+        world
+            .scheduler
+            .pending_for_test()
+            .contains(&(tick + 252_000, ScheduledTask::ClanHallAuctionStart)),
+        "the next start is the coming Wednesday 19:00"
+    );
+}
+
+/// **An owner in arrears keeps its daily check across a restart** (Java
+/// `ClanHall.setOwner`): the next whole day after `paidUntil`, or at once when
+/// more than eight days late.
+#[test]
+fn an_owner_in_arrears_keeps_its_daily_check_across_a_restart() {
+    use crate::scheduler::ScheduledTask;
+    let mut world = auction_world();
+    world.forced_now_millis = Some(MONDAY_0830);
+    let tick = world.tick;
+    // Two days and an hour late: the third daily check is 23 hours away.
+    own_hall(&mut world, ONYX, 10, MONDAY_0830 - 2 * DAY_MS - 3_600_000);
+    own_hall(&mut world, OTHER_HALL, 20, MONDAY_0830 - 10 * DAY_MS);
+
+    ha::arm_lease_check(&mut world, ONYX);
+    ha::arm_lease_check(&mut world, OTHER_HALL);
+
+    let pending = world.scheduler.pending_for_test();
+    assert!(
+        pending.contains(&(
+            tick + 23 * 36_000,
+            ScheduledTask::ClanHallLeaseCheck { hall_id: ONYX }
+        )),
+        "not charged again at boot: {pending:?}"
+    );
+    assert!(
+        pending.contains(&(
+            tick,
+            ScheduledTask::ClanHallLeaseCheck {
+                hall_id: OTHER_HALL
+            }
+        )),
+        "past the limit the check runs at once"
+    );
+}
+
+/// **A dissolved clan gives its hall back** (Java `ClanTable.destroyClan`).
+#[test]
+fn a_dissolved_clan_gives_its_hall_back() {
+    let mut world = auction_world();
+    world.clans.insert(10, mk_clan(10, 5));
+    let now = commons::util::now_millis();
+    own_hall(&mut world, ONYX, 10, now + DAY_MS);
+
+    crate::game_loop::clans::destroy_clan(&mut world, 10);
+
+    assert!(!world.clans.contains_key(&10));
+    assert_eq!(world.clan_halls[&ONYX].owner_id, 0, "the hall is free");
+    assert_eq!(world.clan_halls[&ONYX].paid_until, 0, "its lease clock off");
+}
+
+/// **A member logging in is reminded of overdue rent** — once it is a whole
+/// day late (Java `getCostFailDay() > 0`).
+#[test]
+fn a_member_logging_in_is_reminded_of_overdue_rent() {
+    use crate::network::server_packets::sm_ids;
+    const REMINDER: i16 = sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW;
+    let mut world = auction_world();
+    world.forced_now_millis = Some(MONDAY_0830);
+    world.clans.insert(10, mk_clan(10, 5));
+    let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
+    drain(&mut rx);
+
+    own_hall(&mut world, ONYX, 10, MONDAY_0830 - DAY_MS / 2);
+    ha::send_overdue_reminder(&world, 10, AUCTION_PLAYER);
+    assert!(
+        !auction_sms(&mut rx).contains(&REMINDER),
+        "half a day late is not yet a failed day"
+    );
+
+    own_hall(&mut world, ONYX, 10, MONDAY_0830 - 2 * DAY_MS);
+    ha::send_overdue_reminder(&world, 10, AUCTION_PLAYER);
+    assert!(auction_sms(&mut rx).contains(&REMINDER));
+}
+
+/// **Only the leader of a level-4 clan cancels the clan's bid**, and the
+/// answers are system messages with no window.
+#[test]
+fn only_the_leader_cancels_the_clans_bid() {
+    use crate::network::server_packets::sm_ids;
+    let mut world = auctioneer_world();
+    let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
+    join_clan_10(&mut world, 5, false);
+    put_bid(&mut world, ONYX, 10, 100_000_000, 1);
+    drain(&mut rx);
+
+    // A plain member: refused, the bid stands.
+    assert!(ask_auctioneer(&mut world, "cancel").is_none());
+    assert!(auction_sms(&mut rx).contains(
+        &sm_ids::YOU_CAN_PARTICIPATE_IN_THE_CLAN_HALL_AUCTION_IF_YOUR_CLAN_LEVEL_IS_4_OR_ABOVE_AND_YOU_ARE_THE_CLAN_LEADER_OR_HAVE_THE_AUCTION_RIGHT
+    ));
+    assert!(world.clan_hall_bids[&ONYX].contains_key(&10));
+
+    // The leader of a level-3 clan: refused as well.
+    join_clan_10(&mut world, 3, true);
+    assert!(ask_auctioneer(&mut world, "cancelBid").is_none());
+    assert!(world.clan_hall_bids[&ONYX].contains_key(&10));
+    drain(&mut rx);
+
+    // The leader of a level-5 clan: cancelled, told so, no window.
+    join_clan_10(&mut world, 5, true);
+    assert!(ask_auctioneer(&mut world, "cancel").is_none());
+    assert!(auction_sms(&mut rx).contains(&sm_ids::YOU_HAVE_CANCELED_YOUR_BID));
+    assert!(!world.clan_hall_bids[&ONYX].contains_key(&10));
+
+    // Nothing left to cancel.
+    assert!(ask_auctioneer(&mut world, "cancelBid").is_none());
+    assert!(
+        auction_sms(&mut rx).contains(&sm_ids::THERE_ARE_NO_OFFERINGS_I_OWN_OR_I_MADE_A_BID_FOR)
+    );
+}
+
+/// **A bid is answered with Java's system messages**, in its order of checks:
+/// no clan, then the form, then "registered" ahead of the verdict on the
+/// amount; a clan that owns a hall never sees the form.
+#[test]
+fn a_bid_is_answered_with_system_messages() {
+    use crate::network::server_packets::sm_ids;
+    let mut world = auctioneer_world();
+    let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
+    drain(&mut rx);
+
+    assert!(ask_auctioneer(&mut world, "bid id=27").is_none());
+    assert!(
+        auction_sms(&mut rx)
+            .contains(&sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_PARTICIPATE_IN_AN_AUCTION)
+    );
+
+    join_clan_10(&mut world, 5, true);
+    fund_clan(&mut world, 10, 200_000_000);
+    let form = ask_auctioneer(&mut world, "bid id=27").expect("the bid form");
+    assert!(form.contains("100000000"), "Onyx's minimum bid");
+    drain(&mut rx);
+
+    // Too low: "registered" first, then the refusal; no window.
+    assert!(ask_auctioneer(&mut world, "bid id=27 bid=' 5 '").is_none());
+    let ids = auction_sms(&mut rx);
+    let at = |id: i16| ids.iter().position(|x| *x == id);
+    let registered = at(sm_ids::YOU_HAVE_REGISTERED_FOR_A_CLAN_HALL_AUCTION);
+    let too_low =
+        at(sm_ids::YOUR_BID_PRICE_MUST_BE_HIGHER_THAN_THE_MINIMUM_PRICE_CURRENTLY_BEING_BID);
+    assert!(registered.is_some() && too_low.is_some(), "{ids:?}");
+    assert!(registered < too_low, "{ids:?}");
+
+    // Accepted.
+    assert!(ask_auctioneer(&mut world, "bid id=27 bid=' 100000000 '").is_none());
+    assert!(auction_sms(&mut rx).contains(&sm_ids::YOUR_BID_HAS_BEEN_SUCCESSFULLY_PLACED));
+    assert_eq!(highest_bidder(&world, ONYX), Some((10, 100_000_000)));
+
+    // A clan that owns a hall is refused before the form.
+    world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 10;
+    assert!(ask_auctioneer(&mut world, "bid id=27").is_none());
+    assert!(auction_sms(&mut rx).contains(&sm_ids::YOU_ALREADY_HAVE_A_CLAN_HALL_SO_YOU_CANNOT_BID));
+}
+
+/// **"My Auction", "Bid Again" and the map show Java's pages**, with the end
+/// time as `dd/MM/yyyy HH hour mm minutes`; an unknown event shows nothing.
+#[test]
+fn my_auction_rebid_and_map_show_their_pages() {
+    let mut world = auctioneer_world();
+    world.forced_now_millis = Some(MONDAY_0830);
+    let _rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
+    join_clan_10(&mut world, 5, true);
+    ha::schedule_weekly_close(&mut world);
+    put_bid(&mut world, ONYX, 10, 120_000_000, 1);
+
+    let info = ask_auctioneer(&mut world, "my_auction").expect("the bid info page");
+    assert!(
+        !info.contains("%myBid%") && !info.contains("%id%"),
+        "{info}"
+    );
+    assert!(info.contains("120000000"), "the clan's own bid");
+    assert!(info.contains("23/12/2026 11 hour 00 minutes"), "{info}");
+    assert!(info.contains("50 hour(s) 30 minutes"), "{info}");
+
+    let rebid = ask_auctioneer(&mut world, "rebid").expect("the raise page");
+    assert!(rebid.contains("bid id=27"), "{rebid}");
+    assert!(rebid.contains("23/12/2026 11 hour 00 minutes"), "{rebid}");
+
+    let map = ask_auctioneer(&mut world, "map").expect("the map page");
+    assert!(map.contains("MAP_AGIT_gludio"), "{map}");
+    assert!(map.contains("[The Town of Gludio]"), "{map}");
+
+    assert!(ask_auctioneer(&mut world, "nonsense").is_none());
+}
+
+/// **The hall list shows eight halls a page** with a pager and a bare end
+/// date; with no hall free there is no page at all.
+#[test]
+fn the_hall_list_pages_eight_at_a_time() {
+    let mut world = auctioneer_world();
+    world.forced_now_millis = Some(MONDAY_0830);
+    ha::schedule_weekly_close(&mut world);
+
+    let first = render_hall_list(&world, 0, 0).expect("page one");
+    assert_eq!(first.matches("auctionList id=").count(), 8);
+    assert!(first.contains("auctionList id=22\""), "{first}");
+    assert!(!first.contains("auctionList id=30\""), "{first}");
+    assert!(first.contains("auctionList page=1"), "the pager: {first}");
+    assert!(first.contains("<td width=50>23/12/2026</td>"), "{first}");
+
+    let second = render_hall_list(&world, 0, 1).expect("page two");
+    assert!(second.contains("auctionList id=30\""), "{second}");
+
+    for hall in world.clan_halls.values_mut() {
+        hall.owner_id = 99;
+    }
+    assert!(render_hall_list(&world, 0, 0).is_none());
 }

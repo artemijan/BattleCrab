@@ -30,7 +30,7 @@ fn player_state(ctx: &QuestCtx) -> (i32, i32, i32, i32) {
 fn qualifies(ctx: &QuestCtx) -> bool {
     let class_id = player_state(ctx).3;
     ctx.player_level() >= MIN_LEVEL
-        && crate::game_loop::helpers::class_level(ctx.world, class_id) >= CLASS_LEVEL
+        && crate::model::class_names::class_level(class_id) >= CLASS_LEVEL
 }
 
 fn spend_fame(ctx: &mut QuestCtx, cost: i32, pk_kills: i32) {

@@ -367,7 +367,7 @@ fn the_pet_window_orders_reach_the_pet() {
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
     world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
 
-    handle_pet_action(&mut world, CID, OWNER, "PetAttack", 0);
+    handle_pet_action(&mut world, CID, OWNER, "PetAttack", 0, false, false);
     assert!(
         hate_on(&world, pet, FOE) > 0.0,
         "PetAttack takes the target"
@@ -381,7 +381,7 @@ fn the_pet_window_orders_reach_the_pet() {
         "and stops trailing"
     );
 
-    handle_pet_action(&mut world, CID, OWNER, "PetStop", 0);
+    handle_pet_action(&mut world, CID, OWNER, "PetStop", 0, false, false);
     assert_eq!(hate_on(&world, pet, FOE), 0.0, "PetStop drops the target");
     assert!(
         world
@@ -392,7 +392,7 @@ fn the_pet_window_orders_reach_the_pet() {
         "and resumes following"
     );
 
-    handle_pet_action(&mut world, CID, OWNER, "PetHold", 0);
+    handle_pet_action(&mut world, CID, OWNER, "PetHold", 0, false, false);
     assert!(
         !world
             .objects
@@ -419,7 +419,7 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
         .get_component_mut::<model::components::combat::AttackState>(&pet)
         .unwrap()
         .stance_until_tick = world.tick + 100;
-    handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0);
+    handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0, false, false);
     assert!(pet_of(&world, OWNER).is_some(), "refused mid-fight");
 
     // Out of combat → gone, and the fed value reached the owner's saved row.
@@ -431,7 +431,7 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
     // Above the wolf's 55 % hunger limit — below it the *hungry* refusal fires
     // first, which is a different branch and a different message.
     world.objects.get_component_mut::<PetOf>(&pet).unwrap().fed = 200;
-    handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0);
+    handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0, false, false);
 
     assert!(pet_of(&world, OWNER).is_none(), "the pet is put away");
     assert_eq!(
@@ -588,4 +588,29 @@ fn pet_info_carries_the_exp_bar() {
     );
     assert!(max_load > 0, "a pet has a max load");
     assert_eq!((this_level, next_level), (0, 1_000));
+}
+
+/// `SummonPet.instant`: `collar.setEnchantLevel(pet.getLevel())` at every
+/// summon, not only when the pet levels.
+#[test]
+fn summoning_stamps_the_pets_level_onto_its_collar() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let collar = give_collar(&mut world);
+    wolf_with_exp_curve(&mut world);
+    park_collar(&mut world, collar);
+    put_saved(&mut world, saved_row(collar, 3, 20_000, 100, 42.0));
+
+    summon_pet(&mut world, OWNER).unwrap();
+
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&OWNER)
+            .unwrap()
+            .by_object_id(collar)
+            .unwrap()
+            .enchant_level,
+        3
+    );
 }

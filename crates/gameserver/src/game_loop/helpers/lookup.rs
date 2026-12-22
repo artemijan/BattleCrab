@@ -45,24 +45,6 @@ pub(crate) fn player_of(world: &World, client_id: u32) -> Option<i32> {
         _ => None,
     }
 }
-/// `ClassId.level()` — the occupation tier a class sits at: 0 for a base
-/// class, 1/2/3 after the first/second/third transfer.
-///
-/// Read off the `*_CLASS_GROUP` categories rather than the class id itself,
-/// the same mapping the henna slots, the clan-membership gate and the
-/// `/dismount`-style user commands all need.
-pub(crate) fn class_level(world: &World, class_id: i32) -> i32 {
-    let c = &world.data.categories;
-    if c.contains("FOURTH_CLASS_GROUP", class_id) {
-        3
-    } else if c.contains("THIRD_CLASS_GROUP", class_id) {
-        2
-    } else if c.contains("SECOND_CLASS_GROUP", class_id) {
-        1
-    } else {
-        0
-    }
-}
 
 /// Argument `n` of a chat command, parsed as `T`. `None` when it is missing
 /// **or** does not parse.

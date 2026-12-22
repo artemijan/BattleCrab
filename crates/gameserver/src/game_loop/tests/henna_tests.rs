@@ -89,22 +89,32 @@ fn test_dye() -> Henna {
         wear_fee: 1000,
         cancel_count: 1,
         cancel_fee: 500,
-        wear_classes: vec![0],
+        wear_classes: vec![0, WARRIOR, GLADIATOR, SIGEL_PHOENIX_KNIGHT],
         duration: -1,
         is_premium: false,
         skills: Vec::new(),
     }
 }
 
-/// Install a class-0 henna slot (via a SECOND_CLASS_GROUP membership → class
-/// level 1 → 2 slots), the test dye, its dye item + adena templates, and a
-/// live id pool.
+/// `PlayerClass.level()` 1, 2 and 4: two slots, three slots, and an awakened
+/// class's three.
+const WARRIOR: i32 = 1;
+const GLADIATOR: i32 = 2;
+const SIGEL_PHOENIX_KNIGHT: i32 = 148;
+
+/// The slots follow the class's depth in the class tree, so a test names
+/// its class.
+fn set_class(world: &mut World, oid: i32, class_id: i32) {
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&oid)
+        .unwrap()
+        .class_id = class_id;
+}
+
+/// Install the test dye, its dye item + adena templates, and a live id pool.
 fn install(world: &mut World) {
     world.id_pool = 0x4000_0000..0x4000_0100;
-    world
-        .data
-        .categories
-        .insert_for_test("SECOND_CLASS_GROUP", &[0]);
     world.data.hennas.insert_for_test(test_dye());
     world
         .data
@@ -130,6 +140,7 @@ fn equip_henna_changes_stats_and_consumes() {
     let (mut world, ..) = cast_test_world();
     install(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
     let (str0, con0) = (str_of(&world, 3001), con_of(&world, 3001));
@@ -157,6 +168,63 @@ fn equip_henna_changes_stats_and_consumes() {
         &out,
         server_packets::sm_ids::THE_SYMBOL_HAS_BEEN_ADDED
     ));
+    assert!(
+        has_sm(&out, server_packets::sm_ids::S2_S1_S_DISAPPEARED),
+        "the three dyes are reported gone"
+    );
+}
+
+/// An awakened class sits four deep in the class tree: three slots, and a
+/// regular dye goes on.
+#[test]
+fn an_awakened_class_has_three_henna_slots() {
+    let (mut world, ..) = cast_test_world();
+    install(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, SIGEL_PHOENIX_KNIGHT);
+    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
+    give_item(&mut world, 3001, 9002, 57, 5000);
+    drain(&mut rx);
+
+    henna::handle_equip(&mut world, 1, DYE_ID);
+
+    assert_eq!(
+        world.objects.get_component::<HennaSlots>(&3001).unwrap().0[0],
+        Some(DYE_ID),
+        "slot filled"
+    );
+    let out = drain(&mut rx);
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::NO_SLOT_EXISTS_TO_DRAW_THE_SYMBOL
+    ));
+    drain(&mut rx);
+    henna::handle_remove_list(&mut world, 1);
+    let out = drain(&mut rx);
+    let list = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::HENNA_UNEQUIP_LIST)
+        .expect("HennaRemoveList");
+    // adena (8), max slots (4), then "used": 3 - (3 slots - 1 worn) = 1.
+    assert_eq!(list[13..17], 1i32.to_le_bytes());
+}
+
+/// A dye id the data does not hold answers both info requests with
+/// `ActionFailed`; the remove info says nothing for id 0.
+#[test]
+fn an_unknown_dye_fails_the_info_requests() {
+    let (mut world, ..) = cast_test_world();
+    install(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    drain(&mut rx);
+    let failed = server_packets::action_failed();
+
+    henna::handle_item_info(&mut world, 1, 999);
+    assert_eq!(drain(&mut rx), vec![failed.clone()]);
+    henna::handle_item_remove_info(&mut world, 1, 999);
+    assert_eq!(drain(&mut rx), vec![failed]);
+    henna::handle_item_remove_info(&mut world, 1, 0);
+    assert!(drain(&mut rx).is_empty());
 }
 
 /// Removing a dye reverts the stats, charges the cancel fee, and refunds the
@@ -166,6 +234,7 @@ fn remove_henna_reverts_and_refunds() {
     let (mut world, ..) = cast_test_world();
     install(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
     let (str0, con0) = (str_of(&world, 3001), con_of(&world, 3001));
@@ -197,7 +266,7 @@ fn remove_henna_reverts_and_refunds() {
 #[test]
 fn base_class_has_no_henna_slots() {
     let (mut world, ..) = cast_test_world();
-    // Note: no SECOND_CLASS_GROUP membership → class 0 stays level 0 → 0 slots.
+    // Class 0 has no parent: class level 0, no slots.
     world.id_pool = 0x4000_0000..0x4000_0100;
     world.data.hennas.insert_for_test(test_dye());
     world
@@ -261,6 +330,7 @@ fn draw_and_remove_windows_carry_the_salvation_fields() {
     let (mut world, ..) = cast_test_world();
     install(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
     drain(&mut rx);
@@ -312,6 +382,7 @@ fn a_luc_cha_dye_reaches_the_stats_and_henna_info() {
         ..test_dye()
     });
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
     let before = *world.objects.get_component::<BaseStats>(&3001).unwrap();
@@ -350,6 +421,7 @@ fn dye_previews_use_the_worn_total() {
         ..test_dye()
     });
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
     henna::handle_equip(&mut world, 1, DYE_ID);
@@ -410,14 +482,10 @@ fn premium_dye() -> Henna {
     }
 }
 
-/// Class 0 at class level 2 (THIRD_CLASS_GROUP): three slots, and the premium
+/// For a class at class level 2 (`GLADIATOR`): three slots, and the premium
 /// slot opens. Dist skills, so the dye skills resolve.
 fn install_second_class(world: &mut World) {
     install(world);
-    world
-        .data
-        .categories
-        .insert_for_test("THIRD_CLASS_GROUP", &[0]);
     world.data.hennas.insert_for_test(premium_dye());
     world.data.skill_data = crate::data::dist::skills_owned();
 }
@@ -445,6 +513,7 @@ fn a_premium_dye_takes_the_fourth_slot() {
     let (mut world, ..) = cast_test_world();
     install_second_class(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, GLADIATOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
     drain(&mut rx);
@@ -498,6 +567,7 @@ fn a_premium_dye_needs_a_second_class() {
     install(&mut world);
     world.data.hennas.insert_for_test(premium_dye());
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     drain(&mut rx);
 
@@ -519,6 +589,7 @@ fn add_henna_keeps_the_premium_slot_for_premium_dyes() {
     let (mut world, ..) = cast_test_world();
     install_second_class(&mut world);
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, GLADIATOR);
     world
         .objects
         .get_component_mut::<HennaSlots>(&3001)
@@ -568,6 +639,7 @@ fn a_28_day_dye_overflows_to_a_past_expiry() {
     let (mut world, ..) = cast_test_world();
     install_second_class(&mut world);
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, GLADIATOR);
     let dye = Henna {
         duration: 40320,
         skills: Vec::new(),

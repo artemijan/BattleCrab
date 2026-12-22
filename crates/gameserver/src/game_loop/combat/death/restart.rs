@@ -694,6 +694,9 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // teleport takes the wearer out of the place that allowed them.
     crate::game_loop::items::check_item_restriction(world, object_id);
     crate::game_loop::combat::spawn_protection::arm_teleport(world, object_id);
+    // "Modify the position of the pet if necessary": the pet and every
+    // servitor arrive with their owner.
+    crate::game_loop::servitor::on_owner_teleported(world, object_id);
     // "Stop auto play."
     if world.cfg.auto_play.enabled {
         crate::game_loop::automation::play::stop(world, object_id);

@@ -55,6 +55,13 @@ pub struct PendingRequest {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Friends(pub Vec<crate::db::FriendInfo>);
 
+/// Java `Player._whisperers`: the ids of everyone who has whispered to this
+/// player this session. `ChatWhisper` lets a character below
+/// `MinimumChatLevel` answer one of them. Present once the first whisper
+/// arrives.
+#[derive(Component, Debug, Clone, Default)]
+pub struct Whisperers(pub std::collections::HashSet<i32>);
+
 /// The memos this player wrote on friends and blocked characters, keyed by
 /// the other character's id (Java `CharInfoTable._memos`, this player's row).
 #[derive(Component, Debug, Clone, Default)]

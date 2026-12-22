@@ -2861,3 +2861,27 @@ reason = "similar closure over different data"
 [[ignore]]
 fingerprint = "5907d6f0ca652da9"
 reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "9eda5f256966bf98"
+reason = "two thin wrappers over one writer; each names its own opcode"
+
+[[ignore]]
+fingerprint = "ee465cd53d99cb9f"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "b1aff55bb75f212c"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "d932740e925ecb49"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "2269b3c8cc31f6a5"
+reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "4b4745d75f9e9bac"
+reason = "packets with a similar field layout; each has its own opcode"

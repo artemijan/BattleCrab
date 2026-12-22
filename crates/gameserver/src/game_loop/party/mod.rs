@@ -216,14 +216,24 @@ fn notify_party_window(world: &World, object_id: i32, flags: u16) {
 // Party chat (`ChatParty`)
 // ---------------------------------------------------------------------------
 
-/// Broadcast a party line to every member (speaker included). Returns false
-/// when the speaker has no party (caller answers SM 4201).
+/// Java `AbstractPlayerGroup.broadcastCreatureSay(cs, broadcaster)` on the
+/// party: the line goes to every member (speaker included) except those for
+/// whom `BlockList.isBlocked(member, broadcaster)`. Returns false when the
+/// speaker has no party.
 pub(crate) fn party_say(world: &World, speaker: i32, packet: &[u8]) -> bool {
     let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&speaker).copied()
     else {
         return false;
     };
-    broadcast_to_party(world, party_id, packet, None);
+    let Some(party) = world.parties.get(&party_id) else {
+        return true;
+    };
+    for &m in &party.members {
+        if crate::game_loop::social::chat::block_list::is_blocked(world, m, speaker) {
+            continue;
+        }
+        send_to_player(world, m, packet.to_vec());
+    }
     true
 }
 

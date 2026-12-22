@@ -38,9 +38,13 @@ pub(crate) fn on_loaded(
         .iter()
         .map(|(_, id, level)| (*id, *level))
         .collect();
+    world.char_names_by_id = char_ids_by_name
+        .iter()
+        .map(|(name, id, _)| (*id, name.clone()))
+        .collect();
     world.char_ids_by_name = char_ids_by_name
         .into_iter()
-        .map(|(name, id, _)| (name, id))
+        .map(|(name, id, _)| (name.to_lowercase(), id))
         .collect();
     tracing::info!("BlockList: loaded {} ignore list(s).", block_lists.len());
     world.block_lists = block_lists.into_iter().collect();
@@ -52,11 +56,13 @@ pub(crate) fn on_character_created(world: &mut World, name: &str, object_id: i32
     world
         .char_ids_by_name
         .insert(name.to_lowercase(), object_id);
+    world.char_names_by_id.insert(object_id, name.to_string());
 }
 
 pub(crate) fn on_character_deleted(world: &mut World, name: &str) {
     if let Some(id) = world.char_ids_by_name.remove(&name.to_lowercase()) {
         world.char_access_levels.remove(&id);
+        world.char_names_by_id.remove(&id);
     }
 }
 
@@ -67,11 +73,16 @@ pub(crate) fn char_id_by_name(world: &World, name: &str) -> Option<i32> {
     world.char_ids_by_name.get(&name.to_lowercase()).copied()
 }
 
-/// The reverse lookup for display. Online players win (their name is
-/// authoritative); otherwise scan the boot-loaded table.
+/// Java `CharInfoTable.getNameById` — the reverse lookup for display. Online
+/// players win (their name is authoritative); otherwise the name as stored,
+/// from [`World::char_names_by_id`]. The scan of the lowercased index is only
+/// the fallback for an id that was registered there without a stored name.
 pub(crate) fn char_name_by_id(world: &World, object_id: i32) -> String {
     if let Some(p) = world.objects.get_component::<Player>(&object_id) {
         return p.name.clone();
+    }
+    if let Some(name) = world.char_names_by_id.get(&object_id) {
+        return name.clone();
     }
     world
         .char_ids_by_name

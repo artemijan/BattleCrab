@@ -69,7 +69,7 @@ fn check_player(world: &mut World, client_id: u32, object_id: i32) -> bool {
     let who = describe(world, object_id);
     let refusal = if sub {
         Some(format!("Player {who} subclass active."))
-    } else if crate::game_loop::helpers::class_level(world, class_id) < 3 {
+    } else if crate::model::class_names::class_level(class_id) < 3 {
         Some(format!("Player {who} has not 3rd class."))
     } else if noble_points(world, object_id) <= 0 {
         Some(format!(

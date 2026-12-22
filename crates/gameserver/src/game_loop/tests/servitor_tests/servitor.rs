@@ -232,7 +232,7 @@ fn a_far_target_is_refused_and_the_servitor_keeps_following() {
     assert!(
         !{
             let s = first_servitor(&world, OWNER).unwrap();
-            summon_attack(&mut world, s, FOE)
+            summon_attack_order(&mut world, s, FOE, false, OWNER)
         },
         "refused"
     );
@@ -805,7 +805,7 @@ fn servitor_mode_defending_makes_it_fight_back() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
 
-    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2);
+    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2, false, false);
     assert!(
         world
             .objects
@@ -828,7 +828,7 @@ fn servitor_mode_defending_makes_it_fight_back() {
     );
 
     // Option 1 puts it back to passive.
-    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 1);
+    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 1, false, false);
     assert!(
         !world
             .objects
@@ -845,7 +845,7 @@ fn a_defending_summon_never_turns_on_its_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2);
+    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2, false, false);
 
     hit(&mut world, oid, OWNER);
 
@@ -904,5 +904,387 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
         period(&mut world, PANTHER),
         240 * 10,
         "everything else: 240 s"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Orders: `Summon.canAttack`, the Hold toggle, `Summon.useMagic`
+// ---------------------------------------------------------------------------
+
+/// A second player standing by, neither flagged nor at war with anyone.
+const BYSTANDER: i32 = OWNER + 5;
+
+fn intention_of(world: &World, oid: i32) -> NpcIntention {
+    world
+        .objects
+        .get_component::<NpcAi>(&oid)
+        .unwrap()
+        .intention
+}
+
+fn is_following(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<ServitorOf>(&oid)
+        .unwrap()
+        .following
+}
+
+fn kill(world: &mut World, oid: i32) {
+    world
+        .objects
+        .get_component_mut::<Vitals>(&oid)
+        .unwrap()
+        .dead = true;
+}
+
+/// `Summon.canAttack`: "Summons can attack NPCs even when the owner cannot",
+/// but a player who is not open to attack needs Ctrl — without it the owner
+/// reads "Invalid target" and the summon stops trailing them
+/// (`setFollowStatus(false)`).
+#[test]
+fn an_attack_order_on_a_peaceful_player_needs_ctrl() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let _other = ingame_player(&mut world, CID + 1, BYSTANDER, 100, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    drain(&mut rx);
+
+    assert!(
+        !summon_attack_order(&mut world, s, BYSTANDER, false, OWNER),
+        "refused without Ctrl"
+    );
+    assert_eq!(hate_on(&world, s, BYSTANDER), 0.0);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::INVALID_TARGET
+    ));
+    assert!(
+        world.objects.has_component::<SummonHold>(&s),
+        "and it no longer trails its owner"
+    );
+
+    assert!(
+        summon_attack_order(&mut world, s, BYSTANDER, true, OWNER),
+        "Ctrl forces it"
+    );
+    assert!(hate_on(&world, s, BYSTANDER) > 0.0);
+}
+
+/// `canAttack`'s first line: never itself, never its owner — Ctrl or not.
+#[test]
+fn a_summon_is_not_ordered_onto_its_owner_or_itself() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+
+    assert!(!summon_attack_order(&mut world, s, OWNER, true, OWNER));
+    assert!(!summon_attack_order(&mut world, s, s, true, OWNER));
+    assert_eq!(hate_on(&world, s, OWNER), 0.0);
+    assert_eq!(hate_on(&world, s, s), 0.0);
+}
+
+/// `PASSIVE_SUMMONS`: a Sin Eater (12564) answers the attack button with a
+/// bare `ActionFailed`.
+#[test]
+fn a_passive_summon_ignores_the_attack_button() {
+    const SIN_EATER: i32 = 12564;
+    let (mut world, _db, _l) = servitor_world();
+    let mut t = crate::data::npc_data::default_template(SIN_EATER);
+    t.type_name = "Servitor".into();
+    t.level = 20;
+    t.base_hp_max = 400.0;
+    t.base_mp_max = 200.0;
+    t.collision_radius = 10.0;
+    world.data.npc_data.insert_for_test(t);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, SIN_EATER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    drain(&mut rx);
+
+    assert!(!summon_attack_order(&mut world, s, FOE, false, OWNER));
+    assert_eq!(hate_on(&world, s, FOE), 0.0);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p.first() == Some(&server_packets::opcodes::ACTION_FAIL)),
+        "ActionFailed, no message"
+    );
+}
+
+/// `SummonAI.thinkAttack`: the target is dead, so the summon goes back to
+/// trailing its owner (`if (_startFollow) setFollowStatus(true)`).
+#[test]
+fn a_summon_returns_to_its_owner_when_its_target_dies() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    assert!(summon_attack(&mut world, s, FOE));
+    assert!(!is_following(&world, s));
+
+    kill(&mut world, FOE);
+    servitor_follow_tick(&mut world, s);
+
+    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert!(is_following(&world, s), "back to its owner");
+}
+
+/// Hold is kept apart from the current order: a summon told to hold before
+/// the fight stays at the corpse, and Stop does not make it follow either.
+#[test]
+fn a_summon_on_hold_stays_put_after_the_kill_and_after_stop() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    assert_eq!(summon_toggle_follow(&mut world, s), Some(false), "on Hold");
+    assert!(summon_attack(&mut world, s, FOE));
+
+    kill(&mut world, FOE);
+    servitor_follow_tick(&mut world, s);
+    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert!(!is_following(&world, s), "Hold outlives the fight");
+
+    assert!(summon_stop(&mut world, s));
+    assert!(!is_following(&world, s), "and Stop does not lift it");
+}
+
+/// `notifyFollowStatusChange` applies the new state only outside a fight:
+/// pressed mid-attack it flips the toggle and nothing else.
+#[test]
+fn hold_pressed_mid_attack_only_flips_the_toggle() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    assert!(summon_attack(&mut world, s, FOE));
+
+    assert_eq!(summon_toggle_follow(&mut world, s), Some(false));
+    assert_eq!(
+        intention_of(&world, s),
+        NpcIntention::Attack,
+        "the fight goes on"
+    );
+    assert!(hate_on(&world, s, FOE) > 0.0);
+
+    kill(&mut world, FOE);
+    servitor_follow_tick(&mut world, s);
+    assert!(!is_following(&world, s), "it holds where the fight ended");
+}
+
+/// `ServitorMove`: `setFollowStatus(false)` + `MOVE_TO` — the attack is
+/// dropped and the summon is left on Hold at the spot.
+#[test]
+fn a_move_order_drops_the_attack_and_leaves_the_summon_on_hold() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    assert!(summon_attack(&mut world, s, FOE));
+    world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
+
+    handle_servitor_action(&mut world, CID, OWNER, "ServitorMove", 0, false, false);
+
+    assert_eq!(hate_on(&world, s, FOE), 0.0, "no longer attacking");
+    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert!(world.objects.has_component::<SummonHold>(&s));
+    assert!(
+        world.objects.get_component::<Movement>(&s).is_some(),
+        "walking to the spot"
+    );
+}
+
+/// `Player.doDie`: every servitor `cancelAction()`s.
+#[test]
+fn the_owners_death_calls_the_servitor_off() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    assert!(summon_attack(&mut world, s, FOE));
+
+    crate::game_loop::death::player_do_die(&mut world, OWNER, FOE);
+
+    assert_eq!(hate_on(&world, s, FOE), 0.0);
+    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+}
+
+/// `Player.onTeleported`: the servitor is teleported onto its owner, comes
+/// off Hold and trails them again.
+#[test]
+fn a_servitor_teleports_with_its_owner() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    assert_eq!(summon_toggle_follow(&mut world, s), Some(false), "on Hold");
+
+    crate::game_loop::death::teleport_player(&mut world, OWNER, 5_000, 5_000, 0);
+    crate::game_loop::death::handle_appearing(&mut world, CID);
+
+    let owner = *world.objects.get_component::<Position>(&OWNER).unwrap();
+    let pos = *world.objects.get_component::<Position>(&s).unwrap();
+    assert_eq!((pos.x, pos.y, pos.z), (owner.x, owner.y, owner.z));
+    assert_eq!((pos.x, pos.y), (5_000, 5_000));
+    assert!(is_following(&world, s));
+    assert!(!world.objects.has_component::<SummonHold>(&s));
+}
+
+/// A plain targeted skill for [`PANTHER`], castable from `cast_range`.
+fn give_panther_targeted_skill(world: &mut World, skill_id: i32, cast_range: i32, mp: i32) {
+    give_panther_skill(world, skill_id);
+    world.data.skill_data.insert_for_test(Skill {
+        id: skill_id,
+        level: 1,
+        target_type: TargetType::Target,
+        cast_range,
+        effect_range: cast_range + 500,
+        mp_consume: mp,
+        effects: vec![SkillEffect::Heal { power: 1.0 }],
+        ..Default::default()
+    });
+}
+
+/// `Summon.useMagic` tells the owner why: no target is "Your target cannot be
+/// found", an empty MP bar "Not enough MP".
+#[test]
+fn an_ordered_skill_says_why_it_was_refused() {
+    const SKILL: i32 = 4710;
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    give_panther_targeted_skill(&mut world, SKILL, 400, 100_000);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 100, 0, 0);
+    drain(&mut rx);
+
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND
+    ));
+
+    world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NOT_ENOUGH_MP
+    ));
+    assert!(!world.objects.has_component::<Casting>(&s));
+}
+
+/// `SummonAI.thinkCast`: out of range, the summon walks up before it casts —
+/// and with Shift (`dontMove`) it does not, and the target "cannot be found".
+#[test]
+fn an_ordered_skill_out_of_range_walks_the_summon_in() {
+    const SKILL: i32 = 4711;
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    give_panther_targeted_skill(&mut world, SKILL, 100, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 1_000, 0, 0);
+    world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
+    drain(&mut rx);
+
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, true);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND
+    ));
+    assert!(!world.objects.has_component::<SummonCastOrder>(&s));
+
+    crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
+    assert!(
+        world.objects.has_component::<SummonCastOrder>(&s),
+        "the cast is pending"
+    );
+    assert!(
+        world.objects.get_component::<Movement>(&s).is_some(),
+        "and it is walking to its target"
+    );
+    assert!(!world.objects.has_component::<Casting>(&s));
+
+    // Arrived: the next think casts and the order is spent.
+    world.objects.get_component_mut::<Position>(&s).unwrap().x = 950;
+    assert!(summon_cast_think(&mut world, s));
+    assert!(!world.objects.has_component::<SummonCastOrder>(&s));
+}
+
+/// `Summon.unSummon`: the owner's client is told to close the status window
+/// (`PetDelete`), and the rest of the party loses the row
+/// (`ExPartyPetWindowDelete`); at spawn the party gains it
+/// (`ExPartyPetWindowAdd`).
+#[test]
+fn summon_window_packets_reach_the_owner_and_the_party() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut mate = ingame_player(&mut world, CID + 1, BYSTANDER, 50, 0, 0);
+    make_party(&mut world, &[OWNER, BYSTANDER], LootRule::FindersKeepers);
+    drain(&mut rx);
+    drain(&mut mate);
+
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let owner_pkts = drain(&mut rx);
+    assert!(
+        owner_pkts
+            .iter()
+            .any(|p| p.first() == Some(&server_packets::opcodes::PET_STATUS_UPDATE)),
+        "PetStatusUpdate rides with PetSummonInfo"
+    );
+    assert!(
+        owner_pkts.iter().any(
+            |p| p.first() == Some(&server_packets::opcodes::RELATION_CHANGED)
+                && p[2..6] == s.to_le_bytes()
+        ),
+        "RelationChanged for the summon"
+    );
+    assert!(
+        drain(&mut mate)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_PARTY_PET_WINDOW_ADD)),
+        "the party sees it appear"
+    );
+
+    unsummon(&mut world, s);
+    let delete = drain(&mut rx)
+        .into_iter()
+        .find(|p| p.first() == Some(&server_packets::opcodes::PET_DELETE))
+        .expect("PetDelete");
+    assert_eq!(delete[5..9], s.to_le_bytes(), "summon type, then its id");
+    assert!(
+        drain(&mut mate)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_PARTY_PET_WINDOW_DELETE)),
+        "and disappear"
+    );
+}
+
+/// `Summon.instant`: "Summons must have their master buffs upon spawn" — a
+/// shared, friendly buff on the owner lands on the new servitor.
+#[test]
+fn a_new_servitor_takes_its_owners_buffs() {
+    use crate::model::components::skills::Buffs;
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let buff = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(buff.clone());
+    crate::game_loop::skills::effects::apply_continuous_effects(
+        &mut world, OWNER, OWNER, &buff, None,
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<Buffs>(&OWNER)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == buff.id)),
+        "the owner carries it"
+    );
+
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+
+    assert!(
+        world
+            .objects
+            .get_component::<Buffs>(&s)
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == buff.id)),
+        "and so does its new servitor"
     );
 }

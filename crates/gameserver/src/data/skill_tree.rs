@@ -796,14 +796,59 @@ impl SkillTreeData {
         }
     }
 
-    /// Java `Player.rewardSkills` → `getAvailableAutoGetSkills`: every autoGet
-    /// entry reachable at `level`. The caller keeps only levels above what the
-    /// player already knows.
-    pub fn auto_get_skills(&self, class_id: i32, level: i32) -> Vec<&SkillLearn> {
-        self.complete_entries(class_id)
-            .into_iter()
-            .filter(|s| s.auto_get && s.get_level <= level)
-            .collect()
+    /// Java `SkillTreeData.getAvailableAutoGetSkills(player)`. For an awakened
+    /// learner (plain `SIXTH_CLASS_GROUP`, no Ertheia exception here) the
+    /// race tree's unknown skills come first. Then every autoGet entry of the
+    /// complete tree the level reaches and `race` may hold: above the known
+    /// level for a known skill; for an unknown one only when the learner is
+    /// not awakened, or the class's own tree holds the skill at its highest
+    /// loaded level (`isCurrentClassSkillNoParent`), or the awakening-save
+    /// list names it. Ends with [`Self::drop_removed_by_known`]. Nothing for
+    /// a class with no tree.
+    ///
+    /// `max_skill_level` is `SkillData.getMaxLevel`; `hasReplacedSkill` is
+    /// applied by the caller (`reward_skills`).
+    pub fn auto_get_skills(
+        &self,
+        learner: &Learner,
+        race: i32,
+        max_skill_level: impl Fn(i32) -> i32,
+    ) -> Vec<&SkillLearn> {
+        let class_id = learner.class_id;
+        let entries = self.complete_entries(class_id);
+        if entries.is_empty() {
+            return Vec::new();
+        }
+        let own = self.trees.get(&class_id);
+        let saved = self.awakening_save.get(&class_id);
+        let mut out: Vec<&SkillLearn> = Vec::new();
+        if learner.awakened {
+            out.extend(
+                self.race_skill_tree(race)
+                    .iter()
+                    .filter(|s| !learner.known.contains_key(&s.skill_id)),
+            );
+        }
+        out.extend(
+            entries
+                .into_iter()
+                .filter(|s| s.auto_get && s.get_level <= learner.level)
+                .filter(|s| race_allowed(s, race))
+                .filter(|s| match learner.known.get(&s.skill_id) {
+                    Some(&old) => old < s.skill_level,
+                    None => {
+                        !learner.awakened
+                            || own.is_some_and(|t| {
+                                let max = max_skill_level(s.skill_id);
+                                t.iter()
+                                    .any(|o| o.skill_id == s.skill_id && o.skill_level == max)
+                            })
+                            || saved.is_some_and(|k| k.contains(&s.skill_id))
+                    }
+                }),
+        );
+        self.drop_removed_by_known(class_id, learner.known, &mut out);
+        out
     }
 
     /// Java `SkillTreeData.getAllAvailableSkills` (the `AutoLearnSkills` path,
@@ -1886,5 +1931,73 @@ mod tests {
         assert!(!data.dual_class.is_empty());
         assert!(!data.awakening_save.is_empty());
         assert_eq!(data.parent_class(178), Some(111));
+    }
+
+    /// `getAvailableAutoGetSkills`: an awakened learner takes the race tree
+    /// and, of the autoGet entries it does not know, only its own class's
+    /// (at the skill's highest level) or the awakening-save list's; an
+    /// entry's races bind; a known skill's `<removeSkill>` drops the entry.
+    #[test]
+    fn auto_get_filters_for_an_awakened_learner() {
+        let auto = |id: i32, level: i32| SkillLearn {
+            auto_get: true,
+            ..learn(id, level, 1, 0)
+        };
+        let human = Race::Human.ordinal();
+        let mut data = SkillTreeData::empty();
+        data.set_parent_for_test(148, 90);
+        data.insert_for_test(90, auto(10, 1)); // an ancestor's
+        data.insert_for_test(90, auto(11, 1)); // an ancestor's, saved
+        data.insert_for_test(90, auto(12, 1)); // an ancestor's, known at 1
+        data.insert_for_test(90, auto(12, 2));
+        data.insert_for_test(148, auto(20, 1)); // its own
+        data.insert_for_test(
+            148,
+            SkillLearn {
+                races: vec![Race::Elf],
+                ..auto(21, 1)
+            },
+        );
+        data.insert_for_test(148, auto(22, 1)); // removed by a known skill
+        data.insert_for_test(
+            148,
+            SkillLearn {
+                remove_skills: vec![(22, false)],
+                ..learn(30, 1, 1, 0)
+            },
+        );
+        data.awakening_save.entry(148).or_default().insert(11);
+        data.race_trees.insert(human, vec![learn(40, 1, 85, 0)]);
+
+        let ids = |class_id: i32, awakened: bool, known: &[(i32, i32)]| {
+            let known: HashMap<i32, i32> = known.iter().copied().collect();
+            let learner = Learner {
+                class_id,
+                level: 85,
+                known: &known,
+                awakened,
+            };
+            let mut ids: Vec<(i32, i32)> = data
+                .auto_get_skills(&learner, human, |id| if id == 12 { 2 } else { 1 })
+                .iter()
+                .map(|s| (s.skill_id, s.skill_level))
+                .collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(
+            ids(148, true, &[(12, 1), (30, 1)]),
+            vec![(11, 1), (12, 2), (20, 1), (40, 1)]
+        );
+        assert_eq!(
+            ids(148, true, &[(40, 1)]),
+            vec![(11, 1), (20, 1), (22, 1)],
+            "a known race skill is not offered; unknown 12 is an ancestor's"
+        );
+        assert_eq!(
+            ids(90, false, &[]),
+            vec![(10, 1), (11, 1), (12, 1), (12, 2)]
+        );
+        assert!(ids(7, false, &[]).is_empty(), "no tree, nothing");
     }
 }

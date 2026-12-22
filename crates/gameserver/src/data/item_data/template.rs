@@ -452,9 +452,9 @@ impl ItemTemplate {
         self.enchant_enabled
     }
 
-    /// `Item.isDropable` — droppable on the ground and by a death drop.
-    /// (Java also refuses augmented / visual-transformed items; neither is a
-    /// state this port carries on the ground-drop path.)
+    /// `ItemTemplate.isDropable` — droppable on the ground and by a death
+    /// drop. The instance's part of `Item.isDropable` (augmented, visual id)
+    /// is `game_loop::items::item_lock::is_dropable`.
     pub fn is_dropable(&self) -> bool {
         self.trade_flags.dropable
     }

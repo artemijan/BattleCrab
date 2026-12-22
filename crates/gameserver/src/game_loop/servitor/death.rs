@@ -23,10 +23,16 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 
     // `if (owner != null && !owner.isInDuel() && (!isInsideZone(PVP) || isInsideZone(SIEGE)))`
     // — no exp is lost to a duel or an arena death.
-    if !crate::game_loop::combat::duel::is_in_duel(world, owner) {
+    let in_arena = crate::game_loop::space::zones::in_zone(
+        world,
+        pet_oid,
+        crate::data::zone_data::ZoneKind::Pvp,
+    );
+    let in_siege = crate::game_loop::combat::pvp::active_siege_residence(world, pet_oid).is_some();
+    if !crate::game_loop::combat::duel::is_in_duel(world, owner) && (!in_arena || in_siege) {
         // `SinEater`'s `ON_CREATURE_DEATH` bark, before the penalty maths.
         crate::scripts::sin_eater::on_death(world, pet_oid);
-        pet_death_penalty(world, pet_oid);
+        pet_death_penalty(world, owner, pet_oid);
     }
 
     // `stopFeed()` — the food clock stops with the pet. The scheduled tick
@@ -45,7 +51,7 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 /// `percentLost = -0.07 × level + 6.5`, applied to the size of the pet's
 /// *current* level band — so the loss is a share of one level's worth of exp,
 /// and it shrinks as the pet levels.
-fn pet_death_penalty(world: &mut World, pet_oid: i32) {
+fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
     let Some(pet) = world
         .objects
         .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
@@ -73,9 +79,10 @@ fn pet_death_penalty(world: &mut World, pet_oid: i32) {
         // Captured *before* the penalty — `restoreExp` gives back a share of
         // the gap between this and the post-penalty total.
         p.exp_before_death = p.exp;
-        // Java's `addExp(-lostExp)` cannot take a pet below its level floor.
-        p.exp = (p.exp - lost).max(this_level);
     }
+    // `getStat().addExp(-lostExp)`: the level follows the exp down, as far
+    // as the species' first row.
+    super::exp::add_exp(world, owner, pet_oid, -lost);
 }
 
 /// Java `Pet.restoreExp(restorePercent)` — hand back a share of what the death
@@ -93,11 +100,15 @@ pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: 
     }
     let regained =
         (((pet.exp_before_death - pet.exp) as f64 * restore_percent) / 100.0).round() as i64;
+    // `getStat().addExp(...)`: a level lost to the penalty comes back with
+    // the exp.
+    if let Some(owner) = super::owner_of(world, pet_oid) {
+        super::exp::add_exp(world, owner, pet_oid, regained);
+    }
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
     {
-        p.exp += regained.max(0);
         // One resurrection consumes the record — a second revive restores
         // nothing, as in Java.
         p.exp_before_death = 0;
@@ -134,11 +145,12 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     };
 
     // `_inventory.transferItemsToOwner()` — the pet's bag is handed back
-    // before the collar goes, so its contents are not lost with it.
-    let carried: Vec<(i32, i64)> = world
+    // before the collar goes, so its contents are not lost with it. The
+    // instances themselves move (`Pet.transferItem`), enchant and all.
+    let carried: Vec<model::inventory::ItemInstance> = world
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner)
-        .map(|pi| pi.0.items().iter().map(|i| (i.item_id, i.count)).collect())
+        .map(|pi| pi.0.items().to_vec())
         .unwrap_or_default();
     if let Some(pi) = world
         .objects
@@ -146,29 +158,60 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     {
         pi.0 = Default::default();
     }
-    for (item_id, count) in carried {
+    let mut changes = Vec::new();
+    for item in carried {
         let Some(oid) = world.alloc_object_id() else {
             break;
         };
         let World { data, objects, .. } = world;
+        // As `RequestGetItemFromPet` (F131): the owner is always told.
         if let Some(inv) = objects.get_component_mut::<model::inventory::Inventory>(&owner) {
-            inv.add_item(&data.item_data, oid, item_id, count);
+            let merged = inv.count_of(item.item_id) > 0
+                && data
+                    .item_data
+                    .get(item.item_id)
+                    .is_some_and(|t| t.is_stackable);
+            inv.insert_moved(&data.item_data, oid, &item, item.count);
+            let change = if merged {
+                inv.first_of_item(item.item_id)
+                    .copied()
+                    .map(model::inventory::ItemChange::Modified)
+            } else {
+                inv.by_object_id(oid)
+                    .copied()
+                    .map(model::inventory::ItemChange::Added)
+            };
+            changes.extend(change);
         }
         crate::game_loop::character::inventory::record_item_change(
             world,
             owner,
-            item_id,
-            count,
+            item.item_id,
+            item.count,
             "pet_death",
         );
     }
+    if !changes.is_empty() {
+        inventory::send_inventory_update(world, owner, changes);
+    }
 
     // `destroyControlItem` — the collar is consumed, and with it the pet's
-    // identity: the saved row is keyed by that object id.
+    // identity: the saved row is keyed by that object id. The owner is told
+    // (`S1_DISAPPEARED`), then `InventoryUpdate` and `broadcastUserInfo`.
     let collar = pet.collar_object_id;
+    let collar_item_id = inventory::item_id_of(world, owner, collar);
     let removed = inventory::remove_inventory_item_change(world, owner, collar, 1);
     if let Some(change) = removed {
+        if let Some(item_id) = collar_item_id {
+            notify_owner(
+                world,
+                owner,
+                crate::network::server_packets::sm_ids::S1_DISAPPEARED,
+                &[crate::network::server_packets::SmParam::ItemName(item_id)],
+            );
+        }
         inventory::send_inventory_update(world, owner, vec![change]);
+        crate::game_loop::space::visibility::refresh_char_info(world, owner);
     }
     world
         .objects
