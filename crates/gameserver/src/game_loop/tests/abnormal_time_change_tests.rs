@@ -125,14 +125,6 @@ fn beat_extension_resets_the_drum_buffs() {
     assert_eq!(expiry(&world, 9735), Some(world.tick + 300));
 }
 
-fn hp(world: &World) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp
-}
-
 /// Faceoff: another player's `Heal` does nothing to the bearer; their own
 /// still lands.
 #[test]
@@ -164,7 +156,7 @@ fn faceoff_refuses_someone_elses_heal() {
         (v.max_hp, v.cur_hp) = (5000, 1000.0);
     }
     effects::apply_skill_effects(&mut world, OTHER, PLAYER, &heal);
-    assert_eq!(hp(&world), 1000.0);
+    assert_eq!(hp(&world, PLAYER), 1000.0);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &heal);
-    assert!(hp(&world) > 1000.0);
+    assert!(hp(&world, PLAYER) > 1000.0);
 }

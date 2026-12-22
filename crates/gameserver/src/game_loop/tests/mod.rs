@@ -3891,3 +3891,50 @@ fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
     }
     p
 }
+
+fn stand_by(world: &mut World, player: i32, npc: i32) {
+    let p = *world.objects.get_component::<Position>(&npc).unwrap();
+    if let Some(me) = world.objects.get_component_mut::<Position>(&player) {
+        (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
+    }
+}
+
+fn class_id(world: &World, player: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Player>(&player)
+        .unwrap()
+        .class_id
+}
+
+fn player(world: &World, player: i32) -> &Player {
+    world.objects.get_component::<Player>(&player).unwrap()
+}
+
+fn menu(world: &mut World, player: i32, npc: i32, ask: i32, reply: i32) {
+    let row = format!("menu_select?ask={ask}&reply={reply}");
+    crate::game_loop::quests::dispatch::notify_menu_select(world, 1, player, npc, &row);
+}
+
+fn first_talk(world: &mut World, player: i32, npc: i32) {
+    let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
+    world
+        .objects
+        .add_components(&player, crate::model::components::player::LastFolkNpc(npc));
+    crate::game_loop::quests::notify_first_talk(world, 1, player, npc, npc_id);
+}
+
+fn slay(world: &mut World, player: i32, npc: i32) {
+    game_loop::npc::npc_do_die(world, npc, player);
+}
+
+fn hit(world: &mut World, player: i32, npc: i32) {
+    combat::npc_receive_damage(world, npc, player, 1.0, combat::DamageHit::default());
+}
+
+/// The player steps to `spot`, as a walk would end.
+fn step(world: &mut World, player: i32, spot: (i32, i32, i32)) {
+    set_position(world, player, spot);
+    world.set_player_region(player, crate::world::region_of(spot.0, spot.1));
+    game_loop::space::zones::revalidate_zone(world, player, true);
+}

@@ -51,10 +51,6 @@ fn stand_at(world: &mut World, npc: i32) {
     game_loop::death::handle_appearing(world, 1);
 }
 
-fn slay(world: &mut World, npc: i32) {
-    game_loop::npc::npc_do_die(world, npc, PLAYER);
-}
-
 fn untargetable(world: &World, npc: i32) -> bool {
     world
         .objects
@@ -199,7 +195,7 @@ fn kimerian_illusion_and_flight() {
         if by_kills {
             for (i, ghost) in ghosts.into_iter().enumerate() {
                 assert!(untargetable(&world, kimerian), "{i}");
-                slay(&mut world, ghost);
+                slay(&mut world, PLAYER, ghost);
             }
         } else {
             advance_world(&mut world, 590);
@@ -213,7 +209,7 @@ fn kimerian_illusion_and_flight() {
             "no invincibility after the end"
         );
 
-        slay(&mut world, kimerian);
+        slay(&mut world, PLAYER, kimerian);
         assert_eq!(quest_cond(&world, PLAYER, Q10306), Some(2));
         advance_world(&mut world, 45);
         assert_eq!(here(&world, 25747).len(), 1);
@@ -313,7 +309,7 @@ fn apherus_prison() {
     quests::notify_attack(&mut world, PLAYER, boss, APHERUS, None, false, 1.0);
     world.clear_forced_rolls();
     assert_eq!(npc_count(&mut world, 25865), 1);
-    slay(&mut world, boss);
+    slay(&mut world, PLAYER, boss);
     assert_eq!(npc_count(&mut world, 25865), 0);
 }
 

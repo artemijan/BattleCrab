@@ -52,11 +52,6 @@ fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
     (world, rx)
 }
 
-fn menu(world: &mut World, npc: i32, ask: i32, reply: i32) {
-    let row = format!("menu_select?ask={ask}&reply={reply}");
-    quests::dispatch::notify_menu_select(world, 1, PLAYER, npc, &row);
-}
-
 fn inside(world: &mut World, template: i32) -> i32 {
     game_loop::death::handle_appearing(world, 1);
     let id = instance_of(world, PLAYER);
@@ -118,8 +113,8 @@ fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
 fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     let (mut world, mut rx) = knight(139, 0, Q10553);
     let mccoy = npc_here(&mut world, 34383);
-    menu(&mut world, mccoy, 10553, 2);
-    menu(&mut world, mccoy, 10553, 3);
+    menu(&mut world, PLAYER, mccoy, 10553, 2);
+    menu(&mut world, PLAYER, mccoy, 10553, 3);
     let id = inside(&mut world, 270);
     for oid in alive(&world, id, 24089) {
         npc_do_die(&mut world, oid, PLAYER);
@@ -166,7 +161,7 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
 fn charge(class: i32, race: i32) -> (World, Rx, i32) {
     let (mut world, mut rx) = knight(class, race, Q10555);
     let stig = npc_here(&mut world, 34361);
-    menu(&mut world, stig, 10555, 3);
+    menu(&mut world, PLAYER, stig, 10555, 3);
     let id = inside(&mut world, 271);
     assert_eq!(phase(&world), Some("2"));
     assert_eq!(alive(&world, id, KNIGHT).len(), 14);
@@ -178,7 +173,7 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
     first_talk(&mut world, stig);
     assert!(any_html(&mut rx).contains("Antharas hasn't appeared yet"));
     let before = alive(&world, id, GEM_DRAGON);
-    menu(&mut world, stig, 10555, 1);
+    menu(&mut world, PLAYER, stig, 10555, 1);
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(2));
     let mut seen = before;
     for n in 1..=5 {
@@ -267,10 +262,10 @@ fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, wea
     drain(&mut rx);
     first_talk(&mut world, calls);
     assert!(any_html(&mut rx).contains("ask=10555&reply=1"));
-    menu(&mut world, calls, 10555, 1);
+    menu(&mut world, PLAYER, calls, 10555, 1);
     assert_eq!(item_count(&world, PLAYER, weapon), 1);
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(14));
-    menu(&mut world, calls, 10555, 1);
+    menu(&mut world, PLAYER, calls, 10555, 1);
     assert_eq!(item_count(&world, PLAYER, weapon), 1, "one only");
     pass(&mut world, 6);
     assert!(alive(&world, id, friend).is_empty());
@@ -336,7 +331,7 @@ fn the_halls_of_the_powers_awaken_a_balthus_knight() {
     ] {
         let (mut world, mut rx) = knight(class, race, Q10556);
         let stig = npc_here(&mut world, 34361);
-        menu(&mut world, stig, 10556, hall);
+        menu(&mut world, PLAYER, stig, 10556, hall);
         let id = inside(&mut world, hall);
         let keeper = [34386, 34387, 34388, 34389, 34392, 34391, 34390, 34393]
             .into_iter()
@@ -358,7 +353,7 @@ fn the_halls_of_the_powers_awaken_a_balthus_knight() {
             page.contains(&format!("reply={reply}\"")),
             "{class}: {page}"
         );
-        menu(&mut world, keeper, 10338, reply);
+        menu(&mut world, PLAYER, keeper, 10338, reply);
         let p = world
             .objects
             .get_component::<crate::model::Player>(&PLAYER)
@@ -372,7 +367,7 @@ fn faeron_village_awakens_an_ertheia() {
     for (class, reply, becomes) in [(190, 3000, 188), (191, 3001, 189)] {
         let (mut world, mut rx) = knight(class, 6, Q10557);
         let stig = npc_here(&mut world, 34361);
-        menu(&mut world, stig, 10557, 280);
+        menu(&mut world, PLAYER, stig, 10557, 280);
         let id = inside(&mut world, 280);
         let navari = one(&world, id, 34394);
         super::crystal_caverns_tests::step_to(&mut world, navari);
@@ -380,7 +375,7 @@ fn faeron_village_awakens_an_ertheia() {
         first_talk(&mut world, navari);
         let page = any_html(&mut rx);
         assert!(page.contains(&format!("reply={reply}")), "{page}");
-        menu(&mut world, navari, 10338, reply);
+        menu(&mut world, PLAYER, navari, 10338, reply);
         let p = world
             .objects
             .get_component::<crate::model::Player>(&PLAYER)

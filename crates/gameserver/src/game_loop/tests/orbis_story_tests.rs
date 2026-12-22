@@ -26,14 +26,6 @@ const Q10316: &str = "Q10316_UndecayingMemoryOfThePast";
 const Q10317: &str = "Q10317_OrbisWitch";
 const Q10318: &str = "Q10318_DecayingDarkness";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
-fn have(world: &World, item: i32) -> i64 {
-    item_count(world, PLAYER, item)
-}
-
 /// 468 and 469: so many of each, two certificates only then, once a day.
 #[test]
 fn q468_and_q469_garden_dailies() {
@@ -50,20 +42,20 @@ fn q468_and_q469_garden_dailies() {
         ),
         (horpina, 33031, Q469, &[22964][..], 30, "once a day"),
     ] {
-        let before = have(&world, 30385);
+        let before = item_count(&world, PLAYER, 30385);
         talk(&mut world, npc, quest);
         event(&mut world, npc, quest, &format!("{id}-03.htm"));
         event(&mut world, npc, quest, &format!("{id}-06.html"));
-        assert_eq!(have(&world, 30385), before, "not yet");
+        assert_eq!(item_count(&world, PLAYER, 30385), before, "not yet");
         for &monster in monsters {
-            assert_eq!(cond(&world, quest), Some(1));
+            assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
             for _ in 0..needed {
                 kill(&mut world, monster);
             }
         }
-        assert_eq!(cond(&world, quest), Some(2));
+        assert_eq!(quest_cond(&world, PLAYER, quest), Some(2));
         event(&mut world, npc, quest, &format!("{id}-06.html"));
-        assert_eq!(have(&world, 30385), before + 2);
+        assert_eq!(item_count(&world, PLAYER, 30385), before + 2);
         assert!(page(&mut world, &mut rx, npc, quest).contains(done));
         new_day(&mut world, quest);
         assert!(page(&mut world, &mut rx, npc, quest).contains(&format!("{id}-02.htm")));
@@ -79,22 +71,28 @@ fn q465_we_are_friends() {
     talk(&mut world, refugee, Q465);
     event(&mut world, refugee, Q465, "32921-03.htm");
     event(&mut world, refugee, Q465, "32921-08.html");
-    assert_eq!(have(&world, 17378), 0, "not yet");
+    assert_eq!(item_count(&world, PLAYER, 17378), 0, "not yet");
     let name = game_loop::helpers::player_name(&world, PLAYER).unwrap();
     let stranger = npc_here(&mut world, 32923);
     event(&mut world, stranger, Q465, "32923-02.html");
-    assert_eq!(have(&world, 17377), 0, "another's");
+    assert_eq!(item_count(&world, PLAYER, 17377), 0, "another's");
     for marks in 1..=2 {
         let freed = npc_here(&mut world, 32923);
         game_loop::npc::set_npc_title(&mut world, freed, name.clone());
         assert!(page(&mut world, &mut rx, freed, Q465).contains("32923-02.html"));
         event(&mut world, freed, Q465, "32923-02.html");
         event(&mut world, freed, Q465, "32923-02.html");
-        assert_eq!(have(&world, 17377), marks);
+        assert_eq!(item_count(&world, PLAYER, 17377), marks);
     }
     event(&mut world, refugee, Q465, "32921-08.html");
-    assert_eq!((have(&world, 17378), have(&world, 17377)), (1, 0));
-    assert!((1..=4).contains(&have(&world, 30384)));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 17378),
+            item_count(&world, PLAYER, 17377)
+        ),
+        (1, 0)
+    );
+    assert!((1..=4).contains(&item_count(&world, PLAYER, 30384)));
 }
 
 fn rafini(world: &mut World, npc: i32, reply: i32) {
@@ -135,14 +133,17 @@ fn q749_ties_with_the_guardians() {
     assert!(page(&mut world, &mut rx, npc, Q749).contains("reply=1"));
     event(&mut world, npc, Q749, "quest_accept");
     rafini(&mut world, npc, 22);
-    assert_eq!(cond(&world, Q749), Some(1), "not trusted yet");
+    assert_eq!(quest_cond(&world, PLAYER, Q749), Some(1), "not trusted yet");
     rafini(&mut world, npc, 21);
     rafini(&mut world, npc, 3101);
-    assert_eq!((cond(&world, Q749), amity(&world)), (Some(2), 0));
+    assert_eq!(
+        (quest_cond(&world, PLAYER, Q749), amity(&world)),
+        (Some(2), 0)
+    );
     hand_in(&mut world, refugee, Q773, flood);
-    assert_eq!(cond(&world, Q749), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q749), Some(4));
     rafini(&mut world, npc, 3102);
-    assert_eq!(cond(&world, Q749), Some(4), "no token");
+    assert_eq!(quest_cond(&world, PLAYER, Q749), Some(4), "no token");
     rafini(&mut world, npc, 3101);
     assert_eq!(amity(&world), 100);
 
@@ -156,11 +157,11 @@ fn q749_ties_with_the_guardians() {
     event(&mut world, npc, Q749, "quest_accept");
     rafini(&mut world, npc, 22);
     hand_in(&mut world, refugee, Q773, flood);
-    assert_eq!(cond(&world, Q749), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q749), Some(3));
     hand_in(&mut world, nerupa, Q774, "30370-07.html");
-    assert_eq!(cond(&world, Q749), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, Q749), Some(5));
     rafini(&mut world, npc, 3202);
-    assert_eq!((amity(&world), have(&world, 48030)), (900, 0));
+    assert_eq!((amity(&world), item_count(&world, PLAYER, 48030)), (900, 0));
 }
 
 /// 10315 after 10307 (or 10311), Spezion by the party for 10316, and Lydia.
@@ -173,18 +174,18 @@ fn q10315_to_q10317() {
     talk(&mut world, slaski, Q10315);
     event(&mut world, slaski, Q10315, "32893-04.htm");
     event(&mut world, opera, Q10315, "32946-03.html");
-    assert_eq!(have(&world, 17526), 1);
+    assert_eq!(item_count(&world, PLAYER, 17526), 1);
 
     set_level(&mut world, PLAYER, 95);
     talk(&mut world, opera, Q10316);
     event(&mut world, opera, Q10316, "32946-05.htm");
     event(&mut world, opera, Q10316, "pouch");
-    assert_eq!(have(&world, 34861), 0, "Spezion wakes");
+    assert_eq!(item_count(&world, PLAYER, 34861), 0, "Spezion wakes");
     mate_on(&mut world, Q10316, 1, 100);
     kill(&mut world, 25779);
     assert_eq!(quest_cond(&world, MATE, Q10316), Some(2));
     event(&mut world, opera, Q10316, "pouch");
-    assert_eq!(have(&world, 34861), 2);
+    assert_eq!(item_count(&world, PLAYER, 34861), 2);
 
     set_level(&mut world, PLAYER, 95);
     talk(&mut world, opera, Q10317);
@@ -213,7 +214,13 @@ fn q10318_decaying_darkness() {
         assert_eq!(npc_count(&mut world, orbis), 0);
     }
     kill_until(&mut world, Q10318, 18980, 1);
-    assert_eq!((cond(&world, Q10318), have(&world, 17733)), (Some(2), 8));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10318),
+            item_count(&world, PLAYER, 17733)
+        ),
+        (Some(2), 8)
+    );
     mate_on(&mut world, Q10318, 1, 100);
     for _ in 0..40 {
         kill_rolling(&mut world, 18980, 0);
@@ -234,13 +241,13 @@ fn q462_stuffed_ancient_heroes() {
         talk(&mut world, lydia, Q462);
         event(&mut world, lydia, Q462, "32892-05.htm");
         event(&mut world, lydia, Q462, "32892-08.html");
-        assert_eq!(have(&world, 30386), paid, "none killed");
+        assert_eq!(item_count(&world, PLAYER, 30386), paid, "none killed");
         for champion in 25760..25760 + champions {
             kill(&mut world, champion);
         }
         event(&mut world, lydia, Q462, "32892-08.html");
         paid += pay;
-        assert_eq!(have(&world, 30386), paid);
+        assert_eq!(item_count(&world, PLAYER, 30386), paid);
         new_day(&mut world, Q462);
     }
 }

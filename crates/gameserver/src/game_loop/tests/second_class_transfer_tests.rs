@@ -81,27 +81,11 @@ fn talk(world: &mut World, npc: i32) {
     );
 }
 
-fn first_talk(world: &mut World, npc: i32) {
-    let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
-    world
-        .objects
-        .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
-    quests::notify_first_talk(world, 1, PLAYER, npc, npc_id);
-}
-
 fn page(file: &str, npc: i32) -> String {
     dist_page(
         &format!("data/scripts/quests/Q10360_CertificationOfFate/{file}"),
         npc,
     )
-}
-
-fn class_id(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .class_id
 }
 
 fn has_usm(pkts: &[Vec<u8>], video_id: i32) -> bool {
@@ -210,12 +194,12 @@ fn a_human_warrior_becomes_a_gladiator() {
 
     // Back to the Fighter the Warrior came from: a cheat.
     event(&mut world, rains, &format!("classChange;{FIGHTER}"));
-    assert_eq!(class_id(&world), WARRIOR);
+    assert_eq!(class_id(&world, PLAYER), WARRIOR);
     assert!(quest_started(&world, PLAYER, Q10360));
 
     drain(&mut rx);
     event(&mut world, rains, &format!("classChange;{GLADIATOR}"));
-    assert_eq!(class_id(&world), GLADIATOR);
+    assert_eq!(class_id(&world, PLAYER), GLADIATOR);
     // The payout's inventory updates lead with EX packets, which
     // `any_html` would misread as a quest window.
     assert_eq!(
@@ -237,7 +221,7 @@ fn joels_first_talk_shows_his_page_until_the_quest_is_done() {
     let (mut world, mut rx) = certification_world(true);
     let joel = spawn(&mut world, JOEL);
     drain(&mut rx);
-    first_talk(&mut world, joel);
+    first_talk(&mut world, PLAYER, joel);
     assert_eq!(any_html(&mut rx), page("33516.html", joel));
 
     world
@@ -252,6 +236,6 @@ fn joels_first_talk_shows_his_page_until_the_quest_is_done() {
                 vars: Default::default(),
             },
         );
-    first_talk(&mut world, joel);
+    first_talk(&mut world, PLAYER, joel);
     assert_ne!(any_html(&mut rx), page("33516.html", joel));
 }

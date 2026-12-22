@@ -8,7 +8,7 @@ use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{despawn_npc_by_oid, npc_do_die};
 use crate::game_loop::quests;
-use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::space::position::pos_of;
 use crate::model::components::combat::TargetRef;
 use crate::model::components::player::AdminFlags;
 use crate::model::components::space::InMovie;
@@ -34,15 +34,9 @@ fn hardy(level: i32) -> (World, Rx) {
     (world, rx)
 }
 
-fn step(world: &mut World, spot: (i32, i32, i32)) {
-    set_position(world, PLAYER, spot);
-    world.set_player_region(PLAYER, crate::world::region_of(spot.0, spot.1));
-    game_loop::space::zones::revalidate_zone(world, PLAYER, true);
-}
-
 fn step_to(world: &mut World, npc: i32) {
     let at = pos_of(world, npc).unwrap();
-    step(world, at);
+    step(world, PLAYER, at);
 }
 
 fn arrive(world: &mut World) -> i32 {
@@ -53,14 +47,6 @@ fn arrive(world: &mut World) -> i32 {
 fn at(world: &World, spot: (i32, i32, i32)) -> bool {
     let p = pos_of(world, PLAYER).unwrap();
     f64::from(p.0 - spot.0).hypot(f64::from(p.1 - spot.1)) <= 30.0
-}
-
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
-fn have(world: &World, item: i32) -> i64 {
-    item_count(world, PLAYER, item)
 }
 
 fn movie(world: &mut World) -> Option<i32> {
@@ -105,14 +91,20 @@ fn the_red_thread_of_fate() {
     let raina = npc_here(&mut world, 33491);
     talk(&mut world, raina, Q10385);
     event(&mut world, raina, Q10385, "33491-03.html");
-    assert!(cond(&world, Q10385).unwrap_or(0) == 0, "F176");
+    assert!(quest_cond(&world, PLAYER, Q10385).unwrap_or(0) == 0, "F176");
     set_level_race_class(&mut world, PLAYER, 85, 0, 148);
     talk(&mut world, raina, Q10385);
     event(&mut world, raina, Q10385, "33491-03.html");
-    assert_eq!((cond(&world, Q10385), have(&world, 36072)), (Some(1), 1));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10385),
+            item_count(&world, PLAYER, 36072)
+        ),
+        (Some(1), 1)
+    );
 
     let say = |world: &mut World, npc_id: i32, button: &str| {
-        step(world, SPOT);
+        step(world, PLAYER, SPOT);
         let npc = npc_here(world, npc_id);
         talk(world, npc, Q10385);
         event(world, npc, Q10385, button);
@@ -121,13 +113,13 @@ fn the_red_thread_of_fate() {
     };
     say(&mut world, 30925, "30925-02.html");
     say(&mut world, 33783, "33783-02.html");
-    assert_eq!(cond(&world, Q10385), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(3));
     // A bow before Lanya and nobody else.
     let lanya = npc_here(&mut world, 33783);
     bow(&mut world, raina);
-    assert_eq!(cond(&world, Q10385), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(3));
     bow(&mut world, lanya);
-    assert_eq!(cond(&world, Q10385), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(4));
     for (npc, button, next) in [
         (33783, "teleportLanya", 5),
         (33784, "teleportLady", 6),
@@ -142,29 +134,41 @@ fn the_red_thread_of_fate() {
         (31539, "31539-09.html", 14),
     ] {
         say(&mut world, npc, button);
-        assert_eq!(cond(&world, Q10385), Some(next), "{button}");
+        assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(next), "{button}");
     }
     for gift in [36067, 36068, 36069, 36070, 36071] {
-        assert_eq!(have(&world, gift), 1, "{gift}");
+        assert_eq!(item_count(&world, PLAYER, gift), 1, "{gift}");
     }
 
     // The five places answer at once, and take their gifts.
-    step(&mut world, SPOT);
+    step(&mut world, PLAYER, SPOT);
     for (place, gift, next) in [(33788, 36071, 15), (33787, 36070, 16)] {
         let npc = npc_here(&mut world, place);
         drain(&mut rx);
         first_talk(&mut world, npc);
         assert!(any_html(&mut rx).contains("LEVEL"), "F246: {place}");
         use_on(&mut world, gift, npc);
-        assert_eq!((cond(&world, Q10385), have(&world, gift)), (Some(next), 0));
+        assert_eq!(
+            (
+                quest_cond(&world, PLAYER, Q10385),
+                item_count(&world, PLAYER, gift)
+            ),
+            (Some(next), 0)
+        );
         despawn_npc_by_oid(&mut world, npc);
     }
     // Shilen's altar calls the messenger, and again if he is gone.
     let altar_at = (28_800, 11_027, -4232);
-    step(&mut world, altar_at);
+    step(&mut world, PLAYER, altar_at);
     let altar = game_loop::npc::spawn_npc_at(&mut world, 33785, 28_850, 11_027, -4232, 0).unwrap();
     use_on(&mut world, 36068, altar);
-    assert_eq!((cond(&world, Q10385), have(&world, 36068)), (Some(16), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10385),
+            item_count(&world, PLAYER, 36068)
+        ),
+        (Some(16), 0)
+    );
     let messengers = |world: &World| -> Vec<i32> {
         let all = world.npcs_by_id.get(&27492);
         all.into_iter().flatten().copied().collect()
@@ -174,18 +178,18 @@ fn the_red_thread_of_fate() {
     assert_eq!(messengers(&world).len(), 1, "one at a time");
     let gone = messengers(&world)[0];
     despawn_npc_by_oid(&mut world, gone);
-    step(&mut world, altar_at);
+    step(&mut world, PLAYER, altar_at);
     first_talk(&mut world, altar);
     let messenger = messengers(&world)[0];
     npc_do_die(&mut world, messenger, PLAYER);
-    assert_eq!(cond(&world, Q10385), Some(17));
-    step(&mut world, SPOT);
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(17));
+    step(&mut world, PLAYER, SPOT);
     let cave = npc_here(&mut world, 33789);
     use_on(&mut world, 36069, cave);
-    assert_eq!(cond(&world, Q10385), Some(18));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(18));
     let tree = npc_here(&mut world, 33786);
     use_on(&mut world, 36067, tree);
-    assert_eq!(cond(&world, Q10385), Some(19));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(19));
 
     // The village before its fall.
     let id = arrive(&mut world);
@@ -203,17 +207,17 @@ fn the_red_thread_of_fate() {
         pass(&mut world, 2);
     }
     button(&mut world, 33748, "33748-03.html");
-    assert_eq!(cond(&world, Q10385), Some(19));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(19));
     button(&mut world, 33749, "33749-02.html");
-    assert_eq!(cond(&world, Q10385), Some(20));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(20));
     // Out of the village, and back.
     let edge = (205_000, 13_426, -3720);
-    step(&mut world, edge);
+    step(&mut world, PLAYER, edge);
     pass(&mut world, 2);
     arrive(&mut world);
     assert!(at(&world, (210_799, 13_426, -3720)));
     button(&mut world, 30031, "30031-03.html");
-    assert_eq!(cond(&world, Q10385), Some(21));
+    assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(21));
     assert!(alive(&world, id, 33751).is_empty());
     let watcher = npc(&world, 18919);
     step_to(&mut world, watcher);
@@ -223,7 +227,7 @@ fn the_red_thread_of_fate() {
     // Away and in again: the tree lets one back in, and one knight waits.
     game_loop::space::instances::exit(&mut world, PLAYER);
     arrive(&mut world);
-    step(&mut world, SPOT);
+    step(&mut world, PLAYER, SPOT);
     first_talk(&mut world, tree);
     let id = arrive(&mut world);
     assert_ne!(id, 0, "F246: the way back in");
@@ -235,16 +239,16 @@ fn the_red_thread_of_fate() {
     assert!(any_html(&mut rx).contains("Red Thread"));
     event(&mut world, knight, Q10385, "movieQuest");
     assert_eq!(
-        (cond(&world, Q10385), movie(&mut world)),
+        (quest_cond(&world, PLAYER, Q10385), movie(&mut world)),
         (Some(22), Some(75))
     );
     pass(&mut world, 37);
     assert_eq!(arrive(&mut world), 0);
 
-    step(&mut world, SPOT);
+    step(&mut world, PLAYER, SPOT);
     talk(&mut world, raina, Q10385);
     event(&mut world, raina, Q10385, "33491-06.html");
-    assert_eq!(have(&world, 7562), 40);
+    assert_eq!(item_count(&world, PLAYER, 7562), 40);
     drain(&mut rx);
     talk(&mut world, raina, Q10385);
     assert!(any_html(&mut rx).contains("Raina"));
@@ -265,7 +269,7 @@ fn encroaching_shadows() {
     assert_eq!(script.id(), 10472);
 
     let say = |world: &mut World, npc_id: i32, buttons: &[&str]| {
-        step(world, SPOT);
+        step(world, PLAYER, SPOT);
         let npc = npc_here(world, npc_id);
         for button in buttons {
             world
@@ -280,7 +284,7 @@ fn encroaching_shadows() {
     say(&mut world, 33978, &["33978-03.html"]);
     say(&mut world, 33998, &["33998-04.html"]);
     say(&mut world, 31092, &["31092-06.html", "31092-03.html"]);
-    assert_eq!(cond(&world, Q10472), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q10472), Some(4));
     drain(&mut rx);
     quests::notify_login(&mut world, 1, PLAYER);
     assert!(!marks(&mut rx), "under way");
@@ -288,35 +292,63 @@ fn encroaching_shadows() {
         let mob = npc_here(&mut world, 23174);
         npc_do_die(&mut world, mob, PLAYER);
     }
-    assert_eq!((cond(&world, Q10472), have(&world, 40060)), (Some(5), 50));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10472),
+            item_count(&world, PLAYER, 40060)
+        ),
+        (Some(5), 50)
+    );
     say(&mut world, 31092, &["31092-06.html", "31092-08.html"]);
-    assert_eq!((cond(&world, Q10472), have(&world, 40060)), (Some(6), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10472),
+            item_count(&world, PLAYER, 40060)
+        ),
+        (Some(6), 0)
+    );
     say(&mut world, 31126, &["31126-08.html"]);
     say(&mut world, 33870, &["33870-05.html"]);
-    assert_eq!((cond(&world, Q10472), have(&world, 40059)), (Some(8), 1));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10472),
+            item_count(&world, PLAYER, 40059)
+        ),
+        (Some(8), 1)
+    );
 
     // The eight masters, each in turn.
     let round = [33403, 33401, 33398, 33399, 33402, 33400, 33397, 33404];
     for (i, master) in round.into_iter().enumerate() {
-        step(&mut world, SPOT);
+        step(&mut world, PLAYER, SPOT);
         let out_of_turn = npc_here(&mut world, round[(i + 1) % 8]);
         first_talk(&mut world, out_of_turn);
-        assert_eq!(cond(&world, Q10472), Some(8 + i as i32));
+        assert_eq!(quest_cond(&world, PLAYER, Q10472), Some(8 + i as i32));
         let npc = npc_here(&mut world, master);
         first_talk(&mut world, npc);
-        assert_eq!(cond(&world, Q10472), Some(9 + i as i32), "{master}");
+        assert_eq!(
+            quest_cond(&world, PLAYER, Q10472),
+            Some(9 + i as i32),
+            "{master}"
+        );
         despawn_npc_by_oid(&mut world, npc);
         despawn_npc_by_oid(&mut world, out_of_turn);
     }
     say(&mut world, 33870, &["33870-09.html"]);
     say(&mut world, 33978, &["33978-07.html"]);
     say(&mut world, 33933, &["33933-03.html"]);
-    assert_eq!((cond(&world, Q10472), have(&world, 40059)), (Some(19), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10472),
+            item_count(&world, PLAYER, 40059)
+        ),
+        (Some(19), 0)
+    );
     say(&mut world, 33491, &["33491-fire"]);
-    assert_eq!(have(&world, 9546), 0, "the crystal first");
+    assert_eq!(item_count(&world, PLAYER, 9546), 0, "the crystal first");
     say(&mut world, 33491, &["33491-blue", "33491-holy"]);
     for (item, count) in [(10481, 1), (9551, 15), (17371, 5), (36791, 1)] {
-        assert_eq!(have(&world, item), count, "{item}");
+        assert_eq!(item_count(&world, PLAYER, item), count, "{item}");
     }
 }
 
@@ -375,7 +407,7 @@ fn the_sanctum_of_dawn() {
     assert!(door_open(&world, id, 17240003));
     assert_eq!(movie(&mut world), Some(11));
     assert!(alive(&world, id, 18828).is_empty());
-    step(&mut world, SAVE_POINT[3]);
+    step(&mut world, PLAYER, SAVE_POINT[3]);
     pass(&mut world, 36);
     assert_eq!(alive(&world, id, 18828).len(), 6, "F246: the priests");
 
@@ -386,7 +418,7 @@ fn the_sanctum_of_dawn() {
     let shelf = alive(&world, id, 32580)[0];
     step_to(&mut world, shelf);
     talk(&mut world, shelf, Q195);
-    assert_eq!(have(&world, 13823), 1);
+    assert_eq!(item_count(&world, PLAYER, 13823), 1);
     step_to(&mut world, shelf);
     talk(&mut world, shelf, SCRIPT);
     assert_eq!(arrive(&mut world), id);
@@ -412,7 +444,7 @@ fn the_disciples_necropolis() {
     let emperor = alive(&world, id, 32586)[0];
     step_to(&mut world, emperor);
     event(&mut world, emperor, Q196, "32586-07.html");
-    assert_eq!(cond(&world, Q196), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q196), Some(4));
     let wizard = alive(&world, id, 32598)[0];
     step_to(&mut world, wizard);
     event(&mut world, wizard, Q196, "32598-02.html");
@@ -490,10 +522,10 @@ fn the_disciples_necropolis() {
     for (i, device) in alive(&world, id, 27384).into_iter().enumerate() {
         step_to(&mut world, device);
         strike(&mut world, device, 0.5);
-        assert_eq!(have(&world, 13846), i as i64);
+        assert_eq!(item_count(&world, PLAYER, 13846), i as i64);
         strike(&mut world, device, 0.05);
         strike(&mut world, device, 0.00001);
-        assert_eq!(have(&world, 13846), i as i64 + 1);
+        assert_eq!(item_count(&world, PLAYER, 13846), i as i64 + 1);
         assert!(!is_dead(&world, device));
     }
     pass(&mut world, 2);
@@ -503,7 +535,7 @@ fn the_disciples_necropolis() {
     assert!(at(&world, (-89_554, 216_078, -7488)));
     step_to(&mut world, emperor);
     event(&mut world, emperor, Q196, "32586-14.html");
-    assert_eq!(cond(&world, Q196), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, Q196), Some(5));
     let leon = alive(&world, id, 32587)[0];
     step_to(&mut world, leon);
     talk(&mut world, leon, SCRIPT);
@@ -523,11 +555,11 @@ fn the_nursery() {
     const SCRIPT: &str = "Nursery";
     let door = (-179_631, 153_336, 2707);
     let (mut world, mut rx) = hardy(84);
-    step(&mut world, door);
+    step(&mut world, PLAYER, door);
     assert_eq!(arrive(&mut world), 0, "from 85");
-    step(&mut world, SPOT);
+    step(&mut world, PLAYER, SPOT);
     set_level_race_class(&mut world, PLAYER, 90, 0, 148);
-    step(&mut world, door);
+    step(&mut world, PLAYER, door);
     let id = arrive(&mut world);
     assert_eq!(world.instances.get(id).unwrap().template_id, 171);
     let tie = alive(&world, id, 33152)[0];
@@ -620,16 +652,16 @@ fn the_nursery() {
     pass(&mut world, left as u64 + 1);
     assert!(monsters(&world).is_empty());
     assert_eq!(var(&world, tie, "GAME_STAGE"), 2);
-    assert_eq!(have(&world, 17610), 0);
+    assert_eq!(item_count(&world, PLAYER, 17610), 0);
     step_to(&mut world, tie);
     drain(&mut rx);
     first_talk(&mut world, tie);
     assert!(any_html(&mut rx).contains("calculatePoints"));
     event(&mut world, tie, SCRIPT, "calculatePoints");
-    assert_eq!(have(&world, 17602), 400);
+    assert_eq!(item_count(&world, PLAYER, 17602), 400);
     assert_eq!(arrive(&mut world), 0);
     // Twelve hours until the next game.
-    step(&mut world, SPOT);
-    step(&mut world, door);
+    step(&mut world, PLAYER, SPOT);
+    step(&mut world, PLAYER, door);
     assert_eq!(arrive(&mut world), 0);
 }

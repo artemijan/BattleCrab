@@ -16,15 +16,6 @@ fn set_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, "ADVENTURE_GUILD", points);
 }
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
-fn menu(world: &mut World, npc: i32, ask: i32, reply: i32) {
-    let row = format!("menu_select?ask={ask}&reply={reply}");
-    quests::dispatch::notify_menu_select(world, 1, PLAYER, npc, &row);
-}
-
 /// Each button at its step, each step with a page, and the guide's buffs.
 #[test]
 fn q10560_way_of_the_wandering_knight() {
@@ -36,7 +27,7 @@ fn q10560_way_of_the_wandering_knight() {
     event(&mut world, herphah, Q10560, "34362-04.htm");
     event(&mut world, herphah, Q10560, "34362-14.html");
     event(&mut world, herphah, Q10560, "34362-12.html");
-    assert_eq!(cond(&world, Q10560), Some(1), "F223");
+    assert_eq!(quest_cond(&world, PLAYER, Q10560), Some(1), "F223");
     assert!(page(&mut world, &mut rx, herphah, Q10560).contains("34362-05.html"));
     event(&mut world, herphah, Q10560, "34362-07.html");
 
@@ -44,7 +35,7 @@ fn q10560_way_of_the_wandering_knight() {
     event(&mut world, guide, Q10560, "32327-03.html");
     assert!(any_html(&mut rx).contains("Warrior's Harmony</font>"));
     event(&mut world, guide, Q10560, "Warrior");
-    assert_eq!(cond(&world, Q10560), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10560), Some(3));
     for skill in [15642, 15649, 15653] {
         assert!(affected(&world, PLAYER, skill), "{skill}");
     }
@@ -55,10 +46,10 @@ fn q10560_way_of_the_wandering_knight() {
     set_points(&mut world, 200);
     event(&mut world, penny, Q10560, "34413-04.html");
     event(&mut world, herphah, Q10560, "34362-14.html");
-    assert_eq!(cond(&world, Q10560), Some(6), "no amity yet");
+    assert_eq!(quest_cond(&world, PLAYER, Q10560), Some(6), "no amity yet");
     set_points(&mut world, 201);
     event(&mut world, penny, Q10560, "34413-04.html");
-    assert_eq!(cond(&world, Q10560), Some(7));
+    assert_eq!(quest_cond(&world, PLAYER, Q10560), Some(7));
     event(&mut world, herphah, Q10560, "34362-14.html");
     assert!(quest_completed(&world, PLAYER, Q10560));
     assert_eq!(item_count(&world, PLAYER, SOULSHOT), 1500);
@@ -83,7 +74,7 @@ fn q10561_across_the_death_line() {
         }
         assert_eq!(guild_points(&world), 3200, "F223");
         event(&mut world, penny, Q10561, "34413-04.html");
-        assert_eq!(cond(&world, Q10561), Some(3));
+        assert_eq!(quest_cond(&world, PLAYER, Q10561), Some(3));
         let abort = 10561i32.to_le_bytes();
         quests::handle_request_quest_abort(&mut world, 1, &abort);
     }
@@ -104,7 +95,11 @@ fn q10562_take_up_arms() {
     let [herphah, penny] = [HERPHAH, PENNY].map(|n| npc_here(&mut world, n));
     talk(&mut world, herphah, Q10562);
     event(&mut world, herphah, Q10562, "34362-04.htm");
-    assert_ne!(cond(&world, Q10562), Some(1), "F223: after 10561");
+    assert_ne!(
+        quest_cond(&world, PLAYER, Q10562),
+        Some(1),
+        "F223: after 10561"
+    );
     complete(&mut world, Q10561);
     talk(&mut world, herphah, Q10562);
     event(&mut world, herphah, Q10562, "34362-04.htm");
@@ -112,7 +107,7 @@ fn q10562_take_up_arms() {
     set_points(&mut world, 9600);
     talk(&mut world, penny, Q10562);
     event(&mut world, herphah, Q10562, "34362-06.html");
-    assert_eq!(cond(&world, Q10562), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10562), Some(2));
     set_points(&mut world, 9601);
     talk(&mut world, penny, Q10562);
     event(&mut world, herphah, Q10562, "34362-06.html");
@@ -133,23 +128,27 @@ fn herphahs_last_lessons() {
     ] {
         set_level(&mut world, PLAYER, 85);
         talk(&mut world, herphah, quest);
-        menu(&mut world, herphah, id, 9);
+        menu(&mut world, PLAYER, herphah, id, 9);
         assert!(!quest_completed(&world, PLAYER, quest), "F223");
         drain(&mut rx);
-        menu(&mut world, herphah, id, 1);
+        menu(&mut world, PLAYER, herphah, id, 1);
         assert!(any_html(&mut rx).contains("reply=2"));
         event(&mut world, herphah, quest, "quest_accept");
-        assert_eq!(cond(&world, quest), Some(1));
-        menu(&mut world, penny, id, 2);
-        menu(&mut world, penny, id, 1);
+        assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
+        menu(&mut world, PLAYER, penny, id, 2);
+        menu(&mut world, PLAYER, penny, id, 1);
         set_points(&mut world, enough - 1);
-        menu(&mut world, penny, id, 2);
-        assert_eq!(cond(&world, quest), Some(2), "not amity enough");
+        menu(&mut world, PLAYER, penny, id, 2);
+        assert_eq!(
+            quest_cond(&world, PLAYER, quest),
+            Some(2),
+            "not amity enough"
+        );
         set_points(&mut world, enough);
         assert!(page(&mut world, &mut rx, penny, quest).contains("reply=2"));
-        menu(&mut world, penny, id, 2);
-        assert_eq!(cond(&world, quest), Some(3));
-        menu(&mut world, herphah, id, 9);
+        menu(&mut world, PLAYER, penny, id, 2);
+        assert_eq!(quest_cond(&world, PLAYER, quest), Some(3));
+        menu(&mut world, PLAYER, herphah, id, 9);
         assert!(quest_completed(&world, PLAYER, quest));
         assert_eq!(item_count(&world, PLAYER, reward), 1);
     }

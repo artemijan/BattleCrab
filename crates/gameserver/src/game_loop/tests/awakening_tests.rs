@@ -62,15 +62,8 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
 }
 
-fn stand_by(world: &mut World, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
-    if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
-        (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
-    }
-}
-
 fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     world
         .objects
         .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
@@ -82,7 +75,7 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
 }
 
 fn talk(world: &mut World, npc: i32) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     handle_request_bypass_to_server(
         world,
         1,
@@ -106,14 +99,6 @@ fn master_page(file: &str, npc: i32) -> String {
 
 fn cond(world: &World) -> Option<i32> {
     quest_cond(world, PLAYER, Q10338)
-}
-
-fn class_id(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .class_id
 }
 
 fn kill_all(world: &mut World, id: i32, npc_id: i32) {
@@ -351,7 +336,7 @@ fn accepting_the_dialog_awakens_a_duelist() {
     drain(&mut rx);
 
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
-    assert_eq!(class_id(&world), TYRR_DUELIST);
+    assert_eq!(class_id(&world, PLAYER), TYRR_DUELIST);
     let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
     assert_eq!(p.base_class_id, TYRR_DUELIST);
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 0);
@@ -404,6 +389,6 @@ fn awakening_refuses_heroes_riders_and_a_declined_dialog() {
         &drain(&mut rx),
         server_packets::sm_ids::YOU_CANNOT_AWAKEN_WHILE_YOU_RE_TRANSFORMED_OR_RIDING
     ));
-    assert_eq!(class_id(&world), DUELIST);
+    assert_eq!(class_id(&world, PLAYER), DUELIST);
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
 }

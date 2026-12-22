@@ -53,15 +53,8 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
 }
 
-fn stand_by(world: &mut World, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
-    if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
-        (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
-    }
-}
-
 fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     handle_request_bypass_to_server(
         world,
         1,
@@ -70,7 +63,7 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
 }
 
 fn talk(world: &mut World, npc: i32, script: &str) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     handle_request_bypass_to_server(
         world,
         1,
@@ -91,14 +84,6 @@ fn instance_page(file: &str, npc: i32) -> String {
 
 fn cond(world: &World) -> Option<i32> {
     quest_cond(world, PLAYER, Q10341)
-}
-
-fn class_id(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .class_id
 }
 
 fn alive_monsters(world: &World, id: i32) -> Vec<i32> {
@@ -327,7 +312,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     assert_eq!(any_html(&mut rx), page("class_preview_duelist.html", orven));
 
     event(&mut world, orven, Q10341, "classTransfer");
-    assert_eq!(class_id(&world), DUELIST);
+    assert_eq!(class_id(&world, PLAYER), DUELIST);
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         page("30857-09.html", orven)

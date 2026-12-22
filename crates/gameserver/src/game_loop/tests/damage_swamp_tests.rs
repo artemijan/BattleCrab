@@ -69,14 +69,6 @@ fn sweep(world: &mut World, n: u64) {
     }
 }
 
-fn hp(world: &World) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp
-}
-
 fn run_speed(world: &World) -> f64 {
     world
         .objects
@@ -93,14 +85,14 @@ fn standing_in_a_damage_zone_hurts() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_damage_zone(&mut world, damage_params(0));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
     assert!(
-        hp(&world) < before,
+        hp(&world, PLAYER) < before,
         "lava should burn ({before} → {})",
-        hp(&world)
+        hp(&world, PLAYER)
     );
 }
 
@@ -109,11 +101,11 @@ fn outside_the_zone_is_safe() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
     insert_damage_zone(&mut world, damage_params(0));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
-    assert_eq!(hp(&world), before);
+    assert_eq!(hp(&world, PLAYER), before);
 }
 
 #[test]
@@ -123,11 +115,11 @@ fn a_disabled_damage_zone_does_nothing() {
     let mut p = damage_params(0);
     p.enabled = false; // 22 of the dist's 35 ship like this
     insert_damage_zone(&mut world, p);
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
-    assert_eq!(hp(&world), before);
+    assert_eq!(hp(&world, PLAYER), before);
 }
 
 #[test]
@@ -135,11 +127,11 @@ fn a_castle_trap_is_inert_outside_a_siege() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_damage_zone(&mut world, damage_params(CASTLE));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
-    assert_eq!(hp(&world), before, "no siege, no trap");
+    assert_eq!(hp(&world, PLAYER), before, "no siege, no trap");
 }
 
 #[test]
@@ -150,12 +142,12 @@ fn a_castle_trap_bites_during_a_siege() {
     world
         .sieges
         .insert(CASTLE, model::siege::Siege::new(CASTLE));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
     assert!(
-        hp(&world) < before,
+        hp(&world, PLAYER) < before,
         "the trap is armed while the siege runs"
     );
 }
@@ -206,11 +198,15 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
             blood_alliance_count: 0,
         },
     );
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
-    assert_eq!(hp(&world), before, "the castle's own defenders are immune");
+    assert_eq!(
+        hp(&world, PLAYER),
+        before,
+        "the castle's own defenders are immune"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -352,9 +348,9 @@ fn the_area_damage_stat_scales_zone_ticks() {
             mods.add.insert(Stat::DamageZoneVuln, v);
             world.objects.add_components(&PLAYER, mods);
         }
-        let before = hp(&world);
+        let before = hp(&world, PLAYER);
         sweep(&mut world, 20);
-        before - hp(&world)
+        before - hp(&world, PLAYER)
     };
 
     let plain = burn_with(None);

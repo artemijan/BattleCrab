@@ -14,10 +14,6 @@ const NOBLESSE: &str = "Q10369_NoblesseSoulTesting";
 const GOOD_TIME: &str = "Q10376_BloodyGoodTime";
 const CHAINS: &str = "Q00500_BrothersBoundInChains";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
 fn hold(world: &World, item: i32) -> i64 {
     item_count(world, PLAYER, item)
 }
@@ -56,20 +52,32 @@ fn use_on(world: &mut World, npc_id: i32, skill: i32) {
 fn a_noble_fills_the_bottle_gathers_fire_and_plants_the_tree() {
     let (mut world, mut rx) = noble_at("6");
     use_on(&mut world, 27_484, 9443);
-    assert_eq!(cond(&world, NOBLESSE), Some(7), "the bottle is full");
+    assert_eq!(
+        quest_cond(&world, PLAYER, NOBLESSE),
+        Some(7),
+        "the bottle is full"
+    );
     drain(&mut rx);
 
     give_quest(&mut world, PLAYER, NOBLESSE, "10");
     for energy in 1..=5 {
-        assert_eq!(cond(&world, NOBLESSE), Some(10));
+        assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(10));
         use_on(&mut world, 33_735, 9442);
         assert_eq!(hold(&world, 34_891), energy);
     }
-    assert_eq!(cond(&world, NOBLESSE), Some(11), "five energies of fire");
+    assert_eq!(
+        quest_cond(&world, PLAYER, NOBLESSE),
+        Some(11),
+        "five energies of fire"
+    );
 
     give_quest(&mut world, PLAYER, NOBLESSE, "16");
     use_on(&mut world, 19_293, 9444);
-    assert_eq!(cond(&world, NOBLESSE), Some(17), "the tree is planted");
+    assert_eq!(
+        quest_cond(&world, PLAYER, NOBLESSE),
+        Some(17),
+        "the tree is planted"
+    );
     assert_eq!(hold(&world, 34_962), 1);
 }
 
@@ -80,18 +88,18 @@ fn evas_avatar_waits_in_the_hidden_space_and_makes_the_noble() {
     talk(&mut world, cerenas, NOBLESSE);
     let inside = instance_of(&world, PLAYER);
     assert!(inside > 0, "let in");
-    assert_eq!(cond(&world, NOBLESSE), Some(15));
+    assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(15));
     let avatar = alive(&world, inside, 33_686)[0];
     go_to(&mut world, avatar);
     talk(&mut world, avatar, NOBLESSE);
     event(&mut world, avatar, NOBLESSE, "33686-06.html");
-    assert_eq!(cond(&world, NOBLESSE), Some(16));
+    assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(16));
     assert_eq!(hold(&world, 34_961), 1, "the helping seed");
 
     let (mut world, _rx) = noble_at("17");
     let cerenas = npc_here(&mut world, 31_281);
     event(&mut world, cerenas, "EvasHiddenSpace", "enterInstance");
-    assert_eq!(cond(&world, NOBLESSE), Some(18));
+    assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(18));
     let inside = instance_of(&world, PLAYER);
     let avatar = alive(&world, inside, 33_686)[0];
     go_to(&mut world, avatar);
@@ -113,17 +121,21 @@ fn the_advent_of_delusion_moves_the_quest_only_in_its_turn() {
     event(&mut world, casca, "AdventOfDelusion", "enterInstance");
     let inside = instance_of(&world, PLAYER);
     assert!(inside > 0);
-    assert_eq!(cond(&world, GOOD_TIME), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, GOOD_TIME), Some(3));
     let casca = alive(&world, inside, 32_139)[0];
     go_to(&mut world, casca);
     event(&mut world, casca, "AdventOfDelusion", "exitInstance");
-    assert_eq!(cond(&world, GOOD_TIME), Some(3), "F237: the vein lives");
+    assert_eq!(
+        quest_cond(&world, PLAYER, GOOD_TIME),
+        Some(3),
+        "F237: the vein lives"
+    );
 
     let vein = alive(&world, inside, 27_481)[0];
     game_loop::npc::npc_do_die(&mut world, vein, PLAYER);
-    assert_eq!(cond(&world, GOOD_TIME), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, GOOD_TIME), Some(4));
     event(&mut world, casca, "AdventOfDelusion", "exitInstance");
-    assert_eq!(cond(&world, GOOD_TIME), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, GOOD_TIME), Some(5));
     assert_eq!(instance_of(&world, PLAYER), 0, "and out");
 }
 
@@ -142,7 +154,7 @@ fn a_sin_eater_turns_kills_into_penitence() {
         kill(&mut world, 20_120);
     }
     assert_eq!(hold(&world, 36_077), 10);
-    assert_eq!(cond(&world, CHAINS), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, CHAINS), Some(2));
 
     unsummon_agathion(&mut world, PLAYER);
     kill(&mut world, 20_120);
@@ -174,7 +186,7 @@ fn the_corpses_give_their_essence_to_those_who_fought() {
         crate::game_loop::quests::notify_first_talk(&mut world, 1, PLAYER, corpse, body);
         crate::game_loop::quests::notify_first_talk(&mut world, 2, RAID[1], corpse, body);
     }
-    assert_eq!(cond(&world, QUEST), Some(2), "three essences");
+    assert_eq!(quest_cond(&world, PLAYER, QUEST), Some(2), "three essences");
     assert_eq!(
         quest_cond(&world, RAID[1], QUEST),
         Some(1),
@@ -210,10 +222,14 @@ fn learned_abilities_are_the_last_of_the_first_test() {
     }
     crate::game_loop::skills::ability::set_ability_points_used(&mut world, PLAYER, 15);
     crate::game_loop::quests::notify_ability_points_changed(&mut world, PLAYER);
-    assert_eq!(cond(&world, QUEST), Some(2), "one point short");
+    assert_eq!(
+        quest_cond(&world, PLAYER, QUEST),
+        Some(2),
+        "one point short"
+    );
     crate::game_loop::skills::ability::set_ability_points_used(&mut world, PLAYER, 16);
     crate::game_loop::quests::notify_ability_points_changed(&mut world, PLAYER);
-    assert_eq!(cond(&world, QUEST), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, QUEST), Some(3));
 }
 
 /// F237: a mark of valor to everyone still on the field, and no one else.
@@ -259,5 +275,5 @@ fn the_four_reports_reach_the_blackbird_clan() {
     talk(&mut world, glenkinchie, LAST);
     event(&mut world, glenkinchie, LAST, "34063-02.html");
     assert!(quest_completed(&world, PLAYER, LAST));
-    assert_eq!(cond(&world, MAIN), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, MAIN), Some(2));
 }

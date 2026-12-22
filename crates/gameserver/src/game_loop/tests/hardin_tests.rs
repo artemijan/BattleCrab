@@ -45,10 +45,6 @@ fn event(world: &mut World, npc: i32, event: &str) {
     );
 }
 
-fn player(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&PLAYER).unwrap()
-}
-
 fn page(name: &str, npc: i32) -> String {
     dist_page(
         &format!("data/scripts/ai/areas/TalkingIsland/Hardin/{name}"),
@@ -107,7 +103,7 @@ fn hardin_reawakens_and_records_the_original_class() {
 
     event(&mut world, hardin, &format!("try_{SIGEL_HELL_KNIGHT}"));
 
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert_eq!(p.class_id, SIGEL_HELL_KNIGHT);
     assert_eq!(p.base_class_id, SIGEL_HELL_KNIGHT);
     assert_eq!(p.original_class_id, Some(SIGEL_PHOENIX_KNIGHT));
@@ -125,8 +121,11 @@ fn hardin_reawakens_and_records_the_original_class() {
     // A second re-awakening keeps the first original class.
     give_item(&mut world, PLAYER, 990_103, CHAOS_ESSENCE, 1);
     event(&mut world, hardin, &format!("try_{SIGEL_EVA_TEMPLAR}"));
-    assert_eq!(player(&world).class_id, SIGEL_EVA_TEMPLAR);
-    assert_eq!(player(&world).original_class_id, Some(SIGEL_PHOENIX_KNIGHT));
+    assert_eq!(player(&world, PLAYER).class_id, SIGEL_EVA_TEMPLAR);
+    assert_eq!(
+        player(&world, PLAYER).original_class_id,
+        Some(SIGEL_PHOENIX_KNIGHT)
+    );
 }
 
 /// F94: a class the list does not offer is refused.
@@ -135,7 +134,7 @@ fn hardin_refuses_a_class_off_the_list() {
     let (mut world, _rx, hardin) = hardin_world(SIGEL_PHOENIX_KNIGHT);
     give_item(&mut world, PLAYER, 990_104, CHAOS_ESSENCE, 1);
     event(&mut world, hardin, &format!("try_{TYRR_DUELIST}"));
-    assert_eq!(player(&world).class_id, SIGEL_PHOENIX_KNIGHT);
+    assert_eq!(player(&world, PLAYER).class_id, SIGEL_PHOENIX_KNIGHT);
     assert_eq!(item_count(&world, PLAYER, CHAOS_ESSENCE), 1);
 }
 
@@ -144,7 +143,10 @@ fn admin_setclass_on_the_base_class_forgets_the_original_class() {
     let (mut world, _rx, hardin) = hardin_world(SIGEL_PHOENIX_KNIGHT);
     give_item(&mut world, PLAYER, 990_105, CHAOS_ESSENCE, 1);
     event(&mut world, hardin, &format!("try_{SIGEL_HELL_KNIGHT}"));
-    assert_eq!(player(&world).original_class_id, Some(SIGEL_PHOENIX_KNIGHT));
+    assert_eq!(
+        player(&world, PLAYER).original_class_id,
+        Some(SIGEL_PHOENIX_KNIGHT)
+    );
 
     crate::game_loop::admin::use_admin_command(
         &mut world,
@@ -152,8 +154,8 @@ fn admin_setclass_on_the_base_class_forgets_the_original_class() {
         &format!("admin_setclass {SIGEL_EVA_TEMPLAR}"),
         false,
     );
-    assert_eq!(player(&world).class_id, SIGEL_EVA_TEMPLAR);
-    assert_eq!(player(&world).original_class_id, None);
+    assert_eq!(player(&world, PLAYER).class_id, SIGEL_EVA_TEMPLAR);
+    assert_eq!(player(&world, PLAYER).original_class_id, None);
     assert_eq!(
         crate::game_loop::helpers::player_var(&world, PLAYER, crate::model::ORIGINAL_CLASS_VAR),
         None

@@ -129,14 +129,6 @@ fn sweep(world: &mut World, n: u64) {
     }
 }
 
-fn hp(world: &World) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp
-}
-
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -144,14 +136,14 @@ fn a_player_standing_in_a_damage_zone_takes_damage() {
     let (mut world, _db, _l) = zone_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_effect_zone(&mut world, params(vec![(BURN_ID, 1)]));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20); // 20 s — several 6 s reuses
 
     assert!(
-        hp(&world) < before,
+        hp(&world, PLAYER) < before,
         "the zone should have burned the player ({before} → {})",
-        hp(&world)
+        hp(&world, PLAYER)
     );
 }
 
@@ -160,12 +152,12 @@ fn a_player_outside_the_zone_is_untouched() {
     let (mut world, _db, _l) = zone_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
     insert_effect_zone(&mut world, params(vec![(BURN_ID, 1)]));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
     assert_eq!(
-        hp(&world),
+        hp(&world, PLAYER),
         before,
         "standing outside the cuboid must be safe"
     );
@@ -177,14 +169,14 @@ fn the_zone_fires_on_its_own_reuse_not_every_sweep() {
     let (mut world, _db, _l) = zone_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_effect_zone(&mut world, params(vec![(BURN_ID, 1)]));
-    let full = hp(&world);
+    let full = hp(&world, PLAYER);
 
     sweep(&mut world, 7); // ~7 s → one reuse elapsed
-    let after_one = full - hp(&world);
+    let after_one = full - hp(&world, PLAYER);
     assert!(after_one > 0.0, "at least one tick landed");
 
     sweep(&mut world, 7); // ~14 s total
-    let after_two = full - hp(&world);
+    let after_two = full - hp(&world, PLAYER);
 
     assert!(
         after_two < after_one * 3.0,
@@ -199,12 +191,12 @@ fn a_disabled_zone_does_nothing() {
     let mut p = params(vec![(BURN_ID, 1)]);
     p.enabled = false; // `default_enabled="false"`, e.g. the siege traps
     insert_effect_zone(&mut world, p);
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
     assert_eq!(
-        hp(&world),
+        hp(&world, PLAYER),
         before,
         "a disabled zone waits for a script to enable it"
     );
@@ -219,12 +211,12 @@ fn an_npc_targeted_zone_casts_on_nobody() {
     let mut p = params(vec![(BURN_ID, 1)]);
     p.casts_on_players = false;
     insert_effect_zone(&mut world, p);
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
     assert_eq!(
-        hp(&world),
+        hp(&world, PLAYER),
         before,
         "targetClass=Npc zones are inert for players"
     );
@@ -237,11 +229,11 @@ fn zero_chance_never_fires() {
     let mut p = params(vec![(BURN_ID, 1)]);
     p.chance = 0;
     insert_effect_zone(&mut world, p);
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 30);
 
-    assert_eq!(hp(&world), before, "chance 0 means never");
+    assert_eq!(hp(&world, PLAYER), before, "chance 0 means never");
 }
 
 #[test]
@@ -272,7 +264,7 @@ fn a_dead_player_is_skipped() {
 
     sweep(&mut world, 20);
 
-    assert_eq!(hp(&world), 1.0, "a corpse doesn't keep burning");
+    assert_eq!(hp(&world, PLAYER), 1.0, "a corpse doesn't keep burning");
 }
 
 #[test]
@@ -280,11 +272,11 @@ fn multiple_skills_all_land_in_one_tick() {
     let (mut world, _db, _l) = zone_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_effect_zone(&mut world, params(vec![(BURN_ID, 1), (BUFF_ID, 1)]));
-    let before = hp(&world);
+    let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
 
-    assert!(hp(&world) < before, "the damage skill landed");
+    assert!(hp(&world, PLAYER) < before, "the damage skill landed");
     let buffs = world.objects.get_component::<Buffs>(&PLAYER).unwrap();
     assert!(
         buffs.0.iter().any(|b| b.skill_id == BUFF_ID),

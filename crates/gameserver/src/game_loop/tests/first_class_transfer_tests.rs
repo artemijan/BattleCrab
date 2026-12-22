@@ -42,21 +42,6 @@ fn talk(world: &mut World, npc: i32) {
     );
 }
 
-fn first_talk(world: &mut World, npc: i32) {
-    let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
-    world
-        .objects
-        .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
-    quests::notify_first_talk(world, 1, PLAYER, npc, npc_id);
-}
-
-fn stand_by(world: &mut World, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
-    if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
-        (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
-    }
-}
-
 fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, OUTSIDE.0 + 50, OUTSIDE.1, OUTSIDE.2, 0)
         .expect("spawned")
@@ -82,7 +67,7 @@ fn in_labyrinth() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
         .allowed_instance_of(PLAYER)
         .expect("entered");
     let officer = in_world(&world, id, OFFICER)[0];
-    stand_by(&mut world, officer);
+    stand_by(&mut world, PLAYER, officer);
     (world, rx, id, officer)
 }
 
@@ -156,7 +141,7 @@ fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
 fn room_one_clears_when_every_operative_falls() {
     let (mut world, mut rx, id, officer) = in_labyrinth();
     drain(&mut rx);
-    first_talk(&mut world, officer);
+    first_talk(&mut world, PLAYER, officer);
     assert_eq!(
         any_html(&mut rx),
         dist_page(
@@ -193,8 +178,8 @@ fn three_marks_of_belis_open_room_three() {
     let (mut world, mut rx, id, _officer) = in_labyrinth();
     world.instances.set_status(id, 4);
     let verifier = in_world(&world, id, VERIFIER)[0];
-    stand_by(&mut world, verifier);
-    first_talk(&mut world, verifier);
+    stand_by(&mut world, PLAYER, verifier);
+    first_talk(&mut world, PLAYER, verifier);
     give_item(&mut world, PLAYER, 990_001, BELIS_MARK, 3);
     drain(&mut rx);
     for page in ["33215-01.html", "33215-02.html", "33215-03.html"] {

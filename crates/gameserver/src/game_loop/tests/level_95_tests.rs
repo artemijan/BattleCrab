@@ -16,10 +16,6 @@ const AKU: i32 = 33671;
 const Q10571: &str = "Q10571_StrategicReconciliation";
 const Q10594: &str = "Q10594_FergasonsScheme";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
 /// Fifty traces from either place, and Tarti pays once.
 #[test]
 fn q10571_strategic_reconciliation() {
@@ -27,19 +23,19 @@ fn q10571_strategic_reconciliation() {
     let tarti = npc_here(&mut world, TARTI);
     talk(&mut world, tarti, Q10571);
     event(&mut world, tarti, Q10571, "34360-04.htm");
-    assert_ne!(cond(&world, Q10571), Some(1), "level 95");
+    assert_ne!(quest_cond(&world, PLAYER, Q10571), Some(1), "level 95");
     set_level(&mut world, PLAYER, 95);
     assert!(page(&mut world, &mut rx, tarti, Q10571).contains("34360-02.htm"));
     event(&mut world, tarti, Q10571, "34360-04.htm");
     give_item(&mut world, PLAYER, 990_001, 48162, 49);
     event(&mut world, tarti, Q10571, "34360-07.html");
-    assert_eq!(cond(&world, Q10571), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10571), Some(1));
     kill_until(&mut world, Q10571, 23755, 1);
-    assert_eq!(cond(&world, Q10571), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10571), Some(2));
     assert_eq!(item_count(&world, PLAYER, 48162), 50);
     set_level(&mut world, PLAYER, 94);
     event(&mut world, tarti, Q10571, "34360-07.html");
-    assert_eq!(cond(&world, Q10571), Some(2), "below 95");
+    assert_eq!(quest_cond(&world, PLAYER, Q10571), Some(2), "below 95");
     set_level(&mut world, PLAYER, 95);
     event(&mut world, tarti, Q10571, "34360-07.html");
     assert!(quest_completed(&world, PLAYER, Q10571));
@@ -90,11 +86,11 @@ fn q10594_fergasons_scheme() {
         "maestro_ferguson_q10594_05.htm",
     );
     event(&mut world, aku, Q10594, "sofa_aku_q10594_02.htm");
-    assert_eq!(cond(&world, Q10594), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10594), Some(1));
     event(&mut world, sizrak, Q10594, "sofa_sizraku_q10594_02.htm");
     assert!(page(&mut world, &mut rx, aku, Q10594).contains("Fergason is involved"));
     talk(&mut world, fergason, Q10594);
-    assert_eq!(cond(&world, Q10594), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10594), Some(3));
     kill(&mut world, 23213);
     event(&mut world, aku, Q10594, "sofa_aku_q10594_02.htm");
     kill(&mut world, 23213);
@@ -113,9 +109,9 @@ fn q10594_fergasons_scheme() {
         Q10594,
         "maestro_ferguson_q10594_11.htm",
     );
-    assert_eq!(cond(&world, Q10594), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q10594), Some(4));
     kill(&mut world, 23236);
-    assert_eq!(cond(&world, Q10594), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, Q10594), Some(5));
     let adena = item_count(&world, PLAYER, 57);
     event(
         &mut world,

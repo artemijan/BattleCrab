@@ -281,10 +281,6 @@ const Q198: &str = "Q00198_SevenSignsEmbryo";
 const HIDEOUT: &str = "SSQHideoutOfTheDawn";
 const EVIL_THOUGHTS: i32 = 27346;
 
-fn die(world: &mut World, npc: i32) {
-    game_loop::npc::npc_do_die(world, npc, PLAYER);
-}
-
 /// Wood's hideout, Franz, the monster, and its sculpture read. F176, F209.
 #[test]
 fn q198_embryo() {
@@ -310,7 +306,7 @@ fn q198_embryo() {
     event(&mut world, franz, Q198, "fight");
     let monster = inner(&world, EVIL_THOUGHTS)[0];
     stand_by(&mut world, monster);
-    die(&mut world, monster);
+    slay(&mut world, PLAYER, monster);
     assert_eq!(quest_cond(&world, PLAYER, Q198), Some(2));
     let franz = inner_talk(&mut world, 32597, Q198);
     event(&mut world, franz, Q198, "32597-11.html");
@@ -390,7 +386,7 @@ fn q10292_girl_of_doubt() {
     assert_eq!(inside(&world), 0, "Elcadia lets the player out");
     for _ in 0..10 {
         let bandit = beside(&mut world, 18906);
-        die(&mut world, bandit);
+        slay(&mut world, PLAYER, bandit);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(4));
     stand_by(&mut world, man);
@@ -402,15 +398,15 @@ fn q10292_girl_of_doubt() {
     event(&mut world, elcadia, Q10292, "SPAWN");
     assert_eq!(inner(&world, 27422).len(), 1, "one pair at a time");
     let first = inner(&world, 27422)[0];
-    die(&mut world, first);
+    slay(&mut world, PLAYER, first);
     seconds(&mut world, 61);
     assert!(inner(&world, 27424).is_empty(), "time is up");
     event(&mut world, elcadia, Q10292, "SPAWN");
     let second = inner(&world, 27424)[0];
-    die(&mut world, second);
+    slay(&mut world, PLAYER, second);
     assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(5), "both at once");
     let first = inner(&world, 27422)[0];
-    die(&mut world, first);
+    slay(&mut world, PLAYER, first);
     let elcadia = inner_talk(&mut world, 32784, Q10292);
     event(&mut world, elcadia, Q10292, "32784-14.html");
     talk(&mut world, elcadia, TENT);

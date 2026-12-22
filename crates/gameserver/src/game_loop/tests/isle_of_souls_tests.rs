@@ -46,10 +46,6 @@ pub(super) fn kill_rolling(world: &mut World, npc_id: i32, roll: i32) {
     world.clear_forced_rolls();
 }
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
 /// 10386: one Vaccine Box however often the button is pressed, and each step
 /// in its turn. 10387 wants it done, the party kills Spicula Zero, and the
 /// third reward is the page's four pouches (F215).
@@ -60,7 +56,7 @@ fn q10386_and_q10387() {
         [TAPOY, HESED, WATCHMAN, VERNA].map(|n| npc_here(&mut world, n));
     talk(&mut world, tapoy, Q10386);
     event(&mut world, tapoy, Q10386, "30499-03.htm");
-    assert_ne!(cond(&world, Q10386), Some(1), "level 93");
+    assert_ne!(quest_cond(&world, PLAYER, Q10386), Some(1), "level 93");
     set_level(&mut world, PLAYER, 93);
     talk(&mut world, tapoy, Q10386);
     event(&mut world, tapoy, Q10386, "30499-03.htm");
@@ -68,16 +64,20 @@ fn q10386_and_q10387() {
     assert_eq!(item_count(&world, PLAYER, 36073), 1);
     event(&mut world, verna, Q10386, "33796-03.html");
     event(&mut world, watchman, Q10386, "33797-03.html");
-    assert_eq!(cond(&world, Q10386), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10386), Some(1));
     event(&mut world, hesed, Q10386, "33780-04.html");
     event(&mut world, watchman, Q10386, "33797-03.html");
     assert_eq!(item_count(&world, PLAYER, 36073), 0);
     talk(&mut world, hesed, Q10386);
-    assert_eq!(cond(&world, Q10386), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10386), Some(3));
     event(&mut world, verna, Q10386, "33796-03.html");
     talk(&mut world, hesed, Q10387);
     event(&mut world, hesed, Q10387, "33780-02.htm");
-    assert_ne!(cond(&world, Q10387), Some(1), "the journey first");
+    assert_ne!(
+        quest_cond(&world, PLAYER, Q10387),
+        Some(1),
+        "the journey first"
+    );
     talk(&mut world, hesed, Q10386);
     assert!(quest_completed(&world, PLAYER, Q10386));
     assert_eq!(item_count(&world, PLAYER, 17526), 1);
@@ -87,12 +87,12 @@ fn q10386_and_q10387() {
     event(&mut world, hesed, Q10387, "33780-02.htm");
     mate_on(&mut world, Q10387, 2, 100);
     kill(&mut world, 25901);
-    assert_eq!(cond(&world, Q10387), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10387), Some(1));
     assert_eq!(quest_cond(&world, MATE, Q10387), Some(3));
     event(&mut world, verna, Q10387, "33796-05.html");
     event(&mut world, verna, Q10387, "reward3");
     kill(&mut world, 25901);
-    assert_eq!(cond(&world, Q10387), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10387), Some(3));
     assert!(page(&mut world, &mut rx, verna, Q10387).contains("33796-08.html"));
     event(&mut world, verna, Q10387, "reward3");
     assert!(quest_completed(&world, PLAYER, Q10387));
@@ -123,9 +123,9 @@ fn q587_more_aggressive_operation() {
     assert_eq!(item_count(&world, PLAYER, 48383), 4);
     set_var(&mut world, Q587, "killed_23254", "398");
     kill(&mut world, 23254);
-    assert_eq!(cond(&world, Q587), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q587), Some(1));
     kill(&mut world, 23267);
-    assert_eq!(cond(&world, Q587), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q587), Some(2));
     event(&mut world, hesed, Q587, "33780-08.html");
     assert!(quest_completed(&world, PLAYER, Q587));
     assert_eq!(item_count(&world, PLAYER, 48383), 0);
@@ -142,9 +142,9 @@ fn q588_head_on_crash() {
         kill(&mut world, 23304);
     }
     event(&mut world, verna, Q588, "33796-05.html");
-    assert_eq!(cond(&world, Q588), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q588), Some(1));
     kill(&mut world, 23304);
-    assert_eq!(cond(&world, Q588), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q588), Some(2));
     event(&mut world, verna, Q588, "33796-05.html");
     assert!(quest_completed(&world, PLAYER, Q588));
     set_level(&mut world, PLAYER, 93);
@@ -173,14 +173,14 @@ fn q752_uncover_the_secret() {
     kill_rolling(&mut world, 23246, 10);
     kill_rolling(&mut world, 23246, 9);
     assert_eq!(item_count(&world, PLAYER, 36075), 1);
-    assert_eq!(cond(&world, Q752), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q752), Some(1));
     give_item(&mut world, PLAYER, 990_001, 36075, 19);
     give_item(&mut world, PLAYER, 990_002, 36074, 8);
     kill(&mut world, 23246);
     assert_eq!(item_count(&world, PLAYER, 36075), 20);
-    assert_eq!(cond(&world, Q752), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q752), Some(1));
     kill_until(&mut world, Q752, 23303, 1);
-    assert_eq!(cond(&world, Q752), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q752), Some(2));
     event(&mut world, hesed, Q752, "33780-05.html");
     assert!(quest_completed(&world, PLAYER, Q752));
     assert_eq!(item_count(&world, PLAYER, 36082), 1);
@@ -202,7 +202,7 @@ fn q753_reacting_to_a_crisis() {
     event(&mut world, verna, Q753, "33796-02.htm");
     event(&mut world, verna, Q753, "33796-02.htm");
     event(&mut world, verna, Q753, "33796-05.html");
-    assert_eq!(cond(&world, Q753), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q753), Some(1));
     assert_eq!(item_count(&world, PLAYER, 36065), 1);
 
     let hp = |world: &World| game_loop::helpers::hp_fraction(world, generator).unwrap();
@@ -230,10 +230,10 @@ fn q753_reacting_to_a_crisis() {
     for _ in 0..4 {
         kill(&mut world, 19296);
     }
-    assert_eq!(cond(&world, Q753), Some(1), "and the keys");
+    assert_eq!(quest_cond(&world, PLAYER, Q753), Some(1), "and the keys");
     give_item(&mut world, PLAYER, 990_003, 36054, 29);
     kill_until(&mut world, Q753, 23270, 1);
-    assert_eq!(cond(&world, Q753), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q753), Some(2));
     assert_eq!(item_count(&world, PLAYER, 36054), 30);
     assert_eq!(item_count(&world, PLAYER, 36065), 0);
     event(&mut world, verna, Q753, "33796-05.html");
@@ -252,9 +252,9 @@ fn q753_keys_first() {
     for _ in 0..4 {
         kill(&mut world, 19296);
     }
-    assert_eq!(cond(&world, Q753), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q753), Some(1));
     kill(&mut world, 19296);
-    assert_eq!(cond(&world, Q753), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q753), Some(2));
 }
 
 /// 567: the whole way, one scroll home, today's dailies.
@@ -275,7 +275,7 @@ fn q567_basic_mission_isle_of_souls() {
     ] {
         event(&mut world, penny, Q567, button);
     }
-    assert_eq!(cond(&world, Q567), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q567), Some(1));
     // F215: the button that takes the mission.
     drain(&mut rx);
     event(&mut world, penny, Q567, "34413-05.html");
@@ -284,21 +284,25 @@ fn q567_basic_mission_isle_of_souls() {
     talk(&mut world, tapoy, Q567);
     event(&mut world, tapoy, Q567, "30499-03.html");
     talk(&mut world, tapoy, Q567);
-    assert_eq!(cond(&world, Q567), Some(3), "the journey first");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q567),
+        Some(3),
+        "the journey first"
+    );
     assert!(page(&mut world, &mut rx, penny, Q567).contains("Lapathia"));
     complete(&mut world, Q10386);
     assert!(page(&mut world, &mut rx, tapoy, Q567).contains("Teleport Device"));
-    assert_eq!(cond(&world, Q567), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q567), Some(4));
     talk(&mut world, hesed, Q567);
     event(&mut world, hesed, Q567, "33780-03.html");
     done_today(&mut world, Q752);
     complete(&mut world, Q587);
     new_day(&mut world, Q587);
     talk(&mut world, hesed, Q567);
-    assert_eq!(cond(&world, Q567), Some(5), "yesterday's");
+    assert_eq!(quest_cond(&world, PLAYER, Q567), Some(5), "yesterday's");
     done_today(&mut world, Q587);
     talk(&mut world, hesed, Q567);
-    assert_eq!(cond(&world, Q567), Some(6));
+    assert_eq!(quest_cond(&world, PLAYER, Q567), Some(6));
     give_item(&mut world, PLAYER, 990_005, ADEN_SCROLL, 2);
     event(&mut world, hesed, Q567, "usescroll");
     assert_eq!(
@@ -332,7 +336,7 @@ fn q568_special_mission_nornils_cave() {
     game_loop::helpers::set_player_var_int(&mut world, PLAYER, "ADVENTURE_GUILD", 40000);
     talk(&mut world, penny, Q567);
     event(&mut world, penny, Q567, "34413-04.htm");
-    assert_ne!(cond(&world, Q567), Some(1), "93 and 94");
+    assert_ne!(quest_cond(&world, PLAYER, Q567), Some(1), "93 and 94");
     talk(&mut world, penny, Q568);
     event(&mut world, penny, Q568, "34413-04.htm");
     set_var(&mut world, Q568, "cond", "5");
@@ -340,7 +344,7 @@ fn q568_special_mission_nornils_cave() {
         done_today(&mut world, quest);
     }
     talk(&mut world, hesed, Q568);
-    assert_eq!(cond(&world, Q568), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, Q568), Some(5));
     done_today(&mut world, Q588);
     talk(&mut world, hesed, Q568);
     event(&mut world, penny, Q568, "34413-10.html");
@@ -358,7 +362,7 @@ fn q10567_special_mission_nornils_garden() {
     talk(&mut world, penny, Q10567);
     event(&mut world, penny, Q10567, "34413-04.htm");
     event(&mut world, penny, Q10567, "34413-10.html");
-    assert_eq!(cond(&world, Q10567), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10567), Some(1));
     drain(&mut rx);
     event(&mut world, penny, Q10567, "34413-05.html");
     assert!(any_html(&mut rx).contains("34413-06.html"));
@@ -368,7 +372,7 @@ fn q10567_special_mission_nornils_garden() {
     assert!(page(&mut world, &mut rx, tapoy, Q10567).contains("Soulless One"));
     event(&mut world, hesed, Q10567, "33780-03.html");
     talk(&mut world, hesed, Q10567);
-    assert_eq!(cond(&world, Q10567), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, Q10567), Some(5));
     complete(&mut world, Q10387);
     new_day(&mut world, Q10387);
     assert!(page(&mut world, &mut rx, hesed, Q10567).contains("33780-05.html"));
@@ -391,12 +395,12 @@ fn q493_and_q569_seal_of_shilen() {
     let [penny, georgio] = [PENNY, GEORGIO].map(|n| npc_here(&mut world, n));
     talk(&mut world, georgio, Q493);
     event(&mut world, georgio, Q493, "33515-05.htm");
-    assert_ne!(cond(&world, Q493), Some(1), "level 95");
+    assert_ne!(quest_cond(&world, PLAYER, Q493), Some(1), "level 95");
     game_loop::helpers::set_player_var_int(&mut world, PLAYER, "ADVENTURE_GUILD", 40000);
     talk(&mut world, penny, Q569);
     event(&mut world, penny, Q569, "34413-04.htm");
     event(&mut world, penny, Q569, "34413-07.html");
-    assert_eq!(cond(&world, Q569), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q569), Some(1));
     event(&mut world, georgio, Q569, "33515-03.html");
 
     set_level(&mut world, PLAYER, 95);
@@ -404,17 +408,17 @@ fn q493_and_q569_seal_of_shilen() {
     event(&mut world, georgio, Q493, "33515-05.htm");
     mate_on(&mut world, Q493, 1, 100);
     for guest in 23147..=23151 {
-        assert_eq!(cond(&world, Q493), Some(1));
+        assert_eq!(quest_cond(&world, PLAYER, Q493), Some(1));
         for _ in 0..50 {
             kill(&mut world, guest);
         }
     }
-    assert_eq!(cond(&world, Q493), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q493), Some(2));
     assert_eq!(quest_cond(&world, MATE, Q493), Some(2));
     complete(&mut world, Q493);
     new_day(&mut world, Q493);
     talk(&mut world, georgio, Q569);
-    assert_eq!(cond(&world, Q569), Some(2), "yesterday's");
+    assert_eq!(quest_cond(&world, PLAYER, Q569), Some(2), "yesterday's");
     let before = exp(&world);
     set_var(&mut world, Q493, "cond", "2");
     let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
@@ -424,9 +428,9 @@ fn q493_and_q569_seal_of_shilen() {
     assert!(exp(&world) > before);
 
     assert!(page(&mut world, &mut rx, georgio, Q569).contains("Teleport Device"));
-    assert_eq!(cond(&world, Q569), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q569), Some(3));
     event(&mut world, georgio, Q569, "33515-03.html");
-    assert_eq!(cond(&world, Q569), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q569), Some(3));
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 1);
     event(&mut world, penny, Q569, "34413-07.html");
     assert!(quest_completed(&world, PLAYER, Q569));
@@ -486,7 +490,7 @@ fn counts_and_ranges() {
     set_var(&mut world, Q587, "killed_23254", "399");
     kill_rolling(&mut world, 23260, 99);
     assert_eq!(log(&mut world, Q587), [(58711, true, 400)]);
-    assert_eq!(cond(&world, Q587), Some(1), "no modules yet");
+    assert_eq!(quest_cond(&world, PLAYER, Q587), Some(1), "no modules yet");
     kill_rolling(&mut world, 23262, 4);
     assert_eq!(item_count(&world, PLAYER, 36074), 1);
 

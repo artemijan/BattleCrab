@@ -17,14 +17,6 @@ const Q10577: &str = "Q10577_TemperARustingBlade";
 const Q10578: &str = "Q10578_TheSoulOfASword";
 const Q10579: &str = "Q10579_ContainingTheAttributePower";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
-fn have(world: &World, item: i32) -> i64 {
-    item_count(world, PLAYER, item)
-}
-
 fn oid_of(world: &World, item: i32) -> i32 {
     world
         .objects
@@ -52,14 +44,14 @@ fn q10566_best_choice() {
     let herphah = npc_here(&mut world, 34362);
     assert!(page(&mut world, &mut rx, herphah, Q10566).contains("Only Premium"));
     event(&mut world, herphah, Q10566, "34362-04.htm");
-    assert_ne!(cond(&world, Q10566), Some(1));
+    assert_ne!(quest_cond(&world, PLAYER, Q10566), Some(1));
     grant_premium(&mut world, PLAYER);
     talk(&mut world, herphah, Q10566);
     drain(&mut rx);
     event(&mut world, herphah, Q10566, "34362-04.htm");
     assert!(any_html(&mut rx).contains("Alright. Complete the missions"));
     event(&mut world, herphah, Q10566, "34362-07.html");
-    assert_eq!(have(&world, 48250), 0, "F224");
+    assert_eq!(item_count(&world, PLAYER, 48250), 0, "F224");
 
     for quest in [Q10575, Q10576, Q10577, Q10578] {
         complete(&mut world, quest);
@@ -74,7 +66,13 @@ fn q10566_best_choice() {
     }
     event(&mut world, herphah, Q10566, "34362-07.html");
     assert!(quest_completed(&world, PLAYER, Q10566));
-    assert_eq!((have(&world, 48250), have(&world, 48172)), (1, 0));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48250),
+            item_count(&world, PLAYER, 48172)
+        ),
+        (1, 0)
+    );
 }
 
 /// The practice rod and bait in hand on a shore, and one cast that lands.
@@ -88,12 +86,16 @@ fn cast_until_caught(world: &mut World) {
     game_loop::space::position::set_position(world, PLAYER, (100, 200, 0));
     insert_zone(world, ZoneKind::Fishing, 0, 160, 0, 1000);
     insert_zone(world, ZoneKind::Water, 160, 1000, 0, 1000);
-    let fish = have(world, 46736);
+    let fish = item_count(world, PLAYER, 46736);
     game_loop::activities::fishing::toggle_fishing(world, PLAYER);
     world.force_rolls([0; 8]);
     advance_world(world, 1100);
     world.clear_forced_rolls();
-    assert_eq!(have(world, 46736), fish + 1, "a practice fish");
+    assert_eq!(
+        item_count(world, PLAYER, 46736),
+        fish + 1,
+        "a practice fish"
+    );
     game_loop::activities::fishing::stop_fishing(world, PLAYER, 2);
     game_loop::space::position::set_position(world, PLAYER, stood);
     // The rod taken off takes the bait with it.
@@ -118,19 +120,32 @@ fn q10575_lets_go_fishing() {
     assert!(page(&mut world, &mut rx, santiago, Q10575).contains("34138-03.html"));
     event(&mut world, santiago, Q10575, "34138-05.html");
     event(&mut world, santiago, Q10575, "34138-05.html");
-    assert_eq!((have(&world, 46737), have(&world, 46738)), (50, 1), "once");
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 46737),
+            item_count(&world, PLAYER, 46738)
+        ),
+        (50, 1),
+        "once"
+    );
     for _ in 0..4 {
         quests::notify_fishing(&mut world, PLAYER, true);
         quests::notify_fishing(&mut world, PLAYER, false);
     }
     event(&mut world, santiago, Q10575, "34138-07.html");
-    assert_eq!(cond(&world, Q10575), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10575), Some(2));
     cast_until_caught(&mut world);
-    assert_eq!(cond(&world, Q10575), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10575), Some(3));
     event(&mut world, santiago, Q10575, "34138-07.html");
     assert!(quest_completed(&world, PLAYER, Q10575));
-    assert_eq!((have(&world, 48173), have(&world, 46737)), (1, 0));
-    assert_eq!(have(&world, 46739), 1);
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48173),
+            item_count(&world, PLAYER, 46737)
+        ),
+        (1, 0)
+    );
+    assert_eq!(item_count(&world, PLAYER, 46739), 1);
 }
 
 /// One practice scroll on the practice sword, as the window sends it.
@@ -163,31 +178,53 @@ fn q10576_seven_scrolls_or_three() {
         event(&mut world, rupio, Q10576, "30471-03.htm");
         assert!(page(&mut world, &mut rx, rupio, Q10576).contains("30471-04.html"));
         event(&mut world, rupio, Q10576, "30471-06.html");
-        assert_eq!((have(&world, 48170), have(&world, 48171)), (1, 7));
+        assert_eq!(
+            (
+                item_count(&world, PLAYER, 48170),
+                item_count(&world, PLAYER, 48171)
+            ),
+            (1, 7)
+        );
         event(&mut world, rupio, Q10576, "30471-08.html");
-        assert_eq!(cond(&world, Q10576), Some(2), "nothing is broken yet");
+        assert_eq!(
+            quest_cond(&world, PLAYER, Q10576),
+            Some(2),
+            "nothing is broken yet"
+        );
         for _ in 0..6 {
             scroll(&mut world, true);
         }
-        assert_eq!(cond(&world, Q10576), Some(2));
+        assert_eq!(quest_cond(&world, PLAYER, Q10576), Some(2));
         if breaks {
             // The practice scroll's own bonus makes every one land, so take
             // the sword away as a failure would.
             let sword = oid_of(&world, 48170);
             inventory::remove_inventory_item_change(&mut world, PLAYER, sword, 1);
             event(&mut world, rupio, Q10576, "30471-08.html");
-            assert_eq!(cond(&world, Q10576), Some(3));
-            assert_eq!((have(&world, 48170), have(&world, 48171)), (1, 3));
+            assert_eq!(quest_cond(&world, PLAYER, Q10576), Some(3));
+            assert_eq!(
+                (
+                    item_count(&world, PLAYER, 48170),
+                    item_count(&world, PLAYER, 48171)
+                ),
+                (1, 3)
+            );
             scroll(&mut world, true);
             scroll(&mut world, true);
             event(&mut world, rupio, Q10576, "30471-10.html");
-            assert_eq!(cond(&world, Q10576), Some(3), "F224");
+            assert_eq!(quest_cond(&world, PLAYER, Q10576), Some(3), "F224");
         }
         scroll(&mut world, true);
-        assert_eq!(cond(&world, Q10576), Some(4));
+        assert_eq!(quest_cond(&world, PLAYER, Q10576), Some(4));
         event(&mut world, rupio, Q10576, "30471-10.html");
         assert!(quest_completed(&world, PLAYER, Q10576));
-        assert_eq!((have(&world, 48174), have(&world, 48170)), (1, 0));
+        assert_eq!(
+            (
+                item_count(&world, PLAYER, 48174),
+                item_count(&world, PLAYER, 48170)
+            ),
+            (1, 0)
+        );
     }
 }
 
@@ -199,17 +236,23 @@ fn q10577_the_practice_weapon_augmented() {
     assert!(page(&mut world, &mut rx, flutter, Q10577).contains("30677-04.html"));
     event(&mut world, flutter, Q10577, "30677-06.html");
     event(&mut world, flutter, Q10577, "30677-08.html");
-    assert_eq!(cond(&world, Q10577), Some(2), "F224");
+    assert_eq!(quest_cond(&world, PLAYER, Q10577), Some(2), "F224");
     let mut body = Vec::new();
     for item in [36717, 36718, 36719] {
         body.extend_from_slice(&oid_of(&world, item).to_le_bytes());
     }
     body.extend_from_slice(&20i64.to_le_bytes());
     augment::handle_refine(&mut world, 1, &body);
-    assert_eq!(cond(&world, Q10577), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10577), Some(3));
     event(&mut world, flutter, Q10577, "30677-08.html");
     assert!(quest_completed(&world, PLAYER, Q10577));
-    assert_eq!((have(&world, 48175), have(&world, 36717)), (1, 0));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48175),
+            item_count(&world, PLAYER, 36717)
+        ),
+        (1, 0)
+    );
 }
 
 #[test]
@@ -220,16 +263,28 @@ fn q10578_the_practice_soul_crystal() {
     event(&mut world, vincenz, Q10578, "31316-06.html");
     event(&mut world, vincenz, Q10578, "31316-06.html");
     event(&mut world, vincenz, Q10578, "31316-08.html");
-    assert_eq!(cond(&world, Q10578), Some(2), "F224");
-    assert_eq!((have(&world, 46526), have(&world, 36722)), (1, 10));
+    assert_eq!(quest_cond(&world, PLAYER, Q10578), Some(2), "F224");
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 46526),
+            item_count(&world, PLAYER, 36722)
+        ),
+        (1, 10)
+    );
     let crystal = oid_of(&world, 46526);
     let body = ensoul_body(oid_of(&world, 46629), &[(1, 1, crystal, 666)]);
     ensoul::handle_request_item_ensoul(&mut world, 1, &body);
-    assert_eq!(cond(&world, Q10578), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10578), Some(3));
     event(&mut world, vincenz, Q10578, "31316-06.html");
     event(&mut world, vincenz, Q10578, "31316-08.html");
     assert!(quest_completed(&world, PLAYER, Q10578));
-    assert_eq!((have(&world, 48176), have(&world, 46629)), (1, 0));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48176),
+            item_count(&world, PLAYER, 46629)
+        ),
+        (1, 0)
+    );
 }
 
 /// Every stone may fail; Ferris has more (F224).
@@ -239,11 +294,17 @@ fn q10579_the_practice_stones() {
     talk(&mut world, ferris, Q10579);
     event(&mut world, ferris, Q10579, "30847-03.htm");
     event(&mut world, ferris, Q10579, "30847-fire.html");
-    assert_eq!(cond(&world, Q10579), Some(1), "F224");
+    assert_eq!(quest_cond(&world, PLAYER, Q10579), Some(1), "F224");
     event(&mut world, ferris, Q10579, "30847-08.html");
     event(&mut world, ferris, Q10579, "30847-dark.html");
     event(&mut world, ferris, Q10579, "30847-dark.html");
-    assert_eq!((have(&world, 48168), have(&world, 48169)), (1, 3));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48168),
+            item_count(&world, PLAYER, 48169)
+        ),
+        (1, 3)
+    );
     let stones = |world: &mut World, count: i64, roll: i32| {
         let stone_oid = oid_of(world, 48169);
         world.objects.add_components(
@@ -260,12 +321,24 @@ fn q10579_the_practice_stones() {
         world.clear_forced_rolls();
     };
     stones(&mut world, 3, 99);
-    assert_eq!((have(&world, 48169), cond(&world, Q10579)), (0, Some(3)));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48169),
+            quest_cond(&world, PLAYER, Q10579)
+        ),
+        (0, Some(3))
+    );
     assert!(page(&mut world, &mut rx, ferris, Q10579).contains("attribute practice again"));
-    assert_eq!(have(&world, 48169), 3);
+    assert_eq!(item_count(&world, PLAYER, 48169), 3);
     stones(&mut world, 1, 0);
-    assert_eq!(cond(&world, Q10579), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q10579), Some(4));
     event(&mut world, ferris, Q10579, "30847-10.html");
     assert!(quest_completed(&world, PLAYER, Q10579));
-    assert_eq!((have(&world, 48177), have(&world, 48168)), (1, 0));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 48177),
+            item_count(&world, PLAYER, 48168)
+        ),
+        (1, 0)
+    );
 }

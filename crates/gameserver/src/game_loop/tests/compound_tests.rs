@@ -5,7 +5,6 @@
 use super::*;
 
 use crate::model::components::commerce::{CompoundRequest, EnchantRequest};
-use crate::model::inventory::Inventory;
 use crate::network::client_packets::ex_opcodes as exop;
 use crate::network::server_packets::{opcodes, sm_ids};
 
@@ -43,14 +42,6 @@ fn send(world: &mut World, op: u16, oids: &[i32]) {
     on_packet(world, CID, ex_packet(op, &oid_body(oids)));
 }
 
-fn count(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .count_of(item_id)
-}
-
 fn load_both(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
     send(world, exop::REQUEST_NEW_ENCHANT_PUSH_ONE, &[TOPAZ_A]);
     assert!(got(&drain(rx), opcodes::EX_ENCHANT_ONE_OK));
@@ -71,8 +62,8 @@ fn a_successful_try_turns_two_into_the_next_level() {
         .find(|p| is_ex(p, opcodes::EX_ENCHANT_SUCESS))
         .expect("ExEnchantSucess");
     assert_eq!(&ok[3..7], &TOPAZ_2.to_le_bytes());
-    assert_eq!(count(&world, TOPAZ), 0);
-    assert_eq!(count(&world, TOPAZ_2), 1);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ), 0);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 1);
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
 }
 
@@ -92,8 +83,8 @@ fn a_failed_try_gives_the_failure_reward() {
         &fail[3..11],
         &[TOPAZ.to_le_bytes(), TOPAZ.to_le_bytes()].concat()[..]
     );
-    assert_eq!(count(&world, TOPAZ), 1);
-    assert_eq!(count(&world, TOPAZ_2), 0);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ), 1);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 0);
 }
 
 #[test]
@@ -106,7 +97,7 @@ fn one_unstackable_item_cannot_fill_both_slots() {
     // And the try refuses it too, closing the window.
     send(&mut world, exop::REQUEST_NEW_ENCHANT_TRY, &[]);
     assert!(got(&drain(&mut rx), opcodes::EX_ENCHANT_FAIL));
-    assert_eq!(count(&world, TOPAZ), 2);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ), 2);
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
 }
 
@@ -199,5 +190,5 @@ fn a_private_store_is_refused_with_each_packets_own_failure() {
     assert!(!got(&out, opcodes::EX_ENCHANT_ONE_FAIL));
     send(&mut world, exop::REQUEST_NEW_ENCHANT_TRY, &[]);
     assert!(got(&drain(&mut rx), opcodes::EX_ENCHANT_FAIL));
-    assert_eq!(count(&world, TOPAZ), 2);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ), 2);
 }

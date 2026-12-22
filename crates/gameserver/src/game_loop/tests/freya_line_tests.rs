@@ -521,10 +521,6 @@ fn hit_to(world: &mut World, npc: i32, share: f64) {
     );
 }
 
-fn slay(world: &mut World, npc: i32) {
-    game_loop::npc::npc_do_die(world, npc, PLAYER);
-}
-
 /// In through the door, to stage 1.
 fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     event(world, gate, BATTLE, enter);
@@ -545,7 +541,7 @@ fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     let throne = inner(world, 29177)[0];
     fight_on(world, 3);
     let felled = inner(world, knight)[0];
-    slay(world, felled);
+    slay(world, PLAYER, felled);
     fight_on(world, 30);
     let (_, y, _) = at(world, throne);
     assert!(y > -115500, "a knight's fall brings her down, {y}");
@@ -559,11 +555,11 @@ fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     fight_on(world, 60);
     assert_eq!(inner(world, knight).len(), 11, "eight statues and three");
     for knight in inner(world, knight).into_iter().take(10) {
-        slay(world, knight);
+        slay(world, PLAYER, knight);
     }
     fight_on(world, 8);
     let captain = inner(world, glakias)[0];
-    slay(world, captain);
+    slay(world, PLAYER, captain);
     fight_on(world, 83);
     assert_eq!(world.instances.status(inside(world)), 4);
     assert!(inner(world, 29178).is_empty());
@@ -699,7 +695,7 @@ fn freya_in_one_blow_still_brings_kegor() {
     to_stage_1(&mut world, gate, "enterEasy");
     to_stage_3(&mut world, 18855, 25699, 29179);
     let freya = inner(&world, 29179)[0];
-    slay(&mut world, freya);
+    slay(&mut world, PLAYER, freya);
     fight_on(&mut world, 1);
     assert_eq!(inner(&world, 18851).len(), 1);
     assert!(inner(&world, 18855).is_empty(), "no knights left");

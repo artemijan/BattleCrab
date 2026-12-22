@@ -46,10 +46,6 @@ fn cast_on(world: &mut World, oid: i32, skill: (i32, i32)) {
     apply_skill_effects(world, oid, oid, &skill);
 }
 
-fn hit(world: &mut World, npc: i32) {
-    combat::npc_receive_damage(world, npc, PLAYER, 1.0, combat::DamageHit::default());
-}
-
 fn hates(world: &World, npc: i32, whom: i32) -> bool {
     let aggro = world.objects.get_component::<AggroList>(&npc);
     aggro.is_some_and(|a| a.0.get(&whom).is_some_and(|i| i.hate > 0.0))
@@ -348,7 +344,7 @@ fn the_commanders_of_the_atelia_fortress() {
     let raider = npc_here(&mut world, 23505);
     drain(&mut rx);
     for _ in 0..600 {
-        hit(&mut world, raider);
+        hit(&mut world, PLAYER, raider);
     }
     let out = drain(&mut rx);
     assert!((1_802_952..=1_802_955).all(|line| says(&out, line)));
@@ -519,7 +515,7 @@ fn the_succubi_speak() {
         };
         pass(&mut world, 8);
         assert!(!spoke(&mut rx));
-        hit(&mut world, npc);
+        hit(&mut world, PLAYER, npc);
         pass(&mut world, 8);
         assert!(spoke(&mut rx), "{succubus}");
         npc_do_die(&mut world, npc, PLAYER);

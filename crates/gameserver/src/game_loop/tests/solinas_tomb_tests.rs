@@ -24,10 +24,6 @@ fn at(world: &World, oid: i32) -> (i32, i32) {
     (p.x, p.y)
 }
 
-fn die(world: &mut World, npc: i32) {
-    game_loop::npc::npc_do_die(world, npc, PLAYER);
-}
-
 /// What the one NPC of `npc_id` in the player's instance says to a click.
 fn click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, npc_id: i32) -> String {
     let npc = inner(world, npc_id)[0];
@@ -390,7 +386,7 @@ fn q10295_solinas_tomb() {
         assert_eq!(item_count(&world, PLAYER, relic), 0);
         assert_eq!(barrier(&world, guardian), (false, false));
         stand_by(&mut world, guardian);
-        die(&mut world, guardian);
+        slay(&mut world, PLAYER, guardian);
     }
     assert_eq!(movie(&mut world), Some(27), "the fourth");
 
@@ -419,10 +415,10 @@ fn q10295_solinas_tomb() {
     let tomb = inner(&world, 32843)[0];
     stand_by(&mut world, tomb);
     for &monster in &trap[..26] {
-        die(&mut world, monster);
+        slay(&mut world, PLAYER, monster);
     }
     assert!(!door_open(&world, 21100018));
-    die(&mut world, trap[26]);
+    slay(&mut world, PLAYER, trap[26]);
     assert!(door_open(&world, 21100018), "one left is none");
     assert!(
         click(&mut world, &mut rx, 32843).contains("stone wall"),
@@ -458,7 +454,7 @@ fn q10295_a_new_tomb_starts_over() {
     press(&mut world, 32841, Q10295, "enable_staff_guardian");
     let guardian = inner(&world, 18952)[0];
     stand_by(&mut world, guardian);
-    die(&mut world, guardian);
+    slay(&mut world, PLAYER, guardian);
     let kills = |world: &mut World| script_ctx(world, Q10295, |ctx| ctx.get_int("guardianKills"));
     assert_eq!(kills(&mut world), 1);
 
@@ -508,7 +504,7 @@ fn q10296_power_of_the_seal() {
     seconds(&mut world, 10);
     let etis = inner(&world, 18949)[0];
     stand_by(&mut world, etis);
-    die(&mut world, etis);
+    slay(&mut world, PLAYER, etis);
     assert_eq!(movie(&mut world), Some(30));
     assert!(inner(&world, ELCADIA).is_empty());
     seconds(&mut world, 61);
@@ -547,7 +543,7 @@ fn q10296_elcadia_comes_back() {
     seconds(&mut world, 71);
     let etis = inner(&world, 18949)[0];
     stand_by(&mut world, etis);
-    die(&mut world, etis);
+    slay(&mut world, PLAYER, etis);
     let instance = inside(&world);
     game_loop::quests::dispatch::notify_instance_enter(&mut world, PLAYER, instance, false);
     assert_eq!(inner(&world, ELCADIA).len(), 1, "F210");

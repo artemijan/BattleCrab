@@ -44,13 +44,6 @@ fn go_in(world: &mut World, npc: i32, script: &str, button: &str) -> i32 {
     instance_of(world, PLAYER)
 }
 
-/// The player steps to `spot`, as a walk would end.
-fn step(world: &mut World, spot: (i32, i32, i32)) {
-    set_position(world, PLAYER, spot);
-    world.set_player_region(PLAYER, crate::world::region_of(spot.0, spot.1));
-    game_loop::space::zones::revalidate_zone(world, PLAYER, true);
-}
-
 fn near(world: &World, oid: i32, spot: (i32, i32, i32), within: f64) -> bool {
     let p = pos_of(world, oid).unwrap();
     f64::from(p.0 - spot.0).hypot(f64::from(p.1 - spot.1)) <= within
@@ -67,10 +60,6 @@ fn floor(world: &mut World, id: i32) -> Vec<(i32, i64)> {
             }
         });
     items
-}
-
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
 }
 
 #[test]
@@ -98,7 +87,7 @@ fn the_forgotten_temple() {
     drain(&mut rx);
     for &bottle in &bottles {
         let at = pos_of(&world, bottle).unwrap();
-        step(&mut world, at);
+        step(&mut world, PLAYER, at);
         strike(&mut world, bottle, 1.0);
     }
     let seen = drain(&mut rx).iter().filter(|p| p[0] == 0x16).count();
@@ -133,8 +122,8 @@ fn the_forgotten_temple() {
     assert!(floor(&mut world, id).len() > before);
 
     // Off the temple's floor, and back.
-    step(&mut world, (-52875, 188_232, -4696));
-    step(&mut world, (-52875, 198_232, -4696));
+    step(&mut world, PLAYER, (-52875, 188_232, -4696));
+    step(&mut world, PLAYER, (-52875, 198_232, -4696));
     pass(&mut world, 2);
     assert!(near(&world, PLAYER, (-52875, 188_232, 0), 10.0));
 
@@ -155,12 +144,12 @@ fn a_hidden_npc_is_shown_to_a_gm_alone() {
     drain(&mut rx);
     game_loop::npc::introduce_npc(&mut world, bloom);
     assert!(!described(&mut rx));
-    step(&mut world, (SPOT.0 + 20_000, SPOT.1, SPOT.2));
+    step(&mut world, PLAYER, (SPOT.0 + 20_000, SPOT.1, SPOT.2));
     game_loop::space::visibility::update_region(&mut world, PLAYER);
     world.objects.remove_component::<HiddenNpc>(&bloom);
     game_loop::npc::introduce_npc(&mut world, bloom);
     assert!(!described(&mut rx), "far away");
-    step(&mut world, SPOT);
+    step(&mut world, PLAYER, SPOT);
     game_loop::npc::introduce_npc(&mut world, bloom);
     assert!(described(&mut rx));
 }
@@ -175,7 +164,7 @@ fn the_devils_isle() {
     give_quest(&mut world, PLAYER, Q129, "1");
     let id = go_in(&mut world, survivor, SCRIPT, "enter");
     assert_eq!(world.instances.get(id).unwrap().template_id, 44);
-    assert_eq!(cond(&world, Q129), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q129), Some(2));
 
     // A chest.
     let chest = alive(&world, id, 32495)[0];
@@ -246,11 +235,11 @@ fn the_devils_isle() {
     assert!(hp(&world) > before);
 
     // Into the sea, and back; F245: with Lematan dead as well.
-    let cond_before = cond(&world, Q129);
+    let cond_before = quest_cond(&world, PLAYER, Q129);
     assert_eq!(cond_before, Some(2));
     give_quest(&mut world, PLAYER, Q129, "3");
     npc_do_die(&mut world, lematan, PLAYER);
-    assert_eq!(cond(&world, Q129), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q129), Some(4));
     assert!(alive(&world, id, 18634).is_empty());
     let adventurer = alive(&world, id, 32511)[0];
     let sea = world
@@ -277,14 +266,14 @@ fn the_devils_isle() {
         })
         .unwrap();
     pass(&mut world, 20);
-    step(&mut world, spot);
+    step(&mut world, PLAYER, spot);
     pass(&mut world, 2);
     assert!(near(&world, PLAYER, ENTRANCE, 10.0));
 
     // Paid on the ship.
     let deck = pos_of(&world, adventurer).unwrap();
     game_loop::death::handle_appearing(&mut world, 1);
-    step(&mut world, deck);
+    step(&mut world, PLAYER, deck);
     drain(&mut rx);
     talk(&mut world, adventurer, Q129);
     assert_eq!(item_count(&world, PLAYER, 13295), 1);
@@ -297,11 +286,11 @@ fn the_altar_of_the_ketra() {
     let shaman = npc_here(&mut world, 32499);
     give_quest(&mut world, PLAYER, Q144, "1");
     assert_eq!(go_in(&mut world, shaman, SCRIPT, "enterInstance"), 0);
-    assert_eq!(cond(&world, Q144), Some(1), "F245: refused");
+    assert_eq!(quest_cond(&world, PLAYER, Q144), Some(1), "F245: refused");
     set_level(&mut world, PLAYER, 75);
     let id = go_in(&mut world, shaman, SCRIPT, "enterInstance");
     assert_eq!(world.instances.get(id).unwrap().template_id, 45);
-    assert_eq!(cond(&world, Q144), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q144), Some(2));
 
     // Each room turns back whoever would pass its living guards.
     let way = |world: &World, name: &str| {
@@ -327,7 +316,7 @@ fn the_altar_of_the_ketra() {
         (spot.unwrap(), zone.teleport.unwrap().to)
     };
     let (spot, back) = way(&world, "23_16_pailaka_telezone_01");
-    step(&mut world, spot);
+    step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, back, 10.0));
     game_loop::death::handle_appearing(&mut world, 1);
 
@@ -370,14 +359,14 @@ fn the_altar_of_the_ketra() {
         assert_eq!(upgrades(&world), want, "room {n}");
     }
     assert_eq!(alive(&world, id, 18663).len(), 5);
-    step(&mut world, spot);
+    step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, spot, 0.0), "the way is open");
     let at = pos_of(&world, wizard).unwrap();
-    step(&mut world, (at.0 - 100, at.1, at.2));
+    step(&mut world, PLAYER, (at.0 - 100, at.1, at.2));
     pass(&mut world, 4);
     assert!(!hidden(&world));
     let (shut, back) = way(&world, "23_16_pailaka_telezone_04");
-    step(&mut world, shut);
+    step(&mut world, PLAYER, shut);
     assert!(near(&world, PLAYER, back, 10.0), "this one is not");
     game_loop::death::handle_appearing(&mut world, 1);
 
@@ -385,7 +374,7 @@ fn the_altar_of_the_ketra() {
     give_quest(&mut world, PLAYER, Q144, "3");
     let latana = alive(&world, id, 18660)[0];
     let at = pos_of(&world, latana).unwrap();
-    step(&mut world, (at.0 + 150, at.1, at.2));
+    step(&mut world, PLAYER, (at.0 + 150, at.1, at.2));
     drain(&mut rx);
     let mut shots = 0;
     for _ in 0..32 {
@@ -410,7 +399,7 @@ fn the_altar_of_the_ketra() {
     assert!(alive(&world, id, 18605).is_empty());
     strike(&mut world, latana, 0.25);
     npc_do_die(&mut world, latana, PLAYER);
-    assert_eq!(cond(&world, Q144), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q144), Some(4));
     let supporter = alive(&world, id, 32512)[0];
     drain(&mut rx);
     pass(&mut world, 8);
@@ -422,7 +411,7 @@ fn the_altar_of_the_ketra() {
     pass(&mut world, 12);
     assert!(alive(&world, id, 18604).is_empty());
     let at = pos_of(&world, supporter).unwrap();
-    step(&mut world, at);
+    step(&mut world, PLAYER, at);
     event(&mut world, supporter, Q144, "32512-03.html");
     assert_eq!(item_count(&world, PLAYER, 13296), 1);
 }
@@ -444,10 +433,10 @@ fn latana_again_for_one_who_killed_her() {
         "reEnterInstance",
     );
     assert_ne!(id, 0);
-    assert_eq!(cond(&world, Q144), Some(4));
+    assert_eq!(quest_cond(&world, PLAYER, Q144), Some(4));
     let latana = alive(&world, id, 18660)[0];
     let at = pos_of(&world, latana).unwrap();
-    step(&mut world, (at.0 + 150, at.1, at.2));
+    step(&mut world, PLAYER, (at.0 + 150, at.1, at.2));
     pass(&mut world, 4);
     assert!(alive(&world, id, 18660).is_empty());
     assert_eq!(alive(&world, id, 32512).len(), 1);
@@ -544,7 +533,11 @@ fn the_pailaka_under_the_castle() {
         assert_eq!(world.instances.status(id), wave);
     }
     assert_eq!(quest_cond(&world, MATE, Q727), Some(2));
-    assert_eq!(cond(&world, Q727), Some(1), "he was not there");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q727),
+        Some(1),
+        "he was not there"
+    );
 
     // The castle's day is over.
     instances::destroy(&mut world, id);
@@ -577,20 +570,20 @@ fn a_wave_unbeaten_for_eight_minutes() {
     assert_eq!(world.instances.status(id), 2);
     pass(&mut world, 490);
     assert_eq!(world.instances.status(id), 2, "F245: nothing is won so");
-    assert_eq!(cond(&world, Q727), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q727), Some(1));
     for monster in monsters(&world, id) {
         world.objects.remove_component::<AdminFlags>(&monster);
         npc_do_die(&mut world, monster, PLAYER);
     }
     pass(&mut world, 7);
-    assert_eq!(cond(&world, Q727), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q727), Some(2));
     let victim = alive(&world, id, 36562)
         .into_iter()
         .chain(alive(&world, id, 36563))
         .next();
     if let Some(victim) = victim {
         let at = pos_of(&world, victim).unwrap();
-        step(&mut world, at);
+        step(&mut world, PLAYER, at);
         drain(&mut rx);
         first_talk(&mut world, victim);
         assert!(any_html(&mut rx).contains("exit"));
@@ -622,11 +615,11 @@ fn a_teleport_zone_of_the_open_world() {
         })
         .find(|&(x, y, z)| data.zones_at(x, y, z).any(|z| z.name == name))
         .unwrap();
-    step(&mut world, spot);
+    step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, to, 10.0));
     // One that names an instance does nothing out here.
     game_loop::death::handle_appearing(&mut world, 1);
     let spot = (129_500, -50_000, -2000);
-    step(&mut world, spot);
+    step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, spot, 0.0));
 }

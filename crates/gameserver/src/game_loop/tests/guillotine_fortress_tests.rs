@@ -24,14 +24,6 @@ const Q10378: &str = "Q10378_WeedingWork";
 const Q10379: &str = "Q10379_AnUninvitedGuest";
 const Q10380: &str = "Q10380_TheExecutionersExecution";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
-fn have(world: &World, item: i32) -> i64 {
-    item_count(world, PLAYER, item)
-}
-
 /// Each step once and in its turn, and the tombstones keep their pages (F222).
 #[test]
 fn q10377_the_three_tombstones() {
@@ -41,34 +33,50 @@ fn q10377_the_three_tombstones() {
     let [houpon, crook, guillotine] = [33718, 33719, 33717].map(|n| npc_here(&mut world, n));
     talk(&mut world, sylvain, Q10377);
     event(&mut world, sylvain, Q10377, "sylvain_q10377_06.htm");
-    assert_ne!(cond(&world, Q10377), Some(1), "level 95");
+    assert_ne!(quest_cond(&world, PLAYER, Q10377), Some(1), "level 95");
     set_level(&mut world, PLAYER, 95);
     talk(&mut world, sylvain, Q10377);
     event(&mut world, sylvain, Q10377, "sylvain_q10377_06.htm");
     event(&mut world, roderik, Q10377, "warden_roderik_q10377_03.html");
-    assert_eq!(cond(&world, Q10377), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10377), Some(1));
     event(&mut world, harlan, Q10377, "hitsran_q10377_03.html");
     event(&mut world, harlan, Q10377, "hitsran_q10377_03.html");
-    assert_eq!((cond(&world, Q10377), have(&world, 34972)), (Some(2), 1));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10377),
+            item_count(&world, PLAYER, 34972)
+        ),
+        (Some(2), 1)
+    );
     event(&mut world, roderik, Q10377, "warden_roderik_q10377_03.html");
-    assert_eq!((have(&world, 34972), have(&world, 34973)), (0, 1));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 34972),
+            item_count(&world, PLAYER, 34973)
+        ),
+        (0, 1)
+    );
 
     drain(&mut rx);
     first_talk(&mut world, crook);
     assert!(any_html(&mut rx).contains("tombstone of the criminal Crook"));
-    assert_eq!(cond(&world, Q10377), Some(3), "Houpon's first");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10377),
+        Some(3),
+        "Houpon's first"
+    );
     for (stone, step) in [(houpon, 4), (crook, 5), (guillotine, 6)] {
         first_talk(&mut world, stone);
-        assert_eq!(cond(&world, Q10377), Some(step));
+        assert_eq!(quest_cond(&world, PLAYER, Q10377), Some(step));
     }
     event(&mut world, harlan, Q10377, "hitsran_q10377_03.html");
-    assert_eq!(cond(&world, Q10377), Some(6));
+    assert_eq!(quest_cond(&world, PLAYER, Q10377), Some(6));
     talk(&mut world, endrigo, Q10377);
-    let adena = have(&world, 57);
+    let adena = item_count(&world, PLAYER, 57);
     event(&mut world, endrigo, Q10377, "warden_endrigo_q10377_02.html");
     assert!(quest_completed(&world, PLAYER, Q10377));
-    assert_eq!(have(&world, 57), adena + 2_970_560);
-    assert_eq!(have(&world, 35292), 2);
+    assert_eq!(item_count(&world, PLAYER, 57), adena + 2_970_560);
+    assert_eq!(item_count(&world, PLAYER, 35292), 2);
 }
 
 /// Five of each for everyone near who wants them, and no pay before.
@@ -82,7 +90,13 @@ fn q10378_weeding_work() {
     for _ in 0..7 {
         kill_rolling(&mut world, 23210, 50);
     }
-    assert_eq!((have(&world, 34974), cond(&world, Q10378)), (5, Some(1)));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 34974),
+            quest_cond(&world, PLAYER, Q10378)
+        ),
+        (5, Some(1))
+    );
     event(&mut world, dadfena, Q10378, "33697-05.html");
     assert!(!quest_completed(&world, PLAYER, Q10378), "F222");
     for _ in 0..5 {
@@ -91,7 +105,13 @@ fn q10378_weeding_work() {
     assert_eq!(quest_cond(&world, MATE, Q10378), Some(2));
     event(&mut world, dadfena, Q10378, "33697-05.html");
     assert!(quest_completed(&world, PLAYER, Q10378));
-    assert_eq!((have(&world, 34974), have(&world, 35292)), (0, 2));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 34974),
+            item_count(&world, PLAYER, 35292)
+        ),
+        (0, 2)
+    );
 }
 
 /// One of the executed in twenty calls the prey, whose death ends the hunt.
@@ -106,33 +126,33 @@ fn q10379_and_q10380_endrigos_hunts() {
     event(&mut world, endrigo, Q10379, "warden_endrigo_q10379_06.htm");
     kill_rolling(&mut world, SCALDISECT, 50);
     kill_rolling(&mut world, SADIAC, 5);
-    assert_eq!(cond(&world, Q10379), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10379), Some(1));
     let before = npc_count(&mut world, SCALDISECT);
     kill_rolling(&mut world, SADIAC, 4);
-    assert_eq!(cond(&world, Q10379), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10379), Some(2));
     assert_eq!(npc_count(&mut world, SCALDISECT), before + 1, "it has come");
     event(&mut world, endrigo, Q10379, "warden_endrigo_q10379_09.html");
-    assert_eq!(cond(&world, Q10379), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10379), Some(2));
     kill_rolling(&mut world, SCALDISECT, 50);
-    assert_eq!(cond(&world, Q10379), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10379), Some(3));
     event(&mut world, endrigo, Q10379, "warden_endrigo_q10379_09.html");
     assert!(quest_completed(&world, PLAYER, Q10379));
-    assert_eq!(have(&world, 35292), 2);
+    assert_eq!(item_count(&world, PLAYER, 35292), 2);
 
     // A reward works the level out again from the exp.
     set_level(&mut world, PLAYER, 95);
     talk(&mut world, endrigo, Q10380);
     event(&mut world, endrigo, Q10380, "warden_endrigo_q10380_06.htm");
     event(&mut world, endrigo, Q10380, "warden_endrigo_q10380_10.html");
-    assert_eq!(have(&world, 35291), 0, "F222");
+    assert_eq!(item_count(&world, PLAYER, 35291), 0, "F222");
     kill_rolling(&mut world, SADIAC, 4);
     assert_eq!(npc_count(&mut world, GUILLOTINE), 1);
-    assert_eq!(cond(&world, Q10380), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10380), Some(1));
     kill_rolling(&mut world, GUILLOTINE, 50);
-    assert_eq!(cond(&world, Q10380), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10380), Some(2));
     event(&mut world, endrigo, Q10380, "warden_endrigo_q10380_10.html");
     assert!(quest_completed(&world, PLAYER, Q10380));
-    assert_eq!(have(&world, 35291), 1);
+    assert_eq!(item_count(&world, PLAYER, 35291), 1);
 }
 
 /// 751: the fortieth piece calls Scaldisect, the party's quest keeps what it
@@ -146,22 +166,22 @@ fn q751_liberating_the_spirits() {
     for _ in 0..10 {
         kill(&mut world, SADIAC);
     }
-    assert_eq!(have(&world, FLESH), 0, "F222: the mate's");
+    assert_eq!(item_count(&world, PLAYER, FLESH), 0, "F222: the mate's");
     event(&mut world, roderik, Q751, "30631-3.html");
     game_loop::space::position::set_position(&mut world, MATE, (0, 0, 0));
     for _ in 0..3000 {
-        if have(&world, FLESH) == 40 {
+        if item_count(&world, PLAYER, FLESH) == 40 {
             break;
         }
         assert_eq!(npc_count(&mut world, SCALDISECT), 0);
         kill(&mut world, SADIAC);
     }
-    assert_eq!(have(&world, FLESH), 40);
+    assert_eq!(item_count(&world, PLAYER, FLESH), 40);
     assert_eq!(npc_count(&mut world, SCALDISECT), 1);
     event(&mut world, roderik, Q751, "30631-5.html");
-    assert_eq!(cond(&world, Q751), Some(1), "F222");
+    assert_eq!(quest_cond(&world, PLAYER, Q751), Some(1), "F222");
     kill_until(&mut world, Q751, SCALDISECT, 1);
-    assert_eq!(cond(&world, Q751), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q751), Some(2));
     event(&mut world, roderik, Q751, "30631-5.html");
     assert!(quest_completed(&world, PLAYER, Q751));
     assert!(page(&mut world, &mut rx, roderik, Q751).contains("once a day"));
@@ -205,11 +225,11 @@ fn shields_and_proofs() {
     assert_eq!(npc_count(&mut world, SCALDISECT), 0, "no proof");
 
     kill_rolling(&mut world, SADIAC, 4);
-    assert_eq!(have(&world, PROOF), 1);
+    assert_eq!(item_count(&world, PLAYER, PROOF), 1);
     hit(&mut world, 0.7, 1);
-    assert_eq!(have(&world, PROOF), 1);
+    assert_eq!(item_count(&world, PLAYER, PROOF), 1);
     hit(&mut world, 0.7, 0);
-    assert_eq!(have(&world, PROOF), 0);
+    assert_eq!(item_count(&world, PLAYER, PROOF), 0);
     assert_eq!(npc_count(&mut world, SCALDISECT), 1);
 }
 

@@ -5,7 +5,6 @@
 use super::*;
 use crate::data::item_data::kinds::{CrystalType, ItemKind};
 use crate::model::components::player::InCrystallize;
-use crate::model::inventory::Inventory;
 use crate::network::client_packets::ex_opcodes as exop;
 use crate::network::server_packets::sm_ids;
 
@@ -53,14 +52,6 @@ fn crystallize(world: &mut World, oid: i32) {
     let mut p = vec![crate::network::client_packets::opcodes::REQUEST_CRYSTALLIZE_ITEM];
     p.extend_from_slice(&body(oid));
     on_packet(world, 1, p);
-}
-
-fn count(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .count_of(item_id)
 }
 
 /// An A-grade weapon the file does not list, so it gets the A template.
@@ -117,7 +108,11 @@ fn cancel_closes_the_estimate() {
     );
     assert!(!world.objects.has_component::<InCrystallize>(&PLAYER));
     crystallize(&mut world, oid);
-    assert_eq!(count(&world, weapon), 1, "no estimate, no crystallize");
+    assert_eq!(
+        item_count(&world, PLAYER, weapon),
+        1,
+        "no estimate, no crystallize"
+    );
 }
 
 #[test]
@@ -136,9 +131,9 @@ fn crystallizing_rolls_each_extra() {
         .borrow_mut()
         .extend([0, 0, 999_999, 999_999, 999_999]);
     crystallize(&mut world, oid);
-    assert_eq!(count(&world, weapon), 0);
-    assert_eq!(count(&world, 1461), crystals);
-    assert!(count(&world, 729) > 0, "the hit extra");
+    assert_eq!(item_count(&world, PLAYER, weapon), 0);
+    assert_eq!(item_count(&world, PLAYER, 1461), crystals);
+    assert!(item_count(&world, PLAYER, 729) > 0, "the hit extra");
     assert!(!world.objects.has_component::<InCrystallize>(&PLAYER));
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::S1_HAS_BEEN_CRYSTALLIZED));

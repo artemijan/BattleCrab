@@ -60,10 +60,6 @@ fn complete(world: &mut World, quest: &str) {
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
 }
 
-fn player(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&PLAYER).unwrap()
-}
-
 /// `<fstring p1="ask" p2="class">` rows offer `class`.
 fn offers(html: &str, ask: i32, class: i32) -> bool {
     html.contains(&format!("p1=\"{ask}\" p2=\"{class}\""))
@@ -129,7 +125,7 @@ fn raina_adds_a_subclass_and_switches_to_it() {
             .as_str()
         )
     );
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert_eq!(p.class_id, GLADIATOR);
     assert_eq!(p.class_index, 1);
     assert_eq!(p.level, world.cfg.character.base_subclass_level);
@@ -144,13 +140,16 @@ fn raina_refuses_a_forged_add() {
     let (mut world, _rx, _raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
     menu(&mut world, 1, GLADIATOR);
     assert!(
-        player(&world).subclasses.is_empty(),
+        player(&world, PLAYER).subclasses.is_empty(),
         "no quest, no subclass"
     );
     complete(&mut world, Q10385);
     menu(&mut world, 1, DARK_AVENGER);
     menu(&mut world, 1, SIGEL_PHOENIX_KNIGHT);
-    assert!(player(&world).subclasses.is_empty(), "not on the list");
+    assert!(
+        player(&world, PLAYER).subclasses.is_empty(),
+        "not on the list"
+    );
 }
 
 #[test]
@@ -180,7 +179,7 @@ fn raina_replaces_a_subclass_and_changing_needs_a_certificate() {
     menu(&mut world, 2, 1);
     assert!(offers(&served_html(&mut rx).unwrap(), 3, WARLORD));
     menu(&mut world, 4, WARLORD);
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert_eq!(p.subclasses.len(), 1);
     assert_eq!(p.subclasses[0].class_id, WARLORD);
     assert_eq!(p.class_id, WARLORD, "the replaced slot is active");
@@ -197,7 +196,7 @@ fn raina_replaces_a_subclass_and_changing_needs_a_certificate() {
     menu(&mut world, 7, 1);
     drain(&mut rx);
     menu(&mut world, 9, GLADIATOR);
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert_eq!(p.class_id, GLADIATOR);
     assert_eq!(p.level, 60, "change keeps the level");
 }
@@ -230,7 +229,7 @@ fn raina_gives_an_awakened_ertheia_a_dual_class() {
     );
 
     menu(&mut world, 6, SIGEL_PHOENIX_KNIGHT);
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert_eq!(p.class_id, SIGEL_PHOENIX_KNIGHT);
     assert!(p.has_dual_class() && p.is_dual_class_active());
     assert_eq!(item_count(&world, PLAYER, 32264), 1, "the Sigel power item");
@@ -238,7 +237,7 @@ fn raina_gives_an_awakened_ertheia_a_dual_class() {
 
     // Only one dual class.
     menu(&mut world, 6, 152);
-    assert_eq!(player(&world).subclasses.len(), 1);
+    assert_eq!(player(&world, PLAYER).subclasses.len(), 1);
 }
 
 #[test]
@@ -259,7 +258,7 @@ fn raina_reawakens_a_dual_class_for_the_fee() {
     give_item(&mut world, PLAYER, 990_010, 57, 100_000_000);
     give_item(&mut world, PLAYER, 990_011, SIGEL_CLOAK, 1);
     menu(&mut world, 5, SIGEL_HELL_KNIGHT);
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert_eq!(p.class_id, SIGEL_HELL_KNIGHT);
     assert!(p.is_dual_class_active());
     assert_eq!(p.level, 85, "back to the dual-class start level");
@@ -281,11 +280,14 @@ fn raina_upgrades_a_subclass_to_dual_and_will_not_replace_it() {
     complete(&mut world, Q10385);
     menu(&mut world, 1, GLADIATOR);
     event(&mut world, raina, "upgradeSubClassToDualClass");
-    assert!(!player(&world).has_dual_class(), "the subclass is under 80");
+    assert!(
+        !player(&world, PLAYER).has_dual_class(),
+        "the subclass is under 80"
+    );
 
     set_level(&mut world, PLAYER, 80);
     event(&mut world, raina, "upgradeSubClassToDualClass");
-    let p = player(&world);
+    let p = player(&world, PLAYER);
     assert!(p.has_dual_class() && p.is_dual_class_active());
 
     drain(&mut rx);
@@ -295,7 +297,7 @@ fn raina_upgrades_a_subclass_to_dual_and_will_not_replace_it() {
     menu(&mut world, 2, 1);
     menu(&mut world, 4, WARLORD);
     assert_eq!(
-        player(&world).class_id,
+        player(&world, PLAYER).class_id,
         GLADIATOR,
         "a forged replace is refused"
     );

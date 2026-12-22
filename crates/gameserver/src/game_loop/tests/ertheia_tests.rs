@@ -101,15 +101,8 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
-fn stand_by(world: &mut World, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
-    if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
-        (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
-    }
-}
-
 fn event(world: &mut World, npc: i32, script: &str, event: &str) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     world
         .objects
         .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
@@ -121,12 +114,12 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
 }
 
 fn talk(world: &mut World, npc: i32, quest: &str) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {quest}")));
 }
 
 fn first_talk(world: &mut World, npc: i32) {
-    stand_by(world, npc);
+    stand_by(world, PLAYER, npc);
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
     world
         .objects
@@ -359,7 +352,7 @@ fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     set_quest(&mut world, Q10752, None);
     set_quest(&mut world, Q10753, Some(2));
     let katalin = spawn(&mut world, KATALIN);
-    stand_by(&mut world, katalin);
+    stand_by(&mut world, PLAYER, katalin);
     drain(&mut rx);
     handle_request_bypass_to_server(
         &mut world,

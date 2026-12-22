@@ -49,10 +49,6 @@ fn knows(world: &World, id: i32) -> Option<i32> {
         .copied()
 }
 
-fn player(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&PLAYER).unwrap()
-}
-
 /// The `ExAcquirableSkillListByClass` type on `rx`, if one went out.
 fn skill_list_type(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<i16> {
     drain(rx)
@@ -122,7 +118,7 @@ fn trandon_certifies_and_the_certification_skill_follows_the_list() {
     subclass::set_active_class(&mut world, PLAYER, 0);
     assert_eq!(knows(&world, SUB_PATK), Some(1));
     assert!(
-        player(&world)
+        player(&world, PLAYER)
             .skills_by_index
             .values()
             .flatten()

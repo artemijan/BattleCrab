@@ -43,10 +43,6 @@ fn hates(world: &World, npc: i32, whom: i32) -> bool {
         .is_some_and(|a| a.0.get(&whom).is_some_and(|i| i.hate > 0.0))
 }
 
-fn hit(world: &mut World, npc: i32) {
-    combat::npc_receive_damage(world, npc, PLAYER, 1.0, combat::DamageHit::default());
-}
-
 fn dropped(world: &mut World, item: i32) -> usize {
     let mut n = 0;
     world
@@ -165,11 +161,11 @@ fn dinner_is_served_at_the_campfire() {
     assert!((at.0 - by.0).abs() <= 210 && (at.1 - by.1).abs() <= 210);
     pass(&mut world, 400);
     assert!(all(&world, &[18933]).is_empty(), "the fire went out");
-    hit(&mut world, cook);
+    hit(&mut world, PLAYER, cook);
     npc_do_die(&mut world, cook, PLAYER);
     assert_eq!(dropped(&mut world, 15492), 1);
     let cook = npc_here(&mut world, 18908);
-    hit(&mut world, cook);
+    hit(&mut world, PLAYER, cook);
     pass(&mut world, 61);
     npc_do_die(&mut world, cook, PLAYER);
     assert_eq!(dropped(&mut world, 15492), 1, "too late");
@@ -184,7 +180,7 @@ fn a_cook_under_attack_serves_porridge() {
     let at = pos_of(&world, cook).unwrap();
     stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
     drain(&mut rx);
-    hit(&mut world, cook);
+    hit(&mut world, PLAYER, cook);
     pass(&mut world, 5);
     assert!(
         super::frintezza_tests::cast_ids(&drain(&mut rx)).contains(&6330),
@@ -268,10 +264,10 @@ fn the_treasure_of_the_silent_valley() {
     pass(&mut world, 11);
     let chest = all(&world, &[18693])[0];
     drain(&mut rx);
-    hit(&mut world, chest);
+    hit(&mut world, PLAYER, chest);
     assert!(says(&drain(&mut rx), 1_800_218));
     for _ in 0..400 {
-        hit(&mut world, chest);
+        hit(&mut world, PLAYER, chest);
     }
     assert!(is_dead(&world, chest));
     assert_eq!(dropped(&mut world, 13799), 1);
@@ -295,11 +291,11 @@ fn the_lizardmens_plain_is_generous() {
         .count();
     assert!(had >= 2, "{had}");
     let frog = npc_here(&mut world, 18866);
-    hit(&mut world, frog);
+    hit(&mut world, PLAYER, frog);
     assert!(is_dead(&world, frog) && has_buff(&world, PLAYER, 6429));
     let mushroom = npc_here(&mut world, 18864);
     let near = [(); 8].map(|()| npc_here(&mut world, 22769));
-    hit(&mut world, mushroom);
+    hit(&mut world, PLAYER, mushroom);
     pass(&mut world, 5);
     assert!(is_dead(&world, mushroom));
     let stunned = near.iter().filter(|&&o| has_buff(&world, o, 6622)).count();
@@ -310,7 +306,7 @@ fn the_lizardmens_plain_is_generous() {
 fn golems_statues_and_graves() {
     let (mut world, mut rx) = world_of(95);
     let yin = npc_here(&mut world, 19308);
-    hit(&mut world, yin);
+    hit(&mut world, PLAYER, yin);
     let guards = all(&world, &[23303]);
     assert_eq!(guards.len(), 4);
     assert!(guards.iter().all(|&g| hates(&world, g, PLAYER)));
@@ -325,13 +321,13 @@ fn golems_statues_and_graves() {
         npc.rhand_override
     };
     assert_eq!(rhand(&world), None);
-    hit(&mut world, statue);
+    hit(&mut world, PLAYER, statue);
     assert_eq!(rhand(&world), Some(17372));
 
     let knight = npc_here(&mut world, 23290);
     drain(&mut rx);
     for _ in 0..60 {
-        hit(&mut world, knight);
+        hit(&mut world, PLAYER, knight);
     }
     let said = drain(&mut rx);
     assert!((1_802_195..=1_802_244).any(|line| says(&said, line)));

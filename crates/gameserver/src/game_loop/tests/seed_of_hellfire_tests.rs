@@ -23,10 +23,6 @@ const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
 const Q10705: &str = "Q10705_BottleOfTautisSoul";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
 /// Five of each, the assistant pays, and the next day it is there again.
 #[test]
 fn q754_assisting_the_rebel_forces() {
@@ -42,9 +38,9 @@ fn q754_assisting_the_rebel_forces() {
         kill(&mut world, 23226);
     }
     talk(&mut world, assistant, Q754);
-    assert_eq!(cond(&world, Q754), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q754), Some(1));
     kill(&mut world, 23226);
-    assert_eq!(cond(&world, Q754), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q754), Some(2));
     talk(&mut world, assistant, Q754);
     assert!(quest_completed(&world, PLAYER, Q754));
     assert_eq!(item_count(&world, PLAYER, 34909), 1);
@@ -55,7 +51,7 @@ fn q754_assisting_the_rebel_forces() {
     assert!(page(&mut world, &mut rx, sizrak, Q754).contains("sofa_sizraku_q0754_03.html"));
     event(&mut world, sizrak, Q754, "quest_accpted.htm");
     kill(&mut world, 23224);
-    assert_eq!(cond(&world, Q754), Some(1), "and counts anew");
+    assert_eq!(quest_cond(&world, PLAYER, Q754), Some(1), "and counts anew");
 }
 
 /// Aku's minion takes fifty, and leaves what Sizrak's trade gave.
@@ -68,7 +64,7 @@ fn q755_in_need_of_petras() {
     give_item(&mut world, PLAYER, 990_001, PETRA, 49);
     assert!(page(&mut world, &mut rx, minion, Q755).contains("enough"));
     kill_until(&mut world, Q755, 23229, 1);
-    assert_eq!(cond(&world, Q755), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q755), Some(2));
     give_item(&mut world, PLAYER, 990_002, PETRA, 7);
     talk(&mut world, minion, Q755);
     assert!(quest_completed(&world, PLAYER, Q755));
@@ -100,10 +96,10 @@ fn q756_top_quality_petra() {
     };
     set_level(&mut world, PLAYER, 96);
     click(&mut world);
-    assert_ne!(cond(&world, Q756), Some(1), "level 97");
+    assert_ne!(quest_cond(&world, PLAYER, Q756), Some(1), "level 97");
     set_level(&mut world, PLAYER, 97);
     click(&mut world);
-    assert_eq!(cond(&world, Q756), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q756), Some(1));
     assert_eq!(item_count(&world, PLAYER, ZAHAKS_PETRA), 0);
     assert!(page(&mut world, &mut rx, aku, Q756).contains("delightful"));
     event(&mut world, aku, Q756, "sofa_aku_q0756_02.html");
@@ -126,7 +122,7 @@ fn q756_top_quality_petra() {
     assert!(quest_completed(&world, PLAYER, Q756));
     new_day(&mut world, Q756);
     click(&mut world);
-    assert_eq!(cond(&world, Q756), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q756), Some(1));
 }
 
 /// Fifty at least, five hundred at most, for the party, again and again.
@@ -138,12 +134,12 @@ fn q782_utilize_the_darkness() {
     event(&mut world, sizrak, Q782, "sofa_sizraku_q0782_04.htm");
     give_item(&mut world, PLAYER, 990_001, 34976, 49);
     event(&mut world, sizrak, Q782, "sofa_sizraku_q0782_08.htm");
-    assert_eq!(cond(&world, Q782), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q782), Some(1));
     kill_until(&mut world, Q782, 23235, 1);
-    assert_eq!(cond(&world, Q782), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q782), Some(2));
     give_item(&mut world, PLAYER, 990_002, 34976, 449);
     kill_until(&mut world, Q782, 23213, 2);
-    assert_eq!(cond(&world, Q782), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q782), Some(3));
     assert_eq!(item_count(&world, PLAYER, 34976), 500);
     event(&mut world, sizrak, Q782, "sofa_sizraku_q0782_08.htm");
     assert_eq!(item_count(&world, PLAYER, PETRA), 100);
@@ -177,7 +173,7 @@ fn q10705_bottle_of_tautis_soul() {
         Q10384,
         "maestro_ferguson_q10384_04.html",
     );
-    assert_eq!(cond(&world, Q10384), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10384), Some(1));
     let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
     let qs = quests.0.get_mut(Q10384).unwrap();
     qs.vars.insert("cond".into(), "3".into());

@@ -26,14 +26,6 @@ const Q10310: &str = "Q10310_TwistedCreationTree";
 const Q10311: &str = "Q10311_PeacefulDaysAreOver";
 const Q10312: &str = "Q10312_AbandonedGodsCreature";
 
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
-
-fn have(world: &World, item: i32) -> i64 {
-    item_count(world, PLAYER, item)
-}
-
 /// Lada's letter comes with the mark once, its page starts the quest, and the
 /// crystals come once. The wisp is paid for with a stone off the page only.
 #[test]
@@ -43,37 +35,65 @@ fn q10301_shadow_of_terror() {
     for _ in 0..2 {
         quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10301);
     }
-    assert_eq!(have(&world, 17725), 1);
+    assert_eq!(item_count(&world, PLAYER, 17725), 1);
     quests::dispatch::notify_item_talk(&mut world, 1, PLAYER, 17725);
-    assert_eq!((cond(&world, Q10301), have(&world, 17725)), (Some(1), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10301),
+            item_count(&world, PLAYER, 17725)
+        ),
+        (Some(1), 0)
+    );
     quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10301);
-    assert_eq!(have(&world, 17725), 0, "no letter once begun");
+    assert_eq!(item_count(&world, PLAYER, 17725), 0, "no letter once begun");
 
     for _ in 0..2 {
         event(&mut world, lada, Q10301, "33100-04.htm");
         event(&mut world, lada, Q10301, "giveCrystals");
     }
-    assert_eq!((cond(&world, Q10301), have(&world, 17604)), (Some(2), 10));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10301),
+            item_count(&world, PLAYER, 17604)
+        ),
+        (Some(2), 10)
+    );
 
     quests::notify_skill_see(&mut world, PLAYER, wilds, 33489, 12001, 1, &[]);
     let wisps = npcs_of(&mut world, 27456);
     assert_eq!(wisps.len(), 3);
     event(&mut world, slaski, Q10301, "giveReward_9546");
-    assert_eq!(have(&world, 9546), 0, "no wisp yet");
+    assert_eq!(item_count(&world, PLAYER, 9546), 0, "no wisp yet");
     for (roll, caught) in [(300, 0), (299, 1)] {
         world.force_rolls([roll]);
         quests::notify_attack(&mut world, PLAYER, wisps[0], 27456, None, false, 1.0);
         world.clear_forced_rolls();
-        assert_eq!(have(&world, 17588), caught);
+        assert_eq!(item_count(&world, PLAYER, 17588), caught);
     }
-    assert_eq!((cond(&world, Q10301), have(&world, 17604)), (Some(3), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10301),
+            item_count(&world, PLAYER, 17604)
+        ),
+        (Some(3), 0)
+    );
 
     assert!(page(&mut world, &mut rx, slaski, Q10301).contains("32893-02.html"));
     event(&mut world, slaski, Q10301, "giveReward_57");
-    assert_eq!(cond(&world, Q10301), Some(3), "only the page's stones");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10301),
+        Some(3),
+        "only the page's stones"
+    );
     event(&mut world, slaski, Q10301, "giveReward_9550");
     assert!(quest_completed(&world, PLAYER, Q10301));
-    assert_eq!((have(&world, 9550), have(&world, 17380)), (15, 1));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 9550),
+            item_count(&world, PLAYER, 17380)
+        ),
+        (15, 1)
+    );
 }
 
 /// 10302 goes round Arcan step by step and ends with the Old Roll of Paper,
@@ -86,7 +106,7 @@ fn q10302_and_the_old_roll_of_paper() {
         [32898, IZAEL, 32901, 32903, 32902].map(|n| npc_here(&mut world, n));
     talk(&mut world, merchant, Q10302);
     event(&mut world, merchant, Q10302, "32898-03.htm");
-    assert_eq!(cond(&world, Q10302), None, "10301 first");
+    assert_eq!(quest_cond(&world, PLAYER, Q10302), None, "10301 first");
     complete(&mut world, Q10301);
     talk(&mut world, merchant, Q10302);
     event(&mut world, merchant, Q10302, "32898-03.htm");
@@ -100,10 +120,16 @@ fn q10302_and_the_old_roll_of_paper() {
         event(&mut world, merchant, Q10302, "giveReward_9546");
         talk(&mut world, npc, Q10302);
         event(&mut world, npc, Q10302, button);
-        assert_eq!(cond(&world, Q10302), Some(step));
+        assert_eq!(quest_cond(&world, PLAYER, Q10302), Some(step));
     }
     event(&mut world, merchant, Q10302, "giveReward_9551");
-    assert_eq!((have(&world, 9546), have(&world, 9551)), (0, 15));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 9546),
+            item_count(&world, PLAYER, 9551)
+        ),
+        (0, 15)
+    );
 
     let roll = {
         let bag = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
@@ -115,10 +141,22 @@ fn q10302_and_the_old_roll_of_paper() {
     };
     set_level(&mut world, PLAYER, 89);
     use_item(&mut world, roll);
-    assert_eq!((cond(&world, Q10304), have(&world, 34033)), (Some(0), 1));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10304),
+            item_count(&world, PLAYER, 34033)
+        ),
+        (Some(0), 1)
+    );
     set_level(&mut world, PLAYER, 90);
     use_item(&mut world, roll);
-    assert_eq!((cond(&world, Q10304), have(&world, 34033)), (Some(1), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10304),
+            item_count(&world, PLAYER, 34033)
+        ),
+        (Some(1), 0)
+    );
     assert!(page(&mut world, &mut rx, izael, Q10304).contains("32894-02.htm"));
 }
 
@@ -129,12 +167,18 @@ fn q10303_crossroads() {
     let (mut world, mut rx) = ti_world(90);
     let [jonah, priest] = [32909, 33361].map(|n| npc_here(&mut world, n));
     kill_rolling(&mut world, 22863, 1);
-    assert_eq!(have(&world, 17747), 0);
+    assert_eq!(item_count(&world, PLAYER, 17747), 0);
     kill_rolling(&mut world, 22863, 0);
-    assert_eq!(have(&world, 17747), 1);
+    assert_eq!(item_count(&world, PLAYER, 17747), 1);
     give_item(&mut world, PLAYER, 990_010, 17747, 1);
     use_item(&mut world, 990_010);
-    assert_eq!((cond(&world, Q10303), have(&world, 17820)), (Some(1), 1));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10303),
+            item_count(&world, PLAYER, 17820)
+        ),
+        (Some(1), 1)
+    );
 
     assert!(page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
     event(&mut world, jonah, Q10303, "32909-04.html");
@@ -145,12 +189,17 @@ fn q10303_crossroads() {
 
     event(&mut world, priest, Q10303, "33361-03.html");
     event(&mut world, jonah, Q10303, "32909-03.html");
-    let circlets: i64 = (16098..=16101).map(|id| have(&world, id)).sum();
+    let circlets: i64 = (16098..=16101)
+        .map(|id| item_count(&world, PLAYER, id))
+        .sum();
     let hats: i64 = [13505, 16108, 16102, 16105]
-        .map(|id| have(&world, id))
+        .map(|id| item_count(&world, PLAYER, id))
         .iter()
         .sum();
-    assert_eq!((circlets, hats, have(&world, 17820)), (1, 0, 0));
+    assert_eq!(
+        (circlets, hats, item_count(&world, PLAYER, 17820)),
+        (1, 0, 0)
+    );
 }
 
 /// 10304: a party of seven to go, the bosses in their order for everyone near,
@@ -161,10 +210,16 @@ fn q10304_for_forgotten_heroes() {
     let izael = npc_here(&mut world, IZAEL);
     complete(&mut world, Q10302);
     quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10304);
-    assert_eq!(have(&world, 34033), 1);
+    assert_eq!(item_count(&world, PLAYER, 34033), 1);
     quests::dispatch::notify_item_talk(&mut world, 1, PLAYER, 34033);
     event(&mut world, izael, Q10304, "reward1");
-    assert_eq!((cond(&world, Q10304), have(&world, 36563)), (Some(1), 0));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q10304),
+            item_count(&world, PLAYER, 36563)
+        ),
+        (Some(1), 0)
+    );
 
     drain(&mut rx);
     event(&mut world, izael, Q10304, "condition");
@@ -196,11 +251,17 @@ fn q10304_for_forgotten_heroes() {
         (25825, 9),
     ] {
         kill(&mut world, boss);
-        assert_eq!(cond(&world, Q10304), Some(step), "{boss}");
+        assert_eq!(quest_cond(&world, PLAYER, Q10304), Some(step), "{boss}");
     }
     event(&mut world, izael, Q10304, "reward2");
     assert!(quest_completed(&world, PLAYER, Q10304));
-    assert_eq!((have(&world, 17526), have(&world, 17527)), (1, 1));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 17526),
+            item_count(&world, PLAYER, 17527)
+        ),
+        (1, 1)
+    );
 }
 
 /// 10305 counts the cocoons broken, however it is done, but not a client's
@@ -220,13 +281,13 @@ fn q10305_to_q10307() {
         .into_iter()
         .enumerate()
     {
-        assert_eq!(cond(&world, Q10305), Some(1), "{n}");
+        assert_eq!(quest_cond(&world, PLAYER, Q10305), Some(1), "{n}");
         let cocoon = npc_here(&mut world, if n == 0 { 32919 } else { 32920 });
         event(&mut world, cocoon, "LargeCocoon", how);
     }
-    assert_eq!(cond(&world, Q10305), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10305), Some(2));
     event(&mut world, noeti, Q10305, "giveReward_9547");
-    assert_eq!(have(&world, 9547), 15);
+    assert_eq!(item_count(&world, PLAYER, 9547), 15);
 
     set_level(&mut world, PLAYER, 90);
     talk(&mut world, naomi, Q10306);
@@ -235,14 +296,18 @@ fn q10305_to_q10307() {
     drain(&mut rx);
     event(&mut world, naomi, Q10306, "32896-06.html");
     assert!(any_html(&mut rx).contains("token to express"));
-    let crystals: i64 = (9552..=9557).map(|id| have(&world, id)).sum();
-    assert_eq!((crystals, have(&world, 17527)), (1, 2));
+    let crystals: i64 = (9552..=9557).map(|id| item_count(&world, PLAYER, id)).sum();
+    assert_eq!((crystals, item_count(&world, PLAYER, 17527)), (1, 2));
 
     set_level(&mut world, PLAYER, 90);
     talk(&mut world, naomi, Q10307);
     event(&mut world, naomi, Q10307, "32896-04.htm");
     event(&mut world, noeti, Q10307, "32895-04.html");
-    assert_eq!(cond(&world, Q10307), Some(1), "not paid at once");
+    assert_eq!(
+        quest_cond(&world, PLAYER, Q10307),
+        Some(1),
+        "not paid at once"
+    );
     kill(&mut world, 25745);
     assert!(page(&mut world, &mut rx, naomi, Q10307).contains("32896-07.html"));
     drain(&mut rx);
@@ -252,7 +317,7 @@ fn q10305_to_q10307() {
     assert!(page(&mut world, &mut rx, noeti, Q10307).contains("32895-02.html"));
     event(&mut world, noeti, Q10307, "32895-04.html");
     assert!(quest_completed(&world, PLAYER, Q10307));
-    assert_eq!(have(&world, 17527), 7);
+    assert_eq!(item_count(&world, PLAYER, 17527), 7);
 }
 
 /// 10310 wants ten of every kind, the Outdoor Gardener with them (F216); the
@@ -266,28 +331,33 @@ fn q10310_to_q10312() {
     event(&mut world, selina, Q10310, "33032-04.htm");
     event(&mut world, horpina, Q10310, "33031-03.html");
     for creature in [22947, 22948, 22949, 22951, 22950] {
-        assert_eq!(cond(&world, Q10310), Some(2));
+        assert_eq!(quest_cond(&world, PLAYER, Q10310), Some(2));
         for _ in 0..10 {
             kill(&mut world, creature);
         }
     }
-    assert_eq!(cond(&world, Q10310), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10310), Some(3));
     event(&mut world, horpina, Q10310, "giveReward_9548");
-    assert_eq!(have(&world, 9548), 11);
+    assert_eq!(item_count(&world, PLAYER, 9548), 11);
 
     set_level(&mut world, PLAYER, 90);
     talk(&mut world, selina, Q10311);
     event(&mut world, selina, Q10311, "33032-04.htm");
-    assert_eq!(cond(&world, Q10311), None, "10312 first");
+    assert_eq!(quest_cond(&world, PLAYER, Q10311), None, "10312 first");
     talk(&mut world, horpina, Q10312);
     event(&mut world, horpina, Q10312, "33031-04.htm");
     event(&mut world, horpina, Q10312, "gift2");
-    assert_eq!(have(&world, 17527), 0, "Apherus lives");
+    assert_eq!(item_count(&world, PLAYER, 17527), 0, "Apherus lives");
     mate_on(&mut world, Q10312, 1, 100);
     kill(&mut world, 25775);
     assert_eq!(quest_cond(&world, MATE, Q10312), Some(2));
     event(&mut world, horpina, Q10312, "gift1");
-    assert_eq!((19305..=19308).map(|id| have(&world, id)).sum::<i64>(), 4);
+    assert_eq!(
+        (19305..=19308)
+            .map(|id| item_count(&world, PLAYER, id))
+            .sum::<i64>(),
+        4
+    );
 
     set_level(&mut world, PLAYER, 90);
     talk(&mut world, selina, Q10311);
@@ -304,26 +374,38 @@ fn q466_placing_my_small_power() {
     talk(&mut world, asterios, Q466);
     event(&mut world, asterios, Q466, "30154-03.htm");
     event(&mut world, asterios, Q466, "30154-05.html");
-    assert_eq!(have(&world, 30384), 0, "not yet");
+    assert_eq!(item_count(&world, PLAYER, 30384), 0, "not yet");
     event(&mut world, noeti, Q466, "32895-03.html");
     for (monster, item, chance) in [(19394, 17598, 7), (22867, 17597, 10), (22870, 17599, 12)] {
         kill_rolling(&mut world, monster, 99);
-        assert_eq!(have(&world, item), 0, "{chance}");
+        assert_eq!(item_count(&world, PLAYER, item), 0, "{chance}");
         for _ in 0..6 {
             kill_rolling(&mut world, monster, 0);
         }
-        assert_eq!(have(&world, item), 5);
+        assert_eq!(item_count(&world, PLAYER, item), 5);
     }
-    assert_eq!(cond(&world, Q466), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q466), Some(3));
     talk(&mut world, noeti, Q466);
-    assert_eq!((cond(&world, Q466), have(&world, 17603)), (Some(4), 1));
+    assert_eq!(
+        (
+            quest_cond(&world, PLAYER, Q466),
+            item_count(&world, PLAYER, 17603)
+        ),
+        (Some(4), 1)
+    );
     talk(&mut world, noeti, Q466);
-    assert_eq!(cond(&world, Q466), Some(4), "no tonics");
+    assert_eq!(quest_cond(&world, PLAYER, Q466), Some(4), "no tonics");
     give_item(&mut world, PLAYER, 990_011, 17596, 5);
     talk(&mut world, noeti, Q466);
-    assert_eq!(cond(&world, Q466), Some(5));
+    assert_eq!(quest_cond(&world, PLAYER, Q466), Some(5));
     event(&mut world, asterios, Q466, "30154-05.html");
-    assert_eq!((have(&world, 30384), have(&world, 17596)), (1, 0));
+    assert_eq!(
+        (
+            item_count(&world, PLAYER, 30384),
+            item_count(&world, PLAYER, 17596)
+        ),
+        (1, 0)
+    );
     assert!(page(&mut world, &mut rx, asterios, Q466).contains("once a day"));
     new_day(&mut world, Q466);
     assert!(page(&mut world, &mut rx, asterios, Q466).contains("30154-02.htm"));
