@@ -111,7 +111,13 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
         .get_component::<Vitals>(&CASTER)
         .unwrap()
         .cur_hp;
+    // Every roll of the fight is pinned low, so each swing lands: the walk
+    // leaves room for a handful of swings, and left to chance they all miss
+    // about once in a hundred runs.
+    world.force_rolls(std::iter::repeat_n(0, 10_000));
     advance(&mut world, 100);
+    assert!(world.forced_rolls_len() > 0, "the whole fight was pinned");
+    world.clear_forced_rolls();
 
     assert!(
         world

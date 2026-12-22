@@ -816,17 +816,33 @@ fn helpers_skills() {
 
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 60, at.y, at.z, 0).unwrap();
     with_npc(&mut world, guard).npc_set_undying(guard, true);
+    // Adolph leaves his prey to walk back whenever the player is more than
+    // 100 away, on the tick his skill timer shares. The guard goes after
+    // whoever it likes and takes him along: with the player left behind he
+    // now and then has no prey every time the timer comes round, and uses
+    // nothing. The player keeps at his side.
+    let beside_him = |world: &mut World| {
+        for _ in 0..10 {
+            let p = *world.objects.get_component::<Position>(&adolph).unwrap();
+            super::crystal_caverns_tests::stand(world, PLAYER, (p.x, p.y, p.z));
+            advance_world(world, 1);
+        }
+        game_loop::npc::walkers::walker_tick(world);
+        quests::dispatch::handle_creature_see_sweep(world);
+    };
     let mut used = false;
     for _ in 0..20 {
         set_hp(&mut world, guard, 1.0);
-        pass(&mut world, 1);
+        beside_him(&mut world);
         used |= world.objects.has_component::<Casting>(&adolph);
     }
     assert!(used, "a skill");
+    // A quarter, not just under half: Elise's heal gives back a fifth, and
+    // may land on the tick his timer reads it.
     for _ in 0..30 {
-        set_hp(&mut world, adolph, 0.4);
+        set_hp(&mut world, adolph, 0.25);
         set_hp(&mut world, guard, 1.0);
-        pass(&mut world, 1);
+        beside_him(&mut world);
     }
     assert!(affected(&world, adolph, 14852));
 }
