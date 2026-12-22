@@ -3094,6 +3094,24 @@ D7 systems come last.
   fake players, offline play and `custom/*`. `SellBuffs.ini` is enabled, and
   sell-buff is already ported. Wedding and Captcha would come back only if
   their ini is turned on.
+- **The page buttons with no script behind them:** done 2026-12-22. Every
+  `Script <Name>` a page calls was matched against the scripts by name;
+  nineteen Java scripts were missing.
+  - Ported: `ClassTransferTalk` (the village masters' first-transfer pages,
+    Franco's sub-pages included, which Java's `onEvent` forgets), `Kamaloka`
+    (the halls and labyrinths behind the six guard captains), and the area
+    NPCs `Alexandria`, `Belas`, `Celestiel`, `Cerenas`, `Dinford`, `Fioren`,
+    `Merlot`, `Statues` and `Zenya`.
+  - Fixed while porting: Alexandria's agathion roll always gave the common
+    one; Kamaloka's re-entry through the captain could not run, and its lock
+    skipped a reset between 06:00 and 06:30.
+  - Stay out, for the config disables them: `ClassMaster`
+    (`ClassMaster.xml`, `classChangeEnabled="false"`), and under `custom/`
+    `DelevelManager`, `Transmog`, `FactionSystem`, `Wedding`, `Rabbits`,
+    `Race`, `CtF` and `Deathmatch`.
+  - As in Java, fourteen masters carry the first-transfer button and no
+    script lists them (Biotin, Yasheni, Newyear, Hector, Baryl, Drizzit,
+    Shaka, Javier, Helminter, Maynard, Hagel, Ceci, Zoldart, Nizer).
 
 **Housekeeping**
 - `docs/SCOPE.md` was rewritten for Salvation on 2026-12-20.

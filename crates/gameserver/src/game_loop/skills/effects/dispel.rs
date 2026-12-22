@@ -47,6 +47,12 @@ pub(crate) fn dispel_by_slot_myself(world: &mut World, target_oid: i32, dispel: 
 /// survives a cancel it would lose upstream — which is the conservative
 /// direction for a buff-stripping effect, and consistent with the fn above.
 pub(crate) fn dispel_all(world: &mut World, target_oid: i32) {
+    dispel_all_except(world, target_oid, &[]);
+}
+
+/// [`dispel_all`] sparing the skills in `keep` (Kamaloka's newbie-buff
+/// whitelist).
+pub(crate) fn dispel_all_except(world: &mut World, target_oid: i32, keep: &[i32]) {
     let candidates: Vec<(i32, i32, bool)> = buffs_snapshot(world, target_oid, |b| {
         Some((b.skill_id, b.skill_level, b.passive))
     });
@@ -62,6 +68,7 @@ pub(crate) fn dispel_all(world: &mut World, target_oid: i32) {
                 .is_some_and(|bs| !bs.stay_after_death)
         })
         .map(|(sid, _, _)| sid)
+        .filter(|sid| !keep.contains(sid))
         .collect();
     for skill_id in to_dispel {
         handle_buff_expire(world, target_oid, skill_id);

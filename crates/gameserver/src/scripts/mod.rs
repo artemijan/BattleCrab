@@ -26,6 +26,7 @@ pub mod adventurers_guide;
 mod air_ship_controller;
 mod air_ship_gludio_gracia;
 pub mod alchemist_manager;
+mod alexandria;
 pub mod alliance_master;
 pub mod altar_and_fairy_missions;
 mod altar_of_shilen;
@@ -49,6 +50,7 @@ mod balthus_npcs;
 mod balthus_powers;
 mod baylor_warzone;
 mod beast_farm;
+mod belas;
 pub(crate) mod beleth;
 pub mod best_choice_missions;
 pub mod black_judge;
@@ -57,6 +59,8 @@ pub mod castle_chamberlain;
 mod castle_dungeon;
 mod castle_services;
 pub mod cavern_of_the_pirate_captain;
+mod celestiel;
+mod cerenas;
 pub mod chamber_of_delusion;
 mod chamber_of_prophecies;
 pub mod clan_hall_auctioneer;
@@ -79,6 +83,7 @@ mod den_of_evil;
 mod dimension_makkum;
 pub mod dimensional_merchant;
 mod dimensional_wrap;
+mod dinford;
 mod elroki_teleporters;
 pub(crate) mod enchanted_megaliths;
 pub mod endrigos_hunts;
@@ -89,6 +94,7 @@ pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
 mod fame_manager;
 pub(crate) mod fantasy_isle;
+mod fioren;
 mod forge_of_the_gods;
 mod fortress_dungeon;
 mod fortress_of_the_dead;
@@ -118,6 +124,7 @@ pub mod isle_of_souls_dailies;
 pub mod isle_of_souls_missions;
 mod istina_cavern;
 pub mod jinia_guild_hideout;
+mod kamaloka;
 mod karaphon_habitat;
 pub mod kartia_helpers;
 pub mod kartia_incarnations;
@@ -138,6 +145,7 @@ mod mammons;
 mod manor_manager;
 mod memory_of_disaster;
 pub mod mentor_guide;
+mod merlot;
 mod messiah_outer;
 mod minigame;
 mod misc_npcs;
@@ -698,6 +706,7 @@ pub mod ssq_library_of_sages;
 pub mod ssq_monastery_of_silence;
 pub mod ssq_sanctum_of_the_lords_of_dawn;
 mod star_stones;
+mod statues;
 mod story_of_freya;
 mod story_of_tauti;
 mod succubi;
@@ -728,6 +737,7 @@ mod weaver_olf;
 mod wild_areas;
 pub mod wyvern_manager;
 pub mod ye_segira_teleport_device;
+mod zenya;
 
 use std::sync::Arc;
 
@@ -1342,6 +1352,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
         Arc::new(class_transfer_talk::ClassTransferTalk),
+        Arc::new(kamaloka::Kamaloka),
+        Arc::new(alexandria::Alexandria),
+        Arc::new(belas::Belas),
+        Arc::new(celestiel::Celestiel),
+        Arc::new(cerenas::Cerenas),
+        Arc::new(dinford::Dinford),
+        Arc::new(fioren::Fioren),
+        Arc::new(merlot::Merlot),
+        Arc::new(statues::Statues),
+        Arc::new(zenya::Zenya),
         Arc::new(proof_of_courage::ProofOfCourage),
         Arc::new(proof_of_courage::ProofOfJustice),
         Arc::new(tutorial::Tutorial),

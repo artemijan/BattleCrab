@@ -71,7 +71,7 @@ pub(crate) use damage::{
     recompute_max_vitals, recompute_npc_buffed_stats, refresh_summon_info, schedule_dam_over_time,
     skill_trait_mod, skill_trait_mod_raw, target_m_def, target_p_def,
 };
-pub(crate) use dispel::{dispel_all, dispel_by_category, dispel_by_slot_myself};
+pub(crate) use dispel::{dispel_all, dispel_all_except, dispel_by_category, dispel_by_slot_myself};
 pub(crate) use gathering::{
     apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper, is_spoil_owner,
     sweep_fits,

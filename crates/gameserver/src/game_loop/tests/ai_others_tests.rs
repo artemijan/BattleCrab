@@ -1189,3 +1189,187 @@ fn proof_of_justice_wants_the_proof() {
     talk_script(&mut world, npc, "ProofOfJustice");
     assert!(drain(&mut rx).iter().any(|p| p[0] == 0xD0), "multisell");
 }
+
+/// Franco answers the first-transfer question by race and calling, and his
+/// mystic page's own links lead on.
+#[test]
+fn franco_explains_the_first_transfer() {
+    let (mut world, mut rx) = others_world();
+    let npc = npc_here(&mut world, 32153);
+    set_level_class(&mut world, PLAYER, 1, 10);
+    drain(&mut rx);
+    talk_script(&mut world, npc, "ClassTransferTalk");
+    let page = any_html(&mut rx);
+    assert!(
+        page.contains("ClassTransferTalk 32153-03.html"),
+        "mystic page: {page}"
+    );
+    talk_script(&mut world, npc, "ClassTransferTalk 32153-03.html");
+    assert!(
+        any_html(&mut rx).contains("ClassTransferTalk 32153-04.html"),
+        "its sub-page"
+    );
+
+    // An elf is sent elsewhere.
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .race = 1;
+    set_level_class(&mut world, PLAYER, 1, 25);
+    drain(&mut rx);
+    talk_script(&mut world, npc, "ClassTransferTalk");
+    assert!(
+        !any_html(&mut rx).contains("32153-03.html"),
+        "the refusal page"
+    );
+}
+
+/// Zenya's and Belas's teleports: Belas wants a Mark of Trust first.
+#[test]
+fn area_teleporters_send_the_player_on() {
+    let (mut world, mut rx) = others_world();
+    let zenya = npc_here(&mut world, 32140);
+    bypass(&mut world, zenya, "Zenya teleport");
+    assert!(near(&world, (183400, -81208, 0), 100), "the Imperial Tomb");
+
+    let belas = npc_here(&mut world, 34056);
+    drain(&mut rx);
+    bypass(&mut world, belas, "Belas West");
+    assert!(!near(&world, (-59485, 79782, 0), 100), "no mark, no trip");
+    assert!(!any_html(&mut rx).is_empty(), "the refusal page");
+    give_item(&mut world, PLAYER, 0x4000_2000, 45843, 1);
+    bypass(&mut world, belas, "Belas West");
+    assert!(near(&world, (-59485, 79782, 0), 100), "the west side");
+}
+
+/// Alexandria takes the whole material set for an agathion, or nothing.
+#[test]
+fn alexandria_trades_materials_for_an_agathion() {
+    let (mut world, mut rx) = others_world();
+    let npc = npc_here(&mut world, 30098);
+    let materials = [
+        (57, 3_550_000),
+        (5094, 400),
+        (6471, 200),
+        (9814, 40),
+        (9815, 30),
+        (9816, 50),
+    ];
+    for (i, (id, count)) in materials.into_iter().enumerate() {
+        give_item(&mut world, PLAYER, 0x4000_3000 + i as i32, id, count);
+    }
+    drain(&mut rx);
+    bypass(&mut world, npc, "Alexandria littleAngel");
+    assert_eq!(item_count(&world, PLAYER, 5094), 400, "one item short");
+
+    give_item(&mut world, PLAYER, 0x4000_3010, 9817, 50);
+    bypass(&mut world, npc, "Alexandria littleAngel");
+    assert_eq!(item_count(&world, PLAYER, 5094), 0, "materials taken");
+    let agathions: i64 = (10315..=10320)
+        .map(|id| item_count(&world, PLAYER, id))
+        .sum();
+    assert_eq!(agathions, 1, "one agathion");
+}
+
+/// A Genesis statue calls its keeper once, then waits out its reuse.
+#[test]
+fn a_genesis_statue_calls_its_keeper_once() {
+    let (mut world, mut rx) = others_world();
+    let statue = npc_here(&mut world, 33138);
+    bypass(&mut world, statue, "Statues fight");
+    assert!(
+        find_npc_object_id(&mut world, 23038).is_some(),
+        "the keeper came"
+    );
+    drain(&mut rx);
+    bypass(&mut world, statue, "Statues fight");
+    assert!(!any_html(&mut rx).is_empty(), "the wait page");
+}
+
+fn kamaloka_buff(world: &World, oid: i32, skill_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&oid)
+        .is_some_and(|b| b.0.iter().any(|e| e.skill_id == skill_id))
+}
+
+/// A party enters the level 29 labyrinth through a captain, weakens the boss
+/// by killing the shaman, and is locked out once the boss is dead.
+#[test]
+fn a_party_runs_a_kamaloka_labyrinth() {
+    use crate::game_loop::space::instances;
+    const MATE: i32 = 7602;
+    let (mut world, mut rx) = others_world();
+    let _rx2 = ingame_player(&mut world, 2, MATE, SPOT.0 + 40, SPOT.1, SPOT.2);
+    let captain = npc_here(&mut world, 30332);
+
+    // Alone, then with a party of the wrong level: no way in.
+    set_level_class(&mut world, PLAYER, 29, 1);
+    bypass(&mut world, captain, "Kamaloka 2");
+    assert_eq!(
+        instances::instance_of_for_test(&world, PLAYER),
+        0,
+        "no party"
+    );
+    make_party(&mut world, &[PLAYER, MATE], LootRule::FindersKeepers);
+    set_level_class(&mut world, MATE, 60, 1);
+    bypass(&mut world, captain, "Kamaloka 2");
+    assert_eq!(instances::instance_of_for_test(&world, PLAYER), 0, "level");
+
+    set_level_class(&mut world, MATE, 30, 1);
+    drain(&mut rx);
+    bypass(&mut world, captain, "Kamaloka 2");
+    let instance = instances::instance_of_for_test(&world, PLAYER);
+    assert_ne!(instance, 0, "the leader is in");
+    assert_eq!(instances::instance_of_for_test(&world, MATE), instance);
+    assert!(near(&world, (-10700, -174882, 0), 50), "at the entrance");
+
+    let npcs = world.instances.get(instance).unwrap().npcs.clone();
+    let of = |world: &World, id: i32| -> Vec<i32> {
+        npcs.iter()
+            .copied()
+            .filter(|n| crate::game_loop::npc::npc_id_of(world, *n) == Some(id))
+            .collect()
+    };
+    assert_eq!(
+        of(&world, 22486).len(),
+        9,
+        "the first room, shaman among it"
+    );
+    assert_eq!(of(&world, 22487).len(), 5, "the second room");
+    let boss = of(&world, 29129)[0];
+    assert_eq!(of(&world, 25616).len(), 1, "the miniboss");
+    assert_eq!(of(&world, 32496).len(), 1, "the way out");
+
+    // A minion comes back; the shaman's death stops that and marks the boss.
+    let shaman = world.instances.get_var(instance, "shaman") as i32;
+    let minion = of(&world, 22486)
+        .into_iter()
+        .find(|&n| n != shaman)
+        .unwrap();
+    game_loop::npc::npc_do_die(&mut world, minion, PLAYER);
+    advance_world(&mut world, 260);
+    let alive = |world: &World| {
+        world
+            .instances
+            .get(instance)
+            .unwrap()
+            .npcs
+            .iter()
+            .filter(|n| {
+                crate::game_loop::npc::npc_id_of(world, **n) == Some(22486)
+                    && !crate::game_loop::helpers::is_dead(world, **n)
+            })
+            .count()
+    };
+    assert_eq!(alive(&world), 9, "the minion is back");
+    game_loop::npc::npc_do_die(&mut world, shaman, PLAYER);
+    assert!(kamaloka_buff(&world, boss, 5699), "the boss is weakened");
+
+    game_loop::npc::npc_do_die(&mut world, boss, PLAYER);
+    assert!(
+        instances::instance_time(&mut world, MATE, 73).is_some(),
+        "locked out"
+    );
+}
