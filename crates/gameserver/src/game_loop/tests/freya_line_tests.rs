@@ -297,14 +297,20 @@ fn q10285_meeting_sirra() {
         .unwrap();
     assert!(!aggro.0.is_empty(), "he turns on the knights");
 
-    // Freya walks in, casts and is beaten; the player is kept alive.
+    // Freya walks in, casts and is beaten; the player is kept alive. Topping
+    // HP up once a second is not enough: a second's hits can add up to more
+    // than the player has.
+    world.objects.add_components(
+        &PLAYER,
+        model::components::player::AdminFlags {
+            invul: true,
+            ..Default::default()
+        },
+    );
     let mut heard = false;
     let mut movie = false;
     for _ in 0..230 {
         advance_world(&mut world, crate::scheduler::ms_to_ticks(1000));
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&PLAYER) {
-            v.cur_hp = f64::from(v.max_hp);
-        }
         heard |= says(&drain(&mut rx), 1801125);
         movie |= world.objects.has_component::<InMovie>(&PLAYER);
         assert!(inside(&world) != 0 || movie, "still in the castle");
