@@ -1193,7 +1193,7 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     assert!(seen.len() > 1, "each instance rolls its own glow");
 }
 
-fn spawn_line_template(
+pub(super) fn spawn_line_template(
     def: crate::data::spawn_data::NpcSpawnDef,
 ) -> crate::data::spawn_data::SpawnTemplate {
     crate::data::spawn_data::SpawnTemplate {
@@ -1213,7 +1213,7 @@ fn spawn_line_template(
     }
 }
 
-fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
+pub(super) fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
     crate::data::spawn_data::NpcSpawnDef {
         npc_id,
         count: 1,

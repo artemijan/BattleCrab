@@ -1154,6 +1154,9 @@ pub(in crate::game_loop) fn show_clan_notice_at_login(
     ) else {
         return;
     };
+    // `Clan.getNotice()`: the text goes through the bypass check and the tag
+    // strip before it reaches the popup, so a notice cannot carry markup.
+    let text = crate::game_loop::clans::announce::sanitised_notice(&text);
     let html = html.replace("%clan_name%", &clan_name).replace(
         "%notice_text%",
         &text.replace("\r\n", "<br>").replace('\n', "<br>"),

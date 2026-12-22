@@ -259,7 +259,8 @@ fn party_invite_accept_builds_party_and_windows() {
     }
     let b_sms = ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_JOINED_S1_S_PARTY));
-    assert!(b_sms.contains(&server_packets::sm_ids::C1_HAS_JOINED_THE_PARTY));
+    // `broadcastToPartyMembers(player, msg)`: the others hear of the joiner.
+    assert!(!b_sms.contains(&server_packets::sm_ids::C1_HAS_JOINED_THE_PARTY));
 
     assert_eq!(world.parties.len(), 1);
     let party = world.parties.values().next().unwrap();

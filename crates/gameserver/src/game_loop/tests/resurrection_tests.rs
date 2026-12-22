@@ -394,10 +394,9 @@ fn proposed(world: &World) -> bool {
         .is_some()
 }
 
-/// **A normal resurrection never works on a battlefield.** Java's
-/// `ConditionPlayerCanResurrect` refuses in *every* branch once a siege is in
-/// progress — the tower/flag counts only pick the message. Before this, a
-/// Bishop could freely raise defenders mid-siege.
+/// **A single-target resurrection never works on a battlefield.** Java's
+/// `PcBody` target handler refuses a dead player inside a running siege's
+/// zone.
 #[test]
 fn a_normal_resurrection_is_refused_during_a_siege() {
     let (mut world, _rx) = battlefield();
@@ -408,12 +407,9 @@ fn a_normal_resurrection_is_refused_during_a_siege() {
     );
 }
 
-/// Which message depends on the corpse's side: no clan and "some other case"
-/// both read the generic battleground line, a defender with **no control
-/// towers** left reads the guardian-tower one, and an attacker with **no base
-/// camp** reads that one.
+/// The refusal reads the one battleground line, whoever lies there.
 #[test]
-fn the_refusal_message_depends_on_the_side_and_the_towers() {
+fn the_refusal_reads_the_battleground_line() {
     use crate::network::server_packets::sm_ids;
 
     let refusal = |setup: &dyn Fn(&mut World)| {
@@ -423,51 +419,17 @@ fn the_refusal_message_depends_on_the_side_and_the_towers() {
         revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
     };
-
-    // Clanless corpse → the generic line.
-    assert!(refusal(&|_w| {}).contains(
-        &sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE
-    ));
-
-    // A defender whose towers are all down.
-    assert!(
-        refusal(&|w| {
-            set_clan(w, CORPSE, 500);
-            w.sieges.get_mut(&SIEGE_CASTLE).unwrap().control_tower_count = 0;
-        })
-        .contains(&sm_ids::THE_GUARDIAN_TOWER_HAS_BEEN_DESTROYED_AND_RESURRECTION_IS_NOT_POSSIBLE)
-    );
-
-    // …but a defender who still holds a tower gets the generic line, and is
-    // refused all the same.
-    assert!(refusal(&|w| set_clan(w, CORPSE, 500)).contains(
-        &sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE
-    ));
-
-    // An attacker with no planted flag.
-    assert!(
-        refusal(&|w| set_clan(w, CORPSE, 700))
-            .contains(&sm_ids::IF_A_BASE_CAMP_DOES_NOT_EXIST_RESURRECTION_IS_NOT_POSSIBLE)
-    );
-
-    // With a base camp planted, the generic refusal again.
-    assert!(
-        refusal(&|w| {
-            set_clan(w, CORPSE, 700);
-            w.sieges
-                .get_mut(&SIEGE_CASTLE)
-                .unwrap()
-                .flags
-                .push((700, 1));
-        })
-        .contains(&sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE)
-    );
+    let line =
+        sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE;
+    assert!(refusal(&|_w| {}).contains(&line));
+    assert!(refusal(&|w| set_clan(w, CORPSE, 500)).contains(&line));
+    assert!(refusal(&|w| set_clan(w, CORPSE, 700)).contains(&line));
 }
 
 /// **Two things get through**: the Blessed Scroll of Resurrection
-/// (Battleground) skill 2393, and — because Java's condition opens with
-/// `if (skill.getAffectRange() > 0) return true;` — *any* AoE resurrection,
-/// which on this dist means Mass Resurrection 1254.
+/// (Battleground) skill 2393, and any resurrection with an `affectRange`,
+/// which does not pick its corpses through `PcBody` — on this dist Mass
+/// Resurrection 1254.
 #[test]
 fn the_battleground_scroll_and_mass_resurrection_still_work() {
     let (mut world, _rx) = battlefield();
@@ -478,7 +440,7 @@ fn the_battleground_scroll_and_mass_resurrection_still_work() {
     revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1254, 400);
     assert!(
         proposed(&world),
-        "an affectRange > 0 skips the whole condition — Java's own shortcut"
+        "an area resurrection is not aimed through PcBody"
     );
 }
 

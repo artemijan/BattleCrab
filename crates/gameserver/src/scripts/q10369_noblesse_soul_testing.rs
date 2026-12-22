@@ -152,7 +152,9 @@ impl QuestScript for Q10369NoblesseSoulTesting {
         if ctx.player_level() < MIN_LEVEL {
             Some("31281-13.htm".to_string())
         } else if !ctx.is_subclass_active() {
-            Some(ctx.no_quest_html())
+            // `addCondIsSubClassActive("")`: an empty page, so the quest is
+            // not listed for a main class and a click on it shows nothing.
+            Some(String::new())
         } else {
             None
         }
@@ -172,6 +174,21 @@ impl QuestScript for Q10369NoblesseSoulTesting {
                 let player = ctx.player;
                 ctx.play_movie(player, MOVIE_SC_NOBLE_OPENING);
                 return None;
+            }
+            // Lanya's spare bottle, for one who lost it before filling it.
+            // Java asks for cond 5, a step before the first bottle is handed
+            // out, so the button could never give one; cond 6 is the step
+            // the bottle belongs to.
+            "bottle" => {
+                if ctx.is_cond(6)
+                    && can_progress(ctx)
+                    && ctx.quest_items_count(EMPTY_HOT_SPRINGS_WATER_BOTTLE) == 0
+                    && ctx.quest_items_count(HOT_SPRINGS_WATER_BOTTLE) == 0
+                {
+                    ctx.give_items(EMPTY_HOT_SPRINGS_WATER_BOTTLE, 1);
+                    return None;
+                }
+                return Some("33696-01.html".to_string());
             }
             _ if !can_progress(ctx) => {
                 return None;
@@ -263,13 +280,18 @@ impl QuestScript for Q10369NoblesseSoulTesting {
                     NOBLESSE_PRESENTATION.1,
                 );
                 ctx.send_screen_message_npc_string(CONGRATULATIONS_YOU_ARE_NOW_A_NOBLESSE, 2, 5000);
-                crate::game_loop::admin::hero::set_noble(ctx.world, player, true);
                 ctx.give_items(DIMENSIONAL_DIAMOND, 10);
                 ctx.give_items(NOBLESSE_TIARA, 1);
                 ctx.take_items(ASHES_OF_REMNANTS, -1);
                 ctx.give_items(STEEL_COIN, 87);
                 ctx.add_exp_and_sp(12_625_440, 0);
                 ctx.exit_quest(false, true);
+                // `player.setNobleLevel(1)`, after the exit and only once the
+                // quest is really completed: the quest window's simulated
+                // talk reaches this arm too, and its exit changes nothing.
+                if ctx.is_completed() {
+                    crate::game_loop::admin::hero::set_noble(ctx.world, player, true);
+                }
                 "33686-07.html"
             }
             (LANYA, 7) if ctx.is_started() => "33696-02.html",

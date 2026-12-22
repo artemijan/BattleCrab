@@ -26,8 +26,8 @@
 //!
 //! The retail boards are ported to the reference's own depth — which is
 //! shallower than their names suggest: `_bbsloc` renders the region list off
-//! the castles (its per-region detail is left unimplemented in Java
-//! itself), `_maillist`/`_bbsmemo`/`_friendlist` serve their html shells
+//! the castles and `_bbsloc;<id>` one region's detail page,
+//! `_maillist`/`_bbsmemo`/`_friendlist` serve their html shells
 //! (their writes are Java TODOs too), and the home page's `%region_count%`
 //! is 0 because Java's `getRegionCount` returns 0. The one board with real
 //! machinery is the clan board: the paginated clan list, the clan home page,
@@ -70,6 +70,24 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         t if t.starts_with("_bbsdelfav_") => return del_favorite(world, client_id, object_id, t),
         "_bbs_search_item" | "_bbs_search_drop" | "_bbs_npc_trace" => {
             return do_drop_search(world, client_id, command);
+        }
+        _ => {}
+    }
+
+    // The retail tabs are their own handlers too (`RegionBoard`, `ClanBoard`,
+    // `MailBoard`, `MemoBoard`, `FriendsBoard`): the combat, karma and
+    // peace-zone gates below are `HomeBoard.onCommand`'s and never run for
+    // them. Java picks a handler by command prefix, so every `_bbsclan*`
+    // command is the clan board's.
+    match first_token(command) {
+        "_bbsloc" => return show_region_board(world, client_id, object_id, command),
+        t if t.starts_with("_bbsclan") => {
+            return show_clan_board(world, client_id, object_id, command);
+        }
+        "_maillist" => return show_shell(world, client_id, object_id, "mail.html", command),
+        "_bbsmemo" => return show_shell(world, client_id, object_id, "memo.html", command),
+        "_friendlist" => {
+            return show_shell(world, client_id, object_id, "friends_list.html", command);
         }
         _ => {}
     }
@@ -128,16 +146,6 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         "_bbsexcmultisell" => do_multisell(world, client_id, object_id, command, true),
         "_bbssell" => do_sell(world, client_id, object_id, command),
         "_bbsdelevel" => do_delevel(world, client_id, object_id),
-        "_bbsloc" => show_region_board(world, client_id, object_id, command),
-        "_bbsclan"
-        | "_bbsclan_clanlist"
-        | "_bbsclan_clanhome"
-        | "_bbsclan_clannotice_edit"
-        | "_bbsclan_clannotice_enable"
-        | "_bbsclan_clannotice_disable" => show_clan_board(world, client_id, object_id, command),
-        "_maillist" => show_shell(world, client_id, object_id, "mail.html", command),
-        "_bbsmemo" => show_shell(world, client_id, object_id, "memo.html", command),
-        "_friendlist" => show_shell(world, client_id, object_id, "friends_list.html", command),
         // The client names the command and chooses how often: a probe.
         _ => crate::game_loop::client::dispatch::report_probe(
             world,
@@ -148,9 +156,8 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
 }
 
 /// Port of `CommunityBoardHandler.handleWriteCommand` — the `RequestBBSwrite`
-/// submit. Java maps `url` → a `_bbs*` write command (Topic/Region/Notice),
-/// all of which target the retail forum boards that are deferred here, so we
-/// answer Java's "not implemented yet" page for every `url`.
+/// submit. Java maps `url` → a `_bbs*` write command (Topic/Post/Region/
+/// Notice); only the clan board's notice write does anything.
 pub(crate) fn handle_write_command(
     world: &mut World,
     client_id: u32,
@@ -158,40 +165,29 @@ pub(crate) fn handle_write_command(
     args: &[String; 5],
 ) {
     if !world.cfg.community_board.enabled {
+        send_to_client(
+            world,
+            client_id,
+            sp::system_message_with(sp::sm_ids::THE_COMMUNITY_SERVER_IS_CURRENTLY_OFFLINE, &[]),
+        );
         return;
     }
-    // `ClanBoard.writeCommunityBoardCommand` — "the only Write bypass that
-    // comes to this handler is `Write Notice Set _ Content Content Content`":
-    // arg1 = "Set", arg3 = the notice text. Every other write target
-    // (Topic/Post/Region/Mail/Memo) is left unimplemented in Java itself,
-    // so the not-implemented answer below IS the reference's behaviour.
-    if url == "Notice" && args[0] == "Set" {
+    // `url` "Notice" is `ClanBoard.writeCommunityBoardCommand` — "the only
+    // Write bypass that comes to this handler is `Write Notice Set _ Content
+    // Content Content`": arg3 is the notice text (Java does not look at
+    // arg1). It answers with SM 1556 and renders nothing.
+    if url == "Notice" {
         let Some(object_id) = world.player_oid(client_id) else {
             return;
         };
-        let Some(clan_id) = clans::clan_of(world, object_id) else {
-            return;
-        };
-        let is_leader = world
-            .clans
-            .get(&clan_id)
-            .is_some_and(|c| c.leader_id == object_id);
-        if is_leader {
-            let enabled = world
-                .clan_notices
-                .get(&clan_id)
-                .map(|(e, _)| *e)
-                .unwrap_or(false);
-            world
-                .clan_notices
-                .insert(clan_id, (enabled, args[2].clone()));
-            let _ = world.db.send(crate::db::DbCommand::SaveClanNotice {
-                clan_id,
-                enabled,
-                notice: args[2].clone(),
-            });
-            show_clan_board(world, client_id, object_id, "_bbsclan_clannotice_edit");
-        }
+        write_clan_notice(world, client_id, object_id, &args[2]);
+        return;
+    }
+    // "Topic", "Post" and "Region" resolve to handlers with no write side
+    // (`HomeBoard` is parse-only, `_bbspos` is unregistered, and
+    // `RegionBoard`'s write is a TODO): Java sends nothing for them. Every
+    // other `url` gets the "not implemented yet" page.
+    if matches!(url, "Topic" | "Post" | "Region") {
         return;
     }
     let html = format!(
@@ -208,9 +204,8 @@ mod home;
 mod merchant;
 mod util;
 
-use crate::game_loop::clans;
 use actions::{do_buff, do_delevel, do_heal, do_premium, do_teleport};
-use clan::{show_clan_board, show_region_board};
+use clan::{show_clan_board, show_region_board, write_clan_notice};
 use drop_search::do_drop_search;
 use favorites::{add_favorite, del_favorite, show_favorites, show_homepage};
 pub(crate) use home::open_home_for_admin;

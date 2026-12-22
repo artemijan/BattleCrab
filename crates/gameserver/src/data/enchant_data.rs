@@ -351,13 +351,13 @@ impl EnchantData {
         target_enchant: i32,
         gates: TargetGates,
     ) -> bool {
-        let (scroll_weapon, scroll_blessed, scroll_blessed_down, scroll_giant) = scroll_flags;
+        let (scroll_weapon, scroll_blessed, _scroll_blessed_down, scroll_giant) = scroll_flags;
         let (support_weapon, support_blessed, support_giant) = support_flags;
-        // Blessed/giant flags must agree between scroll and support.
-        if scroll_blessed != support_blessed
-            || scroll_blessed_down != support_blessed
-            || scroll_giant != support_giant
-        {
+        // `EnchantScroll.isValid`: the blessed and giant flags must agree
+        // between scroll and support. `isBlessedDown()` takes no part, so a
+        // blessed scroll takes a blessed support and a blessed-down scroll a
+        // plain one.
+        if scroll_blessed != support_blessed || scroll_giant != support_giant {
             return false;
         }
         // A weapon support only fits a weapon scroll and vice-versa.

@@ -73,7 +73,7 @@ pub(crate) fn killed_control_tower(world: &mut World, npc_oid: i32) {
         // The count picks the *rejection message* a normal resurrection gets
         // during a siege — every branch of `ConditionPlayerCanResurrect`
         // refuses, so the count never decides whether the revive happens, only
-        // what the caster is told (`death::siege_resurrect_refusal`). It does
+        // what the caster is told (`death::revive_request`). It does
         // **not** gate the restart-point respawn; the tower consequence that
         // does bite is the mass gatekeeper's 8-minute delay
         // (`scripts::castle_services`).

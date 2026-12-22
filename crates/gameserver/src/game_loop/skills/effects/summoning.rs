@@ -180,7 +180,7 @@ pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
     let Some(dest) = maybe_position(world, target) else {
         return;
     };
-    crate::game_loop::death::teleport_player(world, caster_oid, dest.x, dest.y, dest.z);
+    crate::game_loop::space::instances::teleport_out(world, caster_oid, dest.x, dest.y, dest.z);
 }
 
 /// `CallPc.checkSummonTargetStatus` — the shared gate every recall effect runs

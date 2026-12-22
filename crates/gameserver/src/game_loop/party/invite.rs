@@ -435,7 +435,26 @@ pub(crate) fn handle_request_answer_join_party(world: &mut World, client_id: u32
                 &[SmParam::PlayerName(player_name_or_empty(world, player))],
             );
         }
-        // A declined first invite dissolves the embryo party.
+        // A declined first invite dissolves the embryo party: Java's
+        // `party.getMemberCount() == 1` → `removePartyMember(requestor,
+        // NONE)`. With the leader as the only member that is `disbandParty`
+        // (unless `AltLeavePartyLeader` lets a leader leave without
+        // disbanding), so the inviter reads "The party has dispersed", and
+        // either way their party window is cleared.
+        if world
+            .parties
+            .get(&party_id)
+            .is_some_and(|p| p.members.len() == 1)
+        {
+            if !world.cfg.character.alt_leave_party_leader {
+                send_sm_to_player(world, requestor, sm_ids::THE_PARTY_HAS_DISPERSED, &[]);
+            }
+            send_to_player(
+                world,
+                requestor,
+                server_packets::party_small_window_delete_all(),
+            );
+        }
         drop_party_if_unborn(world, party_id);
     }
 

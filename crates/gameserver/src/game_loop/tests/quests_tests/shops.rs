@@ -251,10 +251,10 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     );
 }
 
-/// `PlayerRefund` capacity: the container holds 12 entries — the 13th sale
-/// silently destroys the oldest (Java `PlayerRefund.addItem`).
+/// A stackable sold again and again is one refund entry: `transferItem`
+/// into `PlayerRefund` merges the stack.
 #[test]
-fn refund_container_caps_at_twelve() {
+fn refund_stacks_merge() {
     let (mut world, _db_rx, mut rx) = shop_world();
     world
         .data
@@ -286,7 +286,9 @@ fn refund_container_caps_at_twelve() {
     }
     drain(&mut rx);
     assert_eq!(count_of_item(&world, 3001, 9003), 7);
-    assert_eq!(shop::refund_items_of(&world, 3001).len(), 12, "capped");
+    let refund = shop::refund_items_of(&world, 3001);
+    assert_eq!(refund.len(), 1, "one entry");
+    assert_eq!(refund[0].count, 13, "holding every potion sold");
 }
 
 /// `RequestSellItem` (0x37) sells inventory items to the targeted merchant for

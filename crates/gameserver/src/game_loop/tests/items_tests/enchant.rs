@@ -116,7 +116,10 @@ fn enchant_scroll_success_and_failure() {
     on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
     let inv = world.objects.get_component::<Inventory>(&9800).unwrap();
     assert_eq!(inv.count_of(69), 0, "failed enchant destroyed the sword");
-    let expected_crystals = (sword_cc - (sword_cc + 1) / 2).max(0) as i64;
+    // `item.getCrystalCount()` counts the enchant: the +4 sword's crystals,
+    // less half the bare count.
+    let sword_at_4 = world.data.item_data.get(69).unwrap().crystal_count_at(4);
+    let expected_crystals = (sword_at_4 - (sword_cc + 1) / 2).max(0) as i64;
     assert_eq!(
         inv.count_of(crystal_id),
         expected_crystals,

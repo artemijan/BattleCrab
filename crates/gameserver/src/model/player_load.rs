@@ -558,8 +558,17 @@ impl Player {
         // exactly what `is_skill_allowed` is built to reject. Deriving them
         // here is what lets the check remove the rows without taking the
         // skills with them.
+        //
+        // Only the tree's `autoGet` rows (`getNobleSkillAutoGetTree`): the
+        // rest are the Exalted skills (`Player.DUAL_CLASS_SKILLS`), which come
+        // back from `restore_dual_skills` when they were learned. They are
+        // never stored as rows, so one handed out here before is gone with
+        // this login.
         if c.noble {
             for &(id, level) in data.skill_trees.noble_skills() {
+                if game_loop::character::subclass::DUAL_CLASS_SKILLS.contains(&id) {
+                    continue;
+                }
                 skills.0.insert(id, level);
             }
         }

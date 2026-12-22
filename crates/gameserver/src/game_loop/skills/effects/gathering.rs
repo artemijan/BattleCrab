@@ -174,20 +174,64 @@ pub(crate) fn is_spoil_owner(world: &World, sweeper: i32, spoiler: i32) -> bool 
         || crate::game_loop::party::command_channel::is_in_looter_party(world, sweeper, spoiler)
 }
 
-/// The claimed sweep loot, item by item: the sweeper alone, or a party
-/// member under a `*_INCLUDING_SPOIL` loot rule.
+/// `SystemMessageId.C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER` (608, "$c1 has
+/// obtained $s3 $s2(s) by using sweeper.") and its single-item twin (609,
+/// "$c1 has obtained $s2 by using sweeper.") — what the rest of a party hears
+/// of a sweep. `sm_ids` has no entry for either yet; they belong there.
+const C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER: i16 = 608;
+const C1_HAS_OBTAINED_S2_BY_USING_SWEEPER: i16 = 609;
+
+/// The claimed sweep loot, item by item: the sweeper alone, or in a party
+/// `Party.distributeItem(player, item, true, monster)` — adena split between
+/// the members in range, anything else to the sweeper (or to a member picked
+/// under a `*_INCLUDING_SPOIL` loot rule) with the "by using sweeper" notice
+/// to the rest of the party.
 fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Vec<(i32, i64)>) {
     use crate::model::components::space::Position;
+    use server_packets::SmParam;
     let corpse = world
         .objects
         .get_component::<Position>(&target_oid)
         .map(|p| (p.x, p.y))
         .unwrap_or((0, 0));
+    let party_id = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .map(|r| r.0);
     for (item_id, count) in items {
         // Sweep loot always enters the looter's inventory (Java `addItem`),
         // bypassing the auto-loot ground-drop toggle.
-        let looter = crate::game_loop::party::spoil_looter(world, caster_oid, corpse);
+        let Some(party_id) = party_id else {
+            grant_and_notify(world, caster_oid, &[(item_id, count, 0)]);
+            continue;
+        };
+        if item_id == crate::data::item_data::ADENA_ID {
+            // `distributeAdena(player, itemCount, target)`.
+            crate::game_loop::party::distribute_item(
+                world, party_id, caster_oid, item_id, count, corpse,
+            );
+            continue;
+        }
+        let looter =
+            crate::game_loop::party::spoil_looter(world, caster_oid, item_id, true, corpse);
         grant_and_notify(world, looter, &[(item_id, count, 0)]);
+        let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
+        let sm = if count > 1 {
+            server_packets::system_message_with(
+                C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER,
+                &[
+                    SmParam::Text(looter_name),
+                    SmParam::ItemName(item_id),
+                    SmParam::Long(count),
+                ],
+            )
+        } else {
+            server_packets::system_message_with(
+                C1_HAS_OBTAINED_S2_BY_USING_SWEEPER,
+                &[SmParam::Text(looter_name), SmParam::ItemName(item_id)],
+            )
+        };
+        crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
     }
 }
 

@@ -98,17 +98,15 @@ impl Q10331StartOfFate {
         let new_class = arg.parse::<i32>().ok()?;
         ctx.world.data.player_templates.get(new_class)?;
         let current = ctx.player_class_id();
-        // `newClassId.childOf(current)`: `current` is a strict ancestor. Java
-        // also tests `(cond < 3) && (cond > 8)`, which is never true.
-        let child_of = ctx
-            .world
-            .data
-            .skill_trees
-            .class_lineage(new_class)
-            .iter()
-            .skip(1)
-            .any(|&c| c == current);
-        if !child_of {
+        // Java asks `newClassId.childOf(current)`, which any descendant
+        // passes, and `(cond < 3) && (cond > 8)`, which is never true: a typed
+        // `classChange;<id>` took a starting class straight to its third or
+        // awakened class at any step. Only what the masters' menus offer goes
+        // through here: a first-transfer class whose parent is the current
+        // class, on the steps where the masters talk (cond 3 to 8).
+        let direct_child = crate::model::class_names::class_parent(new_class) == Some(current)
+            && CLASS_CHANGE_HTML.iter().any(|&(id, _)| id == new_class);
+        if !direct_child || !(3..=8).contains(&ctx.cond()) {
             let message = format!(
                 "Player {} tried to cheat the 1st class transfer!",
                 ctx.player_name()

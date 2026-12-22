@@ -85,22 +85,43 @@ fn is_alike_dead(world: &World, owner: i32) -> bool {
 /// `PrivateStoreManageListSell(1 and 2, player, packaged)`: the owner's
 /// available items and the sell list.
 fn send_manage_sell_window(world: &mut World, client_id: u32, owner: i32, packaged: bool) {
+    // `player.getSellList().updateItems()` comes first.
+    update_sell_items(world, owner);
     let packets = {
         let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
             return;
         };
+        let listed: Vec<(i32, i64)> = world
+            .objects
+            .get_component::<PrivateStore>(&owner)
+            .map(|store| store.items.iter().map(|s| (s.item_id, s.count)).collect())
+            .unwrap_or_default();
         let sellable: Vec<StoreLine> = inv
             .unequipped_with_templates(&world.data.item_data)
             // Java `getAvailableItems(sellList)`: `Item.isAvailable(owner,
-            // false, false)` over the unequipped items.
+            // false, false)` over the unequipped items, whatever their
+            // reference price.
             .filter(|(it, t)| {
                 crate::game_loop::items::item_lock::is_available(world, owner, it, t, false, false)
-                    && t.price > 0
             })
-            .map(|(it, t)| StoreLine {
-                item: *it,
-                template: t,
-                price: 0,
+            // `TradeList.adjustAvailableItem`: a stackable already on the
+            // sell list shows what is left of the stack, or not at all once
+            // the whole stack is listed. A listed non-stackable stays.
+            .filter_map(|(it, t)| {
+                let mut item = *it;
+                if t.is_stackable
+                    && let Some(&(_, on_list)) = listed.iter().find(|(id, _)| *id == it.item_id)
+                {
+                    if it.count <= on_list {
+                        return None;
+                    }
+                    item.count -= on_list;
+                }
+                Some(StoreLine {
+                    item,
+                    template: t,
+                    price: 0,
+                })
             })
             .collect();
         let in_store = store_lines(world, owner);
@@ -111,6 +132,41 @@ fn send_manage_sell_window(world: &mut World, client_id: u32, owner: i32, packag
     for packet in packets {
         send_to_client(world, client_id, packet);
     }
+}
+
+/// Java `TradeList.updateItems()` on the sell list: a line whose item left the
+/// owner's inventory (or whose count fell under 1) is dropped, and a line
+/// counting more than the item now holds is cut down to it. `removeItem`
+/// refuses on a locked list, so there only the cut applies.
+fn update_sell_items(world: &mut World, owner: i32) {
+    let held: Vec<Option<i64>> = {
+        let Some(store) = world.objects.get_component::<PrivateStore>(&owner) else {
+            return;
+        };
+        let inv = world.objects.get_component::<Inventory>(&owner);
+        store
+            .items
+            .iter()
+            .map(|s| {
+                inv.and_then(|inv| inv.by_object_id(s.object_id))
+                    .map(|it| it.count)
+            })
+            .collect()
+    };
+    let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) else {
+        return;
+    };
+    let locked = store.locked;
+    let mut held = held.into_iter();
+    store.items.retain_mut(|s| match held.next().flatten() {
+        Some(count) if s.count >= 1 => {
+            if count < s.count {
+                s.count = count;
+            }
+            true
+        }
+        _ => locked,
+    });
 }
 
 /// The `PrivateStore` user action (`PrivateStoreType.findById(optionId)`):
@@ -644,15 +700,25 @@ fn private_store_buy(
     }
     let max_adena = world.cfg.character.max_adena;
     let (mut slots, mut weight, mut total_price): (i64, i64, i64) = (0, 0, 0);
+    let mut requested_ids: Vec<i32> = Vec::with_capacity(items.len());
     for (object_id, count, price) in items.iter_mut() {
         // The first store line with this object id; only a matching price
         // counts as found.
+        //
+        // Java bugs, fixed. A package line bought at less than its count
+        // passed (only a larger count is cut down), so a package could be
+        // bought in part: here a package line must ask for the whole count.
+        // And a request naming one line twice was priced and moved twice
+        // (past the listed count, or in place of another package line): the
+        // repeat is treated as not found.
+        let repeated = requested_ids.contains(object_id);
+        requested_ids.push(*object_id);
         let found = match store.items.iter().find(|ti| ti.object_id == *object_id) {
-            Some(ti) if ti.price == *price => {
+            Some(ti) if ti.price == *price && !repeated => {
                 if ti.count < *count {
                     *count = ti.count;
                 }
-                true
+                !store.packaged || ti.count == *count
             }
             _ => false,
         };
@@ -810,13 +876,14 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
         .unwrap_or_default()
 }
 
-/// Whether the object is a store owner (for `Action` routing).
+/// Whether the object is a sell-store owner (for `Action` routing): Java
+/// `Player.doInteract` opens `PrivateStoreListSell` for `SELL` and for
+/// `PACKAGE_SELL`.
 pub(crate) fn is_store_owner(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::Player>(&oid)
-        .map(|p| p.store_type)
-        == Some(STORE_TYPE_SELL)
+        .is_some_and(|p| is_sell_store(p.store_type))
 }
 
 // ---------------------------------------------------------------------------
@@ -987,11 +1054,13 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
         });
         if accepted && let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner)
         {
+            // `new TradeItem(template, count, price)`: the packet's enchant
+            // is not kept, a wanted line is always +0.
             store.items.push(WantedItem {
                 item_id: line.item_id,
                 count: line.count,
                 price: line.price,
-                enchant: line.enchant,
+                enchant: 0,
             });
         }
         total += line.count * line.price;
@@ -1030,7 +1099,9 @@ pub(crate) fn handle_quit_buy(world: &mut World, client_id: u32) {
 }
 
 /// `SetPrivateStoreMsgBuy` (0x9D) / `SetPrivateStoreMsgSell` (0x97): name the
-/// store. The title is kept on the component and re-broadcast.
+/// store. Java's `TradeList.setTitle` always stores — the client sends the
+/// title before the first list of a session — and `PrivateStoreMsgSell`/`Buy`
+/// is echoed to the owner only (bystanders get it when the store opens).
 pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy: bool) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -1051,13 +1122,29 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
     if buy {
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
             store.title = title.clone();
+        } else {
+            world.objects.add_components(
+                &owner,
+                PrivateBuyStore {
+                    title: title.clone(),
+                    ..Default::default()
+                },
+            );
         }
-        broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, &title));
+        send_to_client(world, client_id, sp::msg_buy(owner, &title));
     } else {
         if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
             store.title = title.clone();
+        } else {
+            world.objects.add_components(
+                &owner,
+                PrivateStore {
+                    title: title.clone(),
+                    ..Default::default()
+                },
+            );
         }
-        broadcast::broadcast_including_self(world, owner, &sp::msg_sell(owner, &title));
+        send_to_client(world, client_id, sp::msg_sell(owner, &title));
     }
 }
 
@@ -1098,8 +1185,11 @@ pub(crate) fn handle_set_whole_msg(world: &mut World, client_id: u32, body: &[u8
     );
 }
 
-/// A customer clicked a buy-store owner: show them what is wanted. Java sends
-/// only the lines the viewer can fill (`getAvailableItems(inventory)`).
+/// A customer clicked a buy-store owner: show them what is wanted — Java
+/// `PrivateStoreListBuy(viewer, owner)`. Every wanted line goes out, in list
+/// order, so the slot the client sends back indexes the full list;
+/// `PlayerInventory.adjustAvailableItem` only fills in the viewer's side of
+/// each line.
 pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, owner: i32) {
     if world
         .objects
@@ -1109,21 +1199,44 @@ pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, o
     {
         return;
     }
-    let lines = wanted_lines(world, owner)
-        .into_iter()
-        .filter(|line| {
-            world
-                .objects
-                .get_component::<Inventory>(&viewer)
-                .is_some_and(|inv| {
+    // "Update SellList for case inventory content has changed": Java
+    // refreshes the owner's *sell* list here.
+    update_sell_items(world, owner);
+    let packet = {
+        let viewer_inv = world.objects.get_component::<Inventory>(&viewer);
+        let lines: Vec<(StoreLine, i64)> = wanted_lines(world, owner)
+            .into_iter()
+            .map(|mut line| {
+                let wanted = line.item.count;
+                let item_id = line.item.item_id;
+                // `adjustAvailableItem`: the line is fillable when the viewer
+                // holds a copy that is not equipable or not worn. It then
+                // takes the object id and enchant of the viewer's first copy
+                // (`getItemByItemId`) and no more than that copy's count;
+                // otherwise its count is 0.
+                let sellable = viewer_inv.is_some_and(|inv| {
                     inv.items().iter().any(|it| {
-                        it.item_id == line.item.item_id
-                            && inv.paperdoll_slot_of(it.object_id).is_none()
+                        it.item_id == item_id
+                            && (!line.template.is_equipable()
+                                || inv.paperdoll_slot_of(it.object_id).is_none())
                     })
-                })
-        })
-        .collect::<Vec<_>>();
-    let packet = sp::list_buy(owner, inventory::adena(world, viewer), &lines);
+                });
+                match viewer_inv.and_then(|inv| inv.first_of_item(item_id)) {
+                    Some(own) if sellable => {
+                        line.item = instance(
+                            own.object_id,
+                            item_id,
+                            own.count.min(wanted),
+                            own.enchant_level,
+                        );
+                    }
+                    _ => line.item.count = 0,
+                }
+                (line, wanted)
+            })
+            .collect();
+        sp::list_buy(owner, inventory::adena(world, viewer), &lines)
+    };
     send_to_client(world, client_id, packet);
 }
 
@@ -1198,7 +1311,9 @@ fn private_store_sell(
     owner: i32,
     mut requested: Vec<cp::commerce::StoreSellLine>,
 ) -> bool {
-    let Some(store) = world
+    // Java's `sellerItems` snapshot: the slots index it, so it keeps its
+    // length for the whole request.
+    let Some(mut store) = world
         .objects
         .get_component::<PrivateBuyStore>(&owner)
         .cloned()
@@ -1215,7 +1330,16 @@ fn private_store_sell(
     for item in requested.iter_mut() {
         // The first wanted line with this item id; only a matching price
         // with something left to take counts as found.
-        let found = match store.items.iter().find(|ti| ti.item_id == item.item_id) {
+        //
+        // Java bug, fixed: Java clamps every request line against the
+        // snapshot's untouched counts, so a request repeating a line sold the
+        // store more than it wanted. Each sale below is taken off the
+        // snapshot too, and a line already filled is passed over.
+        let found = match store
+            .items
+            .iter()
+            .find(|ti| ti.item_id == item.item_id && ti.count > 0)
+        {
             Some(ti) if ti.price == item.price => {
                 if ti.count < item.count {
                     item.count = ti.count;
@@ -1282,6 +1406,13 @@ fn private_store_sell(
             } else {
                 store.items.remove(i);
             }
+        }
+        if let Some(ti) = store
+            .items
+            .iter_mut()
+            .find(|ti| ti.item_id == item.item_id && ti.count > 0)
+        {
+            ti.count -= item.count;
         }
         ok = true;
         total_price = next_total;
@@ -1362,21 +1493,24 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
     }
     let cfg = &world.cfg.custom_misc;
     if cfg.shop_min_range_from_npc > 0 || cfg.shop_min_range_from_player > 0 {
-        let Some(pos) = maybe_position(world, owner) else {
+        if maybe_position(world, owner).is_none() {
             return false;
-        };
+        }
+        // `LocationUtil.checkIfInRange(minShopDistance, this, creature,
+        // true)`: the same instance, and the 3D distance within the range
+        // widened by both collision radii.
+        let owner_instance = crate::game_loop::helpers::instance_of(world, owner);
         let too_close = |other: i32, min_distance: i32| {
             if min_distance <= 0 {
                 return false;
             }
-            crate::geo::distance::within_3d_xyz(
-                world,
-                other,
-                pos.x,
-                pos.y,
-                pos.z,
-                f64::from(min_distance),
-            )
+            crate::game_loop::helpers::instance_of(world, other) == owner_instance
+                && crate::geo::distance::within_3d_collision(
+                    world,
+                    owner,
+                    other,
+                    f64::from(min_distance),
+                )
         };
         // Java sweeps `getVisibleObjectsInRange(this, Creature.class, 1000)`;
         // the port's equivalent neighbourhood is the 3×3 region block, the same

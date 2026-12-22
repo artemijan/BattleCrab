@@ -30,6 +30,7 @@ use crate::model::Player;
 use crate::model::clan::CL_DISMISS;
 use crate::model::clan::CL_JOIN_CLAN;
 use crate::model::clan::ClanMember;
+use crate::model::clan::SUBUNIT_ACADEMY;
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
@@ -485,6 +486,15 @@ pub(crate) fn remove_clan_member(
     let Some(idx) = clan.members.iter().position(|m| m.char_id == member_oid) else {
         warn!("Member {member_oid} not found in clan {clan_id} while trying to remove.");
         return;
+    };
+    // "players leaving from clan academy have no penalty": an academy member
+    // (`getPledgeType() == -1`) keeps a clear join timer. Java skips the
+    // stamp only for an online member and still writes the penalty for one
+    // removed while offline — a Java bug, fixed: both get none.
+    let clan_join_expiry = if clan.members[idx].pledge_type == SUBUNIT_ACADEMY {
+        0
+    } else {
+        clan_join_expiry
     };
     clan.members.remove(idx);
     // `Clan.removeClanMember`'s `getLeaderSubPledge` leg: a departing

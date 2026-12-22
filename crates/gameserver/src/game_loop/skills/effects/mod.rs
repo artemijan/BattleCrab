@@ -429,6 +429,94 @@ fn roll_magic_crit(world: &mut World, caster_oid: i32, target_oid: i32, skill: &
     )
 }
 
+/// Java `Skill.useSoulShot()` — `hasEffectType(PHYSICAL_ATTACK,
+/// PHYSICAL_ATTACK_HP_LINK)`, over every effect scope: the handlers that
+/// declare one of the two types are `PhysicalDamage`, `PhysicalDamageHpLink`,
+/// `PhysicalDamageSaveHp`, `PhysicalDamageWeaponBonus`, `PhysicalSoulDamage`,
+/// `EnergyDamage` and the three blows. A potion, a buff or a toggle has none
+/// of them and leaves the soulshot alone.
+pub(crate) fn uses_soulshot(skill: &Skill) -> bool {
+    [
+        &skill.effects,
+        &skill.self_effects,
+        &skill.pve_effects,
+        &skill.pvp_effects,
+        &skill.channeling_effects,
+        &skill.start_effects,
+        &skill.end_effects,
+    ]
+    .into_iter()
+    .flatten()
+    .any(|e| {
+        matches!(
+            e,
+            SkillEffect::PhysicalDamage { .. }
+                | SkillEffect::PhysicalDamageHpLink { .. }
+                | SkillEffect::PhysicalDamageSaveHp { .. }
+                | SkillEffect::PhysicalDamageWeaponBonus { .. }
+                | SkillEffect::PhysicalSoulDamage { .. }
+                | SkillEffect::EnergyDamage { .. }
+                | SkillEffect::Blow { .. }
+        )
+    })
+}
+
+/// The tail of Java `Skill.activateSkill`: the shot is spent **once per
+/// cast**, after every target and the self effects — the spiritshot when
+/// `useSpiritShot()` (`_magic == 1`), else the soulshot when
+/// [`uses_soulshot`]. A summon spends its Beast shot charge the same way.
+pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Skill) {
+    use crate::model::ShotType;
+
+    let summon = crate::game_loop::combat::is_npc_oid(caster_oid);
+    if skill.magic_type == 1 {
+        if summon {
+            crate::game_loop::servitor::uncharge_spiritshot(world, caster_oid);
+        } else if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&caster_oid)
+        {
+            // `isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED_SPIRITSHOTS : SPIRITSHOTS`.
+            let shot = if p.is_charged_shot(ShotType::BlessedSpiritshots) {
+                ShotType::BlessedSpiritshots
+            } else {
+                ShotType::Spiritshots
+            };
+            p.uncharge_shot(shot);
+        }
+    } else if uses_soulshot(skill) {
+        if summon {
+            crate::game_loop::servitor::uncharge_soulshot(world, caster_oid);
+        } else if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&caster_oid)
+        {
+            p.uncharge_shot(ShotType::Soulshots);
+        }
+    }
+}
+
+/// `caster.rechargeShots(skill.useSoulShot(), skill.useSpiritShot(), false)`
+/// — `SkillCaster.finishSkill`'s last line, and what puts the charge back
+/// for the next cast: the player's auto-use shots, or the Beast shots a
+/// summon draws from its owner. A plain monster no-ops.
+pub(crate) fn recharge_cast_shots(world: &mut World, caster_oid: i32, skill: &Skill) {
+    let (physical, magic) = (uses_soulshot(skill), skill.magic_type == 1);
+    if !physical && !magic {
+        return;
+    }
+    if crate::game_loop::combat::is_npc_oid(caster_oid) {
+        if magic {
+            crate::game_loop::servitor::recharge_spiritshots(world, caster_oid);
+        }
+        if physical {
+            crate::game_loop::servitor::recharge_shots(world, caster_oid, true);
+        }
+    } else {
+        crate::game_loop::items::recharge_shots(world, caster_oid, physical, magic, false);
+    }
+}
+
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
@@ -446,9 +534,9 @@ pub(crate) fn apply_skill_effects(
     let mcrit = roll_magic_crit(world, caster_oid, target_oid, skill) && skill.magic_type == 1;
 
     // Spiritshots (magic skills only, `useSpiritShot() == _magic == 1`): read
-    // the charged flag once per cast for the damage/heal bonus; the shot is
-    // spent below after every effect has been applied (Java `Skill` uncharges
-    // post-`applyEffects`).
+    // the charged flag for the damage/heal bonus. Nothing is spent here: Java
+    // uncharges once per cast, at the tail of `Skill.activateSkill`
+    // ([`uncharge_cast_shot`]), so every target of an AoE gets the bonus.
     //
     // `Heal.instant` asks three questions of its caster in order —
     // `isPlayer() && isMageClass()`, `isSummon()`, `isNpc()` — and its arms
@@ -480,12 +568,13 @@ pub(crate) fn apply_skill_effects(
         (false, false)
     } else if crate::game_loop::combat::is_npc_oid(caster_oid) {
         // A **summon** charges Beast Spiritshots from its owner, the magic
-        // counterpart of the soulshot path. Spending is here rather than in the
-        // attack loop because a summon's magic shot is consumed by the *cast*,
-        // not by a swing. Blessed Beast Spiritshots do not exist on this dist,
-        // so only the ×2 tier is reachable.
+        // counterpart of the soulshot path. The summon's `ChargedShots` has no
+        // blessed flag, so only the ×2 tier is read.
         (
-            crate::game_loop::servitor::uncharge_spiritshot(world, caster_oid),
+            world
+                .objects
+                .get_component::<crate::model::components::combat::ChargedShots>(&caster_oid)
+                .is_some_and(|c| c.spiritshot),
             false,
         )
     } else {
@@ -504,15 +593,23 @@ pub(crate) fn apply_skill_effects(
     // and `Heal` each fold it into their own spiritshot multiplier.
     let shots_bonus = crate::game_loop::combat::shots_bonus_of(world, caster_oid);
 
-    // Soulshots (physical/thrown skills, Java `useSoulShot() == !isMagic`):
-    // charged flag read once for the ×2 physical-damage bonus; spent post-cast
-    // like spiritshots. No item in this datapack uses the `BlessedSoulShots`
-    // handler, so there is no blessed-soulshot charge to read.
-    let ss = skill.magic_type != 1
-        && world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots));
+    // Soulshots: the physical-attack handlers read `skill.useSoulShot() &&
+    // effector.isChargedShot(SOULSHOTS)`, the summon's Beast Soulshot charge
+    // included. Spent once per cast by [`uncharge_cast_shot`]. No item in
+    // this datapack uses the `BlessedSoulShots` handler, so there is no
+    // blessed-soulshot charge to read.
+    let ss = uses_soulshot(skill)
+        && if crate::game_loop::combat::is_npc_oid(caster_oid) {
+            world
+                .objects
+                .get_component::<crate::model::components::combat::ChargedShots>(&caster_oid)
+                .is_some_and(|c| c.soulshot)
+        } else {
+            world
+                .objects
+                .get_component::<crate::model::Player>(&caster_oid)
+                .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots))
+        };
 
     let ctx = instant::CastCtx {
         caster_oid,
@@ -1161,7 +1258,7 @@ pub(crate) fn apply_skill_effects(
                     .has_component::<crate::model::Player>(&target_oid)
                     && crate::game_loop::events::may_teleport_away(world, target_oid)
                 {
-                    crate::game_loop::death::teleport_player(world, target_oid, *x, *y, *z);
+                    crate::game_loop::space::instances::teleport_out(world, target_oid, *x, *y, *z);
                 }
             }
             // `Hp.instant` — a raw HP change. Java's guards are dead / door /
@@ -1515,30 +1612,6 @@ pub(crate) fn apply_skill_effects(
         }
     }
 
-    // Spend the spiritshot now that every effect has been applied (Java
-    // `Skill`: `unchargeShot(isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED : SPIRITSHOTS)`).
-    if skill.magic_type == 1 && (sps || bss) {
-        let shot = if bss {
-            crate::model::ShotType::BlessedSpiritshots
-        } else {
-            crate::model::ShotType::Spiritshots
-        };
-        if let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
-        {
-            p.uncharge_shot(shot);
-        }
-    }
-    // Spend the soulshot on a physical/thrown skill (Java `unchargeShot(SOULSHOTS)`).
-    if ss
-        && let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
-    {
-        p.uncharge_shot(crate::model::ShotType::Soulshots);
-    }
-
     if apply_continuous_effects(world, caster_oid, target_oid, skill, None) {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill);
         share_with_servitor(world, caster_oid, target_oid, skill);
@@ -1614,7 +1687,8 @@ fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effe
         EscapeDest::Castle => crate::game_loop::death::castle_restart(world, player_oid),
         EscapeDest::Fortress => crate::game_loop::death::fort_restart(world, player_oid),
     } {
-        crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
+        // `teleToLocation(_escapeType, null)`: out of the instance too.
+        crate::game_loop::space::instances::teleport_out(world, player_oid, x, y, z);
         return;
     }
 

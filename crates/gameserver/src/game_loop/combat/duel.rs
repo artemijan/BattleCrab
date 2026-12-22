@@ -150,6 +150,17 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
     if world.objects.has_component::<DuelRef>(&oid) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_ALREADY_ENGAGED_IN_A_DUEL);
     }
+    // `_privateStoreType != PrivateStoreType.NONE`. Java's reason is
+    // `C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_A_PRIVATE_STORE_OR_MANUFACTURE`
+    // (2017), which `sm_ids` does not carry yet; the general refusal stands
+    // in for it.
+    if world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.store_type != 0)
+    {
+        return Err(sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME);
+    }
     Ok(())
 }
 

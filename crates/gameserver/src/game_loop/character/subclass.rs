@@ -61,9 +61,9 @@ pub(crate) fn add_subclass(
 /// must be a real one and not already held: Java leaves that to its callers
 /// (Raina validates the pick), and a duplicate would break the slot lookups.
 /// A dual class starts at `BaseDualclassLevel`, any other at
-/// `BaseSubclassLevel`; both start with a full vitality pool. The new
-/// class's skills come with the switch (`set_level`'s `rewardSkills`), where
-/// Java writes the tree up to the slot's level at once.
+/// `BaseSubclassLevel`; both start with a full vitality pool. The slot's
+/// skill book is written at once with the class's complete tree up to the
+/// slot's level, as Java's `storeSkill` loop does.
 pub(crate) fn add_subclass_at(
     world: &mut World,
     player_oid: i32,
@@ -103,11 +103,57 @@ pub(crate) fn add_subclass_at(
         vitality_points: crate::model::MAX_VITALITY_POINTS,
         dual,
     };
+    let skills = new_slot_skills(world, class_id, level);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.subclasses.push(slot);
+        // Banked like a slot played before: the switch restores it, and the
+        // save writes it under the slot's class index.
+        p.skills_by_index.insert(class_index, skills);
     }
     persist_slot(world, player_oid, slot);
     Ok(())
+}
+
+/// `Player.addSubClass`'s skill loop: every skill of the class's complete
+/// tree (`getCompleteClassSkillTree`) whose `getLevel` the slot's level
+/// reaches, at the highest such level — forgotten-scroll and book skills
+/// included — as `(id, level, enchant sub-level)` rows. Left out, as in Java:
+/// Divine Inspiration unless `AutoLearnDivineInspiration`, and the ids the
+/// class's own tree removes (`isRemoveSkill`).
+fn new_slot_skills(world: &World, class_id: i32, level: i32) -> Vec<(i32, i32, i32)> {
+    let trees = &world.data.skill_trees;
+    let none = std::collections::HashMap::new();
+    // `isRemoveSkill(subTemplate, id)`: the `<removeSkill>` ids of the class's
+    // rows that are not `onlyReplaceByLearn`. Read off the rows themselves;
+    // only an awakened class's own tree carries any.
+    let mut removed: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    for (id, max_level) in trees.all_available_skills(class_id, i32::MAX, &none, true, true) {
+        for skill_level in 1..=max_level {
+            if let Some(learn) = trees.skill_learn(class_id, id, skill_level) {
+                removed.extend(
+                    learn
+                        .remove_skills
+                        .iter()
+                        .filter(|&&(_, only_replace)| !only_replace)
+                        .map(|&(remove_id, _)| remove_id),
+                );
+            }
+        }
+    }
+    let mut skills: Vec<(i32, i32, i32)> = trees
+        .all_available_skills(
+            class_id,
+            level,
+            &none,
+            true,
+            world.cfg.character.auto_learn_divine_inspiration,
+        )
+        .into_iter()
+        .filter(|(id, _)| !removed.contains(id))
+        .map(|(id, skill_level)| (id, skill_level, 0))
+        .collect();
+    skills.sort_unstable();
+    skills
 }
 
 /// `Player.setActiveClass` — swap to `class_index` (0 = base class).
@@ -120,6 +166,10 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         return false;
     };
     if p.class_index == class_index {
+        return false;
+    }
+    // "Cannot switch or change subclasses while transformed".
+    if p.transform_id != 0 {
         return false;
     }
     // The target must exist: 0 is always the base class, anything else must be
@@ -144,6 +194,31 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
 
     // A cast in flight would land against the old class's stats.
     crate::game_loop::skills::cast::stop_casting(world, player_oid);
+
+    // The outgoing class's effects end here, before its skill book is banked,
+    // so a skill an effect lent goes with it. Java's three sweeps in one:
+    // everything that does not stay after death, everything that is neither a
+    // necessary toggle nor irreplaceable, and every toggle. The port folds
+    // `irreplaceableBuff` into `stay_after_death`, so what stays is a
+    // stay-after-death effect that is not a toggle. Passives are not in
+    // Java's list at all.
+    //
+    // Java then `restoreEffects()` for the incoming class. The port keeps no
+    // per-class effect store to restore from (the save writes the active
+    // class's rows only), so the incoming class starts without its old buffs.
+    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |world, buff| {
+        !buff.passive
+            && world
+                .data
+                .skill_data
+                .get(buff.skill_id, buff.skill_level)
+                .is_none_or(|s| {
+                    !s.stay_after_death
+                        || s.operate_type == crate::model::skill::target::OperateType::Toggle
+                })
+    });
+    // `stopCubics()`.
+    crate::game_loop::skills::cubic::stop_cubics(world, player_oid);
 
     // 1. Bank the outgoing slot.
     if cur_index == 0 {
@@ -201,6 +276,8 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.exp = new_exp;
         p.sp = new_sp;
         p.vitality_points = new_vitality;
+        // `_charges.set(0)`; the `EtcStatusUpdate` below empties the gauge.
+        p.charges = 0;
     }
 
     // 3. Swap the skill books. Java `removeSkill`s everything, then
@@ -363,7 +440,39 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
     super::skill_transfer::on_profession_change(world, player_oid);
+    // `sendPacket(new EtcStatusUpdate(this))`.
+    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+        crate::game_loop::helpers::send_etc_status_update(world, cid, player_oid);
+    }
     super::player_info::broadcast_user_info(world, player_oid);
+    // The tail of Java's switch: `ShortcutInit` for the restored panel, the
+    // level-up animation to everyone around, `SkillCoolTime` (empty, the
+    // stamps were reset above) and `sendStorageMaxCount()`.
+    crate::game_loop::client::shortcuts::send_shortcut_init(world, player_oid);
+    broadcast::broadcast_including_self(
+        world,
+        player_oid,
+        &crate::network::server_packets::social_action(
+            player_oid,
+            crate::network::server_packets::SOCIAL_ACTION_LEVEL_UP,
+        ),
+    );
+    if let Some(reuses) = world
+        .objects
+        .get_component::<crate::model::components::skills::Reuses>(&player_oid)
+    {
+        let packet = crate::network::server_packets::skill_cool_time(reuses, world.tick);
+        crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+    }
+    if let Some(v) = crate::model::PlayerView::of_world(world, player_oid) {
+        let packet = crate::network::enter_world::ex_storage_max_count(
+            v.p.race,
+            v.p.is_gm(&world.data),
+            &world.cfg.character,
+            v.mods,
+        );
+        crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+    }
     true
 }
 
@@ -582,12 +691,19 @@ fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
 /// 1, 0, 0))`) — the flash everyone nearby sees when a character advances.
 const CLASS_CHANGE_EFFECT_SKILL: i32 = 5103;
 
+/// `SystemMessageId.CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST`.
+const SM_THIRD_CLASS_TRANSFER_COMPLETE: i16 = 1606;
+
 /// `Player.setClassId` — advance (or set) the character's occupation.
 ///
 /// **Which class id moves depends on the active slot**, and getting this wrong
 /// corrupts the character: on a subclass, Java updates *that slot's* class id
 /// (`getSubClasses().get(_classIndex).setClassId(id)`) and leaves the base
 /// class alone. Only on the base slot does `_baseClass` follow.
+///
+/// It also sends what `Player.setPlayerClass` sends around the change: the
+/// self-target, the class-transfer system message, the clan's member-list
+/// update, `ExSubjobInfo(CLASS_CHANGED)` and the friends' class notice.
 ///
 /// Returns `false` for an unknown class id.
 pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) -> bool {
@@ -597,7 +713,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
         return false;
     };
-    let (index, level) = (p.class_index, p.level);
+    let (index, level, clan_id) = (p.class_index, p.level, p.clan_id);
 
     // Java `Player.setClassId` opens with the academy block — **before** the
     // class changes, so the graduate is still an academy member when the clan
@@ -638,10 +754,43 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
         persist_slot(world, player_oid, slot);
     }
 
+    // `setTarget(this)`.
+    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+        crate::game_loop::combat::target::set_target(world, cid, player_oid, Some(player_oid));
+    }
+    // The class-transfer message, by the group of the new class.
+    let transfer_sm = if world
+        .data
+        .categories
+        .contains("FOURTH_CLASS_GROUP", class_id)
+    {
+        SM_THIRD_CLASS_TRANSFER_COMPLETE
+    } else {
+        crate::network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_A_CLASS_TRANSFER
+    };
+    crate::game_loop::helpers::send_sm_bare_to_player(world, player_oid, transfer_sm);
+
     // Java `setClassId`'s "Remove class permitted hennas" — a dye the new class
     // may not wear comes off, before the recompute below folds the remaining
     // dyes' bonuses back into `BaseStats`.
     super::henna::drop_hennas_the_class_cannot_wear(world, player_oid);
+
+    // "Update class icon in party and clan": the party window goes out from
+    // `set_level` below; the clan roster entry takes the new class and every
+    // online member gets `PledgeShowMemberListUpdate`.
+    let member_update = world.clans.get_mut(&clan_id).and_then(|clan| {
+        let m = clan.members.iter_mut().find(|m| m.char_id == player_oid)?;
+        m.class_id = class_id;
+        Some(crate::network::server_packets::pledge_show_member_list_update(m, true))
+    });
+    if let Some(pkt) = member_update {
+        crate::game_loop::clans::broadcast_to_clan(world, clan_id, &pkt);
+    }
+    send_subjob_info(
+        world,
+        player_oid,
+        crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+    );
 
     // `rewardSkills()` + the stat recompute + status/UserInfo/SkillList refresh.
     // `set_level` also runs `check_player_skills`, which is Java's *only* skill
@@ -665,6 +814,8 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     // listeners.
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
     super::skill_transfer::on_profession_change(world, player_oid);
+    // `notifyFriends(FriendStatus.MODE_CLASS)`.
+    crate::game_loop::social::friends::on_class_change(world, player_oid);
 
     // The class-change flash, to everyone nearby including the player.
     if let Some(pos) = maybe_position(world, player_oid) {

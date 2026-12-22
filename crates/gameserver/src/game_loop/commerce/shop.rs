@@ -681,7 +681,33 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
             .get_component_mut::<crate::model::inventory::Refund>(&player)
         {
             for inst in sold {
-                refund.push(inst);
+                // `ItemContainer.addItem`: a stackable merges into the stack
+                // the container already holds (so it takes no new one of the
+                // 12 places); anything else is a new entry. `Refund` hands
+                // out no entry to change in place, so a merge takes the
+                // entries out and files them again in the same order.
+                let stackable = world
+                    .data
+                    .item_data
+                    .get(inst.item_id)
+                    .is_some_and(|t| t.is_stackable);
+                let held = refund
+                    .items()
+                    .iter()
+                    .position(|it| stackable && it.item_id == inst.item_id);
+                match held {
+                    Some(index) => {
+                        let mut entries = Vec::new();
+                        while let Some(entry) = refund.take(0) {
+                            entries.push(entry);
+                        }
+                        entries[index].count = entries[index].count.saturating_add(inst.count);
+                        for entry in entries {
+                            refund.push(entry);
+                        }
+                    }
+                    None => refund.push(inst),
+                }
             }
         }
     }

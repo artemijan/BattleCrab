@@ -67,6 +67,10 @@ pub struct RatesConfig {
     /// is withheld. **9**, the one non-neutral value in this block, and inert
     /// only because no event drop is configured.
     pub event_item_max_level_difference: i32,
+    /// `MonsterExpMaxLevelDifference` — a kill pays exp and sp only while the
+    /// player (or the party's level) is strictly less than this many levels
+    /// from the monster, either way (`Attackable.calculateExpAndSp`). 11.
+    pub monster_exp_max_level_difference: i32,
     /// `BossDropEnable` — **False**; with it off the three keys below never
     /// apply. They describe an extra drop injected into every boss in a level
     /// band at `NpcData` load.
@@ -206,6 +210,7 @@ impl Default for RatesConfig {
             lucky_chance_multiplier: 1.0,
             drop_max_occurrences_raidboss: 1,
             event_item_max_level_difference: 9,
+            monster_exp_max_level_difference: 11,
             boss_drop_enable: false,
             boss_drop_min_level: 40,
             boss_drop_max_level: 999,
@@ -306,6 +311,7 @@ impl RatesConfig {
             lucky_chance_multiplier: f64::from(p.get_float("LuckyChanceMultiplier", 1.0)),
             drop_max_occurrences_raidboss: p.get_int("DropMaxOccurrencesRaidboss", 1),
             event_item_max_level_difference: p.get_int("EventItemMaxLevelDifference", 9),
+            monster_exp_max_level_difference: p.get_int("MonsterExpMaxLevelDifference", 11),
             boss_drop_enable: p.get_bool("BossDropEnable", false),
             boss_drop_min_level: p.get_int("BossDropMinLevel", 40),
             boss_drop_max_level: p.get_int("BossDropMaxLevel", 999),

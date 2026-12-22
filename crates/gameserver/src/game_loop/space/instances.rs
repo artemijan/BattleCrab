@@ -230,9 +230,24 @@ fn reenter_type(world: &World, instance_id: i32) -> ReenterType {
 /// the new duration.
 pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i32) {
     if reenter_type(world, instance_id) == ReenterType::OnFinish {
-        set_reenter_time(world, instance_id);
+        set_finish_reenter_time(world, instance_id);
     }
     set_duration(world, instance_id, delay_min);
+}
+
+/// The `ON_FINISH` penalty, given once per instance. Java gives it in
+/// `finishInstance` and again in `destroy`: the second call computes a new
+/// end time over the first in memory, which the `INSERT IGNORE` row does not
+/// follow, and tells every player twice. Fixed here: the first call stands.
+fn set_finish_reenter_time(world: &mut World, instance_id: i32) {
+    let Some(inst) = world.instances.get_mut(instance_id) else {
+        return;
+    };
+    if inst.reenter_applied {
+        return;
+    }
+    inst.reenter_applied = true;
+    set_reenter_time(world, instance_id);
 }
 
 /// Spawn this instance's private door copies from the template's doorlist (Java
@@ -474,6 +489,99 @@ fn leave_instance(
     (template_id, dest)
 }
 
+/// `Instance.getExitLocation(player)`: where the instance `player` stands in
+/// sends them on leaving — a `Fixed` exit's spot, or wherever they entered
+/// from. `None` in the overworld.
+pub(crate) fn exit_location(world: &World, player: i32) -> Option<(i32, i32, i32)> {
+    let inst = world.instances.get(instance_of(world, player))?;
+    match world
+        .data
+        .instance_templates
+        .get(inst.template_id)
+        .map(|t| t.exit)
+    {
+        Some(ExitType::Fixed(x, y, z)) => Some((x, y, z)),
+        _ => inst.members.get(&player).copied(),
+    }
+}
+
+/// `Instance.onInstanceChange(player, false)`: the player is no member any
+/// more, the instance's scripts hear of it, and the empty-destroy timer is
+/// armed when they were the last one. Returns the exit location.
+fn depart(world: &mut World, player: i32, instance_id: i32) -> Option<(i32, i32, i32)> {
+    let (template_id, dest) = leave_instance(world, player, instance_id);
+    // The eject task of a corpse belongs to the instance it died in.
+    world.instances.cancel_eject_dead(player);
+    crate::game_loop::quests::dispatch::notify_instance_leave(
+        world,
+        player,
+        instance_id,
+        template_id,
+    );
+    arm_empty_destroy(world, instance_id, template_id);
+    dest
+}
+
+/// `Instance.removePlayer`'s tail, once the last player is gone: a zero
+/// duration or zero empty time tears down at once (next tick here), a positive
+/// empty time after that grace, and -1 never. A bare instance has no template
+/// and goes at once.
+fn arm_empty_destroy(world: &mut World, instance_id: i32, template_id: i32) {
+    if world.instances.member_count(instance_id) != 0 {
+        return;
+    }
+    let (duration_min, empty_min) = world
+        .data
+        .instance_templates
+        .get(template_id)
+        .map_or((0, 0), |t| (t.duration_min, t.empty_destroy_min));
+    let delay = if duration_min == 0 || empty_min == 0 {
+        Some(0)
+    } else if empty_min > 0 {
+        Some(empty_min as u64 * 600)
+    } else {
+        None
+    };
+    if let Some(delay) = delay {
+        world.instances.empty_check_armed(instance_id);
+        world.scheduler.schedule(
+            world.tick + delay.max(1),
+            ScheduledTask::InstanceEmptyCheck { instance_id },
+        );
+    }
+}
+
+/// `WorldObject.setInstance(null)` for a player: take them out of the instance
+/// they are in, without moving them. This is what a teleport with a null
+/// instance does in Java (`RequestRestartPoint`, the `Escape` and `Teleport`
+/// effects, the community board, the admin teleports, the jail); a plain
+/// `teleToLocation(loc)` keeps the instance, and so does
+/// `death::teleport_player`.
+pub(crate) fn leave(world: &mut World, player: i32) {
+    let instance_id = instance_of(world, player);
+    if instance_id == 0 {
+        return;
+    }
+    let member = world
+        .instances
+        .get(instance_id)
+        .is_some_and(|i| i.members.contains_key(&player));
+    if !member {
+        // A tag another system put there (an Olympiad arena, a duel): there
+        // is no membership to settle, the player is just back in the overworld.
+        world.objects.remove_component::<InstanceId>(&player);
+        return;
+    }
+    depart(world, player, instance_id);
+}
+
+/// `teleToLocation(x, y, z, null)`: a teleport that takes the player out of
+/// their instance. For the callers Java gives a null instance.
+pub(crate) fn teleport_out(world: &mut World, player: i32, x: i32, y: i32, z: i32) {
+    leave(world, player);
+    crate::game_loop::death::teleport_player(world, player, x, y, z);
+}
+
 /// Send a player out of their instance (Java the exit location: `ORIGIN` sends
 /// them back to where they entered, a fixed exit to that spot). Arms the
 /// empty-destroy timer when the last member leaves.
@@ -482,46 +590,16 @@ pub(crate) fn exit(world: &mut World, player: i32) {
     if instance_id == 0 {
         return;
     }
-    let (template_id, dest) = leave_instance(world, player, instance_id);
-    crate::game_loop::quests::dispatch::notify_instance_leave(
-        world,
-        player,
-        instance_id,
-        template_id,
-    );
-    if let Some((x, y, z)) = dest {
+    if let Some((x, y, z)) = depart(world, player, instance_id) {
         crate::game_loop::death::teleport_player(world, player, x, y, z);
-    }
-
-    if world.instances.member_count(instance_id) == 0 {
-        // `Instance.removePlayer`: a zero duration or zero empty time tears
-        // down at once (next tick here), a positive empty time after that
-        // grace, and -1 never. A bare instance has no template and goes at once.
-        let (duration_min, empty_min) = world
-            .data
-            .instance_templates
-            .get(template_id)
-            .map_or((0, 0), |t| (t.duration_min, t.empty_destroy_min));
-        let delay = if duration_min == 0 || empty_min == 0 {
-            Some(0)
-        } else if empty_min > 0 {
-            Some(empty_min as u64 * 600)
-        } else {
-            None
-        };
-        if let Some(delay) = delay {
-            world.scheduler.schedule(
-                world.tick + delay.max(1),
-                ScheduledTask::InstanceEmptyCheck { instance_id },
-            );
-        }
     }
 }
 
-/// `InstanceEmptyCheck`: destroy the instance if it is still empty (a member may
-/// have re-entered during the grace period).
+/// `InstanceEmptyCheck`: destroy the instance if it is still empty. A check
+/// armed before a member re-entered does nothing (Java `addPlayer` cancels
+/// `_emptyDestroyTask`); the one armed when they left again decides.
 pub(crate) fn handle_empty_check(world: &mut World, instance_id: i32) {
-    if world.instances.member_count(instance_id) == 0 {
+    if world.instances.empty_check_fired(instance_id) {
         destroy(world, instance_id);
     }
 }
@@ -537,7 +615,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
         .and_then(|i| world.data.instance_templates.get(i.template_id))
         .is_some_and(|t| t.empty_destroy_min > 0);
     if lingers && reenter_type(world, instance_id) == ReenterType::OnFinish {
-        set_reenter_time(world, instance_id);
+        set_finish_reenter_time(world, instance_id);
     }
     let members: Vec<i32> = world
         .instances
@@ -626,11 +704,11 @@ fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
 /// instance.
 ///
 /// Java warns first (`IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MINUTE_S…`) and
-/// schedules a task that re-checks `isDead()` when it fires — so a resurrection
-/// cancels the eject implicitly rather than by cancelling the task. The port
-/// keeps that shape: the scheduled task re-reads the death state, which is also
-/// why nothing has to be cancelled when the player is raised, teleported out,
-/// or logs off.
+/// keeps one task per player in `_ejectDeadTasks`: a new death replaces the
+/// task of the former one, `Instance.doRevive` cancels it, and the task itself
+/// re-checks `isDead()` when it fires. The scheduler has no cancel, so the
+/// instance manager counts the tasks armed for the player and only the last
+/// one acts ([`handle_eject_dead`]).
 ///
 /// `EjectDeadPlayerTime` is the **default** for `InstanceTemplate.ejectTime`;
 /// Java lets a template override it with `<ejectTime>`, and no instance on this
@@ -651,6 +729,7 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
         crate::network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MIN_YOU_WILL_BE_EXPELLED_FROM_THE_INSTANT_ZONE,
         &[crate::network::server_packets::SmParam::Int(minutes)],
     );
+    world.instances.arm_eject_dead(instance_id, player);
     world.scheduler.schedule(
         world.tick + (minutes as u64) * 600,
         ScheduledTask::InstanceEjectDead {
@@ -659,15 +738,24 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     );
 }
 
+/// `Instance.doRevive(player)`: a revive cancels the player's eject task, so
+/// the task of this death cannot expel them after a later one.
+pub(crate) fn on_revive(world: &mut World, player: i32) {
+    world.instances.cancel_eject_dead(player);
+}
+
 /// `Instance.onDeath`'s scheduled body: expel the player **if still dead**.
 ///
-/// The liveness re-check is the whole cancellation mechanism — Java never
-/// cancels this task either, it just finds `isDead()` false and does nothing.
+/// A task a later death replaced, or one a revive or leaving the instance
+/// cancelled, does nothing; the live one re-reads `isDead()` as Java's does.
 pub(crate) fn handle_eject_dead(world: &mut World, player: i32) {
+    let Some(armed_in) = world.instances.eject_dead_fired(player) else {
+        return;
+    };
     if !crate::game_loop::helpers::is_dead(world, player) {
         return;
     }
-    if instance_of(world, player) == 0 {
+    if instance_of(world, player) != armed_in {
         return;
     }
     exit(world, player);
@@ -676,8 +764,14 @@ pub(crate) fn handle_eject_dead(world: &mut World, player: i32) {
 /// Java `PlayerVariables.INSTANCE_RESTORE`.
 const INSTANCE_RESTORE_VAR: &str = "INSTANCE_RESTORE";
 
-/// `Instance.onPlayerLogout` — the half that decides where a player who logs
-/// out inside an instance wakes up.
+/// Java `PlayerVariables.INSTANCE_ORIGIN`: where an `ORIGIN` exit returns the
+/// player, as `x;y;z`. Java writes it on entering; the port keeps the origin
+/// with the membership and writes the variable only to carry it over a logout.
+const INSTANCE_ORIGIN_VAR: &str = "INSTANCE_ORIGIN";
+
+/// `Instance.onPlayerLogout`: the player is removed from the instance — which
+/// starts the empty-destroy timer when they were the last one inside — and
+/// then it is decided where they wake up.
 ///
 /// `RestorePlayerInstance` **on** (this dist): record the instance id in a
 /// player variable and leave their position alone, so the next login can put
@@ -686,26 +780,46 @@ const INSTANCE_RESTORE_VAR: &str = "INSTANCE_RESTORE";
 /// would otherwise drop them into empty geometry.
 ///
 /// Note this is *not* `exit()` — Java calls `removePlayer` and sets the
-/// location directly, without the teleport packets or the empty-destroy arming
-/// that a live exit does. The player is leaving the world in the same breath.
+/// location directly, without the teleport packets. The player is leaving the
+/// world in the same breath.
 pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
         return;
     }
+    let member = world
+        .instances
+        .get(instance_id)
+        .is_some_and(|i| i.members.contains_key(&player));
     if world.cfg.general.restore_player_instance {
+        // `removePlayer`, keeping the origin for the login that restores them.
+        let origin = world
+            .instances
+            .remove_member(instance_id, player, world.tick);
         if let Some(vars) = world
             .objects
             .get_component_mut::<crate::model::components::player::PlayerVariables>(&player)
         {
             vars.0
                 .insert(INSTANCE_RESTORE_VAR.to_string(), instance_id.to_string());
+            if let Some((x, y, z)) = origin {
+                vars.0
+                    .insert(INSTANCE_ORIGIN_VAR.to_string(), format!("{x};{y};{z}"));
+            }
+        }
+        if member {
+            let template_id = world
+                .instances
+                .get(instance_id)
+                .map_or(0, |i| i.template_id);
+            world.instances.cancel_eject_dead(player);
+            arm_empty_destroy(world, instance_id, template_id);
         }
         return;
     }
     // Off: park them at the exit location so the stored position is somewhere
     // that still exists next time.
-    let (_, dest) = leave_instance(world, player, instance_id);
+    let (template_id, dest) = leave_instance(world, player, instance_id);
     if let Some((x, y, z)) = dest
         && let Some(pos) = world
             .objects
@@ -714,6 +828,10 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
         pos.x = x;
         pos.y = y;
         pos.z = z;
+    }
+    if member {
+        world.instances.cancel_eject_dead(player);
+        arm_empty_destroy(world, instance_id, template_id);
     }
 }
 
@@ -730,12 +848,18 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
         .and_then(|v| v.0.get(INSTANCE_RESTORE_VAR).cloned());
     let Some(raw) = stored else { return };
     // Consumed whatever happens, matching Java's unconditional `vars.remove`.
-    if let Some(vars) = world
+    // The origin the logout stored goes with it.
+    let origin = world
         .objects
         .get_component_mut::<crate::model::components::player::PlayerVariables>(&player)
-    {
-        vars.0.remove(INSTANCE_RESTORE_VAR);
-    }
+        .and_then(|vars| {
+            vars.0.remove(INSTANCE_RESTORE_VAR);
+            vars.0.remove(INSTANCE_ORIGIN_VAR)
+        })
+        .and_then(|raw| {
+            let mut it = raw.split(';').map(|v| v.parse::<i32>().ok());
+            Some((it.next()??, it.next()??, it.next()??))
+        });
     if !world.cfg.general.restore_player_instance {
         return;
     }
@@ -745,7 +869,11 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
     if world.instances.get(instance_id).is_none() {
         return;
     }
-    let ret = pos_of(world, player).unwrap_or((0, 0, 0));
+    // `setInstance(instance)` → `addPlayer`, which also cancels a pending
+    // empty-destroy.
+    let ret = origin
+        .or_else(|| pos_of(world, player))
+        .unwrap_or((0, 0, 0));
     world.instances.add_member(instance_id, player, ret);
     world
         .objects
@@ -1160,6 +1288,11 @@ pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
         )
     };
     for player in allowed {
+        // Java leaves a passed penalty's row in place until somebody asks for
+        // it, and the `INSERT IGNORE` below then keeps that old row: the new
+        // penalty lives in memory only and is gone after a restart. Fixed
+        // here: a passed penalty is dropped, row and all, before the insert.
+        let _ = instance_time(world, player, template_id);
         let _ = world.db.send(crate::db::DbCommand::InsertInstanceTime {
             char_id: player,
             instance_id: template_id,
@@ -1232,19 +1365,32 @@ pub(crate) fn enter_instance(
         );
         return None;
     }
-    if group
-        .iter()
-        .any(|&m| world.instances.allowed_instance_of(m).is_some())
-    {
-        for &m in &group {
-            crate::game_loop::helpers::send_sm_to_player(
-                world,
-                m,
-                sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON,
-                &[],
-            );
+    // Member by member, as Java does: an instance that still lets them in,
+    // then a re-entry penalty for this template that has not passed.
+    for &member in &group {
+        if world.instances.allowed_instance_of(member).is_some() {
+            for &m in &group {
+                crate::game_loop::helpers::send_sm_to_player(
+                    world,
+                    m,
+                    sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON,
+                    &[],
+                );
+            }
+            return None;
         }
-        return None;
+        if instance_time(world, member, template_id).is_some() {
+            let name = crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
+            for &m in &group {
+                crate::game_loop::helpers::send_sm_to_player(
+                    world,
+                    m,
+                    sm_ids::C1_MAY_NOT_RE_ENTER_YET,
+                    &[server_packets::SmParam::Text(name.clone())],
+                );
+            }
+            return None;
+        }
     }
     let instance_id = create_from_template(world, template_id)?;
     for &member in &group {

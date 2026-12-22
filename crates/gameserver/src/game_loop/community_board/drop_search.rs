@@ -126,17 +126,16 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
         return;
     };
 
-    let mut pages = list.len() / 14;
-    if pages == 0 {
-        pages += 1;
-    }
-    // Java: `start = (page-1)*14`, `end = min(size-1, start+14)`, loop `<= end`
-    // (an off-by-one that shows 15 rows on a full page — ported verbatim).
+    // 14 rows a page. Java's page count is `size / 14` rounded down, so the
+    // rows past the last full page sit on a page no link reaches, and its
+    // row loop runs `start ..= start + 14`, so a full page shows a 15th row
+    // that the next page repeats — two Java bugs, fixed: the count rounds up
+    // and a page is exactly its own 14 rows.
+    let pages = list.len().div_ceil(14).max(1);
     let start = (page.max(1) as usize - 1) * 14;
     let mut result = String::new();
     if !list.is_empty() {
-        let end = (list.len() - 1).min(start + 14);
-        for d in list.iter().take(end + 1).skip(start) {
+        for d in list.iter().skip(start).take(14) {
             let (rate_chance, rate_amount) = crate::game_loop::npc::view::drop_view_rates(
                 world, player, d.is_raid, d.is_spoil, d.item_id,
             );
@@ -146,11 +145,11 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
                 "<tr><td width=30>{lvl}</td>\
                  <td width=170><a action=\"bypass _bbs_npc_trace {npc}\">&@{npc};</a></td>\
                  <td width=80 align=CENTER>{min}-{max}</td>\
-                 <td width=50 align=CENTER>{chance:.2}%</td>\
+                 <td width=50 align=CENTER>{chance}%</td>\
                  <td width=50 align=CENTER>{kind}</td></tr>",
                 lvl = d.npc_level,
                 npc = d.npc_id,
-                chance = d.chance * rate_chance,
+                chance = fmt_chance(d.chance * rate_chance),
                 kind = if d.is_spoil { "Spoil" } else { "Drop" },
             ));
         }
@@ -181,22 +180,62 @@ pub(super) fn fmt_amount(v: f64) -> String {
     }
 }
 
-/// Port of `DropSearchBoard`'s `_bbs_npc_trace` branch: pick a random live spawn
-/// of the NPC and drop a world-map marker on it (Java `Radar.addMarker`), or
-/// message the player when none is spawned (bosses / instance mobs).
+/// Java's `DecimalFormat("0.00##")` for the chance column: at least two
+/// decimals, at most four.
+pub(super) fn fmt_chance(v: f64) -> String {
+    let mut text = format!("{v:.4}");
+    for _ in 0..2 {
+        if text.ends_with('0') {
+            text.pop();
+        }
+    }
+    text
+}
+
+/// A uniformly random point inside a spawn territory at its middle height
+/// (Java `ZoneForm.getRandomPoint`, without the geodata height and
+/// line-of-sight retries of `NpcSpawnTemplate.getSpawnLocation` — the point
+/// only places a map marker).
+fn territory_point(
+    world: &World,
+    territory: &crate::data::spawn_data::Territory,
+) -> (i32, i32, i32) {
+    let (min_x, max_x, min_y, max_y) = territory.bounds();
+    let z = territory.mid_z();
+    for _ in 0..100 {
+        let x = min_x + world.roll(max_x - min_x + 1);
+        let y = min_y + world.roll(max_y - min_y + 1);
+        if territory.contains_2d(x, y) {
+            return (x, y, z);
+        }
+    }
+    (min_x + (max_x - min_x) / 2, min_y + (max_y - min_y) / 2, z)
+}
+
+/// Port of `DropSearchBoard`'s `_bbs_npc_trace` branch: pick a random spawn
+/// line of the NPC out of the spawn data (`SpawnData.getNpcSpawns` — the
+/// datapack's lines, whether or not the NPC is alive right now), open the
+/// world map and drop a marker on the line's spawn location, or message the
+/// player when the NPC has no line (bosses / instance mobs).
+///
+/// Java sends the marker 500 ms after the map; the port sends both at once
+/// (a delayed send needs its own scheduler task).
 pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let Some(npc_id) = params.get(1).and_then(|s| s.parse::<i32>().ok()) else {
         return;
     };
-    let mut locs: Vec<(i32, i32, i32)> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<&crate::model::npc::Npc>(|npc| {
-            if npc.npc_id == npc_id {
-                locs.push(npc.spawn_loc);
+    // (template, group, line) of every spawn line for the NPC.
+    let mut lines: Vec<(usize, usize, usize)> = Vec::new();
+    for (t, template) in world.data.spawn_data.spawns.iter().enumerate() {
+        for (g, group) in template.groups.iter().enumerate() {
+            for (n, npc) in group.npcs.iter().enumerate() {
+                if npc.npc_id == npc_id {
+                    lines.push((t, g, n));
+                }
             }
-        });
-    if locs.is_empty() {
+        }
+    }
+    if lines.is_empty() {
         send_message(
             world,
             client_id,
@@ -204,8 +243,48 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
         );
         return;
     }
-    let (x, y, z) = locs[world.roll(locs.len() as i32) as usize];
-    // `Radar.addMarker` sends the pair (showRadar=2, type=2) then (0, 1).
+    let (t, g, n) = lines[world.roll(lines.len() as i32) as usize];
+    let template = &world.data.spawn_data.spawns[t];
+    let group = &template.groups[g];
+    let line = &group.npcs[n];
+    // `NpcSpawnTemplate.getSpawnLocation`: a chance location list first, then
+    // a random point of one of the territories, then the fixed point. Where
+    // no chance location matches Java returns null and the trace dies on it;
+    // the first location stands in.
+    let loc = if !line.locations.is_empty() {
+        let roll = 100.0 * world.roll_f64();
+        let mut cumulative = 0.0;
+        let picked = line
+            .locations
+            .iter()
+            .find(|l| {
+                cumulative += l.chance;
+                roll <= cumulative
+            })
+            .unwrap_or(&line.locations[0]);
+        Some((picked.loc.x, picked.loc.y, picked.loc.z))
+    } else if let Some(fixed) = &line.loc {
+        Some((fixed.x, fixed.y, fixed.z))
+    } else {
+        let territories = if group.territories.is_empty() {
+            &template.territories
+        } else {
+            &group.territories
+        };
+        if territories.is_empty() {
+            None
+        } else {
+            let territory = &territories[world.roll(territories.len() as i32) as usize];
+            Some(territory_point(world, territory))
+        }
+    };
+    let Some((x, y, z)) = loc else {
+        return;
+    };
+    // `ShowMiniMap(-1)`, then `Radar.addMarker` — the pair (showRadar=2,
+    // type=2) then (0, 1) — and Java's closing `RadarControl(0, 2, …)`.
+    send_to_client(world, client_id, sp::show_mini_map(-1));
     send_to_client(world, client_id, sp::radar_control(2, 2, x, y, z));
     send_to_client(world, client_id, sp::radar_control(0, 1, x, y, z));
+    send_to_client(world, client_id, sp::radar_control(0, 2, x, y, z));
 }

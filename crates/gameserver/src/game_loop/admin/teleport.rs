@@ -112,7 +112,9 @@ pub(super) fn admin_move_to(world: &mut World, client_id: u32, object_id: i32, a
             },
         }
     }
-    super::death::teleport_player(world, object_id, coords[0], coords[1], coords[2]);
+    crate::game_loop::space::instances::teleport_out(
+        world, object_id, coords[0], coords[1], coords[2],
+    );
     send_message(
         world,
         client_id,

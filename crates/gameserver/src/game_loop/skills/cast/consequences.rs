@@ -93,9 +93,10 @@ pub(super) fn apply_cast_consequences(
     let target_is_monster = !target_is_player
         && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable());
     if skill.is_bad() {
-        // Bad skill on a player → flag the caster against that target
-        // (`updatePvPStatus(target)`). Monsters take hate + an AI wake, no flag.
-        if target_is_player {
+        // Bad skill on a player, or on a player's servitor or pet → flag the
+        // caster against that target (`updatePvPStatus(target)` resolves the
+        // owner). Monsters take hate + an AI wake, no flag.
+        if target_is_player || crate::game_loop::servitor::owner_of(world, target_oid).is_some() {
             crate::game_loop::combat::pvp::update_pvp_status_target(
                 world,
                 player_object_id,

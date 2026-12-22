@@ -65,6 +65,14 @@ pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(world, oid, crate::data::zone_data::ZoneKind::Pvp)
 }
 
+/// Java `isInsideZone(ZoneId.PVP)` in full: an arena, or a siege zone whose
+/// siege is running — `SiegeZone.onEnter` sets `ZoneId.PVP` next to
+/// `ZoneId.SIEGE`, and only when `isActiveSiege()`. This is what a death or a
+/// kill reads; [`in_pvp_zone`] alone is the arena half.
+pub(crate) fn inside_pvp_zone(world: &World, oid: i32) -> bool {
+    in_pvp_zone(world, oid) || active_siege_residence(world, oid).is_some()
+}
+
 /// The castle id of the active siege zone the creature stands in, if any. A
 /// `SiegeZone` is only "active" (PvP) while its castle's siege runs, so — unlike
 /// the static arena flag — this is a position + siege-state lookup.
@@ -345,25 +353,43 @@ pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target
     // here rather than at each call site is what `getActingPlayer()` buys:
     // every flagging path gets the summon case for free.
     let object_id = acting_player(world, object_id);
+    // `target.asPlayer()`: hitting another player's servitor or pet flags the
+    // attacker exactly as hitting its owner would. The zone tests below stay
+    // on the target itself, as in Java.
+    let target_player = acting_player(world, target_oid);
 
     // The target must resolve to a player, and can't be the actor itself.
-    if object_id == target_oid || !world.objects.has_component::<Player>(&target_oid) {
+    if object_id == target_player || !world.objects.has_component::<Player>(&target_player) {
+        return;
+    }
+    // `if (_isInDuel && (targetPlayer.getDuelId() == getDuelId())) return;`
+    if combat::duel::are_dueling(world, object_id, target_player) {
         return;
     }
     // `(!isInsideZone(PVP) || !target.isInsideZone(PVP)) && target.reputation >= 0`:
     // no flag when both stand in an arena, and no flag for attacking a PK
-    // (a PK is freely attackable).
-    if in_pvp_zone(world, object_id) && in_pvp_zone(world, target_oid) {
+    // (a PK is freely attackable). A summon carries no cached zone flags, so
+    // its arena test asks the zone index.
+    let target_in_arena = if target_oid == target_player {
+        in_pvp_zone(world, target_oid)
+    } else {
+        crate::game_loop::space::zones::in_zone(
+            world,
+            target_oid,
+            crate::data::zone_data::ZoneKind::Pvp,
+        )
+    };
+    if in_pvp_zone(world, object_id) && target_in_arena {
         return;
     }
     // Same carve-out for a shared active siege zone.
     if in_active_siege_together(world, object_id, target_oid) {
         return;
     }
-    if is_pk(world, target_oid) {
+    if is_pk(world, target_player) {
         return;
     }
-    let ticks = if check_if_pvp(world, object_id, target_oid) {
+    let ticks = if check_if_pvp(world, object_id, target_player) {
         world.cfg.pvp.pvp_ticks()
     } else {
         world.cfg.pvp.normal_ticks()
@@ -638,10 +664,10 @@ pub(crate) fn pvp_flag_tick(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 /// Java `Formulas.calculateKarmaGain(pkCount, isSummon)` — how much reputation
-/// a player loses for an unlawful kill. Summons aren't ported, so only the
-/// player brackets are: a flat 43 200 above 180 kills, and the two rising
-/// brackets below that. (Reputation is stored negative, so the caller
-/// *subtracts* this.)
+/// a player loses for an unlawful kill, the `isSummon == false` half: a flat
+/// 43 200 above 180 kills, and the two rising brackets below that. The summon
+/// half is [`calculate_summon_karma_gain`]. (Reputation is stored negative,
+/// so the caller *subtracts* this.)
 pub(crate) fn calculate_karma_gain(pk_count: i32) -> i32 {
     if pk_count < 99 {
         (((pk_count as f64 * 0.5) + 1.0) * 60.0 * 12.0) as i32
@@ -652,24 +678,57 @@ pub(crate) fn calculate_karma_gain(pk_count: i32) -> i32 {
     }
 }
 
+/// Java `Formulas.calculateKarmaGain(pkCount, true)` — the karma for killing
+/// another player's servitor or pet: `((pkCount × 0.375) + 1) × 60 × 4 − 150`,
+/// at most 10 800.
+///
+/// Fixed Java bug: Java computes this and then falls through into the player
+/// brackets, which overwrite it (only a result above the 10 800 cap returns
+/// early), so a slain summon cost as much as a slain player. The port keeps
+/// the summon value.
+pub(crate) fn calculate_summon_karma_gain(pk_count: i32) -> i32 {
+    ((((pk_count as f64 * 0.375) + 1.0) * 60.0 * 4.0) as i32 - 150).min(10_800)
+}
+
 pub(crate) fn get_killer_rep_and_pk(world: &mut World, killer_oid: i32) -> Option<(i32, i32)> {
     let p = world.objects.get_component::<Player>(&killer_oid)?;
     Some((p.reputation, p.pk_kills))
 }
-/// `Player.onKillUpdatePvPReputation` — the counters and karma a player kill
-/// moves. Called from the victim's death path with their killer.
+/// `Player.onPlayerKill(Playable target)` — the counters and karma a kill
+/// moves. Called from the victim's death path with their killer; the victim is
+/// a player or another player's servitor or pet (`Playable.doDie`).
 ///
 /// Three outcomes, in Java's order:
-/// 1. a **legitimate PvP** kill (victim was flagged or a PK) → `pvp_kills++`,
-///    plus reputation back for killing a PK within ±10 levels;
+/// 1. a **legitimate PvP** kill (the victim's player was flagged or a PK) →
+///    reputation back for killing a PK within ±10 levels, and `pvp_kills++`;
 /// 2. otherwise, a killer with **positive reputation and no prior PKs** has it
 ///    reset to 0 — the "first offence" grace;
 /// 3. otherwise a real **PK**: karma is added (reputation goes down) and
 ///    `pk_kills++`.
 ///
-/// Nothing happens at all when either side is inside a PVP zone.
+/// The counters and the title ladder move only when the victim is the player
+/// itself (`target.isPlayer()`); a slain summon moves reputation alone.
+///
+/// Nothing happens at all in an Olympiad match, in a duel, or when either
+/// side is inside a PVP zone — an arena or a running siege.
 pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, victim_oid: i32) {
-    if killer_oid == victim_oid || !world.objects.has_component::<Player>(&killer_oid) {
+    // `killer.asPlayer()` and `target.asPlayer()`: a summon stands for its
+    // owner on both sides.
+    let killer_oid = acting_player(world, killer_oid);
+    let target_is_player = world.objects.has_component::<Player>(&victim_oid);
+    // `target.isPlayable()`: a player, or a servitor or pet.
+    let killed_player = if target_is_player {
+        victim_oid
+    } else {
+        match crate::game_loop::servitor::owner_of(world, victim_oid) {
+            Some(owner) => owner,
+            None => return,
+        }
+    };
+    if killer_oid == killed_player
+        || !world.objects.has_component::<Player>(&killer_oid)
+        || !world.objects.has_component::<Player>(&killed_player)
+    {
         return;
     }
     // Java `onPlayerKill`'s **first** branch, ahead of the olympiad, duel,
@@ -680,23 +739,56 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     if cursed_weapon::on_player_kill(world, killer_oid, victim_oid) {
         return;
     }
-    if in_pvp_zone(world, killer_oid) || in_pvp_zone(world, victim_oid) {
-        return; // "Do nothing when in PVP zone."
+    // "Olympiad support".
+    if crate::game_loop::olympiad::in_match(world, killer_oid)
+        || crate::game_loop::olympiad::in_match(world, killed_player)
+    {
+        return;
+    }
+    // "Duel support".
+    if combat::duel::is_in_duel(world, killer_oid) && combat::duel::is_in_duel(world, killed_player)
+    {
+        return;
+    }
+    // "If both players are in SIEGE zone just increase siege kills/deaths."
+    // The clan siege kill/death counters (`Clan.addSiegeKill` /
+    // `addSiegeDeath`) are not modelled, so only the bail is here. A slain
+    // summon skips this branch in Java and is stopped by the PVP test below,
+    // which an active siege zone also satisfies.
+    if target_is_player
+        && active_siege_residence(world, killer_oid).is_some()
+        && active_siege_residence(world, killed_player).is_some()
+    {
+        return;
+    }
+    // "Do nothing when in PVP zone." — the killer's player, and the target
+    // itself. A summon carries no cached zone flags, so its arena test asks
+    // the zone index.
+    if inside_pvp_zone(world, killer_oid)
+        || inside_pvp_zone(world, victim_oid)
+        || (!target_is_player
+            && crate::game_loop::space::zones::in_zone(
+                world,
+                victim_oid,
+                crate::data::zone_data::ZoneKind::Pvp,
+            ))
+    {
+        return;
     }
 
-    let legitimate = check_if_pvp(world, killer_oid, victim_oid);
+    let legitimate = check_if_pvp(world, killer_oid, killed_player);
 
     let Some((killer_rep, killer_pk)) = get_killer_rep_and_pk(world, killer_oid) else {
         return;
     };
     let victim_rep = world
         .objects
-        .get_component::<Player>(&victim_oid)
+        .get_component::<Player>(&killed_player)
         .map_or(0, |p| p.reputation);
     let level_diff = {
         let v = world
             .objects
-            .get_component::<Player>(&victim_oid)
+            .get_component::<Player>(&killed_player)
             .map_or(0, |p| p.level);
         let k = world
             .objects
@@ -705,33 +797,43 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         v - k
     };
 
-    // `Player.setReputation` clamps to `Config.MAX_REPUTATION` — 0 here, which
-    // is what stops reputation ever going positive on this dist.
-    let (reputation_increase, max_reputation) = (
-        world.cfg.pvp.reputation_increase,
-        world.cfg.pvp.max_reputation,
-    );
-    if let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid) {
-        if legitimate {
-            // Killing a PK within ±10 levels earns reputation back.
-            if victim_rep < 0 && killer_rep >= 0 && level_diff < 11 && level_diff > -11 {
-                p.reputation = (killer_rep + reputation_increase).min(max_reputation);
+    // Every reputation change goes through `set_reputation`, Java's
+    // `Player.setReputation`: it clamps to `Config.MAX_REPUTATION` (0 here,
+    // which is what stops reputation ever going positive on this dist) and
+    // tells the player the new value.
+    let reputation_increase = world.cfg.pvp.reputation_increase;
+    if legitimate {
+        // Killing a PK within ±10 levels earns reputation back.
+        if victim_rep < 0 && killer_rep >= 0 && level_diff < 11 && level_diff > -11 {
+            set_reputation(world, killer_oid, killer_rep + reputation_increase);
+        }
+        if target_is_player {
+            if let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid) {
+                p.pvp_kills += 1;
             }
-            p.pvp_kills += 1;
-        } else if killer_rep > 0 && killer_pk == 0 {
+            // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini`
+            // ladder, applied right after the counter moves so a player
+            // crossing a threshold is renamed on the spot. Java calls it on
+            // this arm only: a PK kill does not touch the title.
+            update_pvp_title_and_color(world, killer_oid, false);
+        }
+    } else {
+        if killer_rep > 0 && killer_pk == 0 {
             // First offence with positive reputation: reset rather than punish.
-            p.reputation = 0;
-            p.pk_kills += 1;
+            set_reputation(world, killer_oid, 0);
         } else {
-            p.reputation = killer_rep - calculate_karma_gain(killer_pk);
+            let gain = if target_is_player {
+                calculate_karma_gain(killer_pk)
+            } else {
+                calculate_summon_karma_gain(killer_pk)
+            };
+            set_reputation(world, killer_oid, killer_rep - gain);
+        }
+        if target_is_player && let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid)
+        {
             p.pk_kills += 1;
         }
     }
-
-    // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini` ladder,
-    // applied right after the counter moves so a player crossing a threshold
-    // is renamed on the spot.
-    update_pvp_title_and_color(world, killer_oid, false);
 
     // `broadcastUserInfo(UserInfoType.SOCIAL)` — the name/title colour and the
     // karma flag other clients draw come from here.
@@ -792,7 +894,8 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
     {
         return;
     }
-    if cfg.disable_in_pvp_zones && in_pvp_zone(world, victim_oid) {
+    // `isInsideZone(ZoneId.PVP)`: an arena or a running siege.
+    if cfg.disable_in_pvp_zones && inside_pvp_zone(world, victim_oid) {
         return;
     }
     let victim_flagged = world

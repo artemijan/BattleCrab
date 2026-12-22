@@ -342,6 +342,10 @@ pub struct GeneralConfig {
     /// total sell value of what it hands out. Read by both here through
     /// [`crate::data::DataOptions`], since it decides how the catalogue parses.
     pub correct_prices: bool,
+    /// `MultisellAmountLimit` (dist 10000, Java default 10000) — the largest
+    /// amount `MultiSellChoose` accepts for one exchange; the client itself
+    /// stops at 999999.
+    pub multisell_amount_limit: i64,
     /// `HtmCache` (dist **True**, an operator deviation — upstream ships
     /// False; Java default `true`) — whether every `data/` html is loaded at
     /// boot. True keeps dialog opens off the disk entirely; the cache is then
@@ -769,6 +773,7 @@ impl GeneralConfig {
                 "Hello Adventurer!! Seeing as you're one year older now, I thought I would send you some birthday cheer :) Please find your birthday pack attached. May these gifts bring you joy and happiness on this very special day.\n\nSincerely, Alegria",
             ),
             correct_prices: p.get_bool("CorrectPrices", true),
+            multisell_amount_limit: p.get_long("MultisellAmountLimit", 10000),
             // Java's code defaults are `true` for these three.
             htm_cache: p.get_bool("HtmCache", true),
             check_html_encoding: p.get_bool("CheckHtmlEncoding", true),

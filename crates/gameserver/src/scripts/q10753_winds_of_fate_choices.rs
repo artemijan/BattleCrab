@@ -10,9 +10,7 @@
 //! Gereth into the Chamber of Prophecies ([`super::chamber_of_prophecies`],
 //! cond 16 → 17), and Queen Navari offers Eviscerator or Sayha's Seer.
 
-use super::q10751_winds_of_fate_encounters::{
-    ERTHEIA, TOP_CENTER, is_child_of_current, tutorial_bypass,
-};
+use super::q10751_winds_of_fate_encounters::{ERTHEIA, is_child_of_current, tutorial_bypass};
 use super::q10752_winds_of_fate_a_promise::{show_side_letter, show_side_popup};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -89,7 +87,6 @@ const REMAINING_TIME: i32 = 1811302;
 const NEBULITE_EYE_CRYSTAL_EYE: i32 = 575311;
 const NEBULITE_WATCH_BROKEN_STONE_OF_PURITY: i32 = 575312;
 const NEBULITE_GOLEM_MIRACLE_DRUG_OF_ENCHANTMENT: i32 = 575313;
-const CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY: i32 = 17171749;
 
 pub struct Q10753WindsOfFateChoices;
 
@@ -99,14 +96,13 @@ impl Q10753WindsOfFateChoices {
         if !ctx.is_cond(18) || !is_child_of_current(ctx, new_class) {
             return;
         }
+        // Java shows the clan academy's graduation string on screen here,
+        // which has nothing to do with the transfer, and no NpcString fits
+        // it. The class-transfer system message `setPlayerClass` sends stands
+        // for it.
         ctx.set_class_id(new_class);
         ctx.send_skill_list();
         ctx.social_action(24);
-        ctx.send_screen_message_npc_string(
-            CONGRATULATIONS_YOU_WILL_NOW_GRADUATE_FROM_THE_CLAN_ACADEMY,
-            TOP_CENTER,
-            10000,
-        );
         ctx.give_story_quest_reward();
         ctx.give_items(box_id, 1);
         ctx.give_items(CHAOS_POMANDER, 2);
@@ -239,7 +235,9 @@ impl QuestScript for Q10753WindsOfFateChoices {
                 ctx.give_items(PROPHECY_MACHINE, 1);
                 ctx.start_quest();
             }
-            "30174-03.html" => ctx.set_cond(2, true),
+            // Java sets cond 2 whatever the step, so a second click on
+            // Arkenias' button at a later step took the quest back to it.
+            "30174-03.html" => Self::step(ctx, 1, 2),
             "31149-03.html" => {
                 if ctx.is_cond(4) {
                     ctx.give_items(RESTORATION_REGEANT, 1);

@@ -339,8 +339,9 @@ impl<'w> QuestCtx<'w> {
         self.send_quest_list();
     }
 
-    /// `QuestState.startQuest`: cond 1, STARTED, accept sound. Only from
-    /// CREATED, like Java.
+    /// `QuestState.startQuest`: cond 1, STARTED, accept sound, then the
+    /// quest's NPC log list (`Quest.sendNpcLogList`). Only from CREATED, like
+    /// Java.
     pub fn start_quest(&mut self) {
         if !self.is_created() {
             return;
@@ -348,6 +349,11 @@ impl<'w> QuestCtx<'w> {
         self.set_var(COND_VAR, "1");
         self.set_state(state::STARTED);
         self.play_sound(quest_sounds::ACCEPT);
+        // A simulated probe started nothing, and a script without a quest id
+        // has no log to show.
+        if !self.simulated && self.script.id() > 0 {
+            self.send_npc_log_list();
+        }
     }
 
     /// `QuestState.exitQuest(repeatable, playExitQuest)`: destroy the

@@ -1,20 +1,35 @@
 //! Formulas that scale a result by the level gap or the config multipliers
 //! rather than by combat stats, plus `calcAtkBreak`.
 
-/// `Attackable.calculateExpAndSp`'s level-gap multiplier (the
-/// "4gameforum" table): full reward through +2 levels above the mob,
-/// tapering to 5% at +10 and beyond.
-pub fn exp_sp_level_gap_multiplier(attacker_level: i32, npc_level: i32) -> f64 {
-    match attacker_level - npc_level {
-        i32::MIN..=2 => 1.0,
-        3 => 0.97,
-        4 => 0.80,
-        5 => 0.61,
-        6 => 0.37,
-        7 => 0.22,
-        8 => 0.13,
-        9 => 0.08,
-        _ => 0.05,
+/// `Attackable.calculateExpAndSp`'s level-gap multiplier. `max_level_diff` is
+/// `MonsterExpMaxLevelDifference`.
+///
+/// Nothing at all once the attacker is that many levels from the mob, above
+/// **or** below it (`levelDiff < max && levelDiff > -max`). Inside the window
+/// the reward is full, except for a level 85+ attacker 3 to 10 levels *below*
+/// the mob, who is cut down a ladder from 97 % to 3 %.
+pub fn exp_sp_level_gap_multiplier(
+    attacker_level: i32,
+    npc_level: i32,
+    max_level_diff: i32,
+) -> f64 {
+    let level_diff = attacker_level - npc_level;
+    if level_diff >= max_level_diff || level_diff <= -max_level_diff {
+        return 0.0;
+    }
+    if attacker_level <= 84 {
+        return 1.0;
+    }
+    match level_diff {
+        -3 => 0.97,
+        -4 => 0.67,
+        -5 => 0.42,
+        -6 => 0.25,
+        -7 => 0.15,
+        -8 => 0.09,
+        -9 => 0.05,
+        -10 => 0.03,
+        _ => 1.0,
     }
 }
 
@@ -128,14 +143,17 @@ pub fn npc_level_damage_penalty(
 mod tests {
     use super::*;
 
-    /// The level-gap XP table: full through +2, tapering to 5%.
+    /// The level-gap rule: nothing 11 levels apart either way, and inside
+    /// that only an 85+ attacker below the mob is cut.
     #[test]
     fn exp_gap_table() {
-        assert_eq!(exp_sp_level_gap_multiplier(10, 20), 1.0);
-        assert_eq!(exp_sp_level_gap_multiplier(12, 10), 1.0);
-        assert_eq!(exp_sp_level_gap_multiplier(13, 10), 0.97);
-        assert_eq!(exp_sp_level_gap_multiplier(19, 10), 0.08);
-        assert_eq!(exp_sp_level_gap_multiplier(40, 10), 0.05);
+        assert_eq!(exp_sp_level_gap_multiplier(10, 20, 11), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(20, 10, 11), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(21, 10, 11), 0.0);
+        assert_eq!(exp_sp_level_gap_multiplier(10, 21, 11), 0.0);
+        assert_eq!(exp_sp_level_gap_multiplier(85, 88, 11), 0.97);
+        assert_eq!(exp_sp_level_gap_multiplier(85, 95, 11), 0.03);
+        assert_eq!(exp_sp_level_gap_multiplier(84, 88, 11), 1.0);
     }
 
     /// `Util.map` with constrain: the drop level-gap scaling from 100% at

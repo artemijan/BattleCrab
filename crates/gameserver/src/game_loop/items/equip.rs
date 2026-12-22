@@ -98,7 +98,23 @@ pub(crate) fn use_equippable_item_now(
             .get_component::<Inventory>(&object_id)
             .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
     {
+        // The body part is read first: at mana 1 the next call destroys the
+        // item.
+        let body_part = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(item_object_id))
+            .and_then(|it| world.data.item_data.get(it.item_id))
+            .map_or(crate::data::item_data::SLOT_NONE, |t| t.body_part);
         crate::game_loop::items::item_mana::on_item_equipped(world, object_id, item_object_id);
+        // `if ((bodyPart == R_HAND) || (bodyPart == LR_HAND))
+        // rechargeShots(true, true, false)`: a weapon put on charges the
+        // armed shots at once.
+        if body_part == crate::data::item_data::SLOT_R_HAND
+            || body_part == crate::data::item_data::SLOT_LR_HAND
+        {
+            super::recharge_shots(world, object_id, true, true, false);
+        }
     }
 }
 
@@ -306,6 +322,31 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
                 .get_component::<Inventory>(&object_id)
                 .and_then(|inv| inv.by_object_id(item_oid))
                 .cloned();
+            // `ItemSkillsListener.notifyUnequiped`: `if (item.isWeapon())
+            // player.unchargeAllShots()` — a charge does not carry over to the
+            // next weapon. An item that has left the bag altogether (a
+            // destroy) cannot be asked what it was; an empty right hand
+            // answers for it.
+            let was_weapon = match &item {
+                Some(item) => world
+                    .data
+                    .item_data
+                    .get(item.item_id)
+                    .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon),
+                None => world
+                    .objects
+                    .get_component::<Inventory>(&object_id)
+                    .is_some_and(|inv| {
+                        inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand) == 0
+                    }),
+            };
+            if was_weapon
+                && let Some(p) = world
+                    .objects
+                    .get_component_mut::<crate::model::Player>(&object_id)
+            {
+                p.charged_shots = 0;
+            }
             if let Some(item) = item {
                 super::agathion::on_unequip(world, object_id, &item);
             }

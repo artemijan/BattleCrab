@@ -23,9 +23,18 @@
 //! The 2-second anti-autoenchant guard is in `handle_enchant`, between the
 //! validation and the destroys, where Java puts it.
 //!
-//! Genuinely absent:
-//! - The milestone announce/firework: no `announce` attribute exists anywhere in
-//!   `EnchantItemData.xml` on this dist, so there is nothing to drive it.
+//! The milestone flourish is hard-coded in `RequestEnchantItem` (+6 armor, +7
+//! and +15 weapon): the firework is broadcast from [`handle_enchant`].
+//!
+//! System messages Java sends here whose ids are not in `sm_ids` yet, so
+//! they are not sent: `INAPPROPRIATE_ENCHANT_CONDITIONS` (355),
+//! `SELECT_ITEM_TO_ENCHANT` (303),
+//! `DOES_NOT_FIT_STRENGTHENING_CONDITIONS_OF_THE_SCROLL` (424),
+//! `YOU_CANNOT_ENCHANT_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP`
+//! (1688), `C1_HAS_SUCCESSFULLY_ENCHANTED_A_S2_S3` (3013),
+//! `ENCHANT_FAILED_THE_ENCHANT_VALUE_FOR_THE_CORRESPONDING_ITEM_WILL_BE_EXACTLY_RETAINED`
+//! (6004) and
+//! `THE_BLESSED_ENCHANT_FAILED_THE_ENCHANT_VALUE_OF_THE_ITEM_BECAME_0` (1517).
 //!
 //! On-enchant armor skills were never an enchant gap: they belong to
 //! `ArmorSetData` (`game_loop::armor_sets`).
@@ -56,6 +65,18 @@ fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> 
 /// request and send `ChooseInventoryItem`. Blocked, with Java's message, if
 /// any item window is already open. (Called from `items::use_etc_item`.)
 pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) {
+    // `player.isMounted()` (Java adds INAPPROPRIATE_ENCHANT_CONDITIONS) and
+    // `player.isCastingNow()`: no window for a rider or a caster.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .is_some_and(|p| p.is_mounted())
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&player)
+    {
+        return;
+    }
     if crate::game_loop::helpers::has_item_request(world, player) {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -170,6 +191,12 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
     let Some(player) = player_of(world, client_id) else {
         return;
     };
+    // `player.sendPacket(new EnchantResult(2, 0, 0))`, request or none.
+    send(
+        world,
+        client_id,
+        enchant_result(enchant_result::ERROR, 0, 0, 0, [0; 3]),
+    );
     world.objects.remove_component::<EnchantRequest>(&player);
 }
 
@@ -343,6 +370,20 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         q.processing = true;
     }
 
+    // `player.isProcessingTransaction() || player.isInStoreMode()`: no
+    // enchanting from inside a trade or a private store. The request goes;
+    // Java's line for it is
+    // YOU_CANNOT_ENCHANT_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP.
+    if crate::game_loop::character::requests::is_processing_transaction(world, player)
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.store_type != 0)
+    {
+        world.objects.remove_component::<EnchantRequest>(&player);
+        return;
+    }
+
     let err = |world: &mut World| {
         world.objects.remove_component::<EnchantRequest>(&player);
         send(
@@ -482,6 +523,11 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     // punish: the client can't press Enchant without the scroll in the bag.
     let removed = inventory::remove_inventory_item_change(world, player, scroll_oid, 1).is_some();
     if !removed {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::INCORRECT_ITEM_COUNT_2,
+        );
         punishment::illegal_action(
             world,
             player,
@@ -495,6 +541,11 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         let removed =
             inventory::remove_inventory_item_change(world, player, support_oid, 1).is_some();
         if !removed {
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sp::sm_ids::INCORRECT_ITEM_COUNT_2,
+            );
             punishment::illegal_action(
                 world,
                 player,
@@ -591,6 +642,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             step,
             cap,
         );
+        announce_success(world, player, item_oid, &target_tpl);
         crate::game_loop::quests::notify_item_improved(world, client_id, player, item_id);
     } else {
         apply_failure(
@@ -681,6 +733,54 @@ fn apply_success(
     }
 }
 
+/// `RequestEnchantItem`'s "Announce the success": an armor reaching +6, or a
+/// weapon reaching +7 or +15, plays `CommonSkill.FIREWORK` on the enchanter
+/// for everyone around. The line that goes with it,
+/// C1_HAS_SUCCESSFULLY_ENCHANTED_A_S2_S3, is not in `sm_ids` yet.
+///
+/// Java writes the armor's second level as 0, which fires the flourish for a
+/// +0 armor whose scroll group has no chance; that is not copied.
+fn announce_success(
+    world: &mut World,
+    player: i32,
+    item_oid: i32,
+    target_tpl: &crate::data::item_data::template::ItemTemplate,
+) {
+    /// `CommonSkill.FIREWORK`.
+    const FIREWORK: (i32, i32) = (5965, 1);
+
+    let Some((_, level)) = item_facts(world, player, item_oid) else {
+        return;
+    };
+    let announced = if target_tpl.kind == crate::data::item_data::kinds::ItemKind::Armor {
+        level == 6
+    } else {
+        level == 7 || level == 15
+    };
+    if !announced {
+        return;
+    }
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, player) else {
+        return;
+    };
+    // `if (skill != null)`: `MagicSkillUse(player, player, id, level,
+    // hitTime, reuseDelay)`.
+    let Some(hit_time) = world
+        .data
+        .skill_data
+        .get(FIREWORK.0, FIREWORK.1)
+        .map(|s| s.hit_time)
+    else {
+        return;
+    };
+    let at = (player, pos.x, pos.y, pos.z);
+    crate::game_loop::net::broadcast::broadcast_including_self(
+        world,
+        player,
+        &sp::magic_skill_use_raw(at, at, FIREWORK.0, FIREWORK.1, hit_time),
+    );
+}
+
 /// Failure: safe-retain, blessed-reset, or destroy + crystallize (Java's three
 /// failure branches).
 fn apply_failure(
@@ -708,7 +808,21 @@ fn apply_failure(
         return;
     }
 
-    // An equipped item is unequipped on a non-safe failure.
+    // An equipped item is unequipped on a non-safe failure, with the
+    // `S1_S2_HAS_BEEN_UNEQUIPPED` / `S1_HAS_BEEN_UNEQUIPPED` line first.
+    if world
+        .objects
+        .get_component::<Inventory>(&player)
+        .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some())
+    {
+        crate::game_loop::items::send_equip_line(
+            world,
+            client_id,
+            target_tpl.item_id,
+            current,
+            false,
+        );
+    }
     unequip_if_worn(world, client_id, player, item_oid);
 
     // Blessed / blessed-down: the item survives; blessed resets to 0,
@@ -722,6 +836,15 @@ fn apply_failure(
         if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
             inv.set_item_enchant(item_oid, new_level);
         }
+        // The blessed reset has its own line
+        // (THE_BLESSED_ENCHANT_FAILED_THE_ENCHANT_VALUE_OF_THE_ITEM_BECAME_0).
+        if etc.is_blessed_down() {
+            crate::game_loop::helpers::send_message(
+                world,
+                client_id,
+                "The enchant value is decreased by 1.",
+            );
+        }
         send(
             world,
             client_id,
@@ -734,9 +857,13 @@ fn apply_failure(
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_by_object_id(item_oid, 1);
     }
-    let crystal_count = target_tpl.crystal_count;
-    let count = if crystal_count > 0 {
-        (crystal_count - (crystal_count + 1) / 2).max(0) as i64
+    // `Math.max(0, item.getCrystalCount() - ((template.getCrystalCount() + 1)
+    // / 2))`: the count at the item's enchant level, bonus included, less
+    // half the base count — and only for a crystallizable item.
+    let count = if target_tpl.is_crystallizable() {
+        i64::from(
+            (target_tpl.crystal_count_at(current) - (target_tpl.crystal_count + 1) / 2).max(0),
+        )
     } else {
         0
     };
@@ -755,6 +882,12 @@ fn apply_failure(
                     "enchant_fail",
                 );
             }
+            crate::game_loop::helpers::send_sm_to_client(
+                world,
+                client_id,
+                sp::sm_ids::YOU_HAVE_EARNED_S2_S1_S,
+                &[sp::SmParam::ItemName(cid), sp::SmParam::Long(n)],
+            );
             send(
                 world,
                 client_id,

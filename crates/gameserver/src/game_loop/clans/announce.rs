@@ -12,6 +12,51 @@ use commons::network::PacketReader;
 /// Java `Clan.MAX_NOTICE_LENGTH`.
 const MAX_NOTICE_LENGTH: usize = 8192;
 
+/// Java `Clan.getNotice`: the stored notice as it may be shown. A text
+/// holding both "action" and "bypass" (any case) reads as empty — the bypass
+/// exploit check — and every `<...>` tag is stripped (`replaceAll("<.*?>",
+/// "")`, where `.` stops at a line break). Every reader of the notice goes
+/// through this: the board's member view and edit box, the login popup and
+/// `ExPledgeAnnounce`.
+pub(crate) fn sanitised_notice(raw: &str) -> String {
+    let lower = raw.to_lowercase();
+    if lower.contains("action") && lower.contains("bypass") {
+        return String::new();
+    }
+    let chars: Vec<char> = raw.chars().collect();
+    let mut out = String::with_capacity(raw.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '<' {
+            // The nearest `>` on the same line closes the tag.
+            let close = chars[i + 1..]
+                .iter()
+                .position(|&c| {
+                    matches!(c, '>' | '\n' | '\r' | '\u{0085}' | '\u{2028}' | '\u{2029}')
+                })
+                .map(|off| i + 1 + off)
+                .filter(|&j| chars[j] == '>');
+            if let Some(j) = close {
+                i = j + 1;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Java `Clan.storeNotice`: a notice longer than 8192 UTF-16 units is cut to
+/// 8191.
+pub(crate) fn truncated_notice(notice: String) -> String {
+    if notice.encode_utf16().count() > MAX_NOTICE_LENGTH {
+        let units: Vec<u16> = notice.encode_utf16().take(MAX_NOTICE_LENGTH - 1).collect();
+        return String::from_utf16_lossy(&units);
+    }
+    notice
+}
+
 fn sender_clan(world: &World, client_id: u32) -> Option<i32> {
     let oid = world.player_oid(client_id)?;
     let clan_id = world.objects.get_component::<Player>(&oid)?.clan_id;
@@ -39,7 +84,7 @@ pub(crate) fn handle_announce(world: &mut World, client_id: u32) {
     send_to_client(
         world,
         client_id,
-        server_packets::ex_pledge_announce(&notice, enabled),
+        server_packets::ex_pledge_announce(&sanitised_notice(&notice), enabled),
     );
 }
 
@@ -51,7 +96,7 @@ pub(crate) fn handle_announce(world: &mut World, client_id: u32) {
 /// the final row once.
 pub(crate) fn handle_announce_set(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
-    let (Some(mut notice), Some(show)) = (r.read_sized_string(), r.read_u8()) else {
+    let (Some(notice), Some(show)) = (r.read_sized_string(), r.read_u8()) else {
         return;
     };
     let Some(clan_id) = sender_clan(world, client_id) else {
@@ -69,10 +114,7 @@ pub(crate) fn handle_announce_set(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    if notice.encode_utf16().count() > MAX_NOTICE_LENGTH {
-        let units: Vec<u16> = notice.encode_utf16().take(MAX_NOTICE_LENGTH - 1).collect();
-        notice = String::from_utf16_lossy(&units);
-    }
+    let notice = truncated_notice(notice);
     let enabled = show != 0;
     world
         .clan_notices

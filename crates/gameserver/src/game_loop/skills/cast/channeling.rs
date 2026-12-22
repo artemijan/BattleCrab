@@ -186,11 +186,13 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
         apply_skill_effects(world, player_object_id, target, &scoped);
     }
 
-    // Java uncharges + recharges shots each tick; the port's shot model is
-    // recharge-only, so mirror the cast-start call for magic skills.
-    if skill.magic_type == 1 {
-        crate::game_loop::items::recharge_shots(world, player_object_id, false, true, false);
-    }
+    // `SkillChannelizer.run`'s "Reduce shots" + "Shots are re-charged every
+    // cast" (`rechargeShots(useSoulShot(), useSpiritShot(), false)`). Java
+    // runs the pair inside the target loop and its `else` spends the soulshot
+    // of any non-magic skill, which no recharge then puts back; fixed here:
+    // one shot per tick, by `activateSkill`'s own rule.
+    crate::game_loop::skills::effects::uncharge_cast_shot(world, player_object_id, &skill);
+    crate::game_loop::skills::effects::recharge_cast_shots(world, player_object_id, &skill);
 }
 
 pub(crate) fn buff_level(world: &World, oid: i32, skill_id: i32) -> Option<i32> {

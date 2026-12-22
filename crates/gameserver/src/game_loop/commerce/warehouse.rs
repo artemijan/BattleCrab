@@ -22,6 +22,15 @@ use crate::network::server_packets as sp;
 use crate::session::ClientSession;
 use crate::world::World;
 
+// Java `SystemMessageId`s the warehouse bypasses answer with. `sm_ids` does
+// not carry them yet, so they are kept here under Java's names and ids.
+/// "You have not deposited any items in your warehouse."
+const YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE: i16 = 282;
+/// "You do not have the right to use the clan warehouse."
+const YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE: i16 = 709;
+/// "Only clans of clan level 1 or above can use a clan warehouse."
+const ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE: i16 = 710;
+
 /// The container the player's [`ActiveWarehouse`] currently points at — the
 /// personal warehouse (a player component), the shared clan warehouse (in
 /// `world.clans`), or the freight (another player component).
@@ -82,42 +91,47 @@ pub(crate) fn set_active(world: &mut World, player_oid: i32, active: ActiveWareh
     world.objects.add_components(&player_oid, active);
 }
 
-/// `ClanWarehouse` bypass (`depositc`/`withdrawc`): gate on clan membership,
-/// clan level ≥ 1, and — for withdraw — on
-/// `AltMembersCanWithdrawFromClanWH`, then set the active warehouse to the
-/// clan one and open the window. `player_oid` doubles as the char id
-/// (persistent object ids).
+/// `ClanWarehouse` bypass (`depositc`/`withdrawc`): gate on clan membership
+/// and clan level ≥ 1, each refusal with its message, then set the active
+/// warehouse to the clan one and open the window. `player_oid` doubles as the
+/// char id (persistent object ids).
 ///
-/// The withdraw gate is **not** "privilege, or nothing". Java's two branches
-/// are: with the key **on**, the `CL_VIEW_WAREHOUSE` privilege; with it
-/// **off** — which is what this dist ships — only the **clan leader** may
-/// withdraw at all, privilege or not. The port used to implement the *on*
-/// branch unconditionally, so any member holding the privilege could empty the
-/// clan warehouse on a server configured to forbid exactly that.
+/// Opening the withdraw window asks only for `ACCESS_WAREHOUSE`
+/// (`player.hasAccess`, which the leader always passes): a member holding it
+/// may **view** the clan warehouse. Who may actually take items out is
+/// `SendWareHouseWithDrawList`'s question ([`handle_withdraw`]): with
+/// `AltMembersCanWithdrawFromClanWH` **on** the same privilege, with it
+/// **off** — which is what this dist ships — only the clan leader.
 pub(crate) fn open_clan(world: &mut World, client_id: u32, player_oid: i32, withdraw: bool) {
     let Some(player) = world.objects.get_component::<Player>(&player_oid) else {
         return;
     };
     let clan_id = player.clan_id;
     let privs = player.clan_privs;
-    if clan_id == 0 {
-        return; // not in a clan
-    }
-    let Some(clan) = world.clans.get(&clan_id) else {
+    let Some(clan) = world.clans.get(&clan_id).filter(|_| clan_id != 0) else {
+        // `clan == null`.
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE,
+        );
         return;
     };
     if clan.level == 0 {
-        return; // "only clans of level 1+ can use a clan warehouse"
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE,
+        );
+        return;
     }
-    if withdraw {
-        let allowed = if world.cfg.character.alt_members_can_withdraw_from_clan_wh {
-            clan.has_privilege(player_oid, privs, crate::model::clan::CL_VIEW_WAREHOUSE)
-        } else {
-            clan.leader_id == player_oid
-        };
-        if !allowed {
-            return;
-        }
+    if withdraw && !clan.has_privilege(player_oid, privs, crate::model::clan::CL_VIEW_WAREHOUSE) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE,
+        );
+        return;
     }
     set_active(world, player_oid, ActiveWarehouse::Clan);
     if withdraw {
@@ -167,6 +181,20 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
 /// `WithdrawP`/`WithdrawC`/`package_withdraw` — show the withdraw window (the
 /// active container's contents).
 pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
+    // `if (player.getActiveWarehouse().getSize() == 0)`: all three bypasses
+    // (`PrivateWarehouse`, `ClanWarehouse`, `Freight`) answer an empty
+    // container with the message and open nothing.
+    if let Some(oid) = world.player_oid(client_id) {
+        let tgt = target(world, oid);
+        if container_ref(world, oid, tgt).is_none_or(|c| c.items().is_empty()) {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE,
+            );
+            return;
+        }
+    }
     // Java's warehouse bypass handlers call `setInventoryBlockingStatus(true)`
     // before showing the window, same reason as the merchant list.
     if let Some(oid) = world.player_oid(client_id) {
@@ -387,10 +415,11 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
-        inv.remove_item(ADENA_ID, fee);
-    }
-    let mut moved = false;
+    // Java bug, fixed: Java takes the whole fee here and then skips the
+    // lines that are not depositable or not available, keeping their 30
+    // adena each. The fee is taken after the loop, for the lines that moved;
+    // the check above has already kept that much adena out of the deposit.
+    let mut moved_lines: i64 = 0;
     for (obj_id, count) in pkt.items {
         let Some(item) = crate::game_loop::items::item_lock::check_item_manipulation(
             world, player_oid, obj_id, count,
@@ -405,9 +434,14 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         if !is_depositable(world, player_oid, &item, private) || !available {
             continue;
         }
-        moved |= transfer(world, player_oid, obj_id, count, true);
+        if transfer(world, player_oid, obj_id, count, true) {
+            moved_lines += 1;
+        }
     }
-    if moved {
+    if moved_lines > 0 {
+        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
+            inv.remove_item(ADENA_ID, moved_lines * 30);
+        }
         persist_target(world, player_oid);
     }
     inventory::send_inventory_item_list(world, player_oid);
@@ -763,6 +797,24 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
+    if !account_chars(world, client_id)
+        .iter()
+        .any(|(id, _)| *id == recipient)
+    {
+        return;
+    }
+    // `getFloodProtectors().canPerformTransaction()` is the dispatcher's:
+    // the opcode is in `flood::action_of`'s Transaction set.
+    // Java: the freight manager must be the last folk NPC and in talk range.
+    let manager_in_range = world
+        .objects
+        .get_component::<crate::model::components::player::LastFolkNpc>(&player_oid)
+        .is_some_and(|&crate::model::components::player::LastFolkNpc(npc)| {
+            crate::game_loop::combat::target::can_interact(world, player_oid, npc)
+        });
+    if !manager_in_range {
+        return;
+    }
     // Java `player.hasItemRequest()` — freighting while an item window is
     // open punishes (the same scroll-duplication exploit as the deposit).
     if crate::game_loop::helpers::has_item_request(world, player_oid) {
@@ -773,20 +825,11 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    if !account_chars(world, client_id)
-        .iter()
-        .any(|(id, _)| *id == recipient)
-    {
-        return;
-    }
-    // Java: the freight manager must be the last folk NPC and in talk range.
-    let manager_in_range = world
+    // `player.getActiveTradeList() != null`.
+    if world
         .objects
-        .get_component::<crate::model::components::player::LastFolkNpc>(&player_oid)
-        .is_some_and(|&crate::model::components::player::LastFolkNpc(npc)| {
-            crate::game_loop::combat::target::can_interact(world, player_oid, npc)
-        });
-    if !manager_in_range {
+        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+    {
         return;
     }
     if !world.cfg.character.alt_karma_player_can_use_warehouse
@@ -834,8 +877,16 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     }
 
     // Slot check against the destination freight, then the fee.
+    // `PlayerFreight.validateCapacity`: `getSize() + slots <=
+    // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only an
+    // online recipient's freight is in memory; an offline one's rows are not
+    // read here, so for them the new slots alone are checked.
     let slots = destination_slots(world, recipient, &moving);
-    if slots > world.cfg.character.freight_slots {
+    let held = world
+        .objects
+        .get_component::<Freight>(&recipient)
+        .map_or(0, |f| f.0.items().len() as i32);
+    if held + slots > world.cfg.character.freight_slots {
         send_sm_bare_to_client(
             world,
             client_id,

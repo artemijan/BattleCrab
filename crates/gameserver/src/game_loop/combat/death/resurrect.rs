@@ -1,10 +1,8 @@
-use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
 
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::model::Player;
-use crate::model::components::space::Position;
 use crate::model::components::stats::BaseStats;
 use crate::model::components::stats::PlayerVitals;
 use crate::model::components::stats::Vitals;
@@ -18,51 +16,14 @@ use bevy_ecs::world::Mut;
 /// A second proposal while one is outstanding is refused with Java's
 /// "Resurrection has already been proposed" notice, which is what stops two
 /// clerics from racing.
-#[allow(clippy::too_many_arguments)]
-/// Java `ConditionPlayerCanResurrect.testImpl`'s siege block — the part that
-/// decides whether a resurrection may even be *proposed* on a battlefield.
 ///
-/// **Every branch refuses.** Inside a siege in progress, a normal resurrection
-/// skill never works; the control-tower count and the attacker's flag count
-/// only pick which of three rejection messages the caster reads. That is why
-/// `Siege.control_tower_count` looked cosmetic — it is, but the *refusal* it
-/// sits behind was missing entirely, so a Bishop could freely raise defenders
-/// mid-siege.
-///
-/// Returns the system-message id to send, or `None` when the resurrection may
-/// go ahead.
-fn siege_resurrect_refusal(world: &World, corpse_oid: i32, skill_id: i32) -> Option<i16> {
-    use crate::network::server_packets::sm_ids;
-    // Java: `skill.getId() != 2393` — the Blessed Scroll of Resurrection
-    // (Battleground) is the one thing that works on a battlefield.
-    if skill_id == BATTLEGROUND_RESURRECTION_SKILL_ID {
-        return None;
-    }
-    let pos = world.objects.get_component::<Position>(&corpse_oid)?;
-    // Castles alone: Java does not ask about a fortress.
-    let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-    let siege = world.sieges.get(&castle_id)?;
-    if !siege.in_progress {
-        return None;
-    }
-    let clan_id = clan_of_or_zero(world, corpse_oid);
-    // Java keeps this branch separate from the fallthrough below, but both send
-    // the same generic line — it is redundant upstream too, and kept only
-    // because the shape mirrors the reference. No test can tell them apart.
-    if clan_id == 0 {
-        return Some(sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE);
-    }
-    if siege.is_defender(clan_id) && siege.control_tower_count == 0 {
-        return Some(
-            sm_ids::THE_GUARDIAN_TOWER_HAS_BEEN_DESTROYED_AND_RESURRECTION_IS_NOT_POSSIBLE,
-        );
-    }
-    if siege.is_attacker(clan_id) && !siege.flags.iter().any(|(owner, _)| *owner == clan_id) {
-        return Some(sm_ids::IF_A_BASE_CAMP_DOES_NOT_EXIST_RESURRECTION_IS_NOT_POSSIBLE);
-    }
-    Some(sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE)
-}
-
+/// A dead player lying in the zone of a running siege is not raised by a
+/// single-target resurrection: `targethandlers/PcBody` refuses the target
+/// with the battleground line (`isInsideZone(ZoneId.SIEGE)`, a flag set only
+/// while the siege runs). A resurrection with an `affectRange` does not go
+/// through that handler. Java refuses the Blessed Scroll of Resurrection
+/// (Battleground) 2393 there too, which leaves the scroll with no use at
+/// all; it is let through here.
 /// Java `2393` — "Blessed Scroll of Resurrection (Battleground)".
 const BATTLEGROUND_RESURRECTION_SKILL_ID: i32 = 2393;
 
@@ -75,25 +36,20 @@ pub(crate) fn revive_request(
     hp_percent: i32,
     mp_percent: i32,
     cp_percent: i32,
-    // The casting skill: its id picks out the battleground scroll, and its
-    // `affectRange` is Java's blanket bypass (see below).
     skill_id: i32,
     affect_range: i32,
 ) {
     use crate::network::server_packets::sm_ids;
-    let send_to_reviver = |world: &World, id: i16| {
-        helpers::send_sm_bare_to_player(world, reviver_oid, id);
-    };
-    // **Java's first clause skips the whole condition for an AoE resurrection**
-    // — `if (skill.getAffectRange() > 0) return true;`, carrying the comment
-    // "Need skill rework for fix that properly". So Mass Resurrection (1254)
-    // ignores the siege block, the already-proposed check and everything else.
-    // An upstream shortcut, but a load-bearing one: it is the only normal
-    // resurrection that works on a battlefield.
     if affect_range <= 0
-        && let Some(refusal) = siege_resurrect_refusal(world, target_oid, skill_id)
+        && skill_id != BATTLEGROUND_RESURRECTION_SKILL_ID
+        && world.objects.has_component::<Player>(&target_oid)
+        && crate::game_loop::combat::pvp::active_siege_residence(world, target_oid).is_some()
     {
-        send_to_reviver(world, refusal);
+        helpers::send_sm_bare_to_player(
+            world,
+            reviver_oid,
+            sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE,
+        );
         return;
     }
     // `isResurrectionBlocked()` — Java also ORs `isInvul()`, which is the half
@@ -342,8 +298,14 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
         };
         vitals.dead = false;
         p.pending_revive = false;
+        // `_reviveRequested = 0`: a proposal the corpse never answered does
+        // not outlive the revive, whichever way it came (the village, a
+        // feather), or every later resurrection would be "already proposed".
+        p.revive_request = None;
         restore_pools(&mut vitals, &mut pvitals, hp, mp, cp);
     }
+    // "Notify instance": `Instance.doRevive` cancels the eject-on-death task.
+    crate::game_loop::space::instances::on_revive(world, player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::revive(player_oid));
     crate::game_loop::party::notify_party_vitals(world, player_oid);
     let Some((vitals, pvitals)) = helpers::vitals_pair(world, player_oid) else {
@@ -375,8 +337,11 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
 /// `Pet.doRevive(revivePower)` — restore a share of the exp the death penalty
 /// took, then bring the pet back.
 ///
-/// Java's pet revive restores HP/MP by the skill's percentages like a player's,
-/// but there is no CP on a pet.
+/// `Pet.doRevive` is `Creature.doRevive`: HP and MP are raised to the config
+/// respawn shares (`RespawnRestoreHP` = 65%, `RespawnRestoreMP` = 0 on the
+/// stock config). `reviveAnswer` then applies the skill's own percentages,
+/// each only when it is above zero — a plain Resurrection names none and the
+/// pet gets up with 65% HP. There is no CP on a pet.
 fn revive_pet(
     world: &mut World,
     owner_oid: i32,
@@ -388,10 +353,27 @@ fn revive_pet(
     // `restoreExp` runs *before* `doRevive`, and consumes the record.
     crate::game_loop::servitor::pet_restore_exp(world, pet_oid, restore_percent);
 
+    let (cfg_hp, cfg_mp) = (
+        world.cfg.character.respawn_restore_hp,
+        world.cfg.character.respawn_restore_mp,
+    );
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
         v.dead = false;
-        v.cur_hp = (v.max_hp as f64 * hp_percent as f64 / 100.0).max(1.0);
-        v.cur_mp = v.max_mp as f64 * mp_percent as f64 / 100.0;
+        let (max_hp, max_mp) = (v.max_hp as f64, v.max_mp as f64);
+        // `Creature.doRevive`: up to the config share, never down.
+        if cfg_hp > 0.0 {
+            v.cur_hp = v.cur_hp.max(max_hp * cfg_hp / 100.0).min(max_hp);
+        }
+        if cfg_mp > 0.0 {
+            v.cur_mp = v.cur_mp.max(max_mp * cfg_mp / 100.0).min(max_mp);
+        }
+        // `reviveAnswer`: "Support for specific HP/MP/CP percentage restored."
+        if hp_percent > 0 {
+            v.cur_hp = (max_hp * hp_percent as f64 / 100.0).min(max_hp);
+        }
+        if mp_percent > 0 {
+            v.cur_mp = (max_mp * mp_percent as f64 / 100.0).min(max_mp);
+        }
     }
     // The food clock stopped when the pet died; start it again.
     crate::game_loop::servitor::start_feed(world, pet_oid);

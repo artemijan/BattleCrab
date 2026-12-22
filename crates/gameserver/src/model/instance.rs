@@ -32,6 +32,25 @@ pub struct Instance {
     /// Bumped by every `setDuration`, so a superseded clean-up or destroy task
     /// finds itself stale (Java cancels `_cleanUpTask`).
     pub cleanup_seq: u64,
+    /// Empty-destroy checks scheduled and not fired yet. Only the last one
+    /// decides: Java cancels `_emptyDestroyTask` when a player enters, so a
+    /// check armed before a re-entry must not destroy the instance.
+    pub empty_checks_pending: u32,
+    /// The template's re-entry penalty was already given by `finishInstance`
+    /// (`ON_FINISH`), so `destroy` does not give it a second time.
+    pub reenter_applied: bool,
+}
+
+/// One player's place in Java `Instance._ejectDeadTasks`.
+#[derive(Debug, Clone, Copy, Default)]
+struct EjectDead {
+    /// Eject tasks scheduled for the player and not fired yet. They all wait
+    /// the same time, so they fire in the order they were armed and only the
+    /// last one is the live task (a new death replaces the old task).
+    pending: u32,
+    /// The instance the live task belongs to; `None` once a revive or leaving
+    /// the instance cancelled it.
+    armed_in: Option<i32>,
 }
 
 /// Allocates instance ids and tracks the live instances (Java `InstanceManager`).
@@ -42,9 +61,55 @@ pub struct InstanceManager {
     /// Java `_playerTimes`: per player object id, each template's re-entry
     /// penalty end in unix milliseconds.
     reenter: HashMap<i32, HashMap<i32, i64>>,
+    /// Java `Instance._ejectDeadTasks`, per player object id.
+    eject_dead: HashMap<i32, EjectDead>,
 }
 
 impl InstanceManager {
+    /// `Instance.onDeath`: a new eject task for `player` in instance `id`,
+    /// replacing the one a former death armed.
+    pub fn arm_eject_dead(&mut self, id: i32, player: i32) {
+        let entry = self.eject_dead.entry(player).or_default();
+        entry.pending += 1;
+        entry.armed_in = Some(id);
+    }
+
+    /// `Instance.doRevive`, and leaving the instance: the player's eject task
+    /// is cancelled. The scheduled task still fires and finds nothing armed.
+    pub fn cancel_eject_dead(&mut self, player: i32) {
+        if let Some(entry) = self.eject_dead.get_mut(&player) {
+            entry.armed_in = None;
+        }
+    }
+
+    /// An eject task of `player` fired: the instance to eject them from when
+    /// this is the live task, `None` when it was replaced or cancelled.
+    pub fn eject_dead_fired(&mut self, player: i32) -> Option<i32> {
+        let entry = self.eject_dead.get_mut(&player)?;
+        entry.pending = entry.pending.saturating_sub(1);
+        if entry.pending > 0 {
+            return None;
+        }
+        self.eject_dead.remove(&player).and_then(|e| e.armed_in)
+    }
+
+    /// An empty-destroy check was scheduled for instance `id`.
+    pub fn empty_check_armed(&mut self, id: i32) {
+        if let Some(inst) = self.live.get_mut(&id) {
+            inst.empty_checks_pending += 1;
+        }
+    }
+
+    /// An empty-destroy check of instance `id` fired: `true` when it is the
+    /// last one scheduled and the instance stands empty.
+    pub fn empty_check_fired(&mut self, id: i32) -> bool {
+        let Some(inst) = self.live.get_mut(&id) else {
+            return false;
+        };
+        inst.empty_checks_pending = inst.empty_checks_pending.saturating_sub(1);
+        inst.empty_checks_pending == 0 && inst.members.is_empty()
+    }
+
     /// `InstanceManager.setReenterPenalty`: memory only; the caller writes
     /// the row.
     pub fn set_reenter_penalty(&mut self, player: i32, template_id: i32, time: i64) {

@@ -2,6 +2,8 @@
 //! `dist/game/data/scripts/quests/Q10330_ToTheRuinsOfYeSagira/`: the race's
 //! master sends the player to Mila, who sends them to Lakcis at the ruins.
 //!
+//! Mila's `32169-06.html` button, dead in Java, shows its page here.
+//!
 //! F80: Java's reward button (`32977-02.html`) asks only that the quest be
 //! under way, so it pays at cond 1, before Mila. Here it pays at cond 2.
 
@@ -79,6 +81,9 @@ impl QuestScript for Q10330ToTheRuinsOfYeSagira {
             | "32150-02.htm" | "32150-03.htm" | "32160-02.htm" | "32160-03.htm"
             | "32157-02.htm" | "32157-03.htm" | "32146-02.htm" | "32146-03.htm"
             | "32169-05.html" => Some(event.to_string()),
+            // Mila's last button: the page ships with the quest, but Java's
+            // event list leaves it out, so the click answered nothing.
+            "32169-06.html" => Some(event.to_string()),
             "32153-04.htm" | "32147-04.htm" | "32150-04.htm" | "32160-04.htm" | "32157-04.htm"
             | "32146-04.htm" => {
                 if !ctx.is_created() || self.start_condition_html(ctx).is_some() {

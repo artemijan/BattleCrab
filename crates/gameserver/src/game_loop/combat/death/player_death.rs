@@ -38,6 +38,10 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // id, and there is no signal when that goes wrong.
     let raw_killer_oid = killer_oid;
     let killer_oid = crate::game_loop::combat::pvp::acting_player(world, killer_oid);
+    // Java's `killer != null`: callers pass 0 for a death nobody caused, and
+    // `Player.doDie` then skips the lost-exp reset, Shilen's Breath, the drop
+    // and the exp penalty.
+    let has_killer = raw_killer_oid != 0;
     // "It must happen right before death, because buffs aren't applied on
     // dead characters." Java asks it of the killer itself, a summon included.
     if !crate::game_loop::helpers::is_dead(world, player_oid) {
@@ -67,6 +71,12 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
             .objects
             .remove_component::<crate::model::components::combat::PendingEquip>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
+    }
+    // `Player.doDie`: "Clear resurrect xp calculation" — `setExpBeforeDeath(0)`
+    // at every death with a killer, so a death that costs no exp cannot have
+    // an older death's loss restored by the resurrection that follows.
+    if has_killer && let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.lost_exp_on_death = 0;
     }
     // `Creature.doDie`'s `ON_CREATURE_KILLED`, notified on the killer itself.
     crate::game_loop::skills::effects::fire_kill_triggers(world, raw_killer_oid, player_oid);
@@ -103,51 +113,75 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     }
 
     // Java `Player.doDie`: losing a cursed weapon on death is an if/else-if
-    // chain with the ordinary item drop — a cursed wielder drops *the weapon*
-    // (or it vanishes on the disappear roll) and never scatters their bag.
+    // chain with the ordinary item drop and the exp penalty — a cursed wielder
+    // drops *the weapon* (or it vanishes on the disappear roll), a combat-flag
+    // carrier drops the flag, and neither scatters their bag nor loses exp.
+    // The whole chain sits inside `if (killer != null)`.
     let was_cursed = world
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
-    if was_cursed {
+    if !has_killer {
+        // No killer: no drop, no clan-war credit, no exp penalty.
+    } else if was_cursed {
         crate::game_loop::items::cursed_weapon::on_wielder_death(world, player_oid, killer_oid);
     } else if crate::game_loop::npc::teleporter::has_combat_flag(world, player_oid) {
         crate::game_loop::fort::flags::drop_flag(world, player_oid);
-    } else {
+    } else if !world
+        .objects
+        .get_component::<Player>(&killer_oid)
+        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+    {
+        // `if ((pk == null) || !pk.isCursedWeaponEquipped())`: a death to a
+        // cursed-weapon wielder drops nothing and costs no exp.
+        //
         // `onDieDropItem` — a PK (or anyone a monster killed) can scatter part
         // of their inventory on the ground. Runs before the XP penalty.
         on_die_drop_item(world, player_oid, killer_oid);
+
+        // `insidePvpZone = isInsideZone(PVP) || isInsideZone(SIEGE)`. A siege
+        // zone carries both flags only while its siege runs
+        // (`SiegeZone.onEnter`), so a death beside a castle at peace is an
+        // ordinary one.
+        let inside_pvp_zone = crate::game_loop::combat::pvp::inside_pvp_zone(world, player_oid);
+        // Clan-war kill bookkeeping (Java `Player.doDie` → `ClanWar.onKill`):
+        // only outside PVP/siege zones, killer and victim both clanned players.
+        // (`clan_war_on_kill` itself exempts academy members, as Java does; the
+        // AntiFeed check stays unported.)
+        if !inside_pvp_zone && world.objects.has_component::<Player>(&killer_oid) {
+            crate::game_loop::clans::clan_war_on_kill(world, killer_oid, player_oid);
+        }
+        // "Should not penalize player when lucky, in a PvP zone or event."
+        // (`is_lucky` is tested inside the penalty.)
+        if !inside_pvp_zone && !crate::game_loop::events::tvt::is_on_event(world, player_oid) {
+            // Java `calculateDeathExpPenalty(killer)` quarters the loss when
+            // the killer is a clan-war enemy — `atWarWith`: any war state, and
+            // never for an academy member on either side.
+            let at_war = {
+                let kc = clan_of_or_zero(world, killer_oid);
+                let vc = clan_of_or_zero(world, player_oid);
+                crate::game_loop::clans::at_war_between(world, kc, vc)
+                    && !crate::game_loop::clans::academy::is_academy_member(world, killer_oid)
+                    && !crate::game_loop::clans::academy::is_academy_member(world, player_oid)
+            };
+            apply_death_exp_penalty_ex(world, player_oid, at_war, Some(killer_oid));
+        }
     }
 
-    // Clan-war kill bookkeeping (Java `Player.doDie` → `ClanWar.onKill`):
-    // only outside PVP/siege zones, killer and victim both clanned players.
-    // (`clan_war_on_kill` itself exempts academy members, as Java does; the
-    // AntiFeed check stays unported.)
-
-    // Death XP penalty — Java skips it entirely when the victim died inside a
-    // PVP or siege zone (`!isLucky() && !insidePvpZone && !isOnEvent()`).
-    // Arena and siege deaths are free.
-    let in_free_death_zone = crate::game_loop::space::zones::has_zone_flag(
-        world,
-        player_oid,
-        crate::data::zone_data::ZoneKind::Pvp,
-    ) || crate::game_loop::space::zones::has_zone_flag(
-        world,
-        player_oid,
-        crate::data::zone_data::ZoneKind::Siege,
-    );
-    if !in_free_death_zone && world.objects.has_component::<Player>(&killer_oid) {
-        crate::game_loop::clans::clan_war_on_kill(world, killer_oid, player_oid);
-    }
-    if !in_free_death_zone {
-        // Java `calculateDeathExpPenalty(killer)` quarters the loss when the
-        // killer is a clan-war enemy (`atWarWith`, any war state).
-        let at_war = {
-            let kc = clan_of_or_zero(world, killer_oid);
-            let vc = clan_of_or_zero(world, player_oid);
-            crate::game_loop::clans::at_war_between(world, kc, vc)
-        };
-        apply_death_exp_penalty_ex(world, player_oid, at_war, Some(killer_oid));
+    // `Player.doDie`'s "Karma reduction tempfix", run at every death, killer
+    // or not: a quarter of the karma is worked off, and what is left above
+    // -20 is forgiven.
+    let reputation = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.reputation);
+    if reputation < 0 {
+        let new_rep = reputation - reputation / 4;
+        crate::game_loop::combat::pvp::set_reputation(
+            world,
+            player_oid,
+            if new_rep < -20 { new_rep } else { 0 },
+        );
     }
 
     let opts = die_options(world, player_oid);
@@ -402,6 +436,9 @@ pub(crate) fn apply_death_exp_penalty_ex(
         percent *= world.cfg.rates.rate_karma_exp_lost;
     }
     let mut lost = (((hi - lo) as f64) * percent / 100.0).round() as i64;
+    // "Capping loss to 10% of current level experience", ahead of the war
+    // quarter as in Java.
+    lost = lost.min((hi - lo) / 10);
     if at_war_with_killer {
         lost /= 4;
     }
@@ -415,6 +452,11 @@ pub(crate) fn apply_death_exp_penalty_ex(
     }
     lost = lost.min(exp - 1).max(0);
     if lost == 0 {
+        // Java still runs `setExpBeforeDeath(getExp())`: nothing was lost, so
+        // there is nothing for a resurrection to restore.
+        if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+            p.lost_exp_on_death = 0;
+        }
         return;
     }
 

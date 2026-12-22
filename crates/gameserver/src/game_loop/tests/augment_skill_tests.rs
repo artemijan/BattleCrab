@@ -528,11 +528,10 @@ fn admin_destroy_takes_the_options_off_a_worn_item() {
 
 /// A multisell that consumes a **worn** ingredient takes its options with it.
 ///
-/// Reachable because the by-item-id branch is Java's `destroyItemByItemId`,
-/// whose `getItemByItemId` returns the first match equipped or not. The window's
-/// equipped filter only decides which rows are *offered*; an equippable named as
-/// a second, non-paired ingredient never passes through it. Here the row is
-/// unpaired (`item_object_id: 0`) and the only copy of the item is worn.
+/// Reachable through an *enchanted* ingredient only: Java looks those up with
+/// `getAllItemsByItemId(id, enchant)`, worn copies included, where a plain
+/// ingredient is counted with `includeEquipped = false`. Here the row is
+/// unpaired (`item_object_id: 0`) and the only +1 copy of the item is worn.
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use crate::data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
@@ -552,6 +551,12 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
         "granted while worn"
     );
 
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .set_item_enchant(item_oid, 1);
+
     const LIST_ID: i32 = 990_501;
     world.data.multisells.insert_for_test(MultisellList {
         list_id: LIST_ID,
@@ -564,7 +569,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             ingredients: vec![Ingredient {
                 id: item_id,
                 count: 1,
-                enchant_level: 0,
+                enchant_level: 1,
                 maintain: false,
             }],
             products: vec![Product {
@@ -577,8 +582,8 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
         }],
         npcs_allowed: None,
     });
-    // An *unpaired* row: the removal takes the by-item-id branch and so picks
-    // the worn instance, which is the only copy.
+    // An *unpaired* row: the enchanted ingredient is looked up by id and
+    // level, and the worn instance is the only copy.
     world.objects.add_components(
         &PLAYER,
         ActiveMultisell {

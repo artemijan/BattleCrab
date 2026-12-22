@@ -15,7 +15,7 @@ fn clan_war_declare_and_mutual() {
     install_clan(&mut world, 5001, &[3003]);
     drain_db(&mut db_rx);
 
-    // Below level 3 / 15 members.
+    // Below level 5 / 15 members.
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -23,7 +23,7 @@ fn clan_war_declare_and_mutual() {
     );
 
     for id in [5000, 5001] {
-        world.clans.get_mut(&id).unwrap().level = 3;
+        world.clans.get_mut(&id).unwrap().level = 5;
         pad_clan(&mut world, id, 15);
     }
 
@@ -220,7 +220,7 @@ fn clan_war_stop_surrender_timeout() {
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW)
     );
-    world.clans.get_mut(&5000).unwrap().reputation_score = 1_000;
+    world.clans.get_mut(&5000).unwrap().reputation_score = 10_500;
     clans::handle_request_stop_pledge_war(&mut world, 1, &name_body("Clan5001"));
     assert!(
         clans::war_between(&world, 5000, 5001).is_none(),
@@ -228,7 +228,7 @@ fn clan_war_stop_surrender_timeout() {
     );
     assert_eq!(
         world.clans[&5000].reputation_score, 500,
-        "500 reputation paid"
+        "10,000 reputation paid"
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
@@ -251,7 +251,8 @@ fn clan_war_stop_surrender_timeout() {
             .contains(&server_packets::sm_ids::YOU_CANNOT_DECLARE_DEFEAT_AS_IT_HAS_NOT_BEEN_7_DAYS_SINCE_STARTING_A_CLAN_WAR_WITH_CLAN_S1)
     );
     world.clan_wars.last_mut().unwrap().state = model::clan::ClanWarState::Mutual;
-    world.clans.get_mut(&5000).unwrap().reputation_score = 1_000;
+    // `ClanWar.cancel`: the defeat costs 5,000.
+    world.clans.get_mut(&5000).unwrap().reputation_score = 5_500;
     clans::handle_request_surrender_pledge_war(&mut world, 1, &name_body("Clan5001"));
     let war = clans::war_between(&world, 5000, 5001).expect("kept until the delete task");
     assert_eq!(war.winner_id, 5001);
@@ -274,8 +275,8 @@ fn clan_war_stop_surrender_timeout() {
     );
     // The WIN state blocks a redeclaration by the loser… er, by the winner side
     // (Java: state_for == WIN → the 21-day message).
-    world.clans.get_mut(&5001).unwrap().level = 3;
-    world.clans.get_mut(&5000).unwrap().level = 3;
+    world.clans.get_mut(&5001).unwrap().level = 5;
+    world.clans.get_mut(&5000).unwrap().level = 5;
     pad_clan(&mut world, 5000, 15);
     pad_clan(&mut world, 5001, 15);
     clans::handle_request_start_pledge_war(&mut world, 2, &name_body("Clan5000"));

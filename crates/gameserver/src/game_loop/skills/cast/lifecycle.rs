@@ -377,6 +377,9 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     }
 
     apply_self_effects(world, player_object_id, &skill);
+    // The tail of `Skill.activateSkill`: the shot is spent once per cast,
+    // after every target and the self effects.
+    crate::game_loop::skills::effects::uncharge_cast_shot(world, player_object_id, &skill);
 
     // Attack stance is caster-scoped, so it fires once per cast rather than
     // per affected target.
@@ -402,6 +405,12 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             cast.target_object_id,
         );
     }
+
+    // `finishSkill`'s last line, "On each repeat recharge shots before cast":
+    // `caster.rechargeShots(useSoulShot(), useSpiritShot(), false)`. Ahead of
+    // the cool phase, so a queued or repeated cast starts charged and reads
+    // the spiritshot cast-speed bonus.
+    crate::game_loop::skills::effects::recharge_cast_shots(world, player_object_id, &skill);
 
     // Hold the cast slot for the cool phase (`stopCasting(false)` after
     // `_coolTime`), freeing inline when there's nothing to wait out.

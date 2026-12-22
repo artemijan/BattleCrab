@@ -198,7 +198,11 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
             .objects
             .get_component::<Inventory>(&player)
             .map_or(0, |inv| inv.adena());
+        // `player.reduceAdena(FEE, adena, null, true)` speaks for itself
+        // both ways: "not enough adena" before the refusal, "S1 adena
+        // disappeared" once paid.
         if has < req_adena {
+            send_sm(world, player, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
             send_sm(
                 world,
                 player,
@@ -210,6 +214,12 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
             inv.remove_item(ADENA_ID, req_adena);
         }
+        send_sm(
+            world,
+            player,
+            sm_ids::S1_ADENA_DISAPPEARED,
+            &[SmParam::Long(req_adena)],
+        );
     }
 
     grant_attachments(world, player, message_id);
@@ -438,6 +448,8 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
             crate::model::mail::STATE_REJECTED,
         ),
     );
+    // The sender was already chimed once, by `MailManager.sendMessage`
+    // above; here Java only names who returned it.
     let rejecter = char_name_by_id(world, player);
     send_sm(
         world,
@@ -445,10 +457,4 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
         sm_ids::S1_RETURNED_THE_MAIL,
         &[SmParam::Text(rejecter)],
     );
-    send_to_player(
-        world,
-        sender_id,
-        server_packets::ex_notice_post_arrived(true),
-    );
-    send_unread_count(world, sender_id);
 }

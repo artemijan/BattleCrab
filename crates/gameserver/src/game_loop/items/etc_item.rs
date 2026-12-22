@@ -76,10 +76,14 @@ pub(crate) fn use_etc_item(
             }
             true
         }
-        // A Beast shot used by hand does nothing: it is spent by the summon's
-        // swing (`Summon.rechargeShots`), not by the owner clicking it. Java's
-        // `BeastSoulShot` handler likewise only ever runs *from* that path.
-        ItemHandler::BeastSoulShot | ItemHandler::BeastSpiritShot => true,
+        // `BeastSoulShot` / `BeastSpiritShot.onItemUse`: clicked by hand, a
+        // Beast shot charges the pet and every living servitor.
+        ItemHandler::BeastSoulShot | ItemHandler::BeastSpiritShot => {
+            match inventory::item_id_of(world, object_id, item_object_id) {
+                Some(item_id) => super::shots::use_beast_shot(world, object_id, item_id, handler),
+                None => false,
+            }
+        }
         ItemHandler::EnchantScrolls => {
             crate::game_loop::items::enchant::open(world, client_id, object_id, item_object_id);
             true
@@ -738,6 +742,10 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             world.skill_item_potion = item_potion;
             apply_skill_effects(world, object_id, target_oid, &skill);
             world.skill_item_potion = false;
+            // `triggerCast` → `activateSkill`'s tail: a shot is spent only by
+            // `useSpiritShot()` / `useSoulShot()`, which a potion or a buff
+            // scroll never answers.
+            crate::game_loop::skills::effects::uncharge_cast_shot(world, object_id, &skill);
             set_skill_reuse(world, object_id, &skill);
             // Java's `triggerCast` tells no NPC of the skill, so one that
             // waits for an item used on it (the cannons of the Emerald
@@ -820,9 +828,9 @@ pub(crate) fn check_consume(
         // (`CastState.trigger_item_object_id`) and the finish phase spends
         // `itemConsumeCount` of it, so an interrupted cast costs nothing.
         ActionType::SkillReduceOnSkillSuccess => false,
-        // Summon shots are never consumed by a direct item-use: they are spent
-        // by `servitor::recharge_shots` when the summon swings, in the count
-        // the pet's level demands. Using one by hand does nothing.
+        // Summon shots are never consumed by the item-use tail: the Beast
+        // shot handler spends the stack itself, in the count the summons'
+        // per-hit costs demand.
         ActionType::SummonSoulshot | ActionType::SummonSpiritshot => false,
         ActionType::None | ActionType::Other | ActionType::StartQuest => has_consume_skill,
     }

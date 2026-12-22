@@ -51,9 +51,8 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
             .unwrap()
             .clan_id = clan_id;
     }
-    // **3002 holds the view-warehouse privilege.** That is the whole point:
-    // under the port's old unconditional privilege gate this member could
-    // withdraw, and on this dist they must not be able to.
+    // 3002 holds the view-warehouse privilege: enough to open the window,
+    // not to take anything out of it on this dist.
     world
         .objects
         .get_component_mut::<Player>(&3001)
@@ -74,9 +73,12 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
     // Shipped: `AltMembersCanWithdrawFromClanWH = False` → leader only.
     assert!(!world.cfg.character.alt_members_can_withdraw_from_clan_wh);
     assert!(opened(&mut world, 1, 3001), "the leader may withdraw");
+    // `ClanWarehouse` (WithdrawC) asks only for the warehouse privilege, so
+    // the member sees what is stored; taking it is what the key gates, in
+    // `SendWareHouseWithDrawList`.
     assert!(
-        !opened(&mut world, 2, 3002),
-        "a privileged member must NOT withdraw while the key is off"
+        opened(&mut world, 2, 3002),
+        "a privileged member may look while the key is off"
     );
 
     // Turned on: the privilege becomes the gate instead.

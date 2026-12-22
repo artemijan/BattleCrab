@@ -4,7 +4,7 @@
 use super::send_cb_html;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands::in_combat;
-use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::is_alike_dead;
 use crate::game_loop::helpers::send_message;
 use crate::model::Player;
 use crate::model::components::combat::Casting;
@@ -83,27 +83,28 @@ pub(super) fn first_token(command: &str) -> &str {
     command.split([';', ' ']).next().unwrap_or(command)
 }
 
-/// The subset of `isInCombat()`-style busy states currently modeled.
+/// `HomeBoard.COMBAT_CHECK`'s player half: every busy state of Java's
+/// predicate.
 pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
     let casting = world.objects.has_component::<Casting>(&object_id);
     let pvp = world
         .objects
         .get_component::<crate::model::components::combat::PvpState>(&object_id)
         .is_some_and(|s| s.flag > 0);
-    let dead = is_dead(world, object_id);
+    // `isAlikeDead()` — dead, or playing dead.
+    let dead = is_alike_dead(world, object_id);
     // `isInCombat()` — the 15 s attack stance, not merely mid-swing.
     let is_in_combat = in_combat(world, object_id);
     let in_duel = crate::game_loop::combat::duel::is_in_duel(world, object_id);
     // `isInOlympiadMode()` — the set the match runner maintains.
     let in_olympiad = world.olympiad.in_mode.contains(&object_id);
-    // `isInsideZone(SIEGE) || isInsideZone(PVP)` — the zones, which is wider
-    // than `is_in_siege` (that one asks whether a *siege* is running).
-    let in_pvp_zone = crate::game_loop::combat::pvp::is_in_siege(world, object_id)
-        || crate::game_loop::space::zones::has_zone_flag(
-            world,
-            object_id,
-            crate::data::zone_data::ZoneKind::Siege,
-        )
+    // `isInsideZone(SIEGE) || isInsideZone(PVP)`. Java's `SiegeZone` raises
+    // `ZoneId.SIEGE` on a creature only while its siege runs
+    // (`isActiveSiege`), so the siege half is the position + siege-state
+    // lookup, not the zone's static flag: standing in a castle's siege area
+    // in peacetime does not block the board.
+    let in_pvp_zone = crate::game_loop::combat::pvp::active_siege_residence(world, object_id)
+        .is_some()
         || crate::game_loop::space::zones::has_zone_flag(
             world,
             object_id,

@@ -152,8 +152,14 @@ pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i3
     }
 }
 
-/// Java `Player.setNoble`: grant the noble skill tree when turning nobless on
-/// (removed otherwise), set the flag, and resend the skill list + UserInfo.
+/// Java `Player.setNobleLevel`: grant the noble tree's `autoGet` rows when
+/// turning nobless on (`getNobleSkillAutoGetTree`), remove the whole tree
+/// otherwise, set the flag, and resend the skill list + UserInfo.
+///
+/// The tree's other rows are the Exalted skills (`learnedByFS`), which are
+/// learned one by one and never granted here. The data layer keeps the tree
+/// as flat `(id, level)` pairs without the `autoGet` flag; those rows are
+/// exactly `Player.DUAL_CLASS_SKILLS`, so that list tells them apart.
 ///
 /// Unlike `setHero`, Java does **not** gate this on being on the base class —
 /// nobless is a property of the character, not of the active class, so a
@@ -163,6 +169,9 @@ pub(crate) fn set_noble(world: &mut World, target: i32, noble: bool) {
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         if noble {
             for (id, level) in &noble_skills {
+                if crate::game_loop::character::subclass::DUAL_CLASS_SKILLS.contains(id) {
+                    continue;
+                }
                 book.0.insert(*id, *level);
             }
         } else {

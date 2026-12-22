@@ -97,8 +97,9 @@ impl QuestScript for Q10338SeizeYourDestiny {
         }
         match event {
             "TELEPORT" => {
-                // Dual classes are not modelled: any subclass is refused.
-                if ctx.is_subclass_active() {
+                // `isSubClassActive() && !isDualClassActive()`: an ordinary
+                // subclass is refused, the dual class goes through.
+                if ctx.is_subclass_active() && !ctx.is_dual_class_active() {
                     return Some(String::new());
                 }
                 let (x, y, z) = RELIQUARY_OF_THE_GIANT;
@@ -170,7 +171,9 @@ impl QuestScript for Q10338SeizeYourDestiny {
                     "33344-07.html"
                 } else if ctx.player_level() < MIN_LV {
                     "33344-06.html"
-                } else if started_class_changed(ctx) || ctx.is_subclass_active() {
+                } else if started_class_changed(ctx)
+                    || (ctx.is_subclass_active() && !ctx.is_dual_class_active())
+                {
                     "33344-09.html"
                 } else {
                     match ctx.cond() {

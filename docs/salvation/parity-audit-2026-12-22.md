@@ -6,6 +6,50 @@ confirmed by hand afterwards, **F** = fixed. Unmarked lines are still to be
 verified before they are fixed. Rust paths are under
 `crates/gameserver/src/`.
 
+## Status, 2026-12-22 evening
+
+The findings below were fixed the same day, by area, and the suite is green
+(4652). What is **not** fixed:
+
+- **Drops.** The grouped drop roll and its occurrence test stay as Java
+  writes them: `drop_parity_tests` holds the port to Java's roll order, and
+  the "one roll per group" reading is a change of drop rates, not a repair.
+- **Exp.** Java's party branch charges vitality on a raid; not ported.
+- **Death.** The clan siege kill/death counters (no fields on the clan).
+- **Resurrection.** The dialog is still the server-rendered sentence (sm
+  1510 and the long / pc-name tags of `ConfirmDlg` are missing);
+  ResurrectionSpecial's reviver (`ActiveBuff` keeps no effector);
+  `teleport_to_town` lands unscattered.
+- **Shots.** Monsters' shots (`<shots>` is not parsed), the blessed beast
+  spiritshot (no blessed flag on a summon's charge), beast auto-shots on
+  unsummon, fishing shots (rod, grade, Golden).
+- **Enchant.** Seven system messages with no id in `sm_ids` (355, 303, 424,
+  1688, 3013, 6004, 1517), the announce line among them.
+- **Stores.** Duel and fishing in store mode refuse without Java's line
+  (2017, 1638 missing from `sm_ids`).
+- **Warehouse.** For an offline recipient, freight neither merges stacks nor
+  counts the rows already there (`add_freight_items`).
+- **Multisell.** A list with no `<npcs>` is still allowed from any NPC; an
+  enchanted ingredient is matched at exactly its level.
+- **Board.** The 500 ms between the map and the radar on an NPC trace.
+- **Gatekeepers.** The quest-recommendation landing pages (30006, 30134,
+  30256, 30848); the epic-transform block on the `chat` verb.
+- **Class change.** `restoreEffects` and the recipe book on a class switch
+  (the port keeps neither per class); NoblessMaster's item cost and level.
+- **Q10338** is still hidden from an active dual class by its start
+  condition, as in Java.
+- UTC where Java uses server time (instance resets, half-price window,
+  Olympiad class week): the hosts run in UTC.
+
+Corrections to the findings: resurrection *is* refused on a siege field in
+Java (`targethandlers/PcBody`, the battleground line only), so that rule
+stays, with the battleground scroll let through; freight was already
+flood-gated by opcode; the map regions' `isOther` list is never read by
+Java.
+
+Several local `const`s carry message ids that belong in `sm_ids` (298, 1208,
+608, 609, 282, 709, 710, 2960, 1399, 1556, 1606).
+
 ## A. Core loop
 
 ### Drops

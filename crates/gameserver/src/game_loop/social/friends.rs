@@ -101,6 +101,25 @@ pub(crate) fn on_level_up(world: &World, object_id: i32) {
     }
 }
 
+/// `Player.setPlayerClass` → `notifyFriends(FriendStatus.MODE_CLASS)`: every
+/// online friend's list picks up the new class.
+pub(crate) fn on_class_change(world: &World, object_id: i32) {
+    let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
+        return;
+    };
+    let class_id = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map_or(0, |p| p.class_id);
+    let name = player_name_or_empty(world, object_id);
+    let status = server_packets::friend_status(friend_status_mode::CLASS, &name, class_id);
+    for f in &friends.0 {
+        if is_online(world, f.char_id) {
+            send_to_player(world, f.char_id, status.clone());
+        }
+    }
+}
+
 /// `Player.deleteMe` → `notifyFriends(MODE_OFFLINE)`. Runs before despawn
 /// (needs the leaver's components).
 pub(crate) fn on_leave_world(world: &World, object_id: i32) {

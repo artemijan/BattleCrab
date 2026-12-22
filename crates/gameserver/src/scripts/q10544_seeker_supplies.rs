@@ -123,6 +123,10 @@ impl QuestScript for Q10544SeekerSupplies {
                 Some(event.to_string())
             }
             "30001-02.html" if ctx.is_cond(2) => {
+                // `qs.setCond(0); qs.setCond(3, true)`: the step back to 0
+                // makes the move to 3 a skip, so the journal's completed-step
+                // flags mark step 2 as skipped from here on, as in Java.
+                ctx.set_cond(0, false);
                 ctx.set_cond(3, true);
                 ctx.give_items(WEAPON_SUPPLY_BOX, 1);
                 Some(event.to_string())

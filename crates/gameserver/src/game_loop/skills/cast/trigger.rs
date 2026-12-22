@@ -140,6 +140,9 @@ fn run(
         activate_on_target(world, caster_oid, t, skill);
     }
     apply_self_effects(world, caster_oid, skill);
+    // `activateSkill`'s tail spends the shot for a trigger cast as well, by
+    // the same `useSpiritShot()` / `useSoulShot()` rule.
+    crate::game_loop::skills::effects::uncharge_cast_shot(world, caster_oid, skill);
 
     // `OnCreatureSkillFinishCast`, carrying the target the trigger was aimed
     // at — `target`, not the re-resolved `currentTarget`.

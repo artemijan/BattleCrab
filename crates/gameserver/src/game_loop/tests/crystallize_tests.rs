@@ -149,7 +149,8 @@ fn enchant_past_three_adds_crystals() {
     let (world, _rx) = crystal_world();
     let weapon = a_weapon(&world);
     let t = world.data.item_data.get(weapon).unwrap();
-    assert_eq!(t.crystal_count_at(3), t.crystal_count);
+    // From +1 to +3 each step adds the bonus once.
+    assert_eq!(t.crystal_count_at(3), t.crystal_count + 145 * 3);
     // A weapon: 145 per step, 2e − 3 at +5.
     assert_eq!(t.crystal_count_at(5), t.crystal_count + 145 * 7);
 }

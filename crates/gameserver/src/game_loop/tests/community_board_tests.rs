@@ -616,20 +616,35 @@ fn drop_search_item_and_drop_list_render() {
     );
 }
 
+/// `DropSearchBoard` traces from the spawn table, not from what is alive:
+/// the map opens, the marker pair goes out and the radar is pointed at it.
 #[test]
-fn npc_trace_marks_a_live_spawn() {
+fn npc_trace_marks_a_spawn_line() {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7301, 0, 0, 0);
-    // A live NPC (template 12345) spawned at a known location.
-    let (npc, extra) = model::npc::Npc::for_test(9001, 12345, 111, 222, 333, 100, 100);
-    world.objects.spawn(9001, (npc, extra));
+    let mut line = super::npc_tests::spawn_line(12345);
+    line.loc = Some(crate::data::spawn_data::FixedLoc {
+        x: 111,
+        y: 222,
+        z: 333,
+        heading: 0,
+    });
+    world
+        .data
+        .spawn_data
+        .spawns
+        .push(super::npc_tests::spawn_line_template(line));
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbs_npc_trace 12345");
     let pkts = drain(&mut rx);
     let markers = radar_markers(&pkts);
-    assert_eq!(markers.len(), 2, "addMarker sends two RadarControl packets");
+    assert_eq!(
+        markers.len(),
+        3,
+        "addMarker's two RadarControl packets and the closing one"
+    );
     // The marker carries the spawn coordinates.
     let (_show, _kind, x, y, z) = markers[0];
     assert_eq!((x, y, z), (111, 222, 333), "marker = spawn position");
@@ -736,10 +751,10 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
     );
 }
 
-/// `isInsideZone(SIEGE)` — the zone, not "a siege is running". Standing on
-/// castle ground is enough.
+/// `isInsideZone(SIEGE)` is a flag `SiegeZone.onEnter` sets only while the
+/// siege runs: standing on castle ground with no siege on blocks nothing.
 #[test]
-fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
+fn castle_ground_without_a_siege_does_not_block_the_board() {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7103, 0, 0, 0);
@@ -755,11 +770,14 @@ fn the_combat_check_refuses_a_custom_action_in_a_siege_zone() {
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
+    // The fixture's bare player has no max HP to speak of, so the heal shows
+    // as HP *set to max*, not as HP gained.
     assert_eq!(
         pvit(&world, 7103).cur_hp,
-        1.0,
-        "no board actions inside a siege zone"
+        pvit(&world, 7103).max_hp as f64,
+        "the heal went through on quiet castle ground"
     );
+    assert_ne!(pvit(&world, 7103).cur_hp, 1.0);
 }
 
 /// `isInStoreMode()` — Salvation added it to the predicate.
@@ -919,6 +937,11 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         // Open the window through the real path so the prepared rows — which
         // the entry id indexes — are built the way the client saw them.
         multisell::separate_and_send(&mut world, 1, PLAYER, Some(TRADER_OID), LIST, false);
+        // The exchange asks again for the trader the player last spoke to.
+        world.objects.add_components(
+            &PLAYER,
+            crate::model::components::player::LastFolkNpc(TRADER_OID),
+        );
         (world, rx)
     };
     let has_helm = |w: &World| {

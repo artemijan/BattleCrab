@@ -366,19 +366,21 @@ impl ItemTemplate {
 
     /// Java `getCrystalCount(enchantLevel)`: past +3, armor and accessories
     /// add the grade's armor bonus × (3e − 6), weapons its weapon bonus ×
-    /// (2e − 3).
+    /// (2e − 3); from +1 to +3 both add their bonus × e.
     pub fn crystal_count_at(&self, enchant: i32) -> i32 {
-        if enchant <= 3 {
+        let (armor_steps, weapon_steps) = if enchant > 3 {
+            (3 * enchant - 6, 2 * enchant - 3)
+        } else if enchant > 0 {
+            (enchant, enchant)
+        } else {
             return self.crystal_count;
-        }
+        };
         match self.type2 {
             TYPE2_SHIELD_ARMOR | TYPE2_ACCESSORY => {
-                self.crystal_count
-                    + self.crystal_type.crystal_enchant_bonus(false) * (3 * enchant - 6)
+                self.crystal_count + self.crystal_type.crystal_enchant_bonus(false) * armor_steps
             }
             TYPE2_WEAPON => {
-                self.crystal_count
-                    + self.crystal_type.crystal_enchant_bonus(true) * (2 * enchant - 3)
+                self.crystal_count + self.crystal_type.crystal_enchant_bonus(true) * weapon_steps
             }
             _ => self.crystal_count,
         }

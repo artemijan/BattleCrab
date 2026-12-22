@@ -49,8 +49,18 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
     if has_attachments {
         // Java returns the items to the sender's *warehouse* — no inventory
         // capacity to fail against, and it works while they are offline.
+        // System mail (sender -1: the auction house, custom mail) has no
+        // sender to return to, so its items go to the **receiver's**
+        // warehouse. Java bug, fixed: Java does that only for a receiver who
+        // is online and otherwise drops the items; here an offline
+        // receiver's warehouse rows take them.
+        let owner_id = if sender_id == -1 {
+            receiver_id
+        } else {
+            sender_id
+        };
         if let Some(container) = world.mail.attachments.remove(&message_id) {
-            return_to_warehouse(world, sender_id, container);
+            return_to_warehouse(world, owner_id, container);
         }
         for who in [sender_id, receiver_id] {
             send_sm(
@@ -65,9 +75,10 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
     send_unread_count(world, receiver_id);
 }
 
-/// Move a message's leftover attachments into the sender's warehouse — Java
-/// `Mail.returnToWh`. The warehouse is used rather than the inventory because
-/// it has no capacity gate to fail against and the sender is usually offline.
+/// Move a message's leftover attachments into a warehouse — Java
+/// `Mail.returnToWh` — the sender's, or the receiver's for system mail. The
+/// warehouse is used rather than the inventory because it has no capacity
+/// gate to fail against and the owner is usually offline.
 fn return_to_warehouse(world: &mut World, sender_id: i32, container: Inventory) {
     let rows = container.to_rows();
     if rows.is_empty() {

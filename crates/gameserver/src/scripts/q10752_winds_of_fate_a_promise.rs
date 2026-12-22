@@ -10,9 +10,12 @@
 //! gives Kain's fragment; Karla's `checkClass` then sends the player to
 //! Ayanthe (Stratomancer) or Katalin (Ripper).
 //!
-//! Java returns no page for most of its cond-advancing events (they are
-//! missing from the `htmltext = event` list): those advance silently, here
-//! too.
+//! Java returns no page for its cond-advancing events (they are missing from
+//! the `htmltext = event` list), so every step answered with a blank window
+//! though each has its page in the datapack. Here a step that is taken shows
+//! its page. Java also spawns Von Hellman's ghost on every click of the
+//! tombstone's last button, whatever the cond; here only on the steps that
+//! need it, and not while the one called before still stands.
 
 use super::q10751_winds_of_fate_encounters::{
     self as q10751, ERTHEIA, TOP_CENTER, is_child_of_current, tutorial_bypass,
@@ -47,6 +50,10 @@ const GHOST_SPAWN_LOC: (i32, i32, i32, i32) = (51483, -54407, -3160, 0);
 
 // Misc
 const MIN_LEVEL: i32 = 76;
+/// How long the called ghost stands, and the quest var holding the second it
+/// leaves at.
+const GHOST_MS: u64 = 20000;
+const GHOST_UNTIL_VAR: &str = "ghost_until";
 /// `PlayerClass.RIPPER` / `STRATOMANCER`.
 const RIPPER: i32 = 186;
 const STRATOMANCER: i32 = 187;
@@ -60,10 +67,11 @@ pub(super) const MASTER_KATALIN_HAS_SENT_A_LETTER: i32 = 1802610;
 pub struct Q10752WindsOfFateAPromise;
 
 impl Q10752WindsOfFateAPromise {
-    /// The Stratomancer / Ripper transfer and its payout.
-    fn change_class(ctx: &mut QuestCtx, cond: i32, new_class: i32) {
+    /// The Stratomancer / Ripper transfer and its payout; whether it was
+    /// made.
+    fn change_class(ctx: &mut QuestCtx, cond: i32, new_class: i32) -> bool {
         if !ctx.is_cond(cond) || !is_child_of_current(ctx, new_class) {
-            return;
+            return false;
         }
         ctx.set_class_id(new_class);
         ctx.send_skill_list();
@@ -75,13 +83,16 @@ impl Q10752WindsOfFateAPromise {
         ctx.give_items(PAULINAS_EQUIPMENT_SET, 1);
         ctx.add_exp_and_sp(42_000_000, 0);
         ctx.exit_quest(false, true);
+        true
     }
 
-    /// A step event: `from` → `from + 1`, no page.
-    fn step(ctx: &mut QuestCtx, from: i32) {
+    /// A step event: `from` → `from + 1`; whether the step was taken.
+    fn step(ctx: &mut QuestCtx, from: i32) -> bool {
         if ctx.is_cond(from) {
             ctx.set_cond(from + 1, true);
+            return true;
         }
+        false
     }
 
     /// The Created-state page of Katalin or Ayanthe: `own` for the
@@ -190,26 +201,45 @@ impl QuestScript for Q10752WindsOfFateAPromise {
                     return None;
                 }
                 ctx.start_quest();
+                return Some(event.to_string());
             }
             "33933-04.html" => {
                 if ctx.is_cond(1) {
                     ctx.give_items(NAVARI_MARK, 1);
                     ctx.give_items(PROPHECY_MACHINE_FRAGMENT, 1);
                     ctx.set_cond(2, true);
+                    return Some(event.to_string());
                 }
             }
-            "31321-03.html" => Self::step(ctx, 2),
-            "31317-05.html" => Self::step(ctx, 3),
-            "31522-05.html" => Self::step(ctx, 4),
+            "31321-03.html" | "31317-05.html" | "31522-05.html" | "31526-03.html" => {
+                let from = match event {
+                    "31321-03.html" => 2,
+                    "31317-05.html" => 3,
+                    "31522-05.html" => 4,
+                    _ => 7,
+                };
+                if Self::step(ctx, from) {
+                    return Some(event.to_string());
+                }
+            }
             "31523-03.html" => {
+                // The ghost is called on the step that needs it (5 → 6), and
+                // again on 6 for one who let it leave.
                 Self::step(ctx, 5);
-                // Java spawns the ghost on every click, whatever the cond.
-                ctx.send_screen_message_npc_string(
-                    TALK_TO_THE_GHOST_OF_VON_HELLMANN,
-                    TOP_CENTER,
-                    5000,
-                );
-                ctx.add_spawn(GHOST_OF_VON_HELLMAN, GHOST_SPAWN_LOC, true, 20000, 0);
+                if ctx.is_cond(6) {
+                    ctx.send_screen_message_npc_string(
+                        TALK_TO_THE_GHOST_OF_VON_HELLMANN,
+                        TOP_CENTER,
+                        5000,
+                    );
+                    let now = (commons::util::now_millis() / 1000) as i32;
+                    if now >= ctx.get_int(GHOST_UNTIL_VAR) {
+                        ctx.add_spawn(GHOST_OF_VON_HELLMAN, GHOST_SPAWN_LOC, true, GHOST_MS, 0);
+                        let until = now + (GHOST_MS / 1000) as i32;
+                        ctx.set_var(GHOST_UNTIL_VAR, until.to_string());
+                    }
+                    return Some(event.to_string());
+                }
             }
             "31524-03.html" => {
                 if ctx.is_cond(6) {
@@ -219,9 +249,9 @@ impl QuestScript for Q10752WindsOfFateAPromise {
                         TOP_CENTER,
                         5000,
                     );
+                    return Some(event.to_string());
                 }
             }
-            "31526-03.html" => Self::step(ctx, 7),
             "checkClass" => {
                 if ctx.is_cond(9) {
                     ctx.take_items(NAVARI_MARK, -1);
@@ -235,8 +265,14 @@ impl QuestScript for Q10752WindsOfFateAPromise {
                     return Some("33933-09.html".to_string());
                 }
             }
-            "33942-12.html" => Self::change_class(ctx, 10, STRATOMANCER),
-            "33943-10.html" => Self::change_class(ctx, 11, RIPPER),
+            "33942-12.html" => {
+                if Self::change_class(ctx, 10, STRATOMANCER) {
+                    return Some(event.to_string());
+                }
+            }
+            "33943-10.html" if Self::change_class(ctx, 11, RIPPER) => {
+                return Some(event.to_string());
+            }
             _ => {}
         }
         None

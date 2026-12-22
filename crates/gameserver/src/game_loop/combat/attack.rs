@@ -486,6 +486,18 @@ pub(crate) fn handle_attack_hit(
     if attacker_alive != Some(true) {
         return;
     }
+    // `Creature.onAttackFinish`: "Recharge any active auto-soulshot tasks for
+    // current creature after the attack has successfully hit" — any hit of
+    // the swing that did not miss, whatever became of its target since. Run
+    // here, off the swing's own hit (a later one finds the charge already
+    // there), so a skill used right after the swing starts charged.
+    if !miss {
+        if is_npc_oid(attacker) {
+            crate::game_loop::servitor::recharge_shots(world, attacker, true);
+        } else {
+            crate::game_loop::items::recharge_shots(world, attacker, true, false, false);
+        }
+    }
     // A siege-gate swing (`do_door_swing`): doors have no `Vitals`, so they
     // take their own branch — re-checking the siege gate, since the hit can
     // outlive the siege ending mid-swing.

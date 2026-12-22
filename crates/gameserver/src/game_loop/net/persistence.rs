@@ -33,12 +33,14 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     crate::game_loop::party::on_player_leave_world(world, player_object_id);
     crate::game_loop::party::rooms::on_player_leave_world(world, player_object_id);
     // deleteMe: "deals with sudden exit in the middle of transaction" — a
-    // request waiting on the leaver is dropped and their trade cancelled. An
-    // open trade alone is left; the partner's next step finds them gone.
+    // request waiting on the leaver is dropped and their trade cancelled.
+    // Java cancels only while a requester is still set, which the trade's
+    // own acceptance has cleared: an open trade outlived the logout. Here it
+    // is cancelled either way.
     if crate::game_loop::character::requests::active_requester(world, player_object_id).is_some() {
         crate::game_loop::character::requests::set_active_requester(world, player_object_id, None);
-        crate::game_loop::commerce::trade::cancel_active_trade(world, player_object_id);
     }
+    crate::game_loop::commerce::trade::cancel_active_trade(world, player_object_id);
     // deleteMe → notifyFriends(MODE_OFFLINE).
     crate::game_loop::social::friends::on_leave_world(world, player_object_id);
     // The `Item._published` flags of this player's items die with the `Item`

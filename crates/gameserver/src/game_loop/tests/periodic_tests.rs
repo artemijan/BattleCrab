@@ -444,6 +444,8 @@ fn standing_up_ends_relax_immediately() {
     land_skill_on_target(&mut world, RELAX, CASTER);
     assert!(has_buff(&world, CASTER, RELAX));
 
+    // Sitting down takes its 2.5 s; no standing up before that.
+    sit_stand::handle_sit_down_finish(&mut world, CASTER);
     sit_stand::stand_up(&mut world, CASTER);
 
     assert!(
@@ -605,6 +607,8 @@ fn standing_up_ends_chameleon_rest_immediately() {
     land_skill_on_target(&mut world, CHAMELEON, CASTER);
     assert!(has_buff(&world, CASTER, CHAMELEON));
 
+    // Sitting down takes its 2.5 s; no standing up before that.
+    sit_stand::handle_sit_down_finish(&mut world, CASTER);
     sit_stand::stand_up(&mut world, CASTER);
 
     assert!(

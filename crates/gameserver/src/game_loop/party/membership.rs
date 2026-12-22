@@ -6,10 +6,10 @@ use super::broadcast_to_party;
 use super::clear_linked_request;
 use super::invite::drop_party_if_unborn;
 use super::loot::finish_loot_change;
-use super::loot::finish_loot_change_inline;
 use super::member_view;
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::player_name_or_empty;
+use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::helpers::send_to_player;
 use crate::model::components::social::PartyRef;
@@ -67,14 +67,14 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
         &[SmParam::Text(leader_name)],
     );
 
-    // Everyone (new member included, per Java's broadcast after add):
-    // "C1 has joined the party"; existing members also get the Add window
-    // entry and the new member's HP bar.
+    // "C1 has joined the party" goes to everyone but the joiner (Java
+    // `broadcastToPartyMembers(player, msg)`); existing members also get the
+    // Add window entry, and everyone the new member's HP bar.
     let joined_sm = server_packets::system_message_with(
         sm_ids::C1_HAS_JOINED_THE_PARTY,
         &[SmParam::Text(new_name)],
     );
-    broadcast_to_party(world, party_id, &joined_sm, None);
+    broadcast_to_party(world, party_id, &joined_sm, Some(new_member));
     if let Some(view) = member_view(world, new_member) {
         let add = server_packets::party_small_window_add(leader, rule.id(), &view);
         let su = server_packets::status_update(
@@ -129,30 +129,38 @@ pub(crate) enum LeaveType {
     None,
 }
 
+/// Java's refusal text for leaving or expelling during an Underground
+/// Coliseum match (`getUCState() != UC_STATE_NONE`), the same string in both
+/// packets.
+const COLISEUM_REFUSAL: &str =
+    "You can't dismiss party member when you are in Underground Coliseum.";
+
+/// `RequestWithDrawalParty`: a party member leaves — and leaves their
+/// matching room with it — unless an Underground Coliseum match holds them.
 pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
+        return;
+    };
     // Not during a match of the Underground Coliseum.
     if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
+        send_message(world, client_id, COLISEUM_REFUSAL);
         return;
     }
-    if let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() {
-        remove_party_member(world, party_id, player, LeaveType::Left);
-    }
+    remove_party_member(world, party_id, player, LeaveType::Left);
     // Java `RequestWithDrawalParty` also drops the player from their matching
     // room (G30).
     super::rooms::on_party_withdraw(world, player);
 }
 
+/// `RequestOustPartyMember`: the leader expels a member by name, unless an
+/// Underground Coliseum match holds the leader.
 pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    // Not during a match of the Underground Coliseum.
-    if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
-        return;
-    }
     let Some(name) = cp::social::read_name(body) else {
         return;
     };
@@ -164,6 +172,11 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
         .get(&party_id)
         .is_some_and(|p| p.is_leader(player))
     {
+        return;
+    }
+    // Not during a match of the Underground Coliseum.
+    if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
+        send_message(world, client_id, COLISEUM_REFUSAL);
         return;
     }
     let victim = world.parties[&party_id]
@@ -176,7 +189,11 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
     }
 }
 
+/// `RequestChangePartyLeader` → `Party.changePartyLeader` → `setLeader`.
 pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u32, body: &[u8]) {
+    // Java `SystemMessageId.ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_
+    // LEADERSHIP_TO_ANOTHER_PLAYER` (1399); not in `sm_ids` yet.
+    const ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER: i16 = 1399;
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
@@ -186,18 +203,28 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
     let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
         return;
     };
-    if !world
-        .parties
-        .get(&party_id)
-        .is_some_and(|p| p.is_leader(player))
-    {
+    let Some(party) = world.parties.get(&party_id) else {
         return;
-    }
-    let target = world.parties[&party_id]
+    };
+    let is_leader = party.is_leader(player);
+    let target = party
         .members
         .iter()
         .copied()
         .find(|&m| player_name_or_empty(world, m).eq_ignore_ascii_case(&name));
+    if !is_leader {
+        // A member naming another member is told only the leader may do it;
+        // any other name gets nothing.
+        if target.is_some() {
+            send_sm_to_player(
+                world,
+                player,
+                ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER,
+                &[],
+            );
+        }
+        return;
+    }
     let Some(target) = target else {
         // Java answers this to the *named* player object being absent from
         // the member list.
@@ -209,6 +236,11 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         );
         return;
     };
+    // `Party.setLeader`: `!player.isInDuel()` — leadership cannot go to a
+    // member in a duel, and Java says nothing about it.
+    if crate::game_loop::combat::duel::is_in_duel(world, target) {
+        return;
+    }
     if target == player {
         send_sm_to_player(
             world,
@@ -286,12 +318,12 @@ pub(crate) fn remove_party_member(
 
     {
         let party = world.parties.get_mut(&party_id).expect("checked");
+        // A pending loot-rule vote survives the leave: Java's
+        // `removePartyMember` leaves `_changeRequestDistributionType` and its
+        // timer alone while two or more members remain, so the vote still
+        // ends by an answer or by the timeout's `finishLootRequest(false)` —
+        // the cancel packet and SM for everyone left.
         party.members.retain(|&m| m != leaver);
-        if party.loot_change.is_some() {
-            // Member change voids the vote (answers count against a stale
-            // member set otherwise).
-            finish_loot_change_inline(party);
-        }
     }
     world.objects.remove_component::<PartyRef>(&leaver);
 

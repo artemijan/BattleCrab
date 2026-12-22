@@ -80,7 +80,8 @@ pub(super) fn do_teleport(world: &mut World, client_id: u32, object_id: i32, com
     );
     let dead = is_dead(world, object_id);
     if !dead {
-        crate::game_loop::death::teleport_player(world, object_id, x, y, z);
+        // `HomeBoard`: `setInstanceById(0)` before the teleport.
+        crate::game_loop::space::instances::teleport_out(world, object_id, x, y, z);
     }
 }
 

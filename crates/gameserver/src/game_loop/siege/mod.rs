@@ -149,7 +149,7 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
     crate::scripts::venom::on_siege_start(world, castle_id);
 
     // The control-tower consequences are both live now: the guardian-tower
-    // resurrection refusal (`death::siege_resurrect_refusal`) and the mass
+    // resurrection refusal (`death::revive_request`) and the mass
     // gatekeeper's 8-minute evacuation delay once the towers are gone.
     // `Castle.getZone().setActive` is modelled by the in-progress flag the
     // siege-zone PvP check reads.

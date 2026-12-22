@@ -162,7 +162,8 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    if clan.level < 3 || clan.members.len() < world.cfg.character.clan_members_for_war {
+    // Java `RequestStartPledgeWar`: both clans need level 5.
+    if clan.level < 5 || clan.members.len() < world.cfg.character.clan_members_for_war {
         send_sm_with(
             world,
             player,
@@ -227,7 +228,7 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
         );
         return;
     }
-    if target.level < 3 || target.members.len() < world.cfg.character.clan_members_for_war {
+    if target.level < 5 || target.members.len() < world.cfg.character.clan_members_for_war {
         send_sm_with(
             world,
             player,
@@ -270,8 +271,18 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
                 return;
             }
             ClanWarState::BloodDeclaration | ClanWarState::Declaration => {
-                // Java `mutualClanWarAccepted`: the declaration answered in kind
-                // goes MUTUAL (the pending timeout no-ops on the state change).
+                // Java `mutualClanWarAccepted`: the war goes MUTUAL once both
+                // sides have declared. Java passes the two clans swapped, so
+                // its flags never describe who declared; the intended rule is
+                // implemented instead (a Java bug, fixed): the attacker has
+                // declared by opening the war, so only the attacked clan
+                // declaring back makes it mutual. The attacker declaring
+                // again changes nothing and just gets the war list.
+                if war.attacker_id == clan_id {
+                    send_war_list(world, client_id, clan_id, 0);
+                    return;
+                }
+                // The pending timeout no-ops on the state change.
                 if let Some(w) = war_between_mut(world, clan_id, target_id) {
                     w.state = ClanWarState::Mutual;
                 }
@@ -330,8 +341,9 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
     send_war_list(world, client_id, clan_id, 0);
 }
 
-/// `RequestStopPledgeWar` (0x05): a mutual cease-fire — costs 500 reputation,
-/// blocked while any clan member is in combat.
+/// `RequestStopPledgeWar` (0x05): a mutual cease-fire — costs 10,000
+/// reputation (and needs more than that), blocked while any clan member is in
+/// combat.
 pub(crate) fn handle_request_stop_pledge_war(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -381,7 +393,7 @@ pub(crate) fn handle_request_stop_pledge_war(world: &mut World, client_id: u32, 
         .get(&clan_id)
         .map(|c| c.reputation_score)
         .unwrap_or(0)
-        <= 500
+        <= 10000
     {
         send_sm_with(world, player, sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW, &[]);
         return;
@@ -399,18 +411,20 @@ pub(crate) fn handle_request_stop_pledge_war(world: &mut World, client_id: u32, 
         return;
     }
 
-    add_clan_reputation(world, clan_id, -500);
+    add_clan_reputation(world, clan_id, -10000);
     let lost = crate::network::enter_world::system_message(
         sm_ids::YOUR_CLAN_LOST_10_000_REPUTATION_POINTS_FOR_WITHDRAWING_FROM_THE_CLAN_WAR,
     );
     broadcast_to_clan(world, clan_id, &lost);
     delete_clan_wars(world, clan_id, target_id);
     broadcast_war_status(world, clan_id, target_id);
+    // Java's closing `PledgeReceiveWarList(player.getClan(), 0)`.
+    send_war_list(world, client_id, clan_id, 0);
 }
 
 /// `RequestSurrenderPledgeWar` (0x07) → `ClanWar.cancel`: declare defeat in a
-/// mutual war — 500 reputation, the other side wins, the war ends and is torn
-/// down moments later.
+/// mutual war — 5,000 reputation, the other side wins, the war ends and is
+/// torn down moments later.
 pub(crate) fn handle_request_surrender_pledge_war(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -480,8 +494,8 @@ pub(crate) fn handle_request_surrender_pledge_war(world: &mut World, client_id: 
         return;
     }
 
-    // `ClanWar.cancel(player, cancelor)`.
-    add_clan_reputation(world, clan_id, -500);
+    // `ClanWar.cancel(player, cancelor)`: `takeReputationScore(5000)`.
+    add_clan_reputation(world, clan_id, -5000);
     let clan_name = clan_name_or_empty(world, clan_id);
     send_to_client(
         world,

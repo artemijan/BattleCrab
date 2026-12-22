@@ -11,15 +11,12 @@
 //! the combat-flag gate, and the noble page.
 //!
 //! Still narrowed:
-//! - Fee consumption sends `InventoryUpdate` but not Java's
-//!   `destroyItemByItemId` "disappeared" system message — none of the ported
-//!   consume paths (quest takes, buy) send those yet.
 //! - The Mon/Tue window is evaluated in **UTC**, like the port's other
 //!   wall-clock work (`daily_tasks`), where Java uses server-local time.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::game_loop::helpers::{is_dead, send_message, send_to_client};
+use crate::game_loop::helpers::{is_alike_dead, send_message, send_to_client};
 
 use crate::data::item_data::ADENA_ID;
 use crate::data::teleporter_data::{TeleportHolder, TeleportLocation};
@@ -44,6 +41,13 @@ pub(crate) fn handle_bypass(
     npc_object_id: i32,
     command: &str,
 ) -> bool {
+    // `Teleporter.onBypassFeedback`'s opening check: a player under one of
+    // the epic transformations (`FORBIDDEN_TRANSFORM`) gets
+    // `epictransformed.htm` whatever the verb.
+    if is_epic_transformed(world, object_id) {
+        send_teleporter_html(world, client_id, npc_object_id, "epictransformed.htm");
+        return true;
+    }
     let mut tokens = command.split_whitespace();
     match tokens.next().unwrap_or("") {
         "showNoblesSelect" => {
@@ -102,6 +106,21 @@ pub(crate) fn handle_bypass(
         }
         _ => false,
     }
+}
+
+/// Java `Teleporter.FORBIDDEN_TRANSFORM`: `CommonSkill.FROG_TRANSFORM`,
+/// `CHILD_TRANSFORM` and `NATIVE_TRANSFORM`.
+const FORBIDDEN_TRANSFORM: [i32; 3] = [6201, 6202, 6203];
+
+/// `player.isAffectedBySkill(skill)` for any of [`FORBIDDEN_TRANSFORM`].
+fn is_epic_transformed(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&object_id)
+        .is_some_and(|b| {
+            b.0.iter()
+                .any(|b| FORBIDDEN_TRANSFORM.contains(&b.skill_id))
+        })
 }
 
 /// A teleport request this NPC cannot serve. What it names and how often it
@@ -225,8 +244,9 @@ fn fee_item_name(world: &World, fee_id: i32) -> String {
 }
 
 /// `TeleportHolder.showTeleportList`: build the button list into
-/// `data/html/teleporter/teleports.htm` and send it (quest-zone priority buttons
-/// skipped — no quest zones ported). `bypass` is the button-action prefix —
+/// `data/html/teleporter/teleports.htm` and send it. On a NORMAL/HUNTING list
+/// the destinations of the player's selected quest zone
+/// (`ExSendSelectedQuestZoneID`) come first, with the quest icon. `bypass` is the button-action prefix —
 /// normally `npc_<oid>_teleport` (the gatekeeper handler), but the Clan Hall
 /// Manager passes its own quest bypass so the list routes back through it.
 pub(crate) fn show_teleport_list(
@@ -237,13 +257,14 @@ pub(crate) fn show_teleport_list(
     list_name: &str,
     bypass: &str,
 ) {
-    let Some(level) = world
+    let Some((level, selected_quest_zone)) = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-        .map(|p| p.level)
+        .map(|p| (p.level, p.quest_zone_id))
     else {
         return;
     };
+    let template_id = npc_template_id(world, npc_object_id).unwrap_or(0);
     let Some(holder) = holder(world, npc_object_id, list_name) else {
         report_unserved(
             world,
@@ -262,6 +283,13 @@ pub(crate) fn show_teleport_list(
         return;
     }
 
+    // `isNormalTeleport() ? player.getQuestZoneId() : -1`.
+    let quest_zone = if holder.is_normal_teleport() {
+        selected_quest_zone
+    } else {
+        -1
+    };
+    let mut quest_buttons = String::new();
     let mut buttons = String::new();
     for (i, loc) in holder.locations.iter().enumerate() {
         let (mut final_name, confirm_desc) = if loc.npc_string_id >= 0 {
@@ -279,12 +307,27 @@ pub(crate) fn show_teleport_list(
                 final_name.push_str(&format!(" - {fee} {}", fee_item_name(world, loc.fee_id)));
             }
         }
-        buttons.push_str(&format!(
-            "<button align=left icon=\"teleport\" action=\"bypass -h {bypass} {} {i}\" \
+        // A destination in the player's quest zone goes to the head of the
+        // list with the quest icon.
+        let is_quest_teleport = quest_zone >= 0
+            && world
+                .data
+                .teleporters
+                .quest_zone_id(template_id, &holder.name, i)
+                == Some(quest_zone);
+        let (icon, out) = if is_quest_teleport {
+            ("quest", &mut quest_buttons)
+        } else {
+            ("teleport", &mut buttons)
+        };
+        out.push_str(&format!(
+            "<button align=left icon=\"{icon}\" action=\"bypass -h {bypass} {} {i}\" \
              msg=\"811;{confirm_desc}\">{final_name}</button>",
             holder.name
         ));
     }
+    quest_buttons.push_str(&buttons);
+    let buttons = quest_buttons;
 
     let html = crate::data::htm_cache::read_htm_for(
         world,
@@ -309,6 +352,11 @@ pub(crate) fn do_teleport(
     list_name: &str,
     loc_id: Option<usize>,
 ) {
+    // "Check if player is dead before other checks": a dead or fake-death
+    // player is refused before anything is charged.
+    if is_alike_dead(world, object_id) {
+        return;
+    }
     let (Some(level), Some(reputation)) = ({
         let p = world
             .objects
@@ -388,39 +436,39 @@ pub(crate) fn do_teleport(
         }
     }
 
-    // Fee charge — Java `destroyItemByItemId` checks the full amount before
-    // touching anything; `take_items` strips partial stacks, so pre-check.
+    // Fee charge — `player.destroyItemByItemId(FEE, feeId, fee, npc, true)`,
+    // whose `sendMessage` flag reports the outcome itself.
     if pay && fee > 0 {
-        let have = world
-            .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
-            .map(|inv| inv.count_of(loc.fee_id))
-            .unwrap_or(0);
-        if have < fee || !inventory::take_items(world, client_id, object_id, loc.fee_id, fee) {
-            if loc.fee_id == ADENA_ID {
+        if loc.fee_id == ADENA_ID {
+            // `reduceAdena`: SM "not enough adena" when short, else
+            // `S1_ADENA_DISAPPEARED`. Java's holder then sends the "not
+            // enough" SM a second time; the port sends it once.
+            if !inventory::reduce_adena(world, client_id, object_id, fee) {
+                return;
+            }
+        } else {
+            // Java checks the full amount before touching anything;
+            // `take_items` strips partial stacks, so pre-check.
+            let have = world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&object_id)
+                .map(|inv| inv.count_of(loc.fee_id))
+                .unwrap_or(0);
+            if have < fee || !inventory::take_items(world, client_id, object_id, loc.fee_id, fee) {
                 send_to_client(
                     world,
                     client_id,
-                    server_packets::system_message_with(sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]),
+                    server_packets::system_message_with(sm_ids::INCORRECT_ITEM_COUNT_2, &[]),
                 );
-            } else {
-                let item = world
-                    .data
-                    .item_data
-                    .get(loc.fee_id)
-                    .map(|t| t.name.clone())
-                    .unwrap_or_else(|| format!("Unknown item: {}", loc.fee_id));
-                send_message(world, client_id, &format!("You do not have enough {item}"));
+                let item = fee_item_name(world, loc.fee_id);
+                send_message(world, client_id, &format!("You do not have enough {item}."));
+                return;
             }
-            return;
+            inventory::send_disappeared(world, client_id, loc.fee_id, fee);
         }
     }
 
-    // `!player.isAlikeDead()` → teleport.
-    let dead = is_dead(world, object_id);
-    if !dead {
-        death::teleport_player(world, object_id, loc.x, loc.y, loc.z);
-    }
+    death::teleport_player(world, object_id, loc.x, loc.y, loc.z);
 }
 
 /// `Teleporter.sendHtmlMessage`: a fixed page from `data/html/teleporter/`

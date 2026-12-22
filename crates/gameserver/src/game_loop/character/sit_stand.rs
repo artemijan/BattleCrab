@@ -36,6 +36,18 @@ const WT_STANDING: i32 = 1;
 /// runs at 10 ticks/s.
 const ANIMATION_TICKS: u64 = 25;
 
+/// Java `Player._sittingInProgress`: set by `sitDown` and by `standUp` for
+/// the 2.5 s of the animation, cleared by `SitDownTask` / `StandUpTask`. While
+/// it is set both calls return at once, so two finish tasks never overlap —
+/// without it a second stand-up's task could clear the seated flag after the
+/// owner had sat down again behind a store.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+struct SittingInProgress;
+
+fn sitting_in_progress(world: &World, object_id: i32) -> bool {
+    world.objects.has_component::<SittingInProgress>(&object_id)
+}
+
 /// Java `Player.isSitting()`.
 pub(crate) fn is_sitting(world: &World, object_id: i32) -> bool {
     world
@@ -134,6 +146,10 @@ fn use_sit(world: &mut World, object_id: i32) {
 
 /// Java `Player.sitDown(checkCast = true)`.
 pub(crate) fn sit_down(world: &mut World, object_id: i32) {
+    // `if (_sittingInProgress) return;`
+    if sitting_in_progress(world, object_id) {
+        return;
+    }
     // "Cannot sit while casting." — a plain message, not a SystemMessage.
     if world
         .objects
@@ -210,6 +226,8 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     world
         .objects
         .remove_component::<crate::model::components::space::Movement>(&object_id);
+    // `setSittingProgress(true)`, until `SitDownTask`.
+    world.objects.add_components(&object_id, SittingInProgress);
     broadcast_wait_type(world, object_id, WT_SITTING);
     // `setBlockActions(true)` for the 2.5 s animation.
     set_action_block(world, object_id, true);
@@ -221,6 +239,10 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
 
 /// Java `Player.standUp()`.
 pub(crate) fn stand_up(world: &mut World, object_id: i32) {
+    // `if (_sittingInProgress) return;`
+    if sitting_in_progress(world, object_id) {
+        return;
+    }
     // `_waitTypeSitting && !isInStoreMode() && !isAlikeDead()` — a private
     // store keeps its owner seated; closing the store is what stands them up.
     let refuses = !is_sitting(world, object_id)
@@ -237,6 +259,9 @@ pub(crate) fn stand_up(world: &mut World, object_id: i32) {
     // gate would also catch this, but not until the next tick fires: without
     // this the player keeps paying MP upkeep for up to a full interval after
     // standing, and the buff icon lingers that long too.
+    // `setSittingProgress(true)`, until `StandUpTask`. Java sets it before
+    // `stopEffects(RELAXING)`.
+    world.objects.add_components(&object_id, SittingInProgress);
     stop_relaxing(world, object_id);
     broadcast_wait_type(world, object_id, WT_STANDING);
     // The flag clears only when the animation finishes, not now.
@@ -276,11 +301,17 @@ fn stop_relaxing(world: &mut World, object_id: i32) {
 /// `SitDownTask` — the animation is over, actions unblock. The character stays
 /// seated.
 pub(crate) fn handle_sit_down_finish(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<SittingInProgress>(&object_id);
     set_action_block(world, object_id, false);
 }
 
 /// `StandUpTask` — now they are really up.
 pub(crate) fn handle_stand_up_finish(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<SittingInProgress>(&object_id);
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.sitting = false;
     }

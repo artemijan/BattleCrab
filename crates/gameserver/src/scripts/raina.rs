@@ -309,12 +309,14 @@ impl QuestScript for Raina {
                     send_page(ctx, "reawakenNoFee.html", &[("%price%", price)]);
                     return;
                 }
+                // Java takes the fee and the cloak before `modifySubClass` and
+                // keeps them when it fails; here they go once it succeeded.
                 let price = reawaken_price(ctx);
                 let cloak = cloak_id(ctx);
-                ctx.take_items(ADENA, price);
-                ctx.take_items(cloak, 1);
                 let index = current_index(ctx);
                 if subclass::modify_subclass(ctx.world, ctx.player, index, reply, true) {
+                    ctx.take_items(ADENA, price);
+                    ctx.take_items(cloak, 1);
                     after_replace(ctx);
                     subclass::send_subjob_info(
                         ctx.world,
@@ -323,21 +325,20 @@ impl QuestScript for Raina {
                     );
                     send_page(ctx, "reawakenSuccess.html", &[]);
                     refresh_dual_skills(ctx);
-                    ctx.give_items(cloak, 1);
+                    // `giveItems(player, getCloakId(player), 1)`: the cloak of
+                    // the class just taken.
+                    let new_cloak = cloak_id(ctx);
+                    ctx.give_items(new_cloak, 1);
                     ctx.take_items(CHAOS_POMANDER, -1);
                     ctx.give_items(CHAOS_POMANDER, 2);
                 }
             }
             // An Ertheia's dual class.
             6 => {
-                let (has_dual, _) = player_flags(ctx);
-                if ctx.is_transformed() || ctx.has_summon() || has_dual {
-                    return;
-                }
-                if !ctx.other_quest_completed(
-                    super::q10472_winds_of_fate_encroaching_shadows::QUEST_NAME,
-                ) && !ctx.world.cfg.character.alt_sub_class_without_quests
-                {
+                // Java re-checks only the dual class and the quest here, so a
+                // typed `ask=6` gave any character an awakened dual class. The
+                // menu's whole gate runs again: an awakened Ertheia of 85+.
+                if ctx.is_transformed() || ctx.has_summon() || !ertheia_dual_ok(ctx) {
                     return;
                 }
                 if !dual_classes(ctx, None).contains(&reply) {
@@ -421,6 +422,9 @@ fn replace_step(ctx: &mut QuestCtx, step: i32, reply: i32, keep_progress: bool) 
             }
             after_replace(ctx);
             if keep_progress {
+                // The change menu asks for a Subclass Certificate and Java
+                // never takes it; the change costs one here.
+                ctx.take_items(SUBCLASS_CERTIFICATE, 1);
                 subclass::carry_progress(ctx.world, ctx.player, old.level, old.exp);
             }
             subclass::send_subjob_info(
@@ -679,15 +683,19 @@ fn subclasses_for(ctx: &QuestCtx, class_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// The base class, or its second-class parent once it has advanced past it.
+/// The base class, or its second-class ancestor once it has advanced past it.
+///
+/// Java steps up one parent only, which lands an awakened base on its
+/// third-class parent: that class is in no sister set, so the base's own
+/// sister classes were offered. The walk goes on up to the second class.
 fn base_for_subclassing(ctx: &QuestCtx) -> i32 {
-    let base = ctx
+    let mut base = ctx
         .world
         .objects
         .get_component::<crate::model::Player>(&ctx.player)
         .map_or(0, |p| p.base_class_id);
     let cats = &ctx.world.data.categories;
-    if [
+    while [
         "FOURTH_CLASS_GROUP",
         "FIFTH_CLASS_GROUP",
         "SIXTH_CLASS_GROUP",
@@ -695,10 +703,12 @@ fn base_for_subclassing(ctx: &QuestCtx) -> i32 {
     .iter()
     .any(|c| cats.contains(c, base))
     {
-        class_names::class_parent(base).unwrap_or(base)
-    } else {
-        base
+        match class_names::class_parent(base) {
+            Some(parent) => base = parent,
+            None => break,
+        }
     }
+    base
 }
 
 /// `getAvailableSubClasses`: [`subclasses_for`] the base, less every class a

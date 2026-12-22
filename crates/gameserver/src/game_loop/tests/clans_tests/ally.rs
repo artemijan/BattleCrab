@@ -158,8 +158,8 @@ fn ally_create_join_and_interlocks() {
     );
 
     // Same-ally war declaration is refused; an allied clan cannot dissolve.
-    world.clans.get_mut(&5000).unwrap().level = 3;
-    world.clans.get_mut(&5001).unwrap().level = 3;
+    world.clans.get_mut(&5000).unwrap().level = 5;
+    world.clans.get_mut(&5001).unwrap().level = 5;
     pad_clan(&mut world, 5000, 15);
     pad_clan(&mut world, 5001, 15);
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));

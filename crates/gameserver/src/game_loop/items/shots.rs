@@ -47,6 +47,28 @@ pub(crate) fn remove_auto_shot(world: &mut World, object_id: i32, item_id: i32) 
         })
 }
 
+/// Java `Player.disableAutoShot(itemId)`: take one armed shot off the
+/// auto-use list and tell the client — `ExAutoSoulShot(itemId, false, 0)` and
+/// the deactivation message — so the lit toggle goes dark. `false`, and
+/// nothing sent, when the item was not armed.
+pub(crate) fn disable_auto_shot(world: &mut World, object_id: i32, item_id: i32) -> bool {
+    if !remove_auto_shot(world, object_id, item_id) {
+        return false;
+    }
+    crate::game_loop::helpers::send_to_player(
+        world,
+        object_id,
+        server_packets::ex_auto_soul_shot(item_id, false, 0),
+    );
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        object_id,
+        sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED,
+        &[SmParam::ItemName(item_id)],
+    );
+    true
+}
+
 /// Java `Player.disableAutoShotsAll`: every armed shot goes dark, each with
 /// `ExAutoSoulShot(id, false, 0)` and the deactivation message.
 pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
@@ -104,6 +126,9 @@ pub(crate) fn charge_shot(
         _ => return false,
     };
     let client_id = crate::game_loop::helpers::client_for_player(world, object_id);
+    // `!player.getAutoSoulShot().contains(itemId)`: an armed shot is silent
+    // when clicked by hand as well.
+    let auto = auto || auto_shots(world, object_id).contains(&shot_item_id);
     let send = |world: &World, msg: i16| {
         if !auto && let Some(cid) = client_id {
             crate::game_loop::helpers::send_sm_bare_to_client(world, cid, msg);
@@ -182,22 +207,28 @@ pub(crate) fn charge_shot(
         shot_count = reduced;
     }
 
-    // Consume the shots; not enough → drop auto-use for this item.
+    // Consume the shots. Not enough: `if (!player.disableAutoShot(itemId))`
+    // — an armed shot goes dark with `ExAutoSoulShot(off)` and the
+    // deactivation message, any other gets the not-enough line.
     let have = world
         .objects
         .get_component::<Inventory>(&object_id)
         .map(|inv| inv.count_of(shot_item_id))
         .unwrap_or(0);
     if have < shot_count as i64 {
-        remove_auto_shot(world, object_id, shot_item_id);
-        send(
-            world,
-            if physical {
-                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SOULSHOTS_FOR_THAT
-            } else {
-                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SPIRITSHOT_FOR_THAT
-            },
-        );
+        if !disable_auto_shot(world, object_id, shot_item_id)
+            && let Some(cid) = client_id
+        {
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                world,
+                cid,
+                if physical {
+                    sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SOULSHOTS_FOR_THAT
+                } else {
+                    sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SPIRITSHOT_FOR_THAT
+                },
+            );
+        }
         return false;
     }
     let changes = world
@@ -226,8 +257,8 @@ pub(crate) fn charge_shot(
     true
 }
 
-/// Port of `clientpackets/RequestAutoSoulShot.runImpl` (player-shot branch —
-/// summon shots aren't in scope): toggle a shot item into the auto-use set.
+/// Port of `clientpackets/RequestAutoSoulShot.runImpl`: toggle a shot item —
+/// the player's own or a summon's — into the auto-use set.
 /// Body: `itemId:i32, enable:i32(1/0), type:i32`.
 pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, ex_body: &[u8]) {
     if ex_body.len() < 12 {
@@ -285,30 +316,63 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
 
     // A **summon** shot takes Java's `isSummonShot` branch, which checks that
     // the player *has* a summon and never looks at their weapon — the shots
-    // are for the pet's swing, not the owner's.
+    // are for the pet's swing or cast, not the owner's.
     let is_summon_shot = matches!(
         handler,
         ItemHandler::BeastSoulShot | ItemHandler::BeastSpiritShot
     );
     if enable && is_summon_shot {
-        if crate::game_loop::servitor::pet_of(world, object_id).is_none()
-            && crate::game_loop::servitor::first_servitor(world, object_id).is_none()
-        {
+        let summons: Vec<i32> = crate::game_loop::servitor::pet_of(world, object_id)
+            .into_iter()
+            .chain(crate::game_loop::servitor::servitors_of(world, object_id))
+            .collect();
+        if summons.is_empty() {
             send(world, sm_ids::YOU_DO_NOT_HAVE_A_SERVITOR_OR_PET_AND_THEREFORE_CANNOT_USE_THE_AUTOMATIC_USE_FUNCTION, &[]);
             return;
         }
+        let physical = matches!(handler, ItemHandler::BeastSoulShot);
+        // The count pre-check: one charge for the pet and every servitor
+        // (`getSoulShotsPerHit` / `getSpiritShotsPerHit`) must fit the stack.
+        // Java answers with the soulshot line for both kinds.
+        let needed: i64 = summons
+            .iter()
+            .map(|&summon| summon_shots_per_hit(world, summon, physical))
+            .sum();
+        let have = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .map(|inv| inv.count_of(item_id))
+            .unwrap_or(0);
+        if needed > have {
+            send(
+                world,
+                sm_ids::YOU_DON_T_HAVE_ENOUGH_SOULSHOTS_NEEDED_FOR_A_PET_SERVITOR,
+                &[],
+            );
+            return;
+        }
+        // Activate shots.
         add_auto_shot(world, object_id, item_id);
-        send(
+        send_to_client(
             world,
-            sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_ACTIVATED,
-            &[SmParam::ItemName(item_id)],
+            client_id,
+            server_packets::ex_auto_soul_shot(item_id, true, shot_type),
         );
-        // Java charges the pet and every servitor immediately on activation.
-        for summon in crate::game_loop::servitor::pet_of(world, object_id)
-            .into_iter()
-            .chain(crate::game_loop::servitor::servitors_of(world, object_id))
-        {
-            crate::game_loop::servitor::recharge_shots(world, summon, true);
+        // Recharge the summons' shots: the pet, then every servitor. The
+        // activation message goes out once per summon not charged yet.
+        for summon in summons {
+            if !summon_shot_charged(world, summon, physical) {
+                send(
+                    world,
+                    sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_ACTIVATED,
+                    &[SmParam::ItemName(item_id)],
+                );
+            }
+            if physical {
+                crate::game_loop::servitor::recharge_shots(world, summon, true);
+            } else {
+                crate::game_loop::servitor::recharge_spiritshots(world, summon);
+            }
         }
         return;
     }
@@ -373,6 +437,155 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
             &[SmParam::ItemName(item_id)],
         );
     }
+}
+
+/// Java `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()`: a pet's
+/// level row, one for a servitor — the same cost
+/// [`servitor::recharge_shots`](crate::game_loop::servitor::recharge_shots)
+/// charges.
+fn summon_shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i64 {
+    world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .and_then(|p| {
+            crate::game_loop::npc::npc_id_of(world, summon_oid)
+                .and_then(|id| world.data.pet_data.get(id))
+                .and_then(|t| t.levels.get(&p.level))
+                .map(|l| {
+                    if physical {
+                        l.soulshot_count
+                    } else {
+                        l.spiritshot_count
+                    }
+                })
+        })
+        .unwrap_or(1)
+        .max(1) as i64
+}
+
+/// `summon.isChargedShot(SOULSHOTS)` / `(SPIRITSHOTS)`.
+fn summon_shot_charged(world: &World, summon_oid: i32, physical: bool) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::combat::ChargedShots>(&summon_oid)
+        .is_some_and(|c| if physical { c.soulshot } else { c.spiritshot })
+}
+
+/// Port of `handlers/items/BeastSoulShot.onItemUse` and `BeastSpiritShot`:
+/// a Beast shot clicked by hand charges the pet and every living servitor
+/// that is not charged yet, for one stack spend of all their per-hit costs.
+/// Returns Java's answer.
+///
+/// The summon's `ChargedShots` has no blessed flag, so a Blessed Beast
+/// Spiritshot (6647, 20334) charges the plain spiritshot here.
+pub(crate) fn use_beast_shot(
+    world: &mut World,
+    object_id: i32,
+    shot_item_id: i32,
+    handler: ItemHandler,
+) -> bool {
+    use crate::model::components::combat::ChargedShots;
+
+    let physical = match handler {
+        ItemHandler::BeastSoulShot => true,
+        ItemHandler::BeastSpiritShot => false,
+        _ => return false,
+    };
+    let pet = crate::game_loop::servitor::pet_of(world, object_id);
+    let servitors = crate::game_loop::servitor::servitors_of(world, object_id);
+    // `!hasSummon()` answers PETS_AND_SERVITORS_ARE_NOT_AVAILABLE_AT_THIS_TIME
+    // (574); a dead pet, or no pet and no living servitor, answers
+    // SOULSHOTS_AND_SPIRITSHOTS_ARE_NOT_AVAILABLE_FOR_A_DEAD_PET_OR_SERVITOR_SAD_ISN_T_IT
+    // (1598). Neither id is in `sm_ids` yet, so the refusals are silent.
+    if pet.is_none() && servitors.is_empty() {
+        return false;
+    }
+    if pet.is_some_and(|pet| is_dead(world, pet)) {
+        return false;
+    }
+    let alive: Vec<i32> = servitors
+        .into_iter()
+        .filter(|&s| !is_dead(world, s))
+        .collect();
+    if pet.is_none() && alive.is_empty() {
+        return false;
+    }
+    // The pet first, then the servitors: whoever is not charged yet.
+    let to_charge: Vec<(i32, bool)> = pet
+        .into_iter()
+        .map(|pet| (pet, true))
+        .chain(alive.into_iter().map(|s| (s, false)))
+        .filter(|&(summon, _)| !summon_shot_charged(world, summon, physical))
+        .collect();
+    let consumption: i64 = to_charge
+        .iter()
+        .map(|&(summon, _)| summon_shots_per_hit(world, summon, physical))
+        .sum();
+    let have = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .map(|inv| inv.count_of(shot_item_id))
+        .unwrap_or(0);
+    if have < consumption {
+        // `if (!activeOwner.disableAutoShot(itemId))` the not-enough line.
+        // The spiritshot one,
+        // YOU_DON_T_HAVE_ENOUGH_SPIRITSHOTS_NEEDED_FOR_A_PET_SERVITOR (1700),
+        // is not in `sm_ids` yet.
+        if !disable_auto_shot(world, object_id, shot_item_id) && physical {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                object_id,
+                sm_ids::YOU_DON_T_HAVE_ENOUGH_SOULSHOTS_NEEDED_FOR_A_PET_SERVITOR,
+                &[],
+            );
+        }
+        return false;
+    }
+    if consumption > 0 {
+        let changes = world
+            .objects
+            .get_component_mut::<Inventory>(&object_id)
+            .map(|inv| inv.remove_item(shot_item_id, consumption))
+            .unwrap_or_default();
+        if !changes.is_empty() {
+            inventory::send_inventory_update(world, object_id, changes);
+        }
+    }
+    let client_id = crate::game_loop::helpers::client_for_player(world, object_id);
+    for (summon, is_pet) in to_charge {
+        if let Some(cid) = client_id {
+            crate::game_loop::helpers::send_message(
+                world,
+                cid,
+                match (is_pet, physical) {
+                    (true, true) => "Your pet uses soulshot.",
+                    (true, false) => "Your pet uses spiritshot.",
+                    (false, true) => "Your servitor uses soulshot.",
+                    (false, false) => "Your servitor uses spiritshot.",
+                },
+            );
+        }
+        if world
+            .objects
+            .get_component::<ChargedShots>(&summon)
+            .is_none()
+        {
+            world
+                .objects
+                .add_components(&summon, ChargedShots::default());
+        }
+        if let Some(c) = world.objects.get_component_mut::<ChargedShots>(&summon) {
+            if physical {
+                c.soulshot = true;
+            } else {
+                c.spiritshot = true;
+            }
+        }
+        // The owner's ruby or sapphire shows on the summon as on themselves.
+        let visual = shot_visual(world, object_id, shot_item_id, physical);
+        broadcast_shot_visual(world, summon, &visual);
+    }
+    true
 }
 
 /// Port of `Player.rechargeShots(physical, magic, fish)`: for each shot item

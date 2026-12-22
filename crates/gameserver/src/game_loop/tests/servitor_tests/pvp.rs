@@ -96,6 +96,9 @@ fn a_summon_killing_blow_credits_its_owner() {
     {
         let mut t = world.data.npc_data.get(PANTHER + 1).unwrap().clone();
         t.exp = 1000.0;
+        // Within the level window of the level 5 owner: eleven levels
+        // apart pays nothing.
+        t.level = 5;
         t.sp = 100.0;
         world.data.npc_data.insert_for_test(t);
     }
@@ -141,6 +144,9 @@ fn an_owner_and_their_summon_share_one_slice() {
     {
         let mut t = world.data.npc_data.get(PANTHER + 1).unwrap().clone();
         t.exp = 1000.0;
+        // Within the level window of the level 5 owner: eleven levels
+        // apart pays nothing.
+        t.level = 5;
         world.data.npc_data.insert_for_test(t);
     }
 

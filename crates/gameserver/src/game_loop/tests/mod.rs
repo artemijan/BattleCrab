@@ -406,6 +406,7 @@ fn apply_dist_general_config(world: &mut World) {
     // are `True` on the dist *and* default true in Java, so a test world that
     // left them off would silently exercise the disabled path (G30).
     world.cfg.general.allow_mail = true;
+    world.cfg.general.multisell_amount_limit = 10000;
     // Same trap for world chat, which additionally has *numbers*: the derived
     // `Default` gives a disabled channel whose quota is 0, so turning only the
     // flag on would refuse every line for a spent quota that was never granted.
@@ -2181,6 +2182,9 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     world.id_pool = 0x2000_0000..0x2000_1000;
     // AutoLoot=True is the dist configuration this slice targets.
     world.cfg.character.auto_loot = true;
+    // A restart lands scattered (`MaxOffsetOnTeleport`); pinned off so the
+    // tests can read the spot.
+    world.cfg.character.offset_on_teleport_enabled = false;
     (world, db_rx, link_rx)
 }
 

@@ -41,12 +41,22 @@ impl QuestScript for EvasHiddenSpace {
     fn talk_npcs(&self) -> &[i32] {
         &[CERENAS, EVAS_AVATAR]
     }
+    fn first_talk_npcs(&self) -> &[i32] {
+        &[EVAS_AVATAR]
+    }
     fn instance_templates(&self) -> &[i32] {
         &[TEMPLATE_ID]
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         None
+    }
+
+    /// Java registers the first talk and never answers it, so the Avatar
+    /// shows no page and its `33686.html`, with the Back button out of the
+    /// instance, is never seen. It is shown here.
+    fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        Some("33686.html".to_string())
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

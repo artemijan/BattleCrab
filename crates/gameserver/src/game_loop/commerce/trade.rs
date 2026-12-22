@@ -534,8 +534,12 @@ fn confirm(world: &mut World, me: i32, partner: i32) {
             t.locked = true;
         }
     }
-    // A list that no longer validates leaves both windows open and locked.
+    // Java bug, fixed: Java returns here with both lists locked, and
+    // `TradeDone` ignores a locked list, so neither side could confirm or
+    // cancel again until a relog. A list that no longer validates cancels
+    // the trade for both.
     if !validate(world, partner) || !validate(world, me) {
+        cancel_active_trade(world, me);
         return;
     }
     do_exchange(world, me, partner);

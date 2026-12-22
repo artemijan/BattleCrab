@@ -42,8 +42,6 @@ const SHOW_SKILL: (i32, i32) = (5103, 1);
 // Misc
 const QUESTION_MARK_ID: i32 = 101;
 const MIN_LEVEL: i32 = 76;
-/// `SystemMessageId.CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST`.
-const SM_THIRD_CLASS_TRANSFER_COMPLETE: i16 = 1606;
 
 // `Race` ordinals.
 const HUMAN: i32 = 0;
@@ -201,13 +199,21 @@ impl DayOfDestiny {
     }
 
     fn class_transfer(&self, ctx: &mut QuestCtx) -> Option<String> {
+        // Java checks neither the step nor the NPC, so the event typed at any
+        // of the quest's NPCs right after the start gave the third class and
+        // its rewards. The transfer is the master's, once the Evil Incubator
+        // is done (cond 13, where the master's page offers it).
+        if !ctx.is_cond(13) || ctx.npc_id != self.master() {
+            return None;
+        }
         if let Some(html) = self.changed_class_page(ctx) {
             return Some(html);
         }
         let new_class = Self::next_class(ctx)?;
         let (npc, player) = (ctx.npc, ctx.player);
         ctx.npc_cast(npc, player, SHOW_SKILL.0, SHOW_SKILL.1);
-        ctx.send_sm(SM_THIRD_CLASS_TRANSFER_COMPLETE);
+        // The third-class transfer message comes from `setPlayerClass`
+        // below; Java sends it here too, a doubled line the port leaves out.
         ctx.broadcast_social_action(3);
         ctx.set_class_id(new_class);
         ctx.give_items(SOULSHOTS, 8000);

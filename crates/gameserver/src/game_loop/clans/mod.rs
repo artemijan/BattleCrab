@@ -216,11 +216,15 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         );
         return None;
     }
-    if !name.chars().all(|c| c.is_ascii_alphanumeric()) || name.len() < 2 {
+    // `StringUtil.isAlphaNumeric`: every character a letter or a digit of any
+    // script (`Character.isLetterOrDigit`), not only ASCII. The lengths are
+    // Java's `String.length()`, in UTF-16 units.
+    let name_length = name.encode_utf16().count();
+    if !name.chars().all(char::is_alphanumeric) || name_length < 2 {
         helpers::send_sm_bare_to_client(world, leader_client, sm_ids::CLAN_NAME_IS_INVALID);
         return None;
     }
-    if name.len() > 16 {
+    if name_length > 16 {
         helpers::send_sm_bare_to_client(
             world,
             leader_client,

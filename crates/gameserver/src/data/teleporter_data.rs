@@ -96,29 +96,42 @@ impl TeleportHolder {
     }
 }
 
+/// One list's `questZoneId` attributes, in location order (`None` where a
+/// line carries none).
+type QuestZones = Vec<Option<i32>>;
+
 /// npc template id → list name → holder.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TeleporterData {
     teleporters: HashMap<i32, HashMap<String, TeleportHolder>>,
+    /// npc template id → list name → each location's `questZoneId` (Java
+    /// `TeleportLocation._questZoneId`), kept beside the holders and read
+    /// through [`TeleporterData::quest_zone_id`].
+    quest_zones: HashMap<i32, HashMap<String, QuestZones>>,
 }
 
 impl TeleporterData {
     pub fn load_from(file_path: &str) -> Self {
         let mut teleporters = HashMap::new();
+        let mut quest_zones = HashMap::new();
         for path in &xml::xml_files_under(format!("{file_path}{TELEPORTERS_DIR}")) {
-            parse_file(path, &mut teleporters);
+            parse_file(path, &mut teleporters, &mut quest_zones);
         }
         info!(
             "TeleporterData: Loaded {} npc teleporters.",
             teleporters.len()
         );
-        Self { teleporters }
+        Self {
+            teleporters,
+            quest_zones,
+        }
     }
 
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
             teleporters: HashMap::new(),
+            quest_zones: HashMap::new(),
         }
     }
 
@@ -135,12 +148,29 @@ impl TeleporterData {
         self.teleporters.get(&npc_id)?.get(list_name)
     }
 
+    /// `TeleportLocation.getQuestZoneId()` of the list's `loc_index`-th
+    /// location. `None` for a line with no `questZoneId` attribute: Java
+    /// defaults the field to 0, which makes every such line a "quest"
+    /// destination for a player whose selected quest zone is 0 — a Java bug,
+    /// fixed by keeping "no attribute" apart from zone 0.
+    pub fn quest_zone_id(&self, npc_id: i32, list_name: &str, loc_index: usize) -> Option<i32> {
+        *self
+            .quest_zones
+            .get(&npc_id)?
+            .get(list_name)?
+            .get(loc_index)?
+    }
+
     pub fn teleporter_count(&self) -> usize {
         self.teleporters.len()
     }
 }
 
-fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, TeleportHolder>>) {
+fn parse_file(
+    path: &std::path::Path,
+    out: &mut HashMap<i32, HashMap<String, TeleportHolder>>,
+    zones_out: &mut HashMap<i32, HashMap<String, QuestZones>>,
+) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -152,6 +182,10 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, Tel
     let mut alias_ids: Vec<i32> = Vec::new();
     let mut in_npcs = false;
     let mut current: Option<TeleportHolder> = None;
+    // The `questZoneId`s of the lists being built, in step with `lists` and
+    // `current`.
+    let mut zone_lists: HashMap<String, QuestZones> = HashMap::new();
+    let mut current_zones: QuestZones = Vec::new();
 
     for event in xml::events(&content) {
         match event {
@@ -167,6 +201,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, Tel
                     "npc" => {
                         npc_id = attr("id").and_then(|v| v.parse().ok());
                         lists.clear();
+                        zone_lists.clear();
                         alias_ids.clear();
                     }
                     "teleport" => {
@@ -183,6 +218,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, Tel
                             teleport_type,
                             locations: Vec::new(),
                         });
+                        current_zones = Vec::new();
                     }
                     "location" => {
                         if let Some(holder) = current.as_mut() {
@@ -190,6 +226,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, Tel
                             let (Some(x), Some(y), Some(z)) = (num("x"), num("y"), num("z")) else {
                                 continue;
                             };
+                            current_zones.push(num("questZoneId").map(|v| v as i32));
                             holder.locations.push(TeleportLocation {
                                 x: x as i32,
                                 y: y as i32,
@@ -224,6 +261,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, Tel
                                 path.display()
                             );
                         } else {
+                            zone_lists
+                                .insert(holder.name.clone(), std::mem::take(&mut current_zones));
                             lists.insert(holder.name.clone(), holder);
                         }
                     }
@@ -232,8 +271,10 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, HashMap<String, Tel
                     if let Some(id) = npc_id.take() {
                         for alias in alias_ids.drain(..) {
                             out.insert(alias, lists.clone());
+                            zones_out.insert(alias, zone_lists.clone());
                         }
                         out.insert(id, std::mem::take(&mut lists));
+                        zones_out.insert(id, std::mem::take(&mut zone_lists));
                     }
                 }
                 _ => {}

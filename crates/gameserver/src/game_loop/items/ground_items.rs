@@ -227,6 +227,96 @@ pub(crate) fn spawn_ground_item(
     object_id
 }
 
+/// `Npc.RANDOM_ITEM_DROP_LIMIT` — how far from the corpse, per axis, a drop
+/// may land.
+const RANDOM_ITEM_DROP_LIMIT: i32 = 70;
+
+/// `Npc.dropItem(creature, itemId, itemCount)`: a monster's drop put on the
+/// ground, reserved for `owner_oid` for `protect_ticks` (see [`reserve_for`]).
+///
+/// Each object lands at its own random spot within
+/// [`RANDOM_ITEM_DROP_LIMIT`] of the NPC on x and y, 20 above it, and
+/// `Item.dropMe` pulls that back to the last walkable cell on the way there.
+/// A stackable drop is one object holding the whole count; a non-stackable one
+/// is `itemCount` objects of one each — or a single one when `MultipleItemDrop`
+/// is off, the rest being lost, as in Java's loop.
+pub(crate) fn drop_item_from_npc(
+    world: &mut World,
+    npc_oid: i32,
+    item_id: i32,
+    count: i64,
+    owner_oid: i32,
+    protect_ticks: u64,
+) {
+    let Some(pos) = maybe_position(world, npc_oid) else {
+        return;
+    };
+    let stackable = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable);
+    let (objects, per_object) = if stackable {
+        (1, count)
+    } else if world.cfg.general.multiple_item_drop {
+        (count.max(1), 1)
+    } else {
+        (1, 1)
+    };
+    for _ in 0..objects {
+        let x = pos.x + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
+        let y = pos.y + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
+        let (x, y, z) =
+            world
+                .geo_of(npc_oid)
+                .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20);
+        let ground_oid = spawn_ground_item(
+            world,
+            item_id,
+            per_object,
+            0,
+            x,
+            y,
+            z,
+            npc_oid,
+            DropSource::Npc,
+        );
+        reserve_for(world, ground_oid, owner_oid, protect_ticks);
+    }
+}
+
+/// The landing half of `Player.dropItem(process, item, reference, …)` — the
+/// overload a death drop goes through, which picks the spot itself: within 25
+/// of the player on x and y (`getX() + Rnd.get(50) - 25`), 20 above, then
+/// `Item.dropMe`'s walk back to the last walkable cell. Returns the ground
+/// item's object id; taking the item out of the inventory is the caller's.
+pub(crate) fn drop_item_from_player(
+    world: &mut World,
+    player_oid: i32,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+) -> Option<i32> {
+    let pos = maybe_position(world, player_oid)?;
+    let x = pos.x + world.roll(50) - 25;
+    let y = pos.y + world.roll(50) - 25;
+    let (x, y, z) =
+        world
+            .geo_of(player_oid)
+            .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20);
+    Some(spawn_ground_item(
+        world,
+        item_id,
+        count,
+        enchant,
+        x,
+        y,
+        z,
+        player_oid,
+        DropSource::Player,
+    ))
+}
+
 /// `ItemsOnGroundManager` cleanup task: remove a ground item that has lain past
 /// its lifetime (no-op if it was already picked up).
 pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
@@ -369,9 +459,72 @@ pub(crate) fn pickup_ground_item(
     let src = g.carried.unwrap_or_else(|| {
         crate::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
     });
-    inventory::give_item_with_earned_message_carrying(
-        world, client_id, player_oid, g.item_id, g.count, &src,
-    );
+    // "Check if a Party is in progress": `_party.distributeItem(this, target)`.
+    // Herbs are used on the spot and a combat flag stays with whoever took
+    // it, both ahead of the party branch in Java (cursed weapons left above).
+    let party_id = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player_oid)
+        .map(|r| r.0);
+    let herb = world
+        .data
+        .item_data
+        .get(g.item_id)
+        .is_some_and(|t| t.ex_immediate_effect);
+    let picker_at = maybe_position(world, player_oid).map(|p| (p.x, p.y));
+    match (party_id, picker_at) {
+        (Some(party_id), Some(picker_at)) if !herb && !combat_flag => {
+            if g.item_id == crate::data::item_data::ADENA_ID {
+                // `distributeAdena(player, item.getCount(), player)`: split
+                // between the members in range of the picker.
+                crate::game_loop::party::distribute_item(
+                    world, party_id, player_oid, g.item_id, g.count, picker_at,
+                );
+            } else {
+                // `getActualLooter(player, item.getId(), false, player)`: the
+                // loot rule names who gets it, measured from the picker. A
+                // looter with no session falls back to the picker.
+                let picked = crate::game_loop::party::spoil_looter(
+                    world, player_oid, g.item_id, false, picker_at,
+                );
+                let (looter, looter_client) =
+                    match crate::game_loop::helpers::client_for_player(world, picked) {
+                        Some(client) => (picked, client),
+                        None => (player_oid, client_id),
+                    };
+                inventory::give_item_with_earned_message_carrying(
+                    world,
+                    looter_client,
+                    looter,
+                    g.item_id,
+                    g.count,
+                    &src,
+                );
+                // "Send messages to other party members about reward".
+                use crate::network::server_packets::{SmParam, sm_ids};
+                let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
+                let sm = if g.count > 1 {
+                    server_packets::system_message_with(
+                        sm_ids::C1_HAS_OBTAINED_S3_S2,
+                        &[
+                            SmParam::Text(looter_name),
+                            SmParam::ItemName(g.item_id),
+                            SmParam::Long(g.count),
+                        ],
+                    )
+                } else {
+                    server_packets::system_message_with(
+                        sm_ids::C1_HAS_OBTAINED_S2,
+                        &[SmParam::Text(looter_name), SmParam::ItemName(g.item_id)],
+                    )
+                };
+                crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
+            }
+        }
+        _ => inventory::give_item_with_earned_message_carrying(
+            world, client_id, player_oid, g.item_id, g.count, &src,
+        ),
+    }
     if combat_flag {
         crate::game_loop::fort::flags::picked_up(world, player_oid, item_oid);
     }

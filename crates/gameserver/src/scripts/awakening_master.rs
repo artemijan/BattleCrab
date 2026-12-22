@@ -38,6 +38,7 @@ const MASTERS: [i32; 8] = [
 // Items
 const SCROLL_OF_AFTERLIFE: i32 = 17600;
 const CHAOS_POMANDER: i32 = 37374;
+const CHAOS_POMANDER_DUAL_CLASS: i32 = 37375;
 /// `AWAKE_POWER`, in `CategoryType` order (Java's `EnumMap`).
 const AWAKE_POWER: [(&str, i32); 8] = [
     ("SIXTH_SIGEL_GROUP", 32264),
@@ -174,10 +175,10 @@ impl QuestScript for AwakeningMaster {
         Some(format!("{}.html", ctx.npc_id))
     }
 
-    /// `onPlayerChangeToAwakenedClass`. Dual classes are not modelled, so a
-    /// subclass is never the dual one.
+    /// `onPlayerChangeToAwakenedClass`. An ordinary subclass cannot awaken;
+    /// the dual class can.
     fn on_change_to_awakened_class(&self, ctx: &mut QuestCtx) {
-        if ctx.is_subclass_active() {
+        if ctx.is_subclass_active() && !ctx.is_dual_class_active() {
             return;
         }
         if ctx.player_level() < 85 || !ctx.is_in_category("FOURTH_CLASS_GROUP") {
@@ -207,8 +208,9 @@ impl QuestScript for AwakeningMaster {
         let Some(class_id) = awakened_class(ctx) else {
             return;
         };
+        // `setPlayerClass` sends the class-transfer message; Java sends it a
+        // second time right here, a doubled line the port leaves out.
         ctx.set_class_id(class_id);
-        ctx.send_sm(sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_A_CLASS_TRANSFER);
         ctx.broadcast_social_action(20);
         if let Some(&(_, item)) = AWAKE_POWER
             .iter()
@@ -216,7 +218,12 @@ impl QuestScript for AwakeningMaster {
         {
             ctx.give_items(item, 1);
         }
-        ctx.give_items(CHAOS_POMANDER, 2);
+        let pomander = if ctx.is_dual_class_active() {
+            CHAOS_POMANDER_DUAL_CLASS
+        } else {
+            CHAOS_POMANDER
+        };
+        ctx.give_items(pomander, 2);
         ctx.clean_skills_upon_awakening();
         ctx.add_race_skills();
         ctx.send_skill_list();

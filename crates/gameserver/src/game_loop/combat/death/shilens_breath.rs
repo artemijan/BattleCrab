@@ -32,11 +32,16 @@ pub(crate) fn level(world: &World, player_oid: i32) -> i32 {
 ///
 /// No roll for a player under Salvation/Phoenix (`RESURRECTION_SPECIAL`), a
 /// lucky newbie, one on an event or under `PROTECT_DEATH_PENALTY`, one in a
-/// PvP or siege zone, or a GM. Otherwise an `isDeathPenalty` NPC always
+/// PvP zone or a running siege, or a GM; none at all without a killer. Otherwise an `isDeathPenalty` NPC always
 /// afflicts, and anything else does on `DeathPenaltyChance` percent scaled by
 /// the matching `REDUCE_DEATH_PENALTY_BY_*`; a playable killer only when the
 /// victim's reputation is negative.
 pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
+    // `if (killer == null) return;` — a death with no killer (id 0) never
+    // afflicts.
+    if killer_oid == 0 {
+        return;
+    }
     let Some(reputation) = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -50,7 +55,10 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
         || super::is_lucky(world, player_oid)
         || crate::game_loop::events::tvt::is_on_event(world, player_oid)
         || crate::game_loop::space::zones::has_zone_flag(world, player_oid, ZoneKind::Pvp)
-        || crate::game_loop::space::zones::has_zone_flag(world, player_oid, ZoneKind::Siege)
+        // `isInsideZone(ZoneId.SIEGE)`: `SiegeZone.onEnter` sets it only while
+        // the siege runs, so this is the active-siege lookup and not the
+        // geometric `ZoneKind::Siege` flag.
+        || crate::game_loop::combat::pvp::active_siege_residence(world, player_oid).is_some()
         || helpers::is_gm(world, player_oid);
     if exempt {
         return;

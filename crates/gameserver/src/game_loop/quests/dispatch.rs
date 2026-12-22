@@ -236,8 +236,9 @@ fn show_quest_choose_window(
 
 /// `QuestLink.showQuestWindow(player, npc, questId)` → `Quest.notifyTalk`:
 /// the start-condition gate (only when this NPC starts the quest), else
-/// `on_talk`. (The weight-penalty / 40-quest guards are unported — no
-/// weight model.)
+/// `on_talk`. A real quest (`1 <= id < 20000`) first passes Java's two
+/// guards: no talk at weight penalty 3 or with the inventory over 90% full
+/// (quest items counted), and no new quest past 40 active ones.
 fn show_quest_window(
     world: &mut World,
     client_id: u32,
@@ -251,6 +252,50 @@ fn show_quest_window(
         helpers::send_action_failed(world, client_id);
         return;
     };
+    if script.id() >= 1 && script.id() < 20000 {
+        let (overloaded, has_state) = {
+            let ctx = QuestCtx::new(world, client_id, player, npc_oid, script.clone());
+            (
+                ctx.weight_penalty() >= 3 || !ctx.is_inventory_under(0.9, true),
+                ctx.has_qs(),
+            )
+        };
+        if overloaded {
+            helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                server_packets::sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
+            );
+            return;
+        }
+        // `getAllActiveQuests()`: the started quests with an id above 1.
+        let active = world
+            .objects
+            .get_component::<Quests>(&player)
+            .map_or(0, |quests| {
+                quests
+                    .0
+                    .iter()
+                    .filter(|(name, qs)| {
+                        qs.is_started() && registry.quest_id(name).is_some_and(|id| id > 1)
+                    })
+                    .count()
+            });
+        if !has_state && active > 40 {
+            if let Some(content) = crate::data::htm_cache::read_htm_for(
+                world,
+                player,
+                format!("{}data/html/fullquest.html", world.data.root),
+            ) {
+                helpers::send_to_client(
+                    world,
+                    client_id,
+                    server_packets::npc_html_message(npc_oid, &content),
+                );
+            }
+            return;
+        }
+    }
     world.objects.add_components(&player, LastQuestNpc(npc_oid));
     let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
     let res = {

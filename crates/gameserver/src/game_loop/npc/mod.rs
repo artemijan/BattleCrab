@@ -999,6 +999,9 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `Pet.doDie`: the exp penalty, the owner's warning and the state capture.
     // No-op for every NPC that is not a pet.
     servitor::pet_do_die(world, npc_oid);
+    // `Playable.doDie` → `onPlayerKill`: a slain servitor or pet costs its
+    // killer what a kill costs. Returns by itself for every other NPC.
+    crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(world, killer_oid, npc_oid);
 
     // `ControlTower.onDeath` → `Siege.killedCT`: a felled control tower weakens
     // the defenders (no-op for every other NPC).

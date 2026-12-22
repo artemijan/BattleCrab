@@ -704,8 +704,9 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     assert!(!a.to_castle, "and an attacker is not offered the castle");
 }
 
-/// The non-siege flags: `to_village` unless a revive is already proposed (the
-/// player answers the dialog instead), `to_clan_hall` when the clan owns a
+/// The non-siege flags: `to_village` also while a resurrection is proposed
+/// (`isPendingRevive` is the restart already chosen, not the dialog),
+/// `to_clan_hall` when the clan owns a
 /// hall, `to_castle` when it owns a castle anywhere on the map.
 #[test]
 fn the_death_window_offers_the_ordinary_restart_buttons() {
@@ -719,7 +720,7 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
     assert!(base.to_village, "the village button is the default");
     assert!(!base.to_clan_hall && !base.to_castle);
 
-    // A pending resurrection proposal hides "to village".
+    // A pending resurrection proposal leaves "to village" lit.
     world
         .objects
         .get_component_mut::<Player>(&OID)
@@ -733,7 +734,7 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
         is_pet: false,
     });
     assert!(
-        !die_options(&world, OID).to_village,
+        die_options(&world, OID).to_village,
         "canRevive() && !isPendingRevive()"
     );
     world

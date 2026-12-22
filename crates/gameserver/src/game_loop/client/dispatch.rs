@@ -1562,6 +1562,13 @@ pub(crate) fn report_refused(world: &mut World, client_id: u32, kind: &'static s
 /// belong to? Tried in order — revive request, then the message-id-matched
 /// prompts (Summon Friend, `.offline`'s exit confirm) — with the admin
 /// command confirms as the unclaimed fallback.
+///
+/// The revive handler is tried only for the message ids a resurrection dialog
+/// goes out with, as Java's `DlgAnswer` routes `reviveAnswer`: Charm of
+/// Courage's own string, and `S1_3`, which carries the port's rendered
+/// resurrection sentence in place of Java's
+/// `C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT`. The
+/// answer to any other prompt no longer consumes a pending proposal.
 fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(answer) = cp::social::DlgAnswer::read(body) else {
         return;
@@ -1570,8 +1577,14 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         Some(ClientSession::InGame(s)) => Some(s.player_object_id()),
         _ => None,
     };
-    let claimed = oid
-        .is_some_and(|oid| crate::game_loop::death::handle_revive_answer(world, oid, answer.answer == 1))
+    let revive_dialog = answer.message_id == server_packets::S1_3_MESSAGE_ID
+        || answer.message_id
+            == server_packets::sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
+                as i32;
+    let claimed = (revive_dialog
+        && oid.is_some_and(|oid| {
+            crate::game_loop::death::handle_revive_answer(world, oid, answer.answer == 1)
+        }))
         // Summon Friend, matched by the echoed message id as Java's
         // `DlgAnswer` does. `requester_id` is checked inside: the client
         // echoes which summoner it is answering, and a prompt must not be

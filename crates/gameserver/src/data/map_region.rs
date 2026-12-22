@@ -9,10 +9,14 @@
 //! 32768-unit map tile is shared with Giran Harbour); only outside every
 //! RespawnZone does it fall back to the map-tile lookup (`getMapRegion`).
 //!
-//! Not ported: chaotic (karma) points, the map-region `<banned>` race
-//! redirects, castle/fort/clan-hall teleport targets — none of those systems
-//! exist yet. (RespawnZones already carry their own per-race redirects, so the
-//! common cross-race case — a Dark Elf in Elf territory, etc. — is covered.)
+//! The chaotic (`isChaotic`) points — where a player with negative reputation
+//! respawns, `getNearestKarmaRespawn` — and the `<banned race= point=/>`
+//! redirects are kept beside the regions, by region name. Java also reads the
+//! `isOther` and `isBanish` points of a region and never uses them (the siege
+//! "other" town is the residence zone's list), so they are not kept.
+//!
+//! Not here: castle/fort/clan-hall teleport targets, which the restart handler
+//! resolves itself.
 
 use std::collections::HashMap;
 
@@ -66,6 +70,11 @@ pub struct RespawnZone {
 pub struct MapRegionData {
     regions: Vec<MapRegion>,
     respawn_zones: Vec<RespawnZone>,
+    /// `chaoticSpawnLocs` per region name: the `isChaotic` respawn points.
+    chaotic_points: HashMap<String, Vec<(i32, i32, i32)>>,
+    /// `bannedRaces` per region name: a race that may not respawn there, and
+    /// the region it is sent to instead.
+    banned_races: HashMap<String, HashMap<Race, String>>,
 }
 
 /// `getMapRegionX/Y`: world coordinate → 32768-unit map tile index.
@@ -83,10 +92,12 @@ impl MapRegionData {
 
     pub fn load_from(file_path: &str) -> Self {
         let mut regions = Vec::new();
+        let mut chaotic_points = HashMap::new();
+        let mut banned_races = HashMap::new();
         let dir = format!("{file_path}{MAPREGION_DIR}");
         {
             for path in xml::xml_files_in(&dir) {
-                parse_file(&path, &mut regions);
+                parse_file(&path, &mut regions, &mut chaotic_points, &mut banned_races);
             }
         }
         let respawn_zones = parse_respawn_zones(&format!("{file_path}{RESPAWN_ZONE_FILE}"));
@@ -98,6 +109,8 @@ impl MapRegionData {
         Self {
             regions,
             respawn_zones,
+            chaotic_points,
+            banned_races,
         }
     }
 
@@ -106,6 +119,8 @@ impl MapRegionData {
         Self {
             regions: Vec::new(),
             respawn_zones: Vec::new(),
+            chaotic_points: HashMap::new(),
+            banned_races: HashMap::new(),
         }
     }
 
@@ -115,6 +130,8 @@ impl MapRegionData {
         Self {
             regions,
             respawn_zones: Vec::new(),
+            chaotic_points: HashMap::new(),
+            banned_races: HashMap::new(),
         }
     }
 
@@ -124,6 +141,8 @@ impl MapRegionData {
         Self {
             regions,
             respawn_zones,
+            chaotic_points: HashMap::new(),
+            banned_races: HashMap::new(),
         }
     }
 
@@ -154,14 +173,58 @@ impl MapRegionData {
         })
     }
 
-    /// `getTeleToLocation(creature, TeleportWhereType.TOWN)` narrowed to the
-    /// no-clan/no-karma path. Java resolves the region in two steps:
+    /// The region `race` is sent to instead of `region`, when the region bans
+    /// it (`bannedRaces`).
+    fn banned_redirect(&self, region: &MapRegion, race: Race) -> Option<&str> {
+        self.banned_races
+            .get(&region.name)
+            .and_then(|banned| banned.get(&race))
+            .map(String::as_str)
+    }
+
+    /// The region a player of `race` at this point respawns in — the part
+    /// `getNearestTownRespawn` and `getNearestKarmaRespawn` share. Java
+    /// resolves it in two steps:
     ///
     /// 1. an enclosing `RespawnZone` (`getRespawnPoint(race)` → region name,
-    ///    then `getRestartRegion` which itself defaults to `talking_island_town`
-    ///    when the name is missing/unknown), else
-    /// 2. the map-tile region (`getMapRegion`), defaulting to
+    ///    then `getRestartRegionSpawnLoc`, which defaults to
+    ///    `talking_island_town` when the name is missing/unknown and follows
+    ///    the `<banned>` redirects of the regions it lands on), else
+    /// 2. the map-tile region (`getMapRegion`) — its `<banned>` redirect when
+    ///    the race has one and the named region exists — defaulting to
     ///    `talking_island_town` on a miss (Java's catch-all).
+    fn respawn_region(&self, x: i32, y: i32, z: i32, race: Race) -> Option<&MapRegion> {
+        if let Some(zone) = self.respawn_zone_at(x, y, z) {
+            let mut region = zone
+                .race_points
+                .get(&race)
+                .and_then(|name| self.region_by_name(name))
+                .or_else(|| self.region_by_name(DEFAULT_RESPAWN))?;
+            // Java recurses with no end; two regions banning the race to each
+            // other would never return, so the walk is bounded here.
+            for _ in 0..self.regions.len() {
+                let Some(point) = self.banned_redirect(region, race) else {
+                    break;
+                };
+                region = self
+                    .region_by_name(point)
+                    .or_else(|| self.region_by_name(DEFAULT_RESPAWN))?;
+            }
+            return Some(region);
+        }
+        let Some(region) = self.region_at(x, y) else {
+            return self.region_by_name(DEFAULT_RESPAWN);
+        };
+        Some(
+            self.banned_redirect(region, race)
+                .and_then(|point| self.region_by_name(point))
+                .unwrap_or(region),
+        )
+    }
+
+    /// `getTeleToLocation(creature, TeleportWhereType.TOWN)` narrowed to its
+    /// last step, `getNearestTownRespawn`: an ordinary spawn point of the
+    /// region [`Self::respawn_region`] resolves.
     ///
     /// `pick` indexes into the chosen region's ordinary spawn points
     /// (`RandomRespawnInTownEnabled` — the caller rolls).
@@ -173,25 +236,43 @@ impl MapRegionData {
         race: Race,
         pick: usize,
     ) -> Option<(i32, i32, i32)> {
-        let region = if let Some(zone) = self.respawn_zone_at(x, y, z) {
-            // getRestartRegion(getRespawnPoint(race)): the named region, or the
-            // default when the race isn't mapped / the name doesn't resolve.
-            zone.race_points
-                .get(&race)
-                .and_then(|name| self.region_by_name(name))
-                .or_else(|| self.region_by_name(DEFAULT_RESPAWN))
-        } else {
-            self.region_at(x, y)
-                .or_else(|| self.region_by_name(DEFAULT_RESPAWN))
-        }?;
+        let region = self.respawn_region(x, y, z, race)?;
         if region.respawn_points.is_empty() {
             return None;
         }
         Some(region.respawn_points[pick % region.respawn_points.len()])
     }
+
+    /// `getNearestKarmaRespawn`: a chaotic spawn point of the same region,
+    /// for a player with negative reputation. A region without chaotic points
+    /// answers with an ordinary one (`getChaoticSpawnLoc`).
+    pub fn chaotic_respawn(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        race: Race,
+        pick: usize,
+    ) -> Option<(i32, i32, i32)> {
+        let region = self.respawn_region(x, y, z, race)?;
+        let points = self
+            .chaotic_points
+            .get(&region.name)
+            .filter(|points| !points.is_empty())
+            .unwrap_or(&region.respawn_points);
+        if points.is_empty() {
+            return None;
+        }
+        Some(points[pick % points.len()])
+    }
 }
 
-fn parse_file(path: &std::path::Path, out: &mut Vec<MapRegion>) {
+fn parse_file(
+    path: &std::path::Path,
+    out: &mut Vec<MapRegion>,
+    chaotic_points: &mut HashMap<String, Vec<(i32, i32, i32)>>,
+    banned_races: &mut HashMap<String, HashMap<Race, String>>,
+) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -223,17 +304,38 @@ fn parse_file(path: &std::path::Path, out: &mut Vec<MapRegion>) {
             }
             "respawnPoint" => {
                 if let Some(r) = cur.as_mut() {
-                    // Chaotic (karma) and "other" points are skipped — the
-                    // callers that use them aren't ported.
-                    let special = ["isChaotic", "isOther"]
-                        .iter()
-                        .any(|k| attr(k).is_some_and(|v| v == "true"));
-                    if !special
+                    // Java sorts a point into one list, asking `isOther`
+                    // first, then `isChaotic`, then `isBanish`. The "other"
+                    // and banish lists have no reader and are dropped.
+                    let flag = |k: &str| attr(k).is_some_and(|v| v == "true");
+                    let other = flag("isOther");
+                    let chaotic = !other && flag("isChaotic");
+                    let banish = !other && !chaotic && flag("isBanish");
+                    if !other
+                        && !banish
                         && let (Some(x), Some(y), Some(z)) = (attr("X"), attr("Y"), attr("Z"))
                         && let (Ok(x), Ok(y), Ok(z)) = (x.parse(), y.parse(), z.parse())
                     {
-                        r.respawn_points.push((x, y, z));
+                        if chaotic {
+                            chaotic_points
+                                .entry(r.name.clone())
+                                .or_default()
+                                .push((x, y, z));
+                        } else {
+                            r.respawn_points.push((x, y, z));
+                        }
                     }
+                }
+            }
+            "banned" => {
+                if let Some(r) = cur.as_ref()
+                    && let (Some(race), Some(point)) = (attr("race"), attr("point"))
+                    && let Some(race) = Race::from_name(&race)
+                {
+                    banned_races
+                        .entry(r.name.clone())
+                        .or_default()
+                        .insert(race, point);
                 }
             }
             "map" => {

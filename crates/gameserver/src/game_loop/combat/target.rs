@@ -367,35 +367,20 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             // handled — the buff menu went out
         } else if already_targeted
             && pkt.object_id != object_id
-            && crate::game_loop::commerce::private_store::is_store_owner(world, pkt.object_id)
+            && !shift
+            && (crate::game_loop::commerce::private_store::is_store_owner(world, pkt.object_id)
+                || crate::game_loop::commerce::private_store::is_buy_store_owner(
+                    world,
+                    pkt.object_id,
+                )
+                || crate::game_loop::commerce::crafting::is_manufacture_owner(world, pkt.object_id))
         {
-            crate::game_loop::commerce::private_store::open_buyer_view(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::private_store::is_buy_store_owner(world, pkt.object_id)
-        {
-            // A buy store reads the other way round: the clicker is the seller.
-            crate::game_loop::commerce::private_store::open_seller_view(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::crafting::is_manufacture_owner(world, pkt.object_id)
-        {
-            crate::game_loop::commerce::crafting::open_sell_list(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
+            // `PlayerClick`: `if (targetPlayer.isInStoreMode())
+            // player.getAI().setIntention(Intention.INTERACT, target)` — the
+            // customer walks up first, and `PlayerAI.thinkInteract` opens the
+            // store through `Player.doInteract` on arrival
+            // (`interact_with_npc`'s player branch).
+            crate::game_loop::combat::start_interact_intent(world, object_id, pkt.object_id);
         } else {
             set_target(world, client_id, object_id, Some(pkt.object_id));
         }
@@ -877,6 +862,40 @@ pub(crate) fn interact_with_npc(
     // dist is the Sin Eater's grumbling.
     if crate::game_loop::servitor::owner_of(world, npc_object_id) == Some(object_id) {
         crate::scripts::sin_eater::on_summon_talk(world, npc_object_id);
+        return;
+    }
+    // `Player.doInteract` on a player (the arrival of the walk a click on a
+    // store owner starts): an `ActionFailed`, then the window of whichever
+    // store they keep — `PrivateStoreListSell` for SELL and PACKAGE_SELL,
+    // `PrivateStoreListBuy` for BUY, `RecipeShopSellList` for MANUFACTURE.
+    if world.objects.has_component::<model::Player>(&npc_object_id) {
+        helpers::send_action_failed(world, client_id);
+        if crate::game_loop::commerce::private_store::is_store_owner(world, npc_object_id) {
+            crate::game_loop::commerce::private_store::open_buyer_view(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+            );
+        } else if crate::game_loop::commerce::private_store::is_buy_store_owner(
+            world,
+            npc_object_id,
+        ) {
+            // A buy store reads the other way round: the clicker is the seller.
+            crate::game_loop::commerce::private_store::open_seller_view(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+            );
+        } else if crate::game_loop::commerce::crafting::is_manufacture_owner(world, npc_object_id) {
+            crate::game_loop::commerce::crafting::open_sell_list(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+            );
+        }
         return;
     }
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_object_id) else {

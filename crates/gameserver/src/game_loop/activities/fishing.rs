@@ -150,6 +150,19 @@ fn cast_line(world: &mut World, player: i32) {
         stop_fishing(world, player, REASON_STOP);
         return;
     }
+    // `Fishing.castLine`: `if (_player.isCrafting() || _player.isInStoreMode())`
+    // — an `ActionFailed` and the session ends. Java's message is
+    // `YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE`
+    // (1638), which `sm_ids` does not carry yet.
+    if world
+        .objects
+        .get_component::<Player>(&player)
+        .is_some_and(|p| p.store_type != 0)
+    {
+        send_to_player(world, player, sp::action_failed());
+        stop_fishing(world, player, REASON_STOP);
+        return;
+    }
     let bait = equipped_bait(world, player);
     let rod = equipped_rod(world, player);
     // Reel/wait windows come from the bait; the rod shaves the reel time.

@@ -127,18 +127,19 @@ impl Q10360CertificationOfFate {
         let new_class = arg.parse::<i32>().ok()?;
         ctx.world.data.player_templates.get(new_class)?;
         let current = ctx.player_class_id();
-        // `currentPlayerClass.childOf(newClassId)`: the new class is a strict
-        // ancestor of the current one. Java tests no other relation, so any
-        // class that is not an ancestor goes through from cond 8 on.
-        let current_child_of_new = ctx
-            .world
-            .data
-            .skill_trees
-            .class_lineage(current)
-            .iter()
-            .skip(1)
-            .any(|&c| c == new_class);
-        if current_child_of_new || ctx.cond() < 8 {
+        // Java refuses only `currentPlayerClass.childOf(newClassId)`, a step
+        // back to an ancestor, so from cond 8 on a typed `classChange;<id>`
+        // took any other class at all: another line's, a third or an awakened
+        // one. Only what the masters' menus offer goes through here: a
+        // second-transfer class (`THIRD_CLASS_GROUP`) whose parent is the
+        // current class.
+        let direct_child = crate::model::class_names::class_parent(new_class) == Some(current)
+            && ctx
+                .world
+                .data
+                .categories
+                .contains("THIRD_CLASS_GROUP", new_class);
+        if !direct_child || ctx.cond() < 8 {
             let message = format!(
                 "Player {} tried to cheat the 2nd class transfer!",
                 ctx.player_name()
