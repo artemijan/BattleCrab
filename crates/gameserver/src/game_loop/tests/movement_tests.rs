@@ -1731,6 +1731,35 @@ fn a_keyboard_walk_that_arrives_is_over() {
     );
 }
 
+/// `SitStand.onAction`: used on the move, the sit waits for the arrival and
+/// nothing goes out at the click; a new move order drops the parked sit.
+#[test]
+fn sitting_on_the_move_waits_for_the_arrival() {
+    use crate::game_loop::character::sit_stand;
+    let (mut world, ..) = test_world();
+    let mut rx = runner(&mut world);
+    handle_move_to_location(&mut world, 1, &move_body((300, 0, 0), (0, 0, 0), 0));
+    drain(&mut rx);
+    sit_stand::handle_sit_stand(&mut world, 4001);
+    assert!(!sit_stand::is_sitting(&world, 4001), "still running");
+    assert!(world.objects.has_component::<Movement>(&4001));
+    assert!(drain(&mut rx).is_empty(), "the click sends nothing");
+    assert_eq!(walk_until_stopped(&mut world), 300, "the walk is finished");
+    assert!(sit_stand::is_sitting(&world, 4001), "seated on arrival");
+
+    // A second walk with the sit parked, then a new order: no sit.
+    let (mut world, ..) = test_world();
+    let _rx = runner(&mut world);
+    handle_move_to_location(&mut world, 1, &move_body((300, 0, 0), (0, 0, 0), 0));
+    sit_stand::handle_sit_stand(&mut world, 4001);
+    handle_move_to_location(&mut world, 1, &move_body((200, 0, 0), (0, 0, 0), 0));
+    walk_until_stopped(&mut world);
+    assert!(
+        !sit_stand::is_sitting(&world, 4001),
+        "the new order dropped it"
+    );
+}
+
 /// `KeyboardMovement = False`: a keyboard order is dropped without a word.
 #[test]
 fn keyboard_walking_can_be_turned_off() {

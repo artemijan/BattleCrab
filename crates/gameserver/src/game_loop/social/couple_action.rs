@@ -229,6 +229,10 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
         // Java's two `NextAction`s: arrival (any non-idle side) first, then a
         // cast finish.
         let on_cast = idle(world, player) && idle(world, target);
+        // `setNextAction` replaces whatever the one slot held.
+        world
+            .objects
+            .remove_component::<crate::model::components::social::SitOnArrival>(&player);
         world.objects.add_components(
             &player,
             CoupleAskNext {

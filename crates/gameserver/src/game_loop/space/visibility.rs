@@ -857,6 +857,7 @@ pub(crate) fn movement_tick(world: &mut World) {
     // shortened to attack range, so arrival means "in range".
     for id in &outcome.arrived {
         crate::game_loop::social::couple_action::on_arrived(world, *id);
+        crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).
         if let Some(p) = world.objects.get_component_mut::<crate::model::Player>(id) {
             p.cursor_key_movement = false;

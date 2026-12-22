@@ -17,8 +17,7 @@
 //!
 //! Not ported: the **chair** branch (`ChairSit` on a type-1 `StaticObject`) —
 //! `SitStand` only takes it when the player has such an object targeted and in
-//! range, and no throne/bench is interactive on this dist; and the queued
-//! sit-on-arrival `NextAction`, which needs an AI next-action slot.
+//! range, and no throne/bench is interactive on this dist.
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_sm_to_player;
@@ -62,9 +61,52 @@ pub(crate) fn is_resting(world: &World, object_id: i32) -> bool {
     is_sitting(world, object_id)
 }
 
-/// The `SitStand` player action (id 0) — Java's `useSit`, minus the chair
-/// branch: toggle between seated and standing.
+/// The `SitStand` player action (id 0), `SitStand.onAction`: a player on the
+/// move who is neither seated nor playing dead sits when they arrive
+/// (`NextAction(ARRIVED, MOVE_TO, useSit)`); anyone else toggles now.
 pub(crate) fn handle_sit_stand(world: &mut World, object_id: i32) {
+    let moving = world
+        .objects
+        .has_component::<crate::model::components::space::Movement>(&object_id);
+    let fake_death = crate::game_loop::abnormal::flags_of(world, object_id)
+        & crate::model::skill::effect_flag::FAKE_DEATH
+        != 0;
+    if moving && !is_sitting(world, object_id) && !fake_death {
+        // `setNextAction` replaces whatever the one slot held.
+        world
+            .objects
+            .remove_component::<crate::model::components::social::CoupleAskNext>(&object_id);
+        world
+            .objects
+            .add_components(&object_id, crate::model::components::social::SitOnArrival);
+        return;
+    }
+    use_sit(world, object_id);
+}
+
+/// The parked sit fires on arrival. Java leaves the `NextAction` in its slot
+/// after firing, so a later arrival that no move order preceded (closing on
+/// an attack target) would sit the player down again; here it fires once.
+pub(crate) fn on_arrived(world: &mut World, object_id: i32) {
+    if world
+        .objects
+        .remove_component::<crate::model::components::social::SitOnArrival>(&object_id)
+        .is_some()
+    {
+        use_sit(world, object_id);
+    }
+}
+
+/// `AbstractAI.setIntention`: a MOVE_TO order drops the parked sit.
+pub(crate) fn on_move_intention(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<crate::model::components::social::SitOnArrival>(&object_id);
+}
+
+/// Java's `useSit`, minus the chair branch: toggle between seated and
+/// standing.
+fn use_sit(world: &mut World, object_id: i32) {
     // `if (player.getMountType() != MountType.NONE) return false;` — a rider
     // cannot sit, and the toggle does nothing at all rather than dismounting.
     if world

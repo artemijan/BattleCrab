@@ -129,6 +129,12 @@ pub struct CoupleAskNext {
     pub on_cast: bool,
 }
 
+/// The sit Java's `SitStand` parks in the AI `NextAction` when the action is
+/// used on the move: the player sits on their next arrival, and a new move
+/// order drops it. It shares Java's one slot with [`CoupleAskNext`].
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SitOnArrival;
+
 /// Java `AdenaDistributionRequest`, held by every member of the split:
 /// `distributor`'s adena stack `adena_oid` held `adena_count` when it began.
 #[derive(Component, Debug, Clone)]

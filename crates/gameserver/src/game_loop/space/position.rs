@@ -517,6 +517,7 @@ pub(crate) fn intention_move_to(
     target: (i32, i32, i32),
 ) {
     crate::game_loop::social::couple_action::on_intention(world, object_id, false);
+    crate::game_loop::character::sit_stand::on_move_intention(world, object_id);
     let (mut target_x, mut target_y, mut target_z) = target;
     let mut dx = (target_x - cur.x) as f64;
     let mut dy = (target_y - cur.y) as f64;
