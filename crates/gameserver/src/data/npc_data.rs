@@ -258,6 +258,15 @@ pub struct NpcTemplate {
     pub base_attack_element: Option<(crate::model::stats::Element, i32)>,
     /// `<mpReward>`: the MP its death pays the killer.
     pub mp_reward: Option<MpReward>,
+    /// `<shots soul spirit shotChance spiritChance/>` (Java `getSoulShot()`,
+    /// `getSpiritShot()`, `getSoulShotChance()`, `getSpiritShotChance()`, all
+    /// 0 by default). For a monster the first two are how many shots it
+    /// carries per spawn and the last two the percent roll of each charge
+    /// (`Npc.rechargeShots`); for a servitor they are the per-hit cost.
+    pub soul_shot: i32,
+    pub spirit_shot: i32,
+    pub soul_shot_chance: i32,
+    pub spirit_shot_chance: i32,
 }
 
 impl NpcTemplate {
@@ -650,6 +659,10 @@ pub fn default_template(id: i32) -> NpcTemplate {
         base_element_res: [0; 6],
         base_attack_element: None,
         mp_reward: None,
+        soul_shot: 0,
+        spirit_shot: 0,
+        soul_shot_chance: 0,
+        spirit_shot_chance: 0,
     }
 }
 
@@ -961,6 +974,16 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     }
                     set_i32(&e, "minSkillChance", &mut t.min_skill_chance);
                     set_i32(&e, "maxSkillChance", &mut t.max_skill_chance);
+                }
+            }
+            // `NpcData`: `case "shots"` — `soul`, `spirit`, `shotChance`,
+            // `spiritChance`.
+            "shots" => {
+                if let Some(t) = cur.as_mut() {
+                    set_i32(&e, "soul", &mut t.soul_shot);
+                    set_i32(&e, "spirit", &mut t.spirit_shot);
+                    set_i32(&e, "shotChance", &mut t.soul_shot_chance);
+                    set_i32(&e, "spiritChance", &mut t.spirit_shot_chance);
                 }
             }
             "corpsetime" => in_corpse_time = !self_closing,

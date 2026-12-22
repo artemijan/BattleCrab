@@ -451,6 +451,10 @@ fn npc_bypass(
         recased.as_str()
     };
     match verb {
+        // `Teleporter.onBypassFeedback` opens with the epic-transformation
+        // check, ahead of its own verbs (`chat` among them) and of everything
+        // it passes on to `Npc.onBypassFeedback`.
+        _ if teleporter::refuse_epic_transformed(world, client_id, object_id, npc_object_id) => {}
         "Script" => crate::game_loop::quests::quest_link(
             world,
             client_id,

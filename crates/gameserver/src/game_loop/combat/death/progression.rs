@@ -50,13 +50,25 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     (percentage / 100.0) * exp
 }
 
-/// The vitality half of `Attackable.onKill`'s reward block: charge the killer
-/// for the kill (`updateVitalityPoints(getVitalityPoints(level, exp, isRaid),
-/// true, false)`).
+/// The vitality half of the kill reward: `updateVitalityPoints(
+/// getVitalityPoints(level, exp, isRaid), true, false)`, for the solo branch
+/// of `Attackable.calculateRewards` and for `Party.distributeXpAndSp`.
 ///
-/// `RaidbossUseVitality = False` on this dist, so raid kills are skipped
-/// outright — Java expresses the same thing through
-/// `Config.RAIDBOSS_USE_VITALITY` gating `_isRaid` into the boss branch.
+/// An ordinary monster costs vitality. `RaidBoss` and `GrandBoss` override
+/// `getVitalityPoints` to `-super.getVitalityPoints(…)`, so a boss kill
+/// **restores** it, by the same amount worked out with
+/// `VitalityConsumeByBoss`.
+///
+/// Whether the call happens at all is the caller's side of Java:
+/// * the solo branch asks `useVitalityRate()` first, which is
+///   `RaidbossUseVitality` (False on this dist) for a `RaidBoss` and a flat
+///   `false` for a `GrandBoss`, so a solo boss kill leaves vitality alone;
+/// * the party branch asks nothing but `exp > 0`, so every rewarded member of
+///   a party that kills a boss gets the restore, whatever the key says.
+///
+/// Not modelled: a raid *minion* is a `Monster` with `_isRaid` set, so Java
+/// charges it at the boss divisor; the template cannot tell, and it is
+/// charged at the mob divisor here.
 pub(crate) fn consume_kill_vitality(
     world: &mut World,
     player_oid: i32,
@@ -68,9 +80,6 @@ pub(crate) fn consume_kill_vitality(
         return;
     }
     let is_boss = t.is_raid();
-    if is_boss && !world.cfg.character.raidboss_use_vitality {
-        return;
-    }
     let delta = crate::game_loop::character::vitality::kill_vitality_delta(
         world,
         t.level,
@@ -79,6 +88,8 @@ pub(crate) fn consume_kill_vitality(
         exp,
         is_boss,
     );
+    // `RaidBoss.getVitalityPoints` / `GrandBoss.getVitalityPoints`.
+    let delta = if is_boss { -delta } else { delta };
     crate::game_loop::character::vitality::update_vitality_points(
         world, player_oid, delta, true, false,
     );

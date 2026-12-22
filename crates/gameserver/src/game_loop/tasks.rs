@@ -750,6 +750,24 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 message,
                 punishment,
             } => punishment::on_illegal_action_punish(world, object_id, &message, punishment),
+            // `DropSearchBoard`'s delayed half of `_bbs_npc_trace`
+            // (`community_board/drop_search.rs`): `Radar.addMarker` — the
+            // pair (showRadar=2, type=2) then (0, 1) — and Java's closing
+            // `RadarControl(0, 2, …)`. A player gone meanwhile gets nothing.
+            ScheduledTask::NpcTraceMarker { object_id, x, y, z } => {
+                use crate::network::server_packets::radar_control;
+                if let Some(client_id) =
+                    crate::game_loop::helpers::client_for_player(world, object_id)
+                {
+                    for (show_radar, radar_type) in [(2, 2), (0, 1), (0, 2)] {
+                        crate::game_loop::helpers::send_to_client(
+                            world,
+                            client_id,
+                            radar_control(show_radar, radar_type, x, y, z),
+                        );
+                    }
+                }
+            }
         }
     }
 }

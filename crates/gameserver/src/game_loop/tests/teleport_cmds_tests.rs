@@ -205,6 +205,8 @@ fn teleporter_rejects_malformed_and_wrong_npc() {
 #[test]
 fn unstuck_casts_escape_and_teleports_to_town() {
     let (mut world, ..) = test_world();
+    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
+    world.cfg.character.offset_on_teleport_enabled = false;
     world.cfg.character.unstuck_interval = 30;
     with_town(&mut world);
     world.data.skill_data.insert_for_test(Skill {

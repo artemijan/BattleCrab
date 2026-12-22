@@ -687,6 +687,9 @@ pub enum ShotType {
     BlessedSpiritshots = 3,
     /// `FISH_SOULSHOTS` (ordinal 4) — doubles the fishing win chance (G32).
     FishSoulshots = 4,
+    /// `GOLD_FISH_SOULSHOTS` (ordinal 5) — the Golden Fishing Shot (29186):
+    /// the catch is certain.
+    GoldFishSoulshots = 5,
 }
 
 impl ShotType {
@@ -885,6 +888,8 @@ pub struct PlayerData {
     pub henna: components::skills::HennaSlots,
     /// Registered crafting recipes (`character_recipebook`), split by book.
     pub recipe_book: components::commerce::RecipeBook,
+    /// The other class indexes' stored effects and dwarven recipe books.
+    pub class_bank: components::skills::ClassBank,
     /// `character_variables` key/value store (Java `PlayerVariables`).
     pub variables: components::player::PlayerVariables,
     /// `character_daily_rewards` (Java `DailyMissionPlayerEntry`s).

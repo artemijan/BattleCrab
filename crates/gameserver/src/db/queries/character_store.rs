@@ -507,16 +507,27 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         }
     }
 
+    // Java `insertNewRecipeData`: a common recipe is the character's
+    // (`classIndex = 0`, `type = 0`), a dwarven one belongs to the class index
+    // that registered it (`type = 1`). So the flush replaces the common rows
+    // and the active index's dwarven rows, and leaves the other indexes'
+    // dwarven books alone.
     entity::character_recipebook::Entity::delete_many()
         .filter(entity::character_recipebook::Column::CharId.eq(char_id))
-        .filter(entity::character_recipebook::Column::ClassIndex.eq(0))
+        .filter(entity::character_recipebook::Column::Type.ne(1))
+        .exec(&tx)
+        .await?;
+    entity::character_recipebook::Entity::delete_many()
+        .filter(entity::character_recipebook::Column::CharId.eq(char_id))
+        .filter(entity::character_recipebook::Column::ClassIndex.eq(s.class_index))
+        .filter(entity::character_recipebook::Column::Type.eq(1))
         .exec(&tx)
         .await?;
     for (list_id, is_dwarven) in &s.recipe_book {
         entity::character_recipebook::Entity::insert(entity::character_recipebook::ActiveModel {
             char_id: Set(char_id),
             id: Set((*list_id).into()),
-            class_index: Set(0),
+            class_index: Set(if *is_dwarven { s.class_index } else { 0 }),
             r#type: Set(if *is_dwarven { 1 } else { 0 }),
         })
         .exec(&tx)

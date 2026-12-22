@@ -638,6 +638,10 @@ fn npc_trace_marks_a_spawn_line() {
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbs_npc_trace 12345");
+    // The map opens at once; the marker follows 500 ms later.
+    assert!(radar_markers(&drain(&mut rx)).is_empty(), "no marker yet");
+    world.tick += 5;
+    crate::game_loop::tasks::apply_due_tasks(&mut world);
     let pkts = drain(&mut rx);
     let markers = radar_markers(&pkts);
     assert_eq!(

@@ -345,8 +345,18 @@ pub(crate) async fn run(
             DbCommand::ClearHiredSiegeGuards { castle_id } => {
                 residences::clear_hired_siege_guards(&db, castle_id).await
             }
-            DbCommand::AddFreightItems { owner_id, items } => {
-                commerce::add_freight_items(&db, owner_id, items).await
+            DbCommand::AddFreightItems {
+                owner_id,
+                items,
+                stackable,
+                max_slots,
+                sender_id,
+                fee,
+            } => {
+                commerce::add_freight_items(
+                    &db, &event_tx, owner_id, items, stackable, max_slots, sender_id, fee,
+                )
+                .await
             }
             DbCommand::StoreOfflineTrader {
                 char_id,

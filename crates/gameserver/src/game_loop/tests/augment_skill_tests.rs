@@ -580,7 +580,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
             }],
             stackable: false,
         }],
-        npcs_allowed: None,
+        npcs_allowed: Some(std::collections::HashSet::from([-1])),
     });
     // An *unpaired* row: the enchanted ingredient is looked up by id and
     // level, and the worn instance is the only copy.

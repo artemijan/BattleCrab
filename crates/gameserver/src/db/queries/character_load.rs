@@ -141,7 +141,8 @@ async fn char_data_of(
             .map(|s| s.class_index)
             .unwrap_or(0);
         let hennas_by_index = load_hennas(db, object_id).await;
-        let recipe_book = load_recipe_book(db, object_id).await;
+        let (recipe_book, dwarven_recipes_by_index) =
+            load_recipe_book(db, object_id, active_index).await;
         let variables = load_variables(db, object_id).await;
         let daily_missions = load_daily_missions(db, object_id).await;
         let pets = load_pets(db, object_id).await;
@@ -156,6 +157,7 @@ async fn char_data_of(
         let quests = load_quests(db, object_id).await;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
         let skill_buffs = load_skill_buffs(db, object_id, active_index).await;
+        let effects_by_index = load_banked_effects(db, object_id, active_index).await;
         let item_reuses = load_item_reuses(db, object_id).await;
         let (rec_have, rec_left) = load_reco_bonus(db, object_id).await;
         CharData {
@@ -248,6 +250,8 @@ async fn char_data_of(
             quests,
             skill_reuses,
             skill_buffs,
+            effects_by_index,
+            dwarven_recipes_by_index,
             item_reuses,
         }
     }
@@ -317,19 +321,36 @@ async fn load_hennas(
     out
 }
 /// A character's `character_recipebook` rows (Java `Player.restoreRecipeBook`)
-/// as recipe-*list* ids. The dwarven/common split (the `type` column) is
-/// re-derived from `RecipeData` on the game thread, so the DB layer just
-/// returns the ids. `classIndex = 0` — no subclasses on this dist.
-async fn load_recipe_book(db: &DatabaseConnection, owner_id: i32) -> Vec<i32> {
-    entity::character_recipebook::Entity::find()
+/// as recipe-*list* ids. The dwarven/common split of the active book is
+/// re-derived from `RecipeData` on the game thread, so the first list is just
+/// ids: every common row (`type != 1`, whatever its `classIndex`) and the
+/// dwarven rows (`type = 1`) of the active class index, as Java's
+/// `restoreRecipeBook(true)` picks them. The dwarven rows of the other class
+/// indexes come back keyed by index, for the class switch
+/// (`restoreRecipeBook(false)`).
+async fn load_recipe_book(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    class_index: i32,
+) -> (Vec<i32>, std::collections::HashMap<i32, Vec<i32>>) {
+    let rows = entity::character_recipebook::Entity::find()
         .filter(entity::character_recipebook::Column::CharId.eq(owner_id))
-        .filter(entity::character_recipebook::Column::ClassIndex.eq(0))
         .all(db)
         .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| row.id as i32)
-        .collect()
+        .unwrap_or_default();
+    let mut active = Vec::new();
+    let mut banked: std::collections::HashMap<i32, Vec<i32>> = std::collections::HashMap::new();
+    for row in rows {
+        if row.r#type != 1 || row.class_index == class_index {
+            active.push(row.id as i32);
+        } else {
+            banked
+                .entry(row.class_index)
+                .or_default()
+                .push(row.id as i32);
+        }
+    }
+    (active, banked)
 }
 /// A character's `character_variables` rows (Java `PlayerVariables.restoreMe`)
 /// as `(var, val)` pairs. Values stay strings — the component parses on read,
@@ -503,6 +524,45 @@ async fn load_skill_buffs(
             })
         })
         .collect()
+}
+/// The `character_skills_save` rows of every class index but the active one,
+/// as `(buff rows, reuse rows)` per index: what Java's `restoreEffects` reads
+/// when `setActiveClass` switches to that index. Split as
+/// [`load_skill_buffs`] and [`load_skill_reuses`] split the active index's.
+async fn load_banked_effects(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    active_index: i32,
+) -> std::collections::HashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> {
+    let now = now_millis();
+    let rows = entity::character_skills_save::Entity::find()
+        .filter(entity::character_skills_save::Column::CharId.eq(owner_id))
+        .filter(entity::character_skills_save::Column::ClassIndex.ne(active_index))
+        .order_by_asc(entity::character_skills_save::Column::BuffIndex)
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut out: std::collections::HashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> =
+        std::collections::HashMap::new();
+    for row in rows {
+        let entry = out.entry(row.class_index).or_default();
+        if row.restore_type == 0 && row.remaining_time != 0 {
+            entry.0.push(SkillBuffRow {
+                skill_id: row.skill_id,
+                skill_level: row.skill_level,
+                remaining_time_secs: row.remaining_time,
+            });
+        }
+        if row.systime > now {
+            entry.1.push(SkillReuseRow {
+                reuse_key: row.skill_id,
+                skill_level: row.skill_level,
+                reuse_delay: row.reuse_delay,
+                systime_ms: row.systime,
+            });
+        }
+    }
+    out
 }
 /// A character's recommendation counters (Java `Player.loadRecommendations`).
 /// Returns `(rec_have, rec_left)`; `(0, 0)` when the row is absent, matching

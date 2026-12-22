@@ -432,6 +432,53 @@ fn siege_state_of(world: &World, object_id: i32) -> u8 {
         .unwrap_or(0)
 }
 
+/// Java `Player.isSiegeFriend(target)`: both carry the same siege state for
+/// the same castle, the asker stands on a running siege's field, and the two
+/// are defenders — or attackers before the castle's first mid victory, or
+/// attackers of a castle nobody owns.
+fn is_siege_friend(world: &World, player_oid: i32, target_oid: i32) -> bool {
+    let Some((state, side)) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| (p.siege_state, p.siege_side))
+    else {
+        return false;
+    };
+    // "If i'm natural or not in siege zone, not friends."
+    if state == 0 || active_siege_residence(world, player_oid).is_none() {
+        return false;
+    }
+    // `CastleManager.getCastleById(_siegeSide)`: a fortress side has none.
+    let Some(first_mid_victory) = world
+        .castles
+        .iter()
+        .find(|c| c.id == side)
+        .map(|c| c.first_mid_victory)
+    else {
+        return false;
+    };
+    if target_oid == player_oid {
+        return false;
+    }
+    let Some(target) = world.objects.get_component::<Player>(&target_oid) else {
+        return false;
+    };
+    // "If target isn't on same siege or not on same state, not friends."
+    if target.siege_side != side || target.siege_state != state {
+        return false;
+    }
+    if state == ATTACKER_SIDE {
+        // "Check first castle mid victory."
+        if !first_mid_victory {
+            return true;
+        }
+        // "Attackers are considered friends only if castle has no owner."
+        return siege::owner_clan_id_opt(world, side).is_none();
+    }
+    // "Both are defenders, friends."
+    true
+}
+
 /// The castle whose *active* siege zone both players stand in, if any.
 fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i32> {
     match (
@@ -751,14 +798,27 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         return;
     }
     // "If both players are in SIEGE zone just increase siege kills/deaths."
-    // The clan siege kill/death counters (`Clan.addSiegeKill` /
-    // `addSiegeDeath`) are not modelled, so only the bail is here. A slain
-    // summon skips this branch in Java and is stopped by the PVP test below,
-    // which an active siege zone also satisfies.
+    // `Clan.addSiegeKill` / `addSiegeDeath`, unless the two are siege friends
+    // and only when both have a clan; the counters sit with the siege whose
+    // field the killer stands on (`Siege::kill_counts`). A slain summon skips
+    // this branch in Java and is stopped by the PVP test below, which an
+    // active siege zone also satisfies.
     if target_is_player
-        && active_siege_residence(world, killer_oid).is_some()
+        && let Some(residence_id) = active_siege_residence(world, killer_oid)
         && active_siege_residence(world, killed_player).is_some()
     {
+        if !is_siege_friend(world, killer_oid, killed_player) {
+            let (killer_clan, killed_clan) = (
+                clan_of_or_zero(world, killer_oid),
+                clan_of_or_zero(world, killed_player),
+            );
+            if killer_clan != 0
+                && killed_clan != 0
+                && let Some(siege) = world.sieges.get_mut(&residence_id)
+            {
+                siege.add_kill(killer_clan, killed_clan);
+            }
+        }
         return;
     }
     // "Do nothing when in PVP zone." — the killer's player, and the target

@@ -1564,6 +1564,39 @@ pub mod sm_ids {
     pub const EXCEPT_THE_VITALITY_BUFF_ALL_BUFFS_INCLUDING_ART_OF_SEDUCTION_WILL_BE_DELETED: i16 =
         3890;
     pub const YOU_CANNOT_PARTICIPATE_IN_THE_CEREMONY_OF_CHAOS_WHILE_FISHING: i16 = 4215;
+    // Enchant window (`EnchantScrolls`, `RequestEnchantItem`, `RequestEx*Enchant*`).
+    pub const SELECT_ITEM_TO_ENCHANT: i16 = 303;
+    pub const INAPPROPRIATE_ENCHANT_CONDITIONS: i16 = 355;
+    pub const DOES_NOT_FIT_STRENGTHENING_CONDITIONS_OF_THE_SCROLL: i16 = 424;
+    pub const THE_BLESSED_ENCHANT_FAILED_THE_ENCHANT_VALUE_OF_THE_ITEM_BECAME_0: i16 = 1517;
+    pub const YOU_CANNOT_ENCHANT_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP: i16 = 1688;
+    /// `$c1 has successfully enchanted a +$s2 $s3.`
+    pub const C1_HAS_SUCCESSFULLY_ENCHANTED_A_S2_S3: i16 = 3013;
+    pub const ENCHANT_FAILED_THE_ENCHANT_VALUE_FOR_THE_CORRESPONDING_ITEM_WILL_BE_EXACTLY_RETAINED: i16 = 6004;
+    /// `$c1 cannot duel because $c1 is currently engaged in a private store or
+    /// manufacture.`
+    pub const C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_A_PRIVATE_STORE_OR_MANUFACTURE:
+        i16 = 2017;
+    /// `$c1 is attempting to resurrect you and restore your XP $s2 ($s3%).
+    /// Accept?` — the `ConfirmDlg` of `Player.reviveRequest`.
+    pub const C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT: i16 = 1510;
+    // Drops, sweeper, warehouse, party, clan notice, class transfer.
+    pub const YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE: i16 = 282;
+    pub const YOU_HAVE_DROPPED_S1: i16 = 298;
+    /// `$c1 has obtained $s3 $s2(s) by using sweeper.`
+    pub const C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER: i16 = 608;
+    /// `$c1 has obtained $s2 by using sweeper.`
+    pub const C1_HAS_OBTAINED_S2_BY_USING_SWEEPER: i16 = 609;
+    pub const YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE: i16 = 709;
+    pub const ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE: i16 = 710;
+    /// `$c1 died and dropped $s3 $s2(s).`
+    pub const C1_DIED_AND_DROPPED_S3_S2_S: i16 = 1208;
+    pub const ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER: i16 =
+        1399;
+    pub const YOUR_CLAN_NOTICE_HAS_BEEN_SAVED: i16 = 1556;
+    pub const CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST: i16 = 1606;
+    /// `You need a(n) $s1.`
+    pub const YOU_NEED_A_N_S1: i16 = 2960;
 }
 
 // The parameter type now lives in `commons` alongside the generated message
@@ -1707,7 +1740,8 @@ pub fn confirm_dlg(message_id: i32) -> Vec<u8> {
 /// The two narrower builders above are special cases of this one. The type
 /// tags are the **same values** `SystemMessage` uses, but written as 32-bit
 /// here rather than 8-bit — the one place where reusing `SmParam`'s writer
-/// would have produced a subtly wrong packet.
+/// would have produced a subtly wrong packet. The payloads are the ones
+/// `ConfirmDlg.writeImpl` writes per type, which match `system_message_with`.
 pub fn confirm_dlg_with(
     message_id: i32,
     params: &[SmParam],
@@ -1720,9 +1754,9 @@ pub fn confirm_dlg_with(
     w.write_i32(params.len() as i32);
     for p in params {
         match p {
-            SmParam::Text(s) | SmParam::PlayerName(s) => {
-                // `addString` — Java's Summon Friend prompt uses the plain
-                // string form for the summoner's name, not the pc-name one.
+            // `addString` — Java's Summon Friend prompt uses the plain
+            // string form for the summoner's name, not the pc-name one.
+            SmParam::Text(s) => {
                 w.write_i32(0);
                 w.write_string(s);
             }
@@ -1730,9 +1764,27 @@ pub fn confirm_dlg_with(
                 w.write_i32(1);
                 w.write_i32(*v);
             }
+            SmParam::NpcName(template_id) => {
+                w.write_i32(2);
+                w.write_i32(1_000_000 + *template_id);
+            }
             SmParam::ItemName(id) => {
+                w.write_i32(3);
+                w.write_i32(*id);
+            }
+            SmParam::SkillName { id, level } => {
                 w.write_i32(4);
                 w.write_i32(*id);
+                w.write_i16(*level as i16);
+                w.write_i16(0); // sub-level
+            }
+            SmParam::CastleName(castle_id) => {
+                w.write_i32(5);
+                w.write_i16(*castle_id as i16);
+            }
+            SmParam::Long(v) => {
+                w.write_i32(6);
+                w.write_i64(*v);
             }
             SmParam::ZoneName { x, y, z } => {
                 w.write_i32(7);
@@ -1740,12 +1792,40 @@ pub fn confirm_dlg_with(
                 w.write_i32(*y);
                 w.write_i32(*z);
             }
-            // Nothing else has a caller yet; writing a wrong tag would
-            // desynchronise the client's read of the whole packet, so an
-            // unsupported param is dropped rather than guessed at.
-            _ => {
-                w.write_i32(0);
-                w.write_string("");
+            SmParam::ElementName(id) => {
+                w.write_i32(9);
+                w.write_u8(*id as u8);
+            }
+            SmParam::InstanceName(id) => {
+                w.write_i32(10);
+                w.write_i16(*id as i16);
+            }
+            // `addPcName` — the resurrection proposal's `$c1`.
+            SmParam::PlayerName(s) => {
+                w.write_i32(12);
+                w.write_string(s);
+            }
+            SmParam::SysString(id) => {
+                w.write_i32(13);
+                w.write_i16(*id as i16);
+            }
+            SmParam::ClassId(id) => {
+                w.write_i32(15);
+                w.write_i16(*id as i16);
+            }
+            SmParam::Popup {
+                target,
+                attacker,
+                damage,
+            } => {
+                w.write_i32(16);
+                w.write_i32(*target);
+                w.write_i32(*attacker);
+                w.write_i32(*damage);
+            }
+            SmParam::FactionName(id) => {
+                w.write_i32(24);
+                w.write_u8(*id as u8);
             }
         }
     }

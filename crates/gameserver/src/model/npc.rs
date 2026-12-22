@@ -175,6 +175,12 @@ pub struct Npc {
     /// `ScheduledTask`, which is fire-and-forget, so the deadline is recorded
     /// here at death. `0` = no corpse pending (alive, or already decayed).
     pub decay_at_tick: u64,
+    /// Java `Npc._soulshotamount` / `_spiritshotamount`: the shots left for
+    /// this life, filled from the template's `<shots soul spirit/>` on spawn
+    /// (`Npc.onSpawn`) and counted down by `Npc.rechargeShots`
+    /// ([`crate::game_loop::npc::shots`]).
+    pub soulshot_amount: i32,
+    pub spiritshot_amount: i32,
 }
 
 /// `AttackableAI`'s think state (G9), NPC-only.
@@ -418,6 +424,8 @@ impl Npc {
             is_defender: false,
             random_animation: false,
             attackable: false,
+            soulshot_amount: 0,
+            spiritshot_amount: 0,
         };
         let extra = (
             Position {

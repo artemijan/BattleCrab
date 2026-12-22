@@ -521,6 +521,33 @@ pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
     }
 }
 
+/// `Player.setActiveClass`'s `store(SUBCLASS_STORE_SKILL_COOLTIME)`: flush the
+/// character under the class index it is about to leave, so that index's
+/// `character_skills_save` rows and dwarven recipe book are in the database
+/// before the switch. The reuse rows are always written; the buff rows only
+/// with `SubclassStoreSkillCooltime` (Java's `storeEffect(false)` deletes the
+/// index's rows and writes the reuses alone).
+///
+/// Returns the `(buff rows, reuse rows)` it wrote, for the switch to bank in
+/// memory: they are what Java's `restoreEffects` finds on the way back.
+pub(crate) fn store_player_for_class_switch(
+    world: &mut World,
+    player_object_id: i32,
+) -> (Vec<db::SkillBuffRow>, Vec<db::SkillReuseRow>) {
+    crate::game_loop::servitor::sync_pet_row(world, player_object_id);
+    let Some(mut save) = build_save_data(world, player_object_id) else {
+        return (Vec::new(), Vec::new());
+    };
+    if !world.cfg.character.subclass_store_skill_cooltime {
+        save.skill_buffs.clear();
+    }
+    let written = (save.skill_buffs.clone(), save.skill_reuses.clone());
+    let _ = world.db.send(db::DbCommand::StorePlayer {
+        save: Box::new(save),
+    });
+    written
+}
+
 /// Server-shutdown save-all (Java `Shutdown` → `GameServer` disconnect-all →
 /// `Disconnection.storeMe()` for every online player). In the memory-first model
 /// all character state (level/exp/position/vitals, items, skills, shortcuts,

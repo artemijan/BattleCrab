@@ -334,6 +334,13 @@ pub enum DbCommand {
     AddFreightItems {
         owner_id: i32,
         items: Vec<crate::db::ItemRow>,
+        /// The item ids among `items` that stack.
+        stackable: Vec<i32>,
+        /// `ALT_FREIGHT_SLOTS`.
+        max_slots: i32,
+        /// Who gets the items and `fee` back when the freight is full.
+        sender_id: i32,
+        fee: i64,
     },
     /// `OfflineTraderTable.onTransaction(trader, false, true)` — rewrite one
     /// unattended shop's two tables (status row + its item lines). Sent when a

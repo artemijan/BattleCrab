@@ -54,6 +54,13 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         } => crate::game_loop::servitor::pet_name::on_pet_name_checked(
             world, client_id, name, exists,
         ),
+        DbEvent::FreightRefused {
+            sender_id,
+            items,
+            fee,
+        } => {
+            crate::game_loop::commerce::warehouse::on_freight_refused(world, sender_id, items, fee)
+        }
         DbEvent::CharDetailLoaded {
             client_id,
             name,

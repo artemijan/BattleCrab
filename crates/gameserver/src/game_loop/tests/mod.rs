@@ -1013,6 +1013,8 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         skill_reuses: vec![],
         skill_buffs: vec![],
         item_reuses: vec![],
+        effects_by_index: Default::default(),
+        dwarven_recipes_by_index: Default::default(),
     }
 }
 

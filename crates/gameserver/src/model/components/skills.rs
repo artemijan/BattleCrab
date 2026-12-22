@@ -147,6 +147,21 @@ impl HennaSlots {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
 
+/// What the character's **other** class indexes left in the database, kept in
+/// memory so a class switch can read it without a query: Java's
+/// `setActiveClass` runs `restoreEffects()` and `restoreRecipeBook(false)`
+/// against `character_skills_save` and `character_recipebook`, both keyed by
+/// class index. Loaded at login for every index but the active one; the switch
+/// banks the outgoing index (which it also flushes) and takes the incoming
+/// one. Player-only.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ClassBank {
+    /// `character_skills_save` per class index: `(buff rows, reuse rows)`.
+    pub effects: HashMap<i32, (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>)>,
+    /// The dwarven recipe book per class index (`type = 1` rows).
+    pub dwarven_recipes: HashMap<i32, Vec<i32>>,
+}
+
 /// Java `Creature._reuseTimeStampsItems`: an item's own reuse, keyed by the
 /// item's object id. Stamped by `UseItem` (and a pet's use) after a
 /// successful handler; `getReuseDelayOnGroup` scans it for a shared group.

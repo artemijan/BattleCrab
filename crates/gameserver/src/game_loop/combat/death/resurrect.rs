@@ -136,16 +136,24 @@ pub(crate) fn revive_request(
             is_pet,
         });
     }
-    // Java's `ConfirmDlg(C1_IS_ATTEMPTING_TO_DO_A_RESURRECTION_THAT_RESTORES_S2_S3_XP_ACCEPT)`.
-    // This port has only the generic text dialog, so the message is rendered
-    // rather than composed from the client's string table.
+    // `ConfirmDlg(C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT)`
+    // with `addPcName(reviver)`, `addLong(restoreExp)`, `addInt(power)` — the
+    // skill's own power, not the WIT-scaled percentage the exp was worked
+    // out from. No auto-decline time and no requester id.
     let reviver_name = helpers::player_name_or_empty(world, reviver_oid);
     helpers::send_to_player(
         world,
         target_oid,
-        server_packets::confirm_dlg_text(&format!(
-            "{reviver_name} is attempting to resurrect you, restoring {restore_exp} XP ({restore_percent:.0}%). Accept?"
-        )),
+        server_packets::confirm_dlg_with(
+            sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT as i32,
+            &[
+                server_packets::SmParam::PlayerName(reviver_name),
+                server_packets::SmParam::Long(restore_exp),
+                server_packets::SmParam::Int(power),
+            ],
+            0,
+            0,
+        ),
     );
 }
 

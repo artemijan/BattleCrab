@@ -59,6 +59,7 @@ pub(crate) use pet::{
 };
 pub(crate) use restore::{restore_pet_on_login, restore_servitor_on_login, sync_summon_row};
 pub(crate) use shots::{
+    blessed_spiritshot_charged, charge_blessed_spiritshot, is_blessed_beast_spiritshot,
     recharge_shots, recharge_spiritshots, uncharge_soulshot, uncharge_spiritshot,
 };
 pub(crate) use stats::{ability_change_pump, recalculate_pet_stats, recompute_servitors};
@@ -300,6 +301,8 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
         .get_component::<crate::model::components::space::RegionCell>(&summon_oid)?
         .0;
     crate::game_loop::npc::despawn_npc(world, summon_oid, region);
+    // `if (owner != null)`: the owner's Beast shots stop auto-using.
+    shots::disable_beast_auto_shots(world, owner_oid);
     Some(summon_oid)
 }
 

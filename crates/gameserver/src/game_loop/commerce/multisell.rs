@@ -38,9 +38,7 @@ use crate::network::client_packets as cp;
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
 
-/// `SystemMessageId.YOU_NEED_A_N_S1` ("You need a(n) $s1."). `sm_ids` does
-/// not carry it yet, so it is kept here under Java's name and id.
-const YOU_NEED_A_N_S1: i16 = 2960;
+use crate::network::server_packets::sm_ids::YOU_NEED_A_N_S1;
 
 /// `SpecialItemType.CLAN_REPUTATION`.
 const CLAN_REPUTATION: i32 = -200;
@@ -87,13 +85,13 @@ pub(crate) fn separate_and_send(
         return;
     };
 
-    // `!isNpcAllowed(-1) && (((npc != null) && !isNpcAllowed(npc.getId())) ||
-    // ((npc == null) && isNpcOnly()))` — a list without the `-1` sentinel is
-    // restricted to its `<npcs>` allow-list, and with no npc at all an npc-only
-    // list is out of reach. (The GM bypass Java grants here is omitted.)
+    // `!isNpcAllowed(-1) && ((npc == null) || !isNpcAllowed(npc.getId()))` —
+    // a list without the `-1` sentinel is restricted to its `<npcs>`
+    // allow-list, and with no npc at all it is out of reach. (The GM bypass
+    // Java grants here is omitted.)
     let restricted = match npc_id {
         Some(id) => !list.is_npc_allowed(id),
-        None => list.is_npc_only(),
+        None => true,
     };
     if !list.is_npc_allowed(-1) && restricted {
         warn!("Multisell: list {list_id} is not allowed from npc {npc_id:?} (player {player}).",);

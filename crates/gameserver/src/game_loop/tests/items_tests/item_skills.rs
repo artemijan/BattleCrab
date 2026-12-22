@@ -154,6 +154,8 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     with_town(&mut world);
+    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
+    world.cfg.character.offset_on_teleport_enabled = false;
     world.data.skill_data.insert_for_test(Skill {
         id: 2013,
         name: "Scroll of Escape".into(),

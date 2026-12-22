@@ -1028,6 +1028,15 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         teleporter::send_teleporter_html(world, client_id, npc_object_id, &file);
         return;
     }
+    // `Teleporter.getHtmlPath`: on the landing page, a gatekeeper of a basic
+    // mission the player is on recommends that quest instead.
+    if t.type_name == "Teleporter"
+        && value == 0
+        && let Some(page) = teleporter::quest_recommendation_page(world, t.id, viewer_oid)
+    {
+        teleporter::send_teleporter_html(world, client_id, npc_object_id, &format!("{page}.htm"));
+        return;
+    }
     let html = load_chat_window_html(world, client_id, &t.type_name, t.id, value)
         .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string())
         .replace("%objectId%", &npc_object_id.to_string())

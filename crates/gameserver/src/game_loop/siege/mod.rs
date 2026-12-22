@@ -325,6 +325,7 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
     let first_owner = match world.sieges.get_mut(&castle_id) {
         Some(siege) if siege.in_progress => {
             siege.in_progress = false;
+            siege.clear_kill_counts();
             siege.first_owner_clan_id
         }
         _ => return, // unknown castle or not in progress

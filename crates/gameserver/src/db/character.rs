@@ -195,4 +195,14 @@ pub struct CharData {
     /// `character_item_reuse_save` rows still running (Java
     /// `restoreItemReuse`); re-armed by `PlayerData::restore_item_reuses`.
     pub item_reuses: Vec<crate::db::ItemReuseRow>,
+    /// The `character_skills_save` rows of every class index **but** the
+    /// active one, as `(buff rows, reuse rows)`: what Java's `restoreEffects`
+    /// reads when `setActiveClass` switches to that index.
+    pub effects_by_index: std::collections::HashMap<
+        i32,
+        (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>),
+    >,
+    /// The dwarven `character_recipebook` rows of every class index but the
+    /// active one (Java `restoreRecipeBook(false)` on a class switch).
+    pub dwarven_recipes_by_index: std::collections::HashMap<i32, Vec<i32>>,
 }

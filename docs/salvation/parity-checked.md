@@ -1,0 +1,149 @@
+# Parity: what has been checked
+
+The running list of what was compared with Java `368d1d560b0` line by line,
+and how it came out. One line per thing checked. **matches** = found equal;
+**fixed** = differed and was brought into line (date of the fix); **open** =
+differs still, with the reason in `parity-audit-2026-12-22.md`'s status
+section. "Checked" means both sides were read; "in client" is added only
+where someone also tried it in a game client.
+
+Add to this list whenever something is checked; do not remove lines.
+
+## Movement and actions
+
+| What | Result |
+|---|---|
+| Level-up sequence (`PlayerStat.addLevel`): HP/MP/CP refill, packets, skill list | fixed 2026-12-22 |
+| Sitting down while moving (`Player.sitDown` at arrival) | fixed 2026-12-22 |
+| Deferred actions: queued skill, move, equip after a cast or attack | fixed 2026-12-22 |
+| Sit / stand 2.5 s guard (`_sittingInProgress`) | fixed 2026-12-22 |
+
+## Kills, death, resurrection
+
+| What | Result |
+|---|---|
+| Auto-loot of listed ids with `AutoLoot = False` (adena) | fixed 2026-12-22 |
+| Exp/SP level-gap rule (`Attackable.calculateExpAndSp`) | fixed 2026-12-22 |
+| Party exp: one payout per share, no squared damage fraction, over-hit, instance, 3D range | fixed 2026-12-22 |
+| Raid exp without vitality or exp bonus | fixed 2026-12-22 |
+| Who the drops are rolled for (top party's leader) | fixed 2026-12-22 |
+| Ground drop scatter, raid drop announce, 15 s raid drop protection | fixed 2026-12-22 |
+| Grouped and ungrouped drop roll (`NpcTemplate.calculateDrops`) | matches (held by `drop_parity_tests`); Java's per-line roll kept on purpose |
+| Siege zone as free-death / PvP zone only while the siege runs | fixed 2026-12-22 |
+| Karma, PK and PvP count inside an active siege | fixed 2026-12-22 |
+| Lost-exp record cleared at each death | fixed 2026-12-22 |
+| Cursed weapon / combat flag deaths: no exp loss, no drop | fixed 2026-12-22 |
+| Karma cut by a quarter on death; reputation message on a kill | fixed 2026-12-22 |
+| Killing or attacking another player's summon | fixed 2026-12-22 |
+| Karma item drop: siege, NPC killer, scatter, message | fixed 2026-12-22 |
+| Deaths with no killer (no penalty, no drop) | fixed 2026-12-22 |
+| Revive clears the pending proposal; To Village flag in the Die packet | fixed 2026-12-22 |
+| Pet resurrection HP/MP | fixed 2026-12-22 |
+| Resurrection on a siege field (`targethandlers/PcBody`) | matches; battleground scroll let through on purpose |
+| Restart points: chaotic, banned race, siege "other", jail, bad types, scatter | fixed 2026-12-22 |
+
+## Shots and enchanting
+
+| What | Result |
+|---|---|
+| Shot spent once per cast, only by skills that use it | fixed 2026-12-22 |
+| Recharge after a cast and after a landed hit; cast-speed bonus | fixed 2026-12-22 |
+| Charge dropped on weapon swap; out-of-shots packet and message | fixed 2026-12-22 |
+| Summon auto-shots: confirm packet, count check, spiritshots; beast shots by hand | fixed 2026-12-22 |
+| Crystals from a failed enchant; `getCrystalCount(enchant)` | fixed 2026-12-22 |
+| Blessed scroll with blessed support item | fixed 2026-12-22 |
+| Enchant gates: store / trade, mounted, casting; cancel result; firework | fixed 2026-12-22 |
+
+## Economy
+
+| What | Result |
+|---|---|
+| Every path that clears private-store mode (11 paths) | matches |
+| Player-to-player trade: request, answer, add item, confirm, cancel | matches |
+| Buy store list as the seller sees it (`PrivateStoreListBuy`) | fixed 2026-12-22 |
+| Package-sale stores open for customers | fixed 2026-12-22 |
+| Store title before the first store; owner-only echo | fixed 2026-12-22 |
+| Sell manage list contents; walking up to a store; store spacing | fixed 2026-12-22 |
+| Package sale partial counts; duplicate lines; failed second trade confirm | fixed 2026-12-22 (Java's own bugs) |
+| Warehouse deposit and withdraw packets | matches |
+| Empty warehouse, clan warehouse refusals and view privilege | fixed 2026-12-22 |
+| Freight: active trade, cap against an online recipient | fixed 2026-12-22 |
+| Mail send, read, cancel, lists | matches |
+| Mail: COD messages, single reject notice, expired system mail | fixed 2026-12-22 |
+| NPC buy, sell, refund | matches; refund stacks merge fixed 2026-12-22 |
+| Multisell: NPC re-check, amount limit, enchanted ingredients, product enchant, window re-send, reputation order, worn copies, carry-over | fixed 2026-12-22 |
+| Rates: XP/SP x100, adena x10 | set 2026-12-22 (config) |
+
+## Party, clan, town
+
+| What | Result |
+|---|---|
+| Party invite guard chain, timers, disband, leader hand-over, oust, loot vote | matches |
+| Party loot rule on ground pickup; adena remainder; capacity filter; sweep | fixed 2026-12-22 |
+| Party join line, coliseum refusals, leader change, declined invite | fixed 2026-12-22 |
+| Clan create, join conditions, withdraw, oust, level-up | matches |
+| Clan war: level, reputation costs, mutual declaration | fixed 2026-12-22 |
+| Academy join penalty; non-ASCII clan names | fixed 2026-12-22 |
+| Clan notice: sanitising, length, leader-only | fixed 2026-12-22 |
+| Community board: routing, refusal texts, buffs, heal, favourites | matches |
+| Community board: siege check, fake death, karma gate scope, drop chance format | fixed 2026-12-22 |
+| Community board: region, clan list, clan home, notice pages | fixed 2026-12-22 |
+| Gatekeeper routing, noble gate, siege and karma refusals, fees, half price | matches |
+| Gatekeeper: dead player, fee messages, quest-zone buttons | fixed 2026-12-22 |
+| Instance entry conditions, enter flow, persistence, countdowns, exits | matches |
+| Leaving an instance by To Village, Escape, teleports, jail | fixed 2026-12-22 |
+| Instance: logout timer, re-entry lockout, stale empty check, eject on death | fixed 2026-12-22 |
+| Olympiad registration and defaults | matches |
+| Kamaloka (19 templates) | ported 2026-12-22 |
+| Page buttons with no script: Alexandria, Belas, Celestiel, Cerenas, Dinford, Fioren, Merlot, Statues, Zenya | ported 2026-12-22 |
+
+## Quests and class changes
+
+| What | Result |
+|---|---|
+| Tutorial (login hook, pages, voice) | matches |
+| Q10330, Q10332, Q10333, Q10334, Q10335, Q10336, Q10337, Q10544 | match; Q10330's dead button and Q10544's journal flags fixed 2026-12-22 |
+| `ClassTransferTalk` (village masters' transfer pages, all races) | ported 2026-12-22 |
+| Q10331 Start of Fate, incl. the level-18 question mark and popup | matches; class-skip by crafted packet closed 2026-12-22 |
+| Q10360 Certification of Fate | matches; any-class by crafted packet closed 2026-12-22 |
+| Q10751, Q10752, Q10753 (Ertheia) | match; Q10752 pages and ghost, Q10753 rewind fixed 2026-12-22 |
+| Q10472 (Ertheia dual class) | matches |
+| Day of Destiny Q10341–Q10346 | matches; `classTransfer` gate fixed 2026-12-22 |
+| Q10338 and the awakening masters | match; dual class let through 2026-12-22 |
+| `Player.setPlayerClass`: message, subjob info, clan and friend notice | fixed 2026-12-22 |
+| Noble grant: auto-get skills only | fixed 2026-12-22 |
+| New subclass / dual class skill tree; switch strips buffs and cubics, shortcuts | fixed 2026-12-22 |
+| Raina: gates, class lists, prices | match; cloak, certificate, ask 6, fee order fixed 2026-12-22 |
+| Q10369 Noblesse: bottle button, hidden on main class, Eva's Avatar page | fixed 2026-12-22 |
+| Quest window refusals (weight, inventory, 40 quests); log list on start | fixed 2026-12-22 |
+
+## Second pass, 2026-12-22 night
+
+| What | Result |
+|---|---|
+| Monster shots (`Npc.rechargeShots`, `<shots>`) | ported as Java writes them (rarely fire) |
+| Blessed Beast Spiritshot; beast auto-shots off on unsummon; beast shot refusals | fixed 2026-12-22 |
+| Fishing shots (`FishShots`, gold shot); fishing in store mode | fixed 2026-12-22 |
+| Enchant messages and the +N announcement | fixed 2026-12-22 |
+| `ConfirmDlg` parameter encoding (item name, NPC name, long, pc name) | fixed 2026-12-22 |
+| Resurrection dialog (sm 1510) and its answer routing | fixed 2026-12-22 |
+| ResurrectionSpecial's reviver (buff caster) | fixed 2026-12-22 |
+| Town teleport scatter | fixed 2026-12-22 |
+| Duel refusal in store mode | fixed 2026-12-22 |
+| Freight to an offline recipient: stack merge, slot cap | fixed 2026-12-22 (refusal arrives late) |
+| Multisell list with no `<npcs>` | fixed 2026-12-22 |
+| Gatekeeper quest-recommendation pages; epic-transform block on every verb | fixed 2026-12-22 (Q00562 pages wait for the quest) |
+| Board NPC trace: 500 ms before the marker | fixed 2026-12-22 |
+| Class switch: per-class buffs and skill reuse (`storeEffect` / `restoreEffects`) | fixed 2026-12-22 |
+| Class switch: per-class dwarven recipe book | fixed 2026-12-22 |
+| NoblessMaster item cost and level | fixed 2026-12-22 |
+| Vitality on a raid or grand boss kill (restores, gated by `useVitalityRate`) | fixed 2026-12-22 |
+| Siege kill / death counters and `/siegestatus` | fixed 2026-12-22 (per siege) |
+
+## Not yet checked
+
+Skill learning and skill enchant, hennas, crafting, augmentation and
+attributes, pets and servitors beyond shots, sieges and fortress sieges as a
+whole, clan halls, manor, fishing beyond shots, the auction house, friends
+and block list, chat, hero and Olympiad matches, raid and epic boss scripts
+one by one, the remaining quests.

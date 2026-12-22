@@ -1,8 +1,10 @@
 //! Noblesse Master (`custom/NoblessMaster/NoblessMaster.java`) — a custom NPC
 //! that grants nobless outright to any character at the configured level,
-//! optionally handing over the Noblesse Tiara with it.
+//! for the configured item price (`ItemId` / `ItemCount`, none on this dist),
+//! optionally handing over the Noblesse Tiara with it. `LevelRewarded` picks
+//! the noble level: 1 noble, 2 exalted.
 //!
-//! Gated on `Custom/NoblessMaster.ini`'s `Enabled` (**True** on this dist), and
+//! Gated on `Custom/NoblessMaster.ini`'s `Enabled` (**False** on this dist), and
 //! **reachable only if spawned**: the npc template (1003000 "Kadmos") ships in
 //! `stats/npcs/custom/`, but no spawn file places it, so an untouched dist can
 //! only meet him through `//spawn 1003000`. Java is in exactly the same
@@ -69,12 +71,38 @@ impl QuestScript for NoblessMaster {
         if level < ctx.world.cfg.custom_npc.nobless_master_level {
             return Some("1003000-2.htm".to_string());
         }
+        let (item_id, item_count) = (
+            ctx.world.cfg.custom_npc.nobless_master_item_id,
+            ctx.world.cfg.custom_npc.nobless_master_item_count,
+        );
+        if item_count > 0 {
+            if ctx.quest_items_count(item_id) < item_count {
+                use crate::network::server_packets::{SmParam, sm_ids, system_message_with};
+                crate::game_loop::helpers::send_to_player(
+                    ctx.world,
+                    ctx.player,
+                    system_message_with(
+                        sm_ids::YOU_NEED_S2_S1_S,
+                        &[SmParam::ItemName(item_id), SmParam::Long(item_count)],
+                    ),
+                );
+                return Some("1003000-4.htm".to_string());
+            }
+            ctx.take_items(item_id, item_count);
+        }
         if ctx.world.cfg.custom_npc.nobless_master_tiara {
             ctx.give_items(NOBLESS_TIARA, 1);
         }
-        // `setNoble(true)` — the shared setter, which also grants the noble
-        // skill tree and refreshes the client (`//setnoble` uses it too).
-        crate::game_loop::admin::hero::set_noble(ctx.world, ctx.player, true);
+        // `setNobleLevel(LevelRewarded)`. The port keeps the level as two
+        // flags: 1 is the shared noble setter, which also grants the noble
+        // skill tree and refreshes the client (`//setnoble` uses it too); 2
+        // and above is the Exalted setter on top of it; 0 grants nothing, as
+        // Java's `setNobleLevel(0)` does.
+        match ctx.world.cfg.custom_npc.nobless_master_level_rewarded {
+            i32::MIN..=0 => crate::game_loop::admin::hero::set_noble(ctx.world, ctx.player, false),
+            1 => crate::game_loop::admin::hero::set_noble(ctx.world, ctx.player, true),
+            _ => ctx.set_exalted(),
+        }
         ctx.play_sound("ItemSound.quest_finish");
         Some("1003000-1.htm".to_string())
     }

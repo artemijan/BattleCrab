@@ -321,6 +321,7 @@ fn freight_send_delivers_to_an_offline_character() {
         db::DbCommand::AddFreightItems {
             owner_id: 9902,
             items,
+            ..
         } => Some(items),
         _ => None,
     });

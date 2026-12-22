@@ -499,6 +499,21 @@ pub(crate) fn apply_continuous_effects(
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,
     };
+    // `BuffInfo._effector`: who cast it, for the effects that ask later
+    // (`ResurrectionSpecial` proposes in the caster's name).
+    if let Some(c) = world
+        .objects
+        .get_component_mut::<crate::model::skill::active_buff::BuffCasters>(&target_oid)
+    {
+        c.0.insert(skill.id, caster_oid);
+    } else {
+        world.objects.add_components(
+            &target_oid,
+            crate::model::skill::active_buff::BuffCasters(std::collections::HashMap::from([(
+                skill.id, caster_oid,
+            )])),
+        );
+    }
 
     // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
     // and immediately after `EffectList.add(info)`: "Check for mesmerizing

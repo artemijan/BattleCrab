@@ -59,6 +59,15 @@ pub struct ActiveBuff {
     pub effects: Vec<StatModifierEffect>,
 }
 
+/// Java `BuffInfo._effector`, kept beside the buff list rather than on
+/// [`ActiveBuff`]: skill id → the object id of whoever landed that buff on
+/// this creature. Written where the buff lands (`apply_continuous`), read by
+/// the on-exit effects that act in the caster's name — `ResurrectionSpecial`
+/// proposes the revive as the caster. An entry may outlive its buff; the next
+/// cast of the same skill overwrites it.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Default)]
+pub struct BuffCasters(pub std::collections::HashMap<i32, i32>);
+
 impl ActiveBuff {
     /// A synthetic **passive stat pump**: displayed, but with no abnormal state
     /// of its own, `Uncapped`, and never scheduled to expire.

@@ -54,6 +54,13 @@ pub enum DbEvent {
         name: String,
         exists: bool,
     },
+    /// `DbCommand::AddFreightItems` refused: the offline recipient's freight
+    /// is full.
+    FreightRefused {
+        sender_id: i32,
+        items: Vec<ItemRow>,
+        fee: i64,
+    },
     /// `DbCommand::LoadCharDetail`'s answer; `None` when the row is gone.
     CharDetailLoaded {
         client_id: u32,

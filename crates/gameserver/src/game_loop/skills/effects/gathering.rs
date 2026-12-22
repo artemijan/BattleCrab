@@ -174,12 +174,8 @@ pub(crate) fn is_spoil_owner(world: &World, sweeper: i32, spoiler: i32) -> bool 
         || crate::game_loop::party::command_channel::is_in_looter_party(world, sweeper, spoiler)
 }
 
-/// `SystemMessageId.C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER` (608, "$c1 has
-/// obtained $s3 $s2(s) by using sweeper.") and its single-item twin (609,
-/// "$c1 has obtained $s2 by using sweeper.") — what the rest of a party hears
-/// of a sweep. `sm_ids` has no entry for either yet; they belong there.
-const C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER: i16 = 608;
-const C1_HAS_OBTAINED_S2_BY_USING_SWEEPER: i16 = 609;
+use crate::network::server_packets::sm_ids::C1_HAS_OBTAINED_S2_BY_USING_SWEEPER;
+use crate::network::server_packets::sm_ids::C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER;
 
 /// The claimed sweep loot, item by item: the sweeper alone, or in a party
 /// `Party.distributeItem(player, item, true, monster)` — adena split between

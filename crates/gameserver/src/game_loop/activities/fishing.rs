@@ -34,6 +34,9 @@ const REASON_WIN: u8 = 0;
 const REASON_LOSE: u8 = 1;
 const REASON_STOP: u8 = 2;
 
+/// Java `SystemMessageId` 1638, not in `sm_ids` yet.
+const YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE: i16 = 1638;
+
 /// `Player.isFishing()`.
 pub(crate) fn is_fishing(world: &World, player: i32) -> bool {
     world
@@ -151,14 +154,22 @@ fn cast_line(world: &mut World, player: i32) {
         return;
     }
     // `Fishing.castLine`: `if (_player.isCrafting() || _player.isInStoreMode())`
-    // — an `ActionFailed` and the session ends. Java's message is
-    // `YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE`
-    // (1638), which `sm_ids` does not carry yet.
+    // — the message, an `ActionFailed`, and the session ends. `isCrafting()`
+    // never holds here: a craft finishes inside its own request
+    // (`commerce::crafting`), and the private workshop is a store type.
     if world
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| p.store_type != 0)
     {
+        send_to_player(
+            world,
+            player,
+            sp::system_message_with(
+                YOU_CANNOT_FISH_WHILE_USING_A_RECIPE_BOOK_PRIVATE_WORKSHOP_OR_PRIVATE_STORE,
+                &[],
+            ),
+        );
         send_to_player(world, player, sp::action_failed());
         stop_fishing(world, player, REASON_STOP);
         return;
@@ -281,19 +292,29 @@ fn reel_in_with_reward(world: &mut World, player: i32) {
             return;
         }
     };
-    // Fishing shots double the win chance.
-    if is_charged_fish_shot(world, player) {
+    // A fishing shot doubles the win chance; the Golden one makes the catch
+    // certain.
+    if is_charged(world, player, crate::model::ShotType::FishSoulshots) {
         chance *= 2;
+    } else if is_charged(world, player, crate::model::ShotType::GoldFishSoulshots) {
+        chance = 100;
     }
     let win = world.roll(100) <= chance;
     reel_in(world, player, win, true);
 }
 
-fn is_charged_fish_shot(world: &World, player: i32) -> bool {
+/// `_player.isChargedShot(type)`.
+fn is_charged(world: &World, player: i32, shot: crate::model::ShotType) -> bool {
     world
         .objects
         .get_component::<Player>(&player)
-        .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::FishSoulshots))
+        .is_some_and(|p| p.is_charged_shot(shot))
+}
+
+/// A fishing shot of either kind is charged.
+fn is_charged_fish_shot(world: &World, player: i32) -> bool {
+    is_charged(world, player, crate::model::ShotType::FishSoulshots)
+        || is_charged(world, player, crate::model::ShotType::GoldFishSoulshots)
 }
 
 fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
@@ -352,8 +373,15 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
             }
             // Java: a landed catch spends the charged fishing shot; re-charge for
             // the next cast if the player still has shots auto-on.
+            // `isChargedShot(GOLD_FISH_SOULSHOTS) ? GOLD_FISH_SOULSHOTS :
+            // FISH_SOULSHOTS`.
             if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-                p.uncharge_shot(crate::model::ShotType::FishSoulshots);
+                let shot = if p.is_charged_shot(crate::model::ShotType::GoldFishSoulshots) {
+                    crate::model::ShotType::GoldFishSoulshots
+                } else {
+                    crate::model::ShotType::FishSoulshots
+                };
+                p.uncharge_shot(shot);
             }
             items::recharge_shots(world, player, false, false, true);
         } else {

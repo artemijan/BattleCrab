@@ -135,7 +135,8 @@ pub struct RangedReload {
     pub ready_at_tick: u64,
 }
 
-/// A **summon's** charged shots — Java's `Creature._chargedShots`.
+/// A **summon's** or monster's charged shots — Java's
+/// `Creature._chargedShots`.
 ///
 /// Java keeps that field on `Creature`, so players and summons share it; this
 /// port grew the player half first (`Player.is_charged_shot`) and only needs
@@ -148,6 +149,14 @@ pub struct ChargedShots {
     pub soulshot: bool,
     pub spiritshot: bool,
 }
+
+/// The `BLESSED_SPIRITSHOTS` bit of a summon's `Creature._chargedShots`:
+/// present while a Blessed Beast Spiritshot (6647, 20334) is charged. Java
+/// charges it *instead of* `SPIRITSHOTS`, so [`ChargedShots::spiritshot`]
+/// stays off beside it. A marker of its own, not a third field there, so the
+/// two-field literals of `ChargedShots` keep building.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct ChargedBlessedSpiritshot;
 
 /// Java `Creature.setLethalable(false)` — this NPC cannot be finished by a
 /// lethal blow (`Lethal`/`HalfKill`). Raid bosses are immune by template; this

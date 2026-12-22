@@ -10,7 +10,12 @@
 //!
 //! Hennas and shortcuts are per class index end to end (banked in
 //! `hennas_by_index`/`shortcuts_by_index` on the switch, loaded and stored
-//! per index). [`modify_subclass`] is the slot wipe and replace. Not
+//! per index). So are the stored effects and skill reuses
+//! (`character_skills_save`) and the dwarven recipe book
+//! (`character_recipebook`): the switch flushes the outgoing index and takes
+//! the incoming one from the `ClassBank` component, which login fills for
+//! every index but the active one. [`modify_subclass`] is the slot wipe and
+//! replace. Not
 //! modeled, with reasons: certification skills (no `subClassSkillTree`
 //! exists anywhere in this dist's data — nothing to learn or wipe), and
 //! Java's subclass-change lock (`_subclassLock`), which guards against two
@@ -195,6 +200,13 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // A cast in flight would land against the old class's stats.
     crate::game_loop::skills::cast::stop_casting(world, player_oid);
 
+    // `store(PlayerConfig.SUBCLASS_STORE_SKILL_COOLTIME)`, before the class
+    // index moves and while the outgoing class's effects are still up: its
+    // `character_skills_save` rows (the reuses always, the buffs only with
+    // `SubclassStoreSkillCooltime`) and its dwarven recipe book go to the
+    // database under the index being left.
+    let outgoing_effects = crate::game_loop::net::store_player_for_class_switch(world, player_oid);
+
     // The outgoing class's effects end here, before its skill book is banked,
     // so a skill an effect lent goes with it. Java's three sweeps in one:
     // everything that does not stay after death, everything that is neither a
@@ -203,9 +215,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // stay-after-death effect that is not a toggle. Passives are not in
     // Java's list at all.
     //
-    // Java then `restoreEffects()` for the incoming class. The port keeps no
-    // per-class effect store to restore from (the save writes the active
-    // class's rows only), so the incoming class starts without its old buffs.
+    // Java then `restoreEffects()` for the incoming class: step 5 below.
     crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |world, buff| {
         !buff.passive
             && world
@@ -407,8 +417,10 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         super::henna::apply_henna_change(world, cid, player_oid);
     }
 
-    // 3c. `resetTimeStamps()` — Java *clears* skill cooldowns on a class
-    //     switch rather than banking them per slot, so a subclass can't be
+    // 3c. `resetTimeStamps()` — the outgoing class's cooldowns do not follow
+    //     the character onto the incoming class. They were stored under the
+    //     outgoing index above and come back with it (`restoreEffects`, step
+    //     5), still counting down by the wall clock, so a subclass can't be
     //     used to sit out a long reuse on the class that started it.
     if let Some(reuses) = world
         .objects
@@ -416,6 +428,12 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     {
         reuses.0.clear();
     }
+
+    // 3d. `restoreRecipeBook(false)`: the dwarven book is per class index, the
+    //     common one is the character's. The same step banks the outgoing
+    //     index's stored effects and takes the incoming one's.
+    let (incoming_buffs, incoming_reuses) =
+        swap_class_bank(world, player_oid, cur_index, class_index, outgoing_effects);
 
     // `restoreSkills` ends with `restoreDualSkills` and the ability-skill
     // count check.
@@ -434,6 +452,32 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.exp = new_exp;
         p.sp = new_sp;
     }
+    // 5. `restoreEffects()` for the incoming class, once its skills and stats
+    //    are in place: the reuses still running (Java's `time > 10`), then the
+    //    stored buffs with their remaining time. Java deletes the rows it
+    //    restored; here the bank entry was taken, and the next flush rewrites
+    //    the index's rows from the live state.
+    let now_ms = commons::util::now_millis();
+    let now_tick = world.tick;
+    if let Some(reuses) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::Reuses>(&player_oid)
+    {
+        for r in &incoming_reuses {
+            let remaining_ms = r.systime_ms - now_ms;
+            if remaining_ms > 10 {
+                reuses.0.insert(
+                    r.reuse_key,
+                    crate::model::SkillReuse {
+                        skill_level: r.skill_level,
+                        until_tick: now_tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                        total_ms: r.reuse_delay,
+                    },
+                );
+            }
+        }
+    }
+    crate::game_loop::skills::effects::restore_persisted_buffs(world, player_oid, &incoming_buffs);
     // `setClassTemplate`'s `OnPlayerProfessionChange`, which Java fires on a
     // class switch as on a class change: ClanMaster's, MentorGuide's and
     // SkillTransfer's listeners.
@@ -446,8 +490,8 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     }
     super::player_info::broadcast_user_info(world, player_oid);
     // The tail of Java's switch: `ShortcutInit` for the restored panel, the
-    // level-up animation to everyone around, `SkillCoolTime` (empty, the
-    // stamps were reset above) and `sendStorageMaxCount()`.
+    // level-up animation to everyone around, `SkillCoolTime` (the incoming
+    // class's restored stamps) and `sendStorageMaxCount()`.
     crate::game_loop::client::shortcuts::send_shortcut_init(world, player_oid);
     broadcast::broadcast_including_self(
         world,
@@ -474,6 +518,63 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
     }
     true
+}
+
+/// The per-class-index half of `setActiveClass` that reads the database in
+/// Java: `restoreRecipeBook(false)` and the rows `restoreEffects()` finds.
+///
+/// Banks the outgoing index's dwarven recipe book and the effect rows the
+/// switch just stored for it, swaps in the incoming index's dwarven book
+/// (the common book stays, it is the character's) and returns the incoming
+/// index's `(buff rows, reuse rows)`. Both are *taken* from the bank: the
+/// live components are the truth for the active index from here on.
+fn swap_class_bank(
+    world: &mut World,
+    player_oid: i32,
+    cur_index: i32,
+    class_index: i32,
+    outgoing_effects: (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>),
+) -> (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>) {
+    use crate::model::components::commerce::RecipeBook;
+    use crate::model::components::skills::ClassBank;
+    let outgoing_dwarven = world
+        .objects
+        .get_component::<RecipeBook>(&player_oid)
+        .map(|b| b.dwarven.clone())
+        .unwrap_or_default();
+    if !world.objects.has_component::<ClassBank>(&player_oid) {
+        world
+            .objects
+            .add_components(&player_oid, ClassBank::default());
+    }
+    let Some(bank) = world.objects.get_component_mut::<ClassBank>(&player_oid) else {
+        return (Vec::new(), Vec::new());
+    };
+    bank.effects.insert(cur_index, outgoing_effects);
+    bank.dwarven_recipes.insert(cur_index, outgoing_dwarven);
+    let incoming_effects = bank.effects.remove(&class_index).unwrap_or_default();
+    let incoming_dwarven = bank
+        .dwarven_recipes
+        .remove(&class_index)
+        .unwrap_or_default();
+    // `RecipeData.getRecipe(id)`: an id with no dwarven recipe behind it is
+    // dropped, as the login path drops it.
+    let incoming_dwarven: Vec<i32> = incoming_dwarven
+        .into_iter()
+        .filter(|&id| world.data.recipes.get(id).is_some_and(|r| r.is_dwarven()))
+        .collect();
+    if let Some(book) = world.objects.get_component_mut::<RecipeBook>(&player_oid) {
+        book.dwarven = incoming_dwarven;
+    } else if !incoming_dwarven.is_empty() {
+        world.objects.add_components(
+            &player_oid,
+            RecipeBook {
+                dwarven: incoming_dwarven,
+                common: Vec::new(),
+            },
+        );
+    }
+    incoming_effects
 }
 
 /// `Skill 1570`, Identity Crisis: the 15-second penalty a class change
@@ -631,6 +732,16 @@ pub(crate) fn modify_subclass(
         p.hennas_by_index.remove(&class_index);
         p.shortcuts_by_index.remove(&class_index);
     }
+    // The slot's stored effects (`DELETE_SKILL_SAVE`) and its dwarven recipe
+    // book. Java keeps the recipe rows, so the replacement class would inherit
+    // them: a Java bug, fixed here and in the DB wipe.
+    if let Some(bank) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::ClassBank>(&player_oid)
+    {
+        bank.effects.remove(&class_index);
+        bank.dwarven_recipes.remove(&class_index);
+    }
     let _ = world.db.send(crate::db::DbCommand::WipeSubclassSlot {
         char_id: player_oid,
         class_index,
@@ -691,8 +802,7 @@ fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
 /// 1, 0, 0))`) — the flash everyone nearby sees when a character advances.
 const CLASS_CHANGE_EFFECT_SKILL: i32 = 5103;
 
-/// `SystemMessageId.CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST`.
-const SM_THIRD_CLASS_TRANSFER_COMPLETE: i16 = 1606;
+use crate::network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST as SM_THIRD_CLASS_TRANSFER_COMPLETE;
 
 /// `Player.setClassId` — advance (or set) the character's occupation.
 ///

@@ -503,6 +503,9 @@ pub(crate) fn teleport_to_object(world: &mut World, subject: i32, anchor: i32) -
 /// `teleToLocation(TeleportWhereType.TOWN)` keeps the instance and lands the
 /// player in an empty copy of the town, a Java bug fixed here.
 ///
+/// The landing is scattered, as every `teleToLocation(TeleportWhereType)` is
+/// ([`teleport_player_scattered`]).
+///
 /// A no-op when the player has no position or the region has no respawn entry,
 /// which is the same "leave them put" the open-coded sites all spelled out.
 ///
@@ -512,7 +515,9 @@ pub(crate) fn teleport_to_town(world: &mut World, player_oid: i32, pick: usize) 
         return;
     };
     crate::game_loop::space::instances::leave(world, player_oid);
-    teleport_player(world, player_oid, x, y, z);
+    // `teleToLocation(getTeleToLocation(this, where), true, instance)`: the
+    // arrival is scattered by `MaxOffsetOnTeleport`.
+    teleport_player_scattered(world, player_oid, x, y, z);
 }
 
 /// `Creature.teleToLocation`: stop moving, vanish from the old neighborhood

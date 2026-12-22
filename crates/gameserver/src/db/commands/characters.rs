@@ -150,6 +150,26 @@ pub(super) async fn wipe_subclass_slot(
             .exec(db)
             .await,
     );
+    // `DELETE_SKILL_SAVE`: the slot's stored effects and reuses.
+    warn_err(
+        entity::character_skills_save::Entity::delete_many()
+            .filter(entity::character_skills_save::Column::CharId.eq(char_id))
+            .filter(entity::character_skills_save::Column::ClassIndex.eq(class_index))
+            .exec(db)
+            .await,
+    );
+    // The slot's dwarven recipe book. Java leaves these rows behind, so the
+    // class that replaces the slot inherits the old class's dwarven recipes:
+    // a Java bug, fixed here. A subclass index is never 0, so the common
+    // recipes (`classIndex = 0`) are out of reach.
+    warn_err(
+        entity::character_recipebook::Entity::delete_many()
+            .filter(entity::character_recipebook::Column::CharId.eq(char_id))
+            .filter(entity::character_recipebook::Column::ClassIndex.eq(class_index))
+            .filter(entity::character_recipebook::Column::Type.eq(1))
+            .exec(db)
+            .await,
+    );
 }
 
 pub(super) async fn store_sub_class(

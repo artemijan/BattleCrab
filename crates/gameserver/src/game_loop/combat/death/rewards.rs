@@ -23,14 +23,8 @@ use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use crate::world::regions_adjacent;
 
-/// `SystemMessageId.C1_DIED_AND_DROPPED_S3_S2_S` (1208, "$c1 died and dropped
-/// $s3 $s2(s).") — the raid drop announcement. `sm_ids` has no entry for it
-/// yet; this belongs there.
-const C1_DIED_AND_DROPPED_S3_S2_S: i16 = 1208;
-/// `SystemMessageId.YOU_HAVE_DROPPED_S1` (298, "You have dropped $s1.") — what
-/// `Player.dropItem(…, sendMessage = true)` tells the victim of a death drop.
-/// Not in `sm_ids` yet either.
-const YOU_HAVE_DROPPED_S1: i16 = 298;
+use crate::network::server_packets::sm_ids::C1_DIED_AND_DROPPED_S3_S2_S;
+use crate::network::server_packets::sm_ids::YOU_HAVE_DROPPED_S1;
 
 /// `Attackable.calculateRewards`: XP/SP shares from the aggro list, and the
 /// drops to the top damage dealer — or to the leader of the party that

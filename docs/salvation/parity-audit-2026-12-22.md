@@ -6,49 +6,41 @@ confirmed by hand afterwards, **F** = fixed. Unmarked lines are still to be
 verified before they are fixed. Rust paths are under
 `crates/gameserver/src/`.
 
-## Status, 2026-12-22 evening
+## Status, 2026-12-22 night
 
-The findings below were fixed the same day, by area, and the suite is green
-(4652). What is **not** fixed:
+The findings below were fixed in two passes the same day; the workspace
+suite is green (5023). The running list of what has been checked is
+`parity-checked.md`. What is **not** fixed:
 
 - **Drops.** The grouped drop roll and its occurrence test stay as Java
-  writes them: `drop_parity_tests` holds the port to Java's roll order, and
-  the "one roll per group" reading is a change of drop rates, not a repair.
-- **Exp.** Java's party branch charges vitality on a raid; not ported.
-- **Death.** The clan siege kill/death counters (no fields on the clan).
-- **Resurrection.** The dialog is still the server-rendered sentence (sm
-  1510 and the long / pc-name tags of `ConfirmDlg` are missing);
-  ResurrectionSpecial's reviver (`ActiveBuff` keeps no effector);
-  `teleport_to_town` lands unscattered.
-- **Shots.** Monsters' shots (`<shots>` is not parsed), the blessed beast
-  spiritshot (no blessed flag on a summon's charge), beast auto-shots on
-  unsummon, fishing shots (rod, grade, Golden).
-- **Enchant.** Seven system messages with no id in `sm_ids` (355, 303, 424,
-  1688, 3013, 6004, 1517), the announce line among them.
-- **Stores.** Duel and fishing in store mode refuse without Java's line
-  (2017, 1638 missing from `sm_ids`).
-- **Warehouse.** For an offline recipient, freight neither merges stacks nor
-  counts the rows already there (`add_freight_items`).
-- **Multisell.** A list with no `<npcs>` is still allowed from any NPC; an
-  enchanted ingredient is matched at exactly its level.
-- **Board.** The 500 ms between the map and the radar on an NPC trace.
-- **Gatekeepers.** The quest-recommendation landing pages (30006, 30134,
-  30256, 30848); the epic-transform block on the `chat` verb.
-- **Class change.** `restoreEffects` and the recipe book on a class switch
-  (the port keeps neither per class); NoblessMaster's item cost and level.
-- **Q10338** is still hidden from an active dual class by its start
-  condition, as in Java.
-- UTC where Java uses server time (instance resets, half-price window,
-  Olympiad class week): the hosts run in UTC.
+  writes them: `drop_parity_tests` holds the port to Java's roll order.
+- **Monster shots** are ported as Java writes them, which means almost
+  never fired: the 796 templates with a 30 % chance carry no count, and the
+  148 with a count have chance 0. Fake players' shots are not ported.
+- **Servitor shots per hit**: the template's `soul` / `spirit` cost is
+  parsed now but a servitor is still charged 1.
+- **Freight to an offline recipient** is refused after the fact: the items
+  and the fee come back a moment later, where Java refuses up front.
+- **Gatekeepers.** Q00562 is not ported, so the 30134 and 30256
+  recommendation pages cannot appear yet.
+- **Party vitality.** Java's party branch moves vitality without asking
+  `useVitalityRate()`, unlike its solo branch; the port keeps the gate in
+  both (Java's oversight, not copied). A raid minion is charged at the mob
+  divisor, not the boss one.
+- **Siege kill / death counters** are kept per siege, not on the clan.
+- **ResurrectionSpecial**: Java's instance allow-list is not modelled.
+- **Class switch.** Rows of `character_skills_save` left behind for a
+  non-active class before this change may bring back an old buff on the
+  first switch to that class.
+- **Q10338** start condition, the multisell GM pass-through, and five
+  message ids still local (574, 1479, 1598, 1700, 1638).
+- UTC where Java uses server time: the hosts run in UTC.
 
 Corrections to the findings: resurrection *is* refused on a siege field in
-Java (`targethandlers/PcBody`, the battleground line only), so that rule
-stays, with the battleground scroll let through; freight was already
-flood-gated by opcode; the map regions' `isOther` list is never read by
-Java.
-
-Several local `const`s carry message ids that belong in `sm_ids` (298, 1208,
-608, 609, 282, 709, 710, 2960, 1399, 1556, 1606).
+Java (`targethandlers/PcBody`); freight was already flood-gated by opcode;
+the map regions' `isOther` list is never read by Java; Java keeps *dwarven*
+recipes per class and common ones shared; a raid kill *restores* vitality
+(`RaidBoss.getVitalityPoints` is `-super`).
 
 ## A. Core loop
 

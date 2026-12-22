@@ -655,11 +655,28 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         })
     }) {
         let (power, hp, mp, cp) = res;
-        // Java's effector is the caster; these are self-buffs, so the bearer
-        // proposes their own revive.
+        // `target.reviveRequest(caster, false, …)`: the proposal is made in
+        // the name of whoever cast the buff (Salvation 1410 and the Marks of
+        // Resurrection land on someone else). A dead pet's goes out in its
+        // owner's name, `target.reviveRequest(target, true, …)`. A buff with
+        // no recorded caster, or one whose caster has left the world, falls
+        // back to the bearer, which is what a self-buff's caster is.
+        let reviver = if world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&player_object_id)
+        {
+            crate::game_loop::servitor::owner_of(world, player_object_id)
+        } else {
+            world
+                .objects
+                .get_component::<crate::model::skill::active_buff::BuffCasters>(&player_object_id)
+                .and_then(|c| c.0.get(&skill_id).copied())
+                .filter(|caster| world.objects.has_component::<crate::model::Player>(caster))
+        }
+        .unwrap_or(player_object_id);
         crate::game_loop::death::revive_request(
             world,
-            player_object_id,
+            reviver,
             player_object_id,
             power,
             hp,

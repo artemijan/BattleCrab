@@ -1064,6 +1064,15 @@ pub enum ScheduledTask {
         message: String,
         punishment: crate::model::punishment::IllegalActionPunishment,
     },
+    /// `DropSearchBoard`'s `_bbs_npc_trace`: the 500 ms between the map
+    /// opening and the marker landing on it (`Radar.addMarker`, then
+    /// `RadarControl(0, 2, x, y, z)`), for the player `object_id`.
+    NpcTraceMarker {
+        object_id: i32,
+        x: i32,
+        y: i32,
+        z: i32,
+    },
 }
 
 struct Entry {

@@ -498,14 +498,18 @@ pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Ski
 
 /// `caster.rechargeShots(skill.useSoulShot(), skill.useSpiritShot(), false)`
 /// — `SkillCaster.finishSkill`'s last line, and what puts the charge back
-/// for the next cast: the player's auto-use shots, or the Beast shots a
-/// summon draws from its owner. A plain monster no-ops.
+/// for the next cast: the player's auto-use shots, the Beast shots a
+/// summon draws from its owner, or a monster's own (`Npc.rechargeShots`).
 pub(crate) fn recharge_cast_shots(world: &mut World, caster_oid: i32, skill: &Skill) {
     let (physical, magic) = (uses_soulshot(skill), skill.magic_type == 1);
     if !physical && !magic {
         return;
     }
     if crate::game_loop::combat::is_npc_oid(caster_oid) {
+        if crate::game_loop::servitor::owner_of(world, caster_oid).is_none() {
+            crate::game_loop::npc::shots::recharge_shots(world, caster_oid, physical, magic);
+            return;
+        }
         if magic {
             crate::game_loop::servitor::recharge_spiritshots(world, caster_oid);
         }
@@ -568,14 +572,15 @@ pub(crate) fn apply_skill_effects(
         (false, false)
     } else if crate::game_loop::combat::is_npc_oid(caster_oid) {
         // A **summon** charges Beast Spiritshots from its owner, the magic
-        // counterpart of the soulshot path. The summon's `ChargedShots` has no
-        // blessed flag, so only the ×2 tier is read.
+        // counterpart of the soulshot path — the Blessed one as
+        // `BLESSED_SPIRITSHOTS`. A monster's own spiritshot
+        // (`Npc.rechargeShots`) is the plain charge.
         (
             world
                 .objects
                 .get_component::<crate::model::components::combat::ChargedShots>(&caster_oid)
                 .is_some_and(|c| c.spiritshot),
-            false,
+            crate::game_loop::servitor::blessed_spiritshot_charged(world, caster_oid),
         )
     } else {
         world

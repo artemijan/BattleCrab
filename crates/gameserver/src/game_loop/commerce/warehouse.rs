@@ -24,12 +24,9 @@ use crate::world::World;
 
 // Java `SystemMessageId`s the warehouse bypasses answer with. `sm_ids` does
 // not carry them yet, so they are kept here under Java's names and ids.
-/// "You have not deposited any items in your warehouse."
-const YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE: i16 = 282;
-/// "You do not have the right to use the clan warehouse."
-const YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE: i16 = 709;
-/// "Only clans of clan level 1 or above can use a clan warehouse."
-const ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE: i16 = 710;
+use crate::network::server_packets::sm_ids::ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE;
+use crate::network::server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE;
+use crate::network::server_packets::sm_ids::YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE;
 
 /// The container the player's [`ActiveWarehouse`] currently points at — the
 /// personal warehouse (a player component), the shared clan warehouse (in
@@ -790,6 +787,11 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
 /// their `items` rows (`loc = FREIGHT`) through the DB thread. When they happen
 /// to be online, their live `Freight` component is updated instead — writing
 /// both would double the delivery, since a component flushes on its own.
+///
+/// An offline recipient's rows are only on disk, so the DB thread does what
+/// needs them: the merge into the stacks already there and the slot cap. A
+/// send over the cap is refused there, after the items and the fee have left
+/// the sender, and [`on_freight_refused`] puts both back.
 pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((recipient, lines)) = read_package_send(body) else {
         return;
@@ -879,8 +881,8 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     // Slot check against the destination freight, then the fee.
     // `PlayerFreight.validateCapacity`: `getSize() + slots <=
     // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only an
-    // online recipient's freight is in memory; an offline one's rows are not
-    // read here, so for them the new slots alone are checked.
+    // online recipient's freight is in memory; for an offline one this is the
+    // new slots alone, and `AddFreightItems` checks again with the rows.
     let slots = destination_slots(world, recipient, &moving);
     let held = world
         .objects
@@ -951,12 +953,75 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
             moved.insert_moved(&world.data.item_data, object_id, src, *count);
         }
         let items = moved.to_rows();
+        let stackable: Vec<i32> = items
+            .iter()
+            .map(|r| r.item_id)
+            .filter(|id| {
+                world
+                    .data
+                    .item_data
+                    .get(*id)
+                    .is_some_and(|t| t.is_stackable)
+            })
+            .collect();
         let _ = world.db.send(crate::db::DbCommand::AddFreightItems {
             owner_id: recipient,
             items,
+            stackable,
+            max_slots: world.cfg.character.freight_slots,
+            sender_id: player_oid,
+            fee,
         });
     }
     inventory::send_inventory_item_list(world, player_oid);
+}
+
+/// `DbEvent::FreightRefused`: an offline recipient's freight had no room for
+/// a send (`PlayerFreight.validateCapacity` against their stored rows). Java
+/// refuses before anything moves; here the items and the fee had already left
+/// the sender, so they go back, with Java's line.
+pub(crate) fn on_freight_refused(
+    world: &mut World,
+    sender_id: i32,
+    items: Vec<crate::db::ItemRow>,
+    fee: i64,
+) {
+    if world.objects.has_component::<Inventory>(&sender_id) {
+        for row in &items {
+            let src = ItemInstance::from_row(row);
+            let World { objects, data, .. } = world;
+            if let Some(inv) = objects.get_component_mut::<Inventory>(&sender_id) {
+                inv.insert_moved(&data.item_data, row.object_id, &src, row.count);
+            }
+        }
+        if fee > 0 {
+            inventory::add_inventory_item(world, sender_id, ADENA_ID, fee);
+        }
+        if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_id) {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
+            );
+        }
+        inventory::send_inventory_item_list(world, sender_id);
+        return;
+    }
+    // The sender left meanwhile: park the rows with them, as a mail payout to
+    // an offline character is (their next load merges the stacks).
+    let mut rows = items;
+    if fee > 0
+        && let Some(oid) = world.alloc_object_id()
+    {
+        let mut paid = Inventory::default();
+        paid.insert_instance(&world.data.item_data, oid, ADENA_ID, fee, 0, -1);
+        rows.extend(paid.to_rows());
+    }
+    let _ = world.db.send(crate::db::DbCommand::StoreOfflineItems {
+        owner_id: sender_id,
+        loc: "INVENTORY",
+        items: rows,
+    });
 }
 
 /// `RequestPackageSend`'s body: the recipient's object id, then `(objectId,

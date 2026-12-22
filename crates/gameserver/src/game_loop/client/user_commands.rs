@@ -458,8 +458,8 @@ fn leading_channel(world: &World, object_id: i32) -> Option<u32> {
 /// stands relative to the battlefield.
 ///
 /// The kill/death counters are Java's `Clan.getSiegeKills()`/`getSiegeDeaths()`,
-/// which **nothing in this build ever increments** (`increaseSiegeKills` has no
-/// caller), so the page reports 0/0 there exactly as Java does.
+/// kept per siege here (`Siege::kill_counts`) and counted in `pvp`'s siege
+/// branch.
 fn siege_status(world: &World, client_id: u32, object_id: i32) {
     let refuse = |world: &World| {
         send_sm(
@@ -519,9 +519,13 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
             }
         ));
     }
+    let (kills, deaths) = world
+        .sieges
+        .get(&castle_id)
+        .map_or((0, 0), |s| (s.kills_of(clan_id), s.deaths_of(clan_id)));
     let page = page
-        .replace("%kill_count%", "0")
-        .replace("%death_count%", "0")
+        .replace("%kill_count%", &kills.to_string())
+        .replace("%death_count%", &deaths.to_string())
         .replace("%member_list%", &rows);
     helpers::send_to_client(world, client_id, server_packets::npc_html_message(0, &page));
 }

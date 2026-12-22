@@ -218,8 +218,10 @@ fn territory_point(
 /// world map and drop a marker on the line's spawn location, or message the
 /// player when the NPC has no line (bosses / instance mobs).
 ///
-/// Java sends the marker 500 ms after the map; the port sends both at once
-/// (a delayed send needs its own scheduler task).
+/// Java sends the marker 500 ms after the map
+/// ([`ScheduledTask::NpcTraceMarker`](crate::scheduler::ScheduledTask)). It
+/// also picks the spawn in that delayed task; the pick is made here and the
+/// point carried, which the player cannot tell apart.
 pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let Some(npc_id) = params.get(1).and_then(|s| s.parse::<i32>().ok()) else {
         return;
@@ -281,10 +283,14 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let Some((x, y, z)) = loc else {
         return;
     };
-    // `ShowMiniMap(-1)`, then `Radar.addMarker` — the pair (showRadar=2,
-    // type=2) then (0, 1) — and Java's closing `RadarControl(0, 2, …)`.
+    // `ShowMiniMap(-1)` at once; the marker and the radar follow 500 ms later
+    // (`ThreadPool.schedule(…, 500)`).
     send_to_client(world, client_id, sp::show_mini_map(-1));
-    send_to_client(world, client_id, sp::radar_control(2, 2, x, y, z));
-    send_to_client(world, client_id, sp::radar_control(0, 1, x, y, z));
-    send_to_client(world, client_id, sp::radar_control(0, 2, x, y, z));
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(500),
+        crate::scheduler::ScheduledTask::NpcTraceMarker { object_id, x, y, z },
+    );
 }

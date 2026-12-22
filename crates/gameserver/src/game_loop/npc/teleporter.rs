@@ -108,6 +108,77 @@ pub(crate) fn handle_bypass(
     }
 }
 
+/// `Teleporter.onBypassFeedback`'s opening check, for the caller that routes
+/// the verbs: Java runs it before the verb switch, so it also covers `chat`
+/// and everything the switch's `default` hands to `Npc.onBypassFeedback`
+/// (`Chat`, `Link`, `multisell`, the quest link, ...). True when the NPC is a
+/// gatekeeper, the player is under an epic transformation and
+/// `epictransformed.htm` was sent in place of the verb.
+pub(crate) fn refuse_epic_transformed(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    npc_object_id: i32,
+) -> bool {
+    if !is_teleporter(world, npc_object_id) || !is_epic_transformed(world, object_id) {
+        return false;
+    }
+    send_teleporter_html(world, client_id, npc_object_id, "epictransformed.htm");
+    true
+}
+
+/// Java `Teleporter.QUEST_RECOMENDATIONS`: `(gatekeeper, quest, conds, page)`.
+/// A gatekeeper's rows are tried in order.
+const QUEST_RECOMMENDATIONS: [(i32, &str, &[i32], &str); 5] = [
+    // Gatekeeper Milia
+    (
+        30006,
+        "Q00561_BasicMissionHarnakUndergroundRuins",
+        &[3],
+        "30006-Q561",
+    ),
+    // Dark Elf Village Teleport Device
+    (30134, "Q00562_BasicMissionAltarOfEvil", &[4], "30134-Q562"),
+    // Gatekeeper Bella
+    (30256, "Q00562_BasicMissionAltarOfEvil", &[3], "30256-Q562"),
+    // Gatekeeper Elisa
+    (
+        30848,
+        "Q00561_BasicMissionHarnakUndergroundRuins",
+        &[2, 4],
+        "30848-Q561-Q562",
+    ),
+    (
+        30848,
+        "Q00562_BasicMissionAltarOfEvil",
+        &[2, 4],
+        "30848-Q561-Q562",
+    ),
+];
+
+/// `Teleporter.getHtmlPath(npcId, 0, player)`'s quest recommendation: the
+/// landing page (without `.htm`, under `data/html/teleporter/`) that replaces
+/// `<npcId>.htm` while the player has one of the gatekeeper's quests started
+/// at one of its conds (`-1` = any).
+pub(crate) fn quest_recommendation_page(
+    world: &World,
+    npc_id: i32,
+    player_object_id: i32,
+) -> Option<&'static str> {
+    let quests = world
+        .objects
+        .get_component::<crate::model::components::social::Quests>(&player_object_id)?;
+    QUEST_RECOMMENDATIONS
+        .iter()
+        .filter(|(npc, ..)| *npc == npc_id)
+        .find(|(_, quest, conds, _)| {
+            quests.0.get(*quest).is_some_and(|qs| {
+                qs.is_started() && conds.iter().any(|&cond| cond == -1 || qs.is_cond(cond))
+            })
+        })
+        .map(|&(.., page)| page)
+}
+
 /// Java `Teleporter.FORBIDDEN_TRANSFORM`: `CommonSkill.FROG_TRANSFORM`,
 /// `CHILD_TRANSFORM` and `NATIVE_TRANSFORM`.
 const FORBIDDEN_TRANSFORM: [i32; 3] = [6201, 6202, 6203];

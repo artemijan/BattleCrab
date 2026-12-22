@@ -252,7 +252,7 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
 pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i32, text: &str) {
     // Java `SystemMessageId.YOUR_CLAN_NOTICE_HAS_BEEN_SAVED` (1556); not in
     // `sm_ids` yet.
-    const YOUR_CLAN_NOTICE_HAS_BEEN_SAVED: i16 = 1556;
+    use crate::network::server_packets::sm_ids::YOUR_CLAN_NOTICE_HAS_BEEN_SAVED;
     let Some(clan_id) = clans::clan_of(world, object_id) else {
         return;
     };

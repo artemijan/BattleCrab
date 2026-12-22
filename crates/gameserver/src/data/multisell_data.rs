@@ -72,9 +72,9 @@ pub struct MultisellList {
     pub ingredient_multiplier: f64,
     pub product_multiplier: f64,
     pub entries: Vec<MultisellEntry>,
-    /// `_npcsAllowed`: `None` = no `<npcs>` tag = every NPC allowed and the
-    /// list is not npc-only; `Some(set)` = only those ids, and the list is
-    /// npc-only. The CB lists carry the sentinel `-1`.
+    /// `_npcsAllowed`: `None` = no `<npcs>` tag = allowed from no NPC (Java's
+    /// set is `null` and `isNpcAllowed` answers false); `Some(set)` = only
+    /// those ids. The CB lists carry the sentinel `-1`.
     pub npcs_allowed: Option<HashSet<i32>>,
 }
 
@@ -83,7 +83,7 @@ impl MultisellList {
     pub fn is_npc_allowed(&self, npc_id: i32) -> bool {
         self.npcs_allowed
             .as_ref()
-            .is_none_or(|s| s.contains(&npc_id))
+            .is_some_and(|s| s.contains(&npc_id))
     }
 
     /// `MultisellListHolder.isNpcOnly` — true when a `<npcs>` allow-list exists.

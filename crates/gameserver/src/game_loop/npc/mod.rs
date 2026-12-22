@@ -32,6 +32,7 @@ pub(crate) mod doppelganger;
 pub(crate) mod minions;
 pub(crate) mod mp_reward;
 pub(crate) mod say;
+pub(crate) mod shots;
 pub(crate) mod spawn_scripts;
 pub(crate) mod teleporter;
 pub mod view;
@@ -654,6 +655,9 @@ fn build_npc_entity(
         is_defender: crate::model::npc::is_defender_type(&t.type_name),
         random_animation: t.random_animation,
         attackable: t.attackable,
+        // `Npc.onSpawn`: "Recharge shots".
+        soulshot_amount: t.soul_shot,
+        spiritshot_amount: t.spirit_shot,
     };
     let object_id = npc.object_id;
     let region = region_of(x, y);

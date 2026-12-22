@@ -118,6 +118,8 @@ fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
 #[test]
 fn clan_hall_escape_falls_through_to_town_without_a_hall() {
     let (mut world, ..) = cast_test_world();
+    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 
@@ -173,6 +175,8 @@ fn castle_escape_honours_ownership_and_reputation() {
 #[test]
 fn castle_escape_falls_through_to_town_without_a_castle() {
     let (mut world, ..) = cast_test_world();
+    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 

@@ -205,7 +205,7 @@ impl PlayerData {
                     components::skills::OptionTriggers::default(),
                     self.skill_enchants,
                     self.henna,
-                    self.recipe_book,
+                    (self.recipe_book, self.class_bank),
                     self.variables,
                     self.daily_missions,
                     self.account_variables,
@@ -684,6 +684,10 @@ impl Player {
             skill_enchants,
             henna,
             recipe_book,
+            class_bank: components::skills::ClassBank {
+                effects: c.effects_by_index.clone(),
+                dwarven_recipes: c.dwarven_recipes_by_index.clone(),
+            },
             variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
             account_variables: components::player::AccountVariables(
                 c.account_vars.iter().cloned().collect(),

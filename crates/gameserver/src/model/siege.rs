@@ -92,6 +92,13 @@ pub struct Siege {
     /// (owning clan id + flag npc oid). A flag is an attacker's respawn point
     /// (`getTeleToLocation(SIEGEFLAG)`) until a defender destroys it.
     pub flags: Vec<(i32, i32)>,
+    /// Java `Clan._siegeKills` / `_siegeDeaths` as `clan id → (kills,
+    /// deaths)`: the player kills made on this siege's field
+    /// (`Player.onPlayerKill`'s siege branch), read by `/siegestatus` and
+    /// zeroed when the siege ends. Java keeps the pair on the clan; a clan is
+    /// on one field at a time, so they sit with the siege whose zone the kill
+    /// happened in. Runtime only.
+    pub kill_counts: std::collections::HashMap<i32, (i32, i32)>,
 }
 
 impl Siege {
@@ -104,7 +111,30 @@ impl Siege {
             spawned_npcs: Vec::new(),
             control_tower_count: 0,
             flags: Vec::new(),
+            kill_counts: std::collections::HashMap::new(),
         }
+    }
+
+    /// `killerClan.addSiegeKill()` + `targetClan.addSiegeDeath()`.
+    pub fn add_kill(&mut self, killer_clan_id: i32, killed_clan_id: i32) {
+        self.kill_counts.entry(killer_clan_id).or_default().0 += 1;
+        self.kill_counts.entry(killed_clan_id).or_default().1 += 1;
+    }
+
+    /// `Clan.getSiegeKills()`.
+    pub fn kills_of(&self, clan_id: i32) -> i32 {
+        self.kill_counts.get(&clan_id).map_or(0, |c| c.0)
+    }
+
+    /// `Clan.getSiegeDeaths()`.
+    pub fn deaths_of(&self, clan_id: i32) -> i32 {
+        self.kill_counts.get(&clan_id).map_or(0, |c| c.1)
+    }
+
+    /// `Siege.endSiege`'s `clearSiegeKills()` + `clearSiegeDeaths()` over
+    /// both sides.
+    pub fn clear_kill_counts(&mut self) {
+        self.kill_counts.clear();
     }
 
     /// How many HQ flags a clan has planted (`SiegeClan.getNumFlags`).

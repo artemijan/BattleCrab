@@ -193,7 +193,7 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
 pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u32, body: &[u8]) {
     // Java `SystemMessageId.ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_
     // LEADERSHIP_TO_ANOTHER_PLAYER` (1399); not in `sm_ids` yet.
-    const ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER: i16 = 1399;
+    use crate::network::server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER;
     let Some(player) = world.player_oid(client_id) else {
         return;
     };

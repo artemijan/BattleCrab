@@ -1,6 +1,8 @@
 //! Trading rows: offline traders, freight, buy-list stock, the manor and
 //! item auctions.
 
+use super::super::DbEvent;
+use super::super::EventTx;
 use super::super::ItemRow;
 use super::super::ManorProcureRow;
 use super::super::ManorProductionRow;
@@ -43,15 +45,99 @@ pub(super) async fn save_buy_list_stock(
     );
 }
 
-pub(super) async fn add_freight_items(db: &DatabaseConnection, owner_id: i32, items: Vec<ItemRow>) {
+/// `RequestPackageSend` to an offline recipient, against their stored
+/// `FREIGHT` rows as Java's `new PlayerFreight(objectId)` restores them:
+/// `PlayerFreight.validateCapacity` (`getSize() + slots <= max_slots`) with
+/// the rows already there, then `ItemContainer.addItem` — a stackable
+/// (`stackable` lists the item ids among `items` that stack) grows the row the
+/// freight already holds, anything else is a new row.
+///
+/// The game thread cannot see these rows, so it has already taken the items
+/// and the fee from the sender when this runs. Over the cap nothing is
+/// written and [`DbEvent::FreightRefused`] hands both back.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn add_freight_items(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    owner_id: i32,
+    items: Vec<ItemRow>,
+    stackable: Vec<i32>,
+    max_slots: i32,
+    sender_id: i32,
+    fee: i64,
+) {
+    let held = entity::items::Entity::find()
+        .filter(entity::items::Column::OwnerId.eq(owner_id))
+        .filter(entity::items::Column::Loc.eq("FREIGHT"))
+        .all(db)
+        .await;
+    let held = match held {
+        Ok(held) => held,
+        Err(e) => {
+            // Unread rows cannot be counted or merged into: refuse.
+            warn_err::<()>(Err(e));
+            let _ = event_tx.send(DbEvent::FreightRefused {
+                sender_id,
+                items,
+                fee,
+            });
+            return;
+        }
+    };
+    // The stack each stackable item id merges into: `(object_id, count)`.
+    let mut stacks: std::collections::HashMap<i32, (i32, i64)> = std::collections::HashMap::new();
+    for row in &held {
+        if let Some(item_id) = row.item_id {
+            stacks.entry(item_id).or_insert((row.object_id, row.count));
+        }
+    }
+    // Java's slot count: adena none, a non-stackable one per unit, a
+    // stackable one only when the freight does not hold the item yet.
+    let mut slots = 0i64;
     for it in &items {
+        if it.item_id == crate::data::item_data::ADENA_ID {
+            continue;
+        }
+        if !stackable.contains(&it.item_id) {
+            slots += it.count.max(1);
+        } else if !stacks.contains_key(&it.item_id) {
+            slots += 1;
+        }
+    }
+    if held.len() as i64 + slots > i64::from(max_slots) {
+        let _ = event_tx.send(DbEvent::FreightRefused {
+            sender_id,
+            items,
+            fee,
+        });
+        return;
+    }
+    let mut inserted = Vec::new();
+    for it in items {
+        if stackable.contains(&it.item_id)
+            && let Some((object_id, count)) = stacks.get_mut(&it.item_id)
+        {
+            *count = count.saturating_add(it.count);
+            warn_err(
+                entity::items::Entity::update_many()
+                    .col_expr(entity::items::Column::Count, (*count).into())
+                    .filter(entity::items::Column::ObjectId.eq(*object_id))
+                    .exec(db)
+                    .await,
+            );
+            continue;
+        }
         warn_err(
-            entity::items::Entity::insert(item_row_model(owner_id, it, Some(("FREIGHT", 0))))
+            entity::items::Entity::insert(item_row_model(owner_id, &it, Some(("FREIGHT", 0))))
                 .exec(db)
                 .await,
         );
+        if stackable.contains(&it.item_id) {
+            stacks.insert(it.item_id, (it.object_id, it.count));
+        }
+        inserted.push(it);
     }
-    warn_err(crate::db::queries::store_item_extras(db, &items).await);
+    warn_err(crate::db::queries::store_item_extras(db, &inserted).await);
 }
 
 pub(super) async fn store_offline_trader(
