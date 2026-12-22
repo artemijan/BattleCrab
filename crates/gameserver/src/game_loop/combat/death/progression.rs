@@ -432,7 +432,7 @@ pub(crate) fn cap_level(world: &World, level: i32) -> i32 {
 /// notification. The exp paths (`addExp` / `removeExp`) level through here;
 /// a class or subclass switch sets the level without the event.
 pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
-    set_level(world, player_oid, new_level);
+    apply_level(world, player_oid, new_level, true);
     let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
     crate::game_loop::quests::dispatch::notify_level_changed(world, player_oid, old_level, level);
     // `LevelDailyMissionHandler`'s `ON_PLAYER_LEVEL_CHANGED` listener.
@@ -442,7 +442,15 @@ pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_
 }
 
 pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
+    apply_level(world, player_oid, new_level, false);
+}
+
+/// `refill_hp_mp` is `PlayableStat.addLevel`'s tail: a level gained through
+/// `addLevel` sets HP and MP to their new maximum.
+fn apply_level(world: &mut World, player_oid: i32, new_level: i32, refill_hp_mp: bool) {
     let new_level = cap_level(world, new_level);
+    // `setCurrentHp` / `setCurrentMp` do nothing on a dead character.
+    let refill_hp_mp = refill_hp_mp && !helpers::is_dead(world, player_oid);
     let leveled_up = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return;
@@ -481,9 +489,14 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
                 as i32;
         pvitals.max_cp =
             crate::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
-        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
-        // `PlayerStat.addLevel`: a level gained refills CP only.
+        if leveled_up && refill_hp_mp {
+            vitals.cur_hp = vitals.max_hp as f64;
+            vitals.cur_mp = vitals.max_mp as f64;
+        } else {
+            vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
+            vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+        }
+        // `PlayerStat.addLevel`: a level gained refills CP.
         pvitals.cur_cp = if leveled_up {
             pvitals.max_cp as f64
         } else {
