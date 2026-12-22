@@ -184,14 +184,22 @@ fn the_eggs_of_teredor_and_q460() {
 
     // A beetle hatches those that have seen somebody.
     let nest = (185280, -184032, -3312);
-    walk_in(&mut world, nest);
+    // One that has not incubated yet: a beetle does it once, and those that
+    // met the raid at the first nest are spent.
     let beetle = alive(&world, id, BEETLE)
         .into_iter()
+        .filter(|b| {
+            world
+                .objects
+                .get_component::<model::npc::Npc>(b)
+                .is_some_and(|n| n.script_value == 0)
+        })
         .min_by_key(|&b| {
             let p = pos_of(&world, b).unwrap();
             (p.0 - nest.0).pow(2) + (p.1 - nest.1).pow(2)
         })
         .unwrap();
+    walk_in(&mut world, nest);
     set_position(&mut world, beetle, nest);
     let near = eggs_near(&world, id, nest, 350);
     assert!(!near.is_empty());
@@ -204,6 +212,25 @@ fn the_eggs_of_teredor_and_q460() {
     // One left alone wakes after three to five minutes; a broken one does not.
     let nest = (186860, -185000, -3254);
     clear(&mut world, id, BEETLE);
+    // The eggs lie where the territory's dice put them: three untouched ones
+    // are brought here, so that the nest never holds too few.
+    let mut far: Vec<i32> = alive(&world, id, EGG)
+        .into_iter()
+        .filter(|egg| {
+            world
+                .objects
+                .get_component::<model::npc::Npc>(egg)
+                .is_some_and(|n| n.script_value == 0)
+        })
+        .collect();
+    far.sort_by_key(|&egg| {
+        let p = pos_of(&world, egg).unwrap();
+        std::cmp::Reverse((p.0 - nest.0).pow(2) + (p.1 - nest.1).pow(2))
+    });
+    for (i, egg) in far.into_iter().take(3).enumerate() {
+        let x = nest.0 + 80 * (i as i32 + 1);
+        game_loop::npc::relocate_npc(&mut world, egg, x, nest.1, nest.2, 0);
+    }
     walk_in(&mut world, nest);
     let mut seen = eggs_near(&world, id, nest, 500);
     assert!(seen.len() >= 2, "{}", seen.len());
