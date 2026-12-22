@@ -354,3 +354,40 @@ fn focus_attack_gives_up_the_polearm_sweep() {
         "but the neighbour is not swept — that is the whole cost: {targets:?}"
     );
 }
+
+/// Java `doAutoAttack`: `!isPlayable() && isAttackDisabled()` refuses an NPC
+/// still mid-swing (`isAttackingNow()`). The guard AI thinks on every event,
+/// so without it a guard fighting a monster re-swung several times a tick —
+/// one `Attack` broadcast per call, the client restarting the animation each.
+#[test]
+fn npc_mid_swing_does_not_swing_again() {
+    const GUARD: i32 = 0x4000_0100;
+    let (mut world, _db, _l) = melee_world();
+    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    add_test_npc(&mut world, GUARD, 20001, "Guard", 5, 40, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    drain(&mut out);
+
+    let swings = |out: &mut _| {
+        drain(out)
+            .iter()
+            .filter(|p| {
+                p[0] == server_packets::opcodes::ATTACK
+                    && i32::from_le_bytes(p[1..5].try_into().unwrap()) == GUARD
+            })
+            .count()
+    };
+    combat::do_auto_attack(&mut world, GUARD, NPC_OID);
+    combat::do_auto_attack(&mut world, GUARD, NPC_OID);
+    combat::do_auto_attack(&mut world, GUARD, NPC_OID);
+    assert_eq!(swings(&mut out), 1, "one swing while the first is running");
+
+    let end = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&GUARD)
+        .expect("swing state")
+        .attack_end_tick;
+    world.tick = end;
+    combat::do_auto_attack(&mut world, GUARD, NPC_OID);
+    assert_eq!(swings(&mut out), 1, "the next swing once it ended");
+}

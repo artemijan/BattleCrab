@@ -57,6 +57,23 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     {
         return;
     }
+    // ... and `isAttackDisabled()` is also `isAttackingNow()`: a non-playable
+    // mid-swing refuses the call. The NPC AIs think on every event, not only
+    // on the tick, so without it a guard fighting a monster started a new
+    // swing (an `Attack` broadcast, the client restarting the animation)
+    // several times a tick.
+    let is_playable = is_summon
+        || world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid);
+    if !is_playable
+        && world
+            .objects
+            .get_component::<AttackState>(&attacker_oid)
+            .is_some_and(|st| st.attack_end_tick > world.tick)
+    {
+        return;
+    }
 
     // GeoData LOS check (`doAutoAttack`).
     if !world.geo_of(attacker_oid).can_see_target(
