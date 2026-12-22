@@ -64,6 +64,7 @@ pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 mod clan_trader;
+mod class_transfer_talk;
 mod combat_npcs;
 mod command_post;
 mod cruma_alarm;
@@ -1340,6 +1341,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q00662_a_game_of_cards::Q00662AGameOfCards),
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
+        Arc::new(class_transfer_talk::ClassTransferTalk),
         Arc::new(proof_of_courage::ProofOfCourage),
         Arc::new(proof_of_courage::ProofOfJustice),
         Arc::new(tutorial::Tutorial),
