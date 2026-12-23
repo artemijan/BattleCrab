@@ -149,11 +149,7 @@ fn set_total_time(world: &mut World, object_id: i32, skill_id: i32, seconds: i32
             skill_id,
         },
     );
-    if let Some(buffs) = world.objects.get_component::<Buffs>(&object_id) {
-        let pkt = crate::network::enter_world::abnormal_status_update(buffs, now);
-        crate::game_loop::helpers::send_to_player(world, object_id, pkt);
-        crate::game_loop::olympiad::stadium::send_effects_to_observers(world, object_id);
-    }
+    crate::game_loop::skills::effects::icons::update_effect_icons(world, object_id);
 }
 
 /// `TrackLimitedSkill.onExit`: a pair buff that came off raises its Limit.

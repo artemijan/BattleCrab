@@ -155,7 +155,8 @@ fn send_char_info_with(
 
 /// Send one NPC's `NpcInfo` to a session (skipping NPCs whose template went
 /// missing — can't happen with a consistent datapack).
-/// A servitor is introduced with `SummonInfo` rather than `NpcInfo` — the
+/// A servitor is introduced with `SummonInfo` (a pet with `ExPetInfo`, as
+/// Java's `Summon.sendInfo` does) rather than `NpcInfo` — the
 /// client needs the summon packet to render the owner's name under it and to
 /// treat it as a summon rather than a monster.
 ///
@@ -199,12 +200,12 @@ fn send_summon_info(
         .get_component::<crate::model::Player>(&link.owner_object_id)
         .map(|p| p.name.clone())
         .unwrap_or_default();
+    let is_pet = world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&servitor_oid);
     let summon_name = crate::game_loop::servitor::pet::summon_pet_name(world, servitor_oid)
         .unwrap_or_else(|| {
-            if world
-                .objects
-                .has_component::<crate::model::components::summons::PetOf>(&servitor_oid)
-            {
+            if is_pet {
                 String::new()
             } else {
                 t.name.clone()
@@ -224,12 +225,20 @@ fn send_summon_info(
         crate::game_loop::abnormal::flags_of(world, servitor_oid)
             & crate::model::skill::effect_flag::BETRAYED
             != 0,
+        is_pet,
     ));
     true
 }
 
-fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32) {
-    if let Some(pkt) = npc_info_bytes(world, npc_id) {
+/// `Npc.sendInfo(viewer)`: `NpcInfo`, or `ServerObjectInfo` for an NPC whose
+/// run speed is 0.
+fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32, viewer: i32) {
+    use crate::game_loop::npc::object_info;
+    if object_info::shown_as_server_object(world, npc_id) {
+        if let Some(pkt) = object_info::server_object_info_for(world, npc_id, viewer) {
+            session.send(pkt);
+        }
+    } else if let Some(pkt) = npc_info_bytes(world, npc_id) {
         session.send(pkt);
     }
 }
@@ -384,7 +393,7 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
         {
             continue;
         }
-        send_npc_info(world, my_session, npc_id);
+        send_npc_info(world, my_session, npc_id, object_id);
     }
     // Doors render like NPCs (Java `Door.sendInfo`: StaticObjectInfo +
     // DoorStatusUpdate).
@@ -528,7 +537,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
                 && crate::game_loop::skills::trap::shown_to(world, npc_id, object_id)
                 && !send_summon_info(world, cs, npc_id, object_id)
             {
-                send_npc_info(world, cs, npc_id);
+                send_npc_info(world, cs, npc_id, object_id);
             }
         }
         for npc_id in world.npcs_visible_from(old) {

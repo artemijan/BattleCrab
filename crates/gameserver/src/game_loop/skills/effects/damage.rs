@@ -536,6 +536,7 @@ pub(crate) fn apply_buff_to_npc(
     buff: ActiveBuff,
     skill_id: i32,
 ) {
+    let has_visuals = !buff.abnormal_visuals.is_empty();
     match world
         .objects
         .get_component_mut::<components::skills::Buffs>(&target_oid)
@@ -547,6 +548,13 @@ pub(crate) fn apply_buff_to_npc(
         None => return,
     }
     recompute_npc_buffed_stats(world, target_oid);
+    // `updateEffectList(true)`: a changed visual set goes out
+    // (`updateAbnormalVisualEffects`), then the icons (a summon's
+    // `PartySpelled`).
+    if has_visuals {
+        crate::game_loop::npc::object_info::update_abnormal_visual_effects(world, target_oid);
+    }
+    super::icons::update_effect_icons(world, target_oid);
     broadcast_target_buffs(world, target_oid);
     refresh_summon_info(world, target_oid);
 }

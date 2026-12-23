@@ -285,3 +285,19 @@ pub fn ex_curious_house_observe_mode(watching: bool) -> Vec<u8> {
     w.write_u8(u8::from(!watching));
     w.into_bytes()
 }
+
+/// Port of `serverpackets/ExBrLoadEventTopRankers` — the event ranking
+/// answer to `BrEventRankerList`.
+pub fn ex_br_load_event_top_rankers(
+    event_id: i32,
+    day: i32,
+    count: i32,
+    best_score: i32,
+    my_score: i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_BR_LOAD_EVENT_TOP_RANKERS);
+    for v in [event_id, day, count, best_score, my_score] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}

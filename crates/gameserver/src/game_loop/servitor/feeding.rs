@@ -269,17 +269,45 @@ pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
     );
 }
 
+/// `PetInventoryUpdate` for the owner: `Pet.destroyItem`,
+/// `destroyItemByItemId` and `transferItem` send what changed in the pet's bag
+/// (`Pet.sendPacket` reaches the owner). Nothing goes out when nothing moved,
+/// as Java returns before building the packet.
+fn send_pet_inventory_update(
+    world: &World,
+    owner_oid: i32,
+    changes: &[crate::model::inventory::ItemChange],
+) {
+    if changes.is_empty() {
+        return;
+    }
+    let pet_inventory = world
+        .objects
+        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+        .map(|pi| &pi.0);
+    send_to_player(
+        world,
+        owner_oid,
+        crate::network::enter_world::pet_inventory_update_changes(
+            &world.data,
+            pet_inventory,
+            changes,
+        ),
+    );
+}
+
 /// `PetFood.useFood` for a pet: one item is destroyed, the skill's animation
 /// is shown and its effects applied, the status is refreshed, and a pet that
 /// is still hungry says so.
 fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
     use crate::network::server_packets::sm_ids;
-    if let Some(pi) = world
+    // `pet.destroyItem(…)`, which sends the `PetInventoryUpdate`.
+    let changes = world
         .objects
         .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
-    {
-        pi.0.remove_item(food_id, 1);
-    }
+        .map(|pi| pi.0.remove_item(food_id, 1))
+        .unwrap_or_default();
+    send_pet_inventory_update(world, owner, &changes);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
     for (skill_id, skill_level) in item_skills(world, food_id) {
         apply_food_skill(world, pet_oid, skill_id, skill_level);
@@ -525,12 +553,12 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     if worn {
         equip_pet_item(world, owner, pet_oid, object_id);
     }
-    if let Some(pi) = world
+    // `Pet.transferItem`: the pet's stack is modified, or removed when it all
+    // left — exactly what `remove_by_object_id` reports.
+    let pet_change = world
         .objects
         .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
-    {
-        pi.0.remove_by_object_id(object_id, amount);
-    }
+        .and_then(|pi| pi.0.remove_by_object_id(object_id, amount));
     let Some(next_oid) = world.alloc_object_id() else {
         return;
     };
@@ -559,6 +587,8 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
         })
         .into_iter()
         .collect::<Vec<_>>();
+    // `transferItem` sends the pet's update ahead of the owner's.
+    send_pet_inventory_update(world, owner, pet_change.as_slice());
     inventory::send_inventory_update(world, owner, changes);
     send_pet_item_list(world, owner);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
@@ -675,7 +705,24 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         Some(
             h @ (ItemHandler::ItemSkills | ItemHandler::ItemSkillsTemplate | ItemHandler::Elixir),
         ) => {
+            let before = world
+                .objects
+                .get_component::<crate::model::inventory::PetInventory>(&owner)
+                .and_then(|pi| pi.0.by_object_id(object_id).copied());
             if super::pet_items::use_item(world, owner, pet_oid, object_id, h) {
+                // The handler's `pet.destroyItem(…, 1)` sends the pet's update.
+                let after = world
+                    .objects
+                    .get_component::<crate::model::inventory::PetInventory>(&owner)
+                    .and_then(|pi| pi.0.by_object_id(object_id).copied());
+                let change = match (before, after) {
+                    (Some(b), None) => Some(crate::model::inventory::ItemChange::Removed(b)),
+                    (Some(b), Some(a)) if a.count < b.count => {
+                        Some(crate::model::inventory::ItemChange::Modified(a))
+                    }
+                    _ => None,
+                };
+                send_pet_inventory_update(world, owner, change.as_slice());
                 finish_pet_use(world, owner, pet_oid, object_id, item_id, reuse);
             }
             return;

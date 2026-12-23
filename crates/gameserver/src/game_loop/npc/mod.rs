@@ -31,6 +31,7 @@ pub(crate) mod doors;
 pub(crate) mod doppelganger;
 pub(crate) mod minions;
 pub(crate) mod mp_reward;
+pub(crate) mod object_info;
 pub(crate) mod say;
 pub(crate) mod shots;
 pub(crate) mod spawn_scripts;
@@ -1380,6 +1381,11 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
             crate::game_loop::servitor::PetInfoKind::Default,
         );
         crate::game_loop::servitor::broadcast_summon_info(world, object_id, false);
+        return;
+    }
+    // `getRunSpeed() == 0`: each viewer gets its own `ServerObjectInfo`.
+    if object_info::shown_as_server_object(world, object_id) {
+        object_info::broadcast_server_object_info(world, object_id);
         return;
     }
     let Some(v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {

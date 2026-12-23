@@ -315,3 +315,25 @@ pub fn ex_divide_adena_done(
     w.write_string(distributor);
     w.into_bytes()
 }
+
+/// `PartySpelled` (0xF4): the buff icons of a party member, or of a summon
+/// for its party or owner (`EffectList.updateEffectIcons`). `kind` is Java's
+/// `isServitor() ? 2 : isPet() ? 1 : 0`; `buffs` are the rows Java added
+/// (displayed, not a toggle, not a healing potion). The `addSkill(Skill)`
+/// list Java also writes is never filled on this dist.
+pub fn party_spelled(
+    kind: i32,
+    object_id: i32,
+    buffs: &[&crate::model::skill::active_buff::ActiveBuff],
+    now_tick: u64,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PARTY_SPELLED);
+    w.write_i32(kind);
+    w.write_i32(object_id);
+    w.write_i32(buffs.len() as i32);
+    for buff in buffs {
+        super::olympiad::write_spelled_buff(&mut w, buff, now_tick);
+    }
+    w.into_bytes()
+}

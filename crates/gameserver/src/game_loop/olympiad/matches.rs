@@ -694,8 +694,9 @@ fn start_battle(world: &mut World, arena: usize) {
     let Some(m) = world.olympiad.match_in(arena).cloned() else {
         return;
     };
+    // `makeCompetitionStart`: `updateEffectIcons()` for both fighters.
     for f in &m.fighters {
-        stadium::send_effects_to_observers(world, f.object_id);
+        crate::game_loop::skills::effects::icons::update_effect_icons(world, f.object_id);
     }
     for side in 0..2 {
         stadium::broadcast(world, arena, &stadium::user_info(world, &m, side));

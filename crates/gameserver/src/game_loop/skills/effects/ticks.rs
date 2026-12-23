@@ -913,6 +913,13 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             ai.intention = crate::model::npc::NpcIntention::Active;
         }
         recompute_npc_buffed_stats(world, player_object_id);
+        if had_visuals {
+            crate::game_loop::npc::object_info::update_abnormal_visual_effects(
+                world,
+                player_object_id,
+            );
+        }
+        super::icons::update_effect_icons(world, player_object_id);
         broadcast_target_buffs(world, player_object_id);
         // The expiry has to reach the client too, or the summon keeps showing
         // the buffed speed after the buff is gone.
@@ -1012,6 +1019,8 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if was_fake_dead {
         stop_fake_death(world, player_object_id);
     }
+    // `removeActive`: `if (info == _shortBuff) shortBuffStatusUpdate(null)`.
+    super::icons::reset_short_buff_on_removal(world, player_object_id, skill_id);
     crate::game_loop::stats::context::with_stat_ctx(world, player_object_id, |ctx| {
         ctx.remove(skill_id)
     });
@@ -1046,7 +1055,6 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if !reenable.is_empty() {
         crate::game_loop::skills::cast::enable_known_skills(world, player_object_id, &reenable);
     }
-    let now = world.tick;
     // Removing the buff reverted its stat contribution — rebroadcast so the
     // client (and nearby players, for speed) see the stats return to normal.
     crate::game_loop::character::player_info::broadcast_user_info(world, player_object_id);
@@ -1056,12 +1064,5 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if had_visuals {
         refresh_abnormal_visuals(world, player_object_id);
     }
-    if let Some(buffs) = world.objects.get_component::<Buffs>(&player_object_id) {
-        helpers::send_to_player(
-            world,
-            player_object_id,
-            crate::network::enter_world::abnormal_status_update(buffs, now),
-        );
-        crate::game_loop::olympiad::stadium::send_effects_to_observers(world, player_object_id);
-    }
+    super::icons::update_effect_icons(world, player_object_id);
 }

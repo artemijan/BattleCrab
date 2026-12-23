@@ -76,6 +76,43 @@ pub fn buy_list(
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ShopPreviewList` — the try-on window: the list's
+/// equipable products whose grade is not above `expertise_level`
+/// (`CrystalType.isGreater`), each priced at `WearPrice`. Quest/adena-type
+/// items (`type1` 4) write a 0 body part.
+pub fn shop_preview_list(
+    list: &BuyList,
+    data: &GameData,
+    money: i64,
+    expertise_level: i32,
+    wear_price: i64,
+) -> Vec<u8> {
+    use crate::data::item_data::TYPE1_ITEM_QUESTITEM_ADENA;
+    let wearable: Vec<_> = list
+        .products
+        .iter()
+        .filter_map(|p| data.item_data.get(p.item_id))
+        .filter(|t| t.crystal_type.level() <= expertise_level && t.is_equipable())
+        .collect();
+    let mut w = PacketWriter::new();
+    w.write_u8(crate::network::server_packets::opcodes::SHOP_PREVIEW_LIST);
+    w.write_i32(5056);
+    w.write_i64(money);
+    w.write_i32(list.list_id);
+    w.write_i16(wearable.len() as i16);
+    for t in wearable {
+        w.write_i32(t.item_id);
+        w.write_i16(t.type2 as i16);
+        w.write_i64(if t.type1 == TYPE1_ITEM_QUESTITEM_ADENA {
+            0
+        } else {
+            t.body_part
+        });
+        w.write_i64(wear_price);
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExBuySellList` — the sell tab that accompanies
 /// every buy window (and the `done = true` refresh after a purchase).
 /// Sellable = unequipped + `is_sellable` + unaugmented (Java `Item.isSellable`

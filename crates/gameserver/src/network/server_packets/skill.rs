@@ -319,3 +319,20 @@ pub fn ex_use_shared_group_item(
     w.write_i32(total_ms / 1000);
     w.into_bytes()
 }
+
+/// `ShortBuffStatusUpdate` (0xFA): the healing potion in the short-buff slot,
+/// or all zeros (`RESET_SHORT_BUFF`) once it is gone.
+pub fn short_buff_status_update(
+    skill_id: i32,
+    skill_level: i32,
+    skill_sub_level: i32,
+    duration: i32,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHORT_BUFF_STATUS_UPDATE);
+    w.write_i32(skill_id);
+    w.write_i16(skill_level as i16);
+    w.write_i16(skill_sub_level as i16);
+    w.write_i32(duration);
+    w.into_bytes()
+}

@@ -15,8 +15,9 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 
 use crate::network::server_packets;
 use crate::world::World;
-/// `SummonInfo` to every nearby player except the owner (who has the
-/// `PetInfo` view). Used when the servitor first appears.
+/// `SummonInfo` (a pet: `ExPetInfo`) to every nearby player except the owner
+/// (who has the `PetInfo` view) — Java's `Summon.broadcastNpcInfo`. Used when
+/// the servitor first appears.
 pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summoned: bool) {
     use crate::model::components::space::RegionCell;
     let Some(link) = world
@@ -62,12 +63,12 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
     let betrayed = crate::game_loop::abnormal::flags_of(world, servitor_oid)
         & crate::model::skill::effect_flag::BETRAYED
         != 0;
+    let is_pet = world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&servitor_oid);
     let summon_name = crate::game_loop::servitor::pet::summon_pet_name(world, servitor_oid)
         .unwrap_or_else(|| {
-            if world
-                .objects
-                .has_component::<crate::model::components::summons::PetOf>(&servitor_oid)
-            {
+            if is_pet {
                 String::new()
             } else {
                 t.name.clone()
@@ -85,6 +86,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         0,
         summoned,
         betrayed,
+        is_pet,
     );
     for cs in world.clients.values() {
         let crate::session::ClientSession::InGame(session) = cs else {

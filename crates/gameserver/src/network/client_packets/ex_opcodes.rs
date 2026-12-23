@@ -337,3 +337,5 @@ pub const REQUEST_BLOCK_MEMO_INFO: u16 = 0x127;
 pub const REQUEST_RAIDBOSS_SPAWN_INFO: u16 = 0x129;
 pub const REQUEST_RAID_SERVER_INFO: u16 = 0x12A;
 pub const REQUEST_ITEM_AUCTION_STATUS: u16 = 0x12C;
+/// `BrEventRankerList` — the event ranking request.
+pub const BR_EVENT_RANKER_LIST: u16 = 0x78;

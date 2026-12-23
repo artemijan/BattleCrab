@@ -23,6 +23,17 @@ pub(crate) fn show_list(world: &World, client_id: u32, player: i32) {
     }
 }
 
+/// `EnterWorld`: `ExNotifyPremiumItem` when the mailbox holds anything.
+pub(crate) fn on_enter_world(world: &World, client_id: u32, player: i32) {
+    if world
+        .objects
+        .get_component::<PremiumItems>(&player)
+        .is_some_and(|items| !items.0.is_empty())
+    {
+        send_to_client(world, client_id, server_packets::ex_notify_premium_item());
+    }
+}
+
 /// `isInventoryUnder90(false)`: non-quest items at most 90 % of the limit.
 fn inventory_under_90(world: &World, player: i32) -> bool {
     let size = world

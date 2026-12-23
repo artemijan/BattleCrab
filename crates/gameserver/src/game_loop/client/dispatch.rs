@@ -416,6 +416,18 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         cop::REQUEST_TUTORIAL_CLIENT_EVENT => {}
+        // `RequestNetPing` (base 0xB1): answer `NetPing` with the game time.
+        cop::NET_PING => {
+            if world.player_oid(client_id).is_some() {
+                let game_time =
+                    crate::game_loop::upkeep::game_time::game_time_minutes_at(world.now_millis());
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    server_packets::net_ping(game_time),
+                );
+            }
+        }
         cop::REQUEST_PLEDGE_INFO => {
             crate::game_loop::clans::handle_request_pledge_info(world, client_id, body)
         }
@@ -1427,6 +1439,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_GET_BOSS_RECORD
         | exop::REQUEST_EX_FISH_RANKING
         | exop::REQUEST_EX_CHANGE_NAME => {}
+        // `BrEventRankerList` (eventId, day, ranking): Java's TODO answers
+        // with a count and both scores of 0.
+        exop::BR_EVENT_RANKER_LIST => {
+            let mut r = commons::network::PacketReader::new(ex_body);
+            if world.player_oid(client_id).is_some()
+                && let (Some(event_id), Some(day), Some(_ranking)) =
+                    (r.read_i32(), r.read_i32(), r.read_i32())
+            {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    server_packets::ex_br_load_event_top_rankers(event_id, day, 0, 0, 0),
+                );
+            }
+        }
         exop::REQUEST_EX_FRIEND_LIST_EXTENDED => {
             crate::game_loop::social::friends::handle_request_ex_friend_list_extended(
                 world, client_id,

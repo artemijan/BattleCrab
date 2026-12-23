@@ -91,9 +91,19 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
             send_to_player(world, m, su.clone());
         }
     }
-    // `member.broadcastUserInfo()` for everyone (relation bits refresh).
+    // "update partySpelled": every member's party icons, then
+    // `member.broadcastUserInfo()` (relation bits refresh), then the full icon
+    // update of the member's summons.
     for &m in &members {
+        crate::game_loop::skills::effects::icons::update_party_icons(world, m);
         broadcast_user_info(world, m);
+        let pet = crate::game_loop::servitor::pet_of(world, m);
+        for summon in pet
+            .into_iter()
+            .chain(crate::game_loop::servitor::servitors_of(world, m))
+        {
+            crate::game_loop::skills::effects::icons::update_effect_icons(world, summon);
+        }
     }
 
     // The party's tactical signs are pushed to the arriving member's client

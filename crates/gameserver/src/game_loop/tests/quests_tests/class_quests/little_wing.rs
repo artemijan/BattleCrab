@@ -175,7 +175,7 @@ fn quest_q00420_little_wing() {
     let (mut w2, _db2, _l2) = quest_test_world();
     add_quest_items(&mut w2, &[(DELUXE_FAIRY_STONE, "q", true)]);
     add_test_npc(&mut w2, NPC_OID, NYMPH_ROSE, "Monster", 40, 110, 200, 0);
-    let _rx2 = ingame_player(&mut w2, 1, 3001, 100, 200, 0);
+    let mut rx2 = ingame_player(&mut w2, 1, 3001, 100, 200, 0);
     w2.objects.get_component_mut::<Player>(&3001).unwrap().level = 40;
     {
         let quests = w2
@@ -195,6 +195,10 @@ fn quest_q00420_little_wing() {
         item_count(&w2, 3001, DELUXE_FAIRY_STONE),
         0,
         "the Deluxe Fairy Stone shatters on the fae"
+    );
+    assert!(
+        says(&drain(&mut rx2), 42_048),
+        "the fae says THE_STONE_THE_ELVEN_STONE_BROKE (42048), not 1000308 (ADENA)"
     );
 }
 
