@@ -3,7 +3,9 @@
 //! after 10425, Lugonnes sends a non-Ertheia wizard of 76–80 after Commander
 //! Tayr, and pays fifteen of the attribute stone of the player's choice.
 //! F176: the start button checks nothing; the port checks race, class group,
-//! level and 10425.
+//! level and 10425. Round 7: the shipped `33852-02.htm` and `-03.htm`
+//! buttons lacked `Script`, so the briefing led nowhere and the quest could
+//! not be taken; the two pages carry it now.
 
 use super::commander_assassination::CommanderAssassination;
 

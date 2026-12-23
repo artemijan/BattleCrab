@@ -5,7 +5,8 @@
 //!
 //! F171: the masters' start buttons ignore the level range the masters'
 //! pages enforce (40–45), so a crafted bypass started it at any level. The
-//! port refuses the start outside the range.
+//! port refuses the start outside the range. Round 7: nor do they check
+//! 10360, which only the talk gate reads; the port checks it too.
 
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -103,7 +104,9 @@ impl QuestScript for Q10390KekropusLetter {
             }
             "30289-04.htm" | "30288-04.htm" | "30297-04.htm" | "30505-04.htm" | "30504-04.htm"
             | "32196-04.htm" | "30158-04.htm" | "30155-04.htm"
-                if ctx.is_created() && ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_none() =>
+                if ctx.is_created()
+                    && self.start_condition_html(ctx).is_none()
+                    && ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_none() =>
             {
                 ctx.start_quest();
                 ctx.play_voice("Npcdialog1.kekrops_quest_1");

@@ -9,6 +9,7 @@ mod high_level;
 mod hunting;
 mod round6_c;
 mod round6_d;
+mod round7_a;
 mod shops;
 mod story;
 mod trials;

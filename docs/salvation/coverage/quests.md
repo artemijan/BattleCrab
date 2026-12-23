@@ -382,42 +382,42 @@ Helper classes (not counted above):
 | Q10387_SoullessOne | 222 | 93+ | partial | `q10387_soulless_one.rs` | F215 (named fixes only) |
 | Q10388_ConspiracyBehindDoor | 151 | 97+ | partial | `q10388_conspiracy_behind_door.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10389_TheVoiceOfAuthority | 175 | 97+ | partial | `q10389_the_voice_of_authority.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10390_KekropusLetter | 352 | 40+* | partial | `q10390_kekropus_letter.rs` | F171 (named fixes only) |
+| Q10390_KekropusLetter | 352 | 40+* | audited | `q10390_kekropus_letter.rs` | audited, round 7a |
 | Q10391_ASuspiciousHelper | 177 | 40-46 | audited | `q10391_a_suspicious_helper.rs` | round5-quests-b; also F176 |
 | Q10392_FailureAndItsConsequences | 184 | 40-46 | audited | `q10392_failure_and_its_consequences.rs` | round5-quests-b |
 | Q10393_KekropusLetterAClueCompleted | 149 | 46+* | audited | `q10393_kekropus_letter_a_clue_completed.rs` | round5-quests-b |
 | Q10394_MutualBenefit | 202 | 46-52 | audited | `q10394_mutual_benefit.rs` | round5-quests-b |
 | Q10395_NotATraitor | 180 | 46-52 | audited | `q10395_not_a_traitor.rs` | round5-quests-b |
 | Q10396_WitchOfSpores | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10397_KekropusLetterASuspiciousBadge | 153 | 52+* | ported, not audited | `q10397_kekropus_letter_a_suspicious_badge.rs` | ported from Java in S12 batches |
-| Q10398_ASuspiciousBadge | 162 | 52-58 | partial | `q10398_a_suspicious_badge.rs` | F176 (named fixes only) |
-| Q10399_TheAlphabetOfTheGiants | 151 | 52-58 | partial | `q10399_the_alphabet_of_the_giants.rs` | F176 (named fixes only) |
-| Q10401_KekropusLetterDecodingTheBadge | 153 | 56+* | ported, not audited | `q10401_kekropus_letter_decoding_the_badge.rs` | ported from Java in S12 batches |
-| Q10402_NowhereToTurn | 172 | 56-61 | partial | `q10402_nowhere_to_turn.rs` | F176 (named fixes only) |
-| Q10403_TheGuardianGiant | 176 | 58-61 | partial | `q10403_the_guardian_giant.rs` | F176 (named fixes only) |
-| Q10404_KekropusLetterAHiddenMeaning | 153 | 61+* | ported, not audited | `q10404_kekropus_letter_a_hidden_meaning.rs` | ported from Java in S12 batches |
-| Q10405_KartiasSeed | 151 | 61-65 | ported, not audited | `q10405_kartias_seed.rs` | ported from Java in S12 batches |
-| Q10406_BeforeDarknessBearsFruit | 164 | 61-65 | ported, not audited | `q10406_before_darkness_bears_fruit.rs` | ported from Java in S12 batches |
-| Q10408_KekropusLetterTheSwampOfScreams | 159 | 65+* | ported, not audited | `q10408_kekropus_letter_the_swamp_of_screams.rs` | ported from Java in S12 batches |
-| Q10409_ASuspiciousVagabondInTheSwamp | 135 | 65-70 | ported, not audited | `q10409_a_suspicious_vagabond_in_the_swamp.rs` | ported from Java in S12 batches |
-| Q10410_EmbryoInTheSwampOfScreams | 188 | 65-70 | ported, not audited | `q10410_embryo_in_the_swamp_of_screams.rs` | ported from Java in S12 batches |
-| Q10411_KekropusLetterTheForestOfTheDead | 159 | 65+* | ported, not audited | `q10411_kekropus_letter_the_forest_of_the_dead.rs` | ported from Java in S12 batches |
-| Q10412_ASuspiciousVagabondInTheForest | 135 | 65-70 | ported, not audited | `q10412_a_suspicious_vagabond_in_the_forest.rs` | ported from Java in S12 batches |
-| Q10413_EmbryoInTheForestOfTheDead | 217 | 65-70 | ported, not audited | `q10413_embryo_in_the_forest_of_the_dead.rs` | ported from Java in S12 batches |
-| Q10414_KekropusLetterWithCourage | 159 | 70+* | ported, not audited | `q10414_kekropus_letter_with_courage.rs` | ported from Java in S12 batches |
-| Q10415_KekropusLetterWithWisdom | 155 | 70+* | ported, not audited | `q10415_kekropus_letter_with_wisdom.rs` | ported from Java in S12 batches |
-| Q10416_InSearchOfTheEyeOfArgos | 195 | 70-75 | ported, not audited | `q10416_in_search_of_the_eye_of_argos.rs` | ported from Java in S12 batches |
-| Q10417_DaimonTheWhiteEyed | 153 | 70-75 | partial | `q10417_daimon_the_white_eyed.rs` | F195 (named fixes only) |
+| Q10397_KekropusLetterASuspiciousBadge | 153 | 52+* | audited | `q10397_kekropus_letter_a_suspicious_badge.rs` | audited, round 7a |
+| Q10398_ASuspiciousBadge | 162 | 52-58 | audited | `q10398_a_suspicious_badge.rs` | audited, round 7a |
+| Q10399_TheAlphabetOfTheGiants | 151 | 52-58 | audited | `q10399_the_alphabet_of_the_giants.rs` | audited, round 7a |
+| Q10401_KekropusLetterDecodingTheBadge | 153 | 56+* | audited | `q10401_kekropus_letter_decoding_the_badge.rs` | audited, round 7a |
+| Q10402_NowhereToTurn | 172 | 56-61 | audited | `q10402_nowhere_to_turn.rs` | audited, round 7a |
+| Q10403_TheGuardianGiant | 176 | 58-61 | audited | `q10403_the_guardian_giant.rs` | audited, round 7a |
+| Q10404_KekropusLetterAHiddenMeaning | 153 | 61+* | audited | `q10404_kekropus_letter_a_hidden_meaning.rs` | audited, round 7a |
+| Q10405_KartiasSeed | 151 | 61-65 | audited | `q10405_kartias_seed.rs` | audited, round 7a |
+| Q10406_BeforeDarknessBearsFruit | 164 | 61-65 | audited | `q10406_before_darkness_bears_fruit.rs` | audited, round 7a |
+| Q10408_KekropusLetterTheSwampOfScreams | 159 | 65+* | audited | `q10408_kekropus_letter_the_swamp_of_screams.rs` | audited, round 7a |
+| Q10409_ASuspiciousVagabondInTheSwamp | 135 | 65-70 | audited | `q10409_a_suspicious_vagabond_in_the_swamp.rs` | audited, round 7a |
+| Q10410_EmbryoInTheSwampOfScreams | 188 | 65-70 | audited | `q10410_embryo_in_the_swamp_of_screams.rs` | audited, round 7a |
+| Q10411_KekropusLetterTheForestOfTheDead | 159 | 65+* | audited | `q10411_kekropus_letter_the_forest_of_the_dead.rs` | audited, round 7a |
+| Q10412_ASuspiciousVagabondInTheForest | 135 | 65-70 | audited | `q10412_a_suspicious_vagabond_in_the_forest.rs` | audited, round 7a |
+| Q10413_EmbryoInTheForestOfTheDead | 217 | 65-70 | audited | `q10413_embryo_in_the_forest_of_the_dead.rs` | audited, round 7a |
+| Q10414_KekropusLetterWithCourage | 159 | 70+* | audited | `q10414_kekropus_letter_with_courage.rs` | audited, round 7a |
+| Q10415_KekropusLetterWithWisdom | 155 | 70+* | audited | `q10415_kekropus_letter_with_wisdom.rs` | audited, round 7a |
+| Q10416_InSearchOfTheEyeOfArgos | 195 | 70-75 | audited | `q10416_in_search_of_the_eye_of_argos.rs` | audited, round 7a |
+| Q10417_DaimonTheWhiteEyed | 153 | 70-75 | audited | `q10417_daimon_the_white_eyed.rs` | audited, round 7a |
 | Q10418_TheImmortalPirateKing | 136 | 83-90 | partial | `q10418_the_immortal_pirate_king.rs` | F206 (named fixes only) |
-| Q10419_KekropusLetterKampfsWhereabouts | 159 | 76+* | ported, not audited | `q10419_kekropus_letter_kampfs_whereabouts.rs` | ported from Java in S12 batches |
-| Q10420_TheVarkaSilenosSupporters | 210 | 76+ | ported, not audited | `q10420_the_varka_silenos_supporters.rs` | ported from Java in S12 batches |
-| Q10421_AssassinationOfTheVarkaSilenosCommander | 141 | 76+ | ported, not audited | `q10421_assassination_of_the_varka_silenos_commander.rs` | ported from Java in S12 batches |
-| Q10422_AssassinationOfTheVarkaSilenosChief | 154 | 76-80 | ported, not audited | `q10422_assassination_of_the_varka_silenos_chief.rs` | ported from Java in S12 batches |
+| Q10419_KekropusLetterKampfsWhereabouts | 159 | 76+* | audited | `q10419_kekropus_letter_kampfs_whereabouts.rs` | audited, round 7a |
+| Q10420_TheVarkaSilenosSupporters | 210 | 76+ | audited | `q10420_the_varka_silenos_supporters.rs` | audited, round 7a |
+| Q10421_AssassinationOfTheVarkaSilenosCommander | 141 | 76+ | audited | `q10421_assassination_of_the_varka_silenos_commander.rs` | audited, round 7a |
+| Q10422_AssassinationOfTheVarkaSilenosChief | 154 | 76-80 | audited | `q10422_assassination_of_the_varka_silenos_chief.rs` | audited, round 7a |
 | Q10423_EmbryoStrongholdRaid | 209 | 100+ | partial | `q10423_embryo_stronghold_raid.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10424_KekropusLetterBelosWhereabouts | 159 | 76+* | ported, not audited | `q10424_kekropus_letter_belos_whereabouts.rs` | ported from Java in S12 batches |
-| Q10425_TheKetraOrcSupporters | 217 | 76-80 | ported, not audited | `q10425_the_ketra_orc_supporters.rs` | ported from Java in S12 batches |
-| Q10426_AssassinationOfTheKetraOrcCommander | 147 | 76-80 | ported, not audited | `q10426_assassination_of_the_ketra_orc_commander.rs` | ported from Java in S12 batches |
-| Q10427_AssassinationOfTheKetraOrcChief | 154 | 76-80 | partial | `q10427_assassination_of_the_ketra_orc_chief.rs` | F198 (named fixes only) |
+| Q10424_KekropusLetterBelosWhereabouts | 159 | 76+* | audited | `q10424_kekropus_letter_belos_whereabouts.rs` | audited, round 7a |
+| Q10425_TheKetraOrcSupporters | 217 | 76-80 | audited | `q10425_the_ketra_orc_supporters.rs` | audited, round 7a |
+| Q10426_AssassinationOfTheKetraOrcCommander | 147 | 76-80 | audited | `q10426_assassination_of_the_ketra_orc_commander.rs` | audited, round 7a |
+| Q10427_AssassinationOfTheKetraOrcChief | 154 | 76-80 | audited | `q10427_assassination_of_the_ketra_orc_chief.rs` | audited, round 7a |
 | Q10442_TheAnnihilatedPlains1 | 125 | 99+ | partial | `q10442_the_annihilated_plains_1.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10443_TheAnnihilatedPlains2 | 166 | 99+ | partial | `q10443_the_annihilated_plains_2.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10444_TheOriginOfMonsters | 177 | 99+ | partial | `q10444_the_origin_of_monsters.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -510,8 +510,8 @@ Helper classes (not counted above):
 | Q10733_TheTestForSurvival | 162 | <=20 | audited | `q10733_the_test_for_survival.rs` | round6-quests-b*; also F85 |
 | Q10734_DoOrDie | 295 | 20+* | audited | `q10734_do_or_die.rs` | round6-quests-b*; also F82, F83, F86 |
 | Q10735_ASpecialPower | 175 | 4-20 | audited | `q10735_a_special_power.rs` | round5-quests-b; also F84 |
-| Q10736_ASpecialPower | 174 | 4-20 | partial | `q10735_a_special_power.rs` | F84 (named fixes only) |
-| Q10737_GrakonsWarehouse | 188 | 5+* | partial | `q10737_grakons_warehouse.rs` | F82 (named fixes only) |
+| Q10736_ASpecialPower | 174 | 4-20 | audited | `q10735_a_special_power.rs` | audited, round 7a |
+| Q10737_GrakonsWarehouse | 188 | 5+* | audited | `q10737_grakons_warehouse.rs` | audited, round 7a |
 | Q10738_AnInnerBeauty | 130 | 5-20 | audited | `q10738_an_inner_beauty.rs` | round6-quests-b*; also F85 |
 | Q10739_SupplyAndDemand | 224 | 6-20 | audited | `q10739_supply_and_demand.rs` | round6-quests-b*; also F85 |
 | Q10740_NeverForget | 201 | 8-20 | audited | `q10740_never_forget.rs` | round5-quests-b |

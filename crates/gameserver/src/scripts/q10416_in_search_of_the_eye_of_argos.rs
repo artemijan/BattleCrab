@@ -1,6 +1,7 @@
 //! In Search of the Eye of Argos (10416) — port of
-//! `dist/game/data/scripts/quests/Q10416_InSearchOfTheEyeOfArgos/`: after
-//! 10414 or 10415, Janitt has a non-Ertheia player kill two hundred beasts of
+//! `dist/game/data/scripts/quests/Q10416_InSearchOfTheEyeOfArgos/`: Janitt
+//! (whom 10414 and 10415 lead to, though no finished quest is required) has
+//! a non-Ertheia player kill two hundred beasts of
 //! the valley at the Wall of Argos, then seek out the Eye of Argos. F176:
 //! the start button checks nothing; the port checks race and level.
 
