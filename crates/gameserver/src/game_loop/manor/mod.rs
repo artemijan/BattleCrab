@@ -392,7 +392,7 @@ pub(crate) use packets::{
     handle_request_set_seed,
 };
 
-pub(crate) use persist::{arm_autosave, handle_autosave, save_all_on_shutdown};
+pub(crate) use persist::{arm_autosave, handle_autosave, reset_manor_data, save_all_on_shutdown};
 
 pub(crate) use schedule::{advance_manor_mode, next_mode_change_at, schedule_manor_at_boot};
 
@@ -469,23 +469,33 @@ mod tests {
         assert_eq!(boot_mode(at(d, 20, 10), DIST_TIMES), ManorMode::Modifiable);
         // The 6-minute maintenance window right at refresh time.
         assert_eq!(boot_mode(at(d, 20, 3), DIST_TIMES), ManorMode::Maintenance);
-        // Java quirk (kept verbatim): late evening with min < 6 guesses APPROVED;
-        // the immediate-fire cascade corrects it.
-        assert_eq!(boot_mode(at(d, 22, 0), DIST_TIMES), ManorMode::Approved);
+        // Late evening at a minute below the maintenance length is the editable
+        // period too (Java's hour-blind test guesses APPROVED here).
+        assert_eq!(boot_mode(at(d, 22, 0), DIST_TIMES), ManorMode::Modifiable);
+        assert_eq!(boot_mode(at(d, 21, 5), DIST_TIMES), ManorMode::Modifiable);
+        // The approve minute itself already belongs to the approved period
+        // (Java's `min <= approveMin` keeps it editable for another day).
+        assert_eq!(boot_mode(at(d, 4, 30), DIST_TIMES), ManorMode::Approved);
+        assert_eq!(boot_mode(at(d, 4, 29), DIST_TIMES), ManorMode::Modifiable);
     }
 
     #[test]
     fn next_mode_change_times() {
         let d = 20_000;
-        // APPROVED → today's refresh (20:00), even when already past (cascade).
+        // APPROVED → today's refresh (20:00).
         assert_eq!(
             next_mode_change_millis(ManorMode::Approved, at(d, 10, 0), DIST_TIMES),
             at(d, 20, 0)
         );
         assert_eq!(
             next_mode_change_millis(ManorMode::Approved, at(d, 21, 0), DIST_TIMES),
-            at(d, 20, 0),
-            "a past refresh time is returned as-is to fire immediately"
+            at(d + 1, 20, 0),
+            "a past refresh time rolls to tomorrow, as in Java"
+        );
+        assert_eq!(
+            next_mode_change_millis(ManorMode::Maintenance, at(d, 20, 10), DIST_TIMES),
+            at(d + 1, 20, 6),
+            "so does a past end of maintenance"
         );
         // MAINTENANCE → refresh + maintenance (20:06).
         assert_eq!(

@@ -283,6 +283,13 @@ pub mod sm_ids {
     pub const THE_SEED_WAS_SUCCESSFULLY_SOWN: i16 = 889;
     pub const THE_SEED_WAS_NOT_SOWN: i16 = 890;
     pub const YOU_ARE_NOT_AUTHORIZED_TO_HARVEST: i16 = 891;
+    pub const THE_HARVEST_HAS_FAILED: i16 = 892;
+    pub const THE_HARVEST_FAILED_BECAUSE_THE_SEED_WAS_NOT_SOWN: i16 = 893;
+    /// `$c1 harvested $s3 $s2(s).`
+    pub const C1_HARVESTED_S3_S2_S: i16 = 1137;
+    /// `$c1 harvested $s2.`
+    pub const C1_HARVESTED_S2: i16 = 1138;
+    pub const THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING: i16 = 1516;
     // Multisell (G30): the enchanted-product ack and the ingredient-shortfall
     // message.
     pub const ACQUIRED_S1_S2: i16 = 371;

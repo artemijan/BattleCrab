@@ -7,6 +7,7 @@
 
 use super::arm_autosave;
 use super::persist::notify_leader;
+use super::persist::save_after_action;
 use super::persist::store_manor;
 use super::settlement::charge_next_period;
 use super::settlement::gate_next_period_on_treasury;
@@ -45,47 +46,47 @@ fn daily_millis(now_millis: i64, hour: i32, minute: i32) -> i64 {
     day * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR + minute as i64 * MILLIS_PER_MINUTE
 }
 
-/// Port of `CastleManorManager` init's wall-clock mode guess. The `refresh`
-/// clause's `min >= maintenanceMin` check ignores the hour (a Java quirk kept
-/// verbatim — the immediate-fire cascade in [`arm_next_mode_change`] corrects
-/// any wrong guess within a tick or two).
+/// Port of `CastleManorManager` init's wall-clock mode guess, as Java means it:
+/// MAINTENANCE from the refresh time for `maintenance_m` minutes, MODIFIABLE
+/// from then until the approve time, APPROVED from the approve time to the
+/// refresh time.
+///
+/// Java's own test (`hour >= refreshTime && min >= maintenanceMin`) ignores the
+/// hour in its minute half, so a boot at 21:03 guesses APPROVED and, with every
+/// target rolled to tomorrow, stays approved until the next evening; and its
+/// `min <= approveMin` makes a boot at 04:30 MODIFIABLE for a whole day. Both
+/// are compared here as minutes of the day instead.
 pub(super) fn boot_mode(now_millis: i64, t: ModeTimes) -> ManorMode {
     let day = now_millis.div_euclid(MILLIS_PER_DAY);
-    let mins_into_day = (now_millis - day * MILLIS_PER_DAY) / MILLIS_PER_MINUTE;
-    let hour = (mins_into_day / 60) as i32;
-    let min = (mins_into_day % 60) as i32;
-    let maintenance_min = t.refresh_m + t.maintenance_m;
-    if (hour >= t.refresh_h && min >= maintenance_min)
-        || hour < t.approve_h
-        || (hour == t.approve_h && min <= t.approve_m)
-    {
-        ManorMode::Modifiable
-    } else if hour == t.refresh_h && min >= t.refresh_m && min < maintenance_min {
+    let now = (now_millis - day * MILLIS_PER_DAY) / MILLIS_PER_MINUTE;
+    let refresh = i64::from(t.refresh_h * 60 + t.refresh_m);
+    let maintenance_end = refresh + i64::from(t.maintenance_m);
+    let approve = i64::from(t.approve_h * 60 + t.approve_m);
+    if (refresh..maintenance_end).contains(&now) {
         ManorMode::Maintenance
+    } else if now >= maintenance_end || now < approve {
+        ManorMode::Modifiable
     } else {
         ManorMode::Approved
     }
 }
 
-/// Port of `scheduleModeChange`'s next-change time for the *current* mode. Only
-/// `MODIFIABLE` gets Java's "+1 day if already past" guard; `APPROVED`/
-/// `MAINTENANCE` return today's time even when past, so a stale boot mode
-/// fires immediately and cascades to the right one (Java's `Math.max(0, …)`).
+/// Port of `scheduleModeChange`'s next-change time for the *current* mode:
+/// today's cutover for the mode, or tomorrow's once today's has passed (Java
+/// applies that guard to all three modes).
 pub(super) fn next_mode_change_millis(mode: ManorMode, now_millis: i64, t: ModeTimes) -> i64 {
-    match mode {
-        ManorMode::Modifiable => {
-            let at = daily_millis(now_millis, t.approve_h, t.approve_m);
-            if at < now_millis {
-                at + MILLIS_PER_DAY
-            } else {
-                at
-            }
-        }
+    let at = match mode {
+        ManorMode::Modifiable => daily_millis(now_millis, t.approve_h, t.approve_m),
         ManorMode::Maintenance => {
             daily_millis(now_millis, t.refresh_h, t.refresh_m + t.maintenance_m)
         }
         // APPROVED (and the DISABLED fallback, which is never scheduled).
         _ => daily_millis(now_millis, t.refresh_h, t.refresh_m),
+    };
+    if at < now_millis {
+        at + MILLIS_PER_DAY
+    } else {
+        at
     }
 }
 
@@ -117,7 +118,12 @@ pub(crate) fn next_mode_change_at(world: &World, now_millis: i64) -> i64 {
 
 fn arm_next_mode_change(world: &mut World, now_millis: i64) {
     let at = next_mode_change_millis(world.manor.mode(), now_millis, mode_times(world));
-    crate::game_loop::time::schedule_in_ms(world, at - now_millis, ScheduledTask::ManorModeChange);
+    // Java: "Ensure delay is not negative (minimum 1 second)".
+    crate::game_loop::time::schedule_in_ms(
+        world,
+        (at - now_millis).max(1000),
+        ScheduledTask::ManorModeChange,
+    );
 }
 
 /// Port of `CastleManorManager.changeMode` — advance the period, run the
@@ -130,8 +136,8 @@ fn arm_next_mode_change(world: &mut World, now_millis: i64) {
 /// - **MAINTENANCE → MODIFIABLE**: tell each owner's online leader the manor
 ///   information was updated.
 /// - **MODIFIABLE → APPROVED**: charge the next period's manor cost, or clear
-///   the setup and warn the leader when it can't be afforded *and* the
-///   warehouse has no room.
+///   the setup and warn the leader when it can't be afforded or the
+///   warehouse has no room for its crops.
 pub(crate) fn advance_manor_mode(world: &mut World) {
     let next_mode = match world.manor.mode() {
         ManorMode::Approved => {
@@ -156,9 +162,9 @@ pub(crate) fn advance_manor_mode(world: &mut World) {
         ManorMode::Modifiable => {
             for castle_id in owned_manor_castles(world) {
                 charge_next_period(world, castle_id);
+                // Java `storeMe()`s here only under `ALT_MANOR_SAVE_ALL_ACTIONS`.
+                save_after_action(world, castle_id);
             }
-            // Java only `storeMe()`s here under `ALT_MANOR_SAVE_ALL_ACTIONS`
-            // (off on this dist), so nothing is written.
             ManorMode::Approved
         }
         // A disabled manor never scheduled a change; nothing to do.

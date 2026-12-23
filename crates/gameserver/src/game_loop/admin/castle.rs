@@ -212,6 +212,8 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
             super::super::clans::strip_residential_skills_from_clan(world, clan_id, castle_id);
             // `removeOwner` also calls `removeCirclet(clan, residenceId)`.
             super::super::siege::treasury::remove_circlets_from_clan(world, clan_id, castle_id);
+            // `updateOwnerInDB(null)` → `CastleManorManager.resetManorData`.
+            super::super::manor::reset_manor_data(world, castle_id);
         }
         None => helpers::send_message(world, client_id, "Error during removing castle!"),
     }
@@ -399,9 +401,13 @@ pub(super) fn admin_manor(world: &mut World, client_id: u32) {
         ManorMode::Maintenance => "MAINTENANCE",
         ManorMode::Approved => "APPROVED",
     };
-    // `getNextModeChange()` formats `_nextModeChange` as `dd/MM HH:mm:ss`.
-    let change =
-        commons::util::format_day_month_time(super::super::manor::next_mode_change_at(world, now));
+    // `getNextModeChange()` formats `_nextModeChange` as `dd/MM HH:mm:ss`, or
+    // says "Disabled" when nothing is scheduled.
+    let change = if world.manor.mode() == ManorMode::Disabled {
+        "Disabled".to_string()
+    } else {
+        commons::util::format_day_month_time(super::super::manor::next_mode_change_at(world, now))
+    };
 
     // Java iterates `CastleManager.getCastles()`, which is id-ordered.
     let mut castles: Vec<(i32, String)> = world

@@ -16,6 +16,17 @@ pub(super) fn save_after_action(world: &World, castle_id: i32) {
     }
 }
 
+/// Java `resetManorData(castleId)`, run when a castle loses its owner: no-op
+/// with the manor off, else the castle's four lists are dropped and, under
+/// `AltManorSaveAllActions`, its rows too.
+pub(crate) fn reset_manor_data(world: &mut World, castle_id: i32) {
+    if !world.cfg.general.allow_manor {
+        return;
+    }
+    world.manor.reset(castle_id);
+    save_after_action(world, castle_id);
+}
+
 /// The autosave timer (`ThreadPool.scheduleAtFixedRate(this::storeMe, rate,
 /// rate)`): persist every castle's manor, then re-arm.
 ///

@@ -1857,16 +1857,17 @@ mod manor_calc_tests {
         // The alternative seed's base is only 20%.
         assert!(calc_sow_success(10, true, 10, 10, 19));
         assert!(!calc_sow_success(10, true, 10, 10, 20));
-        // Java quirk: a big mismatch is NOT floored at 1% — a mob 20 levels over
-        // the seed's band drives the chance ≤0, so even roll 0 fails.
-        assert!(!calc_sow_success(10, false, 10, 40, 0));
+        // A big mismatch is floored at 1% (Java's floor discards its result):
+        // a mob 20 levels over the seed's band still takes on roll 0 only.
+        assert!(calc_sow_success(10, false, 10, 40, 0));
+        assert!(!calc_sow_success(10, false, 10, 40, 1));
     }
 
     #[test]
     fn harvest_success_is_floored_at_one_percent() {
         // Matched levels: 100% (any roll 0..98 succeeds).
         assert!(calc_harvest_success(10, 10, 98));
-        // A large gap is clamped to 1% (unlike sow): roll 0 still succeeds.
+        // A large gap is clamped to 1%: roll 0 still succeeds.
         assert!(calc_harvest_success(10, 90, 0));
         assert!(!calc_harvest_success(10, 90, 1));
     }
