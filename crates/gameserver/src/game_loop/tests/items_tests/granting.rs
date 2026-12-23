@@ -367,11 +367,21 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         }
     }
 
+    // Round 10: `ExtractableItems.sendMessage` runs once per instance in its
+    // `extractedItems` map, so the pair is two "You have obtained" lines.
     let packets = drain(&mut rx);
-    let obtained_two = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE)
-        .into_iter()
-        .any(|id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1);
-    assert!(obtained_two, "message reports the pair as a count-2 grant");
+    let ids = ids_after_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE);
+    assert_eq!(
+        ids.iter()
+            .filter(|&&id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1)
+            .count(),
+        2,
+        "one line per earring instance"
+    );
+    assert!(
+        !ids.contains(&server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1),
+        "no count-2 line"
+    );
 
     // Equipping one instance must not touch (or vanish) the other.
     {
@@ -1167,4 +1177,62 @@ fn a_capsule_enchant_range_is_rolled_per_instance() {
         .collect();
     enchants.sort_unstable();
     assert_eq!(enchants, vec![3, 7]);
+}
+
+/// Round 10, `ExtractableItems`: `RateExtractable` multiplies the product's
+/// min and max, the box's own "$s1 disappeared." goes out with the destroy,
+/// and the stackable product is reported once, with its count, after it is
+/// in the bag.
+#[test]
+fn an_extractable_pack_applies_the_rate_and_says_the_box_disappeared() {
+    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
+    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
+    use crate::model::inventory::Inventory;
+
+    let (mut world, ..) = test_world();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    world.cfg.rates.rate_extractable = 2.0;
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+
+    let mut pack = ItemTemplate::default();
+    pack.item_id = 15195;
+    pack.name = "Pack".into();
+    pack.kind = ItemKind::Etc;
+    pack.handler = ItemHandler::ExtractableItems;
+    pack.capsuled_items = vec![CapsuledItem {
+        item_id: 15230,
+        min: 2,
+        max: 2,
+        chance: 100_000,
+        min_enchant: 0,
+        max_enchant: 0,
+    }];
+    world.data.item_data.insert_for_test(pack);
+    let mut product = ItemTemplate::default();
+    product.item_id = 15230;
+    product.name = "Product".into();
+    product.kind = ItemKind::Etc;
+    product.is_stackable = true;
+    world.data.item_data.insert_for_test(product);
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
+        inv.add_item(&data.item_data, 9001, 15195, 1);
+    }
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(9001));
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(15230), 4, "2 x RateExtractable 2.0");
+    assert_eq!(inv.count_of(15195), 0, "the pack is spent");
+    let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);
+    assert!(ids.contains(&server_packets::sm_ids::S1_DISAPPEARED));
+    assert_eq!(
+        ids.iter()
+            .filter(|&&id| id == server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1)
+            .count(),
+        1,
+        "one line for the one stack"
+    );
 }

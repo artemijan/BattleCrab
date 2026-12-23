@@ -293,6 +293,7 @@ mod resist_tests;
 mod resurrection_tests;
 mod ride_effect_tests;
 mod romp_wilbert_tests;
+mod round10_click_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

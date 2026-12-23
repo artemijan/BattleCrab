@@ -1299,6 +1299,14 @@ fn player_interact_think(world: &mut World, object_id: i32) {
         target::read_static_object(world, client_id, target_object_id);
         return;
     }
+    // `DoorClick`: the clan-hall or fortress owner arrived at the door.
+    if world
+        .objects
+        .has_component::<crate::model::door::Door>(&target_object_id)
+    {
+        target::door_click_interact(world, client_id, object_id, target_object_id);
+        return;
+    }
     target::interact_with_npc(world, client_id, object_id, target_object_id);
 }
 

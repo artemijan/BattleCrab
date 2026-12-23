@@ -345,15 +345,20 @@ fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     };
     let path = format!("{}data/html/help/{item_id}.htm", world.data.root);
     // Java's missing-file branch says so in the window rather than staying
-    // silent, which is how a datapack gap gets noticed.
-    let html = crate::data::htm_cache::read_htm_for(world, object_id, &path).unwrap_or_else(|| {
-        format!("<html><body>My Text is missing:<br>data/html/help/{item_id}.htm</body></html>")
-    });
-    helpers::send_to_client(
-        world,
-        client_id,
-        server_packets::npc_html_message_item(0, item_id, &html),
-    );
+    // silent, which is how a datapack gap gets noticed. Only that branch
+    // builds `NpcHtmlMessage(0, itemId)`; the page itself goes out as a plain
+    // `new NpcHtmlMessage()`, item id 0.
+    let packet = match crate::data::htm_cache::read_htm_for(world, object_id, &path) {
+        Some(html) => server_packets::npc_html_message(0, &html),
+        None => server_packets::npc_html_message_item(
+            0,
+            item_id,
+            &format!(
+                "<html><body>My Text is missing:<br>data/html/help/{item_id}.htm</body></html>"
+            ),
+        ),
+    };
+    helpers::send_to_client(world, client_id, packet);
     helpers::send_action_failed(world, client_id);
 }
 
@@ -461,38 +466,52 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
         return;
     };
-    let mount_npc_id = world
-        .objects
-        .get_component::<crate::model::Player>(&object_id)
-        .filter(|p| p.is_mounted())
-        .map(|p| p.mount_npc_id)
-        .unwrap_or(0);
-    let eats = mount_npc_id != 0
-        && world
-            .data
-            .pet_data
-            .get(mount_npc_id)
-            .is_some_and(|t| t.food.contains(&item_id));
-    if !eats {
-        // Java's fall-through for every other case, mount or not.
-        helpers::send_sm_to_player(
-            world,
-            object_id,
-            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
-            &[SmParam::ItemName(item_id)],
-        );
-        return;
-    }
-    // `player.destroyItem("Consume", objectId, 1, null, false)`.
-    let changes = destroy_item_by_id(world, object_id, item_id, 1);
-    if changes.is_empty() {
-        return;
-    }
-    inventory::send_inventory_update(world, object_id, changes);
+    // `skills.forEach(holder -> useFood(...))`: each of the food's skills is
+    // its own bite, with its own item spent, animation and effects.
     for (skill_id, skill_level) in item_skills(world, item_id) {
-        if let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) {
-            skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
+        let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
+            continue;
+        };
+        let mount_npc_id = world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)
+            .filter(|p| p.is_mounted())
+            .map(|p| p.mount_npc_id)
+            .unwrap_or(0);
+        let eats = mount_npc_id != 0
+            && world
+                .data
+                .pet_data
+                .get(mount_npc_id)
+                .is_some_and(|t| t.food.contains(&item_id));
+        // `player.destroyItem(NONE, objectId, 1, null, false)`.
+        let changes = if eats {
+            destroy_item_by_id(world, object_id, item_id, 1)
+        } else {
+            Vec::new()
+        };
+        if changes.is_empty() {
+            // Java's fall-through for every other case, mount or not.
+            helpers::send_sm_to_player(
+                world,
+                object_id,
+                sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+                &[SmParam::ItemName(item_id)],
+            );
+            continue;
         }
+        inventory::send_inventory_update(world, object_id, changes);
+        // `player.broadcastSkillPacket(new MagicSkillUse(player, player,
+        // skillId, skillLevel, 0, 0), player)`.
+        if let Some(pos) = maybe_position(world, object_id) {
+            let at = (object_id, pos.x, pos.y, pos.z);
+            broadcast::broadcast_including_self(
+                world,
+                object_id,
+                &server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0),
+            );
+        }
+        skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
     }
 }
 
@@ -622,15 +641,13 @@ pub(crate) fn use_item_by_object_id(
 
 /// `ItemSkillsTemplate.onItemUse`: `true` when a skill was used.
 fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
-    use crate::game_loop::skills::cast::{
-        check_skill_reuse, resolve_cast_target, set_skill_reuse, start_casting,
-    };
+    use crate::game_loop::skills::cast::{resolve_cast_target, set_skill_reuse, start_casting};
     use crate::game_loop::skills::effects::apply_skill_effects;
     use crate::model::Player;
     use crate::model::components::combat::Casting;
     use crate::model::skill::target::TargetType;
 
-    let (item_skills, immediate_effect, ex_immediate_effect, default_action, item_potion) = {
+    let (item_id, item_skills, immediate_effect, ex_immediate_effect, default_action, item_potion) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return false;
         };
@@ -641,6 +658,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             return false;
         };
         (
+            item.item_id,
             template.item_skills.clone(),
             template.immediate_effect,
             template.ex_immediate_effect,
@@ -657,11 +675,12 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     let item_left =
         crate::game_loop::items::item_reuse::remaining_ms(world, object_id, item_object_id);
     if item_left > 0 {
-        if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
-            crate::game_loop::items::item_reuse::send_remaining_message(
-                world, client_id, item_id, item_left,
-            );
-        }
+        crate::game_loop::items::item_reuse::send_remaining_message(
+            world,
+            client_id,
+            SmParam::ItemName(item_id),
+            item_left,
+        );
         return false;
     }
     if item_skills.is_empty() {
@@ -724,7 +743,35 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 continue;
             }
         }
-        if !check_skill_reuse(world, client_id, object_id, &skill) {
+        // `checkReuse(playable, itemSkill, item)`: the skill's own stamp, told
+        // as the time left under the item's name for a static skill and the
+        // skill's otherwise, with no `ActionFailed` and no short-reuse
+        // variant; then `isSkillDisabled` (a bare lock, a stun) skips the
+        // skill in silence.
+        let skill_left_ms = world
+            .objects
+            .get_component::<crate::model::components::skills::Reuses>(&object_id)
+            .and_then(|r| r.0.get(&skill.reuse_key()))
+            .filter(|r| r.until_tick > world.tick)
+            .map_or(0, |r| (r.until_tick - world.tick) as i64 * 100);
+        if skill_left_ms > 0 {
+            let name = if skill.is_static() {
+                SmParam::ItemName(item_id)
+            } else {
+                SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                }
+            };
+            crate::game_loop::items::item_reuse::send_remaining_message(
+                world,
+                client_id,
+                name,
+                skill_left_ms,
+            );
+            continue;
+        }
+        if skills::cast::is_skill_disabled(world, object_id, &skill) {
             continue;
         }
         let target_oid = match skill.target_type {
@@ -868,8 +915,9 @@ pub(super) fn destroy_used_item(world: &mut World, object_id: i32, item_object_i
 /// by "pick one of N" reward boxes) — capped at a generous iteration count
 /// so a misconfigured item (chances that can never sum to the minimum)
 /// can't hang the single-threaded game loop the way it could a Java
-/// per-client thread. Per-entry enchant rolls are skipped (later milestone;
-/// nothing currently loaded needs them).
+/// per-client thread. `RateExtractable` scales each product's min and max,
+/// and the "You have obtained" lines go out per item instance once
+/// everything is in the bag.
 fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     let (capsules, count_min, count_max) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
@@ -909,73 +957,135 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
 
     // `DailyResetManager.RESET_ITEMS` (the Balthus Knights supply box) is
     // kept: its reuse is what limits it, and the daily reset clears that.
+    // Everything else goes through `destroyItem(FEE, objectId, 1, player,
+    // true)`, whose `sendMessage` is the "$s1 disappeared." line.
     let item_id = inventory::item_id_of(world, object_id, item_object_id).unwrap_or(0);
     if !crate::game_loop::upkeep::daily_tasks::RESET_ITEMS.contains(&item_id) {
         destroy_used_item(world, object_id, item_object_id);
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_DISAPPEARED,
+            &[SmParam::ItemName(item_id)],
+        );
     }
 
-    // `(item id, amount, (minEnchant, maxEnchant))`.
-    let mut granted: Vec<(i32, i64, (i32, i32))> = Vec::new();
-    for _ in 0..1000 {
+    // Java's `extractedItems` map: one entry per item instance the box put
+    // into the bag, with the count it received. Its size, not the number of
+    // products that hit, is what `extractableCountMin`/`Max` compare against:
+    // a stackable product rolled twice is one entry, a non-stackable product
+    // of three is three.
+    let rate = world.cfg.rates.rate_extractable;
+    let mut extracted: Vec<(i32, i32, i64)> = Vec::new();
+    // `extractableCountMin > 0` re-rolls the whole list until the map holds
+    // that many entries. Java's `while` can spin for ever on a list that
+    // cannot reach the minimum; the single game thread stops after 1000
+    // passes instead.
+    let mut passes = 0;
+    loop {
         for product in &capsules {
-            if count_max > 0 && granted.len() as i32 >= count_max {
+            if count_max > 0 && extracted.len() as i32 == count_max {
                 break;
             }
             if world.roll(100_000) > product.chance {
                 continue;
             }
-            let span = (product.max - product.min + 1).max(1) as i32;
-            let amount = if product.max == product.min {
-                product.min
+            // `(long) (expi.getMin() * RATE_EXTRACTABLE)`, and the same for
+            // the max.
+            let min = (product.min as f64 * rate) as i64;
+            let max = (product.max as f64 * rate) as i64;
+            let amount = if max == min {
+                min
             } else {
-                product.min + world.roll(span) as i64
+                min + world.roll((max - min + 1) as i32) as i64
             };
-            if amount != 0 {
-                granted.push((
-                    product.item_id,
-                    amount,
-                    (product.min_enchant, product.max_enchant),
-                ));
+            if amount == 0 {
+                continue;
             }
+            // "Do not extract the same item", only on the re-rolling branch.
+            if count_min > 0
+                && extracted.iter().any(|e| e.1 == product.item_id)
+                && capsules.len() as i32 >= count_max
+            {
+                continue;
+            }
+            if world.data.item_data.get(product.item_id).is_none() {
+                warn!(
+                    "ExtractableItems: no product template with id {}",
+                    product.item_id
+                );
+                continue;
+            }
+            let Some(added) =
+                inventory::add_inventory_item_tracked(world, object_id, product.item_id, amount)
+            else {
+                warn!(
+                    "ExtractableItems: object-id pool exhausted, dropping {}x{amount}",
+                    product.item_id
+                );
+                continue;
+            };
+            // `if (expi.getMaxEnchant() > 0) newItem.setEnchantLevel(Rnd.get(
+            // minEnchant, maxEnchant))`, once per instance created: a
+            // stackable (or a single item) is one instance, a non-stackable
+            // count one each.
+            if product.max_enchant > 0 {
+                for &(oid, _) in &added {
+                    let level = product.min_enchant
+                        + world.roll(product.max_enchant - product.min_enchant + 1);
+                    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) {
+                        inv.set_enchant_level(oid, level);
+                    }
+                }
+            }
+            let per_instance = if added.len() == 1 { amount } else { 1 };
+            for &(oid, _) in &added {
+                match extracted.iter_mut().find(|e| e.0 == oid) {
+                    Some(entry) => entry.2 += per_instance,
+                    None => extracted.push((oid, product.item_id, per_instance)),
+                }
+            }
+            let changes = inventory::added_changes(world, object_id, &added);
+            inventory::send_inventory_update(world, object_id, changes);
         }
-        if granted.len() as i32 >= count_min {
+        passes += 1;
+        if count_min <= 0 || extracted.len() as i32 >= count_min || passes >= 1000 {
             break;
         }
     }
 
-    if granted.is_empty() {
+    if extracted.is_empty() {
         helpers::send_to_client(
             world,
             client_id,
             server_packets::system_message_with(sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE, &[]),
         );
-        return true;
     }
-
-    for (item_id, amount, (min_enchant, max_enchant)) in granted {
-        let Some(added) = inventory::add_inventory_item_tracked(world, object_id, item_id, amount)
-        else {
-            warn!("ExtractableItems: object-id pool exhausted, dropping {item_id}x{amount}");
-            continue;
+    // `sendMessage`, per instance and after everything is in the bag: the
+    // count when more than one, else the enchant level when there is one.
+    for (oid, product_id, count) in extracted {
+        let enchant = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(oid))
+            .map_or(0, |it| it.enchant_level);
+        let sm = if count > 1 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+                &[SmParam::ItemName(product_id), SmParam::Long(count)],
+            )
+        } else if enchant > 0 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
+                &[SmParam::Int(enchant), SmParam::ItemName(product_id)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_OBTAINED_S1,
+                &[SmParam::ItemName(product_id)],
+            )
         };
-        // `if (expi.getMaxEnchant() > 0) newItem.setEnchantLevel(Rnd.get(
-        // minEnchant, maxEnchant))`, once per instance created: a stackable (or
-        // a single item) is one instance, a non-stackable count one each.
-        if max_enchant > 0 {
-            for &(oid, _) in &added {
-                let level = min_enchant + world.roll(max_enchant - min_enchant + 1);
-                if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) {
-                    inv.set_enchant_level(oid, level);
-                }
-            }
-        }
-        let changes = inventory::added_changes(world, object_id, &added);
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::obtained_item_sm(item_id, amount),
-        );
-        inventory::send_inventory_update(world, object_id, changes);
+        helpers::send_to_client(world, client_id, sm);
     }
     true
 }

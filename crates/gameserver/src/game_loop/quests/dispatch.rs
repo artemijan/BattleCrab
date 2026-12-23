@@ -137,8 +137,22 @@ pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: 
 }
 
 /// `QuestLink.showQuestChooseWindow`: one `<button>` per quest, colored and
-/// labeled by state (`<fstring>{questId}01/02/03</fstring>` — client-side
+/// labeled by state (`<fstring>{nameId}01/02/03</fstring>`, `quest_name_npc_string_id` — client-side
 /// strings). A single *available* quest short-circuits straight to it.
+/// Port of `Quest.getNpcStringId()`: the NpcString block holding a quest's
+/// name (`<id>01` / `02` / `03` = can start / in progress / completed). Quests
+/// above 10000 keep their names 5000 lower (Q10393 -> 539301 "|Lv. 46 - 51|
+/// Kekropus' Letter: A Clue Completed"); the raw quest id named strings the
+/// client does not have, so every button showed an icon with no label. (Java's
+/// `_questNameNpcStringId` override is never set on this chronicle.)
+fn quest_name_npc_string_id(quest_id: i32) -> i32 {
+    if quest_id > 10000 {
+        quest_id - 5000
+    } else {
+        quest_id
+    }
+}
+
 fn show_quest_choose_window(
     world: &mut World,
     client_id: u32,
@@ -161,7 +175,7 @@ fn show_quest_choose_window(
                 "<font color=\"{color}\"><button icon=\"quest\" align=\"left\" \
                  action=\"bypass npc_{npc_oid}_Script {}\"><fstring>{}{suffix}</fstring></button></font>",
                 q.name(),
-                q.id(),
+                quest_name_npc_string_id(q.id()),
             ));
         };
         let qstate = world

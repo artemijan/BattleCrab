@@ -151,14 +151,13 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
     else {
         return false;
     };
-    if !accepted {
-        return true;
-    }
     let Some(pos) = position::maybe_position(world, object_id) else {
         return true;
     };
     // Java re-checks the spacing on the *answer* as well as the use: 15 s is
-    // long enough for someone else to have posted next to you.
+    // long enough for someone else to have posted next to you. The check
+    // comes before Java looks at the answer, so a "no" next to another
+    // ticket hears it too.
     if too_close_to_another_ticket(world, pos.x, pos.y, pos.z) {
         if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
             send_sm_and_action_failed(
@@ -168,6 +167,9 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
                 &[],
             );
         }
+        return true;
+    }
+    if !accepted {
         return true;
     }
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {

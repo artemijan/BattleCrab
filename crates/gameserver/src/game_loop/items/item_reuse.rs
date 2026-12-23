@@ -68,18 +68,18 @@ pub(crate) fn stamp(
     }
 }
 
-/// `UseItem.reuseData` and `ItemSkillsTemplate.checkReuse`'s message: the
-/// item's name and the time left, in hours, minutes or seconds.
+/// `UseItem.reuseData` and `ItemSkillsTemplate.checkReuse`'s message: a name
+/// and the time left, in hours, minutes or seconds. The name is the item's,
+/// except for `checkReuse` on a non-static item skill, which names the skill.
 pub(crate) fn send_remaining_message(
     world: &World,
     client_id: u32,
-    item_id: i32,
+    name: SmParam,
     remaining_ms: i64,
 ) {
     let hours = (remaining_ms / 3_600_000) as i32;
     let minutes = ((remaining_ms % 3_600_000) / 60_000) as i32;
     let seconds = ((remaining_ms / 1000) % 60) as i32;
-    let name = SmParam::ItemName(item_id);
     let (id, params) = if hours > 0 {
         (
             sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
@@ -147,7 +147,7 @@ pub(crate) fn refuses_use(
     if left <= 0 {
         return false;
     }
-    send_remaining_message(world, client_id, item_id, left);
+    send_remaining_message(world, client_id, SmParam::ItemName(item_id), left);
     send_shared_group_update(world, client_id, item_id, group, left, reuse);
     true
 }

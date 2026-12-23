@@ -209,6 +209,31 @@ fn mercenaries_cannot_be_posted_on_top_of_each_other() {
     assert_eq!(world.mercenaries[&CASTLE].len(), 2, "far enough apart");
 }
 
+/// Round 10: `MercTicket`'s answer runs the too-close check before it looks
+/// at the answer, so a "no" given next to another ticket still hears it.
+#[test]
+fn a_no_next_to_another_ticket_still_hears_it_is_too_close() {
+    let (mut world, mut rx) = merc_world(5);
+    place(&mut world);
+    if let Some(p) = world.objects.get_component_mut::<Position>(&LORD) {
+        p.x = 30;
+    }
+    let obj = ticket_oid(&world);
+    use_mercenary_ticket(&mut world, CID, LORD, obj, TICKET);
+    if let Some(p) = world.objects.get_component_mut::<Position>(&LORD) {
+        p.x = 0;
+    }
+    drain(&mut rx);
+
+    handle_mercenary_confirm(&mut world, LORD, false);
+
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::POSITIONING_CANNOT_BE_DONE_HERE_BECAUSE_THE_DISTANCE_BETWEEN_MERCENARIES_IS_TOO_SHORT
+    ));
+    assert_eq!(world.mercenaries[&CASTLE].len(), 1);
+}
+
 /// `isAtNpcLimit` — the `<guard>` row's `npcMaxAmount` caps how many of that
 /// ticket a castle may field.
 #[test]

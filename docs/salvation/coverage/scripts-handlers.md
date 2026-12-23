@@ -51,23 +51,23 @@ handlers. **Date:** 2026-12-23. Read-only census; no code was changed.
 
 | Status | Units | Java lines |
 |---|---:|---:|
-| audited | 78 | 7947 |
-| partial | 18 | 3439 |
-| ported, not audited | 643 | 64156 |
+| audited | 114 | 12151 |
+| partial | 14 | 3033 |
+| ported, not audited | 611 | 60358 |
 | not ported | 8 | 433 |
 | n/a | 60 | 4303 |
 | **total** | **807** | **80278** |
 
-**Audited: 11.6% of units** and **12.7% of lines** (partial counted as half, n/a left out).
+**Audited: 16.2% of units** and **18.0% of lines** (partial counted as half, n/a left out).
 
 By directory:
 
 | Directory | Units | Lines | audited | partial | ported, not audited | not ported | n/a | % audited (units / lines) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | (top level) | 5 | 1410 | 0 | 1 | 3 | 0 | 1 | 12% / 27% |
-| actions/click | 10 | 893 | 0 | 0 | 10 | 0 | 0 | 0% / 0% |
-| actions/shiftclick | 6 | 517 | 0 | 0 | 1 | 5 | 0 | 0% / 0% |
-| actions/user | 24 | 1741 | 14 | 2 | 6 | 2 | 0 | 62% / 55% |
+| actions/click | 10 | 893 | 10 | 0 | 0 | 0 | 0 | 100% / 100% |
+| actions/shiftclick | 6 | 517 | 1 | 0 | 0 | 5 | 0 | 17% / 44% |
+| actions/user | 24 | 1741 | 22 | 0 | 0 | 2 | 0 | 92% / 96% |
 | bypass/communityboard | 9 | 1759 | 5 | 0 | 4 | 0 | 0 | 56% / 87% |
 | bypass/npc | 21 | 2813 | 8 | 1 | 10 | 1 | 1 | 42% / 30% |
 | chat/channels | 14 | 1327 | 13 | 0 | 0 | 0 | 1 | 100% / 100% |
@@ -76,7 +76,7 @@ By directory:
 | chat/commands/voiced | 14 | 2470 | 0 | 6 | 2 | 0 | 6 | 38% / 45% |
 | conditions | 3 | 143 | 0 | 0 | 0 | 0 | 3 | 0% / 0% |
 | dailymissions | 10 | 951 | 0 | 1 | 9 | 0 | 0 | 5% / 5% |
-| items | 32 | 3872 | 13 | 2 | 15 | 0 | 2 | 47% / 40% |
+| items | 32 | 3872 | 30 | 0 | 0 | 0 | 2 | 100% / 100% |
 | punishments | 3 | 603 | 0 | 2 | 1 | 0 | 0 | 33% / 40% |
 | skill/conditions | 122 | 6589 | 5 | 0 | 91 | 0 | 26 | 5% / 8% |
 | skill/effects | 385 | 28159 | 15 | 3 | 348 | 0 | 19 | 5% / 6% |
@@ -98,16 +98,16 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `actions/click/ArtefactClick.java` | 69 | ported, not audited | game_loop/combat/target.rs (generic NPC branch) | No artefact-specific branch; select/interact through the NPC path |
-| `actions/click/DecoyClick.java` | 50 | ported, not audited | game_loop/combat/target.rs (generic NPC branch) | No decoy-specific branch |
-| `actions/click/DoorClick.java` | 109 | ported, not audited | game_loop/combat/target.rs, combat/intent.rs | `DoorAction` in port comments |
-| `actions/click/ItemClick.java` | 61 | ported, not audited | game_loop/combat/target.rs | `ItemAction`: walk-to-pickup, mercenary-ticket refusal |
-| `actions/click/NpcClick.java` | 155 | ported, not audited | game_loop/combat/target.rs, combat/intent.rs | `NpcAction` interact path (G8) |
-| `actions/click/PetClick.java` | 95 | ported, not audited | game_loop/combat/target.rs | R2 pets "Not reached": target rules for clicking a summon |
-| `actions/click/PlayerClick.java` | 121 | ported, not audited | game_loop/combat/target.rs | Store walk-up part touched by R1 §B "Clicking a store … walking up" (fixed); the rest not compared |
-| `actions/click/StaticObjectClick.java` | 89 | ported, not audited | game_loop/combat/target.rs (`read_static_object`) |  |
-| `actions/click/SummonClick.java` | 94 | ported, not audited | game_loop/combat/target.rs | R2 pets "Not reached" |
-| `actions/click/TrapClick.java` | 50 | ported, not audited | game_loop/combat/target.rs |  |
+| `actions/click/ArtefactClick.java` | 69 | audited, round 10 | game_loop/combat/target.rs (generic NPC branch) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/DecoyClick.java` | 50 | audited, round 10 | game_loop/combat/target.rs (generic NPC branch) | `parity-audit-2026-12-23-round10-item-click-handlers.md` §4 (locked target) and "Not reached" (no reachable decoy) |
+| `actions/click/DoorClick.java` | 109 | audited, round 10 | game_loop/combat/target.rs, combat/intent.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/ItemClick.java` | 61 | audited, round 10 | game_loop/combat/target.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/NpcClick.java` | 155 | audited, round 10 | game_loop/combat/target.rs, combat/intent.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/PetClick.java` | 95 | audited, round 10 | game_loop/combat/target.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/PlayerClick.java` | 121 | audited, round 10 | game_loop/combat/target.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/StaticObjectClick.java` | 89 | audited, round 10 | game_loop/combat/target.rs (`read_static_object`) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/SummonClick.java` | 94 | audited, round 10 | game_loop/combat/target.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/click/TrapClick.java` | 50 | audited, round 10 | game_loop/combat/target.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 
 ### actions/shiftclick
 
@@ -115,7 +115,7 @@ By directory:
 |---|---:|---|---|---|
 | `actions/shiftclick/DoorShiftClick.java` | 83 | ported, round 7 | game_loop/admin/shift_click.rs | GM door info window (`doorinfo.htm`, targetable `StaticObjectInfo`); tests `gm_shift_click_on_a_door_opens_the_door_info_window`, `a_players_shift_click_on_a_door_only_selects_it` |
 | `actions/shiftclick/ItemShiftClick.java` | 49 | ported, round 7 | game_loop/admin/shift_click.rs | GM item info window; test `gm_shift_click_on_a_ground_item_shows_its_ids_and_owner` |
-| `actions/shiftclick/NpcShiftClick.java` | 225 | ported, not audited | game_loop/admin/npc_info.rs, game_loop/npc/view.rs | GM `npcinfo` branch + `AltGameViewNpc` player view |
+| `actions/shiftclick/NpcShiftClick.java` | 225 | audited, round 10 | game_loop/admin/npc_info.rs, game_loop/npc/view.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/shiftclick/PlayerShiftClick.java` | 54 | ported, round 7 | game_loop/admin/shift_click.rs | `admin_character_info <name>`; test `gm_shift_click_on_a_player_opens_character_info` |
 | `actions/shiftclick/StaticObjectShiftClick.java` | 53 | ported, round 7 | game_loop/admin/shift_click.rs | GM static-object info; test `gm_shift_click_on_a_static_object_shows_its_mesh_index` |
 | `actions/shiftclick/SummonShiftClick.java` | 53 | ported, round 7 | game_loop/admin/shift_click.rs | `admin_summon_info`; test `gm_shift_click_on_a_summon_opens_summon_info` |
@@ -124,27 +124,27 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `actions/user/AirshipAction.java` | 77 | ported, not audited | game_loop/space/clan_airships.rs |  |
-| `actions/user/BotReport.java` | 43 | ported, not audited | game_loop/moderation/bot_report.rs |  |
+| `actions/user/AirshipAction.java` | 77 | audited, round 10 | game_loop/space/clan_airships.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/user/BotReport.java` | 43 | audited, round 10 | game_loop/moderation/bot_report.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/InstanceZoneInfo.java` | 35 | ported, round 7 | game_loop/client/actions.rs | reuses `send_inzone_waiting`; test `the_instance_zone_action_opens_the_inzone_waiting_window` |
 | `actions/user/PetAttack.java` | 75 | audited | game_loop/servitor/ai.rs | R2 pets §2.2 (`Summon.canAttack`) |
 | `actions/user/PetHold.java` | 55 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 (Stop/Hold state) |
 | `actions/user/PetMove.java` | 56 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 | `actions/user/PetSkillUse.java` | 80 | audited | game_loop/servitor/ai.rs | R2 pets §2.8 |
 | `actions/user/PetStop.java` | 54 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 |
-| `actions/user/PrivateStore.java` | 124 | partial | game_loop/client/actions.rs, commerce/private_store.rs | R1 §B Private store (manufacture action 51 refusals, store paths); the package/sell/buy branches of the handler itself not walked |
+| `actions/user/PrivateStore.java` | 124 | audited, round 10 | game_loop/client/actions.rs, commerce/private_store.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/Ride.java` | 34 | audited | game_loop/client/actions.rs, admin/mounts.rs | R2 pets §2.1 |
-| `actions/user/RunWalk.java` | 45 | ported, not audited | game_loop/client/actions.rs |  |
+| `actions/user/RunWalk.java` | 45 | audited, round 10 | game_loop/client/actions.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/ServitorAttack.java` | 66 | audited | game_loop/servitor/ai.rs | R2 pets §2.2 |
 | `actions/user/ServitorHold.java` | 51 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 |
 | `actions/user/ServitorMode.java` | 71 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 | `actions/user/ServitorMove.java` | 59 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 | `actions/user/ServitorSkillUse.java` | 65 | audited | game_loop/servitor/ai.rs | R2 pets §2.5 (`Summon.useMagic` refusals) |
 | `actions/user/ServitorStop.java` | 50 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 |
-| `actions/user/SitStand.java` | 92 | partial | game_loop/character/sit_stand.rs | PC "Movement and actions": 2.5 s guard, sit at arrival; the throne/chair and fake-death branches not compared |
-| `actions/user/SocialAction.java` | 358 | ported, not audited | game_loop/client/actions.rs (`social_action`) | 358 lines; R4 fishing notes social actions are refused while fishing |
-| `actions/user/TacticalSignTarget.java` | 41 | ported, not audited | game_loop/party/tactical.rs |  |
-| `actions/user/TacticalSignUse.java` | 41 | ported, not audited | game_loop/party/tactical.rs |  |
+| `actions/user/SitStand.java` | 92 | audited, round 10 | game_loop/character/sit_stand.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/user/SocialAction.java` | 358 | audited, round 10 | game_loop/client/actions.rs (`social_action`) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/user/TacticalSignTarget.java` | 41 | audited, round 10 | game_loop/party/tactical.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `actions/user/TacticalSignUse.java` | 41 | audited, round 10 | game_loop/party/tactical.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/TeleportBookmark.java` | 33 | ported, round 7 | game_loop/client/actions.rs | Java body is empty: an empty arm; test `the_teleport_bookmark_action_sends_nothing` |
 | `actions/user/UnsummonPet.java` | 64 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 | `actions/user/UnsummonServitor.java` | 72 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
@@ -361,36 +361,36 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `items/Appearance.java` | 61 | ported, not audited | game_loop/items/appearance.rs | 1408 items carry it |
+| `items/Appearance.java` | 61 | audited, round 10 | game_loop/items/appearance.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/BeastSoulShot.java` | 161 | audited | game_loop/items/shots.rs, servitor/shots.rs | R1 §A Shots; PC "Summon auto-shots … beast shots by hand", second pass |
 | `items/BeastSpiritShot.java` | 162 | audited | game_loop/items/shots.rs, servitor/shots.rs | R1 §A Shots; PC "Blessed Beast Spiritshot" |
 | `items/BlessedSoulShots.java` | 131 | n/a | - | No item in the dist names it (PLAN R14a) |
 | `items/BlessedSpiritShot.java` | 122 | audited | game_loop/items/shots.rs | R1 §A Shots; PC "Shots and enchanting" |
-| `items/Book.java` | 63 | ported, not audited | game_loop/items/etc_item.rs |  |
-| `items/Bypass.java` | 58 | ported, not audited | game_loop/items/etc_item.rs |  |
-| `items/Calculator.java` | 42 | ported, not audited | game_loop/items/etc_item.rs | PLAN R14a |
+| `items/Book.java` | 63 | audited, round 10 | game_loop/items/etc_item.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/Bypass.java` | 58 | audited, round 10 | game_loop/items/etc_item.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/Calculator.java` | 42 | audited, round 10 | game_loop/items/etc_item.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/ChangeAttributeCrystal.java` | 74 | audited | game_loop/items/attributes.rs | R2 crafting "Compared" |
-| `items/CharmOfCourage.java` | 87 | partial | game_loop/items/etc_item.rs, combat/death/player_death.rs | R1 §A Resurrection (Die packet To Village flag with the charm); the item use itself not compared. PLAN R14a |
-| `items/Elixir.java` | 40 | ported, not audited | game_loop/items/etc_item.rs |  |
+| `items/CharmOfCourage.java` | 87 | audited, round 10 | game_loop/items/etc_item.rs, combat/death/player_death.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/Elixir.java` | 40 | audited, round 10 | game_loop/items/etc_item.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/EnchantAttribute.java` | 58 | audited | game_loop/items/attributes.rs | R2 crafting "Compared": `EnchantAttribute` handler |
 | `items/EnchantScrolls.java` | 65 | audited | game_loop/items/enchant.rs | R1 §A Enchanting; PC "Enchant gates …", "Enchant messages" |
 | `items/EventItem.java` | 114 | n/a | - | No item in the dist names it (PLAN R14a) |
-| `items/ExtractableItems.java` | 272 | ported, not audited | game_loop/items/etc_item.rs (`extract_item`) | 2912 items carry it |
-| `items/FatedSupportBox.java` | 146 | ported, not audited | game_loop/items/support_boxes.rs | PLAN R14a |
+| `items/ExtractableItems.java` | 272 | audited, round 10 | game_loop/items/etc_item.rs (`extract_item`) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/FatedSupportBox.java` | 146 | audited, round 10 | game_loop/items/support_boxes.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/FishShots.java` | 99 | audited | game_loop/items/shots.rs | PC second pass "Fishing shots (`FishShots`, gold shot)"; R4 fishing "Compared" |
 | `items/Harvester.java` | 69 | audited | game_loop/items/etc_item.rs (`use_harvester`) | R4 manor "Compared": `Harvester.onItemUse` |
-| `items/ItemSkills.java` | 45 | ported, not audited | game_loop/items/etc_item.rs (`use_item_skills`) | 4274 items carry it: potions, scrolls, food |
-| `items/ItemSkillsTemplate.java` | 262 | ported, not audited | game_loop/items/etc_item.rs, items/item_reuse.rs | Base of ItemSkills/SummonItems; R2 pets compared the `SummonItems` guards on top of it |
-| `items/Maps.java` | 46 | ported, not audited | game_loop/items/etc_item.rs | PLAN R14a |
-| `items/MercTicket.java` | 122 | ported, not audited | game_loop/siege/mercenaries.rs | R3 §4 compared ticket lifetime at siege start/end, not the placing handler |
-| `items/NicknameColor.java` | 43 | ported, not audited | game_loop/character/nickname.rs |  |
-| `items/PaulinasSupportBox.java` | 731 | ported, not audited | game_loop/items/support_boxes.rs | 731 lines; PLAN R14a (F155, F156) |
-| `items/PetFood.java` | 103 | partial | game_loop/servitor/feeding.rs | R2 pets §3.5 (feeding by hand broadcast); the rest not compared |
+| `items/ItemSkills.java` | 45 | audited, round 10 | game_loop/items/etc_item.rs (`use_item_skills`) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/ItemSkillsTemplate.java` | 262 | audited, round 10 | game_loop/items/etc_item.rs, items/item_reuse.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/Maps.java` | 46 | audited, round 10 | game_loop/items/etc_item.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/MercTicket.java` | 122 | audited, round 10 | game_loop/siege/mercenaries.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/NicknameColor.java` | 43 | audited, round 10 | game_loop/character/nickname.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/PaulinasSupportBox.java` | 731 | audited, round 10 | game_loop/items/support_boxes.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
+| `items/PetFood.java` | 103 | audited, round 10 | game_loop/servitor/feeding.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/Recipes.java` | 120 | audited | game_loop/commerce/crafting.rs | R2 crafting "Compared": `Recipes` item handler |
-| `items/RollingDice.java` | 102 | ported, not audited | game_loop/items/etc_item.rs (`roll_dice`) |  |
+| `items/RollingDice.java` | 102 | audited, round 10 | game_loop/items/etc_item.rs (`roll_dice`) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/Seed.java` | 102 | audited | game_loop/items/etc_item.rs, manor | R4 manor §4.2 and "Compared" |
 | `items/SoulShots.java` | 128 | audited | game_loop/items/shots.rs | R1 §A Shots; PC "Shots and enchanting" |
-| `items/SpecialXMas.java` | 42 | ported, not audited | game_loop/items/etc_item.rs | PLAN R14a |
+| `items/SpecialXMas.java` | 42 | audited, round 10 | game_loop/items/etc_item.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `items/SpiritShot.java` | 122 | audited | game_loop/items/shots.rs | R1 §A Shots; PC "Shots and enchanting" |
 | `items/SummonItems.java` | 80 | audited | game_loop/items/etc_item.rs (`summon_item_allowed`) | R2 pets "Compared": `SummonItems` guards |
 
@@ -535,7 +535,7 @@ The four admin batches bring both to about 99 %. Ordered by gameplay impact:
 | 1 | **Damage, triggers, traits, dispel effects.** Audited, round 7 (`parity-audit-2026-12-23-round7-effects-damage.md`). All of `build/damage.rs` (PhysicalDamage, MagicalDamage, FatalBlow, EnergyDamage, the soul and HpLink variants, DeathLink, Lethal, …), the 8 triggers, both trait effects, the 7 dispels | 37 | 4,743 | `data/skill_data/build/{damage,triggers,traits,dispel}.rs`, `game_loop/skills/effects/` same names, `model/formulas/` |
 | 2 | **Crowd control and blocks.** Audited, round 8 (`parity-audit-2026-12-23-round8-effects-control.md`). All of `build/control.rs`: roots, fear, confuse, knock-back, pull-back, air bind, the mute family, the Block* flags, hide, fake death, transformation, disarmor | 44 | 3,573 | `build/control.rs`, `skills/effects/control.rs` |
 | 3 | **Heals, restores, buffs, over-time.** Audited, round 8 (`parity-audit-2026-12-23-round8-effects-heal-buff.md`). `build/support.rs` remainder plus the 11 `build/ticks.rs` effects (DoT/HoT, MP drain, ManaHealOverTime) | 46 | 4,361 | `build/{support,ticks}.rs`, `skills/effects/{support,ticks,vitals}.rs` |
-| 4 | **Items and clicks a player meets first.** ItemSkills (4,274 items), ExtractableItems (2,912), ItemSkillsTemplate, Elixir, Appearance, Book, Bypass, MercTicket, the support boxes, RollingDice, NicknameColor, Maps/Calculator/SpecialXMas, the rest of CharmOfCourage and PetFood; the 10 click handlers (NpcClick, DoorClick, PlayerClick, PetClick, SummonClick, …); the remaining user actions (SocialAction, SitStand, PrivateStore, RunWalk, BotReport, AirshipAction, tactical signs); NpcShiftClick | 36 | 4,204 | `items/etc_item.rs`, `items/support_boxes.rs`, `combat/target.rs`, `client/actions.rs`, `admin/npc_info.rs`, `npc/view.rs` |
+| 4 | **Items and clicks a player meets first.** Audited, round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`). ItemSkills (4,274 items), ExtractableItems (2,912), ItemSkillsTemplate, Elixir, Appearance, Book, Bypass, MercTicket, the support boxes, RollingDice, NicknameColor, Maps/Calculator/SpecialXMas, the rest of CharmOfCourage and PetFood; the 10 click handlers (NpcClick, DoorClick, PlayerClick, PetClick, SummonClick, …); the remaining user actions (SocialAction, SitStand, PrivateStore, RunWalk, BotReport, AirshipAction, tactical signs); NpcShiftClick | 36 | 4,204 | `items/etc_item.rs`, `items/support_boxes.rs`, `combat/target.rs`, `client/actions.rs`, `admin/npc_info.rs`, `npc/view.rs` |
 | 5 | **Skill conditions.** Audited, round 10 (`parity-audit-2026-12-23-round10-skill-conditions.md`). The 91 ported ones not yet compared (the `Op*`, `Remain*`, `Equip*`, `Target*`, `Can*` families); 54 lines on average, so one batch | 91 | 4,897 | `data/skill_data/mod.rs` condition parser, `game_loop/skills/conditions.rs` |
 | 6 | **Targets, affect scopes, affect objects.** All 52 but PcBody (FortressFlagpole is in R3's "Not reached") | 51 | 4,336 | `data/skill_data/build/mod.rs`, `game_loop/skills/cast/target.rs`, `game_loop/skills/affect.rs` |
 | 7 | **Typed stat effects.** All of `build/stats.rs` (64 effects plus the 3 that also sit in the registry) | 67 | 4,104 | `build/stats.rs`, `game_loop/stats/` |

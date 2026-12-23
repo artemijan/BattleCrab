@@ -371,9 +371,9 @@ fn target_me_locks_a_playable_and_ignores_a_monster() {
 }
 
 /// The lock's whole purpose: `Npc.canTarget` refuses a *different NPC* while it
-/// holds ("Failed to change enmity"). It is an NPC-side gate only — the victim
-/// can still click players and items, which is what stops it from reading as a
-/// blanket targeting freeze.
+/// holds ("Failed to change enmity"). `PlayerClick` and the summon, trap and
+/// decoy clicks refuse the same way (round 10); items, doors and static
+/// objects can still be clicked, so it is not a blanket targeting freeze.
 #[test]
 fn a_locked_target_cannot_click_a_different_npc() {
     let (mut world, _db, _l) = cc2_world();
