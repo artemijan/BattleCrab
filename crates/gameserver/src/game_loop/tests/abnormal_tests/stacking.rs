@@ -238,6 +238,7 @@ fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
         &Default::default(),
         &Default::default(),
         &Default::default(),
+        false,
         &world.data,
     );
     assert_eq!(packet[0], 0x5F);

@@ -863,6 +863,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         &bundle.skill_enchants,
         &crate::model::components::skills::ClanSkills::default(),
         &crate::model::components::skills::OptionSkills::default(),
+        world
+            .clans
+            .get(&player.clan_id)
+            .is_some_and(|c| c.reputation_score < 0),
         data,
     ));
     session.send(ew::acquire_skill_list(

@@ -335,6 +335,7 @@ pub fn skill_list(
     enchants: &crate::model::components::skills::SkillEnchants,
     clan_skills: &crate::model::components::skills::ClanSkills,
     option_skills: &crate::model::components::skills::OptionSkills,
+    clan_reputation_negative: bool,
     data: &GameData,
 ) -> Vec<u8> {
     // Java `sendSkillList` writes the player's own skills *and* everything it
@@ -371,8 +372,12 @@ pub fn skill_list(
         w.write_i16(enchants.0.get(&skill_id).copied().unwrap_or(0) as i16);
         w.write_i32(skill_id);
         w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
-        w.write_u8(0); // disabled
-        w.write_u8(0); // enchanted
+        // `isDisabled`: a clan skill while the clan's reputation is below 0.
+        let disabled =
+            clan_reputation_negative && data.pledge_skill_trees.is_clan_skill(skill_id, level);
+        w.write_u8(disabled as u8);
+        // `CanEnchant`: `skill.isEnchantable()`, the skill has a route.
+        w.write_u8(!data.skill_data.enchant_routes(skill_id, level).is_empty() as u8);
     }
     w.write_i32(-1); // last learned skill id (none new this burst)
     w.into_bytes()

@@ -69,11 +69,18 @@ fn send_invisible_visual(world: &World, client_id: u32, object_id: i32, invisibl
 /// visibility system won't describe the GM to anyone (see `send_char_info`).
 /// Either way the GM's own client gets the STEALTH abnormal-visual update so
 /// the invisible state shows on the character.
+///
+/// `Player.setHiding(hide)` moves three flags together: silence (whispers
+/// answered "not online"), invulnerability and invisibility.
 pub(super) fn admin_hide(world: &mut World, client_id: u32, object_id: i32) {
     let hidden = !world
         .objects
         .get_component::<AdminFlags>(&object_id)
         .is_some_and(|f| f.hidden);
+    helpers::update_admin_flags(world, object_id, |f| {
+        f.silence = hidden;
+        f.invul = hidden;
+    });
     set_hidden(world, client_id, object_id, hidden);
 }
 
@@ -195,6 +202,9 @@ pub(crate) fn apply_gm_startup(world: &mut World, client_id: u32, object_id: i32
     // notices, then **break** — Java deliberately skips the rest so the custom
     // L2J invul/invis/silence/diet flags aren't stacked on the builder default.
     if gm.startup_builder_hide && world.data.admin.has_access("admin_hide", access_level) {
+        // `setHiding(true)`: silence, invulnerability, invisibility.
+        flags.silence = true;
+        flags.invul = true;
         flags.hidden = true;
         world.objects.add_components(&object_id, flags);
         helpers::send_message(world, client_id, "hide is default for builder.");
@@ -224,6 +234,19 @@ pub(crate) fn apply_gm_startup(world: &mut World, client_id: u32, object_id: i32
     if flags.silence {
         // Redraw the chat-block icon for a GM that logs in silenced.
         helpers::send_etc_status_update(world, client_id, object_id);
+    }
+    // `Player.onPlayerEnter`: `if (isGM() && !GM_STARTUP_BUILDER_HIDE)`, a
+    // line for each mode the GM came in with.
+    if !gm.startup_builder_hide {
+        for (on, text) in [
+            (flags.invul, "Entering world in Invulnerable mode."),
+            (flags.hidden, "Entering world in Invisible mode."),
+            (flags.silence, "Entering world in Silence mode."),
+        ] {
+            if on {
+                helpers::send_message(world, client_id, text);
+            }
+        }
     }
     register_gm(world, object_id, access_level);
     grant_special_skills(world, client_id, object_id);
