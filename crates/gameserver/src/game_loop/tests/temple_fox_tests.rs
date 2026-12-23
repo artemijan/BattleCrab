@@ -66,7 +66,10 @@ fn q137_pay_waits_for_the_fragments() {
     give_item(&mut world, PLAYER, 990_304, 10339, 1);
     event(&mut world, sylvain, Q137, "30070-05.html");
     event(&mut world, sylvain, Q137, "30070-16.html");
-    assert!(!quest_completed(&world, PLAYER, Q137), "fragments not handed in");
+    assert!(
+        !quest_completed(&world, PLAYER, Q137),
+        "fragments not handed in"
+    );
     talk(&mut world, sylvain, Q137);
     assert_eq!(item_count(&world, PLAYER, 10340), 0, "handed in now");
     event(&mut world, sylvain, Q137, "30070-16.html");

@@ -720,7 +720,11 @@ fn quest_q00037_buttons_wait_for_their_step() {
     assert!(!quest_completed(&world, 3001, q));
 
     quest_event(&mut world, q, jeremy, "31521-05.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1), "no skip to the cookies");
+    assert_eq!(
+        quest_cond(&world, 3001, q),
+        Some(1),
+        "no skip to the cookies"
+    );
     assert_eq!(item_count(&world, 3001, BOX_OF_COOKIES), 0);
 
     quest_event(&mut world, q, leikar, "31520-02.html");

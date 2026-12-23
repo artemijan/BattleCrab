@@ -127,9 +127,10 @@ pub(crate) fn on_orfen_spawned(world: &mut World, orfen_oid: i32) {
 
 fn spawn_guard(world: &mut World, (x, y, z): (i32, i32, i32)) {
     if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, RAIKEL_LEOS, x, y, z, 0) {
-        world
-            .objects
-            .add_components(&oid, (OrfenGuard, crate::game_loop::npc::minions::RaidMinion));
+        world.objects.add_components(
+            &oid,
+            (OrfenGuard, crate::game_loop::npc::minions::RaidMinion),
+        );
     }
 }
 
@@ -240,7 +241,13 @@ pub(crate) fn handle_despawn_guards(world: &mut World) {
 /// `onSkillSee`: a skill with a positive effect point seen within 1000, one
 /// time in five — Orfen names the caster, pulls them onto herself and
 /// paralyses them.
-pub(crate) fn on_skill_seen(world: &mut World, orfen_oid: i32, caster_oid: i32, skill_id: i32, level: i32) {
+pub(crate) fn on_skill_seen(
+    world: &mut World,
+    orfen_oid: i32,
+    caster_oid: i32,
+    skill_id: i32,
+    level: i32,
+) {
     let positive = world
         .data
         .skill_data

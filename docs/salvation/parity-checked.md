@@ -167,9 +167,27 @@ that file's status section.
 | Olympiad: match flow, verdict, arena, packets, round and week clock, observer, manager, `/olympiadstat` | matches |
 | Olympiad noble records across rounds; heroes (clan reputation, diary, skills, count) | fixed 2026-12-23 (13 findings; two Java bugs already not copied) |
 
+## Fourth audit, 2026-12-23 (`parity-audit-2026-12-23-round4-*.md`)
+
+| What | Result |
+|---|---|
+| Manor: periods, procurement, seed purchase, crop sale, sowing and harvest | fixed 2026-12-23 (27 findings) |
+| Fishing beyond shots: refusals, cast, reel, end packets, rewards, zone poll | fixed 2026-12-23 (32 findings; CharInfo's last bob position left) |
+| Commission auction house | matches |
+| Item Auction: bids, refunds, end, auctioneer pages | fixed 2026-12-23 (18 findings) |
+
+## Fifth audit, 2026-12-23 (`parity-audit-2026-12-23-round5-*.md`)
+
+| What | Result |
+|---|---|
+| Boss scripts A: Antharas, Baium, Core, Orfen, Queen Ant, Valakas, Sailren, Frintezza, Beleth, Zaken, Baylor | visible findings fixed 2026-12-23; larger mechanics left (Antharas sandstorm and bombers, Baium's archangel skills, Sailren's intro, Frintezza's Scarlet sequence) and minor items, listed in the file |
+| Boss scripts B: Anais, Freya, Istina, Kelbim, Kimerian, Lindvior, Octavis, Queen Shyeed, Ramona, Spezion, Tauti, Trasken | fixed or matching 2026-12-23 |
+| Limit Barrier | removed 2026-12-23: Java's script is `@Disabled` |
+| 30 quests below 10000 (lowest start level first) | fixed 2026-12-23 |
+| 30 quests from 10000 up (lowest start level first) | fixed 2026-12-23 |
+
 ## Not yet checked
 
-Manor, fishing beyond shots, the
-auction house, hero and Olympiad matches, raid and epic boss scripts one by
-one, the remaining quests. Also the "Not covered" / "Not reached" lists of
-the second audit.
+The remaining quests (each round 5 file lists which it covered), the boss
+mechanics round 5 left open, and the "Not covered" / "Not reached" lists of
+each audit.

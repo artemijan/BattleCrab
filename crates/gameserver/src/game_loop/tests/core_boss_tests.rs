@@ -88,11 +88,17 @@ fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 9);
     advance_ticks(&mut world, 600);
 
-    assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 10, "a replacement was placed");
+    assert_eq!(
+        npc_count(&mut world, DEATH_KNIGHT),
+        10,
+        "a replacement was placed"
+    );
     let back = npcs_of(&mut world, DEATH_KNIGHT);
     assert!(
-        back.iter().any(|&oid| crate::game_loop::space::position::pos_of(&world, oid)
-            == Some((17500, 109900, -6600))),
+        back.iter().any(
+            |&oid| crate::game_loop::space::position::pos_of(&world, oid)
+                == Some((17500, 109900, -6600))
+        ),
         "at the spot where the knight fell"
     );
 }
@@ -228,7 +234,11 @@ fn core_says_its_death_lines() {
     while rx.try_recv().is_ok() {}
 
     crate::game_loop::core_boss::say_death_lines(&mut world, CORE_OID);
-    assert_eq!(count_npc_say(&mut rx), 3, "both death lines and the empty one");
+    assert_eq!(
+        count_npc_say(&mut rx),
+        3,
+        "both death lines and the empty one"
+    );
 }
 
 /// Core's body leaves two Teleportation Cubics for fifteen minutes, and their
@@ -237,15 +247,30 @@ fn core_says_its_death_lines() {
 #[test]
 fn core_leaves_two_exit_cubes_that_lead_out() {
     let (mut world, _db, _l) = core_world();
-    register_npc_kind(&mut world, crate::game_loop::core_boss::TELEPORT_CUBE, "Teleporter");
+    register_npc_kind(
+        &mut world,
+        crate::game_loop::core_boss::TELEPORT_CUBE,
+        "Teleporter",
+    );
     crate::game_loop::core_boss::on_core_killed(&mut world);
-    assert_eq!(npc_count(&mut world, crate::game_loop::core_boss::TELEPORT_CUBE), 2);
+    assert_eq!(
+        npc_count(&mut world, crate::game_loop::core_boss::TELEPORT_CUBE),
+        2
+    );
 
     let _rx = ingame_caster(&mut world, 1, 9980, 0, 0);
-    assert!(crate::game_loop::core_boss::cube_teleport(&mut world, 9980, Some(1)));
+    assert!(crate::game_loop::core_boss::cube_teleport(
+        &mut world,
+        9980,
+        Some(1)
+    ));
     let p = crate::game_loop::space::position::pos_of(&world, 9980).unwrap();
     assert_eq!((p.0, p.1), (17253, 114232), "above ground");
-    assert!(!crate::game_loop::core_boss::cube_teleport(&mut world, 9980, Some(2)));
+    assert!(!crate::game_loop::core_boss::cube_teleport(
+        &mut world,
+        9980,
+        Some(2)
+    ));
 
     advance_ticks(&mut world, 9000);
     assert_eq!(

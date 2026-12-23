@@ -211,7 +211,10 @@ fn the_larva_is_immobilized_but_can_be_killed() {
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
     queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
     let larva = find_npc_object_id(&mut world, LARVA).unwrap();
-    assert!(abnormal::is_movement_disabled(&world, larva), "the larva cannot move");
+    assert!(
+        abnormal::is_movement_disabled(&world, larva),
+        "the larva cannot move"
+    );
     assert!(
         !world
             .objects
@@ -227,9 +230,15 @@ fn the_larva_is_immobilized_but_can_be_killed() {
 fn her_nurses_and_guards_return_on_her_own_clock() {
     let (mut world, _db, _l) = queen_world();
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-    assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, NURSE), Some(10_000));
+    assert_eq!(
+        queen_ant::minion_respawn_ms(&world, QUEEN_OID, NURSE),
+        Some(10_000)
+    );
     world.force_roll(39);
-    assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, 29005), Some(319_000));
+    assert_eq!(
+        queen_ant::minion_respawn_ms(&world, QUEEN_OID, 29005),
+        Some(319_000)
+    );
     assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, 12077), None);
 }
 
@@ -239,7 +248,16 @@ fn her_nurses_and_guards_return_on_her_own_clock() {
 fn she_clears_her_nest_and_rears_up() {
     let (mut world, _db, _l) = queen_world();
     let mut rx = ingame_player(&mut world, 1, 100, -21_000, 181_000, -5_700);
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, -21_610, 181_594, -5_734);
+    add_test_npc(
+        &mut world,
+        QUEEN_OID,
+        QUEEN,
+        "GrandBoss",
+        40,
+        -21_610,
+        181_594,
+        -5_734,
+    );
     // A test world has no zone 12012, so nobody is "in the nest"; the exit
     // pick still rolls: 50 then 10 picks the second point.
     world.force_rolls([50, 10]);

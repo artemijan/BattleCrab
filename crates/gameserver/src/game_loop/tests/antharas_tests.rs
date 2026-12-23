@@ -1310,7 +1310,12 @@ fn the_idle_reset_forgets_the_waves_and_the_threat() {
 
     crate::game_loop::antharas::handle_check_attack(&mut world, ANTHARAS_OID);
 
-    assert!(world.objects.get_component::<AntharasMinions>(&ANTHARAS_OID).is_none());
+    assert!(
+        world
+            .objects
+            .get_component::<AntharasMinions>(&ANTHARAS_OID)
+            .is_none()
+    );
     assert!(
         world
             .objects
@@ -1336,7 +1341,10 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
     crate::game_loop::antharas::on_behemoth_killed(&mut world, AP_PLAYER);
     assert_eq!(state(&world).count, 10);
 
-    let p = world.objects.get_component_mut::<Position>(&AP_PLAYER).unwrap();
+    let p = world
+        .objects
+        .get_component_mut::<Position>(&AP_PLAYER)
+        .unwrap();
     (p.x, p.y, p.z) = (179_011, 114_871, -7_704);
     crate::game_loop::antharas::on_behemoth_killed(&mut world, AP_PLAYER);
     assert_eq!(state(&world).count, 9);
@@ -1348,9 +1356,22 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
 fn start_move_walks_and_names_a_hero() {
     let (mut world, _db, _l) = antharas_world();
     world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
-    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 181_323, 114_850, -7_623);
+    add_test_npc(
+        &mut world,
+        ANTHARAS_OID,
+        ANTHARAS,
+        "GrandBoss",
+        85,
+        181_323,
+        114_850,
+        -7_623,
+    );
     let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 180_000, 114_850);
-    world.objects.get_component_mut::<Position>(&AP_PLAYER).unwrap().z = -7_700;
+    world
+        .objects
+        .get_component_mut::<Position>(&AP_PLAYER)
+        .unwrap()
+        .z = -7_700;
     world
         .objects
         .get_component_mut::<model::Player>(&AP_PLAYER)
@@ -1360,8 +1381,15 @@ fn start_move_walks_and_names_a_hero() {
 
     crate::game_loop::antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 5);
 
-    let p = *world.objects.get_component::<Position>(&ANTHARAS_OID).unwrap();
-    assert_ne!((p.x, p.y), (179_011, 114_871), "not teleported to the end point");
+    let p = *world
+        .objects
+        .get_component::<Position>(&ANTHARAS_OID)
+        .unwrap();
+    assert_ne!(
+        (p.x, p.y),
+        (179_011, 114_871),
+        "not teleported to the end point"
+    );
     let hero_line = 1_000_520i32.to_le_bytes();
     assert!(
         drain(&mut rx)
@@ -1376,17 +1404,41 @@ fn start_move_walks_and_names_a_hero() {
 fn the_death_camera_follows_antharas() {
     let (mut world, _db, _l) = antharas_world();
     world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
-    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 179_011, 114_871, -7_704);
+    add_test_npc(
+        &mut world,
+        ANTHARAS_OID,
+        ANTHARAS,
+        "GrandBoss",
+        85,
+        179_011,
+        114_871,
+        -7_704,
+    );
     let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 179_100, 114_871);
-    world.objects.get_component_mut::<Position>(&AP_PLAYER).unwrap().z = -7_704;
+    world
+        .objects
+        .get_component_mut::<Position>(&AP_PLAYER)
+        .unwrap()
+        .z = -7_704;
     while rx.try_recv().is_ok() {}
 
     crate::game_loop::antharas::on_antharas_killed(&mut world, ANTHARAS_OID);
 
     let camera = crate::network::server_packets::special_camera(
-        ANTHARAS_OID, 1200, 20, -10, 0, 10000, 13000, 0, 0, 0, 0, 0,
+        ANTHARAS_OID,
+        1200,
+        20,
+        -10,
+        0,
+        10000,
+        13000,
+        0,
+        0,
+        0,
+        0,
+        0,
     );
-    assert!(drain(&mut rx).iter().any(|pkt| *pkt == camera));
+    assert!(drain(&mut rx).contains(&camera));
 }
 
 /// The constructor's restore: a WAITING Antharas rests at the idle point and
@@ -1418,7 +1470,7 @@ fn a_respawned_antharas_shakes_the_world() {
     while rx.try_recv().is_ok() {}
     crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, ANTHARAS);
     let quake = crate::network::server_packets::earthquake(185_708, 114_298, -8_221, 20, 10);
-    assert!(drain(&mut rx).iter().any(|pkt| *pkt == quake), "far away, still felt");
+    assert!(drain(&mut rx).contains(&quake), "far away, still felt");
 }
 
 /// A recent hit keeps Antharas fighting and re-arms the beat.

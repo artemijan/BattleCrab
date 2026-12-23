@@ -318,7 +318,10 @@ fn beleth_measures_his_reach_on_the_map() {
     }
     game_loop::death::teleport_player(&mut world, PLAYER, 16_323, 212_320, -8657);
     appear(&mut world);
-    assert!(!within_3d(&world, beleth, PLAYER, 890.0), "out of reach in 3D");
+    assert!(
+        !within_3d(&world, beleth, PLAYER, 890.0),
+        "out of reach in 3D"
+    );
     game_loop::quests::timers::add(
         &mut world,
         "Beleth",

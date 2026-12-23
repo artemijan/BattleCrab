@@ -16,7 +16,6 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::common::players_in_lair_oids;
-use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
@@ -723,7 +722,12 @@ pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static
 /// (`spawnDormantValakas`) and a boot restore short of FIGHTING both hide him
 /// invulnerable at `LOC_VALAKAS_HIDE`; WAITING re-arms the entry window and
 /// FIGHTING the fight's beats, as the constructor does.
-pub(crate) fn on_spawned_from_record(world: &mut World, valakas_oid: i32, status: i32, fresh: bool) {
+pub(crate) fn on_spawned_from_record(
+    world: &mut World,
+    valakas_oid: i32,
+    status: i32,
+    fresh: bool,
+) {
     if !fresh && status == FIGHTING {
         world.objects.add_components(
             &valakas_oid,

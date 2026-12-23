@@ -2901,3 +2901,31 @@ reason = "similar closure over different data"
 [[ignore]]
 fingerprint = "4ff0dbaf1488a048"
 reason = "closures building unrelated tuples (dye list, multisell settings)"
+
+[[ignore]]
+fingerprint = "03ec65a259b5513b"
+reason = "two quests' kill steps with the same shape; their own cond, item, count and message"
+
+[[ignore]]
+fingerprint = "86062e6a999999d1"
+reason = "one-line component reads over different components (shot charge, zone flag)"
+
+[[ignore]]
+fingerprint = "db7f2092348ef169"
+reason = "QuestCtx wrappers of the same shape over different npc calls"
+
+[[ignore]]
+fingerprint = "765946ac52996313"
+reason = "quest on_event handlers with the same shape; each its own events, pages and items"
+
+[[ignore]]
+fingerprint = "5a111cb786a0dd86"
+reason = "QuestCtx one-call wrappers of the same shape over different calls"
+
+[[ignore]]
+fingerprint = "e33487756f717558"
+reason = "quest on_talk handlers with the same shape; each its own npcs and pages"
+
+[[ignore]]
+fingerprint = "b6903e5e6805ed74"
+reason = "daily quest on_talk handlers with the same shape; each its own npcs and pages"

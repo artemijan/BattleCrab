@@ -16,6 +16,15 @@ impl QuestScript for Orfen {
     fn html_dir(&self) -> &'static str {
         "ai/bosses/Orfen"
     }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
     fn skill_see_npcs(&self) -> &[i32] {
         &[ORFEN]
     }

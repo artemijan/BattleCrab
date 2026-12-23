@@ -267,7 +267,11 @@ fn the_beats_keep_their_uneven_spacing() {
     // Every beat on its own tick, at its millisecond rounded up to the next
     // 100 ms: steps 5 and 6 (12 100 and 12 430 ms) are 121 and 125, not one
     // whole second apiece.
-    assert_eq!(ticks.len(), 10, "the beats are spread across distinct ticks: {ticks:?}");
+    assert_eq!(
+        ticks.len(),
+        10,
+        "the beats are spread across distinct ticks: {ticks:?}"
+    );
     assert!(ticks.contains(&(base + 121)) && ticks.contains(&(base + 125)));
     assert!(ticks.contains(&(base + 17)), "the first beat at 1 700 ms");
     let span = ticks.last().unwrap() - base;
@@ -993,5 +997,8 @@ fn a_restart_mid_fight_rearms_valakas() {
     let oid = *world.npcs_with_id(VALAKAS).first().expect("restored");
     let p = *world.objects.get_component::<Position>(&oid).unwrap();
     assert_eq!((p.x, p.y, p.z), IN_LAIR, "where he was stored");
-    assert!(world.scheduler.len() >= before + 2, "regen and skill beats armed");
+    assert!(
+        world.scheduler.len() >= before + 2,
+        "regen and skill beats armed"
+    );
 }

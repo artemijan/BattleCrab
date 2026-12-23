@@ -292,7 +292,11 @@ fn start_move(world: &mut World, antharas_oid: i32) {
             .in_game_player_oids()
             .filter(|&p| {
                 maybe_position(world, p).is_some_and(|q| {
-                    let (dx, dy, dz) = ((q.x - me.x) as i64, (q.y - me.y) as i64, (q.z - me.z) as i64);
+                    let (dx, dy, dz) = (
+                        (q.x - me.x) as i64,
+                        (q.y - me.y) as i64,
+                        (q.z - me.z) as i64,
+                    );
                     dx * dx + dy * dy + dz * dz <= HERO_RANGE * HERO_RANGE
                 })
             })
@@ -952,7 +956,10 @@ pub(crate) fn on_behemoth_killed(world: &mut World, killer_oid: i32) {
     let Some(antharas) = find_antharas(world) else {
         return;
     };
-    if let Some(s) = world.objects.get_component_mut::<AntharasMinions>(&antharas) {
+    if let Some(s) = world
+        .objects
+        .get_component_mut::<AntharasMinions>(&antharas)
+    {
         s.count -= 1;
     }
 }
@@ -961,7 +968,12 @@ pub(crate) fn on_behemoth_killed(world: &mut World, killer_oid: i32) {
 /// IN_FIGHT rests at the idle point (`resolve_at_boot` puts him there);
 /// WAITING re-arms the entry clock and IN_FIGHT the fight's beats, as the
 /// constructor does. A fresh respawn (`CLEAR_STATUS`) shakes the world.
-pub(crate) fn on_spawned_from_record(world: &mut World, antharas_oid: i32, status: i32, fresh: bool) {
+pub(crate) fn on_spawned_from_record(
+    world: &mut World,
+    antharas_oid: i32,
+    status: i32,
+    fresh: bool,
+) {
     if fresh {
         let pkt = crate::network::server_packets::earthquake(
             ANTHARAS_HOME.0,
@@ -1033,4 +1045,3 @@ fn lair_minions(world: &World) -> Vec<i32> {
         })
         .collect()
 }
-

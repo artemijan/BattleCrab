@@ -1006,7 +1006,16 @@ fn baium_names_his_waker_when_he_strikes() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2);
     let mut rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 116_033, 17_447, 10_107);
+    add_test_npc(
+        &mut world,
+        BAIUM_OID,
+        BAIUM,
+        "GrandBoss",
+        75,
+        116_033,
+        17_447,
+        10_107,
+    );
     world
         .objects
         .add_components(&BAIUM_OID, BaiumWaker { player_oid: PLAYER });
@@ -1015,9 +1024,13 @@ fn baium_names_his_waker_when_he_strikes() {
     // Step 4 is PLAYER_KILL.
     baium::handle_cinematic_step(&mut world, 4);
 
-    let says: Vec<Vec<u8>> = drain(&mut rx).into_iter().filter(|p| p[0] == 0x30).collect();
+    let says: Vec<Vec<u8>> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p[0] == 0x30)
+        .collect();
     assert!(
-        says.iter().any(|p| p.windows(4).any(|w| w == 22_937i32.to_le_bytes())),
+        says.iter()
+            .any(|p| p.windows(4).any(|w| w == 22_937i32.to_le_bytes())),
         "NpcString 22937 said"
     );
 }
@@ -1029,6 +1042,15 @@ fn a_skill_hit_on_baium_is_not_weighted_as_melee() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2);
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
+    // Healthy, so the hit stays in the top band of the ladder.
+    {
+        let v = world
+            .objects
+            .get_component_mut::<Vitals>(&BAIUM_OID)
+            .unwrap();
+        v.max_hp = 1_000_000;
+        v.cur_hp = 1_000_000.0;
+    }
     let _rx = ingame_player(&mut world, 1, PLAYER, 40, 0, 0);
     // A bigger threat holds the top, so the decay never touches this entry.
     seed_threat(&mut world, 201, 9_000_000);
@@ -1043,8 +1065,16 @@ fn a_skill_hit_on_baium_is_not_weighted_as_melee() {
         },
     );
     let t = threat(&world, BAIUM_OID);
-    let v = t.iter().find(|(id, _)| *id == PLAYER).map(|s| s.1).unwrap_or(0);
-    assert!(v > 0 && v < 10_000, "the ladder's (300/3)*20, not 300*1000: {v}");
+    let v = t
+        .iter()
+        .find(|(id, _)| *id == PLAYER)
+        .map(|s| s.1)
+        .unwrap_or(0);
+    // `refreshAiParams` adds `Rnd.get(3000)` to the ladder's top band.
+    assert!(
+        ((300 / 3) * 20..(300 / 3) * 20 + 3000).contains(&v),
+        "the ladder's (300/3)*20 plus up to 3000, not 300*1000: {v}"
+    );
 }
 
 /// The dist pages' buttons are `Script Baium ENTER` / `WAKE_UP` / `EXIT`; the
@@ -1053,11 +1083,24 @@ fn a_skill_hit_on_baium_is_not_weighted_as_melee() {
 fn the_cube_exit_bypass_reaches_the_script() {
     let (mut world, _db, _l) = baium_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    add_test_npc(&mut world, NPC_OID + 120, TELE_CUBE, "Folk", 75, 116_010, 17_400, 10_107);
+    add_test_npc(
+        &mut world,
+        NPC_OID + 120,
+        TELE_CUBE,
+        "Folk",
+        75,
+        116_010,
+        17_400,
+        10_107,
+    );
     world
         .objects
         .add_components(&PLAYER, LastFolkNpc(NPC_OID + 120));
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Baium EXIT"));
-    let pos = world.objects.get_component::<Position>(&PLAYER).copied().unwrap();
+    let pos = world
+        .objects
+        .get_component::<Position>(&PLAYER)
+        .copied()
+        .unwrap();
     assert!(pos.z < 5_000, "sent down to the surface: {pos:?}");
 }

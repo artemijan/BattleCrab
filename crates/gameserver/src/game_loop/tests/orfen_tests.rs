@@ -378,11 +378,14 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
         })
         .collect();
     spots.sort_unstable();
-    assert_eq!(spots, vec![(-100, -100), (-100, 100), (100, -100), (100, 100)]);
+    assert_eq!(
+        spots,
+        vec![(-100, -100), (-100, 100), (100, -100), (100, 100)]
+    );
     assert!(
-        guards
-            .iter()
-            .all(|g| world.objects.has_component::<crate::game_loop::npc::minions::RaidMinion>(g)),
+        guards.iter().all(|g| world
+            .objects
+            .has_component::<crate::game_loop::npc::minions::RaidMinion>(g)),
         "raid minions"
     );
 
@@ -505,5 +508,9 @@ fn a_casting_riba_iren_does_not_heal() {
         .objects
         .get_component::<model::components::combat::Casting>(&minion)
         .map(|c| c.0.skill_id);
-    assert_eq!(cast, Some(9007), "the cast in hand goes on; no heal started");
+    assert_eq!(
+        cast,
+        Some(9007),
+        "the cast in hand goes on; no heal started"
+    );
 }
