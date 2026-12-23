@@ -86,31 +86,60 @@ file's own list.
    - net B2 (info and status packets);
    - quests B4;
    - scripts B1 (town NPCs and services).
+Rounds 7–9 are done (merged as `faf35f0bb`); the table above predates them.
+
+**Priority from round 10 (2026-12-23):** core logic and the handler scripts
+come first, quests come last. The core model, network packets, managers, core AI
+and handler batches all go before any further quest batch.
+
 4. **Round 10:**
-   - model B5–B8 (`Player`, in four slices);
-   - net B3 (movement, attack, casting);
-   - quests B5.
-5. **Round 11:**
-   - model B9 and B10 (items);
-   - net B4 (inventory packets);
+   - model B5 and B6 (`Player`, parts 1 and 2, `PlayerStat`);
+   - net B3 (movement, targeting, attack, casting);
    - handlers B4 (item and click handlers);
-   - managers B2 (spawns, zones, doors, instances);
-   - quests B6.
-6. **Round 12:**
    - handlers B5 (skill conditions);
+   - core-ai B2 (player and summon AI, combat timers).
+5. **Round 11:**
+   - model B7 and B8 (`Player`, parts 3 and 4);
+   - net B4 (inventory packets);
    - handlers B6 (targets and affect scopes);
-   - handlers B7 (typed stats);
-   - core-ai B2 (player and summon AI, combat timers);
-   - scripts B2;
-   - quests B7.
-7. **Rounds 13 onward:**
-   - the remaining batches of each file in its own order: quests B8–B12,
-     scripts B3–B16, net B5–B13, model B11–B21, managers B3–B6, core-ai
-     B3–B5, handlers B8–B11;
-   - then the admin batches A1–A4.
+   - handlers B7 (typed stat effects);
+   - managers B2 (spawns, zones, doors, instances).
+6. **Round 12:**
+   - model B9 and B10 (items);
+   - handlers B8 (bypass, board, user commands, missions, punishments);
+   - handlers B9 (summoning, gathering, aggro effects);
+   - core-ai B3 (item conditions, item timers, daily missions);
+   - core-ai B6 (geodata engine: real geodata now exists, `76bb0c99f`).
+7. **Round 13:**
+   - model B11 and B12 (the NPC world; cubics, traps, transforms);
+   - handlers B10 (utility effects);
+   - handlers B11 (plain stat effects and the registries);
+   - managers B3 (skill trees, enchanting, item systems);
+   - net B5 (the half-audited areas).
+8. **Round 14:**
+   - model B13 and B14 (summons and pets; zones and the world grid);
+   - core-ai B4 (automation, handler dispatch, flood protection, HTML);
+   - managers B4 (pets, clans, social, daily reset);
+   - net B6 (NPC dialogs, html, messages);
+   - net B7 (clan administration).
+9. **Round 15:**
+   - model B15 and B16 (`Quest` script API; quest runtime, instances, variables);
+   - core-ai B5 (server lifecycle, login link, vehicles, schedules);
+   - managers B5 (residences, vehicles, minigames, seasonal);
+   - net B8 and B9 (clan board, pledge V2; party window and rooms).
+10. **Round 16:**
+    - model B17 and B18 (clans; castles and fortresses);
+    - managers B6 (admin, moderation, services, infrastructure);
+    - net B10 and B11 (skills and progression windows; command channel,
+      duels and the rest).
+11. **Round 17:**
+    - model B19–B21 (player holders, economy leftovers, vehicles and misc);
+    - net B12 and B13.
+12. **Then:** scripts B2–B17 (AI, instances, events) and the admin batches
+    A1–A4.
+13. **Last:** quests B5–B12.
 
 Items to leave for last, or skip, unless the setup changes:
-- the geodata engine (core-ai B6): Salvation ships no geodata;
 - the login server (core-ai B7–B8, net B14): only if production runs the
   Rust login server;
 - anything marked off by config.
