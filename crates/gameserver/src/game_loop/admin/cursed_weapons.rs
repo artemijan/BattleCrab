@@ -363,13 +363,8 @@ pub(crate) fn activate(world: &mut World, idx: usize, target: i32) {
     // Equip the weapon (recalc + broadcast) — the freshly-added item is
     // unequipped, so `use_equipable_item` equips it.
     if let Some(tc) = target_client {
+        // Java's `equipItem` + `EQUIPPED_S1`: the equip path sends that line.
         crate::game_loop::items::use_equipable_item(world, tc, target, item_oid);
-        // "You have equipped your $s1."
-        send_to_client(
-            world,
-            tc,
-            server_packets::system_message_with(sm_ids::EQUIPPED_S1, &[SmParam::ItemName(item_id)]),
-        );
     }
 
     // Fully heal (Java `setCurrentHpMp/Cp(max)`), refresh UI.
