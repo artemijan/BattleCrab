@@ -148,7 +148,11 @@ pub(crate) fn on_skill_target(
     if !skill_is_bad && !fighting_caster {
         return;
     }
-    let curse = if skill_is_bad { RAID_CURSE2 } else { RAID_CURSE };
+    let curse = if skill_is_bad {
+        RAID_CURSE2
+    } else {
+        RAID_CURSE
+    };
     apply_curse(world, target_oid, caster_oid, curse);
 }
 

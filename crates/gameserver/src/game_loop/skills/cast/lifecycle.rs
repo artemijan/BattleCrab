@@ -541,7 +541,14 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     if next_intention {
         return;
     }
-    resume_action_after_cast(world, player_object_id, target, skill_id, skill_level, shift);
+    resume_action_after_cast(
+        world,
+        player_object_id,
+        target,
+        skill_id,
+        skill_level,
+        shift,
+    );
 }
 
 /// Test hook for [`resume_action_after_cast`], private to this module.

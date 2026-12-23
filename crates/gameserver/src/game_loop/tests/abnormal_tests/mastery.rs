@@ -412,7 +412,8 @@ fn an_item_consuming_skill_is_mastered_too() {
         .get_component::<StatModifiers>(&CASTER)
         .cloned()
         .unwrap_or_default();
-    mods.add.insert(Stat::SkillMastery, BaseStat::Int as i32 as f64);
+    mods.add
+        .insert(Stat::SkillMastery, BaseStat::Int as i32 as f64);
     mods.mul.insert(Stat::SkillMasteryRate, 1000.0);
     world.objects.add_components(&CASTER, mods);
 

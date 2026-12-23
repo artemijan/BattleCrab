@@ -568,6 +568,10 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     assert_eq!(active_of(&world), 0);
     on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
     let list = out_rx.try_recv().unwrap();
+    let play_ok1 = match world.clients.get(&1) {
+        Some(ClientSession::InLobby(s)) => s.play_ok1(),
+        _ => panic!("still at the lobby"),
+    };
     let ctx = server_packets::CharSelectCtx {
         max_characters: world.max_characters_per_account,
         exp: &world.data.experience,
@@ -577,11 +581,11 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     };
     assert_eq!(
         list,
-        server_packets::char_selection_info("bob", 1, &chars, 0, &ctx)
+        server_packets::char_selection_info("bob", play_ok1, &chars, 0, &ctx)
     );
     assert_ne!(
         list,
-        server_packets::char_selection_info("bob", 1, &chars, -1, &ctx),
+        server_packets::char_selection_info("bob", play_ok1, &chars, -1, &ctx),
         "not the most recently played"
     );
     assert_eq!(active_of(&world), -1, "a later list is the usual one again");

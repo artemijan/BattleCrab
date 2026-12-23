@@ -399,11 +399,10 @@ fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
     // 25 debuffs: the 25th pushes the oldest out.
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
     for id in 9500..9525 {
-        world.data.skill_data.insert_for_test(cc_skill(
-            id,
-            SkillEffect::Root,
-            &format!("D{id}"),
-        ));
+        world
+            .data
+            .skill_data
+            .insert_for_test(cc_skill(id, SkillEffect::Root, &format!("D{id}")));
     }
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     for id in 9500..9525 {

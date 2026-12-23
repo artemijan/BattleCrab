@@ -113,7 +113,12 @@ pub(crate) fn fire_magic_type_triggers(
                     // At the cap and still cooling: the topped-out copy is
                     // taken off rather than left to run.
                     if replace && have == skill_level_scale_to {
-                        super::handle_buff_finish(world, resolved, skill_id, super::FinishType::Silent);
+                        super::handle_buff_finish(
+                            world,
+                            resolved,
+                            skill_id,
+                            super::FinishType::Silent,
+                        );
                     }
                     continue;
                 }

@@ -271,6 +271,15 @@ fn a_dead_player_is_skipped() {
 fn multiple_skills_all_land_in_one_tick() {
     let (mut world, _db, _l) = zone_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    // The burn lands first, and nothing lands on the dead
+    // (`EffectList.add`): this player only cannot die.
+    world.objects.add_components(
+        &PLAYER,
+        AdminFlags {
+            undying: true,
+            ..Default::default()
+        },
+    );
     insert_effect_zone(&mut world, params(vec![(BURN_ID, 1), (BUFF_ID, 1)]));
     let before = hp(&world, PLAYER);
 

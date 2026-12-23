@@ -366,6 +366,11 @@ fn character_select_refuses_a_banned_character() {
     w.write_i32(0); // slot
     handle_character_select(&mut world, 1, &w.into_bytes());
 
+    // `ServerClose` before the close, and no CharSelected.
+    assert_eq!(
+        out_rx.try_recv().ok(),
+        Some(server_packets::server_close().into())
+    );
     assert!(
         out_rx.try_recv().is_err(),
         "no CharSelected for a banned character"

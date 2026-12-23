@@ -138,7 +138,11 @@ fn a_re_price_keeps_to_the_price_bounds() {
             .any(|t| t.contains("Too small price")),
     );
     bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 99999"));
-    assert_eq!(listed(&world), vec![(BUFF, 500)], "nor one over the maximum");
+    assert_eq!(
+        listed(&world),
+        vec![(BUFF, 500)],
+        "nor one over the maximum"
+    );
     assert!(
         drain(&mut rx)
             .iter()

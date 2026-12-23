@@ -11,6 +11,7 @@ use crate::game_loop;
 use crate::game_loop::stats::basic_property::{
     RESIST_DURATION_TICKS, has_resist, increase_resist_level, resist_bonus, resist_level,
 };
+use crate::model::components::stats::Vitals;
 use crate::model::skill::BasicProperty;
 
 const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 7701;
@@ -198,6 +199,13 @@ fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
     // Filling the queue with 99 makes the outcome independent of ordering:
     // the land rate is clamped to at most 90, and `resisted = rate <= roll`,
     // so a 99 resists wherever in the sequence it lands.
+    // Stun Attack's hit lands before its stun, and nothing lands on the dead
+    // (`EffectList.add`): a mob that outlives both hits.
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&MOB).unwrap();
+        v.max_hp = 1_000_000;
+        v.cur_hp = 1_000_000.0;
+    }
     world.force_rolls([99; 8]);
     effects::apply_skill_effects(&mut world, PLAYER, MOB, &skill);
     assert_eq!(

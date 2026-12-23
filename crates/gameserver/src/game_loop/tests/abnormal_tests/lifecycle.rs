@@ -323,7 +323,11 @@ fn a_parked_damage_over_time_does_not_tick() {
     };
     // HP and CP together, so the test does not care which one a tick drains.
     let hp = |world: &World| {
-        world.objects.get_component::<Vitals>(&VICTIM).unwrap().cur_hp
+        world
+            .objects
+            .get_component::<Vitals>(&VICTIM)
+            .unwrap()
+            .cur_hp
             + world
                 .objects
                 .get_component::<PlayerVitals>(&VICTIM)

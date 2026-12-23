@@ -244,6 +244,11 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         out_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
     ); // final MP consume
+    // `BuffInfo.initializeEffects`: "The effect of S1 can be felt."
+    assert_eq!(
+        out_rx.try_recv().unwrap()[0],
+        server_packets::opcodes::SYSTEM_MESSAGE
+    );
     assert_eq!(out_rx.try_recv().unwrap()[0], 0x85); // AbnormalStatusUpdate
     let _ = out_rx.try_recv().unwrap(); // UserInfo (buff changed pDef → broadcastUserInfo)
 

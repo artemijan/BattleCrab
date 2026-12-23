@@ -685,7 +685,13 @@ fn a_recovery_herb_heals_the_servitor_too() {
     });
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let hp = |world: &World| world.objects.get_component::<Vitals>(&servitor).unwrap().cur_hp;
+    let hp = |world: &World| {
+        world
+            .objects
+            .get_component::<Vitals>(&servitor)
+            .unwrap()
+            .cur_hp
+    };
     world
         .objects
         .get_component_mut::<Vitals>(&servitor)

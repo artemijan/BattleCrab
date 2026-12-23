@@ -136,8 +136,7 @@ fn the_black_marketeer_success_page_leads_back() {
     bypass(&mut world, marketeer, "BlackMarketeerOfMammon exchange 5");
     let page = any_html(&mut rx);
     assert!(
-        page.contains("Script BlackMarketeerOfMammon 31092-01.html")
-            && !page.contains("\"Quest "),
+        page.contains("Script BlackMarketeerOfMammon 31092-01.html") && !page.contains("\"Quest "),
         "Back is a bypass: {page}"
     );
 }

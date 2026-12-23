@@ -390,7 +390,9 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT")),
+        &bypass_body(&format!(
+            "npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"
+        )),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
@@ -421,7 +423,10 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{}_Script TeleportToRaceTrack TELEPORT", NPC_OID + 1)),
+        &bypass_body(&format!(
+            "npc_{}_Script TeleportToRaceTrack TELEPORT",
+            NPC_OID + 1
+        )),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
@@ -454,7 +459,9 @@ fn race_manager_without_monster_return_falls_back_to_dion() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT")),
+        &bypass_body(&format!(
+            "npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"
+        )),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
@@ -486,7 +493,9 @@ fn race_track_gatekeeper_answers_only_the_teleport_event() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack teleport")),
+        &bypass_body(&format!(
+            "npc_{NPC_OID}_Script TeleportToRaceTrack teleport"
+        )),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!((pos.x, pos.y), (12661, 181687), "at the race track");
