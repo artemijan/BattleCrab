@@ -1762,6 +1762,7 @@ fn aura_pulse_effect_and_my_party_target_parse() {
         [skill::effects::SkillEffect::CallSkillOnActionTime {
             skill_id: 10031,
             skill_level: 1,
+            skill_sub_level: 0,
             ticks: 7,
         }]
     ));

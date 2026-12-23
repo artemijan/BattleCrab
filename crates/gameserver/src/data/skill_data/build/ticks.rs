@@ -100,8 +100,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
-        // `CallSkillOnActionTime.java`: `skillLevel` defaults to 1, `ticks`
-        // is mandatory.
+        // `CallSkillOnActionTime.java`: `skillLevel` defaults to 1,
+        // `skillSubLevel` to 0, `ticks` is mandatory.
         "CallSkillOnActionTime" => {
             match (
                 param("skillId"),
@@ -111,6 +111,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     vec![skill::effects::SkillEffect::CallSkillOnActionTime {
                         skill_id: skill_id as i32,
                         skill_level: param("skillLevel").unwrap_or(1.0) as i32,
+                        skill_sub_level: cx.int_param("skillSubLevel", 0),
                         ticks,
                     }]
                 }

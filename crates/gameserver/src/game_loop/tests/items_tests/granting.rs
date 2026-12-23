@@ -1047,3 +1047,56 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         "enchanted single grant uses the +S1 S2 message",
     );
 }
+
+/// Round 8: `RestorationRandom` scales each created count by `RateExtractable`
+/// (`(long) (count * RATE_EXTRACTABLE)`); the port granted the raw count.
+#[test]
+fn give_item_random_scales_counts_by_rate_extractable() {
+    use crate::data::item_data::kinds::ItemKind;
+    use crate::data::item_data::template::ItemTemplate;
+    use crate::model::inventory::Inventory;
+    use crate::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
+
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.cfg.rates.rate_extractable = 2.5;
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: 1344,
+        name: "Mithril Arrow".into(),
+        kind: ItemKind::Etc,
+        is_stackable: true,
+        type1: 4,
+        type2: 5,
+        ..ItemTemplate::for_test()
+    });
+    let skill = Skill {
+        id: 323,
+        level: 1,
+        magic_type: 2,
+        effects: vec![SkillEffect::GiveItemRandom {
+            groups: vec![RestorationGroup {
+                chance: 100.0,
+                items: vec![RestorationItem {
+                    item_id: 1344,
+                    count: 3,
+                    min_enchant: 0,
+                    max_enchant: 0,
+                }],
+            }],
+        }],
+        ..Default::default()
+    };
+    // The magic-crit roll `apply_skill_effects` takes first, then the
+    // roulette: 500_000 → 0.5 → 50, inside the one 0..100 slice.
+    world.force_rolls([0, 500_000]);
+    effects::apply_skill_effects(&mut world, 3001, 3001, &skill);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let arrows = inv
+        .items()
+        .iter()
+        .find(|i| i.item_id == 1344)
+        .expect("arrows granted");
+    assert_eq!(arrows.count, 7, "(long) (3 × 2.5)");
+}

@@ -332,9 +332,10 @@ fn percent_restores_scale_off_max_mp() {
         1,
         CASTER,
     );
+    // Java's `(getMaxMp() * basicAmount) / 100` is int arithmetic.
     assert!(
-        (mp_of(&world, CASTER) - max_mp * 0.5).abs() < 1e-9,
-        "Mp PER is also a share of max"
+        (mp_of(&world, CASTER) - f64::from(max_mp as i32 * 50 / 100)).abs() < 1e-9,
+        "Mp PER is also a share of max, truncated"
     );
 
     // DIFF mode is the flat reading of the same field.

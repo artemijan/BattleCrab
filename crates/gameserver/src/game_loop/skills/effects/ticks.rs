@@ -166,10 +166,11 @@ pub(crate) fn handle_dam_over_time_tick(
                 };
                 let drain = dot_tick_damage(*power, *ticks, ratio_ms);
                 // Java compares before spending and bails on `>`, so a tick that
-                // costs exactly the remaining MP still runs.
+                // costs exactly the remaining MP still runs. The message goes
+                // out whatever the carrier; the `false` stops only a toggle.
                 if drain > v.cur_mp {
                     helpers::send_sm_bare_to_player(world, target_oid, server_packets::sm_ids::YOUR_SKILL_WAS_DEACTIVATED_DUE_TO_LACK_OF_MP);
-                    deactivate_toggle = true;
+                    deactivate_toggle |= is_toggle;
                     continue;
                 }
                 helpers::spend_mp(world, target_oid, drain);
@@ -177,13 +178,24 @@ pub(crate) fn handle_dam_over_time_tick(
             }
             // `CallSkillOnActionTime.onActionTime` — the aura pulse. A dead
             // effector returns `false`, which retires the toggle.
-            SkillEffect::CallSkillOnActionTime { skill_id, skill_level, ticks } if *ticks > 0 => {
+            SkillEffect::CallSkillOnActionTime {
+                skill_id,
+                skill_level,
+                skill_sub_level,
+                ticks,
+            } if *ticks > 0 => {
                 interval = dot_interval_ticks(*ticks, ratio_ms);
                 if helpers::is_dead(world, caster_oid) {
                     deactivate_toggle |= is_toggle;
                     continue;
                 }
-                super::triggers::call_skill_on_action_time(world, caster_oid, *skill_id, *skill_level);
+                super::triggers::call_skill_on_action_time(
+                    world,
+                    caster_oid,
+                    *skill_id,
+                    *skill_level,
+                    *skill_sub_level,
+                );
             }
             // `Synergy.onActionTime`: `false` only for a dead effector, else
             // `skill.isToggle()`.

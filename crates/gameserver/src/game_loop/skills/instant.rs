@@ -1103,12 +1103,7 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
         ..
     } = *ctx;
     use crate::model::components::stats::PlayerVitals;
-    if helpers::is_dead(world, target_oid)
-        || world
-            .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
-        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
-    {
+    if heal_refused(world, target_oid) {
         return;
     }
     let Some(cp) = world
@@ -1200,12 +1195,31 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
     );
 }
 
+/// Which line the healed player reads. `Heal` names the effector only when
+/// it is a *player* (an NPC's or summon's heal reads as the plain count) and
+/// says `REJUVENATING_HP` for Cubic Heal (4051); `HealPercent` and `Hp` name
+/// any other effector.
+enum HealLine {
+    Restored,
+    RestoredBy,
+    Rejuvenating,
+}
+
+/// `HealPercent`/`Hp`'s choice: `effector != effected` names the effector.
+fn restored_line(caster_oid: i32, target_oid: i32) -> HealLine {
+    if caster_oid != target_oid {
+        HealLine::RestoredBy
+    } else {
+        HealLine::Restored
+    }
+}
+
 /// Java `Heal`'s message tail: tell the healed player how much landed and who
 /// did it, refresh their HP bar, and push the new vitals to their party.
 ///
-/// A self-heal reports the shorter `S1_HP_HAS_BEEN_RESTORED`. Offline targets
-/// fall through silently.
-fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64) {
+/// The effector's name goes in as Java's `addString` (a text parameter, not
+/// the pc-name one). Offline targets fall through silently.
+fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64, line: HealLine) {
     // A heal can lift the target back **out** of an HP-conditioned passive's
     // band (Final Frenzy / Final Fortress), which Java notices through
     // `ON_CREATURE_HP_CHANGE`. Both heal writes funnel through here.
@@ -1214,23 +1228,22 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64)
     let Some(client_id) = helpers::client_for_player(world, target_oid) else {
         return;
     };
-    if target_oid != caster_oid {
-        helpers::send_sm_to_client(
+    match line {
+        HealLine::Rejuvenating => {
+            helpers::send_sm_bare_to_client(world, client_id, sm_ids::REJUVENATING_HP);
+        }
+        HealLine::RestoredBy => helpers::send_sm_to_client(
             world,
             client_id,
             sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1,
-            &[
-                SmParam::PlayerName(caster_name),
-                SmParam::Int(healed as i32),
-            ],
-        );
-    } else {
-        helpers::send_sm_to_client(
+            &[SmParam::Text(caster_name), SmParam::Int(healed as i32)],
+        ),
+        HealLine::Restored => helpers::send_sm_to_client(
             world,
             client_id,
             sm_ids::S1_HP_HAS_BEEN_RESTORED,
             &[SmParam::Int(healed as i32)],
-        );
+        ),
     }
     let cur_hp = world
         .objects
@@ -1329,12 +1342,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
         target_oid,
         ..
     } = *ctx;
-    if helpers::is_dead(world, target_oid)
-        || world
-            .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
-        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
-    {
+    if heal_refused(world, target_oid) {
         return;
     }
     let mut amount = power;
@@ -1391,7 +1399,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
                 target_oid,
                 sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1,
                 &[
-                    SmParam::PlayerName(name),
+                    SmParam::Text(name),
                     SmParam::Int((heal_amount + additional_hp) as i32),
                 ],
             );
@@ -1427,7 +1435,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
                     target_oid,
                     sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
                     &[
-                        SmParam::PlayerName(name),
+                        SmParam::Text(name),
                         SmParam::Int((cp_amount + additional_cp) as i32),
                     ],
                 );
@@ -1453,6 +1461,9 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         target_oid,
         ..
     } = *ctx;
+    if heal_refused(world, target_oid) {
+        return;
+    }
     // A potion or elixir's `ADDITIONAL_POTION_HP`, ahead of the shot terms.
     let mut amount = power
         + effects::potion_bonus(
@@ -1492,7 +1503,20 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         vitals.cur_hp += amount;
         amount
     };
-    notify_heal(world, caster_oid, target_oid, healed);
+    // Cubic Heal has its own line; otherwise only a *player* effector is
+    // named.
+    let line = if skill.id == 4051 {
+        HealLine::Rejuvenating
+    } else if caster_oid != target_oid
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&caster_oid)
+    {
+        HealLine::RestoredBy
+    } else {
+        HealLine::Restored
+    };
+    notify_heal(world, caster_oid, target_oid, healed, line);
 }
 
 pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
@@ -1554,7 +1578,13 @@ pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, powe
         vitals.cur_hp += amount;
         amount
     };
-    notify_heal(world, caster_oid, target_oid, healed);
+    notify_heal(
+        world,
+        caster_oid,
+        target_oid,
+        healed,
+        restored_line(caster_oid, target_oid),
+    );
 }
 
 pub(super) fn energy_attack(
@@ -1691,18 +1721,30 @@ pub(super) fn hp(world: &mut World, ctx: &CastCtx, skill: &Skill, amount: f64, p
         effects::broadcast_vitals(world, target_oid);
     }
     // The restored line, sent even for 0.
-    notify_heal(world, caster_oid, target_oid, gain);
+    notify_heal(
+        world,
+        caster_oid,
+        target_oid,
+        gain,
+        restored_line(caster_oid, target_oid),
+    );
 }
 
 /// `Hp`/`HealPercent.instant`'s opening gate, ahead of both the heal and the
 /// damage branch: `isDead() || isDoor() || isHpBlocked() || isRaid()`.
 fn hp_effect_refused(world: &World, target_oid: i32) -> bool {
+    heal_refused(world, target_oid) || npc::is_raid_npc(world, target_oid)
+}
+
+/// The opening gate of `Heal`, `HpCpHeal`, `CpHeal`, `CpHealPercent` and `Cp`:
+/// `effected.isDead() || effected.isDoor() || effected.isHpBlocked()` (the CP
+/// effects read the *HP* block too).
+pub(crate) fn heal_refused(world: &World, target_oid: i32) -> bool {
     helpers::is_dead(world, target_oid)
         || world
             .objects
             .has_component::<crate::model::door::Door>(&target_oid)
         || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
-        || npc::is_raid_npc(world, target_oid)
 }
 
 /// `Hp`/`HealPercent`'s negative branch: `effected.reduceCurrentHp(damage,

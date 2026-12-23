@@ -144,3 +144,31 @@ fn shillien_protection_cheats_one_death() {
     hit(&mut world, 500.0, DamageHit::default());
     assert!(world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
 }
+
+/// Round 8 (J): the percent legs are a share of the recoverable pool. Java's
+/// `_hpPercent / 100` is int division, so the Phoenix Cubic's 70 % (10042)
+/// left its owner at 0 HP, MP and CP; the port gives the 70 % Java means.
+/// `removed = false` keeps the buff, so its exit does not recompute the pools.
+#[test]
+fn a_partial_cheat_death_restores_its_share() {
+    let (mut world, _rx) = world();
+    let mut s = dist::skills().get(SHILLIEN_PROTECTION, 1).unwrap().clone();
+    s.effects = vec![SkillEffect::CheatDeath {
+        hp: -1,
+        mp: -1,
+        cp: -1,
+        hp_percent: 70,
+        mp_percent: -1,
+        cp_percent: -1,
+        removed: false,
+        trigger_skills: Vec::new(),
+    }];
+    world.data.skill_data.insert_for_test(s.clone());
+    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
+    set_hp(&mut world, 100.0);
+
+    hit(&mut world, 500.0, DamageHit::default());
+    let v = world.objects.get_component::<Vitals>(&PLAYER).unwrap();
+    assert!(!v.dead);
+    assert_eq!(v.cur_hp, 3500.0);
+}
