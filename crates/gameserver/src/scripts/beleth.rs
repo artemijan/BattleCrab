@@ -232,7 +232,7 @@ fn remove(world: &mut World, npc_ids: &[i32]) {
     for &npc_id in npc_ids {
         for npc in world.npcs_with_id(npc_id).to_vec() {
             if instance_of(world, npc) == 0 {
-                crate::game_loop::npc::on_decay(world, npc);
+                crate::game_loop::npc::delete_me(world, npc);
             }
         }
     }
@@ -242,7 +242,7 @@ fn remove(world: &mut World, npc_ids: &[i32]) {
 fn remove_likenesses(world: &mut World) {
     world.beleth.right = 0;
     for npc in crate::game_loop::npc::bosses::common::living_npcs(world, LIKENESS) {
-        crate::game_loop::npc::on_decay(world, npc);
+        crate::game_loop::npc::delete_me(world, npc);
     }
 }
 

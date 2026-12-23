@@ -360,7 +360,7 @@ fn clean(world: &mut World, but: i32) {
     for npc_id in BROOD {
         for oid in world.npcs_with_id(npc_id).to_vec() {
             if oid != but && instance_of(world, oid) == 0 {
-                crate::game_loop::npc::on_decay(world, oid);
+                crate::game_loop::npc::delete_me(world, oid);
             }
         }
     }

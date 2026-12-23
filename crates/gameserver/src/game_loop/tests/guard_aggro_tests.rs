@@ -408,8 +408,32 @@ fn an_ignored_npc_id_refuses_the_call() {
     );
 }
 
+/// `NpcTemplate.isClan` is asked of the *caller*: an `ALL` caller pulls a
+/// neighbour of any faction.
 #[test]
-fn all_clan_matches_any_faction() {
+fn all_clan_caller_pulls_any_faction() {
+    let (mut world, _db, _l) = guard_world();
+    {
+        let mut t = clan_template(ORC_A_ID, &["ALL"]);
+        t.clan_help_range = 300;
+        world.data.npc_data.insert_for_test(t);
+    }
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    engaged_pair(&mut world, LONER_ID, 200, 100.0);
+    strike(&mut world, PLAYER);
+
+    advance_world(&mut world, 20);
+
+    assert!(
+        hate_on(&world, MATE_OID, PLAYER) > 0.0,
+        "an ALL-clan caller pulls a LIZARDMAN neighbour in"
+    );
+}
+
+/// Round 13: the neighbour's `ALL` is not read — an `ALL` mob does not answer
+/// an ORC's call (Java `isClan` checks only its own side for the generic id).
+#[test]
+fn all_clan_neighbour_ignores_another_factions_call() {
     let (mut world, _db, _l) = guard_world();
     {
         let mut t = clan_template(ORC_B_ID, &["ALL"]);
@@ -422,9 +446,10 @@ fn all_clan_matches_any_faction() {
 
     advance_world(&mut world, 20);
 
-    assert!(
-        hate_on(&world, MATE_OID, PLAYER) > 0.0,
-        "an ALL-clan NPC answers any faction's call"
+    assert_eq!(
+        hate_on(&world, MATE_OID, PLAYER),
+        0.0,
+        "an ALL-clan neighbour does not answer an ORC caller"
     );
 }
 

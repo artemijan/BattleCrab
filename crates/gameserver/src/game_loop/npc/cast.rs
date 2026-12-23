@@ -566,6 +566,20 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     {
         return;
     }
+    // `Monster.doCast`: "it will prevent the monster buffing player bug" — a
+    // monster aimed at a player casts nothing but a negative skill. Java tests
+    // `hasNegativeEffect()` (`effectPoint < 0`) alone, which also stops the
+    // debuffs the datapack gives a positive point (Mark of Despair 5894,
+    // Absolute Curse 4694, the Stun 14936 rows with none): the `isDebuff`
+    // flag counts as negative here too (J, fixed).
+    if npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster())
+        && !(skill.is_bad() || skill.is_debuff)
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
 
     // `SkillCaster.startCasting`: "Stop movement when casting. Except instant
     // cast." → `caster.getAI().clientStopMoving(null)`, which drops the move

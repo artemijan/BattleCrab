@@ -141,7 +141,7 @@ fn open_or_close(world: &mut World) {
         .collect();
     for oid in out {
         world.energy_seeds.remove(&oid);
-        crate::game_loop::npc::on_decay(world, oid);
+        crate::game_loop::npc::delete_me(world, oid);
     }
 }
 
@@ -254,7 +254,7 @@ impl QuestScript for EnergySeeds {
             if crate::game_loop::npc::area::npc_in_combat(ctx.world, npc) {
                 ctx.add_timer(LEAVE, LEAVE_MS, npc, 0);
             } else {
-                crate::game_loop::npc::on_decay(ctx.world, npc);
+                crate::game_loop::npc::delete_me(ctx.world, npc);
             }
         }
     }
@@ -266,7 +266,7 @@ impl QuestScript for EnergySeeds {
         }
         let at = ctx.npc_location(npc);
         let place = ctx.world.energy_seeds.remove(&npc);
-        crate::game_loop::npc::on_decay(ctx.world, npc);
+        crate::game_loop::npc::delete_me(ctx.world, npc);
         let (Some(place), Some(kind)) = (place, ALL.iter().position(|&k| k == ctx.npc_id)) else {
             return;
         };

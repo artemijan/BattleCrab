@@ -154,8 +154,7 @@ fn end(world: &mut World, lair: &Lair) {
         }
     }
     for npc in raid.brought.into_iter().chain(raid.remnants) {
-        crate::game_loop::npc::minions::on_master_die(world, npc);
-        crate::game_loop::npc::on_decay(world, npc);
+        crate::game_loop::npc::delete_me(world, npc);
     }
     if grand_boss::status(world, lair.boss) != Some(grand_boss::dead_status(lair.boss)) {
         grand_boss::set_status(world, lair.boss, grand_boss::ALIVE);

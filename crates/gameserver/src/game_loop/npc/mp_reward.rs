@@ -45,7 +45,11 @@ pub(crate) fn on_npc_death(world: &mut World, npc_oid: i32, killer_oid: i32) {
 }
 
 /// `new MpRewardTask(creature, npc)`: the per-tick amount is fixed at the
-/// start, from the receiver's max MP for a `PER` reward.
+/// start — `PER` from the receiver's max MP in doubles, `DIFF` as Java's
+/// `int / int`, so 53 over 10 ticks pays 5 a tick.
+///
+/// Java's `run` counts down before it pays (`if (--_count <= 0) cancel`),
+/// so a reward of N ticks pays N − 1 of them; the port pays all N (J, fixed).
 fn start(world: &mut World, receiver: i32, reward: MpReward) {
     let Some(max_mp) = world
         .objects
@@ -54,17 +58,12 @@ fn start(world: &mut World, receiver: i32, reward: MpReward) {
     else {
         return;
     };
-    let total = if reward.percent {
-        max_mp * f64::from(reward.value) / 100.0
+    let per_tick = if reward.percent {
+        max_mp * f64::from(reward.value) / 100.0 / f64::from(reward.ticks)
     } else {
-        f64::from(reward.value)
+        f64::from(reward.value / reward.ticks)
     };
-    schedule(
-        world,
-        receiver,
-        reward.ticks,
-        total / f64::from(reward.ticks),
-    );
+    schedule(world, receiver, reward.ticks, per_tick);
 }
 
 fn schedule(world: &mut World, receiver: i32, ticks_left: i32, per_tick: f64) {

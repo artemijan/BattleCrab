@@ -328,14 +328,17 @@ impl NpcTemplate {
         self.type_name == "Guard"
     }
 
-    /// Java `NpcTemplate.isClan(Set<Integer> clans)` — do these two factions
-    /// overlap? `ALL` on *either* side matches everything, which is how the
-    /// 238 `ALL` NPCs pull their whole neighbourhood into a fight.
+    /// Java `NpcTemplate.isClan(Set<Integer> clans)`, asked of `self` — do
+    /// these two factions overlap? Only `self`'s `ALL` (the generic clan id)
+    /// matches everything: an `ALL` caller pulls every faction-bearing
+    /// neighbour into its fight, but an `ALL` neighbour answers only a caller
+    /// that shares one of its clans (or is `ALL` itself). Either side with no
+    /// clan at all never matches.
     pub fn shares_clan_with(&self, other: &NpcTemplate) -> bool {
         if self.clans.is_empty() || other.clans.is_empty() {
             return false;
         }
-        if self.clans.iter().any(|c| c == "ALL") || other.clans.iter().any(|c| c == "ALL") {
+        if self.clans.iter().any(|c| c == "ALL") {
             return true;
         }
         self.clans.iter().any(|c| other.clans.contains(c))

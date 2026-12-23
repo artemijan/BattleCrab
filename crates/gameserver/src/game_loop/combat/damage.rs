@@ -734,6 +734,33 @@ pub(crate) fn npc_receive_damage(
         }
     }
 
+    // `Guard.addDamage`: after `super.addDamage`, the struck guard follows the
+    // attacker with `addDamageHate(attacker, 0, 10)`, and so does every other
+    // guard within 500 — a town guard hit by anyone brings the post with it.
+    if !folk
+        && attacker_oid != npc_oid
+        && world
+            .objects
+            .get_component::<Npc>(&npc_oid)
+            .is_some_and(|n| n.is_guard(world))
+    {
+        let mut guards = vec![npc_oid];
+        if let (Some(region), Some(pos)) = (
+            crate::game_loop::space::position::region_cell_of(world, npc_oid),
+            crate::game_loop::space::position::maybe_position(world, npc_oid),
+        ) {
+            guards.extend(npc::ai::perception::guards_in_range(
+                world,
+                npc_oid,
+                region,
+                (pos.x, pos.y, pos.z),
+            ));
+        }
+        for guard in guards {
+            npc::minions::add_hate(world, guard, attacker_oid, 10.0);
+        }
+    }
+
     // `onActionAttacked`'s minion call: an `Attackable` that fights back pulls
     // its pack in.
     let is_monster = npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster());

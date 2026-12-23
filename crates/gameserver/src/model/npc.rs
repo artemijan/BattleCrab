@@ -357,7 +357,8 @@ impl Npc {
     /// Template `randomAnimation` flag (idle social animations).
     pub fn random_animation(&self, world: &World) -> bool {
         if cfg!(test) {
-            self.template(world).is_some_and(|t| t.random_animation)
+            self.template(world)
+                .is_some_and(|t| t.random_animation && t.type_name != "Chest")
         } else {
             self.random_animation
         }

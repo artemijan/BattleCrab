@@ -331,7 +331,7 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
 }
 
 /// The other living `Guard`s within the hardcoded 500 (3D) of (x,y,z).
-fn guards_in_range(
+pub(crate) fn guards_in_range(
     world: &World,
     npc_oid: i32,
     region: (i32, i32),
