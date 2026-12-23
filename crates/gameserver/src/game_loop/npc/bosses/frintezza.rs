@@ -10,9 +10,8 @@
 //! death → doors reopen, slice 5), Scarlet's custom daemon-skill AI (Java
 //! `ScarletVanHalisha`), and the crawl polish — the room aggro-nudge, the 5%
 //! Dewdrop drop, and the song debuff (5008). Songs play at all four of Java's
-//! sites — the intro, both Scarlet morphs, and the 90 s timer. The only gap
-//! left is cosmetic: the exhaustive dummy-anchored `SpecialCamera` choreography
-//! is abbreviated throughout.
+//! sites — the intro, the first morph, the end of the second, and the 90 s
+//! timer. The second morph and the finish run Java's camera steps one for one.
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
@@ -79,7 +78,7 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, npc_oid: i32
         let spawned = instances::spawn_group(world, instance_id, "room1");
         set_monsters_count(world, instance_id, spawned.len());
         open_doors(world, instance_id, FIRST_ROOM_DOORS);
-        aggro_room(world, &spawned, killer_oid);
+        aggro_room(world, instance_id, &spawned, FIRST_ROOM_CENTER);
         return;
     }
 
@@ -102,7 +101,7 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, npc_oid: i32
                 let spawned = instances::spawn_group(world, instance_id, "room2_part2");
                 set_monsters_count(world, instance_id, spawned.len());
                 open_doors(world, instance_id, SECOND_ROOM_DOORS);
-                aggro_room(world, &spawned, killer_oid);
+                aggro_room(world, instance_id, &spawned, SECOND_ROOM_CENTER);
             }
             3 => {
                 world.instances.set_status(instance_id, 4);
@@ -133,11 +132,28 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, npc_oid: i32
     }
 }
 
-/// `reduceCurrentHp(1, killer, null)` on a freshly-spawned room — a nudge that
-/// makes every guard aggro the intruder at once.
-fn aggro_room(world: &mut World, room: &[i32], killer_oid: i32) {
+/// `FIRST_ROOM_CENTER` / `SECOND_ROOM_CENTER`: where a room's guards go when
+/// there is no one to attack.
+const FIRST_ROOM_CENTER: (i32, i32, i32) = (-87904, -141296, -9168);
+const SECOND_ROOM_CENTER: (i32, i32, i32) = (-87919, -147013, -9214);
+
+/// Java `attackPlayer` for each guard of a fresh room: a random living,
+/// visible member of the instance gets 500 hate and the guard runs at him;
+/// with no one, it walks to the room's centre.
+fn aggro_room(world: &mut World, instance_id: i32, room: &[i32], center: (i32, i32, i32)) {
     for &mob in room {
-        crate::game_loop::npc::minions::add_hate(world, mob, killer_oid, 1.0);
+        let players: Vec<i32> = instance_members(world, instance_id)
+            .into_iter()
+            .filter(|&p| !helpers::is_dead(world, p) && !admin_flags(world, p).hidden)
+            .collect();
+        if players.is_empty() {
+            crate::game_loop::ai::move_npc_to(world, mob, center.0, center.1, center.2);
+            continue;
+        }
+        let target = players[world.roll(players.len() as i32) as usize];
+        crate::game_loop::npc::minions::add_hate(world, mob, target, 500.0);
+        crate::game_loop::ai::set_attack_intention(world, mob);
+        crate::game_loop::ai::set_running(world, mob);
     }
 }
 
@@ -200,6 +216,8 @@ const SCARLET_RISE_SKILL: i32 = 5004;
 const FRINTEZZA_POS: (i32, i32, i32, i32) = (-87780, -155086, -9080, 16384);
 const SCARLET_POS: (i32, i32, i32, i32) = (-87789, -153295, -9176, 16384);
 const PRELUDE_SKILL: i32 = 5006;
+/// NpcString 1000526 `MOURNFUL_CHORALE_PRELUDE`, the prelude's banner.
+const MOURNFUL_CHORALE_PRELUDE: i32 = 1_000_526;
 /// Java `FRINTEZZA_WAIT_TIME` — 10 minutes after the arena is cleared.
 const INTRO_WAIT_MS: u64 = 10 * 60 * 1000;
 
@@ -301,7 +319,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                 overhead,
                 0,
                 75,
-                -89,
+                89,
                 0,
                 100,
                 0,
@@ -316,7 +334,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                 overhead,
                 300,
                 90,
-                -10,
+                10,
                 6500,
                 7000,
                 0,
@@ -399,8 +417,8 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
         // a 1 s shot and a 12 s one — the first snaps, the second holds.
         5 => {
             let f = frintezza();
-            camera(world, instance_id, f, 40, 75, -10, 0, 1000, 0, 0, 1, 0, 0);
-            camera(world, instance_id, f, 40, 75, -10, 0, 12000, 0, 0, 1, 0, 0);
+            camera(world, instance_id, f, 40, 75, 10, 0, 1000, 0, 0, 1, 0, 0);
+            camera(world, instance_id, f, 40, 75, 10, 0, 12000, 0, 0, 1, 0, 0);
             schedule_intro(world, instance_id, 6, 1_350);
         }
         // INTRO_6: Frintezza stirs, and the dummy that framed the approach goes.
@@ -509,7 +527,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             instances::broadcast_to_instance(
                 world,
                 instance_id,
-                &server_packets::ex_show_screen_message("Mournful Chorale Prelude", 2, 5000),
+                &server_packets::ex_show_screen_message_npc_string(MOURNFUL_CHORALE_PRELUDE, 2, 5000, &[]),
             );
             camera(
                 world,
@@ -585,7 +603,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                 overhead,
                 930,
                 160,
-                -20,
+                10,
                 0,
                 1000,
                 0,
@@ -598,9 +616,9 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                 world,
                 instance_id,
                 overhead,
-                600,
+                1000,
                 180,
-                -25,
+                0,
                 0,
                 10000,
                 0,
@@ -645,6 +663,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                 world
                     .instances
                     .set_var(instance_id, "activeScarlet", scarlet as i64);
+                hold_weapon(world, scarlet, FIRST_SCARLET_WEAPON, false);
                 social(world, instance_id, scarlet, 3);
             }
             let d = var_oid(world, instance_id, "scarletDummy");
@@ -732,6 +751,9 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
             if scarlet != 0 {
                 set_frozen(world, scarlet, false, false);
+                // `setRunning()` and `doCast(INTRO_SKILL)`: she rises casting.
+                crate::game_loop::ai::set_running(world, scarlet);
+                crate::game_loop::npc::cast::cast_skill(world, scarlet, scarlet, INTRO_SKILL, 1);
             }
             enable_players(world, instance_id);
             world.instances.set_var(instance_id, "fightActive", 1);
@@ -920,24 +942,31 @@ fn var_oid(world: &World, instance_id: i32, key: &str) -> i32 {
 // ---------------------------------------------------------------------------
 // The boss fight (Java the `SCARLET_*_MORPH` / `onKill SCARLET2` branches).
 //
-// Slice 4: Scarlet's two morphs — at 80 % HP a first-morph cast, at 20 % the
-// second morph that replaces Scarlet1 (29046) with its final form Scarlet2
-// (29047) — and the finish trigger when Scarlet2 falls. Frintezza's songs, the
-// demon/portrait spawn loops, the Dewdrop suicide and the full finish cinematic
-// are later slices.
+// Scarlet's two morphs — at 80 % HP a first-morph cast, at 20 % the second
+// morph that replaces Scarlet1 (29046) with its final form Scarlet2 (29047) —
+// and the finish when Scarlet2 falls.
 // ---------------------------------------------------------------------------
 
 /// Scarlet's first form (morphs) and final form (Java `SCARLET1`/`SCARLET2`).
 pub(crate) const SCARLET1: i32 = 29046;
 pub(crate) const SCARLET2: i32 = 29047;
 const FIRST_MORPH_SKILL: i32 = 5017;
+/// `INTRO_SKILL`: Scarlet's cast as she wakes at `FRINTEZZA_INTRO_20`.
+const INTRO_SKILL: i32 = 5004;
+/// `FIRST_SCARLET_WEAPON` (right hand) and `SECOND_SCARLET_WEAPON` (left).
+const FIRST_SCARLET_WEAPON: i32 = 8204;
+const SECOND_SCARLET_WEAPON: i32 = 7903;
+/// `PORTRAITS` and `DEMONS`.
+const PORTRAIT_IDS: [i32; 2] = [29048, 29049];
+const DEMON_IDS: [i32; 2] = [29050, 29051];
 
 // (`SCARLET1` is also the intro spawn id above.)
 
 // Fight step ids.
 const STEP_FIRST_MORPH: u8 = 1;
-const STEP_SECOND_MORPH_A: u8 = 2;
-const STEP_SECOND_MORPH_B: u8 = 3;
+const STEP_SECOND_MORPH: u8 = 2;
+/// `SCARLET_SECOND_MORPH_CAMERA_n` is step `MORPH_CAMERA + n` (1-9).
+pub(crate) const MORPH_CAMERA: u8 = 10;
 
 /// Java `onAttack(SCARLET1)`: cross the 80 % / 20 % HP thresholds once each,
 /// arming the morphs. `scarlet_oid` is the struck Scarlet.
@@ -956,17 +985,21 @@ pub(crate) fn on_scarlet_attack(world: &mut World, scarlet_oid: i32, npc_id: i32
     let Some((cur, max)) = helpers::hp_pair(world, scarlet_oid) else {
         return;
     };
-    let sv = world
+    let mut sv = world
         .objects
         .get_component::<crate::model::npc::Npc>(&scarlet_oid)
         .map_or(0, |n| n.script_value);
 
+    // Two checks, not one: a blow that takes her from above 80 % to below
+    // 20 % arms both morphs, as Java's two separate `if`s do.
     if sv == 0 && cur < max * 0.80 {
-        set_script_value(world, scarlet_oid, 1);
+        sv = 1;
+        set_script_value(world, scarlet_oid, sv);
         schedule_fight(world, instance_id, STEP_FIRST_MORPH, 1000);
-    } else if sv == 1 && cur < max * 0.20 {
+    }
+    if sv == 1 && cur < max * 0.20 {
         set_script_value(world, scarlet_oid, 2);
-        schedule_fight(world, instance_id, STEP_SECOND_MORPH_A, 1000);
+        schedule_fight(world, instance_id, STEP_SECOND_MORPH, 1000);
     }
 }
 
@@ -979,6 +1012,7 @@ pub(crate) fn on_scarlet_killed(world: &mut World, killer_oid: i32) {
     }
     // The song loops stop the moment the fight is won.
     world.instances.set_var(instance_id, "fightActive", 0);
+    world.instances.set_var(instance_id, "finisher", killer_oid as i64);
     let frintezza = var_oid(world, instance_id, "frintezza");
     if frintezza != 0 {
         instances::broadcast_to_instance(
@@ -988,6 +1022,53 @@ pub(crate) fn on_scarlet_killed(world: &mut World, killer_oid: i32) {
         );
     }
     schedule_finish(world, instance_id, 0, 500);
+    // `killPortraitsAndDemons`, then `finishInstance()`: the instance closes
+    // after the configured minutes.
+    for oid in alive_in_instance(world, instance_id, &DEMON_IDS)
+        .into_iter()
+        .chain(alive_in_instance(world, instance_id, &PORTRAIT_IDS))
+    {
+        crate::game_loop::npc::npc_do_die(world, oid, 0);
+    }
+    for i in 0..PORTRAIT_SPAWNS.len() {
+        world.instances.set_var(instance_id, &format!("portrait{i}"), 0);
+    }
+    world.instances.set_var(instance_id, "demonCount", 0);
+    let minutes = world.cfg.general.instance_finish_time_min;
+    instances::finish_instance(world, instance_id, minutes);
+}
+
+/// `world.getAliveNpcs(ids)`.
+fn alive_in_instance(world: &World, instance_id: i32, ids: &[i32]) -> Vec<i32> {
+    world
+        .instances
+        .get(instance_id)
+        .map(|i| {
+            i.npcs
+                .iter()
+                .copied()
+                .filter(|&oid| {
+                    crate::game_loop::npc::npc_id_of(world, oid).is_some_and(|id| ids.contains(&id))
+                        && !helpers::is_dead(world, oid)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// `setRHandId` / `setLHandId`, and her `NpcInfo` again so it shows.
+fn hold_weapon(world: &mut World, oid: i32, item_id: i32, left_hand: bool) {
+    if let Some(n) = world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&oid)
+    {
+        if left_hand {
+            n.lhand_override = Some(item_id);
+        } else {
+            n.rhand_override = Some(item_id);
+        }
+    }
+    crate::game_loop::npc::introduce_npc(world, oid);
 }
 
 fn schedule_finish(world: &mut World, instance_id: i32, step: u8, delay_ms: u64) {
@@ -997,67 +1078,48 @@ fn schedule_finish(world: &mut World, instance_id: i32, step: u8, delay_ms: u64)
     );
 }
 
-/// The finish cinematic (Java `FINISH_CAMERA_1..5`), condensed to the functional
-/// beats: the death shot, Frintezza's death ~7.4 s in, then the doors reopen so
-/// the party can reach the exit cube. The camera choreography is abbreviated.
+/// The finish cinematic, Java's `FINISH_CAMERA_1` .. `_5`: two shots of the
+/// fallen Scarlet; 7.4 s later Frintezza dies by the hand that felled her,
+/// and from 7.5 s three more shots of him; the doors reopen 16 s after that.
 pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) {
     if !world.instances.contains(instance_id) {
         return;
     }
+    let frintezza = var_oid(world, instance_id, "frintezza");
+    let heading = world.instances.get_var(instance_id, "newHeading") as i32;
     match step {
-        // FINISH_CAMERA_1: a parting shot of the fallen Scarlet.
         0 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
             if scarlet != 0 {
-                camera(
-                    world,
-                    instance_id,
-                    scarlet,
-                    200,
-                    0,
-                    85,
-                    4000,
-                    10000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
+                camera(world, instance_id, scarlet, 300, heading - 180, 5, 0, 7000, 0, 0, 1, 0, 0);
+                camera(world, instance_id, scarlet, 200, heading, 85, 4000, 10000, 0, 0, 1, 0, 0);
             }
             schedule_finish(world, instance_id, 1, 7400);
+            schedule_finish(world, instance_id, 2, 7500);
         }
-        // FINISH_CAMERA_2/3: Frintezza dies with its guardian.
+        // `frintezza.doDie(player)`; his invulnerability does not stop it.
         1 => {
-            let frintezza = var_oid(world, instance_id, "frintezza");
             if frintezza != 0 {
-                set_frozen(world, frintezza, false, false); // its death bypasses invul
-                instances::broadcast_to_instance(
-                    world,
-                    instance_id,
-                    &server_packets::die(frintezza, Default::default()),
-                );
-                camera(
-                    world,
-                    instance_id,
-                    frintezza,
-                    100,
-                    120,
-                    5,
-                    0,
-                    7000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
-                crate::game_loop::npc::despawn_npc_by_oid(world, frintezza);
+                set_frozen(world, frintezza, false, false);
+                let finisher = var_oid(world, instance_id, "finisher");
+                crate::game_loop::npc::npc_do_die(world, frintezza, finisher);
             }
-            schedule_finish(world, instance_id, 2, 16_000);
         }
-        // FINISH_CAMERA_5: reopen every door and hand control back for the exit.
         2 => {
+            if frintezza != 0 {
+                camera(world, instance_id, frintezza, 100, 120, 5, 0, 7000, 0, 0, 1, 0, 0);
+                camera(world, instance_id, frintezza, 100, 90, 5, 5000, 15000, 0, 0, 1, 0, 0);
+            }
+            schedule_finish(world, instance_id, 3, 7000);
+        }
+        3 => {
+            if frintezza != 0 {
+                camera(world, instance_id, frintezza, 900, 90, 25, 7000, 10000, 0, 0, 1, 0, 0);
+            }
+            schedule_finish(world, instance_id, 4, 9000);
+        }
+        // Every door opens again and control returns for the way out.
+        4 => {
             for group in [
                 FIRST_ROOM_DOORS,
                 FIRST_ROUTE_DOORS,
@@ -1074,62 +1136,148 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
 }
 
 fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
+    let scarlet = var_oid(world, instance_id, "activeScarlet");
+    let frintezza = var_oid(world, instance_id, "frintezza");
+    let heading = world.instances.get_var(instance_id, "newHeading") as i32;
     match step {
-        // SCARLET_FIRST_MORPH: the morph cast (cosmetic; Java also plays a song).
+        // SCARLET_FIRST_MORPH: she casts 5017, and Frintezza plays.
         STEP_FIRST_MORPH => {
-            let scarlet = var_oid(world, instance_id, "activeScarlet");
-            if scarlet != 0
-                && let Some(p) = maybe_position(world, scarlet)
-            {
-                let src = (scarlet, p.x, p.y, p.z);
+            if scarlet != 0 {
+                crate::game_loop::npc::cast::cast_skill(world, scarlet, scarlet, FIRST_MORPH_SKILL, 1);
+            }
+            play_song(world, instance_id);
+        }
+        // SCARLET_SECOND_MORPH: the party, the demons and Scarlet freeze; the
+        // song is cut and its 90 s timer starts over.
+        STEP_SECOND_MORPH => {
+            disable_players(world, instance_id);
+            set_demons_frozen(world, instance_id, true);
+            if scarlet != 0 {
+                crate::game_loop::combat::abort_attack(world, scarlet);
+                crate::game_loop::skills::cast::abort_cast(world, scarlet);
+                set_frozen(world, scarlet, true, true);
+            }
+            if frintezza != 0 {
                 instances::broadcast_to_instance(
                     world,
                     instance_id,
-                    &server_packets::magic_skill_use_raw(src, src, FIRST_MORPH_SKILL, 1, 1000),
+                    &server_packets::magic_skill_canceld(frintezza),
                 );
             }
-            // Java `SCARLET_FIRST_MORPH` ends with `playRandomSong(world)`.
-            play_song(world, instance_id);
+            schedule_song(world, instance_id);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 1, 2000);
         }
-        // SCARLET_SECOND_MORPH: freeze the party, then replace Scarlet1 with its
-        // final form at the same spot.
-        STEP_SECOND_MORPH_A => {
-            disable_players(world, instance_id);
-            // Java `SCARLET_SECOND_MORPH` plays a song too, right after the
-            // freeze. This site carried no marker at all — only the first
-            // morph did — so the gap here was invisible.
-            play_song(world, instance_id);
-            let scarlet1 = var_oid(world, instance_id, "activeScarlet");
+        // `_CAMERA_1`: Frintezza gestures; the shot snaps in, then holds.
+        s if s == MORPH_CAMERA + 1 => {
+            social(world, instance_id, frintezza, 4);
+            camera(world, instance_id, frintezza, 250, 120, 15, 0, 1000, 0, 0, 1, 0, 0);
+            camera(world, instance_id, frintezza, 250, 120, 15, 0, 10000, 0, 0, 1, 0, 0);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 2, 7000);
+        }
+        // `_CAMERA_2`: the Mournful Chorale Prelude again.
+        s if s == MORPH_CAMERA + 2 => {
+            instances::broadcast_to_instance(
+                world,
+                instance_id,
+                &server_packets::ex_show_screen_message_npc_string(MOURNFUL_CHORALE_PRELUDE, 2, 5000, &[]),
+            );
+            camera(world, instance_id, frintezza, 500, 70, 15, 3000, 10000, 0, 0, 1, 0, 0);
+            if let Some(p) = maybe_position(world, frintezza) {
+                let src = (frintezza, p.x, p.y, p.z);
+                instances::broadcast_to_instance(
+                    world,
+                    instance_id,
+                    &server_packets::magic_skill_use_raw(src, src, PRELUDE_SKILL, 1, 34000),
+                );
+            }
+            schedule_fight(world, instance_id, MORPH_CAMERA + 3, 3000);
+        }
+        s if s == MORPH_CAMERA + 3 => {
+            camera(world, instance_id, frintezza, 2500, 90, 12, 6000, 10000, 0, 0, 1, 0, 0);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 4, 3000);
+        }
+        // `_CAMERA_4`: the shot turns to face Scarlet; where she stands is
+        // kept for her final form.
+        s if s == MORPH_CAMERA + 4 => {
             let (x, y, z, h) = world
                 .objects
-                .get_component::<Position>(&scarlet1)
+                .get_component::<Position>(&scarlet)
                 .map(|p| (p.x, p.y, p.z, p.heading))
                 .unwrap_or(SCARLET_POS);
-            if scarlet1 != 0 {
-                let region = position::region_cell_of(world, scarlet1).unwrap_or((0, 0));
-                crate::game_loop::npc::despawn_npc(world, scarlet1, region);
+            let heading = facing_heading(h);
+            for (key, value) in [
+                ("scarletX", x),
+                ("scarletY", y),
+                ("scarletZ", z),
+                ("scarletH", h),
+                ("newHeading", heading),
+            ] {
+                world.instances.set_var(instance_id, key, i64::from(value));
             }
+            camera(world, instance_id, scarlet, 250, heading, 12, 0, 1000, 0, 0, 1, 0, 0);
+            camera(world, instance_id, scarlet, 250, heading, 12, 0, 10000, 0, 0, 1, 0, 0);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 5, 500);
+        }
+        // `_CAMERA_5`: the first form dies by her own hand.
+        s if s == MORPH_CAMERA + 5 => {
+            if scarlet != 0 {
+                crate::game_loop::npc::npc_do_die(world, scarlet, scarlet);
+            }
+            camera(world, instance_id, scarlet, 450, heading, 14, 8000, 8000, 0, 0, 1, 0, 0);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 6, 6250);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 7, 7200);
+        }
+        s if s == MORPH_CAMERA + 6 => {
+            if scarlet != 0 {
+                crate::game_loop::npc::despawn_npc_by_oid(world, scarlet);
+            }
+        }
+        // `_CAMERA_7`: the final form rises where the first one fell.
+        s if s == MORPH_CAMERA + 7 => {
+            let at = |key: &str| world.instances.get_var(instance_id, key) as i32;
+            let (x, y, z, h) = (at("scarletX"), at("scarletY"), at("scarletZ"), at("scarletH"));
             if let Some(scarlet2) = spawn_frozen(world, instance_id, SCARLET2, x, y, z, h, true) {
                 world
                     .instances
                     .set_var(instance_id, "activeScarlet", scarlet2 as i64);
-                instances::broadcast_to_instance(
-                    world,
-                    instance_id,
-                    &server_packets::social_action(scarlet2, 2),
-                );
+                hold_weapon(world, scarlet2, SECOND_SCARLET_WEAPON, true);
+                camera(world, instance_id, scarlet2, 450, heading, 12, 500, 14000, 0, 0, 1, 0, 0);
             }
-            schedule_fight(world, instance_id, STEP_SECOND_MORPH_B, 9000);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 8, 8100);
         }
-        // The final form wakes and control returns.
-        STEP_SECOND_MORPH_B => {
-            let scarlet2 = var_oid(world, instance_id, "activeScarlet");
-            if scarlet2 != 0 {
-                set_frozen(world, scarlet2, false, false);
+        s if s == MORPH_CAMERA + 8 => {
+            social(world, instance_id, scarlet, 2);
+            schedule_fight(world, instance_id, MORPH_CAMERA + 9, 9000);
+        }
+        // `_CAMERA_9`: she wakes, the party and the demons with her, and
+        // Frintezza plays.
+        s if s == MORPH_CAMERA + 9 => {
+            if scarlet != 0 {
+                set_frozen(world, scarlet, false, false);
             }
             enable_players(world, instance_id);
+            set_demons_frozen(world, instance_id, false);
+            play_song(world, instance_id);
         }
         _ => {}
+    }
+}
+
+/// `_CAMERA_4`'s turn: the reverse of Scarlet's heading, in degrees.
+fn facing_heading(heading: i32) -> i32 {
+    let degrees = (f64::from(heading) / 182.044444444) as i32;
+    if heading < 32768 {
+        (180 - degrees).abs()
+    } else {
+        (540 - degrees).abs()
+    }
+}
+
+/// `deactivateDemons` / `activateDemons`: rooted and silenced, or free.
+fn set_demons_frozen(world: &mut World, instance_id: i32, frozen: bool) {
+    for demon in alive_in_instance(world, instance_id, &DEMON_IDS) {
+        let invul = admin_flags(world, demon).invul;
+        set_frozen(world, demon, frozen, invul);
     }
 }
 
@@ -1169,20 +1317,20 @@ const MAX_DEMONS: i64 = 24;
 const SONG_SKILL: i32 = 5007;
 /// The song's matching debuff (Java `skillEffect = SkillHolder(5008, random)`).
 const SONG_EFFECT_SKILL: i32 = 5008;
-/// The five song names (Java `SKILL_MSG`), shown as they play.
-const SONG_NAMES: [&str; 5] = [
-    "Requiem of Hatred",
-    "Rondo of Solitude",
-    "Frenetic Toccata",
-    "Fugue of Jubilation",
-    "Hypnotic Mazurka",
-];
+/// The five songs' banners (Java `SKILL_MSG`, by song level 1-5): NpcStrings
+/// 1000522 Requiem of Hatred, 1000527 Rondo of Solitude, 1000524 Frenetic
+/// Toccata, 1000523 Fugue of Jubilation, 1000525 Hypnotic Mazurka.
+const SONG_MSGS: [i32; 5] = [1_000_522, 1_000_527, 1_000_524, 1_000_523, 1_000_525];
 
+/// `startQuestTimer("PLAY_RANDOM_SONG", 90 s)`. The tick it is due on is kept
+/// so a re-arm (`cancelQuestTimer` + `startQuestTimer` at the second morph)
+/// leaves the older one stale.
 fn schedule_song(world: &mut World, instance_id: i32) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(SONG_INTERVAL_MS),
-        ScheduledTask::FrintezzaSong { instance_id },
-    );
+    let at = world.tick + ms_to_ticks(SONG_INTERVAL_MS);
+    world.instances.set_var(instance_id, "songAt", at as i64);
+    world
+        .scheduler
+        .schedule(at, ScheduledTask::FrintezzaSong { instance_id });
 }
 
 fn schedule_demons(world: &mut World, instance_id: i32) {
@@ -1200,8 +1348,10 @@ fn schedule_demons(world: &mut World, instance_id: i32) {
 /// steps call it too, and folding the re-arm in here would give every morph its
 /// own duplicate song timer.
 pub(crate) fn handle_song(world: &mut World, instance_id: i32) {
-    if world.instances.get_var(instance_id, "fightActive") == 0 {
-        return;
+    if world.instances.get_var(instance_id, "fightActive") == 0
+        || (world.tick as i64) < world.instances.get_var(instance_id, "songAt")
+    {
+        return; // over, or cancelled and re-armed
     }
     play_song(world, instance_id);
     schedule_song(world, instance_id);
@@ -1216,19 +1366,21 @@ pub(crate) fn handle_song(world: &mut World, instance_id: i32) {
 /// else ever sets it, so the check only ever sees `false`.
 fn play_song(world: &mut World, instance_id: i32) {
     let frintezza = var_oid(world, instance_id, "frintezza");
-    let n = world.roll(SONG_NAMES.len() as i32) as usize;
+    let n = world.roll(SONG_MSGS.len() as i32) as usize;
     instances::broadcast_to_instance(
         world,
         instance_id,
-        &server_packets::ex_show_screen_message(SONG_NAMES[n], 2, 4000),
+        &server_packets::ex_show_screen_message_npc_string_effect(SONG_MSGS[n], 2, 4000, true, &[]),
     );
     if frintezza != 0 {
         if let Some(p) = maybe_position(world, frintezza) {
+            // `skill.getSkill().getHitTime()`: the song's own length.
+            let hit_time = skills::skill_by_id(world, SONG_SKILL, n as i32 + 1).map_or(0, |s| s.hit_time);
             let src = (frintezza, p.x, p.y, p.z);
             instances::broadcast_to_instance(
                 world,
                 instance_id,
-                &server_packets::magic_skill_use_raw(src, src, SONG_SKILL, n as i32 + 1, 1000),
+                &server_packets::magic_skill_use_raw(src, src, SONG_SKILL, n as i32 + 1, hit_time),
             );
         }
         // Java `for player: frintezza.setTarget(player); frintezza.doCast(5008)`
@@ -1312,9 +1464,12 @@ const DAEMON_MORPH: i32 = 5018;
 const DAEMON_FIELD: i32 = 5019;
 /// Java `RANGED_SKILL_MIN_COOLTIME` (1 min) between the field/morph casts.
 const RANGED_COOLDOWN_TICKS: u64 = 600;
-/// How often Scarlet re-evaluates a cast (Java's ATTACK timer is 500 ms; a
-/// slower cadence keeps the boss from skill-spamming while still feeling active).
-const SCARLET_TICK_MS: u64 = 2000;
+/// Java's `ATTACK` timer: `getSkillAI` every 500 ms.
+const SCARLET_TICK_MS: u64 = 500;
+/// Java's `RANDOM_TARGET` timer, every 5 s. With no skill to measure by,
+/// `getRandomTarget(npc, null)` finds no one, so all it does is drop the
+/// target she holds; the next `getSkillAI` picks a fresh one.
+const RETARGET_MS: u64 = 5_000;
 
 /// Arm the skill AI once (idempotent — repeated hits don't stack timers).
 fn arm_scarlet_ai(world: &mut World, instance_id: i32) {
@@ -1322,6 +1477,10 @@ fn arm_scarlet_ai(world: &mut World, instance_id: i32) {
         return;
     }
     world.instances.set_var(instance_id, "scarletAi", 1);
+    let retarget = world.tick + ms_to_ticks(RETARGET_MS);
+    world
+        .instances
+        .set_var(instance_id, "scarletRetargetAt", retarget as i64);
     schedule_scarlet(world, instance_id);
 }
 
@@ -1332,8 +1491,8 @@ fn schedule_scarlet(world: &mut World, instance_id: i32) {
     );
 }
 
-/// Java `getSkillAI`: while engaged and not already casting, pick a daemon skill
-/// and cast it at a random in-range player, then re-arm.
+/// The `ATTACK` and `RANDOM_TARGET` timers: while she stands and the fight
+/// lasts, `getSkillAI`, then re-arm.
 pub(crate) fn handle_scarlet_skill(world: &mut World, instance_id: i32) {
     if world.instances.get_var(instance_id, "scarletAi") == 0
         || world.instances.get_var(instance_id, "fightActive") == 0
@@ -1341,37 +1500,75 @@ pub(crate) fn handle_scarlet_skill(world: &mut World, instance_id: i32) {
         return; // the fight ended — stop ticking
     }
     let scarlet = var_oid(world, instance_id, "activeScarlet");
-    let dead = helpers::is_dead(world, scarlet);
-    if scarlet == 0 || dead {
+    if scarlet == 0 || helpers::is_dead(world, scarlet) {
         world.instances.set_var(instance_id, "scarletAi", 0);
         return;
     }
+    if world.tick as i64 >= world.instances.get_var(instance_id, "scarletRetargetAt") {
+        world.instances.set_var(instance_id, "scarletTarget", 0);
+        let next = world.tick + ms_to_ticks(RETARGET_MS);
+        world
+            .instances
+            .set_var(instance_id, "scarletRetargetAt", next as i64);
+    }
+    scarlet_skill_ai(world, instance_id, scarlet);
+    schedule_scarlet(world, instance_id);
+}
 
-    // Skip while casting or (still) invulnerable, but keep the timer alive.
+/// `onSpellFinished`: the next `getSkillAI` does not wait for the timer.
+pub(crate) fn on_scarlet_spell_finished(world: &mut World, scarlet: i32) {
+    let instance_id = helpers::instance_of(world, scarlet);
+    if instance_id != 0 && var_oid(world, instance_id, "activeScarlet") == scarlet {
+        scarlet_skill_ai(world, instance_id, scarlet);
+    }
+}
+
+/// Java `getSkillAI`. One time in three (or with no living target) she
+/// picks a new skill and a target in that skill's reach, else keeps both;
+/// within the skill's cast range she stops and casts it (and lets the target
+/// go), otherwise she goes after the target.
+fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
+    let invul = admin_flags(world, scarlet).invul;
     let casting = world
         .objects
         .has_component::<crate::model::components::combat::Casting>(&scarlet);
-    let invul = world
-        .objects
-        .get_component::<AdminFlags>(&scarlet)
-        .is_some_and(|f| f.invul);
-    if casting || invul {
-        schedule_scarlet(world, instance_id);
+    if invul || casting {
         return;
     }
-
-    let npc_id = world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&scarlet)
-        .map_or(0, |n| n.npc_id);
-    let (skill_id, level) = pick_daemon_skill(world, instance_id, npc_id);
-    let range = skill_range(skill_id);
-    if let Some(target) = pick_target_in_range(world, instance_id, scarlet, range)
-        && let Some(skill) = skills::skill_by_id(world, skill_id, level)
-    {
-        crate::game_loop::npc::cast::start_cast(world, scarlet, target, &skill);
+    let npc_id = crate::game_loop::npc::npc_id_of(world, scarlet).unwrap_or(0);
+    let mut target = var_oid(world, instance_id, "scarletTarget");
+    if world.roll(100) < 30 || target == 0 || helpers::is_dead(world, target) {
+        let (id, level) = pick_daemon_skill(world, instance_id, npc_id);
+        world
+            .instances
+            .set_var(instance_id, "scarletSkill", i64::from(id) * 100 + i64::from(level));
+        target = pick_target(world, instance_id, scarlet, skill_range(id)).unwrap_or(0);
+        world
+            .instances
+            .set_var(instance_id, "scarletTarget", i64::from(target));
     }
-    schedule_scarlet(world, instance_id);
+    let kept = world.instances.get_var(instance_id, "scarletSkill");
+    let (id, level) = if kept != 0 {
+        ((kept / 100) as i32, (kept % 100) as i32)
+    } else {
+        pick_daemon_skill(world, instance_id, npc_id)
+    };
+    if crate::game_loop::abnormal::is_physical_muted(world, scarlet)
+        || target == 0
+        || helpers::is_dead(world, target)
+    {
+        return;
+    }
+    let Some(skill) = skills::skill_by_id(world, id, level) else {
+        return;
+    };
+    if crate::geo::distance::within_3d_collision(world, scarlet, target, f64::from(skill.cast_range)) {
+        crate::game_loop::ai::stop_npc(world, scarlet);
+        world.instances.set_var(instance_id, "scarletTarget", 0);
+        crate::game_loop::npc::cast::start_cast(world, scarlet, target, &skill);
+    } else {
+        crate::game_loop::ai::force_attack_target(world, scarlet, target);
+    }
 }
 
 /// Java `getRndSkills` — the per-form probability table.
@@ -1426,26 +1623,25 @@ fn skill_range(skill_id: i32) -> f64 {
     }
 }
 
-/// A random living instance member within `range` of Scarlet.
-fn pick_target_in_range(
-    world: &mut World,
-    instance_id: i32,
-    scarlet: i32,
-    range: f64,
-) -> Option<i32> {
+/// Java `getRandomTarget(npc, skill)`: a random instance member who is not
+/// hidden, alive, in sight and within the skill's reach (3D, both collision
+/// radii added). Java also means to skip anyone more than 100 above or below
+/// her, but writes the test with `&&` so it never holds; the port skips them.
+fn pick_target(world: &mut World, instance_id: i32, scarlet: i32, range: f64) -> Option<i32> {
     let origin = maybe_position(world, scarlet)?;
     let candidates: Vec<i32> = instance_members(world, instance_id)
         .into_iter()
         .filter(|&m| {
-            let alive = world
-                .objects
-                .get_component::<crate::model::components::stats::Vitals>(&m)
-                .is_some_and(|v| !v.dead);
-            let in_range = world
-                .objects
-                .get_component::<Position>(&m)
-                .is_some_and(|p| p.distance_2d(&origin) <= range);
-            alive && in_range
+            let Some(p) = maybe_position(world, m) else {
+                return false;
+            };
+            !admin_flags(world, m).hidden
+                && (p.z - origin.z).abs() <= 100
+                && world
+                    .geo_of(scarlet)
+                    .can_see_target(p.x, p.y, p.z, origin.x, origin.y, origin.z)
+                && crate::geo::distance::within_3d_collision(world, scarlet, m, range)
+                && !helpers::is_dead(world, m)
         })
         .collect();
     if candidates.is_empty() {

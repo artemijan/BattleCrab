@@ -104,13 +104,14 @@ fn both_baylors_come_and_fall() {
     }
     drain(&mut rx);
     entrance(&mut world, id);
-    // All but the nineteenth, which the eyes' force cuts off.
+    // Round 6: the third eye outlives the force for the nineteenth shot.
+    pass(&mut world, 3);
     let seen = shots(&mut rx);
     let force: Vec<i32> = seen.iter().map(|s| s.1).collect();
     assert_eq!(
         force,
         [
-            2300, 10, 15, 5, 5, 200, 500, 850, 0, 200, 100, 45, 500, 500, 900, 500
+            2300, 10, 15, 5, 5, 200, 500, 850, 0, 200, 100, 45, 500, 500, 900, 500, 700
         ]
     );
     assert!(seen[..11].iter().all(|s| s.0 == seen[0].0));
@@ -125,6 +126,12 @@ fn both_baylors_come_and_fall() {
     assert_eq!(baylors.len(), 2);
     for &baylor in &baylors {
         assert!(!world.objects.has_component::<CoreAiDisabled>(&baylor));
+        // Round 6: `START_SCENE_12` turns his random animation off.
+        let activity = world
+            .objects
+            .get_component::<crate::game_loop::npc::spawn_scripts::SpawnActivity>(&baylor)
+            .unwrap();
+        assert!(!activity.random_animation && !activity.random_walk);
     }
 
     let now = world.now_millis();
@@ -178,4 +185,61 @@ fn q180_is_done_once() {
     super::talking_island_tests::kill(&mut world, BAYLOR);
     assert_eq!(item_count(&world, PLAYER, MARK), 0);
     assert!(page(&mut world, &mut rx, fioren, Q180).contains("Quest is completed"));
+}
+
+/// Round 6: the script's own party checks come before the template's — a
+/// member more than 1000 from the portal stops the party with "Player <name>
+/// must come closer.", and one still barred has the rest told so.
+#[test]
+fn the_portal_checks_the_party_itself_first() {
+    let (mut world, mut rx, portal) = party();
+    let p = pos_of(&world, PLAYER).unwrap();
+    set_position(&mut world, RAID[3], (p.0 + 1500, p.1, p.2));
+    drain(&mut rx);
+    event(&mut world, portal, SCRIPT, "enterInstance");
+    assert_eq!(instance_of(&world, PLAYER), 0);
+    assert_eq!(instance_of(&world, RAID[3]), 0);
+    assert!(has_system_message(&drain(&mut rx), sm_ids::S1_2), "must come closer");
+
+    let (mut world, mut rx, portal) = party();
+    let until = world.now_millis() + 3_600_000;
+    world.instances.set_reenter_penalty(RAID[2], 166, until);
+    drain(&mut rx);
+    event(&mut world, portal, SCRIPT, "enterInstance");
+    assert_eq!(instance_of(&world, PLAYER), 0);
+    assert!(has_system_message(
+        &drain(&mut rx),
+        sm_ids::C1_MAY_NOT_RE_ENTER_YET
+    ));
+}
+
+/// Round 6: without the third eye, `START_SCENE_14` skips only its shot — the
+/// guards still salute.
+#[test]
+fn the_guards_salute_without_the_third_eye() {
+    let (mut world, mut rx, _, id) = inside();
+    pass(&mut world, 4);
+    appear(&mut world);
+    let eye = alive(&world, id, 29106)[0];
+    game_loop::quests::timers::add(&mut world, SCRIPT, "SPAWN_GUARD_1", 100, eye, 0, false);
+    pass(&mut world, 1);
+    let guards = alive(&world, id, GUARD);
+    assert!(!guards.is_empty());
+    for third in alive(&world, id, 29109) {
+        game_loop::npc::despawn_npc_by_oid(&mut world, third);
+    }
+    drain(&mut rx);
+    game_loop::quests::timers::add(&mut world, SCRIPT, "START_SCENE_14", 100, eye, 0, false);
+    pass(&mut world, 1);
+    let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    let packets = drain(&mut rx);
+    let saluted: Vec<i32> = packets
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::SOCIAL_ACTION && int(p, 5) == 2)
+        .map(|p| int(p, 1))
+        .collect();
+    for guard in guards {
+        assert!(saluted.contains(&guard), "guard {guard} saluted");
+    }
+    assert!(packets.iter().all(|p| p[0] != 0xD6), "no shot without the eye");
 }

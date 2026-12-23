@@ -8,7 +8,6 @@
 //! What stays per-boss is the interesting part — Queen Ant's nurses, Antharas's
 //! phases, Baium's sleep — not the bookkeeping.
 
-use crate::game_loop::time::{MILLIS_PER_HOUR, TICKS_PER_SECOND};
 use commons::util::now_millis;
 
 use crate::db::DbCommand;
@@ -151,14 +150,7 @@ fn roll_respawn(world: &World, boss_id: i32) -> Option<i64> {
         return returns;
     }
     let window = world.cfg.grand_boss.window_for(boss_id)?;
-    // `getRandom(-r, r)` is inclusive on both ends.
-    let spread = if window.random_hours > 0 {
-        world.roll(window.random_hours * 2 + 1) - window.random_hours
-    } else {
-        0
-    };
-    let hours = (window.interval_hours + spread).max(1);
-    Some(hours as i64 * MILLIS_PER_HOUR)
+    Some(window.delay_millis(|bound| world.roll(bound)))
 }
 
 /// A grand boss died: mark it dead, roll the respawn window, persist, and arm
@@ -201,7 +193,7 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     }
 
     world.scheduler.schedule(
-        world.tick + (respawn_millis / 1000) as u64 * TICKS_PER_SECOND,
+        world.tick + crate::scheduler::ms_to_ticks(respawn_millis),
         ScheduledTask::GrandBossRespawn { boss_id },
     );
 }
@@ -247,7 +239,7 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                     .unwrap_or(0);
                 if remaining > 0 {
                     world.scheduler.schedule(
-                        world.tick + (remaining / 1000).max(1) as u64 * TICKS_PER_SECOND,
+                        world.tick + crate::scheduler::ms_to_ticks(remaining).max(1),
                         ScheduledTask::GrandBossRespawn { boss_id },
                     );
                 } else {

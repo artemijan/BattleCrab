@@ -390,3 +390,106 @@ fn nurse_faction_call_heals_the_hurt_caller() {
         "the faction-called nurse heals the hurt queen"
     );
 }
+
+/// Round 6: Java `onAggroRangeEnter` — a player more than 8 levels above one of
+/// her NPCs who walks into its range is cursed one time in four (4515 for a
+/// fighter, 4215 for a mage), and the NPC stops hating them either way.
+#[test]
+fn an_overlevelled_player_entering_her_range_is_cursed() {
+    use crate::game_loop::abnormal::has_buff;
+    const PLAYER: i32 = 9960;
+    let (mut world, _db, _l) = queen_world();
+    for id in [4215, 4515] {
+        world.data.skill_data.insert_for_test(Skill {
+            id,
+            level: 1,
+            abnormal_time: 120,
+            abnormal_type: format!("CURSE_{id}"),
+            effects: vec![model::skill::effects::SkillEffect::BlockActions {
+                allowed_skills: vec![],
+            }],
+            ..Default::default()
+        });
+    }
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 60, 0, 0);
+    let seed_hate = |world: &mut World| {
+        world.objects.add_components(
+            &QUEEN_OID,
+            model::npc::AggroList(std::collections::HashMap::from([(
+                PLAYER,
+                model::npc::AggroInfo {
+                    hate: 1.0,
+                    damage: 0.0,
+                },
+            )])),
+        );
+    };
+    let hate = |world: &World| {
+        world
+            .objects
+            .get_component::<model::npc::AggroList>(&QUEEN_OID)
+            .and_then(|a| a.0.get(&PLAYER).map(|e| e.hate))
+    };
+
+    // Exactly 8 above: nothing, not even a roll.
+    {
+        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        p.level = 48;
+        p.class_id = 0; // Human Fighter
+    }
+    seed_hate(&mut world);
+    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
+    assert_eq!(hate(&world), Some(1.0), "48 vs 40 is not cursed");
+
+    // Nine above, the 1-in-4 misses: no curse, but the hate is dropped.
+    world.objects.get_component_mut::<Player>(&PLAYER).unwrap().level = 49;
+    world.force_rolls([1]);
+    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
+    assert!(!has_buff(&world, PLAYER, 4515));
+    assert_eq!(hate(&world), Some(0.0), "stopHating either way");
+
+    // The roll lands: a fighter is petrified.
+    seed_hate(&mut world);
+    world.force_rolls([0]);
+    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
+    assert!(has_buff(&world, PLAYER, 4515), "a fighter gets RAID_CURSE2");
+    assert!(!has_buff(&world, PLAYER, 4215));
+
+    // Already carrying it: no second roll is taken.
+    world.force_rolls([0]);
+    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
+    assert_eq!(world.forced_rolls_len(), 1, "the abnormal check comes first");
+    world.clear_forced_rolls();
+}
+
+/// Round 6: a mage walking into her range is silenced (4215), not petrified.
+#[test]
+fn an_overlevelled_mage_entering_her_range_is_silenced() {
+    use crate::game_loop::abnormal::has_buff;
+    const PLAYER: i32 = 9961;
+    let (mut world, _db, _l) = queen_world();
+    for id in [4215, 4515] {
+        world.data.skill_data.insert_for_test(Skill {
+            id,
+            level: 1,
+            abnormal_time: 120,
+            abnormal_type: format!("CURSE_{id}"),
+            effects: vec![model::skill::effects::SkillEffect::BlockActions {
+                allowed_skills: vec![],
+            }],
+            ..Default::default()
+        });
+    }
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    add_test_npc(&mut world, QUEEN_OID + 1, NURSE, "Monster", 40, 60, 0, 0);
+    {
+        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        p.level = 60;
+        p.class_id = 10; // Human Mystic
+    }
+    world.force_rolls([0]);
+    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID + 1, NURSE, PLAYER);
+    assert!(has_buff(&world, PLAYER, 4215), "a mage gets RAID_CURSE");
+    assert!(!has_buff(&world, PLAYER, 4515));
+}

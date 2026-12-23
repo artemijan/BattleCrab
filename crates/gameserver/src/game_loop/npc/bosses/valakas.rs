@@ -95,8 +95,11 @@ pub enum AttackVerdict {
 pub(crate) fn on_valakas_attacked(
     world: &mut World,
     valakas_oid: i32,
-    attacker_oid: i32,
+    hitter_oid: i32,
 ) -> AttackVerdict {
+    // `onAttack(npc, attacker, damage, isSummon)`: a summon's hit is its
+    // owner's, so the rules below judge (and kill or move) the owner.
+    let attacker_oid = crate::game_loop::combat::pvp::acting_player(world, hitter_oid);
     if world
         .objects
         .get_component::<crate::model::Player>(&attacker_oid)
@@ -158,16 +161,17 @@ pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
         return; // don't re-arm; the reset ends the fight
     }
 
-    // Otherwise refresh the recovery buff at the level his health calls for.
+    // Otherwise `doCast` the recovery at the level his health calls for,
+    // when the one he wears is another level.
     if let Some((cur, max)) = helpers::hp_pair(world, valakas_oid) {
         let level = regen_level(cur, max);
-        if let Some(skill) = skills::skill_by_id(world, VALAKAS_REGENERATION, level) {
-            skills::effects::apply_continuous_effects(
+        if regen_level_worn(world, valakas_oid) != level {
+            crate::game_loop::npc::cast::cast_skill(
                 world,
                 valakas_oid,
                 valakas_oid,
-                &skill,
-                None,
+                VALAKAS_REGENERATION,
+                level,
             );
         }
     }
@@ -180,6 +184,20 @@ pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
 /// The recovery level scales with missing health (Java's HP-band ladder).
 fn regen_level(cur: f64, max: f64) -> i32 {
     super::combat::hp_quarter(cur, max) as i32 + 1
+}
+
+/// The level of the recovery buff he wears, or 0 (Java
+/// `getBuffInfoBySkillId(4691).getSkill().getLevel()`).
+fn regen_level_worn(world: &World, valakas_oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&valakas_oid)
+        .and_then(|b| {
+            b.0.iter()
+                .find(|e| e.skill_id == VALAKAS_REGENERATION)
+                .map(|e| e.skill_level)
+        })
+        .unwrap_or(0)
 }
 
 fn attacker_in_lair(world: &World, attacker_oid: i32) -> bool {
@@ -253,7 +271,13 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         {
             let x = p.x + world.roll(ROAM_OFFSET * 2 + 1) - ROAM_OFFSET;
             let y = p.y + world.roll(ROAM_OFFSET * 2 + 1) - ROAM_OFFSET;
-            crate::game_loop::ai::move_npc_to(world, valakas_oid, x, y, p.z);
+            // Only where the geodata lets him walk straight there.
+            if world
+                .geo_of(valakas_oid)
+                .can_move_to_target(p.x, p.y, p.z, x, y, p.z)
+            {
+                crate::game_loop::ai::move_npc_to(world, valakas_oid, x, y, p.z);
+            }
         }
         return;
     }
@@ -267,7 +291,8 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         .unwrap_or(0)
         .max(MIN_CAST_RANGE);
 
-    if crate::geo::distance::within_2d(world, valakas_oid, victim, cast_range as f64) {
+    // `checkIfInRange(range, npc, target, true)`: 3D, collision radii added.
+    if crate::geo::distance::within_3d_collision(world, valakas_oid, victim, cast_range as f64) {
         super::boss_threat::cast_boss_skill(world, valakas_oid, victim, skill_id, false);
     } else {
         // FOLLOW — close the distance before the next beat.
@@ -281,10 +306,12 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
 /// spell when surrounded, otherwise the HP-banded pool.
 fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
     let (cur, max) = helpers::hp_pair(world, valakas_oid).unwrap_or((1.0, 1.0));
-    let hp_ratio = (cur / max) * 100.0;
+    // `(int) (hpRatio * 100)`: a whole percent, so 50.9 % is 50 and below the
+    // regular band.
+    let hp_percent = ((cur / max) * 100.0) as i32;
 
     // Lava Skin has priority: below 75% HP, a 1-in-150 roll, not already active.
-    if hp_ratio < 75.0
+    if hp_percent < 75
         && world.roll(150) == 0
         && !crate::game_loop::abnormal::has_buff(world, valakas_oid, LAVA_SKIN)
     {
@@ -294,7 +321,7 @@ fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
     if players_within(world, valakas_oid, SURROUND_RANGE) >= SURROUND_COUNT {
         return AOE_SKILLS[world.roll(AOE_SKILLS.len() as i32) as usize];
     }
-    if hp_ratio > 50.0 {
+    if hp_percent > 50 {
         REGULAR_SKILLS[world.roll(REGULAR_SKILLS.len() as i32) as usize]
     } else {
         LOWHP_SKILLS[world.roll(LOWHP_SKILLS.len() as i32) as usize]
@@ -619,13 +646,30 @@ pub(crate) fn handle_death_cinematic_step(world: &mut World, valakas_oid: i32, s
     }
 }
 
-/// `remove_players` → `BOSS_ZONE.oustAllPlayers()`: teleport everyone still in
-/// the lair out to the exit. The cubes outlive this by design — they are on
-/// their own 15-minute `addSpawn` lifetime, armed where they spawn.
+/// `remove_players` → `ZONE_LAIR.oustAllPlayers()`: everyone still in the
+/// lair goes to the nearest town (`TeleportWhereType.TOWN`), not to the
+/// cube's exit. The cubes outlive this by design — they are on their own
+/// 15-minute `addSpawn` lifetime, armed where they spawn.
 pub(crate) fn handle_remove_players(world: &mut World) {
     for player_oid in players_in_lair_oids(world, BOSS_ZONE_ID) {
-        teleport_out(world, player_oid);
+        crate::game_loop::death::teleport_to_town(world, player_oid, 0);
     }
+}
+
+/// `ZONE_ID_GROUND`: the lair floor he must cast from.
+const GROUND_ZONE_ID: i32 = 13010;
+
+/// `onSpellFinished`: a cast that ends with him off the lair floor (zone
+/// 13010) snaps him back to `LOC_VALAKAS_LAIR`. Java also restarts the 1 s
+/// skill timer here, a no-op while the repeating one runs.
+pub(crate) fn on_spell_finished(world: &mut World, valakas_oid: i32) {
+    if world.data.zone_data.by_id(GROUND_ZONE_ID).is_none()
+        || super::common::in_boss_zone_strict(world, GROUND_ZONE_ID, valakas_oid)
+    {
+        return; // Java skips it with no zone, as here
+    }
+    let (x, y, z) = VALAKAS_LAIR;
+    crate::game_loop::npc::relocate_npc(world, valakas_oid, x, y, z, 0);
 }
 
 /// `BOSS_ZONE.broadcastPacket` — the cinematic plays for everyone **in the

@@ -304,6 +304,49 @@ fn beleth_goes_after_who_is_out_of_reach() {
     assert!(cast);
 }
 
+/// Round 6: the chase's `CAST` timer is timed with his **live** speed
+/// (`isRunning() ? getRunSpeed() : getWalkSpeed()`), not the template's 160:
+/// 2170 away, 1280 past his reach, at 200 a second is 6.4 s.
+#[test]
+fn beleth_times_his_chase_with_his_live_speed() {
+    let (mut world, _rx, wormhole) = at_the_wormhole();
+    enter(&mut world, wormhole);
+    world.script_timers = Default::default();
+    let beleth = game_loop::npc::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
+    let beleth = beleth.unwrap();
+    for member in RAID {
+        game_loop::death::teleport_player(&mut world, member, 16_323, 211_000, -9357);
+    }
+    appear(&mut world);
+    {
+        let s = world
+            .objects
+            .get_component_mut::<model::components::stats::Speeds>(&beleth)
+            .unwrap();
+        s.run_spd = 200.0;
+        s.walk_spd = 200.0;
+        s.move_multiplier = 1.0;
+        s.swimming = false;
+    }
+    let t0 = world.tick;
+    game_loop::quests::timers::add(&mut world, "Beleth", "AFTER_CAST", 100, beleth, PLAYER, false);
+    advance_world(&mut world, 1);
+    let fire_at = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .find_map(|(at, t)| match t {
+            crate::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
+                if event == "CAST" && npc == beleth =>
+            {
+                Some(at)
+            }
+            _ => None,
+        })
+        .expect("the chase is timed");
+    assert_eq!(fire_at, t0 + 1 + 64, "1280 / 200 s, not 1280 / 160");
+}
+
 /// Java measures his reach (890) in 2D: a player 850 away on the map but
 /// 700 above him is in reach, and gets the fireball at once, not a chase.
 #[test]

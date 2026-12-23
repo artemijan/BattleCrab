@@ -245,6 +245,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
             for player_oid in newly_seen {
                 game_loop::quests::notify_aggro_range_enter(world, npc_oid, npc_id, player_oid);
+                game_loop::queen_ant::on_aggro_range_enter(world, npc_oid, npc_id, player_oid);
             }
         }
     }

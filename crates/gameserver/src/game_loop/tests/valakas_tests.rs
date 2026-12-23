@@ -624,6 +624,13 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
         IN_LAIR.2,
     );
     put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    let town = world.data.map_region.town_respawn(
+        IN_LAIR.0,
+        IN_LAIR.1,
+        IN_LAIR.2,
+        crate::enums::Race::Human,
+        0,
+    );
 
     world
         .scheduler
@@ -635,9 +642,127 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
         .get_component::<Position>(&PLAYER)
         .copied()
         .unwrap();
+    // Round 6: `oustAllPlayers` sends them to town, not to the cube's exit.
+    match town {
+        Some((x, y, _)) => assert!(
+            crate::geo::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
+            "the lingering player was ousted to the region's town: {p:?}"
+        ),
+        None => assert_eq!((p.x, p.y), (IN_LAIR.0, IN_LAIR.1), "no region, no fixed fallback"),
+    }
     assert!(
-        (150_037..=150_537).contains(&p.x) && (-57_720..=-57_220).contains(&p.y),
-        "the lingering player was ousted to the exit: {p:?}"
+        !((150_037..=150_537).contains(&p.x) && (-57_720..=-57_220).contains(&p.y)),
+        "not the cube's exit"
+    );
+}
+
+/// A summoner who sends his servitor at Valakas from outside the lair dies,
+/// as if he had struck himself (`onAttack(..., isSummon)` judges the owner).
+#[test]
+fn a_summons_hit_from_outside_kills_its_owner() {
+    use crate::model::components::summons::ServitorOf;
+    const SUMMON: i32 = PLAYER + 50;
+    let (mut world, _db, _l) = valakas_world();
+    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    add_test_npc(&mut world, SUMMON, 12077, "Servitor", 5, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    world.objects.add_components(
+        &SUMMON,
+        ServitorOf {
+            owner_object_id: PLAYER,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
+    put_player_at(&mut world, 0, 0, 0);
+
+    let verdict = crate::game_loop::valakas::on_valakas_attacked(&mut world, VALAKAS_OID, SUMMON);
+    assert_eq!(verdict, AttackVerdict::KilledForAttackingFromOutside);
+    assert!(world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
+}
+
+/// A cast that ends with Valakas off the lair floor (zone 13010) puts him
+/// back at `LOC_VALAKAS_LAIR`; one on the floor leaves him be.
+#[test]
+fn a_cast_off_the_lair_floor_snaps_him_back() {
+    let (mut world, _db, _l) = valakas_world();
+    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
+    let at = |world: &World| {
+        let p = world.objects.get_component::<Position>(&VALAKAS_OID).unwrap();
+        (p.x, p.y, p.z)
+    };
+    assert_eq!(at(&world), IN_LAIR, "on the floor: unmoved");
+
+    let p = world.objects.get_component_mut::<Position>(&VALAKAS_OID).unwrap();
+    (p.x, p.y, p.z) = (230_000, -100_000, -1_600);
+    crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
+    assert_eq!(at(&world), (212_852, -114_842, -1_632), "snapped back to the lair");
+}
+
+/// The recovery is cast (`doCast`), not laid on, and only when the level he
+/// wears differs from the one his health calls for.
+#[test]
+fn valakas_casts_his_recovery_when_its_level_changes() {
+    let (mut world, _db, _l) = valakas_world();
+    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    full_hp(&mut world, VALAKAS_OID);
+    world.objects.add_components(
+        &VALAKAS_OID,
+        BossCombat {
+            last_attack_tick: world.tick,
+            actual_victim: 0,
+        },
+    );
+    insert_valakas_skill(&mut world, 4691, 0);
+
+    crate::game_loop::valakas::handle_regen(&mut world, VALAKAS_OID);
+    let cast = world
+        .objects
+        .get_component::<Casting>(&VALAKAS_OID)
+        .map(|c| (c.0.skill_id, c.0.skill_level));
+    assert_eq!(cast, Some((4691, 1)), "a cast, at full health level 1");
+}
+
+/// `(int) (hpRatio * 100)`: at 50.5 % he is at 50, so the low-HP pool (with
+/// 4690) is the one he draws from.
+#[test]
+fn valakas_reads_his_health_in_whole_percents() {
+    let (mut world, _db, _l) = valakas_world();
+    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    full_hp(&mut world, VALAKAS_OID);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&VALAKAS_OID).unwrap();
+        v.cur_hp = v.max_hp as f64 * 0.505;
+    }
+    world.objects.add_components(
+        &VALAKAS_OID,
+        BossCombat {
+            last_attack_tick: 0,
+            actual_victim: 0,
+        },
+    );
+    let _rx = ingame_player(&mut world, 7, PLAYER, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    insert_valakas_skill(&mut world, 4690, 40);
+    // target, Lava Skin's 1-in-150 (missed), the pick: 4 is 4690 in the
+    // five-skill low-HP pool (the regular pool has only four).
+    world.force_rolls([0, 1, 4]);
+
+    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Casting>(&VALAKAS_OID)
+            .map(|c| c.0.skill_id),
+        Some(4690)
     );
 }
 

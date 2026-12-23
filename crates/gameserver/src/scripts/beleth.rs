@@ -550,9 +550,15 @@ fn go_on(ctx: &mut QuestCtx) {
             && let (Some(from), Some(to)) = (pos_of(ctx.world, npc), pos_of(ctx.world, player))
         {
             let away = crate::geo::distance::distance_2d_xy(from.0, from.1, to.0, to.1) - 890.0;
-            let data = ctx.world.data.npc_data.get(ctx.npc_id);
-            let speed = data.map_or(160.0, |t| t.base_run_spd).max(1.0);
             ctx.npc_start_follow(npc, player);
+            // `npc.isRunning() ? getRunSpeed() : getWalkSpeed()`: the live
+            // speed, buffs and debuffs included, read after the follow starts.
+            let speed = ctx
+                .world
+                .objects
+                .get_component::<crate::model::components::stats::Speeds>(&npc)
+                .map_or(160.0, |s| s.move_speed())
+                .max(1.0);
             let ms = (away.max(0.0) / speed * 1000.0) as u64;
             ctx.add_timer(CHASED, ms.max(100), npc, player);
         }
