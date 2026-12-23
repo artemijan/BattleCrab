@@ -532,14 +532,14 @@ fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool
 }
 
 /// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus)`.
-/// Only players carry an inventory/shield here; NPCs return no shield with a
-/// neutral CON bonus.
+/// A player's come from the shield in its left hand; an NPC's from its
+/// template (see [`npc_shield_stats`]).
 pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
     use crate::model::components::stats::{BaseStats, StatModifiers};
     use crate::model::inventory::{Inventory, PaperdollSlot};
     use crate::model::stats::Stat;
     let Some(base) = world.objects.get_component::<BaseStats>(&object_id) else {
-        return (0.0, 0.0, 1.0);
+        return npc_shield_stats(world, object_id);
     };
     let con_bonus = world.data.stat_bonus.bonus(BaseStat::Con, base.con);
     let shield = world
@@ -575,6 +575,32 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
         None => (def, rate),
     };
     (def, rate * con_bonus, con_bonus)
+}
+
+/// [`shield_stats`] for an NPC. `calcShldUse` asks `getSecondaryWeaponItem()`
+/// — for an NPC the template's left-hand item — to be a non-sigil armour
+/// piece, and then reads `SHIELD_DEFENCE(_RATE)`, whose finalizers'
+/// `calcWeaponPlusBaseValue` is the template's `baseShldDef` /
+/// `baseShldRate` for anything that is not playable. The 209 templates with a
+/// `shieldRate` never blocked before round 8. The rate is scaled by the
+/// template's CON bonus like a player's.
+fn npc_shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
+    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+    let Some(t) = crate::game_loop::npc::npc_template(world, object_id) else {
+        return (0.0, 0.0, 1.0);
+    };
+    let con_bonus = world.data.stat_bonus.bonus(BaseStat::Con, t.base_con);
+    let holds_shield = t.lhand != 0
+        && world
+            .data
+            .item_data
+            .get(t.lhand)
+            .is_some_and(|it| it.kind == ItemKind::Armor)
+        && world.data.item_data.armor_type(t.lhand) != ArmorType::Sigil;
+    if !holds_shield {
+        return (0.0, 0.0, con_bonus);
+    }
+    (t.base_shld_def, t.base_shld_rate * con_bonus, con_bonus)
 }
 
 /// `Stat.SHOTS_BONUS` for whoever is swinging — Java reads it live off

@@ -441,6 +441,9 @@ fn a_spiritshot_doubles_a_summons_magic_damage() {
             );
         }
         let before = world.objects.get_component::<Vitals>(&FOE).unwrap().cur_hp;
+        // The per-cast magic-crit d1000 comes first: since round 8 a summon
+        // has its template's 50 per mille, so pin a miss on both casts.
+        world.force_rolls([999]);
         effects::apply_skill_effects(&mut world, pet_oid, FOE, &skill);
         before - world.objects.get_component::<Vitals>(&FOE).unwrap().cur_hp
     };

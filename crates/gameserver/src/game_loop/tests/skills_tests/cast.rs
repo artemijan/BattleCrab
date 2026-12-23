@@ -162,6 +162,50 @@ fn incoming_magic_damage_can_break_precast() {
     assert_eq!(pbuffs(&world, 3002), 0);
 }
 
+/// Round 8: `calcAtkBreak` returns false at once for a target under a
+/// `DC_MOD` abnormal — Mana Burst 11068, "eliminates magic cancel during
+/// magic use". The same nuke as above, with the break roll forced to 0, leaves
+/// the cast running, and the break roll is never taken.
+#[test]
+fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    let mut mana_burst = crate::model::skill::active_buff::ActiveBuff::passive_pump(11068, 1, vec![]);
+    mana_burst.abnormal_type = "DC_MOD".into();
+    mana_burst.passive = false;
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::Buffs>(&3002)
+        .unwrap()
+        .0
+        .push(mana_burst);
+
+    handle_request_magic_skill_use(&mut world, 2, &magic_skill_use_body(91, false));
+    assert!(world.objects.has_component::<Casting>(&3002));
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    // Crit miss, magic lands, ×1.0 spread, no real-target break, and a break
+    // roll of 0 that would interrupt any breakable cast.
+    world.force_rolls([999, 0, 10, 50, 0]);
+    advance_ticks(&mut world, 45);
+
+    assert!(
+        world.objects.has_component::<Casting>(&3002),
+        "DC_MOD: the cast survives the hit"
+    );
+    assert!(pvit(&world, 3002).cur_hp < 100.0, "the nuke did land");
+    assert_eq!(world.forced_rolls_front(), Some(0), "no break roll taken");
+    assert!(
+        !drain(&mut b_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_CANCELED)
+    );
+}
+
 /// Casting any skill while running stops the move for good — Java's
 /// `PlayerAI.changeIntention` saves the MOVE_TO as `_nextIntention` for a
 /// good-skill cast, but `SkillCaster.startCasting` immediately replaces the

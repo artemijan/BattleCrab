@@ -190,10 +190,30 @@ pub fn calculate_time_between_attacks(p_atk_spd: i32) -> i32 {
     (500_000 / p_atk_spd.max(1)).max(50)
 }
 
-/// `Formulas.calculateTimeToHit` for the melee branches (bows/duals are out
-/// of scope): when the damage lands within the swing.
-pub fn calculate_time_to_hit(total_attack_time: i32, two_handed: bool) -> i32 {
-    (total_attack_time as f64 * if two_handed { 0.735 } else { 0.644 }) as i32
+/// `Formulas.calculateTimeToHit`: when the damage lands within the swing, by
+/// the attacker's `getAttackType()` — a bow or crossbow at 0.95 of the swing,
+/// a dual weapon's two hits at 0.2726 and (`second_hit`) 0.6, anything else at
+/// 0.735 two-handed and 0.644 one-handed.
+pub fn calculate_time_to_hit(
+    total_attack_time: i32,
+    attack_type: crate::data::item_data::kinds::WeaponType,
+    two_handed: bool,
+    second_hit: bool,
+) -> i32 {
+    use crate::data::item_data::kinds::WeaponType as W;
+    let fraction = match attack_type {
+        W::Bow | W::Crossbow | W::TwoHandCrossbow => 0.95,
+        W::DualBlunt | W::DualDagger | W::Dual | W::DualFist => {
+            if second_hit {
+                0.6
+            } else {
+                0.2726
+            }
+        }
+        _ if two_handed => 0.735,
+        _ => 0.644,
+    };
+    (total_attack_time as f64 * fraction) as i32
 }
 
 #[cfg(test)]
@@ -210,7 +230,24 @@ mod tests {
     /// Melee time-to-hit fractions (0.644 / 0.735 two-handed).
     #[test]
     fn time_to_hit_fractions() {
-        assert_eq!(calculate_time_to_hit(1666, false), 1072);
-        assert_eq!(calculate_time_to_hit(1666, true), 1224);
+        use crate::data::item_data::kinds::WeaponType;
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Sword, false, false), 1072);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Sword, true, false), 1224);
+    }
+
+    /// Round 8: `calculateTimeToHit`'s ranged and dual arms. A 1666 ms swing
+    /// lands a bow shot at `(int) (1666 × 0.95)` = 1582 (two-handed or not),
+    /// and a dual's hits at `(int) (1666 × 0.2726)` = 454 and
+    /// `(int) (1666 × 0.6)` = 999; a pole keeps the two-handed 0.735.
+    #[test]
+    fn time_to_hit_ranged_and_dual_arms() {
+        use crate::data::item_data::kinds::WeaponType;
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Bow, true, false), 1582);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Crossbow, false, false), 1582);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::TwoHandCrossbow, true, false), 1582);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Dual, true, false), 454);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::DualDagger, true, true), 999);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Pole, true, false), 1224);
+        assert_eq!(calculate_time_to_hit(1666, WeaponType::Fist, false, false), 1072);
     }
 }

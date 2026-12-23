@@ -1344,10 +1344,16 @@ pub(crate) fn player_receive_damage_ex(
 
     // Cast break on hit (`Formulas.calcAtkBreak`, same roll as the magic
     // damage path).
+    // `calcAtkBreak`'s early outs: a target under Mana Burst's `DC_MOD`
+    // ("eliminates magic cancel during magic use") or HP-blocked is never
+    // interrupted. (`isChanneling()` is covered by `launched`: a channel
+    // starts at the launch.)
     let breakable = world
         .objects
         .get_component::<Casting>(&player_oid)
-        .is_some_and(|c| !c.0.launched);
+        .is_some_and(|c| !c.0.launched)
+        && !crate::game_loop::abnormal::has_abnormal_type(world, player_oid, "DC_MOD")
+        && !crate::game_loop::abnormal::is_hp_blocked(world, player_oid);
     if breakable {
         let men_bonus = {
             let men = world

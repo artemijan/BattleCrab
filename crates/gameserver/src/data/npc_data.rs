@@ -128,6 +128,11 @@ pub struct NpcTemplate {
     pub base_m_atk: f64,
     pub base_p_def: f64,
     pub base_m_def: f64,
+    /// `<defence shield shieldRate>` → Java `baseShldDef` / `baseShldRate`,
+    /// the `SHIELD_DEFENCE` / `SHIELD_DEFENCE_RATE` bases. They block only
+    /// while the template's left hand holds a shield (`calcShldUse`).
+    pub base_shld_def: f64,
+    pub base_shld_rate: f64,
     pub base_p_atk_spd: i32,
     pub base_m_atk_spd: i32,
     pub base_atk_range: i32,
@@ -611,6 +616,8 @@ pub fn default_template(id: i32) -> NpcTemplate {
         base_m_atk: 0.0,
         base_p_def: 0.0,
         base_m_def: 0.0,
+        base_shld_def: 0.0,
+        base_shld_rate: 0.0,
         base_p_atk_spd: 300,
         base_m_atk_spd: 333,
         base_atk_range: 40,
@@ -903,6 +910,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 if let Some(t) = cur.as_mut() {
                     set_f64(&e, "physical", &mut t.base_p_def);
                     set_f64(&e, "magical", &mut t.base_m_def);
+                    set_f64(&e, "shield", &mut t.base_shld_def);
+                    set_f64(&e, "shieldRate", &mut t.base_shld_rate);
                 }
             }
             "walk" => {

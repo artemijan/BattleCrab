@@ -1297,3 +1297,152 @@ fn an_npc_spawns_at_its_whole_maximum() {
         (f64::from(v.max_hp), f64::from(v.max_mp))
     );
 }
+
+// ---------------------------------------------------------------------------
+// Round 8: the NPC side of the stat finalizers
+// ---------------------------------------------------------------------------
+
+/// One stat modifier as a skill effect would carry it.
+fn npc_stat_mod(
+    stat: crate::model::stats::Stat,
+    mode: crate::model::stats::StatModifierType,
+    amount: f64,
+) -> crate::model::skill::effects::StatModifierEffect {
+    crate::model::skill::effects::StatModifierEffect {
+        stat,
+        mode,
+        amount,
+        armor_condition: 0,
+        weapon_condition: 0,
+        qualifier: None,
+        two_handed: false,
+        hp_percent: 0,
+    }
+}
+
+/// Round 8: the NPC finalizers Java runs and the port skipped or rounded.
+/// A level-85 template with DEX 21, WIT 20 (the test world's stat bonus is
+/// 1.0 everywhere):
+/// - `PAccuracyFinalizer`: `sqrt(21)·5 + 85 + (85−69) + 1 + 2` = 126.91 →
+///   `(int)` 126 (the port rounded to 127);
+/// - `PEvasionRateFinalizer` (NPC): `sqrt(21)·5 + 85 + (16 + 2)` = 125.91 → 125;
+/// - `MAccuracyFinalizer`: `sqrt(20)·3 + 85·2` = 183.42 → 183 (was 0);
+/// - `MEvasionRateFinalizer` (NPC): 183.42 + 18 = 201.42 → 201 (was 0);
+/// - `MCritRateFinalizer`: the template's 5 × 1 × 10 = 50 per mille (was 0).
+#[test]
+fn npc_finalizers_fill_the_magic_stats_and_truncate() {
+    let (world, ..) = cast_test_world();
+    let mut t = crate::data::npc_data::default_template(90_801);
+    t.type_name = "Monster".into();
+    t.level = 85;
+    t.base_dex = 21;
+    t.base_wit = 20;
+    let (cs, ..) = model::npc_stats::npc_finalized_stats(
+        &world.data,
+        &t,
+        &crate::model::components::skills::Buffs::default(),
+        model::npc_stats::NpcStatMods::default(),
+    );
+    assert_eq!(cs.accuracy, 126);
+    assert_eq!(cs.evasion, 125);
+    assert_eq!(cs.magic_accuracy, 183);
+    assert_eq!(cs.magic_evasion, 201);
+    assert!((cs.m_crit_hit - 50.0).abs() < 1e-9, "{}", cs.m_crit_hit);
+}
+
+/// Round 8: buffs reach the NPC's magic stats and attack range, and the
+/// defence floor is the raw template value × 0.2.
+///
+/// `PDefenseFinalizer` on a level-85 mob with `<defence physical=100>`:
+/// `100 × 1.74` = 174, a −90 % debuff floors its mul at 0.5 → 87, −80 flat →
+/// 7, and the floor is `getBaseValue(PHYSICAL_DEFENCE) × 0.2` = **20** — not
+/// a fifth of the level-scaled 174 (34.8), which the port used.
+/// `MCritRateFinalizer`: 50 × (1 + 100 %) = 100. `PRangeFinalizer`: 40 + 100.
+/// `MEvasionRateFinalizer`: 201.42 − 50 = 151.42 → 151.
+#[test]
+fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
+    use crate::model::stats::{Stat, StatModifierType::{Diff, Per}};
+    let (world, ..) = cast_test_world();
+    let mut t = crate::data::npc_data::default_template(90_802);
+    t.type_name = "Monster".into();
+    t.level = 85;
+    t.base_wit = 20;
+    t.base_p_def = 100.0;
+    let buffs = crate::model::components::skills::Buffs(vec![
+        crate::model::skill::active_buff::ActiveBuff::passive_pump(
+            1,
+            1,
+            vec![
+                npc_stat_mod(Stat::PhysicalDefence, Per, -90.0),
+                npc_stat_mod(Stat::PhysicalDefence, Diff, -80.0),
+                npc_stat_mod(Stat::MagicCriticalRate, Per, 100.0),
+                npc_stat_mod(Stat::PhysicalAttackRange, Diff, 100.0),
+                npc_stat_mod(Stat::MagicEvasionRate, Diff, -50.0),
+            ],
+        ),
+    ]);
+    let (cs, ..) = model::npc_stats::npc_finalized_stats(
+        &world.data,
+        &t,
+        &buffs,
+        model::npc_stats::NpcStatMods::default(),
+    );
+    assert!((cs.p_def - 20.0).abs() < 1e-9, "p_def {}", cs.p_def);
+    assert!((cs.m_crit_hit - 100.0).abs() < 1e-9, "m_crit {}", cs.m_crit_hit);
+    assert_eq!(cs.atk_range, 140);
+    assert_eq!(cs.magic_evasion, 151);
+}
+
+/// Round 8: a template with `<defence shield=148 shieldRate=20>` blocks only
+/// while its left hand holds a shield; before, every NPC's shield stats were
+/// zero. With the test world's CON bonus of 1 the rate stays 20.
+#[test]
+fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
+    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+    let (mut world, ..) = cast_test_world();
+    let shield_id = 90_813;
+    let sigil_id = 90_814;
+    for id in [shield_id, sigil_id] {
+        world
+            .data
+            .item_data
+            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+                item_id: id,
+                name: "Test Shield".into(),
+                kind: ItemKind::Armor,
+                ..Default::default()
+            });
+    }
+    world
+        .data
+        .item_data
+        .set_armor_type_for_test(shield_id, ArmorType::Shield);
+    world
+        .data
+        .item_data
+        .set_armor_type_for_test(sigil_id, ArmorType::Sigil);
+    let mut t = crate::data::npc_data::default_template(90_803);
+    t.type_name = "Monster".into();
+    t.base_shld_def = 148.0;
+    t.base_shld_rate = 20.0;
+    world.data.npc_data.insert_for_test(t.clone());
+    add_test_npc(&mut world, NPC_OID, 90_803, "Monster", 85, 0, 0, 0);
+    assert_eq!(
+        crate::game_loop::combat::shield_stats(&world, NPC_OID),
+        (0.0, 0.0, 1.0),
+        "no shield in hand, no block"
+    );
+    t.lhand = sigil_id;
+    world.data.npc_data.insert_for_test(t.clone());
+    assert_eq!(
+        crate::game_loop::combat::shield_stats(&world, NPC_OID),
+        (0.0, 0.0, 1.0),
+        "a sigil is not a shield (`ArmorType.SIGIL`)"
+    );
+    t.lhand = shield_id;
+    world.data.npc_data.insert_for_test(t);
+    assert_eq!(
+        crate::game_loop::combat::shield_stats(&world, NPC_OID),
+        (148.0, 20.0, 1.0)
+    );
+}

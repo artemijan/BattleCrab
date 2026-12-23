@@ -773,3 +773,47 @@ fn the_siege_reputation_change_is_announced() {
         }
     }
 }
+
+/// Round 8: `RegenHPFinalizer`'s siege arm — an attacker standing in the
+/// siege zone of a castle under siege, within `200 + both collision radii` of
+/// its own clan's headquarters flag, regenerates HP ×1.5
+/// (`SiegeManager.getSiegeRegenModifier`-equivalent `isInsideRadius3D`
+/// check). Another clan's flag, a stop outside the zone or a siege not in
+/// progress leaves it at ×1.
+#[test]
+fn an_attacker_beside_its_own_flag_regenerates_half_again() {
+    use crate::game_loop::stats::regen::siege_regen_modifier;
+    let mut world = npc_castle_siege(&[(700, 0), (701, 0)]);
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::default_template(35062));
+    let other_flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 100, 0, 0, 0).unwrap();
+    world.sieges.get_mut(&3).unwrap().add_flag(701, other_flag);
+    let _rx = ingame_player(&mut world, 1, 8003, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&8003)
+        .unwrap()
+        .clan_id = 700;
+    assert_eq!(
+        siege_regen_modifier(&world, 8003),
+        1.0,
+        "only the player's own clan's flag counts"
+    );
+
+    let flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 0, 100, 0, 0).unwrap();
+    world.sieges.get_mut(&3).unwrap().add_flag(700, flag);
+    assert_eq!(siege_regen_modifier(&world, 8003), 1.5);
+
+    world.sieges.get_mut(&3).unwrap().in_progress = false;
+    assert_eq!(siege_regen_modifier(&world, 8003), 1.0, "no siege running");
+    world.sieges.get_mut(&3).unwrap().in_progress = true;
+
+    world
+        .objects
+        .get_component_mut::<Player>(&8003)
+        .unwrap()
+        .clan_id = 0;
+    assert_eq!(siege_regen_modifier(&world, 8003), 1.0, "clanless");
+}

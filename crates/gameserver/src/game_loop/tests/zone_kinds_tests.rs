@@ -76,6 +76,41 @@ fn a_mother_tree_adds_its_flat_regen_bonus() {
     );
 }
 
+/// Round 8: `RegenHPFinalizer` adds the mother tree's bonus *before* the
+/// movement, `levelMod` and CON factors (`baseValue += motherTreeBonus` comes
+/// ahead of `baseValue *= getLevelMod() × CON bonus`), so its +2 reaches the
+/// rate as `2 × moveFactor × (level + 89) / 100 × CON bonus` — the port added a
+/// bare 2 after them. The test world's stat bonus is 1, so with the player
+/// standing still the step is `2 × 1.1 × (level + 89) / 100`.
+#[test]
+fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
+    use crate::game_loop::stats::regen::{
+        hp_regen_rate, move_type_of, movement_regen_multiplier,
+    };
+    let (mut world, ..) = test_world();
+    let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let outside = hp_regen_rate(&world, PLAYER);
+    world.data.zone_data.insert(zone_at_origin(
+        ZoneKind::MotherTree,
+        Some(MotherTreeParams {
+            hp_regen_bonus: 2,
+            mp_regen_bonus: 1,
+            enter_msg_id: 114,
+            leave_msg_id: 115,
+        }),
+    ));
+    let inside = hp_regen_rate(&world, PLAYER);
+    let level = world.objects.get_component::<Player>(&PLAYER).unwrap().level;
+    let expected = 2.0
+        * movement_regen_multiplier(move_type_of(&world, PLAYER))
+        * (f64::from(level) + 89.0)
+        / 100.0;
+    assert!(
+        (inside - outside - expected).abs() < 1e-9,
+        "{outside} -> {inside}, expected a step of {expected}"
+    );
+}
+
 /// The real files, so a parse slip in the `<stat>` names is caught: six mother
 /// trees ship (five Elven Village + the Devil's Isle pool), each 2 HP / 1 MP.
 #[test]

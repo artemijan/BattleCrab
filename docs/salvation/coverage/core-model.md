@@ -352,7 +352,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `actor/stat/ControllableAirShipStat.java` | 48 | ported, not audited | game_loop/space/airships.rs |  |
-| `actor/stat/CreatureStat.java` | 1271 | ported, not audited | model/components/stats.rs |  |
+| `actor/stat/CreatureStat.java` | 1271 | audited, round 8 | model/components/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
 | `actor/stat/DoorStat.java` | 55 | ported, not audited | game_loop/siege/treasury.rs |  |
 | `actor/stat/NpcStat.java` | 49 | ported, not audited | game_loop/npc/mod.rs |  |
 | `actor/stat/PetStat.java` | 182 | audited | game_loop/servitor/exp.rs | parity-audit-2026-12-22-round2 pets §3 and Compared (addExpAndSp, hunger halving) |
@@ -1159,47 +1159,47 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `stats/BaseStat.java` | 149 | ported, not audited | model/stats.rs |  |
-| `stats/BasicPropertyResist.java` | 76 | ported, not audited | game_loop/stats/basic_property.rs |  |
-| `stats/Formulas.java` | 1671 | partial | model/formulas/ | PLAN S6: damage, heal, land rate, crit arms, shots retranscribed in formula_parity (golden tests). Not compared: blow/lethal, reflect, counter, cancel/dispel, attack-speed/cast-time, block/shield, fall damage, karma/PvP calcs |
-| `stats/IStatFunction.java` | 339 | ported, not audited | model/enchant_bonus.rs, model/player_stats.rs |  |
+| `stats/BaseStat.java` | 149 | audited, round 8 | model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/BasicPropertyResist.java` | 76 | audited, round 8 | game_loop/stats/basic_property.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/Formulas.java` | 1671 | audited, round 8 | model/formulas/ | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/IStatFunction.java` | 339 | audited, round 8 | model/enchant_bonus.rs, model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
 | `stats/MoveType.java` | 28 | n/a |  | plain enum |
-| `stats/Stat.java` | 417 | ported, not audited | data/skill_data/mod.rs, model/stats.rs |  |
-| `stats/TraitType.java` | 131 | ported, not audited | model/skill/traits.rs |  |
+| `stats/Stat.java` | 417 | audited, round 8 | data/skill_data/mod.rs, model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/TraitType.java` | 131 | audited, round 8 | model/skill/traits.rs | parity-audit-2026-12-23-round8-stats-formulas |
 
 ### `stats/finalizers`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `stats/finalizers/AttributeFinalizer.java` | 94 | ported, not audited | model/attributes.rs | parity-audit-2026-12-22-round2 attributes Not reached |
-| `stats/finalizers/BaseStatFinalizer.java` | 54 | ported, not audited | model/components/stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MAccuracyFinalizer.java` | 56 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MAttackFinalizer.java` | 74 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MAttackSpeedFinalizer.java` | 56 | ported, not audited | game_loop/npc/mod.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MCritRateFinalizer.java` | 70 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MDefenseFinalizer.java` | 107 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MEvasionRateFinalizer.java` | 71 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MaxCpFinalizer.java` | 49 | ported, not audited | model/max_vitals.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MaxHpFinalizer.java` | 133 | ported, not audited | model/max_vitals.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MaxMpFinalizer.java` | 80 | ported, not audited | model/max_vitals.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/MpVampiricChanceFinalizer.java` | 43 | ported, not audited | game_loop/combat/damage.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PAccuracyFinalizer.java` | 90 | ported, not audited | game_loop/npc/mod.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PAttackFinalizer.java` | 73 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PAttackSpeedFinalizer.java` | 55 | ported, not audited | model/formulas/timing.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PCriticalRateFinalizer.java` | 70 | ported, not audited | model/enchant_bonus.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PDefenseFinalizer.java` | 110 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PEvasionRateFinalizer.java` | 100 | ported, not audited | game_loop/npc/mod.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PRangeFinalizer.java` | 37 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/PSkillCritRateFinalizer.java` | 63 | ported, not audited | model/stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/RandomDamageFinalizer.java` | 37 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/RegenCPFinalizer.java` | 59 | ported, not audited | game_loop/stats/regen.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/RegenHPFinalizer.java` | 211 | ported, not audited | game_loop/stats/regen.rs | only the clan-hall branch read (parity-audit-2026-12-22-round2 clan halls J 23) |
-| `stats/finalizers/RegenMPFinalizer.java` | 151 | ported, not audited | game_loop/stats/regen.rs | only the clan-hall branch read (parity-audit-2026-12-22-round2 clan halls J 23) |
-| `stats/finalizers/ShieldDefenceFinalizer.java` | 37 | ported, not audited | model/stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/ShieldDefenceRateFinalizer.java` | 37 | ported, not audited | model/stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/ShotsBonusFinalizer.java` | 75 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/SpeedFinalizer.java` | 128 | ported, not audited | model/player_stats.rs | PLAN S6 re-port; no audit |
-| `stats/finalizers/VampiricChanceFinalizer.java` | 39 | ported, not audited | model/stats.rs | PLAN S6 re-port; no audit |
+| `stats/finalizers/AttributeFinalizer.java` | 94 | audited, round 8 | model/attributes.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/BaseStatFinalizer.java` | 54 | audited, round 8 | model/components/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MAccuracyFinalizer.java` | 56 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MAttackFinalizer.java` | 74 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MAttackSpeedFinalizer.java` | 56 | audited, round 8 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MCritRateFinalizer.java` | 70 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MDefenseFinalizer.java` | 107 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MEvasionRateFinalizer.java` | 71 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MaxCpFinalizer.java` | 49 | audited, round 8 | model/max_vitals.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MaxHpFinalizer.java` | 133 | audited, round 8 | model/max_vitals.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MaxMpFinalizer.java` | 80 | audited, round 8 | model/max_vitals.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/MpVampiricChanceFinalizer.java` | 43 | audited, round 8 | game_loop/combat/damage.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PAccuracyFinalizer.java` | 90 | audited, round 8 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PAttackFinalizer.java` | 73 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PAttackSpeedFinalizer.java` | 55 | audited, round 8 | model/formulas/timing.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PCriticalRateFinalizer.java` | 70 | audited, round 8 | model/enchant_bonus.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PDefenseFinalizer.java` | 110 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PEvasionRateFinalizer.java` | 100 | audited, round 8 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PRangeFinalizer.java` | 37 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/PSkillCritRateFinalizer.java` | 63 | audited, round 8 | model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/RandomDamageFinalizer.java` | 37 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/RegenCPFinalizer.java` | 59 | audited, round 8 | game_loop/stats/regen.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/RegenHPFinalizer.java` | 211 | audited, round 8 | game_loop/stats/regen.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/RegenMPFinalizer.java` | 151 | audited, round 8 | game_loop/stats/regen.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/ShieldDefenceFinalizer.java` | 37 | audited, round 8 | model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/ShieldDefenceRateFinalizer.java` | 37 | audited, round 8 | model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/ShotsBonusFinalizer.java` | 75 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/SpeedFinalizer.java` | 128 | audited, round 8 | model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/finalizers/VampiricChanceFinalizer.java` | 39 | audited, round 8 | model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
 
 ### `stats/functions`
 

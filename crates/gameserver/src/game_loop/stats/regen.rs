@@ -101,13 +101,63 @@ fn player_regen_inputs(world: &World, object_id: i32) -> (MoveType, (f64, f64), 
     // from 1.
     let (hall_hp_mult, hall_mp_mult) = clan_hall_regen_mult(world, object_id);
     let (castle_hp_mult, castle_mp_mult) = residence_regen_mult(world, object_id);
+    // The siege-flag boost is HP only, and one more factor ahead of the
+    // residence ones — every term before the mother tree is a product.
+    let siege_hp_mult = siege_regen_modifier(world, object_id);
     // The mother tree's flat bonus — an *addition*, not a multiplier, and the
     // last thing Java adds before the movement term.
     (
         move_type,
-        (hall_hp_mult * castle_hp_mult, hall_mp_mult * castle_mp_mult),
+        (
+            siege_hp_mult * hall_hp_mult * castle_hp_mult,
+            hall_mp_mult * castle_mp_mult,
+        ),
         mother_tree_regen_bonus(world, object_id),
     )
+}
+
+/// `RegenHPFinalizer.calcSiegeRegenModifier`: ×1.5 HP regen for a member of
+/// an **attacking** clan standing within 200 of one of their own HQ flags,
+/// inside the zone of a castle siege in progress (`SiegeManager.getSiege(x,
+/// y, z)`, castles only). Java measures `checkIfInRange(200, player, flag,
+/// true)`: 3D, centre to centre, padded by both collision radii.
+pub(crate) fn siege_regen_modifier(world: &World, object_id: i32) -> f64 {
+    use crate::game_loop::space::position::maybe_position;
+    let clan_id = clan_of_or_zero(world, object_id);
+    let Some(pos) = maybe_position(world, object_id).filter(|_| clan_id != 0) else {
+        return 1.0;
+    };
+    let Some(siege) = world
+        .data
+        .zone_data
+        .siege_castle_at(pos.x, pos.y, pos.z)
+        .and_then(|castle_id| world.sieges.get(&castle_id))
+        .filter(|s| s.in_progress && s.is_attacker(clan_id))
+    else {
+        return 1.0;
+    };
+    // `getTemplate().getCollisionRadius()` is an int.
+    let radius = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::space::Collision>(&oid)
+            .map_or(0.0, |c| c.radius.trunc())
+    };
+    let in_range = siege
+        .flags
+        .iter()
+        .filter(|&&(owner, _)| owner == clan_id)
+        .any(|&(_, flag)| {
+            maybe_position(world, flag).is_some_and(|f| {
+                let (dx, dy, dz) = (
+                    f64::from(f.x - pos.x),
+                    f64::from(f.y - pos.y),
+                    f64::from(f.z - pos.z),
+                );
+                (dx * dx + dy * dy + dz * dz).sqrt() <= 200.0 + radius(object_id) + radius(flag)
+            })
+        });
+    if in_range { 1.5 } else { 1.0 }
 }
 
 /// `getStat().getValue(REGENERATE_HP_RATE)`: what a creature regenerates per
@@ -167,13 +217,17 @@ fn player_hp_regen(
         .transforms
         .level_mod(p.transform_id, p.is_female, p.level);
     let con_bonus = data.stat_bonus.bonus(BaseStat::Con, base.con);
+    // Java's order: the residence factors, then `+= motherTreeBonus`, then the
+    // movement factor, and only then `*= levelMod × CON bonus` — so the mother
+    // tree's flat bonus is scaled by level and CON like the rest.
     finalize_regen(
         mods,
         Stat::RegenerateHpRate,
         move_type,
-        (t.base_hp_regen(p.level) * cfg_hp_mult * level_mod * con_bonus * hall_hp_mult
-            + mother_tree_hp)
-            * movement_regen_multiplier(move_type),
+        (t.base_hp_regen(p.level) * cfg_hp_mult * hall_hp_mult + mother_tree_hp)
+            * movement_regen_multiplier(move_type)
+            * level_mod
+            * con_bonus,
     )
 }
 
@@ -428,11 +482,13 @@ pub(crate) fn regen_player(
         ));
     }
     if vitals.cur_mp < mp_cap {
+        // `RegenMPFinalizer`, in the same order as the HP one.
         let regen = finalize(
             Stat::RegenerateMpRate,
-            (t.base_mp_regen(p.level) * cfg_mult.1 * level_mod * men_bonus * hall_mp_mult
-                + mother_tree.1)
-                * movement,
+            (t.base_mp_regen(p.level) * cfg_mult.1 * hall_mp_mult + mother_tree.1)
+                * movement
+                * level_mod
+                * men_bonus,
         );
         vitals.cur_mp = (vitals.cur_mp + regen).min(vitals.max_mp as f64);
         updates.push((
@@ -562,11 +618,25 @@ pub(crate) fn npc_regen(world: &World, oid: i32, npc_id: i32) -> Option<(f64, f6
                 .get(npc_id)
                 .and_then(|pt| pt.levels.get(&p.level))
         });
-    Some(match pet_row {
+    let (hp, mp) = match pet_row {
         Some(row) => (
             row.regen_hp * world.cfg.npc.pet_hp_regen_multiplier,
             row.regen_mp * world.cfg.npc.pet_mp_regen_multiplier,
         ),
         None => (t.base_hp_reg * hp_mul, t.base_mp_reg * mp_mul),
-    })
+    };
+    // Both finalizers end in `Stat.defaultValue(creature, stat, baseValue)`
+    // for an NPC too: its passive template skills and its buffs move the rate.
+    let mods = crate::model::npc_stats::npc_modifiers(
+        &world.data,
+        t,
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .unwrap_or(&crate::model::components::skills::Buffs::default()),
+    );
+    Some((
+        crate::model::stat_finalize::finalize(&mods, Stat::RegenerateHpRate, hp),
+        crate::model::stat_finalize::finalize(&mods, Stat::RegenerateMpRate, mp),
+    ))
 }

@@ -110,7 +110,13 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // Two-handed timing needs the weapon's body part — item kinds are parsed
     // (G5), so check the equipped right hand for SLOT_LR_HAND.
     let two_handed = wields_two_handed(world, attacker_oid);
-    let time_to_hit = formulas::timing::calculate_time_to_hit(time_atk, two_handed);
+    // `calculateTimeToHit(timeAtk, getAttackType(), isTwoHanded, …)`: a bow
+    // lands late in the swing, a dual weapon's second hit after its first.
+    let attack_type = super::ranged::attack_type(world, attacker_oid);
+    let time_to_hit =
+        formulas::timing::calculate_time_to_hit(time_atk, attack_type, two_handed, false);
+    let time_to_second_hit =
+        formulas::timing::calculate_time_to_hit(time_atk, attack_type, two_handed, true);
 
     // Face the target (Java `setHeading(calculateHeadingFrom(...))`).
     let heading = movement::calculate_heading(
@@ -271,9 +277,15 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         .objects
         .get_component::<AttackState>(&attacker_oid)
         .map_or(0, |st| st.swing_seq);
-    for hit in &hits {
+    for (i, hit) in hits.iter().enumerate() {
+        // A dual swing's second roll is its second hit (`onSecondHitTimeForDual`).
+        let hit_ms = if is_dual && i == 1 {
+            time_to_second_hit
+        } else {
+            time_to_hit
+        };
         world.scheduler.schedule(
-            now + ms_to_ticks(time_to_hit),
+            now + ms_to_ticks(hit_ms),
             ScheduledTask::AttackHit {
                 swing_seq,
                 attacker: attacker_oid,
