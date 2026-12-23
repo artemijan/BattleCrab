@@ -177,14 +177,17 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     }
 
     // 3. The remaining-time bar — `new SetSummonRemainTime(_lifeTime,
-    // _lifeTimeRemaining)`, both in milliseconds.
+    // _lifeTimeRemaining)`, both in milliseconds. Java's counter has already
+    // had this run's 5 s taken off (`_lifeTimeRemaining -= usedtime` heads
+    // `run()`), so the bar reads one tick less than the time actually left.
     if link.life_time_secs > 0 {
+        let counter = super::remaining_life_ms(world, &link) - (LIFE_TICK_SECS as i32) * 1000;
         helpers::send_to_player(
             world,
             owner,
             server_packets::set_summon_remain_time(
                 link.life_time_secs.saturating_mul(1000),
-                super::remaining_life_ms(world, &link),
+                counter.max(0),
             ),
         );
     }

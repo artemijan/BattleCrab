@@ -617,12 +617,8 @@ pub(crate) fn npc_receive_damage(
     // `SummonAI.onEvtAttacked` — an **owned summon** is not an `Attackable` in
     // Java and does not retaliate on its own. It reacts only in the
     // `ServitorMode` "defending" stance (`_isDefending`, action 1104); the
-    // passive stance runs `avoidAttack` instead, which merely sidesteps.
-    //
-    // SKIP(census): the sidestep. `avoidAttack` sets `_startAvoid`, and the
-    // summon shuffles a few units away on the next AI run — cosmetic movement
-    // with no combat consequence, and the port has no avoid state to hang it
-    // on.
+    // passive stance runs `avoidAttack` instead, which merely sidesteps (see
+    // `servitor::avoid_attack`, once the hit has landed).
     //
     // Java's `defendAttack` also declines when the attacker *is* the owner, so
     // a stray AoE from its own master cannot turn a summon on them.
@@ -753,6 +749,16 @@ pub(crate) fn npc_receive_damage(
         }
         (vitals.cur_hp as i32, vitals.max_hp)
     };
+    // `SummonAI.avoidAttack`: a passive summon steps aside. Java moves it on
+    // the next 100 ms avoid-task run, which skips a summon this hit killed.
+    if !died
+        && world
+            .objects
+            .get_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+            .is_some_and(|l| !l.defending)
+    {
+        crate::game_loop::servitor::avoid_attack(world, npc_oid, attacker_oid);
+    }
     // Orfen's `onAttack`: the half-HP relocation and the mid-range drag. Both
     // react to a hit that has already landed, so they sit alongside the raid
     // curse below. No-op for every other NPC.
@@ -927,17 +933,17 @@ fn transfer_damage_to_servitor(
     if !crate::geo::distance::within_3d(world, player_oid, servitor, 1000.0) {
         return damage;
     }
-    // Java truncates to int on both sides before dividing.
-    let mut transferred = ((damage as i32) * (percent as i32)) as f64 / 100.0;
+    // `((int) amount * (int) percent) / 100`: integer maths throughout, the
+    // division included, and the cap is `(int) summon.getCurrentHp() - 1`.
     let servitor_hp = world
         .objects
         .get_component::<Vitals>(&servitor)
-        .map(|v| v.cur_hp)
-        .unwrap_or(0.0);
-    transferred = transferred.min(servitor_hp - 1.0);
-    if transferred <= 0.0 {
+        .map_or(0, |v| v.cur_hp as i32);
+    let transferred = (((damage as i32) * (percent as i32)) / 100).min(servitor_hp - 1);
+    if transferred <= 0 {
         return damage;
     }
+    let transferred = f64::from(transferred);
     // `summon.reduceCurrentHp(transferDmg, attacker, null)`.
     apply_physical_damage(
         world,

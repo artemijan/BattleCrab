@@ -279,4 +279,8 @@ pub struct PlayerSaveData {
     /// (unlike `pets`), because a servitor row is keyed by its **owner** and
     /// so cannot be traded away.
     pub summons: Vec<SummonRow>,
+    /// The `StoredSummonEffects` component: replaced as a set for this
+    /// character's servitors (keyed by owner) and for each collar it has an
+    /// entry or a `pets` row for (keyed by the collar).
+    pub summon_effects: crate::db::SummonEffectRows,
 }

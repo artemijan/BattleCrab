@@ -280,6 +280,7 @@ fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
     {
         pi.0.remove_item(food_id, 1);
     }
+    crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
     for (skill_id, skill_level) in item_skills(world, food_id) {
         apply_food_skill(world, pet_oid, skill_id, skill_level);
     }
@@ -466,6 +467,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     }
     inventory::send_inventory_update(world, owner, vec![change]);
     send_pet_item_list(world, owner);
+    crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
 /// `RequestGetItemFromPet` (0x2C) — the reverse transfer. Java's
@@ -559,6 +561,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
         .collect::<Vec<_>>();
     inventory::send_inventory_update(world, owner, changes);
     send_pet_item_list(world, owner);
+    crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
 /// `RequestPetUseItem` (0x94) — the owner clicks an item in the pet's window.

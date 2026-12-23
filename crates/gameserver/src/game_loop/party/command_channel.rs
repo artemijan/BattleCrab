@@ -92,14 +92,14 @@ pub(crate) fn broadcast_to_cc(world: &World, cc_id: u32, packet: &[u8]) {
 pub(crate) fn broadcast_creature_say_to_cc(
     world: &World,
     cc_id: u32,
-    packet: &[u8],
+    line: &crate::game_loop::social::chat::ChatLine,
     broadcaster: i32,
 ) {
     for m in cc_members(world, cc_id) {
         if crate::game_loop::social::chat::block_list::is_blocked(world, m, broadcaster) {
             continue;
         }
-        send_to_player(world, m, packet.to_vec());
+        line.send_to(world, m);
     }
 }
 

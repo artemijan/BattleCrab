@@ -233,100 +233,6 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         );
     }
 
-    // Java `Player.broadcastSnoop`: mirror the line to any GM snooping this
-    // speaker (G31). Fires for every chat channel the player originates.
-    broadcast_snoop(world, sender_oid, chat_type, &sender_name, &pkt.text);
-
-    // `ChatGeneral`: a `.`-prefixed line is a voiced command, not chat — the
-    // handler runs and the text is never broadcast. Java's `MasterHandler`
-    // registers each handler only when its `Custom/*.ini` flag is on, so an
-    // unregistered command falls through to being *said*; the gates below keep
-    // that shape.
-    //
-    // `.password` is deliberately absent: `handlers/voicedcommandhandlers/
-    // ChangePassword` needs `AllowChangePassword`, which is `False` on this
-    // dist, so Java never registers it either and the line is said aloud —
-    // which is what happens here too. Porting it would need the login server's
-    // account-password path, since the game server does not hold credentials.
-    if chat_type == ChatType::General
-        && let Some(rest) = pkt.text.strip_prefix('.')
-    {
-        let command = rest.split_whitespace().next().unwrap_or("");
-        match command {
-            // `voiced/ExperienceGain`, registered unconditionally.
-            "expoff" | "expon" => {
-                let off = command == "expoff";
-                let was_off = crate::game_loop::helpers::player_var(world, sender_oid, "EXPOFF")
-                    == Some("true");
-                if off != was_off {
-                    crate::game_loop::helpers::set_player_var(
-                        world,
-                        sender_oid,
-                        "EXPOFF",
-                        if off { "true" } else { "false" },
-                    );
-                    crate::game_loop::helpers::send_message(
-                        world,
-                        client_id,
-                        if off {
-                            "Experience gain is disabled."
-                        } else {
-                            "Experience gain is enabled."
-                        },
-                    );
-                }
-                return;
-            }
-            "offline" => {
-                super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
-                return;
-            }
-            // `handlers/voicedcommandhandlers/Premium` — the account panel.
-            // Gated on the same `EnablePremiumSystem` Java gates it on, so with
-            // the system off the line falls through and is said aloud.
-            "premium" if world.cfg.premium.enabled => {
-                super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
-                return;
-            }
-            "online" if world.cfg.custom_misc.online_command => {
-                handle_voiced_online(world, client_id);
-                return;
-            }
-            "bank" | "deposit" | "withdraw" if world.cfg.banking.enabled => {
-                handle_voiced_banking(world, client_id, sender_oid, command);
-                return;
-            }
-            // `handlers/voicedcommandhandlers/ChatAdmin` — the `.`-prefixed
-            // twins of `//chatban`/`//unban_chat`. Java gates them on the very
-            // same access-table entry as the `//` form, so a player typing them
-            // gets nothing (the handler returns false and the line is dropped).
-            "play" | "playskills" | "playitems" | "playpotion" if world.cfg.auto_play.enabled => {
-                let args: Vec<&str> = rest.split_whitespace().skip(1).collect();
-                super::super::automation::play::handle_voiced(
-                    world, client_id, sender_oid, command, &args,
-                );
-                return;
-            }
-            "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
-                super::super::automation::potions::handle_voiced(
-                    world, client_id, sender_oid, command,
-                );
-                return;
-            }
-            "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
-                super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
-                return;
-            }
-            "banchat" | "chatban" | "unbanchat" | "chatunban"
-                if world.cfg.custom_npc.chat_admin =>
-            {
-                handle_voiced_chat_admin(world, client_id, sender_oid, command, rest);
-                return;
-            }
-            _ => {}
-        }
-    }
-
     // Java `Say2`: `if ((_text.indexOf(8) >= 0) && !parseAndPublishItem(...))
     // return;` — every item the speaker shift-clicked into the line is
     // *published*, which is the sole gate `RequestExRqItemLink` checks before
@@ -345,10 +251,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 
     match chat_type {
         ChatType::General => {
-            // ChatGeneral, once the voiced-command lookup above has found
-            // nothing: the ban test, then `MinimumChatLevel` (0 on this dist),
+            // ChatGeneral: the voiced-command lookup first; when it finds
+            // nothing, the ban test, then `MinimumChatLevel` (0 on this dist),
             // then everyone within 1250 units + the speaker, under the name
             // they show. No jail test on this channel.
+            if voiced_command(world, client_id, sender_oid, &pkt.text) {
+                return;
+            }
             if handler_refuses(world, client_id, sender_oid, chat_type, false) {
                 return;
             }
@@ -365,6 +274,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             }
             let shown = helpers::shown_name_or_empty(world, sender_oid);
             let say = server_packets::creature_say(sender_oid, chat_type, &shown, &pkt.text, None);
+            let line = ChatLine {
+                packet: &say,
+                chat_type,
+                name: &shown,
+                text: &pkt.text,
+            };
             let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };
@@ -383,6 +298,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 let other_oid = s.player_object_id();
                 if other_oid == sender_oid {
                     cs.send(say.clone());
+                    line.mirror(world, other_oid);
                     continue;
                 }
                 if helpers::instance_of(world, other_oid) != from_instance {
@@ -407,6 +323,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 let dz = f64::from(other_pos.z - from_pos.z);
                 if from_pos.distance_2d(other_pos).hypot(dz) <= GENERAL_CHAT_RANGE {
                     cs.send(say.clone());
+                    line.mirror(world, other_oid);
                 }
             }
         }
@@ -490,6 +407,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             // are one audience; a position on no region is locId 0.
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let line = ChatLine {
+                packet: &say,
+                chat_type,
+                name: &sender_name,
+                text: &pkt.text,
+            };
             let Some(from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };
@@ -511,6 +434,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 // nothing else.
                 if server_wide {
                     cs.send(say.clone());
+                    line.mirror(world, other_oid);
                     continue;
                 }
                 // **Shout and Trade differ here, and it is not an oversight.**
@@ -537,6 +461,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     .map_or(0, |r| r.loc_id);
                 if from_region == other_region {
                     cs.send(say.clone());
+                    line.mirror(world, other_oid);
                 }
             }
         }
@@ -645,28 +570,37 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 ),
             }
             let mask = whisper_relation_mask(world, sender_oid, receiver_oid);
-            helpers::send_to_client(
-                world,
-                receiver_cid,
-                server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &sender_name,
-                    &pkt.text,
-                    Some((mask, sender_level)),
-                ),
+            let said = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &sender_name,
+                &pkt.text,
+                Some((mask, sender_level)),
             );
-            helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &format!("->{receiver_name}"),
-                    &pkt.text,
-                    Some((mask, sender_level)),
-                ),
+            helpers::send_to_client(world, receiver_cid, said.clone());
+            ChatLine {
+                packet: &said,
+                chat_type,
+                name: &sender_name,
+                text: &pkt.text,
+            }
+            .mirror(world, receiver_oid);
+            let echo_name = format!("->{receiver_name}");
+            let echo = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &echo_name,
+                &pkt.text,
+                Some((mask, sender_level)),
             );
+            helpers::send_to_client(world, client_id, echo.clone());
+            ChatLine {
+                packet: &echo,
+                chat_type,
+                name: &echo_name,
+                text: &pkt.text,
+            }
+            .mirror(world, sender_oid);
         }
         ChatType::Party => {
             // ChatParty: not in a party, then the ban and jail tests, then
@@ -681,7 +615,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             }
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
-            super::super::party::party_say(world, sender_oid, &say);
+            let line = ChatLine {
+                packet: &say,
+                chat_type,
+                name: &sender_name,
+                text: &pkt.text,
+            };
+            super::super::party::party_say(world, sender_oid, &line);
         }
         ChatType::PartyroomCommander | ChatType::PartyroomAll => {
             // ChatPartyRoomCommander / ChatPartyRoomAll: command channel chat.
@@ -717,8 +657,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             }
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let line = ChatLine {
+                packet: &say,
+                chat_type,
+                name: &sender_name,
+                text: &pkt.text,
+            };
             super::super::party::command_channel::broadcast_creature_say_to_cc(
-                world, cc_id, &say, sender_oid,
+                world, cc_id, &line, sender_oid,
             );
         }
         ChatType::PartyMatchRoom => {
@@ -736,8 +682,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     .get(room_id)
                     .map(|r| r.all_members())
                     .unwrap_or_default();
+                let line = ChatLine {
+                    packet: &say,
+                    chat_type,
+                    name: &sender_name,
+                    text: &pkt.text,
+                };
                 for oid in members {
-                    helpers::send_to_player(world, oid, say.clone());
+                    line.send_to(world, oid);
                 }
             }
         }
@@ -755,11 +707,17 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             }
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let line = ChatLine {
+                packet: &say,
+                chat_type,
+                name: &sender_name,
+                text: &pkt.text,
+            };
             for m in &clan.members {
                 if block_list::is_blocked(world, m.char_id, sender_oid) {
                     continue;
                 }
-                helpers::send_to_player(world, m.char_id, say.clone());
+                line.send_to(world, m.char_id);
             }
         }
         ChatType::Alliance => {
@@ -783,8 +741,19 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             }
             let say =
                 server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let line = ChatLine {
+                packet: &say,
+                chat_type,
+                name: &sender_name,
+                text: &pkt.text,
+            };
             for ally_clan in super::super::clans::ally_clan_ids(world, ally_id) {
-                super::super::clans::broadcast_to_clan(world, ally_clan, &say);
+                let Some(clan) = world.clans.get(&ally_clan) else {
+                    continue;
+                };
+                for m in &clan.members {
+                    line.send_to(world, m.char_id);
+                }
             }
         }
         ChatType::World => world_chat(world, client_id, sender_oid, &sender_name, &pkt.text),
@@ -812,6 +781,102 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         // client never legitimately originates these, so drop them.
         ChatType::Boat | ChatType::Announcement | ChatType::CriticalAnnounce => {}
     }
+}
+
+/// `ChatGeneral`'s voiced-command lookup, run on the line as `Say2` hands it
+/// over — after the item links are published and the say filter has run.
+/// Returns whether a command ran.
+///
+/// A `.`-prefixed line is a voiced command, not chat — the handler runs and
+/// the text is never broadcast. Java's `MasterHandler` registers each handler
+/// only when its `Custom/*.ini` flag is on, so an
+/// unregistered command falls through to being *said*; the gates below keep
+/// that shape.
+///
+/// `.password` is deliberately absent: `handlers/voicedcommandhandlers/
+/// ChangePassword` needs `AllowChangePassword`, which is `False` on this
+/// dist, so Java never registers it either and the line is said aloud —
+/// which is what happens here too. Porting it would need the login server's
+/// account-password path, since the game server does not hold credentials.
+fn voiced_command(world: &mut World, client_id: u32, sender_oid: i32, text: &str) -> bool {
+    let Some(rest) = text.strip_prefix('.') else {
+        return false;
+    };
+    let command = rest.split_whitespace().next().unwrap_or("");
+    match command {
+        // `voiced/ExperienceGain`, registered unconditionally.
+        "expoff" | "expon" => {
+            let off = command == "expoff";
+            let was_off = crate::game_loop::helpers::player_var(world, sender_oid, "EXPOFF")
+                == Some("true");
+            if off != was_off {
+                crate::game_loop::helpers::set_player_var(
+                    world,
+                    sender_oid,
+                    "EXPOFF",
+                    if off { "true" } else { "false" },
+                );
+                crate::game_loop::helpers::send_message(
+                    world,
+                    client_id,
+                    if off {
+                        "Experience gain is disabled."
+                    } else {
+                        "Experience gain is enabled."
+                    },
+                );
+            }
+            return true;
+        }
+        "offline" => {
+            super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
+            return true;
+        }
+        // `handlers/voicedcommandhandlers/Premium` — the account panel.
+        // Gated on the same `EnablePremiumSystem` Java gates it on, so with
+        // the system off the line falls through and is said aloud.
+        "premium" if world.cfg.premium.enabled => {
+            super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
+            return true;
+        }
+        "online" if world.cfg.custom_misc.online_command => {
+            handle_voiced_online(world, client_id);
+            return true;
+        }
+        "bank" | "deposit" | "withdraw" if world.cfg.banking.enabled => {
+            handle_voiced_banking(world, client_id, sender_oid, command);
+            return true;
+        }
+        // `handlers/voicedcommandhandlers/ChatAdmin` — the `.`-prefixed
+        // twins of `//chatban`/`//unban_chat`. Java gates them on the very
+        // same access-table entry as the `//` form, so a player typing them
+        // gets nothing (the handler returns false and the line is dropped).
+        "play" | "playskills" | "playitems" | "playpotion" if world.cfg.auto_play.enabled => {
+            let args: Vec<&str> = rest.split_whitespace().skip(1).collect();
+            super::super::automation::play::handle_voiced(
+                world, client_id, sender_oid, command, &args,
+            );
+            return true;
+        }
+        "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
+            super::super::automation::potions::handle_voiced(
+                world, client_id, sender_oid, command,
+            );
+            return true;
+        }
+        "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
+            super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
+            return true;
+        }
+        "banchat" | "chatban" | "unbanchat" | "chatunban"
+            if world.cfg.custom_npc.chat_admin =>
+        {
+            handle_voiced_chat_admin(world, client_id, sender_oid, command, rest);
+            return true;
+        }
+        _ => {}
+    }
+    false
 }
 
 /// SM 966, the notice a chat-banned speaker gets on a `BanChatChannels`
@@ -980,20 +1045,16 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     // !player.getBlockList().isInBlockList(this)`), so it is the listener's
     // list here exactly as on every other channel. The method name is the trap.
     let say = server_packets::creature_say(sender_oid, ChatType::World, sender_name, text, None);
-    let listeners: Vec<u32> = world
-        .clients
-        .iter()
-        .filter(|(_, cs)| matches!(cs, ClientSession::InGame(_)))
-        .filter(|(_, cs)| {
-            let ClientSession::InGame(s) = cs else {
-                return false;
-            };
-            block_list::is_not_blocked(world, s.player_object_id(), sender_oid)
-        })
-        .map(|(&cid, _)| cid)
-        .collect();
-    for cid in listeners {
-        helpers::send_to_client(world, cid, say.clone());
+    let line = ChatLine {
+        packet: &say,
+        chat_type: ChatType::World,
+        name: sender_name,
+        text,
+    };
+    for listener in world.in_game_player_oids() {
+        if block_list::is_not_blocked(world, listener, sender_oid) {
+            line.send_to(world, listener);
+        }
     }
 
     // Spend the point, then tell the speaker what is left. Java writes the
@@ -1060,19 +1121,16 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     // way only, speaker included (`World.getPlayers` is everyone).
     let say =
         server_packets::creature_say(sender_oid, ChatType::HeroVoice, sender_name, text, None);
-    let listeners: Vec<u32> = world
-        .clients
-        .iter()
-        .filter(|(_, cs)| {
-            let ClientSession::InGame(s) = cs else {
-                return false;
-            };
-            !block_list::is_blocked(world, s.player_object_id(), sender_oid)
-        })
-        .map(|(&cid, _)| cid)
-        .collect();
-    for cid in listeners {
-        helpers::send_to_client(world, cid, say.clone());
+    let line = ChatLine {
+        packet: &say,
+        chat_type: ChatType::HeroVoice,
+        name: sender_name,
+        text,
+    };
+    for listener in world.in_game_player_oids() {
+        if !block_list::is_blocked(world, listener, sender_oid) {
+            line.send_to(world, listener);
+        }
     }
 }
 
@@ -1134,22 +1192,50 @@ pub(crate) fn handle_snoop_quit(world: &mut World, client_id: u32, body: &[u8]) 
     }
 }
 
-/// Java `Player.broadcastSnoop`: send a `Snoop` line to every GM currently
-/// eavesdropping on `speaker` (`//snoop`). Offline listeners are skipped.
-fn broadcast_snoop(
-    world: &World,
-    speaker: i32,
-    chat_type: ChatType,
-    speaker_name: &str,
-    text: &str,
-) {
-    let listeners = match world.objects.get_component::<Player>(&speaker) {
-        Some(p) if !p.snoop_listeners.is_empty() => p.snoop_listeners.clone(),
-        _ => return,
-    };
-    let snoop = server_packets::snoop(speaker, speaker_name, chat_type, speaker_name, text);
-    for gm in listeners {
-        helpers::send_to_player(world, gm, snoop.clone());
+/// One player chat line on its way to its listeners: the `CreatureSay` bytes
+/// plus what `Snoop` repeats of it.
+///
+/// Java mirrors a line from the *receiving* end: `CreatureSay.runImpl(player)`
+/// runs for every player the packet reaches and calls
+/// `player.broadcastSnoop(type, senderName, text, this)`, so a GM snooping
+/// someone (`//snoop`) sees what that player **hears** — their own lines
+/// through the echo every channel sends its speaker, everyone else's as they
+/// arrive — and gets each as the `CreatureSay` itself and as a `Snoop` naming
+/// the snooped player.
+pub(crate) struct ChatLine<'a> {
+    pub packet: &'a [u8],
+    pub chat_type: ChatType,
+    /// The `CreatureSay`'s sender-name slot as the receiver sees it — the
+    /// shown name, or `->name` on a whisper's echo.
+    pub name: &'a str,
+    pub text: &'a str,
+}
+
+impl ChatLine<'_> {
+    /// Deliver the line to `receiver`, mirrored to whoever snoops them.
+    pub(crate) fn send_to(&self, world: &World, receiver: i32) {
+        helpers::send_to_player(world, receiver, self.packet.to_vec());
+        self.mirror(world, receiver);
+    }
+
+    /// `receiver.broadcastSnoop(...)`, for a line already sent to `receiver`.
+    /// A receiver with no client (an offline shop) runs no `runImpl`.
+    pub(crate) fn mirror(&self, world: &World, receiver: i32) {
+        let Some(p) = world
+            .objects
+            .get_component::<Player>(&receiver)
+            .filter(|p| !p.snoop_listeners.is_empty())
+        else {
+            return;
+        };
+        if helpers::client_for_player(world, receiver).is_none() {
+            return;
+        }
+        let snoop = server_packets::snoop(receiver, &p.name, self.chat_type, self.name, self.text);
+        for &gm in &p.snoop_listeners {
+            helpers::send_to_player(world, gm, self.packet.to_vec());
+            helpers::send_to_player(world, gm, snoop.clone());
+        }
     }
 }
 

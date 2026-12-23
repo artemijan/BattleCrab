@@ -1006,6 +1006,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         daily_missions: vec![],
         pets: vec![],
         summons: vec![],
+        summon_effects: Default::default(),
         shortcuts: vec![],
         macros: vec![],
         friends: vec![],

@@ -225,3 +225,88 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     set_pet_link(world, owner, None);
     send_pet_item_list(world, owner);
 }
+
+/// Java `Summon.doDie`'s head and `Playable.doDie`'s effect block: a summon
+/// under Noblesse Blessing loses only that buff and is remembered with the
+/// rest (`storeEffect(true)`); any other death leaves it remembered with
+/// nothing (`storeEffect(false)`). Then the death itself stops its buffs.
+pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
+    use crate::model::skill::effect_flag;
+    if !world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&summon_oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&summon_oid)
+            .is_none_or(|v| v.dead)
+    {
+        return;
+    }
+    let blessed = crate::game_loop::abnormal::flags_of(world, summon_oid)
+        & effect_flag::NOBLESS_BLESSING
+        != 0;
+    if blessed {
+        // `stopEffects(EffectFlag.NOBLESS_BLESSING)`.
+        crate::game_loop::skills::effects::expire_buffs_where(world, summon_oid, |_, buff| {
+            !buff.passive && buff.effect_flags & effect_flag::NOBLESS_BLESSING != 0
+        });
+    }
+    super::restore::store_effects(world, summon_oid, blessed);
+    // `Playable.doDie`: the blessing is already gone, so only Resurrection
+    // Special still spares the buffs (`stopEffects(RESURRECTION_SPECIAL)`);
+    // otherwise everything but the effects that outlast death stops
+    // (`stopAllEffectsExceptThoseThatLastThroughDeath`). What survives is what
+    // the decay's `unSummon` → `storeEffect(true)` records next.
+    let special = crate::game_loop::abnormal::flags_of(world, summon_oid)
+        & effect_flag::RESURRECTION_SPECIAL
+        != 0;
+    crate::game_loop::skills::effects::expire_buffs_where(world, summon_oid, |world, buff| {
+        !buff.passive
+            && if special {
+                buff.effect_flags & effect_flag::RESURRECTION_SPECIAL != 0
+            } else {
+                !world
+                    .data
+                    .skill_data
+                    .get(buff.skill_id, buff.skill_level)
+                    .is_some_and(|s| s.stay_after_death)
+            }
+    });
+}
+
+/// Java `Summon.doDie`'s tail: every live `Attackable` that can see the dead
+/// summon and has it on its aggro list adds that entry's damage and hate to
+/// the owner (`addDamageHate(_owner, info.getDamage(), info.getHate())`), so
+/// the monsters the summon was tanking turn on its master instead of
+/// forgetting the fight.
+pub(crate) fn hand_hate_to_owner(world: &mut World, summon_oid: i32) {
+    use crate::model::npc::AggroList;
+    let Some(owner) = super::owner_of(world, summon_oid) else {
+        return;
+    };
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, summon_oid) else {
+        return;
+    };
+    let instance = crate::game_loop::helpers::instance_of(world, summon_oid);
+    for npc in world.npcs_visible_from(region) {
+        if npc == summon_oid || crate::game_loop::helpers::instance_of(world, npc) != instance {
+            continue;
+        }
+        if world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&npc)
+            .is_none_or(|v| v.dead)
+        {
+            continue;
+        }
+        let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc) else {
+            continue;
+        };
+        let Some(info) = aggro.0.get(&summon_oid).copied() else {
+            continue;
+        };
+        let entry = aggro.0.entry(owner).or_default();
+        entry.damage += info.damage;
+        entry.hate += info.hate;
+    }
+}

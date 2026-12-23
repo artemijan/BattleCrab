@@ -11,6 +11,8 @@ fn summoning_spawns_a_servitor_owned_by_the_caster() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
 
+    // `new Summon`: `Rnd.get(-100, 100)` on x, then on y.
+    world.force_rolls([150, 30]);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
 
     let link = world
@@ -24,7 +26,11 @@ fn summoning_spawns_a_servitor_owned_by_the_caster() {
     );
 
     let pos = world.objects.get_component::<Position>(&oid).unwrap();
-    assert_eq!((pos.x, pos.y), (100, 200), "spawns on its owner");
+    assert_eq!(
+        (pos.x, pos.y),
+        (100 + 50, 200 - 70),
+        "spawns up to 100 units off its owner, by the world's dice"
+    );
 
     let v = world.objects.get_component::<Vitals>(&oid).unwrap();
     assert_eq!(v.cur_hp, v.max_hp as f64, "full HP");
@@ -898,12 +904,14 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
         next
     };
 
-    // 10 game ticks a second.
-    assert_eq!(period(&mut world, GOLEM), 60 * 10, "siege weapon: 60 s");
+    // 10 game ticks a second. `Servitor.run` counts down from the first
+    // run at 0 s and decrements before it checks, so the first payment falls
+    // one 5 s tick early: 55 s and 235 s.
+    assert_eq!(period(&mut world, GOLEM), 55 * 10, "siege weapon: 55 s");
     assert_eq!(
         period(&mut world, PANTHER),
-        240 * 10,
-        "everything else: 240 s"
+        235 * 10,
+        "everything else: 235 s"
     );
 }
 
@@ -1287,4 +1295,180 @@ fn a_new_servitor_takes_its_owners_buffs() {
             .is_some_and(|b| b.0.iter().any(|x| x.skill_id == buff.id)),
         "and so does its new servitor"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Taking hits: Transfer Pain, the sidestep, and a death's hate
+// ---------------------------------------------------------------------------
+
+/// A buff carrying one plain stat modifier, for the owner or the summon.
+fn stat_buff(stat: Stat, mode: model::stats::StatModifierType, amount: f64) -> Skill {
+    Skill {
+        id: 9_100,
+        level: 1,
+        abnormal_time: 1200,
+        effects: vec![SkillEffect::StatModifier(
+            model::skill::effects::StatModifierEffect {
+                stat,
+                mode,
+                amount,
+                ..Default::default()
+            },
+        )],
+        ..Default::default()
+    }
+}
+
+/// `PlayerStatus.reduceHp`: `((int) amount * (int) percent) / 100`, capped at
+/// `(int) summon.getCurrentHp() - 1` — integer maths, so a 10.7 hit at 33 %
+/// moves 3, not 3.53.
+#[test]
+fn transfer_pain_moves_an_integer_share_to_the_servitor() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let buff = stat_buff(
+        Stat::TransferDamageSummonPercent,
+        model::stats::StatModifierType::Diff,
+        33.0,
+    );
+    world.data.skill_data.insert_for_test(buff.clone());
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
+    let hp = |world: &World| world.objects.get_component::<Vitals>(&servitor).unwrap().cur_hp;
+    let before = hp(&world);
+
+    combat::player_receive_damage(&mut world, OWNER, FOE, 10.7);
+    assert_eq!(before - hp(&world), 3.0, "(10 × 33) / 100 = 3");
+
+    // The cap: never more than its HP less one.
+    world
+        .objects
+        .get_component_mut::<Vitals>(&servitor)
+        .unwrap()
+        .cur_hp = 2.9;
+    combat::player_receive_damage(&mut world, OWNER, FOE, 10.7);
+    assert_eq!(hp(&world), 1.9, "(int) 2.9 − 1 = 1 moved");
+}
+
+/// `Formulas.calcAtkSpdMultiplier` for the summon's `PetSummonInfo`:
+/// `dexBonus × (base / 333) × mul + add / 333` — 1.0 was sent whatever the
+/// buffs.
+#[test]
+fn a_summons_attack_speed_multiplier_follows_its_buffs() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut t = world.data.npc_data.get(PANTHER).unwrap().clone();
+    t.base_p_atk_spd = 333;
+    t.base_dex = 0; // `calcBonus` answers 1
+    world.data.npc_data.insert_for_test(t.clone());
+    let buff_of = |skill: &Skill| model::skill::active_buff::ActiveBuff {
+        skill_id: skill.id,
+        effects: skill.stat_modifier_effects(),
+        ..test_buff()
+    };
+    let none = Buffs(vec![]);
+    let mul = crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, &t, &none);
+    assert!((mul - 1.0).abs() < 1e-9, "unbuffed at base 333: {mul}");
+
+    let haste = buff_of(&stat_buff(
+        Stat::PhysicalAttackSpeed,
+        model::stats::StatModifierType::Per,
+        20.0,
+    ));
+    let flat = buff_of(&stat_buff(
+        Stat::PhysicalAttackSpeed,
+        model::stats::StatModifierType::Diff,
+        33.3,
+    ));
+    let mul =
+        crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, &t, &Buffs(vec![haste, flat]));
+    assert!((mul - 1.3).abs() < 1e-9, "1.2 × 1 + 33.3 / 333: {mul}");
+}
+
+/// `SummonAI.avoidAttack`: a following summon hit by a stranger within 140 of
+/// its owner steps to a point 70 from the owner, at `atan2(owner − me)` turned
+/// by `Rnd.get(-90, 90)` degrees.
+#[test]
+fn a_passive_summon_sidesteps_a_strangers_blow() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    // Spawned at (100, 0): `Rnd.get(-100, 100)` → +100, then 0.
+    world.force_rolls([200, 100]);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+
+    // The owner's own blow never moves it.
+    combat::npc_receive_damage(&mut world, servitor, OWNER, 1.0, combat::DamageHit::default());
+    assert!(world.objects.get_component::<Movement>(&servitor).is_none());
+
+    // A stranger's does. A turn of 0° (`Rnd.get(-90, 90)` → 0) heads along
+    // `atan2(owner − me)`, so the point is 70 past the owner: (−70, 0).
+    world.force_roll(90);
+    combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
+    let m = world
+        .objects
+        .get_component::<Movement>(&servitor)
+        .expect("it stepped aside");
+    assert_eq!((m.0.dest_x, m.0.dest_y), (-70, 0));
+}
+
+/// The defending stance fights instead, and a summon too far from its owner
+/// stays where it is.
+#[test]
+fn a_defending_or_distant_summon_does_not_sidestep() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    world.force_rolls([200, 100]);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    world
+        .objects
+        .get_component_mut::<Position>(&servitor)
+        .unwrap()
+        .x = 141;
+    combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
+    assert!(
+        world.objects.get_component::<Movement>(&servitor).is_none(),
+        "141 from its owner is outside 2 × 70"
+    );
+
+    world
+        .objects
+        .get_component_mut::<Position>(&servitor)
+        .unwrap()
+        .x = 100;
+    world
+        .objects
+        .get_component_mut::<ServitorOf>(&servitor)
+        .unwrap()
+        .defending = true;
+    combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
+    let moved_aside = world
+        .objects
+        .get_component::<Movement>(&servitor)
+        .is_some_and(|m| (m.0.dest_x, m.0.dest_y) == (-70, 0));
+    assert!(!moved_aside, "a defending summon does not sidestep");
+}
+
+/// `Summon.doDie`: every live monster that had the summon on its aggro list
+/// adds that entry's damage and hate to the owner.
+#[test]
+fn a_dead_summons_hate_passes_to_its_owner() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    add_hate(&mut world, FOE, servitor, 50.0, 20.0);
+    add_hate(&mut world, FOE, OWNER, 5.0, 1.0);
+
+    crate::game_loop::npc::npc_do_die(&mut world, servitor, FOE);
+    let info = world
+        .objects
+        .get_component::<AggroList>(&FOE)
+        .unwrap()
+        .0
+        .get(&OWNER)
+        .copied()
+        .unwrap();
+    assert_eq!((info.hate, info.damage), (55.0, 21.0));
 }

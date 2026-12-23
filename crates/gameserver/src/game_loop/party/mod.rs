@@ -220,7 +220,11 @@ fn notify_party_window(world: &World, object_id: i32, flags: u16) {
 /// party: the line goes to every member (speaker included) except those for
 /// whom `BlockList.isBlocked(member, broadcaster)`. Returns false when the
 /// speaker has no party.
-pub(crate) fn party_say(world: &World, speaker: i32, packet: &[u8]) -> bool {
+pub(crate) fn party_say(
+    world: &World,
+    speaker: i32,
+    line: &crate::game_loop::social::chat::ChatLine,
+) -> bool {
     let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&speaker).copied()
     else {
         return false;
@@ -232,7 +236,7 @@ pub(crate) fn party_say(world: &World, speaker: i32, packet: &[u8]) -> bool {
         if crate::game_loop::social::chat::block_list::is_blocked(world, m, speaker) {
             continue;
         }
-        send_to_player(world, m, packet.to_vec());
+        line.send_to(world, m);
     }
     true
 }

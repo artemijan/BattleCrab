@@ -1212,6 +1212,37 @@ fn the_online_command_counts_players() {
     );
 }
 
+/// Java `Say2` publishes the line's item links before the channel handler —
+/// and `ChatGeneral` is where the voiced-command lookup lives — so a voiced
+/// line linking an item the speaker does not own is dropped whole, command
+/// and all. The lookup used to run first and act on it anyway.
+#[test]
+fn a_voiced_command_with_a_bad_item_link_is_dropped() {
+    let (mut world, ..) = test_world();
+    world.cfg.custom_misc.online_command = true;
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut a_rx);
+
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::SAY2],
+            say2_body(".online \u{8}Type=1 ID=999999 Color=0\u{8}", 0, None),
+        ]
+        .concat(),
+    );
+    let out = drain(&mut a_rx);
+    assert!(
+        out.iter().all(|p| sysmsg_text(p).is_none()),
+        "the command never ran"
+    );
+    assert!(
+        out.iter().all(|p| p[0] != server_packets::opcodes::SAY2),
+        "and nothing was said either"
+    );
+}
+
 /// `.deposit` / `.withdraw` swap adena for goldbars at the configured rate, and
 /// say so when the player is short.
 #[test]

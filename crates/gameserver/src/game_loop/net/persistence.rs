@@ -276,6 +276,14 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .map(|s| s.0.clone())
         .unwrap_or_default();
 
+    // What the summons were put away with (`Summon.storeEffect`, written at
+    // each unsummon — the logout one included — into the component).
+    let summon_effects = world
+        .objects
+        .get_component::<crate::model::components::summons::StoredSummonEffects>(&object_id)
+        .map(|e| e.0.clone())
+        .unwrap_or_default();
+
     // `PlayerPets` is expected to already carry the live pet's state: callers
     // run `servitor::sync_pet_row` first (it needs `&mut World` for the store
     // sweep, which this read-only builder does not have).
@@ -350,6 +358,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         base,
         pets,
         summons,
+        summon_effects,
         items,
         skills,
         skills_by_index,

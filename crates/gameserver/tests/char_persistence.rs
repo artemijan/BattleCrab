@@ -105,6 +105,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         variables: c.variables.clone(),
         pets: c.pets.clone(),
         summons: c.summons.clone(),
+        summon_effects: c.summon_effects.clone(),
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         bookmarks: c.bookmarks.clone(),
@@ -1403,13 +1404,24 @@ async fn pets_persist() {
         cur_hp: 320,
         cur_mp: 45,
         remaining_secs: 900,
-        // The servitor's own buffs ride with it.
-        buffs: vec![db::SkillBuffRow {
-            skill_id: 1144,
-            skill_level: 1,
-            remaining_time_secs: 480,
-        }],
     }];
+    // What the servitor and the pet were put away with (`SummonEffectTable`):
+    // the servitor's keyed by class index and summoning skill, the pet's by
+    // its collar.
+    let buff = |skill_id, remaining_time_secs| db::SkillBuffRow {
+        skill_id,
+        skill_level: 1,
+        remaining_time_secs,
+    };
+    save.summon_effects
+        .servitors
+        .insert((0, 1111), vec![buff(1144, 480)]);
+    save.summon_effects
+        .servitors
+        .insert((1, 1111), vec![buff(1204, 300)]);
+    save.summon_effects
+        .pets
+        .insert(collar_oid, vec![buff(1068, 600), buff(1040, 200)]);
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1445,11 +1457,25 @@ async fn pets_persist() {
                 c.summons[0].remaining_secs, 900,
                 "its lifetime is not reset by a relog"
             );
-            assert_eq!(c.summons[0].buffs.len(), 1, "and its own buffs came back");
-            assert_eq!(c.summons[0].buffs[0].skill_id, 1144);
+            let rows = |v: &[db::SkillBuffRow]| {
+                v.iter()
+                    .map(|b| (b.skill_id, b.remaining_time_secs))
+                    .collect::<Vec<_>>()
+            };
             assert_eq!(
-                c.summons[0].buffs[0].remaining_time_secs, 480,
-                "with their remaining time"
+                rows(&c.summon_effects.servitors[&(0, 1111)]),
+                vec![(1144, 480)],
+                "the servitor's stored buffs came back with their time"
+            );
+            assert_eq!(
+                rows(&c.summon_effects.servitors[&(1, 1111)]),
+                vec![(1204, 300)],
+                "every class index's, not only the active one's"
+            );
+            assert_eq!(
+                rows(&c.summon_effects.pets[&collar_oid]),
+                vec![(1068, 600), (1040, 200)],
+                "the pet's, in the order they were stored"
             );
             assert_eq!(c.items.len(), 1, "the collar itself is untouched");
             c.clone()

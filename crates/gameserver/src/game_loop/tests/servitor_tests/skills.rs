@@ -316,17 +316,19 @@ fn a_servitors_buffs_survive_a_relog() {
         .run_spd;
 
     on_owner_leave_world(&mut world, OWNER);
+    // `storeEffect(true)` at the logout unsummon, keyed by the owner's class
+    // index and the summoning skill.
     let saved = world
         .objects
-        .get_component::<model::components::summons::PlayerSummons>(&OWNER)
+        .get_component::<model::components::summons::StoredSummonEffects>(&OWNER)
         .unwrap()
-        .0[0]
-        .clone();
-    assert_eq!(saved.buffs.len(), 1, "the servitor's buff was captured");
-    assert!(
-        saved.buffs[0].remaining_time_secs > 0,
-        "with time left on it"
-    );
+        .0
+        .servitors
+        .get(&(0, summon_skill))
+        .cloned()
+        .unwrap();
+    assert_eq!(saved.len(), 1, "the servitor's buff was captured");
+    assert!(saved[0].remaining_time_secs > 0, "with time left on it");
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
     let back = first_servitor(&world, OWNER).expect("servitor restored");

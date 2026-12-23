@@ -9,6 +9,7 @@ use super::super::ItemRow;
 use super::super::PetRow;
 use super::super::SkillBuffRow;
 use super::super::SkillReuseRow;
+use super::super::SummonEffectRows;
 use super::super::SummonRow;
 use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
@@ -149,6 +150,7 @@ async fn char_data_of(
         let daily_missions = load_daily_missions(db, object_id).await;
         let pets = load_pets(db, object_id).await;
         let summons = load_summons(db, object_id).await;
+        let summon_effects = load_summon_effects(db, object_id, &pets).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let bookmarks = load_bookmarks(db, object_id).await;
@@ -237,6 +239,7 @@ async fn char_data_of(
             daily_missions,
             pets,
             summons,
+            summon_effects,
             shortcuts: shortcuts_by_index
                 .get(&active_index)
                 .cloned()
@@ -399,34 +402,59 @@ async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Vec<SummonRow> 
             cur_hp: row.cur_hp.unwrap_or(0),
             cur_mp: row.cur_mp.unwrap_or(0),
             remaining_secs: row.time,
-            buffs: load_summon_buffs(db, owner_id, row.summon_skill_id).await,
         });
     }
     out
 }
-/// A servitor's saved buffs (Java `Servitor.RESTORE_SKILL_SAVE`), ordered by
-/// `buff_index` so they come back in the order they were applied — which
-/// matters for the buff-slot cap.
-async fn load_summon_buffs(
+/// What this character's summons were put away with (Java
+/// `Servitor.RESTORE_SKILL_SAVE` / `Pet.RESTORE_SKILL_SAVE`, read whole at
+/// login rather than per summon): every class index's servitor rows, and the
+/// rows of the collars this character has a `pets` row for. Each list is in
+/// `buff_index` order, so the buffs come back in the order they were applied —
+/// which matters for the buff-slot cap.
+async fn load_summon_effects(
     db: &DatabaseConnection,
     owner_id: i32,
-    summon_skill_id: i32,
-) -> Vec<SkillBuffRow> {
-    entity::character_summon_skills_save::Entity::find()
+    pets: &[PetRow],
+) -> SummonEffectRows {
+    let mut out = SummonEffectRows::default();
+    for row in entity::character_summon_skills_save::Entity::find()
         .filter(entity::character_summon_skills_save::Column::OwnerId.eq(owner_id))
-        .filter(entity::character_summon_skills_save::Column::OwnerClassIndex.eq(0))
-        .filter(entity::character_summon_skills_save::Column::SummonSkillId.eq(summon_skill_id))
         .order_by_asc(entity::character_summon_skills_save::Column::BuffIndex)
         .all(db)
         .await
         .unwrap_or_default()
-        .into_iter()
-        .map(|row| SkillBuffRow {
-            skill_id: row.skill_id,
-            skill_level: row.skill_level,
-            remaining_time_secs: row.remaining_time,
-        })
-        .collect()
+    {
+        out.servitors
+            .entry((row.owner_class_index, row.summon_skill_id))
+            .or_default()
+            .push(SkillBuffRow {
+                skill_id: row.skill_id,
+                skill_level: row.skill_level,
+                remaining_time_secs: row.remaining_time,
+            });
+    }
+    let collars: Vec<i32> = pets.iter().map(|p| p.collar_object_id).collect();
+    if collars.is_empty() {
+        return out;
+    }
+    for row in entity::character_pet_skills_save::Entity::find()
+        .filter(entity::character_pet_skills_save::Column::PetObjItemId.is_in(collars))
+        .order_by_asc(entity::character_pet_skills_save::Column::BuffIndex)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        out.pets
+            .entry(row.pet_obj_item_id)
+            .or_default()
+            .push(SkillBuffRow {
+                skill_id: row.skill_id,
+                skill_level: row.skill_level,
+                remaining_time_secs: row.remaining_time,
+            });
+    }
+    out
 }
 async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
     entity::pets::Entity::find()

@@ -294,9 +294,10 @@ fn finalize_awards_to_the_highest() {
     );
 }
 
-/// Cancelling removes the bid but does not refund (Java `removeBid`).
+/// Cancelling the top bid hands it back less the 10 % tax the confirmation
+/// page names (Java refunds nothing — halls 3.10, not copied).
 #[test]
-fn cancelling_removes_the_bid_without_refund() {
+fn cancelling_the_top_bid_refunds_it_less_the_tax() {
     let mut world = auction_world();
     world.clans.insert(10, mk_clan(10, 5));
     fund_clan(&mut world, 10, 200_000_000);
@@ -305,7 +306,61 @@ fn cancelling_removes_the_bid_without_refund() {
 
     assert!(cancel_bid(&mut world, ONYX, 10));
     assert!(highest_bidder(&world, ONYX).is_none(), "bid gone");
-    assert_eq!(clan_adena(&world, 10), 100_000_000, "no refund on cancel");
+    assert_eq!(
+        clan_adena(&world, 10),
+        190_000_000,
+        "90 % of the escrowed bid came back"
+    );
+}
+
+/// When the top bid is cancelled, the next one down becomes the held bid: its
+/// clan pays now, so it cannot win the hall for nothing at the weekly close.
+/// A clan that can no longer cover its bid loses it and the one below is
+/// tried; a lower bidder cancelling gets nothing back, having been repaid in
+/// full when it was outbid.
+#[test]
+fn the_next_bid_is_escrowed_when_the_top_bid_is_cancelled() {
+    let mut world = auction_world();
+    for id in [10, 20, 30] {
+        world.clans.insert(id, mk_clan(id, 5));
+    }
+    fund_clan(&mut world, 10, 200_000_000);
+    fund_clan(&mut world, 20, 300_000_000);
+    fund_clan(&mut world, 30, 400_000_000);
+    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
+    place_bid(&mut world, ONYX, 20, 110_000_000, 1);
+    place_bid(&mut world, ONYX, 30, 120_000_000, 2);
+    assert_eq!(clan_adena(&world, 10), 200_000_000, "outbid: repaid in full");
+    assert_eq!(clan_adena(&world, 20), 300_000_000, "outbid: repaid in full");
+    // Clan 20 spends its warehouse elsewhere.
+    world
+        .clans
+        .get_mut(&20)
+        .unwrap()
+        .warehouse
+        .0
+        .remove_item(crate::data::item_data::ADENA_ID, 250_000_000);
+
+    assert!(cancel_bid(&mut world, ONYX, 30));
+    assert_eq!(clan_adena(&world, 30), 400_000_000 - 12_000_000, "less the tax");
+    assert_eq!(
+        highest_bidder(&world, ONYX),
+        Some((10, 100_000_000)),
+        "clan 20 could not cover its bid and lost it; clan 10's bid is the top"
+    );
+    assert_eq!(clan_adena(&world, 10), 100_000_000, "and is held now");
+    assert_eq!(clan_adena(&world, 20), 50_000_000, "clan 20 was charged nothing");
+
+    world.clans.insert(40, mk_clan(40, 5));
+    fund_clan(&mut world, 40, 500_000_000);
+    place_bid(&mut world, ONYX, 40, 130_000_000, 3);
+    assert!(cancel_bid(&mut world, ONYX, 10));
+    assert_eq!(
+        clan_adena(&world, 10),
+        200_000_000,
+        "a lower bidder cancelling is neither paid nor charged"
+    );
+    assert_eq!(highest_bidder(&world, ONYX), Some((40, 130_000_000)));
 }
 
 // ---------------------------------------------------------------------------
@@ -752,7 +807,10 @@ fn a_point_inside_a_hall_resolves_to_its_id() {
 }
 
 /// **Banish ejects outsiders standing in the hall but leaves the owning clan's
-/// members** (Java `banishOthers`, scoped by the ClanHallZone).
+/// members** (Java `banishOthers`, scoped by the ClanHallZone). The outsider
+/// lands around the banish point, scattered by `MaxOffsetOnTeleport` (50 here)
+/// as `teleToLocation(getBanishSpawnLoc(), true)` does: the two rolls below
+/// are x then y, each `Rnd.get(-50, 50)`.
 #[test]
 fn banish_ejects_outsiders_but_not_members() {
     let (mut world, _db, _l) = combat_test_world();
@@ -774,10 +832,16 @@ fn banish_ejects_outsiders_but_not_members() {
         .unwrap()
         .clan_id = 100;
 
+    assert_eq!(world.cfg.character.teleport_offset(), 50);
+    world.force_rolls([0, 100]);
     crate::game_loop::clans::hall_auction::banish_others(&mut world, 23);
 
     let op = world.objects.get_component::<Position>(&outsider).unwrap();
-    assert_eq!((op.x, op.y), (-14684, 125655), "the outsider was banished");
+    assert_eq!(
+        (op.x, op.y),
+        (-14684 - 50, 125655 + 50),
+        "the outsider was banished, scattered around the point"
+    );
     let mp = world.objects.get_component::<Position>(&member).unwrap();
     assert_eq!((mp.x, mp.y), (inside.0, inside.1), "the member stayed put");
 }

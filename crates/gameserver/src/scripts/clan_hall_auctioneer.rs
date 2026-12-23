@@ -163,11 +163,15 @@ impl ClanHallAuctioneer {
     fn on_cancel_page(&self, ctx: &mut QuestCtx) -> Option<String> {
         let (clan_id, hall_id) = self.own_auction(ctx)?;
         let my_bid = clan_bid(ctx.world, hall_id, clan_id);
-        // Java `%myBidRemain%` = `getClanBid(clan) * 9`, as written.
+        // `%myBidRemain%`: what cancelling pays back (Java writes nine times
+        // the bid — see `cancel_refund`).
         Some(
             tpl("ClanHallAuctioneer-cancelBid.html", ctx.world, ctx.player)
                 .replace("%myBid%", &my_bid.to_string())
-                .replace("%myBidRemain%", &(my_bid * 9).to_string()),
+                .replace(
+                    "%myBidRemain%",
+                    &hall_auction::cancel_refund(my_bid).to_string(),
+                ),
         )
     }
 

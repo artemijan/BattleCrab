@@ -572,26 +572,56 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         })
         .exec(&tx)
         .await;
-        let _ = entity::character_summon_skills_save::Entity::delete_many()
-            .filter(entity::character_summon_skills_save::Column::OwnerId.eq(char_id))
-            .filter(entity::character_summon_skills_save::Column::OwnerClassIndex.eq(0))
-            .filter(
-                entity::character_summon_skills_save::Column::SummonSkillId
-                    .eq(summon.summon_skill_id),
-            )
-            .exec(&tx)
-            .await;
-        for (i, buff) in summon.buffs.iter().enumerate() {
+    }
+
+    // `Summon.storeEffect`: what the summons were put away with, best-effort
+    // like the rows above. The servitor rows belong to the owner and are
+    // replaced as a set; a pet's belong to its collar, so only the collars
+    // this character holds a `pets` row or an entry for are rewritten.
+    let _ = entity::character_summon_skills_save::Entity::delete_many()
+        .filter(entity::character_summon_skills_save::Column::OwnerId.eq(char_id))
+        .exec(&tx)
+        .await;
+    for (&(class_index, summon_skill_id), buffs) in &s.summon_effects.servitors {
+        for (i, buff) in buffs.iter().enumerate() {
             let _ = entity::character_summon_skills_save::Entity::insert(
                 entity::character_summon_skills_save::ActiveModel {
                     owner_id: Set(char_id),
-                    owner_class_index: Set(0),
-                    summon_skill_id: Set(summon.summon_skill_id),
+                    owner_class_index: Set(class_index),
+                    summon_skill_id: Set(summon_skill_id),
                     skill_id: Set(buff.skill_id),
                     skill_level: Set(buff.skill_level),
                     skill_sub_level: Set(0),
                     remaining_time: Set(buff.remaining_time_secs),
-                    buff_index: Set(i as i32),
+                    buff_index: Set(i as i32 + 1),
+                },
+            )
+            .exec(&tx)
+            .await;
+        }
+    }
+    let collars: Vec<i32> = s
+        .pets
+        .iter()
+        .map(|p| p.collar_object_id)
+        .chain(s.summon_effects.pets.keys().copied())
+        .collect();
+    if !collars.is_empty() {
+        let _ = entity::character_pet_skills_save::Entity::delete_many()
+            .filter(entity::character_pet_skills_save::Column::PetObjItemId.is_in(collars))
+            .exec(&tx)
+            .await;
+    }
+    for (&collar, buffs) in &s.summon_effects.pets {
+        for (i, buff) in buffs.iter().enumerate() {
+            let _ = entity::character_pet_skills_save::Entity::insert(
+                entity::character_pet_skills_save::ActiveModel {
+                    pet_obj_item_id: Set(collar),
+                    skill_id: Set(buff.skill_id),
+                    skill_level: Set(buff.skill_level),
+                    skill_sub_level: Set(0),
+                    remaining_time: Set(buff.remaining_time_secs),
+                    buff_index: Set(i as i32 + 1),
                 },
             )
             .exec(&tx)
