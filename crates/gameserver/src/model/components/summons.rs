@@ -169,6 +169,22 @@ pub struct PlayerPets(pub HashMap<i32, crate::db::PetRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 
+/// Java `SummonEffectTable`, one owner's share: the buffs each of their
+/// summons carried when it was last put away (`Summon.storeEffect`), handed
+/// back when it comes out again (`Summon.restoreEffects`, from `onSpawn`).
+///
+/// Persisted with the character (`character_summon_skills_save` /
+/// `character_pet_skills_save`), so the same summon finds them after a relog.
+/// An entry with no buffs is kept — it is what a summon that died without
+/// Noblesse leaves (`storeEffect(false)` clears the list), and what a re-summon
+/// then restores: nothing.
+///
+/// Servitors are keyed `(owner class index, reference skill)` as Java's
+/// `_servitorEffects[owner][classIndex][referenceSkill]`, pets by the collar's
+/// object id (`_petEffects[controlObjectId]`).
+#[derive(Component, Debug, Clone, Default)]
+pub struct StoredSummonEffects(pub crate::db::SummonEffectRows);
+
 /// Java `Creature._summonedNpcs` — the NPCs *this* NPC has spawned through a
 /// script `addSpawn(summoner, …)`. Scripts read its size (`getSummonedNpcCount`)
 /// to stop a talk/attack handler re-spawning the same guardian every time it is

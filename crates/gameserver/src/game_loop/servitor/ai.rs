@@ -1159,3 +1159,83 @@ pub(crate) fn use_servitor_skill(
         shift_pressed,
     );
 }
+
+/// `SummonAI.AVOID_RADIUS`: how far from its owner a sidestepping summon lands.
+const AVOID_RADIUS: i32 = 70;
+
+/// `SummonAI.avoidAttack` and the avoid task's `run`: a summon that is not
+/// defending, struck (or missed) by someone other than its owner while within
+/// `2 × AVOID_RADIUS` of them, steps to a point `AVOID_RADIUS` from the owner
+/// on its own side, turned by up to 90° either way
+/// (`toRadians(Rnd.get(-90, 90)) + atan2(owner − me)`).
+///
+/// The avoid task only runs in the `ACTIVE`/`FOLLOW` intentions — following
+/// and doing nothing else here; Hold (`IDLE`), an attack, an ordered cast or
+/// a fetch stop it. Java moves on the next 100 ms run; here it moves at once.
+pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
+    // "Don't move while casting."
+    if world
+        .objects
+        .has_component::<crate::model::components::combat::Casting>(&summon_oid)
+    {
+        return;
+    }
+    let Some(owner_oid) = super::owner_of(world, summon_oid) else {
+        return;
+    };
+    if owner_oid == attacker_oid {
+        return;
+    }
+    let (Some(owner), Some(me)) = (
+        world.objects.get_component::<Position>(&owner_oid).copied(),
+        maybe_position(world, summon_oid),
+    ) else {
+        return;
+    };
+    // `owner.isInsideRadius3D(_actor, 2 * AVOID_RADIUS)`.
+    let (dx, dy, dz) = (
+        f64::from(owner.x - me.x),
+        f64::from(owner.y - me.y),
+        f64::from(owner.z - me.z),
+    );
+    if dx * dx + dy * dy + dz * dz > f64::from(2 * AVOID_RADIUS).powi(2) {
+        return;
+    }
+    // Only `ACTIVE`/`FOLLOW` run the avoid task.
+    let following = world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)
+        .is_some_and(|l| l.following);
+    if !following
+        || is_attacking(world, summon_oid)
+        || world.objects.has_component::<SummonCastOrder>(&summon_oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::summons::SummonPickup>(&summon_oid)
+    {
+        return;
+    }
+    // `!isMoving() && !isDead() && !isMovementDisabled() && getMoveSpeed() > 0`.
+    if world
+        .objects
+        .has_component::<crate::model::components::space::Movement>(&summon_oid)
+        || helpers::is_dead(world, summon_oid)
+        || crate::game_loop::skills::abnormal::is_movement_disabled(world, summon_oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::stats::Speeds>(&summon_oid)
+            .is_none_or(|s| s.move_speed() <= 0.0)
+    {
+        return;
+    }
+    let turn = f64::from(world.roll(181) - 90).to_radians();
+    let angle = turn + dy.atan2(dx);
+    let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()) as i32;
+    let ty = owner.y + (f64::from(AVOID_RADIUS) * angle.sin()) as i32;
+    if world
+        .geo_of(summon_oid)
+        .can_move_to_target(me.x, me.y, me.z, tx, ty, me.z)
+    {
+        crate::game_loop::npc::ai::move_npc_to(world, summon_oid, tx, ty, me.z);
+    }
+}

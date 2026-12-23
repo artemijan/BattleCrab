@@ -920,6 +920,9 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         return;
     }
     crate::game_loop::events::underground_coliseum::on_npc_death(world, npc_oid);
+    // `Summon.doDie`: what a dying summon is remembered with is settled before
+    // anything else touches its effects. No-op for every other NPC.
+    servitor::store_effects_on_death(world, npc_oid);
     let (corpse_secs, max_hp) = {
         let Some((npc, mut vitals)) = world
             .objects
@@ -1003,6 +1006,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `Pet.doDie`: the exp penalty, the owner's warning and the state capture.
     // No-op for every NPC that is not a pet.
     servitor::pet_do_die(world, npc_oid);
+    // `Summon.doDie`: the monsters it was fighting turn on its owner.
+    servitor::hand_hate_to_owner(world, npc_oid);
     // `Playable.doDie` → `onPlayerKill`: a slain servitor or pet costs its
     // killer what a kill costs. Returns by itself for every other NPC.
     crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(world, killer_oid, npc_oid);

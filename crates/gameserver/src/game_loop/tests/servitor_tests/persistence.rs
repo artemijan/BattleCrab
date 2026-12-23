@@ -488,13 +488,13 @@ fn a_delete_on_leave_buff_is_not_saved() {
         .collect();
     assert_eq!(saved, vec![1068], "the owner's save");
 
-    crate::game_loop::servitor::sync_summon_row(&mut world, OWNER);
-    let rows = &world
-        .objects
-        .get_component::<model::components::summons::PlayerSummons>(&OWNER)
+    let servitor = first_servitor(&world, OWNER).unwrap();
+    unsummon(&mut world, servitor);
+    let saved: Vec<i32> = stored_servitor_buffs(&world, 1111)
         .unwrap()
-        .0;
-    let saved: Vec<i32> = rows[0].buffs.iter().map(|b| b.skill_id).collect();
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     assert_eq!(saved, vec![1068], "the servitor's save");
 }
 
@@ -594,3 +594,229 @@ fn restore_reads_the_level_off_the_collar_enchant() {
 // ---------------------------------------------------------------------------
 // Buff sharing (`Skill.isSharedWithSummon`)
 // ---------------------------------------------------------------------------
+
+/// Java `Summon.unSummon` → `storeEffect(true)` and `onSpawn` →
+/// `restoreEffects()`: a servitor put away mid-session and summoned again
+/// comes back with the buffs it left with, and their time left.
+#[test]
+fn a_servitor_summoned_again_comes_back_with_its_buffs() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let buff = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(buff.clone());
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    world.tick += 200 * 10;
+
+    unsummon(&mut world, servitor);
+    assert_eq!(
+        stored_servitor_buffs(&world, 1111),
+        Some(vec![(1144, 1000)]),
+        "stored with the 1000 s it had left"
+    );
+
+    let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    assert!(all_buff_ids(&world, back).contains(&1144), "and it came back buffed");
+    // A different summoning skill is a different entry.
+    unsummon(&mut world, back);
+    let other = summon_servitor(&mut world, OWNER, PANTHER, 2222, 1200, 0, 0).unwrap();
+    assert!(
+        !all_buff_ids(&world, other).contains(&1144),
+        "another skill's servitor does not inherit it"
+    );
+}
+
+/// A pet's buffs are kept by its collar (`_petEffects[controlObjectId]`).
+#[test]
+fn a_pet_summoned_again_comes_back_with_its_buffs() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let buff = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(buff.clone());
+    let pet = summoned_pet(&mut world);
+    let collar = world.objects.get_component::<PetOf>(&pet).unwrap().collar_object_id;
+    effects::apply_continuous_effects(&mut world, OWNER, pet, &buff, None);
+
+    crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
+    unsummon(&mut world, pet);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::components::summons::StoredSummonEffects>(&OWNER)
+            .unwrap()
+            .0
+            .pets
+            .get(&collar)
+            .map(Vec::len),
+        Some(1),
+        "stored under the collar"
+    );
+
+    park_collar(&mut world, collar);
+    let back = summon_pet(&mut world, OWNER).unwrap();
+    assert!(all_buff_ids(&world, back).contains(&1144), "and it came back buffed");
+}
+
+/// `Summon.doDie` without Noblesse: `storeEffect(false)` clears the entry,
+/// and `Playable.doDie` stops the buffs, so the next summon starts bare.
+#[test]
+fn a_servitor_that_died_comes_back_bare() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let buff = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(buff.clone());
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    // An earlier put-away left something stored.
+    unsummon(&mut world, servitor);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    assert!(all_buff_ids(&world, servitor).contains(&1144));
+
+    crate::game_loop::npc::npc_do_die(&mut world, servitor, OWNER);
+    assert!(
+        !all_buff_ids(&world, servitor).contains(&1144),
+        "the death stopped its buffs"
+    );
+    assert_eq!(
+        stored_servitor_buffs(&world, 1111),
+        Some(vec![]),
+        "and left it remembered with nothing"
+    );
+    // Summoning again replaces the corpse; the unsummon of a corpse stores
+    // what it still carries, which is nothing.
+    let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    assert!(!all_buff_ids(&world, back).contains(&1144), "so it comes back bare");
+}
+
+/// With `SummonStoreSkillCooltime` off nothing is stored or restored.
+#[test]
+fn summon_buffs_are_not_kept_with_the_config_off() {
+    let (mut world, _db, _l) = servitor_world();
+    world.cfg.character.summon_store_skill_cooltime = false;
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let buff = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(buff.clone());
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    unsummon(&mut world, servitor);
+    assert_eq!(stored_servitor_buffs(&world, 1111), None);
+    let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    assert!(!all_buff_ids(&world, back).contains(&1144));
+}
+
+/// `CharSummonTable.restoreServitor` → `setLifeTimeRemaining(time)` runs
+/// whatever the stored time: a servitor saved in its last moments does not
+/// come back with a fresh lifetime.
+#[test]
+fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    teach_summon_skill(&mut world, 1111);
+    world
+        .objects
+        .get_component_mut::<model::components::summons::PlayerSummons>(&OWNER)
+        .unwrap()
+        .0 = vec![db::SummonRow {
+        summon_skill_id: 1111,
+        cur_hp: 100,
+        cur_mp: 10,
+        remaining_secs: 0,
+    }];
+    crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
+    let back = first_servitor(&world, OWNER).expect("restored");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<ServitorOf>(&back)
+            .unwrap()
+            .expires_at_tick,
+        world.tick,
+        "its lifetime is what was stored: none"
+    );
+}
+
+/// `Player.onActionRequest`: the summons that were out at logout come back
+/// with the first deliberate action, not at `EnterWorld` — and an owner who
+/// had both gets both (Java's second `!hasSummon()` test, after the servitor
+/// it just restored, would drop the pet).
+#[test]
+fn summons_out_at_logout_come_back_with_the_first_action() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    teach_summon_skill(&mut world, 1111);
+    let collar = give_collar(&mut world);
+    wolf_with_exp_curve(&mut world);
+    park_collar(&mut world, collar);
+    summon_pet(&mut world, OWNER).unwrap();
+    summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    on_owner_leave_world(&mut world, OWNER);
+    assert!(pet_of(&world, OWNER).is_none() && first_servitor(&world, OWNER).is_none());
+
+    // Spawn protection is not what decides it: the first action restores
+    // even once the window has gone.
+    world
+        .objects
+        .get_component_mut::<Player>(&OWNER)
+        .unwrap()
+        .spawn_protect_end_tick = 0;
+    crate::game_loop::combat::spawn_protection::on_action_request(&mut world, CID, OWNER);
+    assert!(first_servitor(&world, OWNER).is_some(), "the servitor came back");
+    assert!(pet_of(&world, OWNER).is_some(), "and so did the pet");
+
+    // Both restores were spent: putting them away and acting again brings
+    // nothing back.
+    let pet = pet_of(&world, OWNER).unwrap();
+    let servitor = first_servitor(&world, OWNER).unwrap();
+    unsummon(&mut world, pet);
+    unsummon(&mut world, servitor);
+    crate::game_loop::combat::spawn_protection::on_action_request(&mut world, CID, OWNER);
+    assert!(pet_of(&world, OWNER).is_none() && first_servitor(&world, OWNER).is_none());
+}
+
+/// `Summon.unSummon`: a pet put away with things in its bag tells its owner
+/// the collar is locked until the bag is emptied.
+#[test]
+fn putting_away_a_loaded_pet_warns_about_the_locked_collar() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let pet = summoned_pet(&mut world);
+    unsummon(&mut world, pet);
+    assert!(
+        !has_sm(
+            &drain(&mut rx),
+            server_packets::sm_ids::THERE_ARE_ITEMS_IN_YOUR_PET_INVENTORY_RENDERING_YOU_UNABLE_TO_SELL_TRADE_DROP_PET_SUMMONING_ITEMS_PLEASE_EMPTY_YOUR_PET_INVENTORY
+        ),
+        "an empty bag says nothing"
+    );
+
+    let pet = summoned_pet_again(&mut world);
+    {
+        let World { data, objects, .. } = &mut world;
+        objects
+            .get_component_mut::<PetInventory>(&OWNER)
+            .unwrap()
+            .0
+            .add_item(&data.item_data, 7_200_001, 2515, 3);
+    }
+    drain(&mut rx);
+    unsummon(&mut world, pet);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THERE_ARE_ITEMS_IN_YOUR_PET_INVENTORY_RENDERING_YOU_UNABLE_TO_SELL_TRADE_DROP_PET_SUMMONING_ITEMS_PLEASE_EMPTY_YOUR_PET_INVENTORY
+    ));
+}
+
+/// Summon the Wolf from the collar [`summoned_pet`] already handed out.
+fn summoned_pet_again(world: &mut World) -> i32 {
+    let collar = world
+        .objects
+        .get_component::<Inventory>(&OWNER)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|i| i.item_id == WOLF_COLLAR)
+        .unwrap()
+        .object_id;
+    park_collar(world, collar);
+    summon_pet(world, OWNER).unwrap()
+}

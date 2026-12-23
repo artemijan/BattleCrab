@@ -36,11 +36,18 @@ pub struct SummonRow {
     /// `time` — seconds of lifetime left, so a servitor does not get a fresh
     /// full duration for free by relogging.
     pub remaining_secs: i32,
-    /// The servitor's **own** buffs (`character_summon_skills_save`), so a
-    /// Summoner's investment in their servitor is not wiped by a relog.
-    /// Reuses [`SkillBuffRow`]: same relative-remaining-time semantics as the
-    /// player's own buffs, frozen while offline.
-    pub buffs: Vec<SkillBuffRow>,
+}
+
+/// The buffs a character's summons were put away with (Java
+/// `SummonEffectTable`), as `character_summon_skills_save` and
+/// `character_pet_skills_save` hold them. Reuses [`SkillBuffRow`]: the same
+/// relative remaining time as the player's own buffs, frozen while offline.
+#[derive(Debug, Clone, Default)]
+pub struct SummonEffectRows {
+    /// Servitors, keyed `(ownerClassIndex, summonSkillId)`.
+    pub servitors: std::collections::HashMap<(i32, i32), Vec<SkillBuffRow>>,
+    /// Pets, keyed by the collar's object id (`petObjItemId`).
+    pub pets: std::collections::HashMap<i32, Vec<SkillBuffRow>>,
 }
 
 /// One `pets` row — a pet's saved state, keyed by the **object id of its

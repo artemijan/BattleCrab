@@ -5,9 +5,10 @@
 //! *current highest* bidder's adena is ever held. A new bid takes the bidder's
 //! adena from the clan warehouse and **refunds the previous highest bidder**; so
 //! at any moment exactly one clan's adena is escrowed per hall. Cancelling only
-//! removes the map entry (Java `removeBid` — no refund; a non-highest clan was
-//! already refunded when it was outbid, and the highest forfeits by cancelling).
-//! At finalize the highest bidder's held adena is consumed and it wins the hall.
+//! removes the map entry for a non-highest clan (it was already refunded when it
+//! was outbid); a cancelling *highest* clan gets its bid back less the 10 % tax
+//! and the next bid is escrowed in its place (see [`cancel_bid`] — Java refunds
+//! nobody there). At finalize the highest bidder's held adena is consumed and it wins the hall.
 //!
 //! Reachable through the Clan Hall Auctioneer NPC (bid/cancel) and the weekly
 //! [`ScheduledTask::ClanHallAuctionEnd`] close (finalize).
@@ -127,7 +128,7 @@ pub(crate) fn hall_ownership(world: &World, npc_id: i32) -> Option<(i32, i32)> {
 }
 
 /// `ClanHall.banishOthers` — eject every player standing inside the hall who
-/// isn't in the owning clan, to the hall's banish point. Uses the `ClanHallZone`
+/// isn't in the owning clan, to around the hall's banish point. Uses the `ClanHallZone`
 /// (`clan_hall_at`) to decide who is inside.
 pub(crate) fn banish_others(world: &mut World, hall_id: i32) {
     let Some((owner_id, banish)) = world
@@ -154,8 +155,11 @@ pub(crate) fn banish_others(world: &mut World, hall_id: i32) {
             targets.push(oid);
         }
     }
+    // `ResidenceZone.banishForeigners`: `teleToLocation(getBanishSpawnLoc(),
+    // true)` — scattered by `MaxOffsetOnTeleport`, so the ejected do not all
+    // land on one tile.
     for oid in targets {
-        crate::game_loop::death::teleport_player(world, oid, banish.0, banish.1, banish.2);
+        crate::game_loop::death::teleport_player_scattered(world, oid, banish.0, banish.1, banish.2);
     }
 }
 
@@ -268,19 +272,63 @@ pub(crate) fn place_bid(
     BidOutcome::Accepted
 }
 
-/// `ClanHallAuction.removeBid` — cancel a clan's bid. No refund (Java), so the
-/// current highest forfeits by cancelling. Returns whether a bid was removed.
+/// What a cancelled bid gives back: the bid less the 10 % "transaction tax"
+/// the confirmation page warns of (`ClanHallAuctioneer-cancelBid.html`). Java
+/// fills that page's `%myBidRemain%` with `getClanBid(clan) * 9` — nine times
+/// the bid, where the text says "minus the transaction tax"; the tenth is
+/// what is meant.
+pub(crate) fn cancel_refund(bid: i64) -> i64 {
+    bid * 9 / 10
+}
+
+/// `ClanHallAuction.removeBid` — cancel a clan's bid. Returns whether a bid
+/// was removed.
+///
+/// **Not Java's refund rule** (round-2 audit, halls 3.10). Java only drops the
+/// row: the cancelling clan, if it was the highest bidder, loses its whole
+/// escrowed bid although the page promised it 90 % back, and the next-highest
+/// clan — refunded in full when it was outbid — then wins the hall at the
+/// weekly close without paying anything. The port keeps the escrow model
+/// whole instead: only the highest bid is ever held, so
+///
+/// * a cancelling highest bidder gets [`cancel_refund`] back (a lower bidder
+///   holds nothing: it was repaid in full when outbid);
+/// * the new highest bid is then taken into escrow from its clan's warehouse,
+///   exactly as if it had just been placed. A clan whose warehouse can no
+///   longer cover its bid loses it — the bid-time `NotEnoughAdena` refusal —
+///   and the next one down is tried.
 pub(crate) fn cancel_bid(world: &mut World, hall_id: i32, clan_id: i32) -> bool {
-    let removed = world
-        .clan_hall_bids
-        .get_mut(&hall_id)
-        .is_some_and(|bids| bids.remove(&clan_id).is_some());
-    if removed {
-        let _ = world
-            .db
-            .send(DbCommand::RemoveClanHallBid { hall_id, clan_id });
+    let was_highest = highest_bidder(world, hall_id).is_some_and(|(top, _)| top == clan_id);
+    let Some(bid) = remove_bid(world, hall_id, clan_id) else {
+        return false;
+    };
+    if was_highest {
+        give_clan_adena(world, clan_id, cancel_refund(bid.amount));
+        crate::game_loop::commerce::warehouse::persist_clan_warehouse(world, clan_id);
+        escrow_highest_bid(world, hall_id);
     }
-    removed
+    true
+}
+
+/// Drop one clan's bid row, in memory and in the DB.
+fn remove_bid(world: &mut World, hall_id: i32, clan_id: i32) -> Option<ClanHallBid> {
+    let bid = world.clan_hall_bids.get_mut(&hall_id)?.remove(&clan_id)?;
+    let _ = world
+        .db
+        .send(DbCommand::RemoveClanHallBid { hall_id, clan_id });
+    Some(bid)
+}
+
+/// Re-establish the escrow after the highest bid went: take the new highest
+/// bid from its clan's warehouse, dropping bids their clans can no longer pay.
+fn escrow_highest_bid(world: &mut World, hall_id: i32) {
+    while let Some((clan_id, amount)) = highest_bidder(world, hall_id) {
+        if take_clan_adena(world, clan_id, amount) {
+            crate::game_loop::commerce::warehouse::persist_clan_warehouse(world, clan_id);
+            return;
+        }
+        remove_bid(world, hall_id, clan_id);
+    }
 }
 
 /// `ClanHallAuction.finalizeAuctions` — the weekly close: the highest bidder

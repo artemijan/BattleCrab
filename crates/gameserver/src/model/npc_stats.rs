@@ -226,6 +226,42 @@ pub(crate) fn npc_finalized_stats(
     (combat, speeds, max_hp, max_mp)
 }
 
+/// Java `Formulas.calcAtkSpdMultiplier` for an NPC-backed creature — what a
+/// summon's `PetSummonInfo` sends as its attack-speed multiplier:
+/// `dexBonus × (weaponBase / 333) × mul + add / 333`, over the template's
+/// passives plus `buffs`. Java's `getMul`/`getAdd` are the raw sums, so there
+/// is no 0.7 floor and no `MaxPAtkSpeed` cap here, unlike the finalized
+/// attack speed; `calcBonus` answers 1 for a DEX below 1.
+pub(crate) fn npc_atk_spd_multiplier(
+    data: &GameData,
+    t: &crate::data::npc_data::NpcTemplate,
+    buffs: &Buffs,
+) -> f64 {
+    let mut mods = npc_passive_mods(data, t);
+    for buff in &buffs.0 {
+        for effect in &buff.effects {
+            apply_modifier(&mut mods, effect);
+        }
+    }
+    let dex_bonus = if t.base_dex > 0 {
+        data.stat_bonus
+            .bonus(crate::model::stats::BaseStat::Dex, t.base_dex)
+    } else {
+        1.0
+    };
+    let mul = mods
+        .mul
+        .get(&Stat::PhysicalAttackSpeed)
+        .copied()
+        .unwrap_or(1.0);
+    let add = mods
+        .add
+        .get(&Stat::PhysicalAttackSpeed)
+        .copied()
+        .unwrap_or(0.0);
+    dex_bonus * (f64::from(t.base_p_atk_spd) / 333.0) * mul + add / 333.0
+}
+
 /// Rebuild an NPC's `CombatStats`/`Speeds`/max-HP·MP from its template (incl.
 /// passive template skills) plus its active buffs — the NPC counterpart of
 /// `Player::recalculate_stats` + `apply_buff`/`remove_buff`. Called on every

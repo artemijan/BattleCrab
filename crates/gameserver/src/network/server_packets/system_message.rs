@@ -711,6 +711,10 @@ pub mod sm_ids {
         3213;
     /// "Your servitor passed away." — its lifetime ran out.
     pub const YOUR_SERVITOR_PASSED_AWAY: i16 = 1520;
+    /// "There are items in your Pet Inventory rendering you unable to
+    /// sell/trade/drop pet summoning items. Please empty your Pet Inventory."
+    /// — `Summon.unSummon` with a loaded pet bag.
+    pub const THERE_ARE_ITEMS_IN_YOUR_PET_INVENTORY_RENDERING_YOU_UNABLE_TO_SELL_TRADE_DROP_PET_SUMMONING_ITEMS_PLEASE_EMPTY_YOUR_PET_INVENTORY: i16 = 3079;
     /// "The pet has been killed. If you don't resurrect it within 24 hours,
     /// the pet's body will disappear along with all the pet's items."
     ///

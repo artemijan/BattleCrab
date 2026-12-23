@@ -157,6 +157,22 @@ fn give_collar(world: &mut World) -> i32 {
         .object_id
 }
 
+/// What [`OWNER`]'s servitor summoned by `skill` was last put away with
+/// (`SummonEffectTable`, class index 0), as `(skill id, seconds left)`.
+fn stored_servitor_buffs(world: &World, skill: i32) -> Option<Vec<(i32, i32)>> {
+    world
+        .objects
+        .get_component::<model::components::summons::StoredSummonEffects>(&OWNER)?
+        .0
+        .servitors
+        .get(&(0, skill))
+        .map(|rows| {
+            rows.iter()
+                .map(|r| (r.skill_id, r.remaining_time_secs))
+                .collect()
+        })
+}
+
 fn park_collar(world: &mut World, collar_oid: i32) {
     world
         .objects

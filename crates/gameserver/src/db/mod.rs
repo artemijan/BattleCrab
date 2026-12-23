@@ -77,7 +77,7 @@ pub use types::rows::{
     BirthdayDay, BirthdayMatch, CharDetailRow, ClanHallBidRow, ClanHallRow, CommissionItemRow,
     CursedWeaponRow, CustomMailRow, FortRow, GroundItemRow, HeroRow, ItemReuseRow, MailRow,
     ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow,
-    ResidenceFunctionRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonRow,
+    ResidenceFunctionRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonEffectRows, SummonRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

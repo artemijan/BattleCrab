@@ -251,9 +251,15 @@ pub(crate) fn send_active_petition_message(world: &mut World, speaker: i32, text
         p.log.push(cs.clone());
         (p.petitioner, p.responder)
     };
-    send_to_player(world, petitioner, cs.clone());
+    let line = crate::game_loop::social::chat::ChatLine {
+        packet: &cs,
+        chat_type,
+        name: &name,
+        text,
+    };
+    line.send_to(world, petitioner);
     if let Some(r) = responder {
-        send_to_player(world, r, cs);
+        line.send_to(world, r);
     }
     true
 }

@@ -231,6 +231,67 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     // inventory-update helper already sends on every item change.
 }
 
+/// Port of `Pet.refreshOverloaded`, which every pet status update runs: the
+/// same band table over the pet's own bag (held on the owner), with the
+/// owner's `//diet` as the immunity. A changed band swaps the pet's 4270
+/// passive (`addSkill` / `removeSkill`) and re-derives its stats; the
+/// overloaded mark is `load >= max` on a penalised band, false otherwise.
+///
+/// Call after anything that changes what a pet carries.
+pub(crate) fn refresh_pet_weight_penalty(world: &mut World, pet_oid: i32) {
+    if !world
+        .objects
+        .has_component::<components::summons::PetOf>(&pet_oid)
+    {
+        return;
+    }
+    let Some(owner) = crate::game_loop::servitor::owner_of(world, pet_oid) else {
+        return;
+    };
+    let max = max_load(world, pet_oid);
+    if max <= 0 {
+        return;
+    }
+    let load = world
+        .objects
+        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .map_or(0, |pi| total_load(&pi.0, &world.data));
+    let diet = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&owner)
+        .is_some_and(|f| f.diet);
+    // `(getCurrentLoad() - getBonusWeightPenalty()) * 1000 / maxLoad`.
+    let level = penalty_level(load - bonus_weight_penalty(world, pet_oid), max, diet);
+    let current = world
+        .objects
+        .get_component::<components::stats::WeightPenalty>(&pet_oid)
+        .copied()
+        .unwrap_or_default();
+    // `if (_curWeightPenalty != newWeightPenalty)` — the mark only moves with
+    // the band.
+    if current.level == level {
+        return;
+    }
+    let effects = penalty_effects(world, level);
+    if let Some(buffs) = world
+        .objects
+        .get_component_mut::<components::skills::Buffs>(&pet_oid)
+    {
+        buffs.0.retain(|b| b.skill_id != WEIGHT_PENALTY_SKILL);
+        if let Some((lvl, effects)) = effects {
+            buffs.0.push(passive_weight_buff(lvl, effects));
+        }
+    }
+    world.objects.add_components(
+        &pet_oid,
+        components::stats::WeightPenalty {
+            level,
+            overloaded: level > 0 && load >= max as i64,
+        },
+    );
+    crate::game_loop::servitor::recalculate_pet_stats(world, pet_oid);
+}
+
 /// `Player.isOverloaded()` — carrying more than `getMaxLoad()`.
 ///
 /// Computed from the inventory rather than read off the cached component, so

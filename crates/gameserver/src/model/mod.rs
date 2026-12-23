@@ -899,6 +899,8 @@ pub struct PlayerData {
     pub pets: components::summons::PlayerPets,
     /// The servitor that was out at logout (`character_summons`).
     pub summons: components::summons::PlayerSummons,
+    /// What its summons were put away with (`SummonEffectTable`).
+    pub summon_effects: components::summons::StoredSummonEffects,
     /// Items held by the player's pet (Java `PetInventory`, `loc="PET"`).
     pub pet_inventory: inventory::PetInventory,
     pub shortcuts: Shortcuts,

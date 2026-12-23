@@ -30,6 +30,15 @@ pub(crate) fn restore_pet_on_login(world: &mut World, owner_oid: i32) {
         .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|p| p.0.values().find(|r| r.restore).map(|r| r.collar_object_id));
     let Some(collar) = collar else { return };
+    // The row's restore mark is spent by this attempt (`Summon.onSpawn` →
+    // `setRestoreSummon(false)`; a collar gone since is not retried either).
+    if let Some(row) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .and_then(|p| p.0.get_mut(&collar))
+    {
+        row.restore = false;
+    }
     // The collar must still be there: it can have been traded or destroyed
     // between sessions, and `summon_pet` re-checks anyway — but setting the
     // holder for a collar that is gone would leave it dangling.
@@ -108,59 +117,11 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::db::SummonRow> 
         .get_component::<Vitals>(&servitor_oid)
         .map(|v| (v.cur_hp as i32, v.cur_mp as i32))
         .unwrap_or((0, 0));
-    // The servitor's own buffs go with it — a Summoner's investment in
-    // buffing their servitor should survive a relog, which is exactly why Java
-    // keeps `character_summon_skills_save`.
-    //
-    // `Servitor.storeEffect`'s refusals, in its order: nothing at all with
-    // `SummonStoreSkillCooltime` off or the owner in an Olympiad match; then
-    // `isDeleteAbnormalOnLeave() || !isSharedWithSummon()`, the heal herbs,
-    // a toggle that is not a necessary one, a dance without `AltStoreDances`,
-    // and a second row for the same skill.
-    let now = world.tick;
-    let stores = world.cfg.character.summon_store_skill_cooltime
-        && !crate::game_loop::olympiad::matches::in_match(world, link.owner_object_id);
-    let mut seen = std::collections::HashSet::new();
-    let buffs = world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&servitor_oid)
-        .filter(|_| stores)
-        .map(|b| {
-            b.0.iter()
-                .filter(|buf| buf.expires_at_tick > now)
-                .filter(|buf| buf.abnormal_type != "LIFE_FORCE_OTHERS")
-                .filter(|buf| {
-                    buf.slot != crate::model::skill::BuffSlot::Dance
-                        || world.cfg.character.alt_store_dances
-                })
-                .filter(|buf| {
-                    world
-                        .data
-                        .skill_data
-                        .get(buf.skill_id, buf.skill_level)
-                        .is_none_or(|s| {
-                            !s.delete_abnormal_on_leave
-                                && s.shared_with_summon
-                                && (s.operate_type
-                                    != crate::model::skill::target::OperateType::Toggle
-                                    || s.necessary_toggle)
-                        })
-                })
-                .filter(|buf| seen.insert(buf.skill_id))
-                .map(|buf| crate::db::SkillBuffRow {
-                    skill_id: buf.skill_id,
-                    skill_level: buf.skill_level,
-                    remaining_time_secs: ((buf.expires_at_tick - now) / TICKS_PER_SECOND) as i32,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
     Some(crate::db::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
         cur_mp,
         remaining_secs,
-        buffs,
     })
 }
 
@@ -219,17 +180,152 @@ fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &crate::db::Su
         v.cur_hp = (row.cur_hp as f64).clamp(1.0, v.max_hp as f64);
         v.cur_mp = (row.cur_mp as f64).clamp(0.0, v.max_mp as f64);
     }
-    if row.remaining_secs > 0 {
-        let expires = world.tick + (row.remaining_secs as u64) * TICKS_PER_SECOND;
-        if let Some(s) = world.objects.get_component_mut::<ServitorOf>(&servitor_oid) {
-            s.expires_at_tick = expires;
-        }
-    }
-    // Its buffs come back too, through the same path the player's own
-    // persisted buffs use — relative remaining time, frozen while offline.
-    if !row.buffs.is_empty() {
-        crate::game_loop::skills::effects::restore_persisted_buffs(world, servitor_oid, &row.buffs);
+    // `setLifeTimeRemaining(time)`, unconditionally: a servitor saved in its
+    // last seconds comes back with those seconds, not a fresh lifetime. One
+    // summoned without a lifetime keeps none (`hasLifetime` is false in Java
+    // whatever the counter says).
+    if let Some(s) = world.objects.get_component_mut::<ServitorOf>(&servitor_oid)
+        && s.life_time_secs > 0
+    {
+        s.expires_at_tick = world.tick + (row.remaining_secs.max(0) as u64) * TICKS_PER_SECOND;
     }
     send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
     broadcast_summon_info(world, servitor_oid, true);
+}
+
+/// Where a summon's stored buffs live in [`StoredSummonEffects`]: a pet's by
+/// its collar, a servitor's by its owner's class index and reference skill.
+///
+/// [`StoredSummonEffects`]: crate::model::components::summons::StoredSummonEffects
+enum EffectsKey {
+    Pet(i32),
+    Servitor(i32, i32),
+}
+
+/// The key for `summon_oid`, or `None` where Java stores and restores nothing:
+/// `SummonStoreSkillCooltime` off, or — for a servitor only — its owner in an
+/// Olympiad match (`Servitor.storeEffect` / `restoreEffects`).
+fn effects_key(world: &World, summon_oid: i32) -> Option<(i32, EffectsKey)> {
+    if !world.cfg.character.summon_store_skill_cooltime {
+        return None;
+    }
+    let link = world.objects.get_component::<ServitorOf>(&summon_oid)?;
+    let owner = link.owner_object_id;
+    if let Some(pet) = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
+    {
+        return Some((owner, EffectsKey::Pet(pet.collar_object_id)));
+    }
+    if crate::game_loop::olympiad::matches::in_match(world, owner) {
+        return None;
+    }
+    let class_index = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)?
+        .class_index;
+    Some((owner, EffectsKey::Servitor(class_index, link.reference_skill)))
+}
+
+/// Java `Servitor.storeEffect` / `Pet.storeEffect`: overwrite what the summon
+/// is remembered to carry — with its current buffs when `store`, with nothing
+/// otherwise (a death without Noblesse, `storeEffect(false)`).
+pub(crate) fn store_effects(world: &mut World, summon_oid: i32, store: bool) {
+    let Some((owner, key)) = effects_key(world, summon_oid) else {
+        return;
+    };
+    let buffs = if store {
+        buffs_to_store(world, summon_oid)
+    } else {
+        Vec::new()
+    };
+    if !world
+        .objects
+        .has_component::<crate::model::components::summons::StoredSummonEffects>(&owner)
+    {
+        world.objects.add_components(
+            &owner,
+            crate::model::components::summons::StoredSummonEffects::default(),
+        );
+    }
+    let Some(stored) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::StoredSummonEffects>(&owner)
+    else {
+        return;
+    };
+    match key {
+        EffectsKey::Pet(collar) => {
+            stored.0.pets.insert(collar, buffs);
+        }
+        EffectsKey::Servitor(class_index, skill) => {
+            stored.0.servitors.insert((class_index, skill), buffs);
+        }
+    }
+}
+
+/// Java `Summon.onSpawn` → `restoreEffects()`: what the summon was last put
+/// away with lands on it again, self-cast with the time it had left. The
+/// entry is kept (Java's table keeps it until the next store overwrites it).
+pub(crate) fn restore_effects(world: &mut World, summon_oid: i32) {
+    let Some((owner, key)) = effects_key(world, summon_oid) else {
+        return;
+    };
+    let Some(stored) = world
+        .objects
+        .get_component::<crate::model::components::summons::StoredSummonEffects>(&owner)
+    else {
+        return;
+    };
+    let rows = match key {
+        EffectsKey::Pet(collar) => stored.0.pets.get(&collar),
+        EffectsKey::Servitor(class_index, skill) => stored.0.servitors.get(&(class_index, skill)),
+    };
+    let Some(rows) = rows.filter(|r| !r.is_empty()).cloned() else {
+        return;
+    };
+    crate::game_loop::skills::effects::restore_persisted_buffs(world, summon_oid, &rows);
+}
+
+/// The buffs `storeEffect` keeps, in its order of refusals:
+/// `isDeleteAbnormalOnLeave() || !isSharedWithSummon()`, the heal herbs
+/// (`LIFE_FORCE_OTHERS`), a toggle that is not a necessary one, a dance
+/// without `AltStoreDances`, and a second row for the same skill. Only the
+/// effect list's actives are walked — never a passive.
+fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::db::SkillBuffRow> {
+    let now = world.tick;
+    let mut seen = std::collections::HashSet::new();
+    world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&summon_oid)
+        .map(|b| {
+            b.0.iter()
+                .filter(|buf| !buf.passive && buf.expires_at_tick > now)
+                .filter(|buf| buf.abnormal_type != "LIFE_FORCE_OTHERS")
+                .filter(|buf| {
+                    buf.slot != crate::model::skill::BuffSlot::Dance
+                        || world.cfg.character.alt_store_dances
+                })
+                .filter(|buf| {
+                    world
+                        .data
+                        .skill_data
+                        .get(buf.skill_id, buf.skill_level)
+                        .is_none_or(|s| {
+                            !s.delete_abnormal_on_leave
+                                && s.shared_with_summon
+                                && (s.operate_type
+                                    != crate::model::skill::target::OperateType::Toggle
+                                    || s.necessary_toggle)
+                        })
+                })
+                .filter(|buf| seen.insert(buf.skill_id))
+                .map(|buf| crate::db::SkillBuffRow {
+                    skill_id: buf.skill_id,
+                    skill_level: buf.skill_level,
+                    remaining_time_secs: ((buf.expires_at_tick - now) / TICKS_PER_SECOND) as i32,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }

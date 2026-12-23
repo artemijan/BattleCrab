@@ -607,16 +607,11 @@ fn an_expired_servitor_buff_is_not_saved() {
     effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
 
     world.tick += 20 * 10; // past its 10 s
-    crate::game_loop::servitor::sync_summon_row(&mut world, OWNER);
+    unsummon(&mut world, servitor);
 
-    let saved = world
-        .objects
-        .get_component::<model::components::summons::PlayerSummons>(&OWNER)
-        .unwrap()
-        .0[0]
-        .clone();
-    assert!(
-        saved.buffs.is_empty(),
+    assert_eq!(
+        stored_servitor_buffs(&world, 1111),
+        Some(vec![]),
         "an expired buff is not carried across a relog"
     );
 }

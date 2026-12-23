@@ -310,6 +310,11 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // this point. The link above must already exist for the conditions to see
     // the pet as a summon at all.
     unequip_items_this_pet_cannot_wear(world, owner_oid, pet_oid);
+    // `Summon.onSpawn` → `updateAndBroadcastStatus(0)` → `refreshOverloaded`.
+    crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
+    // `spawnMe` → `Summon.onSpawn` → `restoreEffects()`: the buffs this
+    // collar's pet was last put away with.
+    super::restore::restore_effects(world, pet_oid);
     // Java `Pet.spawnMe` → `startFeed()`: the food clock runs from summon.
     start_feed(world, pet_oid);
     // `Pet.restore` → `setName(rset.getString("name"))`: the collar's named
@@ -723,6 +728,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         pi.0.insert_moved(&data.item_data, item_oid, &src, g.count);
     }
     send_pet_item_list(world, owner_oid);
+    crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
 /// `PetInventory.validateCapacity` — a stackable the pet already holds needs

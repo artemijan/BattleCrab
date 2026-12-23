@@ -212,7 +212,7 @@ impl PlayerData {
                     (self.friend_memos, self.contacts, self.premium_items),
                     self.pets,
                     self.pet_inventory,
-                    self.summons,
+                    (self.summons, self.summon_effects),
                 ),
             ),
         );
@@ -715,6 +715,7 @@ impl Player {
                     .collect(),
             ),
             summons: components::summons::PlayerSummons(c.summons.clone()),
+            summon_effects: components::summons::StoredSummonEffects(c.summon_effects.clone()),
             pet_inventory,
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),

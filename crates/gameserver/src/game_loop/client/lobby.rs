@@ -1012,11 +1012,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `spawnMe` → `World.addVisibleObject`: mutual CharInfo with every
     // player visible from the spawn region.
     crate::game_loop::space::visibility::on_enter_world(world, client_id, object_id);
-    // `CharSummonTable.restorePet` — a pet that was out at logout comes back.
-    // After `on_enter_world` so the owner is already visible to others when
-    // the pet's spawn packets go out.
-    crate::game_loop::servitor::restore_pet_on_login(world, object_id);
-    crate::game_loop::servitor::restore_servitor_on_login(world, object_id);
+    // The summons that were out at logout come back with the first action
+    // (`spawn_protection::on_action_request`), not here.
     // Java `EnterWorld`, immediately after `spawnMe`: a character who logged
     // out wielding a cursed weapon comes back cursed — transform, skill and the
     // `isCursedWeaponEquipped()` flag every gate reads. Also sweeps a leftover

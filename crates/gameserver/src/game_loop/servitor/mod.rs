@@ -35,13 +35,15 @@ use crate::model::components::summons::ServitorOf;
 use crate::network::server_packets;
 use crate::world::World;
 pub(crate) use ai::{
-    handle_pet_action, handle_servitor_action, on_owner_death, servitor_follow_tick, summon_attack,
-    summon_cast_think, summon_stop,
+    avoid_attack, handle_pet_action, handle_servitor_action, on_owner_death, servitor_follow_tick,
+    summon_attack, summon_cast_think, summon_stop,
 };
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
-pub(crate) use death::{pet_decay, pet_do_die, pet_restore_exp};
+pub(crate) use death::{
+    hand_hate_to_owner, pet_decay, pet_do_die, pet_restore_exp, store_effects_on_death,
+};
 pub(crate) use exp::{
     add_pet_exp, split_exp_with_pet, sync_collar_enchant, sync_pet_level_with_owner,
 };
@@ -100,6 +102,9 @@ fn consume_interval_secs(world: &World, npc_id: i32) -> u64 {
         CONSUME_INTERVAL_SECS
     }
 }
+
+/// The `Summon` constructor's spawn scatter: `Rnd.get(-100, 100)` on each axis.
+const SPAWN_OFFSET: i32 = 100;
 
 /// Java's leash: further than this from its owner and the servitor is forced
 /// back into follow, regardless of what it was doing.
@@ -246,8 +251,18 @@ fn spawn_servitor(
     summon_points: i32,
 ) -> Option<i32> {
     let pos = maybe_position(world, owner_oid)?;
-    let servitor_oid =
-        crate::game_loop::npc::spawn_npc_at(world, npc_id, pos.x, pos.y, pos.z, pos.heading)?;
+    // The `Summon` constructor: "Make sure summon does not spawn in a wall" —
+    // the owner's spot plus `Rnd.get(-100, 100)` on x, then on y, walked
+    // through `GeoEngine.getValidLocation` from the owner. The heading is the
+    // owner's (`summon.setHeading(player.getHeading())`).
+    let (tx, ty) = (
+        pos.x + world.roll(SPAWN_OFFSET * 2 + 1) - SPAWN_OFFSET,
+        pos.y + world.roll(SPAWN_OFFSET * 2 + 1) - SPAWN_OFFSET,
+    );
+    let (x, y, z) = world
+        .geo_of(owner_oid)
+        .get_valid_location(pos.x, pos.y, pos.z, tx, ty, pos.z);
+    let servitor_oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, pos.heading)?;
 
     // `lifeTime <= 0` → Java's `Integer.MAX_VALUE` ("Classic hack. Resummon
     // upon entering game."), i.e. no expiry while the session lasts.
@@ -272,8 +287,14 @@ fn spawn_servitor(
             defending: false,
             consume_item_id,
             consume_item_count,
+            // `Servitor.run` runs at once (delay 0) and takes its 5 s off
+            // `_consumeItemIntervalRemaining` on that first run too, so the
+            // first payment falls one period less one tick after the spawn
+            // (235 s, 55 s for a siege weapon); every later one a full period
+            // after the last.
             next_consume_tick: if consume_item_id > 0 {
-                world.tick + consume_interval_secs(world, npc_id) * TICKS_PER_SECOND
+                world.tick
+                    + (consume_interval_secs(world, npc_id) - LIFE_TICK_SECS) * TICKS_PER_SECOND
             } else {
                 u64::MAX
             },
@@ -285,13 +306,17 @@ fn spawn_servitor(
     // `summon.setCurrentHp(getMaxHp()); setCurrentMp(getMaxMp())`.
     restore_hp_mp(world, servitor_oid);
     add_servitor_link(world, owner_oid, servitor_oid);
+    // `spawnMe()` → `Summon.onSpawn` → `restoreEffects()`: the buffs it was
+    // last put away with.
+    restore::restore_effects(world, servitor_oid);
     // `summon.setRunning()`.
     if let Some(sp) = world.objects.get_component_mut::<Speeds>(&servitor_oid) {
         sp.running = true;
     }
-    // Java arms `_summonLifeTask` at a fixed 5 s period.
+    // `Servitor.onSpawn`: `scheduleAtFixedRate(this, 0, 5000)` — the first
+    // run is immediate, then every 5 s.
     world.scheduler.schedule(
-        world.tick + LIFE_TICK_SECS * TICKS_PER_SECOND,
+        world.tick,
         crate::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
     );
     send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
@@ -492,6 +517,8 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
         .objects
         .get_component::<ServitorOf>(&summon_oid)?
         .owner_object_id;
+    // `storeEffect(true)`: what it carries now is what it comes back with.
+    restore::store_effects(world, summon_oid, true);
     remove_summon_link(world, owner_oid, summon_oid);
     // `owner.sendPacket(new PetDelete(getSummonType(), getObjectId()))`, then
     // `ExPartyPetWindowDelete` to the rest of the party.
@@ -508,6 +535,25 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
             party_id,
             &server_packets::ex_party_pet_window_delete(summon_oid, summon_type, owner_oid),
             Some(owner_oid),
+        );
+    }
+    // `if (getInventory() != null && getInventory().getSize() > 0)`: a pet
+    // put away still carrying things tells its owner the collar is now locked
+    // (`setPetInvItems(true)`). The flag itself is not kept: the collar gates
+    // (`item_lock::is_available`, the drop refusal) read the pet bag, which
+    // stays on the owner, so they see exactly what Java's flag records.
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        && world
+            .objects
+            .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+            .is_some_and(|inv| !inv.0.items().is_empty())
+    {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            owner_oid,
+            server_packets::sm_ids::THERE_ARE_ITEMS_IN_YOUR_PET_INVENTORY_RENDERING_YOU_UNABLE_TO_SELL_TRADE_DROP_PET_SUMMONING_ITEMS_PLEASE_EMPTY_YOUR_PET_INVENTORY,
         );
     }
     // A cast it was still walking towards goes with it.
@@ -810,7 +856,7 @@ fn build_pet_info(
         w.write_i16(v); // run/walk, swim run/walk, fly-ground run/walk, fly run/walk
     }
     w.write_f64(mult);
-    w.write_f64(1.0); // attack speed multiplier
+    w.write_f64(attack_speed_multiplier(world, servitor_oid, template));
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
     w.write_i32(weapon); // right hand weapon
@@ -921,6 +967,23 @@ fn build_pet_info(
     }
     w.write_u8(status);
     Some(w.into_bytes())
+}
+
+/// `Summon.getAttackSpeedMultiplier()` (`Formulas.calcAtkSpdMultiplier`) over
+/// the summon's buffs, plus the owner's Servitor Share pump the stat pass
+/// folds in.
+fn attack_speed_multiplier(
+    world: &World,
+    summon_oid: i32,
+    template: &crate::data::npc_data::NpcTemplate,
+) -> f64 {
+    let mut buffs = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&summon_oid)
+        .cloned()
+        .unwrap_or_default();
+    buffs.0.extend(stats::ability_change_pump(world, summon_oid));
+    crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, template, &buffs)
 }
 
 /// The owner's `SummonRef`, created on first use.

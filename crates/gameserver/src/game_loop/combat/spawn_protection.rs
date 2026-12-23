@@ -69,12 +69,10 @@ pub(crate) fn is_protected(world: &World, object_id: i32) -> bool {
 }
 
 /// `Player.onActionRequest()` — the first deliberate action ends both
-/// windows.
-///
-/// Java's servitor/pet `RESTORE_*_ON_RECONNECT` restores hang off this same
-/// method; both are `False` on this dist, so nothing else belongs here.
+/// windows, and brings back the summons that were out at logout.
 pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i32) {
     end_spawn_protection(world, client_id, player_oid);
+    restore_summons(world, player_oid);
     if is_teleport_protected(world, player_oid) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
             p.teleport_protect_end_tick = 0;
@@ -86,6 +84,43 @@ pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i
                 "Teleport spawn protection ended.",
             );
         }
+    }
+}
+
+/// `RESTORE_SERVITOR_ON_RECONNECT` / `RESTORE_PET_ON_RECONNECT`: the summons
+/// that were out at logout come back with the first deliberate action, not at
+/// `EnterWorld`, so the owner is in control when they appear.
+///
+/// Two Java bugs are not kept. Java only restores while the spawn protection
+/// is still up, so a zero `PlayerSpawnProtection` (or a player idle past it)
+/// never gets the summons back; here a pending restore waits for the first
+/// action however long it takes — the pending rows themselves are the "not yet
+/// done" mark, and both restores consume them. And Java tests `!hasSummon()`
+/// again before the pet, after the servitor it just restored, so an owner who
+/// logged out with both loses the pet; here "nothing out yet" is decided once
+/// for both.
+fn restore_summons(world: &mut World, player_oid: i32) {
+    let pending_servitor = world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerSummons>(&player_oid)
+        .is_some_and(|s| !s.0.is_empty());
+    let pending_pet = world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerPets>(&player_oid)
+        .is_some_and(|p| p.0.values().any(|r| r.restore));
+    if !pending_servitor && !pending_pet {
+        return;
+    }
+    let has_summon = crate::game_loop::servitor::pet_of(world, player_oid).is_some()
+        || !crate::game_loop::servitor::servitors_of(world, player_oid).is_empty();
+    if has_summon {
+        return;
+    }
+    if pending_servitor {
+        crate::game_loop::servitor::restore_servitor_on_login(world, player_oid);
+    }
+    if pending_pet {
+        crate::game_loop::servitor::restore_pet_on_login(world, player_oid);
     }
 }
 
