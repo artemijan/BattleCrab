@@ -145,9 +145,9 @@ fn dispatch(
             world, client_id, object_id, row.option,
         ),
         // `handlers/actions/user/InstanceZoneInfo`: the `/instancezone` window.
-        "InstanceZoneInfo" => super::user_commands::send_inzone_waiting(
-            world, client_id, object_id, false,
-        ),
+        "InstanceZoneInfo" => {
+            super::user_commands::send_inzone_waiting(world, client_id, object_id, false)
+        }
         // `handlers/actions/user/TeleportBookmark`: Java's body is empty — the
         // client opens My Teleports itself and drives it with the bookmark
         // packets (`character/bookmarks.rs`).

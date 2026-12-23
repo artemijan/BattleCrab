@@ -45,22 +45,43 @@ fn herphah_tarti_and_penny_show_their_pages() {
     assert!(any_html(&mut rx).is_empty(), "only pages 01 to 10");
 
     for (npc, script, roll, voice, page) in [
-        (34360, "Tarti", 1, "tarti_ep50_greeting_9", "Unworldly Visitors"),
-        (34413, "Penny", 2, "peny_ep50_greeting_9", "Your ability is a reflection"),
+        (
+            34360,
+            "Tarti",
+            1,
+            "tarti_ep50_greeting_9",
+            "Unworldly Visitors",
+        ),
+        (
+            34413,
+            "Penny",
+            2,
+            "peny_ep50_greeting_9",
+            "Your ability is a reflection",
+        ),
     ] {
         let oid = npc_here(&mut world, npc);
         drain(&mut rx);
         world.force_rolls([roll]);
         first_talk(&mut world, oid);
         let out = drain(&mut rx);
-        assert!(out.iter().any(|p| contains_utf16(p, voice)), "{script}'s greeting");
-        let html = out.iter().find_map(|p| decode_any_html(p)).unwrap_or_default();
+        assert!(
+            out.iter().any(|p| contains_utf16(p, voice)),
+            "{script}'s greeting"
+        );
+        let html = out
+            .iter()
+            .find_map(|p| decode_any_html(p))
+            .unwrap_or_default();
         assert!(html.contains(page), "{script}: {html}");
     }
     let penny = npc_here(&mut world, 34413);
     drain(&mut rx);
     event(&mut world, penny, "Penny", "medal");
-    assert!(any_html(&mut rx).is_empty(), "Java's medal buttons do nothing");
+    assert!(
+        any_html(&mut rx).is_empty(),
+        "Java's medal buttons do nothing"
+    );
 }
 
 /// The spawn lines of `npc_id` in the datapack that carry (or not) `param`.
@@ -103,10 +124,18 @@ fn a_zofan_brings_the_family_its_spawn_line_names() {
 
     let (s, g, n) = lines_with(&world, 23215, "i_childrengarden_guard")[0];
     let guard = game_loop::npc::spawn_one(&mut world, s, g, n).expect("spawned");
-    assert_eq!(count_spawned_minions(&world, guard), 0, "a garden guard comes alone");
+    assert_eq!(
+        count_spawned_minions(&world, guard),
+        0,
+        "a garden guard comes alone"
+    );
 
     let stray = npc_here(&mut world, 23215);
-    assert_eq!(count_spawned_minions(&world, stray), 0, "no spawn line, no family");
+    assert_eq!(
+        count_spawned_minions(&world, stray),
+        0,
+        "no spawn line, no family"
+    );
 }
 
 const JOEL: i32 = 33516;
@@ -123,7 +152,10 @@ fn the_wastelands_commander_has_his_guards_salute() {
     drain(&mut rx);
     pass(&mut world, 14);
     let out = drain(&mut rx);
-    assert!(says(&out, 1_811_168) || says(&out, 1_811_169), "Attack! or Follow me!");
+    assert!(
+        says(&out, 1_811_168) || says(&out, 1_811_169),
+        "Attack! or Follow me!"
+    );
     // The commander's salute, then each guard's 2.5 to 3.5 s later.
     let salutes = |out: &[Vec<u8>]| out.iter().filter(|p| p[0] == 0x27).count();
     assert!(salutes(&out) >= 1);
@@ -140,7 +172,12 @@ fn joel_goes_for_a_regenerated_kanilov() {
     assert!(says(&drain(&mut rx), 1_033_804), "Kanilov appeared again");
     let ai = world.objects.get_component::<NpcAi>(&joel).unwrap();
     assert_eq!((ai.intention, ai.target), (NpcIntention::Attack, kanilov));
-    assert!(world.objects.get_component::<AdminFlags>(&joel).is_some_and(|f| f.invul));
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&joel)
+            .is_some_and(|f| f.invul)
+    );
 }
 
 #[test]
@@ -150,16 +187,30 @@ fn commandos_keep_coming_at_sakum() {
     let commandos = alive(&world, &[COMMANDO]);
     assert_eq!(commandos.len(), 4, "the first wave");
     for (i, &commando) in commandos.iter().enumerate() {
-        assert!(alive(&world, &[COMMANDO_CAPTAIN]).is_empty(), "not before the {i}th falls");
+        assert!(
+            alive(&world, &[COMMANDO_CAPTAIN]).is_empty(),
+            "not before the {i}th falls"
+        );
         npc_do_die(&mut world, commando, PLAYER);
     }
-    assert_eq!(alive(&world, &[COMMANDO_CAPTAIN]).len(), 2, "then two captains");
+    assert_eq!(
+        alive(&world, &[COMMANDO_CAPTAIN]).len(),
+        2,
+        "then two captains"
+    );
     for captain in alive(&world, &[COMMANDO_CAPTAIN]) {
         npc_do_die(&mut world, captain, PLAYER);
     }
-    assert_eq!(alive(&world, &[COMMANDO]).len(), 4, "then four commandos again");
+    assert_eq!(
+        alive(&world, &[COMMANDO]).len(),
+        4,
+        "then four commandos again"
+    );
     npc_do_die(&mut world, sakum, PLAYER);
-    assert!(alive(&world, &[COMMANDO, COMMANDO_CAPTAIN]).is_empty(), "they go with him");
+    assert!(
+        alive(&world, &[COMMANDO, COMMANDO_CAPTAIN]).is_empty(),
+        "they go with him"
+    );
 }
 
 /// Gainak's town alone, and its battlefield alone.
@@ -190,7 +241,10 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     go(&mut world, TOWN);
     assert!(flag(&world, ZoneKind::Peace));
     go(&mut world, BATTLEFIELD);
-    assert!(!flag(&world, ZoneKind::Pvp) && !flag(&world, ZoneKind::Siege), "no war yet");
+    assert!(
+        !flag(&world, ZoneKind::Pvp) && !flag(&world, ZoneKind::Siege),
+        "no war yet"
+    );
 
     go(&mut world, TOWN);
     pass(&mut world, 7190);
@@ -207,8 +261,21 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
 
     // A kill there scores a PvP kill; one in the town does not.
     let victim = PLAYER + 1;
-    let _victim_rx = ingame_player(&mut world, 2, victim, BATTLEFIELD.0, BATTLEFIELD.1, BATTLEFIELD.2);
-    let kills = |world: &World| world.objects.get_component::<Player>(&PLAYER).unwrap().pvp_kills;
+    let _victim_rx = ingame_player(
+        &mut world,
+        2,
+        victim,
+        BATTLEFIELD.0,
+        BATTLEFIELD.1,
+        BATTLEFIELD.2,
+    );
+    let kills = |world: &World| {
+        world
+            .objects
+            .get_component::<Player>(&PLAYER)
+            .unwrap()
+            .pvp_kills
+    };
     crate::scripts::gainak_siege::on_player_death(&mut world, PLAYER, victim);
     assert_eq!(kills(&world), 1);
     stand(&mut world, victim, TOWN);
@@ -216,8 +283,15 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     assert_eq!(kills(&world), 1);
 
     // A fallen assassin is back a minute later.
-    let assassin = spawn_npc_at(&mut world, ASSASSINS[0], BATTLEFIELD.0, BATTLEFIELD.1, BATTLEFIELD.2, 0)
-        .unwrap();
+    let assassin = spawn_npc_at(
+        &mut world,
+        ASSASSINS[0],
+        BATTLEFIELD.0,
+        BATTLEFIELD.1,
+        BATTLEFIELD.2,
+        0,
+    )
+    .unwrap();
     let before = alive(&world, &ASSASSINS).len();
     npc_do_die(&mut world, assassin, PLAYER);
     assert_eq!(alive(&world, &ASSASSINS).len(), before - 1);

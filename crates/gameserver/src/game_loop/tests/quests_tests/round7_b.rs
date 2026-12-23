@@ -48,7 +48,10 @@ fn a_weakening_forces_offer_after_the_reset_checks_the_level() {
     set_level_race_class(&mut world, PLAYER, 76, 0, 88);
     drain(&mut rx);
     talk(&mut world, hansen, A_Q764);
-    assert!(any_html(&mut rx).contains("33853-02.htm"), "back in the band");
+    assert!(
+        any_html(&mut rx).contains("33853-02.htm"),
+        "back in the band"
+    );
 }
 
 const B_Q10501: &str = "Q10501_ZakenEmbroideredSoulCloak";

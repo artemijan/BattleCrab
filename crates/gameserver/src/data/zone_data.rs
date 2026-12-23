@@ -1167,7 +1167,11 @@ mod tests {
         assert_eq!(count(ZoneKind::Fishing), 21, "fishing.xml");
         assert_eq!(count(ZoneKind::NoRestart), 48);
         assert_eq!(count(ZoneKind::Pvp), 12);
-        assert_eq!(count(ZoneKind::Siege), 31, "9 castles, 21 fortresses and Gainak");
+        assert_eq!(
+            count(ZoneKind::Siege),
+            31,
+            "9 castles, 21 fortresses and Gainak"
+        );
         assert_eq!(count(ZoneKind::Effect), 225);
         assert_eq!(count(ZoneKind::Damage), 36);
         assert_eq!(count(ZoneKind::Swamp), 20);

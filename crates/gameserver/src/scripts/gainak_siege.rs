@@ -240,7 +240,10 @@ impl QuestScript for GainakSiege {
         let Some(loc) = event.strip_prefix(ASSASSIN) else {
             return;
         };
-        let at: Vec<i32> = loc.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+        let at: Vec<i32> = loc
+            .split_whitespace()
+            .filter_map(|n| n.parse().ok())
+            .collect();
         if let &[x, y, z, heading] = at.as_slice() {
             spawn_assassin(ctx, (x, y, z, heading));
         }

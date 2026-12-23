@@ -44,7 +44,10 @@ fn tayr_briefing_buttons_reach_the_script() {
     let (mut world, mut rx) = ti_world(76);
     let lugonnes = npc_here(&mut world, 33_852);
     create_quest(&mut world, Q10426);
-    for (page, next) in [("33852-02.htm", "33852-03.htm"), ("33852-03.htm", "33852-04.htm")] {
+    for (page, next) in [
+        ("33852-02.htm", "33852-03.htm"),
+        ("33852-03.htm", "33852-04.htm"),
+    ] {
         drain(&mut rx);
         event(&mut world, lugonnes, Q10426, page);
         let html = any_html(&mut rx);

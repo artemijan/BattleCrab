@@ -25,7 +25,10 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
     if world.objects.has_component::<GroundItem>(&clicked) {
         // `ItemShiftClick`: the window only; the GM's target is left alone.
         send_item_info(world, client_id, clicked);
-    } else if world.objects.has_component::<crate::model::Player>(&clicked) {
+    } else if world
+        .objects
+        .has_component::<crate::model::Player>(&clicked)
+    {
         // `PlayerShiftClick`: target, then `//character_info <name>`.
         target::set_target(world, client_id, gm, Some(clicked));
         let name = crate::game_loop::helpers::player_name_or_empty(world, clicked);

@@ -29,7 +29,11 @@ fn the_take_break_notice_comes_every_hour_online() {
     drain(&mut rx);
 
     advance_ticks(&mut world, HOUR - 1);
-    assert_eq!(take_break_hours(&drain(&mut rx)), None, "not before the hour");
+    assert_eq!(
+        take_break_hours(&drain(&mut rx)),
+        None,
+        "not before the hour"
+    );
     advance_ticks(&mut world, 1);
     assert_eq!(take_break_hours(&drain(&mut rx)), Some(1));
     advance_ticks(&mut world, HOUR);

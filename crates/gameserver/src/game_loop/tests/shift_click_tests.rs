@@ -28,7 +28,10 @@ fn shift_click(
 }
 
 fn target_of(world: &World, oid: i32) -> Option<i32> {
-    world.objects.get_component::<TargetRef>(&oid).and_then(|t| t.0)
+    world
+        .objects
+        .get_component::<TargetRef>(&oid)
+        .and_then(|t| t.0)
 }
 
 /// A `%token%` left in a served page would show raw in the client.
@@ -44,10 +47,8 @@ fn leftover_tokens(html: &str) -> Vec<&str> {
 #[test]
 fn gm_shift_click_on_a_door_opens_the_door_info_window() {
     let (mut world, mut rx) = gm_world();
-    let door = crate::model::door::spawn_door_for_test(
-        &mut world,
-        test_door(9001, DoorOpenMethod::None),
-    );
+    let door =
+        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
 
     let out = shift_click(&mut world, &mut rx, door);
 
@@ -70,7 +71,10 @@ fn gm_shift_click_on_a_door_opens_the_door_info_window() {
     assert!(html.contains(">9001<"), "door id");
     assert!(html.contains("98, -50, -100"), "node 1 at the floor");
     assert!(html.contains("102, 50, 100"), "node 3 at the top");
-    assert!(html.contains("1000</td>"), "the HP gauge reads the door's HP");
+    assert!(
+        html.contains("1000</td>"),
+        "the HP gauge reads the door's HP"
+    );
     assert!(html.contains("None"), "no residence");
     assert!(
         leftover_tokens(&html).is_empty(),
@@ -85,10 +89,8 @@ fn a_players_shift_click_on_a_door_only_selects_it() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, GM, 0);
-    let door = crate::model::door::spawn_door_for_test(
-        &mut world,
-        test_door(9001, DoorOpenMethod::None),
-    );
+    let door =
+        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
 
     let out = shift_click(&mut world, &mut rx, door);
 
@@ -197,7 +199,10 @@ fn gm_shift_click_on_a_player_opens_character_info() {
         .find_map(|p| decode_npc_html(p))
         .expect("charinfo.htm");
     assert!(!html.contains("My text is missing"), "charinfo.htm found");
-    assert!(html.contains(&format!("P{OTHER}")), "the clicked player's panel");
+    assert!(
+        html.contains(&format!("P{OTHER}")),
+        "the clicked player's panel"
+    );
 }
 
 /// `SummonShiftClick`: target the summon, then `//summon_info`.

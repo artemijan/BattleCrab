@@ -65,7 +65,8 @@ impl QuestScript for Zofan {
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
-        if instance_of(ctx.world, npc) != 0 || ctx.npc_param_int(npc, "i_childrengarden_guard", 0) != 0
+        if instance_of(ctx.world, npc) != 0
+            || ctx.npc_param_int(npc, "i_childrengarden_guard", 0) != 0
         {
             return;
         }

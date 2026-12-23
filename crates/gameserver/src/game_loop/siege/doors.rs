@@ -115,7 +115,10 @@ pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32
         .npcs_visible_from(region)
         .into_iter()
         .filter(|&guard| {
-            let Some(npc) = world.objects.get_component::<crate::model::npc::Npc>(&guard) else {
+            let Some(npc) = world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&guard)
+            else {
                 return false;
             };
             let (Some(t), Some(g)) = (npc.template(world), maybe_position(world, guard)) else {
