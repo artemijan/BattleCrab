@@ -221,10 +221,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `actor/holders/creature/DoorRequestHolder.java` | 37 | n/a |  | one-field holder for the door-open dialog |
-| `actor/holders/creature/EffectList.java` | 1357 | ported, not audited | game_loop/skills/abnormal.rs | only sampled for Olympiad call sites (parity-audit-2026-12-23-round3 Not reached) |
+| `actor/holders/creature/EffectList.java` | 1357 | partial | game_loop/skills/abnormal.rs, game_loop/skills/effects/continuous.rs, model/player_buffs.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §3). Not reached: the GM `canGiveDamage` debuff gate, the `is7Signs` eviction exemption |
 | `actor/holders/creature/Hit.java` | 113 | ported, not audited | network/server_packets/combat.rs |  |
 | `actor/holders/creature/IgnoreSkillHolder.java` | 54 | n/a |  | counter holder for Creature's ignored skill effects |
-| `actor/holders/creature/TimeStamp.java` | 192 | ported, not audited | model/mod.rs |  |
+| `actor/holders/creature/TimeStamp.java` | 192 | partial | model/mod.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime): skill half read only. Not reached: the item-reuse half, `getRemaining` rounding |
 | `actor/holders/creature/VehiclePathPoint.java` | 58 | n/a | model/boat.rs | data holder |
 
 ### `actor/holders/npc`
@@ -625,11 +625,11 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `effects/AbstractEffect.java` | 181 | ported, not audited | model/skill/mod.rs |  |
-| `effects/EffectFlag.java` | 67 | ported, not audited | model/skill/effect_flag.rs |  |
+| `effects/AbstractEffect.java` | 181 | audited | model/skill/mod.rs, game_loop/skills/effects/damage.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime Compared) |
+| `effects/EffectFlag.java` | 67 | audited | model/skill/effect_flag.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime Compared); five flags with no bit are handler work (Not reached) |
 | `effects/EffectTaskInfo.java` | 45 | n/a |  | data holder |
-| `effects/EffectTickTask.java` | 64 | ported, not audited | game_loop/skills/effects/ticks.rs |  |
-| `effects/EffectType.java` | 66 | ported, not audited | model/skill/mod.rs |  |
+| `effects/EffectTickTask.java` | 64 | audited | game_loop/skills/effects/ticks.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §4.3, Compared) |
+| `effects/EffectType.java` | 66 | partial | model/skill/mod.rs | round 9 (parity-audit-2026-12-23-round9-skill-runtime): not reached, the enum mapping was not compared one by one |
 
 ### `ensoul`
 
@@ -1092,21 +1092,21 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `skill/AbnormalType.java` | 622 | ported, not audited | model/skill/abnormal.rs | abnormal list |
 | `skill/AbnormalVisualEffect.java` | 297 | ported, not audited | model/skill/abnormal.rs |  |
-| `skill/BuffFinishTask.java` | 99 | ported, not audited | game_loop/skills/effects/ticks.rs |  |
-| `skill/BuffInfo.java` | 478 | ported, not audited | model/skill/active_buff.rs |  |
+| `skill/BuffFinishTask.java` | 99 | audited | game_loop/skills/effects/ticks.rs, game_loop/tasks.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §4) |
+| `skill/BuffInfo.java` | 478 | audited | model/skill/active_buff.rs, game_loop/skills/effects/ticks.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §4); left: un-parking a buff restored at login says "felt" (4.4) |
 | `skill/CommonSkill.java` | 95 | n/a | game_loop/skills/expertise.rs | id list / enum / interface |
 | `skill/EffectScope.java` | 59 | n/a | data/skill_data/build/mod.rs | id list / enum / interface |
 | `skill/ISkillCondition.java` | 28 | n/a | model/skill/condition.rs | id list / enum / interface |
 | `skill/MountEnabledSkillList.java` | 35 | n/a | game_loop/skills/conditions.rs | id list / enum / interface |
-| `skill/Skill.java` | 1917 | ported, not audited | model/skill/mod.rs, data/skill_data/ | PLAN S7 re-port; learning/enchant audits compared the handlers, not Skill |
+| `skill/Skill.java` | 1917 | partial | model/skill/mod.rs, data/skill_data/ | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §2, §3.1): applyEffects, activateSkill, getBuffType. Left: the reflection instant/continuous split (2.4). Not reached: checkCondition, getTargetsAffected, the PvP flag for buffing a flagged summon |
 | `skill/SkillBuffType.java` | 61 | n/a | model/skill/mod.rs | id list / enum / interface |
-| `skill/SkillCaster.java` | 1309 | ported, not audited | game_loop/skills/cast/ | shots per cast fixed in round 1 without naming the class |
+| `skill/SkillCaster.java` | 1309 | audited | game_loop/skills/cast/ | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §1); shots per cast fixed in round 1 |
 | `skill/SkillCastingType.java` | 42 | n/a | network/server_packets/skill.rs | id list / enum / interface |
-| `skill/SkillChannelized.java` | 77 | ported, not audited | game_loop/skills/cast/channeling.rs |  |
-| `skill/SkillChannelizer.java` | 243 | ported, not audited | game_loop/skills/cast/channeling.rs |  |
+| `skill/SkillChannelized.java` | 77 | audited | game_loop/skills/cast/channeling.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §5) |
+| `skill/SkillChannelizer.java` | 243 | audited | game_loop/skills/cast/channeling.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §5) |
 | `skill/SkillConditionScope.java` | 55 | n/a | model/skill/mod.rs | id list / enum / interface |
 | `skill/SkillOperateType.java` | 283 | ported, not audited | data/skill_data/build/mod.rs |  |
-| `skill/TriggerCastInfo.java` | 71 | ported, not audited | game_loop/skills/cast/trigger.rs |  |
+| `skill/TriggerCastInfo.java` | 71 | audited | game_loop/skills/cast/trigger.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime Compared) |
 
 ### `skill/enums`
 

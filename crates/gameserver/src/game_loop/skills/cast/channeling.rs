@@ -2,12 +2,14 @@
 //! and `stopChanneling`.
 
 use super::abort_cast;
+use super::in_cast_range;
 use super::live_cast_skill;
 use super::resolve_cast_target;
 use super::target_state;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
@@ -147,20 +149,21 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
         if target_state(world, target).is_none() {
             continue;
         }
-        // Java's per-target gates: `checkIfInRange(effectRange, …, true)` +
-        // `canSeeTarget(channelizer, creature)`.
+        // Java's per-target gates: `checkIfInRange(effectRange, …, true)` —
+        // 3D, both collision radii added — + `canSeeTarget(channelizer,
+        // creature)`.
         let Some(pos) = maybe_position(world, target) else {
             continue;
         };
         if skill.effect_range > 0
-            && crate::geo::distance::dist3d_xyz(
-                pos.x,
-                pos.y,
-                pos.z,
-                caster_pos.x,
-                caster_pos.y,
-                caster_pos.z,
-            ) > skill.effect_range as f64
+            && !in_cast_range(
+                world,
+                player_object_id,
+                &caster_pos,
+                target,
+                skill.effect_range,
+                true,
+            )
         {
             continue;
         }
@@ -176,6 +179,20 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
         }
         if channels_a_skill {
             apply_channeled_skill(world, player_object_id, target, &skill);
+            // Every tick names each channeled target in a `MagicSkillLaunched`
+            // of the channeling skill itself, whether or not the buff was
+            // re-applied (Java's `!skill.isToggle()` holds for every
+            // channeling skill).
+            broadcast::broadcast_including_self(
+                world,
+                player_object_id,
+                &server_packets::magic_skill_launched(
+                    player_object_id,
+                    skill.id,
+                    skill.level,
+                    &[target],
+                ),
+            );
             continue;
         }
         // Just `applyChannelingEffects` — Java's simple path runs **no**

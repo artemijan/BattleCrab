@@ -58,7 +58,7 @@ use skills::abnormal;
 use skills::cast::handle_cast_end;
 use skills::cast::handle_skill_finish;
 use skills::cast::handle_skill_launch;
-use skills::effects::handle_buff_expire;
+use skills::effects::handle_buff_finish;
 /// Dispatch every `Scheduler`-due task for this tick. Split from
 /// `World::drain_due_tasks` because task handlers need to send packets to
 /// `world.clients` — the same reason packet dispatch lives here too.
@@ -198,7 +198,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
                     .is_some_and(|b| b.expires_at_tick <= now);
                 if elapsed {
-                    handle_buff_expire(world, player_object_id, skill_id);
+                    handle_buff_finish(
+                        world,
+                        player_object_id,
+                        skill_id,
+                        skills::effects::FinishType::Normal,
+                    );
                 }
             }
             ScheduledTask::ItemManaTick {

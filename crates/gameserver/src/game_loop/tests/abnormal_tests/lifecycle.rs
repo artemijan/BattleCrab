@@ -88,13 +88,35 @@ fn finishing_a_next_action_cast_starts_the_attack_intent() {
     };
     assert_eq!(intent_target(&world), None, "not attacking to begin with");
 
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1);
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, false);
 
     assert_eq!(
         intent_target(&world),
         Some(mob),
         "the cast leaves the caster swinging at its target"
     );
+}
+
+/// `SkillCaster._shiftPressed`: a skill cast with shift held does not leave
+/// the caster swinging — `finishSkill`'s ATTACK arm asks `!_shiftPressed`.
+#[test]
+fn a_shift_cast_next_action_attack_does_not_start_the_attack() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mob = NPC_OID;
+    add_test_npc(&mut world, mob, 20001, "Monster", 20, 60, 0, 0);
+
+    let mut strike = cc_skill(9450, SkillEffect::Root, "ROOT");
+    strike.next_action = model::skill::NextAction::Attack;
+    world.data.skill_data.insert_for_test(strike);
+
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, true);
+
+    let attacking = world
+        .objects
+        .get_component::<Intent>(&CASTER)
+        .is_some_and(|i| matches!(i.0, model::PlayerIntent::Attack { .. }));
+    assert!(!attacking, "a shift-cast leaves no attack intent");
 }
 
 /// `NextActionType.CAST`: the same skill goes out again on the same target
@@ -123,7 +145,7 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
             .map(|c| (c.0.skill_id, c.0.target_object_id))
     };
 
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9451, 1);
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9451, 1, false);
     assert_eq!(casting(&world), Some((9451, mob)), "cast again");
 
     // A move clicked during the cast wins over the repeat.
@@ -185,6 +207,8 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
             cool_ms: 0,
             trigger_item_object_id: 0,
             item_potion: false,
+            targets: None,
+            shift: false,
         }),
     );
     world.clear_forced_rolls();
@@ -264,4 +288,58 @@ fn an_end_effect_call_skill_lands_on_expiry() {
         has(&world, 9461),
         "and its expiry fired the second — the half Anchor was missing"
     );
+}
+
+/// `BuffInfo.onTick` runs the effects only while `_isInUse`: a poison parked
+/// behind a stronger one does no damage on its ticks, and bites again once
+/// it is back in use.
+#[test]
+fn a_parked_damage_over_time_does_not_tick() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let poison = cc_skill(
+        9453,
+        SkillEffect::DamOverTime {
+            power: 10.0,
+            ticks: 5,
+            can_kill: false,
+        },
+        "POISON",
+    );
+    world.data.skill_data.insert_for_test(poison);
+    land(&mut world, 9453, VICTIM);
+    assert!(has_buff(&world, VICTIM, 9453));
+    let set_in_use = |world: &mut World, in_use: bool| {
+        world
+            .objects
+            .get_component_mut::<Buffs>(&VICTIM)
+            .unwrap()
+            .0
+            .iter_mut()
+            .find(|b| b.skill_id == 9453)
+            .unwrap()
+            .in_use = in_use;
+    };
+    // HP and CP together, so the test does not care which one a tick drains.
+    let hp = |world: &World| {
+        world.objects.get_component::<Vitals>(&VICTIM).unwrap().cur_hp
+            + world
+                .objects
+                .get_component::<PlayerVitals>(&VICTIM)
+                .unwrap()
+                .cur_cp
+    };
+    let chain = effects::damage::tick_chain(&world, VICTIM, 9453);
+
+    set_in_use(&mut world, false);
+    let before = hp(&world);
+    effects::handle_dam_over_time_tick(&mut world, CASTER, VICTIM, 9453, 1, chain);
+    assert_eq!(hp(&world), before, "parked: no damage");
+
+    set_in_use(&mut world, true);
+    world.clear_forced_rolls();
+    world.force_rolls(std::iter::repeat_n(99, 50));
+    effects::handle_dam_over_time_tick(&mut world, CASTER, VICTIM, 9453, 1, chain);
+    assert!(hp(&world) < before, "back in use: the poison bites");
 }

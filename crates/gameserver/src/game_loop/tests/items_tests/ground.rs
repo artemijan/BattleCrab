@@ -458,6 +458,8 @@ fn drop_while_casting_a_known_skill_is_refused_by_name() {
             cool_ms: 0,
             trigger_item_object_id: 0,
             item_potion: false,
+            targets: None,
+            shift: false,
         }),
     );
     let ground_oid = world.next_npc_object_id;

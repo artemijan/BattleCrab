@@ -10,6 +10,16 @@ use super::opcodes;
 /// keeps using `enter_world::system_message`).
 pub mod sm_ids {
     pub const YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY: i16 = 555;
+    // `BuffInfo`'s start and finish lines (`SystemMessageId.java` 327, 381,
+    // 1056, 2298).
+    /// `$s1 has worn off.`
+    pub const S1_HAS_WORN_OFF: i16 = 92;
+    /// `$s1's effect can be felt.`
+    pub const S1_S_EFFECT_CAN_BE_FELT: i16 = 110;
+    /// `$s1 has been aborted.`
+    pub const S1_HAS_BEEN_ABORTED: i16 = 335;
+    /// `The effect of $s1 has been removed.`
+    pub const THE_EFFECT_OF_S1_HAS_BEEN_REMOVED: i16 = 749;
     // Change Hair Accessory (17192).
     pub const HAIR_ACCESSORIES_WILL_NO_LONGER_BE_DISPLAYED: i16 = 4167;
     pub const HAIR_ACCESSORIES_WILL_BE_DISPLAYED_FROM_NOW_ON: i16 = 4168;

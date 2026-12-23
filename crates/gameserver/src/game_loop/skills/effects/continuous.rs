@@ -367,6 +367,12 @@ pub(crate) fn apply_continuous_effects(
             return false;
         }
     }
+    // `EffectList.add`'s first gate: nothing lands on the dead but a skill
+    // that stays after death ("Even in retail if you are dead with Lv. 3
+    // Shillien's Breath, it will disappear instead of going 1 level down").
+    if !skill.stay_after_death && helpers::is_dead(world, target_oid) {
+        return false;
+    }
     // Java `EffectList` only schedules a stop task when the effect's time is
     // positive; a toggle or a 0-`abnormalTime` buff (e.g. Super Haste 7029,
     // `operateType=T`) persists until it's toggled/removed. Model that as a
@@ -525,6 +531,37 @@ pub(crate) fn apply_continuous_effects(
         );
     }
 
+    // `Skill.applyEffects`: "Aura skills reset the abnormal time." An aura
+    // (`A5`/`A6`/`AU`) the target already holds is not added again — no
+    // stacking, no exit and start — its clock just starts over (a timed one;
+    // `resetAbnormalTime` leaves a permanent one be).
+    if skill.is_aura()
+        && let Some(existing_time) = buffs_snapshot(world, target_oid, |b| {
+            (b.skill_id == skill.id).then_some(b.abnormal_time)
+        })
+        .first()
+        .copied()
+    {
+        if existing_time > 0 && !permanent {
+            if let Some(b) = world
+                .objects
+                .get_component_mut::<Buffs>(&target_oid)
+                .and_then(|b| b.0.iter_mut().find(|x| x.skill_id == skill.id))
+            {
+                b.abnormal_time = abnormal_time;
+                b.expires_at_tick = expires_at_tick;
+            }
+            world.scheduler.schedule(
+                expires_at_tick,
+                ScheduledTask::BuffExpire {
+                    player_object_id: target_oid,
+                    skill_id: skill.id,
+                },
+            );
+        }
+        return true;
+    }
+
     // `EffectList.addActive`'s stacking verdict, asked before anything that
     // only a *landed* buff may do: a player already under a stronger buff of
     // the same abnormal type refuses this one, and Java then adds no
@@ -676,6 +713,7 @@ pub(crate) fn apply_continuous_effects(
     {
         // A target missing any of the seven components can't hold a buff, which
         // is the same "didn't land" answer a refusal gives.
+        let before = super::buff_message_rows(world, target_oid);
         let landed = crate::game_loop::stats::context::with_stat_ctx(world, target_oid, |ctx| {
             ctx.apply(buff)
         })
@@ -686,6 +724,18 @@ pub(crate) fn apply_continuous_effects(
         if !landed {
             return false;
         }
+        // The `BuffInfo` lines: what stacking replaced or hid, "S1's effect
+        // can be felt." for this one — not for a buff restored at login
+        // (`applyEffects(…, instant = false, …)` hides its start message) —
+        // and what came back into use. A buff landing hidden behind a higher
+        // one says nothing: Java tells its bearer it was removed and then
+        // that it can be felt, which is noise, not intent.
+        super::notify_buff_list_change(
+            world,
+            target_oid,
+            &before,
+            Some((skill.id, abnormal_time_override.is_none())),
+        );
         // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
         // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
         // by a potion's positive `ADDITIONAL_POTION_HP / ticks`.

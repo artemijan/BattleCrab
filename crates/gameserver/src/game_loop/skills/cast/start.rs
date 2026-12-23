@@ -21,9 +21,12 @@ use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::scheduler::ms_to_ticks;
 use crate::world::World;
-/// Port of `SkillCaster.startCasting` (phase 0). Narrowing: no skill mastery,
-/// no `MAGIC_REUSE_RATE` stat (reuse = the skill's `reuseDelay`), no
-/// `MoveToPawn` cosmetic (only `ExRotation` for target facing).
+/// Summon Pet, the skill every pet collar casts (`SkillCaster.startCasting`'s
+/// `_skill.getId() != 2046`).
+const SUMMON_PET: i32 = 2046;
+
+/// Port of `SkillCaster.startCasting` (phase 0). Narrowing: no `MoveToPawn`
+/// cosmetic (only `ExRotation` for target facing).
 pub(crate) fn start_casting(
     world: &mut World,
     client_id: u32,
@@ -101,37 +104,9 @@ pub(crate) fn start_casting(
     let displayed_cast_time = hit_ms + cancel_ms;
 
     // Register the reuse (skipped when trivially short, like Java's `> 10`),
-    // under the shared group id when the skill has one.
-    set_skill_reuse(world, object_id, skill);
-
-    // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
-    // reagents (Java `defaultAction == NONE`) pay at cast start; usable items pay in their own handler, so scrolls don't consume
-    // twice. Volcano's Magic Symbol 8876 lands here.
-    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
-        let is_reagent = skill.is_bad()
-            || world
-                .data
-                .item_data
-                .get(skill.item_consume_id)
-                .is_none_or(|t| {
-                    t.default_action == crate::data::item_data::kinds::ActionType::None
-                });
-        if is_reagent {
-            inventory::take_items(
-                world,
-                client_id,
-                object_id,
-                skill.item_consume_id,
-                skill.item_consume_count as i64,
-            );
-        }
-    }
-
-    // The post-cast raid-curse scan (Java runs it at the tail of the cast, so
-    // the skill itself goes off first). Catches a high-level player *helping*
-    // a low-level raid party from outside the fight, which the damage-side
-    // check never sees.
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, object_id, skill.is_bad());
+    // under the shared group id when the skill has one. The computed delay is
+    // what `MagicSkillUse` announces below.
+    let reuse_delay = set_skill_reuse(world, object_id, skill);
 
     // A new cast wipes the queue slot — Java clears `_queuedSkill` on every
     // successful `useMagic`, and `changeIntention` drops `_nextIntention` for
@@ -239,29 +214,60 @@ pub(crate) fn start_casting(
                     skill.level,
                     displayed_cast_time,
                     skill.reuse_delay_group,
-                    skill.reuse_delay,
+                    reuse_delay,
                 ),
             );
         }
     }
     // `if (!_skill.isHidingMessages())` — passives, A5/A6 and TG skills cast
     // without the line.
+    // Summon Pet (2046), cast from a pet collar, reads "Summoning your pet…"
+    // instead.
     if !skill.hiding_messages {
-        helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_USE_S1,
-            &[SmParam::SkillName {
-                id: skill.id,
-                level: skill.level,
-            }],
-        );
+        if skill.id == SUMMON_PET {
+            helpers::send_sm_to_client(world, client_id, sm_ids::SUMMONING_YOUR_PET, &[]);
+        } else {
+            helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_USE_S1,
+                &[SmParam::SkillName {
+                    id: skill.id,
+                    level: skill.level,
+                }],
+            );
+        }
     }
     helpers::send_to_client(
         world,
         client_id,
         server_packets::setup_gauge(object_id, 0, displayed_cast_time),
     );
+
+    // Reagent consume, after the cast bar and ahead of the fame: bad skills and
+    // pure reagents (Java `defaultAction == NONE`) pay at cast start; usable
+    // items pay in their own handler, so scrolls don't consume twice.
+    // Volcano's Magic Symbol 8876 lands here. A cast the initial MP refused
+    // above has spent nothing.
+    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
+        let is_reagent = skill.is_bad()
+            || world
+                .data
+                .item_data
+                .get(skill.item_consume_id)
+                .is_none_or(|t| {
+                    t.default_action == crate::data::item_data::kinds::ActionType::None
+                });
+        if is_reagent {
+            inventory::take_items(
+                world,
+                client_id,
+                object_id,
+                skill.item_consume_id,
+                skill.item_consume_count as i64,
+            );
+        }
+    }
 
     if !pay_fame_and_clan_reputation(world, client_id, object_id, skill) {
         return;
@@ -325,6 +331,8 @@ pub(crate) fn begin_cast(
             cool_ms,
             trigger_item_object_id: 0,
             item_potion: false,
+            targets: None,
+            shift: false,
         }),
     );
     world.scheduler.schedule(

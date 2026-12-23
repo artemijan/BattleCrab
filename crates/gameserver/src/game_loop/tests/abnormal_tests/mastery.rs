@@ -396,3 +396,35 @@ fn skill_mastery_doubles_a_buffs_duration() {
         "`isStatic()` skips the doubling"
     );
 }
+
+/// `SkillCaster.startCasting`'s mastery exclusions name `getReferenceItemId()`,
+/// which reads `.referenceId` — never set on this dist — so a skill that
+/// consumes an item (a reagent) is mastered like any other, and the reuse it
+/// arms is the one `MagicSkillUse` is handed.
+#[test]
+fn an_item_consuming_skill_is_mastered_too() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::{BaseStat, Stat};
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut mods = world
+        .objects
+        .get_component::<StatModifiers>(&CASTER)
+        .cloned()
+        .unwrap_or_default();
+    mods.add.insert(Stat::SkillMastery, BaseStat::Int as i32 as f64);
+    mods.mul.insert(Stat::SkillMasteryRate, 1000.0);
+    world.objects.add_components(&CASTER, mods);
+
+    let mut reagent = cc_skill(9460, SkillEffect::Root, "NONE");
+    reagent.reuse_delay = 5000;
+    reagent.item_consume_id = 3031;
+    reagent.item_consume_count = 1;
+    world.clear_forced_rolls();
+    world.force_roll(0);
+    assert_eq!(
+        crate::game_loop::skills::cast::set_skill_reuse(&mut world, CASTER, &reagent),
+        100,
+        "mastered: the cooldown collapses to 100 ms"
+    );
+}

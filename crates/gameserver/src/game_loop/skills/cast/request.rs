@@ -344,8 +344,9 @@ pub(crate) fn use_magic_on(
             return;
         }
         // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
-        // animation without drawing a cast bar. The `TG`/`AU` variants are
-        // `isNotBroadcastable()` and send nothing.
+        // animation without drawing a cast bar. `triggerCast` sends it with
+        // no reuse (`new MagicSkillUse(…, 0, 0)`: group -1, delay 0). The
+        // `TG`/`AU` variants are `isNotBroadcastable()` and send nothing.
         if !skill.not_broadcastable
             && let (Some(caster), Some(pos)) = (
                 world.objects.get_component::<Player>(&object_id),
@@ -359,8 +360,8 @@ pub(crate) fn use_magic_on(
                 skill.id,
                 skill.level,
                 0,
-                skill.reuse_delay_group,
-                skill.reuse_delay,
+                -1,
+                0,
             );
             broadcast::broadcast_including_self(world, object_id, &pkt);
         }
@@ -665,6 +666,13 @@ pub(crate) fn use_magic_on(
     }
 
     start_casting(world, client_id, object_id, &skill, target_oid);
+    // `SkillCaster._shiftPressed`, for the next-action at the cast's end.
+    if let Some(cast) = world
+        .objects
+        .get_component_mut::<components::combat::Casting>(&object_id)
+    {
+        cast.0.shift = shift;
+    }
 }
 
 /// `checkUseConditions`, right after the air ship gate: fame short of the

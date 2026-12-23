@@ -182,6 +182,8 @@ pub struct CombatCaps {
     pub max_buff_count: i32,
     /// `MaxDanceAmount` (12) — dance/song slot cap.
     pub max_dance_count: i32,
+    /// `MaxTriggeredBuffAmount` (12) — the triggered-skill buff slot cap.
+    pub max_triggered_buff_count: i32,
 }
 
 impl Default for CombatCaps {
@@ -201,6 +203,7 @@ impl Default for CombatCaps {
             max_hp: 150_000.0,
             max_buff_count: 24,
             max_dance_count: 12,
+            max_triggered_buff_count: 12,
         }
     }
 }

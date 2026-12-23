@@ -320,3 +320,40 @@ fn the_real_datapack_parses_raid_points() {
         "expected many raid-point NPCs, got {with_points}"
     );
 }
+
+/// `SkillCaster.callSkill`'s per-target check: a skill aimed **at** the boss
+/// curses even while it is idle when it is bad; a good one only when the boss
+/// is fighting the caster.
+#[test]
+fn a_skill_aimed_at_a_raid_boss_curses_by_skill_kind_and_aggro() {
+    let (mut world, _db, _l) = curse_world();
+    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
+    set_level(&mut world, PLAYER, 40);
+
+    crate::game_loop::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, false);
+    assert!(
+        !has_buff(&world, PLAYER, RAID_CURSE),
+        "a good skill on an idle boss is free"
+    );
+
+    crate::game_loop::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, true);
+    assert!(
+        has_buff(&world, PLAYER, RAID_CURSE2),
+        "a bad skill on the boss petrifies, idle or not"
+    );
+
+    world
+        .objects
+        .get_component_mut::<AggroList>(&BOSS)
+        .unwrap()
+        .0
+        .entry(PLAYER)
+        .or_default()
+        .hate = 100.0;
+    crate::game_loop::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, false);
+    assert!(
+        has_buff(&world, PLAYER, RAID_CURSE),
+        "a good skill on a boss fighting the caster silences"
+    );
+}

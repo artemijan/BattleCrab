@@ -12,6 +12,9 @@ use super::skill::active_buff::ActiveBuff;
 use super::stat_finalize::apply_modifier;
 use super::stats::Stat;
 
+/// `EffectList.isLimitExceeded`'s DEBUFF arm: `_debuffCount.get() > 24`.
+const MAX_DEBUFF_COUNT: i32 = 24;
+
 /// What Java `EffectList.addActive`'s stacking makes of a new buff.
 pub struct Stacking {
     /// Live buffs it replaces (indices, ascending).
@@ -40,6 +43,16 @@ pub fn stacking_verdict(
     effector_oid: i32,
 ) -> Option<Stacking> {
     let incoming = data.skill_data.get(skill_id, skill_level);
+    // "Fix for stacking trigger skills": a triggered skill already on at this
+    // level or higher is left as it is — not replaced, its timer not reset.
+    if incoming.is_some_and(|s| s.is_triggered_skill)
+        && buffs
+            .0
+            .iter()
+            .any(|e| e.skill_id == skill_id && e.skill_level >= skill_level)
+    {
+        return None;
+    }
     let subordination = incoming.map_or("NONE", |s| s.subordination_abnormal_type.as_str());
     let instant = incoming.is_some_and(|s| s.abnormal_instant);
     let irreplaceable = incoming.is_some_and(|s| s.irreplaceable_buff);
@@ -149,11 +162,15 @@ impl Player {
         // buff* cap only — Java's `setMaxBuffCount`, which `EffectList` reads
         // for the buff pool and never for dances (G34 S4). A hidden buff does
         // not count against the buff pool (`getBuffCount` subtracts
-        // `_hiddenBuffs`), and is never the one dropped.
+        // `_hiddenBuffs`), and is never the one dropped. Triggered buffs and
+        // debuffs have pools of their own (`isLimitExceeded`'s TRIGGER and
+        // DEBUFF arms, the latter a fixed 24).
         let bonus_slots = mods.add.get(&Stat::MaxBuffSlots).copied().unwrap_or(0.0) as i32;
         let cap = match buff.slot {
             BuffSlot::Buff => Some(data.combat_caps.max_buff_count + bonus_slots),
             BuffSlot::Dance => Some(data.combat_caps.max_dance_count),
+            BuffSlot::Trigger => Some(data.combat_caps.max_triggered_buff_count),
+            BuffSlot::Debuff => Some(MAX_DEBUFF_COUNT),
             BuffSlot::Uncapped => None,
         };
         let slot = buff.slot;

@@ -118,6 +118,13 @@ pub struct CastState {
     /// `item.isPotion() || item.isElixir()` — the cast came from drinking a
     /// potion or elixir, so the `ADDITIONAL_POTION_*` bonuses apply.
     pub item_potion: bool,
+    /// Java `SkillCaster._targets`: the affected targets `launchSkill` picked
+    /// and `MagicSkillLaunched` named, which `finishSkill` then lands on.
+    /// `None` until the cast launches.
+    pub targets: Option<Vec<i32>>,
+    /// Java `SkillCaster._shiftPressed`: a shift-cast's `nextAction ATTACK`
+    /// does not start the attack (`stopCasting`).
+    pub shift: bool,
 }
 
 /// The player's current AI intention beyond standing/moving (Java

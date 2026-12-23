@@ -334,6 +334,8 @@ fn a_summons_own_target_is_not_a_friend() {
             cool_ms: 0,
             trigger_item_object_id: 0,
             item_potion: false,
+            targets: None,
+            shift: false,
         }),
     );
     assert!(not_friend(&world, aimed), "the summon's own target");
@@ -521,6 +523,21 @@ fn aoe_nuke_damages_the_whole_cluster() {
     use_magic(&mut world, CID, CASTER, 9200, true, false);
     // The cast is phased (not a toggle), so let it run to the finish.
     advance_ticks(&mut world, 60);
+
+    // `launchSkill` picks the targets and names every one of them in
+    // `MagicSkillLaunched`: count at 17, the ids from 21.
+    let launched = drain(&mut out)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_LAUNCHED)
+        .expect("MagicSkillLaunched broadcast");
+    let count = i32::from_le_bytes(launched[17..21].try_into().unwrap()) as usize;
+    let named: Vec<i32> = (0..count)
+        .map(|i| i32::from_le_bytes(launched[21 + 4 * i..25 + 4 * i].try_into().unwrap()))
+        .collect();
+    assert!(
+        named.contains(&a) && named.contains(&b) && !named.contains(&far),
+        "Launched names the whole sweep: {named:?}"
+    );
 
     assert!(hp_before(&world, a) < a0, "the primary target took damage");
     assert!(

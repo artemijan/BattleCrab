@@ -88,9 +88,10 @@ pub(crate) fn on_raid_attacked(world: &mut World, npc_oid: i32, attacker_oid: i3
 /// combat is cursed even without touching it — silenced for a good skill,
 /// petrified for a bad one.
 ///
-/// Java scans every `Attackable` within `ALT_PARTY_RANGE` of the caster, so
-/// helping a low-level party from outside the fight is caught too. The boss
-/// must be `isInCombat()`: casting near an idle boss is free.
+/// `SkillCaster.callSkill` scans every NPC within 1000 of the caster once the
+/// skill has landed, so helping a low-level party from outside the fight is
+/// caught too, and a cast that never finished is not. The boss must be
+/// `isInCombat()`: casting near an idle boss is free.
 pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_is_bad: bool) {
     if world.cfg.npc.disable_raid_curse {
         return;
@@ -98,12 +99,12 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
     if world.objects.get_component::<Player>(&caster_oid).is_none() {
         return;
     }
-    // `forEachVisibleObjectInRange(this, Attackable.class, ALT_PARTY_RANGE, …)`
-    // — the helper has no radius term (Java's visible-object scan is
-    // region-based), so the range is applied here.
+    // `forEachVisibleObjectInRange(player, Npc.class, 1000, …)` — the helper
+    // has no radius term (Java's visible-object scan is region-based), so the
+    // range is applied here.
     let nearby = crate::game_loop::space::visibility::visible_creatures(world, caster_oid);
     for npc_oid in nearby {
-        if !crate::geo::distance::within_2d(world, caster_oid, npc_oid, PARTY_RANGE) {
+        if !crate::geo::distance::within_2d(world, caster_oid, npc_oid, SKILL_SEE_RANGE) {
             continue;
         }
         if !super::common::in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
@@ -119,8 +120,37 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
     }
 }
 
-/// `Config.ALT_PARTY_RANGE`, the radius Java's visible-object scan uses.
-const PARTY_RANGE: f64 = 1500.0;
+/// The radius of `callSkill`'s skill-see scan.
+const SKILL_SEE_RANGE: f64 = 1000.0;
+
+/// `SkillCaster.callSkill`'s per-target check, ahead of the effects: a raid
+/// boss (`isRaid() && giveRaidCurse()`) more than 8 levels below the caster
+/// curses them for a bad skill aimed at it, and for any skill while it is
+/// fighting them (`getTarget() == caster` with the caster on its aggro
+/// list) — idle or not, which is what the scan above leaves out.
+pub(crate) fn on_skill_target(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill_is_bad: bool,
+) {
+    let is_raid = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&target_oid)
+        .is_some_and(|n| is_raid_template(world, n.npc_id));
+    if !is_raid || !should_curse(world, target_oid, caster_oid) {
+        return;
+    }
+    let fighting_caster = world
+        .objects
+        .get_component::<crate::model::npc::AggroList>(&target_oid)
+        .is_some_and(|a| a.most_hated() == Some(caster_oid));
+    if !skill_is_bad && !fighting_caster {
+        return;
+    }
+    let curse = if skill_is_bad { RAID_CURSE2 } else { RAID_CURSE };
+    apply_curse(world, target_oid, caster_oid, curse);
+}
 
 /// `curse.getSkill().applyEffects(attackable, player)` — the **boss** is the
 /// caster, so the debuff cannot be resisted as if the victim had cast it on

@@ -435,6 +435,17 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     drain(&mut out);
 
     use_magic(&mut world, CID, CASTER, 9520, true, false);
+    // `startCasting` hands `MagicSkillUse` the reuse it just armed, so the
+    // client's cooldown shade matches the server's.
+    let msu = drain(&mut out)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+        .expect("MagicSkillUse broadcast");
+    assert_eq!(
+        i32::from_le_bytes(msu[29..33].try_into().unwrap()),
+        10_000,
+        "MagicSkillUse carries the scaled reuse"
+    );
     advance_ticks(&mut world, 60);
 
     let spent = mp_before
