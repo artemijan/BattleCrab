@@ -320,36 +320,20 @@ fn buff_on_other_player_lands_on_target() {
     assert_eq!(pcs(&world, 3002).p_atk, base_p_atk, "restored after expiry");
 }
 
-/// Bug fix: casting a beneficial (`Target`-type) skill on a monster requires
-/// Ctrl (force). Without it the cast is refused (INVALID_TARGET); with it, it
-/// proceeds.
+/// `Target.java` asks for no Ctrl: a beneficial (`Target`-type) skill casts on
+/// a monster without force (parity round 11; the port used to refuse it with
+/// INVALID_TARGET unless Ctrl was held).
 #[test]
-fn buff_on_monster_requires_ctrl() {
+fn buff_on_monster_needs_no_ctrl() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 20;
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
 
-    // No Ctrl → refused, no cast.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::INVALID_TARGET
-    );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(
-        !world.objects.has_component::<Casting>(&3001),
-        "no cast on a mob without force"
-    );
-
-    // Ctrl (force) → the cast starts.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, true));
     assert!(
         world.objects.has_component::<Casting>(&3001),
-        "ctrl force-targets the mob"
+        "the cast starts on the mob without force"
     );
 }
 

@@ -3007,7 +3007,7 @@ fingerprint = "8f63f7bce3def9c5"
 reason = "the HP and MP effect gates: Java's isHpBlocked and isMpBlocked legs"
 
 [[ignore]]
-fingerprint = "127dec91ffd1ba48"
+fingerprint = "7079fa3773560c54"
 reason = "short component-reading closures over different components"
 
 [[ignore]]

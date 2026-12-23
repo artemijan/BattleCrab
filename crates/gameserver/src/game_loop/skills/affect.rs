@@ -48,10 +48,11 @@ use crate::world::{World, regions_adjacent};
 /// Resolve the full set of creatures a cast lands on.
 ///
 /// Java `Skill.getTargetsAffected(creature, target)`. For `Range` and the group
-/// scopes the primary target is first and always included, so callers that
-/// treat the first entry specially behave as they did before scopes existed.
-/// Three families are **not** like that and the affected set can come back
-/// without the target, or empty:
+/// scopes the primary target comes first when it is affected at all; `Range`
+/// drops a dead one (but for the corpse target types), the group scopes run it
+/// through their filter like everyone else, and `Single` asks the affect
+/// object. Three families leave the target out by design, and the affected
+/// set can come back without it, or empty:
 ///
 /// - the geometric scopes, whose geometry applies to the primary target too —
 ///   a FAN cast at someone behind the caster misses them, and RING_RANGE
@@ -59,6 +60,8 @@ use crate::world::{World, regions_adjacent};
 /// - `PointBlank`, which sweeps the ring around the target and deliberately
 ///   leaves the target itself out of it (see [`Centre`]);
 /// - `Ground`, which has no creature target at all.
+///
+/// A monster's good skill then loses every playable it found.
 pub(crate) fn targets_affected(
     world: &mut World,
     caster_oid: i32,
@@ -69,18 +72,23 @@ pub(crate) fn targets_affected(
     // the top of each handler), so it must be drawn before the sweep.
     let limit = skill.affect_limit(|bound| world.roll(bound));
 
-    match skill.affect_scope {
-        // `Single.java` — and every scope we haven't ported yet, which Java
-        // would refuse outright ("Target affect scope ... is not currently
-        // handled") but which is far less disruptive to treat as single-target.
-        AffectScope::Single | AffectScope::Other => vec![target_oid],
+    let mut out = match skill.affect_scope {
+        // `Single.java`: the target if the affect object takes it.
+        AffectScope::Single => single(world, caster_oid, target_oid, skill),
+        // A scope with no handler: `getTargetsAffected` returns null and
+        // `SkillCaster.launchSkill` falls back to `singletonList(target)`.
+        AffectScope::Other => vec![target_oid],
+        // `Range.java` and `PointBlank.java` both fork on GROUND: the sweep
+        // centres on the stored world position, and the caster sentinel is
+        // NOT in the result.
+        AffectScope::Range if skill.target_type == TargetType::Ground => {
+            sweep_ground(world, caster_oid, skill, limit, Centre::Target)
+        }
         AffectScope::Range => {
             sweep_radius(world, caster_oid, target_oid, skill, limit, Centre::Target)
         }
-        // `PointBlank.java` forks on GROUND: the sweep centres on the stored
-        // world position, and the caster sentinel is NOT in the result.
         AffectScope::PointBlank if skill.target_type == TargetType::Ground => {
-            sweep_ground(world, caster_oid, skill, limit)
+            sweep_ground(world, caster_oid, skill, limit, Centre::PointBlank)
         }
         AffectScope::PointBlank => sweep_radius(
             world,
@@ -140,6 +148,30 @@ pub(crate) fn targets_affected(
         // `ValakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
         // scope.` and nothing else: `forEachAffected` never calls `action`.
         AffectScope::Valakas | AffectScope::Wyvern => Vec::new(),
+    };
+    let world: &World = world;
+    // `Skill.getTargetsAffected`: "Prevent monsters buffing playables." — on
+    // every scope, the primary target and summons included.
+    if !skill.is_bad() && is_monster(world, caster_oid) {
+        out.retain(|&oid| !crate::game_loop::helpers::is_playable(world, oid));
+    }
+    out
+}
+
+/// `Single.java`: the target when the affect object takes it; a GROUND cast
+/// adds the caster, whose stored position the effects read.
+///
+/// Java accepts the caster for GROUND and then the target, which for GROUND
+/// *is* the caster, again when the affect object passes, so a FRIEND ground
+/// skill (Summon Protection Stone) would land twice. The port lands it once.
+fn single(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) -> Vec<i32> {
+    if skill.target_type == TargetType::Ground {
+        return vec![caster_oid];
+    }
+    if passes_affect_object(world, caster_oid, target_oid, skill.affect_object) {
+        vec![target_oid]
+    } else {
+        Vec::new()
     }
 }
 
@@ -201,7 +233,15 @@ fn sweep_radius(
     // `npc_cast`) hit the far-away player it was aimed at. Java sweeps the ring
     // and nothing else.
     let seeds_target = centre == Centre::Target;
-    let mut out = if seeds_target {
+    // `Range.java` dead leg: only the corpse target types keep the dead;
+    // `PointBlank.java`'s: only the `OBJECT_DEAD_NPC_BODY` affect object does.
+    let keeps_dead = match centre {
+        Centre::Target => corpse_skill(skill),
+        Centre::PointBlank => skill.affect_object == AffectObject::DeadNpcBody,
+    };
+    // `Range.java` runs its filter over the origin first: the dead leg and the
+    // limit apply to it, the affect object and line of sight do not.
+    let mut out = if seeds_target && (keeps_dead || !creature_dead(world, target_oid)) {
         vec![target_oid]
     } else {
         Vec::new()
@@ -220,10 +260,9 @@ fn sweep_radius(
     // PointBlank (`canSeeTarget(target, c)`).
     let los_from = maybe_position(world, target_oid);
 
-    // `affected` counts the primary target: Java's Range handler runs the
-    // filter over the origin object first and increments there. PointBlank
-    // starts from zero because it never adds one.
-    let mut affected = i32::from(seeds_target);
+    // `affected` counts the primary target when Range's filter took it.
+    // PointBlank starts from zero because it never adds one.
+    let mut affected = out.len() as i32;
     for candidate in candidates(world, centre_oid) {
         // Already in `out` for Range; excluded by `forEachVisibleObjectInRange`
         // for PointBlank, whose reference object is the target.
@@ -239,23 +278,7 @@ fn sweep_radius(
         if seeds_target && candidate == caster_oid && target_oid != caster_oid {
             continue;
         }
-        // `PointBlank.java` alone keeps the dead for `OBJECT_DEAD_NPC_BODY`
-        // (`c.isDead() && (skill.getAffectObject() != OBJECT_DEAD_NPC_BODY)`);
-        // `Range.java` has only the corpse target types.
-        let keeps_dead = corpse_skill(skill)
-            || (centre == Centre::PointBlank && skill.affect_object == AffectObject::DeadNpcBody);
         if is_dead(world, candidate) && !keeps_dead {
-            continue;
-        }
-        // Dist-local fix in `Range.java` (82a54bbc, "Fix minion buffs are
-        // given to players"): a monster's *good* skill never sweeps players
-        // in, so a mob's mass-buff can't land on bystanders. The primary
-        // target is exempt, like the affect-object bypass Java gives it.
-        if candidate != target_oid
-            && !skill.is_bad()
-            && is_monster(world, caster_oid)
-            && world.objects.has_component::<Player>(&candidate)
-        {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
@@ -280,88 +303,17 @@ fn sweep_radius(
     out
 }
 
-/// `Party.java` / `Pledge.java` — the target's group rather than a raw radius.
-/// Both still respect `affect_range` (Java filters members by distance from the
-/// *target*) and the limit.
-fn sweep_group(
-    world: &World,
-    caster_oid: i32,
-    target_oid: i32,
-    skill: &Skill,
-    limit: i32,
-    group: Group,
-) -> Vec<i32> {
-    let mut out = vec![target_oid];
-    let Some(origin) = maybe_position(world, target_oid) else {
-        return out;
-    };
-    let range = skill.affect_range;
-
-    let members: Vec<i32> = match group {
-        // `Alliance` is only reachable from the DEAD_* sweep, which never
-        // calls this helper.
-        Group::Alliance => vec![target_oid],
-        Group::Party => crate::game_loop::party::group_or_self(world, target_oid),
-        // `PartyPledge.java` rejects a candidate only when it shares
-        // *neither* the clan nor the party.
-        Group::PartyOrClan => world
-            .in_game_player_oids()
-            .filter(|&oid| same_clan(world, oid, target_oid) || same_party(world, oid, target_oid))
-            .collect(),
-        Group::Clan => {
-            let clan_id = clan_of_or_zero(world, target_oid);
-            if clan_id <= 0 {
-                vec![target_oid]
-            } else {
-                world
-                    .in_game_player_oids()
-                    .filter(|&oid| {
-                        world
-                            .objects
-                            .get_component::<Player>(&oid)
-                            .is_some_and(|p| p.clan_id == clan_id)
-                    })
-                    .collect()
-            }
-        }
-    };
-
-    let mut affected = 1;
-    for member in members {
-        if member == target_oid {
-            continue;
-        }
-        if limit > 0 && affected >= limit {
-            break;
-        }
-        if is_dead(world, member) {
-            continue; // Java: `p.isDead()` drops the member
-        }
-        let Some(pos) = maybe_position(world, member) else {
-            continue;
-        };
-        if range > 0 && !within(&origin, &pos, range) {
-            continue;
-        }
-        if !passes_affect_object(world, caster_oid, member, skill.affect_object) {
-            continue;
-        }
-        out.push(member);
-        affected += 1;
-    }
-    out
-}
-
-/// `DeadPledge.java` / `DeadParty.java` / `DeadUnion.java` — the mass-resurrect
-/// fan-out: the **corpses** of the target's group within `affect_range`.
+/// `Party.java` / `Pledge.java` / `PartyPledge.java` — the target's group
+/// rather than a raw radius.
 ///
-/// Three things separate it from [`sweep_group`], and each one matters:
-/// - a candidate qualifies **because** it is dead (`!p.isDead()` → drop);
-/// - the **origin itself is filtered**, not assumed in. Mass Resurrection is
-///   `targetType SELF`, so the origin is the living caster, who fails the
-///   dead test and is correctly left out of their own resurrection;
-/// - the affect limit therefore counts from 0, not from 1.
-fn sweep_dead_group(
+/// The sweep is over **playables**: a pet or servitor is judged by its owner
+/// (`plbl.asPlayer()`), so a party buff lands on the members' summons too,
+/// and the affect object is asked about the owner. The target runs the same
+/// filter as everyone else (a dead target is dropped), and the others must
+/// stand within `affect_range` of it — a radius of 0 finds nobody, as Java's
+/// `forEachVisibleObjectInRange` does. `Party.java` alone leaves the caster
+/// out when they are not the target, and alone has an NPC branch.
+fn sweep_group(
     world: &World,
     caster_oid: i32,
     target_oid: i32,
@@ -373,41 +325,177 @@ fn sweep_dead_group(
         return Vec::new();
     };
     let range = skill.affect_range;
+    if !crate::game_loop::helpers::is_playable(world, target_oid) {
+        return if group == Group::Party && crate::game_loop::helpers::is_npc(world, target_oid) {
+            sweep_npc_party(world, caster_oid, target_oid, skill, limit, &origin)
+        } else {
+            Vec::new()
+        };
+    }
+    let player = crate::game_loop::combat::pvp::acting_player(world, target_oid);
+    let clan_id = clan_of_or_zero(world, player);
 
-    let same_group = |oid: i32| -> bool {
-        if oid == target_oid {
-            return true;
+    let mut affected = 0;
+    let mut filter = |c: i32| -> bool {
+        if group == Group::Party && c == caster_oid && target_oid != caster_oid {
+            return false;
         }
-        match group {
-            Group::Clan => same_clan(world, oid, target_oid),
-            // A command channel widens `Alliance` past the single party (Java
-            // compares the two parties' `getCommandChannel()`); `Party` stops
-            // at the party itself.
-            Group::Party => same_party(world, oid, target_oid),
-            Group::Alliance => {
-                same_party(world, oid, target_oid) || same_command_channel(world, oid, target_oid)
-            }
-            Group::PartyOrClan => {
-                same_clan(world, oid, target_oid) || same_party(world, oid, target_oid)
+        if limit > 0 && affected >= limit {
+            return false;
+        }
+        // `p = plbl.asPlayer()`: the owner of a summon, alive.
+        let p = crate::game_loop::combat::pvp::acting_player(world, c);
+        if !world.objects.has_component::<Player>(&p) || is_dead(world, p) {
+            return false;
+        }
+        if p != player {
+            let p_clan = clan_of_or_zero(world, p);
+            let fits = match group {
+                Group::Party => same_party(world, p, player),
+                Group::Clan => p_clan != 0 && p_clan == clan_id,
+                Group::PartyOrClan => {
+                    (clan_id != 0 && p_clan == clan_id) || same_party(world, p, player)
+                }
+                // Only the DEAD_* sweep groups by command channel.
+                Group::Alliance => false,
+            };
+            if !fits {
+                return false;
             }
         }
+        if !passes_affect_object(world, caster_oid, p, skill.affect_object) {
+            return false;
+        }
+        affected += 1;
+        true
     };
 
     let mut out = Vec::new();
+    if filter(target_oid) {
+        out.push(target_oid);
+    }
+    for candidate in candidates(world, target_oid) {
+        if candidate == target_oid || !crate::game_loop::helpers::is_playable(world, candidate) {
+            continue;
+        }
+        let in_range =
+            maybe_position(world, candidate).is_some_and(|pos| within(&origin, &pos, range));
+        if in_range && filter(candidate) {
+            out.push(candidate);
+        }
+    }
+    out
+}
+
+/// `Party.java`'s NPC branch: the target NPC and the living NPCs around it
+/// that it may not attack (`n.isAutoAttackable(npc)`), the caster aside.
+fn sweep_npc_party(
+    world: &World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    limit: i32,
+    origin: &Position,
+) -> Vec<i32> {
     let mut affected = 0;
-    for oid in world.in_game_player_oids() {
+    let mut filter = |n: i32| -> bool {
+        if limit > 0 && affected >= limit {
+            return false;
+        }
+        if is_dead(world, n)
+            || crate::game_loop::combat::target::is_auto_attackable(world, target_oid, n)
+            || !passes_affect_object(world, caster_oid, n, skill.affect_object)
+        {
+            return false;
+        }
+        affected += 1;
+        true
+    };
+    let mut out = Vec::new();
+    if filter(target_oid) {
+        out.push(target_oid);
+    }
+    let Some(region) = region_cell_of(world, target_oid) else {
+        return out;
+    };
+    for n in world.npcs_visible_from(region) {
+        if n == target_oid || n == caster_oid || !crate::game_loop::helpers::is_npc(world, n) {
+            continue;
+        }
+        let in_range =
+            maybe_position(world, n).is_some_and(|pos| within(origin, &pos, skill.affect_range));
+        if in_range && filter(n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// `DeadPledge.java` / `DeadParty.java` / `DeadUnion.java` /
+/// `DeadPartyPledge.java` — the mass-resurrect fan-out: the **corpses** of the
+/// target's group within `affect_range`.
+///
+/// Three things separate it from [`sweep_group`], and each one matters:
+/// - a candidate qualifies **because** it is dead (`!p.isDead()` → drop);
+/// - the **origin itself is filtered**, not assumed in. Mass Resurrection is
+///   `targetType SELF`, so the origin is the living caster, who fails the
+///   dead test and is correctly left out of their own resurrection;
+/// - the affect limit therefore counts from 0, not from 1.
+///
+/// Java tests the origin first, then sweeps the playables within
+/// `affect_range` of it (a radius of 0 finds nobody). Its sweep also lets a
+/// summon through when its *owner* is a corpse of the group (`plbl.asPlayer()`
+/// is the owner) and then resurrects the summon; the port takes players only,
+/// which is what a mass resurrection means.
+fn sweep_dead_group(
+    world: &World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    limit: i32,
+    group: Group,
+) -> Vec<i32> {
+    if !crate::game_loop::helpers::is_playable(world, target_oid) {
+        return Vec::new();
+    }
+    let Some(origin) = maybe_position(world, target_oid) else {
+        return Vec::new();
+    };
+    let player = crate::game_loop::combat::pvp::acting_player(world, target_oid);
+    let range = skill.affect_range;
+
+    let same_group = |oid: i32| -> bool {
+        if oid == player {
+            return true;
+        }
+        match group {
+            Group::Clan => same_clan(world, oid, player),
+            // A command channel widens `Alliance` past the single party (Java
+            // compares the two parties' `getCommandChannel()`); `Party` stops
+            // at the party itself.
+            Group::Party => same_party(world, oid, player),
+            Group::Alliance => {
+                same_party(world, oid, player) || same_command_channel(world, oid, player)
+            }
+            Group::PartyOrClan => same_clan(world, oid, player) || same_party(world, oid, player),
+        }
+    };
+
+    let others = world.in_game_player_oids().filter(|&oid| oid != target_oid);
+    let mut out = Vec::new();
+    let mut affected = 0;
+    for oid in std::iter::once(target_oid).chain(others) {
         if limit > 0 && affected >= limit {
             break;
         }
-        if !is_dead(world, oid) || !same_group(oid) {
+        if !world.objects.has_component::<Player>(&oid) || !is_dead(world, oid) || !same_group(oid)
+        {
             continue;
         }
-        let Some(pos) = maybe_position(world, oid) else {
-            continue;
-        };
-        // Java measures from the *origin playable* (the caster, for a SELF
-        // cast) and lets the origin itself through without a range test.
-        if oid != target_oid && range > 0 && !within(&origin, &pos, range) {
+        // The origin is tested without a range; the sweep measures from it.
+        if oid != target_oid
+            && !maybe_position(world, oid).is_some_and(|pos| within(&origin, &pos, range))
+        {
             continue;
         }
         if !passes_affect_object(world, caster_oid, oid, skill.affect_object) {
@@ -473,9 +561,13 @@ fn sweep_sorted_by_hp(
         out.push(target_oid);
     }
     // `Comparator.comparingInt(Creature::getCurrentHpPercent)` — a stable sort
-    // on the truncated percentage.
+    // on `(int) ((currentHp * 100) / maxHp)`, multiplied before dividing.
     out.sort_by_key(|&oid| {
-        crate::game_loop::helpers::hp_fraction(world, oid).map_or(0, |f| (f * 100.0) as i32)
+        world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .filter(|v| v.max_hp > 0)
+            .map_or(0, |v| (v.cur_hp * 100.0 / v.max_hp as f64) as i32)
     });
     out
 }
@@ -483,8 +575,8 @@ fn sweep_sorted_by_hp(
 /// `SummonExceptMaster.java` — the servitor and pet of the target's acting
 /// player, alive, within `affect_range` of the target. The owner is never in it.
 ///
-/// Java's `Util.checkIfInRange` pads the radius with both collision radii;
-/// this measures centre to centre.
+/// `LocationUtil.checkIfInRange(affectRange, c, target, true)`: 3D, the
+/// radius padded with both collision radii; 0 means no range test.
 fn sweep_summons(
     world: &World,
     caster_oid: i32,
@@ -506,13 +598,20 @@ fn sweep_summons(
         .into_iter()
         .chain(crate::game_loop::servitor::pet_of(world, owner));
 
+    let radius = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::space::Collision>(&oid)
+            .map_or(0, |c| c.radius as i32)
+    };
     let mut out = Vec::new();
     for summon in summons {
         if is_dead(world, summon) {
             continue;
         }
+        let reach = range + radius(summon) + radius(target_oid);
         let in_range =
-            maybe_position(world, summon).is_some_and(|pos| within(&origin, &pos, range));
+            maybe_position(world, summon).is_some_and(|pos| within(&origin, &pos, reach));
         if range > 0 && !in_range {
             continue;
         }
@@ -527,10 +626,10 @@ fn sweep_summons(
     out
 }
 
-/// `StaticObjectScope.java` — the doors within `affect_range` of the target
-/// (`c.isDoor() || c instanceof StaticObject`; doors are the only static
-/// object this port spawns). The target itself is tested first, so a `SELF`
-/// cast drops its own caster for not being a door.
+/// `StaticObjectScope.java` — the doors and static objects within
+/// `affect_range` of the target (`c.isDoor() || c instanceof StaticObject`).
+/// The target itself is tested first, so a `SELF` cast drops its own caster
+/// for being neither.
 fn sweep_static_objects(
     world: &World,
     caster_oid: i32,
@@ -544,22 +643,24 @@ fn sweep_static_objects(
     ) else {
         return Vec::new();
     };
-    // A door has no `Vitals`; it is dead when breached (`current_hp` 0).
-    let standing_door = |oid: i32| {
+    let is_static = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::door::Door>(&oid)
-            .is_some_and(|d| d.current_hp > 0)
+            .has_component::<crate::model::door::Door>(&oid)
+            || world
+                .objects
+                .has_component::<crate::model::static_object::StaticObj>(&oid)
     };
 
     let mut out = Vec::new();
-    let mut doors = world.doors_visible_from(region);
-    doors.retain(|&d| d != target_oid);
-    for candidate in std::iter::once(target_oid).chain(doors) {
+    let mut statics = world.doors_visible_from(region);
+    statics.extend(world.statics_visible_from(region));
+    statics.retain(|&d| d != target_oid);
+    for candidate in std::iter::once(target_oid).chain(statics) {
         if limit > 0 && out.len() as i32 >= limit {
             break;
         }
-        if !standing_door(candidate) {
+        if !is_static(candidate) || creature_dead(world, candidate) {
             continue;
         }
         let in_range = maybe_position(world, candidate)
@@ -575,16 +676,29 @@ fn sweep_static_objects(
     out
 }
 
-/// `PointBlank.java`'s GROUND branch — everything within `affect_range` of
-/// the **stored world position** (3D, `isInsideRadius3D(worldPosition, …)`),
-/// with the usual point-blank filter on top.
+/// The GROUND branch of `PointBlank.java` and `Range.java` — everything within
+/// `affect_range` of the **stored world position** (3D,
+/// `isInsideRadius3D(worldPosition, …)`), with the handler's filter on top.
+/// The two filters differ only in their dead leg (see [`sweep_radius`]); the
+/// rest of Range's (the caster unless targeted, the affect-object bypass for
+/// the target) concerns the caster sentinel, whom the sweep skips anyway.
 ///
 /// The result never contains the caster: they are the ground cast's sentinel
 /// "target", Java's world sweep skips its origin object, and no origin test
 /// re-adds them — so a Volcano cannot burn its own caster even with an `ALL`
 /// affect object. A caster with no stored position sweeps nothing (Java's
 /// `worldPosition != null` gate; non-players never have one).
-fn sweep_ground(world: &World, caster_oid: i32, skill: &Skill, limit: i32) -> Vec<i32> {
+fn sweep_ground(
+    world: &World,
+    caster_oid: i32,
+    skill: &Skill,
+    limit: i32,
+    centre: Centre,
+) -> Vec<i32> {
+    let keeps_dead = match centre {
+        Centre::Target => corpse_skill(skill),
+        Centre::PointBlank => skill.affect_object == AffectObject::DeadNpcBody,
+    };
     let Some(gp) = world
         .objects
         .get_component::<crate::model::components::space::GroundSkillTarget>(&caster_oid)
@@ -592,7 +706,7 @@ fn sweep_ground(world: &World, caster_oid: i32, skill: &Skill, limit: i32) -> Ve
     else {
         return Vec::new();
     };
-    let centre = Position {
+    let point = Position {
         x: gp.x,
         y: gp.y,
         z: gp.z,
@@ -613,13 +727,13 @@ fn sweep_ground(world: &World, caster_oid: i32, skill: &Skill, limit: i32) -> Ve
         if limit > 0 && affected >= limit {
             break;
         }
-        if is_dead(world, candidate) && !corpse_skill(skill) {
+        if is_dead(world, candidate) && !keeps_dead {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
             continue;
         };
-        if !within(&centre, &pos, skill.affect_range) {
+        if !within(&point, &pos, skill.affect_range) {
             continue;
         }
         if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
@@ -903,10 +1017,30 @@ fn corpse_skill(skill: &Skill) -> bool {
     matches!(skill.target_type, TargetType::NpcBody | TargetType::PcBody)
 }
 
-/// The same "is this a monster" test the targeting code uses: an NPC whose
-/// template is auto-attackable.
+/// Java `creature.isMonster()` as `Skill.getTargetsAffected` reads it: a
+/// `Monster` instance. A tamed beast is one in Java too (`TamedBeast extends
+/// FeedableBeast extends Monster`), which would strip its owner from every buff
+/// it exists to cast; the port leaves it out, which is what the rule means.
 fn is_monster(world: &World, oid: i32) -> bool {
-    npc_template(world, oid).is_some_and(|t| t.is_auto_attackable())
+    npc_template(world, oid).is_some_and(|t| t.is_monster() && t.type_name != "TamedBeast")
+}
+
+/// `Creature.isDead()` over the creatures a scope may meet: a door is dead
+/// when breached, a static object never, and anything else by its `Vitals`.
+fn creature_dead(world: &World, oid: i32) -> bool {
+    if let Some(door) = world
+        .objects
+        .get_component::<crate::model::door::Door>(&oid)
+    {
+        return door.current_hp <= 0;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&oid)
+    {
+        return false;
+    }
+    is_dead(world, oid)
 }
 
 /// 3D radius test (Java `isInsideRadius3D`).
@@ -940,7 +1074,7 @@ pub(crate) fn passes_affect_object(
             world.objects.has_component::<Player>(&candidate)
                 && is_friend(world, caster_oid, candidate)
         }
-        AffectObject::Clan => same_clan(world, caster_oid, candidate),
+        AffectObject::Clan => clan_object(world, caster_oid, candidate),
         // `UndeadRealEnemy.checkAffectedObject` — "you are not an enemy of
         // yourself", then `isUndead() && isAutoAttackable(creature)`.
         // `isUndead()` is `Creature`-false and `Npc`-true-when-race-UNDEAD, so
@@ -969,12 +1103,11 @@ pub(crate) fn passes_affect_object(
                 || (crate::game_loop::skills::trap::is_trap(world, candidate)
                     && !crate::game_loop::skills::trap::can_be_seen(world, candidate, caster_oid))
         }
-        // `ObjectDeadNpcBody.checkAffectedObject`.
+        // `ObjectDeadNpcBody.checkAffectedObject`: `target.isNpc()`, which a
+        // pet or servitor is not.
         AffectObject::DeadNpcBody => {
             caster_oid != candidate
-                && world
-                    .objects
-                    .has_component::<crate::model::npc::Npc>(&candidate)
+                && crate::game_loop::helpers::is_npc(world, candidate)
                 && is_dead(world, candidate)
         }
         // `HiddenPlace.checkAffectedObject` is `return false`.
@@ -986,6 +1119,38 @@ pub(crate) fn passes_affect_object(
             .get_component::<crate::model::npc::Npc>(&candidate)
             .is_some_and(|n| world.data.categories.contains("WYVERN_GROUP", n.npc_id)),
     }
+}
+
+/// `Clan.checkAffectedObject`: the caster itself; for a player caster (a
+/// summon's owner) a target of the same clan — `target.getClan()`, which only
+/// a player has; for an NPC caster an NPC target in its faction
+/// (`Npc.isInMyClan`: the caster's `ALL` takes everyone).
+fn clan_object(world: &World, caster_oid: i32, candidate: i32) -> bool {
+    if caster_oid == candidate {
+        return true;
+    }
+    let player = crate::game_loop::combat::pvp::acting_player(world, caster_oid);
+    if world.objects.has_component::<Player>(&player) {
+        let clan = clan_of_or_zero(world, player);
+        return clan != 0 && clan == clan_of_or_zero(world, candidate);
+    }
+    if !crate::game_loop::helpers::is_npc(world, caster_oid)
+        || !crate::game_loop::helpers::is_npc(world, candidate)
+    {
+        return false;
+    }
+    let (Some(mine), Some(theirs)) = (
+        npc_template(world, caster_oid),
+        npc_template(world, candidate),
+    ) else {
+        return false;
+    };
+    !mine.clans.is_empty()
+        && !theirs.clans.is_empty()
+        && mine
+            .clans
+            .iter()
+            .any(|c| c == "ALL" || theirs.clans.contains(c))
 }
 
 /// `NotFriend.checkAffectedObject` — **not the complement of [`is_friend`]**.
@@ -1068,21 +1233,29 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     if crate::game_loop::events::tvt::same_team(world, caster, target) {
         return false;
     }
+    // `targetPlayer.inObserverMode()`: the Broadcasting Tower's spectator and
+    // the Olympiad's alike.
     if world
         .objects
         .has_component::<crate::model::components::player::OlympiadObserver>(&target)
+        || world
+            .objects
+            .has_component::<crate::model::components::player::Observing>(&target)
     {
         return false;
     }
     // A siege zone decides on its own terms and short-circuits the rest.
-    if crate::game_loop::combat::pvp::is_in_siege(world, candidate) {
-        return !siege_friend(world, caster, target);
+    // `ZoneId.SIEGE` is set on anyone inside a running siege's zone.
+    if crate::game_loop::combat::pvp::active_siege_residence(world, candidate).is_some() {
+        return !crate::game_loop::combat::pvp::is_siege_friend(world, caster, target);
     }
-    let pvp_zone = |oid: i32| {
+    // `isInsideZone(PVP) && !isInsideZone(SIEGE)` on the creatures themselves:
+    // an arena.
+    let arena = |oid: i32| {
         crate::game_loop::combat::pvp::in_pvp_zone(world, oid)
-            && !crate::game_loop::combat::pvp::is_in_siege(world, oid)
+            && crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_none()
     };
-    if pvp_zone(caster) && pvp_zone(candidate) {
+    if arena(caster_oid) && arena(candidate) {
         return true;
     }
     let duel_of = |oid: i32| {
@@ -1133,6 +1306,10 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     // "At this point summon should be prevented from attacking friendly
     // targets": a summon's own target is an enemy once every friendly leg
     // above has passed on it. `creature.getTarget()` is the cast's aim.
+    // `NotFriendPc` has no such leg.
+    if players_only {
+        return flagged || pk;
+    }
     let summons_aim = crate::game_loop::servitor::owner_of(world, caster_oid).and_then(|_| {
         world
             .objects
@@ -1179,15 +1356,6 @@ fn mutual_clan_war(world: &World, a: i32, b: i32) -> bool {
     clans::wars::at_war_between(world, x, y)
 }
 
-/// `Player.isSiegeFriend(target)` — same side of the siege the target stands in.
-fn siege_friend(world: &World, a: i32, b: i32) -> bool {
-    crate::game_loop::combat::pvp::active_siege_residence(world, a)
-        .zip(crate::game_loop::combat::pvp::active_siege_residence(
-            world, b,
-        ))
-        .is_some_and(|(x, y)| x == y)
-}
-
 /// `Friend.checkAffectedObject`. Between two players: the caster, the same
 /// command channel (with `AltCommandChannelFriends`), party, clan or alliance,
 /// the same side of a siege, and otherwise any neutral player, neither flagged
@@ -1196,6 +1364,8 @@ fn siege_friend(world: &World, a: i32, b: i32) -> bool {
 /// attack — a monster's friends are the other monsters — and a monster is
 /// never a player's friend.
 fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
+    // The zone legs read the creatures themselves.
+    let (raw_caster, raw_candidate) = (caster_oid, candidate);
     // Java's friend tests run on `getActingPlayer()` — an owned summon (a
     // symbol totem, a servitor) counts as its owner, so a Day of Doom seal
     // never curses the player who dropped it, or their party/clan.
@@ -1219,12 +1389,11 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if same_party(world, caster, target) {
         return true;
     }
-    // A siege zone counts as `ZoneId.PVP` while its siege runs.
-    let pvp = |oid: i32| {
-        crate::game_loop::combat::pvp::in_pvp_zone(world, oid)
-            || crate::game_loop::combat::pvp::is_in_siege(world, oid)
-    };
-    if pvp(caster) && pvp(target) {
+    // A siege zone counts as `ZoneId.PVP` while its siege runs, for anyone
+    // standing in it.
+    if crate::game_loop::combat::pvp::inside_pvp_zone(world, raw_caster)
+        && crate::game_loop::combat::pvp::inside_pvp_zone(world, raw_candidate)
+    {
         return false;
     }
     let duel_of = |oid: i32| {
@@ -1256,8 +1425,8 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if ally != 0 && ally == ally_of(target) {
         return true;
     }
-    if crate::game_loop::combat::pvp::is_in_siege(world, target) {
-        return siege_friend(world, caster, target);
+    if crate::game_loop::combat::pvp::active_siege_residence(world, raw_candidate).is_some() {
+        return crate::game_loop::combat::pvp::is_siege_friend(world, caster, target);
     }
     let flagged = world
         .objects
