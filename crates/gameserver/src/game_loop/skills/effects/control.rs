@@ -152,8 +152,9 @@ fn same_npc_faction(world: &World, a_oid: i32, b_oid: i32) -> bool {
 }
 
 /// `effected.setTarget(target)` + `setIntention(AI_INTENTION_ATTACK, target)`,
-/// in the two shapes this port has: hate for an NPC, a plain target swap for a
-/// player.
+/// in the two shapes this port has: hate for an NPC; for a player the target
+/// swap and then the attack intention (`PlayerAI.onIntentionAttack`, no click
+/// gates), so a confused player swings at whoever they were turned on.
 pub(crate) fn retarget_onto(world: &mut World, victim_oid: i32, new_target_oid: i32) {
     if crate::game_loop::combat::is_npc_oid(victim_oid) {
         force_attack_target(world, victim_oid, new_target_oid);
@@ -164,6 +165,9 @@ pub(crate) fn retarget_onto(world: &mut World, victim_oid: i32, new_target_oid: 
             victim_oid,
             Some(new_target_oid),
         );
+        if crate::game_loop::combat::target::current(world, victim_oid) == Some(new_target_oid) {
+            crate::game_loop::combat::resume_attack_intent(world, victim_oid, new_target_oid);
+        }
     }
 }
 
@@ -299,38 +303,185 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
     }
 }
 
-/// The mute family's `onStart` side effects, keyed on the flags the landed
-/// skill carries:
-///
-/// - `Mute` (`MUTED`) drops the cast the target was mid-way through, otherwise
-///   a mute landing during a cast would let that cast finish. **Raid bosses
-///   are immune** (Java's `effected.isRaid()` bail), which is what stops a
-///   single silence from neutering a raid.
-/// - `PhysicalDamageMute` (`PSYCHICAL_ATTACK_MUTED`) drops the swing in flight
-///   (`abortAttack()`), raid or not — its handler has no raid check.
-///
-/// `PhysicalMute`'s `onStart` only notifies the AI: it aborts neither the cast
-/// nor the swing. None of these touch movement — a silenced character walks
-/// normally.
-pub(crate) fn apply_mute_interrupt(world: &mut World, target_oid: i32, skill: &Skill) {
-    let flags = skill.effect_flags();
-    if flags & crate::model::skill::effect_flag::PSYCHICAL_ATTACK_MUTED != 0 {
-        crate::game_loop::combat::abort_attack(world, target_oid);
+/// `BuffInfo.initializeEffects` → each landed effect's `canStart` and
+/// `onStart`, in XML order, for a buff `EffectList.add` has just accepted.
+/// Both success tails of [`super::apply_continuous_effects`] call it once the
+/// buff is on the effected, so a resisted, debuff-blocked or out-stacked skill
+/// starts nothing (Java adds no `BuffInfo`, so no `onStart` fires), and a buff
+/// restored at login or stolen by `StealAbnormal` starts again, as Java's
+/// `applyEffects` does there. The `continuousInstant` half (`AirBind`,
+/// `Disarmor`, the knock-down) runs earlier, ahead of the stacking check.
+pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
+    use crate::model::punishment::PunishmentType;
+    use crate::model::skill::effects::SkillEffect;
+    let is_player = world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid);
+    for effect in &skill.effects {
+        match effect {
+            SkillEffect::BlockActions { .. } => apply_block_actions_interrupt(world, target_oid),
+            SkillEffect::Root => root_start(world, target_oid),
+            // `Mute.onStart` drops the cast the target was mid-way through.
+            // **Raid bosses are immune** (`isRaid()` bail), which is what stops
+            // a single silence from neutering a raid. Java's `abortCast()` →
+            // `stopCasting(true)` sends `MagicSkillCanceled`.
+            SkillEffect::Mute => {
+                if !npc::is_raid_npc(world, target_oid) {
+                    crate::game_loop::skills::cast::abort_all_skill_casters(world, target_oid);
+                }
+            }
+            // `PhysicalDamageMute.onStart`: the swing in flight, raid or not.
+            // `PhysicalMute.onStart` only notifies the AI.
+            SkillEffect::PhysicalDamageMute => crate::game_loop::combat::abort_attack(world, target_oid),
+            // `Fear.onStart` — the first shove, directly away from the caster.
+            // The repeats come off the tick chain.
+            SkillEffect::Fear { .. } if fear_can_start(world, target_oid) => {
+                fear_action(world, Some(caster_oid), target_oid);
+            }
+            SkillEffect::FakeDeath { .. } => fake_death(world, target_oid),
+            SkillEffect::Betray => super::summoning::betray(world, caster_oid, target_oid),
+            // `Transformation.onStart` — the state half of `//transform`; the
+            // landed buff's `UserInfo` and the transform extras follow in the
+            // tail. The cast-time gate already refuses a second transform.
+            SkillEffect::Transform { transformation_id } => {
+                crate::game_loop::admin::transforms::apply_transform_state(
+                    world,
+                    target_oid,
+                    *transformation_id,
+                    true,
+                );
+            }
+            // `ChangeBody.onStart`: one `Rnd.get(100)`, the first row with
+            // `min <= roll < max`, and `transform(id, false)` — no transform
+            // skills. Only a player has a transform state in this port.
+            SkillEffect::ChangeBody { templates } if is_player => {
+                let roll = world.roll(100);
+                if let Some(&(id, ..)) = templates
+                    .iter()
+                    .find(|&&(_, min, max)| max > roll && roll >= min)
+                {
+                    crate::game_loop::admin::transforms::apply_transform_state(
+                        world, target_oid, id, false,
+                    );
+                }
+            }
+            // The bot-report punishments, players only (`canStart`), each under
+            // its handler's reason text.
+            SkillEffect::BlockChat if is_player => super::start_bot_report_punishment(
+                world,
+                target_oid,
+                PunishmentType::ChatBan,
+                "Chat banned bot report",
+            ),
+            SkillEffect::BlockParty if is_player => super::start_bot_report_punishment(
+                world,
+                target_oid,
+                PunishmentType::PartyBan,
+                "Party banned by bot report",
+            ),
+            // Java turns only *two* of the blocked ids into punishments; the
+            // rest are enforced by `checkCondition` at the action's own call
+            // site (trade, `-2`).
+            SkillEffect::BlockAction { blocked_actions } if is_player => {
+                use crate::game_loop::moderation::bot_report;
+                for (id, ptype) in [
+                    (bot_report::PARTY_ACTION_BLOCK_ID, PunishmentType::PartyBan),
+                    (bot_report::CHAT_BLOCK_ID, PunishmentType::ChatBan),
+                ] {
+                    if blocked_actions.contains(&id) {
+                        super::start_bot_report_punishment(
+                            world,
+                            target_oid,
+                            ptype,
+                            "block action debuff",
+                        );
+                    }
+                }
+            }
+            SkillEffect::DisableTargeting => disable_targeting_start(world, target_oid),
+            SkillEffect::Untargetable if is_player => untargetable_start(world, target_oid),
+            SkillEffect::AbnormalShield { times } => world.objects.add_components(
+                &target_oid,
+                crate::model::components::combat::AbnormalShieldBlocks(*times),
+            ),
+            SkillEffect::Distrust => distrust_start(world, caster_oid, target_oid),
+            SkillEffect::Compelling => compelling_start(world, caster_oid, target_oid),
+            SkillEffect::DisableSkill { skill_ids } => {
+                crate::game_loop::skills::cast::disable_known_skills(world, target_oid, skill_ids);
+            }
+            SkillEffect::Hide => hide_start(world, target_oid),
+            SkillEffect::ReplaceSkillBySkill { .. } => {
+                crate::game_loop::skills::replace::start(world, target_oid, effect);
+            }
+            _ => {}
+        }
     }
-    if flags & crate::model::skill::effect_flag::MUTED == 0 || npc::is_raid_npc(world, target_oid) {
-        return;
-    }
-    // Java's is `abortCast()` → `stopCasting(true)`, so the same
-    // `MagicSkillCanceled` applies here: a silenced caster's animation has to
-    // stop with the cast.
-    crate::game_loop::skills::cast::abort_all_skill_casters(world, target_oid);
 }
 
-/// `BlockActions.onStart` — `startParalyze()` (`abortCast` + `stopMove`) plus
-/// `abortAllSkillCasters()` on the freshly-stunned victim: a skill that lands
-/// `BLOCK_ACTIONS` interrupts whatever the target was doing, rather than only
-/// preventing the *next* action. Without this a stun landing mid-cast would let
-/// the cast finish.
+/// `Formulas.calcEffectSuccess` / `calcMagicAffected`: a debuff aimed at a
+/// creature with `AbnormalShield` blocks left spends one and is resisted.
+pub(crate) fn consume_abnormal_shield(world: &mut World, target_oid: i32) -> bool {
+    match world
+        .objects
+        .get_component_mut::<crate::model::components::combat::AbnormalShieldBlocks>(&target_oid)
+    {
+        Some(blocks) if blocks.0 > 0 => {
+            blocks.0 -= 1;
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `Root.onStart`: a raid boss keeps walking (`isRaid()` bail); anyone else
+/// stops where it stands (`stopMove(null)` and its `StopMove`). The `ROOTED`
+/// flag then refuses every new move. A cast in flight carries on.
+fn root_start(world: &mut World, target_oid: i32) {
+    if npc::is_raid_npc(world, target_oid) {
+        return;
+    }
+    position::stop_movement(world, target_oid);
+}
+
+/// `DisableTargeting.onStart`: the bearer lets go of its target and stops —
+/// `setTarget(null)`, `abortAttack()`, `abortCast()` (whose `canAbortCast`
+/// gate is "no target", so with the target gone the cast stops whatever its
+/// phase) and `setIntention(IDLE)`.
+fn disable_targeting_start(world: &mut World, target_oid: i32) {
+    crate::game_loop::combat::target::drop_target_notify(world, target_oid);
+    if let Some(ai) = world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&target_oid)
+    {
+        ai.target = 0;
+    }
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+    crate::game_loop::combat::abort_attack(world, target_oid);
+    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, target_oid);
+}
+
+/// `Untargetable.onStart`: every creature that has the bearer selected lets
+/// go (`setTarget(null)`), players with their `TargetUnselected`.
+fn untargetable_start(world: &mut World, target_oid: i32) {
+    crate::game_loop::combat::target::release_target_holders(world, target_oid);
+    for watcher in crate::game_loop::space::visibility::visible_creatures(world, target_oid) {
+        if let Some(ai) = world
+            .objects
+            .get_component_mut::<crate::model::npc::NpcAi>(&watcher)
+            && ai.target == target_oid
+        {
+            ai.target = 0;
+        }
+    }
+}
+
+/// `BlockActions.onStart` — `startParalyze()` plus `abortAllSkillCasters()`
+/// on the freshly-stunned victim: a skill that lands `BLOCK_ACTIONS`
+/// interrupts whatever the target was doing, rather than only preventing the
+/// *next* action. Without this a stun landing mid-cast would let the cast
+/// finish.
 ///
 /// The abort goes through [`crate::game_loop::skills::cast::abort_all_skill_casters`], i.e. Java's
 /// `stopCasting(true)` — an *aborted* stop, which broadcasts
@@ -339,36 +490,12 @@ pub(crate) fn apply_mute_interrupt(world: &mut World, target_oid: i32, skill: &S
 /// mob (or player) visibly finishing its channel — and its skill FX playing —
 /// for the rest of the client-side cast time after the sleep already landed.
 ///
-/// A root deliberately does not do this — it stops movement (the movement
-/// primitives refuse it from the next tick) but leaves a cast running.
-///
-/// Java's `startParalyze`/`startStunning` also call `abortAttack()`, so the
-/// swing already in flight never lands either — a stun arriving between a
-/// swing's start and its hit tick eats that hit.
-pub(crate) fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) {
-    // ```java
-    // public void onStart(Creature effector, Creature effected, Skill skill, Item item)
-    // {
-    //     if ((effected == null) || effected.isRaid())
-    //     {
-    //         return;
-    //     }
-    //     …
-    //     effected.startParalyze();
-    //     effected.abortAllSkillCasters();
-    // }
-    // ```
-    //
-    // **A raid boss is never interrupted.** The buff still lands and its
-    // `BLOCK_ACTIONS` flag still counts — `onStart` is the only thing Java
-    // skips — so a stun on a raid still gates its *next* action while leaving
-    // the cast and the swing already in flight alone. That asymmetry is the
-    // point: without it a chain of stuns would cancel a boss's every cast, and
-    // the fight would be decided by stun uptime rather than by the encounter.
-    //
-    // `isRaid()` is the RaidBoss/GrandBoss subtree only — a raid *minion* is
-    // `isRaidMinion()`, a separate predicate Java does not consult here, so a
-    // minion is interrupted like any other monster.
+/// **A raid boss is never interrupted.** The buff still lands and its
+/// `BLOCK_ACTIONS` flag still counts — `onStart` is the only thing Java skips —
+/// so a stun on a raid still gates its *next* action while leaving the cast
+/// and the swing already in flight alone. `isRaid()` is the RaidBoss/GrandBoss
+/// subtree only — a raid *minion* is interrupted like any other monster.
+fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) {
     if npc::is_raid_npc(world, target_oid) {
         return;
     }
@@ -377,27 +504,51 @@ pub(crate) fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) 
     // before the cast would see it immediately restored — the victim would keep
     // walking while stunned.
     crate::game_loop::skills::cast::abort_all_skill_casters(world, target_oid);
-    // `abortAttack()` — the swing already in flight is dropped too, so a stun
-    // arriving between a swing's start and its hit tick eats that hit.
-    crate::game_loop::combat::abort_attack(world, target_oid);
-    // Then freeze them where they stand and tell everyone who can see them.
-    if world
+    start_paralyze(world, target_oid);
+}
+
+/// `BlockActions.onExit` for a summon: when whoever stunned it is still
+/// alive it strikes back (`doAutoAttack(effector)`) — unless that was a
+/// playable and the owner is not flagged, when it only gets its AI back
+/// (`disableCoreAI(false)`, which the port's summon AI never turned off).
+/// The effector is the buff's recorded caster.
+pub(crate) fn block_actions_summon_exit(world: &mut World, summon_oid: i32, skill_id: i32) {
+    let Some(owner) = crate::game_loop::servitor::owner_of(world, summon_oid) else {
+        return;
+    };
+    let Some(effector) = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&target_oid)
+        .get_component::<crate::model::skill::active_buff::BuffCasters>(&summon_oid)
+        .and_then(|c| c.0.get(&skill_id).copied())
+    else {
+        return;
+    };
+    let effector_alive = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&effector)
+        .is_some_and(|v| !v.dead);
+    let owner_flagged = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)
+        .is_some_and(|p| p.pvp_flag != 0);
+    if effector == summon_oid
+        || !effector_alive
+        || (helpers::is_playable(world, effector) && !owner_flagged)
     {
-        world
-            .objects
-            .remove_component::<crate::model::components::space::Movement>(&target_oid);
-        if let Some(pos) = maybe_position(world, target_oid) {
-            broadcast::broadcast_from(
-                world,
-                target_oid,
-                &server_packets::stop_move(target_oid, pos.x, pos.y, pos.z, pos.heading),
-            );
-        }
+        return;
     }
-    // Monsters additionally lose their chase leg; `think` will no-op while the
-    // flag is up, and the AI resumes on its own once it expires.
+    crate::game_loop::servitor::summon_attack(world, summon_oid, effector);
+}
+
+/// `Creature.startParalyze`: `abortAttack()`, `abortCast()`, `stopMove(null)`
+/// — the swing in flight never lands and the creature stops where it stands,
+/// with its `StopMove`. No raid gate of its own: `KnockBack.continuousInstant`
+/// paralyzes a raid boss too, though the throw itself spares it.
+pub(crate) fn start_paralyze(world: &mut World, target_oid: i32) {
+    // The cast before the movement, for the same stashed-move reason as above.
+    crate::game_loop::skills::cast::abort_cast(world, target_oid);
+    crate::game_loop::combat::abort_attack(world, target_oid);
+    position::stop_movement(world, target_oid);
 }
 
 /// `target.isCastingNow(s -> s.getSkill().getAbnormalResists().contains(
@@ -431,11 +582,13 @@ pub(crate) fn casting_resists_abnormal(
         })
 }
 
+/// The siege Headquarters NPC `Bluff` names: it must not rotate.
+const SIEGE_HEADQUARTERS_NPC: i32 = 35062;
+
 /// `Bluff.instant` — spin the target to face the caster's heading. Raid
-/// bosses and their minions are immune (Java also names NPC 35062, a siege
-/// headquarters, explicitly); the pair of rotation packets is what the client
-/// animates, and the server-side heading change is what makes a subsequent
-/// Backstab land.
+/// bosses, their minions and the siege Headquarters (35062) are immune; the
+/// pair of rotation packets is what the client animates, and the server-side
+/// heading change is what makes a subsequent Backstab land.
 pub(crate) fn bluff(
     world: &mut World,
     caster_oid: i32,
@@ -443,13 +596,18 @@ pub(crate) fn bluff(
     skill: &Skill,
     chance: i32,
 ) {
-    let is_raid = npc::is_raid_npc(world, target_oid)
-        // Java's `isRaidMinion()` is `Monster.onSpawn`'s
-        // `setIsRaidMinion(_master.isRaid())` — a minion inherits its master's
-        // raid immunity. The port tracks the link as `MinionOf`, so ask the
-        // master's template.
-        || crate::game_loop::npc::minions::is_raid_minion(world, target_oid);
-    if is_raid || !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+        return;
+    }
+    // `instant`'s bail, after `calcSuccess`: the siege Headquarters (35062),
+    // raid bosses and their minions. Java's `isRaidMinion()` is
+    // `Monster.onSpawn`'s `setIsRaidMinion(_master.isRaid())` — a minion
+    // inherits its master's raid immunity. The port tracks the link as
+    // `MinionOf`, so ask the master's template.
+    if npc::npc_id_of(world, target_oid) == Some(SIEGE_HEADQUARTERS_NPC)
+        || npc::is_raid_npc(world, target_oid)
+        || crate::game_loop::npc::minions::is_raid_minion(world, target_oid)
+    {
         return;
     }
     let Some(caster_heading) = world
@@ -495,18 +653,10 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&target_oid);
-    if world
-        .objects
-        .has_component::<crate::model::components::combat::Casting>(&target_oid)
-    {
-        crate::game_loop::skills::cast::stop_casting(world, target_oid);
-    }
-    // `startFakeDeath` calls `abortAttack()` too: you cannot play dead and
-    // still land the swing you were mid-way through.
-    crate::game_loop::combat::abort_attack(world, target_oid);
-    world
-        .objects
-        .remove_component::<crate::model::components::space::Movement>(&target_oid);
+    // `abortAttack()`, `abortCast()`, `stopMove(null)` — `startParalyze`'s
+    // three: you cannot play dead and still land the swing or the cast you
+    // were mid-way through, and you stop where you fall.
+    start_paralyze(world, target_oid);
     crate::game_loop::character::sit_stand::broadcast_wait_type(
         world,
         target_oid,
@@ -884,8 +1034,14 @@ pub(crate) fn hide_start(world: &mut World, oid: i32) {
         {
             ai.target = 0;
         }
+        // `abortAttack()`, `abortCast()` — with the target already dropped,
+        // `canAbortCast` passes whatever the cast's phase — and a player's
+        // `setIntention(IDLE)`.
         crate::game_loop::combat::abort_attack(world, watcher);
-        crate::game_loop::skills::cast::abort_cast(world, watcher);
+        crate::game_loop::skills::cast::abort_cast_when_untargeted(world, watcher);
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::Intent>(&watcher);
     }
     super::refresh_abnormal_visuals(world, oid);
 }
@@ -928,12 +1084,16 @@ pub(crate) fn detection(world: &mut World, caster_oid: i32, target_oid: i32) {
 }
 
 /// `Blink.instant`, behind its `canStart` (`!effected.cannotEscape()`).
+/// Java never consults `canStart` for an instant effect, so a blink under an
+/// escape block goes through there; the port keeps the gate its comment
+/// intends ("you cannot use Blink").
 pub(crate) fn blink(
     world: &mut World,
     effected_oid: i32,
     angle: i32,
     range: i32,
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
     if crate::game_loop::abnormal::cannot_escape(world, effected_oid) {
         return;
@@ -946,7 +1106,7 @@ pub(crate) fn blink(
     let dest = world
         .geo_of(effected_oid)
         .get_valid_location(at.x, at.y, at.z, x, y, z);
-    fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
+    fly_creature_to(world, effected_oid, dest, fly_type, timing);
 }
 
 /// `Compelling.onStart` — `setRunning()` and `setIntention(MOVE_TO)` the

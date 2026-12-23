@@ -298,3 +298,38 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
         "…but an irreplacable one of the same type stays"
     );
 }
+
+/// `AbnormalShield` (Soul Protection 1925): `times` debuffs are resisted
+/// outright, one block spent per debuff (`calcEffectSuccess`), and the next
+/// lands. The blocks leave with the buff.
+#[test]
+fn an_abnormal_shield_spends_one_block_per_debuff() {
+    use crate::model::components::combat::AbnormalShieldBlocks;
+    let (mut world, _db, _l) = cc2_world();
+    world.data.skill_data.insert_for_test(cc_skill(
+        9340,
+        SkillEffect::AbnormalShield { times: 1 },
+        "ABNORMAL_SHIELD_TEST",
+    ));
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+
+    land(&mut world, 9340, VICTIM);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<AbnormalShieldBlocks>(&VICTIM)
+            .map(|b| b.0),
+        Some(1)
+    );
+    land(&mut world, STUN_ID, VICTIM);
+    assert!(
+        !has_buff(&world, VICTIM, STUN_ID),
+        "the shield resists the first debuff"
+    );
+    land(&mut world, STUN_ID, VICTIM);
+    assert!(has_buff(&world, VICTIM, STUN_ID), "and the second lands");
+
+    effects::handle_buff_expire(&mut world, VICTIM, 9340);
+    assert!(!world.objects.has_component::<AbnormalShieldBlocks>(&VICTIM));
+}

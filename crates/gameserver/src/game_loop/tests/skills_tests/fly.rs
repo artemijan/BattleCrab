@@ -410,6 +410,7 @@ fn blink_skill(angle: i32) -> Skill {
             angle,
             range: 200,
             fly_type: FlyType::Dummy,
+            timing: Default::default(),
         }],
         ..Default::default()
     }

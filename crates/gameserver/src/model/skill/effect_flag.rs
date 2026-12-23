@@ -140,13 +140,12 @@ pub const TARGETING_DISABLED: u64 = 1 << 20;
 /// Java folds it into `Creature.isAttackDisabled()` alongside
 /// `hasBlockActions()`. Source: `PhysicalAttackMute` (1 pet skill).
 pub const PSYCHICAL_ATTACK_MUTED: u64 = 1 << 21;
-/// `ABNORMAL_SHIELD` — **dead in Java**. The `AbnormalShield` handler
-/// returns both this flag and `EffectType.ABNORMAL_SHIELD`, and *nothing in
-/// the entire tree reads either* (grepped `java/` and
-/// `dist/game/data/scripts/`). Its 2 item sources are therefore inert on
-/// Java too. Defined here for completeness with no consumer — the same
-/// shape as [`FEAR`] and [`CONFUSED`], and the reason to grep for readers
-/// before porting a gate rather than after.
+/// `ABNORMAL_SHIELD` — the flag itself has no reader in Java. The
+/// mechanic of the `AbnormalShield` effect (Soul Protection 1925, Angel of
+/// Death 10531, …) is its block counter, `Creature._abnormalShieldBlocks`,
+/// which `Formulas.calcEffectSuccess` and `calcMagicAffected` spend one
+/// debuff at a time — ported as
+/// [`crate::model::components::combat::AbnormalShieldBlocks`].
 pub const ABNORMAL_SHIELD: u64 = 1 << 22;
 /// `RESURRECTION_SPECIAL` — Java `Playable.isResurrectSpecialAffected()`,
 /// read in exactly one place, `Playable.doDie`: the holder stops *only*

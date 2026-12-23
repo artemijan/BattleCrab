@@ -505,6 +505,16 @@ pub(crate) fn summon_stop(world: &mut World, summon_oid: i32) -> bool {
     true
 }
 
+/// `getAI().setIntention(Intention.IDLE)` on a summon (`Betray.onExit`):
+/// it drops its target and any pending cast, and `SummonAI.onIntentionIdle`
+/// clears `_startFollow` — Hold — and stops it where it stands
+/// ([`set_follow_status`]`(false)`). The drop is [`set_follow_intention`]'s;
+/// the follow flag it raises is lowered again straight after.
+pub(crate) fn summon_idle(world: &mut World, summon_oid: i32) {
+    set_follow_intention(world, summon_oid);
+    set_follow_status(world, summon_oid, false);
+}
+
 /// `Player.doDie`'s servitor step: every servitor that is not betrayed drops
 /// what it was doing (`cancelAction()`); a betrayed one tells the owner it is
 /// not listening. The pet is not part of Java's loop.
