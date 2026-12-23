@@ -6,7 +6,8 @@
 //! nothing; the port checks level, 193 and state. F203: the frog, Tess and
 //! Kuta handed over their items to a player out of disguise (their talk
 //! asks for it, their buttons did not); the port asks the disguise there
-//! too.
+//! too. Round 9: Colin's buttons work only at Colin, who casts the
+//! disguises.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -122,6 +123,12 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
+            return None;
+        }
+        // Colin's buttons cast his disguise from `npc` (Java `npc.doCast`)
+        // and move the step; sent by hand at another NPC, Java has that NPC
+        // cast it. Java means Colin.
+        if event.starts_with("32571-") && ctx.npc_id != COLIN {
             return None;
         }
         let cond = ctx.cond();

@@ -3,7 +3,8 @@
 //! shown to Aquilani at the gate of the Monastery of Silence and handed to
 //! Greymore inside, from 82. Aquilani teleports whoever has finished it to
 //! Greymore. F176: the start button checked nothing and gave another letter
-//! on every press; the port checks level and state.
+//! on every press; the port checks level and state. Round 9: Aquilani's
+//! and Greymore's buttons work only at them.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -62,11 +63,17 @@ impl QuestScript for Q10288SecretMission {
                 ctx.give_items(LETTER, 1);
             }
             "32780-03.html" => {
+                if ctx.npc_id != AQUILANI {
+                    return None;
+                }
                 if ctx.is_cond(1) && has_letter {
                     ctx.set_cond(2, true);
                 }
             }
             "32757-03.html" => {
+                if ctx.npc_id != GREYMORE {
+                    return None;
+                }
                 if ctx.is_cond(2) && has_letter {
                     ctx.give_adena(106583, true);
                     ctx.add_exp_and_sp(417788, 46320);

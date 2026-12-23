@@ -7,6 +7,8 @@
 //! memo state 3). F176 on the start button; F207 on the steward's teleport,
 //! which asked only for the level. F208: Jinia's last page closed the
 //! hideout, so its "Leave the Hall" button had no Jinia left to answer it.
+//! Round 9: the hideout's step buttons work only at the NPC whose page
+//! carries them, and "Leave the Hall" shows Jinia's farewell page.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -89,16 +91,16 @@ impl QuestScript for Q10285MeetingSirra {
                 ctx.start_quest();
                 ctx.set_memo_state(1);
             }
-            "32760-02.html" if step == 0 => {
+            "32760-02.html" if step == 0 && ctx.npc_id == JINIA => {
                 ctx.set_var(STEP, "1");
                 ctx.set_cond(3, true);
             }
-            "32761-02.html" if step == 1 => {
+            "32761-02.html" if step == 1 && ctx.npc_id == KEGOR => {
                 ctx.set_var(STEP, "2");
                 ctx.set_cond(4, true);
             }
             "32760-05.html" if step == 2 => {}
-            "32760-06.html" if step == 2 => {
+            "32760-06.html" if step == 2 && ctx.npc_id == JINIA => {
                 let world = ctx.npc_instance();
                 bring_sirra(ctx, world);
                 ctx.set_var(STEP, SIRRA_WAITS.to_string());
@@ -113,19 +115,19 @@ impl QuestScript for Q10285MeetingSirra {
                 ctx.delete_npc();
             }
             "32760-09.html" | "32760-10.html" | "32760-11.html" if step == 4 => {}
-            "32760-12.html" if step == 4 => {
+            "32760-12.html" if step == 4 && ctx.npc_id == JINIA => {
                 ctx.set_var(STEP, "5");
                 ctx.set_cond(7, true);
             }
-            "32760-13.html" if step == 5 => {
+            "32760-13.html" if step == 5 && ctx.npc_id == JINIA => {
                 ctx.unset(STEP);
                 ctx.set_memo_state(2);
             }
             "32760-14.html" => {
-                if ctx.npc_id == JINIA && ctx.is_memo_state(2) {
-                    ctx.leave_instance_to(EXIT_LOC);
+                if ctx.npc_id != JINIA || !ctx.is_memo_state(2) {
+                    return None;
                 }
-                return None;
+                ctx.leave_instance_to(EXIT_LOC);
             }
             "32781-02.html" | "32781-03.html" if ctx.is_memo_state(2) => {}
             "TELEPORT" => {

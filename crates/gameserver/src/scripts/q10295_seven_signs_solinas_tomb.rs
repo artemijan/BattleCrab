@@ -10,11 +10,14 @@
 //! tomb still said it was full; Eris never offered the way past the dead
 //! guardians; and Solina's fourth page set the quest back to cond 2. A
 //! player refused by Eris was shown nothing. The tomb's progress starts
-//! over with a new monastery ([`enter_new_tomb`]).
+//! over with a new monastery ([`enter_new_tomb`]). Round 9: an altar's relic
+//! comes with Java's item sound, and its page only when the relic is given;
+//! Solina's step buttons work only at Solina.
 
 use super::ssq_library_of_sages::both_to;
 use super::ssq_monastery_of_silence::{ELCADIA, ERIS, monastery_of, set_barrier};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10295_SevenSignsSolinasTomb";
 
@@ -237,13 +240,13 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
                 }
                 return Some("32843-02.html".to_string());
             }
-            "32793-04.html" if progress == 3 => {
+            "32793-04.html" if progress == 3 && ctx.npc_id == SOLINAS_EVIL_THOUGHTS => {
                 if ctx.is_cond(1) {
                     ctx.set_cond(2, true);
                 }
                 return Some(event.to_string());
             }
-            "32793-08.html" => {
+            "32793-08.html" if ctx.npc_id == SOLINAS_EVIL_THOUGHTS => {
                 if ctx.is_cond(2) {
                     ctx.set_cond(3, false);
                 }
@@ -253,9 +256,11 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
         }
         for relic in &RELICS {
             if event == relic.altar_event && ctx.npc_id == relic.altar {
-                if ctx.quest_items_count(relic.item) == 0 {
-                    ctx.give_items(relic.item, 1);
+                if ctx.quest_items_count(relic.item) > 0 {
+                    return None;
                 }
+                ctx.give_items(relic.item, 1);
+                ctx.play_sound(quest_sounds::ITEMGET);
                 if RELICS.iter().all(|r| ctx.quest_items_count(r.item) > 0) {
                     for wall in WALLS {
                         ctx.open_close_instance_door(world, wall, true);

@@ -6,7 +6,9 @@
 //! another letter on every press; the port checks level and state. F205:
 //! Helvetica's and Athenia's reward buttons paid at any step, and again
 //! after the quest was done; the port pays only the player carrying that
-//! NPC's letter (cond 5 or 6).
+//! NPC's letter (cond 5 or 6). Round 9: every page is the NPC's own
+//! (its name starts with that NPC's id) and is answered only there; Java
+//! moved the quest and paid at whichever NPC the player stood by.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -52,7 +54,7 @@ impl QuestScript for Q00237WindsOfChange {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         // The cond a step needs, and the cond it moves to.

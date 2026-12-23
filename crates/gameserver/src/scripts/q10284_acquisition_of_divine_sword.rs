@@ -4,7 +4,8 @@
 //! hideout ([`super::jinia_guild_hideout`]) for her three stories, then to
 //! Kegor in the Mithril Mine ([`super::mithril_mine`]). Memo state 1 is the
 //! hideout, 2 the mine, 3 Kegor saved; he pays inside, Krun or Tarun
-//! outside. F176 on the start button.
+//! outside. F176 on the start button. Round 9: Jinia's story and farewell
+//! buttons work only at Jinia.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -90,7 +91,7 @@ impl QuestScript for Q10284AcquisitionOfDivineSword {
                 }
             }
             "32760-02c.html" | "32760-03c.html" | "32760-04c.html" => {
-                if !ctx.is_memo_state(1) {
+                if !ctx.is_memo_state(1) || ctx.npc_id != JINIA {
                     return None;
                 }
                 let story = match event {
@@ -111,7 +112,7 @@ impl QuestScript for Q10284AcquisitionOfDivineSword {
                 }
             }
             "32760-07.html" => {
-                if !ctx.is_memo_state(1) || told(ctx) != "g" {
+                if !ctx.is_memo_state(1) || told(ctx) != "g" || ctx.npc_id != JINIA {
                     return None;
                 }
                 for story in STORIES {

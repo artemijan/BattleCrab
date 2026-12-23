@@ -165,8 +165,8 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
                     {
                         ctx.set_npc_var_int_of(cain, FIGHT, monster);
                         ctx.npc_say_of(monster, YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM);
-                        ctx.npc_set_running(monster);
-                        ctx.npc_add_damage_hate(monster, player, 0.0, 999.0);
+                        // Java's `setRunning`, 999 hate and ATTACK: one
+                        // `addAttackPlayerDesire`, not 999 on top of it.
                         ctx.npc_attack_player_desire(monster, player);
                         ctx.start_quest_timer_on("despawn", 300_000, monster);
                     }

@@ -94,21 +94,21 @@ Helper classes (not counted above):
 | Q00189_ContractCompletion | 216 | 48+* | partial | `q00189_contract_completion.rs` | F176 (named fixes only) |
 | Q00190_LostDream | 201 | 42+* | partial | `q00190_lost_dream.rs` | F176 (named fixes only) |
 | Q00191_VainConclusion | 224 | 48+* | partial | `q00191_vain_conclusion.rs` | F176 (named fixes only) |
-| Q00192_SevenSignsSeriesOfDoubt | 316 | 79+ | partial | `q00192_seven_signs_series_of_doubt.rs` | F203 (named fixes only) |
-| Q00193_SevenSignsDyingMessage | 351 | 79+ | partial | `q00193_seven_signs_dying_message.rs` | F203 (named fixes only) |
-| Q00194_SevenSignsMammonsContract | 580 | 79+ | partial | `q00194_seven_signs_mammons_contract.rs` | F203 (named fixes only) |
+| Q00192_SevenSignsSeriesOfDoubt | 316 | 79+ | audited | `q00192_seven_signs_series_of_doubt.rs` | round 9; also F203 |
+| Q00193_SevenSignsDyingMessage | 351 | 79+ | audited | `q00193_seven_signs_dying_message.rs` | round 9; also F203 |
+| Q00194_SevenSignsMammonsContract | 580 | 79+ | audited | `q00194_seven_signs_mammons_contract.rs` | round 9; also F203 |
 | Q00195_SevenSignsSecretRitualOfThePriests | 354 | 79+ | audited | `q00195_seven_signs_secret_ritual_of_the_priests.rs` | round5-quests-a; also F203 |
-| Q00196_SevenSignsSealOfTheEmperor | 378 | 79+ | partial | `q00196_seven_signs_seal_of_the_emperor.rs` | F203 (named fixes only) |
-| Q00197_SevenSignsTheSacredBookOfSeal | 368 | 79+ | partial | `q00197_seven_signs_the_sacred_book_of_seal.rs` | F203 (named fixes only) |
-| Q00198_SevenSignsEmbryo | 277 | 79+ | partial | `q00198_seven_signs_embryo.rs` | F209 (named fixes only) |
+| Q00196_SevenSignsSealOfTheEmperor | 378 | 79+ | audited | `q00196_seven_signs_seal_of_the_emperor.rs` | round 9; also F203 |
+| Q00197_SevenSignsTheSacredBookOfSeal | 368 | 79+ | audited | `q00197_seven_signs_the_sacred_book_of_seal.rs` | round 9; also F203 |
+| Q00198_SevenSignsEmbryo | 277 | 79+ | audited | `q00198_seven_signs_embryo.rs` | round 9; also F209 |
 | Q00210_ObtainAWolfPet | 194 | 15+ | audited | `q00210_obtain_a_wolf_pet.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00237_WindsOfChange | 334 | 82+* | partial | `q00237_winds_of_change.rs` | F205 (named fixes only) |
-| Q00238_SuccessFailureOfBusiness | 220 | 82+* | partial | `q00238_success_failure_of_business.rs` | F205 (named fixes only) |
-| Q00239_WontYouJoinUs | 220 | 82+* | partial | `q00239_wont_you_join_us.rs` | F205 (named fixes only) |
-| Q00240_ImTheOnlyOneYouCanTrust | 153 | 81+* | ported, not audited | `q00240_im_the_only_one_you_can_trust.rs` | ported from Java in S12 batches |
-| Q00254_LegendaryTales | 276 | 80+* | partial | `q00254_legendary_tales.rs` | F202 (named fixes only) |
+| Q00237_WindsOfChange | 334 | 82+* | audited | `q00237_winds_of_change.rs` | round 9; also F205 |
+| Q00238_SuccessFailureOfBusiness | 220 | 82+* | audited | `q00238_success_failure_of_business.rs` | round 9; also F205 |
+| Q00239_WontYouJoinUs | 220 | 82+* | audited | `q00239_wont_you_join_us.rs` | round 9; also F205 |
+| Q00240_ImTheOnlyOneYouCanTrust | 153 | 81+* | audited | `q00240_im_the_only_one_you_can_trust.rs` | round 9 |
+| Q00254_LegendaryTales | 276 | 80+* | audited | `q00254_legendary_tales.rs` | round 9; also F202 |
 | Q00270_TheOneWhoEndsSilence | 460 | 82+* | audited | `q00270_the_one_who_ends_silence.rs` | round5-quests-a |
-| Q00278_HomeSecurity | 194 | 82+* | partial | `q00278_home_security.rs` | F206 (named fixes only) |
+| Q00278_HomeSecurity | 194 | 82+* | audited | `q00278_home_security.rs` | round 9; also F206 |
 | Q00310_OnlyWhatRemains | 170 | 81+* | ported, not audited | `q00310_only_what_remains.rs` | ported from Java in S12 batches |
 | Q00337_AudienceWithTheLandDragon | 648 | 85+ | audited | `q00337_audience_with_the_land_dragon.rs` | round5-quests-a |
 | Q00344_1000YearsTheEndOfLamentation | 395 | 48-55 | audited | `q00344_1000_years_the_end_of_lamentation.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
@@ -118,17 +118,17 @@ Helper classes (not counted above):
 | Q00421_LittleWingsBigAdventure | 510 | 45+* | audited | `q00421_little_wings_big_adventure.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F70 |
 | Q00450_GraveRobberRescue | 186 | 80+* | audited | `q00450_grave_robber_rescue.rs` | round5-quests-a |
 | Q00451_LuciensAltar | 180 | 80+ | audited | `q00451_luciens_altar.rs` | round5-quests-a |
-| Q00452_FindingtheLostSoldiers | 143 | 84+* | partial | `q00452_finding_the_lost_soldiers.rs` | F206 (named fixes only) |
+| Q00452_FindingtheLostSoldiers | 143 | 84+* | audited | `q00452_finding_the_lost_soldiers.rs` | round 9; also F206 |
 | Q00453_NotStrongEnoughAlone | 421 | 85+ | audited | `q00453_not_strong_enough_alone.rs` | round6-quests-a* |
-| Q00454_CompletelyLost | 782 | 84+* | partial | `q00454_completely_lost.rs` | F209 (named fixes only) |
-| Q00455_WingsOfSand | 248 | 80+* | partial | `q00455_wings_of_sand.rs` | F202 (named fixes only) |
+| Q00454_CompletelyLost | 782 | 84+* | audited | `q00454_completely_lost.rs` | round 9; also F209 |
+| Q00455_WingsOfSand | 248 | 80+* | audited | `q00455_wings_of_sand.rs` | round 9; also F202 |
 | Q00456_DontKnowDontCare | 358 | 80+* | audited | `q00456_dont_know_dont_care.rs` | round5-quests-a |
-| Q00457_LostAndFound | 251 | 82+* | partial | `q00457_lost_and_found.rs` | F206 (named fixes only) |
+| Q00457_LostAndFound | 251 | 82+* | audited | `q00457_lost_and_found.rs` | round 9; also F206 |
 | Q00458_PerfectForm | 345 | 82+* | audited | `q00458_perfect_form.rs` | round6-quests-a* |
 | Q00459_TheVillainOfTheUndergroundMineTeredor | 150 | 85+ | partial | `q00459_the_villain_of_the_underground_mine_teredor.rs` | F230 (named fixes only) |
 | Q00460_PreciousResearchMaterial | 142 | 85+ | partial | `q00460_precious_research_material.rs` | F230 (named fixes only) |
 | Q00462_StuffedAncientHeroes | 213 | 95+ | ported, not audited | `q00462_stuffed_ancient_heroes.rs` | ported from Java in S12 batches |
-| Q00464_Oath | 316 | 82+* | partial | `q00464_oath.rs` | F206 (named fixes only) |
+| Q00464_Oath | 316 | 82+* | audited | `q00464_oath.rs` | round 9; also F206 |
 | Q00465_WeAreFriends | 167 | 88+ | partial | `q00465_we_are_friends.rs` | F217 (named fixes only) |
 | Q00466_PlacingMySmallPower | 265 | 90+ | partial | `q00466_placing_my_small_power.rs` | F216 (named fixes only) |
 | Q00468_BeLostInTheMysteriousScent | 211 | 90+ | partial | `garden_of_genesis_dailies.rs` | F217 (named fixes only) |
@@ -301,20 +301,20 @@ Helper classes (not counted above):
 | Q10273_GoodDayToFly | 187 | 75+* | audited | `q10273_good_day_to_fly.rs` | round 7b |
 | Q10274_CollectingInTheAir | 178 | 75+* | audited | `q10274_collecting_in_the_air.rs` | round 7b |
 | Q10282_ToTheSeedOfAnnihilation | 134 | 85+ | partial | `q10282_to_the_seed_of_annihilation.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10283_RequestOfIceMerchant | 183 | 82+* | partial | `q10283_request_of_ice_merchant.rs` | F207 (named fixes only) |
-| Q10284_AcquisitionOfDivineSword | 336 | 82+* | partial | `q10284_acquisition_of_divine_sword.rs` | F207 (named fixes only) |
-| Q10285_MeetingSirra | 379 | 82+* | partial | `q10285_meeting_sirra.rs` | F207, F208 (named fixes only) |
-| Q10286_ReunionWithSirra | 266 | 82+* | partial | `q10286_reunion_with_sirra.rs` | F208 (named fixes only) |
-| Q10287_StoryOfThoseLeft | 247 | 82+* | partial | `q10287_story_of_those_left.rs` | F208 (named fixes only) |
-| Q10288_SecretMission | 185 | 82+* | ported, not audited | `q10288_secret_mission.rs` | ported from Java in S12 batches |
-| Q10289_FadeToBlack | 337 | 82+* | partial | `q10289_fade_to_black.rs` | F207 (named fixes only) |
+| Q10283_RequestOfIceMerchant | 183 | 82+* | audited | `q10283_request_of_ice_merchant.rs` | round 9; also F207 |
+| Q10284_AcquisitionOfDivineSword | 336 | 82+* | audited | `q10284_acquisition_of_divine_sword.rs` | round 9; also F207 |
+| Q10285_MeetingSirra | 379 | 82+* | audited | `q10285_meeting_sirra.rs` | round 9; also F207, F208 |
+| Q10286_ReunionWithSirra | 266 | 82+* | audited | `q10286_reunion_with_sirra.rs` | round 9; also F208 |
+| Q10287_StoryOfThoseLeft | 247 | 82+* | audited | `q10287_story_of_those_left.rs` | round 9; also F208 |
+| Q10288_SecretMission | 185 | 82+* | audited | `q10288_secret_mission.rs` | round 9 |
+| Q10289_FadeToBlack | 337 | 82+* | audited | `q10289_fade_to_black.rs` | round 9; also F207 |
 | Q10290_LandDragonConqueror | 165 | 85+* | partial | `q10290_land_dragon_conqueror.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10291_FireDragonDestroyer | 162 | 85+* | partial | `q10291_fire_dragon_destroyer.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10292_SevenSignsGirlOfDoubt | 340 | 81+ | partial | `q10292_seven_signs_girl_of_doubt.rs` | F209 (named fixes only) |
-| Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom | 405 | 81+ | partial | `q10293_seven_signs_forbidden_book.rs` | F210 (named fixes only) |
-| Q10294_SevenSignsToTheMonasteryOfSilence | 453 | 81+ | partial | `q10294_seven_signs_to_the_monastery.rs` | F210 (named fixes only) |
-| Q10295_SevenSignsSolinasTomb | 598 | 81+ | partial | `q10295_seven_signs_solinas_tomb.rs` | F210 (named fixes only) |
-| Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal | 277 | 81+ | partial | `q10296_seven_signs_power_of_the_seal.rs` | F210 (named fixes only) |
+| Q10292_SevenSignsGirlOfDoubt | 340 | 81+ | audited | `q10292_seven_signs_girl_of_doubt.rs` | round 9; also F209 |
+| Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom | 405 | 81+ | audited | `q10293_seven_signs_forbidden_book.rs` | round 9; also F210 |
+| Q10294_SevenSignsToTheMonasteryOfSilence | 453 | 81+ | audited | `q10294_seven_signs_to_the_monastery.rs` | round 9; also F210 |
+| Q10295_SevenSignsSolinasTomb | 598 | 81+ | audited | `q10295_seven_signs_solinas_tomb.rs` | round 9; also F210 |
+| Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal | 277 | 81+ | audited | `q10296_seven_signs_power_of_the_seal.rs` | round 9; also F210 |
 | Q10297_GrandOpeningComeToOurPub | 257 | 99+ | partial | `q10297_grand_opening_come_to_our_pub.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10298_WastelandQueen | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10301_ShadowOfTerrorBlackishRedFog | 295 | 88+ | partial | `q10301_shadow_of_terror_blackish_red_fog.rs` | F216 (named fixes only) |
@@ -408,7 +408,7 @@ Helper classes (not counted above):
 | Q10415_KekropusLetterWithWisdom | 155 | 70+* | audited | `q10415_kekropus_letter_with_wisdom.rs` | audited, round 7a |
 | Q10416_InSearchOfTheEyeOfArgos | 195 | 70-75 | audited | `q10416_in_search_of_the_eye_of_argos.rs` | audited, round 7a |
 | Q10417_DaimonTheWhiteEyed | 153 | 70-75 | audited | `q10417_daimon_the_white_eyed.rs` | audited, round 7a |
-| Q10418_TheImmortalPirateKing | 136 | 83-90 | partial | `q10418_the_immortal_pirate_king.rs` | F206 (named fixes only) |
+| Q10418_TheImmortalPirateKing | 136 | 83-90 | audited | `q10418_the_immortal_pirate_king.rs` | round 9; also F206 |
 | Q10419_KekropusLetterKampfsWhereabouts | 159 | 76+* | audited | `q10419_kekropus_letter_kampfs_whereabouts.rs` | audited, round 7a |
 | Q10420_TheVarkaSilenosSupporters | 210 | 76+ | audited | `q10420_the_varka_silenos_supporters.rs` | audited, round 7a |
 | Q10421_AssassinationOfTheVarkaSilenosCommander | 141 | 76+ | audited | `q10421_assassination_of_the_varka_silenos_commander.rs` | audited, round 7a |

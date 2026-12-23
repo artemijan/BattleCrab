@@ -6,7 +6,8 @@
 //! Enchanted Golem Fragments. F176: the start button checked nothing; the
 //! port checks what the talk does. F205: the talk took the pieces before
 //! the button that moves the quest on, so a player who closed that page
-//! was stuck at cond 2 for good; the port takes them at the button.
+//! was stuck at cond 2 for good; the port takes them at the button. Round
+//! 9: the buttons are answered only at Athenia.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -60,7 +61,7 @@ impl QuestScript for Q00239WontYouJoinUs {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        if !ctx.has_qs() || ctx.npc_id != ATHENIA {
             return None;
         }
         match event {

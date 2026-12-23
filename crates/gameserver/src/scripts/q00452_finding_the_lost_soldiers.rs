@@ -4,7 +4,9 @@
 //! Annihilation. Half the corpses have none left. F176: the start button
 //! checked nothing; the port checks level and state. F206: a corpse with no
 //! tag finished the search all the same, and Jakan paid for nothing; the
-//! port sends the player on to another corpse.
+//! port sends the player on to another corpse. Round 9: the search is
+//! answered only at a corpse; Java searched, and deleted, whatever NPC the
+//! player stood by.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -12,6 +14,7 @@ use crate::model::quest::state;
 pub const QUEST_NAME: &str = "Q00452_FindingtheLostSoldiers";
 
 const JAKAN: i32 = 32773;
+const SOLDIER_CORPSES: [i32; 4] = [32769, 32770, 32771, 32772];
 const TALK_NPCS: [i32; 5] = [JAKAN, 32769, 32770, 32771, 32772];
 const TAG_ID: i32 = 15513;
 const MIN_LEVEL: i32 = 84;
@@ -59,7 +62,7 @@ impl QuestScript for Q00452FindingTheLostSoldiers {
             }
             return Some(event.to_string());
         }
-        if event != "corpse-2.html" {
+        if event != "corpse-2.html" || !SOLDIER_CORPSES.contains(&ctx.npc_id) {
             return None;
         }
         if !ctx.is_started() || !ctx.is_cond(1) {

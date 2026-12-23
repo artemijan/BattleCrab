@@ -8,6 +8,7 @@
 //! player's hideout at once, and for good when a hideout closed on it; he
 //! is busy while the monster in his own lives, and no second one can be
 //! called. His healing went on for ever once the monster had left.
+//! Round 9: Franz's buttons work only at Franz.
 
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -110,6 +111,12 @@ impl QuestScript for Q00198SevenSignsEmbryo {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
+            return None;
+        }
+        // Franz's buttons: `32597-11.html` has `npc` say his farewell, so
+        // sent by hand elsewhere Java had another NPC say it. Java means
+        // Franz.
+        if event.starts_with("32597-") && ctx.npc_id != FRANZ {
             return None;
         }
         let sculpture = ctx.is_cond(2) && ctx.quest_items_count(SCULPTURE_OF_DOUBT) > 0;
