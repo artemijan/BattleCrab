@@ -4,10 +4,11 @@
 //! `<openStatus>`, `height` on `<location>`, `targetable` on `<status>` all
 //! land in the same bag; this parser does the same.
 //!
-//! Not carried: `masterClose` events (80 doors — the "closing door X also
-//! closes door Y" cascade waits for a consumer), `isWall` (20 doors — only
-//! read by siege attackability), and the group/childId/emitter machinery
-//! Java parses but this dist's XML never uses.
+//! Not carried: `masterClose` (123 doors — `Door.notifyChildEvent` acts on
+//! it only for a door with a `childId`, and no door has one), `isWall` (20
+//! doors — only read by siege attackability), `isStealth` (13 doors — Java
+//! reads `stealth`, so it never takes), and the group/childId/emitter
+//! machinery Java parses but this dist's XML never uses.
 
 use std::collections::HashMap;
 
@@ -44,6 +45,13 @@ pub struct DoorTemplate {
     pub node_z: i32,
     /// Collision height above `node_z` (`<location height>`, default 150).
     pub height: i32,
+    /// `collision_radius` as `DoorData.applyCollisions` sets it: the smaller
+    /// of the x and y distances between the first two nodes, at least 20.
+    /// What attack and cast reach measure a door by.
+    pub collision_radius: i32,
+    /// `isCheckCollision` (default true): a `false` door (8 on this dist)
+    /// never blocks sight or movement (`checkIfDoorsBetween` skips it).
+    pub check_collision: bool,
     /// Spawn location; Java clamps `z` to `min(z, nodeZ)`.
     pub x: i32,
     pub y: i32,
@@ -178,6 +186,8 @@ fn build_door(attrs: &HashMap<String, String>, xs: &[i32], ys: &[i32]) -> Option
         node_y: [ys[0], ys[1], ys[2], ys[3]],
         node_z,
         height: get_i32("height").unwrap_or(150),
+        collision_radius: (xs[0] - xs[1]).abs().min((ys[0] - ys[1]).abs()).max(20),
+        check_collision: get_bool("isCheckCollision", true),
         x: get_i32("x")?,
         y: get_i32("y")?,
         z: z.min(node_z),
@@ -231,6 +241,14 @@ mod tests {
         assert_eq!(d.open_method, DoorOpenMethod::None);
         assert_eq!(d.height, 150, "default height");
         assert_eq!(d.z_max(), 4624 + 150);
+        // min(|-245777 - -245473|, |y0 - y1|), floored at 20.
+        assert_eq!(d.collision_radius, 20);
+        assert!(d.check_collision);
+        // Nodes (-208062, 241011) and (-207772, 240723): min(290, 288).
+        assert_eq!(data.get(13250001).unwrap().collision_radius, 288);
+        // The Steel Citadel's eight `isCheckCollision="false"` doors.
+        assert_eq!(data.doors.iter().filter(|d| !d.check_collision).count(), 8);
+        assert!(!data.get(20250004).unwrap().check_collision);
 
         // A BY_TIME cycler (Valos dungeon).
         let t = data

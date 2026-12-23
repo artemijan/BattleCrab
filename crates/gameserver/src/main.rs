@@ -188,6 +188,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             t.z_max(),
             t.open_by_default,
         );
+        if !t.check_collision {
+            geo_engine.doors.ignore_collision(t.id);
+        }
     }
     let geo = Arc::new(geo_engine);
 

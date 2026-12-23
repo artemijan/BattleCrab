@@ -213,6 +213,42 @@ impl Territory {
         (self.min_z + self.max_z) / 2
     }
 
+    /// `ZoneForm.getCenterPoint()`: the polygon's area centroid (the vertex
+    /// mean for a zero-area one), the cuboid's middle, the cylinder's centre;
+    /// z is [`Self::mid_z`]. `NpcSpawnTemplate.getSpawnLocation` wants a
+    /// random point to see it.
+    ///
+    /// Java's `ZoneNPoly` multiplies the vertex coordinates as `int`, which
+    /// overflows for nearly every territory on the map and scatters the
+    /// "centre" far off; this is the centroid it means (64-bit products).
+    pub fn center_point(&self) -> (i32, i32, i32) {
+        let (x, y) = match &self.form {
+            ZoneForm::NPoly { xs, ys } => {
+                let n = xs.len();
+                let (mut area, mut cx, mut cy) = (0.0f64, 0.0f64, 0.0f64);
+                for i in 0..n {
+                    let j = (i + 1) % n;
+                    let cross = (i64::from(xs[i]) * i64::from(ys[j])
+                        - i64::from(xs[j]) * i64::from(ys[i]))
+                        as f64;
+                    area += cross;
+                    cx += f64::from(xs[i] + xs[j]) * cross;
+                    cy += f64::from(ys[i] + ys[j]) * cross;
+                }
+                area /= 2.0;
+                if area == 0.0 {
+                    let mean = |v: &[i32]| v.iter().map(|&c| f64::from(c)).sum::<f64>() / n as f64;
+                    (mean(xs) as i32, mean(ys) as i32)
+                } else {
+                    ((cx / (6.0 * area)) as i32, (cy / (6.0 * area)) as i32)
+                }
+            }
+            ZoneForm::Cuboid { x1, x2, y1, y2 } => ((x1 + x2) / 2, (y1 + y2) / 2),
+            ZoneForm::Cylinder { x, y, .. } => (*x, *y),
+        };
+        (x, y, self.mid_z())
+    }
+
     /// `ZoneForm.getDistanceToZone(x, y)` — 2D only, and deliberately as crude
     /// as Java: for a polygon/cuboid it is the distance to the *nearest
     /// corner*, not to the nearest edge (a point just outside a long wall
@@ -698,5 +734,24 @@ mod tests {
         assert!(!t.contains_2d(-1, 50));
         assert_eq!(t.bounds(), (0, 100, 0, 100));
         assert_eq!(t.mid_z(), 0);
+        assert_eq!(t.center_point(), (50, 50, 0));
+    }
+
+    /// `ZoneNPoly`'s centroid at real map coordinates, where Java's `int`
+    /// products overflow: an L-shape whose centroid is not the box middle.
+    #[test]
+    fn npoly_center_is_the_area_centroid() {
+        let (bx, by) = (146_000, 112_000);
+        let t = Territory {
+            form: ZoneForm::NPoly {
+                xs: [0, 200, 200, 100, 100, 0].map(|x| bx + x).to_vec(),
+                ys: [0, 0, 100, 100, 200, 200].map(|y| by + y).to_vec(),
+            },
+            min_z: -3800,
+            max_z: -3600,
+        };
+        // Two 100×100 squares at (50, 50) and (150, 50), one at (50, 150):
+        // the centroid is their mean, (250/3, 250/3).
+        assert_eq!(t.center_point(), (bx + 83, by + 83, -3700));
     }
 }

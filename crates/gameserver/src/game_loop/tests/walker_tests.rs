@@ -94,14 +94,52 @@ fn visited(world: &mut World, legs: usize) -> Vec<usize> {
 
 // ---------------------------------------------------------------------------
 
+/// `WalkingManager.onSpawn` → `startMoving`: a walker spawned on the first
+/// node sets off for the second at once.
 #[test]
 fn a_route_is_attached_on_spawn() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
     place(&mut world);
 
     let s = state(&world).expect("the walker picked up its route");
-    assert_eq!(s.node, 0);
-    assert!(!s.travelling, "it starts standing at node 0");
+    assert_eq!(s.node, 1, "standing on node 0, it heads for node 1");
+    assert!(s.travelling);
+    let mv = world
+        .objects
+        .get_component::<Movement>(&WALKER)
+        .expect("moving");
+    assert_eq!(mv.0.dest_x, 100);
+}
+
+/// A walker whose spawn point is not the first node walks to that node first
+/// (190 of the dist's 227 targets spawn off it).
+#[test]
+fn a_walker_spawned_off_the_first_node_walks_to_it_first() {
+    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
+    world.data.routes.attach_for_test(WALKER_ID, (50, 30, 0), 0);
+    add_test_npc(&mut world, WALKER, WALKER_ID, "Folk", 30, 50, 30, 0);
+    crate::game_loop::walkers::on_npc_spawn(&mut world, WALKER, WALKER_ID);
+
+    assert_eq!(state(&world).map(|s| s.node), Some(0));
+    let mv = world
+        .objects
+        .get_component::<Movement>(&WALKER)
+        .expect("moving");
+    assert_eq!((mv.0.dest_x, mv.0.dest_y), (0, 0), "for node 0");
+    assert_eq!(visited(&mut world, 3), vec![0, 1, 2]);
+}
+
+/// `conveyor` (`REPEAT_TELE_FIRST`): past the last node the walker is
+/// teleported back to its spawn point, then walks the route again from node 0.
+#[test]
+fn a_conveyor_route_teleports_back_to_the_spawn_point() {
+    let (mut world, _db, _l) = walker_world(RepeatStyle::TeleportFirst, true);
+    place(&mut world);
+    walk_one_leg(&mut world); // → node 1
+    walk_one_leg(&mut world); // → node 2, the last
+    let pos = crate::game_loop::space::position::maybe_position(&world, WALKER).unwrap();
+    assert_eq!((pos.x, pos.y, pos.z), (0, 0, 0), "back at the spawn point");
+    assert_eq!(visited(&mut world, 2), vec![0, 1]);
 }
 
 #[test]
@@ -206,6 +244,8 @@ fn a_dead_walker_stops_permanently() {
         .get_component_mut::<Vitals>(&WALKER)
         .unwrap()
         .dead = true;
+    // `doDie` → `stopMove(null)`.
+    world.objects.remove_component::<Movement>(&WALKER);
 
     crate::game_loop::walkers::walker_tick(&mut world);
 

@@ -20,6 +20,9 @@ pub struct DoorShape {
     node_y: [i32; 4],
     z_min: i32,
     z_max: i32,
+    /// `Door.checkCollision()` (`isCheckCollision`, default true): a door
+    /// without it never blocks.
+    check_collision: bool,
     open: AtomicBool,
 }
 
@@ -61,6 +64,7 @@ impl DoorGrid {
             node_y,
             z_min,
             z_max,
+            check_collision: true,
             open: AtomicBool::new(open),
         });
         self.by_id.insert(door_id, idx);
@@ -75,6 +79,13 @@ impl DoorGrid {
                     .or_default()
                     .push(idx);
             }
+        }
+    }
+
+    /// `isCheckCollision="false"`: the door never blocks sight or movement.
+    pub fn ignore_collision(&mut self, door_id: i32) {
+        if let Some(&idx) = self.by_id.get(&door_id) {
+            self.doors[idx as usize].check_collision = false;
         }
     }
 
@@ -120,8 +131,10 @@ impl DoorGrid {
         if self.doors.is_empty() {
             return false;
         }
+        // `doorInst.isOpen() || !doorInst.checkCollision()` → skipped.
         let crosses = |idx: u32| {
-            self.doors[idx as usize].crossed_by((x, y, z), (tx, ty, tz), double_face_check)
+            let door = &self.doors[idx as usize];
+            door.check_collision && door.crossed_by((x, y, z), (tx, ty, tz), double_face_check)
         };
         if instance != 0 {
             return self.instances.read().is_ok_and(|all| {
@@ -248,5 +261,15 @@ mod tests {
         assert!(engine.can_see_target(0, 0, 0, 200, 0, 0));
         assert!(engine.can_move_to_target(0, 0, 0, 200, 0, 0));
         assert_eq!(engine.get_valid_location(0, 0, 0, 200, 0, 0), (200, 0, 0));
+    }
+
+    /// `checkIfDoorsBetween` skips a door with `isCheckCollision="false"`
+    /// even while it is closed.
+    #[test]
+    fn a_door_without_collision_never_blocks() {
+        let mut g = grid_with_door(false);
+        g.ignore_collision(1);
+        assert!(!g.is_open(1));
+        assert!(!g.check_doors_between(0, (0, 0, 0), (200, 0, 0), false));
     }
 }

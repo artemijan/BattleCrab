@@ -134,6 +134,36 @@ pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respaw
         cur_mp: 0.0,
     });
 }
+/// `DatabaseSpawnManager.updateStatus(npc, true)`, the last line of
+/// `Npc.doDie`: a `dbSave` boss's respawn is rolled and scheduled **at its
+/// death** (its corpse's decay does not count down, `Npc.onDecay` skips
+/// `decreaseCount` for it) and its absolute due time is banked, so a restart
+/// inside the window resumes the wait instead of handing the boss back.
+///
+/// The window is the spawn's (`Spawn.setRespawnDelay`, each end at least 1 s)
+/// scaled by `RaidMinRespawnMultiplier`/`RaidMaxRespawnMultiplier`, which an
+/// ordinary spawn line's `decreaseCount` never sees. Both are 1.0 here.
+pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
+    let Some((npc_id, spawn_ref, respawn, random)) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map(|n| (n.npc_id, n.spawn_ref, n.respawn_secs, n.respawn_random_secs))
+    else {
+        return;
+    };
+    // A line without a respawn time is not respawned (`stopRespawn`).
+    if !is_db_saved(world, spawn_ref) || respawn <= 0 {
+        return;
+    }
+    let (min, max) = crate::game_loop::npc::respawn_window_secs(respawn, random);
+    let min = (f64::from(min) * world.cfg.npc.raid_min_respawn_multiplier) as i32;
+    let max = ((f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier) as i32).max(min);
+    let delay_secs = crate::game_loop::npc::schedule_line_respawn(world, spawn_ref, (min, max));
+    if let Some(pos) = maybe_position(world, npc_oid) {
+        persist_death_at(world, npc_id, pos, delay_secs);
+    }
+}
+
 /// Is this NPC one the DB owns? (`NpcSpawnDef.db_save` on its spawn line.)
 pub(crate) fn is_db_saved(world: &World, spawn_ref: (usize, usize, usize)) -> bool {
     npc_spawn_def(world, spawn_ref).is_some_and(|d| d.db_save)

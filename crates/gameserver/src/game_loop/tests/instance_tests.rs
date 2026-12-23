@@ -199,6 +199,8 @@ fn seed_door_template(world: &mut World) {
         node_y: [1000; 4],
         node_z: 0,
         height: 150,
+        collision_radius: 20,
+        check_collision: true,
         x: 1000,
         y: 1000,
         z: 0,

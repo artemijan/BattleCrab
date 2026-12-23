@@ -411,16 +411,24 @@ impl ZoneData {
             ("no_drop_item.xml", ZoneKind::Condition),
             ("no_bookmark.xml", ZoneKind::Condition),
             // Row 10's four kinds, each in a file of its own bar the mother
-            // trees. `ssq.xml`'s ten `MotherTreeZone`s are deliberately left
-            // out with the rest of that file: they are the Seven Signs main
-            // event's (`ssq_main_event_*`), and this dist has no Seven Signs.
+            // trees, which `ssq.xml` also carries.
             ("elven_mother_tree.xml", ZoneKind::MotherTree),
+            // `<list enabled="false">`: Java loads none of its 18 NoStore
+            // zones, and neither does `parse_file`.
             ("custom_no_store.xml", ZoneKind::NoStore),
             ("no_summon_friend.xml", ZoneKind::NoSummonFriend),
             ("landing.xml", ZoneKind::Landing),
             ("sayune_zones.xml", ZoneKind::Sayune),
             ("teleportzones.xml", ZoneKind::Teleport),
             ("balthus_knight.xml", ZoneKind::BalthusKnight),
+            // Java loads every file of `data/zones`. These three mix kinds
+            // (each zone's own `type=` wins): Krateis Cube's 3 peace, 3 arena
+            // and 3 no-restart zones; the CTF event's 2 arenas; and the Seven
+            // Signs main event's 30 no-restart, 6 peace and 10 mother-tree
+            // zones, which Java has whether or not the event runs.
+            ("krateis_cube.xml", ZoneKind::Peace),
+            ("ctf_event_zone.xml", ZoneKind::Pvp),
+            ("ssq.xml", ZoneKind::NoRestart),
         ] {
             let before = zones.len();
             parse_file(
@@ -921,6 +929,9 @@ fn parse_file(
             _ => continue,
         };
         match e.name().as_ref() {
+            // `ZoneManager.parseDocument`: a `<list enabled="false">` file
+            // (`custom_no_store.xml`) is skipped whole.
+            "list" if attr_str(&e, "enabled").as_deref() == Some("false") => return,
             "zone" => {
                 let min_z = attr_i32(&e, "minZ").unwrap_or(i32::MIN);
                 let max_z = attr_i32(&e, "maxZ").unwrap_or(i32::MAX);
@@ -1098,7 +1109,10 @@ mod tests {
         // 2659 → 2722: the fortresses' 21 `SiegeZone`s, 21 `FortZone`s and
         // 21 `HqZone`s.
         // 2722 → 2723: Gainak's castle-less `SiegeZone` (`GainakSiege`).
-        assert_eq!(data.zones.len(), 2723);
+        // 2723 → 2762: `custom_no_store.xml`'s 18 go (its `<list
+        // enabled="false">`); `krateis_cube.xml`'s 9, `ctf_event_zone.xml`'s
+        // 2 and `ssq.xml`'s 46 come in.
+        assert_eq!(data.zones.len(), 2762);
         assert_eq!(
             data.zones
                 .iter()
@@ -1107,8 +1121,8 @@ mod tests {
             36
         );
         let count = |k: ZoneKind| data.zones.iter().filter(|z| z.kind == k).count();
-        assert_eq!(count(ZoneKind::MotherTree), 6);
-        assert_eq!(count(ZoneKind::NoStore), 18);
+        assert_eq!(count(ZoneKind::MotherTree), 6 + 10, "+ ssq.xml's");
+        assert_eq!(count(ZoneKind::NoStore), 0, "custom_no_store.xml is off");
         assert_eq!(count(ZoneKind::NoSummonFriend), 32);
         assert_eq!(count(ZoneKind::Landing), 69);
         assert_eq!(
@@ -1171,11 +1185,13 @@ mod tests {
         assert!(!data.in_no_landing_zone(-14000, 123000, -3100));
         assert_eq!(count(ZoneKind::ClanHall), 57, "clan_hall.xml");
         assert_eq!(count(ZoneKind::Script), 190, "the two ScriptZone files");
-        assert_eq!(count(ZoneKind::Peace), 108);
+        // Krateis Cube adds 3 peace, 3 arena, 3 no-restart; the CTF event 2
+        // arenas; the Seven Signs event 6 peace and 30 no-restart.
+        assert_eq!(count(ZoneKind::Peace), 108 + 3 + 6);
         assert_eq!(count(ZoneKind::Water), 423);
         assert_eq!(count(ZoneKind::Fishing), 21, "fishing.xml");
-        assert_eq!(count(ZoneKind::NoRestart), 48);
-        assert_eq!(count(ZoneKind::Pvp), 12);
+        assert_eq!(count(ZoneKind::NoRestart), 48 + 3 + 30);
+        assert_eq!(count(ZoneKind::Pvp), 12 + 3 + 2);
         assert_eq!(
             count(ZoneKind::Siege),
             31,

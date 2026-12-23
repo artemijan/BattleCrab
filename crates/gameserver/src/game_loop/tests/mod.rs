@@ -3194,6 +3194,8 @@ fn test_door(
         node_y: [-50, -50, 50, 50],
         node_z: -100,
         height: 200,
+        collision_radius: 20,
+        check_collision: true,
         x: 100,
         y: 0,
         z: -100,
