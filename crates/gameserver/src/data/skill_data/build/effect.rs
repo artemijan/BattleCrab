@@ -94,7 +94,7 @@ impl Cx<'_> {
 }
 
 /// One `<effect>` → the effects it contributes at `level`.
-pub(super) fn of(
+pub(in crate::data::skill_data) fn of(
     e: &ParsedEffect,
     level: i32,
     id: i32,
@@ -183,10 +183,25 @@ pub(super) fn of(
             param("amount").unwrap_or(1.0),
             None,
         )],
-        Some(stat) => param("amount")
-            .map(|amount| stat_mod(stat, amount))
-            .into_iter()
-            .collect(),
+        // `AbstractStatEffect`/`AbstractStatAddEffect` read
+        // `params.getDouble("amount", 0)`: an effect with no `<amount>` (Single
+        // Note 19442 writes bare `<value>` rows) is a zero pump, not a missing
+        // effect — the buff still lands.
+        Some(stat) => {
+            let amount = param("amount").unwrap_or(0.0);
+            let mut built = vec![stat_mod(stat, amount)];
+            // `MaxHp`/`MaxMp`/`MaxCp`: `params.getBoolean("heal", false)`.
+            if matches!(stat, Stat::MaxHp | Stat::MaxMp | Stat::MaxCp)
+                && value_at(params, "heal", level).is_some_and(|v| v.eq_ignore_ascii_case("true"))
+            {
+                built.push(skill::effects::SkillEffect::MaxVitalHeal {
+                    stat,
+                    per: modifier_mode == StatModifierType::Per,
+                    amount,
+                });
+            }
+            built
+        }
         // Nothing recognised this name: the effect is
         // dropped and, if it was the skill's only one, so
         // is the whole buff. Recorded, not silent.

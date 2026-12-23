@@ -2,7 +2,7 @@ mod aggro;
 mod control;
 mod damage;
 mod dispel;
-mod effect;
+pub(super) mod effect;
 mod gathering;
 mod stats;
 mod summoning;

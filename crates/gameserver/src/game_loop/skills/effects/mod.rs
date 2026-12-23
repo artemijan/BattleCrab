@@ -1424,6 +1424,8 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::BlockAction { .. }
             | SkillEffect::PvpFlag => {}
             SkillEffect::StatModifier(_) => {} // collected below
+            // Run by `apply_continuous_effects` once the buff has raised the max.
+            SkillEffect::MaxVitalHeal { .. } => {}
             // Blessing of Protection: no instant action — it lands purely as
             // the timed `PK_PROTECT` abnormal handled by the buff path below
             // (kept off the empty-`buff_effects` bail via `has_protection`);

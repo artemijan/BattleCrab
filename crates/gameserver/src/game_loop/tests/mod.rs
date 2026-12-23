@@ -303,6 +303,7 @@ mod round12_items_a_tests;
 mod round12_items_b_tests;
 mod round12_summon_effect_tests;
 mod round13_net_b5_tests;
+mod round13_stat_registry_tests;
 mod round13_utility_effect_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;

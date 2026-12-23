@@ -270,6 +270,17 @@ pub enum SkillEffect {
     /// whole implementation; it exempts a newbie from the death exp penalty
     /// and from vitality consumption.
     Lucky,
+    /// `MaxHp`/`MaxMp`/`MaxCp` with `<heal>true</heal>` — Java's
+    /// `continuousInstant` on those handlers: when the buff lands from a cast
+    /// (not a login restore, not a passive) the vital is topped up by `amount`
+    /// (`DIFF`) or `max × amount / 100` (`PER`), read against the raised max.
+    /// HP only while not HP-blocked. `stat` names the vital; the stat half of
+    /// the effect is the ordinary [`SkillEffect::StatModifier`] beside it.
+    MaxVitalHeal {
+        stat: crate::model::stats::Stat,
+        per: bool,
+        amount: f64,
+    },
     /// `Crystallize` (248) — sets `Player._crystallizeGrade` on start and
     /// clears it on exit. Its one reader is `UserInfo`'s "can crystallize"
     /// byte, which [`crate::network::user_info`] answers from the known

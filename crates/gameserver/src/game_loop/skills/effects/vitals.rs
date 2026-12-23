@@ -520,3 +520,63 @@ pub(crate) fn modify_vital(
     crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid, 0);
     broadcast_vitals(world, target_oid);
 }
+
+/// `MaxHp`/`MaxMp`/`MaxCp.continuousInstant` with `heal` set (Battle Roar 121,
+/// Prophecy of Water 1355, …): once the buff from a cast has raised the max,
+/// the vital is topped up by the same `amount` (`DIFF`) or by
+/// `max × amount / 100` (`PER`, against the raised max). A negative amount
+/// takes away (Prominent Outcry 762's `MaxCp -90 %`).
+///
+/// Java schedules the write 100 ms out so that `recalculateStats` has raised
+/// the max first; the port's recompute is synchronous, so the caller runs this
+/// straight after it. The writes go through `setCurrentHp/Mp/Cp`, clamped to
+/// `0..=max`; HP is skipped while the bearer is HP-blocked
+/// (`isHpBlocked`), MP and CP are not.
+pub(crate) fn max_vital_heal(world: &mut World, target_oid: i32, skill: &Skill) {
+    use crate::model::components::stats::PlayerVitals;
+    use crate::model::skill::effects::SkillEffect;
+    use crate::model::stats::Stat;
+    let heals: Vec<(Stat, bool, f64)> = skill
+        .effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::MaxVitalHeal { stat, per, amount } => Some((*stat, *per, *amount)),
+            _ => None,
+        })
+        .collect();
+    if heals.is_empty() {
+        return;
+    }
+    let hp_blocked = crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid);
+    let next = |cur: f64, max: i32, per: bool, amount: f64| {
+        let v = if per {
+            cur + f64::from(max) * (amount / 100.0)
+        } else {
+            cur + amount
+        };
+        v.clamp(0.0, f64::from(max))
+    };
+    for (stat, per, amount) in heals {
+        match stat {
+            Stat::MaxHp if !hp_blocked => {
+                if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+                    v.cur_hp = next(v.cur_hp, v.max_hp, per, amount);
+                }
+            }
+            Stat::MaxMp => {
+                if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+                    v.cur_mp = next(v.cur_mp, v.max_mp, per, amount);
+                }
+            }
+            Stat::MaxCp => {
+                if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
+                    pv.cur_cp = next(pv.cur_cp, pv.max_cp, per, amount);
+                }
+            }
+            _ => {}
+        }
+    }
+    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid, 0);
+    broadcast_vitals(world, target_oid);
+}
