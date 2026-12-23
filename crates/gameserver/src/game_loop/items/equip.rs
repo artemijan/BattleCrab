@@ -66,6 +66,26 @@ pub(crate) fn use_equippable_item_now(
     item_object_id: i32,
 ) {
     let open = open_slots(world, object_id);
+    let old_inventory_limit = crate::game_loop::stats::weight::inventory_limit(world, object_id);
+    // What the equip and unequip lines need, read before the move:
+    // `isFirstSlotAgathion` is the first agathion slot as it was before.
+    let Some((item_id, enchant, is_agathion, first_agathion_worn)) = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .and_then(|inv| {
+            let item = inv.by_object_id(item_object_id)?;
+            let t = world.data.item_data.get(item.item_id)?;
+            Some((
+                item.item_id,
+                item.enchant_level,
+                t.body_part == crate::data::item_data::SLOT_AGATHION,
+                inv.paperdoll_item(crate::model::inventory::PaperdollSlot::Agathion1)
+                    .is_some(),
+            ))
+        })
+    else {
+        return;
+    };
     let catalog = &world.data.item_data;
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
@@ -82,7 +102,46 @@ pub(crate) fn use_equippable_item_now(
     } else {
         inventory.equip_item(catalog, item_object_id, open)
     };
+    // Java sends its line before the unequip and right after the equip; both
+    // land ahead of every packet the move makes, which `finish_equip_change`
+    // sends below.
+    if was_equipped {
+        send_unequip_line(world, client_id, item_id, enchant, is_agathion);
+    } else if world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
+    {
+        send_equip_lines(
+            world,
+            client_id,
+            item_id,
+            enchant,
+            is_agathion,
+            first_agathion_worn,
+        );
+    } else {
+        // `items = equipItemAndRecord(item)` left it off: no slot for it.
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE,
+        );
+    }
     finish_equip_change(world, client_id, object_id, &changed);
+    // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`: an
+    // item whose passive raises the bag size.
+    if crate::game_loop::stats::weight::inventory_limit(world, object_id) != old_inventory_limit
+        && let Some(v) = crate::model::PlayerView::of_world(world, object_id)
+    {
+        let packet = crate::network::enter_world::ex_storage_max_count(
+            v.p.race,
+            v.p.is_gm(&world.data),
+            &world.cfg.character,
+            v.mods,
+        );
+        send_to_client(world, client_id, packet);
+    }
     // Java `Player.useEquipableItem`, right after the "you have equipped"
     // message: "Consume mana - will start a task if required; returns if item
     // is not a shadow item". It is the *clicked* item that pays, and only on
@@ -841,6 +900,86 @@ pub(crate) fn send_equip_line(
             plain_sm,
             &[SmParam::ItemName(item_id)],
         );
+    }
+}
+
+/// `Player.useEquippableItem`'s line for taking an item off: an agathion's
+/// power is "sealed", anything else is "unequipped" ([`send_equip_line`]).
+fn send_unequip_line(
+    world: &mut World,
+    client_id: u32,
+    item_id: i32,
+    enchant: i32,
+    is_agathion: bool,
+) {
+    use crate::network::server_packets::{SmParam, sm_ids};
+    if !is_agathion {
+        send_equip_line(world, client_id, item_id, enchant, false);
+        return;
+    }
+    if enchant > 0 {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_S2_S_POWER_WAS_SEALED,
+            &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_S_POWER_WAS_SEALED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+}
+
+/// `Player.useEquippableItem`'s lines for an item put on. An agathion is
+/// summoned as the primary one when the first agathion slot was empty before
+/// (its power unlocked in full), else as a secondary one (only its unique
+/// ability); Java sends that second line first. Anything else is "equipped"
+/// ([`send_equip_line`]).
+///
+/// J: Java's plain secondary agathion uses the `+$s1$s2` message
+/// (`S1_S2_WAS_SUMMONED_AS_A_SECONDARY_AGATHION`, 4530) with only the item
+/// name; the port sends the plain one, 4523, which is what the enchanted and
+/// primary branches show it means.
+fn send_equip_lines(
+    world: &mut World,
+    client_id: u32,
+    item_id: i32,
+    enchant: i32,
+    is_agathion: bool,
+    first_agathion_worn: bool,
+) {
+    use crate::network::server_packets::{SmParam, sm_ids};
+    if !is_agathion {
+        send_equip_line(world, client_id, item_id, enchant, true);
+        return;
+    }
+    let (ability, summoned) = match (enchant > 0, first_agathion_worn) {
+        (true, true) => (
+            sm_ids::ONLY_S1_S2_S_UNIQUE_ABILITY_BECOMES_ACTIVE,
+            sm_ids::S1_S2_WAS_SUMMONED_AS_A_SECONDARY_AGATHION,
+        ),
+        (true, false) => (
+            sm_ids::S1_S2_S_POWER_WAS_UNLOCKED_THEREBY_ACTIVATING_ALL_ITS_ABILITIES,
+            sm_ids::S1_S2_WAS_SUMMONED_AS_A_PRIMARY_AGATHION,
+        ),
+        (false, true) => (
+            sm_ids::ONLY_S1_S_UNIQUE_ABILITY_BECOMES_ACTIVE,
+            sm_ids::S1_WAS_SUMMONED_AS_A_SECONDARY_AGATHION,
+        ),
+        (false, false) => (
+            sm_ids::S1_S_POWER_WAS_UNLOCKED_THEREBY_ACTIVATING_ALL_ITS_ABILITIES,
+            sm_ids::S1_WAS_SUMMONED_AS_A_PRIMARY_AGATHION,
+        ),
+    };
+    let enchanted = [SmParam::Int(enchant), SmParam::ItemName(item_id)];
+    let plain = [SmParam::ItemName(item_id)];
+    let params: &[SmParam] = if enchant > 0 { &enchanted } else { &plain };
+    for sm in [ability, summoned] {
+        crate::game_loop::helpers::send_sm_to_client(world, client_id, sm, params);
     }
 }
 

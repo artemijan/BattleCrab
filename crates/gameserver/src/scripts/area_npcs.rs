@@ -746,7 +746,7 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         return page("nosp.html");
     }
     ctx.take_items(ADENA_ID, RESEARCH_ADENA);
-    remove_exp_and_sp(ctx.world, player, 0, RESEARCH_SP);
+    remove_exp_and_sp(ctx.world, player, 0, RESEARCH_SP, false);
     if ctx.roll(10) < 5 {
         ctx.npc_trigger_cast_on_player(success, 1);
     } else {

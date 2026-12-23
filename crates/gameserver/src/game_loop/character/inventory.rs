@@ -403,6 +403,19 @@ fn add_inventory_item_inner(
             .and_then(|inv| inv.first_of_item(item_id).map(|i| i.object_id));
 
         if let Some(stack_oid) = existing_stack {
+            // `Player.addAdena`: `count` is held to `MaxAdena - getAdena()`, and
+            // nothing is added once the purse is full. Every adena gain comes
+            // through here, so the cap is kept here.
+            let count = if item_id == ADENA_ID {
+                let held = adena(world, player_oid);
+                let room = (world.cfg.character.max_adena - held).max(0);
+                if room == 0 {
+                    return Some(vec![(stack_oid, false)]);
+                }
+                count.min(room)
+            } else {
+                count
+            };
             // Memory-first: the stack grows in memory; the new count persists on
             // the next flush, not here.
             let inv = world
@@ -412,6 +425,11 @@ fn add_inventory_item_inner(
             inv.add_item(&world.data.item_data, stack_oid, item_id, count);
             return Some(vec![(stack_oid, false)]);
         }
+        let count = if item_id == ADENA_ID {
+            count.min(world.cfg.character.max_adena)
+        } else {
+            count
+        };
         let new_oid = world.alloc_object_id()?;
         let inv = world.objects.get_component_mut::<Inventory>(&player_oid)?;
         inv.add_item(&world.data.item_data, new_oid, item_id, count);
@@ -712,9 +730,10 @@ pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, coun
     }
 }
 
-/// `Player.destroyItemByItemId(…, count, …, sendMessage = true)`: too few
-/// is `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and the
-/// disappear message.
+/// `Player.destroyItemByItemId(…, count, …, sendMessage = true)`: adena is
+/// `reduceAdena`, with its own messages; a negative count takes all there is;
+/// too few is `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and
+/// the disappear message.
 pub(crate) fn destroy_item_by_item_id(
     world: &mut World,
     player: i32,
@@ -722,6 +741,15 @@ pub(crate) fn destroy_item_by_item_id(
     count: i64,
 ) -> bool {
     let client_id = client_for_player(world, player).unwrap_or(0);
+    if item_id == ADENA_ID {
+        return reduce_adena(world, client_id, player, count);
+    }
+    // `removeCount = count < 0 ? itemCount : count`.
+    let count = if count < 0 {
+        count_of(world, player, item_id)
+    } else {
+        count
+    };
     if count <= 0
         || count_of(world, player, item_id) < count
         || !take_items(world, client_id, player, item_id, count)

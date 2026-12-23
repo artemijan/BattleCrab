@@ -678,12 +678,20 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
             server_packets::relation_changed_multi(&own_summons),
         );
     }
-    // RelationChanged → every player who can see this one. Java recomputes
-    // `getRelation(player)` and `isAutoAttackable(player)` **inside** its
-    // visible-player loop, so this cannot be one packet shared by everyone:
-    // the party and clan-mate bits differ per onlooker. It used to be, which
-    // told every bystander that the flagged player was in a party. The
-    // per-viewer `RelationCache` de-dup is skipped (flag changes are rare).
+    send_relation_to_viewers(world, object_id);
+}
+
+/// The visible-player loop `updatePvPFlag` and `broadcastReputation` share:
+/// a `RelationChanged` for `object_id` (and its summons) to every player who
+/// can see it.
+///
+/// Java recomputes `getRelation(player)` and `isAutoAttackable(player)`
+/// **inside** its visible-player loop, so this cannot be one packet shared by
+/// everyone: the party and clan-mate bits differ per onlooker. It used to be,
+/// which told every bystander that the flagged player was in a party. The
+/// per-viewer `RelationCache` de-dup is skipped (flag and reputation changes
+/// are rare).
+fn send_relation_to_viewers(world: &World, object_id: i32) {
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };
@@ -1052,5 +1060,9 @@ pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
         server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
         &[server_packets::SmParam::Int(value)],
     );
+    // `broadcastReputation`: `broadcastUserInfo`, then the relation to every
+    // onlooker, which carries the reputation and whether the player may now
+    // be attacked without Ctrl.
     crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    send_relation_to_viewers(world, oid);
 }
