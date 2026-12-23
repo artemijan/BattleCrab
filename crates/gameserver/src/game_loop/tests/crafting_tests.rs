@@ -277,6 +277,37 @@ fn self_craft_success_consumes_and_rewards() {
     );
 }
 
+/// `addItem`'s over-capacity drop: a product that leaves the bag past its
+/// slot limit lands on the ground.
+#[test]
+fn a_product_into_a_full_bag_is_dropped() {
+    let (mut world, ..) = cast_test_world();
+    let mut rx = self_crafter(&mut world, RECIPE_LIST);
+    let used = world
+        .objects
+        .get_component::<Inventory>(&3001)
+        .unwrap()
+        .non_quest_size(&world.data.item_data) as i32;
+    world.cfg.character.inventory_max_no_dwarf = used;
+    world.cfg.character.inventory_max_dwarf = used;
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 0, "not in the bag");
+    let mut grounded = false;
+    world
+        .objects
+        .for_each_mut::<(&crate::model::components::commerce::GroundItem,)>(|(g,)| {
+            grounded |= g.item_id == PRODUCT;
+        });
+    assert!(grounded, "the product is on the ground");
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, server_packets::sm_ids::YOU_HAVE_OBTAINED_S1));
+    assert!(has_sm(&out, server_packets::sm_ids::YOU_HAVE_DROPPED_S1));
+}
+
 /// A missing material aborts before any consumption.
 #[test]
 fn self_craft_missing_material_aborts() {

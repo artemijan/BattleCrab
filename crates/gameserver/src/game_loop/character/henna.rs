@@ -6,12 +6,14 @@
 //!
 //! Salvation adds the premium 4th slot (`isPremium` dyes, `PremiumSystem.ini`'s
 //! henna keys), timed dyes and dye skills:
-//! - A timed dye's expiry is the `HennaDuration<slot>` character variable.
-//!   Java's `HennaDurationTask` is scheduled with the absolute expiry time as
-//!   its *delay*, which `ThreadPool` clamps to 100 years, so a dye never comes
-//!   off while the character is online: it is dropped by the next
-//!   `restoreHenna` (login or class switch) — see [`restore_slots`]. No task
-//!   is kept here.
+//! - A timed dye's expiry is the `HennaDuration<slot>` character variable,
+//!   and a `HennaDurationTask` takes the dye off when it runs out (drawn, at
+//!   login, on a class switch). Java schedules that task with the absolute
+//!   expiry time as its *delay*, which `ThreadPool` clamps to 100 years, so in
+//!   Java a dye never comes off online; the port uses the time left. Java's
+//!   `getDuration() * 60000` is `int` arithmetic that sends a dye longer than
+//!   35791 minutes (the 28-day ones) to a past expiry; the port computes it
+//!   in `i64`.
 //! - Dye skills are granted with `addSkill(skill, false)` — never stored — so
 //!   they go into the transient `OptionSkills`, like the item-granted skills.
 //!   Java sends no `SkillList` for them on a draw or a removal; neither does
@@ -27,6 +29,7 @@ use crate::model::components;
 
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
+use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
 
 /// `HennaDuration<slot>` — the character variable holding a timed dye's
@@ -341,10 +344,6 @@ pub(crate) fn handle_remove(world: &mut World, client_id: u32, symbol_id: i32) {
 /// Slot choice, unless `EnableAnyHennaAtPremiumSlot`: a premium dye skips
 /// slots 1-3; slot 4 takes only a premium dye, and only while empty; a regular
 /// dye that finds 1-3 full fails there.
-///
-/// The duration is `getDuration() * 60000` in Java's `int` arithmetic, so a
-/// dye of more than 35791 minutes overflows to a past expiry: the 28-day
-/// `dye_myst_slaughter` (520) is dropped by the next restore.
 pub(crate) fn add_henna(
     world: &mut World,
     client_id: u32,
@@ -379,18 +378,83 @@ pub(crate) fn add_henna(
         h.0[slot - 1] = Some(henna.dye_id);
     }
     if henna.duration > 0 {
-        let duration_ms = henna.duration.wrapping_mul(60_000) as i64;
-        let expiry = commons::util::now_millis() + duration_ms;
+        let now = commons::util::now_millis();
+        let expiry = now + i64::from(henna.duration) * 60_000;
         if let Some(vars) = world
             .objects
             .get_component_mut::<components::player::PlayerVariables>(&oid)
         {
             vars.set_long(&duration_var(slot), expiry);
         }
+        schedule_expiry(world, oid, slot, henna.dye_id, expiry, now);
     }
     grant_skills(world, oid, henna);
     apply_henna_change(world, client_id, oid);
     true
+}
+
+/// Arm the `HennaDurationTask` of the dye in `slot`, due at `expiry_ms`.
+fn schedule_expiry(
+    world: &mut World,
+    oid: i32,
+    slot: usize,
+    dye_id: i32,
+    expiry_ms: i64,
+    now: i64,
+) {
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(expiry_ms - now),
+        ScheduledTask::HennaExpire {
+            object_id: oid,
+            slot,
+            dye_id,
+            expiry_ms,
+        },
+    );
+}
+
+/// `restoreHenna`'s tasks: one `HennaDurationTask` per worn timed dye, due
+/// when its `HennaDuration<slot>` runs out (at once when the variable is
+/// missing, as Java reads it as "now").
+pub(crate) fn schedule_worn_expiries(world: &mut World, oid: i32, now: i64) {
+    for (i, dye_id) in slots_of(world, oid).into_iter().enumerate() {
+        let slot = i + 1;
+        let Some(dye_id) = dye_id else {
+            continue;
+        };
+        if world
+            .data
+            .hennas
+            .get(dye_id)
+            .is_none_or(|h| h.duration <= 0)
+        {
+            continue;
+        }
+        let expiry = world
+            .objects
+            .get_component::<components::player::PlayerVariables>(&oid)
+            .map_or(now, |v| v.get_long(&duration_var(slot), now));
+        schedule_expiry(world, oid, slot, dye_id, expiry, now);
+    }
+}
+
+/// `HennaDurationTask.run`: `removeHenna(slot)`. A task whose draw is gone —
+/// removed, replaced, or another class's set worn since — does nothing, as
+/// Java cancels it.
+pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i32, expiry_ms: i64) {
+    if !(1..=4).contains(&slot) || slots_of(world, oid)[slot - 1] != Some(dye_id) {
+        return;
+    }
+    let same_draw = world
+        .objects
+        .get_component::<components::player::PlayerVariables>(&oid)
+        .is_some_and(|v| v.get_long(&duration_var(slot), expiry_ms) == expiry_ms);
+    if !same_draw {
+        return;
+    }
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, oid) {
+        remove_henna(world, client_id, oid, slot);
+    }
 }
 
 /// Java `Player.removeHenna(slot)`, slot 1-4:
@@ -550,8 +614,8 @@ pub(crate) fn swap_worn_skills(world: &mut World, oid: i32, outgoing: &[(i32, i3
 /// inside the burst, ahead of the welcome message).
 ///
 /// Java's fields: the slot count is `3 - getHennaEmptySlots()`; the list holds
-/// slots 1-3; the premium slot follows with its time left in seconds, which
-/// Java casts to `int` before dividing — so a remainder past ~24.8 days wraps.
+/// slots 1-3; the premium slot follows with its time left in seconds (see
+/// [`seconds_left`]).
 pub(crate) fn henna_info_packet(
     world: &World,
     class_id: i32,
@@ -571,12 +635,18 @@ pub(crate) fn henna_info_packet(
         let mut time_left = data.hennas.get(id).map_or(-1, |h| h.duration);
         if time_left > 0 {
             let now = commons::util::now_millis();
-            let left = (variables.get_long(&duration_var(4), now) - now).max(0);
-            time_left = (left as i32) / 1000;
+            time_left = seconds_left(variables.get_long(&duration_var(4), now), now);
         }
         (id, time_left, allowed(id))
     });
     sp::henna_info(wire, 3 - empty_slots_for(class_id, slots), &dyes, premium)
+}
+
+/// The premium dye's time left in whole seconds, never negative. Java casts
+/// the milliseconds to `int` before dividing, so past ~24.8 days it wraps;
+/// the port divides first.
+pub(crate) fn seconds_left(expiry_ms: i64, now: i64) -> i32 {
+    i32::try_from((expiry_ms - now).max(0) / 1000).unwrap_or(i32::MAX)
 }
 
 /// `HennaInfo` — the worn-dye panel. Sent after any dye change (the

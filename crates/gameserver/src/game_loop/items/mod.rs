@@ -35,7 +35,7 @@ pub(crate) use equip::{
     disarm_exit, disarm_start, disarmor_exit, disarmor_start, finish_equip_change,
     finish_equipped_item_destroyed, open_slots, reequip_at_enchant, reequip_with,
     refresh_after_paperdoll_change, refresh_equip_state, send_equip_line, unequip_if_worn,
-    unequipped_by_removal, use_equipable_item, use_equippable_item_now,
+    unequip_recording, unequipped_by_removal, use_equipable_item, use_equippable_item_now,
 };
 pub(crate) use etc_item::use_etc_item;
 

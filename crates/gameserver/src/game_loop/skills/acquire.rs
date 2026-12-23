@@ -1,5 +1,5 @@
 //! Skill learning: `RequestAcquireSkill` and `RequestAcquireSkillInfo` for
-//! every `AcquireSkillType` (the clan's PLEDGE learn lives with the clan
+//! every `AcquireSkillType` (the clan's PLEDGE info lives with the clan
 //! handlers), and the learnable-skill windows the trainers open.
 //!
 //! F93: Java's REVELATION_DUALCLASS learn refuses only a subclass that is not
@@ -425,7 +425,16 @@ impl Learn {
         }
         crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid);
         inventory::send_inventory_item_list(world, oid);
-        crate::game_loop::client::shortcuts::update_skill_shortcuts(world, oid, id, level, 0);
+        // Java passes sub-level 0 here though the skill keeps its enchant;
+        // the slot keeps the enchant the skill has.
+        let sub_level = world
+            .objects
+            .get_component::<crate::model::components::skills::SkillEnchants>(&oid)
+            .and_then(|e| e.0.get(&id).copied())
+            .unwrap_or(0);
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, oid, id, level, sub_level,
+        );
         crate::game_loop::client::shortcuts::send_shortcut_init(world, oid);
         send_to_player(
             world,
@@ -522,15 +531,6 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     let Some(pkt) = cp::combat::RequestAcquireSkill::read(body) else {
         return;
     };
-    if pkt.acquire_type == cp::combat::RequestAcquireSkill::PLEDGE {
-        crate::game_loop::clans::handle_learn_pledge_skill(
-            world,
-            client_id,
-            pkt.skill_id,
-            pkt.skill_level,
-        );
-        return;
-    }
     let Some(oid) = world.player_oid(client_id) else {
         return;
     };
@@ -691,8 +691,9 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
             }
             learn.revelation(world, &s, dual);
         }
-        // Squad skills: no squad on this server reaches them; the clan's own
-        // PLEDGE learn is routed above. Java's switch has no DUMMY arm.
+        // Squad skills: no squad on this server reaches them. Java's switch
+        // has no PLEDGE arm (clan skills come from `RequestExPledgeMasterySet`)
+        // and no DUMMY arm: both fall to its warning default.
         AcquireSkillType::Subpledge | AcquireSkillType::Pledge | AcquireSkillType::Dummy => {}
     }
 }
@@ -720,10 +721,6 @@ pub(crate) fn handle_request_acquire_skill_info(
     let Some(oid) = world.player_oid(client_id) else {
         return;
     };
-    if type_id == cp::combat::RequestAcquireSkill::PLEDGE {
-        crate::game_loop::clans::handle_request_pledge_skill_info(world, client_id, id, level);
-        return;
-    }
     let Some(kind) = AcquireSkillType::from_id(type_id) else {
         return;
     };
@@ -731,6 +728,10 @@ pub(crate) fn handle_request_acquire_skill_info(
         return;
     }
     if world.data.skill_data.get(id, level).is_none() {
+        return;
+    }
+    if kind == AcquireSkillType::Pledge {
+        crate::game_loop::clans::handle_request_pledge_skill_info(world, client_id, id, level);
         return;
     }
     let Some(p) = player(world, oid) else {

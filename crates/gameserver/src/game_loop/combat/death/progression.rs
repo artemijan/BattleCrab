@@ -686,6 +686,20 @@ pub(crate) fn race_skill_grants(
         .collect()
 }
 
+/// `giveAvailableSkills`' `skillCounter`: the granted ids `known` did not
+/// hold at all (upgrades left out).
+pub(crate) fn new_skill_count(
+    granted: &[(i32, i32)],
+    known: &std::collections::HashMap<i32, i32>,
+) -> usize {
+    granted
+        .iter()
+        .map(|&(id, _)| id)
+        .filter(|id| known.get(id).copied().unwrap_or(0) == 0)
+        .collect::<std::collections::HashSet<_>>()
+        .len()
+}
+
 /// `Player.rewardSkills` for a live in-world player: grant the reachable
 /// skills, persist them, and roll any upgrades into panel shortcuts. With
 /// `AutoLearnSkills` it mirrors Java's `ShortCutInit` + "learned N skills"
@@ -763,12 +777,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
     {
         // `skillCounter`: the skills not known before, upgrades left out; no
         // panel and no notice when there is none.
-        let count = granted
-            .iter()
-            .map(|&(id, _)| id)
-            .filter(|id| known.get(id).copied().unwrap_or(0) == 0)
-            .collect::<std::collections::HashSet<_>>()
-            .len();
+        let count = new_skill_count(&granted, &known);
         if count == 0 {
             return;
         }

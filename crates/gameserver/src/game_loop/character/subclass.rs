@@ -394,18 +394,14 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         )
     };
     // `restoreHenna`, with its expiry check on timed dyes.
+    let now = commons::util::now_millis();
     let slots = {
         let empty = crate::model::components::player::PlayerVariables::default();
         let vars = world
             .objects
             .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
             .unwrap_or(&empty);
-        super::henna::restore_slots(
-            &world.data.hennas,
-            &incoming_henna,
-            vars,
-            commons::util::now_millis(),
-        )
+        super::henna::restore_slots(&world.data.hennas, &incoming_henna, vars, now)
     };
     if let Some(h) = world
         .objects
@@ -413,6 +409,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     {
         h.0 = slots;
     }
+    super::henna::schedule_worn_expiries(world, player_oid, now);
     if let Some(sc) = world
         .objects
         .get_component_mut::<crate::model::components::player::Shortcuts>(&player_oid)

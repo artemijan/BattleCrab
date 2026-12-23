@@ -216,6 +216,66 @@ pub(crate) fn add_inventory_item_changes(
     Some(added_changes(world, owner, &added))
 }
 
+/// Java `Player.addItem`'s inventory half: the add with its
+/// `InventoryUpdate`, then the over-capacity drop — a non-GM whose bag is now
+/// past its slot limit drops the item just created at their feet
+/// (`dropItem(DROP, createdItem, null, true)`: its `InventoryUpdate` and "You
+/// have dropped $s1."), unless it may not be dropped or is a stackable that
+/// merged into a stack already held.
+pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id: i32, count: i64) {
+    let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
+        return;
+    };
+    let changes = added_changes(world, player, &added);
+    send_inventory_update(world, player, changes);
+    // Java returns the last instance it created.
+    let Some(&(oid, is_new)) = added.last() else {
+        return;
+    };
+    let gm = world
+        .objects
+        .get_component::<model::Player>(&player)
+        .is_some_and(|p| p.is_gm(&world.data));
+    if gm || crate::game_loop::stats::weight::validate_capacity(world, player, 0) {
+        return;
+    }
+    let Some(item) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| inv.by_object_id(oid).copied())
+    else {
+        return;
+    };
+    let Some(template) = world.data.item_data.get(item.item_id) else {
+        return;
+    };
+    if template.is_quest_item
+        || !items::item_lock::is_dropable(world, player, &item, template)
+        || (template.is_stackable && !is_new)
+    {
+        return;
+    }
+    let Some(removed) = remove_inventory_item_change(world, player, oid, item.count) else {
+        return;
+    };
+    if let Some(ground) = items::ground_items::drop_item_from_player(
+        world,
+        player,
+        item.item_id,
+        item.count,
+        item.enchant_level,
+    ) {
+        items::ground_items::set_carried(world, ground, Some(item));
+    }
+    send_inventory_update(world, player, vec![removed]);
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        player,
+        sm_ids::YOU_HAVE_DROPPED_S1,
+        &[SmParam::ItemName(item.item_id)],
+    );
+}
+
 /// The loss counterpart of [`add_inventory_item_changes`]: take `count` off the
 /// instance `item_object_id` in `owner`'s bag and report it as the
 /// [`ItemChange`](model::inventory::ItemChange) the `InventoryUpdate` needs

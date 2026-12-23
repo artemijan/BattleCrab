@@ -692,6 +692,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             bundle.player.level,
             &bundle.skills.0,
         );
+        // `skillCounter`: the skills not known before, upgrades left out.
+        let learned = crate::game_loop::death::new_skill_count(&granted, &bundle.skills.0);
         bundle.skills.0.extend(race_skills);
         for &(id, lvl) in &granted {
             bundle.skills.0.insert(id, lvl);
@@ -703,11 +705,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
                 }
             }
         }
-        granted
-            .iter()
-            .map(|&(id, _)| id)
-            .collect::<std::collections::HashSet<_>>()
-            .len()
+        learned
     };
 
     // Delevel skill corrections already ran at character select
@@ -966,6 +964,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
     // `restoreHenna`'s dye skills.
     crate::game_loop::character::henna::grant_worn_skills(world, object_id);
+    // …and its `HennaDurationTask`s.
+    crate::game_loop::character::henna::schedule_worn_expiries(
+        world,
+        object_id,
+        commons::util::now_millis(),
+    );
     // `restoreSkills` ends with `restoreDualSkills`.
     let dual_skills = crate::game_loop::character::subclass::restore_dual_skills(world, object_id);
     // …and its ability-skill count check.

@@ -1,10 +1,8 @@
 use super::academy;
 use super::add_clan_reputation;
-use super::add_clan_skill;
 use super::broadcast_to_clan;
 use super::clan_leader_of;
 use super::clan_membership;
-use super::clan_skill_pairs;
 use super::has_clan_privilege;
 use super::online_members;
 use super::send_to_member;
@@ -118,67 +116,6 @@ fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
     true
 }
 
-/// `VillageMaster.showPledgeSkillList`: the leader-only learnable pledge-skill
-/// window. Non-leaders get `NotClanLeader.htm`; an empty list explains when to
-/// come back (SM 607 below clan level 8, `NoMoreSkills.htm` at 8+); otherwise
-/// `ExAcquirableSkillListByClass(PLEDGE)`.
-pub(crate) fn show_pledge_skill_list(world: &World, client_id: u32, player_oid: i32) {
-    let Some(clan_id) = clan_leader_of(world, player_oid) else {
-        send_villagemaster_html(world, client_id, "NotClanLeader.htm");
-        return;
-    };
-    let Some(clan) = world.clans.get(&clan_id) else {
-        return;
-    };
-    let available = world
-        .data
-        .pledge_skill_trees
-        .available_pledge_skills(clan.level, &clan.skills);
-    if available.is_empty() {
-        if clan.level < 8 {
-            let next = if clan.level < 5 { 5 } else { clan.level + 1 };
-            helpers::send_sm_to_player(
-                world,
-                player_oid,
-                sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1,
-                &[SmParam::Int(next)],
-            );
-        } else {
-            send_villagemaster_html(world, client_id, "NoMoreSkills.htm");
-        }
-        return;
-    }
-    let rows: Vec<(i32, i32, i32, i64, u8)> = available
-        .iter()
-        .map(|l| {
-            (
-                l.skill_id,
-                l.skill_level,
-                l.get_level,
-                l.level_up_sp,
-                0, // no pledge entry on this dist carries items
-            )
-        })
-        .collect();
-    send_to_client(
-        world,
-        client_id,
-        server_packets::ex_acquirable_skill_list_by_class(ACQUIRE_TYPE_PLEDGE, &rows),
-    );
-}
-
-/// Serve a `data/html/villagemaster/<file>` window (Java `NpcHtmlMessage.
-/// setFile` with no NPC binding — object id 0).
-fn send_villagemaster_html(world: &World, client_id: u32, file: &str) {
-    let html = crate::data::htm_cache::read_htm_for_client(
-        world,
-        client_id,
-        format!("{}data/html/villagemaster/{file}", world.data.root),
-    )
-    .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string());
-    send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
-}
-
 /// `RequestAcquireSkillInfo`'s PLEDGE branch: the leader clicked a skill in the
 /// pledge list — answer with the reputation cost (`AcquireSkillInfo`).
 pub(crate) fn handle_request_pledge_skill_info(
@@ -211,73 +148,6 @@ pub(crate) fn handle_request_pledge_skill_info(
             &[],
         ),
     );
-}
-
-/// `RequestAcquireSkill`'s PLEDGE case: the leader confirms a pledge-skill
-/// learn — validate it is the clan's next level of a tree entry the clan
-/// level qualifies for, spend clan reputation, and grant through
-/// `add_clan_skill` (which broadcasts `PledgeSkillListAdd` + applies the
-/// passive to qualifying members). No required items on this dist's pledge
-/// tree, so `LifeCrystalNeeded`'s item loop has nothing to consume.
-pub(crate) fn handle_learn_pledge_skill(
-    world: &mut World,
-    client_id: u32,
-    skill_id: i32,
-    skill_level: i32,
-) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(clan_id) = clan_leader_of(world, player) else {
-        return;
-    };
-    let Some(clan) = world.clans.get(&clan_id) else {
-        return;
-    };
-    let Some(learn) = world
-        .data
-        .pledge_skill_trees
-        .pledge_skill(skill_id, skill_level)
-        .cloned()
-    else {
-        return;
-    };
-    // Java's hack checks: the previous level must be the clan's current one
-    // (`prevSkillLevel != _level - 1` reject) and the clan level must qualify
-    // (the client list only ever offers qualifying entries).
-    if clan.skills.get(&skill_id).copied().unwrap_or(0) != skill_level - 1
-        || clan.level < learn.get_level
-    {
-        return;
-    }
-    let rep_cost = learn.level_up_sp as i32;
-    if clan.reputation_score < rep_cost {
-        helpers::send_sm_bare_to_player(
-            world,
-            player,
-            sm_ids::THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION,
-        );
-        show_pledge_skill_list(world, client_id, player);
-        return;
-    }
-    // `takeReputationScore` (negative add: clamp + persist + pledge-window
-    // refresh to every online member).
-    add_clan_reputation(world, clan_id, -rep_cost);
-    helpers::send_sm_to_player(
-        world,
-        player,
-        sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION,
-        &[SmParam::Int(rep_cost)],
-    );
-    add_clan_skill(world, clan_id, skill_id, skill_level);
-    // Java broadcasts the full `PledgeSkillList` to online members, acks the
-    // dialog, and re-opens the (now shorter) learnable list.
-    let pkt = server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id));
-    for oid in online_members(world, clan_id) {
-        send_to_member(world, oid, pkt.clone());
-    }
-    send_to_client(world, client_id, server_packets::acquire_skill_done());
-    show_pledge_skill_list(world, client_id, player);
 }
 
 // --- G18 slice 3: ranks & power grades + delegated leader transfer ---------

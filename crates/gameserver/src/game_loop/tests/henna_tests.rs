@@ -632,20 +632,88 @@ fn restore_drops_an_expired_timed_dye() {
     assert_eq!(restore(None), Some(PREMIUM_DYE_ID));
 }
 
-/// `getDuration() * 60000` is Java `int` arithmetic: the 28-day dye's 40320
-/// minutes overflow, so its expiry lands in the past at once.
+/// The timed dye's `HennaDurationTask`: armed at the draw for the dye's full
+/// time — 28 days for 40320 minutes, which Java's `int` arithmetic sends to
+/// the past — and taking the dye and its skills off when it fires, with no
+/// refund (Java delays the task by the absolute expiry, so it never runs).
 #[test]
-fn a_28_day_dye_overflows_to_a_past_expiry() {
+fn a_timed_dye_comes_off_at_its_expiry() {
+    let (mut world, ..) = cast_test_world();
+    install_second_class(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    set_class(&mut world, 3001, GLADIATOR);
+    let dye = Henna {
+        duration: 40320,
+        cancel_count: 1,
+        ..premium_dye()
+    };
+    world.data.hennas.insert_for_test(dye.clone());
+    assert!(henna::add_henna(&mut world, 1, 3001, &dye));
+    let expiries: Vec<u64> = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .filter(|(_, t)| {
+            matches!(
+                t,
+                crate::scheduler::ScheduledTask::HennaExpire {
+                    object_id: 3001,
+                    slot: 4,
+                    dye_id: PREMIUM_DYE_ID,
+                    ..
+                }
+            )
+        })
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(
+        expiries,
+        vec![world.tick + crate::scheduler::ms_to_ticks(40_320i64 * 60_000)],
+        "due in 28 days"
+    );
+    drain(&mut rx);
+
+    world.tick = expiries[0];
+    crate::game_loop::tasks::apply_due_tasks(&mut world);
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots, [None; 4]);
+    assert_eq!(option_skill(&world, 3001, 21358), None);
+    assert_eq!(duration_var(&world, 3001, 4), None);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::THE_SYMBOL_HAS_BEEN_DELETED
+    ));
+    assert!(
+        !has_sm(&out, server_packets::sm_ids::YOU_HAVE_EARNED_S2_S1_S),
+        "an expired dye gives nothing back"
+    );
+}
+
+/// A task whose draw is gone does nothing: the dye was taken off and drawn
+/// again, so `HennaDuration4` names another expiry.
+#[test]
+fn a_stale_dye_task_does_nothing() {
     let (mut world, ..) = cast_test_world();
     install_second_class(&mut world);
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     set_class(&mut world, 3001, GLADIATOR);
-    let dye = Henna {
-        duration: 40320,
-        skills: Vec::new(),
-        ..premium_dye()
-    };
-    assert!(henna::add_henna(&mut world, 1, 3001, &dye));
+    assert!(henna::add_henna(&mut world, 1, 3001, &premium_dye()));
     let expiry = duration_var(&world, 3001, 4).unwrap();
-    assert!(expiry < commons::util::now_millis());
+    henna::henna_expired(&mut world, 3001, 4, PREMIUM_DYE_ID, expiry - 1);
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots[3], Some(PREMIUM_DYE_ID), "another draw's task");
+    henna::henna_expired(&mut world, 3001, 4, PREMIUM_DYE_ID, expiry);
+    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots[3], None, "this draw's task");
+}
+
+/// The premium dye's time left, in seconds: past ~24.8 days Java's `int`
+/// cast of the milliseconds wraps; the port divides first.
+#[test]
+fn premium_time_left_does_not_wrap() {
+    const NOW: i64 = 1_700_000_000_000;
+    assert_eq!(henna::seconds_left(NOW + 28 * 86_400_000, NOW), 2_419_200);
+    assert_eq!(henna::seconds_left(NOW + 1_999, NOW), 1);
+    assert_eq!(henna::seconds_left(NOW - 5_000, NOW), 0);
 }

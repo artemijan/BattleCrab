@@ -84,6 +84,15 @@ pub enum ScheduledTask {
         ticks_left: i32,
         per_tick_bits: u64,
     },
+    /// `HennaDurationTask`: the timed dye `dye_id` in `slot` (1-4) comes off
+    /// at its expiry, if it is still the draw whose `HennaDuration<slot>` is
+    /// `expiry_ms`.
+    HennaExpire {
+        object_id: i32,
+        slot: usize,
+        dye_id: i32,
+        expiry_ms: i64,
+    },
     /// `ServerRestartManager`'s scheduled restart moment: begin the countdown
     /// and re-arm for the next slot.
     ServerRestartSchedule,

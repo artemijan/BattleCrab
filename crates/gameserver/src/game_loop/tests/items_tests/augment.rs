@@ -491,6 +491,61 @@ fn refining_a_worn_weapon_takes_it_off() {
     assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
 }
 
+/// The `InventoryUpdate`s before `result` in `pkts`, and whether one follows.
+fn updates_around(pkts: &[Vec<u8>], result: i16) -> (usize, bool) {
+    let at = pkts
+        .iter()
+        .position(|p| is_ex(p, result))
+        .expect("the result packet");
+    (
+        pkts[..at].iter().filter(|p| p[0] == 0x21).count(),
+        pkts[at..].iter().any(|p| p[0] == 0x21),
+    )
+}
+
+/// Java records the unequip into the closing `InventoryUpdate`, sent after
+/// the result packet: on a refine only the stone's and the gems' updates come
+/// before it, on a cancel only the adena's.
+#[test]
+fn a_worn_item_s_unequip_is_reported_after_the_result() {
+    let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9925);
+    items::use_equipable_item(&mut world, 1, 9925, weapon);
+    drain(&mut rx);
+    world.force_rolls(std::iter::repeat_n(0, 8));
+    send_refine(&mut world, weapon, lifestone, gem, 20);
+    assert_eq!(
+        updates_around(
+            &drain(&mut rx),
+            server_packets::opcodes::EX_VARIATION_RESULT
+        ),
+        (2, true)
+    );
+
+    items::use_equipable_item(&mut world, 1, 9925, weapon);
+    inventory::add_inventory_item(&mut world, 9925, 57, 10_000_000).unwrap();
+    drain(&mut rx);
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_REFINE_CANCEL, &w.into_bytes()),
+    );
+    assert_eq!(
+        updates_around(
+            &drain(&mut rx),
+            server_packets::opcodes::EX_VARIATION_CANCEL_RESULT
+        ),
+        (1, true)
+    );
+    let inv = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&9925)
+        .unwrap();
+    assert!(!inv.is_augmented(weapon));
+    assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
+}
+
 /// `RequestConfirmGemStone`: the right gemstone in the wrong count gets its
 /// own message.
 #[test]

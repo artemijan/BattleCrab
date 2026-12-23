@@ -304,38 +304,20 @@ pub(crate) fn handle_try(world: &mut World, client_id: u32, _body: &[u8]) {
                 combination.on_failure
             };
             // `addItem(REWARD, id, count, null, true)`: "You have obtained",
-            // then the item with its inventory update.
+            // then the item with its inventory update (dropped when the bag
+            // is over its limit).
             if let Some(reward) = reward {
-                if reward.count > 1 {
-                    helpers::send_sm_to_client(
-                        world,
-                        client_id,
-                        sm_ids::YOU_HAVE_OBTAINED_S2_S1,
-                        &[
-                            sp::SmParam::ItemName(reward.item_id),
-                            sp::SmParam::Long(reward.count),
-                        ],
-                    );
-                } else {
-                    helpers::send_sm_to_client(
-                        world,
-                        client_id,
-                        sm_ids::YOU_HAVE_OBTAINED_S1,
-                        &[sp::SmParam::ItemName(reward.item_id)],
-                    );
-                }
-                if let Some(added) =
-                    crate::game_loop::character::inventory::add_inventory_item_changes(
-                        world,
-                        player,
-                        reward.item_id,
-                        reward.count,
-                    )
-                {
-                    crate::game_loop::character::inventory::send_inventory_update(
-                        world, player, added,
-                    );
-                }
+                helpers::send_to_client(
+                    world,
+                    client_id,
+                    sp::obtained_item_sm(reward.item_id, reward.count),
+                );
+                crate::game_loop::character::inventory::add_item_dropping_overflow(
+                    world,
+                    player,
+                    reward.item_id,
+                    reward.count,
+                );
             }
             let pkt = match (success, reward) {
                 (true, Some(reward)) => sp::ex_enchant_sucess(reward.item_id),

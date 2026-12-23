@@ -161,14 +161,11 @@ pub(crate) fn finish_equip_change(
     if changed.is_empty() {
         return;
     }
-    let mut changed = changed.to_vec();
-    changed.extend(take_off_loose_bait(world, object_id, &changed));
-    let changed = &changed[..];
-    apply_paperdoll_change(world, client_id, object_id, changed);
+    let changed = settle_equip_change(world, client_id, object_id, changed);
 
     // …and finally Java's `sendInventoryUpdate` — the `InventoryUpdate` plus the
     // adena counter and weight bar it always drags along.
-    let changes = inventory::modified_changes(world, object_id, changed);
+    let changes = inventory::modified_changes(world, object_id, &changed);
     inventory::send_inventory_update(world, object_id, changes);
     refresh_after_paperdoll_change(world, object_id);
     // NB: no shadow-item mana is spent here. Java burns a point in
@@ -179,6 +176,43 @@ pub(crate) fn finish_equip_change(
     // shadow weapon die early for reasons Java never charges for; the call
     // lives at the `use_equipable_item` equip branch instead. See
     // [`super::item_mana`].
+}
+
+/// The bait that follows a rod, then [`apply_paperdoll_change`]; returns every
+/// object id that moved.
+fn settle_equip_change(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    changed: &[i32],
+) -> Vec<i32> {
+    let mut changed = changed.to_vec();
+    changed.extend(take_off_loose_bait(world, object_id, &changed));
+    apply_paperdoll_change(world, client_id, object_id, &changed);
+    changed
+}
+
+/// `unEquipItemInSlotAndRecord` into an `InventoryUpdate` the caller sends
+/// later (`RequestRefine`, `RequestRefineCancel`): [`unequip_if_worn`] without
+/// its `InventoryUpdate`, returning the object ids that moved for the
+/// caller's own.
+pub(crate) fn unequip_recording(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_oid: i32,
+) -> Vec<i32> {
+    let changed = world
+        .objects
+        .get_component_mut::<Inventory>(&object_id)
+        .map(|inv| inv.unequip_item(item_oid))
+        .unwrap_or_default();
+    if changed.is_empty() {
+        return changed;
+    }
+    let changed = settle_equip_change(world, client_id, object_id, &changed);
+    refresh_after_paperdoll_change(world, object_id);
+    changed
 }
 
 /// `BowCrossRodListener.notifyUnequiped` for a fishing rod: its bait comes off

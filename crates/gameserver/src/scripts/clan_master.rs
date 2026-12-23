@@ -3,7 +3,7 @@
 //! dialog navigation for every clan-management village master. The htmls
 //! drive everything: navigation buttons are `Quest ClanMaster <page>.htm`
 //! bypasses handled here; the state-changing verbs (`create_clan $name`,
-//! `learn_clan_skills`, `multisell`) are `npc_…` bypasses handled by the
+//! `multisell`) are `npc_…` bypasses handled by the
 //! bypass router (`create_clan` in `game_loop/clans.rs`; the rest are
 //! unported and log-drop). The Clan Advent login/logout skill listeners are
 //! not ported (no clan skills).

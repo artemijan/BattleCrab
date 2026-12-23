@@ -758,135 +758,71 @@ fn clan_skills_reapply_on_member_login() {
     );
 }
 
-/// The pledge-skill learn flow: the leader-only list (`ExAcquirableSkillListBy
-/// Class` PLEDGE), the reputation gate, and a successful learn — rep deducted
-/// + persisted, the skill stored/broadcast, and the refreshed list offering
-///   the next level.
+/// Java has no PLEDGE learn: `RequestAcquireSkill`'s switch has no PLEDGE arm
+/// (warning default) and nothing serves a `learn_clan_skills` bypass; clan
+/// skills come from `RequestExPledgeMasterySet`. `RequestAcquireSkillInfo`
+/// does answer PLEDGE, leader-only and behind the trainer gate.
 #[test]
-fn pledge_skill_learning_spends_reputation() {
+fn pledge_skill_has_info_but_no_learn() {
     use crate::data::pledge_skill_tree::PledgeSkillLearn;
+    use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
+    use crate::model::components::player::LastFolkNpc;
 
+    const PLEDGE: i32 = 2;
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
     world
         .data
         .skill_data
         .insert_for_test(passive_clan_test_skill(370));
-    let learn = |lvl: i32, sp: i64| PledgeSkillLearn {
-        skill_id: 370,
-        skill_level: lvl,
-        get_level: 3,
-        social_class: None,
-        residencial: false,
-        residence_ids: Vec::new(),
-        level_up_sp: sp,
-    };
-    world
-        .data
-        .pledge_skill_trees
-        .insert_for_test(learn(1, 1_500), false);
-    world
-        .data
-        .pledge_skill_trees
-        .insert_for_test(learn(2, 3_000), false);
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 370,
+            skill_level: 1,
+            get_level: 3,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 1_500,
+        },
+        false,
+    );
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001, 3002]);
     world.clans.get_mut(&5000).unwrap().level = 3;
+    world.clans.get_mut(&5000).unwrap().reputation_score = 10_000;
     drain_db(&mut db_rx);
 
-    // Non-leader asking for the list → NotClanLeader.htm (an NpcHtmlMessage).
-    handle_request_bypass_to_server(
-        &mut world,
-        2,
-        &bypass_body(&format!("npc_{NPC_OID}_learn_clan_skills")),
-    );
-    assert!(
-        drain(&mut b_rx)
-            .iter()
-            .any(|p| decode_npc_html(p).is_some()),
-        "NotClanLeader html shown"
-    );
-
-    // Leader: the PLEDGE learnable list with the level-1 entry.
+    // No `learn_clan_skills` bypass.
     handle_request_bypass_to_server(
         &mut world,
         1,
         &bypass_body(&format!("npc_{NPC_OID}_learn_clan_skills")),
     );
-    let pkts = drain(&mut a_rx);
-    let list = pkts
-        .iter()
-        .find(|p| is_ex(p, 0xFA))
-        .expect("ExAcquirableSkillListByClass sent");
-    assert_eq!(i16::from_le_bytes([list[3], list[4]]), 2, "PLEDGE type");
-
-    // The info request answers with the reputation cost.
-    clans::handle_request_pledge_skill_info(&world, 1, 370, 1);
-    let info = drain(&mut a_rx);
     assert!(
-        info.iter()
+        !drain(&mut a_rx).iter().any(|p| is_ex(p, 0xFA)),
+        "no pledge list"
+    );
+
+    // The info: nothing without a trainer, then the cost for the leader only.
+    handle_request_acquire_skill_info(&world, 1, 370, 1, PLEDGE);
+    assert!(drain(&mut a_rx).is_empty());
+    world.objects.add_components(&3001, LastFolkNpc(NPC_OID));
+    world.objects.add_components(&3002, LastFolkNpc(NPC_OID));
+    handle_request_acquire_skill_info(&world, 1, 370, 1, PLEDGE);
+    assert!(
+        drain(&mut a_rx)
+            .iter()
             .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_INFO)
     );
+    handle_request_acquire_skill_info(&world, 2, 370, 1, PLEDGE);
+    assert!(drain(&mut b_rx).is_empty());
 
-    // Learning without reputation fails.
-    clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_ATTEMPT_TO_ACQUIRE_THE_SKILL_HAS_FAILED_BECAUSE_OF_AN_INSUFFICIENT_CLAN_REPUTATION)
-    );
+    // The learn request does nothing.
+    handle_request_acquire_skill(&mut world, 1, &acquire_skill_body(370, 1, PLEDGE));
     assert!(world.clans[&5000].skills.is_empty());
-
-    // Skipping a level is silently refused (Java's prev-level hack check).
-    world.clans.get_mut(&5000).unwrap().reputation_score = 10_000;
-    clans::handle_learn_pledge_skill(&mut world, 1, 370, 2);
-    assert!(world.clans[&5000].skills.is_empty());
-
-    // A successful learn: rep −1500 (persisted), skill stored + pushed.
-    drain_db(&mut db_rx);
-    clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
-    assert_eq!(world.clans[&5000].skills.get(&370), Some(&1));
-    assert_eq!(world.clans[&5000].reputation_score, 8_500);
-    let a_pkts = drain(&mut a_rx);
-    let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(a_sms.contains(
-        &server_packets::sm_ids::S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION
-    ));
-    assert!(a_sms.contains(&server_packets::sm_ids::THE_CLAN_SKILL_S1_HAS_BEEN_ADDED));
-    assert!(
-        a_pkts
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_DONE)
-    );
-    let cmds = drain_db(&mut db_rx);
-    assert!(cmds.iter().any(|c| matches!(
-        c,
-        db::DbCommand::UpdateClanReputation {
-            clan_id: 5000,
-            reputation: 8_500
-        }
-    )));
-    assert!(cmds.iter().any(|c| matches!(
-        c,
-        db::DbCommand::SaveClanSkill {
-            clan_id: 5000,
-            skill_id: 370,
-            skill_level: 1,
-            ..
-        }
-    )));
-    // The member got the passive too (no social gate on the fixture).
-    assert!(
-        world
-            .objects
-            .get_component::<model::components::skills::ClanSkills>(&3002)
-            .is_some_and(|c| c.0.get(&370) == Some(&1))
-    );
-
-    // The re-shown list now offers level 2.
-    clans::handle_learn_pledge_skill(&mut world, 1, 370, 2);
-    assert_eq!(world.clans[&5000].skills.get(&370), Some(&2));
-    assert_eq!(world.clans[&5000].reputation_score, 5_500);
+    assert_eq!(world.clans[&5000].reputation_score, 10_000);
 }
 
 // --- G18 slice 3: ranks & power grades ---

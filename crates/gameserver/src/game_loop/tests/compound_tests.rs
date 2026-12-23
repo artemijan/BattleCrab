@@ -70,6 +70,29 @@ fn a_successful_try_turns_two_into_the_next_level() {
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
 }
 
+/// `addItem`'s over-capacity drop: a result that leaves the bag past its slot
+/// limit lands on the ground at the player's feet.
+#[test]
+fn a_result_into_a_full_bag_is_dropped() {
+    let (mut world, mut rx) = compound_world();
+    load_both(&mut world, &mut rx);
+    world.cfg.character.inventory_max_no_dwarf = 1;
+    world.cfg.character.inventory_max_dwarf = 1;
+    world.forced_rolls.borrow_mut().extend([0]);
+    send(&mut world, exop::REQUEST_NEW_ENCHANT_TRY, &[]);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1));
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_DROPPED_S1));
+    assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 0);
+    let mut grounded = false;
+    world
+        .objects
+        .for_each_mut::<(&crate::model::components::commerce::GroundItem,)>(|(g,)| {
+            grounded |= g.item_id == TOPAZ_2;
+        });
+    assert!(grounded, "the result is on the ground");
+}
+
 #[test]
 fn a_failed_try_gives_the_failure_reward() {
     let (mut world, mut rx) = compound_world();

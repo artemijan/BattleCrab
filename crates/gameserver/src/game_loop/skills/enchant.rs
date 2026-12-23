@@ -3,14 +3,21 @@
 //! `RequestExEnchantSkillInfoDetail` 0x43) and the enchant transaction
 //! itself, over slice 1's pre-built sub-level variants and cost table.
 //!
-//! Java quirks ported as written (dist is spec):
-//! - The roll is `Rnd.get(100) <= chance` — a 90% row succeeds 91 times in
-//!   100.
-//! - **Items are consumed before the SP check** (`RequestExEnchantSkill`
-//!   consumes, then tests `getSp()`): a codex can be lost to insufficient SP.
-//! - `NORMAL` failure resets the route to `enchantFailLevel` (0 = unenchanted);
-//!   `BLESSED` failure keeps the current step; `CHANGE` failure sets the raw
-//!   `enchantFailLevel` as the sub-level.
+//! `NORMAL` failure resets the route to `enchantFailLevel` (0 = unenchanted);
+//! `BLESSED` failure keeps the current step.
+//!
+//! Java slips not copied (the port does what Java means):
+//! - The roll is `Rnd.get(100) < chance`; Java's `<=` makes a 90% row succeed
+//!   91 times in 100.
+//! - SP is checked before the items are taken; Java consumes the codex and
+//!   the fee first and then refuses on SP, so they are lost for nothing.
+//! - An unenchanted skill may only go to the first step of a route; Java
+//!   validates the step only when the skill already has a sub-level, so a
+//!   crafted request takes a +0 skill to any step. A route change needs a
+//!   route, so CHANGE on a +0 skill is refused.
+//! - `CHANGE` failure resets like `NORMAL` failure (the route's fail step, or
+//!   0); Java passes the bare `enchantFailLevel` as the sub-level, which is
+//!   no sub-level of any route.
 //!
 //! Every required item is checked and destroyed as the cost row lists it
 //! (codex and adena at every step), and a running cooldown follows the skill
@@ -254,15 +261,17 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         return;
     }
     // Step validation (`RequestExEnchantSkill.runImpl`): CHANGE must stay on
-    // the same step of another route; everything else advances by exactly 1.
-    if cur_sub > 0 {
-        if ty == CHANGE {
-            if (target_sub % 1000) != (cur_sub % 1000) {
-                return;
-            }
-        } else if cur_sub + 1 != target_sub {
-            return;
-        }
+    // the same step of another route; everything else advances by exactly 1,
+    // from +0 to the first step of a route (see the module header).
+    let valid_step = if ty == CHANGE {
+        cur_sub > 0 && (target_sub % 1000) == (cur_sub % 1000)
+    } else if cur_sub > 0 {
+        cur_sub + 1 == target_sub
+    } else {
+        target_sub > 1000 && target_sub % 1000 == 1
+    };
+    if !valid_step {
+        return;
     }
     // The target instance must exist in the data.
     if world
@@ -296,20 +305,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
             return;
         }
     }
-    // "Consume all ingredients" — `destroyItemByItemId(FEE, id, count, player,
-    // true)`: each holder's own item, with its `InventoryUpdate` and its
-    // disappear message (adena goes through `reduceAdena`).
-    for &(item_id, count) in &required {
-        let taken = if item_id == ADENA_ID {
-            reduce_adena(world, client_id, object_id, count)
-        } else {
-            destroy_item_by_item_id(world, object_id, item_id, count)
-        };
-        if !taken {
-            return;
-        }
-    }
-    // SP — checked *after* the items are gone, like Java.
+    // SP, before anything is taken (see the module header).
     let sp_cost = cost.sp.get(type_key).copied().unwrap_or(0);
     let enough_sp = world
         .objects
@@ -322,6 +318,19 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
             sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_ENCHANT_THAT_SKILL,
         );
         return;
+    }
+    // "Consume all ingredients" — `destroyItemByItemId(FEE, id, count, player,
+    // true)`: each holder's own item, with its `InventoryUpdate` and its
+    // disappear message (adena goes through `reduceAdena`).
+    for &(item_id, count) in &required {
+        let taken = if item_id == ADENA_ID {
+            reduce_adena(world, client_id, object_id, count)
+        } else {
+            destroy_item_by_item_id(world, object_id, item_id, count)
+        };
+        if !taken {
+            return;
+        }
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.sp -= sp_cost;
@@ -374,10 +383,10 @@ fn roll_and_apply(
     use server_packets::{SmParam, sm_ids};
 
     let type_key = type_name(ty).unwrap_or("");
-    // The roll: `Rnd.get(100) <= chance` (absent chance rows — CHANGE,
-    // IMMORTAL — never fail: 100).
+    // The roll: `Rnd.get(100) < chance` (see the module header; absent
+    // chance rows — CHANGE, IMMORTAL — never fail: 100).
     let chance = cost.chance.get(type_key).copied().unwrap_or(100);
-    let success = world.roll(100) <= chance;
+    let success = world.roll(100) < chance;
 
     // Java `RequestExEnchantSkill` `Config.LOG_SKILL_ENCHANTS`, once at the
     // decision rather than in each of its four branches.
@@ -407,14 +416,13 @@ fn roll_and_apply(
         Some(target_sub)
     } else {
         match ty {
-            // NORMAL failure: back to the route's fail step (0 = unenchanted).
-            NORMAL => Some(if cur_sub > 0 && cost.enchant_fail_level > 0 {
+            // NORMAL and CHANGE failure: back to the route's fail step
+            // (0 = unenchanted; see the module header for CHANGE).
+            NORMAL | CHANGE => Some(if cur_sub > 0 && cost.enchant_fail_level > 0 {
                 cur_sub - (cur_sub % 1000) + cost.enchant_fail_level
             } else {
                 0
             }),
-            // CHANGE failure: the raw fail level (Java passes it as the sub).
-            CHANGE => Some(cost.enchant_fail_level),
             // BLESSED/IMMORTAL failure: unchanged.
             _ => None,
         }

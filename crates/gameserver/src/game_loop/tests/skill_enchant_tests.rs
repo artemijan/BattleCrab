@@ -1,7 +1,7 @@
 //! Skill enchanting slice 2 (PLAN_G19_SKILL_ENCHANT.md): the
 //! `RequestExEnchantSkill` transaction — success, the NORMAL/BLESSED failure
 //! split, the step validation, the payment (every listed item at every step,
-//! Java's items-before-SP order), the window refresh after an attempt, the
+//! SP checked before anything is taken), the window refresh after an attempt, the
 //! carried cooldown, and the enchanted variant reaching both the cast pipeline
 //! and the load path.
 
@@ -439,27 +439,100 @@ fn skipping_steps_is_refused() {
     );
 }
 
-/// The Java payment-order quirk, pinned: the items are consumed **before**
-/// the SP check, so a broke enchanter loses the reagents and gains nothing.
+/// SP is checked before the reagents are taken (Java takes them first and
+/// then refuses, so a broke enchanter loses them for nothing).
 #[test]
-fn items_are_consumed_before_the_sp_check() {
+fn sp_is_checked_before_the_items_are_taken() {
     let (mut world, _db, _l) = cast_test_world();
-    let _out = enchanter(&mut world);
+    let mut out = enchanter(&mut world);
     if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
         p.sp = 10; // below the 1000 cost
     }
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "no enchant");
-    assert_eq!(
-        count_of(&world, CASTER, CODEX),
-        9,
-        "…but the codex is gone (Java's order)"
-    );
+    assert!(has_sm(
+        &drain(&mut out),
+        server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_ENCHANT_THAT_SKILL
+    ));
+    assert_eq!(count_of(&world, CASTER, CODEX), 10, "the codex is kept");
+    assert_eq!(count_of(&world, CASTER, ADENA), 100_000, "the fee is kept");
     assert_eq!(
         world.objects.get_component::<Player>(&CASTER).unwrap().sp,
         10,
         "SP untouched"
     );
+}
+
+/// An unenchanted skill only goes to the first step of a route, and a route
+/// change needs a route (Java skips the step check at +0).
+#[test]
+fn an_unenchanted_skill_starts_at_the_first_step() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = enchanter(&mut world);
+    enchant(&mut world, 0, 1003, 0); // +0 → +3
+    enchant(&mut world, 3, 1001, 0); // CHANGE on +0
+    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "still +0");
+    assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing was charged");
+    enchant(&mut world, 0, 1001, 0);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
+}
+
+/// The roll succeeds below the listed chance: a roll equal to it fails
+/// (Java's `<=` gives one point more).
+#[test]
+fn a_roll_at_the_chance_fails() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = enchanter(&mut world);
+    enchant(&mut world, 0, 1001, 90); // chance 90
+    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "90 is not below 90");
+    enchant(&mut world, 0, 1001, 89);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
+}
+
+/// A failed route change resets like a NORMAL failure, to the route's fail
+/// step (Java sets the bare `enchantFailLevel`, 3, as the sub-level).
+#[test]
+fn a_failed_route_change_drops_to_the_fail_step() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    // A second route, and a 50% CHANGE row on every step.
+    for sub in 2001..=2005 {
+        let mut skill = world.data.skill_data.get(SKILL, 40).unwrap().clone();
+        skill.sub_level = sub;
+        world.data.skill_data.insert_enchanted_for_test(skill);
+    }
+    world
+        .data
+        .skill_data
+        .insert_route_for_test(SKILL, 40, (2001, 2005));
+    for step in 1..=5 {
+        let mut cost = world
+            .data
+            .enchant_skill_groups
+            .cost_for(step)
+            .unwrap()
+            .clone();
+        cost.chance.insert("CHANGE".into(), 50);
+        world.data.enchant_skill_groups.insert_for_test(cost);
+    }
+    for step in 0..4 {
+        enchant(&mut world, 0, 1001 + step, 0);
+    }
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1004);
+    drain(&mut out);
+
+    enchant(&mut world, 3, 2004, 50); // CHANGE, roll 50 of 50: failure
+    assert_eq!(
+        sub_of(&world, CASTER, SKILL),
+        1003,
+        "route base + fail level"
+    );
+    assert!(has_sm(
+        &drain(&mut out),
+        server_packets::sm_ids::SKILL_ENCHANT_FAILED_THE_SKILL_WILL_BE_INITIALIZED
+    ));
+    enchant(&mut world, 3, 2003, 0);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 2003, "a change still works");
 }
 
 /// Only an awakened class may enchant: a third-class player

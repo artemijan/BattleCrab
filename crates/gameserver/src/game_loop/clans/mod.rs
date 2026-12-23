@@ -63,7 +63,7 @@ pub(crate) use crests::refresh_clan_crest_on_members_for_test;
 
 pub(crate) use clan_skills::{
     add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
-    apply_siege_skills_to_leader, clan_skill_pairs, force_new_leader, give_clan_skills,
+    apply_siege_skills_to_leader, force_new_leader, give_clan_skills,
     grant_residential_skills_to_clan, online_members, remove_clan_advent, remove_clan_skill,
     remove_clan_skills_from_member, strip_residential_skills_from_clan,
 };
@@ -82,12 +82,11 @@ pub(crate) use membership::{
 };
 pub(crate) use ranks::{
     broadcast_clan_status, handle_cancel_clan_leader_change, handle_change_clan_leader,
-    handle_ex_pledge_level_up, handle_increase_clan_level, handle_learn_pledge_skill,
-    handle_request_give_nick_name, handle_request_pledge_member_info,
-    handle_request_pledge_member_list, handle_request_pledge_member_power_info,
-    handle_request_pledge_power, handle_request_pledge_power_grade_list,
-    handle_request_pledge_reorganize_member, handle_request_pledge_set_member_power_grade,
-    handle_request_pledge_skill_info, show_pledge_skill_list,
+    handle_ex_pledge_level_up, handle_increase_clan_level, handle_request_give_nick_name,
+    handle_request_pledge_member_info, handle_request_pledge_member_list,
+    handle_request_pledge_member_power_info, handle_request_pledge_power,
+    handle_request_pledge_power_grade_list, handle_request_pledge_reorganize_member,
+    handle_request_pledge_set_member_power_grade, handle_request_pledge_skill_info,
 };
 pub(crate) use recruit::{
     handle_request_pledge_draft_list_apply, handle_request_pledge_draft_list_search,

@@ -24,7 +24,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests::is_processing_transaction;
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
-use crate::game_loop::items::{item_mana, unequip_if_worn};
+use crate::game_loop::items::{item_mana, unequip_recording};
 use crate::model::Player;
 use crate::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest, Trade};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
@@ -346,7 +346,9 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
 
-    unequip_if_worn(world, client_id, player, target_obj);
+    // The unequipped items join the closing `InventoryUpdate`, after the
+    // result packet.
+    let mut updated = unequip_recording(world, client_id, player, target_obj);
     let Some(mineral_change) =
         inventory::remove_inventory_item_change(world, player, mineral_obj, 1)
     else {
@@ -368,7 +370,10 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         client_id,
         sp::ex_variation_result(option1, option2, true),
     );
-    let changes = inventory::modified_changes(world, player, &[target_obj]);
+    if !updated.contains(&target_obj) {
+        updated.push(target_obj);
+    }
+    let changes = inventory::modified_changes(world, player, &updated);
     inventory::send_inventory_update(world, player, changes);
     crate::game_loop::quests::notify_item_improved(world, client_id, player, target.item_id);
 }
@@ -461,11 +466,15 @@ pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8
         fail(world);
         return;
     }
-    unequip_if_worn(world, client_id, player, target_obj);
+    // As in `RequestRefine`: the unequipped items go in the closing update.
+    let mut updated = unequip_recording(world, client_id, player, target_obj);
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_augmentation(target_obj);
     }
     send_to_client(world, client_id, sp::ex_variation_cancel_result(true));
-    let changes: Vec<ItemChange> = inventory::modified_changes(world, player, &[target_obj]);
+    if !updated.contains(&target_obj) {
+        updated.push(target_obj);
+    }
+    let changes: Vec<ItemChange> = inventory::modified_changes(world, player, &updated);
     inventory::send_inventory_update(world, player, changes);
 }

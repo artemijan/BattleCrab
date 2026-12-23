@@ -69,6 +69,16 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AbilityLearnDone { object_id, reset } => {
                 skills::ability::ability_learn_done(world, object_id, reset);
             }
+            ScheduledTask::HennaExpire {
+                object_id,
+                slot,
+                dye_id,
+                expiry_ms,
+            } => {
+                crate::game_loop::character::henna::henna_expired(
+                    world, object_id, slot, dye_id, expiry_ms,
+                );
+            }
             ScheduledTask::ArrivedRevalidate { object_id } => {
                 crate::game_loop::combat::arrived_revalidate(world, object_id);
             }

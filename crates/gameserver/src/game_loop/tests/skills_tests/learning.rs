@@ -265,6 +265,115 @@ fn auto_learn_notice_counts_new_skills_only() {
     );
 }
 
+/// The login half of `rewardSkills` counts like the in-world one: an upgrade
+/// is not a new skill, so a login that only upgrades says nothing, and one
+/// that adds a skill announces it.
+#[test]
+fn login_notice_counts_new_skills_only() {
+    use crate::data::skill_tree::SkillLearn;
+
+    let enter = |known: Vec<(i32, i32, i32)>| {
+        let mut data = GameData::for_test();
+        data.player_templates =
+            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+        data.skill_trees.insert_for_test(
+            0,
+            SkillLearn {
+                auto_get: true,
+                ..skill_learn(1000, 1, "Auto", 1, 0)
+            },
+        );
+        data.skill_trees
+            .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
+        data.skill_trees
+            .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
+        let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
+        let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
+        let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+        world.cfg.character.auto_learn_skills = true;
+        let mut chr = dummy_char(2001, "Al");
+        chr.level = 10;
+        chr.skills = known;
+        let bundle = Player::from_char(&world.data, &chr);
+        let (out_tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        world.clients.insert(
+            1,
+            ClientSession::Entering(Box::new(get_test_session(1, out_tx, bundle))),
+        );
+        handle_enter_world(&mut world, 1);
+        let book = world
+            .objects
+            .get_component::<SkillBook>(&2001)
+            .unwrap()
+            .0
+            .clone();
+        (
+            book.get(&91).copied(),
+            has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
+        )
+    };
+    assert_eq!(
+        enter(vec![(1000, 1, 0), (91, 1, 0)]),
+        (Some(2), false),
+        "an upgrade alone is not announced"
+    );
+    assert_eq!(
+        enter(vec![(91, 1, 0)]),
+        (Some(2), true),
+        "the new autoGet skill is"
+    );
+}
+
+/// Learning the next level of an enchanted skill keeps the enchant on its
+/// shortcut, as the skill keeps it (Java's `giveSkill` passes sub-level 0).
+#[test]
+fn learning_keeps_the_shortcut_enchant() {
+    use crate::model::components::skills::SkillEnchants;
+
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.objects.get_component_mut::<Player>(&3001).unwrap().sp = 500;
+    world
+        .data
+        .skill_trees
+        .insert_for_test(0, skill_learn(1003, 2, "Enchanted", 1, 100));
+    stub_skill(&mut world, 1003, 1);
+    stub_skill(&mut world, 1003, 2);
+    world.data.skill_data.insert_enchanted_for_test(Skill {
+        id: 1003,
+        level: 2,
+        sub_level: 1001,
+        ..Default::default()
+    });
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&3001)
+        .unwrap()
+        .0
+        .insert(1003, 1);
+    world
+        .objects
+        .add_components(&3001, SkillEnchants([(1003, 1001)].into_iter().collect()));
+    crate::game_loop::client::shortcuts::handle_request_short_cut_reg(
+        &mut world,
+        1,
+        &shortcut_reg_body(2, 0, 1003, 1),
+    );
+    crate::game_loop::client::shortcuts::update_skill_shortcuts(&mut world, 3001, 1003, 1, 1001);
+    drain(&mut rx);
+
+    handle_request_acquire_skill(
+        &mut world,
+        1,
+        &acquire_skill_body(1003, 2, cp::combat::RequestAcquireSkill::CLASS),
+    );
+    let sc = player_shortcuts(&world, 3001)
+        .into_iter()
+        .find(|sc| sc.id == 1003)
+        .unwrap();
+    assert_eq!((sc.level, sc.sub_level), (2, 1001));
+}
+
 /// `Player.checkPlayerSkills` on delevel: a skill above the `(level − 9)` grace
 /// is downgraded to the highest still-reachable level, then removed once even
 /// level 1 is out of range — and kept untouched when `DecreaseSkillOnDelevel`

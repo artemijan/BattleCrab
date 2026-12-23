@@ -1099,33 +1099,15 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
     }
 }
 
-/// `Player.addItem(CRAFT, product, manufacturer, true)`: the item, its
-/// `InventoryUpdate`, and the "You have obtained" message.
+/// `Player.addItem(CRAFT, product, manufacturer, true)`: the "You have
+/// obtained" message, then the item (dropped when the bag is over its limit).
 fn give_crafted(world: &mut World, client_id: u32, player: i32, product: &RecipeProduct) {
-    let Some(changes) =
-        inventory::add_inventory_item_changes(world, player, product.item_id, product.count)
-    else {
-        return;
-    };
-    inventory::send_inventory_update(world, player, changes);
-    if product.count > 1 {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
-            &[
-                SmParam::ItemName(product.item_id),
-                SmParam::Long(product.count),
-            ],
-        );
-    } else {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S1,
-            &[SmParam::ItemName(product.item_id)],
-        );
-    }
+    send_to_client(
+        world,
+        client_id,
+        sp::obtained_item_sm(product.item_id, product.count),
+    );
+    inventory::add_item_dropping_overflow(world, player, product.item_id, product.count);
 }
 
 // --- the roll --------------------------------------------------------------

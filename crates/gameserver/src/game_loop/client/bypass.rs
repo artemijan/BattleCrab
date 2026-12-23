@@ -545,13 +545,9 @@ fn npc_bypass(
         "recover_clan" if is_village_master(world, npc_object_id) => {
             crate::game_loop::clans::handle_recover_clan(world, client_id, object_id);
         }
-        // `VillageMaster`: clan level-up (SP + adena/Blood Mark ladder) and the
-        // leader's learnable pledge-skill window.
+        // `VillageMaster`: clan level-up (SP + adena/Blood Mark ladder).
         "increase_clan_level" if is_village_master(world, npc_object_id) => {
             crate::game_loop::clans::handle_increase_clan_level(world, client_id, object_id);
-        }
-        "learn_clan_skills" if is_village_master(world, npc_object_id) => {
-            crate::game_loop::clans::show_pledge_skill_list(world, client_id, object_id);
         }
         // `VillageMaster`: the delegated leader transfer and its cancellation.
         // Delivery is `daily_tasks::clan_leader_apply`, gated on the weekly
