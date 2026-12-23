@@ -712,7 +712,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // (`filter_skills_on_select`), so `bundle` carries the filtered skills and
     // already-correct passive stats — nothing to redo here.
 
-    let view = bundle.view();
+    let mut view = bundle.view();
+    view.clan_crest_large_id =
+        crate::game_loop::character::player_info::clan_crest_large_id(world, bundle.player.clan_id);
     let player = &bundle.player;
     let name = player.name.clone();
     let data = &world.data;

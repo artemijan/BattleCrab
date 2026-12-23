@@ -263,6 +263,10 @@ pub struct NpcView<'a> {
     pub untargetable: bool,
     /// `isInCombat()`; the stance tick clears the component when it runs out.
     pub in_combat: bool,
+    /// The finalized stats (`getStat()`) — the live attack and cast speeds
+    /// `NpcInfo` reports, buffs and champion scaling included. `None` only
+    /// for a bare test object, which falls back to the template.
+    pub combat: Option<&'a crate::model::components::stats::CombatStats>,
 }
 
 impl<'a> NpcView<'a> {
@@ -278,6 +282,7 @@ impl<'a> NpcView<'a> {
             in_combat: objects
                 .get_component::<crate::model::components::combat::AttackState>(&object_id)
                 .is_some_and(|a| a.stance_until_tick > 0),
+            combat: objects.get_component::<crate::model::components::stats::CombatStats>(&object_id),
         })
     }
 }

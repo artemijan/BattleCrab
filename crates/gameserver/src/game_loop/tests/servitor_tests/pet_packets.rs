@@ -43,8 +43,15 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
         "a pet is never sent as SummonInfo"
     );
     let sent = ex_pet_info_of(&other_packets, pet_oid).expect("ExPetInfo to the bystander");
-    assert_eq!(sent[7], 2, "value 2 = summoned");
+    // `onSpawn`'s `updateAndBroadcastStatus(0)`: value 0, with the summon
+    // animation still on (the SUMMONED block) — not the old value 2.
+    assert_eq!(sent[7], 0, "value 0 = the spawn broadcast");
     assert_eq!(sent[8..10], 37i16.to_le_bytes(), "mask_bits_37");
+    assert_eq!(
+        Some(sent.clone()),
+        crate::game_loop::servitor::summon_info_packet(&world, pet_oid, OWNER + 1, 0, true),
+        "the bystander's own view of the pet"
+    );
 
     let npc = world
         .objects
@@ -67,27 +74,35 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
     let name =
         crate::game_loop::servitor::pet::summon_pet_name(&world, pet_oid).unwrap_or_default();
     let build = |pet: bool| {
-        server_packets::summon_info(
-            pet_oid,
+        server_packets::summon_info(&server_packets::SummonInfoView {
+            object_id: pet_oid,
             t,
-            &pos,
-            &vitals,
-            &speeds,
-            &combat,
-            &owner_name,
-            &name,
-            0,
-            true,
-            false,
+            pos: &pos,
+            vitals: &vitals,
+            speeds: &speeds,
+            combat: &combat,
+            owner_name: &owner_name,
+            name: &name,
+            value: 0,
+            show_summon_animation: true,
+            auto_attackable: false,
+            relation: 0,
+            in_combat: false,
+            pvp_flag: 0,
+            reputation: 0,
+            team: 0,
+            clan: None,
+            weapon: 0,
+            armor: 0,
+            abnormal_visuals: &[],
             pet,
-        )
+        })
     };
     let as_pet = build(true);
     let as_servitor = build(false);
     assert_eq!(as_servitor[0], server_packets::opcodes::SUMMON_INFO);
     assert_eq!(as_pet[..3], EX_PET_INFO_HEADER);
     assert_eq!(as_pet[3..], as_servitor[1..], "SummonInfo's body");
-    assert_eq!(sent, as_pet);
 }
 
 /// `Summon.sendInfo` for a non-owner: a pet that comes into someone's view is

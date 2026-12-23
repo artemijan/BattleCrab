@@ -77,6 +77,7 @@ fn params(skills: Vec<(i32, i32)>) -> EffectZoneParams {
         enabled: true,
         casts_on_players: true,
         remove_effects_on_exit: false,
+        show_danger_icon: true,
     }
 }
 
@@ -281,5 +282,69 @@ fn multiple_skills_all_land_in_one_tick() {
     assert!(
         buffs.0.iter().any(|b| b.skill_id == BUFF_ID),
         "and the buff skill landed too"
+    );
+}
+
+/// Move `PLAYER` to `(x, 0)` and revalidate its zones, returning what its
+/// client was sent.
+fn walk_to(
+    world: &mut World,
+    out: &mut UnboundedReceiver<bytes::Bytes>,
+    x: i32,
+) -> Vec<Vec<u8>> {
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&PLAYER)
+        .unwrap()
+        .x = x;
+    crate::game_loop::space::zones::revalidate_zone(world, PLAYER, false);
+    drain(out)
+}
+
+/// `EffectZone.onEnter/onExit`: the danger-area icon (`EtcStatusUpdate` bit
+/// 0x02) lights on entering and clears on leaving, and the compass reads
+/// ALTERED (0x08) inside — `Player.revalidateZone` checks the effect zone
+/// before anything else.
+#[test]
+fn an_effect_zone_lights_the_danger_icon_and_the_altered_compass() {
+    let (mut world, _db, _l) = zone_world();
+    let mut out = ingame_caster(&mut world, CID, PLAYER, 5000, 0);
+    insert_effect_zone(&mut world, params(vec![(BURN_ID, 1)]));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
+    drain(&mut out);
+
+    let inside = walk_to(&mut world, &mut out, 0);
+    assert_eq!(etc_status_mask(&inside).map(|m| m & 0x02), Some(0x02));
+    assert_eq!(
+        inside.iter().filter_map(|p| compass_code(p)).collect::<Vec<_>>(),
+        vec![server_packets::compass_zone::ALTERED]
+    );
+
+    let outside = walk_to(&mut world, &mut out, 5000);
+    assert_eq!(etc_status_mask(&outside).map(|m| m & 0x02), Some(0));
+    assert_eq!(
+        outside.iter().filter_map(|p| compass_code(p)).collect::<Vec<_>>(),
+        vec![server_packets::compass_zone::GENERAL]
+    );
+}
+
+/// `showDangerIcon="false"`: still an ALTERED zone for the compass, but no
+/// danger icon and so no `EtcStatusUpdate`.
+#[test]
+fn an_effect_zone_without_the_danger_icon_sends_no_etc_status() {
+    let (mut world, _db, _l) = zone_world();
+    let mut out = ingame_caster(&mut world, CID, PLAYER, 5000, 0);
+    let mut p = params(vec![(BURN_ID, 1)]);
+    p.show_danger_icon = false;
+    insert_effect_zone(&mut world, p);
+    crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
+    drain(&mut out);
+
+    let inside = walk_to(&mut world, &mut out, 0);
+    assert_eq!(etc_status_mask(&inside), None);
+    assert!(
+        inside
+            .iter()
+            .any(|p| compass_code(p) == Some(server_packets::compass_zone::ALTERED))
     );
 }

@@ -192,7 +192,9 @@ pub(crate) fn apply_transform_state(
     let Some(tf) = world.data.transforms.get(transform_id) else {
         return;
     };
-    let display_id = tf.display_id;
+    // Java `getTransformationDisplayId()`: 0 for a non-visual transform
+    // (`is_visual="0"`), which keeps the character's own model.
+    let display_id = if tf.visual { tf.display_id } else { 0 };
     let flying = tf.flying;
     let tmpl = tf.template(is_female);
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
@@ -442,10 +444,10 @@ fn broadcast_transform(world: &mut World, target: i32) {
 /// `UserInfo`/`CharInfo` its buff-landing path already broadcasts, without a
 /// second full `UserInfo` send.
 pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
-    let display_id = world
+    let transform_id = world
         .objects
         .get_component::<Player>(&target)
-        .map_or(0, |p| p.transform_display_id);
+        .map_or(0, |p| p.transform_id);
     let hidden = world
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&target)
@@ -453,7 +455,7 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
     if let Some(cid) = super::helpers::client_for_player(world, target) {
         let visuals = crate::game_loop::abnormal::visual_effects(world, target);
         let ave = crate::network::user_info::ex_user_info_abnormal_visual_effect(
-            target, hidden, display_id, &visuals,
+            target, hidden, transform_id, &visuals,
         );
         crate::game_loop::helpers::send_to_client(world, cid, ave);
         refresh_skill_list(world, target);

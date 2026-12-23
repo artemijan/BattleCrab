@@ -81,7 +81,7 @@ pub(crate) fn run_regen_tick(world: &mut World) {
         send_to_client(
             world,
             client_id,
-            server_packets::status_update(object_id, &updates),
+            server_packets::status_update(object_id, true, 0, &updates),
         );
         // Regen is the other way a player leaves an HP-conditioned passive's
         // band — slower than a heal, but the one that catches a character who
@@ -563,7 +563,7 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
                 world,
                 oid,
                 &server_packets::status_update(
-                    oid,
+                    oid, crate::game_loop::helpers::is_playable(world, oid), 0,
                     &[
                         (server_packets::status_update_type::MAX_HP, max_hp),
                         (server_packets::status_update_type::CUR_HP, cur_hp),

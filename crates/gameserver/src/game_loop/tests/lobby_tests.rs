@@ -420,7 +420,9 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
         .try_recv()
         .expect("nearby player must get the paired RelationChanged");
     assert_eq!(rc[0], server_packets::opcodes::RELATION_CHANGED);
-    assert_eq!(i32::from_le_bytes(rc[2..6].try_into().unwrap()), 6003);
+    assert_eq!(rc[1], 0x04, "SEND_MULTI, as Java's sendInfo builds it");
+    assert_eq!(i16::from_le_bytes(rc[2..4].try_into().unwrap()), 1);
+    assert_eq!(i32::from_le_bytes(rc[4..8].try_into().unwrap()), 6003);
     assert!(near_rx.try_recv().is_err());
     // …the far one (regions (4,4) vs (0,0)) hears nothing…
     assert!(

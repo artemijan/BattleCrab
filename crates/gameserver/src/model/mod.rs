@@ -786,14 +786,6 @@ impl Player {
         }
     }
 
-    pub fn visible_clan_crest_large_id(&self) -> i32 {
-        if self.hides_clan() {
-            0
-        } else {
-            self.clan_crest_large_id
-        }
-    }
-
     pub fn visible_ally_id(&self) -> i32 {
         if self.hides_clan() { 0 } else { self.ally_id }
     }
@@ -982,6 +974,13 @@ pub struct PlayerView<'a> {
     /// `getVehicle()` / `getInVehiclePosition()`: the boat or airship ridden,
     /// and the seat on it.
     pub vehicle: Option<&'a crate::model::boat::InVehicle>,
+    /// Java `isInvisible()` — `//hide`, the `Hide` effect and observation
+    /// mode share the flag (`AdminFlags.hidden`).
+    pub invisible: bool,
+    /// Java `Player.getClanCrestLargeId()`: the clan's large crest, but only
+    /// while the clan owns a castle or a clan hall — 0 otherwise. A clan
+    /// question, so [`Self::of_world`] fills it (0 from [`Self::of`]).
+    pub clan_crest_large_id: i32,
 }
 
 impl<'a> PlayerView<'a> {
@@ -1018,6 +1017,10 @@ impl<'a> PlayerView<'a> {
             cursed_weapon_level: 0,
             variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
             vehicle: objects.get_component::<crate::model::boat::InVehicle>(&object_id),
+            invisible: objects
+                .get_component::<components::player::AdminFlags>(&object_id)
+                .is_some_and(|f| f.hidden),
+            clan_crest_large_id: 0,
         })
     }
 
@@ -1039,6 +1042,8 @@ impl<'a> PlayerView<'a> {
                 .unwrap_or(0);
         }
         v.in_water = crate::game_loop::space::position::is_in_water(world, object_id);
+        v.clan_crest_large_id =
+            crate::game_loop::character::player_info::clan_crest_large_id(world, v.p.clan_id);
         Some(v)
     }
 }
@@ -1065,19 +1070,26 @@ impl PlayerData {
             cursed_weapon_level: 0,
             variables: Some(&self.variables),
             vehicle: None,
+            invisible: false,
+            // The enter-world burst sets it from the world (`lobby`).
+            clan_crest_large_id: 0,
         }
     }
 }
 
 impl Player {
     /// Fraction of the way through the current level (for XP-bar display).
+    ///
+    /// Java `UserInfo` divides in `float`: `(float) (exp - expForLevel(lvl)) /
+    /// (expForLevel(lvl + 1) - expForLevel(lvl))`, and only the quotient is
+    /// widened for `writeDouble` — so the wire carries a float's precision.
     pub fn exp_percent(&self, data: &GameData) -> f64 {
         let base = data.experience.exp_for_level(self.level);
         let next = data.experience.exp_for_level(self.level + 1);
         if next - base <= 0 {
             0.0
         } else {
-            (self.exp - base) as f64 / (next - base) as f64
+            f64::from((self.exp - base) as f32 / (next - base) as f32)
         }
     }
 }

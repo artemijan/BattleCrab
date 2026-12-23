@@ -813,7 +813,7 @@ pub(crate) fn refresh_abnormal_visuals(world: &World, object_id: i32) {
     let transform = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-        .map_or(0, |p| p.transform_display_id);
+        .map_or(0, |p| p.transform_id);
     helpers::send_to_client(
         world,
         client_id,

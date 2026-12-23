@@ -8,7 +8,13 @@ use super::opcodes;
 /// `ExSetCompassZoneCode` values this slice can produce (Java declares
 /// seven; the siege/PvP/altered codes wait for their zone types).
 pub mod compass_zone {
+    /// `ALTEREDZONE`: inside an effect zone.
+    pub const ALTERED: i32 = 0x08;
+    /// `SIEGEWARZONE2`: inside a siege zone while its siege runs.
+    pub const SIEGE_WAR: i32 = 0x0B;
     pub const PEACE: i32 = 0x0C;
+    /// `PVPZONE`: an arena or other combat zone.
+    pub const PVP: i32 = 0x0E;
     pub const GENERAL: i32 = 0x0F;
 }
 

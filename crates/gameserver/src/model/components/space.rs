@@ -197,6 +197,9 @@ pub struct ZoneFlags {
     /// the transition — a `SiegeZone` is only a combat zone while active, which
     /// the plain zone mask (membership only) can't express.
     pub in_active_siege: bool,
+    /// Java `isInsideZone(ZoneId.DANGER_AREA)` — inside an effect zone that
+    /// shows the danger icon; `EtcStatusUpdate`'s 0x02 bit.
+    pub danger_area: bool,
     /// Java `isInsideZone(ZoneId.FISHING)`, edge-triggering
     /// `FishingZone.onEnter`/`onExit`. FishingZone has no membership bit, so
     /// this can't ride the plain mask.
@@ -235,6 +238,7 @@ impl Default for ZoneFlags {
             last_validate: (i32::MIN, i32::MIN, i32::MIN),
             last_compass: 0,
             in_active_siege: false,
+            danger_area: false,
             tvt_hq_zone: 0,
             in_fishing_zone: false,
             fishing_poll_seq: 0,

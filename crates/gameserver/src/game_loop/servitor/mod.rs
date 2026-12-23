@@ -55,7 +55,9 @@ pub(crate) use feeding::{
     is_hungry, is_uncontrollable, send_pet_item_list, start_feed,
 };
 use lifetime::notify_owner;
-pub(crate) use lifetime::{broadcast_summon_info, handle_life_tick, on_owner_leave_world};
+pub(crate) use lifetime::{
+    broadcast_summon_info, handle_life_tick, on_owner_leave_world, summon_info_packet,
+};
 pub(crate) use pet::{
     active_pet_collar, equip_pet_item, handle_request_pet_get_item, pet_of, pet_pickup_think,
     summon_pet, sync_pet_row,

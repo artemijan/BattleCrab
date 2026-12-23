@@ -32,6 +32,27 @@ use crate::world::World;
 /// is finer than the shortest `reuse` in the datapack (6000 ms).
 pub(crate) const SWEEP_PERIOD: u64 = 10;
 
+/// `(ZoneId.ALTERED, ZoneId.DANGER_AREA)` for a player standing at `pos`:
+/// `EffectZone.onEnter` sets ALTERED for any player it tracks (a zone whose
+/// `targetClass` leaves players out never lists them), and DANGER_AREA too
+/// unless the zone turns `showDangerIcon` off. Membership does not depend on
+/// the zone being enabled.
+pub(crate) fn altered_and_danger_at(world: &World, pos: (i32, i32, i32)) -> (bool, bool) {
+    let mut altered = false;
+    let mut danger = false;
+    for params in world
+        .data
+        .zone_data
+        .zones_at(pos.0, pos.1, pos.2)
+        .filter_map(|z| z.effect.as_ref())
+        .filter(|p| p.casts_on_players)
+    {
+        altered = true;
+        danger |= params.show_danger_icon;
+    }
+    (altered, danger)
+}
+
 /// One pass: every player in an effect zone whose timer is due takes that
 /// zone's skills.
 pub(crate) fn effect_zone_tick(world: &mut World) {

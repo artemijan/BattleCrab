@@ -162,7 +162,7 @@ pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
     let transform = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-        .map_or(0, |p| p.transform_display_id);
+        .map_or(0, |p| p.transform_id);
     let hidden = world
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&object_id)

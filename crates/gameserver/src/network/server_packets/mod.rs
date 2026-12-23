@@ -119,8 +119,8 @@ pub use commission::{
 pub use community_board::{radar_control, show_board, show_board_hide};
 pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
 pub use door::{
-    door_status_update, ex_colosseum_fence_info, show_town_map, static_object_info,
-    static_object_info_door, static_object_info_door_targetable,
+    DoorSiege, door_status_update, ex_colosseum_fence_info, show_town_map, static_object_info,
+    static_object_info_door,
 };
 pub use effect::{
     MatchTeam, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,
@@ -198,7 +198,7 @@ pub use npc::{
     pet_delete, pet_status_show, pet_status_update,
 };
 pub use npc::{
-    ex_change_nickname_ncolor, ex_get_crystalizing_estimation, ex_get_premium_item_list,
+    SummonInfoView, ex_change_nickname_ncolor, ex_get_crystalizing_estimation, ex_get_premium_item_list,
     ex_notify_premium_item, ex_raid_boss_spawn_info, nickname_changed, npc_html_message,
     npc_html_message_item, npc_info, npc_say, npc_say_param, npc_say_param_typed, npc_say_params,
     npc_say_text, npc_say_typed, npc_title, pet_item_list, set_summon_remain_time,
@@ -261,7 +261,8 @@ pub use skill::{
     short_buff_status_update, skill_cool_time,
 };
 pub use status::{
-    ex_br_premium_state, ex_regen_max, relation_changed, status_update, status_update_type,
+    Relation, ex_br_premium_state, ex_regen_max, relation_changed, relation_changed_multi,
+    status_update, status_update_type,
 };
 pub use system_message::{
     S1_3_MESSAGE_ID, SmParam, confirm_dlg, confirm_dlg_text, confirm_dlg_with, obtained_item_sm,

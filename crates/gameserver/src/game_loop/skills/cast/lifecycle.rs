@@ -183,7 +183,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             helpers::send_to_client(
                 world,
                 client_id,
-                server_packets::status_update(player_object_id, &updates),
+                server_packets::status_update(player_object_id, true, 0, &updates),
             );
         }
         crate::game_loop::party::notify_party_vitals(world, player_object_id);

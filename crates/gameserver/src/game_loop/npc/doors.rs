@@ -6,7 +6,6 @@
 //! Group/child cascades are not ported (this dist declares none).
 
 use crate::data::door_data::DoorOpenMethod;
-use crate::game_loop::net::broadcast;
 use crate::model::components::space::RegionCell;
 use crate::model::door::Door;
 use crate::network::server_packets;
@@ -26,8 +25,31 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
         return;
     };
     let open = door_open_state(world, door_oid, door.door_id);
-    session.send(server_packets::static_object_info_door(door, t, open));
-    session.send(server_packets::door_status_update(door, t, open));
+    let siege = door_siege(world, door_oid, t.show_hp);
+    session.send(server_packets::static_object_info_door(door, t, open, false, siege));
+    session.send(server_packets::door_status_update(door, t, open, siege));
+}
+
+/// Java `Door.getCastle()`/`getFort()` (the residence whose siege zone holds
+/// the door) and `isEnemy()` (that zone active, and the door shows HP).
+pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_packets::DoorSiege {
+    let residence = world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&door_oid)
+        .is_some_and(|p| {
+            world
+                .data
+                .zone_data
+                .siege_residences_at(p.x, p.y, p.z)
+                .next()
+                .is_some()
+        });
+    server_packets::DoorSiege {
+        residence,
+        enemy: residence
+            && show_hp
+            && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some(),
+    }
 }
 
 /// An instance door copy reads its own [`InstanceDoorOpen`] flag; every other
@@ -41,7 +63,8 @@ pub(crate) fn door_open_state(world: &World, door_oid: i32, door_id: i32) -> boo
 }
 
 /// `Door.broadcastStatusUpdate()`: push the new state to everyone whose
-/// region block contains the door.
+/// region block contains the door — the targetable `StaticObjectInfo` to a GM
+/// and for any residence door, the plain one otherwise.
 pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     let Some(door) = world.objects.get_component::<Door>(&door_oid) else {
         return;
@@ -54,18 +77,32 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     };
     let open = door_open_state(world, door_oid, door.door_id);
     let instance = crate::game_loop::helpers::instance_of(world, door_oid);
-    broadcast::broadcast_near_region_in(
-        world,
-        region.0,
-        instance,
-        &server_packets::static_object_info_door(door, t, open),
-    );
-    broadcast::broadcast_near_region_in(
-        world,
-        region.0,
-        instance,
-        &server_packets::door_status_update(door, t, open),
-    );
+    let siege = door_siege(world, door_oid, t.show_hp);
+    let plain = bytes::Bytes::from(server_packets::static_object_info_door(
+        door, t, open, false, siege,
+    ));
+    let targetable = bytes::Bytes::from(server_packets::static_object_info_door(
+        door, t, open, true, siege,
+    ));
+    let status = bytes::Bytes::from(server_packets::door_status_update(door, t, open, siege));
+    for viewer in world.players_visible_from(region.0) {
+        if crate::game_loop::helpers::instance_of(world, viewer) != instance {
+            continue;
+        }
+        let Some(cs) = world.clients.session_of_player(viewer) else {
+            continue;
+        };
+        let gm = world
+            .objects
+            .get_component::<crate::model::Player>(&viewer)
+            .is_some_and(|p| p.is_gm(&world.data));
+        cs.send(if gm || siege.residence {
+            targetable.clone()
+        } else {
+            plain.clone()
+        });
+        cs.send(status.clone());
+    }
 }
 
 /// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and

@@ -108,12 +108,19 @@ pub struct CharInfoState {
     /// `getPaperdollItemVisualId` for [`CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID`]:
     /// the race check needs `AppearanceData`, which the builder has no path to.
     pub visual_ids: [i32; 9],
+    /// Java `CharInfo(player, gmSeeInvis)`: the variant an invisible player is
+    /// described with to a GM — title "Invisible" and the STEALTH glow added
+    /// to the abnormal list. Per observer, unlike the rest of this struct.
+    pub gm_see_invis: bool,
+    /// Java `isInvisible()`, the byte after `isAlikeDead`.
+    pub invisible: bool,
 }
 
 /// Port of `serverpackets/CharInfo` — how this player appears on *other*
 /// players' clients (the counterpart of `UserInfo` for the owner). A rider is
 /// placed by their seat on the vehicle. The GM-sees-invisible variant is
-/// skipped (hidden GMs are suppressed wholesale by the callers). `visuals` is the creature's
+/// [`CharInfoState::gm_see_invis`]; who gets which is the callers'
+/// (`visibility::char_info_sight`). `visuals` is the creature's
 /// live abnormal-visual client-id list (`game_loop::abnormal::visual_effects`),
 /// passed in rather than read off the view because `PlayerView` carries no
 /// `Buffs`; `state` carries the manager-sourced fields ([`CharInfoState`]).
@@ -206,8 +213,10 @@ pub fn char_info(
     w.write_i32(hair);
     w.write_i32(hair_color);
     w.write_i32(face);
-    // `getVisibleTitle()`
-    w.write_string(if p.visible_name.is_some() {
+    // `_gmSeeInvis ? "Invisible" : getVisibleTitle()`
+    w.write_string(if state.gm_see_invis {
+        "Invisible"
+    } else if p.visible_name.is_some() {
         ""
     } else {
         &p.title
@@ -222,7 +231,7 @@ pub fn char_info(
     w.write_u8(speeds.running as u8);
     w.write_u8(state.in_combat as u8); // Java isInCombat — sword drawn
     w.write_u8(state.alike_dead as u8); // Java !isInOlympiadMode() && isAlikeDead()
-    w.write_u8(0); // invisible
+    w.write_u8(state.invisible as u8); // Java isInvisible()
     w.write_u8(p.mount_type); // mount type (1 strider, 2 wyvern, 3 wolf, 0 none)
     w.write_u8(p.store_type); // private store type
     // Cubic count then one short per cubic id. This was hard-coded to 0, so a
@@ -234,10 +243,13 @@ pub fn char_info(
     }
     w.write_u8(v.in_matching_room as u8); // Java isInMatchingRoom (G30)
     // Java: `insideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`, where
-    // `isFlyingMounted()` is *transform*-based (Gracia sky mounts) — a wyvern
-    // rider stays 0 even in Java (its flight renders via the mount npc id +
-    // the fly speeds above), so the `2` arm is unreachable here.
-    w.write_u8(u8::from(v.in_water));
+    // `isFlyingMounted()` is *transform*-based (a flying transform) — a
+    // wyvern rider stays 0 even in Java (its flight renders via the mount npc
+    // id + the fly speeds above).
+    w.write_u8(crate::network::user_info::movement_kind(
+        v.in_water,
+        p.transform_flying,
+    ));
     w.write_i16(p.rec_have as i16); // recom have
     w.write_i32(if p.mount_npc_id == 0 {
         0
@@ -286,12 +298,17 @@ pub fn char_info(
     w.write_i32(vitals.cur_mp.round() as i32);
     w.write_u8(0); // cBRLectureMark
     // `CharInfo`: the abnormal-visual list everyone nearby sees on this
-    // character — the stun swirl, poison tint, silence mark. Java also appends
-    // STEALTH here when a GM sees through invisibility (`_gmSeeInvis`), which
-    // this port handles on the self-only Ex packet instead.
-    w.write_i32(visuals.len() as i32);
+    // character — the stun swirl, poison tint, silence mark — plus STEALTH
+    // appended when a GM sees through invisibility (`_gmSeeInvis`). As on
+    // `ExUserInfoAbnormalVisualEffect`, it is not written twice.
+    use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
+    let stealth = state.gm_see_invis && !visuals.contains(&STEALTH_CLIENT_ID);
+    w.write_i32((visuals.len() + usize::from(stealth)) as i32);
     for &id in visuals {
         w.write_i16(id);
+    }
+    if stealth {
+        w.write_i16(STEALTH_CLIENT_ID);
     }
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
     w.write_u8(crate::network::user_info::hair_accessory_enabled(v) as u8);

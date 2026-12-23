@@ -771,7 +771,7 @@ fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
     helpers::send_to_player(
         world,
         target,
-        server_packets::status_update(target, &[(server_packets::status_update_type::CUR_CP, 0)]),
+        server_packets::status_update(target, true, 0, &[(server_packets::status_update_type::CUR_CP, 0)]),
     );
     crate::game_loop::party::notify_party_vitals(world, target);
 }

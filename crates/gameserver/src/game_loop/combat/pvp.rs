@@ -493,30 +493,61 @@ fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i3
     }
 }
 
-/// Java `Player.sendInfo`'s `RelationChanged` half: how `subject` relates to
-/// `viewer` right now — the clan-leader crown (`RELATION_LEADER`), clan/party
-/// bits, the siege enemy state — plus whether `subject` is attackable by
-/// `viewer`. Emitted next to every `CharInfo` so a clan leader's crown shows the
-/// moment they come into view, not only inside a siege zone (the crown rides
-/// `RelationChanged`, since `CharInfo` carries no is-leader field).
+/// Java `Player.getRelation(viewer)` in full: the [`player_info::relation_to`]
+/// bits plus the siege and clan-war bits it computes inline.
+pub(crate) fn full_relation(world: &World, subject_oid: i32, viewer_oid: i32) -> i32 {
+    player_info::relation_to(world, subject_oid, viewer_oid)
+        | siege_relation_bits(world, subject_oid, viewer_oid)
+        | clans::war_relation_bits(world, subject_oid, viewer_oid)
+}
+
+/// The `SEND_MULTI` `RelationChanged` Java builds for a player as one viewer
+/// sees it: the player, then its pet, then its servitors (`rc.addRelation`
+/// for each), all with the player's relation, attackability, reputation and
+/// pvp flag — a summon reports its owner's (`Summon.getReputation` /
+/// `getPvpFlag`). An invisible player is left out (`addRelation`'s skip),
+/// which leaves its summons alone in the packet.
+fn relation_packet(world: &World, subject_oid: i32, relation: i32, auto_attackable: bool) -> Vec<u8> {
+    let (reputation, pvp_flag) = relation_parts(world, subject_oid);
+    let hidden = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&subject_oid)
+        .is_some_and(|f| f.hidden);
+    let summons = crate::game_loop::servitor::pet::pet_of(world, subject_oid)
+        .into_iter()
+        .chain(crate::game_loop::servitor::servitors_of(world, subject_oid));
+    let entries: Vec<server_packets::Relation> = (!hidden)
+        .then_some(subject_oid)
+        .into_iter()
+        .chain(summons)
+        .map(|object_id| server_packets::Relation {
+            object_id,
+            relation,
+            auto_attackable,
+            reputation,
+            pvp_flag,
+        })
+        .collect();
+    server_packets::relation_changed_multi(&entries)
+}
+
+/// Java `Player.sendInfo`'s `RelationChanged` half: how `subject` (and its
+/// summons) relate to `viewer` right now — the clan-leader crown
+/// (`RELATION_LEADER`), clan/party bits, the siege enemy state — plus whether
+/// `subject` is attackable by `viewer`. Emitted next to every `CharInfo` so a
+/// clan leader's crown shows the moment they come into view, not only inside a
+/// siege zone (the crown rides `RelationChanged`, since `CharInfo` carries no
+/// is-leader field).
 pub(crate) fn sendinfo_relation_changed(
     world: &World,
     subject_oid: i32,
     viewer_oid: i32,
 ) -> Vec<u8> {
-    let base = player_info::relation_to(world, subject_oid, viewer_oid);
-    let siege = siege_relation_bits(world, subject_oid, viewer_oid);
-    let war = clans::war_relation_bits(world, subject_oid, viewer_oid);
-    let reputation = world
-        .objects
-        .get_component::<Player>(&subject_oid)
-        .map_or(0, |p| p.reputation);
-    server_packets::relation_changed(
+    relation_packet(
+        world,
         subject_oid,
-        base | siege | war,
+        full_relation(world, subject_oid, viewer_oid),
         is_player_auto_attackable(world, viewer_oid, subject_oid),
-        reputation,
-        flag_of(world, subject_oid),
     )
 }
 
@@ -541,7 +572,6 @@ pub(crate) fn broadcast_siege_relation(world: &World, object_id: i32) {
         return;
     };
     let my_client = client_for_player(world, object_id);
-    let (my_rep, my_flag) = relation_parts(world, object_id);
     for cs in world.clients.values() {
         let ClientSession::InGame(s) = cs else {
             continue;
@@ -557,31 +587,10 @@ pub(crate) fn broadcast_siege_relation(world: &World, object_id: i32) {
             continue;
         }
         // How `object_id` relates to (and is attackable by) this viewer.
-        cs.send(server_packets::relation_changed(
-            object_id,
-            player_info::relation_to(world, object_id, viewer)
-                | siege_relation_bits(world, object_id, viewer)
-                | clans::war_relation_bits(world, object_id, viewer),
-            is_player_auto_attackable(world, viewer, object_id),
-            my_rep,
-            my_flag,
-        ));
+        cs.send(sendinfo_relation_changed(world, object_id, viewer));
         // The reverse, so `object_id`'s own client sees the viewer too.
         if let Some(mc) = my_client {
-            let (v_rep, v_flag) = relation_parts(world, viewer);
-            send_to_client(
-                world,
-                mc,
-                server_packets::relation_changed(
-                    viewer,
-                    player_info::relation_to(world, viewer, object_id)
-                        | siege_relation_bits(world, viewer, object_id)
-                        | clans::war_relation_bits(world, viewer, object_id),
-                    is_player_auto_attackable(world, object_id, viewer),
-                    v_rep,
-                    v_flag,
-                ),
-            );
+            send_to_client(world, mc, sendinfo_relation_changed(world, viewer, object_id));
         }
     }
 }
@@ -633,20 +642,37 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
         world,
         object_id,
         &server_packets::status_update(
-            object_id,
+            object_id, true, 0,
             &[(server_packets::status_update_type::PVP_FLAG, value as i32)],
         ),
     );
-    // RelationChanged → nearby players. Carry the player's real relation bits
-    // (Java `broadcastRelationChanged` sends `getRelation`), not 0 — otherwise a
-    // flag change would strip a clan leader's on-head crown. `auto_attackable` is
-    // the viewer-independent core (flagged or PK).
-    //
-    // Java's `broadcastRelationChanged` recomputes `getRelation(player)` **inside**
-    // its visible-player loop, so this cannot be one packet shared by everyone:
-    // the party and clan-mate bits differ per onlooker. It used to be, which told
-    // every bystander that the flagged player was in a party.
-    let auto_attackable = value > 0 || reputation < 0;
+    // `if (hasSummon())`: the owner's own client hears its summons' new flag
+    // (`rc.addRelation(summon, getRelation(this), false)`).
+    let own_summons: Vec<server_packets::Relation> =
+        crate::game_loop::servitor::pet::pet_of(world, object_id)
+            .into_iter()
+            .chain(crate::game_loop::servitor::servitors_of(world, object_id))
+            .map(|summon| server_packets::Relation {
+                object_id: summon,
+                relation: full_relation(world, object_id, object_id),
+                auto_attackable: false,
+                reputation,
+                pvp_flag: value,
+            })
+            .collect();
+    if !own_summons.is_empty() {
+        crate::game_loop::helpers::send_to_player(
+            world,
+            object_id,
+            server_packets::relation_changed_multi(&own_summons),
+        );
+    }
+    // RelationChanged → every player who can see this one. Java recomputes
+    // `getRelation(player)` and `isAutoAttackable(player)` **inside** its
+    // visible-player loop, so this cannot be one packet shared by everyone:
+    // the party and clan-mate bits differ per onlooker. It used to be, which
+    // told every bystander that the flagged player was in a party. The
+    // per-viewer `RelationCache` de-dup is skipped (flag changes are rare).
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };
@@ -658,17 +684,7 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
         let Some(client_id) = client_for_player(world, viewer) else {
             continue;
         };
-        send_to_client(
-            world,
-            client_id,
-            server_packets::relation_changed(
-                object_id,
-                player_info::relation_to(world, object_id, viewer),
-                auto_attackable,
-                reputation,
-                value,
-            ),
-        );
+        send_to_client(world, client_id, sendinfo_relation_changed(world, object_id, viewer));
     }
 }
 

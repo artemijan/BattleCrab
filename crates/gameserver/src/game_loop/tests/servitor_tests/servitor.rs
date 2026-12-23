@@ -1532,3 +1532,27 @@ fn a_dead_summons_hate_passes_to_its_owner() {
         .unwrap();
     assert_eq!((info.hate, info.damage), (55.0, 21.0));
 }
+
+/// `Player.sendInfo`'s `RelationChanged` is the `SEND_MULTI` form listing the
+/// player **and** its summons, so a newcomer learns the servitor's relation
+/// in the same packet as the owner's.
+#[test]
+fn the_owners_relation_changed_lists_its_servitor() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+
+    let mut late = ingame_player(&mut world, CID + 1, BYSTANDER, 50, 0, 0);
+    drain(&mut late);
+    visibility::on_enter_world(&world, CID + 1, BYSTANDER);
+    let rc = drain(&mut late)
+        .into_iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::RELATION_CHANGED
+                && p[1] == 0x04
+                && p[4..8] == OWNER.to_le_bytes()
+        })
+        .expect("the owner's RelationChanged");
+    assert_eq!(i16::from_le_bytes(rc[2..4].try_into().unwrap()), 2, "owner + servitor");
+    assert_eq!(rc[18..22], s.to_le_bytes(), "the servitor's entry");
+}
