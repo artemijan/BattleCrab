@@ -545,6 +545,9 @@ pub struct CharacterConfig {
     /// `StoreCharUiSettings` — whether a character's saved keybindings are
     /// replayed on `RequestKeyMapping` and accepted on `RequestSaveKeyMapping`.
     pub store_ui_settings: bool,
+    /// `ShowIntroVideo` (dist **True**): a new character is marked
+    /// `INTRO_VIDEO` and its first `EnterWorld` plays the Ertheia intro.
+    pub show_intro_video: bool,
     /// `EnableModifySkillReuse` / `SkillReuseList` — an override map keyed by
     /// skill id that replaces a skill's declared reuse. **The flag is False and
     /// the list is empty**, and Java's guard is
@@ -864,6 +867,7 @@ impl Default for CharacterConfig {
             armor_set_equip_active_skill_reuse_ms: 60_000,
             item_equip_active_skill_reuse_ms: 300_000,
             store_ui_settings: true,
+            show_intro_video: true,
             enable_modify_skill_reuse: false,
             skill_reuse_list: HashMap::new(),
             subclass_store_skill_cooltime: false,
@@ -1293,6 +1297,7 @@ impl CharacterConfig {
                 d.item_equip_active_skill_reuse_ms,
             ),
             store_ui_settings: p.get_bool("StoreCharUiSettings", d.store_ui_settings),
+            show_intro_video: p.get_bool("ShowIntroVideo", d.show_intro_video),
             enable_modify_skill_reuse: p
                 .get_bool("EnableModifySkillReuse", d.enable_modify_skill_reuse),
             // Same `id,value;…` shape the Olympiad items list uses.

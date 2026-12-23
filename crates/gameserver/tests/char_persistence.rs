@@ -1827,6 +1827,42 @@ fn boot_db_thread(
     (cmd_tx, event_rx, handle, start)
 }
 
+/// `CharacterCreate`'s order: a full account is refused as such
+/// (`REASON_TOO_MANY_CHARACTERS`) before the name is looked at, so a taken
+/// name on a full account reads "too many", as in Java.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_full_account_is_refused_before_the_name_check() {
+    let test_db = commons::db::testing::TestDb::new("toomany").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let create = |name: &str| {
+        cmd_tx
+            .send(DbCommand::CreateCharacter {
+                client_id: 1,
+                data: new_char(name),
+            })
+            .unwrap();
+        loop {
+            if let DbEvent::CharacterCreated { result, .. } = recv(&event_rx) {
+                return result;
+            }
+        }
+    };
+    // `boot_db_thread` allows seven characters an account.
+    for name in ["Ana", "Bea", "Cid", "Dot", "Eve", "Fay", "Gus"] {
+        assert_eq!(create(name), CreateResult::Ok);
+    }
+    assert_eq!(create("Ana"), CreateResult::TooMany);
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
 /// After a restart, object ids must resume above every id already stored.
 /// The high-water mark comes from `MAX(charId)` / `MAX(object_id)`; on
 /// PostgreSQL an `INTEGER`'s `MAX` decoded as `i64` failed, read as "no rows",

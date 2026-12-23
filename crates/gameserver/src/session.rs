@@ -94,6 +94,14 @@ pub struct InLobby {
     pub session_key: SessionKey,
     /// The characters as last sent in `CharSelectionInfo`; slot = list index.
     pub chars: Vec<CharData>,
+    /// The `activeId` the next `CharSelectionInfo` carries: 0 after a
+    /// delete or restore (Java passes it), -1 (the most recently played
+    /// character) otherwise.
+    pub next_active_id: i32,
+    /// A `CharacterSelect` slot waiting on a list reload: the chosen
+    /// character was still in the world (an offline shop, or a disconnect
+    /// that has not left yet) and had to be stored first.
+    pub pending_select: Option<i32>,
 }
 
 impl Session<Connecting> {
@@ -148,6 +156,8 @@ impl Session<Authenticated> {
                 account: self.state.account,
                 session_key: self.state.session_key,
                 chars,
+                next_active_id: -1,
+                pending_select: None,
             },
         }
     }

@@ -989,6 +989,13 @@ pub enum ScheduledTask {
         player_object_id: i32,
         seq: u64,
     },
+    /// `Disconnection.onDisconnection`'s delayed half: a player whose client
+    /// went away while `canLogout()` refused stays in the world for
+    /// `COMBAT_TIME`, then is stored and removed — unless a new session took
+    /// the character over meanwhile.
+    DisconnectedLogout {
+        player_object_id: i32,
+    },
     /// `ItemCommissionManager.expireSale`: a listing's time is up. Stale once
     /// the listing was bought or taken down (ids are never reused).
     CommissionExpire {

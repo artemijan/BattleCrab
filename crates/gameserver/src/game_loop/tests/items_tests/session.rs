@@ -97,6 +97,70 @@ fn disconnect_stores_ingame_player() {
     assert!(world.clients.is_empty());
 }
 
+/// `Disconnection.onDisconnection`: a client that drops while its player may
+/// not log out (fighting) leaves the player in the world for `COMBAT_TIME`;
+/// only then is it stored and removed.
+#[test]
+fn disconnect_in_combat_lingers_for_the_combat_time() {
+    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+    let _out_rx = ingame_player(&mut world, 1, 5004, 100, 200, 0);
+    world
+        .objects
+        .get_component_mut::<model::components::combat::AttackState>(&5004)
+        .unwrap()
+        .stance_until_tick = world.tick + 10;
+
+    on_disconnect(&mut world, 1);
+    assert!(world.clients.is_empty(), "the session goes at once");
+    assert!(
+        world.objects.has_component::<Player>(&5004),
+        "the player stays"
+    );
+    assert!(
+        !drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::StorePlayer { .. })),
+        "not stored yet"
+    );
+
+    advance_ticks(
+        &mut world,
+        crate::game_loop::combat::COMBAT_STANCE_TICKS - 1,
+    );
+    assert!(world.objects.has_component::<Player>(&5004));
+    advance_ticks(&mut world, 1);
+    assert!(
+        !world.objects.has_component::<Player>(&5004),
+        "gone after 15 s"
+    );
+    assert!(
+        drain_db(&mut db_rx).iter().any(
+            |c| matches!(c, db::DbCommand::StorePlayer { save } if save.base.object_id == 5004)
+        ),
+        "…and stored"
+    );
+}
+
+/// `Player.canLogout`'s `isRegisteredOnEvent()`: signed up for an event, the
+/// player may not log out.
+#[test]
+fn logout_refused_while_registered_on_an_event() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _out_rx = ingame_player(&mut world, 1, 5005, 100, 200, 0);
+    let p = world.objects.get_component_mut::<Player>(&5005).unwrap();
+    p.registered_on_event = true;
+
+    handle_logout(&mut world, 1);
+    assert!(
+        world.objects.has_component::<Player>(&5005),
+        "still in the world"
+    );
+    assert!(matches!(
+        world.clients.get(&1),
+        Some(ClientSession::InGame(_))
+    ));
+}
+
 /// **The client's key layout survives a relogin.** `RequestSaveKeyMapping`
 /// stores the blob in a player variable (Java's `UI_KEY_MAPPING`), and
 /// `RequestKeyMapping` replays it verbatim.

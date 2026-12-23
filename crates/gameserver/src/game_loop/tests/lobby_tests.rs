@@ -438,10 +438,11 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
 }
 
 /// **The key layout survives the relogin, not just the session.** A character
-/// whose stored variables carry `UI_KEY_MAPPING` gets it back in the
-/// enter-world burst (Java sends `ExUISetting` there from the same variable).
+/// whose stored variables carry `UI_KEY_MAPPING` gets it back when the loading
+/// client asks with `RequestKeyMapping` (valid in `ENTERING`); Java's
+/// `EnterWorld` itself sends no `ExUISetting`.
 #[test]
-fn enter_world_replays_the_saved_key_layout() {
+fn entering_client_gets_the_saved_key_layout() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     handle_request_restart(&mut world, 1);
@@ -457,16 +458,26 @@ fn enter_world_replays_the_saved_key_layout() {
     let mut w = PacketWriter::new();
     w.write_i32(0);
     handle_character_select(&mut world, 1, &w.into_bytes());
-    handle_enter_world(&mut world, 1);
-
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]),
+    );
     let ui = find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_UI_SETTING)
-        .expect("the enter-world burst carries ExUISetting");
+        .expect("the loading client gets ExUISetting");
     assert_eq!(
         i32::from_le_bytes([ui[3], ui[4], ui[5], ui[6]]),
         3,
         "the stored layout, not an empty one"
     );
     assert_eq!(&ui[7..10], &[7, 0, 200], "…decoded back to the raw bytes");
+
+    while out_rx.try_recv().is_ok() {}
+    handle_enter_world(&mut world, 1);
+    assert!(
+        find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_UI_SETTING).is_none(),
+        "EnterWorld sends no ExUISetting of its own"
+    );
 }
 
 /// Issue #68: a second login for an account already in game kicks the first
@@ -511,4 +522,275 @@ fn a_kick_from_login_saves_and_removes_the_character() {
         link_rx.try_recv().unwrap(),
         LoginLinkCommand::PlayerLogout { .. }
     ));
+}
+
+/// Client `id` at the character list of account "bob", showing `chars`.
+fn at_lobby(world: &mut World, id: u32, chars: Vec<CharData>) -> UnboundedReceiver<bytes::Bytes> {
+    let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
+    world.clients.insert(
+        id,
+        ClientSession::InLobby(lobby_session(id, out_tx, "bob", chars)),
+    );
+    out_rx
+}
+
+fn slot_body(slot: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_i32(slot);
+    w.into_bytes()
+}
+
+/// `CharacterDelete` and `CharacterRestore` end with `CharSelectionInfo(…, 0)`
+/// whatever happened — an empty slot included — so the list comes back with
+/// the first slot highlighted, not the last one played.
+#[test]
+fn delete_and_restore_resend_the_list_from_the_first_slot() {
+    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+    let mut played = dummy_char(556, "Second");
+    played.last_access = 99;
+    let chars = vec![dummy_char(555, "First"), played];
+    let mut out_rx = at_lobby(&mut world, 1, chars.clone());
+    let active_of = |world: &World| match world.clients.get(&1) {
+        Some(ClientSession::InLobby(s)) => s.state.next_active_id,
+        _ => panic!("still at the lobby"),
+    };
+
+    // No character in slot 5: UNKNOWN, and the list again.
+    handle_character_delete(&mut world, 1, &slot_body(5));
+    assert_eq!(
+        out_rx.try_recv().unwrap(),
+        server_packets::char_delete_fail(1)
+    );
+    assert!(matches!(
+        db_rx.try_recv().unwrap(),
+        db::DbCommand::LoadCharacters { client_id: 1, .. }
+    ));
+    assert_eq!(active_of(&world), 0);
+    on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
+    let list = out_rx.try_recv().unwrap();
+    let ctx = server_packets::CharSelectCtx {
+        max_characters: world.max_characters_per_account,
+        exp: &world.data.experience,
+        olympiad: &world.olympiad,
+        rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
+        balthus_knights: crate::game_loop::admin::premium::may_start_balthus_knight(&world, "bob"),
+    };
+    assert_eq!(
+        list,
+        server_packets::char_selection_info("bob", 1, &chars, 0, &ctx)
+    );
+    assert_ne!(
+        list,
+        server_packets::char_selection_info("bob", 1, &chars, -1, &ctx),
+        "not the most recently played"
+    );
+    assert_eq!(active_of(&world), -1, "a later list is the usual one again");
+
+    // Restore of an empty slot: no restore, the list all the same.
+    handle_character_restore(&mut world, 1, &slot_body(5));
+    assert!(matches!(
+        db_rx.try_recv().unwrap(),
+        db::DbCommand::LoadCharacters { client_id: 1, .. }
+    ));
+    assert_eq!(active_of(&world), 0);
+    // A real restore asks for the list with the first slot highlighted too.
+    on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
+    handle_character_restore(&mut world, 1, &slot_body(1));
+    assert!(matches!(
+        db_rx.try_recv().unwrap(),
+        db::DbCommand::RestoreCharacter { char_id: 556, .. }
+    ));
+    assert_eq!(active_of(&world), 0);
+}
+
+/// `Logout` is valid in `AUTHENTICATED` and `IN_GAME` only: one sent while
+/// the character loads leaves the entering session alone.
+#[test]
+fn logout_while_entering_is_ignored() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _out_rx = at_lobby(&mut world, 1, vec![dummy_char(555, "Hero")]);
+    handle_character_select(&mut world, 1, &slot_body(0));
+    assert!(matches!(
+        world.clients.get(&1),
+        Some(ClientSession::Entering(_))
+    ));
+
+    handle_logout(&mut world, 1);
+    assert!(matches!(
+        world.clients.get(&1),
+        Some(ClientSession::Entering(_))
+    ));
+
+    // From the character list it closes the connection.
+    let _out_rx = at_lobby(&mut world, 2, vec![]);
+    handle_logout(&mut world, 2);
+    assert!(world.clients.get(&2).is_none());
+}
+
+/// `CharacterSelect`: a negative access level (or a ban) answers
+/// `ServerClose` and closes the connection.
+#[test]
+fn a_banned_character_gets_server_close() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut banned = dummy_char(555, "Hero");
+    banned.access_level = -1;
+    let mut out_rx = at_lobby(&mut world, 1, vec![banned]);
+
+    handle_character_select(&mut world, 1, &slot_body(0));
+
+    assert_eq!(out_rx.try_recv().unwrap(), server_packets::server_close());
+    assert!(world.clients.get(&1).is_none(), "the connection closes");
+    assert_eq!(world.objects.count::<Player>(), 0);
+}
+
+/// "Disconnect offline trader": selecting a character that is still in the
+/// world — here one whose client dropped mid-fight and has not left yet —
+/// stores and removes it first, then selects from the reloaded row, so the
+/// world never holds the character twice.
+#[test]
+fn selecting_a_character_still_in_the_world_takes_it_over() {
+    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+    let _old = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    world
+        .objects
+        .get_component_mut::<model::components::combat::AttackState>(&5001)
+        .unwrap()
+        .stance_until_tick = world.tick + 10;
+    on_disconnect(&mut world, 1);
+    assert!(
+        world.objects.has_component::<Player>(&5001),
+        "fighting: the character stays for the combat time"
+    );
+    while db_rx.try_recv().is_ok() {}
+
+    let mut out_rx = at_lobby(&mut world, 2, vec![dummy_char(5001, "P5001")]);
+    handle_character_select(&mut world, 2, &slot_body(0));
+
+    let cmds = drain_db(&mut db_rx);
+    let stored = cmds
+        .iter()
+        .position(|c| matches!(c, db::DbCommand::StorePlayer { .. }))
+        .expect("the old character is stored");
+    let reload = cmds
+        .iter()
+        .position(|c| matches!(c, db::DbCommand::LoadCharacters { client_id: 2, .. }))
+        .expect("…and the list reloaded");
+    assert!(stored < reload, "the reload reads what the store wrote");
+    assert!(!world.objects.has_component::<Player>(&5001));
+    assert!(drain(&mut out_rx).is_empty(), "nothing until the reload");
+
+    on_characters_loaded(
+        &mut world,
+        2,
+        "bob".into(),
+        vec![dummy_char(5001, "P5001")],
+        true,
+    );
+    let pkts = drain(&mut out_rx);
+    assert_eq!(pkts[0][0], server_packets::opcodes::CHAR_SELECTED);
+    assert!(
+        !pkts
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::CHARACTER_SELECTION_INFO),
+        "the select carries on instead of a list"
+    );
+    assert!(matches!(
+        world.clients.get(&2),
+        Some(ClientSession::Entering(_))
+    ));
+
+    // The old disconnect's combat timer finds the character taken over.
+    handle_enter_world(&mut world, 2);
+    advance_ticks(&mut world, crate::game_loop::combat::COMBAT_STANCE_TICKS);
+    assert!(world.objects.has_component::<Player>(&5001));
+    assert!(matches!(
+        world.clients.get(&2),
+        Some(ClientSession::InGame(_))
+    ));
+}
+
+/// `ShowIntroVideo`: a new character is marked, and its first `EnterWorld`
+/// plays the Ertheia intro for other races (148), once.
+#[test]
+fn the_first_enter_world_plays_the_intro_video() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    world.cfg.character.show_intro_video = true;
+    let mut chr = dummy_char(555, "Hero");
+    chr.variables = vec![("INTRO_VIDEO".into(), "true".into())];
+    let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
+    handle_character_select(&mut world, 1, &slot_body(0));
+    drain(&mut out_rx);
+
+    handle_enter_world(&mut world, 1);
+    let usm =
+        find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_SHOW_USM).expect("the intro plays");
+    assert_eq!(i32::from_le_bytes([usm[3], usm[4], usm[5], usm[6]]), 148);
+    assert_eq!(
+        crate::game_loop::helpers::player_var(&world, 555, "INTRO_VIDEO"),
+        None,
+        "and only once"
+    );
+}
+
+/// `EnterWorld`'s login notices: the clan-dismissal penalty still running,
+/// the birthday countdown, and the clanless player's `ExPledgeWaitingListAlarm`.
+#[test]
+fn enter_world_login_notices() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    // 2026-08-16 12:00 UTC; the character was created on 2024-08-19.
+    let now = 20_681 * 86_400_000 + 12 * 3_600_000;
+    world.forced_now_millis = Some(now);
+    let mut chr = dummy_char(555, "Hero");
+    chr.create_date = "2024-08-19".into();
+    chr.clan_join_expiry_time = now + 60_000;
+    // A consultation still open from the last session.
+    let line: Vec<u8> = vec![server_packets::opcodes::SAY2, 0x55, 0x66];
+    world.petitions.pending.insert(
+        3,
+        crate::model::petition::Petition {
+            id: 3,
+            ptype: crate::model::petition::PetitionType::Other,
+            state: crate::model::petition::PetitionState::InProcess,
+            content: "help".into(),
+            petitioner: 555,
+            petitioner_name: "Hero".into(),
+            responder: Some(9),
+            responder_name: Some("GM".into()),
+            submit_time: 0,
+            log: vec![line.clone()],
+        },
+    );
+    let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
+    handle_character_select(&mut world, 1, &slot_body(0));
+    drain(&mut out_rx);
+
+    handle_enter_world(&mut world, 1);
+    let pkts = drain(&mut out_rx);
+    let sms: Vec<&Vec<u8>> = pkts
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
+        .collect();
+    assert!(sms.iter().any(|p| sm_id(p)
+        == server_packets::sm_ids::YOU_HAVE_RECENTLY_BEEN_DISMISSED_FROM_A_CLAN_YOU_ARE_NOT_ALLOWED_TO_JOIN_ANOTHER_CLAN_FOR_24_HR));
+    let countdown = sms
+        .iter()
+        .find(|p| sm_id(p)
+            == server_packets::sm_ids::THERE_ARE_S1_DAYS_REMAINING_UNTIL_YOUR_BIRTHDAY_ON_YOUR_BIRTHDAY_YOU_WILL_RECEIVE_A_GIFT_THAT_ALEGRIA_HAS_CAREFULLY_PREPARED)
+        .expect("the birthday countdown");
+    assert_eq!(
+        **countdown,
+        server_packets::system_message_with(
+            server_packets::sm_ids::THERE_ARE_S1_DAYS_REMAINING_UNTIL_YOUR_BIRTHDAY_ON_YOUR_BIRTHDAY_YOU_WILL_RECEIVE_A_GIFT_THAT_ALEGRIA_HAS_CAREFULLY_PREPARED,
+            &[server_packets::SmParam::Text("3".into())],
+        ),
+        "three days to go"
+    );
+    let ex = |sub: i16| {
+        pkts.iter()
+            .any(|p| p[0] == server_packets::opcodes::EX && i16::from_le_bytes([p[1], p[2]]) == sub)
+    };
+    assert!(pkts.contains(&line), "the petition log replays");
+    assert!(ex(server_packets::opcodes::EX_PLEDGE_WAITING_LIST_ALARM));
+    assert!(ex(server_packets::opcodes::EX_ACQUIRE_AP_SKILL_LIST));
+    assert!(!ex(server_packets::opcodes::EX_UI_SETTING));
 }

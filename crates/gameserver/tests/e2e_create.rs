@@ -405,11 +405,12 @@ impl GameClient {
         const SKIP: &[u8] = &[0x18, 0x0C, 0x08, 0x2F, 0x47, 0x27, 0xCF];
         loop {
             let pkt = self.recv().await;
-            // 0x33 the compass; 0x179 `ExBeautyItemList`, the tail of the
-            // enter-world burst, still in flight when the test moves on.
+            // 0x33 the compass; 0x179 `ExBeautyItemList`, 0x15F
+            // `ExAcquireAPSkillList` and 0x175 `ExWorldChatCnt`, the tail of
+            // the enter-world burst, still in flight when the test moves on.
             let ex_sub =
                 (pkt[0] == 0xFE && pkt.len() >= 3).then(|| u16::from_le_bytes([pkt[1], pkt[2]]));
-            let skipped_ex = matches!(ex_sub, Some(0x33 | 0x179));
+            let skipped_ex = matches!(ex_sub, Some(0x33 | 0x179 | 0x15F | 0x175));
             if !SKIP.contains(&pkt[0]) && !skipped_ex {
                 return pkt;
             }

@@ -83,6 +83,15 @@ async fn accepts_protocol_and_sends_keypacket() {
     // The game thread must have been told the client connected.
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
+    // …and of the accepted version (`client.setProtocolVersion`).
+    let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    assert!(matches!(
+        ev,
+        GameEvent::Net(NetEvent::ProtocolVersion {
+            version: PROTOCOL,
+            ..
+        })
+    ));
 
     // Now drive an encrypted packet the way the real client would. The client
     // encrypts its first real packet (AuthLogin) — the KeyPacket-first
@@ -134,6 +143,30 @@ async fn rejects_wrong_protocol_and_closes() {
         eof.is_none(),
         "connection should be closed after wrong protocol"
     );
+}
+
+/// Java `AuthLogin`: `if (!client.isProtocolOk()) client.closeNow()`. A client
+/// that skips `ProtocolVersion` is closed, and the game thread never sees its
+/// `AuthLogin`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn auth_login_before_protocol_version_closes() {
+    let (addr, net_rx) = start_server(cfg()).await;
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
+
+    let mut w = PacketWriter::new();
+    w.write_u8(0x2B); // AUTH_LOGIN, in the clear: no key was ever handed out
+    w.write_i32(0xCAFE);
+    write_frame(&mut stream, &w.into_bytes()).await.unwrap();
+
+    let eof = tokio::time::timeout(Duration::from_secs(2), read_frame(&mut stream, 65535))
+        .await
+        .expect("the server should close the connection");
+    assert!(matches!(eof, Ok(None) | Err(_)), "closed without a reply");
+    let forwarded = std::iter::from_fn(|| net_rx.recv_timeout(Duration::from_millis(300)).ok())
+        .any(|ev| matches!(ev, GameEvent::Net(NetEvent::Received { .. })));
+    assert!(!forwarded, "the AuthLogin never reaches the game thread");
 }
 
 /// A banned address is closed on accept, before the game thread hears of it;

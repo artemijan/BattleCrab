@@ -7,7 +7,8 @@ use crate::game_loop::moderation::punishment;
 use crate::model::punishment::{PunishmentAffect, PunishmentType};
 use crate::network::client_packets::session::HardwareInfo;
 
-/// A full 19-field `RequestHardWareInfo` body.
+/// A full `RequestHardWareInfo` body in Java's `readImpl` layout, unknown
+/// fields included.
 fn hwinfo_body(mac: &str, cpu: &str, vga: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(mac);
@@ -16,12 +17,18 @@ fn hwinfo_body(mac: &str, cpu: &str, vga: &str) -> Vec<u8> {
     }
     w.write_i32(9); // directxVersion
     w.write_i32(1); // directxRevision
+    w.write_bytes(&[0xAB; 16]); // readBytes(16)
     w.write_string(cpu);
     w.write_i32(3600); // cpuSpeed
-    w.write_i32(8); // cpuCoreCount
-    for v in [1i32, 0, 0, 0, 0, 8192, 0] {
-        w.write_i32(v); // vgaCount, vgaPcxSpeed, mem1-3, videoMemory, vgaVersion
+    w.write_u8(8); // cpuCoreCount: readByte()
+    w.write_i32(-1); // readInt()
+    for v in [1i32, 0, 0, 0, 0] {
+        w.write_i32(v); // vgaCount, vgaPcxSpeed, mem1-3
     }
+    w.write_u8(0); // readByte()
+    w.write_i32(8192); // videoMemory
+    w.write_i32(-1); // readInt()
+    w.write_i16(3); // vgaVersion: readShort()
     w.write_string(vga);
     w.write_string("31.0.15");
     w.into_bytes()

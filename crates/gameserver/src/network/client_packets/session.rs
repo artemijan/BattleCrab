@@ -22,7 +22,11 @@ pub struct HardwareInfo {
 }
 
 impl HardwareInfo {
-    /// Parse a `RequestHardWareInfo` body (the 19-field `cdddddddd…` layout).
+    /// Parse a `RequestHardWareInfo` body, field for field as Java's
+    /// `readImpl`: the 16 unknown bytes after the DirectX revision, the CPU
+    /// core count as a byte followed by an unknown int, the unknown byte
+    /// before the video memory and the int after it, and the VGA version as a
+    /// short.
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
         let mac_address = r.read_string()?;
@@ -32,16 +36,21 @@ impl HardwareInfo {
         let windows_build_number = r.read_i32()?;
         r.read_i32()?; // directxVersion
         r.read_i32()?; // directxRevision
+        r.read_bytes(16)?;
         let cpu_name = r.read_string()?;
         let cpu_speed = r.read_i32()?;
-        let cpu_core_count = r.read_i32()?;
+        // `readByte()`: Java's signed byte.
+        let cpu_core_count = i32::from(r.read_u8()? as i8);
+        r.read_i32()?;
         r.read_i32()?; // vgaCount
         r.read_i32()?; // vgaPcxSpeed
         r.read_i32()?; // physMemorySlot1
         r.read_i32()?; // physMemorySlot2
         r.read_i32()?; // physMemorySlot3
+        r.read_u8()?;
         r.read_i32()?; // videoMemory
-        r.read_i32()?; // vgaVersion
+        r.read_i32()?;
+        r.read_i16()?; // vgaVersion
         let vga_name = r.read_string()?;
         let vga_driver_version = r.read_string()?;
         Some(Self {

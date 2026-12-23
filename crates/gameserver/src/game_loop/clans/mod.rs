@@ -616,6 +616,28 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         send_to_client(world, client_id, pkt);
     }
     notify_members(world, clan_id, object_id, true);
+    // `clan.broadcastToOnlineMembers(new ExPledgeCount(clan))`: the online
+    // count, the newcomer included.
+    let online = online_members(world, clan_id);
+    let count = server_packets::ex_pledge_count(online.len() as i32);
+    for &oid in &online {
+        send_to_player(world, oid, count.clone());
+    }
+    // `EnterWorld.notifyClanMembers`: "Clan member $s1 has logged into game."
+    // to everyone else online.
+    if let Some(name) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.name.clone())
+    {
+        let sm = server_packets::system_message_with(
+            server_packets::sm_ids::CLAN_MEMBER_S1_HAS_LOGGED_INTO_GAME,
+            &[server_packets::SmParam::Text(name)],
+        );
+        for &oid in online.iter().filter(|&&oid| oid != object_id) {
+            send_to_player(world, oid, sm.clone());
+        }
+    }
     // Clan Advent (skill 19009) — Java `ClanMaster.onPlayerLogin`.
     apply_clan_advent_on_login(world, clan_id, object_id);
     // Clan skills — Java `EnterWorld` → `clan.addSkillEffects(player)`.

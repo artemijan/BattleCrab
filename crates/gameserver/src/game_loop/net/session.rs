@@ -107,10 +107,10 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
     }
 }
 
-/// Port of `Player.canLogout`: refuse a restart/logout while the player is
-/// fighting. Java also blocks on a pending item request, a subclass-change lock,
-/// and event registration — none of those systems are ported yet, so combat
-/// stance (`AttackStanceTaskManager.hasAttackStanceTask`) is the only guard.
+/// Port of `Player.canLogout`: refuse a restart/logout while an item window
+/// is open, while fighting (`AttackStanceTaskManager.hasAttackStanceTask`),
+/// or while signed up for an event. Java's subclass-change lock has no
+/// counterpart: a class change runs to its end inside one packet here.
 ///
 /// `GMRestartFighting` (**True** here, and Java's own default) is the exemption:
 /// `!(isGM() && Config.GM_RESTART_FIGHTING)`, the access level like every other
@@ -120,10 +120,17 @@ fn can_logout(world: &World, object_id: i32) -> bool {
     if crate::game_loop::helpers::has_item_request(world, object_id) {
         return false;
     }
-    if !crate::game_loop::combat::has_attack_stance(world, object_id) {
-        return true;
+    if crate::game_loop::combat::has_attack_stance(world, object_id)
+        && !(world.cfg.general.gm_restart_fighting
+            && crate::game_loop::helpers::is_gm(world, object_id))
+    {
+        return false;
     }
-    world.cfg.general.gm_restart_fighting && crate::game_loop::helpers::is_gm(world, object_id)
+    // `isRegisteredOnEvent()`: signed up for an event or already in it.
+    !world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(crate::model::Player::is_registered_on_event)
 }
 
 /// Port of `clientpackets/RequestRestart.runImpl`: save + leave the world, drop
@@ -206,16 +213,27 @@ pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
             // notify in `on_disconnect`.
             s.send(server_packets::leave_world());
         }
-        Some(_) => {
-            // No player: Java `client.disconnect()`.
+        // No player: Java `client.disconnect()`. `Logout` is valid in
+        // `AUTHENTICATED` and `IN_GAME` only; before authentication and while
+        // entering (the character already loaded and marked online) Java does
+        // not handle it.
+        Some(ClientSession::Authenticated(_) | ClientSession::InLobby(_)) => {
             world.clients.remove(&client_id);
         }
-        None => {}
+        Some(_) | None => {}
     }
 }
 
-/// Clean up a disconnected client and inform the login server.
+/// Clean up a disconnected client and inform the login server (Java
+/// `GameClient.onDisconnection`).
 pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
+    drop_session(world, client_id, true);
+}
+
+/// The disconnect cleanup. `may_linger` is Java's `onDisconnection` path, where
+/// a player who may not log out stays for `COMBAT_TIME`; a kick is
+/// `storeAndDeleteWith`, which stores and removes at once.
+fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
     // Flush any item losses this player noted before the session is torn down —
     // after removal the inventory is gone and the per-tick drain would never
     // see them. The last thing someone does before vanishing is exactly what an
@@ -237,10 +255,21 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             // either way, but a player already in offline mode is *not*
             // deleted. The session is gone before the socket event in the
             // port's own offline path, so this only guards a redundant event.
-            if !crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid) {
+            let trader = crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid);
+            if !trader && (!may_linger || can_logout(world, oid)) {
                 // TvT: same participant-drop / forfeit on an unexpected disconnect.
                 crate::game_loop::events::tvt::on_player_logout(world, oid);
                 store_and_remove_player(world, oid);
+            } else if !trader {
+                // `Disconnection.onDisconnection`: one who may not log out —
+                // fighting, above all — stays in the world, without a client,
+                // for `COMBAT_TIME` before the store and removal.
+                world.scheduler.schedule(
+                    world.tick + crate::game_loop::combat::COMBAT_STANCE_TICKS,
+                    crate::scheduler::ScheduledTask::DisconnectedLogout {
+                        player_object_id: oid,
+                    },
+                );
             }
         }
         Some(ClientSession::Entering(s)) => {
@@ -348,6 +377,24 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
     );
 }
 
+/// The `DisconnectedLogout` task: Java's delayed `if (_player.isOnline())
+/// storeAndDelete()`. Nothing to do when the character already left (a new
+/// login took it over through `CharacterSelect`, or it was stored some other
+/// way) or a session drives it again.
+pub(crate) fn finish_disconnected_logout(world: &mut World, oid: i32) {
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .is_none()
+        || world.clients.client_of_player(oid).is_some()
+        || crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid)
+    {
+        return;
+    }
+    crate::game_loop::events::tvt::on_player_logout(world, oid);
+    store_and_remove_player(world, oid);
+}
+
 /// One login-link event: registration, auth response, kick, char-count ask.
 pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) {
     match event {
@@ -434,7 +481,7 @@ pub(crate) fn on_characters_loaded(
     // evicts that account's unattended shops. Off on this dist.
     let ids: Vec<i32> = chars.iter().map(|c| c.object_id).collect();
     crate::game_loop::commerce::offline_trade::on_character_list(world, &ids);
-    let s = match world.clients.remove(&client_id) {
+    let mut s = match world.clients.remove(&client_id) {
         Some(ClientSession::Authenticated(s)) => s.into_lobby(chars),
         Some(ClientSession::InLobby(mut s)) => {
             s.set_chars(chars);
@@ -448,12 +495,15 @@ pub(crate) fn on_characters_loaded(
             return;
         }
     };
-    if send_list {
+    let active_id = std::mem::replace(&mut s.state.next_active_id, -1);
+    // A select that waited on this reload carries on instead of a list.
+    let pending_select = s.state.pending_select.take();
+    if send_list && pending_select.is_none() {
         let body = server_packets::char_selection_info(
             &account,
             s.play_ok1(),
             &s.state.chars,
-            -1,
+            active_id,
             &server_packets::CharSelectCtx {
                 max_characters: world.max_characters_per_account,
                 exp: &world.data.experience,
@@ -467,6 +517,13 @@ pub(crate) fn on_characters_loaded(
         s.send(body);
     }
     world.clients.insert(client_id, ClientSession::InLobby(s));
+    if let Some(slot) = pending_select {
+        crate::game_loop::client::lobby::handle_character_select(
+            world,
+            client_id,
+            &slot.to_le_bytes(),
+        );
+    }
 }
 
 /// One record in the `accounting` category — Java's `accounting` logger:
@@ -523,8 +580,8 @@ pub(crate) fn handle_kick(world: &mut World, account: String) {
         // `ACCOUNTING_LOGGER.info("Kicked by login, " + client)`.
         record_accounting(world, client_id, "kicked_by_login", None);
         // Saves and removes the character, drops the session and the
-        // account entry, and sends `PlayerLogout`.
-        on_disconnect(world, client_id);
+        // account entry, and sends `PlayerLogout` — at once, fighting or not.
+        drop_session(world, client_id, false);
         return;
     }
     world.login.waiting.remove(&account);
