@@ -18,6 +18,9 @@ const MIN_LEVEL: i32 = 99;
 const CHAOS_FRAGMENT: i32 = 37766;
 const INTERMEDIATE_SUPPLY_BOX: i32 = 47173;
 const ADVANCED_SUPPLY_BOX: i32 = 47174;
+/// Java pays `CHAOS_FRAGMENT` in this box's place, a quest item that the
+/// `exitQuest` right after takes away again.
+const BASIC_SUPPLY_BOX: i32 = 47172;
 
 fn trust(ctx: &QuestCtx) -> i32 {
     ctx.faction_level(Faction::BlackbirdClan)
@@ -97,9 +100,9 @@ impl QuestScript for Q00775RetrievingTheChaosFragment {
                 }
                 let size = ctx.cond() - 4;
                 let (rare, some, most) = match size {
-                    1 => (ADVANCED_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX, CHAOS_FRAGMENT),
-                    2 => (ADVANCED_SUPPLY_BOX, CHAOS_FRAGMENT, INTERMEDIATE_SUPPLY_BOX),
-                    _ => (CHAOS_FRAGMENT, INTERMEDIATE_SUPPLY_BOX, ADVANCED_SUPPLY_BOX),
+                    1 => (ADVANCED_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX, BASIC_SUPPLY_BOX),
+                    2 => (ADVANCED_SUPPLY_BOX, BASIC_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX),
+                    _ => (BASIC_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX, ADVANCED_SUPPLY_BOX),
                 };
                 let prize = match ctx.roll(100) {
                     ..2 => rare,

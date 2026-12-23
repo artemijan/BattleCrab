@@ -79,8 +79,10 @@ impl QuestScript for Q00828EvasBlessing {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == ADONIUS {
-            if !ctx.is_now_available() {
+        if ctx.is_completed() {
+            // Java: the finished-for-today page at either NPC, the new day's
+            // offer only at the start NPC.
+            if ctx.npc_id != ADONIUS || !ctx.is_now_available() {
                 return Some("34097-06.html".to_string());
             }
             ctx.set_state(state::CREATED);
@@ -88,11 +90,12 @@ impl QuestScript for Q00828EvasBlessing {
                 return Some(refusal);
             }
         }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ADONIUS, _) if ctx.is_created() => "34097-01.htm",
-            (ADONIUS, 1) if ctx.is_started() => "34097-05.html",
-            (ADONIUS, 2) if ctx.is_started() => "34097-05.html",
-            (ADONIUS_FINISH, 2) if ctx.is_started() => "34152-01.html",
+        // Java: the field NPC asks for the report at any step; its button
+        // pays at cond 2 only.
+        let page = match ctx.npc_id {
+            ADONIUS if ctx.is_created() => "34097-01.htm",
+            ADONIUS if ctx.is_started() => "34097-05.html",
+            ADONIUS_FINISH if ctx.is_started() => "34152-01.html",
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())

@@ -123,7 +123,10 @@ impl QuestScript for Q00675WhatTheThreadOfThePastShows {
                     27_191_610 * i64::from(size),
                 );
                 ctx.add_faction_points(Faction::MotherTreeGuardians, 100 * size);
-                ctx.give_adena(2_495_659 * i64::from(size), true);
+                // Java's three sums: the largest is not three times the
+                // smallest (7,486,977) but one adena more.
+                let adena = [2_495_659, 4_991_318, 7_486_978][size as usize - 1];
+                ctx.give_adena(adena, true);
                 ctx.exit_quest_type(QuestType::Daily, true);
             }
             _ => return None,
