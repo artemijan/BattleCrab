@@ -681,14 +681,11 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_CONFIRM_CANCEL_ITEM => {
             augment::handle_confirm_cancel_item(world, client_id, ex_body)
         }
-        // RequestManorList (IN_GAME): the castles that offer a manor — the seed
-        // catalogue's castles when manor is enabled, else an empty list.
+        // RequestManorList (IN_GAME): `ExSendManorList.STATIC_PACKET` — every
+        // castle, whether or not the manor is enabled.
         exop::REQUEST_MANOR_LIST => {
-            let castle_ids = if world.cfg.general.allow_manor {
-                world.data.manor.manor_castle_ids()
-            } else {
-                Vec::new()
-            };
+            let mut castle_ids: Vec<i32> = world.castles.iter().map(|c| c.id).collect();
+            castle_ids.sort_unstable();
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
                 cs.send(server_packets::ex_send_manor_list(&castle_ids));
             }

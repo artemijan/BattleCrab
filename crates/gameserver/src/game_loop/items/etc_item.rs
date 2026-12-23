@@ -527,8 +527,8 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
 /// Port of `handlers/itemhandlers/Seed.useItem` — sow a manor seed on the
 /// player's targeted monster: validate the target, flag the mob with the seed
 /// (`Attackable.setSeeded(seed, player)`), then cast the item's Sow skill (which
-/// runs [`skills::effects`]'s `Sow`). The item is consumed by
-/// the skill cast, as with any `<skills>` item.
+/// runs [`skills::effects`]'s `Sow`). The `Sow` effect spends the seed, as in
+/// Java.
 ///
 /// The sow-location gate (`seed.getCastleId() == target.getTaxCastle()`) is
 /// honored, `THIS_SEED_MAY_NOT_BE_SOWN_HERE` included.
@@ -551,30 +551,35 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
         );
     };
 
-    // The seeded target is the player's current target.
+    // The seeded target is the player's current target, an NPC.
     let Some(target_oid) = crate::game_loop::combat::target::current(world, object_id)
         .filter(|oid| crate::game_loop::combat::is_npc_oid(*oid))
     else {
         send(world, sm_ids::INVALID_TARGET);
         return;
     };
-    // Must be a live, `canBeSown` monster that isn't already seeded.
-    let can_be_sown = npc::npc_template(world, target_oid).is_some_and(|t| t.can_be_sown);
+    // `!tgt.isMonster() || isRaid() || (tgt instanceof Chest)`. Whether the
+    // monster can be sown at all is the Sow effect's question, not this one.
+    let sowable_kind = npc::npc_template(world, target_oid)
+        .is_some_and(|t| t.is_monster() && !t.is_raid() && t.type_name != "Chest");
+    if !sowable_kind {
+        send(world, sm_ids::THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING);
+        return;
+    }
     let dead = world
         .objects
         .get_component::<crate::model::components::stats::Vitals>(&target_oid)
         .map(|v| v.dead)
         .unwrap_or(true);
+    if dead {
+        send(world, sm_ids::INVALID_TARGET);
+        return;
+    }
     let already_seeded = world
         .objects
         .get_component::<Npc>(&target_oid)
         .map(|n| n.seeded)
         .unwrap_or(false);
-    if !can_be_sown || dead {
-        // Java: THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING / INVALID_TARGET.
-        send(world, sm_ids::INVALID_TARGET);
-        return;
-    }
     if already_seeded {
         helpers::send_action_failed(world, client_id);
         return;
@@ -596,7 +601,7 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
         npc.seed_id = item_id;
         npc.seeder_object_id = object_id;
     }
-    // Cast the item's Sow skill (consumes the seed, applies the `Sow` effect).
+    // Cast the item's Sow skill (its `Sow` effect spends the seed).
     use_item_skills(world, client_id, object_id, item_object_id);
 }
 

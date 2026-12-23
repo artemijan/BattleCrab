@@ -277,9 +277,9 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
 /// live `canBeSown` monster the caster sowed and hasn't yet seeded, roll
 /// `calcSuccess` and — on success — mark it seeded and stash the crop it yields.
 ///
-/// Java consumes the seed item inside this effect; this port consumes it via the
-/// item-skill path that cast the sow skill (the Seed handler), so no consume
-/// here — the same one-seed cost.
+/// The seed is spent here, as in Java (`destroyItemByItemId(seedId, 1, …,
+/// false)`, silent), before the roll: the item-skill path that cast the sow
+/// skill never consumes it, a `SEED` item having no consume skill.
 pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
     use crate::model::Player;
     use crate::model::npc::Npc;
@@ -331,6 +331,15 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
     else {
         return;
     };
+    // Consuming the used seed; without one the sow does nothing.
+    let client_id = crate::game_loop::helpers::client_for_player(world, caster_oid).unwrap_or(0);
+    if crate::game_loop::character::inventory::count_of(world, caster_oid, seed_id) < 1
+        || !crate::game_loop::character::inventory::take_items(
+            world, client_id, caster_oid, seed_id, 1,
+        )
+    {
+        return;
+    }
 
     let sown = calc_sow_success(
         seed_level,
@@ -394,9 +403,9 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
 }
 
 /// `Sow.calcSuccess`: a level-scaled chance (base 90 %, or 20 % for the
-/// alternative seed). **Java quirk kept**: its `Math.max(basicSuccess, 1)` is a
-/// discarded statement, so `basic` is never floored — a large level mismatch
-/// yields a ≤0 % (always-fail) chance.
+/// alternative seed), never below 1 % — what Java's "chance can't be less than
+/// 1%" means; its `Math.max(basicSuccess, 1)` discards its result, so a large
+/// level mismatch there always fails.
 pub(crate) fn calc_sow_success(
     seed_level: i32,
     alternative: bool,
@@ -417,12 +426,16 @@ pub(crate) fn calc_sow_success(
     if diff > 5 {
         basic -= 5 * (diff - 5);
     }
-    roll < basic
+    roll < basic.max(1)
 }
 
 /// `handlers/effecthandlers/Harvesting.java` — the manor harvest (skill 2098):
 /// on a dead, seeded corpse the caster sowed, roll `calcSuccess` and hand over
-/// the stashed crop (`Attackable.takeHarvest`).
+/// the stashed crop (`Attackable.takeHarvest`), telling the rest of the party.
+///
+/// Java picks its two messages by the *harvester's* stack count and names the
+/// harvester in the "S2 S1" one, and gives the party line its count before the
+/// item; here both go by the crop and its count, as they mean to.
 pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i32) {
     use crate::model::Player;
     use crate::model::npc::Npc;
@@ -461,22 +474,58 @@ pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i
         return;
     }
     if !seeded {
+        send_sm(
+            world,
+            caster_oid,
+            sm_ids::THE_HARVEST_FAILED_BECAUSE_THE_SEED_WAS_NOT_SOWN,
+        );
         return;
     }
-    if calc_harvest_success(player_level, target_level, world.roll(99)) {
-        // `takeHarvest()` — read and clear the stashed crop.
-        let harvest = world
-            .objects
-            .get_component_mut::<Npc>(&target_oid)
-            .and_then(|npc| npc.harvest_item.take());
-        if let Some((crop_id, count)) = harvest {
-            grant_and_notify(world, caster_oid, &[(crop_id, count, 0)]);
-        }
+    if !calc_harvest_success(player_level, target_level, world.roll(99)) {
+        send_sm(world, caster_oid, sm_ids::THE_HARVEST_HAS_FAILED);
+        return;
     }
+    // `takeHarvest()` — read and clear the stashed crop.
+    let Some((crop_id, count)) = world
+        .objects
+        .get_component_mut::<Npc>(&target_oid)
+        .and_then(|npc| npc.harvest_item.take())
+    else {
+        return;
+    };
+    grant_and_notify(world, caster_oid, &[(crop_id, count, 0)]);
+    // `party.broadcastToPartyMembers(player, sm)`: everyone but the harvester.
+    let Some(party_id) = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .map(|p| p.0)
+    else {
+        return;
+    };
+    let name = crate::game_loop::helpers::player_name_or_empty(world, caster_oid);
+    let sm = if count > 1 {
+        server_packets::system_message_with(
+            sm_ids::C1_HARVESTED_S3_S2_S,
+            &[
+                server_packets::SmParam::Text(name),
+                server_packets::SmParam::ItemName(crop_id),
+                server_packets::SmParam::Long(count),
+            ],
+        )
+    } else {
+        server_packets::system_message_with(
+            sm_ids::C1_HARVESTED_S2,
+            &[
+                server_packets::SmParam::Text(name),
+                server_packets::SmParam::ItemName(crop_id),
+            ],
+        )
+    };
+    crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(caster_oid));
 }
 
 /// `Harvesting.calcSuccess`: base 100 %, a 5 % penalty per level of gap beyond
-/// 5, floored at 1 % (this one *is* clamped, unlike [`calc_sow_success`]).
+/// 5, floored at 1 %.
 pub(crate) fn calc_harvest_success(player_level: i32, target_level: i32, roll: i32) -> bool {
     let diff = (player_level - target_level).abs();
     let mut basic = 100;

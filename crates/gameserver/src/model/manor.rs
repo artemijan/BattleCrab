@@ -217,6 +217,17 @@ impl ManorState {
             .is_some_and(|cp| cp.decrease_amount(value))
     }
 
+    /// Java `resetManorData(castleId)`: drop every period list of the castle
+    /// (its owner is gone).
+    pub fn reset(&mut self, castle_id: i32) {
+        for map in [&mut self.production, &mut self.production_next] {
+            map.remove(&castle_id);
+        }
+        for map in [&mut self.procure, &mut self.procure_next] {
+            map.remove(&castle_id);
+        }
+    }
+
     /// The daily production rollover (the data half of Java `changeMode`'s
     /// `APPROVED` case): the castle's next-period setup becomes current, and the
     /// next period is re-seeded from it with amounts reset to their start (a

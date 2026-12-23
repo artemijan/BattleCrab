@@ -80,12 +80,13 @@ pub(super) fn gate_next_period_on_treasury(world: &mut World, castle_id: i32) {
 }
 
 /// Java's `MODIFIABLE` case: charge the next period's cost to the treasury, or —
-/// when the warehouse has no room for the crops **and** the treasury can't pay —
+/// when the warehouse has no room for the crops **or** the treasury can't pay —
 /// clear the setup and warn the leader.
 ///
-/// Note Java's `&&`: a castle with warehouse room is charged even if the vault
-/// is short, and `addToTreasuryNoTax` then refuses the debit, so that period
-/// runs free. Kept verbatim.
+/// Java joins the two tests with `&&`, so a castle with warehouse room is
+/// "charged" even when the vault is short; `addToTreasuryNoTax` then refuses
+/// the debit and the period runs free. The port refuses it instead, as the
+/// check's own comment ("enough capacity and funds") and the warning mean.
 pub(super) fn charge_next_period(world: &mut World, castle_id: i32) {
     let Some(clan_id) = castle_owner_clan_id(world, castle_id) else {
         return;
@@ -115,7 +116,7 @@ pub(super) fn charge_next_period(world: &mut World, castle_id: i32) {
         (clan.warehouse.size() as i32 + slots) <= world.cfg.character.warehouse_slots_clan
     });
     let cost = manor_cost(world, castle_id, true);
-    if !fits && crate::game_loop::siege::treasury::treasury(world, castle_id) < cost {
+    if !fits || crate::game_loop::siege::treasury::treasury(world, castle_id) < cost {
         world.manor.set_seed_production(castle_id, true, Vec::new());
         world.manor.set_crop_procure(castle_id, true, Vec::new());
         notify_leader(
