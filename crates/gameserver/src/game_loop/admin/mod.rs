@@ -52,6 +52,7 @@ mod pforge;
 mod pledge;
 mod points;
 pub(crate) mod premium;
+pub(crate) mod shift_click;
 mod skills;
 pub(crate) mod spawn;
 mod teleport;

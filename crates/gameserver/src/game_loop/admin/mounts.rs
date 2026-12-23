@@ -324,7 +324,13 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
             }
             return;
         }
-        if world.geo.get_height(pos.x, pos.y, pos.z) + 300 < pos.z {
+        // "Skip elevation check only in NoLandingZone" — the `DismountTask`
+        // brings the wyvern down from any height there.
+        let no_landing = world
+            .objects
+            .get_component::<crate::model::components::space::ZoneFlags>(&target)
+            .is_some_and(|f| f.in_no_landing);
+        if !no_landing && world.geo.get_height(pos.x, pos.y, pos.z) + 300 < pos.z {
             if let Some(cid) = client {
                 send_sm_bare_to_client(world, cid, sm_ids::YOU_CANNOT_DISMOUNT_FROM_THIS_ELEVATION);
             }
@@ -380,6 +386,77 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
     // visuals, so a GM who dismounts stays invisible with no STEALTH glow and
     // any other abnormal visual silently missing from their own view.
     crate::game_loop::abnormal::schedule_visual_refresh(world, target);
+}
+
+/// `NoLandingZone.dismountDelay`: no zone of `no_landing.xml` sets the
+/// parameter, so every one keeps the 5 s default.
+const NO_LANDING_DISMOUNT_DELAY_TICKS: u64 = 5 * TICKS_PER_SECOND;
+
+/// `NoLandingZone.onEnter`/`onExit` for a player. On entry a GM is told the
+/// restriction is waived; a wyvern rider is warned and dismounted after the
+/// zone's delay (`Player.enteredNoLanding` → `DismountTask`). Leaving it on a
+/// wyvern cancels the task (`exitedNoLanding`).
+pub(crate) fn on_no_landing_change(world: &mut World, object_id: i32, inside: bool) {
+    use crate::model::components::space::ZoneFlags;
+    const MOUNT_WYVERN: u8 = 2;
+    let wyvern = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.mount_type == MOUNT_WYVERN);
+    let due = world.tick + NO_LANDING_DISMOUNT_DELAY_TICKS;
+    let gm = super::helpers::is_gm(world, object_id);
+    let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) else {
+        return;
+    };
+    f.in_no_landing = inside;
+    if !inside {
+        if wyvern {
+            f.no_landing_dismount_due = 0;
+        }
+        return;
+    }
+    if gm {
+        if let Some(cid) = super::helpers::client_for_player(world, object_id) {
+            send_message(
+                world,
+                cid,
+                "You have entered a no-landing zone. Dismount restrictions are ignored for GMs.",
+            );
+        }
+        return;
+    }
+    if !wyvern {
+        return;
+    }
+    f.no_landing_dismount_due = due;
+    super::helpers::send_sm_bare_to_player(
+        world,
+        object_id,
+        sm_ids::THIS_AREA_CANNOT_BE_ENTERED_WHILE_MOUNTED_ATOP_OF_A_WYVERN_YOU_WILL_BE_DISMOUNTED_FROM_YOUR_WYVERN_IF_YOU_DO_NOT_LEAVE,
+    );
+    world.scheduler.schedule(
+        due,
+        crate::scheduler::ScheduledTask::NoLandingDismount {
+            player_oid: object_id,
+            due,
+        },
+    );
+}
+
+/// `DismountTask.run`: `player.dismount()`, unless the rider left the zone
+/// (or logged out) since it was armed.
+pub(crate) fn handle_no_landing_dismount(world: &mut World, player_oid: i32, due: u64) {
+    let Some(f) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&player_oid)
+    else {
+        return;
+    };
+    if f.no_landing_dismount_due != due {
+        return;
+    }
+    f.no_landing_dismount_due = 0;
+    dismount(world, player_oid);
 }
 
 /// Broadcast the `Ride` packet (mount/dismount) to the rider and everyone

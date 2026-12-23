@@ -144,6 +144,14 @@ fn dispatch(
         "TacticalSignTarget" => crate::game_loop::party::handle_tactical_sign_target(
             world, client_id, object_id, row.option,
         ),
+        // `handlers/actions/user/InstanceZoneInfo`: the `/instancezone` window.
+        "InstanceZoneInfo" => super::user_commands::send_inzone_waiting(
+            world, client_id, object_id, false,
+        ),
+        // `handlers/actions/user/TeleportBookmark`: Java's body is empty — the
+        // client opens My Teleports itself and drives it with the bookmark
+        // packets (`character/bookmarks.rs`).
+        "TeleportBookmark" => {}
         "PrivateStore" => private_store(world, client_id, row.option),
         "Ride" => ride(world, client_id, object_id),
         "ServitorHold" | "ServitorAttack" | "ServitorStop" | "ServitorSkillUse"

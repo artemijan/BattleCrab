@@ -120,7 +120,7 @@ pub use community_board::{radar_control, show_board, show_board_hide};
 pub use compound::{ex_compound_bare, ex_enchant_fail, ex_enchant_sucess};
 pub use door::{
     door_status_update, ex_colosseum_fence_info, show_town_map, static_object_info,
-    static_object_info_door,
+    static_object_info_door, static_object_info_door_targetable,
 };
 pub use effect::{
     MatchTeam, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake,

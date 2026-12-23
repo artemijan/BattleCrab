@@ -113,12 +113,12 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `actions/shiftclick/DoorShiftClick.java` | 83 | not ported | - | GM door info window; the port's shift-click handles NPCs only |
-| `actions/shiftclick/ItemShiftClick.java` | 49 | not ported | - | GM item info window |
+| `actions/shiftclick/DoorShiftClick.java` | 83 | ported, round 7 | game_loop/admin/shift_click.rs | GM door info window (`doorinfo.htm`, targetable `StaticObjectInfo`); tests `gm_shift_click_on_a_door_opens_the_door_info_window`, `a_players_shift_click_on_a_door_only_selects_it` |
+| `actions/shiftclick/ItemShiftClick.java` | 49 | ported, round 7 | game_loop/admin/shift_click.rs | GM item info window; test `gm_shift_click_on_a_ground_item_shows_its_ids_and_owner` |
 | `actions/shiftclick/NpcShiftClick.java` | 225 | ported, not audited | game_loop/admin/npc_info.rs, game_loop/npc/view.rs | GM `npcinfo` branch + `AltGameViewNpc` player view |
-| `actions/shiftclick/PlayerShiftClick.java` | 54 | not ported | - | GM character info on shift-click |
-| `actions/shiftclick/StaticObjectShiftClick.java` | 53 | not ported | - | GM static-object info |
-| `actions/shiftclick/SummonShiftClick.java` | 53 | not ported | - | GM summon info |
+| `actions/shiftclick/PlayerShiftClick.java` | 54 | ported, round 7 | game_loop/admin/shift_click.rs | `admin_character_info <name>`; test `gm_shift_click_on_a_player_opens_character_info` |
+| `actions/shiftclick/StaticObjectShiftClick.java` | 53 | ported, round 7 | game_loop/admin/shift_click.rs | GM static-object info; test `gm_shift_click_on_a_static_object_shows_its_mesh_index` |
+| `actions/shiftclick/SummonShiftClick.java` | 53 | ported, round 7 | game_loop/admin/shift_click.rs | `admin_summon_info`; test `gm_shift_click_on_a_summon_opens_summon_info` |
 
 ### actions/user
 
@@ -126,7 +126,7 @@ By directory:
 |---|---:|---|---|---|
 | `actions/user/AirshipAction.java` | 77 | ported, not audited | game_loop/space/clan_airships.rs |  |
 | `actions/user/BotReport.java` | 43 | ported, not audited | game_loop/moderation/bot_report.rs |  |
-| `actions/user/InstanceZoneInfo.java` | 35 | not ported | - | `ActionData.xml` names it (1 row); `client/actions.rs` has no arm (warns). `/instancezone` covers the same window |
+| `actions/user/InstanceZoneInfo.java` | 35 | ported, round 7 | game_loop/client/actions.rs | reuses `send_inzone_waiting`; test `the_instance_zone_action_opens_the_inzone_waiting_window` |
 | `actions/user/PetAttack.java` | 75 | audited | game_loop/servitor/ai.rs | R2 pets §2.2 (`Summon.canAttack`) |
 | `actions/user/PetHold.java` | 55 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 (Stop/Hold state) |
 | `actions/user/PetMove.java` | 56 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
@@ -145,7 +145,7 @@ By directory:
 | `actions/user/SocialAction.java` | 358 | ported, not audited | game_loop/client/actions.rs (`social_action`) | 358 lines; R4 fishing notes social actions are refused while fishing |
 | `actions/user/TacticalSignTarget.java` | 41 | ported, not audited | game_loop/party/tactical.rs |  |
 | `actions/user/TacticalSignUse.java` | 41 | ported, not audited | game_loop/party/tactical.rs |  |
-| `actions/user/TeleportBookmark.java` | 33 | not ported | - | `ActionData.xml` names it; no arm in `client/actions.rs` (bookmarks themselves are in `character/bookmarks.rs`) |
+| `actions/user/TeleportBookmark.java` | 33 | ported, round 7 | game_loop/client/actions.rs | Java body is empty: an empty arm; test `the_teleport_bookmark_action_sends_nothing` |
 | `actions/user/UnsummonPet.java` | 64 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 | `actions/user/UnsummonServitor.java` | 72 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 
@@ -186,7 +186,7 @@ By directory:
 | `bypass/npc/SkillList.java` | 52 | audited | game_loop/skills/acquire.rs | R2 skills §1 and "Compared": `Folk.showSkillList` |
 | `bypass/npc/TerritoryStatus.java` | 86 | ported, not audited | game_loop/client/bypass.rs |  |
 | `bypass/npc/TutorialClose.java` | 48 | ported, not audited | game_loop/quests/dispatch.rs | PC "Tutorial (login hook, pages, voice)" matches, the close bypass not named |
-| `bypass/npc/VoiceCommand.java` | 73 | not ported | - | No `voice` verb in `client/bypass.rs` |
+| `bypass/npc/VoiceCommand.java` | 73 | ported, round 7 | game_loop/client/bypass.rs (`voice_command`) | `voice .cmd [params]` → voiced command; test `a_voice_bypass_runs_the_voiced_command` |
 | `bypass/npc/Wear.java` | 96 | ported, not audited | game_loop/commerce/shop.rs (try-on) |  |
 
 ### chat/channels

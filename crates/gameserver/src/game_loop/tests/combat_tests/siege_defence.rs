@@ -551,6 +551,61 @@ fn siege_guard_attackable_by_attacker_not_defender() {
     );
 }
 
+/// `DoorAI.onActionAttacked`: a struck gate calls the siege guards standing
+/// within their own `clanHelpRange` of it onto the attacker (15 hate and the
+/// attack intention); a guard beyond its range and a plain monster beside the
+/// gate stay put.
+#[test]
+fn a_struck_door_calls_defenders_in_clan_help_range() {
+    use crate::data::door_data::DoorOpenMethod;
+    use model::npc::{AggroList, NpcAi, NpcIntention};
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let near = NPC_OID + 42;
+    let far = NPC_OID + 43;
+    let monster = NPC_OID + 44;
+    setup_siege_with_guard(&mut world, near, 40, 0); // ~117 from the gate at (100, 0, -100)
+    let mut t = crate::data::npc_data::default_template(35085);
+    t.type_name = "Defender".into();
+    t.base_hp_max = 500.0;
+    t.clan_help_range = 300;
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(&mut world, far, 35085, "Defender", 75, 700, 0, -100); // 600 away
+    let mut m = crate::data::npc_data::default_template(20001);
+    m.type_name = "Monster".into();
+    m.clan_help_range = 300;
+    world.data.npc_data.insert_for_test(m);
+    add_test_npc(&mut world, monster, 20001, "Monster", 75, 60, 0, -100);
+    let door =
+        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let _rx = ingame_caster(&mut world, 1, 3001, 80, 0);
+
+    crate::game_loop::combat::apply_door_damage(
+        &mut world,
+        3001,
+        door,
+        10,
+        crate::game_loop::combat::DamageHit::default(),
+    );
+
+    let hate = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<AggroList>(&oid)
+            .and_then(|a| a.0.get(&3001).map(|i| i.hate))
+    };
+    let intention = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<NpcAi>(&oid)
+            .map(|ai| ai.intention)
+    };
+    assert_eq!(hate(&world, near), Some(15.0), "the near guard is called");
+    assert_eq!(intention(&world, near), Some(NpcIntention::Attack));
+    assert_eq!(hate(&world, far), None, "beyond its clan-help range");
+    assert_ne!(intention(&world, far), Some(NpcIntention::Attack));
+    assert_eq!(hate(&world, monster), None, "only Defenders answer a door");
+}
+
 /// A guard defends the castle: it aggros an intruding attacker within its aggro
 /// range and switches to the attack intent (Java `SiegeGuardAI` aggro scan).
 #[test]

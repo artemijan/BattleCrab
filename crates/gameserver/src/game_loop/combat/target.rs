@@ -249,6 +249,22 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
+    // `Action` case 1 for a GM → `WorldObject.onActionShift`: the door, item,
+    // player, static-object and summon windows. An NPC falls through to its
+    // own branch below (`NpcShiftClick`).
+    if shift
+        && helpers::is_gm(world, object_id)
+        && crate::game_loop::admin::shift_click::on_action_shift(
+            world,
+            client_id,
+            object_id,
+            pkt.object_id,
+        )
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
     // `Npc.canTarget`: `if (player.isLockedTarget() && getLockedTarget() != this)`
     // — a taunted playable may not click *away* from the taunter onto another
     // NPC. Java refuses with "Failed to change enmity" and an ActionFailed,
@@ -412,7 +428,12 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                     object_id,
                     pkt.object_id,
                 );
-            } else if shift && world.cfg.npc.alt_game_view_npc {
+            } else if shift
+                && world.cfg.npc.alt_game_view_npc
+                // A summon is no `Npc` in Java, so `Action` sends a player's
+                // shift-click on one to `onAction(player, false)`.
+                && crate::game_loop::servitor::owner_of(world, pkt.object_id).is_none()
+            {
                 // `NpcActionShift`: set the target, then open the info window.
                 set_target(world, client_id, object_id, Some(pkt.object_id));
                 view::send_npc_view(world, client_id, pkt.object_id);

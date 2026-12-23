@@ -114,6 +114,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         // own zone/instance guards live in the config, so it runs even where
         // the reputation block above bails out.
         crate::game_loop::combat::pvp::pay_kill_reward(world, killer_oid, player_oid);
+        // `GainakSiege.onPlayerDeath`: a kill on Gainak's battlefield at war.
+        crate::scripts::gainak_siege::on_player_death(world, raw_killer_oid, player_oid);
     }
 
     // Java `Player.doDie`: losing a cursed weapon on death is an if/else-if

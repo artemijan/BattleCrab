@@ -102,6 +102,19 @@ pub enum ScheduledTask {
     DismountWaterUserInfo {
         object_id: i32,
     },
+    /// `DismountTask`: `NoLandingZone.onEnter`'s delayed dismount of a wyvern
+    /// rider. Stale unless `due` is still the player's
+    /// `ZoneFlags::no_landing_dismount_due` (leaving the zone clears it).
+    NoLandingDismount {
+        player_oid: i32,
+        due: u64,
+    },
+    /// `WarnUserTakeBreakTask`, hourly; `since` names the session
+    /// (`character::take_break::WarnTakeBreak`).
+    WarnUserTakeBreak {
+        player_oid: i32,
+        since: u64,
+    },
     /// `//debug doors|geodata|movement` redraw beats (Java `AdminDebug`'s
     /// per-player fixed-rate tasks: 3000/1500/100 ms).
     DebugDoorTick {

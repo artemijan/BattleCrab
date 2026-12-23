@@ -97,6 +97,45 @@ pub(crate) fn attackable_door(world: &World, door_oid: i32) -> bool {
         && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some()
 }
 
+/// `DoorAI.onActionAttacked`: a struck door calls every siege guard
+/// (`Defender`, `FortCommander` included) it can see that stands within the
+/// guard's own `clanHelpRange` of it, `notifyAction(AGGRESSION, attacker, 15)`
+/// each (`AttackableAI.onActionAggression`: 15 hate, run, attack). Java hands
+/// this to the thread pool; the port runs it in place.
+pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32) {
+    const AGGRESSION: f64 = 15.0;
+    let (Some(region), Some(door)) = (
+        crate::game_loop::space::position::region_cell_of(world, door_oid),
+        maybe_position(world, door_oid),
+    ) else {
+        return;
+    };
+    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+    let guards: Vec<i32> = world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|&guard| {
+            let Some(npc) = world.objects.get_component::<crate::model::npc::Npc>(&guard) else {
+                return false;
+            };
+            let (Some(t), Some(g)) = (npc.template(world), maybe_position(world, guard)) else {
+                return false;
+            };
+            let range = f64::from(t.clan_help_range);
+            let dist_sq = f64::from(g.x - door.x).powi(2)
+                + f64::from(g.y - door.y).powi(2)
+                + f64::from(g.z - door.z).powi(2);
+            npc.is_defender(world)
+                && crate::game_loop::helpers::instance_of(world, guard) == instance
+                && !crate::game_loop::helpers::is_dead(world, guard)
+                && dist_sq < range * range
+        })
+        .collect();
+    for guard in guards {
+        crate::game_loop::npc::minions::add_hate(world, guard, attacker_oid, AGGRESSION);
+    }
+}
+
 /// Apply siege damage to a castle door; at 0 HP it's breached (opens). Returns
 /// whether it broke on this hit. Driven by the melee path against a targeted
 /// door (`combat::attack_door`).

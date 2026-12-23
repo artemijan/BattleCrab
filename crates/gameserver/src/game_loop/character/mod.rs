@@ -23,5 +23,6 @@ pub(crate) mod requests;
 pub(crate) mod sit_stand;
 pub(crate) mod skill_transfer;
 pub(crate) mod subclass;
+pub(crate) mod take_break;
 pub(crate) mod training_camp;
 pub(in crate::game_loop) mod vitality;

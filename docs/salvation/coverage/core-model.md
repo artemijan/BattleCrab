@@ -411,7 +411,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/player/DismountTask.java` | 42 | not ported |  | wyvern dismount after entering a no-landing zone (Player.enteredNoLanding) |
+| `actor/tasks/player/DismountTask.java` | 42 | ported, round 7 | game_loop/admin/mounts.rs (`handle_no_landing_dismount`) | `NoLandingDismount` task, cancelled by leaving the zone; tests `a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted`, `leaving_a_no_landing_zone_cancels_the_dismount` |
 | `actor/tasks/player/FameTask.java` | 59 | ported, not audited | game_loop/siege/mod.rs |  |
 | `actor/tasks/player/FlyMoveStartTask.java` | 57 | ported, not audited | game_loop/space/sayune.rs |  |
 | `actor/tasks/player/HennaDurationTask.java` | 47 | audited | game_loop/character/henna.rs | parity-audit-2026-12-22-round2 status (timed dye comes off online) |
@@ -427,7 +427,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/tasks/player/StandUpTask.java` | 48 | audited | game_loop/character/sit_stand.rs | parity-checked (sit/stand 2.5 s guard) |
 | `actor/tasks/player/TeleportTask.java` | 44 | ported, not audited | game_loop/moderation/punishment.rs |  |
 | `actor/tasks/player/TeleportWatchdogTask.java` | 44 | ported, not audited | game_loop/combat/death/restart.rs |  |
-| `actor/tasks/player/WarnUserTakeBreakTask.java` | 54 | not ported |  | hourly 'playing for an extended period' message, started by onPlayerEnter |
+| `actor/tasks/player/WarnUserTakeBreakTask.java` | 54 | ported, round 7 | game_loop/character/take_break.rs | started at enter world (lobby.rs); tests `the_take_break_notice_comes_every_hour_online`, `a_previous_sessions_take_break_task_is_stale` |
 | `actor/tasks/player/WaterTask.java` | 55 | ported, not audited | game_loop/space/water.rs |  |
 
 ### `actor/templates`
@@ -1276,7 +1276,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `zone/type/JailZone.java` | 101 | ported, not audited | game_loop/moderation/punishment.rs, game_loop/space/zones.rs |  |
 | `zone/type/LandingZone.java` | 51 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
 | `zone/type/MotherTreeZone.java` | 109 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/NoLandingZone.java` | 89 | not ported | data/zone_data.rs (parsed only) | zone is read, but nothing acts on it: no wyvern dismount on entry |
+| `zone/type/NoLandingZone.java` | 89 | ported, round 7 | game_loop/space/zones.rs, game_loop/admin/mounts.rs (`on_no_landing_change`) | enter: GM notice, or wyvern warning + 5 s `DismountTask` (no zone sets `dismountDelay`); exit cancels; `dismount` skips the elevation check inside; tests `a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted`, `leaving_a_no_landing_zone_cancels_the_dismount` |
 | `zone/type/NoPvPZone.java` | 119 | n/a |  | no zone of this type on the dist |
 | `zone/type/NoRestartZone.java` | 113 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
 | `zone/type/NoStoreZone.java` | 51 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |

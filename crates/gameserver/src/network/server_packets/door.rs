@@ -28,19 +28,31 @@ pub fn door_status_update(
 }
 
 /// Port of `serverpackets/StaticObjectInfo`'s door constructor
-/// (`type = 1`, mesh index 1 — `Door._meshindex` default; the GM
-/// forced-targetable variant is not ported).
+/// (`type = 1`, mesh index 1 — `Door._meshindex` default), as `Door.sendInfo`
+/// sends it: `new StaticObjectInfo(door, false)`.
 pub fn static_object_info_door(
     door: &crate::model::door::Door,
     t: &crate::data::door_data::DoorTemplate,
     open: bool,
+) -> Vec<u8> {
+    static_object_info_door_targetable(door, t, open, false)
+}
+
+/// `new StaticObjectInfo(door, targetable)`: `_isTargetable =
+/// door.isTargetable() || targetable`. `DoorShiftClick` passes `isGM()`, so a
+/// GM can aim at a door the template makes untargetable.
+pub fn static_object_info_door_targetable(
+    door: &crate::model::door::Door,
+    t: &crate::data::door_data::DoorTemplate,
+    open: bool,
+    targetable: bool,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::STATIC_OBJECT);
     w.write_i32(door.door_id); // staticObjectId
     w.write_i32(door.object_id);
     w.write_i32(1); // type: door
-    w.write_i32(t.targetable as i32);
+    w.write_i32((t.targetable || targetable) as i32);
     w.write_i32(1); // mesh index
     w.write_i32(!open as i32); // isClosed
     w.write_i32(0); // isEnemy

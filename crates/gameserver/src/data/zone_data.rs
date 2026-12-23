@@ -426,18 +426,16 @@ impl ZoneData {
                 &mut residence_teleport_spawns,
             );
             // The two `ScriptZone` files are pulled in *only* for their script
-            // zones. They also contain unrelated kinds — `custom_script.xml`
-            // ships a stray `SiegeZone` ("GainakSiege", a later-chronicle area
-            // with no `castleId`) — and letting those through would set the
-            // Siege membership bit on players standing there, which
-            // `death.rs`'s free-death-zone check reads: dying in Gainak would
-            // silently skip the exp penalty. Adding a file for one kind must
-            // not change behaviour for another.
+            // zones, and for Gainak's `SiegeZone` (`custom_script.xml`, no
+            // `castleId`), which the `GainakSiege` script switches on and off.
+            // It claims no membership bit by geometry (see `mask_at`): the
+            // script's war is what makes it a combat zone. Adding a file for
+            // one kind must not change behaviour for another.
             if kind == ZoneKind::Script {
                 let kept: Vec<Zone> = zones
                     .split_off(before)
                     .into_iter()
-                    .filter(|z| z.kind == ZoneKind::Script)
+                    .filter(|z| z.kind == ZoneKind::Script || is_castleless_siege(z))
                     .collect();
                 zones.extend(kept);
             }
@@ -520,15 +518,20 @@ impl ZoneData {
     }
 
     /// `ZoneKind` membership bits at a point — what `revalidate_zones` diffs.
+    /// A siege zone of no residence (Gainak's) adds nothing: Java's
+    /// `SiegeZone.onEnter` sets no flag while its siege is off, and the
+    /// `GainakSiege` script's war is applied with the zone config.
     pub fn mask_at(&self, x: i32, y: i32, z: i32) -> u8 {
-        self.zones_at(x, y, z).fold(0, |m, zn| m | zn.kind.bit())
+        self.zones_at(x, y, z)
+            .filter(|zn| !is_castleless_siege(zn))
+            .fold(0, |m, zn| m | zn.kind.bit())
     }
 
     /// The castle id of the `SiegeZone` covering the point, if any (Java
     /// `getZone(x, y, z, SiegeZone.class).getSiege().getCastle()`).
     pub fn siege_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Siege && !is_fort(zn.castle_id))
+            .find(|zn| zn.kind == ZoneKind::Siege && zn.castle_id > 0 && !is_fort(zn.castle_id))
             .map(|zn| zn.castle_id)
     }
 
@@ -543,7 +546,7 @@ impl ZoneData {
     /// Every castle and fortress whose `SiegeZone` covers the point.
     pub fn siege_residences_at(&self, x: i32, y: i32, z: i32) -> impl Iterator<Item = i32> {
         self.zones_at(x, y, z)
-            .filter(|zn| zn.kind == ZoneKind::Siege)
+            .filter(|zn| zn.kind == ZoneKind::Siege && zn.castle_id > 0)
             .map(|zn| zn.castle_id)
     }
 
@@ -578,7 +581,7 @@ impl ZoneData {
     /// `Npc.getCastle()` resolves through here, so this is what names the
     /// castle in the Mammon spawn announce and gates the castle-service NPCs.
     ///
-    /// Zones carrying no `castleId` (the stray later-chronicle `GainakSiege`)
+    /// Zones carrying no `castleId` (Gainak's, which `GainakSiege` runs)
     /// belong to no castle and are skipped — Java iterates castles, not zones.
     pub fn nearest_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         if let Some(id) = self.siege_castle_at(x, y, z) {
@@ -725,6 +728,12 @@ impl ZoneData {
 /// Castles are residences 1 to 9, fortresses 101 to 121.
 pub fn is_fort(residence_id: i32) -> bool {
     residence_id > 100
+}
+
+/// A `SiegeZone` of no castle or fortress: Gainak's, which only the
+/// `GainakSiege` script switches on.
+fn is_castleless_siege(zone: &Zone) -> bool {
+    zone.kind == ZoneKind::Siege && zone.castle_id == 0
 }
 
 /// Map a `type="…"` attribute to a [`ZoneKind`]. `None` for kinds not ported
@@ -1079,7 +1088,8 @@ mod tests {
         // 2654 → 2659: `balthus_knight.xml`'s 5 `BalthusKnightZone`s.
         // 2659 → 2722: the fortresses' 21 `SiegeZone`s, 21 `FortZone`s and
         // 21 `HqZone`s.
-        assert_eq!(data.zones.len(), 2722);
+        // 2722 → 2723: Gainak's castle-less `SiegeZone` (`GainakSiege`).
+        assert_eq!(data.zones.len(), 2723);
         assert_eq!(
             data.zones
                 .iter()
@@ -1157,7 +1167,7 @@ mod tests {
         assert_eq!(count(ZoneKind::Fishing), 21, "fishing.xml");
         assert_eq!(count(ZoneKind::NoRestart), 48);
         assert_eq!(count(ZoneKind::Pvp), 12);
-        assert_eq!(count(ZoneKind::Siege), 30, "9 castles and 21 fortresses");
+        assert_eq!(count(ZoneKind::Siege), 31, "9 castles, 21 fortresses and Gainak");
         assert_eq!(count(ZoneKind::Effect), 225);
         assert_eq!(count(ZoneKind::Damage), 36);
         assert_eq!(count(ZoneKind::Swamp), 20);

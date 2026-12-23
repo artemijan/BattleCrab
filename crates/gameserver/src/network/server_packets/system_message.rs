@@ -18,6 +18,10 @@ pub mod sm_ids {
     // Mounts / wyvern
     pub const YOU_CANNOT_DISMOUNT_FROM_THIS_ELEVATION: i16 = 1158;
     pub const YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION: i16 = 1385;
+    /// `NoLandingZone.onEnter`: the warning before the dismount.
+    pub const THIS_AREA_CANNOT_BE_ENTERED_WHILE_MOUNTED_ATOP_OF_A_WYVERN_YOU_WILL_BE_DISMOUNTED_FROM_YOUR_WYVERN_IF_YOU_DO_NOT_LEAVE: i16 = 1687;
+    /// `You have played for $s1 hr. Please take a break.` (`WarnUserTakeBreakTask`).
+    pub const YOU_HAVE_PLAYED_FOR_S1_HR_PLEASE_TAKE_A_BREAK: i16 = 764;
     /// `$s1 has been unequipped.` — the mount disarm.
     pub const S1_HAS_BEEN_UNEQUIPPED: i16 = 417;
     /// `+$s1 $s2 has been unequipped.` — enchanted variant.

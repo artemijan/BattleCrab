@@ -220,3 +220,72 @@ fn the_landing_zone_is_geometric() {
         .x = 5000;
     assert!(!ok(&world), "outside");
 }
+
+// ---------------------------------------------------------------------------
+// NoLandingZone + DismountTask
+// ---------------------------------------------------------------------------
+
+/// A wyvern rider over a no-landing zone, with its zone already revalidated
+/// once so the entry edge has fired; returns the rider's packet receiver.
+fn wyvern_rider_in_no_landing(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    const MOUNT_WYVERN: u8 = 2;
+    let rx = ingame_player(world, CID, PLAYER, 0, 0, 0);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&PLAYER) {
+        p.mount_type = MOUNT_WYVERN;
+        p.mount_npc_id = 12621;
+    }
+    world
+        .data
+        .zone_data
+        .insert(zone_at_origin(ZoneKind::NoLanding, None));
+    refresh_zone_masks(world);
+    rx
+}
+
+/// `NoLandingZone.onEnter`: the rider is warned at once, and the
+/// `DismountTask` brings the wyvern down after the zone's 5 s delay.
+#[test]
+fn a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted() {
+    let (mut world, ..) = test_world();
+    let mut rx = wyvern_rider_in_no_landing(&mut world);
+    assert!(
+        has_sm(
+            &drain(&mut rx),
+            server_packets::sm_ids::THIS_AREA_CANNOT_BE_ENTERED_WHILE_MOUNTED_ATOP_OF_A_WYVERN_YOU_WILL_BE_DISMOUNTED_FROM_YOUR_WYVERN_IF_YOU_DO_NOT_LEAVE
+        ),
+        "the warning on entry"
+    );
+    let mounted = |w: &World| {
+        w.objects
+            .get_component::<Player>(&PLAYER)
+            .is_some_and(|p| p.mount_type != 0)
+    };
+    advance_ticks(&mut world, 49);
+    assert!(mounted(&world), "still riding before the delay is up");
+    advance_ticks(&mut world, 1);
+    assert!(!mounted(&world), "dismounted after 5 s");
+}
+
+/// `NoLandingZone.onExit` → `exitedNoLanding`: leaving in time cancels the
+/// dismount.
+#[test]
+fn leaving_a_no_landing_zone_cancels_the_dismount() {
+    let (mut world, ..) = test_world();
+    let _rx = wyvern_rider_in_no_landing(&mut world);
+    world
+        .objects
+        .get_component_mut::<Position>(&PLAYER)
+        .unwrap()
+        .x = 5000;
+    zones::revalidate_zone(&mut world, PLAYER, true);
+    advance_ticks(&mut world, 60);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&PLAYER)
+            .unwrap()
+            .mount_type,
+        2,
+        "still on the wyvern"
+    );
+}
