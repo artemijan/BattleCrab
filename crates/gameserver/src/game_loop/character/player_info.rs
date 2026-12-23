@@ -262,41 +262,112 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.char_info_pending = false;
     }
-    let world: &World = world;
-    let Some(char_info) = visibility::char_info_bytes(world, object_id, false) else {
-        return;
+    let viewers = {
+        let world: &World = world;
+        let Some(char_info) = visibility::char_info_bytes(world, object_id, false) else {
+            return;
+        };
+        let hidden = world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+            .is_some_and(|f| f.hidden);
+        if !hidden {
+            broadcast::broadcast_to_others(world, object_id, &char_info);
+            onlookers(world, object_id)
+        } else {
+            let Some(region) = crate::game_loop::space::position::region_cell_of(world, object_id)
+            else {
+                return;
+            };
+            let mut see_invisible = None;
+            let mut sent_to = Vec::new();
+            for viewer in world.in_game_players_visible_from(region) {
+                if viewer == object_id {
+                    continue;
+                }
+                let Some(gm_variant) = visibility::char_info_sight(world, object_id, viewer) else {
+                    continue;
+                };
+                let Some(cs) = world.clients.session_of_player(viewer) else {
+                    continue;
+                };
+                if gm_variant {
+                    let packet = see_invisible
+                        .get_or_insert_with(|| visibility::char_info_bytes(world, object_id, true));
+                    if let Some(packet) = packet {
+                        cs.send(packet.clone());
+                    }
+                } else {
+                    cs.send(char_info.clone());
+                }
+                sent_to.push(viewer);
+            }
+            sent_to
+        }
     };
-    let hidden = world
+    // "Update relation": each onlooker that got the `CharInfo` also gets a
+    // `RelationChanged` when the relation or attackability moved since the
+    // last one it was sent.
+    for viewer in viewers {
+        refresh_known_relation(world, object_id, viewer);
+    }
+}
+
+/// The players `forEachVisibleObject(this, Player.class, …)` with
+/// `isVisibleFor(player)` reaches for a visible player: the onlookers in the
+/// 3×3 block, in the same instance, with a session — the set
+/// [`broadcast::broadcast_to_others`] sends to. For a hidden player, those
+/// [`char_info_sight`](crate::game_loop::space::visibility::char_info_sight)
+/// lets see it.
+fn onlookers(world: &World, object_id: i32) -> Vec<i32> {
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, object_id) else {
+        return Vec::new();
+    };
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    world
+        .in_game_players_visible_from(region)
+        .filter(|&viewer| {
+            viewer != object_id
+                && crate::game_loop::helpers::instance_of(world, viewer) == instance
+                && crate::game_loop::space::visibility::char_info_sight(world, object_id, viewer)
+                    .is_some()
+        })
+        .collect()
+}
+
+/// Java's `RelationCache` check, shared by `broadcastCharInfo` and
+/// `broadcastReputation`: `viewer` gets a `RelationChanged` for `object_id`
+/// (and its summons) only when `getRelation(viewer)` or
+/// `isAutoAttackable(viewer)` differs from what `getKnownRelations()` holds
+/// for it, and the new pair is remembered.
+fn refresh_known_relation(world: &mut World, object_id: i32, viewer: i32) {
+    let relation = pvp::full_relation(world, object_id, viewer);
+    let auto_attackable = pvp::is_player_auto_attackable(world, viewer, object_id);
+    let known = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
-        .is_some_and(|f| f.hidden);
-    if !hidden {
-        broadcast::broadcast_to_others(world, object_id, &char_info);
+        .get_component::<Player>(&object_id)
+        .and_then(|p| p.known_relations.get(&viewer).copied());
+    if known == Some((relation, auto_attackable)) {
         return;
     }
-    let Some(region) = crate::game_loop::space::position::region_cell_of(world, object_id) else {
-        return;
-    };
-    let mut see_invisible = None;
-    for viewer in world.in_game_players_visible_from(region) {
-        if viewer == object_id {
-            continue;
-        }
-        let Some(gm_variant) = visibility::char_info_sight(world, object_id, viewer) else {
-            continue;
-        };
-        let Some(cs) = world.clients.session_of_player(viewer) else {
-            continue;
-        };
-        if gm_variant {
-            let packet = see_invisible
-                .get_or_insert_with(|| visibility::char_info_bytes(world, object_id, true));
-            if let Some(packet) = packet {
-                cs.send(packet.clone());
-            }
-        } else {
-            cs.send(char_info.clone());
-        }
+    if let Some(cs) = world.clients.session_of_player(viewer) {
+        cs.send(pvp::sendinfo_relation_changed(world, object_id, viewer));
+    }
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.known_relations
+            .insert(viewer, (relation, auto_attackable));
+    }
+}
+
+/// Java `Player.broadcastReputation()`, `setReputation`'s broadcast:
+/// `broadcastUserInfo(SOCIAL)`, then a `RelationChanged` at once to every
+/// onlooker whose relation or attackability moved — a karma player turns
+/// attackable for everyone the moment it goes negative, not when the next
+/// `CharInfo` lands.
+pub(crate) fn broadcast_reputation(world: &mut World, object_id: i32) {
+    broadcast_user_info(world, object_id);
+    for viewer in onlookers(world, object_id) {
+        refresh_known_relation(world, object_id, viewer);
     }
 }
 

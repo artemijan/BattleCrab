@@ -587,19 +587,6 @@ pub(crate) fn give_item_with_earned_message_carrying(
     count: i64,
     src: &crate::model::inventory::ItemInstance,
 ) {
-    let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
-        warn!("quest give_items: object-id pool exhausted, dropping {item_id}×{count}");
-        return;
-    };
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        // What the item carries (enchant and the rest) lives only on
-        // non-stackables, so this is exactly one freshly-created instance.
-        for &(oid, _) in &added {
-            inv.carry_extras(oid, src);
-        }
-    }
-    // Snapshot after the carry, so the packet carries the `+N`.
-    let changes = added_changes(world, player, &added);
     let sm = if item_id == ADENA_ID {
         server_packets::system_message_with(
             sm_ids::YOU_HAVE_EARNED_S1_ADENA,
@@ -616,6 +603,35 @@ pub(crate) fn give_item_with_earned_message_carrying(
             &[SmParam::ItemName(item_id)],
         )
     };
+    give_item_carrying(world, client_id, player, item_id, count, src, sm);
+}
+
+/// The add behind [`give_item_with_earned_message_carrying`], with the
+/// message `sm` the caller picked: the add, what `src` carries, `sm`, then the
+/// `InventoryUpdate`. A pickup says "You have obtained …" where a quest
+/// reward says "You have earned …".
+pub(crate) fn give_item_carrying(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    item_id: i32,
+    count: i64,
+    src: &crate::model::inventory::ItemInstance,
+    sm: Vec<u8>,
+) {
+    let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
+        warn!("quest give_items: object-id pool exhausted, dropping {item_id}×{count}");
+        return;
+    };
+    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
+        // What the item carries (enchant and the rest) lives only on
+        // non-stackables, so this is exactly one freshly-created instance.
+        for &(oid, _) in &added {
+            inv.carry_extras(oid, src);
+        }
+    }
+    // Snapshot after the carry, so the packet carries the `+N`.
+    let changes = added_changes(world, player, &added);
     send_to_client(world, client_id, sm);
     // `InventoryUpdate` + adena counter + weight bar (Java `sendInventoryUpdate`),
     // so the status-bar adena count refreshes on adena gains (`//create_coin`).

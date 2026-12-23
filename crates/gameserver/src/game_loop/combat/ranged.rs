@@ -251,6 +251,47 @@ fn equipped_ammo(world: &World, object_id: i32, kind: EtcItemType) -> Option<i32
     inv.first_of_item(lhand_id).map(|i| i.object_id)
 }
 
+/// `Player.doPickupItem`'s "Auto-Equip arrows/bolts if player has a
+/// bow/crossbow and player picks up arrows/bolts": arrows under a bow, bolts
+/// under a crossbow, then `checkAndEquipAmmunition(type)` — with the left hand
+/// empty, the first matching stack goes into it and the client gets it as a
+/// modified item.
+pub(crate) fn equip_picked_up_ammunition(world: &mut World, object_id: i32, item_id: i32) {
+    let Some(kind) = world.data.item_data.get(item_id).map(|t| t.etc_item_type) else {
+        return;
+    };
+    let Some(weapon) = equipped_weapon_type(world, object_id) else {
+        return;
+    };
+    let wanted = match kind {
+        EtcItemType::Arrow => weapon == WeaponType::Bow,
+        EtcItemType::Bolt => is_crossbow(weapon),
+        _ => false,
+    };
+    let lhand_free = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .is_some_and(|inv| inv.paperdoll_item_id(PaperdollSlot::LHand) == 0);
+    if !wanted || !lhand_free {
+        return;
+    }
+    let Some(equipped) = equip_ammunition(world, object_id, kind) else {
+        return;
+    };
+    let Some(item) = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .and_then(|inv| inv.by_object_id(equipped).copied())
+    else {
+        return;
+    };
+    inventory::send_inventory_update(
+        world,
+        object_id,
+        vec![crate::model::inventory::ItemChange::Modified(item)],
+    );
+}
+
 /// Java `Inventory.findArrowForBow` / `findBoltForCrossBow` + the equip half of
 /// `checkAndEquipAmmunition`: the first stack of the right kind whose **grade
 /// matches the bow's**, moved into the left hand.

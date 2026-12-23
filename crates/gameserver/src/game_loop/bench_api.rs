@@ -211,6 +211,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         x: 1,
         y: 2,
         z: 3,
+        heading: 0,
         exp: 0,
         sp: 0,
         lost_exp_on_death: 0,

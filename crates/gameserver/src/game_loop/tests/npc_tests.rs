@@ -75,6 +75,12 @@ fn action_selects_switches_and_cancels_target() {
         world.objects.get_component::<TargetRef>(&3001).unwrap().0,
         Some(3002)
     );
+    // `Player.setTarget`: `ValidateLocation` for any creature but oneself,
+    // and the target's (here empty) buff row every time.
+    assert_eq!(
+        a_rx.try_recv().unwrap()[0],
+        server_packets::opcodes::VALIDATE_LOCATION
+    );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MY_TARGET_SELECTED
@@ -82,6 +88,10 @@ fn action_selects_switches_and_cancels_target() {
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
+    );
+    assert!(
+        is_ex(&a_rx.try_recv().unwrap(), 0xE6),
+        "ExAbnormalStatusUpdateFromTarget"
     );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
@@ -140,6 +150,10 @@ fn action_selects_switches_and_cancels_target() {
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
+    );
+    assert!(
+        is_ex(&a_rx.try_recv().unwrap(), 0xE6),
+        "ExAbnormalStatusUpdateFromTarget"
     );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
@@ -297,6 +311,10 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
     assert_eq!(
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
+    );
+    assert!(
+        is_ex(&rx.try_recv().unwrap(), 0xE6),
+        "ExAbnormalStatusUpdateFromTarget"
     );
     assert_eq!(
         rx.try_recv().unwrap()[0],
@@ -1451,5 +1469,30 @@ fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
     assert_eq!(
         crate::game_loop::combat::shield_stats(&world, NPC_OID),
         (148.0, 20.0, 1.0)
+    );
+}
+
+/// `Player.setTarget`'s "/target exploiting" guard drops a target more than
+/// 3000 away in Z (the port had 1000): a player 2000 above can be selected,
+/// one 3500 above cannot, and the refused select clears the target as Java's
+/// `newTarget = null` does.
+#[test]
+fn a_target_up_to_3000_away_in_z_can_be_selected() {
+    let (mut world, ..) = test_world();
+    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 2000);
+    let _c = ingame_player(&mut world, 3, 3003, 0, 0, 3500);
+    game_loop::combat::target::set_target(&mut world, 1, 3001, Some(3002));
+    assert_eq!(
+        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        Some(3002)
+    );
+    game_loop::combat::target::set_target(&mut world, 1, 3001, Some(3003));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<TargetRef>(&3001)
+            .and_then(|t| t.0),
+        None
     );
 }

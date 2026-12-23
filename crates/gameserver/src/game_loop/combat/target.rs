@@ -641,30 +641,37 @@ struct TargetInfo {
     cur_hp: i32,
     /// `MyTargetSelected` color: level diff for auto-attackable targets.
     color: i16,
-    is_npc: bool,
     heading: i32,
     x: i32,
     y: i32,
 }
 
-fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<TargetInfo> {
-    if world
-        .objects
-        .get_component::<model::Player>(&target_id)
-        .is_some()
-    {
+fn target_info(
+    world: &World,
+    viewer: i32,
+    viewer_level: i32,
+    target_id: i32,
+) -> Option<TargetInfo> {
+    if let Some(target) = world.objects.get_component::<model::Player>(&target_id) {
         let pos = world
             .objects
             .get_component::<components::space::Position>(&target_id)?;
         let vitals = world
             .objects
             .get_component::<components::stats::Vitals>(&target_id)?;
+        // `MyTargetSelected`: `target.isAutoAttackable(player) ?
+        // (player.getLevel() - target.getLevel()) : 0`, players included.
+        let color =
+            if crate::game_loop::combat::pvp::is_player_auto_attackable(world, viewer, target_id) {
+                (viewer_level - target.level) as i16
+            } else {
+                0
+            };
         return Some(TargetInfo {
             z: pos.z,
             max_hp: vitals.max_hp,
             cur_hp: vitals.cur_hp as i32,
-            color: 0,
-            is_npc: false,
+            color,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -687,7 +694,6 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             max_hp,
             cur_hp: door.current_hp,
             color: 0,
-            is_npc: true,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -706,7 +712,6 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             max_hp: 1,
             cur_hp: 1,
             color: 0,
-            is_npc: true,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -729,15 +734,14 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
         } else {
             0
         },
-        is_npc: true,
         heading: pos.heading,
         x: pos.x,
         y: pos.y,
     })
 }
 
-/// Port of `Player.setTarget`'s core over players and NPCs (no
-/// vehicles/party checks yet). Same-target re-click is handled by the caller
+/// Port of `Player.setTarget`'s core over players and NPCs (vehicles are not
+/// targetable objects here). Same-target re-click is handled by the caller
 /// (`handle_action` routes it to the interact path for NPCs; for players
 /// Java only re-sends `ValidateLocation`, which we skip).
 pub(crate) fn set_target(
@@ -758,11 +762,15 @@ pub(crate) fn set_target(
     let Some(ppos) = maybe_position(world, object_id) else {
         return;
     };
-    // Prevents /target exploiting: reject targets too far away in Z.
+    // "Prevents /target exploiting": a target more than 3000 away in Z is
+    // dropped, unless it is a member of the player's own party
+    // (`!isInParty && (Math.abs(newTarget.getZ() - getZ()) > 3000)`).
     let new_target = new_target.filter(|&t| {
-        target_info(world, viewer_level, t)
-            .map(|i| (i.z - ppos.z).abs() <= 1000)
-            .unwrap_or(false)
+        let party_member = t != object_id
+            && world.objects.has_component::<model::Player>(&t)
+            && crate::game_loop::party::same_party(world, object_id, t);
+        target_info(world, object_id, viewer_level, t)
+            .is_some_and(|i| party_member || (i.z - ppos.z).abs() <= 3000)
     });
     if previous == new_target {
         return;
@@ -770,13 +778,12 @@ pub(crate) fn set_target(
 
     let (px, py, pz) = (ppos.x, ppos.y, ppos.z);
     if let Some(t) = new_target {
-        let Some(info) = target_info(world, viewer_level, t) else {
+        let Some(info) = target_info(world, object_id, viewer_level, t) else {
             return;
         };
-        // Java sends ValidateLocation for any creature target; the
-        // player→player path predates it and skips the (cosmetic)
-        // correction, so it stays NPC-only here.
-        if info.is_npc {
+        // `if (newTarget.getObjectId() != getObjectId()) sendPacket(new
+        // ValidateLocation(target))`: any creature but oneself.
+        if t != object_id {
             helpers::send_to_client(
                 world,
                 client_id,
@@ -801,28 +808,29 @@ pub(crate) fn set_target(
                 ],
             ),
         );
-        // Populate the target window's buff row if the new target already
-        // carries (non-passive) buffs — Java sends this on the next
-        // `updateEffectIcons`; we send it up front on select.
-        let now = world.tick;
-        if let Some(buffs) = world.objects.get_component::<components::skills::Buffs>(&t)
-            && buffs.0.iter().any(|b| !b.passive)
-        {
-            helpers::send_to_client(
-                world,
-                client_id,
-                crate::network::enter_world::ex_abnormal_status_update_from_target(
-                    t,
-                    buffs,
-                    &world.data.skill_data,
-                    now,
-                ),
-            );
-        }
         broadcast::broadcast_to_others(
             world,
             object_id,
             &server_packets::target_selected(object_id, t, px, py, pz),
+        );
+        // "Send buffs": `ExAbnormalStatusUpdateFromTarget(target)` on every
+        // select, an empty one included — it is what clears the previous
+        // target's buff row from the target window.
+        let now = world.tick;
+        let empty = components::skills::Buffs::default();
+        let buffs = world
+            .objects
+            .get_component::<components::skills::Buffs>(&t)
+            .unwrap_or(&empty);
+        helpers::send_to_client(
+            world,
+            client_id,
+            crate::network::enter_world::ex_abnormal_status_update_from_target(
+                t,
+                buffs,
+                &world.data.skill_data,
+                now,
+            ),
         );
     } else {
         // Java's clear path uses broadcastPacket(includeSelf=true): the

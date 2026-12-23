@@ -33,6 +33,10 @@ fn action_on_monster_colors_target_and_never_talks() {
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
     );
+    assert!(
+        is_ex(&rx.try_recv().unwrap(), 0xE6),
+        "ExAbnormalStatusUpdateFromTarget"
+    );
     assert_eq!(
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL

@@ -1052,5 +1052,5 @@ pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
         server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
         &[server_packets::SmParam::Int(value)],
     );
-    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    crate::game_loop::character::player_info::broadcast_reputation(world, oid);
 }
