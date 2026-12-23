@@ -268,13 +268,32 @@ fn parse_file(
                     }
                 }
                 "npc" if !in_npcs => {
+                    // `registerTeleportList`: `computeIfAbsent(npcId).putAll(…)`,
+                    // so an npc in two files (Lias 34265, Minerva 30836, …)
+                    // keeps the lists of both, a same-named list taking the
+                    // later file's. Round 13: the port replaced the whole map.
+                    //
+                    // Kept fixed: Java registers the `<npcs>` aliases when it
+                    // reaches that element, with the lists parsed so far, and
+                    // every dist file puts `<npcs>` first, so all 16 alias
+                    // blocks get nothing (Chamberlain of Darkness 36657, the
+                    // Snow teleporters 4317-4323, …). The port files the
+                    // aliases at `</npc>` with the whole set.
                     if let Some(id) = npc_id.take() {
                         for alias in alias_ids.drain(..) {
-                            out.insert(alias, lists.clone());
-                            zones_out.insert(alias, zone_lists.clone());
+                            out.entry(alias).or_default().extend(lists.clone());
+                            zones_out
+                                .entry(alias)
+                                .or_default()
+                                .extend(zone_lists.clone());
                         }
-                        out.insert(id, std::mem::take(&mut lists));
-                        zones_out.insert(id, std::mem::take(&mut zone_lists));
+                        out.entry(id)
+                            .or_default()
+                            .extend(std::mem::take(&mut lists));
+                        zones_out
+                            .entry(id)
+                            .or_default()
+                            .extend(std::mem::take(&mut zone_lists));
                     }
                 }
                 _ => {}

@@ -103,7 +103,9 @@ pub(crate) fn weapon_condition_passes(
 /// The passive buffs a player's skill book contributes **right now**, with each
 /// effect's own conditions evaluated against the state they name.
 ///
-/// `grants` are the `store = false` sets, `skill_id → level`: the item /
+/// `grants` are the `store = false` sets, `skill_id → level`, each with the
+/// sub-levels it grants at (only option grants have any: a talisman's
+/// variant): the item /
 /// augment / soul crystal grants ([`OptionSkills`]) and the clan, residence
 /// and siege grants ([`ClanSkills`]). Java keeps them in the same `_skills`
 /// map, so their passives are gated and pumped exactly like learned ones. On
@@ -130,7 +132,10 @@ pub(crate) fn weapon_condition_passes(
 pub(crate) fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
-    grants: &[&std::collections::HashMap<i32, i32>],
+    grants: &[(
+        &std::collections::HashMap<i32, i32>,
+        Option<&std::collections::HashMap<i32, i32>>,
+    )],
     inventory: &Inventory,
     hp_percent_now: i32,
     night: bool,
@@ -138,13 +143,24 @@ pub(crate) fn conditioned_passive_buffs(
 ) -> Vec<ActiveBuff> {
     use crate::model::skill::target::OperateType;
     let mut out = Vec::new();
-    let granted_only = grants.iter().enumerate().flat_map(|(i, set)| {
-        set.iter().filter(move |(id, _)| {
-            !skills.0.contains_key(id) && !grants[..i].iter().any(|g| g.contains_key(id))
-        })
+    let granted_only = grants.iter().enumerate().flat_map(|(i, (set, subs))| {
+        set.iter()
+            .filter(move |(id, _)| {
+                !skills.0.contains_key(id) && !grants[..i].iter().any(|(g, _)| g.contains_key(id))
+            })
+            .map(move |(id, level)| {
+                (
+                    id,
+                    level,
+                    subs.and_then(|s| s.get(id)).copied().unwrap_or(0),
+                )
+            })
     });
-    for (&skill_id, &level) in skills.0.iter().chain(granted_only) {
-        let Some(skill) = data.skill_data.get(skill_id, level) else {
+    let book = skills.0.iter().map(|(id, level)| (id, level, 0));
+    for (&skill_id, &level, sub) in book.chain(granted_only) {
+        // A grant at a sub-level (a talisman's variant) pumps that instance;
+        // a book entry never has one here.
+        let Some(skill) = data.skill_data.get_enchanted(skill_id, level, sub) else {
             continue;
         };
         if skill.operate_type != OperateType::Passive {

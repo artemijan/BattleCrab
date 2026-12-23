@@ -746,7 +746,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // skill). Runs before the skill/shortcut burst below so both reflect the
     // grants. The player isn't in `world.objects` yet, so we apply to `bundle`.
     let learned = {
-        let granted = crate::game_loop::death::reward_skill_grants(
+        let (granted, removed) = crate::game_loop::death::reward_skill_grants(
             &world.data,
             &world.cfg.character,
             bundle.player.class_id,
@@ -754,7 +754,19 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             bundle.player.level,
             &bundle.skills.0,
             bundle.player.is_gm(&world.data),
+            bundle.player.is_dual_class_active(),
+            &|_| false,
         );
+        // `getAllAvailableSkills`' `player.removeSkill(skill)` (auto-learn
+        // only): the known skill and its shortcuts go, 3080-3259 excepted.
+        for id in removed {
+            bundle.skills.0.remove(&id);
+            if !(3080..=3259).contains(&id) {
+                bundle.shortcuts.0.retain(|_, sc| {
+                    !(sc.kind == crate::model::shortcut::ShortcutType::Skill && sc.id == id)
+                });
+            }
+        }
         // `rewardSkills`' race-tree loop: outside the count below.
         let race_skills = crate::game_loop::death::race_skill_grants(
             &world.data,

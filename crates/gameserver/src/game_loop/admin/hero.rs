@@ -95,6 +95,22 @@ pub(super) fn admin_givehero(world: &mut World, client_id: u32, gm_object_id: i3
     crate::game_loop::olympiad::claim_hero(world, target);
 }
 
+/// The ids of `skills` the target's book holds — what `removeSkill` finds to
+/// take (it returns early on a skill not known).
+fn known_ids(world: &World, target: i32, skills: &[(i32, i32)]) -> Vec<i32> {
+    world
+        .objects
+        .get_component::<SkillBook>(&target)
+        .map(|b| {
+            skills
+                .iter()
+                .map(|(id, _)| *id)
+                .filter(|id| b.0.contains_key(id))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Java `Player.setHero`: grant the hero skill tree when turning hero on while
 /// on the base class (removed in every other case), set the flag, refresh the
 /// hero aura, and resend the skill list + UserInfo.
@@ -113,17 +129,7 @@ pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
     } else {
         // `removeSkill(skill, false, true)`: `cancelEffect` stops the effects
         // of a skill that was known, so a running hero buff ends with it.
-        let known: Vec<i32> = world
-            .objects
-            .get_component::<SkillBook>(&target)
-            .map(|b| {
-                hero_skills
-                    .iter()
-                    .map(|(id, _)| *id)
-                    .filter(|id| b.0.contains_key(id))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let known = known_ids(world, target, &hero_skills);
         for id in known {
             crate::game_loop::skills::remove_player_skill(world, target, id);
         }
@@ -179,18 +185,23 @@ pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i3
 /// subclass keeps it.
 pub(crate) fn set_noble(world: &mut World, target: i32, noble: bool) {
     let noble_skills: Vec<(i32, i32)> = world.data.skill_trees.noble_skills().to_vec();
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
-        if noble {
+    if noble {
+        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
             for (id, level) in &noble_skills {
                 if crate::game_loop::character::subclass::DUAL_CLASS_SKILLS.contains(id) {
                     continue;
                 }
                 book.0.insert(*id, *level);
             }
-        } else {
-            for (id, _) in &noble_skills {
-                book.0.remove(id);
-            }
+        }
+    } else {
+        // `removeSkill(skill, false, true)`: `cancelEffect` stops what a known
+        // skill landed, so a running Noblesse Blessing or song on the player
+        // ends with the status, as `set_hero` already does. Round 13: the port
+        // only dropped the book entries.
+        let known = known_ids(world, target, &noble_skills);
+        for id in known {
+            crate::game_loop::skills::remove_player_skill(world, target, id);
         }
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {

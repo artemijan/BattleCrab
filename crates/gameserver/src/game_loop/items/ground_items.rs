@@ -1131,17 +1131,36 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
         if world.data.item_data.get(row.item_id).is_none() {
             continue;
         }
+        // A fresh id, as `spawn_ground_item` takes. Java's ids are persistent
+        // (`IdManager`), so its stored id is still free; the port's ground
+        // and NPC ids restart from `FIRST_NPC_OBJECT_ID` every boot, and
+        // spawning under the stored one would despawn whatever already holds
+        // it (or be despawned by the next NPC that takes it). Round 13.
+        let object_id = world.next_npc_object_id;
+        world.next_npc_object_id += 1;
+        // `load`'s recycle step: with `DestroyPlayerDroppedItem` on, a
+        // protected row (`-1`) is restamped now, equipable ones only with
+        // `DestroyEquipableItem`, so it decays like a fresh drop. Round 13.
+        let general = &world.cfg.general;
+        let drop_time_ms = if row.drop_time_ms == -1
+            && general.destroy_dropped_player_item
+            && (general.destroy_equipable_player_item || !row.equipable)
+        {
+            now
+        } else {
+            row.drop_time_ms
+        };
         let region = region_of(row.x, row.y);
         world
             .ground_item_regions
             .entry(region)
             .or_default()
-            .push(row.object_id);
+            .push(object_id);
         world.objects.spawn(
-            row.object_id,
+            object_id,
             (
                 GroundItem {
-                    object_id: row.object_id,
+                    object_id,
                     item_id: row.item_id,
                     count: row.count,
                     enchant: row.enchant_level,
@@ -1150,7 +1169,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
                     // frees a reserved drop for anyone. Ported as written.
                     owner_id: 0,
                     owner_until_tick: 0,
-                    drop_time_ms: row.drop_time_ms,
+                    drop_time_ms,
                     carried: None,
                 },
                 Position {
@@ -1163,15 +1182,15 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
             ),
         );
         // `dropTime == -1` is Java's protected flag: no decay was ever armed.
-        if row.drop_time_ms >= 0
+        if drop_time_ms >= 0
             && let Some(delay_secs) = auto_destroy_delay(world, row.item_id, DropSource::Npc)
         {
-            let elapsed_ms = (now - row.drop_time_ms).max(0);
+            let elapsed_ms = (now - drop_time_ms).max(0);
             let remaining_ms = (delay_secs as i64 * 1000 - elapsed_ms).max(0);
             world.scheduler.schedule(
                 world.tick + crate::scheduler::ms_to_ticks(remaining_ms),
                 ScheduledTask::GroundItemDecay {
-                    item_object_id: row.object_id,
+                    item_object_id: object_id,
                 },
             );
         }

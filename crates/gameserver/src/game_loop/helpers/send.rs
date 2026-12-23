@@ -152,7 +152,7 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
             &SkillBook(shown(&book.0)),
             enchants,
             &ClanSkills(shown(&clan.0)),
-            &OptionSkills(shown(&options.0)),
+            &OptionSkills(shown(&options.0), options.1.clone()),
             reputation_negative,
             &world.data,
         ));

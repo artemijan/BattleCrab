@@ -139,20 +139,20 @@ pub(crate) fn holds_passive_where(
         .objects
         .get_component::<SkillBook>(&object_id)
         .into_iter()
-        .flat_map(|b| b.0.iter());
+        .flat_map(|b| b.0.iter().map(|(&id, &level)| (id, level, 0)));
     let options = world
         .objects
         .get_component::<OptionSkills>(&object_id)
         .into_iter()
-        .flat_map(|o| o.0.iter());
+        .flat_map(|o| o.0.iter().map(|(&id, &level)| (id, level, o.sub_level(id))));
     let clan = world
         .objects
         .get_component::<ClanSkills>(&object_id)
         .into_iter()
-        .flat_map(|c| c.0.iter());
+        .flat_map(|c| c.0.iter().map(|(&id, &level)| (id, level, 0)));
     book.chain(options)
         .chain(clan)
-        .filter_map(|(&id, &level)| world.data.skill_data.get(id, level))
+        .filter_map(|(id, level, sub)| world.data.skill_data.get_enchanted(id, level, sub))
         .any(pred)
 }
 
@@ -212,7 +212,7 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     let desired = crate::model::equip_conditions::conditioned_passive_buffs(
         &world.data,
         book,
-        &[&options.0, &clan.0],
+        &[(&options.0, Some(&options.1)), (&clan.0, None)],
         inventory,
         hp_percent,
         night,

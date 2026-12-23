@@ -139,11 +139,19 @@ impl Learner<'_> {
     /// `oldSkill.getLevel() == skillLevel - 1`, or `skillLevel == 1` for an
     /// unknown skill.
     fn is_next_level(&self, s: &SkillLearn) -> bool {
-        match self.known.get(&s.skill_id) {
-            Some(&old) => old == s.skill_level - 1,
-            None => s.skill_level == 1,
-        }
+        next_level_of(self.known, s)
     }
+}
+
+/// The private `getAvailableSkills` switches (`includeByFs`,
+/// `includeAutoGet`, `includeRequiredItems`), plus Divine Inspiration's
+/// `!AUTO_LEARN_DIVINE_INSPIRATION && includeAutoGet && !isGM`.
+#[derive(Clone, Copy)]
+struct AvailableFlags {
+    include_by_fs: bool,
+    include_auto_get: bool,
+    include_required_items: bool,
+    skip_divine_inspiration: bool,
 }
 
 /// A skill a character knows: `(skill_id, skill_level)`.
@@ -681,6 +689,32 @@ impl SkillTreeData {
         learner: &Learner,
         max_skill_level: impl Fn(i32) -> i32,
     ) -> Vec<&SkillLearn> {
+        self.available_with(
+            learner,
+            learner.known,
+            AvailableFlags {
+                include_by_fs: false,
+                include_auto_get: false,
+                include_required_items: true,
+                skip_divine_inspiration: false,
+            },
+            &|_| false,
+            &max_skill_level,
+        )
+    }
+
+    /// The private `getAvailableSkills(player, playerClass, includeByFs,
+    /// includeAutoGet, includeRequiredItems, existingSkills)`: the next-level
+    /// test reads `existing`, the unlearn tail the learner's own skills.
+    /// `replaced` is `player.hasReplacedSkill`.
+    fn available_with<'a>(
+        &'a self,
+        learner: &Learner,
+        existing: &HashMap<i32, i32>,
+        flags: AvailableFlags,
+        replaced: &dyn Fn(i32) -> bool,
+        max_skill_level: &dyn Fn(i32) -> i32,
+    ) -> Vec<&'a SkillLearn> {
         let class_id = learner.class_id;
         let removed = self.remove_skill_cache.get(&class_id);
         let own = self.trees.get(&class_id);
@@ -688,8 +722,14 @@ impl SkillTreeData {
         let mut out: Vec<&SkillLearn> = self
             .complete_entries(class_id)
             .into_iter()
-            .filter(|s| !s.auto_get && !s.learned_by_fs)
+            .filter(|s| {
+                !(flags.skip_divine_inspiration && s.skill_id == DIVINE_INSPIRATION_SKILL_ID)
+                    && (flags.include_auto_get || !s.auto_get)
+                    && (flags.include_by_fs || !s.learned_by_fs)
+            })
             .filter(|s| !removed.is_some_and(|r| r.contains(&s.skill_id)))
+            // "Forgotten Scroll requirements checked above."
+            .filter(|s| flags.include_required_items || !s.requires_item() || s.learned_by_fs)
             .filter(|s| {
                 !learner.awakened
                     || own.is_some_and(|t| {
@@ -698,9 +738,10 @@ impl SkillTreeData {
                     })
                     || saved.is_some_and(|k| k.contains(&s.skill_id))
             })
+            .filter(|s| !replaced(s.skill_id))
             .filter(|s| learner.level >= s.get_level)
             .filter(|s| s.skill_level <= max_skill_level(s.skill_id))
-            .filter(|s| learner.is_next_level(s))
+            .filter(|s| next_level_of(existing, s))
             .collect();
         self.drop_removed_by_known(class_id, learner.known, &mut out);
         out
@@ -851,14 +892,11 @@ impl SkillTreeData {
         out
     }
 
-    /// Java `SkillTreeData.getAllAvailableSkills` (the `AutoLearnSkills` path,
-    /// `includeAutoGet=true`) narrowed to base-class trees, which carry no
-    /// forgotten-scroll / removeSkills / required-item entries. For every skill
-    /// in the class tree it returns the highest `skill_level` whose `get_level`
-    /// the player has reached — but only when that beats what they already
-    /// know. Java grants levels one at a time through a holder until it stops
-    /// changing; since `get_level` rises with `skill_level`, taking the max
-    /// reachable level per skill lands on the same final state in one pass.
+    /// Every skill of the complete class tree at the highest `skill_level`
+    /// whose `get_level` the player has reached, when that beats what they
+    /// already know: `Player.addSubClass`'s loop over
+    /// `getCompleteClassSkillTree` (`new_slot_skills`). The `AutoLearnSkills`
+    /// path is [`Self::auto_learn_skills`].
     /// `include_required_items` (Java `AutoLearnSkillsWithoutItems`) keeps
     /// book-gated skills; `include_divine_inspiration` (Java
     /// `AutoLearnDivineInspiration`, or GM) keeps Divine Inspiration — both
@@ -889,6 +927,93 @@ impl SkillTreeData {
         best.into_iter()
             .filter(|&(id, lvl)| lvl > known.get(&id).copied().unwrap_or(0))
             .collect()
+    }
+
+    /// Java `SkillTreeData.getAllAvailableSkills(player, playerClass,
+    /// includeByFs, includeAutoGet = true, includeRequiredItems)`, the
+    /// `AutoLearnSkills` path of `rewardSkills` (off on this dist).
+    ///
+    /// Starts from the known skills `allowed` keeps (`isSkillAllowed`), then
+    /// repeats the private `getAvailableSkills` against that holder until it
+    /// comes back empty, unchanged, or holding only removed ids: each round
+    /// every learnable entry's `<removeSkill>` ids are marked removed and
+    /// taken out of the holder, and the entry itself goes in unless its id was
+    /// removed. Returns the holder's `(id, level)` pairs that differ from
+    /// `learner.known` (Java's `oldSkill == skill` skip), and the known ids a
+    /// `<removeSkill>` took away (Java's `player.removeSkill(skill)`, stored).
+    ///
+    /// Round 13: the port granted the highest reachable level per id of the
+    /// whole complete tree, so an awakened class got its parents' skills
+    /// back, a book-gated level in the middle did not stop the chain, and no
+    /// `<removeSkill>` ever applied.
+    #[allow(clippy::too_many_arguments)]
+    pub fn auto_learn_skills(
+        &self,
+        learner: &Learner,
+        include_by_fs: bool,
+        include_required_items: bool,
+        skip_divine_inspiration: bool,
+        allowed: impl Fn(i32, i32) -> bool,
+        replaced: impl Fn(i32) -> bool,
+        max_skill_level: impl Fn(i32) -> i32,
+    ) -> (Vec<Skill>, Vec<i32>) {
+        let flags = AvailableFlags {
+            include_by_fs,
+            include_auto_get: true,
+            include_required_items,
+            skip_divine_inspiration,
+        };
+        let mut result: HashMap<i32, i32> = learner
+            .known
+            .iter()
+            .filter(|&(&id, &level)| allowed(id, level))
+            .map(|(&id, &level)| (id, level))
+            .collect();
+        let mut player_known = learner.known.clone();
+        let mut removed: HashSet<i32> = HashSet::new();
+        let mut removed_known: Vec<i32> = Vec::new();
+        let mut previous: Option<HashSet<(i32, i32)>> = None;
+        loop {
+            let round = Learner {
+                class_id: learner.class_id,
+                level: learner.level,
+                known: &player_known,
+                awakened: learner.awakened,
+            };
+            let learnable =
+                self.available_with(&round, &result, flags, &replaced, &max_skill_level);
+            if learnable.is_empty() {
+                break;
+            }
+            let set: HashSet<(i32, i32)> = learnable
+                .iter()
+                .map(|s| (s.skill_id, s.skill_level))
+                .collect();
+            if previous.as_ref() == Some(&set) {
+                break;
+            }
+            if learnable.iter().all(|s| removed.contains(&s.skill_id)) {
+                break;
+            }
+            for learn in &learnable {
+                for &(remove_id, _) in &learn.remove_skills {
+                    removed.insert(remove_id);
+                    if player_known.remove(&remove_id).is_some() {
+                        removed_known.push(remove_id);
+                    }
+                    result.remove(&remove_id);
+                }
+                if !removed.contains(&learn.skill_id) {
+                    result.insert(learn.skill_id, learn.skill_level);
+                }
+            }
+            previous = Some(set);
+        }
+        let grants = result
+            .into_iter()
+            .filter(|(id, level)| learner.known.get(id) != Some(level))
+            .collect();
+        (grants, removed_known)
     }
 
     /// Java `getSkillLearn(skillType, id, lvl, player)` for every tree but the

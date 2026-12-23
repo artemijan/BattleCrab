@@ -86,6 +86,7 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
     staff.typed_skills = vec![ItemSkill {
         skill_id: FOCUS,
         level: 3,
+        sub_level: 0,
         kind: ItemSkillType::OnCriticalSkill,
         chance: 100,
         value: 0,

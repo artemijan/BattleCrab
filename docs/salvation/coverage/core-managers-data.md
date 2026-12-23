@@ -16,27 +16,27 @@ Loaders are often marked partial because an audit of the feature compared what t
 
 | Status | Units | Java lines |
 |---|---|---|
-| audited | 27 | 7,379 |
-| partial | 54 | 14,733 |
-| ported, not audited | 63 | 17,979 |
+| audited | 45 | 12,812 |
+| partial | 43 | 10,936 |
+| ported, not audited | 56 | 16,343 |
 | n/a | 18 | 2,692 |
 | not ported | 0 | 0 |
 | **total** | **162** | **42,783** |
 
-Audited share, partial counted as half, n/a left out: **37.5% of units** (144 units) and **36.8% of lines** (40,091 lines).
+Audited share, partial counted as half, n/a left out: **46.2% of units** (144 units) and **45.6% of lines** (40,091 lines).
 
 By package (cells: units (lines)):
 
 | Package | Units | Lines | audited | partial | ported, not audited | n/a |
 |---|---|---|---|---|---|---|
-| `managers/` | 45 | 15,236 | 8 (3,179) | 13 (5,311) | 20 (5,901) | 4 (845) |
+| `managers/` | 45 | 15,236 | 11 (4,082) | 13 (5,311) | 17 (4,998) | 4 (845) |
 | `managers/events/` | 2 | 158 | 0 (0) | 2 (158) | 0 (0) | 0 (0) |
 | `managers/games/` | 4 | 2,363 | 0 (0) | 2 (911) | 2 (1,452) | 0 (0) |
 | `data/` | 3 | 1,269 | 0 (0) | 0 (0) | 3 (1,269) | 0 (0) |
 | `data/enums/` | 3 | 437 | 1 (70) | 1 (333) | 0 (0) | 1 (34) |
-| `data/holders/` | 30 | 3,177 | 8 (899) | 8 (960) | 10 (1,048) | 4 (270) |
+| `data/holders/` | 30 | 3,177 | 9 (957) | 7 (902) | 10 (1,048) | 4 (270) |
 | `data/sql/` | 10 | 3,072 | 3 (925) | 4 (882) | 2 (848) | 1 (417) |
-| `data/xml/` | 65 | 17,071 | 7 (2,306) | 24 (6,178) | 26 (7,461) | 8 (1,126) |
+| `data/xml/` | 65 | 17,071 | 21 (6,778) | 14 (2,439) | 22 (6,728) | 8 (1,126) |
 
 ## Full table
 
@@ -54,7 +54,7 @@ By package (cells: units (lines)):
 | ClanEntryManager.java | 480 | ported, not audited | `game_loop/clans/recruit.rs`, `db/queries/clans.rs` | pledge recruitment board |
 | ClanHallAuctionManager.java | 146 | audited | `game_loop/clans/hall_auction.rs` | parity-audit-2026-12-22-round2.md (chat/friends/clan halls) §3 Auction |
 | CoupleManager.java | 153 | n/a | — | Wedding: `Custom/Wedding.ini` off; PLAN D7 / "Stay out" |
-| CursedWeaponsManager.java | 389 | ported, not audited | `game_loop/items/cursed_weapon.rs`, `data/cursed_weapon_data.rs` | round1 checked only the death side (no exp loss / drop) |
+| CursedWeaponsManager.java | 389 | audited | `game_loop/items/cursed_weapon.rs`, `data/cursed_weapon_data.rs`, `game_loop/admin/cursed_weapons.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): saveData, activate kill tally, glow level, second-weapon endOfLife fixed; drop gating/protection left |
 | CustomMailManager.java | 143 | ported, not audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | enabled on this dist |
 | DailyResetManager.java | 610 | partial | `game_loop/upkeep/daily_tasks.rs` | F9, F10, F90 (weekly / vitality resets); PLAN line ~1048 lists the gaps (boot catch-up, daily skill/item resets) |
 | DatabaseIdManager.java | 294 | ported, not audited | `db/commands/mod.rs` | orphan-row cleanup at boot |
@@ -71,8 +71,8 @@ By package (cells: units (lines)):
 | InstanceManager.java | 792 | audited | `game_loop/space/instances.rs`, `data/instance_data.rs` | round1 C "Instances" (runtime); round11 world-data §6 (XML template parser, instance door HP quirk kept as J) |
 | ItemAuctionManager.java | 169 | audited | `model/item_auction.rs`, `game_loop/items/item_auction.rs` | parity-audit-2026-12-23-round4-auction.md §2–5 |
 | ItemCommissionManager.java | 566 | audited | `game_loop/commerce/commission.rs` | parity-audit-2026-12-23-round4-auction.md §1; F113, F115 |
-| ItemManager.java | 253 | ported, not audited | `game_loop/character/inventory.rs` | createItem / destroyItem |
-| ItemsOnGroundManager.java | 261 | ported, not audited | `game_loop/items/ground_items.rs` | saved ground items; round1 covered pickup rules, not this manager |
+| ItemManager.java | 253 | audited | `game_loop/character/inventory.rs`, `game_loop/items/ground_items.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): drop protection merged with owner, quest-script drops, pet rows left |
+| ItemsOnGroundManager.java | 261 | audited | `game_loop/items/ground_items.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): fresh ids on restore, recycle step fixed |
 | MailManager.java | 303 | audited | `game_loop/mail/` | parity-audit-2026-12-22.md B "Mail"; parity-checked "Economy" |
 | MatchingRoomManager.java | 183 | ported, not audited | `game_loop/party/rooms.rs`, `model/matching_room.rs` | round2 chat compared only the room chat audience |
 | MentorManager.java | 284 | partial | `model/mentoring.rs` | F103–F108; no audit doc |
@@ -148,7 +148,7 @@ By package (cells: units (lines)):
 | PreparedMultisellListHolder.java | 118 | audited | `data/multisell_data.rs`, `game_loop/commerce/multisell.rs` | round1 B multisell (enchant carry-over, product enchant) |
 | PunishmentHolder.java | 107 | ported, not audited | `model/punishment.rs` |  |
 | RangeAbilityPointsHolder.java | 58 | n/a | — | unused in Java |
-| RangeChanceHolder.java | 58 | partial | `data/enchant_data.rs` | round1 A "Enchanting" (consumer) |
+| RangeChanceHolder.java | 58 | audited | `data/enchant_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §3) |
 | RecipeHolder.java | 344 | audited | `data/recipe_data.rs`, `game_loop/commerce/crafting.rs` | round2 (crafting/augment) §1 Crafting |
 | SayuneEntry.java | 101 | ported, not audited | `data/sayune_data.rs` |  |
 | SellBuffHolder.java | 48 | ported, not audited | `game_loop/commerce/sell_buffs.rs` |  |
@@ -178,13 +178,13 @@ By package (cells: units (lines)):
 |---|---|---|---|---|
 | ActionData.java | 123 | ported, not audited | `data/action_data.rs` |  |
 | AdminData.java | 338 | ported, not audited | `data/admin_data.rs` | F159 is the `//commands` handler, not the loader |
-| AgathionData.java | 151 | ported, not audited | `data/agathion_data.rs` | PLAN "Agathions, part 1" (port slice) |
+| AgathionData.java | 151 | audited | `data/agathion_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | AlchemyData.java | 135 | partial | `data/alchemy_data.rs` | F261 |
-| AppearanceItemData.java | 174 | ported, not audited | `data/appearance_data.rs` | PLAN "Appearance stones" (port slice) |
+| AppearanceItemData.java | 174 | audited | `data/appearance_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5): magic look preferred (J, fixed) |
 | ArmorSetData.java | 224 | audited, round 8 | `data/armor_set_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | AttendanceRewardData.java | 108 | n/a | — | VIP attendance off by config (SCOPE.md) |
 | BeautyShopData.java | 169 | partial | `data/beauty_shop.rs` | F153 |
-| BuyListData.java | 184 | partial | `data/buy_list_data.rs` | round1 B "NPC shops" (buy/sell/refund); loader parse not compared |
+| BuyListData.java | 184 | audited | `data/buy_list_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5): repeated item lines merged |
 | CastleData.java | 153 | partial | `data/castle_siege_guards.rs` | round3 sieges consume it; loader not compared |
 | CategoryData.java | 127 | audited, round 8 | `data/category_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ClanHallData.java | 245 | partial | `data/clan_hall_data.rs` | round2 clan halls; "Not covered": ClanHallData loading |
@@ -192,24 +192,24 @@ By package (cells: units (lines)):
 | ClanMasteryData.java | 140 | partial | `data/clan_mastery_data.rs` | F1–F5 |
 | ClanShopData.java | 112 | partial | `data/clan_shop_data.rs` | F6 |
 | ClassListData.java | 110 | audited, round 8 | `data/class_list_data.rs` | parity-audit-2026-12-23-round8-templates.md |
-| CombinationItemsData.java | 136 | partial | `data/combination_items.rs` | round2 compound flow compared; "Not reached": CombinationItemsData loading |
+| CombinationItemsData.java | 136 | audited | `data/combination_items.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | CubicData.java | 153 | audited, round 8 | `data/cubic_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | DailyMissionData.java | 151 | partial | `data/daily_mission_data.rs` | F14, F15, F117–F119 (handlers) |
 | DoorData.java | 296 | audited | `data/door_data.rs` | round11 world-data §3 (collision radius, isCheckCollision) |
 | DynamicExpRateData.java | 128 | n/a | — | every row of `config/DynamicExpRates.xml` is 1/1, so Java's `_enabled` is false |
 | ElementalAttributeData.java | 241 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes ("ElementalAttributeData (20/5/6 …)") |
-| EnchantItemData.java | 181 | partial | `data/enchant_data.rs` | round1 A "Enchanting" (scroll rules); loader not compared |
-| EnchantItemGroupsData.java | 263 | partial | `data/enchant_data.rs` | round1 A "Enchanting"; loader not compared |
+| EnchantItemData.java | 181 | audited | `data/enchant_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §3) |
+| EnchantItemGroupsData.java | 263 | audited | `data/enchant_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §3) |
 | EnchantItemHPBonusData.java | 117 | audited, round 8 | `data/enchant_hp_bonus.rs` | parity-audit-2026-12-23-round8-templates.md |
-| EnchantItemOptionsData.java | 167 | ported, not audited | `data/enchant_item_options.rs` | PLAN "Enchant item options" (port slice) |
-| EnchantSkillGroupsData.java | 169 | partial | `data/enchant_skill_groups.rs` | round2 §2; data byte-identical, route values "Not covered" |
-| EnsoulData.java | 241 | ported, not audited | `data/ensoul_data.rs` | PLAN "Ensoul, part 1" (port slice) |
+| EnchantItemOptionsData.java | 167 | audited | `data/enchant_item_options.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §3) |
+| EnchantSkillGroupsData.java | 169 | audited | `data/enchant_skill_groups.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §2) |
+| EnsoulData.java | 241 | audited | `data/ensoul_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | ExperienceData.java | 160 | audited, round 8 | `data/experience.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ExperienceLossData.java | 96 | audited, round 8 | `data/experience_loss_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | FakePlayerData.java | 125 | n/a | — | fake players off |
 | FenceData.java | 317 | audited | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267; round11 world-data (matching) |
 | FishingData.java | 249 | audited | `data/fishing_data.rs` | round4 fishing "Compared and found matching": Fishing.xml parsing |
-| HennaData.java | 191 | partial | `data/henna_data.rs` | round2 §3 Hennas (consumer); loader not compared |
+| HennaData.java | 191 | audited | `data/henna_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §2) |
 | HitConditionBonusData.java | 167 | audited, round 8 | `data/hit_condition_bonus.rs` | parity-audit-2026-12-23-round8-templates.md |
 | InitialEquipmentData.java | 98 | audited, round 8 | `data/initial_equipment.rs` | parity-audit-2026-12-23-round8-templates.md |
 | InitialShortcutData.java | 329 | audited, round 8 | `data/initial_shortcut.rs` | parity-audit-2026-12-23-round8-templates.md |
@@ -222,12 +222,12 @@ By package (cells: units (lines)):
 | MultisellData.java | 330 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell) |
 | NpcData.java | 979 | audited, round 8 | `data/npc_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | NpcNameLocalisationData.java | 139 | n/a | — | `MultiLangEnable = False` |
-| OptionData.java | 193 | partial | `data/option_data.rs` | round2 augment; "Not reached": option apply; F158 |
+| OptionData.java | 193 | audited | `data/option_data.rs`, `game_loop/stats/options.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §4): passive skills granted; unmapped option effects left |
 | PetDataTable.java | 250 | partial | `data/pet_data.rs` | round2 pets §3.1 (food split) |
 | PetSkillData.java | 237 | ported, not audited | `data/pet_skill_data.rs` | PLAN line ~2987 (servitor order levels) |
 | PlayerTemplateData.java | 241 | audited, round 8 | `data/player_template.rs` | parity-audit-2026-12-23-round8-templates.md |
 | PrimeShopData.java | 164 | n/a | — | Prime Shop off by config |
-| RecipeData.java | 178 | partial | `data/recipe_data.rs` | round2 crafting read the data (stats); loader not compared |
+| RecipeData.java | 178 | audited | `data/recipe_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | ResidenceFunctionsData.java | 125 | partial | `data/residence_function_data.rs` | round2 clan hall manager (functions) |
 | SayuneData.java | 119 | ported, not audited | `data/sayune_data.rs` |  |
 | SecondaryAuthData.java | 167 | n/a | — | secondary password off by config |
@@ -235,21 +235,21 @@ By package (cells: units (lines)):
 | ShuttleData.java | 216 | partial | `data/shuttle_data.rs`, `game_loop/space/shuttles.rs` | F266 (lifts) |
 | SiegeScheduleData.java | 129 | audited | `data/siege_data.rs` | round3 §1 "lifecycle and schedule" |
 | SkillData.java | 1406 | audited, round 8 | `data/skill_data/` | parity-audit-2026-12-23-round8-templates.md |
-| SkillTreeData.java | 2096 | partial | `data/skill_tree.rs` | round2 §1 (getAvailable*Skills); "Not covered": getAllAvailableSkills, hero/noble/GM/residential grants |
+| SkillTreeData.java | 2096 | audited | `data/skill_tree.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §1): getAllAvailableSkills ported, noble removal cancels effects |
 | SpawnData.java | 829 | audited | `data/spawn_data.rs` | round11 world-data §1 (territory spawn point geodata checks, centroid); admin XML writing not reached |
 | StaticObjectData.java | 114 | audited | `data/static_object_data.rs` | round11 world-data (matching) |
-| TeleporterData.java | 148 | partial | `data/teleporter_data.rs` | round1 C "Gatekeepers" (consumer); loader not compared |
+| TeleporterData.java | 148 | audited | `data/teleporter_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5): lists merged across files |
 | TransformData.java | 247 | audited, round 8 | `data/transform_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | VariationData.java | 264 | audited | `data/variation_data.rs` | round2 §2 Augmentation (fee lookup, option roll) |
 ## Suggested next audits
 
-Every `ported, not audited` and `partial` unit of this part is in exactly one batch; `*` marks a unit that is partial now. "After" is this part's audited share once the batch and those before it are audited in full (units / lines, n/a left out; today 37.5% / 36.8%). Batch 5 takes the part to 84%, batch 6 past 90%.
+Every `ported, not audited` and `partial` unit of this part is in exactly one batch; `*` marks a unit that is partial now. "After" is this part's audited share once the batch and those before it are audited in full (units / lines, n/a left out; 37.5% / 36.8% when the table was made, 46.2% / 45.6% after round 13 audited batch 3). Batch 5 takes the part to 84%, batch 6 past 90%.
 
 | # | Batch | Units | Java lines | After (units / lines) |
 |---|---|---|---|---|
 | 1 | Templates every fight reads | 18 | 5,357 | 49.0% / 49.4% |
 | 2 | World: spawns, zones, doors, walkers, instances | 12 | 4,734 | 55.9% / 58.1% |
-| 3 | Skill trees, enchanting, item systems | 18 | 5,433 | 64.6% / 66.9% |
+| 3 | Skill trees, enchanting, item systems (audited, round 13) | 18 | 5,433 | 64.6% / 66.9% |
 | 4 | Pets, clans, social, daily reset | 21 | 4,784 | 73.6% / 74.4% |
 | 5 | Residences, vehicles, minigames, seasonal systems | 24 | 5,884 | 84.0% / 84.2% |
 | 6 | Admin, moderation, services, infrastructure | 22 | 5,841 | 98.6% / 98.3% |
@@ -267,7 +267,9 @@ What is in the world and where: spawn groups (`locations`, `minions`, `banned_te
 
 Units: `SpawnData` (829), `SpawnTable` (150), `DatabaseSpawnManager` (656), `ZoneManager*` (867), `DoorData` (296), `WalkingManager*` (519), `NpcRoutesHolder` (72), `StaticObjectData` (114), `FenceData*` (317), `SpawnHolder` (76), `StringStringHolder` (46), `InstanceManager*` (792)
 
-### 3. Skill trees, enchanting, item systems (18 units, 5,433 lines)
+### 3. Skill trees, enchanting, item systems (18 units, 5,433 lines) — audited, round 13
+
+Done: `parity-audit-2026-12-23-round13-skill-trees-item-data.md`.
 
 Close the "partial" gaps round 1–2 left: skill-tree grants round 2 did not cover (`getAllAvailableSkills`, hero/noble/GM/residential), enchant route data, loader parses behind enchant, augment, crafting, buylists and teleporters, plus item create/destroy, saved ground items and cursed weapons.
 

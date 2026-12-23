@@ -9,8 +9,12 @@
 //! the grade-penalty and clan-skill pumps use), keyed by a synthetic negative
 //! skill id so they can be removed again and never collide with a real skill.
 //!
-//! Also applied: the option's **passive skills**, whose own stat effects are
-//! folded the same way (a passive skill is a stat pump with no icon).
+//! Also applied: the option's **passive skills**, granted like the actives
+//! (Java `addSkill(skill, false)` for both): they go into [`OptionSkills`],
+//! so the conditioned passive pump applies every effect kind they carry under
+//! their own `<passiveConditions>`, and they show in the skill list. Round 13:
+//! the port used to fold only their `StatModifier` effects into the option
+//! buff and drop a non-passive one (skills 13700, 28009, 28013 are A2).
 //!
 //! Also applied, since G15.5: the option's **active** skills (Java `addSkill`
 //! → they appear on the skill bar) and its **activation** skills
@@ -29,7 +33,6 @@ use crate::model::components::skills::{OptionSkills, OptionTriggers};
 use crate::model::inventory::Inventory;
 use crate::model::skill::BuffSlot;
 use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
 /// Option buffs live at `OPTION_BUFF_ID_BASE - option_id`, well below any real
@@ -128,7 +131,7 @@ fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
     // else), so they must not sit behind the `effects.is_empty()` bail below.
     apply_option_skills(world, player_oid, option_id);
 
-    let Some(effects) = option_effects(world, option_id) else {
+    let Some(effects) = world.data.options.get(option_id).map(|e| e.effects.clone()) else {
         return;
     };
     if effects.is_empty() {
@@ -167,32 +170,8 @@ fn remove_option(world: &mut World, player_oid: i32, option_id: i32) {
     crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
 }
 
-/// An option's stat contributions: its own `<effects>` plus the effects of the
-/// passive skills it grants (Java applies both through the same effect list).
-fn option_effects(world: &World, option_id: i32) -> Option<Vec<StatModifierEffect>> {
-    use crate::model::skill::effects::SkillEffect;
-    use crate::model::skill::target::OperateType;
-
-    let entry = world.data.options.get(option_id)?;
-    let mut effects = entry.effects.clone();
-    for &(skill_id, level) in &entry.passive_skills {
-        let Some(skill) = world.data.skill_data.get(skill_id, level) else {
-            continue;
-        };
-        if skill.operate_type != OperateType::Passive {
-            continue;
-        }
-        for effect in &skill.effects {
-            if let SkillEffect::StatModifier(m) = effect {
-                effects.push(*m);
-            }
-        }
-    }
-    Some(effects)
-}
-
-/// `Options.apply`'s skill half — the active skills and the activation
-/// (trigger) skills.
+/// `Options.apply`'s skill half — the active and passive skills and the
+/// activation (trigger) skills.
 ///
 /// Java grants the actives with `addSkill(skill, false)`; the `false` is
 /// `store`, so they never reach `character_skills`. That distinction is
@@ -209,13 +188,14 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
         return;
     };
     let actives = entry.active_skills.clone();
+    let passives = entry.passive_skills.clone();
     let triggers = entry.triggers.clone();
-    if actives.is_empty() && triggers.is_empty() {
+    if actives.is_empty() && passives.is_empty() && triggers.is_empty() {
         return;
     }
     if let Some(skills) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        for &(skill_id, level) in &actives {
-            skills.0.insert(skill_id, level);
+        for &(skill_id, level) in actives.iter().chain(&passives) {
+            skills.grant(skill_id, level, 0);
         }
     }
     if let Some(reg) = world
@@ -227,6 +207,10 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
         for trigger in &triggers {
             reg.0.insert(trigger.skill_id, *trigger);
         }
+    }
+    if !passives.is_empty() {
+        // `recalculateStats(true)`: the passives pump.
+        crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
     }
     refresh_skill_list(world, player_oid);
 }
@@ -244,14 +228,25 @@ fn remove_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
         return;
     };
     let actives = entry.active_skills.clone();
+    let passives = entry.passive_skills.clone();
     let triggers = entry.triggers.clone();
-    if actives.is_empty() && triggers.is_empty() {
+    if actives.is_empty() && passives.is_empty() && triggers.is_empty() {
         return;
     }
     if let Some(skills) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        for (skill_id, _) in &actives {
+        for (skill_id, _) in actives.iter().chain(&passives) {
             skills.0.remove(skill_id);
         }
+    }
+    if !passives.is_empty() {
+        // `removeSkill(skill, false, true)`: the pump buff goes with it (the
+        // passive pump only manages buffs whose skill is still known).
+        with_stat_ctx(world, player_oid, |ctx| {
+            for (skill_id, _) in &passives {
+                ctx.remove(*skill_id);
+            }
+        });
+        crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
     }
     if let Some(reg) = world
         .objects

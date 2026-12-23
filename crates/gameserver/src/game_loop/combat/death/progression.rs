@@ -689,8 +689,13 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
 }
 
 /// Java `Player.rewardSkills` skill selection: with `AutoLearnSkills` on,
-/// every class skill reachable at `level`; otherwise autoGet skills only.
-/// Returns the `(id, level)` pairs that are new or an upgrade over `known`.
+/// `getAllAvailableSkills` ([`SkillTreeData::auto_learn_skills`]); otherwise
+/// autoGet skills only. Returns the `(id, level)` pairs that are new or an
+/// upgrade over `known`, and the known ids a learned entry's `<removeSkill>`
+/// takes away (auto-learn only).
+///
+/// [`SkillTreeData::auto_learn_skills`]: crate::data::skill_tree::SkillTreeData::auto_learn_skills
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn reward_skill_grants(
     data: &crate::data::GameData,
     cfg: &crate::config::CharacterConfig,
@@ -700,14 +705,36 @@ pub(crate) fn reward_skill_grants(
     level: i32,
     known: &std::collections::HashMap<i32, i32>,
     is_gm: bool,
-) -> Vec<(i32, i32)> {
+    // `isDualClassActive()`, for the awakened test's Ertheia exception.
+    dual_class_active: bool,
+    replaced: &dyn Fn(i32) -> bool,
+) -> (Vec<(i32, i32)>, Vec<i32>) {
     if cfg.auto_learn_skills {
-        return data.skill_trees.all_available_skills(
+        let learner = crate::data::skill_tree::Learner {
             class_id,
             level,
             known,
+            awakened: data.categories.contains("SIXTH_CLASS_GROUP", class_id)
+                && (race != crate::enums::Race::Ertheia.ordinal() || dual_class_active),
+        };
+        let race_enum = crate::enums::Race::from_ordinal(race);
+        return data.skill_trees.auto_learn_skills(
+            &learner,
+            cfg.auto_learn_fs_skills,
             cfg.auto_learn_skills_without_items,
-            cfg.auto_learn_divine_inspiration || is_gm,
+            !cfg.auto_learn_divine_inspiration && !is_gm,
+            |id, lvl| {
+                data.skill_trees.is_skill_allowed(
+                    class_id,
+                    race_enum,
+                    is_gm,
+                    id,
+                    lvl,
+                    data.skill_data.max_level(id),
+                )
+            },
+            replaced,
+            |id| data.skill_data.max_level(id),
         );
     }
     let mut granted = Vec::new();
@@ -731,7 +758,7 @@ pub(crate) fn reward_skill_grants(
             granted.push((learn.skill_id, learn.skill_level));
         }
     }
-    granted
+    (granted, Vec::new())
 }
 
 /// The race-tree loop of `Player.rewardSkills`: every `raceSkillTree` entry of
@@ -771,7 +798,7 @@ pub(crate) fn new_skill_count(
 /// `AutoLearnSkills` it mirrors Java's `ShortCutInit` + "learned N skills"
 /// notice.
 pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
-    let (class_id, race, level, known, is_gm) = {
+    let (class_id, race, level, known, is_gm, dual) = {
         let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
             return;
         };
@@ -780,9 +807,21 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .get_component::<components::skills::SkillBook>(&player_oid)
             .cloned()
             .unwrap_or_default();
-        (p.class_id, p.race, p.level, skills.0, p.is_gm(&world.data))
+        (
+            p.class_id,
+            p.race,
+            p.level,
+            skills.0,
+            p.is_gm(&world.data),
+            p.is_dual_class_active(),
+        )
     };
-    let mut granted = reward_skill_grants(
+    let replaced: std::collections::HashSet<i32> = world
+        .objects
+        .get_component::<components::skills::ReplacedSkills>(&player_oid)
+        .map(|r| r.replaced.keys().copied().collect())
+        .unwrap_or_default();
+    let (mut granted, removed) = reward_skill_grants(
         &world.data,
         &world.cfg.character,
         class_id,
@@ -790,15 +829,19 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         level,
         &known,
         is_gm,
+        dual,
+        &|id| replaced.contains(&id),
     );
     // `getAvailableSkills` / `getAvailableAutoGetSkills` skip a skill a
     // `ReplaceSkillBySkill` has swapped out: it is not in the book, but it is
     // not lost either.
-    if let Some(r) = world
-        .objects
-        .get_component::<components::skills::ReplacedSkills>(&player_oid)
-    {
-        granted.retain(|(id, _)| !r.replaced.contains_key(id));
+    granted.retain(|(id, _)| !replaced.contains(id));
+    // `getAllAvailableSkills`' `player.removeSkill(skill)`: a `<removeSkill>`
+    // of an auto-learned entry takes the known skill, its effects and its
+    // shortcuts.
+    for id in removed {
+        crate::game_loop::skills::remove_player_skill(world, player_oid, id);
+        crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, player_oid, id);
     }
     // Java's `rewardSkills` ends with `checkItemRestriction()` — **before**
     // any early exit, since a level or class change can invalidate worn gear

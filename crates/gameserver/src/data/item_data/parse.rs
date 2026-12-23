@@ -183,6 +183,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                     cur_item_skills.push(ItemSkill {
                         skill_id: id,
                         level,
+                        sub_level: attr_i32(&e, "subLevel").unwrap_or(0),
                         kind: ItemSkillType::from_name(attr_str(&e, "type").as_deref()),
                         chance: attr_i32(&e, "type_chance").unwrap_or(100),
                         value: attr_i32(&e, "type_value").unwrap_or(0),
@@ -448,7 +449,7 @@ fn make_template(
             .collect(),
         typed_skills: skills
             .into_iter()
-            .filter(|s| s.kind != ItemSkillType::Normal)
+            .filter(|s| s.kind != ItemSkillType::Normal || s.sub_level != 0)
             .collect(),
         equip_reuse_delay_ms: number(attrs, "equip_reuse_delay", 0i32).saturating_mul(1000),
         reuse_delay,

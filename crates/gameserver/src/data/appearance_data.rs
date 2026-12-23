@@ -127,8 +127,16 @@ impl AppearanceStone {
         }
     }
 
-    /// `AppearanceStone.findVisualChange` — the first `<visual>` whose kind
-    /// fits the target item.
+    /// `AppearanceStone.findVisualChange` — a `<visual>` whose kind fits the
+    /// target item.
+    ///
+    /// J, fixed (round 13): Java keeps the visuals in a `HashSet` of
+    /// identity-hashed holders, so when two fit, which one wins changes from
+    /// run to run. Ten FIXED stones list a plain one-handed blunt look before
+    /// a one-handed blunt *magical* one (46268 Frozen: 46384 / 46386), and a
+    /// magic blunt fits both. The port takes the one that names a magic type
+    /// first, then the first in file order, so a magic weapon gets the magic
+    /// look every time.
     pub fn find_visual_change(
         &self,
         items: &ItemData,
@@ -139,7 +147,7 @@ impl AppearanceStone {
         let is_armor = target.kind == ItemKind::Armor;
         let weapon_type = items.weapon_type(target.item_id);
         let armor_type = items.armor_type(target.item_id);
-        self.visuals.iter().find(|h| {
+        let fits = |h: &&AppearanceHolder| {
             if is_armor
                 && h.body_part != crate::data::item_data::SLOT_NONE
                 && target.body_part != h.body_part
@@ -161,7 +169,12 @@ impl AppearanceStone {
                 }
             }
             armor_fits(h.armor_type, is_armor, armor_type)
-        })
+        };
+        self.visuals
+            .iter()
+            .filter(|h| h.magic_type != MagicType::None)
+            .find(fits)
+            .or_else(|| self.visuals.iter().find(fits))
     }
 
     /// The `races` / `racesNot` test, by race ordinal.
