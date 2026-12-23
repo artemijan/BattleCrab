@@ -173,7 +173,26 @@ impl Region {
     }
 
     /// Java `getNearestZ` — the height of the cell/layer closest to `world_z`.
+    ///
+    /// `MultilayerBlock.getNearestZ` adds one rule on top of the nearest
+    /// layer: when that layer is more than 1000 above `world_z` ("likely a
+    /// different floor/level") it answers [`next_lower_z`](Self::next_lower_z)
+    /// instead, so a creature under a bridge or in a cellar is not lifted onto
+    /// the floor far above it.
     pub fn nearest_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
+        let nearest = self.nearest_layer_z(geo_x, geo_y, world_z);
+        let pos = self.block_offset(geo_x, geo_y);
+        if self.bytes.as_slice()[pos] == TYPE_MULTILAYER && nearest - world_z > 1000 {
+            return self.next_lower_z(geo_x, geo_y, world_z);
+        }
+        nearest
+    }
+
+    /// The height of the layer `getNearestLayer` picks for `world_z`, without
+    /// [`nearest_z`](Self::nearest_z)'s far-floor rule. Java's NSWE reads and
+    /// edits (`checkNearestNswe`, `set`/`unsetNearestNswe`) all work on this
+    /// layer, so the engine keys its runtime NSWE edits by it.
+    pub fn nearest_layer_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
         let pos = self.block_offset(geo_x, geo_y);
         match self.bytes.as_slice()[pos] {
             TYPE_FLAT => self.i16_at(pos + 1) as i32,
@@ -628,6 +647,38 @@ mod tests {
             "the z=0 layer is untouched"
         );
         assert_eq!(reloaded.nearest_z(0, 16, 900), 1000, "layer heights intact");
+    }
+
+    /// **A floor more than 1000 above is not where the creature stands.**
+    /// `MultilayerBlock.getNearestZ` answers the next lower layer when the
+    /// nearest one is over 1000 above `worldZ`; the raw nearest layer (the one
+    /// NSWE reads and edits use) is unchanged.
+    #[test]
+    fn round12_multilayer_nearest_z_skips_a_floor_far_above() {
+        let mut img = vec![TYPE_MULTILAYER, 2u8];
+        img.extend_from_slice(&encode_cell(2000, NSWE_ALL).to_le_bytes());
+        img.extend_from_slice(&encode_cell(-1504, NSWE_ALL).to_le_bytes());
+        for _ in 1..BLOCK_CELLS {
+            img.push(1u8);
+            img.extend_from_slice(&encode_cell(0, NSWE_ALL).to_le_bytes());
+        }
+        for _ in 1..REGION_BLOCKS {
+            img.push(TYPE_FLAT);
+            img.extend_from_slice(&0i16.to_le_bytes());
+        }
+        let region = Region::from_owned(img).unwrap();
+        // At z=500 the z=2000 floor (1500 above) is nearer than the -1504 one
+        // (2004 below), but it is a different level: the lower one wins.
+        assert_eq!(region.nearest_layer_z(0, 0, 500), 2000);
+        assert_eq!(region.nearest_z(0, 0, 500), -1504);
+        // Within 1000 the nearest layer stands.
+        assert_eq!(region.nearest_z(0, 0, 1200), 2000);
+        // A layer just above is taken as it is.
+        assert_eq!(region.nearest_z(0, 0, -1600), -1504);
+        // Nothing below a floor that far up: `getNextLowerZ` echoes `worldZ`.
+        assert_eq!(region.nearest_z(0, 0, -3000), -3000);
+        // A complex or flat cell never applies the rule.
+        assert_eq!(region.nearest_z(8, 0, -5000), 0);
     }
 
     #[test]

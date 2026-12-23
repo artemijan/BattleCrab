@@ -41,7 +41,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         .objects
         .has_component::<model::door::Door>(&target_oid)
     {
-        return crate::game_loop::siege::attackable_door(world, target_oid);
+        // `Door.isAutoAttackable`: "Doors can`t be attacked by NPCs" — the
+        // leg that keeps a monster's `NOT_FRIEND` area skill off a siege gate.
+        return helpers::is_playable(world, attacker_oid)
+            && crate::game_loop::siege::attackable_door(world, target_oid);
     }
     // `UCTower`: for the other team only.
     if let Some(enemy) = crate::game_loop::events::underground_coliseum::tower_attackable(

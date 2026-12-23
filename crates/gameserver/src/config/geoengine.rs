@@ -18,7 +18,10 @@ pub struct GeoEngineConfig {
     /// (`Config.GEOEDIT_PATH`). Never read back — the server always loads from
     /// `geodata_path`, so a save is an export for the GM to move over.
     pub geoedit_path: String,
-    /// The `CellPathFinding` tuning knobs (buffers, weights, postfilter),
+    /// `AvoidObstructedPathNodes` (default true): `canMoveToTarget` refuses a
+    /// line through any cell not open on all four sides.
+    pub avoid_obstructed_path_nodes: bool,
+    /// The `PathFinding` tuning knobs (buffers, weights, postfilter),
     /// handed to the path worker.
     pub path: PathConfig,
 }
@@ -37,6 +40,7 @@ impl GeoEngineConfig {
                 &p.get_string("GeoDataPath", "./data/geodata/"),
             ),
             geoedit_path: super::datapack_path(root, &p.get_string("GeoEditPath", "saves")),
+            avoid_obstructed_path_nodes: p.get_bool("AvoidObstructedPathNodes", true),
             path: PathConfig {
                 buffer_sizes: parse_buffer_sizes(&p.get_string(
                     "PathFindBuffers",

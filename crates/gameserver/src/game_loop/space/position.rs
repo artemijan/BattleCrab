@@ -66,7 +66,11 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     // "Check if target location is obstructed."
     if world.path_finding > 0 && {
         let geo = world.geo_of(object_id);
-        is_completely_blocked(&geo, pkt.target_x, pkt.target_y, pkt.target_z)
+        geo.is_completely_blocked(
+            geo.get_geo_x(pkt.target_x),
+            geo.get_geo_y(pkt.target_y),
+            pkt.target_z,
+        )
     } {
         helpers::send_action_failed(world, client_id);
         return;
@@ -445,17 +449,6 @@ pub(crate) fn slide_to_timed(
 pub(crate) fn set_xyz(world: &mut World, object_id: i32, dest: (i32, i32, i32)) {
     set_position(world, object_id, dest);
     carry_region_and_zones(world, object_id);
-}
-
-/// Java `GeoEngine.isCompletelyBlocked` at a world position: a cell with
-/// geodata from which no side is open. Unloaded ground is never blocked.
-fn is_completely_blocked(geo: &crate::geo::GeoEngine, x: i32, y: i32, z: i32) -> bool {
-    use crate::geo::{NSWE_EAST, NSWE_NORTH, NSWE_SOUTH, NSWE_WEST};
-    let (gx, gy) = (geo.get_geo_x(x), geo.get_geo_y(y));
-    geo.has_geo_pos(gx, gy)
-        && [NSWE_NORTH, NSWE_SOUTH, NSWE_EAST, NSWE_WEST]
-            .into_iter()
-            .all(|side| !geo.check_nearest_nswe(gx, gy, z, side))
 }
 
 fn carry_region_and_zones(world: &mut World, object_id: i32) {
@@ -1340,6 +1333,25 @@ pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<components
         .objects
         .get_component::<components::space::Position>(&object_id)
         .copied()
+}
+
+/// Java `GeoEngine.canSeeTarget(WorldObject, WorldObject)`, the viewer
+/// standing at `from`: a door or a Holy Artifact is always seen, anything else
+/// along the geodata line in the viewer's instance.
+pub(crate) fn can_see_object(
+    world: &World,
+    viewer_oid: i32,
+    from: &components::space::Position,
+    target_oid: i32,
+    to: &components::space::Position,
+) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::skills::cast::is_artefact(world, target_oid)
+        || world
+            .geo_of(viewer_oid)
+            .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
 }
 
 /// [`maybe_position`] for the call sites that hold something which cannot be

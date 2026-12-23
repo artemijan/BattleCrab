@@ -3,7 +3,7 @@
 //! queries built on it (`canSeeTarget`, `canMoveToTarget`,
 //! `getValidLocation`, spawn heights).
 //!
-//! Pathfinding (`CellPathFinding`) lives in [`path`] and runs on the
+//! Pathfinding (`PathFinding`) lives in [`path`] and runs on the
 //! dedicated [`worker`] thread. Door collision lives in [`doors`] — closed
 //! doors block LOS/movement via the segment checks Java runs at the head of
 //! these queries (G12). Runtime NSWE editing (the `//geoenable*`/
@@ -21,7 +21,7 @@ pub mod worker;
 
 use std::path::Path;
 
-use line::{LinePointIterator, LinePointIterator3D};
+use line::{GridLineIterator2D, GridLineIterator3D};
 use region::{REGION_CELLS_X, REGION_CELLS_Y, Region};
 use tracing::{info, warn};
 
@@ -59,6 +59,9 @@ pub const TILE_Y_MAX: i32 = 26;
 const ELEVATED_SEE_OVER_DISTANCE: i32 = 2;
 const MAX_SEE_OVER_HEIGHT: i32 = 48;
 const SPAWN_Z_DELTA_LIMIT: i32 = 100;
+/// `GeoEngine.HEIGHT_INCREASE_LIMIT`: the largest rise one cell step of a
+/// straight walk may take (`getValidLocation`, `canMoveToTarget`).
+const HEIGHT_INCREASE_LIMIT: i32 = 40;
 
 pub struct GeoEngine {
     /// 32×32 grid; `None` = no geodata (Java `NullRegion`: everything passable
@@ -76,6 +79,14 @@ pub struct GeoEngine {
     /// unedited engine never touches the lock.
     nswe_overrides: std::sync::RwLock<std::collections::HashMap<(i32, i32, i32), u8>>,
     has_overrides: std::sync::atomic::AtomicBool,
+    /// `GeoEngineConfig.PATHFINDING > 0` as the engine itself reads it:
+    /// `isCompletelyBlocked` answers `false` without it. Set at boot from
+    /// `GeoEngine.ini` (and cleared, like Java, when no region loaded).
+    pub path_finding: bool,
+    /// `GeoEngineConfig.AVOID_OBSTRUCTED_PATH_NODES` (`AvoidObstructedPathNodes`,
+    /// default true): `canMoveToTarget` refuses a line through any cell that is
+    /// not open on all four sides.
+    pub avoid_obstructed_path_nodes: bool,
 }
 
 impl GeoEngine {
@@ -87,7 +98,19 @@ impl GeoEngine {
             fences: Default::default(),
             nswe_overrides: std::sync::RwLock::new(std::collections::HashMap::new()),
             has_overrides: std::sync::atomic::AtomicBool::new(false),
+            // `GeoEngine.ini`'s shipped values (`PathFinding = 2`,
+            // `AvoidObstructedPathNodes = True`).
+            path_finding: true,
+            avoid_obstructed_path_nodes: true,
         }
+    }
+
+    /// The z a runtime NSWE edit is keyed by: the layer Java's
+    /// `checkNearestNswe`/`setNearestNswe` touch (`getNearestLayer`), which is
+    /// not always [`get_nearest_z`](Self::get_nearest_z) on a multilayer cell.
+    fn nswe_layer_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
+        self.region(geo_x, geo_y)
+            .map_or(world_z, |r| r.nearest_layer_z(geo_x, geo_y, world_z))
     }
 
     /// The effective NSWE bits of the cell nearest `world_z` (runtime override
@@ -97,7 +120,7 @@ impl GeoEngine {
             .has_overrides
             .load(std::sync::atomic::Ordering::Relaxed)
         {
-            let nz = self.get_nearest_z(geo_x, geo_y, world_z);
+            let nz = self.nswe_layer_z(geo_x, geo_y, world_z);
             if let Some(&ov) = self.nswe_overrides.read().unwrap().get(&(geo_x, geo_y, nz)) {
                 return ov;
             }
@@ -118,7 +141,7 @@ impl GeoEngine {
 
     fn edit_nswe(&self, geo_x: i32, geo_y: i32, world_z: i32, f: impl FnOnce(u8) -> u8) {
         let cur = self.nearest_nswe(geo_x, geo_y, world_z);
-        let nz = self.get_nearest_z(geo_x, geo_y, world_z);
+        let nz = self.nswe_layer_z(geo_x, geo_y, world_z);
         self.nswe_overrides
             .write()
             .unwrap()
@@ -252,7 +275,7 @@ impl GeoEngine {
             .has_overrides
             .load(std::sync::atomic::Ordering::Relaxed)
         {
-            let nz = self.get_nearest_z(geo_x, geo_y, world_z);
+            let nz = self.nswe_layer_z(geo_x, geo_y, world_z);
             if let Some(&ov) = self.nswe_overrides.read().unwrap().get(&(geo_x, geo_y, nz)) {
                 return (ov & nswe) == nswe;
             }
@@ -277,9 +300,13 @@ impl GeoEngine {
     }
 
     /// Java `checkNearestNsweAntiCornerCut`: a diagonal step also requires
-    /// both adjacent cardinal cells to be enterable. Ported verbatim,
-    /// including the NW branch checking `(geoX, geoY-1)` twice where the
-    /// commented-out original intent was `(geoX-1, geoY)` — kept for parity.
+    /// both adjacent cardinal cells to be enterable.
+    ///
+    /// J, fixed: Java asks every neighbour through the *origin's* region
+    /// (`region.checkNearestNswe(geoX ± 1, …)`), whose block index wraps modulo
+    /// the region, so at a region edge it reads a cell 2048 columns away (or,
+    /// from a `NullRegion`, answers `true`). Each neighbour is asked through
+    /// its own region here.
     pub fn check_nearest_nswe_anti_corner_cut(
         &self,
         geo_x: i32,
@@ -294,7 +321,7 @@ impl GeoEngine {
         }
         if can && (nswe & NSWE_NORTH_WEST) == NSWE_NORTH_WEST {
             can = self.check_nearest_nswe(geo_x, geo_y - 1, world_z, NSWE_WEST)
-                && self.check_nearest_nswe(geo_x, geo_y - 1, world_z, NSWE_NORTH);
+                && self.check_nearest_nswe(geo_x - 1, geo_y, world_z, NSWE_NORTH);
         }
         if can && (nswe & NSWE_SOUTH_EAST) == NSWE_SOUTH_EAST {
             can = self.check_nearest_nswe(geo_x, geo_y + 1, world_z, NSWE_EAST)
@@ -305,6 +332,14 @@ impl GeoEngine {
                 && self.check_nearest_nswe(geo_x - 1, geo_y, world_z, NSWE_SOUTH);
         }
         can && self.check_nearest_nswe(geo_x, geo_y, world_z, nswe)
+    }
+
+    /// Java `isCompletelyBlocked`: a cell with geodata whose nearest layer is
+    /// closed on all four sides. Always `false` with pathfinding off.
+    pub fn is_completely_blocked(&self, geo_x: i32, geo_y: i32, world_z: i32) -> bool {
+        self.path_finding
+            && self.has_geo_pos(geo_x, geo_y)
+            && self.nearest_nswe(geo_x, geo_y, world_z) & NSWE_ALL == 0
     }
 
     // --- World-coordinate helpers ---
@@ -437,7 +472,7 @@ impl GeoView<'_> {
         }
 
         let mut line =
-            LinePointIterator3D::new(geo_x, geo_y, nearest_from_z, t_geo_x, t_geo_y, nearest_to_z);
+            GridLineIterator3D::new(geo_x, geo_y, nearest_from_z, t_geo_x, t_geo_y, nearest_to_z);
         // First point is guaranteed available — our own position.
         line.advance();
         let mut prev_x = line.x();
@@ -597,7 +632,7 @@ impl GeoView<'_> {
             return (x, y, self.get_height(x, y, nearest_from_z));
         }
 
-        let mut line = LinePointIterator::new(geo_x, geo_y, t_geo_x, t_geo_y);
+        let mut line = GridLineIterator2D::new(geo_x, geo_y, t_geo_x, t_geo_y);
         line.advance(); // first point is our own cell
         let mut prev_x = line.x();
         let mut prev_y = line.y();
@@ -607,15 +642,18 @@ impl GeoView<'_> {
             let cur_x = line.x();
             let cur_y = line.y();
             let cur_z = self.get_nearest_z(cur_x, cur_y, prev_z);
-            if self.has_geo_pos(prev_x, prev_y)
-                && !self.check_nearest_nswe_anti_corner_cut(
-                    prev_x,
-                    prev_y,
-                    prev_z,
-                    compute_nswe(prev_x, prev_y, cur_x, cur_y),
-                )
+            // A sudden rise, a cell shut on every side, or a step the cell
+            // does not allow: stop on the last walkable cell.
+            if cur_z - prev_z > HEIGHT_INCREASE_LIMIT
+                || (self.has_geo_pos(prev_x, prev_y)
+                    && (self.is_completely_blocked(cur_x, cur_y, cur_z)
+                        || !self.check_nearest_nswe_anti_corner_cut(
+                            prev_x,
+                            prev_y,
+                            prev_z,
+                            compute_nswe(prev_x, prev_y, cur_x, cur_y),
+                        )))
             {
-                // Can't continue — return the last walkable cell.
                 return (self.get_world_x(prev_x), self.get_world_y(prev_y), prev_z);
             }
             prev_x = cur_x;
@@ -655,7 +693,7 @@ impl GeoView<'_> {
             return false;
         }
 
-        let mut line = LinePointIterator::new(geo_x, geo_y, t_geo_x, t_geo_y);
+        let mut line = GridLineIterator2D::new(geo_x, geo_y, t_geo_x, t_geo_y);
         line.advance();
         let mut prev_x = line.x();
         let mut prev_y = line.y();
@@ -665,13 +703,18 @@ impl GeoView<'_> {
             let cur_x = line.x();
             let cur_y = line.y();
             let cur_z = self.get_nearest_z(cur_x, cur_y, prev_z);
-            if self.has_geo_pos(prev_x, prev_y)
-                && !self.check_nearest_nswe_anti_corner_cut(
-                    prev_x,
-                    prev_y,
-                    prev_z,
-                    compute_nswe(prev_x, prev_y, cur_x, cur_y),
-                )
+            // A sudden rise, a cell not open on every side (with
+            // `AvoidObstructedPathNodes`), or a step the cell does not allow.
+            if cur_z - prev_z > HEIGHT_INCREASE_LIMIT
+                || (self.has_geo_pos(prev_x, prev_y)
+                    && ((self.avoid_obstructed_path_nodes
+                        && !self.check_nearest_nswe(cur_x, cur_y, cur_z, NSWE_ALL))
+                        || !self.check_nearest_nswe_anti_corner_cut(
+                            prev_x,
+                            prev_y,
+                            prev_z,
+                            compute_nswe(prev_x, prev_y, cur_x, cur_y),
+                        )))
             {
                 return false;
             }
@@ -876,6 +919,95 @@ mod tests {
         let (x1, y1) = world(&g, 15, 5);
         assert!(g.can_see_target(x0, y0, 0, x1, y1, 0), "48-unit see-over");
         assert!(!g.can_move_to_target(x0, y0, 0, x1, y1, 0));
+    }
+
+    // --- Parity round 12 ---
+
+    /// Line from local cell (5, 5) to (15, 5) on a region built by `f`.
+    fn east_line(g: &GeoEngine) -> ((i32, i32), (i32, i32)) {
+        (world(g, 5, 5), world(g, 15, 5))
+    }
+
+    /// **A north-west step needs the west neighbour's north exit.** Java checks
+    /// `(geoX, geoY - 1)` for west and `(geoX - 1, geoY)` for north; the port
+    /// used to ask the northern cell twice, so a corner the western cell shuts
+    /// was cut.
+    #[test]
+    fn round12_north_west_corner_cut_reads_the_west_cell() {
+        let g = engine_with(|x, y| {
+            if (x, y) == (4, 5) {
+                (0, NSWE_ALL & !NSWE_NORTH)
+            } else {
+                (0, NSWE_ALL)
+            }
+        });
+        let (gx, gy) = (BASE_GEO_X + 5, BASE_GEO_Y + 5);
+        assert!(!g.check_nearest_nswe_anti_corner_cut(gx, gy, 0, NSWE_NORTH_WEST));
+        assert!(g.check_nearest_nswe_anti_corner_cut(gx, gy, 0, NSWE_NORTH_EAST));
+        assert!(g.check_nearest_nswe_anti_corner_cut(gx, gy, 0, NSWE_SOUTH_WEST));
+    }
+
+    /// **A straight walk takes no step up of more than 40.** Java's
+    /// `HEIGHT_INCREASE_LIMIT` stops `canMoveToTarget` and `getValidLocation`
+    /// on the cell before a 48-unit ledge even when every NSWE bit is open; a
+    /// 40-unit one is climbed, and stepping down any height is fine.
+    #[test]
+    fn round12_a_ledge_over_40_stops_a_straight_walk() {
+        let ledge = |h: i16| move |x: i32, _y: i32| (if x >= 10 { h } else { 0 }, NSWE_ALL);
+        let g = engine_with(ledge(48));
+        let ((x0, y0), (x1, y1)) = east_line(&g);
+        assert!(!g.can_move_to_target(x0, y0, 0, x1, y1, 48));
+        assert_eq!(
+            g.get_valid_location(x0, y0, 0, x1, y1, 48),
+            (g.get_world_x(BASE_GEO_X + 9), y0, 0)
+        );
+        assert!(g.can_move_to_target(x1, y1, 48, x0, y0, 0), "down is fine");
+
+        let g = engine_with(ledge(40));
+        assert!(g.can_move_to_target(x0, y0, 0, x1, y1, 40));
+        assert_eq!(g.get_valid_location(x0, y0, 0, x1, y1, 40), (x1, y1, 40));
+    }
+
+    /// **`AvoidObstructedPathNodes` refuses a line through a half-open cell.**
+    /// Column 10 can be crossed east-west but not left northwards: with the
+    /// option on (the shipped default) `canMoveToTarget` says no; off, yes.
+    /// `getValidLocation` never asks this question.
+    #[test]
+    fn round12_avoid_obstructed_path_nodes_refuses_a_half_open_cell() {
+        let mut g = engine_with(|x, _| {
+            if x == 10 {
+                (0, NSWE_ALL & !NSWE_NORTH)
+            } else {
+                (0, NSWE_ALL)
+            }
+        });
+        let ((x0, y0), (x1, y1)) = east_line(&g);
+        assert!(!g.can_move_to_target(x0, y0, 0, x1, y1, 0));
+        assert_eq!(g.get_valid_location(x0, y0, 0, x1, y1, 0), (x1, y1, 0));
+        g.avoid_obstructed_path_nodes = false;
+        assert!(g.can_move_to_target(x0, y0, 0, x1, y1, 0));
+    }
+
+    /// **`getValidLocation` stops before a cell shut on every side.** The
+    /// approach cell lets the walker step east into column 10, but nothing
+    /// leaves it, so Java's `isCompletelyBlocked` keeps the mover on column 9;
+    /// with pathfinding off the check is skipped and the walk ends inside it.
+    #[test]
+    fn round12_a_sealed_cell_stops_get_valid_location_before_it() {
+        let mut g = engine_with(|x, _| if x == 10 { (0, 0) } else { (0, NSWE_ALL) });
+        let ((x0, y0), (x1, y1)) = east_line(&g);
+        let (gx, gy) = (BASE_GEO_X + 10, BASE_GEO_Y + 5);
+        assert!(g.is_completely_blocked(gx, gy, 0));
+        assert_eq!(
+            g.get_valid_location(x0, y0, 0, x1, y1, 0),
+            (g.get_world_x(BASE_GEO_X + 9), y0, 0)
+        );
+        g.path_finding = false;
+        assert!(!g.is_completely_blocked(gx, gy, 0));
+        assert_eq!(
+            g.get_valid_location(x0, y0, 0, x1, y1, 0),
+            (g.get_world_x(BASE_GEO_X + 10), y0, 0)
+        );
     }
 
     #[test]

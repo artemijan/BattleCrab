@@ -1,6 +1,6 @@
 //! The path-worker service (THREADING_MODEL §1): pathfinding runs off
 //! the game thread on one dedicated worker that shares the read-only geodata
-//! (`Arc<GeoEngine>`). Java calls `CellPathFinding.findPath` synchronously
+//! (`Arc<GeoEngine>`). Java calls `PathFinding.findPath` synchronously
 //! inside `Creature.moveToLocation`; here the game thread sends a
 //! [`PathRequest`] and picks the [`PathEvent`] up on a later tick — same
 //! request → next-tick-result split as the DB thread (`db.rs`).

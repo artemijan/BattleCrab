@@ -167,21 +167,21 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/geoengine/GeoEngine.java` | 856 | ported, not audited | `geo/mod.rs`, `geo/worker.rs`, `geo/doors.rs` | never compared; Salvation ships no geodata (PLAN D5: the user builds it), so it runs only on the user's own files |
-| `gameserver/geoengine/geodata/Cell.java` | 48 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/geodata/IBlock.java` | 48 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/geodata/IRegion.java` | 57 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/geodata/blocks/ComplexBlock.java` | 144 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/geodata/blocks/FlatBlock.java` | 86 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/geodata/blocks/MultilayerBlock.java` | 316 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/geodata/regions/NullRegion.java` | 77 | ported, not audited | `geo/mod.rs` |  |
-| `gameserver/geoengine/geodata/regions/Region.java` | 225 | ported, not audited | `geo/region.rs` |  |
-| `gameserver/geoengine/pathfinding/GeoLocation.java` | 162 | ported, not audited | `geo/path.rs` |  |
-| `gameserver/geoengine/pathfinding/GeoNode.java` | 207 | ported, not audited | `geo/path.rs` |  |
-| `gameserver/geoengine/pathfinding/NodeBuffer.java` | 356 | ported, not audited | `geo/path.rs` |  |
-| `gameserver/geoengine/pathfinding/PathFinding.java` | 392 | ported, not audited | `geo/path.rs` | `AvoidObstructedPathNodes` unread |
-| `gameserver/geoengine/util/GridLineIterator2D.java` | 168 | ported, not audited | `geo/line.rs` |  |
-| `gameserver/geoengine/util/GridLineIterator3D.java` | 233 | ported, not audited | `geo/line.rs` |  |
+| `gameserver/geoengine/GeoEngine.java` | 856 | audited, round 12 | `geo/mod.rs`, `geo/worker.rs`, `main.rs` | parity-audit-2026-12-23-round12-geodata.md §1 (NW anti-corner cut, 40-unit rise, AvoidObstructedPathNodes, isCompletelyBlocked, pathfinding off without regions); `reloadRegion` not ported |
+| `gameserver/geoengine/geodata/Cell.java` | 48 | audited, round 12 | `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md |
+| `gameserver/geoengine/geodata/IBlock.java` | 48 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md |
+| `gameserver/geoengine/geodata/IRegion.java` | 57 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md |
+| `gameserver/geoengine/geodata/blocks/ComplexBlock.java` | 144 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md §2 |
+| `gameserver/geoengine/geodata/blocks/FlatBlock.java` | 86 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md §2 |
+| `gameserver/geoengine/geodata/blocks/MultilayerBlock.java` | 316 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md §2.1 (floor over 1000 above → next lower) |
+| `gameserver/geoengine/geodata/regions/NullRegion.java` | 77 | audited, round 12 | `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md |
+| `gameserver/geoengine/geodata/regions/Region.java` | 225 | audited, round 12 | `geo/region.rs`, `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md §2; J not copied: flat→complex height truncation at runtime |
+| `gameserver/geoengine/pathfinding/GeoLocation.java` | 162 | audited, round 12 | `geo/path.rs` | parity-audit-2026-12-23-round12-geodata.md §4 |
+| `gameserver/geoengine/pathfinding/GeoNode.java` | 207 | audited, round 12 | `geo/path.rs` | parity-audit-2026-12-23-round12-geodata.md §4 |
+| `gameserver/geoengine/pathfinding/NodeBuffer.java` | 356 | audited, round 12 | `geo/path.rs` | parity-audit-2026-12-23-round12-geodata.md §4.1 (A* with Java's PriorityQueue order, 7000 polls) |
+| `gameserver/geoengine/pathfinding/PathFinding.java` | 392 | audited, round 12 | `geo/path.rs`, `config/geoengine.rs` | parity-audit-2026-12-23-round12-geodata.md §4 |
+| `gameserver/geoengine/util/GridLineIterator2D.java` | 168 | audited, round 12 | `geo/line.rs` | parity-audit-2026-12-23-round12-geodata.md §3.1 (even-delta rounding) |
+| `gameserver/geoengine/util/GridLineIterator3D.java` | 233 | audited, round 12 | `geo/line.rs` | parity-audit-2026-12-23-round12-geodata.md §3.2 |
 
 ### gameserver/handler
 
@@ -289,7 +289,7 @@ By package (units / lines):
 | `gameserver/util/FloodProtectors.java` | 145 | ported, not audited | `game_loop/client/flood.rs`, `session.rs` |  |
 | `gameserver/util/FormatUtil.java` | 47 | n/a | — | number formatting helper |
 | `gameserver/util/GMAudit.java` | 127 | ported, not audited | `crates/commons/src/audit.rs`, `game_loop/admin/mod.rs` |  |
-| `gameserver/util/GeoUtils.java` | 319 | ported, not audited | `game_loop/admin/debug_draw.rs`, `geo/mod.rs` | admin geo debug grid |
+| `gameserver/util/GeoUtils.java` | 319 | audited, round 12 | `game_loop/admin/debug_draw.rs`, `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md §2.3 (grid arrows at the drawn z); `debug2DLine`/`debug3DLine` have no Java caller |
 | `gameserver/util/HtmlUtil.java` | 483 | ported, not audited | `game_loop/community_board/clan.rs`, `game_loop/npc/view.rs` | gauges and page builders |
 | `gameserver/util/LocationUtil.java` | 211 | audited, round 10 | `geo/distance.rs`, `game_loop/commerce/private_store.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.4 (matching) |
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
@@ -491,7 +491,9 @@ Boot, shutdown/restart countdown, the game server side of the login link, ferrie
 
 `GameServer.java` (543), `Shutdown.java` (592), `LoginServerThread.java` (827, partial), `ai/BoatAI.java` (180), `ai/AirShipAI.java` (172), `ai/ShuttleAI.java` (142), `commons/time/SchedulingPattern.java` (744), `commons/time/TimeUtil.java` (267), `util/PolygonTerritory.java` (197), `util/DDSConverter.java` (414).
 
-### B6. Geodata engine (16 units, 3694 Java lines; after: 80% / 85%)
+### B6. Geodata engine (16 units, 3694 Java lines; after: 80% / 85%) — audited, round 12
+
+parity-audit-2026-12-23-round12-geodata.md.
 
 Line of sight, heights, path-finding; lower until the user's own geodata is in (PLAN D5).
 

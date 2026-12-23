@@ -178,7 +178,9 @@ fn draw_geo_grid(world: &mut World, client_id: u32, object_id: i32) {
             let x = geo.get_world_x(gx);
             let y = geo.get_world_y(gy);
             let z = geo.get_height(x, y, pz);
-            let nswe = geo.nearest_nswe(gx, gy, pz);
+            // `getDirectionColor(gx, gy, z, …)`: the exits of the layer at the
+            // drawn height, not at the GM's own z.
+            let nswe = geo.nearest_nswe(gx, gy, z);
             let dir = |mask: u8| if nswe & mask != 0 { GREEN } else { RED };
             // north arrow
             let col = dir(crate::geo::NSWE_NORTH);

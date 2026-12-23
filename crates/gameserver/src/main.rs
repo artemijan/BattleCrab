@@ -94,7 +94,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let server_load_start = Instant::now();
 
     // Java: Config.load(ServerMode.GAME).
-    let config = Config::load_from(&datapack_root);
+    let mut config = Config::load_from(&datapack_root);
 
     print_section("Data");
     let mut data = GameData::load_from_with(
@@ -175,6 +175,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     print_section("Geodata");
     let mut geo_engine =
         gameserver::geo::GeoEngine::load(std::path::Path::new(&config.geoengine.geodata_path));
+    // "Avoid wrong configuration when no files are loaded."
+    if geo_engine.loaded_tiles().is_empty() && config.geoengine.path_finding > 0 {
+        config.geoengine.path_finding = 0;
+        info!("GeoEngine: Pathfinding is disabled.");
+    }
+    geo_engine.path_finding = config.geoengine.path_finding > 0;
+    geo_engine.avoid_obstructed_path_nodes = config.geoengine.avoid_obstructed_path_nodes;
     // Door collision polygons register before the engine is shared — the
     // path worker sees closed doors through the same queries (Java
     // `checkIfDoorsBetween` inside canSeeTarget/canMoveToTarget). The door
