@@ -510,8 +510,10 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
     let (iid, _scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
     let portrait0 = world.instances.get_var(iid, "portrait0") as i32;
 
-    // A normal skill does nothing; the Dewdrop (2276) kills it.
-    frintezza::on_portrait_attacked(&mut world, portrait0, 100, Some(1234));
+    // A normal skill seen does nothing; the Dewdrop (2276) seen kills it
+    // (Java `onSkillSee`, whatever the cast's target).
+    let id = crate::game_loop::npc::npc_id_of(&world, portrait0).unwrap();
+    crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 1234, 1, &[]);
     assert!(
         !world
             .objects
@@ -519,7 +521,7 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
             .unwrap()
             .dead
     );
-    frintezza::on_portrait_attacked(&mut world, portrait0, 100, Some(2276));
+    crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 2276, 1, &[]);
     assert!(
         world
             .objects
@@ -773,4 +775,35 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
             "{key} was deleted once its shots were done"
         );
     }
+}
+
+/// The Hall Keeper Patrols (18332) are room 1's: their deaths count, or the
+/// room could never be cleared, and the Guide and the cube show their own
+/// pages rather than acting on the click.
+#[test]
+fn the_tomb_script_hears_the_patrols_and_leaves_the_pages_alone() {
+    let world = test_world().0;
+    let hears = |id: i32| {
+        world
+            .quests
+            .kill_quests(id)
+            .iter()
+            .any(|s| s.name() == "LastImperialTomb")
+    };
+    assert!(hears(18332), "a patrol's death advances the room");
+    assert!(world.quests.first_talk_quests(frintezza::GUIDE).is_empty());
+    assert!(world.quests.first_talk_quests(frintezza::CUBE).is_empty());
+}
+
+/// A first entry takes every Dewdrop of Destruction carried in.
+#[test]
+fn a_first_entry_gives_up_the_dewdrops_carried_in() {
+    let (mut world, _tx, _db, _l) = test_world();
+    seed_frintezza(&mut world);
+    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
+    give_item(&mut world, 100, 700_001, 8556, 3);
+    frintezza::try_enter(&mut world, 100);
+    let iid = instance_of(&world, 100);
+    crate::game_loop::quests::dispatch::notify_instance_enter(&mut world, 100, iid, true);
+    assert_eq!(inv_count(&world, 8556), 0);
 }

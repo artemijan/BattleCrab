@@ -264,12 +264,12 @@ fn the_beats_keep_their_uneven_spacing() {
     let mut ticks: Vec<u64> = world.scheduler.pending_ticks_for_test();
     ticks.sort_unstable();
     ticks.dedup();
-    // Steps 5 and 6 are 330 ms apart — under a tick, so they land together;
-    // steps 8 and 9 are 6.7 s apart and must not.
-    assert!(
-        ticks.len() >= 8,
-        "the beats are spread across distinct ticks: {ticks:?}"
-    );
+    // Every beat on its own tick, at its millisecond rounded up to the next
+    // 100 ms: steps 5 and 6 (12 100 and 12 430 ms) are 121 and 125, not one
+    // whole second apiece.
+    assert_eq!(ticks.len(), 10, "the beats are spread across distinct ticks: {ticks:?}");
+    assert!(ticks.contains(&(base + 121)) && ticks.contains(&(base + 125)));
+    assert!(ticks.contains(&(base + 17)), "the first beat at 1 700 ms");
     let span = ticks.last().unwrap() - base;
     assert_eq!(span, 260, "the sequence runs 26 s end to end");
 }
@@ -938,4 +938,60 @@ fn the_exit_cubes_are_armed_to_despawn() {
         15,
         "one despawn armed per exit cube, not zero and not one"
     );
+}
+
+/// `spawnDormantValakas`: a respawned Valakas waits at `LOC_VALAKAS_HIDE`,
+/// invulnerable; the last cinematic beat makes him mortal and, with
+/// `ValakasRecognizeHero`, names the hero standing in the lair.
+#[test]
+fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
+    let (mut world, _db, _l) = valakas_world();
+    {
+        let b = world.grand_bosses.get_mut(&VALAKAS).unwrap();
+        b.status = DEAD;
+        b.respawn_time = 1;
+    }
+    crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, VALAKAS);
+    let oid = *world.npcs_with_id(VALAKAS).first().expect("he is back");
+    let p = *world.objects.get_component::<Position>(&oid).unwrap();
+    assert_eq!((p.x, p.y, p.z), (220_963, -104_895, -1_620), "hidden");
+    let invul = |world: &World| {
+        world
+            .objects
+            .get_component::<model::components::player::AdminFlags>(&oid)
+            .is_some_and(|f| f.invul)
+    };
+    assert!(invul(&world), "untouchable while he waits");
+
+    let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    world
+        .objects
+        .get_component_mut::<model::Player>(&PLAYER)
+        .unwrap()
+        .is_hero = true;
+    while rx.try_recv().is_ok() {}
+    // The tenth beat is the one that starts the fight.
+    crate::game_loop::valakas::handle_cinematic_step(&mut world, oid, 9);
+    assert!(!invul(&world), "mortal once the fight is on");
+    let hero_line = 1_000_520i32.to_le_bytes();
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|pkt| pkt.windows(4).any(|w| w == hero_line)),
+        "the hero is named on screen"
+    );
+}
+
+/// A restart mid-fight keeps the fight going: the regen and skill beats are
+/// armed again for the restored Valakas.
+#[test]
+fn a_restart_mid_fight_rearms_valakas() {
+    let (mut world, _db, _l) = valakas_world();
+    let before = world.scheduler.len();
+    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    let oid = *world.npcs_with_id(VALAKAS).first().expect("restored");
+    let p = *world.objects.get_component::<Position>(&oid).unwrap();
+    assert_eq!((p.x, p.y, p.z), IN_LAIR, "where he was stored");
+    assert!(world.scheduler.len() >= before + 2, "regen and skill beats armed");
 }

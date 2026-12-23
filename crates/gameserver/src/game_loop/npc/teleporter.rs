@@ -437,6 +437,12 @@ pub(crate) fn do_teleport(
         return;
     };
     let Some(holder) = holder(world, npc_object_id, list_name) else {
+        // Core's exit cube has no list; its buttons are the script's.
+        if npc_template_id(world, npc_object_id) == Some(crate::game_loop::core_boss::TELEPORT_CUBE)
+            && crate::game_loop::core_boss::cube_teleport(world, object_id, loc_id)
+        {
+            return;
+        }
         report_unserved(
             world,
             client_id,

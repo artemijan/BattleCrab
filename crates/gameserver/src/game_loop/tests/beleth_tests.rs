@@ -304,6 +304,37 @@ fn beleth_goes_after_who_is_out_of_reach() {
     assert!(cast);
 }
 
+/// Java measures his reach (890) in 2D: a player 850 away on the map but
+/// 700 above him is in reach, and gets the fireball at once, not a chase.
+#[test]
+fn beleth_measures_his_reach_on_the_map() {
+    let (mut world, _rx, wormhole) = at_the_wormhole();
+    enter(&mut world, wormhole);
+    world.script_timers = Default::default();
+    let beleth = game_loop::npc::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
+    let beleth = beleth.unwrap();
+    for member in RAID {
+        game_loop::death::teleport_player(&mut world, member, 16_323, 211_000, -9357);
+    }
+    game_loop::death::teleport_player(&mut world, PLAYER, 16_323, 212_320, -8657);
+    appear(&mut world);
+    assert!(!within_3d(&world, beleth, PLAYER, 890.0), "out of reach in 3D");
+    game_loop::quests::timers::add(
+        &mut world,
+        "Beleth",
+        "AFTER_CAST",
+        100,
+        beleth,
+        PLAYER,
+        false,
+    );
+    pass(&mut world, 1);
+    assert!(
+        world.objects.has_component::<Casting>(&beleth),
+        "the fireball goes at once"
+    );
+}
+
 #[test]
 fn elikias_letter_and_a_sick_ambition() {
     let (mut world, mut rx, _) = at_the_wormhole();

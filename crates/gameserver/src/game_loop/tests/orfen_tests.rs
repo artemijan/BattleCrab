@@ -327,3 +327,183 @@ fn riba_faction_call_heals_half_dead_orfen() {
         "the recruited Riba Iren heals the half-dead Orfen"
     );
 }
+
+fn insert_orfen_alive(world: &mut World) {
+    world.grand_bosses.insert(
+        ORFEN,
+        model::grand_boss::GrandBoss {
+            boss_id: ORFEN,
+            loc_x: 0,
+            loc_y: 0,
+            loc_z: 0,
+            heading: 0,
+            respawn_time: 0,
+            current_hp: 0.0,
+            current_mp: 0.0,
+            status: crate::game_loop::grand_boss::ALIVE,
+        },
+    );
+}
+
+fn guards_of(world: &mut World) -> Vec<i32> {
+    npcs_of(world, crate::game_loop::orfen::RAIKEL_LEOS)
+}
+
+fn register_raikel(world: &mut World) {
+    let mut t = crate::data::npc_data::default_template(crate::game_loop::orfen::RAIKEL_LEOS);
+    t.type_name = "Monster".into();
+    t.level = 50;
+    t.base_hp_max = 1_000.0;
+    world.data.npc_data.insert_for_test(t);
+}
+
+/// `spawnBoss`: four Raikel Leos at ±100 around her. One killed while she
+/// lives is back six minutes later where it fell; once she dies the rest go
+/// 20 s later.
+#[test]
+fn orfen_keeps_four_raikel_leos_until_she_dies() {
+    let (mut world, _db, _l) = orfen_world();
+    register_raikel(&mut world);
+    insert_orfen_alive(&mut world);
+    add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
+    crate::game_loop::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
+
+    let guards = guards_of(&mut world);
+    assert_eq!(guards.len(), 4, "her four guards");
+    let mut spots: Vec<(i32, i32)> = guards
+        .iter()
+        .map(|g| {
+            let p = world.objects.get_component::<Position>(g).unwrap();
+            (p.x, p.y)
+        })
+        .collect();
+    spots.sort_unstable();
+    assert_eq!(spots, vec![(-100, -100), (-100, 100), (100, -100), (100, 100)]);
+    assert!(
+        guards
+            .iter()
+            .all(|g| world.objects.has_component::<crate::game_loop::npc::minions::RaidMinion>(g)),
+        "raid minions"
+    );
+
+    let fallen = guards[0];
+    crate::game_loop::orfen::on_guard_killed(&mut world, fallen);
+    crate::game_loop::npc::despawn_npc_by_oid(&mut world, fallen);
+    assert_eq!(guards_of(&mut world).len(), 3);
+    advance_ticks(&mut world, 3_590);
+    assert_eq!(guards_of(&mut world).len(), 3, "not before six minutes");
+    advance_ticks(&mut world, 20);
+    assert_eq!(guards_of(&mut world).len(), 4, "the fallen guard is back");
+
+    crate::game_loop::orfen::on_orfen_killed(&mut world);
+    advance_ticks(&mut world, 210);
+    assert!(guards_of(&mut world).is_empty(), "gone 20 s after her");
+}
+
+/// `check_orfen_pos`: back above 95 % after her half-HP retreat to the nest,
+/// she leaves for one of the three roaming points (`getRandom(3) + 1`).
+#[test]
+fn a_healed_orfen_leaves_the_nest_for_a_roaming_point() {
+    let (mut world, _db, _l) = orfen_world();
+    add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
+    crate::game_loop::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
+    world
+        .objects
+        .get_component_mut::<crate::game_loop::orfen::OrfenState>(&ORFEN_OID)
+        .unwrap()
+        .teleported = true;
+    world.force_roll(1); // the second roaming point
+
+    crate::game_loop::orfen::handle_check(&mut world, ORFEN_OID);
+
+    let p = *world.objects.get_component::<Position>(&ORFEN_OID).unwrap();
+    assert_eq!((p.x, p.y, p.z), (53504, 21248, -5486));
+    let s = *world
+        .objects
+        .get_component::<crate::game_loop::orfen::OrfenState>(&ORFEN_OID)
+        .unwrap();
+    assert!(!s.teleported);
+    assert_eq!(s.home, (53504, 21248, -5486), "the point is her new spawn");
+}
+
+/// A fresh Orfen rolls her spawn: under 4 of 10 the first roaming point,
+/// under 7 the second, else the third.
+#[test]
+fn orfen_respawns_at_a_rolled_roaming_point() {
+    let (mut world, _db, _l) = orfen_world();
+    for (roll, want) in [
+        (3, (55024, 17368, -5412)),
+        (4, (53504, 21248, -5486)),
+        (7, (53248, 24576, -5262)),
+    ] {
+        world.force_roll(roll);
+        assert_eq!(crate::game_loop::orfen::roll_spawn_point(&mut world), want);
+    }
+}
+
+/// `onSkillSee`: a skill with a positive effect point, seen within 1000, one
+/// time in five pulls the caster onto Orfen with a line naming them.
+#[test]
+fn a_seen_buff_pulls_the_caster_onto_orfen() {
+    const HOSTILE: i32 = 7_001;
+    let (mut world, _db, _l) = orfen_world();
+    world.data.skill_data.insert_for_test(Skill {
+        id: HOSTILE,
+        level: 1,
+        effect_point: 100,
+        ..Default::default()
+    });
+    let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
+    place_player_at(&mut world, 1_500);
+    world.force_roll(0);
+    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, HOSTILE, 1);
+    assert_eq!(player_pos(&world), (1_500, 0), "out of range: left alone");
+
+    place_player_at(&mut world, 200);
+    while rx.try_recv().is_ok() {}
+    world.force_rolls([0, 2]);
+    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, HOSTILE, 1);
+    assert_eq!(player_pos(&world), (0, 0), "pulled onto her");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == 0x30 && p.windows(4).any(|w| w == 1_000_030i32.to_le_bytes())),
+        "the third line, naming the caster"
+    );
+}
+
+/// Riba Iren already mid-cast does not start Orfen's heal (`!isCastingNow`).
+#[test]
+fn a_casting_riba_iren_does_not_heal() {
+    let (mut world, _db, _l) = orfen_world();
+    add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
+    let minion = ORFEN_OID + 1;
+    add_test_npc(&mut world, minion, RIBA_IREN, "Monster", 50, 40, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&minion)
+        .unwrap()
+        .cur_hp = 1.0;
+    world.objects.add_components(
+        &minion,
+        model::components::combat::Casting(crate::model::CastState {
+            skill_id: 9007,
+            skill_level: 1,
+            skill_sub_level: 0,
+            target_object_id: 0,
+            seq: 1,
+            launched: true,
+            cancel_ms: 0,
+            cool_ms: 0,
+            trigger_item_object_id: 0,
+            item_potion: false,
+        }),
+    );
+    crate::game_loop::orfen::on_riba_iren_attacked(&mut world, minion);
+    let cast = world
+        .objects
+        .get_component::<model::components::combat::Casting>(&minion)
+        .map(|c| c.0.skill_id);
+    assert_eq!(cast, Some(9007), "the cast in hand goes on; no heal started");
+}

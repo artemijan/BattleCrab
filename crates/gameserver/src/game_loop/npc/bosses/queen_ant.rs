@@ -5,7 +5,6 @@
 //! minions that keep both of them up. Killing the Queen through a working nurse
 //! rotation is the actual fight.
 
-use crate::model::components::player::AdminFlags;
 use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
@@ -23,8 +22,25 @@ const LARVA_Y: i32 = 179482;
 const LARVA_Z: i32 = -5846;
 
 /// The Queen's home (`QUEEN_X/Y/Z`) — the anchor the leash check pulls her back
-/// to.
-const QUEEN_HOME: (i32, i32, i32) = (-21610, 181594, -5734);
+/// to, and where she comes back after death.
+pub(crate) const QUEEN_HOME: (i32, i32, i32) = (-21610, 181594, -5734);
+/// Her nest (`_queenNestZone`, zone 12012).
+pub(crate) const NEST_ZONE: i32 = 12012;
+/// `TELEPORT_LOCATION_ONE/TWO/THREE`: where `spawnBoss` sends whoever stands
+/// in the nest when she appears.
+const NEST_EXITS: [(i32, i32, i32); 3] = [
+    (-19480, 187344, -5600),
+    (-17928, 180912, -5520),
+    (-23808, 182368, -5600),
+];
+/// The royal guards and the nurses come back sooner than the raid-minion
+/// default: `onKill` hands their leader `(280 + rnd(40)) s` and 10 s.
+const ROYAL: i32 = 29005;
+const ROYAL_RESPAWN_BASE_MS: i32 = 280_000;
+const ROYAL_RESPAWN_SPREAD_SECS: i32 = 40;
+const NURSE_RESPAWN_MS: i32 = 10_000;
+/// The 10 s `action` beat: one time in three she rears up (social 3 or 4).
+const ACTION_TICKS: u64 = 100;
 /// Java `DISTANCE_CHECK`: dragged more than this from home, she resets.
 const LEASH_RANGE: f64 = 2000.0;
 /// The 5 s leash-check beat.
@@ -41,6 +57,18 @@ const HEAL_TICK_TICKS: u64 = 10;
 /// Called when the Queen is placed in the world: bring out the larva and start
 /// the heal beat.
 pub(crate) fn on_queen_spawned(world: &mut World, queen_oid: i32) {
+    // `spawnBoss`: whoever is in the nest is sent out, a third of the time to
+    // the first point, else evenly to the second or the third.
+    let exit = if world.roll(100) < 33 {
+        NEST_EXITS[0]
+    } else if world.roll(100) < 50 {
+        NEST_EXITS[1]
+    } else {
+        NEST_EXITS[2]
+    };
+    for player in crate::game_loop::space::zones::players_in_zone(world, NEST_ZONE) {
+        crate::game_loop::death::teleport_player(world, player, exit.0, exit.1, exit.2);
+    }
     // Java `onSpawn(QUEEN)`: `getMinionList().spawnMinions("Privates")` — the
     // six nurses and eight royal guards. The grand-boss spawn path
     // (`spawn_npc_at`) deliberately skips a leader's `<minions>` escort, so
@@ -51,13 +79,11 @@ pub(crate) fn on_queen_spawned(world: &mut World, queen_oid: i32) {
     if let Some(larva) =
         crate::game_loop::npc::spawn_npc_at(world, LARVA, LARVA_X, LARVA_Y, LARVA_Z, heading)
     {
-        // Java `onSpawn(LARVA)`: immobilized + undying — the larva can't move and
-        // can't be killed, so the nurses always have it to heal. Burning the
-        // Queen down before the nurses out-heal her *is* the fight.
-        let mut flags = AdminFlags::default();
-        flags.paralyzed = true;
-        flags.undying = true;
-        world.objects.add_components(&larva, flags);
+        // Java `onSpawn(LARVA)`: `setImmobilized(true)`, `setUndying(false)` —
+        // the larva cannot move, and it can be killed.
+        world
+            .objects
+            .add_components(&larva, crate::model::components::combat::Immobilized);
     }
     world.scheduler.schedule(
         world.tick + HEAL_TICK_TICKS,
@@ -67,6 +93,43 @@ pub(crate) fn on_queen_spawned(world: &mut World, queen_oid: i32) {
         world.tick + DISTANCE_TICK_TICKS,
         ScheduledTask::QueenAntDistanceCheck { queen_oid },
     );
+    world.scheduler.schedule(
+        world.tick + ACTION_TICKS,
+        ScheduledTask::QueenAntAction { queen_oid },
+    );
+}
+
+/// The `action` timer: `getRandom(3) == 0` → social 3 or 4 at even odds.
+pub(crate) fn handle_action(world: &mut World, queen_oid: i32) {
+    if crate::game_loop::helpers::is_dead(world, queen_oid)
+        || !world.objects.has_component::<Vitals>(&queen_oid)
+    {
+        return; // `cancelQuestTimer("action")` on death
+    }
+    if world.roll(3) == 0 {
+        let action = if world.roll(2) == 0 { 3 } else { 4 };
+        let pkt = crate::network::server_packets::social_action(queen_oid, action);
+        crate::game_loop::net::broadcast::broadcast_from(world, queen_oid, &pkt);
+    }
+    world.scheduler.schedule(
+        world.tick + ACTION_TICKS,
+        ScheduledTask::QueenAntAction { queen_oid },
+    );
+}
+
+/// `onKill` for a royal guard or a nurse of a living Queen: the leader's
+/// minion list gets its own delay, `(280 + rnd(40)) s` or 10 s, besides the
+/// raid default the death already armed; the earlier one brings it back.
+/// `None` for any other minion.
+pub(crate) fn minion_respawn_ms(world: &World, master_oid: i32, minion_npc_id: i32) -> Option<i32> {
+    if crate::game_loop::npc::npc_id_of(world, master_oid) != Some(QUEEN) {
+        return None;
+    }
+    match minion_npc_id {
+        ROYAL => Some(ROYAL_RESPAWN_BASE_MS + world.roll(ROYAL_RESPAWN_SPREAD_SECS) * 1000),
+        NURSE => Some(NURSE_RESPAWN_MS),
+        _ => None,
+    }
 }
 
 /// Java `onKill(QUEEN)` tail: the immortal larva is finally removed with its

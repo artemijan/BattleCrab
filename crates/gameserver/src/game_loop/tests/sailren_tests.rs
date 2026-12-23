@@ -40,6 +40,7 @@ fn tagged(world: &mut World, npc_id: i32) -> Vec<i32> {
 #[test]
 fn the_wave_climbs_from_raptors_up_to_sailren() {
     let (mut world, _db, _l) = sailren_world();
+    world.sailren.in_fight = true;
     sailren::begin_fight(&mut world);
     let raptors = tagged(&mut world, VELOCIRAPTOR);
     assert_eq!(raptors.len(), 3, "three velociraptors enter");
@@ -147,4 +148,58 @@ fn admitting_a_party_teleports_members_and_arms_the_wave() {
         "the member is teleported in"
     );
     assert!(world.scheduler.len() > before, "the first wave is armed");
+}
+
+/// While a party is inside, a second one is told the fight is on, even
+/// before the first wave (Java's IN_FIGHT is set at the entry).
+#[test]
+fn a_second_party_is_refused_before_the_first_wave() {
+    let (mut world, _db, _l) = sailren_world();
+    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
+    let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
+    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
+    sailren::enter_party(&mut world, 100);
+    assert_eq!(sailren::entry_refusal(&mut world, 100), Some("32109-05.html"));
+}
+
+/// Sailren's death locks him for an hour (`32109-04.html`), the cube goes
+/// after five minutes, and the fight's clock ends with the zone emptied.
+#[test]
+fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
+    let (mut world, _db, _l) = sailren_world();
+    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
+    let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
+    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
+    sailren::enter_party(&mut world, 100);
+
+    give_item(&mut world, 100, 700_003, 8784, 1);
+    sailren::on_wave_kill(&mut world, KILLER, SAILREN);
+    assert!(!world.sailren.in_fight);
+    assert_eq!(sailren::entry_refusal(&mut world, 100), Some("32109-04.html"));
+    advance_ticks(&mut world, 3000);
+    assert_eq!(npc_count(&mut world, CUBIC), 0, "the cube lasts five minutes");
+
+    // The hour has passed.
+    crate::game_loop::upkeep::global_vars::set(&mut world, sailren::RESPAWN_VAR, 0);
+    assert_eq!(sailren::entry_refusal(&mut world, 100), None);
+}
+
+/// Ten minutes without a blow end the fight: IN_FIGHT is dropped.
+#[test]
+fn an_idle_fight_times_out() {
+    let (mut world, _db, _l) = sailren_world();
+    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
+    let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
+    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
+    give_item(&mut world, 100, 700_002, 8784, 1);
+    sailren::enter_party(&mut world, 100);
+    assert!(world.sailren.in_fight);
+    // A blow at four minutes keeps it going past the first check at ten...
+    advance_ticks(&mut world, 2400);
+    sailren::on_wave_mob_attacked(&mut world, 100);
+    advance_ticks(&mut world, 3600);
+    assert!(world.sailren.in_fight, "the blow counted");
+    // ...and the check after the tenth idle minute ends it.
+    advance_ticks(&mut world, 3600);
+    assert!(!world.sailren.in_fight, "timed out");
 }

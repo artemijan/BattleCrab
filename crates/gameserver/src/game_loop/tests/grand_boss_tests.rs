@@ -469,3 +469,34 @@ fn every_configured_boss_id_is_one_the_boss_table_tracks() {
         "29019 is an Antharas template but not the tracked boss id"
     );
 }
+
+/// `GrandBossManager.storeMe` (every five minutes and at shutdown): a live
+/// boss's place and health go into its row, so a restart brings it back
+/// where and as hurt as it was.
+#[test]
+fn a_live_boss_is_stored_with_its_place_and_health() {
+    let (mut world, _db, _l) = boss_world();
+    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    let oid = *world.npcs_with_id(QUEEN).first().expect("the Queen is up");
+    {
+        let p = world
+            .objects
+            .get_component_mut::<crate::model::components::space::Position>(&oid)
+            .unwrap();
+        p.x = -21_000;
+        p.y = 182_000;
+    }
+    world
+        .objects
+        .get_component_mut::<Vitals>(&oid)
+        .unwrap()
+        .cur_hp = 1_234.0;
+
+    let before = world.scheduler.len();
+    crate::game_loop::grand_boss::handle_store_tick(&mut world);
+
+    let b = world.grand_bosses.get(&QUEEN).unwrap();
+    assert_eq!((b.loc_x, b.loc_y), (-21_000, 182_000));
+    assert_eq!(b.current_hp, 1_234.0);
+    assert_eq!(world.scheduler.len(), before + 1, "the next store is armed");
+}

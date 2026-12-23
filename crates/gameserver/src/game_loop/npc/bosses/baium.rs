@@ -352,10 +352,31 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
             BAIUM_GIFT_LOC.2,
         );
     }
-    if beat.strike_waker
-        && let Some(p) = waker
-    {
-        super::boss_threat::cast_boss_skill(world, baium, p, BAIUM_PRESENT, false);
+    if beat.strike_waker {
+        if let Some(p) = waker {
+            // "$s1! How dare you wake me! Now you shall die!"
+            let name = crate::game_loop::helpers::player_name_or_empty(world, p);
+            crate::game_loop::npc::say::npc_say_param(
+                world,
+                baium,
+                HOW_DARE_YOU_WAKE_ME,
+                Some(&name),
+            );
+            super::boss_threat::cast_boss_skill(world, baium, p, BAIUM_PRESENT, false);
+        }
+        // `BaiumRecognizeHero`: the first hero in the lair is named on screen.
+        if world.cfg.grand_boss.baium_recognize_hero {
+            let inside = super::common::players_in_lair_oids(world, BAIUM_ZONE_ID);
+            if let Some(hero) = super::common::first_hero_name(world, &inside) {
+                let pkt = crate::network::server_packets::ex_show_screen_message_npc_string(
+                    YOU_DARE_CHALLENGE_ME,
+                    2,
+                    4000,
+                    &[&hero],
+                );
+                broadcast_to_lair(world, &pkt);
+            }
+        }
     }
     if beat.spawn_archangels {
         // Java `disableCoreAI(false)` — Baium takes his AI back, then the
@@ -384,6 +405,10 @@ fn broadcast_to_lair(world: &World, pkt: &[u8]) {
 /// locking onto a player on the tower floor *below* the lobby — 2D they stand
 /// ~85 apart, but the player is ~930 z down and far outside the zone.
 const BAIUM_ZONE_ID: i32 = 70051;
+/// `NpcStringId.HOW_DARE_YOU_WAKE_ME_NOW_YOU_SHALL_DIE`.
+const HOW_DARE_YOU_WAKE_ME: i32 = 22_937;
+/// `NpcStringId.YOU_DARE_CHALLENGE_ME_AND_MY_DARK_POWERS_S1_HOW_FOOLISH`.
+const YOU_DARE_CHALLENGE_ME: i32 = 1_000_521;
 
 /// Is this object inside Baium's boss zone? Falls open when the zone table
 /// isn't loaded (minimal test worlds) — the dist always carries 70051.

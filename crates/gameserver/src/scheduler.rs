@@ -158,6 +158,10 @@ pub enum ScheduledTask {
     QueenAntHeal {
         queen_oid: i32,
     },
+    /// Queen Ant's 10 s `action` beat (her rearing animations).
+    QueenAntAction {
+        queen_oid: i32,
+    },
     /// Queen Ant's 5 s leash check — drag her too far and she returns home.
     QueenAntDistanceCheck {
         queen_oid: i32,
@@ -192,6 +196,14 @@ pub enum ScheduledTask {
     /// Sailren's intro invulnerability lifts — the fight begins.
     SailrenAttackEnable {
         sailren_oid: i32,
+    },
+    /// Sailren's `TIME_OUT`: the zone is emptied.
+    SailrenTimeOut {
+        seq: u32,
+    },
+    /// Sailren's two-minute `CHECK_ATTACK`.
+    SailrenCheckAttack {
+        seq: u32,
     },
     /// One beat of Valakas's entry cinematic.
     ValakasCinematic {
@@ -272,12 +284,29 @@ pub enum ScheduledTask {
     AntharasCheckAttack {
         antharas_oid: i32,
     },
-    /// A Core minion's 60 s respawn.
+    /// A Core minion's 60 s respawn, where it fell.
     CoreMinionRespawn {
         npc_id: i32,
+        x: i32,
+        y: i32,
+        z: i32,
     },
     /// Clearing Core's minions 20 s after it dies.
     CoreDespawnMinions,
+    /// Orfen's 10 s position and guard check.
+    OrfenCheck {
+        orfen_oid: i32,
+    },
+    /// A Raikel Leos coming back six minutes after it fell, where it fell.
+    OrfenGuardRespawn {
+        x: i32,
+        y: i32,
+        z: i32,
+    },
+    /// Orfen's guards leaving 20 s after she dies.
+    OrfenDespawnGuards,
+    /// `GrandBossManager.storeMe`'s five-minute beat.
+    GrandBossStore,
     /// A `LongTimeEvent`'s `startEvent` / `stopEvent` fell due.
     LongTimeEventStart {
         idx: usize,

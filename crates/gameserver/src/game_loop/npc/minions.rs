@@ -279,7 +279,7 @@ pub(crate) fn on_minion_die(world: &mut World, minion_oid: i32) {
     let master_is_raid = npc_template(world, master_oid)
         .is_some_and(|t| matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss"));
 
-    let delay_ms = match world
+    let mut delay_ms = match world
         .cfg
         .npc
         .custom_minions_respawn_time
@@ -289,6 +289,13 @@ pub(crate) fn on_minion_die(world: &mut World, minion_oid: i32) {
         None if master_is_raid => world.cfg.npc.raid_minion_respawn_time,
         None => 0,
     };
+    // Queen Ant's `onKill` arms a second respawn for her guards and nurses;
+    // whichever task fires first brings the minion back.
+    if let Some(ms) =
+        crate::game_loop::queen_ant::minion_respawn_ms(world, master_oid, minion_npc_id)
+    {
+        delay_ms = if delay_ms > 0 { delay_ms.min(ms) } else { ms };
+    }
     if delay_ms <= 0 {
         return;
     }

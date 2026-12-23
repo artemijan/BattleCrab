@@ -20,7 +20,7 @@ use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::geo::distance::within_3d;
+use crate::geo::distance::within_2d;
 use crate::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use crate::model::components::player::AdminFlags;
 use crate::model::skill::effects::SkillEffect;
@@ -395,7 +395,8 @@ fn play(ctx: &mut QuestCtx, number: i32) {
             if let Some(beleth) = there(ctx.world, BELETH) {
                 ctx.npc_do_die(beleth, 0);
             }
-            ctx.add_spawn(CAMERA_3, CENTER, false, 0, 0);
+            // `new Location(16323, 213170, -9357)`: heading 0, not the centre's.
+            ctx.add_spawn(CAMERA_3, (CENTER.0, CENTER.1, CENTER.2, 0), false, 0, 0);
             music(ctx.world, CAMERA_3, "BS07_D");
         }
         30 => {
@@ -543,7 +544,7 @@ fn go_on(ctx: &mut QuestCtx) {
         return;
     }
     if player != 0 && !is_dead(ctx.world, player) {
-        if within_3d(ctx.world, npc, player, 890.0) {
+        if within_2d(ctx.world, npc, player, 890.0) {
             cast(ctx, npc, player, FIREBALL);
         } else if !crate::game_loop::abnormal::is_movement_disabled(ctx.world, npc)
             && let (Some(from), Some(to)) = (pos_of(ctx.world, npc), pos_of(ctx.world, player))
@@ -741,13 +742,13 @@ impl QuestScript for Beleth {
         if ctx.roll(100) < 40 {
             return;
         }
-        if !within_3d(ctx.world, npc, attacker, 500.0) || ctx.roll(100) < 80 {
+        if !within_2d(ctx.world, npc, attacker, 500.0) || ctx.roll(100) < 80 {
             let mut all = crate::game_loop::npc::bosses::common::living_npcs(ctx.world, LIKENESS);
             all.extend(crate::game_loop::npc::bosses::common::living_npcs(
                 ctx.world, BELETH,
             ));
             for one in all {
-                if within_3d(ctx.world, one, attacker, 900.0) {
+                if within_2d(ctx.world, one, attacker, 900.0) {
                     cast(ctx, one, attacker, FIREBALL);
                 }
             }

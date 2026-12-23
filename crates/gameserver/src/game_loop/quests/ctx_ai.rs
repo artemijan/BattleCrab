@@ -399,20 +399,10 @@ impl QuestCtx<'_> {
 
     /// `npc.setInvul(value)`.
     pub fn npc_set_invul(&mut self, npc: i32, value: bool) {
-        use crate::model::components::player::AdminFlags;
         if self.simulated {
             return;
         }
-        match self.world.objects.get_component_mut::<AdminFlags>(&npc) {
-            Some(f) => f.invul = value,
-            None => self.world.objects.add_components(
-                &npc,
-                AdminFlags {
-                    invul: value,
-                    ..Default::default()
-                },
-            ),
-        }
+        crate::game_loop::npc::set_invul(self.world, npc, value);
     }
 
     /// `npc.setTargetable(value)`: whoever had it as their target lets it go

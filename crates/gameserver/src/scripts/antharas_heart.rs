@@ -47,11 +47,13 @@ impl QuestScript for AntharasHeart {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         match event {
-            "enter" => {
+            // `13001.html`: `Script Antharas ENTER`.
+            "ENTER" => {
                 let player = ctx.player;
                 crate::game_loop::antharas::heart_enter(ctx.world, player).map(str::to_string)
             }
-            "teleportOut" => {
+            // `html/default/31859.htm`: `Script Antharas EXIT`.
+            "EXIT" => {
                 let player = ctx.player;
                 crate::game_loop::antharas::teleport_out(ctx.world, player);
                 None

@@ -14,13 +14,12 @@ use crate::game_loop::common::{near_leader, players_in_lair_oids};
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::space::position::set_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 pub const ANTHARAS: i32 = 29068;
-const BEHEMOTH: i32 = 29069;
+pub(crate) const BEHEMOTH: i32 = 29069;
 const TERASQUE: i32 = 29190;
 
 /// The four `SET_REGEN` skills, weakest first — Antharas casts the one for his
@@ -32,7 +31,7 @@ const MINUTE_TICKS: u64 = 600;
 const RESET_IDLE_TICKS: u64 = 9_000;
 /// Where the reset parks Antharas (Java's `teleToLocation(185708, …)`), also
 /// his `CLEAR_STATUS` respawn point.
-const ANTHARAS_HOME: (i32, i32, i32) = (185_708, 114_298, -8_221);
+pub(crate) const ANTHARAS_HOME: (i32, i32, i32) = (185_708, 114_298, -8_221);
 /// Where `onAttack` dumps someone striking Antharas in invalid conditions.
 const INVALID_ATTACK_EXIT: (i32, i32, i32) = (80_464, 152_294, -3_534);
 
@@ -64,20 +63,13 @@ const GROWTH_ROLL_ABOVE: i32 = 10;
 /// Antharas's minion bookkeeping (Java's `_minionCount` / `minionMultipler`
 /// statics — per-boss here rather than global, since two Antharas instances
 /// sharing one counter is a bug waiting to happen).
-#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+///
+/// Both start at 0 (`resetFightState`): the first two waves are a single pair
+/// each, since only a multiplier above 1 buys a bigger wave.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy, Default)]
 pub struct AntharasMinions {
     pub count: i32,
     pub multiplier: i32,
-}
-
-impl Default for AntharasMinions {
-    fn default() -> Self {
-        // Java starts the multiplier at 1: the first wave is a single pair.
-        Self {
-            count: 0,
-            multiplier: 1,
-        }
-    }
 }
 
 /// Arm the first wave.
@@ -112,6 +104,11 @@ pub(crate) fn begin_waves(world: &mut World, antharas_oid: i32) {
 /// pair if there is room for two" would lose that and cap the fight two adds
 /// early.
 pub(crate) fn handle_wave(world: &mut World, antharas_oid: i32) {
+    // `cancelQuestTimer(SPAWN_MINION)` on his death; the idle reset removes
+    // the wave state, which stops the beat the same way.
+    if crate::game_loop::helpers::is_dead(world, antharas_oid) {
+        return;
+    }
     let Some(state) = world
         .objects
         .get_component::<AntharasMinions>(&antharas_oid)
@@ -279,10 +276,38 @@ pub(crate) fn handle_social(world: &mut World, antharas_oid: i32) {
     broadcast_to_lair(world, &pkt);
 }
 
-/// `START_MOVE` — the cinematic is over: Antharas takes his AI back and walks
-/// into the lair.
+/// `S1_YOU_CANNOT_HOPE_TO_DEFEAT_ME_WITH_YOUR_MEAGER_STRENGTH`.
+const HERO_GREETING: i32 = 1_000_520;
+/// `getVisibleObjectsInRange(npc, Player.class, 4000)` — who he looks for a
+/// hero among.
+const HERO_RANGE: i64 = 4_000;
+
+/// `START_MOVE` — the cinematic is over: Antharas takes his AI back, names a
+/// hero standing within 4000 to the lair, and walks into the lair.
 fn start_move(world: &mut World, antharas_oid: i32) {
-    set_position(world, antharas_oid, (MOVE_TO.0, MOVE_TO.1, MOVE_TO.2));
+    if world.cfg.grand_boss.antharas_recognize_hero
+        && let Some(me) = maybe_position(world, antharas_oid)
+    {
+        let near: Vec<i32> = world
+            .in_game_player_oids()
+            .filter(|&p| {
+                maybe_position(world, p).is_some_and(|q| {
+                    let (dx, dy, dz) = ((q.x - me.x) as i64, (q.y - me.y) as i64, (q.z - me.z) as i64);
+                    dx * dx + dy * dy + dz * dz <= HERO_RANGE * HERO_RANGE
+                })
+            })
+            .collect();
+        if let Some(hero) = super::common::first_hero_name(world, &near) {
+            let pkt = crate::network::server_packets::ex_show_screen_message_npc_string(
+                HERO_GREETING,
+                2,
+                4000,
+                &[&hero],
+            );
+            broadcast_to_lair(world, &pkt);
+        }
+    }
+    crate::game_loop::npc::ai::move_npc_to(world, antharas_oid, MOVE_TO.0, MOVE_TO.1, MOVE_TO.2);
     // The waves only start once he is actually fighting.
     begin_waves(world, antharas_oid);
     // The regen and inactivity beats start with the fight (Java arms SET_REGEN
@@ -749,13 +774,24 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
     let idle = super::combat::idle_ticks(world, antharas_oid);
 
     if idle >= RESET_IDLE_TICKS {
-        // Park Antharas at his resting spot and forget everyone.
-        set_position(
+        // Park Antharas at his resting spot (`teleToLocation`) and forget
+        // everyone; `resetFightState` zeroes the minion count, the multiplier
+        // and the top-three threat, and the wave beat stops with them.
+        crate::game_loop::npc::relocate_npc(
             world,
             antharas_oid,
-            (ANTHARAS_HOME.0, ANTHARAS_HOME.1, ANTHARAS_HOME.2),
+            ANTHARAS_HOME.0,
+            ANTHARAS_HOME.1,
+            ANTHARAS_HOME.2,
+            0,
         );
         crate::game_loop::ai::clear_aggro(world, antharas_oid);
+        world
+            .objects
+            .remove_component::<AntharasMinions>(&antharas_oid);
+        world
+            .objects
+            .remove_component::<super::boss_threat::BossThreat>(&antharas_oid);
         // Delete the adds, oust the players.
         for oid in lair_minions(world) {
             crate::game_loop::npc::despawn_npc_by_oid(world, oid);
@@ -873,7 +909,7 @@ const CLEAR_ZONE_SECS: u64 = 900;
 /// exit cube, and arm the 15-minute zone clear. The respawn window and the DEAD
 /// status are already set by `grand_boss::on_grand_boss_killed`, which runs
 /// first on the shared death path.
-pub(crate) fn on_antharas_killed(world: &mut World) {
+pub(crate) fn on_antharas_killed(world: &mut World, antharas_oid: i32) {
     // `DESPAWN_MINIONS`: delete every Behemoth/Terasque left in the lair.
     for oid in lair_minions(world) {
         crate::game_loop::npc::despawn_npc_by_oid(world, oid);
@@ -881,7 +917,18 @@ pub(crate) fn on_antharas_killed(world: &mut World) {
 
     // Death cinematic + sound, to the lair.
     let cam = crate::network::server_packets::special_camera(
-        0, 1200, 20, -10, 0, 10000, 13000, 0, 0, 0, 0, 0,
+        antharas_oid,
+        1200,
+        20,
+        -10,
+        0,
+        10000,
+        13000,
+        0,
+        0,
+        0,
+        0,
+        0,
     );
     broadcast_to_lair(world, &cam);
     broadcast_to_lair(world, &crate::network::server_packets::play_sound("BS01_D"));
@@ -895,13 +942,74 @@ pub(crate) fn on_antharas_killed(world: &mut World) {
     );
 }
 
+/// `onKill(BEHEMOTH)` by a killer inside the nest: one fewer counted add, so
+/// the waves can refill the room. (Java leaves Terasques counted.)
+pub(crate) fn on_behemoth_killed(world: &mut World, killer_oid: i32) {
+    let killer = crate::game_loop::combat::pvp::acting_player(world, killer_oid);
+    if !super::common::in_boss_zone_strict(world, LAIR_ZONE_ID, killer) {
+        return;
+    }
+    let Some(antharas) = find_antharas(world) else {
+        return;
+    };
+    if let Some(s) = world.objects.get_component_mut::<AntharasMinions>(&antharas) {
+        s.count -= 1;
+    }
+}
+
+/// Brought back from the table (`spawn_from_record`): every state but
+/// IN_FIGHT rests at the idle point (`resolve_at_boot` puts him there);
+/// WAITING re-arms the entry clock and IN_FIGHT the fight's beats, as the
+/// constructor does. A fresh respawn (`CLEAR_STATUS`) shakes the world.
+pub(crate) fn on_spawned_from_record(world: &mut World, antharas_oid: i32, status: i32, fresh: bool) {
+    if fresh {
+        let pkt = crate::network::server_packets::earthquake(
+            ANTHARAS_HOME.0,
+            ANTHARAS_HOME.1,
+            ANTHARAS_HOME.2,
+            20,
+            10,
+        );
+        world.broadcast_to_all_online(&pkt);
+        return;
+    }
+    match status {
+        WAITING => {
+            let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1) as u64 * 60;
+            world.scheduler.schedule(
+                world.tick + wait_secs * TICKS_PER_SECOND,
+                ScheduledTask::AntharasSpawn,
+            );
+        }
+        IN_FIGHT => {
+            world.objects.add_components(
+                &antharas_oid,
+                super::combat::BossCombat {
+                    last_attack_tick: world.tick,
+                    ..Default::default()
+                },
+            );
+            begin_waves(world, antharas_oid);
+            world.scheduler.schedule(
+                world.tick + MINUTE_TICKS,
+                ScheduledTask::AntharasCheckAttack { antharas_oid },
+            );
+            world.scheduler.schedule(
+                world.tick + MINUTE_TICKS,
+                ScheduledTask::AntharasSetRegen { antharas_oid },
+            );
+        }
+        _ => {}
+    }
+}
+
 /// `CLEAR_ZONE`: teleport every lingering player out, then despawn every NPC
 /// still in the lair (the cube and any straggler minions).
 pub(crate) fn handle_clear_zone(world: &mut World) {
     for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {
         teleport_out(world, player_oid);
     }
-    for oid in npcs_in_lair(world) {
+    for oid in super::common::npcs_in_zone(world, LAIR_ZONE_ID) {
         crate::game_loop::npc::despawn_npc_by_oid(world, oid);
     }
 }
@@ -926,16 +1034,3 @@ fn lair_minions(world: &World) -> Vec<i32> {
         .collect()
 }
 
-/// Every NPC currently standing in the lair zone.
-fn npcs_in_lair(world: &World) -> Vec<i32> {
-    let Some(zone) = world.data.zone_data.by_id(LAIR_ZONE_ID) else {
-        return Vec::new();
-    };
-    world
-        .npc_regions
-        .values()
-        .flatten()
-        .copied()
-        .filter(|oid| in_zone(world, *oid, zone))
-        .collect()
-}

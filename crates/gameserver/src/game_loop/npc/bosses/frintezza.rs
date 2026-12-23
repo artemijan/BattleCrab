@@ -51,9 +51,10 @@ fn open_doors(world: &mut World, instance_id: i32, doors: &[i32]) {
     }
 }
 
-/// GUIDE talk holding the scroll: build instance 136 and move the player in
-/// (Java `onTalk` GUIDE → `enterInstance`). The default group (HALL_ALARM)
-/// spawns with the instance. Returns whether the player was let in.
+/// Build instance 136 and move one player in, with none of the template's
+/// conditions — the tests' shortcut to the crawl. Play goes through
+/// `enterInstance` (`scripts::last_imperial_tomb`).
+#[cfg(test)]
 pub(crate) fn try_enter(world: &mut World, player_oid: i32) -> bool {
     let Some(instance_id) = instances::create_from_template(world, TEMPLATE_ID) else {
         return false;
@@ -1168,7 +1169,6 @@ const MAX_DEMONS: i64 = 24;
 const SONG_SKILL: i32 = 5007;
 /// The song's matching debuff (Java `skillEffect = SkillHolder(5008, random)`).
 const SONG_EFFECT_SKILL: i32 = 5008;
-const DEWDROP_SKILL: i32 = 2276;
 /// The five song names (Java `SKILL_MSG`), shown as they play.
 const SONG_NAMES: [&str; 5] = [
     "Requiem of Hatred",
@@ -1267,19 +1267,6 @@ pub(crate) fn handle_demon_spawn(world: &mut World, instance_id: i32) {
     }
     if any_portrait {
         schedule_demons(world, instance_id);
-    }
-}
-
-/// Java `onAttack`: the Dewdrop of Destruction (skill 2276) makes a portrait
-/// suicide. `on_kill` then clears its slot.
-pub(crate) fn on_portrait_attacked(
-    world: &mut World,
-    portrait_oid: i32,
-    attacker_oid: i32,
-    skill_id: Option<i32>,
-) {
-    if skill_id == Some(DEWDROP_SKILL) {
-        crate::game_loop::npc::npc_do_die(world, portrait_oid, attacker_oid);
     }
 }
 

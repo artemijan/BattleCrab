@@ -48,13 +48,13 @@ impl QuestScript for Baium {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         match event {
             // The statue's "Wake Baium" button.
-            "wakeUp" => {
+            "WAKE_UP" => {
                 baium::wake_up(ctx.world, ctx.npc, ctx.player);
                 None
             }
             // The vortex: cross into the lair if the fight allows it and the
             // entrant carries a Blooded Fabric.
-            "enter" => match baium::entry_outcome(ctx.world, ctx.quest_items_count(FABRIC) > 0) {
+            "ENTER" => match baium::entry_outcome(ctx.world, ctx.quest_items_count(FABRIC) > 0) {
                 baium::EntryOutcome::Dead => Some("31862-03.html".to_string()),
                 baium::EntryOutcome::InFight => Some("31862-02.html".to_string()),
                 baium::EntryOutcome::NoFabric => Some("31862-01.html".to_string()),
@@ -66,7 +66,7 @@ impl QuestScript for Baium {
                 }
             },
             // The teleport cube: back to the surface, scattered.
-            "teleportOut" => {
+            "EXIT" => {
                 let (x, y, z) = baium::random_exit(ctx.world);
                 ctx.teleport_to(x, y, z);
                 None

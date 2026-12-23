@@ -1,33 +1,39 @@
-//! The Frintezza instance's player-facing hooks — the Guide (32011) who admits
-//! a scroll-holder and the Teleport Cube (29061) that sends winners out — plus
-//! the crawl kill notifications, all wired to [`frintezza`].
+//! The Frintezza instance's player-facing hooks — the Guide (32011) who lets a
+//! command channel in and the Teleport Cube (29061) that sends winners out —
+//! plus the crawl kill notifications, all wired to [`frintezza`].
 //! Port of `ai/bosses/Frintezza/LastImperialTomb`'s `onTalk`/`onKill`.
 
-use crate::game_loop::frintezza::{self, CUBE, GUIDE, SCARLET1, SCARLET2};
+use crate::game_loop::frintezza::{self, CUBE, GUIDE, SCARLET1, SCARLET2, TEMPLATE_ID};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
 
-/// Frintezza's Magic Force Field Removal Scroll — the entry ticket.
-const FRINTEZZA_SCROLL: i32 = 8073;
+/// The Dewdrop of Destruction, taken from whoever comes in for the first time.
+const DEWDROP_ITEM: i32 = 8556;
+/// `ENTER_TELEPORT_FRINTEZZA_ROOM`: where someone coming back after the halls
+/// are cleared (status above 3) is put.
+const FRINTEZZA_ROOM: (i32, i32, i32) = (-87773, -151624, -9168);
+/// `DEWDROP_OF_DESTRUCTION_SKILL_ID`: a portrait that sees it cast dies.
+const DEWDROP_SKILL: i32 = 2276;
 
 /// The portrait pillars (their Dewdrop suicide + demon bookkeeping) and the
 /// demons they emit.
 const PORTRAITS: [i32; 2] = [29048, 29049];
 const DEMONS: [i32; 2] = [29050, 29051];
+/// `addSpawnId(HALL_ALARM, DUMMY, DUMMY2)`.
+const HALL_ALARM: i32 = 18328;
+const SPAWN_NPCS: &[i32] = &[HALL_ALARM, 29052, 29053];
 
 /// Every NPC whose death this script reacts to: the crawl monsters (advance the
 /// rooms), Scarlet's final form (end the fight), and the fight's demons +
 /// portraits (spawn-cap + demon-source bookkeeping).
 const KILL_NPCS: &[i32] = &[
     18328, 18333, // HALL_ALARM, HALL_KEEPER_SUICIDAL_SOLDIER
-    18329, 18330, 18331, 18334, 18335, 18336, 18337, 18338, 18339, // room trash
+    18329, 18330, 18331, 18332, 18334, 18335, 18336, 18337, 18338, 18339, // room trash
     SCARLET2, 29050, 29051, // demons
     29048, 29049, // portraits
 ];
 
-/// Registered for `on_attack`: both Scarlet forms (morphs + skill AI) and the
-/// portraits (Dewdrop suicide).
-const ATTACK_NPCS: &[i32] = &[SCARLET1, SCARLET2, 29048, 29049];
+/// Registered for `on_attack`: both Scarlet forms (morphs + skill AI).
+const ATTACK_NPCS: &[i32] = &[SCARLET1, SCARLET2];
 
 pub struct LastImperialTomb;
 
@@ -53,37 +59,60 @@ impl QuestScript for LastImperialTomb {
     fn attack_npcs(&self) -> &[i32] {
         ATTACK_NPCS
     }
-    fn first_talk_npcs(&self) -> &[i32] {
-        &[GUIDE, CUBE]
+    fn spawn_npcs(&self) -> &[i32] {
+        SPAWN_NPCS
+    }
+    fn skill_see_npcs(&self) -> &[i32] {
+        &PORTRAITS
+    }
+    fn instance_templates(&self) -> &[i32] {
+        &[TEMPLATE_ID]
     }
 
-    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
-        // Clicking is handled by `on_first_talk`; a bare `Quest` talk shows
-        // nothing.
-        None
-    }
-
-    fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+    /// Java registers no first-talk: the Guide shows `html/default/32011.htm`
+    /// and the cube `html/teleporter/29061.htm`, whose buttons
+    /// (`Script LastImperialTomb`) land here.
+    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if ctx.npc_id == GUIDE {
-            // Java: enter only while carrying the removal scroll, else the
-            // "not enough required items" message.
-            if ctx.quest_items_count(FRINTEZZA_SCROLL) > 0 {
-                let player = ctx.player;
-                frintezza::try_enter(ctx.world, player);
-            } else {
-                crate::game_loop::helpers::send_sm_bare_to_client(
-                    ctx.world,
-                    ctx.client_id,
-                    sm_ids::YOU_DO_NOT_HAVE_ENOUGH_REQUIRED_ITEMS,
-                );
-            }
-        } else if ctx.npc_id == CUBE {
+            // `enterInstance(player, npc, 136)`: the template's conditions
+            // (command channel, its leader, 8073 taken, 21-35, level 80,
+            // re-entry) and the whole channel moved in.
+            ctx.enter_instance(TEMPLATE_ID);
+        } else if ctx.npc_id == CUBE && ctx.player_instance() != 0 {
             let player = ctx.player;
-            // CUBE talk: send the player back out (Java `teleportPlayerOut`).
             crate::game_loop::space::instances::exit(ctx.world, player);
         }
-        // Both actions teleport; no chat window is shown.
         None
+    }
+
+    /// `onEnter`: a first entry gives up every Dewdrop carried in; coming
+    /// back once the halls are cleared puts the player at Frintezza's room.
+    fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, first_enter: bool) {
+        if first_enter {
+            ctx.take_items(DEWDROP_ITEM, -1);
+        } else if ctx.instance_status(instance_id) > 3 {
+            ctx.teleport_to(FRINTEZZA_ROOM.0, FRINTEZZA_ROOM.1, FRINTEZZA_ROOM.2);
+        }
+    }
+
+    /// `onSpawn`: the alarm and the two camera dummies stand still; the alarm
+    /// does not fight, the dummies cannot be hurt.
+    fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        ctx.npc_set_immobilized(npc, true);
+        if ctx.npc_id == HALL_ALARM {
+            ctx.npc_disable_core_ai(npc);
+        } else {
+            ctx.npc_set_invul(npc, true);
+        }
+    }
+
+    /// `onSkillSee`: a portrait that sees the Dewdrop cast dies.
+    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
+        if skill_id == DEWDROP_SKILL {
+            let (portrait, caster) = (ctx.npc, ctx.player);
+            crate::game_loop::npc::npc_do_die(ctx.world, portrait, caster);
+        }
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -101,11 +130,6 @@ impl QuestScript for LastImperialTomb {
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let (npc, npc_id) = (ctx.npc, ctx.npc_id);
-        if npc_id == SCARLET1 || npc_id == SCARLET2 {
-            frintezza::on_scarlet_attack(ctx.world, npc, npc_id);
-        } else if PORTRAITS.contains(&npc_id) {
-            let (attacker, skill) = (ctx.player, ctx.attack_skill_id());
-            frintezza::on_portrait_attacked(ctx.world, npc, attacker, skill);
-        }
+        frintezza::on_scarlet_attack(ctx.world, npc, npc_id);
     }
 }

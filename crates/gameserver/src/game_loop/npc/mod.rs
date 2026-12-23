@@ -979,7 +979,12 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             core_boss::say_death_lines(world, npc_oid);
             core_boss::on_core_killed(world);
         } else if core_boss::is_core_minion(npc_id) {
-            core_boss::on_minion_killed(world, npc_id);
+            core_boss::on_minion_killed(world, npc_oid, npc_id);
+        }
+        if npc_id == crate::game_loop::orfen::ORFEN {
+            crate::game_loop::orfen::on_orfen_killed(world);
+        } else if npc_id == crate::game_loop::orfen::RAIKEL_LEOS {
+            crate::game_loop::orfen::on_guard_killed(world, npc_oid);
         }
         // Sailren's wave ladder — only *tagged* mobs advance it (the same
         // dinosaurs also roam the open world).
@@ -994,7 +999,10 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         // arm the 15-minute lair clear (the respawn window is already set
         // above). Without it players are stranded in the lair after the kill.
         if npc_id == ANTHARAS {
-            antharas::on_antharas_killed(world);
+            antharas::on_antharas_killed(world, npc_oid);
+        }
+        if npc_id == antharas::BEHEMOTH {
+            antharas::on_behemoth_killed(world, killer_oid);
         }
         // Valakas's `onKill` tail: the death cinematic, the exit cubes, and the
         // 15-minute lair clear — the symmetric counterpart to Antharas's.
@@ -1278,6 +1286,21 @@ pub(crate) fn handle_npc_respawn(
         return;
     };
     introduce_npc(world, object_id);
+}
+
+/// `npc.setInvul(value)`.
+pub(crate) fn set_invul(world: &mut World, npc_oid: i32, value: bool) {
+    use crate::model::components::player::AdminFlags;
+    match world.objects.get_component_mut::<AdminFlags>(&npc_oid) {
+        Some(f) => f.invul = value,
+        None => world.objects.add_components(
+            &npc_oid,
+            AdminFlags {
+                invul: value,
+                ..Default::default()
+            },
+        ),
+    }
 }
 
 /// Broadcast a freshly spawned NPC's `NpcInfo` to nearby players (Java

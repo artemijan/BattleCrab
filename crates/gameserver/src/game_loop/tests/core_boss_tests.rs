@@ -42,18 +42,17 @@ fn total_minions(world: &mut World) -> usize {
     .len()
 }
 
-/// **Core spawns three minions, not nineteen.** Java's `MINNION_SPAWNS` is a
-/// `Map<Integer, Location>` with 19 `put`s keyed by npc id, so each type keeps
-/// only its last location. Reading the 19 as a list would give Core six times
-/// the adds and a different fight entirely.
+/// **Core spawns all nineteen minions.** Salvation's `MINION_SPAWN_POINTS` is a
+/// `Map<Integer, List<Location>>`, so every listed point stands: ten Death
+/// Knights, five Doom Wraiths, four Susceptors.
 #[test]
-fn core_spawns_three_minions_not_nineteen() {
+fn core_spawns_all_nineteen_minions() {
     let (mut world, _db, _l) = core_world();
     crate::game_loop::core_boss::on_core_spawned(&mut world, CORE_OID);
 
-    assert_eq!(total_minions(&mut world), 3, "one of each type, not 19");
-    for id in [29007, 29008, 29011] {
-        assert_eq!(npc_count(&mut world, id), 1, "exactly one npc {id}");
+    assert_eq!(total_minions(&mut world), 19);
+    for (id, n) in [(29007, 10), (29008, 5), (29011, 4)] {
+        assert_eq!(npc_count(&mut world, id), n, "npc {id}");
     }
 }
 
@@ -75,20 +74,26 @@ fn core_is_immobilized_but_can_still_act() {
     );
 }
 
-/// A minion killed while Core lives comes back after its timer.
+/// A minion killed while Core lives comes back after its timer, where it
+/// fell rather than at its first post.
 #[test]
-fn a_minion_killed_while_core_lives_respawns() {
+fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     let (mut world, _db, _l) = core_world();
     crate::game_loop::core_boss::on_core_spawned(&mut world, CORE_OID);
-    assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 1);
+    let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
+    crate::game_loop::space::position::set_position(&mut world, knight, (17500, 109900, -6600));
 
-    crate::game_loop::core_boss::on_minion_killed(&mut world, DEATH_KNIGHT);
-    crate::game_loop::core_boss::handle_minion_respawn(&mut world, DEATH_KNIGHT);
+    crate::game_loop::core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
+    crate::game_loop::npc::despawn_npc_by_oid(&mut world, knight);
+    assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 9);
+    advance_ticks(&mut world, 600);
 
-    assert_eq!(
-        npc_count(&mut world, DEATH_KNIGHT),
-        2,
-        "a replacement was placed"
+    assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 10, "a replacement was placed");
+    let back = npcs_of(&mut world, DEATH_KNIGHT);
+    assert!(
+        back.iter().any(|&oid| crate::game_loop::space::position::pos_of(&world, oid)
+            == Some((17500, 109900, -6600))),
+        "at the spot where the knight fell"
     );
 }
 
@@ -98,11 +103,12 @@ fn a_minion_killed_while_core_lives_respawns() {
 fn minions_do_not_respawn_once_core_is_dead() {
     let (mut world, _db, _l) = core_world();
     crate::game_loop::core_boss::on_core_spawned(&mut world, CORE_OID);
+    let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
     world.grand_bosses.get_mut(&CORE).unwrap().status = DEAD;
 
     let before = npc_count(&mut world, DEATH_KNIGHT);
-    crate::game_loop::core_boss::on_minion_killed(&mut world, DEATH_KNIGHT);
-    crate::game_loop::core_boss::handle_minion_respawn(&mut world, DEATH_KNIGHT);
+    crate::game_loop::core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
+    crate::game_loop::core_boss::handle_minion_respawn(&mut world, DEATH_KNIGHT, (0, 0, 0));
 
     assert_eq!(
         npc_count(&mut world, DEATH_KNIGHT),
@@ -117,7 +123,7 @@ fn core_dying_despawns_its_minions() {
     let (mut world, _db, _l) = core_world();
     crate::game_loop::core_boss::on_core_spawned(&mut world, CORE_OID);
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
-    assert_eq!(total_minions(&mut world), 3);
+    assert_eq!(total_minions(&mut world), 19);
 
     crate::game_loop::core_boss::handle_despawn_minions(&mut world);
     assert_eq!(total_minions(&mut world), 0, "the lair is cleared");
@@ -133,7 +139,7 @@ fn the_despawn_is_scheduled_rather_than_immediate() {
     crate::game_loop::core_boss::on_core_killed(&mut world);
     assert_eq!(
         total_minions(&mut world),
-        3,
+        19,
         "still standing right after the kill"
     );
 }
@@ -222,7 +228,31 @@ fn core_says_its_death_lines() {
     while rx.try_recv().is_ok() {}
 
     crate::game_loop::core_boss::say_death_lines(&mut world, CORE_OID);
-    assert_eq!(count_npc_say(&mut rx), 2, "both death lines");
+    assert_eq!(count_npc_say(&mut rx), 3, "both death lines and the empty one");
+}
+
+/// Core's body leaves two Teleportation Cubics for fifteen minutes, and their
+/// buttons lead to the 3rd floor and to the tower's entrance (Java's cube has
+/// no teleport list; these are the script's own destinations).
+#[test]
+fn core_leaves_two_exit_cubes_that_lead_out() {
+    let (mut world, _db, _l) = core_world();
+    register_npc_kind(&mut world, crate::game_loop::core_boss::TELEPORT_CUBE, "Teleporter");
+    crate::game_loop::core_boss::on_core_killed(&mut world);
+    assert_eq!(npc_count(&mut world, crate::game_loop::core_boss::TELEPORT_CUBE), 2);
+
+    let _rx = ingame_caster(&mut world, 1, 9980, 0, 0);
+    assert!(crate::game_loop::core_boss::cube_teleport(&mut world, 9980, Some(1)));
+    let p = crate::game_loop::space::position::pos_of(&world, 9980).unwrap();
+    assert_eq!((p.0, p.1), (17253, 114232), "above ground");
+    assert!(!crate::game_loop::core_boss::cube_teleport(&mut world, 9980, Some(2)));
+
+    advance_ticks(&mut world, 9000);
+    assert_eq!(
+        npc_count(&mut world, crate::game_loop::core_boss::TELEPORT_CUBE),
+        0,
+        "gone after fifteen minutes"
+    );
 }
 
 // ---------------------------------------------------------------------------
