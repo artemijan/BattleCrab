@@ -100,8 +100,11 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
         send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
         return;
     };
-    // Java `RestorationRandom`: roll `Rnd.get(minEnchant, maxEnchant)` (inclusive)
-    // per created item when `maxEnchant > 0`, else no enchant.
+    // Java `RestorationRandom`: the count scaled by `RateExtractable`
+    // (`(long) (count * RATE_EXTRACTABLE)`), and `Rnd.get(minEnchant,
+    // maxEnchant)` (inclusive) per created item when `maxEnchant > 0`, else no
+    // enchant.
+    let rate = world.cfg.rates.rate_extractable;
     let grants: Vec<(i32, i64, i32)> = items
         .iter()
         .filter(|i| i.item_id > 0 && i.count > 0)
@@ -111,7 +114,7 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
             } else {
                 0
             };
-            (i.item_id, i.count, enchant)
+            (i.item_id, (i.count as f64 * rate) as i64, enchant)
         })
         .collect();
     grant_and_notify(world, target_oid, &grants);

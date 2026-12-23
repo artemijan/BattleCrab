@@ -6,7 +6,6 @@ use super::caster_display_name;
 use super::max_recoverable;
 use super::player_or_npc_level;
 use crate::game_loop::helpers;
-use crate::game_loop::space::position::maybe_position;
 use crate::model::components::stats::StatModifiers;
 use crate::model::components::stats::Vitals;
 use crate::model::skill::Skill;
@@ -56,11 +55,7 @@ pub(crate) fn recharge_level_penalty(target_level: i32, skill_magic_level: i32) 
 /// `maxMp`, which `LimitMp` lowers).
 pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64) {
     use server_packets::{SmParam, sm_ids};
-    // `effected.isDead() || effected.isDoor() || effected.isMpBlocked()`.
-    if helpers::is_dead(world, target_oid) {
-        return;
-    }
-    if crate::game_loop::abnormal::is_mp_blocked(world, target_oid) {
+    if mp_effect_refused(world, target_oid) {
         return;
     }
     // "Prevents overheal and negative amount".
@@ -111,7 +106,17 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
     }
 }
 
-/// `RebalanceHP.instant` — Balance Life (1043).
+/// The MP family's opening gate: `effected.isDead() || effected.isDoor() ||
+/// effected.isMpBlocked()`.
+fn mp_effect_refused(world: &World, target_oid: i32) -> bool {
+    helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::abnormal::is_mp_blocked(world, target_oid)
+}
+
+/// `RebalanceHP.instant` — Balance Life (1335).
 ///
 /// Two passes over the same set: sum `maxHp` and `curHp` across every living
 /// party member in `affect_range` (plus their pet and servitors), then set each
@@ -135,18 +140,16 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
         // No party: Java's `if (party != null)` guard skips the whole effect.
         return;
     };
-    let Some(origin) = maybe_position(world, caster_oid) else {
-        return;
-    };
     let range = skill.affect_range;
     let in_range = |world: &World, oid: i32| -> bool {
-        // `Util.checkIfInRange(range, effector, target, true)` — 3D, and a
+        // `LocationUtil.checkIfInRange(range, effector, target, true)` — 3D,
+        // and widened by both collision radii as `RebalanceHPSummon`'s is; a
         // range of 0 means "no distance filter" the same way the affect
         // helpers read it.
         if range <= 0 {
             return true;
         }
-        crate::geo::distance::within_3d_xyz(world, oid, origin.x, origin.y, origin.z, range as f64)
+        crate::geo::distance::within_3d_collision(world, caster_oid, oid, range as f64)
     };
 
     // Every creature the effect touches: each member, then their pet and
@@ -269,10 +272,10 @@ pub(crate) fn mana_heal(
                     world.skill_item_potion,
                 )
         }
-        // `ManaHeal`: flat power, then the recipient's `MANA_CHARGE`. Java
-        // skips that for a *static* skill; no skill in this family is static,
-        // so it always applies.
-        // A potion's `ADDITIONAL_POTION_MP` joins the power first.
+        // `ManaHeal`: flat power, then the recipient's `MANA_CHARGE` unless
+        // the skill is static — the Mana Potion (26030), Fantasy Mana Potion
+        // (22743) and Stone of Mana (2793) are, so Higher Mana Gain does not
+        // raise them. A potion's `ADDITIONAL_POTION_MP` joins the power first.
         ManaHealKind::Flat => {
             let power = power
                 + super::potion_bonus(
@@ -281,7 +284,11 @@ pub(crate) fn mana_heal(
                     crate::model::stats::Stat::AdditionalPotionMp,
                     world.skill_item_potion,
                 );
-            mana_charge_of(world, target_oid, power)
+            if skill.is_static() {
+                power
+            } else {
+                mana_charge_of(world, target_oid, power)
+            }
         }
         // `ManaHealByLevel`: `MANA_CHARGE` first, *then* the level-gap
         // penalty.
@@ -294,7 +301,9 @@ pub(crate) fn mana_heal(
     restore_mp(world, caster_oid, target_oid, amount);
 }
 
-/// Java's `Mp` handler: `amount`, flat or as a share of max MP.
+/// Java's `Mp` handler: `amount`, flat or as a share of max MP. A negative
+/// amount (Drain 4218, Destruction of the Soul 5863, HP/MP Drain 6689) takes
+/// MP away through `reduceCurrentMp`, with no message.
 pub(crate) fn mp_restore(
     world: &mut World,
     caster_oid: i32,
@@ -302,26 +311,33 @@ pub(crate) fn mp_restore(
     amount: f64,
     percent: bool,
 ) {
+    if mp_effect_refused(world, target_oid) {
+        return;
+    }
     let max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.max_mp as f64)
-        .unwrap_or(0.0);
-    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_MP`.
-    let amount = f64::from(
-        (amount
-            + super::potion_bonus(
-                world,
-                target_oid,
-                crate::model::stats::Stat::AdditionalPotionMp,
-                world.skill_item_potion,
-            )) as i32,
-    );
-    let amount = if percent {
-        (max_mp * amount) / 100.0
+        .map_or(0, |v| v.max_mp);
+    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_MP`
+    // (the `+=` truncates back to an int). `PER`: `(getMaxMp() *
+    // basicAmount) / 100`, int arithmetic.
+    let basic_amount = (amount
+        + super::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionMp,
+            world.skill_item_potion,
+        )) as i32;
+    let amount = f64::from(if percent {
+        max_mp * basic_amount / 100
     } else {
-        amount
-    };
+        basic_amount
+    });
+    if amount < 0.0 {
+        helpers::spend_mp(world, target_oid, -amount);
+        broadcast_vitals(world, target_oid);
+        return;
+    }
     restore_mp(world, caster_oid, target_oid, amount);
 }
 
@@ -335,20 +351,19 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
     };
     // Java clamps to `getMaxHp()` here, **not** to `getMaxRecoverableHp()` —
     // the one heal in this family that ignores the recoverable cap. Ported as
-    // written.
-    let restored = ((v.cur_hp + power).min(v.max_hp as f64) - v.cur_hp).trunc();
-    if restored <= 0.0 {
-        return;
-    }
+    // written. The pool takes the untruncated `absorb`; only the message's
+    // count is an int, and it goes out even when nothing was restored.
+    let absorb = (v.cur_hp + power).min(v.max_hp as f64);
+    let restored = (absorb - v.cur_hp) as i32;
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&caster_oid) {
-        v.cur_hp += restored;
+        v.cur_hp = absorb.max(0.0);
     }
     crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, caster_oid);
     helpers::send_sm_to_player(
         world,
         caster_oid,
         sm_ids::S1_HP_HAS_BEEN_RESTORED,
-        &[SmParam::Int(restored as i32)],
+        &[SmParam::Int(restored)],
     );
     broadcast_vitals(world, caster_oid);
 }
@@ -372,14 +387,14 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
 /// Note the `PER` arm reads plain `getMaxCp()` for the *size* of the gain and
 /// the recoverable ceiling only for the *headroom* — the two are deliberately
 /// different reads, so a capped target still computes its percentage off the
-/// full pool.
-pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool) {
-    if crate::game_loop::helpers::is_dead(world, target_oid)
-        || world
-            .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
-        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
-    {
+/// full pool. Both are int arithmetic in Java, truncated.
+///
+/// A gain of zero or more is reported to the effected (`S2_CP_HAS_BEEN_
+/// RESTORED_BY_C1` naming any other effector, else `S1_CP_HAS_BEEN_RESTORED`);
+/// a loss (Touch of Death 342's `-90 PER`) is silent.
+pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64, percent: bool) {
+    use server_packets::{SmParam, sm_ids};
+    if crate::game_loop::skills::instant::heal_refused(world, target_oid) {
         return;
     }
     let Some(pv) = world
@@ -390,20 +405,18 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
         return; // NPCs have no CP pool
     };
     // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_CP`.
-    let amount = f64::from(
-        (amount
-            + super::potion_bonus(
-                world,
-                target_oid,
-                crate::model::stats::Stat::AdditionalPotionCp,
-                world.skill_item_potion,
-            )) as i32,
-    );
-    let basic = if percent {
-        pv.max_cp as f64 * amount / 100.0
+    let basic_amount = (amount
+        + super::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionCp,
+            world.skill_item_potion,
+        )) as i32;
+    let basic = f64::from(if percent {
+        pv.max_cp * basic_amount / 100
     } else {
-        amount
-    };
+        basic_amount
+    });
     let ceiling = super::max_recoverable(
         world,
         target_oid,
@@ -424,6 +437,27 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
             v.cur_cp = (v.cur_cp + delta).clamp(0.0, v.max_cp as f64);
         }
         broadcast_vitals(world, target_oid);
+    }
+    if delta < 0.0 {
+        return;
+    }
+    if caster_oid != target_oid {
+        helpers::send_sm_to_player(
+            world,
+            target_oid,
+            sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
+            &[
+                SmParam::Text(caster_display_name(world, caster_oid)),
+                SmParam::Int(delta as i32),
+            ],
+        );
+    } else {
+        helpers::send_sm_to_player(
+            world,
+            target_oid,
+            sm_ids::S1_CP_HAS_BEEN_RESTORED,
+            &[SmParam::Int(delta as i32)],
+        );
     }
 }
 

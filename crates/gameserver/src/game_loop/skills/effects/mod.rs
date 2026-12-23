@@ -1599,7 +1599,7 @@ pub(crate) fn apply_skill_effects(
                     crate::network::server_packets::sm_ids::YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE,
                 );
             }
-            SkillEffect::Cp { amount, percent } => cp(world, target_oid, *amount, *percent),
+            SkillEffect::Cp { amount, percent } => cp(world, caster_oid, target_oid, *amount, *percent),
             // `Transformation.instant` — the state mutation half of
             // `//transform` (display id, collision, granted transform skills,
             // recomputed speed); no broadcast here, since the buff landing

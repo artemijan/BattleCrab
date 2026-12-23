@@ -687,6 +687,8 @@ pub mod sm_ids {
     pub const YOUR_TARGET_IS_OUT_OF_RANGE: i16 = 22;
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
+    /// `Heal`'s line for Cubic Heal (4051), in place of the restored count.
+    pub const REJUVENATING_HP: i16 = 25;
     pub const S1_CP_HAS_BEEN_RESTORED: i16 = 1405;
     pub const S2_CP_HAS_BEEN_RESTORED_BY_C1: i16 = 1406;
     pub const YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM: i16 = 1518;

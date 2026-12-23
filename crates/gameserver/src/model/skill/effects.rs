@@ -1300,9 +1300,13 @@ pub enum SkillEffect {
     /// `skill_id` at each creature within that skill's `affectRange` of the
     /// effector; while it is up the bearer is immune to the pulsed skill's own
     /// abnormal type (`game_loop::skills::effects::triggers`).
+    /// `skill_sub_level` is the pulse's enchant route: an enchanted aura
+    /// (Paladin's Aura 10108 and its three kin) pulses the matching enchanted
+    /// pulse, `{1000 + subIndex}`.
     CallSkillOnActionTime {
         skill_id: i32,
         skill_level: i32,
+        skill_sub_level: i32,
         ticks: i32,
     },
     /// `handlers/effecthandlers/Relax.java` — the Relax toggle (skill **226**,

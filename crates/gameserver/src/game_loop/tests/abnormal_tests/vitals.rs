@@ -183,7 +183,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
 
     // Uncapped: a huge flat restore fills the pool.
     set_pools(&mut world);
-    effects::cp(&mut world, CASTER, 100_000.0, false);
+    effects::cp(&mut world, CASTER, CASTER, 100_000.0, false);
     assert_eq!(cur_cp(&world), 1000.0, "no cap → restore to full");
 
     // Noblesse Harmony's `PER −40` on `MAX_RECOVERABLE_CP`.
@@ -196,7 +196,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
     world.objects.add_components(&CASTER, mods);
 
     set_pools(&mut world);
-    effects::cp(&mut world, CASTER, 100_000.0, false);
+    effects::cp(&mut world, CASTER, CASTER, 100_000.0, false);
     assert_eq!(
         cur_cp(&world),
         600.0,
@@ -220,7 +220,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
     world.data.skill_data.insert_for_test(blocker.clone());
     effects::apply_continuous_effects(&mut world, CASTER, CASTER, &blocker, None);
     set_pools(&mut world);
-    effects::cp(&mut world, CASTER, 100_000.0, false);
+    effects::cp(&mut world, CASTER, CASTER, 100_000.0, false);
     assert_eq!(cur_cp(&world), 100.0, "HP-blocked, so no CP is restored");
 }
 
@@ -618,4 +618,216 @@ fn blessing_of_eva_carries_a_flat_cp_heal() {
             .iter()
             .any(|e| matches!(e, SkillEffect::CpHeal { power } if *power == 9000.0))
     );
+}
+
+/// A static (`magicType 2`) heal-family skill: no m.atk, shot or crit terms.
+fn static_skill(id: i32, effect: SkillEffect) -> Skill {
+    let mut s = cc_skill(id, effect, "NONE");
+    s.magic_type = 2;
+    s.effect_point = 100;
+    s.is_debuff = false;
+    s
+}
+
+/// Round 8: `Heal` names the effector only when it is a player. An NPC's
+/// heal reads as the plain `S1_HP_HAS_BEEN_RESTORED`, and Cubic Heal (4051)
+/// says `REJUVENATING_HP` instead of a count.
+#[test]
+fn an_npc_heal_reads_as_a_plain_restore_and_cubic_heal_rejuvenates() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 5971;
+    let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 100, 0, 0);
+    let set_hp = |world: &mut World| {
+        let v = world.objects.get_component_mut::<Vitals>(&victim).unwrap();
+        (v.max_hp, v.cur_hp) = (1000, 500.0);
+    };
+
+    set_hp(&mut world);
+    drain(&mut victim_rx);
+    let heal = static_skill(9801, SkillEffect::Heal { power: 100.0 });
+    effects::apply_skill_effects(&mut world, NPC_OID, victim, &heal);
+    assert_eq!(hp_of(&world, victim), 600.0);
+    let out = drain(&mut victim_rx);
+    assert!(has_sm(&out, server_packets::sm_ids::S1_HP_HAS_BEEN_RESTORED));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1
+    ));
+
+    set_hp(&mut world);
+    let cubic_heal = static_skill(4051, SkillEffect::Heal { power: 100.0 });
+    effects::apply_skill_effects(&mut world, CASTER, victim, &cubic_heal);
+    assert_eq!(hp_of(&world, victim), 600.0);
+    let out = drain(&mut victim_rx);
+    assert!(has_sm(&out, server_packets::sm_ids::REJUVENATING_HP));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1
+    ));
+}
+
+/// Round 8: `Heal` opens with `isDead() || isDoor() || isHpBlocked()`; a dead
+/// player was healed back above 0 HP.
+#[test]
+fn a_dead_target_takes_no_heal() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 5971;
+    let _v = ingame_player_access(&mut world, 2, victim, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&victim).unwrap();
+        (v.max_hp, v.cur_hp, v.dead) = (1000, 0.0, true);
+    }
+    let heal = static_skill(9802, SkillEffect::Heal { power: 100.0 });
+    effects::apply_skill_effects(&mut world, CASTER, victim, &heal);
+    assert_eq!(hp_of(&world, victim), 0.0);
+}
+
+/// Round 8: `Cp` reports a gain (`S2_CP_HAS_BEEN_RESTORED_BY_C1` from
+/// someone else) and is silent on a loss; `PER` is Java's int arithmetic,
+/// `999 × −50 / 100 = −499`, not −499.5.
+#[test]
+fn a_cp_change_reports_a_gain_and_truncates_a_percent() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 5971;
+    let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
+    let set_cp = |world: &mut World, cur: f64| {
+        let p = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&victim)
+            .unwrap();
+        (p.max_cp, p.cur_cp) = (999, cur);
+    };
+    let cur_cp = |world: &World| {
+        world
+            .objects
+            .get_component::<PlayerVitals>(&victim)
+            .unwrap()
+            .cur_cp
+    };
+
+    set_cp(&mut world, 0.0);
+    drain(&mut victim_rx);
+    let gain = static_skill(
+        9803,
+        SkillEffect::Cp {
+            amount: 100.0,
+            percent: false,
+        },
+    );
+    effects::apply_skill_effects(&mut world, CASTER, victim, &gain);
+    assert_eq!(cur_cp(&world), 100.0);
+    assert!(has_sm(
+        &drain(&mut victim_rx),
+        server_packets::sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1
+    ));
+
+    set_cp(&mut world, 999.0);
+    let loss = static_skill(
+        9804,
+        SkillEffect::Cp {
+            amount: -50.0,
+            percent: true,
+        },
+    );
+    effects::apply_skill_effects(&mut world, CASTER, victim, &loss);
+    assert_eq!(cur_cp(&world), 500.0);
+    let out = drain(&mut victim_rx);
+    assert!(!has_sm(&out, server_packets::sm_ids::S1_CP_HAS_BEEN_RESTORED));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1
+    ));
+}
+
+/// Round 8: a negative `Mp` amount (Drain 4218's `-274`) takes MP away
+/// through `reduceCurrentMp`, without a "restored" line; it used to restore
+/// 0 and say so.
+#[test]
+fn a_negative_mp_amount_drains_mp() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 5971;
+    let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&victim).unwrap();
+        (v.max_mp, v.cur_mp) = (1000, 1000.0);
+    }
+    drain(&mut victim_rx);
+    let drain_mp = static_skill(
+        9805,
+        SkillEffect::MpRestore {
+            amount: -274.0,
+            percent: false,
+        },
+    );
+    effects::apply_skill_effects(&mut world, CASTER, victim, &drain_mp);
+    assert_eq!(
+        world.objects.get_component::<Vitals>(&victim).unwrap().cur_mp,
+        726.0
+    );
+    let out = drain(&mut victim_rx);
+    assert!(!has_sm(&out, server_packets::sm_ids::S1_MP_HAS_BEEN_RESTORED));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::S2_MP_HAS_BEEN_RESTORED_BY_C1
+    ));
+}
+
+/// Round 8: `ManaHeal` applies the recipient's `MANA_CHARGE` only when the
+/// skill is not static — the Mana Potion (26030) is, so Higher Mana Gain's
+/// flat bonus does not ride on it.
+#[test]
+fn a_static_mana_heal_skips_mana_charge() {
+    use crate::model::stats::Stat;
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut mods = world
+        .objects
+        .get_component::<model::components::stats::StatModifiers>(&CASTER)
+        .cloned()
+        .unwrap_or_default();
+    mods.add.insert(Stat::ManaCharge, 50.0);
+    world.objects.add_components(&CASTER, mods);
+    let set_mp = |world: &mut World| {
+        let v = world.objects.get_component_mut::<Vitals>(&CASTER).unwrap();
+        (v.max_mp, v.cur_mp) = (1000, 0.0);
+    };
+    let cur_mp = |world: &World| world.objects.get_component::<Vitals>(&CASTER).unwrap().cur_mp;
+
+    set_mp(&mut world);
+    let potion = static_skill(9806, SkillEffect::ManaHeal { power: 100.0 });
+    effects::apply_skill_effects(&mut world, CASTER, CASTER, &potion);
+    assert_eq!(cur_mp(&world), 100.0, "static: no MANA_CHARGE");
+
+    set_mp(&mut world);
+    let mut recharge = static_skill(9807, SkillEffect::ManaHeal { power: 100.0 });
+    recharge.magic_type = 1;
+    // The magic-crit roll `apply_skill_effects` takes first; a miss.
+    world.force_roll(999);
+    effects::apply_skill_effects(&mut world, CASTER, CASTER, &recharge);
+    assert_eq!(cur_mp(&world), 150.0, "magic: + MANA_CHARGE");
+}
+
+/// Round 8: `HpByLevel` at full HP still sends `S1_HP_HAS_BEEN_RESTORED` with
+/// 0, as Java does; the port used to stay silent.
+#[test]
+fn hp_by_level_at_full_hp_still_reports() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut caster_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&CASTER).unwrap();
+        (v.max_hp, v.cur_hp) = (1000, 1000.0);
+    }
+    drain(&mut caster_rx);
+    let scavenge = static_skill(9808, SkillEffect::HpByLevel { power: 260.0 });
+    effects::apply_skill_effects(&mut world, CASTER, CASTER, &scavenge);
+    assert_eq!(hp_of(&world, CASTER), 1000.0);
+    assert!(has_sm(
+        &drain(&mut caster_rx),
+        server_packets::sm_ids::S1_HP_HAS_BEEN_RESTORED
+    ));
 }

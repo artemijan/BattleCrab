@@ -741,6 +741,7 @@ fn aura_skill() -> Skill {
     s.effects = vec![SkillEffect::CallSkillOnActionTime {
         skill_id: PULSE,
         skill_level: 1,
+        skill_sub_level: 0,
         ticks: 5,
     }];
     s
@@ -823,6 +824,38 @@ fn a_party_aura_pulses_its_buff_onto_the_holders_party() {
     world.tick += 100;
     apply_due_tasks(&mut world);
     assert!(!has_buff(&world, mate, PULSE));
+}
+
+/// Round 8: `skillSubLevel` picks the pulse's enchant route — an enchanted
+/// aura pulses the enchanted pulse (`SkillHolder(id, level, subLevel)`), not
+/// the plain one. Here the enchanted pulse lasts 60 s against the plain 6 s.
+#[test]
+fn an_enchanted_aura_pulses_the_enchanted_pulse() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = switch_aura_on(&mut world, party_pulse());
+    let mut aura = aura_skill();
+    aura.effects = vec![SkillEffect::CallSkillOnActionTime {
+        skill_id: PULSE,
+        skill_level: 1,
+        skill_sub_level: 1001,
+        ticks: 5,
+    }];
+    world.data.skill_data.insert_for_test(aura);
+    let mut enchanted = party_pulse();
+    enchanted.sub_level = 1001;
+    enchanted.abnormal_time = 60;
+    world.data.skill_data.insert_enchanted_for_test(enchanted);
+    let mate = 2002;
+    let _mate_rx = ingame_caster(&mut world, 2, mate, 100, 0);
+    put_in_party(&mut world, CASTER, mate);
+
+    use_magic(&mut world, CID, CASTER, AURA, false, false);
+    world.tick += PULSE_INTERVAL;
+    apply_due_tasks(&mut world);
+    // 60 s is 600 game ticks; the plain pulse's 6 s (even doubled) is far
+    // below 300.
+    let expiry = buff_expiry(&world, mate, PULSE).expect("the mate is buffed");
+    assert!(expiry > world.tick + 300, "expires at {expiry}, now {}", world.tick);
 }
 
 /// `onStart` strips the pulsed abnormal type from the holder before blocking

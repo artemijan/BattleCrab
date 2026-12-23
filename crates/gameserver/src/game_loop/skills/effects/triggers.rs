@@ -972,9 +972,12 @@ pub(crate) fn can_cheat_death(world: &World, player: i32) -> bool {
     )
 }
 
-/// `CheatDeath.onPlayerCheatDeath` for every listener on the player. Java's
-/// percent legs divide two ints (`_hpPercent / 100`), so anything under 100
-/// sets the pool to 0.
+/// `CheatDeath.onPlayerCheatDeath` for every listener on the player.
+///
+/// J: Java's percent legs divide two ints (`_hpPercent / 100`), so anything
+/// under 100 sets the pool to 0 — the Phoenix Cubic's rebirth (10042, 70 %)
+/// would bring its owner back with no HP, MP or CP. The port takes the share
+/// Java means: `max × pct / 100`.
 pub(crate) fn cheat_death(world: &mut World, player: i32) {
     use crate::model::components::stats::Vitals;
     let listeners: Vec<(Skill, SkillEffect)> = started_skills(world, player)
@@ -1048,7 +1051,7 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             max_mp,
         );
         let share =
-            |max: f64, pct: i32, floor: i32| (pct > floor).then(|| max * f64::from(pct / 100));
+            |max: f64, pct: i32, floor: i32| (pct > floor).then(|| max * f64::from(pct) / 100.0);
         set(
             world,
             share(max_hp, hp_percent, 0),
@@ -1183,8 +1186,11 @@ pub(crate) fn call_skill_on_action_time(
     effector_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    skill_sub_level: i32,
 ) {
-    let Some(trigger) = skill_by_id(world, skill_id, skill_level) else {
+    // `SkillHolder(skillId, skillLevel, skillSubLevel).getSkill()`: an
+    // enchanted aura pulses the enchanted pulse.
+    let Some(trigger) = skill_variant(world, skill_id, skill_level, skill_sub_level) else {
         return;
     };
     if trigger.synergy {
