@@ -58,7 +58,7 @@ pub(super) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     }
     for member in RAID {
         let flags = AdminFlags {
-            invul: true,
+            undying: true,
             ..Default::default()
         };
         world.objects.add_components(&member, flags);

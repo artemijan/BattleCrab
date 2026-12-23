@@ -278,6 +278,8 @@ fn the_whirlwinds_come_and_go() {
     };
     for (member, share) in [(PLAYER, 1.0), (RAID[1], 0.05)] {
         hp(&mut world, member, share);
+        // Nothing but the giant may move their HP here.
+        game_loop::helpers::update_admin_flags(&mut world, member, |f| f.invul = true);
     }
     handle_creature_see_sweep(&mut world);
     for _ in 0..11 {

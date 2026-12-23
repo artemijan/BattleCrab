@@ -3013,3 +3013,11 @@ reason = "short component-reading closures over different components"
 [[ignore]]
 fingerprint = "47a1f8d16512987f"
 reason = "per-pool setters in two different effects (ticks vs trigger restore)"
+
+[[ignore]]
+fingerprint = "a7a57156627a0fd9"
+reason = "Q238 and Q239 are sister quests (Java has two separate scripts): the same event shape over different NPCs, pages and items"
+
+[[ignore]]
+fingerprint = "a7cbd7c4cd507ddc"
+reason = "Three one-line setters on unrelated state (a cast's potion flag, a lobby's highlighted slot, Antharas's sandstorm): same shape, nothing shared"

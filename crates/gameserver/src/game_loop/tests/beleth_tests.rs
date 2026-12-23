@@ -141,8 +141,8 @@ fn a_fight_nobody_goes_on_with() {
     enter(&mut world, wormhole);
     pass(&mut world, 298);
     assert!(!held(&world, PLAYER));
-    // The test's raid is invulnerable, but for this one.
-    game_loop::helpers::update_admin_flags(&mut world, RAID[5], |f| f.invul = false);
+    // The player was invulnerable before the scene; RAID[5] was not.
+    game_loop::helpers::update_admin_flags(&mut world, PLAYER, |f| f.invul = true);
     pass(&mut world, 5);
     assert_eq!(status(&world), 2);
     assert!(held(&world, PLAYER) && held(&world, RAID[13]));

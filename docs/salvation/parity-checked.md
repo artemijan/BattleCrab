@@ -219,6 +219,20 @@ that file's status section.
 | Templates: skill, NPC, item, player-class, experience, armor-set, cubic, transform and starting-kit loaders | fixed 2026-12-23; 10 items left, listed in the file |
 | Memory of Disaster: Wirphy and Silvera are untargetable, so Java's chase never ends | J, fixed at merge: the script makes them targetable (`npc_set_targetable` now overrides a template flag, as Java's per-instance `setTargetable` does) |
 
+## Ninth audit, 2026-12-23 (`parity-audit-2026-12-23-round9-*.md`)
+
+| What | Result |
+|---|---|
+| HP, damage and the NPC side: the 11 status classes, the rest of `Attackable`, `Npc`, `Playable` | fixed 2026-12-23 (summon hits skipped CP, duels could kill, DoT damage lines, killable town NPCs, fake death kept hate, whole-number hate, `getHating`); partial: listed in the file |
+| Skill runtime: `Skill`, `SkillCaster`, `BuffInfo`, `EffectList`, channeling, `AbstractEffect` | fixed 2026-12-23 (buff system messages, launch target list, buff/trigger/debuff pools, nothing lands on the dead, auras, herbs); left: the reflected-skill split |
+| Session and enter world (network batch 1, 33 units) | fixed 2026-12-23 (subclass char list, random start point, intro video, HWID packet layout, double spawn on select, combat-time linger, login notices) |
+| Info and status packets (network batch 2, 31 units) | fixed 2026-12-23 (heal numbers, danger icon, compass zones, non-visual transforms, live NPC speeds, per-viewer summon info) |
+| Quests batch 4 (30 quests: Seven Signs, Freya hideout, 237–464) | fixed 2026-12-23 (step buttons only at their NPC, Q452 corpse search, double hate, flat ranges) |
+| Town NPCs and services (36 scripts) | fixed 2026-12-23 (Arena Manager package, Race Track buttons, Sell Buff re-price bounds) |
+| Shield of Faith on a summon: the transfer read a stat summons don't keep | fixed at merge: read off the summon's buffs (`npc_buff_stat`) |
+| A `Folk`-typed NPC never fires `OnAttackableAttack`, so the Steam Corridor traps (19011/19012) can never arm | J, fixed at merge: a Folk still takes no HP or hate, but scripts that registered `addAttackId` hear the hit |
+| `ExPledgeCount` sent the clan's total, not `getOnlineMembersCount()` | fixed at merge |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),
