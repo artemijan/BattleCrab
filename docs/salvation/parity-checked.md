@@ -162,10 +162,10 @@ section.
 
 | What | Result |
 |---|---|
-| Castle sieges: lifecycle, schedule, registration, engraving, guards, HQ | open (28 findings: 19 V, 8 M, 1 J) |
-| Fortress sieges: registration, countdown, start/end, combat flags, `TakeFort` | matches (apart from siege 1.10, shared with castles) |
+| Castle sieges: lifecycle, schedule, registration, engraving, guards, HQ | fixed 2026-12-23 (28 findings; 1.6 UTC hours and 3.8 kept) |
+| Fortress sieges: registration, countdown, start/end, combat flags, `TakeFort` | matches; siege 1.10 (owner PvP flag at the end) fixed 2026-12-23 |
 | Olympiad: match flow, verdict, arena, packets, round and week clock, observer, manager, `/olympiadstat` | matches |
-| Olympiad noble records across rounds; heroes (clan reputation, diary, skills, count) | open (13 findings: 3 V, 7 M, 3 J) |
+| Olympiad noble records across rounds; heroes (clan reputation, diary, skills, count) | fixed 2026-12-23 (13 findings; two Java bugs already not copied) |
 
 ## Not yet checked
 
