@@ -75,14 +75,18 @@ impl QuestScript for Q00137TempleChampionPart1 {
                 }
                 ctx.start_quest();
             }
-            "30070-05.html" => ctx.set_var("talk", "1"),
-            "30070-06.html" => ctx.set_var("talk", "2"),
+            // Round 5: Java sets the step at any cond, which at cond 3 skips
+            // the hand-in; the pages belong to cond 1.
+            "30070-05.html" if ctx.is_cond(1) => ctx.set_var("talk", "1"),
+            "30070-06.html" if ctx.is_cond(1) => ctx.set_var("talk", "2"),
             "30070-08.html" if ctx.is_cond(1) => {
                 ctx.unset("talk");
                 ctx.set_cond(2, true);
             }
+            // Round 5: and only once the fragments are handed in.
             "30070-16.html"
                 if ctx.is_cond(3)
+                    && ctx.get_int("talk") == 1
                     && ctx.quest_items_count(EXECUTOR) > 0
                     && ctx.quest_items_count(MISSIONARY) > 0 =>
             {

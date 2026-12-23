@@ -689,6 +689,46 @@ fn quest_q00037_make_formal_wear() {
     assert!(quest_completed(&world, 3001, q));
 }
 
+/// Round 5: each of 37's step buttons answers at its own step. Java's last
+/// one made the wear at cond 1 for a holder of the shoes box, and Jeremy's
+/// cookie button moved the quest on from any step.
+#[test]
+fn quest_q00037_buttons_wait_for_their_step() {
+    const FORMAL_WEAR: i32 = 6408;
+    const DRESS_SHOES_BOX: i32 = 7113;
+    const BOX_OF_COOKIES: i32 = 7159;
+    const SIGNET_RING: i32 = 7164;
+    let (alexis, leikar, jeremy) = (NPC_OID, NPC_OID + 1, NPC_OID + 2);
+    let (mut world, _rx) = formal_wear_world(
+        &[(alexis, 30842), (leikar, 31520), (jeremy, 31521)],
+        &[
+            (SIGNET_RING, "q", true),
+            (BOX_OF_COOKIES, "q", true),
+            (DRESS_SHOES_BOX, "q", true),
+            (FORMAL_WEAR, "reward", false),
+        ],
+    );
+    let q = "Q00037_MakeFormalWear";
+    quest_talk(&mut world, q, alexis);
+    quest_event(&mut world, q, alexis, "30842-03.htm");
+    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+
+    give_item(&mut world, 3001, 0x0037_5000, DRESS_SHOES_BOX, 1);
+    quest_event(&mut world, q, leikar, "31520-12.html");
+    assert_eq!(item_count(&world, 3001, FORMAL_WEAR), 0, "not at cond 1");
+    assert_eq!(item_count(&world, 3001, DRESS_SHOES_BOX), 1);
+    assert!(!quest_completed(&world, 3001, q));
+
+    quest_event(&mut world, q, jeremy, "31521-05.html");
+    assert_eq!(quest_cond(&world, 3001, q), Some(1), "no skip to the cookies");
+    assert_eq!(item_count(&world, 3001, BOX_OF_COOKIES), 0);
+
+    quest_event(&mut world, q, leikar, "31520-02.html");
+    quest_event(&mut world, q, leikar, "31520-02.html");
+    assert_eq!(quest_cond(&world, 3001, q), Some(2));
+    assert_eq!(item_count(&world, 3001, SIGNET_RING), 1, "one ring");
+}
+
 /// F59: Ferris wants the 180 Iron Ore and 360 Cokes his pages name, not ten
 /// of each.
 #[test]

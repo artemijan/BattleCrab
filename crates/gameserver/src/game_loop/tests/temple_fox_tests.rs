@@ -47,6 +47,50 @@ fn q137_temple_champion_part1() {
     assert_eq!(item_count(&world, PLAYER, 10334), 0);
 }
 
+/// Round 5: Sylvain's talk buttons set the step only at cond 1, and his pay
+/// waits for the fragments to be handed in.
+#[test]
+fn q137_pay_waits_for_the_fragments() {
+    let (mut world, _rx) = ti_world(35);
+    complete(&mut world, "Q00134_TempleMissionary");
+    complete(&mut world, "Q00135_TempleExecutor");
+    let sylvain = npc_here(&mut world, SYLVAIN);
+    talk(&mut world, sylvain, Q137);
+    event(&mut world, sylvain, Q137, "30070-02.htm");
+    event(&mut world, sylvain, Q137, "30070-08.html");
+    for _ in 0..30 {
+        kill(&mut world, 20055);
+    }
+    assert_eq!(quest_cond(&world, PLAYER, Q137), Some(3));
+    give_item(&mut world, PLAYER, 990_303, 10334, 1);
+    give_item(&mut world, PLAYER, 990_304, 10339, 1);
+    event(&mut world, sylvain, Q137, "30070-05.html");
+    event(&mut world, sylvain, Q137, "30070-16.html");
+    assert!(!quest_completed(&world, PLAYER, Q137), "fragments not handed in");
+    talk(&mut world, sylvain, Q137);
+    assert_eq!(item_count(&world, PLAYER, 10340), 0, "handed in now");
+    event(&mut world, sylvain, Q137, "30070-16.html");
+    assert!(quest_completed(&world, PLAYER, Q137));
+}
+
+/// Round 5: once the message is taken, the angel has no more to say about
+/// the quest (Java's no-quest page).
+#[test]
+fn q143_angel_is_silent_after_the_message() {
+    const Q143: &str = "Q00143_FallenAngelRequestOfDusk";
+    let (mut world, mut rx) = ti_world(40);
+    let angel = npc_here(&mut world, 32369);
+    super::tauti_tests::give_quest(&mut world, PLAYER, Q143, "3");
+    drain(&mut rx);
+    talk(&mut world, angel, Q143);
+    assert!(any_html(&mut rx).contains("The angel looks lost"));
+    super::tauti_tests::give_quest(&mut world, PLAYER, Q143, "5");
+    talk(&mut world, angel, Q143);
+    let page = any_html(&mut rx);
+    assert!(!page.is_empty());
+    assert!(!page.contains("The angel looks lost"), "{page}");
+}
+
 /// 138 round Pupina, Angus and Sla. F170: Sylvain pays only at cond 7.
 #[test]
 fn q138_temple_champion_part2() {

@@ -169,7 +169,7 @@ impl QuestScript for Q00143FallenAngelRequestOfDusk {
                 2 => "32369-07.html",
                 _ => "32369-02.html",
             },
-            (ANGEL, _) if ctx.is_started() => "32369-01.html",
+            (ANGEL, 1..=3) if ctx.is_started() => "32369-01.html",
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())
