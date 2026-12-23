@@ -1,0 +1,555 @@
+# Coverage census: `scripts/handlers/`
+
+**Part:** `dist/game/data/scripts/handlers/` of L2J_Mobius Salvation
+(`368d1d560b0`, `L2J_Mobius_05.0_Salvation`): 807 Java files, 80,278 lines.
+Effect handlers, skill conditions, target / affect-scope / affect-object
+handlers, admin, user and voiced commands, chat channels, bypass and
+community-board handlers, click and shift-click actions, player actions, item
+handlers, daily missions, punishments, the NPC conditions and the master
+handlers. **Date:** 2026-12-23. Read-only census; no code was changed.
+
+**Method.**
+- Java file list and line counts from `git ls-tree` / `git show … | wc -l` at
+  `368d1d560b0`. One unit = one Java file.
+- **Port side, skill handlers:** each effect name, skill-condition name
+  (class name minus `SkillCondition`, as `SkillConditionMasterHandler`
+  registers it) and target / affect-scope / affect-object enum name was looked
+  up as a string literal in the port's skill parser
+  (`crates/gameserver/src/data/skill_data/`). The file it sits in gives the
+  family and the port location. Every name with no parser arm was then looked
+  up in the port's dist XML (`dist/game/data`): none of them is named by any
+  skill, item or augment option, so they are **n/a**.
+- **Port side, other handlers:** each class name grepped across
+  `crates/gameserver/src` (doc comments name their Java source), then checked
+  at the dispatch point (`client/actions.rs`, `client/bypass.rs`,
+  `client/user_commands.rs`, `social/chat/mod.rs`, `items/etc_item.rs`,
+  `combat/target.rs`, `admin/`). Optional handlers were checked against the
+  dist's `config/Custom/*.ini` defaults and `MasterHandler`'s gates.
+- **Audit side:** every class name (and, for skill handlers, its XML name)
+  grepped in `docs/salvation/parity-audit-*.md` and `parity-checked.md`, and
+  each hit read in context. A unit counts as **audited** only when it sits in
+  a finding or a "Compared and found matching" list; a mention in a
+  "Not reached" / "Not covered" list leaves it **ported, not audited** (noted).
+  **partial** = an audit compared one part of the file (the note says which).
+  `PLAN_SALVATION.md` slices (S7 effect slices, R14a/R14b) describe port work
+  against Java, not an after-the-fact audit; they are cited as notes only and
+  do not count as audited.
+- Port paths are relative to `crates/gameserver/src/`.
+
+**Audit references.**
+
+| Ref | File |
+|---|---|
+| R1 | `parity-audit-2026-12-22.md` (core loop, economy, group and town) |
+| R2 | `parity-audit-2026-12-22-round2.md` (skills, crafting, pets, chat/clan halls) |
+| R3 | `parity-audit-2026-12-23-round3.md` (sieges, Olympiad) |
+| R4 auction / fishing / manor | `parity-audit-2026-12-23-round4-*.md` |
+| PC | `parity-checked.md` |
+| PLAN | `docs/PLAN_SALVATION.md` (R14a / R14b: handlers with no name match) |
+
+## Summary
+
+| Status | Units | Java lines |
+|---|---:|---:|
+| audited | 78 | 7947 |
+| partial | 18 | 3439 |
+| ported, not audited | 643 | 64156 |
+| not ported | 8 | 433 |
+| n/a | 60 | 4303 |
+| **total** | **807** | **80278** |
+
+**Audited: 11.6% of units** and **12.7% of lines** (partial counted as half, n/a left out).
+
+By directory:
+
+| Directory | Units | Lines | audited | partial | ported, not audited | not ported | n/a | % audited (units / lines) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (top level) | 5 | 1410 | 0 | 1 | 3 | 0 | 1 | 12% / 27% |
+| actions/click | 10 | 893 | 0 | 0 | 10 | 0 | 0 | 0% / 0% |
+| actions/shiftclick | 6 | 517 | 0 | 0 | 1 | 5 | 0 | 0% / 0% |
+| actions/user | 24 | 1741 | 14 | 2 | 6 | 2 | 0 | 62% / 55% |
+| bypass/communityboard | 9 | 1759 | 5 | 0 | 4 | 0 | 0 | 56% / 87% |
+| bypass/npc | 21 | 2813 | 8 | 1 | 10 | 1 | 1 | 42% / 30% |
+| chat/channels | 14 | 1327 | 13 | 0 | 0 | 0 | 1 | 100% / 100% |
+| chat/commands/admin | 82 | 21356 | 1 | 0 | 80 | 0 | 1 | 1% / 0% |
+| chat/commands/user | 15 | 1213 | 3 | 0 | 12 | 0 | 0 | 20% / 19% |
+| chat/commands/voiced | 14 | 2470 | 0 | 6 | 2 | 0 | 6 | 38% / 45% |
+| conditions | 3 | 143 | 0 | 0 | 0 | 0 | 3 | 0% / 0% |
+| dailymissions | 10 | 951 | 0 | 1 | 9 | 0 | 0 | 5% / 5% |
+| items | 32 | 3872 | 13 | 2 | 15 | 0 | 2 | 47% / 40% |
+| punishments | 3 | 603 | 0 | 2 | 1 | 0 | 0 | 33% / 40% |
+| skill/conditions | 122 | 6589 | 5 | 0 | 91 | 0 | 26 | 5% / 8% |
+| skill/effects | 385 | 28159 | 15 | 3 | 348 | 0 | 19 | 5% / 6% |
+| skill/targets (incl. affectobject, affectscope) | 52 | 4462 | 1 | 0 | 51 | 0 | 0 | 2% / 3% |
+
+## Full table
+
+### (top level)
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `ConditionMasterHandler.java` | 36 | n/a | - | Registers the three `conditions/` factories; nothing in Java ever asks `ConditionHandler` for one (PLAN R14a) |
+| `DailyMissionMasterHandler.java` | 55 | ported, not audited | data/daily_mission_data.rs | Name → handler table; the port's `MissionHandler` parse |
+| `EffectMasterHandler.java` | 422 | ported, not audited | data/skill_data/build/*.rs | Name → effect table; the port's parser match arms (the census below follows it name by name) |
+| `MasterHandler.java` | 740 | partial | game_loop/social/chat/mod.rs (voiced gates) | R2 chat "Compared": the voiced-command set and its config gates; the other registration lists not compared |
+| `SkillConditionMasterHandler.java` | 157 | ported, not audited | data/skill_data/mod.rs (condition parser) | Name → condition table |
+
+### actions/click
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `actions/click/ArtefactClick.java` | 69 | ported, not audited | game_loop/combat/target.rs (generic NPC branch) | No artefact-specific branch; select/interact through the NPC path |
+| `actions/click/DecoyClick.java` | 50 | ported, not audited | game_loop/combat/target.rs (generic NPC branch) | No decoy-specific branch |
+| `actions/click/DoorClick.java` | 109 | ported, not audited | game_loop/combat/target.rs, combat/intent.rs | `DoorAction` in port comments |
+| `actions/click/ItemClick.java` | 61 | ported, not audited | game_loop/combat/target.rs | `ItemAction`: walk-to-pickup, mercenary-ticket refusal |
+| `actions/click/NpcClick.java` | 155 | ported, not audited | game_loop/combat/target.rs, combat/intent.rs | `NpcAction` interact path (G8) |
+| `actions/click/PetClick.java` | 95 | ported, not audited | game_loop/combat/target.rs | R2 pets "Not reached": target rules for clicking a summon |
+| `actions/click/PlayerClick.java` | 121 | ported, not audited | game_loop/combat/target.rs | Store walk-up part touched by R1 §B "Clicking a store … walking up" (fixed); the rest not compared |
+| `actions/click/StaticObjectClick.java` | 89 | ported, not audited | game_loop/combat/target.rs (`read_static_object`) |  |
+| `actions/click/SummonClick.java` | 94 | ported, not audited | game_loop/combat/target.rs | R2 pets "Not reached" |
+| `actions/click/TrapClick.java` | 50 | ported, not audited | game_loop/combat/target.rs |  |
+
+### actions/shiftclick
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `actions/shiftclick/DoorShiftClick.java` | 83 | not ported | - | GM door info window; the port's shift-click handles NPCs only |
+| `actions/shiftclick/ItemShiftClick.java` | 49 | not ported | - | GM item info window |
+| `actions/shiftclick/NpcShiftClick.java` | 225 | ported, not audited | game_loop/admin/npc_info.rs, game_loop/npc/view.rs | GM `npcinfo` branch + `AltGameViewNpc` player view |
+| `actions/shiftclick/PlayerShiftClick.java` | 54 | not ported | - | GM character info on shift-click |
+| `actions/shiftclick/StaticObjectShiftClick.java` | 53 | not ported | - | GM static-object info |
+| `actions/shiftclick/SummonShiftClick.java` | 53 | not ported | - | GM summon info |
+
+### actions/user
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `actions/user/AirshipAction.java` | 77 | ported, not audited | game_loop/space/clan_airships.rs |  |
+| `actions/user/BotReport.java` | 43 | ported, not audited | game_loop/moderation/bot_report.rs |  |
+| `actions/user/InstanceZoneInfo.java` | 35 | not ported | - | `ActionData.xml` names it (1 row); `client/actions.rs` has no arm (warns). `/instancezone` covers the same window |
+| `actions/user/PetAttack.java` | 75 | audited | game_loop/servitor/ai.rs | R2 pets §2.2 (`Summon.canAttack`) |
+| `actions/user/PetHold.java` | 55 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 (Stop/Hold state) |
+| `actions/user/PetMove.java` | 56 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
+| `actions/user/PetSkillUse.java` | 80 | audited | game_loop/servitor/ai.rs | R2 pets §2.8 |
+| `actions/user/PetStop.java` | 54 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 |
+| `actions/user/PrivateStore.java` | 124 | partial | game_loop/client/actions.rs, commerce/private_store.rs | R1 §B Private store (manufacture action 51 refusals, store paths); the package/sell/buy branches of the handler itself not walked |
+| `actions/user/Ride.java` | 34 | audited | game_loop/client/actions.rs, admin/mounts.rs | R2 pets §2.1 |
+| `actions/user/RunWalk.java` | 45 | ported, not audited | game_loop/client/actions.rs |  |
+| `actions/user/ServitorAttack.java` | 66 | audited | game_loop/servitor/ai.rs | R2 pets §2.2 |
+| `actions/user/ServitorHold.java` | 51 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 |
+| `actions/user/ServitorMode.java` | 71 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
+| `actions/user/ServitorMove.java` | 59 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
+| `actions/user/ServitorSkillUse.java` | 65 | audited | game_loop/servitor/ai.rs | R2 pets §2.5 (`Summon.useMagic` refusals) |
+| `actions/user/ServitorStop.java` | 50 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 |
+| `actions/user/SitStand.java` | 92 | partial | game_loop/character/sit_stand.rs | PC "Movement and actions": 2.5 s guard, sit at arrival; the throne/chair and fake-death branches not compared |
+| `actions/user/SocialAction.java` | 358 | ported, not audited | game_loop/client/actions.rs (`social_action`) | 358 lines; R4 fishing notes social actions are refused while fishing |
+| `actions/user/TacticalSignTarget.java` | 41 | ported, not audited | game_loop/party/tactical.rs |  |
+| `actions/user/TacticalSignUse.java` | 41 | ported, not audited | game_loop/party/tactical.rs |  |
+| `actions/user/TeleportBookmark.java` | 33 | not ported | - | `ActionData.xml` names it; no arm in `client/actions.rs` (bookmarks themselves are in `character/bookmarks.rs`) |
+| `actions/user/UnsummonPet.java` | 64 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
+| `actions/user/UnsummonServitor.java` | 72 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
+
+### bypass/communityboard
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `bypass/communityboard/ClanBoard.java` | 322 | audited | game_loop/community_board/clan.rs | R1 §C Community board; PC "clan list, clan home, notice pages" |
+| `bypass/communityboard/DropSearchBoard.java` | 469 | audited | game_loop/community_board/drop_search.rs | R1 §C Community board; PC "drop chance format", NPC trace |
+| `bypass/communityboard/FavoriteBoard.java` | 146 | audited | game_loop/community_board/favorites.rs | PC "Community board: … favourites" |
+| `bypass/communityboard/FriendsBoard.java` | 60 | ported, not audited | game_loop/community_board/mod.rs, home.rs | R2 chat "Not covered" |
+| `bypass/communityboard/HomeBoard.java` | 409 | audited | game_loop/community_board/home.rs, util.rs, merchant.rs | R1 §C; PC "routing, refusal texts, buffs, heal"; siege/fake-death/karma gates fixed |
+| `bypass/communityboard/HomepageBoard.java` | 47 | ported, not audited | game_loop/community_board/favorites.rs, mod.rs |  |
+| `bypass/communityboard/MailBoard.java` | 57 | ported, not audited | game_loop/community_board/home.rs |  |
+| `bypass/communityboard/MemoBoard.java` | 58 | ported, not audited | game_loop/community_board/home.rs |  |
+| `bypass/communityboard/RegionBoard.java` | 191 | audited | game_loop/community_board/clan.rs | R1 §C; PC "region … pages" |
+
+### bypass/npc
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `bypass/npc/Augment.java` | 75 | audited | game_loop/client/bypass.rs, items/augment.rs | R2 crafting "Compared": `Augment` bypass |
+| `bypass/npc/Buy.java` | 72 | audited | game_loop/commerce/shop.rs | R1 §B NPC shops; PC "NPC buy, sell, refund" |
+| `bypass/npc/ChatLink.java` | 74 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/ClanWarehouse.java` | 143 | audited | game_loop/commerce/warehouse.rs | R1 §B Warehouse; PC "clan warehouse refusals and view privilege" |
+| `bypass/npc/EnsoulWindow.java` | 67 | ported, not audited | game_loop/items/ensoul.rs |  |
+| `bypass/npc/FindPvP.java` | 161 | n/a | - | `EnableFindPvP = False` (Custom/FindPvP.ini); not ported |
+| `bypass/npc/Freight.java` | 93 | audited | game_loop/commerce/warehouse.rs | R1 §B Warehouse; PC Freight rows |
+| `bypass/npc/ItemAuctionLink.java` | 139 | audited | game_loop/items/item_auction.rs | R4 auction §4 |
+| `bypass/npc/Link.java` | 142 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/Multisell.java` | 77 | audited | game_loop/commerce/multisell.rs | R1 §B NPC shops; PC Multisell rows |
+| `bypass/npc/NpcViewMod.java` | 633 | ported, not audited | game_loop/npc/view.rs | 633 lines: drop/spoil lists, skills, stats pages |
+| `bypass/npc/Observation.java` | 182 | ported, not audited | game_loop/space/observation.rs | Broadcasting Tower seats (Olympiad observer in R3 is another path) |
+| `bypass/npc/PlayerHelp.java` | 83 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/PrivateWarehouse.java` | 107 | audited | game_loop/commerce/warehouse.rs | R1 §B Warehouse; PC "Warehouse deposit and withdraw packets", empty warehouse |
+| `bypass/npc/ReleaseAttribute.java` | 52 | partial | game_loop/items/attributes.rs | R2 crafting "Compared": `RequestExRemoveItemAttribute` prices/order; the bypass's window opening not named |
+| `bypass/npc/ScriptLink.java` | 358 | ported, not audited | game_loop/quests/dispatch.rs | 358 lines: quest list/talk routing |
+| `bypass/npc/SkillList.java` | 52 | audited | game_loop/skills/acquire.rs | R2 skills §1 and "Compared": `Folk.showSkillList` |
+| `bypass/npc/TerritoryStatus.java` | 86 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/TutorialClose.java` | 48 | ported, not audited | game_loop/quests/dispatch.rs | PC "Tutorial (login hook, pages, voice)" matches, the close bypass not named |
+| `bypass/npc/VoiceCommand.java` | 73 | not ported | - | No `voice` verb in `client/bypass.rs` |
+| `bypass/npc/Wear.java` | 96 | ported, not audited | game_loop/commerce/shop.rs (try-on) |  |
+
+### chat/channels
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `chat/channels/ChatAlliance.java` | 69 | audited | game_loop/social/chat/mod.rs | R2 chat §1.1, §1.7 |
+| `chat/channels/ChatClan.java` | 66 | audited | game_loop/social/chat/mod.rs | R2 chat §1.4, §1.7 |
+| `chat/channels/ChatGeneral.java` | 131 | audited | game_loop/social/chat/mod.rs | R2 chat §1.3, "Compared" |
+| `chat/channels/ChatHeroVoice.java` | 99 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
+| `chat/channels/ChatParty.java` | 66 | audited | game_loop/social/chat/mod.rs, party/mod.rs | R2 chat §1.4, §1.7 |
+| `chat/channels/ChatPartyMatchRoom.java` | 87 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
+| `chat/channels/ChatPartyRoomAll.java` | 63 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
+| `chat/channels/ChatPartyRoomCommander.java` | 63 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
+| `chat/channels/ChatPetition.java` | 67 | audited | game_loop/social/chat/mod.rs | R2 chat §1.11 |
+| `chat/channels/ChatRandomizer.java` | 55 | n/a | - | Faction chat; `EnableFactionSystem = False`; R2 chat "Not covered" |
+| `chat/channels/ChatShout.java` | 133 | audited | game_loop/social/chat/mod.rs | R2 chat §1.2, §1.13 |
+| `chat/channels/ChatTrade.java` | 133 | audited | game_loop/social/chat/mod.rs | R2 chat §1.2, "Compared" |
+| `chat/channels/ChatWhisper.java` | 149 | audited | game_loop/social/chat/mod.rs | R2 chat §1.8, "Compared" |
+| `chat/channels/ChatWorld.java` | 146 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
+
+### chat/commands/admin
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `chat/commands/admin/AdminAdmin.java` | 529 | ported, not audited | game_loop/admin/mod.rs, flags.rs, menu.rs |  |
+| `chat/commands/admin/AdminAnnouncements.java` | 559 | ported, not audited | game_loop/admin/announcements.rs |  |
+| `chat/commands/admin/AdminAugment.java` | 125 | ported, not audited | game_loop/admin/items.rs | PLAN R14b (F158) |
+| `chat/commands/admin/AdminBuffs.java` | 601 | ported, not audited | game_loop/admin/skills.rs |  |
+| `chat/commands/admin/AdminCamera.java` | 94 | ported, not audited | game_loop/admin/effects.rs | PLAN R14b (F160) |
+| `chat/commands/admin/AdminCastle.java` | 264 | ported, not audited | game_loop/admin/castle.rs |  |
+| `chat/commands/admin/AdminChangeAccessLevel.java` | 144 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminClan.java` | 223 | ported, not audited | game_loop/admin/pledge.rs |  |
+| `chat/commands/admin/AdminClanHall.java` | 321 | ported, not audited | game_loop/admin/gm_util.rs | R2 clan halls "Not covered" |
+| `chat/commands/admin/AdminCreateItem.java` | 439 | ported, not audited | game_loop/admin/items.rs |  |
+| `chat/commands/admin/AdminCursedWeapons.java` | 238 | ported, not audited | game_loop/admin/cursed_weapons.rs |  |
+| `chat/commands/admin/AdminDebug.java` | 420 | ported, not audited | game_loop/admin/debug_draw.rs |  |
+| `chat/commands/admin/AdminDelete.java` | 197 | ported, not audited | game_loop/admin/spawn.rs |  |
+| `chat/commands/admin/AdminDestroyItems.java` | 68 | ported, not audited | game_loop/admin/items.rs |  |
+| `chat/commands/admin/AdminDisconnect.java` | 80 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminDoorControl.java` | 240 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminEditChar.java` | 1768 | ported, not audited | game_loop/admin/editchar.rs | 1768 lines, the largest admin file |
+| `chat/commands/admin/AdminEffects.java` | 799 | ported, not audited | game_loop/admin/effects.rs |  |
+| `chat/commands/admin/AdminElement.java` | 196 | ported, not audited | game_loop/admin/character.rs |  |
+| `chat/commands/admin/AdminEnchant.java` | 240 | ported, not audited | game_loop/admin/character.rs, items.rs |  |
+| `chat/commands/admin/AdminEvents.java` | 168 | ported, not audited | game_loop/admin/events.rs | PLAN R14b: TvT only (Java's other custom events not ported) |
+| `chat/commands/admin/AdminExpSp.java` | 209 | ported, not audited | game_loop/admin/character.rs |  |
+| `chat/commands/admin/AdminFakePlayers.java` | 88 | n/a | - | `EnableFakePlayers = False`; fake players not ported |
+| `chat/commands/admin/AdminFence.java` | 228 | ported, not audited | game_loop/admin/fences.rs |  |
+| `chat/commands/admin/AdminFightCalculator.java` | 368 | ported, not audited | game_loop/admin/fight_calculator.rs | PLAN R14b (F165) |
+| `chat/commands/admin/AdminFortSiege.java` | 193 | ported, not audited | game_loop/admin/fort_siege.rs |  |
+| `chat/commands/admin/AdminGeodata.java` | 705 | ported, not audited | game_loop/admin/geo_editor.rs | Server runs without geodata for now (D5) |
+| `chat/commands/admin/AdminGm.java` | 56 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminGmChat.java` | 132 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminGmSpeed.java` | 120 | ported, not audited | game_loop/admin/teleport.rs |  |
+| `chat/commands/admin/AdminGoto.java` | 207 | ported, not audited | game_loop/admin/teleport.rs | PLAN R14b (F161) |
+| `chat/commands/admin/AdminGraciaSeeds.java` | 89 | ported, not audited | game_loop/admin/gracia_seeds.rs |  |
+| `chat/commands/admin/AdminGrandBoss.java` | 447 | ported, not audited | game_loop/admin/grand_boss.rs |  |
+| `chat/commands/admin/AdminHeal.java` | 129 | ported, not audited | game_loop/admin/vitals.rs |  |
+| `chat/commands/admin/AdminHelp.java` | 114 | ported, not audited | game_loop/admin/menu.rs | PLAN R14b (F159) |
+| `chat/commands/admin/AdminHide.java` | 86 | ported, not audited | game_loop/admin/flags.rs |  |
+| `chat/commands/admin/AdminHtml.java` | 121 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminHwid.java` | 84 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminInstance.java` | 322 | ported, not audited | game_loop/admin/instance.rs |  |
+| `chat/commands/admin/AdminInstanceZone.java` | 147 | ported, not audited | game_loop/admin/instance.rs |  |
+| `chat/commands/admin/AdminInvul.java` | 126 | ported, not audited | game_loop/admin/flags.rs |  |
+| `chat/commands/admin/AdminKick.java` | 81 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminKill.java` | 166 | ported, not audited | game_loop/admin/vitals.rs |  |
+| `chat/commands/admin/AdminLevel.java` | 125 | ported, not audited | game_loop/admin/character.rs |  |
+| `chat/commands/admin/AdminLogin.java` | 259 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminManor.java` | 71 | audited | game_loop/admin/castle.rs | R4 manor §2 "Owner change and `//manor`" |
+| `chat/commands/admin/AdminMenu.java` | 332 | ported, not audited | game_loop/admin/moderation.rs, teleport.rs |  |
+| `chat/commands/admin/AdminMessages.java` | 117 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminMissingHtmls.java` | 179 | ported, not audited | game_loop/admin/missing_htmls.rs |  |
+| `chat/commands/admin/AdminOlympiad.java` | 296 | ported, not audited | game_loop/admin/olympiad.rs | R3 Olympiad "Not reached"; PLAN R14b (F163, F164) |
+| `chat/commands/admin/AdminOnline.java` | 114 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminPForge.java` | 665 | ported, not audited | game_loop/admin/pforge.rs |  |
+| `chat/commands/admin/AdminPathNode.java` | 77 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminPcCafePoints.java` | 216 | ported, not audited | game_loop/admin/points.rs |  |
+| `chat/commands/admin/AdminPetition.java` | 133 | ported, not audited | game_loop/moderation/petition.rs |  |
+| `chat/commands/admin/AdminPledge.java` | 266 | ported, not audited | game_loop/admin/pledge.rs |  |
+| `chat/commands/admin/AdminPremium.java` | 185 | ported, not audited | game_loop/admin/premium.rs |  |
+| `chat/commands/admin/AdminPrimePoints.java` | 195 | ported, not audited | game_loop/admin/points.rs |  |
+| `chat/commands/admin/AdminPunishment.java` | 470 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminQuest.java` | 406 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminRegions.java` | 117 | ported, not audited | game_loop/admin/debug_draw.rs | PLAN R14b |
+| `chat/commands/admin/AdminReload.java` | 377 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminRepairChar.java` | 111 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminRes.java` | 174 | ported, not audited | game_loop/admin/vitals.rs |  |
+| `chat/commands/admin/AdminRide.java` | 147 | ported, not audited | game_loop/admin/mounts.rs, transforms.rs |  |
+| `chat/commands/admin/AdminScan.java` | 214 | ported, not audited | game_loop/admin/spawn.rs |  |
+| `chat/commands/admin/AdminServerInfo.java` | 174 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminShop.java` | 129 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminShowQuests.java` | 400 | ported, not audited | game_loop/admin/editchar.rs, gm_util.rs |  |
+| `chat/commands/admin/AdminShutdown.java` | 129 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminSkill.java` | 849 | ported, not audited | game_loop/admin/skills.rs, pledge.rs |  |
+| `chat/commands/admin/AdminSpawn.java` | 929 | ported, not audited | game_loop/admin/spawn.rs | 929 lines |
+| `chat/commands/admin/AdminSummon.java` | 84 | ported, not audited | game_loop/admin/spawn.rs |  |
+| `chat/commands/admin/AdminSuperHaste.java` | 92 | ported, not audited | game_loop/admin/teleport.rs |  |
+| `chat/commands/admin/AdminTarget.java` | 75 | ported, not audited | game_loop/admin/moderation.rs |  |
+| `chat/commands/admin/AdminTargetSay.java` | 76 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminTeleport.java` | 613 | ported, not audited | game_loop/admin/teleport.rs |  |
+| `chat/commands/admin/AdminTest.java` | 102 | ported, not audited | game_loop/admin/gm_util.rs |  |
+| `chat/commands/admin/AdminTransform.java` | 123 | ported, not audited | game_loop/admin/transforms.rs |  |
+| `chat/commands/admin/AdminVitality.java` | 102 | ported, not audited | game_loop/admin/character.rs |  |
+| `chat/commands/admin/AdminZone.java` | 184 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminZoneBuild.java` | 118 | ported, not audited | game_loop/admin/zone_build.rs | PLAN R14b (F162) |
+
+### chat/commands/user
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `chat/commands/user/ChannelDelete.java` | 62 | ported, not audited | game_loop/client/user_commands.rs | R2 chat "Not covered": user commands |
+| `chat/commands/user/ChannelInfo.java` | 60 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/ChannelLeave.java` | 72 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/ClanPenalty.java` | 94 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/ClanWarsList.java` | 137 | ported, not audited | game_loop/client/user_commands.rs | Id 90 shadowed by InstanceZone, kept as Java |
+| `chat/commands/user/Dismount.java` | 58 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/InstanceZone.java` | 51 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/Loc.java` | 82 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/Mount.java` | 49 | audited | game_loop/client/user_commands.rs | R2 pets §2.10 (`/mount` gates) |
+| `chat/commands/user/MyBirthday.java` | 62 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/OlympiadStat.java` | 78 | audited | game_loop/client/user_commands.rs | R3 Olympiad "Compared": `/olympiadstat` |
+| `chat/commands/user/PartyInfo.java` | 94 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/SiegeStatus.java` | 99 | audited | game_loop/client/user_commands.rs | PC second pass: "Siege kill / death counters and `/siegestatus`" |
+| `chat/commands/user/Time.java` | 93 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/Unstuck.java` | 122 | ported, not audited | game_loop/client/user_commands.rs |  |
+
+### chat/commands/voiced
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `chat/commands/voiced/AutoPlay.java` | 777 | partial | game_loop/automation/play.rs | R2 chat "Compared": registration gate only; internals "Not covered" (777 lines). `EnableAutoPlay = False` |
+| `chat/commands/voiced/AutoPotion.java` | 81 | partial | game_loop/automation/potions.rs | R2 chat: gate only. `AutoPotionsEnabled = false` |
+| `chat/commands/voiced/Banking.java` | 89 | partial | game_loop/social/chat/mod.rs | R2 chat: gate only. `BankingEnabled = False` |
+| `chat/commands/voiced/CastleHandler.java` | 144 | n/a | - | Commented out of `MasterHandler`, never registered (PLAN R14a) |
+| `chat/commands/voiced/ChangePassword.java` | 122 | n/a | - | `AllowChangePassword = False`: Java never registers it; port leaves it out on purpose (`chat/mod.rs` voiced doc) |
+| `chat/commands/voiced/ChatAdmin.java` | 187 | partial | game_loop/social/chat/mod.rs | R2 chat: gate only (`ChatAdmin = True`, so live) |
+| `chat/commands/voiced/ClanHandler.java` | 96 | n/a | - | Commented out of `MasterHandler` (PLAN R14a) |
+| `chat/commands/voiced/ExperienceGain.java` | 67 | ported, not audited | game_loop/social/chat/mod.rs | PLAN R14a; registered unconditionally, so live |
+| `chat/commands/voiced/Lang.java` | 100 | n/a | - | `MultiLangEnable = False`; not ported |
+| `chat/commands/voiced/Offline.java` | 69 | ported, not audited | game_loop/commerce/offline_trade.rs | Live (`EnableOfflineCommand = True`) |
+| `chat/commands/voiced/OfflinePlay.java` | 113 | n/a | - | `EnableOfflinePlayCommand = False`; not ported |
+| `chat/commands/voiced/Online.java` | 62 | partial | game_loop/social/chat/mod.rs | R2 chat: gate only. `EnableOnlineCommand = False` |
+| `chat/commands/voiced/Premium.java` | 107 | partial | game_loop/social/chat/mod.rs, admin/premium.rs | R2 chat: gate only. `EnablePremiumSystem = False` |
+| `chat/commands/voiced/Wedding.java` | 456 | n/a | - | `AllowWedding = False`; D7 leaves Wedding off |
+
+### conditions
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `conditions/CategoryTypeCondition.java` | 57 | n/a | - | Dead in Java: nothing asks `ConditionHandler` (PLAN R14a) |
+| `conditions/NpcLevelCondition.java` | 43 | n/a | - | Dead in Java (PLAN R14a) |
+| `conditions/PlayerLevelCondition.java` | 43 | n/a | - | Dead in Java (PLAN R14a) |
+
+### dailymissions
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `dailymissions/BossDailyMissionHandler.java` | 120 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/CeremonyOfChaosDailyMissionHandler.java` | 91 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/FishingDailyMissionHandler.java` | 102 | partial | game_loop/clans/mission.rs | R4 fishing "Compared": counts WIN within its level window; reset/claim paths not compared |
+| `dailymissions/JoinClanDailyMissionHandler.java` | 86 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/LevelDailyMissionHandler.java` | 116 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/LoginMonthDailyMissionHandler.java` | 67 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/LoginWeekendDailyMissionHandler.java` | 74 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/OlympiadDailyMissionHandler.java` | 107 | ported, not audited | game_loop/clans/mission.rs | R3 "Not reached": daily-mission listeners beyond their call sites |
+| `dailymissions/QuestDailyMissionHandler.java` | 93 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/SiegeDailyMissionHandler.java` | 95 | ported, not audited | game_loop/clans/mission.rs |  |
+
+### items
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `items/Appearance.java` | 61 | ported, not audited | game_loop/items/appearance.rs | 1408 items carry it |
+| `items/BeastSoulShot.java` | 161 | audited | game_loop/items/shots.rs, servitor/shots.rs | R1 §A Shots; PC "Summon auto-shots … beast shots by hand", second pass |
+| `items/BeastSpiritShot.java` | 162 | audited | game_loop/items/shots.rs, servitor/shots.rs | R1 §A Shots; PC "Blessed Beast Spiritshot" |
+| `items/BlessedSoulShots.java` | 131 | n/a | - | No item in the dist names it (PLAN R14a) |
+| `items/BlessedSpiritShot.java` | 122 | audited | game_loop/items/shots.rs | R1 §A Shots; PC "Shots and enchanting" |
+| `items/Book.java` | 63 | ported, not audited | game_loop/items/etc_item.rs |  |
+| `items/Bypass.java` | 58 | ported, not audited | game_loop/items/etc_item.rs |  |
+| `items/Calculator.java` | 42 | ported, not audited | game_loop/items/etc_item.rs | PLAN R14a |
+| `items/ChangeAttributeCrystal.java` | 74 | audited | game_loop/items/attributes.rs | R2 crafting "Compared" |
+| `items/CharmOfCourage.java` | 87 | partial | game_loop/items/etc_item.rs, combat/death/player_death.rs | R1 §A Resurrection (Die packet To Village flag with the charm); the item use itself not compared. PLAN R14a |
+| `items/Elixir.java` | 40 | ported, not audited | game_loop/items/etc_item.rs |  |
+| `items/EnchantAttribute.java` | 58 | audited | game_loop/items/attributes.rs | R2 crafting "Compared": `EnchantAttribute` handler |
+| `items/EnchantScrolls.java` | 65 | audited | game_loop/items/enchant.rs | R1 §A Enchanting; PC "Enchant gates …", "Enchant messages" |
+| `items/EventItem.java` | 114 | n/a | - | No item in the dist names it (PLAN R14a) |
+| `items/ExtractableItems.java` | 272 | ported, not audited | game_loop/items/etc_item.rs (`extract_item`) | 2912 items carry it |
+| `items/FatedSupportBox.java` | 146 | ported, not audited | game_loop/items/support_boxes.rs | PLAN R14a |
+| `items/FishShots.java` | 99 | audited | game_loop/items/shots.rs | PC second pass "Fishing shots (`FishShots`, gold shot)"; R4 fishing "Compared" |
+| `items/Harvester.java` | 69 | audited | game_loop/items/etc_item.rs (`use_harvester`) | R4 manor "Compared": `Harvester.onItemUse` |
+| `items/ItemSkills.java` | 45 | ported, not audited | game_loop/items/etc_item.rs (`use_item_skills`) | 4274 items carry it: potions, scrolls, food |
+| `items/ItemSkillsTemplate.java` | 262 | ported, not audited | game_loop/items/etc_item.rs, items/item_reuse.rs | Base of ItemSkills/SummonItems; R2 pets compared the `SummonItems` guards on top of it |
+| `items/Maps.java` | 46 | ported, not audited | game_loop/items/etc_item.rs | PLAN R14a |
+| `items/MercTicket.java` | 122 | ported, not audited | game_loop/siege/mercenaries.rs | R3 §4 compared ticket lifetime at siege start/end, not the placing handler |
+| `items/NicknameColor.java` | 43 | ported, not audited | game_loop/character/nickname.rs |  |
+| `items/PaulinasSupportBox.java` | 731 | ported, not audited | game_loop/items/support_boxes.rs | 731 lines; PLAN R14a (F155, F156) |
+| `items/PetFood.java` | 103 | partial | game_loop/servitor/feeding.rs | R2 pets §3.5 (feeding by hand broadcast); the rest not compared |
+| `items/Recipes.java` | 120 | audited | game_loop/commerce/crafting.rs | R2 crafting "Compared": `Recipes` item handler |
+| `items/RollingDice.java` | 102 | ported, not audited | game_loop/items/etc_item.rs (`roll_dice`) |  |
+| `items/Seed.java` | 102 | audited | game_loop/items/etc_item.rs, manor | R4 manor §4.2 and "Compared" |
+| `items/SoulShots.java` | 128 | audited | game_loop/items/shots.rs | R1 §A Shots; PC "Shots and enchanting" |
+| `items/SpecialXMas.java` | 42 | ported, not audited | game_loop/items/etc_item.rs | PLAN R14a |
+| `items/SpiritShot.java` | 122 | audited | game_loop/items/shots.rs | R1 §A Shots; PC "Shots and enchanting" |
+| `items/SummonItems.java` | 80 | audited | game_loop/items/etc_item.rs (`summon_item_allowed`) | R2 pets "Compared": `SummonItems` guards |
+
+### punishments
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `punishments/BanHandler.java` | 116 | ported, not audited | game_loop/moderation/punishment.rs |  |
+| `punishments/ChatBanHandler.java` | 202 | partial | game_loop/moderation/punishment.rs | R2 chat §1.5–1.6 and PC "Chat: … ban" cover how a ban is honoured; the handler's apply/remove/notify not compared |
+| `punishments/JailHandler.java` | 285 | partial | game_loop/moderation/punishment.rs | PC jail rows (restart, instance exit, chat); the jail teleport/zone/timer of the handler not compared |
+
+### skill/conditions
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `skill/conditions/BuildCampSkillCondition.java` | 107 | audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R3 sieges §5.1 |
+| `skill/conditions/CanAddMaxEntranceInzoneSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/CanMountForEventSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/CanSummonMultiSkillCondition.java` | 75 | audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R2 pets "Compared" |
+| `skill/conditions/CanSummonPetSkillCondition.java` | 81 | audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R2 pets "Compared" |
+| `skill/conditions/CanSummonSiegeGolemSkillCondition.java` | 80 | ported, not audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R3 sieges "Not reached" |
+| `skill/conditions/CanSummonSkillCondition.java` | 58 | audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R2 pets "Compared" |
+| `skill/conditions/CanTransformInDominionSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/MaxMpSkillCondition.java` | 46 | n/a | - | Registered under the name `MaxMpSkillCondition`, which no skill XML uses |
+| `skill/conditions/NotFearedSkillCondition.java` | 44 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpBaseStatSkillCondition.java` | 86 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpCheckFlagSkillCondition.java` | 77 | ported, not audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R3 sieges "Not reached" |
+| `skill/conditions/OpCheckOnGoingEventCampaignSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpCheckPcbangPointSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpFishingCastSkillCondition.java` | 44 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpFishingPumpingSkillCondition.java` | 44 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpFishingReelingSkillCondition.java` | 44 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpInZoneSkillCondition.java` | 48 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpMagicWeaponSkillCondition.java` | 45 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpNonMagicWeaponSkillCondition.java` | 45 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpNotInEventSkillCondition.java` | 43 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpNotTerritorySkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpOlympiadSkillCondition.java` | 43 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpRestartPointSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpTargetAllItemTypeSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpTargetArmorTypeSkillCondition.java` | 120 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpTargetMyPledgeAcademySkillCondition.java` | 46 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpTargetWeaponAttackTypeSkillCondition.java` | 76 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpTerritorySkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/OpUseFirecrackerSkillCondition.java` | 40 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/PossessHolythingSkillCondition.java` | 77 | audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | R3 sieges "Compared" |
+| `skill/conditions/TargetAffectedBySkillSkillCondition.java` | 60 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/conditions/TargetNotAffectedBySkillSkillCondition.java` | 60 | n/a | - | No skill, item or option XML in the dist names it |
+| all other 89 files | 4740 | ported, not audited | data/skill_data/mod.rs (condition parser) → game_loop/skills/conditions.rs | BuildAdvanceBaseSkillCondition (40), CanBookmarkAddSlotSkillCondition (56), CanChangeVitalItemCountSkillCondition (40), CanEnchantAttributeSkillCondition (40), CanRefuelAirshipSkillCondition (51), CanSummonCubicSkillCondition (51), CanTransformSkillCondition (95), CanUntransformSkillCondition (58), CanUseInBattlefieldSkillCondition (44), CanUseInDragonLairSkillCondition (40), CanUseSwoopCannonSkillCondition (44), CanUseVitalityIncreaseItemSkillCondition (47), CannotUseInTransformSkillCondition (42), CheckLevelSkillCondition (65), CheckSexSkillCondition (42), ConsumeBodySkillCondition (54), EnergySavedSkillCondition (42), EquipArmorSkillCondition (93), EquipShieldSkillCondition (42), EquipSigilSkillCondition (46), EquipWeaponSkillCondition (54), EquippedCloakEnchantSkillCondition (59), NotInUnderwaterSkillCondition (40), Op1hWeaponSkillCondition (75), Op2hWeaponSkillCondition (75), OpAffectedBySkillSkillCondition (55), OpAgathionEnergySkillCondition (40), OpAlignmentSkillCondition (62), OpBlinkSkillCondition (74), OpCallPcSkillCondition (76), OpCanEscapeSkillCondition (39), OpCanNotUseAirshipSkillCondition (40), OpCannotUseTargetWithPrivateStoreSkillCondition (39), OpChangeWeaponSkillCondition (56), OpCheckAbnormalSkillCondition (65), OpCheckAccountTypeSkillCondition (39), OpCheckCastRangeSkillCondition (49), OpCheckClassListSkillCondition (75), OpCheckClassSkillCondition (64), OpCheckCrtEffectSkillCondition (39), OpCheckResidenceSkillCondition (63), OpCheckSkillListSkillCondition (82), OpCheckSkillSkillCondition (61), OpCompanionSkillCondition (58), OpEnchantRangeSkillCondition (40), OpEncumberedSkillCondition (59), OpEnergyMaxSkillCondition (49), OpEquipItemSkillCondition (111), OpExistNpcSkillCondition (62), OpHaveSummonSkillCondition (39), OpHaveSummonedNpcSkillCondition (55), OpHomeSkillCondition (70), OpInSiegeSkillCondition (80), OpInstantzoneSkillCondition (44), OpMainjobSkillCondition (39), OpNeedAgathionSkillCondition (39), OpNeedSummonOrPetSkillCondition (69), OpNotAffectedBySkillSkillCondition (55), OpNotCursedSkillCondition (39), OpNotInPeacezoneSkillCondition (44), OpNotInstantzoneSkillCondition (39), OpNotOlympiadSkillCondition (39), OpPeacezoneSkillCondition (40), OpPkcountSkillCondition (59), OpPledgeSkillCondition (44), OpResurrectionSkillCondition (116), OpSiegeHammerSkillCondition (44), OpSkillAcquireSkillCondition (50), OpSkillSkillCondition (52), OpSocialClassSkillCondition (55), OpSoulMaxSkillCondition (41), OpStriderSkillCondition (44), OpSubjobSkillCondition (39), OpSweeperSkillCondition (76), OpTargetDoorSkillCondition (49), OpTargetNpcSkillCondition (46), OpTargetPcSkillCondition (39), OpUnlockSkillCondition (40), OpUsePraseedSkillCondition (40), OpWyvernSkillCondition (40), RemainCpPerSkillCondition (45), RemainHpPerSkillCondition (64), RemainMpPerSkillCondition (45), SoulSavedSkillCondition (42), TargetItemCrystalTypeSkillCondition (40), TargetMyMenteeSkillCondition (45), TargetMyPartySkillCondition (67), TargetMyPledgeSkillCondition (46), TargetRaceSkillCondition (49) |
+
+### skill/effects
+
+Rows for every effect that was audited, partly audited, named in an audit's "Not reached" list, or is n/a; then one row per port family for the rest (each name with its line count).
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `skill/effects/AbstractConditionalHpEffect.java` | 112 | ported, not audited | data/skill_data/build/stats.rs, `EFFECT_REGISTRY` | Base class of the HP-conditioned stat effects |
+| `skill/effects/AbstractStatAddEffect.java` | 55 | ported, not audited | data/skill_data/build/stats.rs, `EFFECT_REGISTRY` | Base class |
+| `skill/effects/AbstractStatEffect.java` | 172 | ported, not audited | data/skill_data/build/stats.rs, `EFFECT_REGISTRY` | Base class: folded into the stat-effect parser |
+| `skill/effects/AbstractStatPercentEffect.java` | 59 | ported, not audited | data/skill_data/build/stats.rs, `EFFECT_REGISTRY` | Base class |
+| `skill/effects/AddMaxPhysicalCriticalRate.java` | 35 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/ApplySkillEffects.java` | 70 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/BlockTarget.java` | 53 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/CallPc.java` | 185 | ported, not audited | data/skill_data/build/summoning.rs → game_loop/skills/effects/summoning.rs, game_loop/servitor/ | R3 Olympiad "Not reached" (its Olympiad/observer gate) |
+| `skill/effects/ChangeFishingMastery.java` | 31 | ported, not audited | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | R4 fishing "Not reached" (a dummy effect) |
+| `skill/effects/CpHealOverTime.java` | 95 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/CreateItem.java` | 64 | audited | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | R2 crafting "Compared" |
+| `skill/effects/Crystallize.java` | 65 | partial | data/skill_data/build/stats.rs → game_loop/stats/ | R2 crafting "Compared": the crystallize packets and skill 248 grade; the effect's UserInfo byte not |
+| `skill/effects/DispelCaster.java` | 78 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/DoubleCast.java` | 90 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/Escape.java` | 85 | partial | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R1 §A Resurrection: instance exit only; PC "Leaving an instance by … Escape" |
+| `skill/effects/FatalBlowRateDefence.java` | 35 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/FishingExpSpBonus.java` | 35 | ported, not audited | data/skill_data/mod.rs `EFFECT_REGISTRY` (stat modifier) → game_loop/stats/ | R4 fishing "Not reached" (stat wiring) |
+| `skill/effects/GiveClanReputation.java` | 78 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/GiveExpAndSp.java` | 75 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/Harvesting.java` | 149 | audited | data/skill_data/build/gathering.rs → game_loop/skills/effects/gathering.rs | R4 manor "Compared" |
+| `skill/effects/HeadquarterCreate.java` | 65 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R3 sieges §5.2 |
+| `skill/effects/HpLimit.java` | 35 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/HpToOwner.java` | 89 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/OpenCommonRecipeBook.java` | 72 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R2 crafting "Compared" |
+| `skill/effects/OpenDwarfRecipeBook.java` | 72 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R2 crafting "Compared" |
+| `skill/effects/RebalanceHPSummon.java` | 112 | ported, not audited | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | R2 pets "Not reached" |
+| `skill/effects/ReduceDamage.java` | 65 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/ReplaceSkillBySkill.java` | 199 | partial | data/skill_data/build/control.rs → game_loop/skills/effects/control.rs | R2 skills §1.4: only the skill-list filter it feeds |
+| `skill/effects/Resurrection.java` | 77 | audited | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | R1 §A Resurrection; PC "Kills, death, resurrection", second pass (dialog) |
+| `skill/effects/ResurrectionSpecial.java` | 108 | audited | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | R1 §A; PC "ResurrectionSpecial's reviver"; instance allow-list left open (R1 status) |
+| `skill/effects/SacrificeSummon.java` | 66 | ported, not audited | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | R2 pets "Not reached" |
+| `skill/effects/ServitorShare.java` | 98 | ported, not audited | data/skill_data/build/stats.rs → game_loop/stats/ | R2 pets "Not reached" |
+| `skill/effects/SetCp.java` | 63 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/SetHp.java` | 59 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/ShotsBonus.java` | 35 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/Sow.java` | 136 | audited | data/skill_data/build/gathering.rs → game_loop/skills/effects/gathering.rs | R4 manor §4 and "Compared" |
+| `skill/effects/SpeedLimit.java` | 35 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/StatAddForLevel.java` | 69 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/StatMulForLevel.java` | 69 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/Summon.java` | 125 | audited | data/skill_data/build/summoning.rs → game_loop/skills/effects/summoning.rs, game_loop/servitor/ | R2 pets §1.3 and "Compared" |
+| `skill/effects/SummonMulti.java` | 123 | audited | data/skill_data/build/summoning.rs → game_loop/skills/effects/summoning.rs, game_loop/servitor/ | R2 pets §1.3 and "Compared" |
+| `skill/effects/SummonPet.java` | 121 | audited | data/skill_data/build/summoning.rs → game_loop/skills/effects/summoning.rs, game_loop/servitor/ | R2 pets §1.11 and "Compared" |
+| `skill/effects/TakeCastle.java` | 58 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R3 sieges "Compared" |
+| `skill/effects/TakeCastleStart.java` | 59 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R3 sieges "Compared" (apart from 1.2) |
+| `skill/effects/TakeFort.java` | 57 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R3 sieges "Compared"; PC fortress row |
+| `skill/effects/TakeFortStart.java` | 59 | audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R3 sieges "Compared" |
+| `skill/effects/TeleportToSummon.java` | 100 | ported, not audited | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | R2 pets "Not reached" |
+| `skill/effects/TriggerSkillWithDelay.java` | 122 | n/a | - | No skill, item or option XML in the dist names it |
+| `skill/effects/Unsummon.java` | 92 | ported, not audited | data/skill_data/build/summoning.rs → game_loop/skills/effects/summoning.rs, game_loop/servitor/ | R2 pets "Not reached" (Erase chance formula) |
+
+| Family (all **ported, not audited**) | Files | Lines | Port location | Files (lines) |
+|---|---:|---:|---|---|
+| Typed stat effects (`build/stats.rs`) | 65 | 3941 | data/skill_data/build/stats.rs → game_loop/stats/ | AgathionSlot (35), AttackAttribute (75), AttackAttributeAdd (91), CraftRate (35), CraftingCritical (31), CriticalDamage (31), CriticalDamagePosition (77), CriticalRatePositionBonus (77), DamageBlock (45), DamageByAttack (83), DamageShield (31), DefenceAttribute (75), DefenceCriticalDamage (31), DefenceCriticalRate (31), DefenceMagicCriticalDamage (31), DefenceMagicCriticalRate (31), DefencePhysicalSkillCriticalDamage (36), EnlargeAbnormalSlot (55), EnlargeSlot (80), ExpModify (31), FocusMaxMomentum (64), FocusMomentum (89), FocusSouls (71), GetMomentum (79), HitNumber (31), InstantKillResist (42), JewelSlot (31), Lucky (39), MagicCriticalDamage (31), MagicMpCost (75), MagicalSkillPower (35), MpConsumePerLevel (67), MpShield (31), MpVampiricAttack (49), NightStatModify (128), NoblesseBless (53), Passive (67), PhysicalShieldAngleAll (37), PhysicalSkillCriticalDamage (31), PhysicalSkillPower (31), PolearmSingleTarget (52), ProtectionBlessing (46), ReduceDropPenalty (77), ReflectSkill (45), ResistAbnormalByCategory (53), ResistDispelByCategory (53), Reuse (75), SkillEvasion (51), SkillMastery (43), SkillTurning (67), SoulEating (95), SpModify (31), Speed (99), SphericBarrier (60), StatBonusSkillCritical (73), StatBonusSpeed (73), StatByMoveType (61), StatUp (75), SummonPoints (31), TalismanSlot (55), TransferDamageToPlayer (53), TwoHandedBluntBonus (250), TwoHandedSwordBonus (250), VampiricAttack (45), VampiricDefence (35) |
+| Crowd control, blocks, flags (`build/control.rs`) | 43 | 3374 | data/skill_data/build/control.rs → game_loop/skills/effects/control.rs | AbnormalShield (63), AirBind (127), Betray (60), Blink (99), BlinkSwap (77), BlockAbnormalSlot (59), BlockAction (89), BlockActions (120), BlockChat (63), BlockControl (46), BlockEscape (38), BlockMove (46), BlockParty (56), BlockResurrection (38), BlockSkill (90), Bluff (66), BuffBlock (38), CallRandomSkill (65), ChangeBody (75), Compelling (86), Confuse (86), ConvertItem (176), DebuffBlock (38), Detection (76), DisableSkill (91), DisableTargeting (51), Disarmor (143), Distrust (88), FakeDeath (91), Fear (106), Hide (80), KnockBack (212), Mute (64), PhysicalDamageMute (47), PhysicalMute (57), PullBack (85), ResistSkill (74), Root (70), SilentMove (41), TransferHate (80), Transformation (75), TriggerSkillByHpPercent (81), Untargetable (61) |
+| Heals, restores, buffs (`build/support.rs`) | 32 | 3074 | data/skill_data/build/support.rs → game_loop/skills/effects/support.rs | AbsorbDamage (125), AddPcCafePoints (68), AddTeleportBookmarkSlot (58), AttackBehind (37), CallTargetParty (64), CheatDeath (144), Cp (103), CpHeal (96), CpHealPercent (93), CreateCommonItem (64), DetectHiddenObjects (59), Feed (72), FlipBlock (80), GiveItemByExp (92), Heal (164), HealEffect (35), HealPercent (124), Hp (109), HpByLevel (65), HpCpHeal (205), HpCpHealCritical (37), ManaHeal (99), ManaHealByLevel (143), ManaHealPercent (100), Mp (108), ProtectDeathPenalty (37), RebalanceHP (164), Recovery (49), RemoveEquipPenalty (65), Restoration (98), RestorationRandom (190), TeleportToPlayer (127) |
+| Plain stat effects in `EFFECT_REGISTRY` (`skill_data/mod.rs`) | 83 | 2808 | data/skill_data/mod.rs `EFFECT_REGISTRY` (stat modifier) → game_loop/stats/ | Accuracy (31), AddMaxMagicCriticalRate (35), AdditionalPotionCp (35), AdditionalPotionHp (35), AdditionalPotionMp (35), AreaDamage (31), AutoAttackDamageBonus (35), BonusDropAdena (35), BonusDropAmount (35), BonusDropRate (35), BonusRaidPoints (35), BonusSpoilRate (35), Breath (31), CounterPhysicalSkill (31), CpRegen (31), CriticalRate (67), CubicMastery (31), DamageShieldResist (31), DragonWeaponDefence (35), EnchantRate (35), FatalBlowRate (31), FocusEnergy (31), GetDamageLimit (31), HateAttack (31), HpRegen (31), ImmobileDamageBonus (36), ImmobileDamageResist (36), LimitCp (31), LimitHp (31), LimitMp (31), MagicAccuracy (31), MagicCriticalRate (31), MagicalAbnormalResist (31), MagicalAttack (36), MagicalAttackSpeed (31), MagicalDefence (31), MagicalEvasion (31), MagicalSuccessResistance (31), ManaCharge (31), MaxCp (63), MaxHp (66), MaxMp (63), MpRegen (31), PhysicalAbnormalResist (31), PhysicalAttack (36), PhysicalAttackRange (31), PhysicalAttackSpeed (31), PhysicalDefence (31), PhysicalEvasion (31), PhysicalSkillCriticalRate (35), PveMagicalSkillDamageBonus (31), PveMagicalSkillDefenceBonus (31), PvePhysicalAttackDamageBonus (31), PvePhysicalAttackDefenceBonus (31), PvePhysicalSkillDamageBonus (31), PvePhysicalSkillDefenceBonus (31), PveRaidMagicalSkillDamageBonus (35), PveRaidMagicalSkillDefenceBonus (31), PveRaidPhysicalAttackDamageBonus (35), PveRaidPhysicalAttackDefenceBonus (31), PveRaidPhysicalSkillDamageBonus (35), PveRaidPhysicalSkillDefenceBonus (31), PvpMagicalSkillDamageBonus (31), PvpMagicalSkillDefenceBonus (31), PvpPhysicalAttackDamageBonus (31), PvpPhysicalAttackDefenceBonus (31), PvpPhysicalSkillDamageBonus (31), PvpPhysicalSkillDefenceBonus (31), RealDamageResist (35), RearDamage (35), ReduceCancel (31), ReflectMagic (31), SafeFallHeight (31), ShieldDefence (31), ShieldDefenceRate (31), SkillMasteryRate (31), SkillPowerAdd (35), TransferDamageToSummon (31), VitalityExpRate (35), VitalityPointsRate (31), WeightLimit (31), WeightPenalty (31), WorldChatPoints (31) |
+| Damage (`build/damage.rs`) | 20 | 2578 | data/skill_data/build/damage.rs → game_loop/skills/effects/damage.rs | Backstab (94), DeathLink (85), EnergyDamage (171), FatalBlow (133), HpDrain (102), Lethal (135), MagicalAbnormalDispelDamage (89), MagicalDamage (129), MagicalDamageByAbnormal (88), MagicalDamageByAbnormalSlot (123), MagicalDamageMp (135), MagicalDamageRange (103), MagicalSoulDamage (99), PhysicalDamage (229), PhysicalDamageHpLink (142), PhysicalDamageSaveHp (161), PhysicalDamageWeaponBonus (177), PhysicalSoulDamage (172), RealDamage (112), SoulBlow (99) |
+| Utility: teleports, items, rewards, flags (`build/utility.rs`) | 33 | 2573 | data/skill_data/build/utility.rs → game_loop/skills/effects/mod.rs, game_loop/skills/instant.rs | AddSkillBySkill (80), CallLearnedSkill (58), CallSkill (122), ChangeFace (57), ChangeHairColor (57), ChangeHairStyle (57), ClassChange (118), CrystalGradeModify (60), EnableCloak (52), Flag (52), FlyAway (71), GiveFame (59), GiveRecommendation (84), GiveSp (54), GiveXp (74), IgnoreDeath (37), KarmaCount (92), LimitSkill (134), OpenChest (73), OpenDoor (73), PkCount (61), RecoverVitalityInPeaceZone (95), RefuelAirship (59), ResetInstanceEntry (74), ReuseSkillById (84), SendSystemMessageToClan (63), SetSkill (63), Teleport (73), TeleportToNpc (107), TeleportToTarget (89), TrackLimitedSkill (176), TriggerSkill (97), VitalityPointUp (68) |
+| Summoning and servitors (`build/summoning.rs`) | 19 | 1531 | data/skill_data/build/summoning.rs → game_loop/skills/effects/summoning.rs, game_loop/servitor/ | CallParty (60), CheapShot (37), Disarm (109), DuelistFury (49), Faceoff (45), Grow (60), HairAccessorySet (56), ImmobilePetBuff (53), ModifyVital (124), Ride (57), SummonAgathion (72), SummonCubic (120), SummonHallucination (103), SummonNpc (210), SummonTrap (95), TrapDetect (64), TrapRemove (95), UnsummonAgathion (66), UnsummonServitors (56) |
+| Triggers (`build/triggers.rs`) | 8 | 1229 | data/skill_data/build/triggers.rs → game_loop/skills/effects/triggers.rs | TriggerSkillByAvoid (127), TriggerSkillByDamageDealt (238), TriggerSkillByDamageReceived (200), TriggerSkillByDeathBlow (115), TriggerSkillByKill (80), TriggerSkillByMagicType (165), TriggerSkillBySkill (159), TriggerSkillBySkillDamage (145) |
+| Over-time effects (`build/ticks.rs`) | 11 | 1078 | data/skill_data/build/ticks.rs → game_loop/skills/effects/ticks.rs | CallSkillOnActionTime (99), ChameleonRest (99), DamOverTime (112), DamOverTimePercent (87), HealOverTime (116), MagicalDamageOverTime (93), ManaDamOverTime (66), ManaHealOverTime (95), Relax (106), SkillTurningOverTime (62), Synergy (143) |
+| Dispel (`build/dispel.rs`) | 7 | 786 | data/skill_data/build/dispel.rs → game_loop/skills/effects/dispel.rs | AbnormalTimeChange (162), DispelAll (53), DispelByCategory (146), DispelBySlot (105), DispelBySlotMyself (79), DispelBySlotProbability (155), StealAbnormal (86) |
+| Aggro and targeting (`build/aggro.rs`) | 9 | 653 | data/skill_data/build/aggro.rs → game_loop/skills/effects/aggro.rs | AddHate (76), DeleteHate (73), DeleteHateOfMe (73), DeleteTopAgro (72), GetAgro (82), RandomizeHate (95), TargetCancel (66), TargetMe (57), TargetMeProbability (59) |
+| Gathering: sweep, sow, harvest, chests (`build/gathering.rs`) | 4 | 323 | data/skill_data/build/gathering.rs → game_loop/skills/effects/gathering.rs | ConsumeBody (61), Plunder (106), Spoil (71), Sweeper (85) |
+| Traits (`build/traits.rs`) | 2 | 150 | data/skill_data/build/traits.rs → game_loop/skills/effects/traits.rs | AttackTrait (68), DefenceTrait (82) |
+
+### skill/targets (incl. affectobject, affectscope)
+
+| Java path | Lines | Status | Port location | Audit ref / note |
+|---|---:|---|---|---|
+| `skill/targets/FortressFlagpole.java` | 55 | ported, not audited | data/skill_data/build/mod.rs → game_loop/skills/cast/target.rs, game_loop/skills/affect.rs | R3 sieges "Not reached" |
+| `skill/targets/HolyThing.java` | 54 | ported, not audited | data/skill_data/build/mod.rs → game_loop/skills/cast/target.rs, game_loop/skills/affect.rs | Parsed as `HOLYTHING` |
+| `skill/targets/PcBody.java` | 126 | audited | data/skill_data/build/mod.rs → game_loop/skills/cast/target.rs, game_loop/skills/affect.rs | PC "Resurrection on a siege field (`targethandlers/PcBody`)": matches |
+| all other 49 files | 4227 | ported, not audited | data/skill_data/build/mod.rs → game_loop/skills/cast/target.rs, game_loop/skills/affect.rs | AdvanceBase (54), Artillery (59), DoorTreasure (55), Enemy (153), EnemyNot (104), EnemyOnly (153), Ground (82), Item (42), MyMentor (53), MyParty (53), None (41), NpcBody (101), Others (49), OwnerPet (45), Self (54), Summon (47), Target (99), WyvernTarget (42), affectobject/All (39), affectobject/Clan (59), affectobject/Friend (136), affectobject/FriendPc (130), affectobject/HiddenPlace (40), affectobject/Invisible (40), affectobject/NotFriend (179), affectobject/NotFriendPc (163), affectobject/ObjectDeadNpcBody (44), affectobject/UndeadRealEnemy (46), affectobject/WyvernObject (42), affectscope/DeadParty (106), affectscope/DeadPartyPledge (108), affectscope/DeadPledge (101), affectscope/DeadUnion (118), affectscope/Fan (107), affectscope/FanPB (99), affectscope/Party (164), affectscope/PartyPledge (105), affectscope/Pledge (106), affectscope/PointBlank (120), affectscope/Range (128), affectscope/RangeSortByHp (113), affectscope/RingRange (96), affectscope/Single (63), affectscope/Square (116), affectscope/SquarePB (108), affectscope/StaticObjectScope (95), affectscope/SummonExceptMaster (82), affectscope/ValakasScope (44), affectscope/WyvernScope (44) |
+
+## Suggested next audits
+
+Today 11.6 % of units and 12.7 % of lines are audited. The denominator, n/a
+left out, is 747 units and 75,975 lines. More than 90 % by units needs about
+590 more units; by lines it needs the admin commands too, which hold 21,197
+lines (28 %). Batches 1–11 bring lines to about 70 % and units to about 88 %.
+The four admin batches bring both to about 99 %. Ordered by gameplay impact:
+
+| # | Batch | Units | Java lines | Port side to read |
+|---|---|---:|---:|---|
+| 1 | **Damage, triggers, traits, dispel effects.** All of `build/damage.rs` (PhysicalDamage, MagicalDamage, FatalBlow, EnergyDamage, the soul and HpLink variants, DeathLink, Lethal, …), the 8 triggers, both trait effects, the 7 dispels | 37 | 4,743 | `data/skill_data/build/{damage,triggers,traits,dispel}.rs`, `game_loop/skills/effects/` same names, `model/formulas/` |
+| 2 | **Crowd control and blocks.** All of `build/control.rs`: roots, fear, confuse, knock-back, pull-back, air bind, the mute family, the Block* flags, hide, fake death, transformation, disarmor | 44 | 3,573 | `build/control.rs`, `skills/effects/control.rs` |
+| 3 | **Heals, restores, buffs, over-time.** `build/support.rs` remainder plus the 11 `build/ticks.rs` effects (DoT/HoT, MP drain, ManaHealOverTime) | 46 | 4,361 | `build/{support,ticks}.rs`, `skills/effects/{support,ticks,vitals}.rs` |
+| 4 | **Items and clicks a player meets first.** ItemSkills (4,274 items), ExtractableItems (2,912), ItemSkillsTemplate, Elixir, Appearance, Book, Bypass, MercTicket, the support boxes, RollingDice, NicknameColor, Maps/Calculator/SpecialXMas, the rest of CharmOfCourage and PetFood; the 10 click handlers (NpcClick, DoorClick, PlayerClick, PetClick, SummonClick, …); the remaining user actions (SocialAction, SitStand, PrivateStore, RunWalk, BotReport, AirshipAction, tactical signs); NpcShiftClick | 36 | 4,204 | `items/etc_item.rs`, `items/support_boxes.rs`, `combat/target.rs`, `client/actions.rs`, `admin/npc_info.rs`, `npc/view.rs` |
+| 5 | **Skill conditions.** The 91 ported ones not yet compared (the `Op*`, `Remain*`, `Equip*`, `Target*`, `Can*` families); 54 lines on average, so one batch | 91 | 4,897 | `data/skill_data/mod.rs` condition parser, `game_loop/skills/conditions.rs` |
+| 6 | **Targets, affect scopes, affect objects.** All 52 but PcBody (FortressFlagpole is in R3's "Not reached") | 51 | 4,336 | `data/skill_data/build/mod.rs`, `game_loop/skills/cast/target.rs`, `game_loop/skills/affect.rs` |
+| 7 | **Typed stat effects.** All of `build/stats.rs` (64 effects plus the 3 that also sit in the registry) | 67 | 4,104 | `build/stats.rs`, `game_loop/stats/` |
+| 8 | **NPC bypass, board, user commands, missions, punishments.** Bypass ChatLink, Link, ScriptLink, NpcViewMod, Observation, PlayerHelp, TerritoryStatus, TutorialClose, EnsoulWindow, Wear, the rest of ReleaseAttribute; boards Friends/Mail/Memo/Homepage; 12 user commands (`/unstuck`, `/loc`, `/partyinfo`, the channel trio, …); the 10 daily-mission handlers; Ban/ChatBan/Jail | 40 | 4,584 | `client/bypass.rs`, `quests/dispatch.rs`, `npc/view.rs`, `community_board/`, `client/user_commands.rs`, `clans/mission.rs`, `moderation/punishment.rs` |
+| 9 | **Summoning, gathering, aggro effects.** The 21 summoning effects not audited (CallPc, ServitorShare, RebalanceHPSummon, SacrificeSummon, TeleportToSummon, Unsummon are R2/R3 "Not reached"), the 4 other gathering effects (ConsumeBody, Plunder, Spoil, Sweeper), the 9 aggro effects. The port's summoning parser also holds Disarm, CheapShot, DuelistFury, Faceoff, Grow, Ride, the cubic, agathion, trap and NPC summons | 34 | 2,784 | `build/{summoning,gathering,aggro}.rs`, `skills/effects/` same names, `servitor/` |
+| 10 | **Utility effects.** The 35 `build/utility.rs` effects not yet compared: teleports, Escape's remainder, XP/SP/fame/recommendation rewards, CallSkill and limited-skill tracking, class change, open door/chest, fly-away, cloak and grade modifiers | 35 | 2,758 | `build/utility.rs`, `skills/effects/mod.rs`, `skills/instant.rs` |
+| 11 | **Plain stat effects and the registries.** The 84 `EFFECT_REGISTRY` names (one name, one `Stat`, add/mul mode), the 4 abstract stat bases, and the master handlers (EffectMasterHandler, SkillConditionMasterHandler, DailyMissionMasterHandler, the rest of MasterHandler). Mostly a name → stat → mode table check, so the count is high and the effort low | 92 | 4,615 | `data/skill_data/mod.rs`, `build/effect.rs`, `game_loop/stats/` |
+| A1 | **Admin: characters and moderation.** EditChar (1,768), Punishment, ChangeAccessLevel, Menu, Kick, Disconnect, Hwid, RepairChar, Gm, GmChat, Target, TargetSay, ServerInfo, Online, Login, Shutdown, Messages, Petition, Admin, Html, Help, Test, MissingHtmls, Reload | 24 | 5,757 | `admin/{editchar,moderation,menu,gm_util,world_cmds,missing_htmls}.rs` |
+| A2 | **Admin: stats, items, skills.** Skill, Buffs, Effects, CreateItem, DestroyItems, Enchant, Element, Augment, ExpSp, Level, Vitality, Heal, Res, Kill, Invul, Hide, SuperHaste, GmSpeed, Transform, Ride, PcCafePoints, PrimePoints, Premium, Camera | 24 | 5,606 | `admin/{skills,effects,items,character,vitals,flags,teleport,transforms,mounts,points,premium}.rs` |
+| A3 | **Admin: world.** Spawn, Delete, Scan, Summon, Teleport, Goto, Geodata, PathNode, Zone, ZoneBuild, Regions, Fence, DoorControl, Debug, Instance, InstanceZone, Shop, PForge, Announcements | 19 | 6,155 | `admin/{spawn,teleport,geo_editor,world_cmds,zone_build,fences,debug_draw,instance,pforge,announcements}.rs` |
+| A4 | **Admin residences, events, bosses; voiced commands.** Castle, ClanHall, FortSiege, Clan, Pledge, CursedWeapons, GrandBoss, GraciaSeeds, Olympiad, Events, FightCalculator, Quest, ShowQuests; the voiced internals (AutoPlay 777, AutoPotion, Banking, ChatAdmin, Online, Premium, Offline, ExperienceGain; R2 compared only their gates) | 21 | 5,118 | `admin/{castle,pledge,fort_siege,cursed_weapons,grand_boss,gracia_seeds,olympiad,events,fight_calculator}.rs`, `automation/`, `social/chat/mod.rs`, `commerce/offline_trade.rs` |
+
+**Not ported (8 units, 433 lines), for a port task rather than an audit:**
+the GM shift-click windows (DoorShiftClick, ItemShiftClick, PlayerShiftClick,
+StaticObjectShiftClick, SummonShiftClick), the `InstanceZoneInfo` and
+`TeleportBookmark` player actions (named in `ActionData.xml`; `client/actions.rs`
+warns on them), and the `VoiceCommand` bypass.
