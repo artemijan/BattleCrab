@@ -613,7 +613,7 @@ const IDENTITY_CRISIS: i32 = 1570;
 /// Java runs it 500 ms later on another thread, only to keep the character
 /// save out of the packet thread; the port runs it at once. Its
 /// `isSubclassLocked` term is the lock this module does not model (see the
-/// header). `ExAcquireAPSkillList` is not sent: the ability tree is not ported.
+/// header).
 pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32) {
     let Some(transformed) = world
         .objects
@@ -684,11 +684,17 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
                 v.p,
                 crate::network::enter_world::SUBJOB_CLASS_CHANGED,
             ),
-            server_packets::acquire_skill_done(),
         ];
         for packet in packets {
             crate::game_loop::helpers::send_to_player(world, player_oid, packet);
         }
+        // `ExAcquireAPSkillList`, then `AcquireSkillDone`.
+        crate::game_loop::skills::ability::send_ap_skill_list(world, player_oid);
+        crate::game_loop::helpers::send_to_player(
+            world,
+            player_oid,
+            server_packets::acquire_skill_done(),
+        );
     }
     crate::game_loop::party::membership::refresh_windows_after_class_change(world, player_oid);
 }

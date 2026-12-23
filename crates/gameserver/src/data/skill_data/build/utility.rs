@@ -79,6 +79,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToSummon" => vec![skill::effects::SkillEffect::TeleportToSummon {
             max_distance: param("distance").unwrap_or(-1.0),
         }],
+        // Java `params.getInt("sp", 0)` — an int on the XML, but the award
+        // path takes the same i64 as every other SP grant.
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],
@@ -138,9 +140,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             // Java defaults this to 1, not 0.
             skill_level: cx.int_param("skillLevel", 1),
         }],
-        // Java `params.getInt("sp", 0)` — an int on the XML, but
-        // the award path takes the same i64 as every other SP
-        // grant.
         // The three appearance potions, one variant.
         "ChangeFace" => vec![skill::effects::SkillEffect::ChangeAppearance {
             part: skill::effects::AppearancePart::Face,
@@ -164,7 +163,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // at every level, so the default is only a guard.
         "OpenDoor" => vec![skill::effects::SkillEffect::OpenDoor {
             chance: param("chance").unwrap_or(0.0) as i32,
-            is_item: value_at(params, "isItem", level) == Some("true"),
+            // `getBoolean` is `Boolean.parseBoolean`: any case of "true".
+            is_item: value_at(params, "isItem", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
         "OpenChest" => vec![skill::effects::SkillEffect::OpenChest],
         // "Common Craft" (1322) / "Dwarven Craft" (1321): param-less
@@ -200,9 +201,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CallLearnedSkill" => vec![skill::effects::SkillEffect::CallLearnedSkill {
             skill_id: cx.int_param("skillId", 0),
         }],
-        // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
-        // means "the effector's own learned level"; `skillLevelScaleTo`
-        // defaults to 0 (off).
         // `TriggerSkill.java` — `skillId` has no default (a carrier without
         // one fails to construct), `skillLevel` defaults to 1, `targetType`
         // to `TARGET` (an unknown name throws).
@@ -225,6 +223,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
+        // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
+        // means "the effector's own learned level"; `skillLevelScaleTo`
+        // defaults to 0 (off).
         "CallSkill" => match param("skillId") {
             Some(sid) if sid > 0.0 => {
                 vec![skill::effects::SkillEffect::CallSkill {

@@ -86,6 +86,9 @@ fn every_destination_escape_scroll_now_carries_a_teleport() {
 #[test]
 fn a_scroll_of_escape_moves_the_caster() {
     let (mut world, _db, _l) = cc2_world();
+    // Pin the landing: `teleToLocation(loc, true, null)` scatters by
+    // `MaxOffsetOnTeleport`.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     world.data.skill_data.insert_for_test(cc_skill(
         9440,

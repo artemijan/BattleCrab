@@ -446,16 +446,21 @@ pub(crate) fn accept_summon_request(
 /// its back — a gap-closer, not a swap. Carrier on this dist is skill 4671,
 /// used by the Splendor mobs (21524/21531/21539) to catch a runner.
 ///
-/// Java's `canStart` gates on `canSeeTarget(effected, effector)`; the NPC cast
-/// pipeline has already run that geodata check by the time an effect applies,
-/// so it is not repeated here.
+/// Java's `canStart` gates on `canSeeTarget(effected, effector)`, but an
+/// instant effect's `canStart` never runs (`Skill.applyEffectScope` calls
+/// `instant` straight off `calcSuccess`), so there is no gate here either.
+///
+/// Java ends with `effected.revalidateZone(true)`: the target, which did not
+/// move, while the caster who did keeps the zones of where it started. Fixed:
+/// the caster's zones are revalidated.
 pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid: i32) {
     dash_behind(world, caster_oid, target_oid);
+    crate::game_loop::space::zones::revalidate_zone(world, caster_oid, true);
 }
 
 /// `TeleportToNpc.instant`: to the last NPC of `npc_id` the caster summoned;
 /// the effected alone, or with `party` every member of the effected's party.
-/// Within 900 of it one hops there (`FlyToLocation`, `setXYZ`,
+/// Closer than 900 to it one hops there (`FlyToLocation`, `setXYZ`,
 /// `ValidateLocation`, `revalidateZone`), further off one is teleported.
 pub(crate) fn teleport_to_npc(
     world: &mut World,
@@ -489,7 +494,8 @@ pub(crate) fn teleport_to_npc(
             continue;
         };
         let (dx, dy) = ((to.x - from.x) as f64, (to.y - from.y) as f64);
-        if dx * dx + dy * dy <= 900.0 * 900.0 {
+        // `isInsideRadius2D(location, 900)`: strictly closer than 900.
+        if dx * dx + dy * dy < 900.0 * 900.0 {
             blink_to(world, member, from, (to.x, to.y, to.z));
             crate::game_loop::space::zones::revalidate_zone(world, member, true);
         } else {

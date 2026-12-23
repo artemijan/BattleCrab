@@ -681,19 +681,24 @@ pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) 
     crate::game_loop::character::player_info::send_user_info(world, target_oid);
 }
 
-/// `ResetInstanceEntry.instant`: per id, `deleteInstanceTime` and
+/// `ResetInstanceEntry.instant`: per id, `deleteInstanceTime` (the
+/// re-entry penalty, in memory and in the database) and
 /// `"<name> entry has been reset."` — `getInstanceName` of an id missing from
 /// `InstanceNames.xml` is `null`, which Java's concatenation prints as the
-/// word.
-///
-/// The delete has nothing to remove: no reuse time is ever stored on this
-/// dist (see `admin::instance::admin_instancezone`), so the line is all
-/// that happens.
+/// word. Java's `effector.asPlayer()` throws for a non-player; nothing
+/// happens here.
 pub(crate) fn reset_instance_entry(world: &mut World, caster_oid: i32, instance_ids: &[i32]) {
-    let Some(client_id) = helpers::client_for_player(world, caster_oid) else {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+    {
         return;
-    };
+    }
     for &id in instance_ids {
+        crate::game_loop::space::instances::delete_instance_time(world, caster_oid, id);
+        let Some(client_id) = helpers::client_for_player(world, caster_oid) else {
+            continue;
+        };
         let name = world
             .data
             .instance_templates

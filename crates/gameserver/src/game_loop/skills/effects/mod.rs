@@ -1001,12 +1001,14 @@ pub(crate) fn apply_instant_effects(
                 *ignore_shield_defence,
                 PhysicalSkill::SaveHp { save_hp: *save_hp },
             ),
-            // `GiveFame.instant`: both sides players, the effected not alike
-            // dead, and the fame goes to the **effector**. `setFame` clamps
-            // to `0..=MaxPersonalFamePoints` and sends nothing.
             SkillEffect::ClassChange { index } => {
                 crate::game_loop::character::subclass::class_change_skill(world, target_oid, *index);
             }
+            // `GiveFame.instant`: both sides players, the effected not alike
+            // dead, and the fame goes to the **effector**. `setFame` clamps
+            // to `0..=MaxPersonalFamePoints`. Java sends nothing, so the fame
+            // scroll's gain stays off the character window until some other
+            // `UserInfo`; fixed: the effector gets one.
             SkillEffect::GiveFame { fame } => {
                 let is_player = |oid: i32| world.objects.has_component::<crate::model::Player>(&oid);
                 if is_player(caster_oid)
@@ -1014,6 +1016,7 @@ pub(crate) fn apply_instant_effects(
                     && !crate::game_loop::helpers::is_alike_dead(world, target_oid)
                 {
                     crate::game_loop::siege::set_fame_clamped(world, caster_oid, |f| f + *fame);
+                    crate::game_loop::character::player_info::send_user_info(world, caster_oid);
                 }
             }
             SkillEffect::PhysicalSoulDamage { power, critical_chance, ignore_shield_defence } => {
@@ -1298,7 +1301,8 @@ pub(crate) fn apply_instant_effects(
                     escape_to(world, target_oid, *dest);
                 }
             }
-            // `Teleport.instant` — `teleToLocation(loc, true, null)`. The
+            // `Teleport.instant` — `teleToLocation(loc, true, null)`: out of the
+            // instance, the landing scattered by `MaxOffsetOnTeleport`. The
             // destination Scrolls of Escape; players only, since nothing else
             // carries the effect.
             SkillEffect::Teleport { x, y, z } => {
@@ -1307,7 +1311,9 @@ pub(crate) fn apply_instant_effects(
                     .has_component::<crate::model::Player>(&target_oid)
                     && crate::game_loop::events::may_teleport_away(world, target_oid)
                 {
-                    crate::game_loop::space::instances::teleport_out(world, target_oid, *x, *y, *z);
+                    crate::game_loop::space::instances::teleport_out_scattered(
+                        world, target_oid, *x, *y, *z,
+                    );
                 }
             }
             // `Hp.instant` — a raw HP change. Java's guards are dead / door /
@@ -1405,12 +1411,11 @@ pub(crate) fn apply_instant_effects(
             // these on the reported character): each is an `onStart`, run
             // once the buff has landed (`control::start_effects`); the
             // matching `onExit` lives in `handle_buff_expire_inner`.
-            SkillEffect::BlockChat | SkillEffect::BlockParty | SkillEffect::BlockAction { .. } => {}
-            // `Flag.onStart` → `updatePvPFlag(1)`: the reported character can
-            // be attacked freely while the debuff is up.
-            SkillEffect::PvpFlag => {
-                crate::game_loop::combat::pvp::update_pvp_flag(world, target_oid, 1);
-            }
+            // `Flag.onStart` (`updatePvPFlag(1)`) is one of them too.
+            SkillEffect::BlockChat
+            | SkillEffect::BlockParty
+            | SkillEffect::BlockAction { .. }
+            | SkillEffect::PvpFlag => {}
             SkillEffect::StatModifier(_) => {} // collected below
             // Blessing of Protection: no instant action — it lands purely as
             // the timed `PK_PROTECT` abnormal handled by the buff path below
@@ -1669,7 +1674,9 @@ pub(crate) fn apply_continuous_half(
 /// instead of relying on a caller to remember, because the alternative is a
 /// skill that is real server-side but invisible in the window until relog.
 fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32) {
-    if skill_id <= 0 {
+    // `SkillData.getSkill(id, level) == null` returns: no book entry for a
+    // skill that does not exist (id 0, the parser's default, included).
+    if world.data.skill_data.get(skill_id, skill_level).is_none() {
         return;
     }
     let Some(book) = world
@@ -1708,14 +1715,22 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
 fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effects::EscapeDest) {
     use crate::model::skill::effects::EscapeDest;
 
+    // `(clan != null) && !isFlyingMounted() && !isFlying()`: a flier skips
+    // every residence branch and lands in town.
+    let flying = world
+        .objects
+        .get_component::<crate::model::Player>(&player_oid)
+        .is_some_and(|p| p.is_flying());
     if let Some((x, y, z)) = match dest {
+        _ if flying => None,
         EscapeDest::Town => None,
         EscapeDest::ClanHall => clan_hall_escape(world, player_oid),
         EscapeDest::Castle => crate::game_loop::death::castle_restart(world, player_oid),
         EscapeDest::Fortress => crate::game_loop::death::fort_restart(world, player_oid),
     } {
-        // `teleToLocation(_escapeType, null)`: out of the instance too.
-        crate::game_loop::space::instances::teleport_out(world, player_oid, x, y, z);
+        // `teleToLocation(_escapeType, null)` → `teleToLocation(loc, true,
+        // null)`: out of the instance too, the landing scattered.
+        crate::game_loop::space::instances::teleport_out_scattered(world, player_oid, x, y, z);
         return;
     }
 
