@@ -475,12 +475,29 @@ pub(crate) fn activate_on_target(
     target_oid: i32,
     skill: &Skill,
 ) {
-    // `Skill.applyEffects`' reflection branch: a debuff can be bounced back
-    // onto its own caster by the target's `ReflectSkill` chance.
-    if calc_buff_debuff_reflection(world, target_oid, skill) {
-        // Java swaps the roles — `applyEffects(target, caster, …)` — so the
-        // debuff lands on the caster with the target as effector.
-        apply_skill_effects(world, target_oid, caster_oid, skill);
+    // `Skill.activateSkill`'s reflection branch: a debuff can be bounced back
+    // onto its own caster by the target's `ReflectSkill` chance. "If skill is
+    // reflected instant effects should be casted on target and continuous
+    // effects on caster": the continuous half lands on the caster with the
+    // target as effector, and the instant half (the damage) still hits the
+    // target. Java's `applyEffects(target, caster, false, 0)` also runs the
+    // instant half on the caster — so a reflected nuke hit both — against its
+    // own comment; the port does what the comment says.
+    let reflected = calc_buff_debuff_reflection(world, target_oid, skill);
+    if reflected {
+        if !crate::game_loop::skills::effects::triggers::is_ignoring_skill_effects(
+            world,
+            caster_oid,
+            skill.id,
+            skill.level,
+        ) {
+            crate::game_loop::skills::effects::apply_continuous_half(
+                world, target_oid, caster_oid, skill,
+            );
+        }
+        crate::game_loop::skills::effects::apply_instant_effects(
+            world, caster_oid, target_oid, skill,
+        );
     } else {
         apply_skill_effects(world, caster_oid, target_oid, skill);
     }
@@ -497,7 +514,14 @@ pub(crate) fn activate_on_target(
             effects: extra,
             ..skill.clone()
         };
-        apply_skill_effects(world, caster_oid, target_oid, &scoped);
+        // Reflected: only the scope's instant part, on the target.
+        if reflected {
+            crate::game_loop::skills::effects::apply_instant_effects(
+                world, caster_oid, target_oid, &scoped,
+            );
+        } else {
+            apply_skill_effects(world, caster_oid, target_oid, &scoped);
+        }
     }
 }
 

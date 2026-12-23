@@ -544,6 +544,8 @@ pub(crate) fn recharge_cast_shots(world: &mut World, caster_oid: i32, skill: &Sk
     }
 }
 
+/// Java `Skill.applyEffects(caster, target, …)`: the instant effects, then
+/// the continuous ones (the buff and what follows it landing).
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
@@ -555,6 +557,19 @@ pub(crate) fn apply_skill_effects(
     if is_ignoring_skill_effects(world, target_oid, skill.id, skill.level) {
         return;
     }
+    apply_instant_effects(world, caster_oid, target_oid, skill);
+    apply_continuous_half(world, caster_oid, target_oid, skill);
+}
+
+/// `applyEffectScope(…, instant = true, addContinuousEffects = false)`: only
+/// the skill's instant effects (damage, heal, dispel, teleport, …). The
+/// reflection branch of `activateSkill` runs this half alone on the target.
+pub(crate) fn apply_instant_effects(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) {
     // Magic crit is rolled once per cast (Java rolls in each instant effect's
     // `instant()`; one roll covers the single instant effect skills have).
     // The roll is taken for every skill; only a magic one can crit.
@@ -1606,7 +1621,17 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::SphericBarrier { .. } => {}
         }
     }
+}
 
+/// The continuous half of `applyEffects`: the buff lands (or is resisted),
+/// then the damage-over-time crit burst and the servitor share that follow a
+/// landed one. The reflection branch runs this half alone on the caster.
+pub(crate) fn apply_continuous_half(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) {
     let landed = apply_continuous_effects(world, caster_oid, target_oid, skill, None);
     if landed {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill);

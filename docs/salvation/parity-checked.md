@@ -232,6 +232,8 @@ that file's status section.
 | Shield of Faith on a summon: the transfer read a stat summons don't keep | fixed at merge: read off the summon's buffs (`npc_buff_stat`) |
 | A `Folk`-typed NPC never fires `OnAttackableAttack`, so the Steam Corridor traps (19011/19012) can never arm | J, fixed at merge: a Folk still takes no HP or hate, but scripts that registered `addAttackId` hear the hit |
 | `ExPledgeCount` sent the clan's total, not `getOnlineMembersCount()` | fixed at merge |
+| A character on a subclass loaded with the base class's level for max HP/MP/CP | fixed after the merge |
+| A reflected skill landed whole on the caster | fixed after the merge: continuous half on the caster, instant half on the target (Java's comment; its code also hits the caster, J) |
 
 ## Not yet checked
 
