@@ -11,6 +11,7 @@ mod round6_c;
 mod round6_d;
 mod round7_a;
 mod round7_b;
+mod round8;
 mod shops;
 mod story;
 mod trials;

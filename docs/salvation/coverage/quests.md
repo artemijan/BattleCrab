@@ -502,10 +502,10 @@ Helper classes (not counted above):
 | Q10703_BottleOfIstinasSoul | 137 | 97+ | partial | `q10703_bottle_of_istinas_soul.rs` | F229 (named fixes only) |
 | Q10704_BottleOfOctavisSoul | 138 | 95+ | partial | `q10704_bottle_of_octavis_soul.rs` | F228 (named fixes only) |
 | Q10705_BottleOfTautisSoul | 134 | 97+ | partial | `q10705_bottle_of_tautis_soul.rs` | F227 (named fixes only) |
-| Q10707_FlamesOfSorrow | 187 | 46-51 | partial | `q10707_flames_of_sorrow.rs` | F176, F178 (named fixes only) |
-| Q10708_StrengthenTheBarrier | 161 | 52-57 | partial | `q10708_strengthen_the_barrier.rs` | F176, F178 (named fixes only) |
-| Q10709_TheStolenSeed | 219 | 56-61 | partial | `q10709_the_stolen_seed.rs` | F176, F178 (named fixes only) |
-| Q10710_LifeEnergyRepository | 167 | 61-65 | partial | `q10710_life_energy_repository.rs` | F190 (named fixes only) |
+| Q10707_FlamesOfSorrow | 187 | 46-51 | audited | `q10707_flames_of_sorrow.rs` | round 8 |
+| Q10708_StrengthenTheBarrier | 161 | 52-57 | audited | `q10708_strengthen_the_barrier.rs` | round 8 |
+| Q10709_TheStolenSeed | 219 | 56-61 | audited | `q10709_the_stolen_seed.rs` | round 8 |
+| Q10710_LifeEnergyRepository | 167 | 61-65 | audited | `q10710_life_energy_repository.rs` | round 8 |
 | Q10732_AForeignLand | 128 | <=20 | audited | `q10732_a_foreign_land.rs` | round5-quests-b |
 | Q10733_TheTestForSurvival | 162 | <=20 | audited | `q10733_the_test_for_survival.rs` | round6-quests-b*; also F85 |
 | Q10734_DoOrDie | 295 | 20+* | audited | `q10734_do_or_die.rs` | round6-quests-b*; also F82, F83, F86 |
@@ -539,33 +539,33 @@ Helper classes (not counted above):
 | Q10767_AWholeNewLevelOfAlchemy | 164 | 97+ | partial | `q10767_a_whole_new_level_of_alchemy.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10769_LettersFromTheQueenCrumaTowerPart1 | 139 | 40+* | audited | `q10769_letters_from_the_queen_cruma_tower_part1.rs` | round5-quests-b |
 | Q10770_InSearchOfTheGrail | 173 | 40+ | audited | `q10770_in_search_of_the_grail.rs` | round5-quests-b |
-| Q10771_VolatilePower | 226 | 44+ | partial | `q10771_volatile_power.rs` | F173 (named fixes only) |
+| Q10771_VolatilePower | 226 | 44+ | audited | `q10771_volatile_power.rs` | round 8 |
 | Q10772_ReportsFromCrumaTowerPart1 | 176 | 45+ | audited | `q10772_reports_from_cruma_tower_part1.rs` | round5-quests-b |
-| Q10774_LettersFromTheQueenCrumaTowerPart2 | 135 | 46+* | ported, not audited | `q10774_letters_from_the_queen_cruma_tower_part2.rs` | ported from Java in S12 batches |
-| Q10775_InSearchOfAnAncientGiant | 164 | 46+ | ported, not audited | `q10775_in_search_of_an_ancient_giant.rs` | ported from Java in S12 batches |
-| Q10776_TheWrathOfTheGiants | 304 | 46+ | partial | `q10776_the_wrath_of_the_giants.rs` | F174, F176 (named fixes only) |
-| Q10777_ReportsFromCrumaTowerPart2 | 178 | 46+ | ported, not audited | `q10777_reports_from_cruma_tower_part2.rs` | ported from Java in S12 batches |
-| Q10779_LettersFromTheQueenSeaOfSpores | 134 | 52+* | ported, not audited | `q10779_letters_from_the_queen_sea_of_spores.rs` | ported from Java in S12 batches |
-| Q10780_AWeakenedBarrier | 181 | 52-58 | partial | `q10780_a_weakened_barrier.rs` | F176 (named fixes only) |
-| Q10781_IngredientsToEnforcements | 154 | 52-58 | partial | `q10781_ingredients_to_enforcements.rs` | F176 (named fixes only) |
-| Q10782_LettersFromTheQueenForsakenPlains | 133 | 56+* | ported, not audited | `q10782_letters_from_the_queen_forsaken_plains.rs` | ported from Java in S12 batches |
-| Q10783_TracesOfAnAmbush | 178 | 56-61 | partial | `q10783_traces_of_an_ambush.rs` | F176, F179 (named fixes only) |
-| Q10784_TheBrokenDevice | 161 | 56-61 | partial | `q10784_the_broken_device.rs` | F176 (named fixes only) |
-| Q10785_LettersFromTheQueenFieldsOfMassacre | 133 | 61+* | ported, not audited | `q10785_letters_from_the_queen_fields_of_massacre.rs` | ported from Java in S12 batches |
-| Q10786_ResidentProblemSolver | 184 | 61-65 | ported, not audited | `q10786_resident_problem_solver.rs` | ported from Java in S12 batches |
-| Q10787_ASpyMission | 172 | 61-65 | partial | `q10787_a_spy_mission.rs` | F191 (named fixes only) |
-| Q10789_LettersFromTheQueenSwampOfScreams | 139 | 65+* | ported, not audited | `q10789_letters_from_the_queen_swamp_of_screams.rs` | ported from Java in S12 batches |
-| Q10790_AMercenaryHelper | 181 | 65-70 | partial | `q10790_a_mercenary_helper.rs` | F194 (named fixes only) |
-| Q10791_TheManOfMystery | 229 | 65-70 | partial | `q10791_the_man_of_mystery.rs` | F194 (named fixes only) |
-| Q10792_LettersFromTheQueenForestOfTheDead | 140 | 65+* | partial | `q10792_letters_from_the_queen_forest_of_the_dead.rs` | F194 (named fixes only) |
-| Q10793_SaveTheSouls | 182 | 65-70 | ported, not audited | `q10793_save_the_souls.rs` | ported from Java in S12 batches |
-| Q10794_InvestigateTheForest | 235 | 65-70 | partial | `q10794_investigate_the_forest.rs` | F194 (named fixes only) |
-| Q10795_LettersFromTheQueenWallOfAgros | 134 | 70+* | ported, not audited | `q10795_letters_from_the_queen_wall_of_agros.rs` | ported from Java in S12 batches |
-| Q10796_TheEyeThatDefiedTheGods | 199 | 70-75 | ported, not audited | `q10796_the_eye_that_defied_the_gods.rs` | ported from Java in S12 batches |
-| Q10797_CrossingFate | 191 | 70-75 | ported, not audited | `q10797_crossing_fate.rs` | ported from Java in S12 batches |
-| Q10798_LettersFromTheQueenDragonValley | 134 | 81+* | ported, not audited | `q10798_letters_from_the_queen_dragon_valley.rs` | ported from Java in S12 batches |
-| Q10799_StrangeThingsAfootInTheValley | 181 | 81-84 | partial | `q10799_strange_things_afoot_in_the_valley.rs` | F204 (named fixes only) |
-| Q10800_ReconnaissanceAtDragonValley | 183 | 76-85 | partial | `q10800_reconnaissance_at_dragon_valley.rs` | F204 (named fixes only) |
+| Q10774_LettersFromTheQueenCrumaTowerPart2 | 135 | 46+* | audited | `q10774_letters_from_the_queen_cruma_tower_part2.rs` | round 8 |
+| Q10775_InSearchOfAnAncientGiant | 164 | 46+ | audited | `q10775_in_search_of_an_ancient_giant.rs` | round 8 |
+| Q10776_TheWrathOfTheGiants | 304 | 46+ | audited | `q10776_the_wrath_of_the_giants.rs` | round 8 |
+| Q10777_ReportsFromCrumaTowerPart2 | 178 | 46+ | audited | `q10777_reports_from_cruma_tower_part2.rs` | round 8 |
+| Q10779_LettersFromTheQueenSeaOfSpores | 134 | 52+* | audited | `q10779_letters_from_the_queen_sea_of_spores.rs` | round 8 |
+| Q10780_AWeakenedBarrier | 181 | 52-58 | audited | `q10780_a_weakened_barrier.rs` | round 8 |
+| Q10781_IngredientsToEnforcements | 154 | 52-58 | audited | `q10781_ingredients_to_enforcements.rs` | round 8 |
+| Q10782_LettersFromTheQueenForsakenPlains | 133 | 56+* | audited | `q10782_letters_from_the_queen_forsaken_plains.rs` | round 8 |
+| Q10783_TracesOfAnAmbush | 178 | 56-61 | audited | `q10783_traces_of_an_ambush.rs` | round 8 |
+| Q10784_TheBrokenDevice | 161 | 56-61 | audited | `q10784_the_broken_device.rs` | round 8 |
+| Q10785_LettersFromTheQueenFieldsOfMassacre | 133 | 61+* | audited | `q10785_letters_from_the_queen_fields_of_massacre.rs` | round 8 |
+| Q10786_ResidentProblemSolver | 184 | 61-65 | audited | `q10786_resident_problem_solver.rs` | round 8 |
+| Q10787_ASpyMission | 172 | 61-65 | audited | `q10787_a_spy_mission.rs` | round 8 |
+| Q10789_LettersFromTheQueenSwampOfScreams | 139 | 65+* | audited | `q10789_letters_from_the_queen_swamp_of_screams.rs` | round 8 |
+| Q10790_AMercenaryHelper | 181 | 65-70 | audited | `q10790_a_mercenary_helper.rs` | round 8 |
+| Q10791_TheManOfMystery | 229 | 65-70 | audited | `q10791_the_man_of_mystery.rs` | round 8 |
+| Q10792_LettersFromTheQueenForestOfTheDead | 140 | 65+* | audited | `q10792_letters_from_the_queen_forest_of_the_dead.rs` | round 8 |
+| Q10793_SaveTheSouls | 182 | 65-70 | audited | `q10793_save_the_souls.rs` | round 8 |
+| Q10794_InvestigateTheForest | 235 | 65-70 | audited | `q10794_investigate_the_forest.rs` | round 8 |
+| Q10795_LettersFromTheQueenWallOfAgros | 134 | 70+* | audited | `q10795_letters_from_the_queen_wall_of_agros.rs` | round 8 |
+| Q10796_TheEyeThatDefiedTheGods | 199 | 70-75 | audited | `q10796_the_eye_that_defied_the_gods.rs` | round 8 |
+| Q10797_CrossingFate | 191 | 70-75 | audited | `q10797_crossing_fate.rs` | round 8 |
+| Q10798_LettersFromTheQueenDragonValley | 134 | 81+* | audited | `q10798_letters_from_the_queen_dragon_valley.rs` | round 8 |
+| Q10799_StrangeThingsAfootInTheValley | 181 | 81-84 | audited | `q10799_strange_things_afoot_in_the_valley.rs` | round 8 |
+| Q10800_ReconnaissanceAtDragonValley | 183 | 76-85 | audited | `q10800_reconnaissance_at_dragon_valley.rs` | round 8 |
 | Q10801_TheDimensionalWarpPart1 | 187 | 99+ | partial | `q10801_the_dimensional_warp_part_1.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10802_TheDimensionalWarpPart2 | 187 | 99+ | partial | `q10802_the_dimensional_warp_part_2.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10803_TheDimensionalWarpPart3 | 189 | 99+ | partial | `q10803_the_dimensional_warp_part_3.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |

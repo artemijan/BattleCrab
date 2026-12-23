@@ -1,6 +1,10 @@
 //! Reports from Cruma Tower, Part 2 (10777) — port of
 //! `dist/game/data/scripts/quests/Q10777_ReportsFromCrumaTowerPart2/`:
 //! Belkadhi's report goes to Queen Navari by a magic owl, like 10772's.
+//!
+//! Round 8: the owl's send-off button, sent by hand at Belkadhi, finished
+//! the step with no owl (and had Belkadhi cast the owl's teleport); the
+//! port takes it only at the owl.
 
 use super::q10772_reports_from_cruma_tower_part1::{TO_QUEEN_NAVARI_OF_FAERON, no_owl_near};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -65,7 +69,7 @@ impl QuestScript for Q10777ReportsFromCrumaTowerPart2 {
             }
             "despawn" => {
                 let owl = ctx.npc;
-                if ctx.is_cond(1) && owl != 0 {
+                if ctx.is_cond(1) && ctx.npc_id == MAGIC_OWL {
                     ctx.cancel_timer("DESPAWN_OWL", owl, 0);
                     ctx.set_cond(2, true);
                     ctx.npc_say_of(owl, TO_QUEEN_NAVARI_OF_FAERON);

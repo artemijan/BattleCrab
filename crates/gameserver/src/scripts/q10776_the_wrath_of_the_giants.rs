@@ -9,7 +9,9 @@
 //! him; and when the enraged Narsides dies, his two-minute despawn timer
 //! still runs and clears the device of whoever claimed it next. The port
 //! wakes him at cond 1–3, answers only his owner, and stops the timer when
-//! he dies.
+//! he dies. Round 8: the device's button, sent by hand at another NPC
+//! (Belkadhi), claimed that NPC and woke Narsides from it; the port takes
+//! it only at the device.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -88,7 +90,10 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
                 ctx.give_items(REGENERATION_DEVICE_CORE, 1);
             }
             "spawn_narsides" => {
-                if !ctx.is_started() || !(1..=3).contains(&ctx.cond()) {
+                if ctx.npc_id != DESTROYED_DEVICE
+                    || !ctx.is_started()
+                    || !(1..=3).contains(&ctx.cond())
+                {
                     return None;
                 }
                 if ctx.npc_script_value_of(npc) != 0 {

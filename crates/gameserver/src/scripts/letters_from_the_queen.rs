@@ -42,11 +42,11 @@ pub(super) struct QueenLetter {
 /// nothing for them.
 pub(super) enum Answers {
     /// Only the two `-02.html` pages; a `-03.html` step whose cond is not
-    /// met gets no page.
+    /// met gets no page. 10774, 10779 and 10792 answered such a step with
+    /// its page, nothing done (a stale window's button showed "go and see
+    /// him" again); the port does not (F194 for 10792, round 8 for the other
+    /// two).
     PagesOnly,
-    /// The `-02.html` pages, and the `-03.html` steps even when their cond
-    /// is not met.
-    PagesAndSteps,
     /// Every event.
     Everything,
 }
@@ -96,11 +96,8 @@ impl QuestScript for QueenLetter {
             ctx.send_screen_message_npc_string(self.farewell, TOP_CENTER, 8000);
             ctx.exit_quest(false, true);
         } else {
-            let page = is(first, "02.html") || is(second, "02.html");
-            let step = is(first, "03.html") || is(second, "03.html");
             let answered = match self.answers {
-                Answers::PagesOnly => page,
-                Answers::PagesAndSteps => page || step,
+                Answers::PagesOnly => is(first, "02.html") || is(second, "02.html"),
                 Answers::Everything => true,
             };
             if !answered {

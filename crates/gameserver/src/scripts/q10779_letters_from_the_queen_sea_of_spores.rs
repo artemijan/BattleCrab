@@ -38,5 +38,5 @@ pub(super) const QUEST: QueenLetter = QueenLetter {
     reward_exp: 635250,
     reward_sp: 152,
     farewell: GROW_STRONGER_UNTIL_NAVARI_AT_LV_58,
-    answers: Answers::PagesAndSteps,
+    answers: Answers::PagesOnly,
 };

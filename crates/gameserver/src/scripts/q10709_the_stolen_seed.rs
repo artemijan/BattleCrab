@@ -163,6 +163,9 @@ impl QuestScript for Q10709TheStolenSeed {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if ctx.has_qs() && ctx.is_started() && ctx.is_cond(2) {
+            // Through 0, as Java does: the quest log's step flags
+            // (`__compltdStateFlags`) come from that jump.
+            ctx.set_cond(0, false);
             ctx.set_cond(3, true);
             ctx.give_items(FRAGMENT, 1);
         }
