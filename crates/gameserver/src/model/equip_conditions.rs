@@ -114,12 +114,20 @@ pub(crate) fn weapon_condition_passes(
 /// `AbstractConditionalHpEffect` family. It is a parameter rather than a
 /// component read because this runs from `Player::from_char`, before the
 /// entity exists.
+///
+/// `passive_gate` is the skill's own `checkConditions(PASSIVE, …)`: the
+/// world-aware [`passive_stat_gate`] from the live pump, the equipment-only
+/// [`passive_equipment_gate`] from `Player::from_char`, which has no world.
+///
+/// [`passive_stat_gate`]: crate::game_loop::skills::conditions::passive_stat_gate
+/// [`passive_equipment_gate`]: crate::game_loop::skills::conditions::passive_equipment_gate
 pub(crate) fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
     option_skills: &crate::model::components::skills::OptionSkills,
     inventory: &Inventory,
     hp_percent_now: i32,
+    passive_gate: impl Fn(&crate::model::skill::Skill) -> bool,
 ) -> Vec<ActiveBuff> {
     use crate::model::skill::effects::SkillEffect;
     use crate::model::skill::target::OperateType;
@@ -137,11 +145,7 @@ pub(crate) fn conditioned_passive_buffs(
         }
         // Java `checkConditions(PASSIVE, …)` — a passive whose own
         // `<passiveConditions>` don't hold contributes nothing (G34 S1).
-        if !crate::game_loop::skills::conditions::passive_stat_gate(
-            skill,
-            inventory,
-            &data.item_data,
-        ) {
+        if !passive_gate(skill) {
             continue;
         }
         let applicable: Vec<StatModifierEffect> = skill

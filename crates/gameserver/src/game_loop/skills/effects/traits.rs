@@ -585,12 +585,14 @@ pub(crate) fn refresh_passive_skill_rates(world: &mut World, object_id: i32) {
     let Some(book) = world.objects.get_component::<SkillBook>(&object_id) else {
         return;
     };
-    let Some(inventory) = world
+    // Kept from when the gate read the inventory: no inventory, no rates.
+    if !world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
-    else {
+        .has_component::<crate::model::inventory::Inventory>(&object_id)
+    {
         return;
-    };
+    }
+    let target = crate::game_loop::skills::conditions::passive_target(world, object_id);
     let mut mp: std::collections::HashMap<i32, f64> = std::collections::HashMap::new();
     let mut reuse: std::collections::HashMap<i32, f64> = std::collections::HashMap::new();
     for (&skill_id, &level) in &book.0 {
@@ -601,11 +603,8 @@ pub(crate) fn refresh_passive_skill_rates(world: &mut World, object_id: i32) {
             continue;
         }
         // The same `checkConditions(PASSIVE, …)` gate the stat half runs.
-        if !crate::game_loop::skills::conditions::passive_stat_gate(
-            skill,
-            inventory,
-            &world.data.item_data,
-        ) {
+        if !crate::game_loop::skills::conditions::passive_stat_gate(world, object_id, target, skill)
+        {
             continue;
         }
         for (kind, magic_type, factor) in skill_rate_factors(skill) {

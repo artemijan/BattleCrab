@@ -614,6 +614,12 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
     // inside `rewardSkills`): downgrade/remove any skill that now outranks the
     // level. No-op on a level-up (nothing sits above the higher level).
     check_player_skills(world, player_oid);
+    // `rewardSkills` re-adds the race tree through `addSkill`, which replaces
+    // an existing entry and so ends in `recalculateStats` on every level
+    // change, up or down: a passive gated on `CheckLevel` (the XP runes,
+    // Santa's Blessed Weapon, Dual Dagger Mastery's 81+) is re-read here. The
+    // `UserInfo` below carries the result.
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, player_oid);
 
     if leveled_up {
         broadcast::broadcast_including_self(

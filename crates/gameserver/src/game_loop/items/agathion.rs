@@ -64,10 +64,9 @@ fn grant(world: &mut World, player_oid: i32, item_oid: i32) -> bool {
         .filter(|&(id, level)| {
             world.data.skill_data.get(id, level).is_some_and(|skill| {
                 skill.operate_type != OperateType::Passive
+                    // `Inventory`'s grant: `checkConditions(PASSIVE, player, player)`.
                     || crate::game_loop::skills::conditions::passive_stat_gate(
-                        skill,
-                        inv,
-                        &world.data.item_data,
+                        world, player_oid, player_oid, skill,
                     )
             })
         })

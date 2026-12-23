@@ -341,3 +341,42 @@ fn the_datapack_names_the_skills_refused_in_the_arena() {
     assert!(data.get(395, 1).unwrap().blocked_in_olympiad);
     assert!(!data.get(1086, 1).unwrap().blocked_in_olympiad, "Haste");
 }
+
+/// `OpNotOlympiad` in a passive block (parity round 11): Harp's Sealed Rune
+/// of Power (22695) gives +7 STR outside the arena only. It goes off as the
+/// fighter is put in the arena and comes back with the way home — for a
+/// clanless fighter too, whom Java leaves without it until the next
+/// recalculation.
+#[test]
+fn a_not_in_olympiad_passive_is_off_for_the_bout() {
+    use crate::game_loop::stats::passive_skills;
+    use crate::model::components::skills::{Buffs, SkillBook};
+
+    const SEALED_RUNE: i32 = 22695;
+    let pumped = |world: &World| {
+        world
+            .objects
+            .get_component::<Buffs>(&ONE)
+            .is_some_and(|b| b.0.iter().any(|x| x.passive && x.skill_id == SEALED_RUNE))
+    };
+    let (mut world, _one, _two, _db) = oly_world();
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&ONE)
+        .unwrap()
+        .0
+        .insert(SEALED_RUNE, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, ONE);
+    assert!(pumped(&world), "in town: on");
+
+    start(&mut world);
+    run_until(&mut world, Some(MatchState::BattleCountdownFirst));
+    assert!(!pumped(&world), "in the arena: off");
+
+    run_until(&mut world, Some(MatchState::BattleInProgress));
+    appear(&mut world);
+    hit(&mut world, ONE, TWO, 1.0e9);
+    run_until(&mut world, None);
+    assert!(at_home(&world, ONE));
+    assert!(pumped(&world), "home again: on");
+}

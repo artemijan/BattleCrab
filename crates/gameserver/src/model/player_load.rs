@@ -610,6 +610,15 @@ impl Player {
             &components::skills::OptionSkills::default(),
             &inventory,
             hp_percent_of(vitals.cur_hp, vitals.max_hp),
+            // No world yet: the equipment conditions only. Enter-world's
+            // `refresh_conditioned_passives` runs the full gate.
+            |skill| {
+                crate::game_loop::skills::conditions::passive_equipment_gate(
+                    skill,
+                    &inventory,
+                    &data.item_data,
+                )
+            },
         ) {
             p.apply_buff(
                 data,

@@ -16,6 +16,7 @@
 
 use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::Inventory;
+use crate::model::skill::condition::SkillCondition;
 use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
@@ -43,6 +44,14 @@ pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
 /// for everyone else: only **Final Frenzy (290)** and **Final Fortress (291)**
 /// are learnable carriers on this dist, so for every other character this is a
 /// single pass over the skill book with no allocation and no recompute.
+///
+/// The same goes for a passive gated on `RemainHpPer` (Wondrous Hunt Dye
+/// 21366, Good/Bad of Life 22175, State of the Mind 22176). Java re-reads that
+/// condition only when something else recalculates the stats: it has no HP
+/// listener for the passive scope, so a passive meant for "below 30 % HP"
+/// stays off as the bar drops until the next buff or equip change. That is a
+/// stale-state bug, fixed here: the HP paths re-run the pump for a carrier, as
+/// they do for Final Frenzy.
 pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
     use crate::model::skill::effects::SkillEffect;
     // The same paths are Java's `ON_CREATURE_HP_CHANGE` notifications.
@@ -58,11 +67,80 @@ pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
                         .any(|e| matches!(e, SkillEffect::StatModifier(m) if m.hp_percent > 0))
                 })
             })
+        })
+        || holds_passive_gated_on(world, object_id, |c| {
+            matches!(
+                c,
+                SkillCondition::RemainVital {
+                    vital: crate::model::skill::Vital::Hp,
+                    ..
+                }
+            )
         });
     if !carries {
         return;
     }
     refresh_conditioned_passives(world, object_id);
+}
+
+/// Java's `EffectList.updateEffectList` ends in `recalculateStats`, so every
+/// buff that lands on or leaves a creature re-reads every passive's
+/// `<passiveConditions>` — `OpCheckAbnormal` (Guardian Binding Cover 19249,
+/// the Circlet Spirit Stone pair 35121/35122) most of all, and with it the
+/// conditions whose own inputs have no recalculation of their own in Java
+/// (`OpSocialClass`, `OpAlignment`, `CanUseInBattlefield`, a `TARGET` form
+/// read off the selection).
+///
+/// Called from the two places a player's buff list changes (a buff landing,
+/// a buff finishing), and from `remove_player_skill` — Java's `removeSkill`
+/// recalculates too, which is how `OpCheckSkillList` (Momentum Master 10324
+/// needs one of its listed attacks) turns a passive off when the skill it
+/// names goes. Only a player who holds a passive with such a condition pays
+/// for the re-pump: for everyone else this is one pass over the skill book
+/// and the option grants, looking at each passive's condition list, which is
+/// empty for all but a handful of skills.
+pub(crate) fn refresh_world_gated_passives(world: &mut World, object_id: i32) {
+    if holds_passive_gated_on(world, object_id, needs_world) {
+        refresh_conditioned_passives(world, object_id);
+    }
+}
+
+/// A passive condition the stat gate needs the world for — anything but the
+/// equipment ones (re-read on every equip already) and `TargetMyParty`, which
+/// [`crate::game_loop::skills::conditions::passive_stat_gate`] passes.
+fn needs_world(c: &SkillCondition) -> bool {
+    !matches!(
+        c,
+        SkillCondition::EquipWeapon { .. }
+            | SkillCondition::HandedWeapon { .. }
+            | SkillCondition::EquipShield
+            | SkillCondition::EquipArmor { .. }
+            | SkillCondition::EquipSigil
+            | SkillCondition::TargetMyParty { .. }
+    )
+}
+
+/// Whether `object_id` holds a passive — learned, or an item / augment / soul
+/// crystal grant, the two sets the pump manages — with a `<passiveConditions>`
+/// entry `pred` picks out.
+fn holds_passive_gated_on(
+    world: &World,
+    object_id: i32,
+    pred: fn(&SkillCondition) -> bool,
+) -> bool {
+    let book = world
+        .objects
+        .get_component::<SkillBook>(&object_id)
+        .into_iter()
+        .flat_map(|b| b.0.iter());
+    let options = world
+        .objects
+        .get_component::<OptionSkills>(&object_id)
+        .into_iter()
+        .flat_map(|o| o.0.iter());
+    book.chain(options)
+        .filter_map(|(&id, &level)| world.data.skill_data.get(id, level))
+        .any(|s| s.passive_conditions.iter().any(pred))
 }
 
 /// Re-derive the armor-conditioned passive contributions in place, **without**
@@ -103,12 +181,18 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         .get_component::<crate::model::components::stats::Vitals>(&object_id)
         .map(|v| crate::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
         .unwrap_or(100);
+    // `checkConditions(PASSIVE, _creature, _creature.getTarget())`, every
+    // condition kind, against the current selection.
+    let target = crate::game_loop::skills::conditions::passive_target(world, object_id);
     let desired = crate::model::equip_conditions::conditioned_passive_buffs(
         &world.data,
         book,
         options,
         inventory,
         hp_percent,
+        |skill| {
+            crate::game_loop::skills::conditions::passive_stat_gate(world, object_id, target, skill)
+        },
     );
     let desired_pairs: Vec<(i32, Vec<StatModifierEffect>)> = desired
         .iter()

@@ -151,32 +151,60 @@ pub(crate) fn general_conditions_pass(
         .all(|cond| eval(world, caster_oid, skill, target_oid, cond).is_ok())
 }
 
-/// `checkConditions(PASSIVE, …)` — whether a passive skill's stat modifiers
-/// count right now.
+/// `checkConditions(PASSIVE, creature, target)` — whether a passive skill's
+/// stat modifiers count right now.
 ///
-/// The passive scope is evaluated from the **stat pipeline**, not the cast
-/// path, and that pipeline (`model::equip_conditions::conditioned_passive_buffs`) runs on
-/// `GameData` + the player's `Inventory` alone, with no `World` in reach: it is
-/// called from `Player::from_char` at enter-world, before the object exists.
-/// So the passive gate answers only the equipment conditions, which is all the
-/// two `<passiveConditions>` blocks on this dist's learnable skills need — Sword
-/// /Blunt Weapon Mastery (205) gates on holding a SWORD or BLUNT.
+/// Java evaluates the PASSIVE scope from `CreatureStat.recalculateStats`
+/// (`checkConditions(PASSIVE, _creature, _creature.getTarget())`, line 995) for
+/// the stat pump, and with `(player, player)` from the item-skill grants in
+/// `Inventory`/`Item`. So `target` is the creature's current selection for the
+/// pump ([`passive_target`]) and the creature itself for an item grant. Every
+/// condition goes through the same per-condition [`eval`] the cast path uses,
+/// as Java's one handler serves both scopes.
 ///
-/// Any other condition in a passive block **passes**, deliberately: refusing on
-/// a condition this can't evaluate would silently delete a player's passive
-/// bonuses. Inner Rhythm (428) declares `TargetMyParty` in a passive block,
-/// which has no meaning without a target and which Java's own
-/// `TargetMyPartySkillCondition` would answer `false` to (null target) — i.e.
-/// Java disables that passive outright.
+/// The one condition that does not: Inner Rhythm (428) declares
+/// `TargetMyParty` in a passive block. Java's `TargetMyPartySkillCondition`
+/// answers it against the selection, so in Java the −10 % song/dance MP
+/// discount is on only while a party member (or, with `includeMe`, oneself) is
+/// selected at the last recalculation, and off with nothing selected.
 ///
-/// Not reproduced, and the reason is now stronger than "datapack noise": the
-/// condition is the *only* thing standing between Inner Rhythm and the −10 %
-/// song/dance MP discount its own description promises, on a skill players
-/// train for. A null-target condition on a passive block is a datapack
-/// artefact of Java evaluating party conditions with no party context, not a
-/// deliberate switch-off — reproducing it would delete an advertised bonus to
-/// match what is plainly a Java-side accident.
+/// Not reproduced: the condition is the *only* thing standing between Inner
+/// Rhythm and the −10 % song/dance MP discount its own description promises,
+/// on a skill players train for. A party condition on a passive block is a
+/// datapack artefact of Java evaluating party conditions with no party
+/// context, not a deliberate switch-off — reproducing it would make an
+/// advertised bonus flicker with the player's selection to match what is
+/// plainly a Java-side accident. So it passes here.
+///
+/// Cost: `passive_conditions` is empty on all but 84 skills of this dist, so
+/// for nearly every passive this is a test of an empty slice; the carriers
+/// pay one [`eval`] per condition, each a component read or two.
 pub(crate) fn passive_stat_gate(
+    world: &World,
+    creature: i32,
+    target: i32,
+    skill: &skill::Skill,
+) -> bool {
+    skill.passive_conditions.iter().all(|c| {
+        matches!(c, skill::condition::SkillCondition::TargetMyParty { .. })
+            || eval(world, creature, skill, target, c).is_ok()
+    })
+}
+
+/// `creature.getTarget()` as the pump hands it to [`passive_stat_gate`]: the
+/// current selection, `0` for none.
+pub(crate) fn passive_target(world: &World, creature: i32) -> i32 {
+    crate::game_loop::combat::target::current(world, creature).unwrap_or(0)
+}
+
+/// The world-less half of [`passive_stat_gate`], for the one caller that runs
+/// before the creature is in the world: `Player::from_char`'s first stat fold
+/// (`model::player_load`). It answers the equipment conditions, the only ones
+/// an `Inventory` can, and passes the rest; enter-world's
+/// `refresh_conditioned_passives` re-runs the full gate before the player
+/// acts, so a passive this lets through is taken off there if its other
+/// conditions fail.
+pub(crate) fn passive_equipment_gate(
     skill: &skill::Skill,
     inventory: &Inventory,
     items: &crate::data::item_data::ItemData,
@@ -822,7 +850,7 @@ fn weapon_mask(world: &World, object_id: i32) -> Option<(u32, bool)> {
     weapon_mask_of(inv, &world.data.item_data)
 }
 
-/// The inventory-only half, shared with [`passive_stat_gate`].
+/// The inventory-only half, shared with [`passive_equipment_gate`].
 fn weapon_mask_of(
     inv: &Inventory,
     items: &crate::data::item_data::ItemData,
@@ -980,10 +1008,23 @@ fn knows_skill(world: &World, target: i32, skill_id: i32) -> bool {
     if let Some(t) = crate::game_loop::npc::npc_template(world, target) {
         return t.skill_list.iter().any(|&(id, _)| id == skill_id);
     }
+    // A player's `_skills` is one map: the learned book, plus the
+    // `store = false` grants the port keeps beside it — item, augment and
+    // soul-crystal skills (`OptionSkills`) and clan skills (`ClanSkills`).
+    // `OpCheckSkillList`'s 28 augment passives on this dist name a jewel's
+    // item skill, which lives in `OptionSkills`.
     world
         .objects
         .get_component::<components::skills::SkillBook>(&target)
         .is_some_and(|b| b.0.contains_key(&skill_id))
+        || world
+            .objects
+            .get_component::<components::skills::OptionSkills>(&target)
+            .is_some_and(|o| o.0.contains_key(&skill_id))
+        || world
+            .objects
+            .get_component::<components::skills::ClanSkills>(&target)
+            .is_some_and(|c| c.0.contains_key(&skill_id))
 }
 
 fn is_clan_leader(world: &World, p: &Player) -> bool {

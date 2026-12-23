@@ -785,6 +785,11 @@ pub(crate) fn handle_buff_finish(
             notify_buff_finished(world, player_object_id, row, finish);
         }
         notify_buff_list_change(world, player_object_id, &others, None);
+        // `updateEffectList` → `recalculateStats`, as on a landing.
+        crate::game_loop::stats::passive_skills::refresh_world_gated_passives(
+            world,
+            player_object_id,
+        );
     }
 
     // Anchor (1170) is the learnable carrier: its first stage holds the body

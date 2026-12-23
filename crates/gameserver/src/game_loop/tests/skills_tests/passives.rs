@@ -754,3 +754,212 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
         "back above the band, the bonus is gone"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Parity round 11: `<passiveConditions>` past the equipment ones
+// ---------------------------------------------------------------------------
+//
+// Java reads a passive's PASSIVE conditions on every `recalculateStats`
+// (`CreatureStat.java:995`). The port's gate used to answer only the
+// equipment conditions; these pin the rest against real dist skills, each
+// switched by the event that re-reads it.
+
+/// Whether the pump has `skill_id`'s passive buff up on `oid`.
+fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Buffs>(&oid)
+        .is_some_and(|b| b.0.iter().any(|x| x.passive && x.skill_id == skill_id))
+}
+
+/// `CheckLevel`: Santa's Blessed Weapon (8315) is the level 1–19 band of the
+/// event weapon's P.Atk bonus. A level change re-reads it (`rewardSkills`'
+/// `addSkill` recalculation in Java), both ways.
+#[test]
+fn a_level_band_passive_follows_the_level() {
+    const SANTAS_WEAPON: i32 = 8315;
+    const OID: i32 = 7731;
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let _rx = ingame_player_access(&mut world, 1, OID, 0);
+    death::set_level(&mut world, OID, 19);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&OID)
+        .unwrap()
+        .0
+        .insert(SANTAS_WEAPON, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, OID);
+    assert!(
+        pumped(&world, OID, SANTAS_WEAPON),
+        "level 19 is inside 1–19"
+    );
+
+    death::set_level(&mut world, OID, 20);
+    assert!(!pumped(&world, OID, SANTAS_WEAPON), "level 20 is past it");
+
+    death::set_level(&mut world, OID, 19);
+    assert!(
+        pumped(&world, OID, SANTAS_WEAPON),
+        "and a delevel brings it back"
+    );
+}
+
+/// `RemainHpPer` MORE 90: Wondrous Hunt Dye (21366) holds +20 % P.Def and
+/// +33 speed only at 90 % HP or more (`>=`, the truncated percentage). The
+/// HP paths re-read it — a fix over Java, which waits for the next unrelated
+/// recalculation.
+#[test]
+fn a_remaining_hp_passive_follows_the_bar() {
+    const HUNT_DYE: i32 = 21366;
+    const OID: i32 = 3011;
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data = dist::skills_owned();
+    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&OID)
+        .unwrap()
+        .0
+        .insert(HUNT_DYE, 1);
+
+    let at_hp = |world: &mut World, percent: f64| {
+        let v = world.objects.get_component_mut::<Vitals>(&OID).unwrap();
+        v.cur_hp = f64::from(v.max_hp) * percent / 100.0;
+        passive_skills::refresh_on_hp_change(world, OID);
+        pumped(world, OID, HUNT_DYE)
+    };
+    assert!(at_hp(&mut world, 100.0), "full HP");
+    assert!(at_hp(&mut world, 90.0), "90 % still counts: MORE is `>=`");
+    assert!(!at_hp(&mut world, 89.0), "89 % does not");
+    assert!(
+        at_hp(&mut world, 95.0),
+        "healed back over the line, it returns"
+    );
+}
+
+/// `OpCheckAbnormal` CASTER STUN: Guardian Binding Cover (19249) raises
+/// critical-hit defence only while its owner is stunned. The stun landing
+/// and finishing each re-read it, as `updateEffectList`'s recalculation does.
+#[test]
+fn an_abnormal_gated_passive_follows_the_stun() {
+    use crate::game_loop::skills::effects;
+    use crate::model::skill::effects::SkillEffect;
+
+    const BINDING_COVER: i32 = 19249;
+    const STUN: i32 = 9461;
+    const CARRIER: i32 = 3021;
+    const STUNNER: i32 = 3022;
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data = dist::skills_owned();
+    let _a = ingame_caster(&mut world, 1, CARRIER, 0, 0);
+    let _b = ingame_caster(&mut world, 2, STUNNER, 40, 0);
+    let stun = Skill {
+        id: STUN,
+        level: 1,
+        name: "Test stun".into(),
+        operate_type: OperateType::Active,
+        target_type: TargetType::Enemy,
+        effect_point: -100,
+        abnormal_time: 9,
+        abnormal_level: 1,
+        abnormal_type: "STUN".into(),
+        is_debuff: true,
+        activate_rate: 100,
+        effects: vec![SkillEffect::BlockActions {
+            allowed_skills: vec![],
+        }],
+        ..Skill::default()
+    };
+    world.data.skill_data.insert_for_test(stun.clone());
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&CARRIER)
+        .unwrap()
+        .0
+        .insert(BINDING_COVER, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, CARRIER);
+    assert!(!pumped(&world, CARRIER, BINDING_COVER), "not stunned: off");
+
+    world.clear_forced_rolls();
+    world.force_rolls([0; 8]);
+    effects::apply_skill_effects(&mut world, STUNNER, CARRIER, &stun);
+    assert!(has_buff(&world, CARRIER, STUN), "sanity: the stun landed");
+    assert!(pumped(&world, CARRIER, BINDING_COVER), "stunned: on");
+
+    effects::handle_buff_expire(&mut world, CARRIER, STUN);
+    assert!(
+        !pumped(&world, CARRIER, BINDING_COVER),
+        "the stun gone: off"
+    );
+}
+
+/// `OpCheckSkillList` CASTER: Momentum Master (10324) needs one of the
+/// listed momentum attacks (Triple Sonic Slash 261 among them). Removing the
+/// attack re-reads it (`Creature.removeSkill`'s recalculation). And the list
+/// is read against all the skills Java's one map holds: Topaz Augment (27804)
+/// names Topaz: Spiritshot (17701), a jewel's item skill, which the port
+/// keeps in `OptionSkills`.
+#[test]
+fn a_skill_list_passive_needs_one_of_its_skills() {
+    use crate::model::components::skills::OptionSkills;
+
+    const MOMENTUM_MASTER: i32 = 10324;
+    const TRIPLE_SONIC_SLASH: i32 = 261;
+    const TOPAZ_AUGMENT: i32 = 27804;
+    const TOPAZ_SPIRITSHOT: i32 = 17701;
+    const OID: i32 = 3031;
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data = dist::skills_owned();
+    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
+
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&OID)
+        .unwrap()
+        .0
+        .insert(MOMENTUM_MASTER, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, OID);
+    assert!(
+        !pumped(&world, OID, MOMENTUM_MASTER),
+        "no listed attack: off"
+    );
+
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&OID)
+        .unwrap()
+        .0
+        .insert(TRIPLE_SONIC_SLASH, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, OID);
+    assert!(
+        pumped(&world, OID, MOMENTUM_MASTER),
+        "Triple Sonic Slash known: on"
+    );
+
+    crate::game_loop::skills::remove_player_skill(&mut world, OID, TRIPLE_SONIC_SLASH);
+    assert!(
+        !pumped(&world, OID, MOMENTUM_MASTER),
+        "the attack removed: off"
+    );
+
+    world
+        .objects
+        .get_component_mut::<OptionSkills>(&OID)
+        .unwrap()
+        .0
+        .insert(TOPAZ_AUGMENT, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, OID);
+    assert!(!pumped(&world, OID, TOPAZ_AUGMENT), "no Topaz jewel: off");
+    world
+        .objects
+        .get_component_mut::<OptionSkills>(&OID)
+        .unwrap()
+        .0
+        .insert(TOPAZ_SPIRITSHOT, 1);
+    passive_skills::refresh_conditioned_passives(&mut world, OID);
+    assert!(
+        pumped(&world, OID, TOPAZ_AUGMENT),
+        "the jewel's skill is an option grant, and it counts"
+    );
+}
