@@ -411,7 +411,9 @@ fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (
         compass_zone::ALTERED
     } else if flags.in_active_siege {
         compass_zone::SIEGE_WAR
-    } else if mask & ZoneKind::Pvp.bit() != 0 {
+    } else if mask & ZoneKind::Pvp.bit() != 0 && mask & ZoneKind::Peace.bit() == 0 {
+        // `isInsideZone(ZoneId.PVP)` is false where a peace zone overlaps
+        // the arena, which then reads as PEACEZONE below.
         compass_zone::PVP
     } else if mask & ZoneKind::Peace.bit() != 0 {
         compass_zone::PEACE

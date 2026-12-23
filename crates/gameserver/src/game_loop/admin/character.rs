@@ -85,7 +85,7 @@ fn remove_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str
                     &format!("Admin is removing you {exp} xp and {sp} sp."),
                 );
             }
-            super::death::remove_exp_and_sp(world, target, exp, sp);
+            super::death::remove_exp_and_sp(world, target, exp, sp, true);
             helpers::send_message(
                 world,
                 client_id,

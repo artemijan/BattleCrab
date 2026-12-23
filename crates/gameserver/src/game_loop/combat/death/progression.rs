@@ -327,8 +327,10 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
     if cursed || reputation >= 0 {
         return;
     }
+    // `isInsideZone(ZoneId.PVP)`: an arena, or a siege zone while its siege
+    // runs.
     if !crate::game_loop::helpers::is_gm(world, player_oid)
-        && crate::game_loop::combat::pvp::in_pvp_zone(world, player_oid)
+        && crate::game_loop::combat::pvp::inside_pvp_zone(world, player_oid)
     {
         return;
     }
@@ -337,12 +339,14 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
         return;
     }
     // `setReputation(Math.min(getReputation() + karmaLost, 0))` — a PK working
-    // their karma off stops at clean rather than going positive; the setter's
-    // own `MAX_REPUTATION` ceiling sits above it.
-    let max_reputation = world.cfg.pvp.max_reputation;
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
-        p.reputation = (p.reputation + karma_lost).min(0).min(max_reputation);
-    }
+    // their karma off stops at clean rather than going positive. Through the
+    // setter, as Java: its `MAX_REPUTATION` ceiling, "Your reputation has been
+    // changed to $s1." and the relation broadcast.
+    crate::game_loop::combat::pvp::set_reputation(
+        world,
+        player_oid,
+        (reputation + karma_lost).min(0),
+    );
     // The karma flag and name colour other clients draw come off the
     // reputation sign, so a PK crossing back to 0 has to be redrawn.
     crate::game_loop::combat::pvp::update_pvp_title_and_color(world, player_oid, false);
@@ -379,19 +383,67 @@ pub(crate) fn calculate_karma_lost(world: &World, level: i32, final_exp: f64) ->
     ((scaled / mul) / 30.0) as i32
 }
 
-/// Java `Player.removeExpAndSp` — subtract exp/sp (each floored at 0) and
-/// delevel if the exp total now falls under the current level's threshold. The
-/// mirror of [`add_exp_and_sp`]; used by the `//remove_exp_sp` admin command.
-pub(crate) fn remove_exp_and_sp(world: &mut World, player_oid: i32, exp: i64, sp: i64) {
+/// Java `PlayerStat.removeExpAndSp(exp, sp, sendMessage)`: `removeExp` when
+/// `exp > 0`, `removeSp` when `sp > 0`, and, when either ran and
+/// `send_message`, "Your XP has decreased by $s1." and "Your SP has decreased
+/// by $s1." with the amounts asked for (both lines, either may read 0). The
+/// mirror of [`add_exp_and_sp`]; `//remove_exp_sp` sends the lines, the
+/// recipe's exp cost (`removeExp`) and Theorn's SP price (`setSp`) do not.
+///
+/// `removeExp` keeps the level when delevelling is off (`Delevel`) or the
+/// level is at or under `DelevelMinimum`: the loss stops at the current
+/// level's threshold. It never takes the last point of exp.
+pub(crate) fn remove_exp_and_sp(
+    world: &mut World,
+    player_oid: i32,
+    exp: i64,
+    sp: i64,
+    send_message: bool,
+) {
     let max_level = world.data.experience.max_level as i32;
+    let can_delevel = world.cfg.character.player_delevel;
+    let delevel_minimum = world.cfg.character.delevel_minimum;
     let (old_level, new_exp) = {
+        let Some(level) = helpers::level_of(world, player_oid) else {
+            return;
+        };
+        let level_floor = world.data.experience.exp_for_level(level);
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return;
         };
-        p.exp = (p.exp - exp.max(0)).max(0);
-        p.sp = (p.sp - sp.max(0)).max(0);
+        if exp > 0 {
+            let mut value = exp;
+            if p.exp - value < level_floor && (!can_delevel || level <= delevel_minimum) {
+                value = p.exp - level_floor;
+            }
+            if p.exp - value < 0 {
+                value = p.exp - 1;
+            }
+            p.exp -= value;
+        }
+        if sp > 0 {
+            // `removeSp`: never below 0.
+            p.sp = (p.sp - sp).max(0);
+        }
         (p.level, p.exp)
     };
+    if exp <= 0 && sp <= 0 {
+        return;
+    }
+    if send_message {
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOUR_XP_HAS_DECREASED_BY_S1,
+            &[SmParam::Long(exp)],
+        );
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOUR_SP_HAS_DECREASED_BY_S1,
+            &[SmParam::Long(sp)],
+        );
+    }
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
 }

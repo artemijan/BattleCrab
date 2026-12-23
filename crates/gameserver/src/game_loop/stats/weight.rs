@@ -192,15 +192,18 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     let level = penalty_level(effective_load, max, diet);
     // Java sets `overloaded` only on the penalised branch, and clears it
     // otherwise — so a diet-mode GM is never overloaded however much they
-    // carry, which is the point of the flag.
-    let overloaded = level > 0 && !diet && effective_load > max as i64;
+    // carry, which is the point of the flag. It weighs `getCurrentLoad() >
+    // maxLoad`, the whole load: the weight bonus moves the band, not this.
+    let overloaded = level > 0 && !diet && load > max as i64;
 
     let current = world
         .objects
         .get_component::<components::stats::WeightPenalty>(&object_id)
         .copied()
         .unwrap_or_default();
-    if current.level == level && current.overloaded == overloaded {
+    // `if (_curWeightPenalty != newWeightPenalty)`: both are set only when
+    // the band moves.
+    if current.level == level {
         return;
     }
 
@@ -348,7 +351,9 @@ pub(crate) fn current_penalty(world: &World, object_id: i32) -> i32 {
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.diet);
-    penalty_level(total_load(inv, &world.data), max, diet)
+    // `refreshOverloaded`'s `getCurrentLoad() - getBonusWeightPenalty()`.
+    let load = (total_load(inv, &world.data) - bonus_weight_penalty(world, object_id)).max(0);
+    penalty_level(load, max, diet)
 }
 
 /// `Player.getInventoryLimit()` — the config slot cap for the race (GMs get

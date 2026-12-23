@@ -3021,3 +3021,7 @@ reason = "Q238 and Q239 are sister quests (Java has two separate scripts): the s
 [[ignore]]
 fingerprint = "a7cbd7c4cd507ddc"
 reason = "Three one-line setters on unrelated state (a cast's potion flag, a lobby's highlighted slot, Antharas's sandstorm): same shape, nothing shared"
+
+[[ignore]]
+fingerprint = "86874c333ed410db"
+reason = "AdminExpSp's add and remove commands: Java's two mirror branches, one calling addExpAndSp and one removeExpAndSp"

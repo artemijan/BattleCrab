@@ -505,8 +505,13 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         let each = (f64::from(each)
             * helpers::stat_value(world, m, crate::model::stats::Stat::BonusRaidPoints, 1.0))
             as i32;
+        // `increaseRaidbossPoints` → `setRaidbossPoints`: held to
+        // 0..=2 000 000 000.
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
-            p.raidboss_points += each;
+            p.raidboss_points = p
+                .raidboss_points
+                .saturating_add(each)
+                .clamp(0, 2_000_000_000);
         }
         helpers::send_sm_to_player(
             world,
