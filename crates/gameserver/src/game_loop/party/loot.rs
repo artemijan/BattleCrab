@@ -135,20 +135,16 @@ pub(super) fn finish_loot_change(world: &mut World, party_id: u32, success: bool
 }
 
 /// `PlayerInventory.validateCapacityByItemId(itemId)`: room for one more
-/// stack of it — a slot is needed unless the item stacks and is already held.
-/// Java validates a quest item against the quest inventory's own limit, which
-/// the port's slot check does not count, so a quest item always fits.
+/// stack of it — a slot is needed unless the item stacks and is already held;
+/// a quest item is measured against the quest inventory's own limit.
 fn has_room_for(world: &World, member: i32, item_id: i32) -> bool {
-    if world
+    let quest = world
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_quest_item)
-    {
-        return true;
-    }
+        .is_some_and(|t| t.is_quest_item);
     let slots = crate::game_loop::stats::weight::slots_needed(world, member, item_id, 1);
-    crate::game_loop::stats::weight::validate_capacity(world, member, slots)
+    crate::game_loop::stats::weight::validate_capacity_of(world, member, slots, quest)
 }
 
 /// `Party.getActualLooter(player, itemId, spoil, target)` — who receives an

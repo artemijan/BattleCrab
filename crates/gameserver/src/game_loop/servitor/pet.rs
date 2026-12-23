@@ -746,8 +746,8 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
-/// `PetInventory.validateCapacity` — a stackable the pet already holds needs
-/// no new slot; anything else does.
+/// `PetInventory.validateCapacity(item)` — a stackable the pet already holds,
+/// or a herb (`hasExImmediateEffect`), needs no new slot; anything else does.
 pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32) -> bool {
     let Some(pi) = world
         .objects
@@ -755,15 +755,13 @@ pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32
     else {
         return false;
     };
-    let stackable = world
+    let (stackable, herb) = world
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_stackable);
-    if stackable && pi.0.count_of(item_id) > 0 {
-        return true;
-    }
-    pi.0.items().len() < world.cfg.npc.inventory_maximum_pet
+        .map_or((false, false), |t| (t.is_stackable, t.ex_immediate_effect));
+    let slots = usize::from(!(stackable && pi.0.count_of(item_id) > 0) && !herb);
+    pi.0.items().len() + slots <= world.cfg.npc.inventory_maximum_pet
 }
 
 /// `PetInventory.restore`'s validation pass: strip the equipped items whose

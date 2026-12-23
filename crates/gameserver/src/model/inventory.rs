@@ -104,6 +104,20 @@ impl PaperdollSlot {
     }
 }
 
+/// The run of slots a piece in `slot` holds open, emptied when it comes off:
+/// the talismans behind the right bracelet, the agathions behind the left one
+/// and the jewels behind the brooch. Java keys its three listeners on the
+/// item's body part, which is the slot's own for these three.
+fn dependent_run(slot: usize) -> Option<std::ops::RangeInclusive<usize>> {
+    use PaperdollSlot as P;
+    match PaperdollSlot::from_index(slot)? {
+        P::RBracelet => Some(P::Deco1 as usize..=P::Deco6 as usize),
+        P::LBracelet => Some(P::Agathion1 as usize..=P::Agathion5 as usize),
+        P::Brooch => Some(P::BroochJewel1 as usize..=P::BroochJewel6 as usize),
+        _ => None,
+    }
+}
+
 /// Wedding Bouquet — the one item `Inventory.equipItem` lets past formal wear.
 const WEDDING_BOUQUET_ITEM_ID: i32 = 21163;
 
@@ -874,7 +888,14 @@ impl Inventory {
         let mut removed_total: i64 = 0;
         let mut changes = Vec::new();
         while remaining > 0 {
-            let Some(idx) = self.items.iter().position(|i| i.item_id == item_id) else {
+            // `PlayerInventory.destroyItemByItemId`: "Attempt to find non
+            // equipped items" — a worn copy goes only when no other is left.
+            let Some(idx) = self
+                .items
+                .iter()
+                .position(|i| i.item_id == item_id && !self.paperdoll.contains(&Some(i.object_id)))
+                .or_else(|| self.items.iter().position(|i| i.item_id == item_id))
+            else {
                 break;
             };
             if self.items[idx].count > remaining {
@@ -907,6 +928,7 @@ impl Inventory {
                     item: *removed,
                     equipped: false,
                 });
+                self.empty_dependent_run(slot);
             }
         }
     }
@@ -937,6 +959,11 @@ impl Inventory {
     /// the buffer empty — see [`Self::paperdoll_events`].
     pub fn take_paperdoll_events(&mut self) -> Vec<PaperdollEvent> {
         std::mem::take(&mut self.paperdoll_events)
+    }
+
+    /// The paperdoll moves noted so far, without taking them.
+    pub fn paperdoll_events(&self) -> &[PaperdollEvent] {
+        &self.paperdoll_events
     }
 
     /// Note a slot that has just been emptied of `object_id`.
@@ -1096,7 +1123,7 @@ impl Inventory {
         if self.find(object_id).is_none() {
             return Vec::new();
         }
-        let mut changed: Vec<i32> = self.clear(PaperdollSlot::LHand).into_iter().collect();
+        let mut changed = self.clear(PaperdollSlot::LHand);
         changed.push(self.set(PaperdollSlot::LHand, object_id));
         changed
     }
@@ -1236,7 +1263,7 @@ impl Inventory {
             self.clear(PaperdollSlot::Hair);
         }
         match Self::body_part_index(body_part) {
-            Some(slot) => self.clear(slot).into_iter().collect(),
+            Some(slot) => self.clear(slot),
             None => Vec::new(),
         }
     }
@@ -1253,15 +1280,36 @@ impl Inventory {
     /// instead of re-deriving an ambiguous body-part value from it.
     pub fn unequip_item(&mut self, object_id: i32) -> Vec<i32> {
         match self.paperdoll_slot_of(object_id) {
-            Some(idx) => {
-                let taken = self.paperdoll[idx].take();
-                if let Some(oid) = taken {
-                    self.note_unequipped(idx, oid);
-                }
-                taken.into_iter().collect()
-            }
+            Some(idx) => self.take_slot(idx),
             None => Vec::new(),
         }
+    }
+
+    /// `setPaperdollItem(slot, null)`: empty the slot, noting the unequip,
+    /// then whatever run the piece held open ([`dependent_run`]). Returns
+    /// every object id that came off, the slot's own first.
+    fn take_slot(&mut self, slot: usize) -> Vec<i32> {
+        let Some(oid) = self.paperdoll[slot].take() else {
+            return Vec::new();
+        };
+        self.note_unequipped(slot, oid);
+        let mut out = vec![oid];
+        out.extend(self.empty_dependent_run(slot));
+        out
+    }
+
+    /// Java's `BraceletListener`, `AgathionBraceletListener` and
+    /// `BroochListener`: the right bracelet, the left bracelet or the brooch
+    /// coming off `slot` takes every talisman, agathion or brooch jewel with
+    /// it (`unEquipItemInSlot` on each slot of the run).
+    fn empty_dependent_run(&mut self, slot: usize) -> Vec<i32> {
+        let mut out = Vec::new();
+        if let Some(run) = dependent_run(slot) {
+            for s in run {
+                out.extend(self.take_slot(s));
+            }
+        }
+        out
     }
 
     fn set(&mut self, slot: PaperdollSlot, object_id: i32) -> i32 {
@@ -1279,7 +1327,7 @@ impl Inventory {
     /// `setPaperdollItem(slot, item)`: the item goes in, and whatever sat
     /// there comes out. Both are changes.
     fn put(&mut self, slot: PaperdollSlot, object_id: i32) -> Vec<i32> {
-        let mut changed: Vec<i32> = self.clear(slot).into_iter().collect();
+        let mut changed = self.clear(slot);
         changed.push(self.set(slot, object_id));
         changed
     }
@@ -1320,12 +1368,8 @@ impl Inventory {
         }
     }
 
-    fn clear(&mut self, slot: PaperdollSlot) -> Option<i32> {
-        let taken = self.paperdoll[slot as usize].take();
-        if let Some(oid) = taken {
-            self.note_unequipped(slot as usize, oid);
-        }
-        taken
+    fn clear(&mut self, slot: PaperdollSlot) -> Vec<i32> {
+        self.take_slot(slot as usize)
     }
 
     pub fn paperdoll_item(&self, slot: PaperdollSlot) -> Option<&ItemInstance> {

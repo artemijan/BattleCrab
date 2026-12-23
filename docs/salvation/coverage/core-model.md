@@ -416,7 +416,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/tasks/player/FlyMoveStartTask.java` | 57 | ported, not audited | game_loop/space/sayune.rs |  |
 | `actor/tasks/player/HennaDurationTask.java` | 47 | audited | game_loop/character/henna.rs | parity-audit-2026-12-22-round2 status (timed dye comes off online) |
 | `actor/tasks/player/IllegalPlayerActionTask.java` | 119 | ported, not audited | game_loop/moderation/punishment.rs |  |
-| `actor/tasks/player/InventoryEnableTask.java` | 42 | ported, not audited | scheduler.rs |  |
+| `actor/tasks/player/InventoryEnableTask.java` | 42 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | scheduler.rs, game_loop/character/inventory.rs | matches |
 | `actor/tasks/player/PetFeedTask.java` | 121 | ported, not audited | game_loop/admin/mounts.rs, scheduler.rs |  |
 | `actor/tasks/player/RecoBonusTaskEnd.java` | 43 | n/a |  | no caller in Java (dead code) |
 | `actor/tasks/player/RecoGiveTask.java` | 58 | ported, not audited | game_loop/character/reco.rs |  |
@@ -811,12 +811,12 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `item/Armor.java` | 101 | ported, not audited | data/item_data/ |  |
-| `item/EtcItem.java` | 161 | ported, not audited | data/item_data/template.rs |  |
+| `item/Armor.java` | 101 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | data/item_data/ | matches |
+| `item/EtcItem.java` | 161 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | data/item_data/template.rs | matches |
 | `item/Henna.java` | 185 | audited | data/henna_data.rs | parity-audit-2026-12-22-round2 §3 Hennas |
 | `item/ItemTemplate.java` | 1078 | partial | data/item_data/template.rs | checkCondition hero/restricted items (parity-audit-2026-12-23-round3 Compared), getCrystalCount (parity-audit-2026-12-22 Enchanting). Not compared: the rest of the template |
 | `item/WarehouseItem.java` | 306 | n/a |  | packet view of an Item |
-| `item/Weapon.java` | 339 | ported, not audited | data/item_data/ |  |
+| `item/Weapon.java` | 339 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | data/item_data/, game_loop/items/item_skills.rs | matches (applyConditionalSkills, ranged reuse default) |
 
 ### `item/appearance`
 
@@ -871,8 +871,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `item/enums/BodyPart.java` | 231 | ported, not audited | model/inventory.rs | PLAN S5 (paperdoll) |
-| `item/enums/BroochJewel.java` | 90 | ported, not audited | model/brooch_jewel.rs |  |
+| `item/enums/BodyPart.java` | 231 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs | matches |
+| `item/enums/BroochJewel.java` | 90 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/brooch_jewel.rs | J: updateActiveBroochJewel's `i > 0` skips Ruby Lv1; the port counts it |
 | `item/enums/ElementalItemType.java` | 46 | n/a | data/elemental_attribute_data.rs | data holder / enum |
 | `item/enums/ItemGrade.java` | 74 | n/a | network/user_info.rs | data holder / enum |
 | `item/enums/ItemLocation.java` | 37 | n/a | model/inventory.rs | data holder / enum |
@@ -914,24 +914,24 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `item/type/ActionType.java` | 53 | n/a | data/item_data/kinds.rs | data holder / enum |
 | `item/type/ArmorType.java` | 55 | n/a | data/item_data/kinds.rs | data holder / enum |
-| `item/type/CrystalType.java` | 117 | ported, not audited | data/item_data/kinds.rs |  |
-| `item/type/EtcItemType.java` | 110 | ported, not audited | data/item_data/kinds.rs |  |
+| `item/type/CrystalType.java` | 117 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | data/item_data/kinds.rs | matches |
+| `item/type/EtcItemType.java` | 110 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | data/item_data/kinds.rs | matches |
 | `item/type/ItemType.java` | 26 | n/a | game_loop/items/appearance.rs | data holder / enum |
 | `item/type/MaterialType.java` | 53 | n/a |  | data holder / enum |
-| `item/type/WeaponType.java` | 91 | ported, not audited | data/item_data/kinds.rs |  |
+| `item/type/WeaponType.java` | 91 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | data/item_data/kinds.rs | left: `ETC` folds into `None` (attack type falls back to FIST) |
 
 ### `itemcontainer`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `itemcontainer/ClanWarehouse.java` | 125 | partial | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse (refusals, view privilege) |
-| `itemcontainer/Inventory.java` | 2320 | ported, not audited | model/inventory.rs, game_loop/items/equip.rs | PLAN S5 equipItem re-port; no audit |
+| `itemcontainer/ClanWarehouse.java` | 125 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse (refusals, view privilege); round 12: capacity, script events |
+| `itemcontainer/Inventory.java` | 2320 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, game_loop/items/equip.rs, game_loop/items/item_skills.rs, game_loop/items/armor_sets.rs | fixed: bracelet/brooch listeners, bow/crossbow ammunition listener, equipItem hero and store gates; left: reloadEquippedItems |
 | `itemcontainer/InventoryBlockType.java` | 39 | n/a | model/inventory.rs | plain enum |
-| `itemcontainer/ItemContainer.java` | 728 | ported, not audited | model/inventory.rs |  |
+| `itemcontainer/ItemContainer.java` | 728 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, game_loop/character/inventory.rs | matches |
 | `itemcontainer/Mail.java` | 166 | audited | game_loop/mail/ | parity-audit-2026-12-22 §B Mail |
-| `itemcontainer/PetInventory.java` | 142 | ported, not audited | game_loop/servitor/pet.rs | parity-audit-2026-12-22-round2 compared the give/take packets, not the container |
+| `itemcontainer/PetInventory.java` | 142 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | game_loop/servitor/pet.rs, game_loop/servitor/feeding.rs | fixed: a herb needs no slot on a pet's pickup |
 | `itemcontainer/PlayerFreight.java` | 79 | audited | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse (freight cap, merge) |
-| `itemcontainer/PlayerInventory.java` | 1261 | ported, not audited | model/inventory.rs |  |
+| `itemcontainer/PlayerInventory.java` | 1261 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, game_loop/stats/weight.rs | fixed: destroyItemByItemId spares the worn copy, validateCapacity's quest and zero-slot branches |
 | `itemcontainer/PlayerRefund.java` | 107 | audited | model/inventory.rs | parity-audit-2026-12-22 §B NPC shops (refund stacks) |
 | `itemcontainer/PlayerWarehouse.java` | 58 | audited | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse |
 | `itemcontainer/Warehouse.java` | 28 | n/a |  | abstract base, no logic |
