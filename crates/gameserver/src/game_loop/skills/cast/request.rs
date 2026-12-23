@@ -162,9 +162,7 @@ pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
 
 /// Port of `Player.useMagic`'s guards + `SkillCaster.castSkill`/
 /// `checkUseConditions`, entered from the packet handler and from the
-/// queued-skill replay (`run_queued_action`). Narrowing: no mute/sit/
-/// fake-death states (none exist), toggles and non-single targeting still
-/// silently ignored.
+/// queued-skill replay (`run_queued_action`).
 pub(crate) fn use_magic(
     world: &mut World,
     client_id: u32,
@@ -270,23 +268,26 @@ pub(crate) fn use_magic_on(
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // `Player.useMagic`'s "Alter skills" step, right after the passive check:
-    // any cast withdraws a live chain-skill offer, a seated one included. A
-    // toggle switched off never gets here in Java (`RequestMagicSkillUse`
-    // turns it off first).
-    let toggling_off = skill.operate_type == OperateType::Toggle
+    // "players mounted on pets cannot use any toggle skills".
+    if skill.operate_type == OperateType::Toggle
         && world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&object_id)
-            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill.id));
-    if !toggling_off {
-        crate::game_loop::skills::alter::clear_on_use(world, object_id);
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.mount_type != 0)
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
     }
+    // `Player.useMagic`'s "Alter skills" step, right after the passive check:
+    // any cast withdraws a live chain-skill offer, a seated one and a toggle
+    // being switched off included (`RequestMagicSkillUse` hands every click
+    // to `useMagic`; the switch-off is `useMagic`'s toggle branch below).
+    crate::game_loop::skills::alter::clear_on_use(world, object_id);
     // `Player.useMagic`: "Check if fishing and trying to use non-fishing
     // skills." No skill on this dist has a FISHING/FISHING_START effect, so
-    // every skill is refused, with the message and no `ActionFailed`.
-    // Switching a toggle off is `RequestMagicSkillUse`'s, ahead of `useMagic`.
-    if !toggling_off && crate::game_loop::activities::fishing::is_fishing(world, object_id) {
+    // every skill is refused, a toggle being switched off too, with the
+    // message and no `ActionFailed`.
+    if crate::game_loop::activities::fishing::is_fishing(world, object_id) {
         helpers::send_sm_bare_to_client(
             world,
             client_id,
@@ -294,16 +295,29 @@ pub(crate) fn use_magic_on(
         );
         return;
     }
+    // `if (_observerMode)`: the message, then `ActionFailed`. Java's one flag
+    // covers the Olympiad spectator too.
+    if crate::game_loop::space::observation::is_observing(world, object_id)
+        || crate::game_loop::olympiad::is_observing(world, object_id)
+    {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::OBSERVERS_CANNOT_PARTICIPATE,
+            &[],
+        );
+        return;
+    }
+    // `isSkillDisabled(usedSkill)`'s reuse half, ahead of the chair and the
+    // toggle branch: a toggle on reuse cannot be switched off either.
+    if !check_skill_reuse(world, client_id, object_id, &skill) {
+        return;
+    }
     // `Player.useMagic`: "Check if the caster is sitting" — a seated player may
     // cast nothing at all, passive-or-not, toggle-or-not, and is told so.
     // This gate is *not* the 2.5 s `SitBlock` animation block checked above:
     // that one expires while the character stays seated, which is why a sitting
     // player could cast freely a couple of seconds after sitting down.
-    //
-    // Java runs this check one step later, after the reuse-timer message, so a
-    // seated player whose skill is also on cooldown hears about the cooldown
-    // there and the chair here; ours always names the chair. Every other
-    // ordering (passive first, toggles after) matches.
     if crate::game_loop::character::sit_stand::is_resting(world, object_id) {
         helpers::send_sm_and_action_failed(
             world,
@@ -355,6 +369,12 @@ pub(crate) fn use_magic_on(
                 crate::game_loop::skills::effects::handle_buff_expire(world, object_id, sibling);
             }
         }
+        // "Check if the player uses Fake Death skill. Note: do not check this
+        // before TOGGLE reset."
+        if helpers::is_fake_death(world, object_id) {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
         // `SkillCaster.run`'s instant-cast short circuit: a toggle is never
         // "launched" — no cast bar, no launch/finish phases, no `Casting`
         // component. It goes straight to `triggerCast`, so the effect is live
@@ -362,9 +382,6 @@ pub(crate) fn use_magic_on(
         //
         // Toggles are `targetType NONE` (the caster) on this dist, so the
         // target resolution the phased path does is just `object_id`.
-        if !check_skill_reuse(world, client_id, object_id, &skill) {
-            return;
-        }
         if refused_in_sayune_zone(world, client_id, object_id)
             || refused_on_air_ship(world, client_id, object_id, &skill)
             || refused_in_olympiad(world, client_id, object_id, object_id, &skill)
@@ -407,6 +424,10 @@ pub(crate) fn use_magic_on(
     ) {
         return;
     }
+    if helpers::is_fake_death(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     // The target handlers that return null with no message of their own;
     // `useMagic` answers `target == null` with a bare ActionFailed.
     if skill.target_type.resolves_to_nothing()
@@ -441,13 +462,6 @@ pub(crate) fn use_magic_on(
             helpers::send_action_failed(world, client_id);
             return;
         }
-    }
-
-    // Reuse gate (`Player.useMagic`'s `isSkillDisabled` branch), keyed by the
-    // shared reuse group when the skill has one: timestamp reuses (> 3000 ms)
-    // get the remaining h/m/s breakdown, short ones SM 48.
-    if !check_skill_reuse(world, client_id, object_id, &skill) {
-        return;
     }
 
     // Target validity first, like Java (`useMagic` resolves and checks the
@@ -509,6 +523,15 @@ pub(crate) fn use_magic_on(
         crate::game_loop::skills::conditions::send_refusal(
             world, client_id, object_id, &skill, target_oid, &refusal,
         );
+        // "Upon failed conditions, next action is called." Left: the CAST
+        // next action, which in Java re-enters the cast intention past the
+        // condition that just failed.
+        if skill.next_action == crate::model::skill::NextAction::Attack
+            && target_oid != object_id
+            && crate::game_loop::combat::target::is_auto_attackable(world, object_id, target_oid)
+        {
+            crate::game_loop::combat::resume_attack_intent(world, object_id, target_oid);
+        }
         return;
     }
 

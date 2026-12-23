@@ -173,6 +173,15 @@ impl PledgeSkillTreeData {
             .and_then(|l| l.social_class)
     }
 
+    /// Java `SkillTreeData.isClanSkill(id, lvl)`: in the pledge or the
+    /// sub-pledge tree.
+    pub fn is_clan_skill(&self, skill_id: i32, skill_level: i32) -> bool {
+        self.pledge
+            .iter()
+            .chain(self.sub_pledge.iter())
+            .any(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+    }
+
     /// Whether `skill_id` is a residence skill (`residenceSkill="true"` in the
     /// pledge tree) — a castle/clan-hall benefit, never a `//give_clan_skills`
     /// grant. Used to purge/ignore residence skills that a pre-fix grant leaked

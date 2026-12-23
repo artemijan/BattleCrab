@@ -160,37 +160,61 @@ pub enum DuelResult {
 // Gates
 // ---------------------------------------------------------------------------
 
-/// Java `Player.canDuel()` — and, when it refuses, the message explaining why.
-///
-/// Ported: in combat, dead, below half HP **or** MP, already dueling, store,
-/// fishing. Java also checks jail, trade/request state, transformation, mounts,
-/// olympiad, sieges and the "no duel" zones — the ones with ported state are
-/// here, the rest arrive with their systems.
+/// Java `Player.canDuel()` — and, when it refuses, the message explaining
+/// why, in Java's order: in combat or jailed; dead, faking death or below
+/// half HP or MP (`getMaxHp() / 2`, integer division); already in or starting
+/// a duel; in the Olympiad or signed up for an event; holding a cursed
+/// weapon; running a store; mounted or aboard a boat; fishing; standing in a
+/// PvP (arena or running siege), peace or siege zone.
 pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
-    if combat::has_attack_stance(world, oid) {
+    let player = world.objects.get_component::<Player>(&oid);
+    if combat::has_attack_stance(world, oid) || player.is_some_and(|p| p.jailed) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_BATTLE);
     }
     let Some(v) = world.objects.get_component::<Vitals>(&oid) else {
         return Err(sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME);
     };
-    if v.dead || v.cur_hp < (v.max_hp as f64 / 2.0) || v.cur_mp < (v.max_mp as f64 / 2.0) {
+    if v.dead
+        || helpers::is_fake_death(world, oid)
+        || v.cur_hp < f64::from(v.max_hp / 2)
+        || v.cur_mp < f64::from(v.max_mp / 2)
+    {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50);
     }
     if world.objects.has_component::<DuelRef>(&oid) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_ALREADY_ENGAGED_IN_A_DUEL);
     }
+    if world.olympiad.is_in_mode(oid) || player.is_some_and(Player::is_registered_on_event) {
+        return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_BATTLE);
+    }
+    if player.is_some_and(|p| p.cursed_weapon_equipped_id != 0) {
+        return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_IN_A_CHAOTIC_OR_PURPLE_STATE);
+    }
     // `_privateStoreType != PrivateStoreType.NONE`.
-    if world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.store_type != 0)
-    {
+    if player.is_some_and(|p| p.store_type != 0) {
         return Err(
             sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_A_PRIVATE_STORE_OR_MANUFACTURE,
         );
     }
+    if player.is_some_and(|p| p.mount_type != 0)
+        || crate::game_loop::activities::fishing::in_boat(world, oid)
+    {
+        return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_RIDING_A_BOAT_FENRIR_OR_STRIDER);
+    }
     if crate::game_loop::activities::fishing::is_fishing(world, oid) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_FISHING);
+    }
+    if crate::game_loop::combat::pvp::inside_pvp_zone(world, oid)
+        || crate::game_loop::space::zones::has_zone_flag(
+            world,
+            oid,
+            crate::data::zone_data::ZoneKind::Peace,
+        )
+        || crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
+    {
+        return Err(
+            sm_ids::C1_IS_IN_AN_AREA_WHERE_DUEL_IS_NOT_ALLOWED_AND_YOU_CANNOT_APPLY_FOR_A_DUEL,
+        );
     }
     Ok(())
 }
@@ -208,6 +232,20 @@ fn live_duel_id(world: &World, oid: i32) -> Option<u32> {
         .get(&id)
         .is_some_and(|d| d.countdown <= 0)
         .then_some(id)
+}
+
+/// `Player.isAutoAttackable`'s duel arm: `_duelState == DUELSTATE_DUELLING &&
+/// getDuelId() == attacker.getDuelId()` — the target is still fighting
+/// (not knocked out, not on the winning side) in the duel the attacker is in.
+pub(crate) fn duelling_each_other(world: &World, target: i32, attacker: i32) -> bool {
+    let Some(id) = live_duel_id(world, target) else {
+        return false;
+    };
+    live_duel_id(world, attacker) == Some(id)
+        && world
+            .duels
+            .get(&id)
+            .is_some_and(|d| !d.out_of_the_fight(target))
 }
 
 fn interrupt(world: &mut World, duel_id: u32) {

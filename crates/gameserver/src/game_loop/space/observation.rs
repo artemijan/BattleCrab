@@ -161,10 +161,10 @@ fn do_observe(
     send_action_failed(world, client_id);
 }
 
-/// `Player.enterObserverMode(loc)`.
-///
-/// SKIP(census): Java's `stopEffects(AbnormalType.HIDE)` — the port has no HIDE
-/// abnormal (no skill on this dist grants it), so there is nothing to stop.
+/// `Player.enterObserverMode(loc)`: `setLastLocation`, Hide comes off,
+/// `setObserving(true)` (target dropped, invulnerable, invisible), then
+/// `ObservationMode`, the teleport and `UserInfo`. Left: `setBlockActions`,
+/// whose gates the observer's own checks (`Action`, `useMagic`) cover.
 fn enter_observer_mode(world: &mut World, client_id: u32, player_oid: i32, x: i32, y: i32, z: i32) {
     // `setLastLocation()` — where `leaveObserverMode` puts them back.
     let Some(here) = maybe_position(world, player_oid) else {
@@ -176,13 +176,22 @@ fn enter_observer_mode(world: &mut World, client_id: u32, player_oid: i32, x: i3
             return_pos: (here.x, here.y, here.z),
         },
     );
+    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |_, b| {
+        b.abnormal_type == "HIDE"
+    });
+    crate::game_loop::combat::target::drop_target_notify(world, player_oid);
+    crate::game_loop::helpers::update_admin_flags(world, player_oid, |f| {
+        f.invul = true;
+        f.hidden = true;
+    });
     send_to_client(world, client_id, server_packets::observation_mode(x, y, z));
     crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
 /// `ObserverReturn` (0xC1) → `Player.leaveObserverMode`: back to where they
-/// started, out of free-look, and visible again.
+/// started, out of free-look, and (a GM excepted) visible and vulnerable
+/// again.
 ///
 /// A player who is not observing is ignored, exactly as Java's
 /// `if (player.inObserverMode())` guard does — which matters because the
@@ -205,6 +214,12 @@ pub(crate) fn handle_observer_return(world: &mut World, client_id: u32, player_o
         client_id,
         server_packets::observation_return(x, y, z),
     );
+    if !crate::game_loop::helpers::is_gm(world, player_oid) {
+        crate::game_loop::helpers::update_admin_flags(world, player_oid, |f| {
+            f.invul = false;
+            f.hidden = false;
+        });
+    }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 

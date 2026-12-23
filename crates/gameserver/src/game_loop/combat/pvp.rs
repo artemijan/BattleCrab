@@ -183,11 +183,6 @@ pub(crate) fn check_if_pvp(world: &World, self_oid: i32, target_oid: i32) -> boo
     clans::mutual_war_between(world, clan_of(self_oid), clan_of(target_oid))
 }
 
-/// Java `Player.isAutoAttackable(attacker)` narrowed to the ported systems: a
-/// target player can be freely attacked (no Ctrl needed) when it's a PK or
-/// already flagged; monsters attack anyone; a target in a peace zone can't be
-/// attacked. Party/clan/duel/oly/siege/faction and the PVP-zone (arena)
-/// exemption are not modeled yet.
 /// Both in a party, both parties in a command channel, and the *same* one —
 /// Java's `getParty().getCommandChannel() == attacker.getParty().getCommandChannel()`
 /// with all four null-guards. Two soloists are not friends; two parties with no
@@ -203,82 +198,166 @@ fn same_command_channel(world: &World, a_oid: i32, b_oid: i32) -> bool {
     }
 }
 
+/// Java `Player.isAutoAttackable(attacker)`, in Java's order: may `attacker`
+/// hit this player without Ctrl? `attacker` is whatever acts — a player, a
+/// summon (Java's `attacker.asPlayer()` is its owner, but `isPlayer()`, the
+/// party roster and the clan roster test the summon itself), or an NPC.
+///
+/// 1. An invisible or `UNTARGETABLE` player: no.
+/// 2. Oneself, one's own pet or servitor: no. (**J** Java's servitor test is
+///    `attacker.hasServitor(attacker.getObjectId())`, never true; the port
+///    asks what it means, whether the attacker is this player's servitor.)
+/// 3. A `FriendlyMob`: no. A monster: yes.
+/// 4. A playable in the same running duel: yes.
+/// 5. A party member: no.
+/// 6. A player in the Olympiad: only its opponent once the battle is on.
+/// 7. A player on an event: on a solo event yes, otherwise the other team.
+/// 8. A playable: no in a peace zone; no inside the same command channel
+///    (`AltCommandChannelFriends`); the castle-siege sides (two defender
+///    clans no, two attacker clans only after the first mid victory); the
+///    clan war (MUTUAL, or a declaration whose declaring clan is this
+///    player's — the declared-on side may strike back); an arena (both in a
+///    PvP zone and not both in a siege zone); no for a clan mate or an
+///    alliance mate; yes inside a running siege zone.
+/// 9. A siege `Defender`: if this player's clan is a besieger here. A town
+///    `Guard`: a PK only.
+/// 10. Anything else: a PK or a flagged player.
+///
+/// Left: `wantsPeace` (never set at this revision, always 0), the faction
+/// system's good/evil (off on the dist), and `isOnSoloEvent` (no ported
+/// event sets it).
 pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
-    if attacker_oid == target_oid {
-        return false;
-    }
-    // Monster attacker → always auto-attackable.
-    if combat::is_npc_oid(attacker_oid) {
-        return true;
-    }
-    // "Check if the attacker is in olympia and olympia start": the opponent
-    // once the battle is on, and nobody else.
-    if crate::game_loop::olympiad::in_match(world, attacker_oid) {
-        return crate::game_loop::olympiad::matches::is_fighting(world, target_oid)
-            && crate::game_loop::olympiad::matches::same_match(world, attacker_oid, target_oid);
-    }
-    // A target standing in a peace zone is never auto-attackable.
-    if in_peace(world, target_oid) {
-        return false;
-    }
-    // `AltCommandChannelFriends` — "Same Command Channel are friends". Java
-    // puts this immediately after the peace-zone check, *ahead* of the arena
-    // and siege arms, so two parties raiding together cannot hit each other
-    // even inside a PvP zone.
-    if world.cfg.character.alt_command_channel_friends
-        && same_command_channel(world, attacker_oid, target_oid)
+    use crate::game_loop::npc::npc_template;
+    use crate::game_loop::servitor::owner_of;
+
+    if world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+        .is_some_and(|f| f.hidden)
+        || crate::game_loop::abnormal::is_untargetable(world, target_oid)
     {
         return false;
     }
-    // Arena: both in a PVP zone → freely attackable (Java's `isInsideZone(PVP)`
-    // pair check).
-    if in_pvp_zone(world, attacker_oid) && in_pvp_zone(world, target_oid) {
+    if attacker_oid == target_oid || owner_of(world, attacker_oid) == Some(target_oid) {
+        return false;
+    }
+    let template = npc_template(world, attacker_oid);
+    if template.is_some_and(|t| t.type_name == "FriendlyMob") {
+        return false;
+    }
+    let playable = crate::game_loop::helpers::is_playable(world, attacker_oid);
+    // An NPC without a template answers as a monster, as before.
+    if !playable && combat::is_npc_oid(attacker_oid) && template.is_none_or(|t| t.is_monster()) {
         return true;
     }
-    // Siege: both in the same castle's active siege zone → freely attackable,
-    // **except** for same-side clans (Java `isAutoAttackable`'s siege block,
-    // which reads the *clan's* registration rather than the player flag):
-    //
-    // - two DEFENDER clans never fight;
-    // - two ATTACKER clans fight only once the castle has had its **first mid
-    //   victory** — until someone engraves it, the besiegers are allies.
-    //
-    // Same clan falls through: a clanmate is not auto-attackable anyway.
-    if let Some(castle_id) = both_in_same_active_siege(world, attacker_oid, target_oid) {
-        let (a_clan, t_clan) = (
-            clan_of_or_zero(world, attacker_oid),
-            clan_of_or_zero(world, target_oid),
-        );
-        if a_clan != 0
-            && t_clan != 0
-            && a_clan != t_clan
-            && let Some(siege) = world.sieges.get(&castle_id)
+    // `attacker.asPlayer()`: the player, or a summon's owner.
+    let attacker_player = acting_player(world, attacker_oid);
+    let attacker_is_player = world.objects.has_component::<Player>(&attacker_oid);
+    if playable && combat::duel::duelling_each_other(world, target_oid, attacker_player) {
+        return true;
+    }
+    let party = |oid: i32| command_channel::party_id_of(world, oid);
+    if attacker_is_player && party(target_oid).is_some() && party(target_oid) == party(attacker_oid)
+    {
+        return false;
+    }
+    if attacker_is_player && crate::game_loop::olympiad::in_match(world, attacker_oid) {
+        return crate::game_loop::olympiad::matches::is_fighting(world, target_oid)
+            && crate::game_loop::olympiad::matches::same_match(world, attacker_oid, target_oid);
+    }
+    let team = |oid: i32| {
+        world
+            .objects
+            .get_component::<Player>(&oid)
+            .map_or(0, |p| p.team)
+    };
+    if crate::game_loop::events::tvt::is_on_event(world, target_oid) {
+        return team(target_oid) != team(attacker_oid);
+    }
+    if playable {
+        if in_peace(world, target_oid) {
+            return false;
+        }
+        // A summon is in its owner's party (`Summon.getParty`).
+        if world.cfg.character.alt_command_channel_friends
+            && same_command_channel(world, attacker_player, target_oid)
         {
-            if siege.is_defender(a_clan) && siege.is_defender(t_clan) {
-                return false;
-            }
-            // At a fortress Java's siege block finds no castle: the attackers
-            // are on their own from the start.
-            if !crate::data::zone_data::is_fort(castle_id)
-                && siege.is_attacker(a_clan)
-                && siege.is_attacker(t_clan)
+            return false;
+        }
+        let target_clan = clan_of_or_zero(world, target_oid);
+        let attacker_clan = clan_of_or_zero(world, attacker_player);
+        if target_clan != 0 && attacker_clan != 0 {
+            // `SiegeManager.getSiege(x, y, z)`: a running castle siege where
+            // this player stands, wherever the attacker is.
+            if target_clan != attacker_clan
+                && let Some(castle_id) = active_siege_residence(world, target_oid)
+                    .filter(|&id| !crate::data::zone_data::is_fort(id))
+                && let Some(siege) = world.sieges.get(&castle_id)
             {
-                return world
-                    .castles
-                    .iter()
-                    .find(|c| c.id == castle_id)
-                    .is_some_and(|c| c.first_mid_victory);
+                if siege.is_defender(attacker_clan) && siege.is_defender(target_clan) {
+                    return false;
+                }
+                if siege.is_attacker(attacker_clan) && siege.is_attacker(target_clan) {
+                    return world
+                        .castles
+                        .iter()
+                        .find(|c| c.id == castle_id)
+                        .is_some_and(|c| c.first_mid_victory);
+                }
+            }
+            let academy = world
+                .objects
+                .get_component::<Player>(&target_oid)
+                .is_some_and(|p| p.pledge_type == -1);
+            if !academy
+                && let Some(war) = clans::wars::war_between(world, attacker_clan, target_clan)
+            {
+                use crate::model::clan::ClanWarState;
+                let declared = matches!(
+                    war.state,
+                    ClanWarState::Declaration | ClanWarState::BloodDeclaration
+                );
+                if war.state == ClanWarState::Mutual || (declared && war.attacker_id == target_clan)
+                {
+                    return true;
+                }
             }
         }
-        return true;
+        let in_siege = |oid: i32| active_siege_residence(world, oid).is_some();
+        let both_pvp =
+            inside_pvp_zone(world, target_oid) && inside_pvp_zone(world, attacker_player);
+        let both_siege = in_siege(target_oid) && in_siege(attacker_player);
+        if both_pvp && !both_siege {
+            return true;
+        }
+        if attacker_is_player && target_clan != 0 && target_clan == attacker_clan {
+            return false;
+        }
+        let ally = |oid: i32| {
+            world
+                .objects
+                .get_component::<Player>(&oid)
+                .map_or(0, |p| p.ally_id)
+        };
+        if attacker_is_player && ally(target_oid) != 0 && ally(target_oid) == ally(attacker_oid) {
+            return false;
+        }
+        if both_pvp && both_siege {
+            return true;
+        }
     }
-    // Mutual clan war → freely attackable (Java `isAutoAttackable`'s
-    // `isAtWarWith` both-ways test; the shared war object makes MUTUAL
-    // symmetric).
-    let attacker_clan = clan_of_or_zero(world, attacker_oid);
-    let target_clan = clan_of_or_zero(world, target_oid);
-    if clans::mutual_war_between(world, attacker_clan, target_clan) {
-        return true;
+    if let Some(t) = template.filter(|_| !playable) {
+        if t.type_name == "Defender" {
+            let clan = clan_of_or_zero(world, target_oid);
+            return clan != 0
+                && active_siege_residence(world, target_oid)
+                    .filter(|&id| !crate::data::zone_data::is_fort(id))
+                    .and_then(|id| world.sieges.get(&id))
+                    .is_some_and(|s| s.is_attacker(clan));
+        }
+        if t.is_guard() {
+            return is_pk(world, target_oid);
+        }
     }
     is_pk(world, target_oid) || flag_of(world, target_oid) > 0
 }
@@ -504,17 +583,6 @@ pub(crate) fn is_siege_friend(world: &World, player_oid: i32, target_oid: i32) -
     }
     // "Both are defenders, friends."
     true
-}
-
-/// The castle whose *active* siege zone both players stand in, if any.
-fn both_in_same_active_siege(world: &World, a_oid: i32, b_oid: i32) -> Option<i32> {
-    match (
-        active_siege_residence(world, a_oid),
-        active_siege_residence(world, b_oid),
-    ) {
-        (Some(a), Some(b)) if a == b => Some(a),
-        _ => None,
-    }
 }
 
 /// Java `Player.getRelation(viewer)` in full: the [`player_info::relation_to`]

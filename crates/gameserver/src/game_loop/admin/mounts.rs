@@ -27,6 +27,12 @@ use crate::world::World;
 
 /// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
 /// `MountType` ordinal (1 strider, 2 wyvern, 3 wolf).
+/// `MountType.STRIDER`'s ordinal.
+const MOUNT_STRIDER: u8 = 1;
+
+/// `CommonSkill.STRIDER_SIEGE_ASSAULT` (325, level 1).
+const STRIDER_SIEGE_ASSAULT: i32 = 325;
+
 pub(super) enum Mount {
     Strider,
     Wolf,
@@ -180,6 +186,19 @@ fn mount_at_level(
         p.mount_npc_id = npc_id;
         p.mount_level = mount_level.unwrap_or(p.level);
     }
+    // `setMount`'s STRIDER arm: a noble rider gets Strider Siege Assault,
+    // `addSkill(skill, false)` — kept off the stored book, no skill list sent.
+    if mount_type == MOUNT_STRIDER
+        && world
+            .objects
+            .get_component::<Player>(&target)
+            .is_some_and(|p| p.is_noble)
+        && let Some(o) = world
+            .objects
+            .get_component_mut::<crate::model::components::skills::OptionSkills>(&target)
+    {
+        o.0.insert(STRIDER_SIEGE_ASSAULT, 1);
+    }
     // Java `Player.getCollisionRadius/Height`: while mounted, the mount NPC
     // template's cylinder replaces the class template's.
     if let Some(t) = world.data.npc_data.get(npc_id) {
@@ -287,7 +306,8 @@ fn stop_all_toggles(world: &mut World, target: i32) {
 /// pet's collar row first (`storePetFood` — memory-first: the `PlayerPets`
 /// row carries it to the next save/summon). Java's `removeSkill(WYVERN_BREATH
 /// 4289)` here is dead even in Java: its own `setMount` grants only the
-/// noble's Strider Siege Assault, never 4289, so there is nothing to remove.
+/// noble's Strider Siege Assault, never 4289; the port takes that one off
+/// instead.
 pub(crate) fn dismount(world: &mut World, target: i32) {
     if !world
         .objects
@@ -368,6 +388,15 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         p.mount_level = 0;
         p.mount_feed = 0;
         p.mount_collar_object_id = 0;
+    }
+    // J: Java's `dismount` removes Wyvern Breath, which `setMount` never
+    // grants; what it means is the mount's skill, the noble's Strider Siege
+    // Assault, which otherwise stays until logout.
+    if let Some(o) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::OptionSkills>(&target)
+    {
+        o.0.remove(&STRIDER_SIEGE_ASSAULT);
     }
     // `stopFeed()` + `SetupGauge(3, 0, 0)`: blank the bar. Sent by hand rather
     // than through `set_current_feed`, which needs the (now cleared) mount to

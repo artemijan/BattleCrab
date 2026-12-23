@@ -774,6 +774,22 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // "Modify the position of the pet if necessary": the pet and every
     // servitor arrive with their owner.
     crate::game_loop::servitor::on_owner_teleported(world, object_id);
+    // "Show movie if available": a movie started while teleporting
+    // (`playMovie` holds it back then) plays on arrival; one already running
+    // is sent again.
+    if let (Some(cid), Some(movie_id)) = (
+        client_id,
+        world
+            .objects
+            .get_component::<crate::model::components::space::InMovie>(&object_id)
+            .map(|m| m.movie_id),
+    ) {
+        helpers::send_to_client(
+            world,
+            cid,
+            crate::network::enter_world::ex_start_scene_player(movie_id),
+        );
+    }
     // "Stop auto play."
     if world.cfg.auto_play.enabled {
         crate::game_loop::automation::play::stop(world, object_id);

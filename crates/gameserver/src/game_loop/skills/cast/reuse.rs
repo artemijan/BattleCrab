@@ -7,11 +7,13 @@ use crate::model::skill::target::OperateType;
 use crate::network::server_packets;
 use crate::scheduler::ms_to_ticks;
 use crate::world::World;
-/// Reuse gate shared by `use_magic_on` and the `ItemSkills` item handler
-/// (Java `Player.isSkillDisabled`/`getSkillRemainingReuseTime`), keyed by the
-/// shared reuse group when the skill has one. `true` means the skill is off
-/// cooldown; a still-cooling skill sends the h/m/s breakdown (or SM 48 for
-/// short reuses) plus `ActionFailed` and returns `false`.
+/// Java `Player.useMagic`'s `isSkillDisabled` branch, the reuse half: `true`
+/// means the skill is off cooldown. A cooling skill is refused with
+/// `ActionFailed`; the remaining-time line (h/m/s while a reuse timestamp
+/// runs, SM 48 for a bare `disableSkill` lock) goes out only for Focus Shield
+/// (10020) and Raise Shield (10021), and not while Final Ultimate Defense
+/// (10017) is on — Java's condition as written; the client tells the player
+/// about every other skill's reuse itself.
 pub(crate) fn check_skill_reuse(
     world: &World,
     client_id: u32,
@@ -20,67 +22,57 @@ pub(crate) fn check_skill_reuse(
 ) -> bool {
     use server_packets::{SmParam, sm_ids};
 
+    let timestamp = live_timestamp(world, object_id, skill).copied();
+    if timestamp.is_none() && !disable_locked(world, object_id, skill) {
+        return true;
+    }
+    let tells = matches!(skill.id, 10020 | 10021)
+        && !crate::game_loop::abnormal::has_buff(world, object_id, 10017);
+    if !tells {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        return false;
+    }
     let name_param = SmParam::SkillName {
         id: skill.id,
         level: skill.level,
     };
-    let Some(&crate::model::SkillReuse {
-        until_tick,
-        total_ms,
-        ..
-    }) = live_timestamp(world, object_id, skill)
-    else {
-        // Java's `hasSkillReuse` is false but `isSkillDisabled` still holds:
-        // a bare `disableSkill` lock, which has no time to report.
-        if disable_locked(world, object_id, skill) {
-            send_sm_and_action_failed(
-                world,
-                client_id,
-                sm_ids::S1_IS_NOT_AVAILABLE_AT_THIS_TIME_BEING_PREPARED_FOR_REUSE,
-                &[name_param],
-            );
-            return false;
-        }
-        return true;
-    };
-    if total_ms > 3000 {
-        let remaining_ms = (until_tick - world.tick) * 100;
-        let hours = (remaining_ms / 3_600_000) as i32;
-        let minutes = ((remaining_ms % 3_600_000) / 60_000) as i32;
-        let seconds = ((remaining_ms / 1000) % 60) as i32;
-        if hours > 0 {
-            send_sm_and_action_failed(
-                world,
-                client_id,
-                sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
-                &[
-                    name_param,
-                    SmParam::Int(hours),
-                    SmParam::Int(minutes),
-                    SmParam::Int(seconds),
-                ],
-            );
-        } else if minutes > 0 {
-            send_sm_and_action_failed(
-                world,
-                client_id,
-                sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
-                &[name_param, SmParam::Int(minutes), SmParam::Int(seconds)],
-            );
-        } else {
-            send_sm_and_action_failed(
-                world,
-                client_id,
-                sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
-                &[name_param, SmParam::Int(seconds)],
-            );
-        }
-    } else {
+    let Some(crate::model::SkillReuse { until_tick, .. }) = timestamp else {
         send_sm_and_action_failed(
             world,
             client_id,
             sm_ids::S1_IS_NOT_AVAILABLE_AT_THIS_TIME_BEING_PREPARED_FOR_REUSE,
             &[name_param],
+        );
+        return false;
+    };
+    // `(int) (getSkillRemainingReuseTime(...) / 1000)`, then h/m/s.
+    let remaining = ((until_tick - world.tick) * 100 / 1000) as i32;
+    let (hours, minutes, seconds) = (remaining / 3600, (remaining % 3600) / 60, remaining % 60);
+    if hours > 0 {
+        send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
+            &[
+                name_param,
+                SmParam::Int(hours),
+                SmParam::Int(minutes),
+                SmParam::Int(seconds),
+            ],
+        );
+    } else if minutes > 0 {
+        send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
+            &[name_param, SmParam::Int(minutes), SmParam::Int(seconds)],
+        );
+    } else {
+        send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
+            &[name_param, SmParam::Int(seconds)],
         );
     }
     false

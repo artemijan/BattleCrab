@@ -126,11 +126,18 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         .objects
         .get_component::<SkillEnchants>(&object_id)
         .unwrap_or(&no_enchants);
+    // `_clan != null && _clan.getReputationScore() < 0`.
+    let reputation_negative = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .and_then(|p| world.clans.get(&p.clan_id))
+        .is_some_and(|c| c.reputation_score < 0);
     Some(crate::network::enter_world::skill_list(
         book,
         enchants,
         clan,
         options,
+        reputation_negative,
         &world.data,
     ))
 }
