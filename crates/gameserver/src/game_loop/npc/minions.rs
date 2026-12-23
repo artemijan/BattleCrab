@@ -316,9 +316,31 @@ pub(crate) fn on_minion_die(world: &mut World, minion_oid: i32) {
 /// [`spawn_minions`] so it re-counts first: if the leader died, was despawned,
 /// or the pack refilled some other way, nothing is over-spawned. A leader with
 /// a spawn-line escort tops that list up the same way.
+///
+/// `MinionRespawnTask.run` then has the returning minion assist its leader:
+/// a leader with hate puts its whole aggro list on the minion
+/// (`getAggroList().putAll`) and sends it after one of them.
 pub(crate) fn handle_minion_respawn(world: &mut World, master_object_id: i32, _minion_npc_id: i32) {
+    let before = live_pack(world, master_object_id);
     let _ = spawn_minions(world, master_object_id);
     let _ = spawn_line_minions(world, master_object_id);
+    let Some(master_aggro) = world
+        .objects
+        .get_component::<npc::AggroList>(&master_object_id)
+        .filter(|a| !a.0.is_empty())
+        .map(|a| a.0.clone())
+    else {
+        return;
+    };
+    for oid in live_pack(world, master_object_id) {
+        if before.contains(&oid) {
+            continue;
+        }
+        if let Some(aggro) = world.objects.get_component_mut::<npc::AggroList>(&oid) {
+            aggro.0.extend(master_aggro.iter().map(|(&k, &v)| (k, v)));
+        }
+        set_attack_intention(world, oid);
+    }
 }
 
 /// `NpcSpawnTemplate.spawnNpc`: when the spawned npc is a monster and its

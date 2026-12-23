@@ -405,7 +405,13 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         let can_move = t.map(|t| t.can_move).unwrap_or(false);
         // Java `isRandomWalkingEnabled()`: the template flag (minions/walking-
         // route targets that clear it at runtime aren't in the monster slice).
-        let random_walk = t.map(|t| t.random_walk).unwrap_or(false);
+        //
+        // `RaidBoss.onSpawn` turns it off after `Npc.onSpawn` has set it from
+        // the template, so a raid boss never wanders. `GrandBoss.onSpawn`
+        // turns it off *before* `super.onSpawn()`, which sets it back from
+        // the template: Java's grand bosses wander though the code means them
+        // not to (J, fixed: neither does).
+        let random_walk = t.map(|t| t.random_walk && !t.is_raid()).unwrap_or(false);
         // `ai/others/Spawns/NoRandomActivity` can clear it per NPC.
         let random_walk = npc::spawn_scripts::random_walk_enabled(world, npc_oid, random_walk);
         (

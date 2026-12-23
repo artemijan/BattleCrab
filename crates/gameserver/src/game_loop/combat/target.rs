@@ -502,6 +502,15 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         if crate::game_loop::skills::trap::is_trap(world, pkt.object_id) {
             // `TrapClick`: select it, nothing more.
             set_target(world, client_id, object_id, Some(pkt.object_id));
+        } else if npc
+            .template(world)
+            .is_some_and(|t| matches!(t.type_name.as_str(), "TerrainObject" | "FlyTerrainObject"))
+            && !(shift && helpers::is_gm(world, object_id))
+        {
+            // `TerrainObject.onAction` / `FlyTerrainObject.onAction`: nothing
+            // but an `ActionFailed` — no selection, no talk. Only a GM's
+            // shift-click reaches `super.onActionShift`.
+            helpers::send_action_failed(world, client_id);
         } else if targetable {
             // `NpcAction.action`: every click on an NPC records it as the
             // player's last folk NPC (bare-bypass origin resolution).
@@ -1240,6 +1249,13 @@ pub(crate) fn interact_with_npc(
     // Everything below hands `world` out mutably, so take what we need off the
     // template first.
     let npc_id = t.id;
+    // `Guard.onAction`: a player on the guard's aggro list (one who struck it)
+    // is attacked on the second click rather than talked to.
+    let guard_hates_clicker = t.is_guard()
+        && world
+            .objects
+            .get_component::<npc::AggroList>(&npc_object_id)
+            .is_some_and(|a| a.0.contains_key(&object_id));
     // `NpcClick`: `isAutoAttackable(player) && !isAlikeDead()` attacks — a
     // monster, a siege guard to an attacker, a siege tower or flag while its
     // siege runs. An auto-attackable corpse gets nothing at all.
@@ -1255,6 +1271,10 @@ pub(crate) fn interact_with_npc(
                 npc_object_id,
             );
         }
+        return;
+    }
+    if guard_hates_clicker {
+        crate::game_loop::combat::attack_intent(world, client_id, object_id, npc_object_id, true);
         return;
     }
     if !can_interact(world, object_id, npc_object_id) {

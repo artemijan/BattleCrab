@@ -173,8 +173,10 @@ pub(crate) fn start_attack_intent(
 /// [`start_attack_intent`] with `forced` set for `AttackRequest` — Java's
 /// `onForcedAttack`, which (unlike the click path) lets a non-auto-attackable
 /// NPC be engaged when it `canBeAttacked()` or the attacker's access level
-/// has `allowPeaceAttack` (see [`target::npc_can_be_attacked`]).
-fn attack_intent(
+/// has `allowPeaceAttack` (see [`target::npc_can_be_attacked`]). Also the
+/// `Guard.onAction` click on a guard that hates the clicker, which Java hands
+/// straight to `setIntention(ATTACK, …)`.
+pub(crate) fn attack_intent(
     world: &mut World,
     client_id: u32,
     object_id: i32,

@@ -410,7 +410,7 @@ pub(crate) fn spawn_one(
     minions::spawn_minions(world, oid);
     // `NpcSpawnTemplate.spawnNpc`: a monster's spawn-line `<minions>` too.
     minions::attach_spawn_line_minions(world, oid, spawn_idx, group_idx, npc_idx);
-    announce_boss(world, oid, false);
+    on_spawn_announce(world, oid);
     Some(oid)
 }
 
@@ -441,7 +441,7 @@ pub(crate) fn spawn_npc_at(
 ) -> Option<i32> {
     let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None);
     if let Some(oid) = oid {
-        announce_boss(world, oid, false);
+        on_spawn_announce(world, oid);
     }
     oid
 }
@@ -471,12 +471,14 @@ pub(crate) fn spawn_summoned_npc_at(
         Some(summoner),
     );
     if let Some(oid) = oid {
-        announce_boss(world, oid, false);
+        on_spawn_announce(world, oid);
     }
     oid
 }
 
-/// [`spawn_npc_at`] without the boss announcement — for a **minion**, which
+/// [`spawn_npc_at`] without the boss announcement or the raid music — for an
+/// instance spawn, which calls [`on_spawn_announce`] once it is tagged into
+/// its instance, and for a **minion**, which
 /// Java excludes from the spawn lines (`!isMinion() && !isRaidMinion()`).
 /// It needs its own entry point because `MinionOf` can only be attached once
 /// the entity exists, so an announcement inside the spawn itself would fire
@@ -547,8 +549,19 @@ fn spawn_npc_entity(
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
     // `initializeNpc`: monsters snap to the geodata surface unless it's more
-    // than 300 units away (broken geodata / intended overhang).
-    if t.is_monster() {
+    // than 300 units away (broken geodata / intended overhang) — not a flier,
+    // and not one placed in water. Java compares the *squared* distance with
+    // 300 (`calculateDistance(…, true, true)`), so it only corrects a gap
+    // under ~17 units, against its own "greater than 300" comment; the port
+    // keeps the linear 300 (J, fixed).
+    if t.is_monster()
+        && !t.flying
+        && !world
+            .data
+            .zone_data
+            .zones_at(x, y, z)
+            .any(|zn| zn.kind == crate::data::zone_data::ZoneKind::Water)
+    {
         let geo_z = world.geo.get_height(x, y, z);
         if (geo_z - z).abs() < 300 {
             z = geo_z;
@@ -684,13 +697,16 @@ fn build_npc_entity(
         friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
         is_defender: crate::model::npc::is_defender_type(&t.type_name),
-        random_animation: t.random_animation,
+        // `Chest.hasRandomAnimation()` is false.
+        random_animation: t.random_animation && t.type_name != "Chest",
         attackable: t.attackable,
         // `Npc.onSpawn`: "Recharge shots".
         soulshot_amount: t.soul_shot,
         spiritshot_amount: t.spirit_shot,
     };
     let object_id = npc.object_id;
+    // `Chest.isMovementDisabled()` is always true: a chest never chases.
+    let chest = t.type_name == "Chest";
     let region = region_of(x, y);
     world.next_npc_object_id += 1;
     world.objects.spawn(
@@ -725,6 +741,11 @@ fn build_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
+    if chest {
+        world
+            .objects
+            .add_components(&object_id, crate::model::components::combat::Immobilized);
+    }
     Some(object_id)
 }
 
@@ -911,6 +932,35 @@ pub(crate) fn randomize_spawn_point(
     } else {
         (x, y)
     }
+}
+
+/// What a spawn tells the players, once the NPC stands in its instance: the
+/// custom boss announcement ([`announce_boss`]) and `RaidBoss.onSpawn`'s
+/// spawn music — `PlaySound(1, RaidSpawnMusic, …)` (its parameter, `Rm01_A`
+/// by default; 239 raids name their own) to everyone around. A minion is a
+/// plain `Monster` in Java whatever its template, and spawns without either.
+pub(crate) fn on_spawn_announce(world: &World, object_id: i32) {
+    announce_boss(world, object_id, false);
+    let Some(track) = npc_template(world, object_id)
+        .filter(|t| t.type_name == "RaidBoss")
+        .map(|t| {
+            t.ai_params
+                .get("RaidSpawnMusic")
+                .map_or("Rm01_A", String::as_str)
+                .to_string()
+        })
+    else {
+        return;
+    };
+    let Some(region) = region_cell_of(world, object_id) else {
+        return;
+    };
+    broadcast::broadcast_near_region_in(
+        world,
+        region,
+        instance_of(world, object_id),
+        &server_packets::play_music(&track),
+    );
 }
 
 /// The custom boss announcements (`Custom/BossAnnouncements.ini`): a
@@ -1258,7 +1308,7 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
 
 /// `Npc.onDecay`: remove the NPC from the world and, through
 /// `Spawn.decreaseCount`, schedule its spawn line's respawn. Reached by a
-/// corpse decaying and by `npc.deleteMe()` on a living NPC alike.
+/// corpse decaying, and through [`delete_me`] by `npc.deleteMe()`.
 pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     // `Summon.onDecay` → `unSummon` + `Pet.deleteMe`: a pet's corpse decaying
     // **destroys the pet permanently**. Handled before the generic despawn
@@ -1293,6 +1343,20 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
         let window = respawn_window_secs(npc.respawn_secs, npc.respawn_random_secs);
         schedule_line_respawn(world, npc.spawn_ref, window);
     }
+}
+
+/// `Npc.deleteMe()`: `Monster.deleteMe` first — a leader takes its live
+/// escort with it (`onMasterDie(true)`, raid or not, each minion unlinked and
+/// deleted in turn), and a minion leaves its leader's roster with no respawn
+/// (`onMinionDie(this, 0)`; the roster drops a despawned entry on read and no
+/// respawn is scheduled from here) — then `onDecay`. A corpse decaying is
+/// [`on_decay`] alone: an ordinary leader's escort outlives its body.
+pub(crate) fn delete_me(world: &mut World, npc_oid: i32) {
+    for minion in minions::live_pack(world, npc_oid) {
+        world.objects.remove_component::<minions::MinionOf>(&minion);
+        delete_me(world, minion);
+    }
+    on_decay(world, npc_oid);
 }
 
 /// `Spawn.setRespawnDelay(delay, randomInterval)`: the window

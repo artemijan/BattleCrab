@@ -73,7 +73,7 @@ pub(crate) fn spawn_template_npc(
     } else {
         (spawn.x, spawn.y, spawn.z, spawn.heading)
     };
-    let oid = crate::game_loop::npc::spawn_npc_at(world, spawn.npc_id, x, y, z, heading)?;
+    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, spawn.npc_id, x, y, z, heading)?;
     world.objects.add_components(&oid, InstanceId(instance_id));
     world
         .objects
@@ -81,6 +81,7 @@ pub(crate) fn spawn_template_npc(
     world.instances.record_npc(instance_id, oid);
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
+    crate::game_loop::npc::on_spawn_announce(world, oid);
     // `Monster.onSpawn`: a leader brings its escort, and the line's own.
     crate::game_loop::npc::minions::spawn_minions(world, oid);
     if !spawn.minions.is_empty() {
@@ -369,10 +370,11 @@ pub(crate) fn spawn_npc(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
+    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading)?;
     world.objects.add_components(&oid, InstanceId(instance_id));
     world.instances.record_npc(instance_id, oid);
     crate::game_loop::npc::introduce_npc(world, oid);
+    crate::game_loop::npc::on_spawn_announce(world, oid);
     // `Spawn.initializeNpc`: its escort comes with it.
     crate::game_loop::npc::minions::spawn_minions(world, oid);
     Some(oid)

@@ -8,7 +8,7 @@
 //! still dead. A death that was not by a player's hand was followed by nothing:
 //! no return, no blessing.
 
-use crate::game_loop::npc::{introduce_npc, on_decay, spawn_npc_at};
+use crate::game_loop::npc::{delete_me, introduce_npc, spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::upkeep::global_vars;
 use crate::world::World;
@@ -115,7 +115,7 @@ impl QuestScript for QueenShyeed {
             COMES => start(ctx.world),
             LEAVES if !ctx.is_oid_dead(ctx.npc) => {
                 gone(ctx.world, false);
-                on_decay(ctx.world, ctx.npc);
+                delete_me(ctx.world, ctx.npc);
             }
             _ => {}
         }

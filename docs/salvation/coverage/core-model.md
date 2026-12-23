@@ -231,7 +231,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/holders/npc/AggroInfo.java` | 246 | ported, not audited | model/npc.rs |  |
+| `actor/holders/npc/AggroInfo.java` | 246 | audited, round 13 | model/npc.rs | parity-audit-2026-12-23-round13-npc-world §7 |
 | `actor/holders/npc/BuffSkillHolder.java` | 67 | n/a |  | data holder |
 | `actor/holders/npc/ChanceLocation.java` | 38 | n/a | data/spawn_data.rs | data holder |
 | `actor/holders/npc/DamageDoneInfo.java` | 60 | n/a |  | data holder |
@@ -240,9 +240,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/holders/npc/EventDropHolder.java` | 56 | n/a | game_loop/events/long_time_event.rs | data holder |
 | `actor/holders/npc/FakePlayerHolder.java` | 270 | n/a |  | fake players: FakePlayers.ini disabled (SCOPE.md) |
 | `actor/holders/npc/MinionHolder.java` | 98 | n/a | data/npc_data.rs | data holder |
-| `actor/holders/npc/MinionList.java` | 427 | ported, not audited | game_loop/npc/minions.rs |  |
+| `actor/holders/npc/MinionList.java` | 427 | audited, round 13 | game_loop/npc/minions.rs | parity-audit-2026-12-23-round13-npc-world §3 |
 | `actor/holders/npc/TeleporterQuestRecommendationHolder.java` | 60 | n/a |  | data holder |
-| `actor/holders/npc/WalkInfo.java` | 295 | ported, not audited | game_loop/npc/walkers.rs |  |
+| `actor/holders/npc/WalkInfo.java` | 295 | audited, round 13 | game_loop/npc/walkers.rs | parity-audit-2026-12-23-round13-npc-world §7 |
 | `actor/holders/npc/WalkNode.java` | 153 | n/a | data/route_data.rs | data holder |
 | `actor/holders/npc/WalkRoute.java` | 132 | n/a | data/route_data.rs | data holder |
 
@@ -283,7 +283,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/Block.java` | 168 | ported, not audited | game_loop/events/block_checker.rs |  |
 | `actor/instance/Boat.java` | 99 | ported, not audited | game_loop/space/boats.rs |  |
 | `actor/instance/BroadcastingTower.java` | 66 | ported, not audited | game_loop/space/observation.rs |  |
-| `actor/instance/Chest.java` | 103 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/instance/Chest.java` | 103 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
 | `actor/instance/CommissionManager.java` | 60 | partial | game_loop/commerce/commission.rs | parity-audit-2026-12-23-round4-auction §1; isAutoAttackable not reached |
 | `actor/instance/ControlTower.java` | 100 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.2 and Compared (tower count, doDie) |
 | `actor/instance/ControllableAirShip.java` | 349 | ported, not audited | game_loop/space/clan_airships.rs |  |
@@ -293,29 +293,29 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/Doorman.java` | 172 | ported, not audited | game_loop/fort/console.rs |  |
 | `actor/instance/Doppelganger.java` | 260 | ported, not audited | game_loop/npc/doppelganger.rs |  |
 | `actor/instance/EffectPoint.java` | 158 | ported, not audited | game_loop/skills/effect_point.rs |  |
-| `actor/instance/EventMonster.java` | 62 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/instance/EventMonster.java` | 62 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/FeedableBeast.java` | 39 | n/a |  | empty marker class |
 | `actor/instance/Fence.java` | 176 | ported, not audited | game_loop/space/fences.rs |  |
 | `actor/instance/Fisherman.java` | 94 | audited | game_loop/skills/acquire.rs | parity-audit-2026-12-22-round2 skill learning Compared (showFishSkillList); parity-audit-2026-12-23-round4-fishing |
 | `actor/instance/FlameTower.java` | 83 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.5 |
-| `actor/instance/FlyTerrainObject.java` | 56 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/instance/FlyTerrainObject.java` | 56 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/Folk.java` | 122 | audited | game_loop/skills/acquire.rs | parity-audit-2026-12-22-round2 §1.4 and Compared (showSkillList) |
 | `actor/instance/FortCommander.java` | 189 | ported, not audited | game_loop/fort/npcs.rs | parity-audit-2026-12-23-round3 Not reached |
 | `actor/instance/FortDoorman.java` | 97 | ported, not audited | game_loop/fort/console.rs |  |
 | `actor/instance/FortLogistics.java` | 242 | ported, not audited | game_loop/fort/console.rs |  |
 | `actor/instance/FortManager.java` | 1059 | ported, not audited | game_loop/fort/console.rs |  |
-| `actor/instance/FriendlyMob.java` | 56 | ported, not audited | game_loop/npc/mod.rs |  |
-| `actor/instance/FriendlyNpc.java` | 176 | ported, not audited | game_loop/npc/mod.rs |  |
-| `actor/instance/GrandBoss.java` | 75 | ported, not audited | game_loop/combat/death/progression.rs |  |
-| `actor/instance/Guard.java` | 235 | ported, not audited | game_loop/npc/ai/perception.rs, game_loop/npc/mod.rs |  |
+| `actor/instance/FriendlyMob.java` | 56 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6; left: no AI |
+| `actor/instance/FriendlyNpc.java` | 176 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
+| `actor/instance/GrandBoss.java` | 75 | audited, round 13 | game_loop/combat/death/progression.rs | parity-audit-2026-12-23-round13-npc-world §2 |
+| `actor/instance/Guard.java` | 235 | audited, round 13 | game_loop/npc/ai/perception.rs, game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §1 |
 | `actor/instance/KrateisCubeManager.java` | 149 | ported, not audited | game_loop/events/krateis_cube.rs |  |
 | `actor/instance/KrateisMatchManager.java` | 113 | ported, not audited | game_loop/npc/mod.rs |  |
 | `actor/instance/Merchant.java` | 99 | partial | game_loop/commerce/shop.rs | parity-audit-2026-12-22 §B NPC shops (buy/sell/refund); showBuyWindow tax path not named |
-| `actor/instance/Monster.java` | 227 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/instance/Monster.java` | 227 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
 | `actor/instance/Pet.java` | 1497 | partial | game_loop/servitor/pet.rs | parity-audit-2026-12-22-round2 pets §3 (deathPenalty, restoreExp, feeding, corpse/collar). Not reached: doRevive, evolve, item handling inside Pet |
 | `actor/instance/PetManager.java` | 484 | ported, not audited | game_loop/servitor/evolve.rs |  |
 | `actor/instance/RaceManager.java` | 381 | ported, not audited | game_loop/activities/monster_race.rs |  |
-| `actor/instance/RaidBoss.java` | 85 | partial | game_loop/combat/death/progression.rs | parity-audit-2026-12-22 status (getVitalityPoints, raid exp) |
+| `actor/instance/RaidBoss.java` | 85 | audited, round 13 | game_loop/combat/death/progression.rs | parity-audit-2026-12-23-round13-npc-world §2. Earlier: parity-audit-2026-12-22 status (getVitalityPoints, raid exp) |
 | `actor/instance/SchemeBuffer.java` | 884 | ported, not audited | data/scheme_buffer.rs | custom NPC 50008 (dist/custom) |
 | `actor/instance/Servitor.java` | 619 | partial | game_loop/servitor/restore.rs | parity-audit-2026-12-22-round2 pets §4 (run, restore, storeEffect) |
 | `actor/instance/Shuttle.java` | 152 | ported, not audited | game_loop/space/shuttles.rs |  |
@@ -323,7 +323,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/StaticObject.java` | 208 | ported, not audited | model/static_object.rs |  |
 | `actor/instance/TamedBeast.java` | 604 | ported, not audited | game_loop/servitor/tamed_beast.rs | parity-audit-2026-12-22-round2 Not reached |
 | `actor/instance/Teleporter.java` | 251 | audited | game_loop/npc/teleporter.rs | parity-audit-2026-12-22 §C Gatekeepers + parity-checked (routing, fees, noble gate, quest recommendations) |
-| `actor/instance/TerrainObject.java` | 55 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/instance/TerrainObject.java` | 55 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/Trap.java` | 389 | ported, not audited | game_loop/skills/trap.rs |  |
 | `actor/instance/UCHelper.java` | 94 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/UCManager.java` | 286 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
@@ -354,7 +354,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/stat/ControllableAirShipStat.java` | 48 | ported, not audited | game_loop/space/airships.rs |  |
 | `actor/stat/CreatureStat.java` | 1271 | audited, round 8 | model/components/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
 | `actor/stat/DoorStat.java` | 55 | ported, not audited | game_loop/siege/treasury.rs |  |
-| `actor/stat/NpcStat.java` | 49 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/stat/NpcStat.java` | 49 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §5 |
 | `actor/stat/PetStat.java` | 182 | audited | game_loop/servitor/exp.rs | parity-audit-2026-12-22-round2 pets §3 and Compared (addExpAndSp, hunger halving) |
 | `actor/stat/PlayableStat.java` | 275 | partial | game_loop/combat/death/progression.rs | parity-audit-2026-12-22-round2 pets §3.6–3.7 (addLevel/addExp for pets) |
 | `actor/stat/PlayerStat.java` | 762 | audited | game_loop/combat/death/progression.rs, game_loop/character/vitality.rs, model/inventory.rs | audited, round 10 (parity-audit-2026-12-23-round10-player-a §5: addExp and its karma, addExpAndSp, removeExpAndSp, addSp, vitality get/set/update and the exp/sp bonus multipliers, talisman/brooch/agathion slots, canEquipCloak); addLevel (parity-checked). Not reached: the 50 ms onRecalculateStats debounce, setStartingExp (bot report off) |
@@ -378,20 +378,20 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/attackable/CommandChannelTimer.java` | 54 | ported, not audited | game_loop/combat/damage.rs | command-channel loot claim |
+| `actor/tasks/attackable/CommandChannelTimer.java` | 54 | audited, round 13 | game_loop/combat/damage.rs | parity-audit-2026-12-23-round13-npc-world §7. Earlier: command-channel loot claim |
 | `actor/tasks/attackable/OnKillNotifyTask.java` | 49 | n/a |  | no caller in Java (dead code) |
 
 ### `actor/tasks/creature`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/creature/NotifyAITask.java` | 45 | ported, not audited | game_loop/npc/ai/ | AI READY_TO_ACT / ARRIVED_REVALIDATE timing |
+| `actor/tasks/creature/NotifyAITask.java` | 45 | audited, round 13 | game_loop/npc/ai/ | parity-audit-2026-12-23-round13-npc-world §7. Earlier: AI READY_TO_ACT / ARRIVED_REVALIDATE timing |
 
 ### `actor/tasks/npc`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/npc/MpRewardTask.java` | 75 | ported, not audited | game_loop/npc/mp_reward.rs |  |
+| `actor/tasks/npc/MpRewardTask.java` | 75 | audited, round 13 | game_loop/npc/mp_reward.rs | parity-audit-2026-12-23-round13-npc-world §7 |
 
 ### `actor/tasks/npc/trap`
 
@@ -405,7 +405,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/npc/walker/ArrivedTask.java` | 45 | ported, not audited | game_loop/npc/walkers.rs |  |
+| `actor/tasks/npc/walker/ArrivedTask.java` | 45 | audited, round 13 | game_loop/npc/walkers.rs | parity-audit-2026-12-23-round13-npc-world §7 |
 
 ### `actor/tasks/player`
 
@@ -434,11 +434,11 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/templates/CreatureTemplate.java` | 611 | ported, not audited | data/npc_data.rs, data/player_template.rs |  |
+| `actor/templates/CreatureTemplate.java` | 611 | audited, round 13 | data/npc_data.rs, data/player_template.rs | parity-audit-2026-12-23-round13-npc-world §5 |
 | `actor/templates/CubicTemplate.java` | 149 | ported, not audited | data/cubic_data.rs, game_loop/skills/cubic.rs |  |
 | `actor/templates/DoorTemplate.java` | 248 | n/a | data/door_data.rs | data holder |
-| `actor/templates/NpcTemplate.java` | 1401 | partial | data/npc_data.rs | calculateDrops matches (parity-checked, drop_parity_tests). Rest of the template (AI params, skills, shots, clan, lucky) not compared |
-| `actor/templates/PlayerTemplate.java` | 230 | ported, not audited | data/player_template.rs |  |
+| `actor/templates/NpcTemplate.java` | 1401 | audited, round 13 | data/npc_data.rs | parity-audit-2026-12-23-round13-npc-world §5. Earlier: calculateDrops matches (parity-checked, drop_parity_tests) |
+| `actor/templates/PlayerTemplate.java` | 230 | audited, round 13 | data/player_template.rs | parity-audit-2026-12-23-round13-npc-world §5 |
 
 ### `actor/transform`
 
@@ -1150,10 +1150,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `spawns/NpcSpawnTemplate.java` | 682 | ported, not audited | data/spawn_data.rs |  |
-| `spawns/Spawn.java` | 637 | ported, not audited | game_loop/npc/mod.rs | respawn used by the fixed garrison (parity-audit-2026-12-23-round3 §4.2); class not compared |
-| `spawns/SpawnGroup.java` | 177 | ported, not audited | data/spawn_data.rs |  |
-| `spawns/SpawnTemplate.java` | 246 | ported, not audited | data/spawn_data.rs |  |
+| `spawns/NpcSpawnTemplate.java` | 682 | audited, round 13 | data/spawn_data.rs | parity-audit-2026-12-23-round13-npc-world §4 |
+| `spawns/Spawn.java` | 637 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §4. Earlier: respawn used by the fixed garrison (parity-audit-2026-12-23-round3 §4.2) |
+| `spawns/SpawnGroup.java` | 177 | audited, round 13 | data/spawn_data.rs | parity-audit-2026-12-23-round13-npc-world §4 |
+| `spawns/SpawnTemplate.java` | 246 | audited, round 13 | data/spawn_data.rs | parity-audit-2026-12-23-round13-npc-world §4 |
 
 ### `stats`
 
