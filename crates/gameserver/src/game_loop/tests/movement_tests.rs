@@ -299,6 +299,87 @@ fn move_destination_is_clamped_by_geodata() {
     );
 }
 
+/// `moveToLocation` with no path found: Java no longer refuses the move — the
+/// "Verify destination" block clamps the walk to the last reachable point, so
+/// the player runs up to the wall instead of standing still.
+#[test]
+fn no_path_walks_up_to_the_obstacle() {
+    use crate::geo::worker::PathEvent;
+    use crate::model::components::space::PathWait;
+    let (mut world, ..) = test_world();
+    install_wall_region(&mut world);
+    let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
+    world
+        .objects
+        .get_component_mut::<Speeds>(&4001)
+        .unwrap()
+        .run_spd = 100.0;
+    handle_move_to_location(&mut world, 1, &move_body((328, 8, 0), (8, 8, 0), 1));
+    let seq = world
+        .objects
+        .get_component::<PathWait>(&4001)
+        .expect("the clamp hands the click to the path worker")
+        .seq;
+    while mover_rx.try_recv().is_ok() {}
+
+    handle_path_result(
+        &mut world,
+        PathEvent {
+            seq,
+            client_id: 1,
+            object_id: 4001,
+            to: (328, 8, 0),
+            path: None,
+        },
+    );
+    let md = world
+        .objects
+        .get_component::<Movement>(&4001)
+        .map(|m| m.0.clone())
+        .expect("the move starts anyway");
+    assert_eq!((md.dest_x, md.dest_y), (152, 8), "up to the wall");
+    assert_eq!(
+        mover_rx.try_recv().unwrap()[0],
+        server_packets::opcodes::MOVE_TO_LOCATION
+    );
+}
+
+/// A re-click onto the geodata cell already being pathed to is ignored with
+/// an `ActionFailed` (`moveToLocation`'s `isOnGeodataPath` branch).
+#[test]
+fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
+    use crate::model::movement::GeoPath;
+    let (mut world, ..) = test_world();
+    install_wall_region(&mut world);
+    let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
+    world
+        .objects
+        .get_component_mut::<Speeds>(&4001)
+        .unwrap()
+        .run_spd = 100.0;
+    handle_move_to_location(&mut world, 1, &move_body((100, 8, 0), (8, 8, 0), 1));
+    let (gtx, gty) = (world.geo.get_geo_x(100), world.geo.get_geo_y(8));
+    world
+        .objects
+        .get_component_mut::<Movement>(&4001)
+        .expect("the walk started")
+        .0
+        .geo_path = Some(GeoPath {
+        points: vec![(50, 8, 0), (80, 8, 0), (100, 8, 0)],
+        index: 0,
+        accurate_tx: 100,
+        accurate_ty: 8,
+        gtx,
+        gty,
+    });
+    while mover_rx.try_recv().is_ok() {}
+    handle_move_to_location(&mut world, 1, &move_body((100, 8, 0), (8, 8, 0), 1));
+    assert_eq!(
+        mover_rx.try_recv().unwrap(),
+        crate::network::server_packets::action_failed()
+    );
+}
+
 /// Full pathfinding round-trip against a real path-worker thread: a click
 /// across a walled-off area (with a gap further south) starts a
 /// multi-segment route move once the worker replies, route advances
@@ -1914,4 +1995,37 @@ fn a_click_into_solid_ground_is_refused() {
     handle_move_to_location(&mut world, 1, &move_body((168, 8, 0), (120, 8, 0), 1));
     assert!(!world.objects.has_component::<Movement>(&4001));
     assert_eq!(drain(&mut rx)[0][0], server_packets::opcodes::ACTION_FAIL);
+}
+
+/// `CreatureAI.onActionArrived` forces `revalidateZone(true)`: an 80-unit
+/// walk across a peace border (under the 100-unit filter the per-tick
+/// revalidate uses) still lands the player in the zone.
+#[test]
+fn arriving_revalidates_the_zone() {
+    use crate::data::zone_data::ZoneKind;
+    use crate::model::components::space::ZoneFlags;
+    let (mut world, ..) = test_world();
+    insert_zone(&mut world, ZoneKind::Peace, 50, 1000, -1000, 1000);
+    let _rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Speeds>(&4001)
+        .unwrap()
+        .run_spd = 100.0;
+    zones::revalidate_zone(&mut world, 4001, true);
+    let peace = |world: &World| {
+        world
+            .objects
+            .get_component::<ZoneFlags>(&4001)
+            .unwrap()
+            .mask
+            & ZoneKind::Peace.bit()
+            != 0
+    };
+    assert!(!peace(&world), "starts outside");
+
+    handle_move_to_location(&mut world, 1, &move_body((80, 0, 0), (0, 0, 0), 1));
+    advance_ticks(&mut world, 30);
+    assert!(!world.objects.has_component::<Movement>(&4001), "arrived");
+    assert!(peace(&world), "the arrival revalidated the zone");
 }

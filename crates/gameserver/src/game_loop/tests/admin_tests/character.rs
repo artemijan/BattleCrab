@@ -522,6 +522,13 @@ fn admin_editchar_field_setters() {
     assert_eq!(p(&world).fame, 42);
     on_packet(&mut world, 1, build_admin("settitle Hello World"));
     assert_eq!(p(&world).title, "Hello World");
+    // `Creature.setTitle`: over 21 characters keeps the first 20.
+    on_packet(
+        &mut world,
+        1,
+        build_admin("settitle abcdefghijklmnopqrstuvwxyz"),
+    );
+    assert_eq!(p(&world).title, "abcdefghijklmnopqrst");
     on_packet(&mut world, 1, build_admin("setcolor FF0000"));
     assert_eq!(p(&world).name_color, 0xFF_0000);
     assert!(!p(&world).is_female);

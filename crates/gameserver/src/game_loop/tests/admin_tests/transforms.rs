@@ -635,3 +635,32 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
         "a COMBAT form ignores <base> and keeps the weapon/class value"
     );
 }
+
+/// `//untransform` is `stopTransformation(true)`: the transforming buff
+/// itself stops (icon gone, no later expiry to revert a newer form), not only
+/// the form.
+#[test]
+fn admin_untransform_stops_the_transform_buff() {
+    let (mut world, ..) = admin_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world
+        .data
+        .skill_data
+        .insert_for_test(dist::skills().get(2370, 1).unwrap().clone());
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8940, 100);
+    drain(&mut gm_rx);
+    land(&mut world, 8940, 8940, 2370);
+    assert!(crate::game_loop::abnormal::has_buff(&world, 8940, 2370));
+    assert_ne!(
+        world.objects.get_component::<Player>(&8940).unwrap().transform_id,
+        0,
+        "the scroll transformed the player"
+    );
+
+    on_packet(&mut world, 1, build_admin("untransform"));
+    assert_eq!(
+        world.objects.get_component::<Player>(&8940).unwrap().transform_id,
+        0
+    );
+    assert!(!crate::game_loop::abnormal::has_buff(&world, 8940, 2370));
+}

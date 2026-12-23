@@ -1412,6 +1412,44 @@ fn a_boss_spawn_is_announced_server_wide() {
     );
 }
 
+/// `Creature.doDie`'s twin of the spawn line: a raid boss falling is
+/// announced in chat and on screen under `RaidBossDefeatAnnouncements`, and
+/// not otherwise.
+#[test]
+fn a_boss_defeat_is_announced_server_wide() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut t = crate::data::npc_data::default_template(25001);
+    t.type_name = "RaidBoss".into();
+    t.name = "Test Raid Boss".into();
+    t.base_hp_max = 100.0;
+    world.data.npc_data.insert_for_test(t);
+
+    let quiet = game_loop::npc::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    drain(&mut rx);
+    game_loop::npc::npc_do_die(&mut world, quiet, 3001);
+    assert!(
+        !drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SAY2),
+        "the flag is off"
+    );
+
+    world.cfg.boss_announcements.raidboss_defeat = true;
+    let boss = game_loop::npc::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    drain(&mut rx);
+    game_loop::npc::npc_do_die(&mut world, boss, 3001);
+    let out = drain(&mut rx);
+    assert!(
+        out.iter().any(|p| p[0] == server_packets::opcodes::SAY2),
+        "the chat line"
+    );
+    assert!(
+        out.iter().any(|p| p[0] == server_packets::opcodes::EX),
+        "and the on-screen one"
+    );
+}
+
 /// `Custom/PrivateStoreRange.ini` — a store may not open within
 /// `ShopMinRangeFromNpc` of an NPC, nor within `ShopMinRangeFromPlayer` of
 /// another **seated** player (Java's `getMinShopDistance` is zero unless

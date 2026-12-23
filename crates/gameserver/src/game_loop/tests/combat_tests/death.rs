@@ -357,29 +357,54 @@ fn player_death_penalty_and_revive_to_village() {
         .objects
         .get_component::<Player>(&3001)
         .expect("player");
-    assert!(p.teleporting && p.pending_revive && pvit(&world, 3001).dead);
+    // `teleToLocation` opens with `if (_isPendingRevive) doRevive()`: the
+    // corpse gets up where it lay, at 65% HP, and the Revive goes out
+    // before the teleport.
+    assert!(p.teleporting && !p.pending_revive && !pvit(&world, 3001).dead);
+    let v = pvit(&world, 3001);
+    assert_eq!(v.cur_hp, v.max_hp as f64 * 0.65);
     let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION)
-    );
+    let revive = packets
+        .iter()
+        .position(|p| p[0] == server_packets::opcodes::REVIVE)
+        .expect("Revive");
+    let teleport = packets
+        .iter()
+        .position(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION)
+        .expect("TeleportToLocation");
+    assert!(revive < teleport, "revived before the teleport");
 
-    // Client finished loading: Appearing → revive at 65% HP.
+    // Client finished loading: Appearing ends the teleport.
     on_packet(&mut world, 1, vec![cp::opcodes::APPEARING]);
     let p = &world
         .objects
         .get_component::<Player>(&3001)
         .expect("player");
     assert!(!pvit(&world, 3001).dead && !p.teleporting && !p.pending_revive);
-    let v = pvit(&world, 3001);
-    assert_eq!(v.cur_hp, v.max_hp as f64 * 0.65);
-    let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::REVIVE)
-    );
+}
+
+/// `Creature.doRevive` on a creature mid-teleport only marks the revive
+/// pending (`onTeleported` resolves it), and does nothing for the living.
+#[test]
+fn a_revive_during_a_teleport_waits_for_the_landing() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    assert!(!game_loop::death::do_revive(&mut world, 3001), "alive");
+    world
+        .objects
+        .get_component_mut::<Vitals>(&3001)
+        .unwrap()
+        .dead = true;
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .teleporting = true;
+    assert!(!game_loop::death::do_revive(&mut world, 3001));
+    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    assert!(p.pending_revive && pvit(&world, 3001).dead, "deferred");
+    on_packet(&mut world, 1, vec![cp::opcodes::APPEARING]);
+    assert!(!pvit(&world, 3001).dead, "the landing revives");
 }
 
 /// `RequestRestartPoint` case 5, "Fixed": the Die packet offers the button to
@@ -848,4 +873,30 @@ fn level_up_refills_hp_mp_and_cp() {
     assert_eq!((v.cur_hp, v.cur_mp), (v.max_hp as f64, v.max_mp as f64));
     let cp = pcp(&world, 3001);
     assert_eq!(cp.cur_cp, cp.max_cp as f64);
+}
+
+/// `Creature.doDie` for an `Attackable`: `stopAllEffects()` — a mob killed
+/// while held or poisoned does not carry the effect (and its visual) onto
+/// its corpse.
+#[test]
+fn a_dying_monster_drops_its_effects() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = NPC_OID + 31;
+    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 30);
+    world.objects.add_components(
+        &npc_oid,
+        crate::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
+            skill_id: 4047,
+            ..test_buff()
+        }]),
+    );
+    game_loop::npc::npc_do_die(&mut world, npc_oid, 3001);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&npc_oid)
+            .is_none_or(|b| b.0.is_empty()),
+        "the corpse keeps no effect"
+    );
 }

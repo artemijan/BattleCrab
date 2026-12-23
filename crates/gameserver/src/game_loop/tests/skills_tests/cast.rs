@@ -150,6 +150,12 @@ fn incoming_magic_damage_can_break_precast() {
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
                 && sm_id(p) == server_packets::sm_ids::YOUR_CASTING_HAS_BEEN_INTERRUPTED)
     );
+    assert!(
+        !b_packets.iter().any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+            && sm_id(p)
+                == server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED),
+        "`breakCast` sends the interrupted line alone"
+    );
     let a_packets = drain(&mut a_rx);
     assert!(
         a_packets

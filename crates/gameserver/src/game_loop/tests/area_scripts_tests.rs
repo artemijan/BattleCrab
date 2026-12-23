@@ -739,6 +739,19 @@ fn the_second_stage_tames_a_beast_that_eats_from_the_owners_bag() {
     );
 }
 
+/// `Player.onTeleported`: "Trained beast is lost after teleport".
+#[test]
+fn a_teleport_loses_the_tamed_beast() {
+    let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
+    world.force_rolls([0, 0]);
+    feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
+    world.clear_forced_rolls();
+    assert_eq!(npc_count(&mut world, TAMED_KOOKABURRA), 1);
+    crate::game_loop::combat::death::restart::teleport_player(&mut world, 5001, 5000, 5000, 0);
+    game_loop::death::handle_appearing(&mut world, 1);
+    assert_eq!(npc_count(&mut world, TAMED_KOOKABURRA), 0);
+}
+
 /// A fully grown animal spits the spice out at the feeder's feet.
 #[test]
 fn a_grown_animal_spits_the_spice_out() {

@@ -132,6 +132,7 @@ fn simulate(world: &mut World, a: i32, b: i32) -> Option<Tally> {
             (a, &att),
             (b, &def),
             weapon_type,
+            crate::game_loop::combat::ranged::is_ranged(weapon_type),
             position,
             false,
             1.0,

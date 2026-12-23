@@ -254,7 +254,8 @@ pub(crate) fn handle_game_task(world: &mut World, arena: usize) {
             }
             if m.countdown == 1 {
                 for f in &m.fighters {
-                    crate::game_loop::admin::transforms::remove_transform(world, f.object_id);
+                    // `OlympiadGameNormal`: `stopTransformation(true)`.
+                    crate::game_loop::admin::transforms::stop_transformation(world, f.object_id);
                 }
             }
             let (next, wait) = next_mark(TELEPORT_TO_ARENA_TIMES, m.countdown);

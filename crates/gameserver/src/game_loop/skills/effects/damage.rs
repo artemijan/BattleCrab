@@ -526,7 +526,7 @@ pub(crate) fn apply_buff_to_npc(
         }
         None => return,
     }
-    recompute_npc_buffed_stats(world, target_oid);
+    let changed = recompute_npc_buffed_stats(world, target_oid);
     // `updateEffectList(true)`: a changed visual set goes out
     // (`updateAbnormalVisualEffects`), then the icons (a summon's
     // `PartySpelled`).
@@ -535,18 +535,37 @@ pub(crate) fn apply_buff_to_npc(
     }
     super::icons::update_effect_icons(world, target_oid);
     broadcast_target_buffs(world, target_oid);
-    refresh_summon_info(world, target_oid);
+    if changed {
+        broadcast_npc_modified_stats(world, target_oid);
+    }
+}
+
+/// Java `Creature.broadcastModifiedStats` for an NPC or a summon whose stats
+/// a buff just moved: a creature that can no longer move stops (`isMoving()
+/// && getMoveSpeed() <= 0` → `stopMove`), then every viewer gets its info
+/// again — `NpcInfo` (a slowed or hasted mob would otherwise rubber-band
+/// until it respawned), `ServerObjectInfo` at run speed 0, or for a summon
+/// its owner's `PetInfo` and everyone's `SummonInfo`.
+pub(crate) fn broadcast_npc_modified_stats(world: &mut World, oid: i32) {
+    let stopped = world
+        .objects
+        .has_component::<components::space::Movement>(&oid)
+        && world
+            .objects
+            .get_component::<components::stats::Speeds>(&oid)
+            .is_some_and(|s| s.move_speed() <= 0.0);
+    if stopped {
+        crate::game_loop::space::position::stop_move_at(world, oid, None);
+    }
+    npc::introduce_npc(world, oid);
 }
 
 /// A **summon** whose stats just changed has to tell the client, or a buff the
-/// player cast deliberately appears to do nothing.
-///
-/// A generic mob doesn't get this: the port never re-broadcasts `NpcInfo` on a
-/// buff, so a buffed mob's speed change only shows after respawn. That is
-/// tolerable for a mob nobody is watching closely and wrong for a servitor —
-/// Servitor Haste (attack speed) and Servitor Wind Walk (movement speed) both
-/// land in fields `PetInfo`/`SummonInfo` carry, and both are cast by the owner
-/// *expecting* to see the difference.
+/// player cast deliberately appears to do nothing: Servitor Haste (attack
+/// speed) and Servitor Wind Walk (movement speed) both land in fields
+/// `PetInfo`/`SummonInfo` carry. The owner's `ABILITY_CHANGE` recompute sends
+/// it unconditionally; a buff on the summon itself goes through
+/// [`broadcast_npc_modified_stats`].
 pub(crate) fn refresh_summon_info(world: &mut World, target_oid: i32) {
     let Some(owner) = crate::game_loop::servitor::owner_of(world, target_oid) else {
         return;
@@ -593,13 +612,37 @@ pub(crate) fn broadcast_target_buffs(world: &mut World, target_oid: i32) {
 /// `model::npc_stats::recompute_npc_stats_from_buffs`). `world.data` and `world.objects`
 /// are disjoint fields, so the template ref and the mutable component borrow
 /// coexist.
-pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) {
+/// Returns whether a stat the client is shown moved (Java's non-empty
+/// `changed` set, as far as `NpcInfo` / `PetInfo` carry it).
+pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> bool {
     let Some(npc_id) = npc::npc_id_of(world, target_oid) else {
-        return;
+        return false;
     };
     let Some(t) = world.data.npc_data.get(npc_id) else {
-        return;
+        return false;
     };
+    let shown = |world: &World| {
+        let c = world
+            .objects
+            .get_component::<components::stats::CombatStats>(&target_oid)
+            .copied()
+            .unwrap_or_default();
+        let s = world
+            .objects
+            .get_component::<components::stats::Speeds>(&target_oid)
+            .map(|s| [s.run_spd, s.walk_spd, s.swim_run_spd, s.swim_walk_spd, s.move_multiplier]);
+        let v = world
+            .objects
+            .get_component::<Vitals>(&target_oid)
+            .map(|v| (v.max_hp, v.max_mp));
+        (
+            [c.p_atk, c.m_atk, c.p_def, c.m_def, c.crit_hit, c.m_crit_hit],
+            [c.p_atk_spd, c.m_atk_spd, c.evasion, c.accuracy, c.magic_evasion, c.magic_accuracy],
+            s,
+            v,
+        )
+    };
+    let before = shown(world);
     // Read the champion flag out before the multi-borrow below: a champion's
     // recomputed stats must keep their multipliers, or the first buff cast on
     // one would quietly strip them back to the ordinary template values.
@@ -622,6 +665,7 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) {
         champion_mods,
         shared,
     );
+    shown(world) != before
 }
 
 /// Recompute a player's max HP/MP/CP from base + CON/MEN + gear + the current

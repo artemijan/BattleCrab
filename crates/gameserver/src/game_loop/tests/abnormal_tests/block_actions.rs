@@ -260,8 +260,11 @@ fn a_stun_mid_swing_drops_the_hit_that_was_already_in_flight() {
     );
 
     // A direct abort with no stun involved does the same thing, which is what
-    // the fake-death and physical-mute call sites rely on.
+    // the fake-death and physical-mute call sites rely on. Mid-swing, Java
+    // also sends the attacker `ActionFailed`.
+    drain(&mut vout);
     abort_attack(&mut world, VICTIM);
+    assert!(drain(&mut vout).contains(&crate::network::server_packets::action_failed()));
     assert!(
         !landed(&mut world, &mut vout, after_stun),
         "any `abort_attack` invalidates the hits queued before it"

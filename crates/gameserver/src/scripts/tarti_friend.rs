@@ -85,7 +85,7 @@ impl QuestScript for TartiFriend {
         attacker: i32,
         _damage: f64,
         _skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let (npc, world) = (ctx.npc, ctx.npc_instance());
         let template = ctx.instance_template(world);
         if attacker != ctx.player || !self.instance_templates().contains(&template) {

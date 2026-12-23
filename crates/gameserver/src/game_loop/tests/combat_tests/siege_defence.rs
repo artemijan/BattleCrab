@@ -680,6 +680,29 @@ fn an_advanced_headquarters_takes_half_damage() {
     );
 }
 
+/// `SiegeFlagStatus.reduceHp` halves inside the status, so
+/// `Creature.reduceCurrentHp` still reports the whole hit:
+/// `sendDamageMessage((int) amount)` reads the unhalved amount.
+#[test]
+fn an_advanced_headquarters_reports_the_whole_hit() {
+    use model::components::player::AdvancedHeadquarter;
+    use model::components::stats::Vitals;
+    let (mut world, ..) = test_world();
+    let flag = NPC_OID;
+    add_test_npc(&mut world, flag, 35062, "Monster", 60, 100, 100, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&flag).unwrap();
+        v.max_hp = 1000;
+        v.cur_hp = 1000.0;
+    }
+    world.objects.add_components(&flag, AdvancedHeadquarter);
+    let _rx = ingame_player(&mut world, 1, 3001, 100, 100, 0);
+    let reported =
+        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, combat::DamageHit::SKILL);
+    assert_eq!(reported, Some(100.0), "the message reports the whole hit");
+    assert_eq!(hp_of(&world, flag), 950.0, "the camp loses half");
+}
+
 // ---------------------------------------------------------------------------
 // Third parity audit: garrison, traps and headquarters
 // ---------------------------------------------------------------------------

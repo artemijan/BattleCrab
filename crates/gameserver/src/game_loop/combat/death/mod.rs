@@ -23,7 +23,7 @@
 
 mod player_death;
 mod progression;
-mod restart;
+pub(crate) mod restart;
 mod resurrect;
 mod rewards;
 pub(crate) mod shilens_breath;

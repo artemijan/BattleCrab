@@ -926,3 +926,39 @@ fn mount_food_refills_the_riders_gauge() {
     effects::apply_skill_effects(&mut world, 3001, 3001, &food);
     assert_eq!(feed(&world), 25, "clamped to max_meal");
 }
+
+/// `teleToLocation`: `int z = _isFlying ? zValue : GeoEngine.getHeight(…)` —
+/// a wyvern rider teleported into the air stays there; a walker is put on
+/// the ground. Both are lifted by 5.
+#[test]
+fn a_flying_rider_keeps_its_height_on_a_teleport() {
+    let (mut world, ..) = test_world();
+    let mut engine = crate::geo::GeoEngine::empty();
+    engine.set_region(
+        11,
+        10,
+        crate::geo::synthetic_region(|_, _| (0, crate::geo::NSWE_ALL)),
+    );
+    let (x, y) = (
+        engine.get_world_x(11 * crate::geo::region::REGION_CELLS_X + 5),
+        engine.get_world_y(10 * crate::geo::region::REGION_CELLS_Y + 5),
+    );
+    world.geo = std::sync::Arc::new(engine);
+    let _rx = ingame_player(&mut world, 1, 8921, 0, 0, 0);
+    let z_after = |world: &mut World, mount_type: i32| {
+        world
+            .objects
+            .get_component_mut::<Player>(&8921)
+            .unwrap()
+            .mount_type = mount_type;
+        crate::game_loop::death::teleport_player(world, 8921, x, y, 3000);
+        crate::game_loop::death::handle_appearing(world, 1);
+        world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&8921)
+            .unwrap()
+            .z
+    };
+    assert_eq!(z_after(&mut world, 2), 3005, "the wyvern stays aloft");
+    assert_eq!(z_after(&mut world, 0), 5, "on foot it lands");
+}

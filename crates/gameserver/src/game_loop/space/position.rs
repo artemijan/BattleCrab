@@ -569,18 +569,26 @@ pub(crate) fn intention_move_to(
         // A re-click onto the geo cell we're already pathing to is ignored;
         // a click elsewhere abandons route following on the in-flight move
         // (Java `isOnGeodataPath()` → same gtx/gty return / index = -1).
+        // The ignored re-click answers `ActionFailed` (a player's only).
         let gtx = world.geo.get_geo_x(original_x);
         let gty = world.geo.get_geo_y(original_y);
+        let mut same_cell = false;
         if let Some(mv) = world
             .objects
             .get_component_mut::<components::space::Movement>(&object_id)
             && let Some(gp) = &mv.0.geo_path
             && gp.has_next()
         {
-            if gp.gtx == gtx && gp.gty == gty {
-                return;
+            same_cell = gp.gtx == gtx && gp.gty == gty;
+            if !same_cell {
+                mv.0.geo_path = None;
             }
-            mv.0.geo_path = None;
+        }
+        if same_cell {
+            if let Some(cid) = helpers::client_for_player(world, object_id) {
+                helpers::send_action_failed(world, cid);
+            }
+            return;
         }
     }
 
@@ -668,21 +676,10 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
         .objects
         .remove_component::<components::space::PathWait>(&object_id);
 
-    // Java `found = (geoPath != null) && (geoPath.size() > 1)`; a player
-    // with no path gets ActionFailed (any in-flight move keeps running).
     // NPCs share this reply path as of G21 and have no client, so every
     // client-facing send is gated on the mover actually being a player rather
     // than on `client_id` (which would be a sentinel for an NPC).
     let is_player = world.objects.has_component::<Player>(&object_id);
-    let points = match path {
-        Some(p) if p.len() > 1 => p,
-        _ => {
-            if is_player {
-                helpers::send_action_failed(world, client_id);
-            }
-            return;
-        }
-    };
 
     // Move gates re-checked after the round-trip (same set as the click).
     let is_dead = helpers::is_dead(world, object_id);
@@ -698,6 +695,38 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
     }
     let Some(cur) = maybe_position(world, object_id) else {
         return;
+    };
+
+    // Java `found = (geoPath != null) && (geoPath.size() > 1)`. With no path
+    // Java no longer refuses the move ("Tested at retail on October 21st
+    // 2024"): it goes back to the original destination, and the "Verify
+    // destination" block clamps a playable's walk under 3000 units (not an
+    // intentional fall) to the last reachable point — the player runs up to
+    // the wall. Only a clamp that leaves nothing to walk answers
+    // `ActionFailed`. The NPC fallbacks are not ported.
+    let points = match path {
+        Some(p) if p.len() > 1 => p,
+        _ => {
+            if !is_player {
+                return;
+            }
+            let (dx, dy) = ((to.0 - cur.x) as f64, (to.1 - cur.y) as f64);
+            let distance = (dx * dx + dy * dy).sqrt();
+            if distance >= 3000.0 || (cur.z - to.2 > 300 && distance < 300.0) {
+                helpers::send_action_failed(world, client_id);
+                return;
+            }
+            let (vx, vy, vz) = world
+                .geo_of(object_id)
+                .get_valid_location(cur.x, cur.y, cur.z, to.0, to.1, to.2);
+            let (wx, wy) = ((vx - cur.x) as f64, (vy - cur.y) as f64);
+            if (wx * wx + wy * wy).sqrt() < 1.0 {
+                helpers::send_action_failed(world, client_id);
+                return;
+            }
+            start_move(world, client_id, object_id, cur, (vx, vy, vz), None);
+            return;
+        }
     };
 
     let first = points[0];

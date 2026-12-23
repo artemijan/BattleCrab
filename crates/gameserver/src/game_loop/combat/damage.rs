@@ -1,8 +1,8 @@
 use super::attacker_display_name;
 use super::is_npc_oid;
 use super::refresh_attack_stance;
-use crate::game_loop::common::maybe_distance_too_far;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::quests::DamageReturn;
 use crate::game_loop::skills::cast::break_cast;
 use crate::game_loop::space::position;
 use crate::game_loop::{helpers, npc};
@@ -132,15 +132,16 @@ pub(crate) fn gm_cannot_give_damage(world: &World, attacker: i32) -> bool {
 /// The two events at the top of Java `Creature.reduceCurrentHp`, ahead of the
 /// damage cap, the PvP/PvE damage-taken modifiers and the HP-block check in
 /// `reduceHp`: `OnCreatureDamageDealt` on the attacker, then
-/// `OnCreatureDamageReceived` on the victim. Returns the damage a
-/// `DamageReturn` overrode it with (`AbsorbDamage`), if any.
+/// `OnCreatureDamageReceived` on the victim. Returns the listeners'
+/// `DamageReturn`, if any: a script's terminate or override, or the
+/// `AbsorbDamage` override.
 pub(crate) fn fire_damage_events(
     world: &mut World,
     attacker: i32,
     target: i32,
     damage: f64,
     hit: DamageHit,
-) -> Option<f64> {
+) -> Option<DamageReturn> {
     crate::game_loop::skills::effects::fire_damage_dealt_triggers(
         world, attacker, target, damage, hit,
     );
@@ -155,6 +156,7 @@ pub(crate) fn fire_damage_events(
     );
     script.or_else(|| {
         crate::game_loop::skills::effects::absorb_damage(world, target, attacker, damage, hit)
+            .map(DamageReturn::Override)
     })
 }
 
@@ -252,10 +254,11 @@ pub(crate) fn apply_attack_hit(
 
 /// `Creature.doAttack`'s "Absorb HP from the damage inflicted" block.
 ///
-/// Java's gates, in order: **not with a ranged weapon** ("Do not absorb if
-/// weapon is ranged"), not in PvP unless `VampiricAttackAffectsPvP`, and not on
-/// a skill unless `VampiricAttackWorkWithSkills` — **False** on this dist, so
-/// Vampiric Rage feeds off auto-attacks only.
+/// Java's gates, in order: not in PvP unless `VampiricAttackAffectsPvP`, and
+/// not on a skill unless `VampiricAttackWorkWithSkills` — **False** on this
+/// dist, so Vampiric Rage feeds off auto-attacks only. A bow drains like any
+/// other weapon: the "Do not absorb if weapon is ranged" guard of older Java
+/// is gone at this revision.
 ///
 /// The absorbed amount is clamped three times: by the healer's missing HP, by
 /// the victim's *current* HP (you cannot drain more than is there), and by the
@@ -276,14 +279,9 @@ fn absorb_damage_to_hp(
     if skill_magic.is_some() && !world.cfg.character.vampiric_attack_works_with_skills {
         return;
     }
-    // "Do not absorb if weapon is ranged" — a bow drains nothing.
-    if super::ranged::is_ranged(
-        super::ranged::equipped_weapon_type(world, attacker).unwrap_or_default(),
-    ) {
-        return;
-    }
-    // `isPvP` here is Java's narrow one: a *playable* hitting a *playable*.
-    let is_pvp = !is_npc_oid(attacker) && !is_npc_oid(target);
+    // `isPvP` here is Java's narrow one: a *playable* hitting a *playable*
+    // (a pet or servitor counts).
+    let is_pvp = helpers::is_playable(world, attacker) && helpers::is_playable(world, target);
     if is_pvp && !world.cfg.character.vampiric_attack_affects_pvp {
         return;
     }
@@ -358,9 +356,6 @@ fn absorb_damage_to_hp(
 /// `skill != null || MP_VAMPIRIC_ATTACK_WORKS_WITH_MELEE` — it works with
 /// *skills* and needs a config to reach melee. Both configs are off on this
 /// dist, so Weapon Mastery drains MP on skill hits only.
-///
-/// Unlike the HP twin there is **no ranged-weapon exclusion**: Java's "Do not
-/// absorb if weapon is ranged" guard wraps only the HP block.
 fn absorb_damage_to_mp(
     world: &mut World,
     attacker: i32,
@@ -377,7 +372,7 @@ fn absorb_damage_to_mp(
     if skill_magic.is_none() && !world.cfg.character.mp_vampiric_attack_work_with_melee {
         return;
     }
-    let is_pvp = !is_npc_oid(attacker) && !is_npc_oid(target);
+    let is_pvp = helpers::is_playable(world, attacker) && helpers::is_playable(world, target);
     if is_pvp && !world.cfg.character.mp_vampiric_attack_affects_pvp {
         return;
     }
@@ -426,8 +421,9 @@ fn absorb_damage_to_mp(
 /// `REFLECT_DAMAGE_PERCENT`% of what it just took back at the attacker.
 ///
 /// **"When killing blow is made, the target doesn't reflect"** — Java skips the
-/// whole block when the target died, and skips DoT ticks and reflected damage
-/// itself (no infinite ping-pong). The bounced amount is capped by the target's
+/// whole block when the target died or is HP-blocked (a Celestial Shield
+/// bearer bounces nothing), and skips DoT ticks and reflected damage itself
+/// (no infinite ping-pong). The bounced amount is capped by the target's
 /// max HP and then by its own defence: `mDef · 1.5` for a magic skill, `pDef`
 /// otherwise.
 fn reflect_damage(
@@ -443,7 +439,8 @@ fn reflect_damage(
     if hit.dot || damage <= 0.0 {
         return;
     }
-    if helpers::is_dead(world, target) {
+    if helpers::is_dead(world, target) || crate::game_loop::abnormal::is_hp_blocked(world, target)
+    {
         return;
     }
     let target_is_player = !is_npc_oid(target);
@@ -524,7 +521,13 @@ pub(crate) fn apply_physical_damage(
         if damage > 0.0 && world.cfg.character.fake_death_damage_stand {
             crate::game_loop::skills::effects::break_fake_death_on_damage(world, target);
         }
-        let damage = fire_damage_events(world, attacker, target, damage, hit).unwrap_or(damage);
+        // A listener's `terminate` drops the hit before anything else:
+        // no cap, no HP cut, no damage message.
+        let damage = match fire_damage_events(world, attacker, target, damage, hit) {
+            Some(DamageReturn::Terminate) => return,
+            Some(DamageReturn::Override(d)) => d,
+            None => damage,
+        };
         let damage = damage_taken(world, attacker, target, damage, hit);
         // `CreatureStatus.reduceHp`'s invul gate — after the events, which
         // see a blocked hit too, and ahead of the message, which reports it.
@@ -532,8 +535,13 @@ pub(crate) fn apply_physical_damage(
             // `PlayerStatus.reduceHp`: `if (!isDOT) { calcStunBreak …
             // calcRealTargetBreak }` — a hit can shake a stun or a Real
             // Target mark off. DoT ticks are excluded, so a poison cannot
-            // free you.
-            if !hit.dot {
+            // free you. Java reaches them only past its early returns: a
+            // corpse, an offline shop and an unfaced Duelist Fury roll
+            // nothing and lose nothing.
+            let reaches_breaks = !helpers::is_dead(world, target)
+                && !crate::game_loop::commerce::offline_trade::is_damage_immune(world, target)
+                && !crate::game_loop::abnormal::fury_unfaced(world, target, attacker);
+            if !hit.dot && reaches_breaks {
                 crate::game_loop::skills::effects::try_break_stun(world, target);
                 crate::game_loop::skills::effects::try_break_real_target(world, target);
             }
@@ -567,9 +575,6 @@ pub(crate) fn npc_receive_damage(
     // `skill == null` — the auto-attack discriminator `Attackable` uses to
     // decide whether `HATE_ATTACK` applies (G34 S4).
     let auto_attack = !hit.skill;
-    // What the events publish: Java's `value`, before the siege-flag halving
-    // below, which lives in `SiegeFlagStatus.reduceHp`.
-    let event_damage = damage;
     // `Summon.isInvul()` (its owner's spawn protection) is part of the
     // `isHpBlocked` gate below, after the events, as in `reduceHp`.
     // A trap is `setInvul(true)`: the hit is blocked the same way.
@@ -582,17 +587,6 @@ pub(crate) fn npc_receive_damage(
     crate::game_loop::fort::commander_was_hit(world, npc_oid, attacker_oid);
     // `SiegeFlag.reduceCurrentHp`: the struck camp warns its clan.
     crate::game_loop::siege::siege_flag_was_hit(world, npc_oid);
-    // `SiegeFlagStatus.reduceHp` — an advanced HQ takes half. Java omits an
-    // `else` and applies `value/2` *and* `value` for 1.5x; fixed (plan F16,
-    // see `AdvancedHeadquarter`).
-    let damage = if world
-        .objects
-        .has_component::<crate::model::components::player::AdvancedHeadquarter>(&npc_oid)
-    {
-        damage / 2.0
-    } else {
-        damage
-    };
     let level = world
         .objects
         .get_component::<Npc>(&npc_oid)?
@@ -602,7 +596,12 @@ pub(crate) fn npc_receive_damage(
     let now = world.tick;
     // Resolved before the component borrow below. `CHAMPION_HP == 0` disables
     // the division in Java (the `!= 0` guard), so it maps to a ×1 divisor.
-    let champion_divisor = {
+    //
+    // `SiegeFlagStatus.reduceHp` — an advanced HQ takes half, at the HP cut
+    // only: the events, the cap and the damage message see the whole hit.
+    // Java omits an `else` and applies `value/2` *and* `value` for 1.5x;
+    // fixed (plan F16, see `AdvancedHeadquarter`).
+    let hp_divisor = {
         let cfg = &world.cfg.champion;
         let is_champion = cfg.enable
             && world
@@ -611,6 +610,11 @@ pub(crate) fn npc_receive_damage(
                 .is_some_and(|n| n.champion);
         if is_champion && cfg.hp != 0 {
             cfg.hp as f64
+        } else if world
+            .objects
+            .has_component::<crate::model::components::player::AdvancedHeadquarter>(&npc_oid)
+        {
+            2.0
         } else {
             1.0
         }
@@ -727,11 +731,17 @@ pub(crate) fn npc_receive_damage(
 
     // `super.reduceCurrentHp`: the damage events fire after `addDamage`, so a
     // trigger already sees the hate this hit generated. What lands is what is
-    // left after the cap and the damage-taken stats.
-    // An override replaces the amount ahead of the siege-flag halving,
-    // which no shield bearer ever reaches.
-    let damage =
-        fire_damage_events(world, attacker_oid, npc_oid, event_damage, hit).unwrap_or(damage);
+    // left after the cap and the damage-taken stats. A listener's `terminate`
+    // ends the call here, ahead of the HP cut and the damage message.
+    let damage = match fire_damage_events(world, attacker_oid, npc_oid, damage, hit) {
+        Some(DamageReturn::Terminate) => {
+            // `addDamage` already queued the async `OnAttackableAttack`.
+            notify_quest_attack(world, npc_oid, attacker_oid, damage);
+            return None;
+        }
+        Some(DamageReturn::Override(d)) => d,
+        None => damage,
+    };
     let hp_damage = damage_taken(world, attacker_oid, npc_oid, damage, hit);
     // `CreatureStatus.reduceHp`: a creature a trigger just killed takes
     // nothing more, and an HP-blocked one keeps its HP — though, unlike the
@@ -768,7 +778,7 @@ pub(crate) fn npc_receive_damage(
         // the HP cut to `super`.
         if !blocked {
             let floor = if undying { 1.0 } else { 0.0 };
-            vitals.cur_hp = (vitals.cur_hp - hp_damage / champion_divisor).max(floor);
+            vitals.cur_hp = (vitals.cur_hp - hp_damage / hp_divisor).max(floor);
             // `if (getCurrentHp() < 0.5) doDie()`.
             if vitals.cur_hp < 0.5 {
                 vitals.cur_hp = 0.0;
@@ -834,25 +844,7 @@ pub(crate) fn npc_receive_damage(
         }
     }
 
-    // Quest `onAttack` (Java `addAttackId` scripts, notified from
-    // `Attackable.reduceCurrentHp` before any death processing). The acting
-    // player is the attacker itself, or — for a servitor/pet blow, Java's
-    // `isSummon` branch — its owner.
-    let quest_attacker = if world
-        .objects
-        .has_component::<crate::model::Player>(&attacker_oid)
-    {
-        Some((attacker_oid, false))
-    } else {
-        crate::game_loop::servitor::owner_of(world, attacker_oid).map(|owner| (owner, true))
-    };
-    if let Some((player_oid, is_summon)) = quest_attacker {
-        let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
-        let skill_id = world.quest_attack_skill;
-        crate::game_loop::quests::notify_attack(
-            world, player_oid, npc_oid, npc_id, skill_id, is_summon, damage,
-        );
-    }
+    notify_quest_attack(world, npc_oid, attacker_oid, damage);
     let Some(region) = position::region_cell_of(world, npc_oid) else {
         return Some(hp_damage);
     };
@@ -886,6 +878,29 @@ pub(crate) fn npc_receive_damage(
         ),
     );
     Some(hp_damage)
+}
+
+/// Quest `onAttack` (Java `addAttackId` scripts: `addDamage` queues the async
+/// `OnAttackableAttack`, so it runs once the hit is over, and it runs even
+/// when a damage listener terminated the hit). The acting player is the
+/// attacker itself, or — for a servitor/pet blow, Java's `isSummon` branch —
+/// its owner.
+fn notify_quest_attack(world: &mut World, npc_oid: i32, attacker_oid: i32, damage: f64) {
+    let quest_attacker = if world
+        .objects
+        .has_component::<crate::model::Player>(&attacker_oid)
+    {
+        Some((attacker_oid, false))
+    } else {
+        crate::game_loop::servitor::owner_of(world, attacker_oid).map(|owner| (owner, true))
+    };
+    if let Some((player_oid, is_summon)) = quest_attacker {
+        let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+        let skill_id = world.quest_attack_skill;
+        crate::game_loop::quests::notify_attack(
+            world, player_oid, npc_oid, npc_id, skill_id, is_summon, damage,
+        );
+    }
 }
 
 /// `AttackableAI.MAX_ATTACK_TIMEOUT`: 1200 game ticks (120 s) without combat
@@ -1344,14 +1359,14 @@ pub(crate) fn player_receive_damage_ex(
 
     // Cast break on hit (`Formulas.calcAtkBreak`, same roll as the magic
     // damage path).
-    // `calcAtkBreak`'s early outs: a target under Mana Burst's `DC_MOD`
-    // ("eliminates magic cancel during magic use") or HP-blocked is never
-    // interrupted. (`isChanneling()` is covered by `launched`: a channel
-    // starts at the launch.)
+    // `calcAtkBreak`'s early outs: a channeler, a caster under Mana Burst's
+    // `DC_MOD` ("cannot interrupt targets affected by Burst") and an
+    // HP-blocked caster are never broken, and roll nothing.
     let breakable = world
         .objects
         .get_component::<Casting>(&player_oid)
         .is_some_and(|c| !c.0.launched)
+        && !crate::game_loop::skills::cast::trigger::is_channeling(world, player_oid)
         && !crate::game_loop::abnormal::has_abnormal_type(world, player_oid, "DC_MOD")
         && !crate::game_loop::abnormal::is_hp_blocked(world, player_oid);
     if breakable {
@@ -1384,8 +1399,9 @@ pub(crate) fn player_receive_damage_ex(
         if formulas::progression::calc_atk_break(
             damage, men_bonus, break_roll, cancel_add, cancel_mul, applies,
         ) {
+            // `breakCast` sends YOUR_CASTING_HAS_BEEN_INTERRUPTED and
+            // nothing else.
             break_cast(world, player_oid);
-            maybe_distance_too_far(world, player_oid);
         }
     }
 }

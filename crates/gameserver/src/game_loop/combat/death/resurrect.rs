@@ -257,7 +257,9 @@ pub(crate) fn do_revive_with(
     cp_percent: i32,
     restore_percent: f64,
 ) {
-    do_revive(world, player_oid);
+    if !do_revive(world, player_oid) {
+        return;
+    }
     let restored = {
         let Some((mut p, mut vitals, mut pvitals)) = revive_target(world, player_oid) else {
             return;
@@ -291,9 +293,13 @@ pub(crate) fn take_lost_exp(p: &mut Player, percent: f64) -> Option<i64> {
     Some(restored)
 }
 
-/// `Player.doRevive`: restore the configured percentages (`RespawnRestoreHP`
-/// = 65% on the stock config) and broadcast `Revive`.
-pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
+/// `Player.doRevive`: raise each pool to the configured percentage
+/// (`RespawnRestoreHP` = 65% on the stock config) and broadcast `Revive`.
+///
+/// `Creature.doRevive` does nothing for the living, and on a creature that is
+/// mid-teleport only marks the revive pending: `onTeleported` resolves it.
+/// Returns whether the player got up.
+pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
     {
         let c = &world.cfg.character;
         let (hp, mp, cp) = (
@@ -302,15 +308,31 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
             c.respawn_restore_cp,
         );
         let Some((mut p, mut vitals, mut pvitals)) = revive_target(world, player_oid) else {
-            return;
+            return false;
         };
+        if !vitals.dead {
+            return false;
+        }
+        if p.teleporting {
+            p.pending_revive = true;
+            return false;
+        }
         vitals.dead = false;
         p.pending_revive = false;
         // `_reviveRequested = 0`: a proposal the corpse never answered does
         // not outlive the revive, whichever way it came (the village, a
         // feather), or every later resurrection would be "already proposed".
         p.revive_request = None;
-        restore_pools(&mut vitals, &mut pvitals, hp, mp, cp);
+        // `if (current < max * RESPAWN_RESTORE_x) setCurrent(max * …)`: a pool
+        // the corpse kept above the share is left as it is.
+        let raise = |cur: &mut f64, max: f64, pct: f64| {
+            if pct > 0.0 {
+                *cur = cur.max(max * pct / 100.0);
+            }
+        };
+        raise(&mut vitals.cur_hp, f64::from(vitals.max_hp), hp);
+        raise(&mut vitals.cur_mp, f64::from(vitals.max_mp), mp);
+        raise(&mut pvitals.cur_cp, f64::from(pvitals.max_cp), cp);
     }
     // "Notify instance": `Instance.doRevive` cancels the eject-on-death task.
     crate::game_loop::space::instances::on_revive(world, player_oid);

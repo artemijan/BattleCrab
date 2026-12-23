@@ -422,7 +422,8 @@ pub(super) fn admin_set_title(world: &mut World, client_id: u32, object_id: i32,
     let title = args.join(" ");
     let target = target_player(world, object_id);
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.title = title;
+        // `setTitle`: over 21 characters keeps the first 20.
+        p.title = crate::model::player_title(&title);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     helpers::send_message(world, client_id, "Title changed.");

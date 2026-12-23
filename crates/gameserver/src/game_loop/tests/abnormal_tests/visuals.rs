@@ -367,3 +367,31 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
 // ---------------------------------------------------------------------------
 // `BreakStun` — a hit can shake a stun off (`Formulas.calcStunBreak`)
 // ---------------------------------------------------------------------------
+
+/// `Creature.broadcastModifiedStats`' NPC branch: a debuff that moves a mob's
+/// speed sends every viewer a fresh `NpcInfo`, or the slowed mob rubber-bands
+/// until it respawns.
+#[test]
+fn a_slowed_mob_is_shown_again() {
+    let (mut world, _db, _l) = cc_world();
+    let mut rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    world.data.skill_data.insert_for_test(cc_skill(
+        9331,
+        SkillEffect::StatModifier(crate::model::skill::effects::StatModifierEffect {
+            stat: crate::model::stats::Stat::RunSpeed,
+            amount: -50.0,
+            mode: crate::model::stats::StatModifierType::Diff,
+            ..Default::default()
+        }),
+        "SPEED_DOWN",
+    ));
+    drain(&mut rx);
+    land(&mut world, 9331, NPC_OID);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::NPC_INFO),
+        "the viewer is told about the new speed"
+    );
+}

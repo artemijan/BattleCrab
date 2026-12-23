@@ -117,3 +117,25 @@ fn a_hit_can_strip_a_real_target_mark() {
     hit(&mut world, NPC_OID);
     assert!(!has(&world, NPC_OID, REAL_TARGET_ID));
 }
+
+/// `PlayerStatus.reduceHp` returns on `DUELIST_FURY` without `FACEOFF` before
+/// it reaches `calcStunBreak` / `calcRealTargetBreak`: a hit the Fury soaks
+/// rolls nothing and strips nothing.
+#[test]
+fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
+    let (mut world, _db, _l) = breaks_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    land(&mut world, REAL_TARGET_ID, VICTIM);
+    give_flag_buff(
+        &mut world,
+        VICTIM,
+        10319,
+        crate::model::skill::effect_flag::DUELIST_FURY,
+    );
+    // 0 would strip the mark, were it rolled.
+    world.force_rolls([0]);
+    hit(&mut world, VICTIM);
+    assert!(has(&world, VICTIM, REAL_TARGET_ID), "the Fury soaked the hit");
+    world.clear_forced_rolls();
+}

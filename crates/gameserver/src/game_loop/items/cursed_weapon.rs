@@ -464,7 +464,7 @@ pub(crate) fn do_transform(world: &mut World, target: i32, item_id: i32) {
         .get_component::<Player>(&target)
         .is_some_and(|p| p.transform_id != 0)
     {
-        crate::game_loop::admin::transforms::remove_transform(world, target);
+        crate::game_loop::admin::transforms::stop_transformation(world, target);
     }
     crate::game_loop::admin::transforms::apply_transform(world, target, transform_id);
 }

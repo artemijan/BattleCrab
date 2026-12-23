@@ -1021,9 +1021,6 @@ pub(crate) fn passes_affect_object(
 /// non-PK stranger a valid target — so every one of the **69 learnable
 /// `NOT_FRIEND` skills** swept innocent bystanders into an AoE anywhere outside
 /// a peace zone.
-///
-/// One leg is narrowed with its carrier named: `allowPeaceAttack()` is a GM
-/// access-level permission.
 fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool) -> bool {
     if caster_oid == candidate {
         return false;
@@ -1052,7 +1049,9 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     if auto_play_spares_players && !players_only {
         return false;
     }
-    if protected_by_peace(world, caster, candidate) {
+    // `target.isInsidePeaceZone(player) && !allowPeaceAttack`: the raw
+    // candidate (a summon too) against the acting player, either side's zone.
+    if crate::game_loop::space::zones::is_inside_peace_zone(world, caster, candidate) {
         return false;
     }
     if world.cfg.character.alt_command_channel_friends
@@ -1279,21 +1278,4 @@ fn same_clan(world: &World, a: i32, b: i32) -> bool {
     let ca = clan_of_or_zero(world, a);
     let cb = clan_of_or_zero(world, b);
     ca > 0 && ca == cb
-}
-
-/// `NotFriend.checkAffectedObject`'s peace-zone leg: a player standing in a
-/// peace zone can't be swept into a hostile AoE. Only applies player→player;
-/// monsters in a peace zone are still valid targets (Java tests
-/// `target.isInsidePeaceZone(player)`, which is player-scoped).
-fn protected_by_peace(world: &World, caster_oid: i32, candidate: i32) -> bool {
-    if !world.objects.has_component::<Player>(&candidate)
-        || !world.objects.has_component::<Player>(&caster_oid)
-    {
-        return false;
-    }
-    crate::game_loop::space::zones::has_zone_flag(
-        world,
-        candidate,
-        crate::data::zone_data::ZoneKind::Peace,
-    )
 }

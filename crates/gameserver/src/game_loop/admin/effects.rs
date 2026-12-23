@@ -351,7 +351,10 @@ pub(super) fn admin_settargetable(world: &mut World, client_id: u32, object_id: 
 
 /// `//para [type]` / `//unpara [type]` on the current target, and the `_all`
 /// variants over nearby players. Type 1 draws PARALYZE, anything else
-/// FLESH_STONE (Java's split); the block itself is `AdminFlags.paralyzed`.
+/// FLESH_STONE (Java's split; `_all` always draws PARALYZE and `//para_all`
+/// passes over GMs); the block itself is `AdminFlags.paralyzed`. Paralysing
+/// runs `startParalyze`: the swing and the cast in flight are dropped and
+/// the walk stops.
 pub(super) fn admin_para(
     world: &mut World,
     client_id: u32,
@@ -360,7 +363,7 @@ pub(super) fn admin_para(
     on: bool,
     all: bool,
 ) {
-    let ave_name = if args.first().copied().unwrap_or("1") == "1" {
+    let ave_name = if all || args.first().copied().unwrap_or("1") == "1" {
         "PARALYZE"
     } else {
         "FLESH_STONE"
@@ -372,10 +375,18 @@ pub(super) fn admin_para(
             return;
         };
         players_in_radius(world, &origin, 10_000.0)
+            .into_iter()
+            .filter(|&p| !on || !crate::game_loop::helpers::is_gm(world, p))
+            .collect()
     } else {
         vec![target::current(world, object_id).unwrap_or(object_id)]
     };
     for target in &targets {
+        if on {
+            crate::game_loop::combat::abort_attack(world, *target);
+            crate::game_loop::skills::cast::abort_cast(world, *target);
+            crate::game_loop::space::position::stop_move_at(world, *target, None);
+        }
         let mut flags = world
             .objects
             .get_component::<crate::model::components::player::AdminFlags>(target)

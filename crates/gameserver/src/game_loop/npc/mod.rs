@@ -410,7 +410,7 @@ pub(crate) fn spawn_one(
     minions::spawn_minions(world, oid);
     // `NpcSpawnTemplate.spawnNpc`: a monster's spawn-line `<minions>` too.
     minions::attach_spawn_line_minions(world, oid, spawn_idx, group_idx, npc_idx);
-    announce_boss_spawn(world, oid);
+    announce_boss(world, oid, false);
     Some(oid)
 }
 
@@ -441,7 +441,7 @@ pub(crate) fn spawn_npc_at(
 ) -> Option<i32> {
     let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None);
     if let Some(oid) = oid {
-        announce_boss_spawn(world, oid);
+        announce_boss(world, oid, false);
     }
     oid
 }
@@ -471,7 +471,7 @@ pub(crate) fn spawn_summoned_npc_at(
         Some(summoner),
     );
     if let Some(oid) = oid {
-        announce_boss_spawn(world, oid);
+        announce_boss(world, oid, false);
     }
     oid
 }
@@ -888,17 +888,33 @@ pub(crate) fn randomize_spawn_point(
     }
 }
 
-/// `Npc.onSpawn`'s custom boss announcement (`Custom/BossAnnouncements.ini`):
-/// a server-wide chat line **and** an on-screen one when a raid or grand boss
-/// appears. Minions and raid minions are excluded, and an instanced spawn only
-/// counts under the matching `…InstanceAnnouncements` flag.
+/// The custom boss announcements (`Custom/BossAnnouncements.ini`): a
+/// server-wide chat line **and** an on-screen one (`toAllOnlinePlayersOnScreen`,
+/// 10 s) when a raid or grand boss appears (`Npc.onSpawn`) or falls
+/// (`Creature.doDie`). Minions and raid minions are excluded, and an instanced
+/// boss only counts under the matching `…InstanceAnnouncements` flag.
 ///
-/// Every flag ships `false` here; only the spawn arm is ported. Java
-/// looks the name up through `NpcData` rather than using the instance's title,
-/// so a champion prefix or a script's `setTitle` never leaks into the line.
-fn announce_boss_spawn(world: &World, object_id: i32) {
+/// Every flag ships `false` here. Java looks the name up through `NpcData`
+/// rather than using the instance's title, so a champion prefix or a script's
+/// `setTitle` never leaks into the line.
+fn announce_boss(world: &World, object_id: i32, defeat: bool) {
     let cfg = &world.cfg.boss_announcements;
-    if !cfg.raidboss_spawn && !cfg.grandboss_spawn {
+    let (raid_on, grand_on, excluded, verb) = if defeat {
+        (
+            cfg.raidboss_defeat,
+            cfg.grandboss_defeat,
+            &cfg.excluded_from_defeat,
+            "has been defeated!",
+        )
+    } else {
+        (
+            cfg.raidboss_spawn,
+            cfg.grandboss_spawn,
+            &cfg.excluded_from_spawn,
+            "has spawned!",
+        )
+    };
+    if !raid_on && !grand_on {
         return;
     }
     let Some(t) = world
@@ -910,9 +926,9 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
     };
     let grand = t.type_name == "GrandBoss";
     let (enabled, in_instance_ok) = if grand {
-        (cfg.grandboss_spawn, cfg.grandboss_instance)
+        (grand_on, cfg.grandboss_instance)
     } else if t.is_raid() {
-        (cfg.raidboss_spawn, cfg.raidboss_instance)
+        (raid_on, cfg.raidboss_instance)
     } else {
         return;
     };
@@ -927,19 +943,21 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
     if in_instance && !in_instance_ok {
         return;
     }
-    // Java's `!isMinion() && !isRaidMinion()` is handled at the call site
-    // instead: minions spawn through [`spawn_minion_npc_at`], which does not
-    // announce. Checking `MinionOf` here would be dead code — the tag is
-    // attached after the entity exists.
-    // `(name != null) && !RAIDBOSSES_EXCLUDED_FROM_SPAWN_ANNOUNCEMENTS
-    // .contains(getId())`.
-    if t.name.is_empty() || cfg.excluded_from_spawn.contains(&t.id) {
+    // Java's `!isMinion() && !isRaidMinion()`. At spawn the minion tag is not
+    // attached yet, but minions spawn through [`spawn_minion_npc_at`], which
+    // does not announce; at death the tag is there.
+    if world.objects.has_component::<minions::MinionOf>(&object_id) {
         return;
     }
-    let text = format!("{} has spawned!", t.name);
+    // `(name != null) && !RAIDBOSSES_EXCLUDED_FROM_…_ANNOUNCEMENTS
+    // .contains(getId())`.
+    if t.name.is_empty() || excluded.contains(&t.id) {
+        return;
+    }
+    let text = format!("{} {verb}", t.name);
     let say =
         server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &text, None);
-    let screen = server_packets::ex_show_screen_message(&text, 2, 5000);
+    let screen = server_packets::ex_show_screen_message(&text, 2, 10000);
     world.broadcast_to_all_online(&say);
     world.broadcast_to_all_online(&screen);
 }
@@ -1065,6 +1083,19 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     calculate_rewards(world, npc_oid, killer_oid);
     mp_reward::on_npc_death(world, npc_oid, killer_oid);
 
+    // `Creature.doDie`'s effect stop: an `Attackable` drops every active
+    // effect (`stopAllEffects` with a respawn, `stopAllEffectsWithoutExclusions`
+    // without; the port has no irreplaceable buffs, so the two agree), any
+    // other NPC all but those that last through death. A pet or servitor is
+    // `Playable.doDie`'s (`store_effects_on_death` above).
+    if !crate::game_loop::helpers::is_playable(world, npc_oid) {
+        if npc_template(world, npc_oid).is_some_and(|t| t.is_attackable_class()) {
+            crate::game_loop::skills::effects::expire_active_buffs(world, npc_oid);
+        } else {
+            crate::game_loop::skills::effects::stop_effects_on_death(world, npc_oid, 0);
+        }
+    }
+
     // `Creature.doDie`'s "Clan help range aggro on kill": the dying monster
     // calls its faction onto the killer. Java's *other* faction call runs from
     // the AI think tick, so this is the only one that fires when a mob is
@@ -1081,6 +1112,9 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `Attackable.doDie`'s minion notifications, in Java's order: tell this
     // NPC's leader it lost a minion, then (if it led a pack itself) clear its
     // own escort.
+    // `Creature.doDie`'s closing boss announcement, read while a minion still
+    // carries its `MinionOf` tag (the minion notifications below drop it).
+    announce_boss(world, npc_oid, true);
     minions::on_minion_die(world, npc_oid);
     minions::on_master_die(world, npc_oid);
 
@@ -1362,6 +1396,17 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     let new_region = region_of(x, y);
     // `stopMove(null)`, or it would walk on from where it was.
     crate::game_loop::space::position::stop_movement(world, npc_oid);
+    // `Creature.decayMe` for an `Attackable`: the attack-by and aggro lists
+    // are cleared (one structure here) and the AI drops to rest — a monster
+    // sent home by its attack timeout arrives with nobody to run back to.
+    // Summons and folk keep theirs.
+    let template = npc_template(world, npc_oid);
+    let attackable = template.is_some_and(|t| t.is_attackable_class());
+    let monster = template.is_some_and(|t| t.is_monster());
+    if attackable {
+        ai::clear_aggro(world, npc_oid);
+        ai::set_active_intention(world, npc_oid);
+    }
     // `decayMe()`: release every holder's selection, then un-spawn the NPC for
     // the players around its old position. NPCs hold no `TargetRef` here (an
     // NPC's "target" is its aggro list), so only players need the packet.
@@ -1387,6 +1432,18 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
         }
     }
     introduce_npc(world, npc_oid);
+    // `Monster.onTeleported` → `MinionList.onMasterTeleported`: every live
+    // minion that can move is teleported to a spot around its leader.
+    if monster {
+        for minion in minions::live_pack(world, npc_oid) {
+            if crate::game_loop::abnormal::is_movement_disabled(world, minion) {
+                continue;
+            }
+            if let Some((mx, my, mz)) = minions::minion_spot(world, npc_oid) {
+                relocate_npc(world, minion, mx, my, mz, heading);
+            }
+        }
+    }
 }
 
 pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {

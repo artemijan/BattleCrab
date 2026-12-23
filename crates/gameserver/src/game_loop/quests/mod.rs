@@ -14,6 +14,15 @@
 /// stateless — everything they touch goes through the [`QuestCtx`]. `id() >
 /// 0` = a real quest (QuestList/quest window/DB rows); `id() <= 0` = a
 /// utility script (dialog-only, e.g. `ClanMaster`).
+/// Java `DamageReturn`, as an `ON_CREATURE_DAMAGE_RECEIVED` listener answers
+/// `Creature.reduceCurrentHp`: `terminate` drops the hit before the cap, the
+/// HP cut and the damage message; `override` replaces the amount.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DamageReturn {
+    Terminate,
+    Override(f64),
+}
+
 pub trait QuestScript: Send + Sync {
     fn id(&self) -> i32;
     /// Registry/DB/bypass key (Java: the class simple name).
@@ -220,16 +229,15 @@ pub trait QuestScript: Send + Sync {
     }
     /// A hit on one of [`Self::damage_received_npcs`], from
     /// `Creature.reduceCurrentHp`, whoever struck. `ctx.npc` is the victim,
-    /// `ctx.player` the attacker when that is a player, else 0. `Some(d)` is a
-    /// `DamageReturn` that overrides the damage with `d` (0 for Java's
-    /// `terminate`).
+    /// `ctx.player` the attacker when that is a player, else 0. `Some` is the
+    /// listener's `DamageReturn`.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
         attacker: i32,
         damage: f64,
         skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<DamageReturn> {
         let _ = (ctx, attacker, damage, skill);
         None
     }

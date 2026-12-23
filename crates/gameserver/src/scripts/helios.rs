@@ -455,7 +455,7 @@ impl QuestScript for Helios {
         _attacker: i32,
         damage: f64,
         skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let (npc, player) = (ctx.npc, ctx.player);
         if player != 0 {
             // A thousandfold of it still has to fit.

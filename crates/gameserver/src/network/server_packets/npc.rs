@@ -100,7 +100,8 @@ const TEAM_RED: u8 = 2;
 /// Port of `Creature.getTitle()`'s monster branch: with `ShowNpcLevel` /
 /// `ShowNpcAggression` on, a monster's title becomes `Lv <level>` plus `[A]`
 /// (template aggressive) / `[G]` (has a clan list and a clan-help range, i.e.
-/// calls faction help), with the template title appended after. The trap
+/// calls faction help), with the creature's own title (`base_title`: a
+/// per-instance `setTitle`, else the template's) appended after. The trap
 /// branch is skipped — traps are not modeled.
 ///
 /// `champion_title` is `Some(ChampionTitle)` for a champion and `None`
@@ -112,6 +113,7 @@ const TEAM_RED: u8 = 2;
 /// `CHAMP_TITLE` outright rather than prefixing it. Both are reproduced.
 pub fn npc_title(
     t: &NpcTemplate,
+    base_title: &str,
     cfg: &crate::config::NpcConfig,
     champion_title: Option<&str>,
 ) -> String {
@@ -121,7 +123,7 @@ pub fn npc_title(
         if let Some(champ) = champion_title {
             return champ.to_string();
         }
-        return t.title.clone();
+        return base_title.to_string();
     }
     let mut title = String::new();
     if cfg.show_npc_level {
@@ -141,9 +143,9 @@ pub fn npc_title(
             title.push_str("[G]");
         }
     }
-    if !t.title.is_empty() {
+    if !base_title.is_empty() {
         title.push(' ');
-        title.push_str(&t.title);
+        title.push_str(base_title);
     }
     // Java: `return isChampion() ? Config.CHAMP_TITLE + " " + t1 : t1;` — here
     // it *is* a prefix, unlike the plain branch above.
@@ -250,12 +252,14 @@ pub fn npc_info(
         npc.team
     };
 
-    // A per-instance `setTitle` (an EffectPoint seal naming its caster) wins
-    // over the template + level/aggression decoration.
-    let title = match &npc.title_override {
-        Some(custom) => custom.clone(),
-        None => npc_title(t, cfg, champion_title),
-    };
+    // A per-instance `setTitle` (an EffectPoint seal naming its caster)
+    // replaces `_title`, which `getTitle()` still decorates.
+    let title = npc_title(
+        t,
+        npc.title_override.as_deref().unwrap_or(&t.title),
+        cfg,
+        champion_title,
+    );
 
     let mut b = Blocks::new(&title, &t.name);
 
@@ -1318,23 +1322,26 @@ mod tests {
         t.clan_help_range = 300;
 
         let mut cfg = crate::config::NpcConfig::default();
-        assert_eq!(super::npc_title(&t, &cfg, None), ""); // both off → template title
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), ""); // both off → template title
         cfg.show_npc_level = true;
         cfg.show_npc_aggression = true;
-        assert_eq!(super::npc_title(&t, &cfg, None), "Lv 20 [A][G]");
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Lv 20 [A][G]");
 
         t.is_aggressive = false;
         t.clan_help_range = 0;
         // Java writes the separator space even when no flag follows.
-        assert_eq!(super::npc_title(&t, &cfg, None), "Lv 20 ");
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Lv 20 ");
 
         cfg.show_npc_level = false;
         t.is_aggressive = true;
         t.title = "Raid Fighter".into();
-        assert_eq!(super::npc_title(&t, &cfg, None), "[A] Raid Fighter");
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "[A] Raid Fighter");
+        // A per-instance `setTitle` replaces `_title`, and `getTitle()` still
+        // decorates it.
+        assert_eq!(super::npc_title(&t, "Kaira", &cfg, None), "[A] Kaira");
 
         // Non-monsters keep their template title untouched.
         t.type_name = "Folk".into();
-        assert_eq!(super::npc_title(&t, &cfg, None), "Raid Fighter");
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Raid Fighter");
     }
 }

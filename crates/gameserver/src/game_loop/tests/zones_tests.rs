@@ -692,3 +692,68 @@ fn enter_world_sends_static_object_info_nearby() {
     assert_eq!(i32::from_le_bytes(so[0][9..13].try_into().unwrap()), 0);
     assert_eq!(i32::from_le_bytes(so[0][13..17].try_into().unwrap()), 1);
 }
+
+/// Java `Creature.isInsidePeaceZone(attacker, target)` in full: a servitor
+/// standing in town is as protected as its owner (playable on either side),
+/// and an attacker whose access level has `allowPeaceAttack` is let through.
+#[test]
+fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
+    use crate::model::components::summons::ServitorOf;
+    let (mut world, ..) = admin_world();
+    insert_zone(
+        &mut world,
+        crate::data::zone_data::ZoneKind::Peace,
+        -500,
+        500,
+        -500,
+        500,
+    );
+    // Attackers outside the zone, the owner and its servitor inside it.
+    let _user = ingame_player_access(&mut world, 1, 3001, 0);
+    let _gm = ingame_player_access(&mut world, 2, 3002, 100);
+    let _owner = ingame_player_access(&mut world, 3, 3003, 0);
+    for (oid, x) in [(3001, 2000), (3002, 2000), (3003, 0)] {
+        world
+            .objects
+            .get_component_mut::<Position>(&oid)
+            .unwrap()
+            .x = x;
+        zones::revalidate_zone(&mut world, oid, true);
+    }
+    let summon = 9_100;
+    add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
+    world.objects.add_components(
+        &summon,
+        ServitorOf {
+            owner_object_id: 3003,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
+    assert!(world.data.admin.access_level(100).allow_peace_attack);
+
+    assert!(zones::is_inside_peace_zone(&world, 3001, 3003), "the owner");
+    assert!(
+        zones::is_inside_peace_zone(&world, 3001, summon),
+        "a servitor in town is protected too"
+    );
+    assert!(
+        zones::is_inside_peace_zone(&world, summon, 3001),
+        "and a servitor in town cannot strike out of it"
+    );
+    assert!(
+        !zones::is_inside_peace_zone(&world, 3002, summon),
+        "allowPeaceAttack lets the GM through"
+    );
+    assert!(
+        !zones::is_inside_peace_zone(&world, 3002, 3003),
+        "allowPeaceAttack lets the GM through"
+    );
+}

@@ -770,6 +770,8 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
 /// `member.setTitle(t)` + `broadcastTitleInfo()` — a `UserInfo` to the wearer
 /// and a `NicknameChanged` to everyone who can see them.
 fn set_title_and_broadcast(world: &mut World, oid: i32, title: String) {
+    // `setTitle`: over 21 characters keeps the first 20.
+    let title = crate::model::player_title(&title);
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.title = title.clone();
     }

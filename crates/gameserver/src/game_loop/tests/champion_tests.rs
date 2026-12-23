@@ -320,18 +320,18 @@ fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
     // Plain branch (both decorations off): the template title is dropped.
     cfg.show_npc_level = false;
     cfg.show_npc_aggression = false;
-    assert_eq!(npc_title(&t, &cfg, None), "Fighter");
+    assert_eq!(npc_title(&t, &t.title, &cfg, None), "Fighter");
     assert_eq!(
-        npc_title(&t, &cfg, Some("Champion")),
+        npc_title(&t, &t.title, &cfg, Some("Champion")),
         "Champion",
         "the plain branch returns CHAMP_TITLE alone, dropping \"Fighter\""
     );
 
     // Decorated branch: prefix onto the whole decorated string.
     cfg.show_npc_level = true;
-    assert_eq!(npc_title(&t, &cfg, None), "Lv 20 Fighter");
+    assert_eq!(npc_title(&t, &t.title, &cfg, None), "Lv 20 Fighter");
     assert_eq!(
-        npc_title(&t, &cfg, Some("Champion")),
+        npc_title(&t, &t.title, &cfg, Some("Champion")),
         "Champion Lv 20 Fighter"
     );
 }

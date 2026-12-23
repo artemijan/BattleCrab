@@ -625,7 +625,7 @@ impl QuestScript for MemoryOfDisaster {
         attacker: i32,
         _damage: f64,
         _skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let world = in_memory(ctx)?;
         let attacker_id = npc_id_of(ctx.world, attacker)?;
         let npc = ctx.npc;

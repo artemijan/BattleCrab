@@ -1440,6 +1440,9 @@ mod tests {
         let t = data.get(101).expect("npc 101");
         assert!(!t.attackable);
         assert!(!t.can_move);
+        assert!(!t.flying);
+        // Mutant Bird: <status undying="false" flying="true" canBeSown="true"/>.
+        assert!(data.get(22602).expect("npc 22602").flying);
     }
 
     /// An NPC whose `<parameters>` nests `<minions><npc .../></minions>` must

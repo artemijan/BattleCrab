@@ -11,7 +11,7 @@ mod request;
 mod reuse;
 mod start;
 pub(crate) mod target;
-mod trigger;
+pub(crate) mod trigger;
 
 pub(crate) use abort::{
     abort_all_skill_casters, abort_cast, abort_cast_when_untargeted, break_cast, known_skill_level,

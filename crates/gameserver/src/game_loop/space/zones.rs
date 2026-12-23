@@ -112,7 +112,8 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
                 .filter(|&id| id != 0)
                 .is_some_and(|id| world.data.transforms.get(id).is_some_and(|tf| !tf.can_swim));
             if cant_swim {
-                crate::game_loop::admin::transforms::remove_transform(world, object_id);
+                // `WaterZone.onEnter`: `stopTransformation(true)`.
+                crate::game_loop::admin::transforms::stop_transformation(world, object_id);
             } else {
                 crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
             }
@@ -515,22 +516,52 @@ pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
     }
 }
 
-/// Java `Creature.isInsidePeaceZone(attacker, target)` narrowed to the
-/// states that exist: both sides must be players (playable), no karma/
-/// GM-override branches (no reputation-based PvP or access levels yet).
-/// True ⇒ hostile actions between them are refused.
+/// Java `Creature.isInsidePeaceZone(attacker, target)`: both sides must be
+/// playable (a pet or servitor counts on either side), a PvP instance never
+/// protects (its zones carry no Peace bit, `apply_zone_config`), the karma
+/// exception reads the two acting players, an attacker whose acting player
+/// has `allowPeaceAttack` is let through, and otherwise either side standing
+/// in a peace zone is enough. The dist has no NO_PVP zones. True ⇒ hostile
+/// actions between them are refused.
 pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
-    let attacker_player = world
-        .objects
-        .has_component::<crate::model::Player>(&attacker_oid);
-    let target_player = world
-        .objects
-        .has_component::<crate::model::Player>(&target_oid);
-    if !attacker_player || !target_player {
+    use crate::game_loop::combat::pvp::acting_player;
+    use crate::game_loop::helpers::is_playable;
+    if !is_playable(world, attacker_oid) || !is_playable(world, target_oid) {
         return false;
     }
-    let in_peace = |oid: i32| has_zone_flag(world, oid, ZoneKind::Peace);
-    in_peace(attacker_oid) || in_peace(target_oid)
+    let player = |oid: i32| world.objects.get_component::<crate::model::Player>(&oid);
+    let attacker_player = player(acting_player(world, attacker_oid));
+    if world
+        .cfg
+        .character
+        .alt_karma_player_can_be_killed_in_peace_zone
+    {
+        let target_oid_player = acting_player(world, target_oid);
+        if let Some(target_player) = player(target_oid_player) {
+            if target_player.reputation < 0 {
+                return false;
+            }
+            let flagged = world
+                .objects
+                .get_component::<crate::model::components::combat::PvpState>(&target_oid_player)
+                .is_some_and(|s| s.flag > 0);
+            if attacker_player.is_some_and(|a| a.reputation < 0) && flagged {
+                return false;
+            }
+        }
+    }
+    if attacker_player.is_some_and(|a| a.access_level_def(&world.data).allow_peace_attack) {
+        return false;
+    }
+    // Players carry the cached flags; a summon has none and asks the zone index.
+    let in_peace = |oid: i32| {
+        if world.objects.has_component::<ZoneFlags>(&oid) {
+            has_zone_flag(world, oid, ZoneKind::Peace)
+        } else {
+            in_zone(world, oid, ZoneKind::Peace)
+        }
+    };
+    in_peace(target_oid) || in_peace(attacker_oid)
 }
 
 /// Object ids of the in-game players standing inside zone `zone_id`. Empty

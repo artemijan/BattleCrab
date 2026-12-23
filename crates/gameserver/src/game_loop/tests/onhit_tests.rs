@@ -185,10 +185,10 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     assert_eq!(hp(&world, ATTACKER), 40.0, "20 x 1.5 = 30 absorbed");
 }
 
-/// **A bow drains nothing** — Java's "Do not absorb if weapon is ranged" is the
-/// first gate, ahead of the chance roll.
+/// **A bow drains like any weapon** — `Creature.doAttack` at this revision has
+/// no "Do not absorb if weapon is ranged" gate (older Java had one).
 #[test]
-fn a_ranged_weapon_absorbs_nothing() {
+fn a_ranged_weapon_absorbs_hp_too() {
     let (mut world, mob) = onhit_world();
     world.data.item_data = dist::items_owned();
     add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
@@ -207,7 +207,7 @@ fn a_ranged_weapon_absorbs_nothing() {
 
     world.force_rolls([0]);
     combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 10.0, "a bow feeds no vampire");
+    assert_eq!(hp(&world, ATTACKER), 30.0, "a bow feeds the vampire too");
 }
 
 /// `VampiricAttackWorkWithSkills` is **False** on this dist, so a *skill* hit
@@ -324,6 +324,25 @@ fn a_shielded_target_reflects_damage_at_its_attacker() {
         10.0,
         "25% of the 40 damage came back"
     );
+}
+
+/// `Creature.doAttack`'s reflect gate includes `!target.isHpBlocked()`: a
+/// Celestial Shield bearer with a damage shield bounces nothing back.
+#[test]
+fn an_hp_blocked_target_reflects_nothing() {
+    let (mut world, mob) = onhit_world();
+    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
+    world.objects.add_components(
+        &mob,
+        crate::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
+            skill_id: 1418,
+            effect_flags: crate::model::skill::effect_flag::HP_BLOCK,
+            ..test_buff()
+        }]),
+    );
+    let before = hp(&world, ATTACKER);
+    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
+    assert_eq!(hp(&world, ATTACKER), before, "nothing came back");
 }
 
 /// **Reflected damage does not reflect again** — the bounce goes through the

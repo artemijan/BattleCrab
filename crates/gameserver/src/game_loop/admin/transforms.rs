@@ -100,7 +100,7 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
 /// `//untransform` — revert the ride target to their normal form.
 pub(super) fn admin_untransform(world: &mut World, object_id: i32) {
     let target = ride_target(world, object_id);
-    remove_transform(world, target);
+    stop_transformation(world, target);
 }
 
 /// `AdminRide`'s transform-based rides — `//ride_horse` (106) / `//ride_bike`
@@ -320,6 +320,19 @@ pub(crate) fn remove_transform(world: &mut World, target: i32) {
         // glow reverting, exactly as on dismount.
         crate::game_loop::abnormal::schedule_visual_refresh(world, target);
     }
+}
+
+/// Java `Creature.stopTransformation(true)`: stop the TRANSFORM effects (else
+/// the CHANGEBODY ones) — their expiry reverts the form and drops the icon —
+/// then untransform whatever form is still on. Plain [`remove_transform`]
+/// would leave the buff running, and its later expiry could revert a newer
+/// form.
+pub(crate) fn stop_transformation(world: &mut World, target: i32) {
+    use crate::game_loop::skills::effects::expire_buffs_where;
+    if expire_buffs_where(world, target, |_, b| b.abnormal_type == "TRANSFORM") == 0 {
+        expire_buffs_where(world, target, |_, b| b.abnormal_type == "CHANGEBODY");
+    }
+    remove_transform(world, target);
 }
 
 /// The state half of [`remove_transform`], without the broadcast: clear the

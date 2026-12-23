@@ -32,6 +32,25 @@ fn debuff_block_refuses_incoming_debuffs() {
     );
 }
 
+/// `isDebuffBlocked()` is `isInvul() || isAffected(DEBUFF_BLOCK)`: a GM in
+/// `//invul` shrugs the stun off without any blocking buff.
+#[test]
+fn an_invulnerable_target_is_debuff_blocked() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    world.objects.add_components(
+        &VICTIM,
+        crate::model::components::player::AdminFlags {
+            invul: true,
+            ..Default::default()
+        },
+    );
+    assert!(abnormal::is_debuff_blocked(&world, VICTIM));
+    land(&mut world, STUN_ID, VICTIM);
+    assert!(!abnormal::is_blocked_from_actions(&world, VICTIM));
+}
+
 /// `BLOCK_CONTROL` refuses item use (Java's `UseItem` gate), silently.
 #[test]
 fn control_block_refuses_item_use() {

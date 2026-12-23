@@ -625,6 +625,12 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
         pos.heading = heading;
     }
 
+    // `SkillCaster.startCasting`: `stopEffectsOnAction` unless the skill is
+    // `isWithoutAction`, before the MP consume.
+    if !skill.without_action {
+        crate::game_loop::skills::effects::control::stop_effects_on_action(world, npc_oid);
+    }
+
     // Only the *initial* consume happens here. The cast then rides the shared
     // `handle_skill_launch` -> `handle_skill_finish` path, which charges
     // `mp_consume` at landing exactly as it does for a player — charging it

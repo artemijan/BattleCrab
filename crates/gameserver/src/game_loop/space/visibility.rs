@@ -859,6 +859,9 @@ pub(crate) fn movement_tick(world: &mut World) {
     // closed on its target swing immediately: the chase destination is already
     // shortened to attack range, so arrival means "in range".
     for id in &outcome.arrived {
+        // `CreatureAI.onActionArrived` opens with `revalidateZone(true)`: a
+        // short walk across a zone border is not left to the 100-unit filter.
+        crate::game_loop::space::zones::revalidate_zone(world, *id, true);
         crate::game_loop::social::couple_action::on_arrived(world, *id);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).
@@ -885,6 +888,9 @@ pub(crate) fn movement_tick(world: &mut World) {
     // plain moves, the client only knows the previous segment's endpoint
     // (Java `moveToNextRoutePoint` → `broadcastMoveToLocation`).
     for id in outcome.route_advanced {
+        // A route point is an arrival too (`onActionArrived` →
+        // `revalidateZone(true)` before `moveToNextRoutePoint`).
+        crate::game_loop::space::zones::revalidate_zone(world, id, true);
         let Some(Movement(m)) = world.objects.get_component::<Movement>(&id) else {
             continue;
         };
