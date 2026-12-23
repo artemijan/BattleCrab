@@ -49,7 +49,9 @@ fn a_teleport_scroll_lands_scattered_around_its_point() {
     )));
     // `Rnd.get(-50, 50)` on x, then on y: +50, +50 (70 from the point, past
     // the collision floor, so nothing re-rolls).
-    world.force_rolls([100, 100]);
+    // The per-cast magic-crit roll comes first (a non-magic skill never
+    // crits), then the scatter's two.
+    world.force_rolls([0, 100, 100]);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
     let (x, y) = xy(&world, PLAYER);
     assert!((x + 114558).abs() <= 50 && (y - 253605).abs() <= 50);
@@ -73,7 +75,8 @@ fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
         .clan_halls
         .insert(21, hall(21, 77, (-100, -200, -300)));
     scatter_on(&mut world);
-    world.force_rolls([0, 100]);
+    // The per-cast magic-crit roll, then x and y.
+    world.force_rolls([0, 0, 100]);
     effects::apply_skill_effects(
         &mut world,
         PLAYER,

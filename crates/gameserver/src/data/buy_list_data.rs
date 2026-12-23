@@ -403,7 +403,9 @@ mod tests {
                 }
             }
         }
-        assert_eq!(limited, 3144, "limited-stock product lines");
+        // 3144 lines on the dist; one is a repeat that `LinkedHashMap.put`
+        // folds into the first.
+        assert_eq!(limited, 3143, "limited-stock product lines");
         assert_eq!(limited_files.len(), 199, "files declaring limited stock");
         let hall = data.get(3538400).expect("buylist 3538400");
         let soe = hall.product(1829).expect("Scroll of Escape: Clan Hall");

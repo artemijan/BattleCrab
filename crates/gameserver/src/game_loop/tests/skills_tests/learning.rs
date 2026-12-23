@@ -134,6 +134,18 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
     );
 }
 
+/// The skills the auto-learn fixtures' trees name: `getAvailableSkills` drops
+/// a tree level above the skill's highest loaded one.
+fn register_tree_skills(data: &mut GameData) {
+    for (id, level) in [(1000, 1), (91, 1), (91, 2)] {
+        data.skill_data.insert_for_test(Skill {
+            id,
+            level,
+            ..Default::default()
+        });
+    }
+}
+
 /// `AutoLearnSkills`: `rewardSkills` must grant every reachable class skill,
 /// not just autoGet ones — and only autoGet ones when the flag is off.
 #[test]
@@ -157,6 +169,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
             .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
         data.skill_trees
             .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
+        register_tree_skills(&mut data);
         data
     };
 
@@ -227,6 +240,7 @@ fn auto_learn_notice_counts_new_skills_only() {
         .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
     data.skill_trees
         .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
+    register_tree_skills(&mut data);
     let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -287,6 +301,7 @@ fn login_notice_counts_new_skills_only() {
             .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
         data.skill_trees
             .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
+        register_tree_skills(&mut data);
         let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
         let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
         let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);

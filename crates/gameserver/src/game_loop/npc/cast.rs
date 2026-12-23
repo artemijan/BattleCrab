@@ -182,8 +182,39 @@ fn cast_at(
     let Some(cast_target) = resolve_npc_cast_target(world, npc_oid, selected_oid, skill) else {
         return false;
     };
+    // `Monster.doCast`: "it will prevent the monster buffing player bug" — a
+    // monster aimed at a player casts nothing but a negative skill. Java tests
+    // `hasNegativeEffect()` (`effectPoint < 0`) alone, which also stops the
+    // debuffs the datapack gives a positive point (Mark of Despair 5894,
+    // Absolute Curse 4694, the Stun 14936 rows with none): the `isDebuff`
+    // flag counts as negative here too (J, fixed). Like Java's `thinkAttack`,
+    // the think ends either way.
+    //
+    // J, fixed: Java's gate sits in `doCast`, so it also refuses a script that
+    // has a monster cast a good skill straight at a player on purpose (the Seed
+    // of Annihilation Maguen's plasma, `Maguen.java` `setTarget(player);
+    // doCast(…)`), which then never lands. The port applies it to the AI's own
+    // casts only, as it does the affect-scope filter (round 11).
+    if monster_buff_on_player(world, npc_oid, cast_target, skill) {
+        return true;
+    }
     start_cast(world, npc_oid, cast_target, skill);
     true
+}
+
+/// `Monster.doCast`'s refusal (see [`cast_at`]): a monster's good skill
+/// aimed at a player.
+pub(crate) fn monster_buff_on_player(
+    world: &World,
+    npc_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) -> bool {
+    npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster())
+        && !(skill.is_bad() || skill.is_debuff)
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
 }
 
 /// `thinkAttack`'s SUICIDE block, which Java runs right after the
@@ -563,20 +594,6 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
         .objects
         .has_component::<crate::model::components::space::Movement>(&npc_oid)
         && npc::npc_template(world, npc_oid).is_some_and(|t| t.is_attackable_class())
-    {
-        return;
-    }
-    // `Monster.doCast`: "it will prevent the monster buffing player bug" — a
-    // monster aimed at a player casts nothing but a negative skill. Java tests
-    // `hasNegativeEffect()` (`effectPoint < 0`) alone, which also stops the
-    // debuffs the datapack gives a positive point (Mark of Despair 5894,
-    // Absolute Curse 4694, the Stun 14936 rows with none): the `isDebuff`
-    // flag counts as negative here too (J, fixed).
-    if npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster())
-        && !(skill.is_bad() || skill.is_debuff)
-        && world
-            .objects
-            .has_component::<crate::model::Player>(&target_oid)
     {
         return;
     }

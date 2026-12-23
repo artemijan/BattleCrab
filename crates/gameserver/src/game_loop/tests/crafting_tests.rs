@@ -822,7 +822,10 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     let diffs = one_byte_diff(&before, &build(&world));
     assert_eq!(diffs.len(), 1, "the stage is a single byte");
     let after = build(&world);
-    assert_eq!(after[diffs[0]], 5, "1 + 12/3 = stage 5");
+    assert_eq!(
+        after[diffs[0]], 4,
+        "12/3 = stage 4 (`CursedWeapon.getLevel`)"
+    );
 }
 
 /// **`RequestRecipeShopManagePrev` (0xC0) re-opens the seller's list.** The

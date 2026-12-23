@@ -586,6 +586,9 @@ fn admin_setclass_grants_advanced_class_skills() {
     let (mut world, ..) = admin_world();
     world.data.player_templates = dist::player_templates_owned();
     world.data.skill_trees = dist::skill_trees_owned();
+    // `getAvailableSkills` drops a tree level above the skill's highest loaded
+    // one, so the skills themselves must be there.
+    world.data.skill_data = dist::skills_owned();
     world.cfg.character.auto_learn_skills = true;
     let mut gm_rx = ingame_player_access(&mut world, 1, 8703, 100);
     drain(&mut gm_rx);

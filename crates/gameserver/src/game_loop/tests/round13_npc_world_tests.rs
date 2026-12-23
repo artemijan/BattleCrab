@@ -98,29 +98,30 @@ fn a_struck_guard_brings_the_guards_around_it() {
     );
 }
 
-/// `Monster.doCast`: a monster aimed at a player casts no buff; on itself it
-/// does, and a debuff with a positive effect point still goes off (J, fixed).
+/// `Monster.doCast`: the AI's own cast of a buff at a player is refused; a
+/// debuff with a positive effect point still goes off (J, fixed), and a
+/// script's deliberate cast (`start_cast` straight, as `npc_do_cast` does) is
+/// not stopped (J, fixed: the Maguen's plasma).
 #[test]
 fn a_monster_aimed_at_a_player_casts_no_buff() {
+    use crate::game_loop::npc::cast::monster_buff_on_player;
     use crate::model::components::combat::Casting;
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 40001, "Monster", 5, 50, 0, 0);
     let buff = crate::game_loop::skills::skill_by_id(&world, 91, 1).expect("registered");
 
-    crate::game_loop::npc::cast::start_cast(&mut world, NPC_OID, PLAYER, &buff);
-    assert!(
-        !world.objects.has_component::<Casting>(&NPC_OID),
-        "a buff aimed at a player is refused"
-    );
-
+    assert!(monster_buff_on_player(&world, NPC_OID, PLAYER, &buff));
+    assert!(!monster_buff_on_player(&world, NPC_OID, NPC_OID, &buff));
     let mut debuff = buff.clone();
     debuff.is_debuff = true;
     debuff.effect_point = 100;
-    crate::game_loop::npc::cast::start_cast(&mut world, NPC_OID, PLAYER, &debuff);
+    assert!(!monster_buff_on_player(&world, NPC_OID, PLAYER, &debuff));
+
+    crate::game_loop::npc::cast::start_cast(&mut world, NPC_OID, PLAYER, &buff);
     assert!(
         world.objects.has_component::<Casting>(&NPC_OID),
-        "a debuff goes off whatever its effect point"
+        "a script's cast goes off"
     );
 }
 
