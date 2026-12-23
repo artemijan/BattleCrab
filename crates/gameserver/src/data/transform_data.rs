@@ -704,6 +704,9 @@ mod salvation_tests {
         };
         assert_eq!(aggression_at(43), Some(18));
         assert_eq!(aggression_at(44), Some(19));
-        assert!(data.is_transform_skill(957), "additional ids are transform skills");
+        assert!(
+            data.is_transform_skill(957),
+            "additional ids are transform skills"
+        );
     }
 }

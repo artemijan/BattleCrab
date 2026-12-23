@@ -221,9 +221,7 @@ fn shields_and_jewellery_take_java_armor_types() {
     // A left-hand sigil keeps its declared type.
     let sigils = data
         .all()
-        .filter(|t| {
-            t.body_part == SLOT_L_HAND && data.armor_type(t.item_id) == ArmorType::Sigil
-        })
+        .filter(|t| t.body_part == SLOT_L_HAND && data.armor_type(t.item_id) == ArmorType::Sigil)
         .count();
     assert!(sigils > 0, "sigils keep SIGIL");
     let earring = data.get(112).expect("Apprentice's Earring 112");
@@ -243,7 +241,10 @@ fn weapon_pairs_and_ranged_reuse_follow_weapon_set() {
     let eminence = data.get(4824).expect("Eminence Bow 4824");
     assert_eq!(eminence.mp_consume, 3);
     assert_eq!(
-        (eminence.reduced_mp_consume_chance, eminence.reduced_mp_consume),
+        (
+            eminence.reduced_mp_consume_chance,
+            eminence.reduced_mp_consume
+        ),
         (42, 1)
     );
     let longbow = data.get(4827).expect("Dark Elven Longbow 4827");
@@ -267,7 +268,11 @@ fn weapon_use_flags_and_auto_destroy_time() {
     assert!(!data.is_attack_weapon(9819), "Combat flag");
     assert!(data.uses_weapon_skills_only(9819));
     assert!(!data.uses_weapon_skills_only(6529));
-    assert_eq!(data.auto_destroy_ms(9849), Some(10_000), "Fiery Demon Blood");
+    assert_eq!(
+        data.auto_destroy_ms(9849),
+        Some(10_000),
+        "Fiery Demon Blood"
+    );
     assert_eq!(data.auto_destroy_ms(57), None);
 }
 
@@ -290,7 +295,6 @@ fn capsuled_items_keep_enchant_range() {
             .all(|c| c.min_enchant == 0 && c.max_enchant == 0)
     );
 }
-
 
 mod for_test_is_faithful {
     use super::*;

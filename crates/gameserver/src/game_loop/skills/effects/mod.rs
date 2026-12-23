@@ -57,8 +57,8 @@ pub(crate) use continuous::{
 };
 pub(crate) use control::{
     blink, bluff, break_fake_death_on_damage, casting_resists_abnormal, confuse_chance_passes,
-    fear_action, knock_back, pull_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_action,
-    stop_effects_on_damage, try_break_real_target, try_break_stun,
+    fear_action, knock_back, pull_back, random_bystander, retarget_onto, skill_turning,
+    stop_effects_on_action, stop_effects_on_damage, try_break_real_target, try_break_stun,
 };
 #[cfg(test)]
 pub(crate) use creature::creature_level_for_test;

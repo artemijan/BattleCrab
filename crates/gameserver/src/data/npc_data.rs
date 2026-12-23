@@ -133,7 +133,7 @@ pub struct NpcTemplate {
     /// while the template's left hand holds a shield (`calcShldUse`).
     pub base_shld_def: f64,
     pub base_shld_rate: f64,
-        /// `<attack attackSpeed>` — a double in Java (`parseFloat`), and two
+    /// `<attack attackSpeed>` — a double in Java (`parseFloat`), and two
     /// templates on this dist carry a fraction (Jermann 3471/3472: 303.6,
     /// 364.32), which a whole-number field used to cut off.
     pub base_p_atk_spd: f64,
@@ -629,7 +629,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         base_m_def: 0.0,
         base_shld_def: 0.0,
         base_shld_rate: 0.0,
-                base_p_atk_spd: 300.0,
+        base_p_atk_spd: 300.0,
         base_m_atk_spd: 333,
         base_atk_range: 40,
         base_walk_spd: 50.0,

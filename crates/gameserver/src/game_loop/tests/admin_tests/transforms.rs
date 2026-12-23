@@ -368,11 +368,29 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
         .forget_learnable(&std::collections::BTreeSet::from([28]));
     let mut rx = ingame_player_access(&mut world, 1, 8947, 0);
     drain(&mut rx);
-    world.objects.get_component_mut::<Player>(&8947).unwrap().level = 50;
-    world.objects.get_component_mut::<SkillBook>(&8947).unwrap().0.insert(28, 30);
-    world.objects.get_component_mut::<SkillBook>(&8947).unwrap().0.remove(&814);
+    world
+        .objects
+        .get_component_mut::<Player>(&8947)
+        .unwrap()
+        .level = 50;
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&8947)
+        .unwrap()
+        .0
+        .insert(28, 30);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&8947)
+        .unwrap()
+        .0
+        .remove(&814);
 
-    let female = world.objects.get_component::<Player>(&8947).unwrap().is_female;
+    let female = world
+        .objects
+        .get_component::<Player>(&8947)
+        .unwrap()
+        .is_female;
     let stance_level = world
         .data
         .transforms
@@ -386,18 +404,34 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
         .unwrap();
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, 8947, 312, true);
     let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
-    assert_eq!(book.0.get(&28), Some(&stance_level), "the stance's Aggression");
+    assert_eq!(
+        book.0.get(&28),
+        Some(&stance_level),
+        "the stance's Aggression"
+    );
     assert!(book.0.contains_key(&814), "Full Swing granted");
 
     let save = build_save_data(&world, 8947).expect("save data");
-    let saved = |id: i32| save.skills.iter().find(|&&(sid, _, _)| sid == id).map(|&(_, l, _)| l);
+    let saved = |id: i32| {
+        save.skills
+            .iter()
+            .find(|&&(sid, _, _)| sid == id)
+            .map(|&(_, l, _)| l)
+    };
     assert_eq!(saved(28), Some(30), "the learned level is what gets stored");
-    assert_eq!(saved(814), None, "a skill only the stance gave is not stored");
+    assert_eq!(
+        saved(814),
+        None,
+        "a skill only the stance gave is not stored"
+    );
 
     crate::game_loop::admin::transforms::remove_transform_state(&mut world, 8947);
     let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
     assert_eq!(book.0.get(&28), Some(&30), "learned Aggression is back");
-    assert!(!book.0.contains_key(&814), "Full Swing leaves with the stance");
+    assert!(
+        !book.0.contains_key(&814),
+        "Full Swing leaves with the stance"
+    );
     assert!(!world.objects.has_component::<TransformGrantedSkills>(&8947));
 }
 

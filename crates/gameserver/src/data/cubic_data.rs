@@ -335,7 +335,11 @@ mod tests {
             .collect();
         assert_eq!(
             bands,
-            vec![(13, Some((60, 90))), (33, Some((30, 60))), (53, Some((0, 30)))]
+            vec![
+                (13, Some((60, 90))),
+                (33, Some((30, 60))),
+                (53, Some((0, 30)))
+            ]
         );
 
         // Cubic 10: the two debuffs carry their own hp/range; the cure wants a
@@ -344,7 +348,10 @@ mod tests {
         assert!(ten.hp_condition.is_none() && ten.range.is_none());
         let icy = &ten.skills[0];
         assert_eq!(icy.target_type, Some(CubicTargetType::Target));
-        assert_eq!(icy.hp_condition.map(|c| (c.percent, c.greater)), Some((30, true)));
+        assert_eq!(
+            icy.hp_condition.map(|c| (c.percent, c.greater)),
+            Some((30, true))
+        );
         assert_eq!(icy.range, Some(1000));
         let cure = &ten.skills[2];
         assert!(cure.target_debuff);

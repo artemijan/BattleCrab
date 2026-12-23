@@ -44,7 +44,11 @@ pub fn stacking_verdict(
     let instant = incoming.is_some_and(|s| s.abnormal_instant);
     let irreplaceable = incoming.is_some_and(|s| s.irreplaceable_buff);
     let none_type = abnormal_type.is_empty() || abnormal_type == "NONE";
-    let mut verdict = Stacking { removed: Vec::new(), hidden: Vec::new(), lands_hidden: false };
+    let mut verdict = Stacking {
+        removed: Vec::new(),
+        hidden: Vec::new(),
+        lands_hidden: false,
+    };
     for (idx, e) in buffs.0.iter().enumerate() {
         let conflicts = !e.passive
             && if none_type {
@@ -69,7 +73,8 @@ pub fn stacking_verdict(
         if abnormal_level >= e.abnormal_level {
             // An herb, or a buff overriding an irreplaceable one, parks
             // the other hidden instead of removing it.
-            if (instant || existing.is_some_and(|s| s.irreplaceable_buff)) && e.skill_id != skill_id {
+            if (instant || existing.is_some_and(|s| s.irreplaceable_buff)) && e.skill_id != skill_id
+            {
                 verdict.hidden.push(idx);
             } else {
                 verdict.removed.push(idx);
@@ -128,7 +133,9 @@ impl Player {
         if verdict.lands_hidden {
             buff.in_use = false;
         }
-        let Stacking { removed, hidden, .. } = verdict;
+        let Stacking {
+            removed, hidden, ..
+        } = verdict;
         for &idx in &hidden {
             buffs.0[idx].in_use = false;
         }

@@ -266,7 +266,10 @@ pub(crate) fn on_transform_level_up(world: &mut World, target: i32) {
     else {
         return;
     };
-    if world.objects.has_component::<TransformSkillsWithheld>(&target) {
+    if world
+        .objects
+        .has_component::<TransformSkillsWithheld>(&target)
+    {
         return;
     }
     let Some(tf) = world.data.transforms.get(transform_id) else {
@@ -388,7 +391,9 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
         .get_component::<TransformGrantedSkills>(&target)
         .cloned()
     {
-        world.objects.remove_component::<TransformGrantedSkills>(&target);
+        world
+            .objects
+            .remove_component::<TransformGrantedSkills>(&target);
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
             granted.restore(book);
         }

@@ -1295,6 +1295,10 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         cp_table,
         // The dist-universal 4 — the blow formula's bare-hand `weaponCritical`.
         base_crit_rate: 4,
+        // Java's `baseSafeFall` / `baseBreath` defaults, which the loader
+        // applies to an absent attribute.
+        base_safe_fall: 333,
+        base_breath: 100,
         ..Default::default()
     };
     let mut data = GameData::for_test();

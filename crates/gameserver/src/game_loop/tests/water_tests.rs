@@ -364,12 +364,13 @@ fn the_breath_base_is_the_base_class_template_value() {
     let (mut world, ..) = test_world();
     let oid = 6202;
     let _rx = ingame_player_access(&mut world, 1, oid, 0);
-    world.data.player_templates =
-        crate::data::PlayerTemplateData::from_vec(vec![crate::data::player_template::PlayerTemplate {
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![
+        crate::data::player_template::PlayerTemplate {
             class_id: 0,
             base_breath: 80,
             ..Default::default()
-        }]);
+        },
+    ]);
     assert_eq!(water::breath_ms(&world, oid), 48_000);
 }
 

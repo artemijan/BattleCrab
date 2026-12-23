@@ -160,24 +160,35 @@ fn the_safe_height_boundary_is_inclusive() {
 fn the_safe_height_is_the_base_class_template_value() {
     let (mut world, ..) = test_world();
     let mut rx = faller(&mut world, 1000);
-    world.data.player_templates =
-        crate::data::PlayerTemplateData::from_vec(vec![crate::data::player_template::PlayerTemplate {
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![
+        crate::data::player_template::PlayerTemplate {
             class_id: 0,
             base_safe_fall: 180,
             ..Default::default()
-        }]);
+        },
+    ]);
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -180, 0));
     assert!(
-        world.objects.get_component::<FallingDamage>(&4001).is_none(),
+        world
+            .objects
+            .get_component::<FallingDamage>(&4001)
+            .is_none(),
         "a drop of the class's 180 is not a fall"
     );
-    world.objects.get_component_mut::<Position>(&4001).unwrap().z = 0;
+    world
+        .objects
+        .get_component_mut::<Position>(&4001)
+        .unwrap()
+        .z = 0;
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -181, 0));
     assert!(
-        world.objects.get_component::<FallingDamage>(&4001).is_some(),
+        world
+            .objects
+            .get_component::<FallingDamage>(&4001)
+            .is_some(),
         "181 is, though it is well under 333"
     );
 }
