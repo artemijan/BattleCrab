@@ -792,7 +792,9 @@ pub(crate) fn set_target(
             world,
             client_id,
             server_packets::status_update(
-                t, helpers::is_playable(world, t), 0,
+                t,
+                helpers::is_playable(world, t),
+                0,
                 &[
                     (server_packets::status_update_type::MAX_HP, info.max_hp),
                     (server_packets::status_update_type::CUR_HP, info.cur_hp),

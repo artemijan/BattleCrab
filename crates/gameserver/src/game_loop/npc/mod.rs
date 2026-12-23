@@ -1162,7 +1162,9 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         region,
         instance,
         &server_packets::status_update(
-            npc_oid, crate::game_loop::helpers::is_playable(world, npc_oid), 0,
+            npc_oid,
+            crate::game_loop::helpers::is_playable(world, npc_oid),
+            0,
             &[
                 (server_packets::status_update_type::MAX_HP, max_hp),
                 (server_packets::status_update_type::CUR_HP, 0),

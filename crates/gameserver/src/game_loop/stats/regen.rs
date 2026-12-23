@@ -563,7 +563,9 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
                 world,
                 oid,
                 &server_packets::status_update(
-                    oid, crate::game_loop::helpers::is_playable(world, oid), 0,
+                    oid,
+                    crate::game_loop::helpers::is_playable(world, oid),
+                    0,
                     &[
                         (server_packets::status_update_type::MAX_HP, max_hp),
                         (server_packets::status_update_type::CUR_HP, cur_hp),

@@ -39,7 +39,12 @@ pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<
 /// and only a visible update carries the caster id (`addCaster`, which the
 /// heal effects pass as `broadcastStatusUpdate(effector)`) — that pair is what
 /// draws the floating "+HP" over a healed target. `caster` is 0 for none.
-pub fn status_update(object_id: i32, playable: bool, caster: i32, updates: &[(u8, i32)]) -> Vec<u8> {
+pub fn status_update(
+    object_id: i32,
+    playable: bool,
+    caster: i32,
+    updates: &[(u8, i32)],
+) -> Vec<u8> {
     use status_update_type::{CUR_CP, CUR_HP, CUR_MP};
     let visible = playable
         && updates
@@ -140,7 +145,11 @@ mod tests {
         let healed = status_update(7, true, 9, &[(status_update_type::CUR_HP, 500)]);
         assert_eq!(healed[0], opcodes::STATUS_UPDATE);
         assert_eq!(i32::from_le_bytes(healed[1..5].try_into().unwrap()), 7);
-        assert_eq!(i32::from_le_bytes(healed[5..9].try_into().unwrap()), 9, "caster");
+        assert_eq!(
+            i32::from_le_bytes(healed[5..9].try_into().unwrap()),
+            9,
+            "caster"
+        );
         assert_eq!(healed[9], 1, "visible");
         assert_eq!(healed[10], 1, "one entry");
 

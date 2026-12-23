@@ -1736,6 +1736,10 @@ fn the_owners_relation_changed_lists_its_servitor() {
                 && p[4..8] == OWNER.to_le_bytes()
         })
         .expect("the owner's RelationChanged");
-    assert_eq!(i16::from_le_bytes(rc[2..4].try_into().unwrap()), 2, "owner + servitor");
+    assert_eq!(
+        i16::from_le_bytes(rc[2..4].try_into().unwrap()),
+        2,
+        "owner + servitor"
+    );
     assert_eq!(rc[18..22], s.to_le_bytes(), "the servitor's entry");
 }

@@ -422,13 +422,8 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         world.clans.get(&clan_id).expect("inserted above"),
         super::pledge_standing(world, clan_id),
     );
-    let count = server_packets::ex_pledge_count(
-        world
-            .clans
-            .get(&clan_id)
-            .map(|c| c.members.len())
-            .unwrap_or(0) as i32,
-    );
+    // `ExPledgeCount(clan)`: `clan.getOnlineMembersCount()`.
+    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len() as i32);
     for oid in online_members(world, clan_id) {
         if oid != player_oid {
             send_to_member(world, oid, add.clone());
@@ -635,13 +630,8 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
         clan_id,
         &server_packets::pledge_show_member_list_delete(&name),
     );
-    let count = server_packets::ex_pledge_count(
-        world
-            .clans
-            .get(&clan_id)
-            .map(|c| c.members.len())
-            .unwrap_or(0) as i32,
-    );
+    // `ExPledgeCount(clan)`: `clan.getOnlineMembersCount()`.
+    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len() as i32);
     broadcast_to_clan(world, clan_id, &count);
     send_sm_with(world, player, sm_ids::YOU_HAVE_LEFT_THE_CLAN, &[]);
     send_sm_with(
@@ -737,13 +727,8 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
         clan_id,
         &server_packets::pledge_show_member_list_delete(&member.name),
     );
-    let count = server_packets::ex_pledge_count(
-        world
-            .clans
-            .get(&clan_id)
-            .map(|c| c.members.len())
-            .unwrap_or(0) as i32,
-    );
+    // `ExPledgeCount(clan)`: `clan.getOnlineMembersCount()`.
+    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len() as i32);
     broadcast_to_clan(world, clan_id, &count);
     if member_online {
         send_sm_with(

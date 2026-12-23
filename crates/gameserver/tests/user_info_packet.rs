@@ -209,6 +209,8 @@ async fn user_info_test() {
         variables: None,
         in_water: false,
         vehicle: None,
+        clan_crest_large_id: 0,
+        invisible: false,
     };
     let gd = GameData::load_from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game/"));
     let cfg = CharacterConfig::default();

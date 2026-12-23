@@ -912,7 +912,9 @@ pub(super) fn hp_drain(
                 world,
                 client_id,
                 server_packets::status_update(
-                    caster_oid, true, 0,
+                    caster_oid,
+                    true,
+                    0,
                     &[(server_packets::status_update_type::CUR_HP, cur)],
                 ),
             );
@@ -1192,7 +1194,9 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i
         world,
         target_oid,
         &server_packets::status_update(
-            target_oid, helpers::is_playable(world, target_oid), caster_oid,
+            target_oid,
+            helpers::is_playable(world, target_oid),
+            caster_oid,
             &[
                 (server_packets::status_update_type::MAX_HP, hp.1),
                 (server_packets::status_update_type::CUR_HP, hp.0),
@@ -1260,7 +1264,9 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
         world,
         client_id,
         server_packets::status_update(
-            target_oid, true, caster_oid,
+            target_oid,
+            true,
+            caster_oid,
             &[(server_packets::status_update_type::CUR_HP, cur_hp)],
         ),
     );

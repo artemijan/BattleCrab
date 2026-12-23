@@ -756,9 +756,7 @@ pub(crate) fn npc_receive_damage(
     let damage = match fire_damage_events(world, attacker_oid, npc_oid, damage, hit) {
         Some(DamageReturn::Terminate) => {
             // `addDamage` already queued the async `OnAttackableAttack`.
-            if !folk {
-                notify_quest_attack(world, npc_oid, attacker_oid, damage);
-            }
+            notify_quest_attack(world, npc_oid, attacker_oid, damage);
             return None;
         }
         Some(DamageReturn::Override(d)) => d,
@@ -886,10 +884,12 @@ pub(crate) fn npc_receive_damage(
     }
 
     // `OnAttackableAttack` comes out of `Attackable.addDamage`, which a
-    // `Folk` never reaches.
-    if !folk {
-        notify_quest_attack(world, npc_oid, attacker_oid, damage);
-    }
+    // `Folk` never reaches — so in Java a script's `addAttackId` on a
+    // Folk-typed NPC never fires, and the Steam Corridor traps (19011/19012,
+    // `type="Folk"`) can never arm. Fixed as the script means it: a Folk
+    // still takes no HP or hate, but the scripts that asked to hear it
+    // being struck do.
+    notify_quest_attack(world, npc_oid, attacker_oid, damage);
     let Some(region) = position::region_cell_of(world, npc_oid) else {
         return Some(hp_damage);
     };
@@ -915,7 +915,9 @@ pub(crate) fn npc_receive_damage(
         region,
         helpers::instance_of(world, npc_oid),
         &server_packets::status_update(
-            npc_oid, helpers::is_playable(world, npc_oid), 0,
+            npc_oid,
+            helpers::is_playable(world, npc_oid),
+            0,
             &[
                 (server_packets::status_update_type::MAX_HP, max_hp),
                 (server_packets::status_update_type::CUR_HP, cur_hp),
@@ -1213,12 +1215,18 @@ fn transfer_damage_to_player(
     {
         return damage;
     }
-    let percent = helpers::stat_value(
-        world,
-        victim,
-        crate::model::stats::Stat::TransferDamageToPlayer,
-        0.0,
-    );
+    // A summon keeps no `StatModifiers`: its Shield of Faith is read off its
+    // buffs.
+    let stat = crate::model::stats::Stat::TransferDamageToPlayer;
+    let percent = if world
+        .objects
+        .has_component::<crate::model::components::stats::StatModifiers>(&victim)
+    {
+        helpers::stat_value(world, victim, stat, 0.0)
+    } else {
+        // `base * mul + add` on a 0 base.
+        crate::game_loop::skills::effects::damage::npc_buff_stat(world, victim, stat).0
+    };
     let caster_hp = world
         .objects
         .get_component::<Vitals>(&caster)
@@ -1518,7 +1526,9 @@ pub(crate) fn player_receive_damage_ex(
         world,
         player_oid,
         &server_packets::status_update(
-            player_oid, true, 0,
+            player_oid,
+            true,
+            0,
             &[
                 (server_packets::status_update_type::CUR_CP, cp_after),
                 (server_packets::status_update_type::CUR_HP, hp_after),

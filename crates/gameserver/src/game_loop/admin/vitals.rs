@@ -62,7 +62,12 @@ pub(crate) fn heal_creature(world: &mut World, target: i32) {
         pv.cur_cp = pv.max_cp as f64;
         updates.push((sut::CUR_CP, pv.max_cp));
     }
-    let packet = server_packets::status_update(target, crate::game_loop::helpers::is_playable(world, target), 0, &updates);
+    let packet = server_packets::status_update(
+        target,
+        crate::game_loop::helpers::is_playable(world, target),
+        0,
+        &updates,
+    );
     if is_player {
         super::helpers::send_to_player(world, target, packet);
         super::party::notify_party_vitals(world, target);
@@ -149,7 +154,12 @@ fn res_creature(world: &mut World, target: i32) {
         broadcast::broadcast_from(
             world,
             target,
-            &server_packets::status_update(target, crate::game_loop::helpers::is_playable(world, target), 0, &[(sut::MAX_HP, max_hp), (sut::CUR_HP, max_hp)]),
+            &server_packets::status_update(
+                target,
+                crate::game_loop::helpers::is_playable(world, target),
+                0,
+                &[(sut::MAX_HP, max_hp), (sut::CUR_HP, max_hp)],
+            ),
         );
     }
 }

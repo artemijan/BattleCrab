@@ -48,6 +48,16 @@ fn set_invul(world: &mut World, oid: i32) {
     world.objects.add_components(&oid, flags);
 }
 
+/// A player who only cannot die: an invulnerable one is struck off a mob's
+/// hate list when it weighs its targets (`Attackable.getHating`).
+fn set_undying(world: &mut World, oid: i32) {
+    let flags = AdminFlags {
+        undying: true,
+        ..Default::default()
+    };
+    world.objects.add_components(&oid, flags);
+}
+
 fn flags(world: &World, oid: i32) -> (bool, bool) {
     let f = world.objects.get_component::<AdminFlags>(&oid).unwrap();
     (f.untargetable, f.invul)
@@ -102,7 +112,7 @@ fn set_hp(world: &mut World, oid: i32, fraction: f64) {
 fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(85);
     world.cfg.general.instance_finish_time_min = 5;
-    set_invul(&mut world, PLAYER);
+    set_undying(&mut world, PLAYER);
     let researcher = npc_here(&mut world, RESEARCHER);
     talk(&mut world, researcher, Q497);
     event(&mut world, researcher, Q497, "33647-03.htm");
@@ -369,7 +379,7 @@ fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let researcher = npc_here(&mut world, RESEARCHER);
     super::hunters_guild_tests::mate_on(&mut world, Q494, 1, 100);
     for oid in [PLAYER, MATE] {
-        set_invul(&mut world, oid);
+        set_undying(&mut world, oid);
     }
     talk(&mut world, researcher, Q494);
     event(&mut world, researcher, Q494, "33647-03.htm");

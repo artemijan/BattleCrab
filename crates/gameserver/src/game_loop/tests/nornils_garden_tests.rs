@@ -63,7 +63,7 @@ fn enter() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     set_level(&mut world, MATE, 95);
     for player in [PLAYER, MATE] {
         let flags = model::components::player::AdminFlags {
-            invul: true,
+            undying: true,
             ..Default::default()
         };
         world.objects.add_components(&player, flags);

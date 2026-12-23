@@ -763,7 +763,11 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     // a clan holding a castle or a clan hall ---
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    world.objects.get_component_mut::<Player>(&OID).unwrap().clan_id = 77;
+    world
+        .objects
+        .get_component_mut::<Player>(&OID)
+        .unwrap()
+        .clan_id = 77;
     world.clans.insert(77, {
         let mut c = test_clan(77, OID);
         c.crest_large_id = 0x0A0B_0C0D;

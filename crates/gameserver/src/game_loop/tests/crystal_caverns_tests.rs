@@ -42,7 +42,7 @@ pub(super) fn seven(level: i32) -> (World, Vec<Rx>) {
     }
     for player in &ids {
         let flags = AdminFlags {
-            invul: true,
+            undying: true,
             ..Default::default()
         };
         world.objects.add_components(player, flags);

@@ -26,7 +26,9 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     };
     let open = door_open_state(world, door_oid, door.door_id);
     let siege = door_siege(world, door_oid, t.show_hp);
-    session.send(server_packets::static_object_info_door(door, t, open, false, siege));
+    session.send(server_packets::static_object_info_door(
+        door, t, open, false, siege,
+    ));
     session.send(server_packets::door_status_update(door, t, open, siege));
 }
 

@@ -422,7 +422,9 @@ pub(crate) fn apply_door_damage(
             region,
             helpers::instance_of(world, door_oid),
             &server_packets::status_update(
-                door_oid, false, 0,
+                door_oid,
+                false,
+                0,
                 &[
                     (server_packets::status_update_type::MAX_HP, max_hp),
                     (server_packets::status_update_type::CUR_HP, cur_hp),

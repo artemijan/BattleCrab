@@ -78,7 +78,9 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
     if let Some(view) = member_view(world, new_member) {
         let add = server_packets::party_small_window_add(leader, rule.id(), &view);
         let su = server_packets::status_update(
-            new_member, true, 0,
+            new_member,
+            true,
+            0,
             &[
                 (server_packets::status_update_type::MAX_HP, view.max_hp),
                 (server_packets::status_update_type::CUR_HP, view.hp),

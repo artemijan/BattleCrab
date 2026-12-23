@@ -200,8 +200,7 @@ impl<'a> Blocks<'a> {
             // Java's `String.length()` counts UTF-16 units, not UTF-8 bytes —
             // a Korean or accented title would otherwise oversize the block.
             T::Title => {
-                self.init_size +=
-                    ty.block_length() + self.title.encode_utf16().count() as i32 * 2
+                self.init_size += ty.block_length() + self.title.encode_utf16().count() as i32 * 2
             }
             T::Name => {
                 self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2
@@ -282,10 +281,9 @@ pub fn npc_info(
     }
     // `getStat().getPAtkSpd()` / `getMAtkSpd()`: the live values, so a
     // hasted or champion mob swings at its real cadence on every client.
-    let (p_atk_spd, m_atk_spd) = combat.map_or(
-        (t.base_p_atk_spd as i32, t.base_m_atk_spd),
-        |c| (c.p_atk_spd, c.m_atk_spd),
-    );
+    let (p_atk_spd, m_atk_spd) = combat.map_or((t.base_p_atk_spd as i32, t.base_m_atk_spd), |c| {
+        (c.p_atk_spd, c.m_atk_spd)
+    });
     if p_atk_spd > 0 || m_atk_spd > 0 {
         b.add(T::AtkCastSpeed);
     }
@@ -1495,7 +1493,11 @@ mod tests {
         let float = |at: usize| f32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
         assert_eq!((int(41), int(45)), (666, 500), "p/m atk spd");
         assert_eq!(float(49), 1.5, "movement multiplier");
-        assert_eq!(float(53), (666.0f64 / 333.0) as f32, "attack speed multiplier");
+        assert_eq!(
+            float(53),
+            (666.0f64 / 333.0) as f32,
+            "attack speed multiplier"
+        );
     }
 
     /// The NAME/TITLE block sizes count characters the way Java's

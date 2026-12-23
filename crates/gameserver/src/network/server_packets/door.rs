@@ -130,7 +130,11 @@ mod tests {
     #[test]
     fn the_damage_grade_walks_zero_to_six() {
         assert_eq!(damage_grade(1000, 1000, true), 0, "untouched");
-        assert_eq!(damage_grade(900, 1000, true), 0, "still within the top sixth");
+        assert_eq!(
+            damage_grade(900, 1000, true),
+            0,
+            "still within the top sixth"
+        );
         assert_eq!(damage_grade(800, 1000, true), 1, "the first crack");
         assert_eq!(damage_grade(500, 1000, true), 3, "half");
         assert_eq!(damage_grade(1, 1000, true), 5, "one HP is not yet breached");

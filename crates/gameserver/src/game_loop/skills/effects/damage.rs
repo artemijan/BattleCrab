@@ -216,7 +216,17 @@ fn element_stat(
             mods, element, defence, base,
         ));
     }
-    // NPC: fold the active buffs' stat modifiers for this stat.
+    let (add, mul) = npc_buff_stat(world, oid, stat);
+    f64::from((base * mul + add) as i32)
+}
+
+/// One stat's `(add, mul)` folded from an NPC's or a summon's active buffs —
+/// they keep no `StatModifiers`, so what a buff puts on them is read here.
+pub(crate) fn npc_buff_stat(
+    world: &World,
+    oid: i32,
+    stat: crate::model::stats::Stat,
+) -> (f64, f64) {
     let (mut add, mut mul) = (0.0, 1.0);
     if let Some(buffs) = world
         .objects
@@ -233,7 +243,7 @@ fn element_stat(
             }
         }
     }
-    f64::from((base * mul + add) as i32)
+    (add, mul)
 }
 
 /// The caster's magic attack — the `mAtk` term of every magic formula
@@ -859,7 +869,9 @@ pub(crate) fn broadcast_vitals(world: &World, target_oid: i32) {
             world,
             target_oid,
             server_packets::status_update(
-                target_oid, true, 0,
+                target_oid,
+                true,
+                0,
                 &[
                     (server_packets::status_update_type::CUR_HP, v.cur_hp as i32),
                     (server_packets::status_update_type::CUR_MP, v.cur_mp as i32),

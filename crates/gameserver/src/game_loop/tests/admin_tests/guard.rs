@@ -723,7 +723,11 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7922, 100);
     let mut mate_rx = ingame_player_access(&mut world, 3, 7923, 0);
     make_party(&mut world, &[7921, 7923], LootRule::FindersKeepers);
-    world.objects.get_component_mut::<Player>(&7921).unwrap().title = String::new();
+    world
+        .objects
+        .get_component_mut::<Player>(&7921)
+        .unwrap()
+        .title = String::new();
     on_packet(&mut world, 1, build_admin("hide"));
     drain(&mut gm_rx);
     drain(&mut watcher_rx);

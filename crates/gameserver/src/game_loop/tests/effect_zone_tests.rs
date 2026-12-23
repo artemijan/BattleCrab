@@ -296,11 +296,7 @@ fn multiple_skills_all_land_in_one_tick() {
 
 /// Move `PLAYER` to `(x, 0)` and revalidate its zones, returning what its
 /// client was sent.
-fn walk_to(
-    world: &mut World,
-    out: &mut UnboundedReceiver<bytes::Bytes>,
-    x: i32,
-) -> Vec<Vec<u8>> {
+fn walk_to(world: &mut World, out: &mut UnboundedReceiver<bytes::Bytes>, x: i32) -> Vec<Vec<u8>> {
     world
         .objects
         .get_component_mut::<crate::model::components::space::Position>(&PLAYER)
@@ -325,14 +321,20 @@ fn an_effect_zone_lights_the_danger_icon_and_the_altered_compass() {
     let inside = walk_to(&mut world, &mut out, 0);
     assert_eq!(etc_status_mask(&inside).map(|m| m & 0x02), Some(0x02));
     assert_eq!(
-        inside.iter().filter_map(|p| compass_code(p)).collect::<Vec<_>>(),
+        inside
+            .iter()
+            .filter_map(|p| compass_code(p))
+            .collect::<Vec<_>>(),
         vec![server_packets::compass_zone::ALTERED]
     );
 
     let outside = walk_to(&mut world, &mut out, 5000);
     assert_eq!(etc_status_mask(&outside).map(|m| m & 0x02), Some(0));
     assert_eq!(
-        outside.iter().filter_map(|p| compass_code(p)).collect::<Vec<_>>(),
+        outside
+            .iter()
+            .filter_map(|p| compass_code(p))
+            .collect::<Vec<_>>(),
         vec![server_packets::compass_zone::GENERAL]
     );
 }

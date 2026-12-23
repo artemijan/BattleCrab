@@ -507,7 +507,12 @@ pub(crate) fn full_relation(world: &World, subject_oid: i32, viewer_oid: i32) ->
 /// pvp flag — a summon reports its owner's (`Summon.getReputation` /
 /// `getPvpFlag`). An invisible player is left out (`addRelation`'s skip),
 /// which leaves its summons alone in the packet.
-fn relation_packet(world: &World, subject_oid: i32, relation: i32, auto_attackable: bool) -> Vec<u8> {
+fn relation_packet(
+    world: &World,
+    subject_oid: i32,
+    relation: i32,
+    auto_attackable: bool,
+) -> Vec<u8> {
     let (reputation, pvp_flag) = relation_parts(world, subject_oid);
     let hidden = world
         .objects
@@ -590,7 +595,11 @@ pub(crate) fn broadcast_siege_relation(world: &World, object_id: i32) {
         cs.send(sendinfo_relation_changed(world, object_id, viewer));
         // The reverse, so `object_id`'s own client sees the viewer too.
         if let Some(mc) = my_client {
-            send_to_client(world, mc, sendinfo_relation_changed(world, viewer, object_id));
+            send_to_client(
+                world,
+                mc,
+                sendinfo_relation_changed(world, viewer, object_id),
+            );
         }
     }
 }
@@ -642,7 +651,9 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
         world,
         object_id,
         &server_packets::status_update(
-            object_id, true, 0,
+            object_id,
+            true,
+            0,
             &[(server_packets::status_update_type::PVP_FLAG, value as i32)],
         ),
     );
@@ -684,7 +695,11 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
         let Some(client_id) = client_for_player(world, viewer) else {
             continue;
         };
-        send_to_client(world, client_id, sendinfo_relation_changed(world, object_id, viewer));
+        send_to_client(
+            world,
+            client_id,
+            sendinfo_relation_changed(world, object_id, viewer),
+        );
     }
 }
 

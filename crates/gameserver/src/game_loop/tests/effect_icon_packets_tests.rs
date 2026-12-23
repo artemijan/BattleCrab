@@ -300,11 +300,19 @@ fn target_window_buffs_skip_toggles_and_name_their_caster() {
         world.tick,
     );
     assert_eq!(i32::from_le_bytes(pkt[3..7].try_into().unwrap()), B);
-    assert_eq!(i16::from_le_bytes(pkt[7..9].try_into().unwrap()), 1, "the toggle is left out");
+    assert_eq!(
+        i16::from_le_bytes(pkt[7..9].try_into().unwrap()),
+        1,
+        "the toggle is left out"
+    );
     assert_eq!(i32::from_le_bytes(pkt[9..13].try_into().unwrap()), 9612);
     // id, level, sub-level, abnormal type (short), time (short) — then the
     // effector.
-    assert_eq!(i32::from_le_bytes(pkt[21..25].try_into().unwrap()), A, "cast by A");
+    assert_eq!(
+        i32::from_le_bytes(pkt[21..25].try_into().unwrap()),
+        A,
+        "cast by A"
+    );
 }
 
 /// `AbnormalStatusUpdate` writes the remaining time with `writeOptionalInt`:
@@ -320,10 +328,8 @@ fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     let row = buffs.0.iter().find(|b| b.skill_id == 9613).unwrap();
     let secs = row.remaining_secs(world.tick);
     assert!(secs > i16::MAX as i32);
-    let pkt = crate::network::enter_world::abnormal_status_update(
-        &Buffs(vec![row.clone()]),
-        world.tick,
-    );
+    let pkt =
+        crate::network::enter_world::abnormal_status_update(&Buffs(vec![row.clone()]), world.tick);
     // 0x85, count, id(4) level(2) sub(2) type(4), then the time.
     assert_eq!(pkt[15..17], i16::MAX.to_le_bytes(), "the marker");
     assert_eq!(i32::from_le_bytes(pkt[17..21].try_into().unwrap()), secs);

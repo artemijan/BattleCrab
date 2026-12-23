@@ -33,7 +33,7 @@ fn x(world: &World) -> i32 {
 fn world_of(level: i32) -> (World, Rx) {
     let (mut world, rx) = ti_world(level);
     let flags = AdminFlags {
-        invul: true,
+        undying: true,
         ..Default::default()
     };
     world.objects.add_components(&PLAYER, flags);
@@ -251,7 +251,7 @@ fn the_garden_of_genesis_bites() {
     game_loop::npc::despawn_npc_by_oid(&mut world, watchman);
     let trap = all(&mut world, &[18985, 18986])[0];
     let at = pos_of(&world, trap).unwrap();
-    // An invulnerable player is debuff-blocked (`isDebuffBlocked`).
+    // Let the trap debuff land on a mortal player.
     world.objects.remove_component::<AdminFlags>(&PLAYER);
     stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
     pass(&mut world, 8);

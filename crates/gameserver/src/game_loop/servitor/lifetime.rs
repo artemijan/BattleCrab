@@ -85,7 +85,9 @@ pub(crate) fn summon_info_packet(
     let combat = world
         .objects
         .get_component::<components::stats::CombatStats>(&servitor_oid)?;
-    let owner = world.objects.get_component::<crate::model::Player>(&owner_oid);
+    let owner = world
+        .objects
+        .get_component::<crate::model::Player>(&owner_oid);
     let is_pet = world
         .objects
         .has_component::<components::summons::PetOf>(&servitor_oid);
@@ -123,31 +125,33 @@ pub(crate) fn summon_info_packet(
     let owner_name = owner.map(|p| p.name.clone()).unwrap_or_default();
     let name = crate::game_loop::servitor::pet::summon_display_name(world, servitor_oid, &t.name);
     let visuals = crate::game_loop::abnormal::visual_effects(world, servitor_oid);
-    Some(server_packets::summon_info(&server_packets::SummonInfoView {
-        object_id: servitor_oid,
-        t,
-        pos,
-        vitals,
-        speeds,
-        combat,
-        owner_name: &owner_name,
-        name: &name,
-        value,
-        show_summon_animation,
-        auto_attackable: crate::game_loop::combat::pvp::is_player_auto_attackable(
-            world, viewer, owner_oid,
-        ),
-        relation: crate::game_loop::combat::pvp::full_relation(world, owner_oid, viewer),
-        in_combat: crate::game_loop::combat::has_attack_stance(world, servitor_oid),
-        pvp_flag: crate::game_loop::combat::pvp::flag_of(world, owner_oid),
-        reputation: owner.map_or(0, |p| p.reputation),
-        team: owner.map_or(0, |p| p.team),
-        clan,
-        weapon,
-        armor,
-        abnormal_visuals: &visuals,
-        pet: is_pet,
-    }))
+    Some(server_packets::summon_info(
+        &server_packets::SummonInfoView {
+            object_id: servitor_oid,
+            t,
+            pos,
+            vitals,
+            speeds,
+            combat,
+            owner_name: &owner_name,
+            name: &name,
+            value,
+            show_summon_animation,
+            auto_attackable: crate::game_loop::combat::pvp::is_player_auto_attackable(
+                world, viewer, owner_oid,
+            ),
+            relation: crate::game_loop::combat::pvp::full_relation(world, owner_oid, viewer),
+            in_combat: crate::game_loop::combat::has_attack_stance(world, servitor_oid),
+            pvp_flag: crate::game_loop::combat::pvp::flag_of(world, owner_oid),
+            reputation: owner.map_or(0, |p| p.reputation),
+            team: owner.map_or(0, |p| p.team),
+            clan,
+            weapon,
+            armor,
+            abnormal_visuals: &visuals,
+            pet: is_pet,
+        },
+    ))
 }
 
 /// Java `Servitor.run()` — the 5-second upkeep tick.

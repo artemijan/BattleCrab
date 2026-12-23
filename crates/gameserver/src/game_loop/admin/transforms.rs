@@ -455,7 +455,10 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
     if let Some(cid) = super::helpers::client_for_player(world, target) {
         let visuals = crate::game_loop::abnormal::visual_effects(world, target);
         let ave = crate::network::user_info::ex_user_info_abnormal_visual_effect(
-            target, hidden, transform_id, &visuals,
+            target,
+            hidden,
+            transform_id,
+            &visuals,
         );
         crate::game_loop::helpers::send_to_client(world, cid, ave);
         refresh_skill_list(world, target);

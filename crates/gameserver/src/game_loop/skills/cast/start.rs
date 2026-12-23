@@ -182,7 +182,9 @@ pub(crate) fn start_casting(
             world,
             client_id,
             server_packets::status_update(
-                object_id, true, 0,
+                object_id,
+                true,
+                0,
                 &[(server_packets::status_update_type::CUR_MP, mp)],
             ),
         );

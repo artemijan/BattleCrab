@@ -117,8 +117,8 @@ fn the_children_run_about_and_rinne_has_company() {
 #[test]
 fn the_soldiers_train_and_the_guards_hunt() {
     let (mut world, _rx) = ti_world(20);
-    npc_here(&mut world, 33201);
-    let dummy = npc_here(&mut world, 33023);
+    let soldier = npc_here(&mut world, 33201);
+    npc_here(&mut world, 33023);
     npc_here(&mut world, 19152);
     let prey = npc_here(&mut world, 23349);
     let golem = npc_here(&mut world, 27532);
@@ -128,13 +128,20 @@ fn the_soldiers_train_and_the_guards_hunt() {
             .has_component::<crate::model::components::combat::Immobilized>(&golem)
     );
     game_loop::npc::despawn_npc_by_oid(&mut world, golem);
+    // The Training Dummy is a `Folk`, whose `FolkStatus.reduceHp` does
+    // nothing: the soldier's drill shows as it attacking a dummy, not as HP.
     let mut struck = (false, false);
     for _ in 0..120 {
         pass(&mut world, 1);
-        for (oid, hit) in [(dummy, &mut struck.0), (prey, &mut struck.1)] {
-            let v = world.objects.get_component::<Vitals>(&oid);
-            *hit |= v.is_none_or(|v| v.cur_hp < f64::from(v.max_hp));
-        }
+        struck.0 |= world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&soldier)
+            .is_some_and(|ai| {
+                ai.intention == crate::model::npc::NpcIntention::Attack
+                    && game_loop::npc::npc_id_of(&world, ai.target) == Some(33023)
+            });
+        let v = world.objects.get_component::<Vitals>(&prey);
+        struck.1 |= v.is_none_or(|v| v.cur_hp < f64::from(v.max_hp));
     }
     assert_eq!(struck, (true, true));
 }

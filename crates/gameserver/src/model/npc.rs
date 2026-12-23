@@ -282,7 +282,8 @@ impl<'a> NpcView<'a> {
             in_combat: objects
                 .get_component::<crate::model::components::combat::AttackState>(&object_id)
                 .is_some_and(|a| a.stance_until_tick > 0),
-            combat: objects.get_component::<crate::model::components::stats::CombatStats>(&object_id),
+            combat: objects
+                .get_component::<crate::model::components::stats::CombatStats>(&object_id),
         })
     }
 }
