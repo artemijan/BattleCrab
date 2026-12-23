@@ -78,7 +78,7 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/cache/HtmCache.java` | 207 | partial | `main.rs`, `config/general.rs` | PLAN S11 outcome: the lazy-cache switch checked against Java; load/trim rules not audited |
-| `gameserver/cache/PaperdollCache.java` | 131 | ported, not audited | `game_loop/items/armor_sets.rs` | set bonuses, max set enchant |
+| `gameserver/cache/PaperdollCache.java` | 131 | audited, round 12 | `game_loop/items/armor_sets.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §4 (set stat sums, max set enchant: matching) |
 | `gameserver/cache/RelationCache.java` | 46 | n/a | `game_loop/combat/pvp.rs:613` | packet de-dup cache; the port skips it on purpose (comment at the call site) |
 
 ### gameserver/communitybbs
@@ -187,7 +187,7 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/handler/AbstractDailyMissionHandler.java` | 207 | ported, not audited | `game_loop/clans/mission.rs`, `db/queries/character_load.rs` | mission status, reward claim, persistence |
+| `gameserver/handler/AbstractDailyMissionHandler.java` | 207 | audited, round 12 | `game_loop/clans/mission.rs`, `db/queries/character_load.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §6 (status, progress, reward, persistence: matching; F14/F117 kept fixed) |
 | `gameserver/handler/ActionClickHandler.java` | 80 | ported, not audited | `game_loop/client/actions.rs` |  |
 | `gameserver/handler/ActionShiftHandler.java` | 79 | ported, not audited | `game_loop/client/actions.rs` |  |
 | `gameserver/handler/ActionUserHandler.java` | 66 | partial | `game_loop/client/actions.rs` | round2 pets §2 "Control (RequestActionUse)": summon actions; other user actions not audited |
@@ -198,7 +198,7 @@ By package (units / lines):
 | `gameserver/handler/ChatHandler.java` | 91 | audited | `game_loop/social/chat/mod.rs` | parity-audit-2026-12-22-round2.md §1 Chat (Say2 → per-channel dispatch) |
 | `gameserver/handler/CommunityBoardHandler.java` | 235 | audited | `game_loop/community_board/mod.rs` | parity-audit-2026-12-22.md C "Community board"; parity-checked.md "Community board: routing … matches" |
 | `gameserver/handler/ConditionHandler.java` | 70 | n/a | — | PLAN R14: Java registers the factories but nothing asks for one; dead in Java |
-| `gameserver/handler/DailyMissionHandler.java` | 69 | ported, not audited | `game_loop/clans/mission.rs` |  |
+| `gameserver/handler/DailyMissionHandler.java` | 69 | audited, round 12 | `game_loop/clans/mission.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §6 (registry: `MissionHandler` enum) |
 | `gameserver/handler/EffectHandler.java` | 70 | ported, not audited | `model/skill/effects.rs`, `game_loop/skills/effects/` | registry only; the effects themselves are another part |
 | `gameserver/handler/IActionClickHandler.java` | 36 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/IActionShiftHandler.java` | 36 | n/a | — | Java interface; the port dispatches with `match` |
@@ -216,7 +216,7 @@ By package (units / lines):
 | `gameserver/handler/IUserCommandHandler.java` | 44 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/IVoicedCommandHandler.java` | 41 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/IWriteBoardHandler.java` | 38 | n/a | — | Java interface; the port dispatches with `match` |
-| `gameserver/handler/ItemHandler.java` | 97 | ported, not audited | `game_loop/items/etc_item.rs` |  |
+| `gameserver/handler/ItemHandler.java` | 97 | audited, round 12 | `game_loop/items/etc_item.rs`, `data/item_data/parse.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §5.1 (handler only on EtcItem, fixed) |
 | `gameserver/handler/PunishmentHandler.java` | 69 | ported, not audited | `game_loop/moderation/punishment.rs` |  |
 | `gameserver/handler/SkillConditionHandler.java` | 70 | ported, not audited | `game_loop/skills/conditions.rs` | registry only |
 | `gameserver/handler/TargetHandler.java` | 69 | ported, not audited | `game_loop/skills/cast/target.rs`, `model/skill/target.rs` |  |
@@ -249,19 +249,19 @@ By package (units / lines):
 | `gameserver/taskmanagers/AutoPlayTaskManager.java` | 423 | ported, not audited | `game_loop/automation/play.rs` | auto-play off on this dist (`EnableAutoPlay = False`) |
 | `gameserver/taskmanagers/AutoPotionTaskManager.java` | 160 | ported, not audited | `game_loop/automation/potions.rs` |  |
 | `gameserver/taskmanagers/AutoUseTaskManager.java` | 607 | ported, not audited | `game_loop/automation/use_items.rs` | PLAN R12f touched its reuse handling; not audited |
-| `gameserver/taskmanagers/BuyListTaskManager.java` | 136 | ported, not audited | `game_loop/commerce/shop.rs`, `scheduler.rs` |  |
+| `gameserver/taskmanagers/BuyListTaskManager.java` | 136 | audited, round 12 | `game_loop/commerce/shop.rs`, `scheduler.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.5 (boot restart J, fixed already) |
 | `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | audited, round 10 | `game_loop/combat/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 | `gameserver/taskmanagers/CreatureFollowTaskManager.java` | 185 | audited, round 10 | `game_loop/npc/ai/follow.rs`, `game_loop/servitor/ai.rs`, `game_loop/combat/intent.rs` | parity-audit-2026-12-23-round10-player-ai.md §3.3 (summon follow), §6 |
 | `gameserver/taskmanagers/CreatureSeeTaskManager.java` | 79 | audited, round 7 | `game_loop/quests/dispatch.rs`, `scheduler.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/DecayTaskManager.java` | 179 | audited, round 10 | `game_loop/combat/death/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching); player branches off or not ported |
 | `gameserver/taskmanagers/GameTimeTaskManager.java` | 131 | audited, round 10 | `game_loop/upkeep/game_time.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.1: left, UTC anchor vs Java local midnight |
-| `gameserver/taskmanagers/ItemAppearanceTaskManager.java` | 96 | ported, not audited | `game_loop/items/appearance.rs` |  |
-| `gameserver/taskmanagers/ItemLifeTimeTaskManager.java` | 96 | ported, not audited | `game_loop/items/life_time.rs` |  |
-| `gameserver/taskmanagers/ItemManaTaskManager.java` | 101 | ported, not audited | `game_loop/items/item_mana.rs` |  |
-| `gameserver/taskmanagers/ItemsAutoDestroyTaskManager.java` | 106 | ported, not audited | `game_loop/items/ground_items.rs` |  |
-| `gameserver/taskmanagers/MessageDeletionTaskManager.java` | 133 | partial | `game_loop/mail/expiry.rs` | parity-checked.md "Mail: … expired system mail" (round 1); the rest of the expiry sweep not audited |
+| `gameserver/taskmanagers/ItemAppearanceTaskManager.java` | 96 | audited, round 12 | `game_loop/items/appearance.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.3 |
+| `gameserver/taskmanagers/ItemLifeTimeTaskManager.java` | 96 | audited, round 12 | `game_loop/items/life_time.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.1 |
+| `gameserver/taskmanagers/ItemManaTaskManager.java` | 101 | audited, round 12 | `game_loop/items/item_mana.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.2 (stuck `_consumingMana`, J, fixed) |
+| `gameserver/taskmanagers/ItemsAutoDestroyTaskManager.java` | 106 | audited, round 12 | `game_loop/items/ground_items.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.4 (player-drop herb gate, fixed) |
+| `gameserver/taskmanagers/MessageDeletionTaskManager.java` | 133 | audited, round 12 | `game_loop/mail/expiry.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.6; parity-checked.md "Mail: … expired system mail" (round 1) |
 | `gameserver/taskmanagers/MovementTaskManager.java` | 157 | audited, round 10 | `game_loop/mod.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
-| `gameserver/taskmanagers/PlayerAutoSaveTaskManager.java` | 105 | ported, not audited | `game_loop/mod.rs`, `world.rs` |  |
+| `gameserver/taskmanagers/PlayerAutoSaveTaskManager.java` | 105 | audited, round 12 | `game_loop/net/persistence.rs`, `world.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.7 |
 | `gameserver/taskmanagers/PvpFlagTaskManager.java` | 94 | audited, round 10 | `game_loop/combat/pvp.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (matching) |
 | `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | audited, round 10 | `game_loop/npc/mod.rs`, `game_loop/combat/death/mod.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
@@ -282,8 +282,8 @@ By package (units / lines):
 | `gameserver/util/ArrayUtil.java` | 112 | n/a | — | generic array helpers; Rust std |
 | `gameserver/util/Broadcast.java` | 252 | partial | `game_loop/net/broadcast.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.3 (visible-object set); radius and targeting variants not traced |
 | `gameserver/util/DDSConverter.java` | 414 | ported, not audited | `game_loop/moderation/captcha/image.rs` | captcha image; captcha off on this dist |
-| `gameserver/util/DocumentBase.java` | 1464 | ported, not audited | `data/item_cond.rs`, `game_loop/skills/conditions.rs` | item/armour-set condition XML (`<cond>` trees) |
-| `gameserver/util/DocumentItem.java` | 300 | ported, not audited | `data/item_data/parse.rs`, `data/item_cond.rs` | item XML parsing |
+| `gameserver/util/DocumentBase.java` | 1464 | audited, round 12 | `data/item_cond.rs`, `game_loop/items/conditions.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §1 (every dist `<conditions>` element and attribute parsed; test guards it) |
+| `gameserver/util/DocumentItem.java` | 300 | audited, round 12 | `data/item_data/parse.rs`, `data/item_cond.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §2 (talisman `subLevel` left) |
 | `gameserver/util/FloodProtectorAction.java` | 282 | ported, not audited | `game_loop/client/flood.rs` | PLAN R-list placed the per-packet flood checks; the punishment/log path not audited |
 | `gameserver/util/FloodProtectorSettings.java` | 95 | ported, not audited | `config/flood_protector.rs` |  |
 | `gameserver/util/FloodProtectors.java` | 145 | ported, not audited | `game_loop/client/flood.rs`, `session.rs` |  |
@@ -473,7 +473,7 @@ The player side of the same loop: attack/cast/pick-up intentions, stance and fla
 
 `ai/PlayerAI.java` (441, partial), `ai/PlayableAI.java` (116), `ai/SummonAI.java` (449, partial), `ai/DoppelgangerAI.java` (286), `taskmanagers/CreatureAttackTaskManager.java` (262), `taskmanagers/CreatureFollowTaskManager.java` (185), `taskmanagers/AttackStanceTaskManager.java` (170), `taskmanagers/PvpFlagTaskManager.java` (94), `taskmanagers/MovementTaskManager.java` (157), `taskmanagers/DecayTaskManager.java` (179), `taskmanagers/RespawnTaskManager.java` (96), `taskmanagers/GameTimeTaskManager.java` (131), `util/MathUtil.java` (418), `util/LocationUtil.java` (211), `util/Broadcast.java` (252).
 
-### B3. Item conditions, item timers, daily missions (13 units, 3041 Java lines; after: 57% / 58%)
+### B3. Item conditions, item timers, daily missions (13 units, 3041 Java lines; after: 57% / 58%) — audited, round 12
 
 Item and armour-set conditions decide what can be worn and what bonuses apply; timed items, shop restock, autosave, missions.
 

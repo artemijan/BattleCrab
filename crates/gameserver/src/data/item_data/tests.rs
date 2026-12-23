@@ -87,6 +87,25 @@ fn loads_short_sword_and_adena() {
     assert!(data.by_id.len() > 5000);
 }
 
+/// Round 12: `handler` is an `EtcItem` field in Java (`EtcItem._handler`,
+/// `ItemHandler.getHandler(EtcItem)`), so an armor that declares one has none.
+#[test]
+fn only_an_etc_item_takes_its_handler() {
+    let data = dist::items();
+    let santa_hat = data.get(40329).expect("item 40329 (Santa Hat)");
+    assert_eq!(santa_hat.kind, ItemKind::Armor);
+    assert_eq!(
+        santa_hat.handler,
+        ItemHandler::None,
+        "the hat's `ItemSkills` handler is never read"
+    );
+    assert_eq!(
+        data.get(736).map(|t| t.handler),
+        Some(ItemHandler::ItemSkills),
+        "an EtcItem keeps its handler"
+    );
+}
+
 #[test]
 fn parses_extractable_pack_handler_and_capsules() {
     let data = dist::items();

@@ -79,58 +79,56 @@ pub(crate) enum DropSource {
 
 /// The auto-destroy delay (seconds) for a freshly dropped item, or `None` when
 /// it should never be scheduled — the port of the `ItemsAutoDestroyTaskManager.
-/// addItem` gates in `Player.dropItem` / `Npc.dropItem`.
+/// addItem` gates in `Player.dropItem` / `Npc.dropItem`, followed by the
+/// delay the manager's own `run` picks.
 ///
-/// **Herbs run their own clock.** Java's gate is
-/// `((AUTODESTROY_ITEM_AFTER > 0) && !hasExImmediateEffect()) ||
+/// **The gate differs by caller.** `Npc.dropItem` (and the ground-item reload)
+/// test `((AUTODESTROY_ITEM_AFTER > 0) && !hasExImmediateEffect()) ||
 /// ((HERB_AUTO_DESTROY_TIME > 0) && hasExImmediateEffect())` — an *either/or*,
 /// so a herb is scheduled off `AutoDestroyHerbTime` (60 s) whether or not the
-/// ordinary destroyer is on, and never off the 600 s one.
+/// ordinary destroyer is on. Both `Player.dropItem` overloads instead test
+/// `AUTODESTROY_ITEM_AFTER > 0 && DESTROY_DROPPED_PLAYER_ITEM` plus the
+/// equipable sub-gate, with no herb arm at all.
+///
+/// **The delay does not.** `run` takes the template's `auto_destroy_time`
+/// when it is set, else the herb delay for a herb, else the ordinary one.
 fn auto_destroy_delay(world: &World, item_id: i32, source: DropSource) -> Option<u64> {
     let g = &world.cfg.general;
     if g.protected_items.contains(&item_id) {
         return None;
     }
+    let template = world.data.item_data.get(item_id);
     // `hasExImmediateEffect()` — the herb flag.
-    let herb = world
-        .data
-        .item_data
-        .get(item_id)
-        .is_some_and(|t| t.ex_immediate_effect);
-    let delay = if herb {
-        g.herb_auto_destroy_time
-    } else {
-        g.autodestroy_item_after
+    let herb = template.is_some_and(|t| t.ex_immediate_effect);
+    let scheduled = match source {
+        DropSource::CursedWeapon => false,
+        DropSource::Npc => {
+            if herb {
+                g.herb_auto_destroy_time > 0
+            } else {
+                g.autodestroy_item_after > 0
+            }
+        }
+        DropSource::Player => {
+            let equipable = template.is_some_and(|t| t.is_equipable());
+            g.autodestroy_item_after > 0
+                && g.destroy_dropped_player_item
+                && (!equipable || g.destroy_equipable_player_item)
+        }
     };
-    if delay == 0 {
+    if !scheduled {
         return None;
     }
-    // The config gate above decides *whether* the item is scheduled; the
-    // destroyer's own `run` then prefers the template's `auto_destroy_time`
-    // (whole seconds on the dist) over the herb and ordinary delays.
-    let delay = world
-        .data
-        .item_data
-        .auto_destroy_ms(item_id)
-        .map_or(delay, |ms| ms as u64 / 1000);
-    match source {
-        DropSource::CursedWeapon => None,
-        DropSource::Npc => Some(delay),
-        DropSource::Player => {
-            if !g.destroy_dropped_player_item {
-                return None;
-            }
-            let equipable = world
-                .data
-                .item_data
-                .get(item_id)
-                .is_some_and(|t| t.is_equipable());
-            if equipable && !g.destroy_equipable_player_item {
-                return None;
-            }
-            Some(delay)
-        }
-    }
+    // `run`'s choice: the template's `auto_destroy_time` (whole seconds on the
+    // dist), else the herb delay for a herb, else the ordinary one.
+    Some(world.data.item_data.auto_destroy_ms(item_id).map_or(
+        if herb {
+            g.herb_auto_destroy_time
+        } else {
+            g.autodestroy_item_after
+        },
+        |ms| ms as u64 / 1000,
+    ))
 }
 
 /// Build a ground item's wire view (display id = item id — no disguised items;
@@ -1113,9 +1111,10 @@ pub(crate) fn set_carried(
 /// (`dropTime > -1`) and the relevant destroy clock is on. The port schedules
 /// the same decay, but against the *remaining* lifetime rather than the whole
 /// of it: `drop_time` is wall-clock, so an item that lay for 500 s of its 600 s
-/// before the restart has 100 s left, not 600. Java gets this right implicitly
-/// by comparing timestamps in its sweep; here the scheduler holds ticks, which
-/// do not survive a restart, so the arithmetic has to be done on the way in.
+/// before the restart has 100 s left, not 600. Java's `addItem` restamps
+/// `setDropTime(now)` and so gives every reloaded item a fresh full delay,
+/// which lets a server restarted often keep its ground litter for ever (J,
+/// fixed: the stored stamp is honoured).
 ///
 /// Rows whose item template is gone from the datapack are dropped, matching
 /// Java's `getTemplate() == null` guard on the same path.
