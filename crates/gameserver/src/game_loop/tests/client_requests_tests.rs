@@ -152,3 +152,29 @@ fn the_empty_requests_answer_nothing() {
     }
     assert!(drain(&mut rx).is_empty());
 }
+
+/// `bypass/npc/VoiceCommand` (round 7): `voice .<command>` from an html
+/// button runs the voiced command as if typed; a command name that does not
+/// follow `voice .` directly runs nothing.
+#[test]
+fn a_voice_bypass_runs_the_voiced_command() {
+    let (mut world, mut rx) = one_player();
+    let expoff = |world: &World| {
+        crate::game_loop::helpers::player_var(world, PLAYER, "EXPOFF").map(str::to_owned)
+    };
+
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("voice . expoff"));
+    assert_eq!(expoff(&world), None, "`voice . x` names no command");
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("voice expoff"));
+    assert_eq!(expoff(&world), None, "no dot, no command");
+
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("voice .expoff"));
+    assert_eq!(expoff(&world).as_deref(), Some("true"));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t == "Experience gain is disabled."),
+        "the command's own reply"
+    );
+}

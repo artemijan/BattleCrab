@@ -3,7 +3,8 @@
 //! devices of Dragon Valley, the Keucereus base, the Atelia Fortress, the
 //! Mithril Mines, the Stakato Nest and the Wall of Argos, the Dragon Vortex,
 //! the separated souls, Lykus, Mumu, Leona Blackbird, Acateo, the fortune
-//! teller and the scouts of the Garden of Spirits; Theorn, Rignos and Lailly.
+//! teller and the scouts of the Garden of Spirits; Theorn, Rignos and Lailly;
+//! Herphah, Tarti and Penny of Aden.
 //!
 //! F255: the Dragon Vortex never began the minute's rest it asks about, so a
 //! raid a click could be called. The button on Eubina's page is Rotoeh's, and
@@ -50,7 +51,7 @@ fn go(ctx: &mut QuestCtx, (x, y, z): Place) -> Option<String> {
     None
 }
 
-pub const AREA_NPCS: [AreaNpc; 23] = [
+pub const AREA_NPCS: [AreaNpc; 26] = [
     AreaNpc {
         name: "DragonVortex",
         dir: "ai/areas/DragonValley/DragonVortex",
@@ -398,7 +399,64 @@ pub const AREA_NPCS: [AreaNpc; 23] = [
         talk: nothing,
         event: lailly,
     },
+    AreaNpc {
+        name: "Herphah",
+        dir: "ai/areas/Aden/Herphah",
+        npcs: &[34362],
+        // Java leaves the greeting voice commented out.
+        first: Some(own_page),
+        talk: nothing,
+        event: |_ctx, event| HERPHAH_PAGES.contains(&event).then(|| event.to_string()),
+    },
+    AreaNpc {
+        name: "Tarti",
+        dir: "ai/areas/Aden/Tarti",
+        npcs: &[34360],
+        first: Some(|ctx| greeting(ctx, &TARTI_VOICE)),
+        talk: nothing,
+        event: |_ctx, _event| None,
+    },
+    AreaNpc {
+        name: "Penny",
+        dir: "ai/areas/Aden/Penny",
+        npcs: &[34413],
+        first: Some(|ctx| greeting(ctx, &PENNY_VOICE)),
+        talk: nothing,
+        // "medal" and "grand_medal" are empty in Java ("Take medal / Give
+        // rep?").
+        event: |_ctx, _event| None,
+    },
 ];
+
+const HERPHAH_PAGES: [&str; 10] = [
+    "34362-01.html",
+    "34362-02.html",
+    "34362-03.html",
+    "34362-04.html",
+    "34362-05.html",
+    "34362-06.html",
+    "34362-07.html",
+    "34362-08.html",
+    "34362-09.html",
+    "34362-10.html",
+];
+const TARTI_VOICE: [&str; 3] = [
+    "Npcdialog1.tarti_ep50_greeting_8",
+    "Npcdialog1.tarti_ep50_greeting_9",
+    "Npcdialog1.tarti_ep50_greeting_10",
+];
+const PENNY_VOICE: [&str; 3] = [
+    "Npcdialog1.peny_ep50_greeting_7",
+    "Npcdialog1.peny_ep50_greeting_8",
+    "Npcdialog1.peny_ep50_greeting_9",
+];
+
+/// One of the three greetings (`PlaySound(3, …)`), then `<npc id>.html`.
+fn greeting(ctx: &mut QuestCtx, voices: &[&str; 3]) -> String {
+    let voice = voices[ctx.roll(3) as usize];
+    ctx.play_voice(voice);
+    own_page(ctx)
+}
 
 const SUMADRIBA: i32 = 34217;
 const STHOR: i32 = 34219;

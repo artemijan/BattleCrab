@@ -195,6 +195,14 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     } else if command.starts_with("report") {
         // The captcha's two buttons.
         crate::game_loop::moderation::captcha::on_bypass(world, client_id, object_id, &command);
+    } else if command
+        .split(' ')
+        .next()
+        .is_some_and(|word| word.eq_ignore_ascii_case("voice"))
+    {
+        // `bypass/npc/VoiceCommand` (`BypassHandler` keys on the first word,
+        // lowercased): the auto-play and sell-buff pages' buttons.
+        voice_command(world, client_id, object_id, &command);
     } else if command.starts_with("manor_menu_select") {
         // The chamberlain's manor.html buttons (Java `RequestBypassToServer`'s
         // `manor_menu_select` branch → `OnNpcManorBypass`). The folk NPC and
@@ -205,6 +213,30 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         // rather than written per request (see `super::probes`).
         super::dispatch::report_probe(world, client_id, super::probes::Probe::Bypass(&command));
     }
+}
+
+/// Port of `bypass/npc/VoiceCommand`: `voice .<command> [params]` runs the
+/// voiced command as if typed in general chat. Only a `.` right after
+/// `voice ` counts, and an empty command name does nothing.
+fn voice_command(world: &mut World, client_id: u32, object_id: i32, command: &str) {
+    if command.len() <= 7 || command.as_bytes()[6] != b'.' {
+        return;
+    }
+    // Byte 6 is the ASCII '.', so byte 7 starts a character.
+    let tail = &command[7..];
+    let (vc, params) = match tail.find(' ') {
+        Some(end) => (tail[..end].trim(), Some(tail[end..].trim())),
+        None => (tail.trim(), None),
+    };
+    // `vc.isEmpty()`: `voice . x` names no command.
+    if vc.is_empty() {
+        return;
+    }
+    let line = match params {
+        Some(params) => format!(".{vc} {params}"),
+        None => format!(".{vc}"),
+    };
+    crate::game_loop::social::chat::voiced_command(world, client_id, object_id, &line);
 }
 
 /// The `Link.java` whitelist: only these files may be served through the

@@ -119,6 +119,7 @@ pub mod freya_jinia;
 pub mod freya_sirra;
 pub mod freyas_steward;
 mod frozen_labyrinth;
+pub(crate) mod gainak_siege;
 pub mod garden_of_genesis_dailies;
 pub mod guillotine_fortress;
 mod handys_block_checker;
@@ -758,6 +759,7 @@ mod under_foot;
 mod valakas_teleporters;
 pub(crate) mod venom;
 mod warrior_fishing_block;
+mod wastelands;
 mod weakening_forces;
 mod weaver_olf;
 mod wild_areas;
@@ -765,6 +767,7 @@ mod within_the_darkness;
 pub mod wyvern_manager;
 pub mod ye_segira_teleport_device;
 mod zenya;
+mod zofan;
 
 use std::sync::Arc;
 
@@ -1648,6 +1651,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(misc_npcs::RandomWalkingGuards),
         // ai/others — the Royal Training Camp recruiter (R11).
         Arc::new(training_camp::TrainingCamp),
+        // ai/areas — round 7.
+        Arc::new(gainak_siege::GainakSiege),
+        Arc::new(wastelands::Wastelands),
+        Arc::new(zofan::Zofan),
     ];
     for npc in area_npcs::AREA_NPCS {
         scripts.push(Arc::new(npc));

@@ -1047,6 +1047,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::moderation::punishment::on_enter_world(world, client_id, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
+    // `Player.onPlayerEnter` → `startWarnUserTakeBreak`.
+    crate::game_loop::character::take_break::start(world, object_id);
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
     // tutorial window's entry point (it queues its own 26 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);

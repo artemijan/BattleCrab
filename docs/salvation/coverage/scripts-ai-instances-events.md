@@ -52,10 +52,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
 | `ai/areas/Aden/CemeteryMonsters.java` | 142 | ported, not audited | scripts/wild_areas.rs |  | F256 |
-| `ai/areas/Aden/Herphah/Herphah.java` | 90 | not ported | — | first-talk voice + pages 34362-01..10; quests use the NPC, no script serves the pages |  |
-| `ai/areas/Aden/Penny/Penny.java` | 84 | not ported | — | first-talk voice + 34413.html; medal buttons are empty in Java; Penny's missions are ported as quests |  |
+| `ai/areas/Aden/Herphah/Herphah.java` | 90 | ported, round 7 | scripts/area_npcs.rs | first page + 34362-01..10 (Java's greeting voice is commented out); test `herphah_tarti_and_penny_show_their_pages` |  |
+| `ai/areas/Aden/Penny/Penny.java` | 84 | ported, round 7 | scripts/area_npcs.rs | one of three greeting voices + 34413.html; medal buttons empty as in Java; test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/Aden/Ruine/Ruine.java` | 103 | ported, not audited | scripts/ruine.rs |  |  |
-| `ai/areas/Aden/Tarti/Tarti.java` | 63 | not ported | — | first-talk voice + 34360.html (the Balthus camp Tarti is a different script) |  |
+| `ai/areas/Aden/Tarti/Tarti.java` | 63 | ported, round 7 | scripts/area_npcs.rs | one of three greeting voices + 34360.html; shares the name "Tarti" with `BalthusTarti` (neither has events); test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/AncientCityArcan/AncientArcanCity.java` | 168 | ported, not audited | scripts/arcan_city.rs |  |  |
 | `ai/areas/AncientCityArcan/Lykus/Lykus.java` | 99 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/AncientCityArcan/Mumu/Mumu.java` | 71 | ported, not audited | scripts/area_npcs.rs |  | F255 |
@@ -96,7 +96,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/ForgeOfTheGods/ForgeOfTheGods.java` | 208 | ported, not audited | scripts/forge_of_the_gods.rs |  |  |
 | `ai/areas/ForgeOfTheGods/Rooney.java` | 144 | ported, not audited | scripts/forge_of_the_gods.rs |  | F67 |
 | `ai/areas/FrozenLabyrinth/FrozenLabyrinth.java` | 66 | ported, not audited | scripts/frozen_labyrinth.rs |  |  |
-| `ai/areas/GainakUnderground/GainakSiege.java` | 182 | not ported | — | the 2-3 h peace/siege cycle of Gainak (zones, assassins); port calls the zone "stray later-chronicle" (zone_data.rs) but the script is Salvation's |  |
+| `ai/areas/GainakUnderground/GainakSiege.java` | 182 | ported, round 7 | scripts/gainak_siege.rs (+ zone_data.rs loads siege zone 60019) | 120-180 min peace / 30 min war, assassins, town trigger + screen messages, PvP/siege flags in 60019, town peace off for the whole war (Java's lasts only to the next revalidate: fixed); `AnnounceGainakSiege = False`; test `gainak_goes_to_war_every_two_to_three_hours` |  |
 | `ai/areas/GainakUnderground/Lailly/Lailly.java` | 110 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/GainakUnderground/TavernEmployee/TavernEmployee.java` | 215 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/GardenOfGenesis/Apherus/Apherus.java` | 201 | ported, not audited | scripts/apherus.rs |  | F218 |
@@ -163,7 +163,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/SeedOfAnnihilation/Nemo/Nemo.java` | 133 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
 | `ai/areas/SeedOfAnnihilation/SeedOfAnnihilation.java` | 387 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
 | `ai/areas/SeedOfAnnihilation/Seyo/Seyo.java` | 187 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/SeedOfHellfire/Zofan.java` | 81 | not ported | — | adds the Zofans' minions from spawn params on spawn |  |
+| `ai/areas/SeedOfHellfire/Zofan.java` | 81 | ported, round 7 | scripts/zofan.rs | spawn-param minions outside instances; test `a_zofan_brings_the_family_its_spawn_line_names` |  |
 | `ai/areas/SelMahumTrainingGrounds/SelMahumDrill.java` | 318 | ported, not audited | scripts/sel_mahum.rs |  | F256 F271 |
 | `ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java` | 413 | ported, not audited | scripts/sel_mahum.rs |  | F256 F271 |
 | `ai/areas/SilentValley/SilentValley.java` | 215 | ported, not audited | scripts/wild_areas.rs |  | F256 |
@@ -186,7 +186,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/TownOfGoddard/Cerenas/Cerenas.java` | 75 | ported, not audited | scripts/cerenas.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/VarkaSilenosBarracks/VarkaSilenosSupport/VarkaSilenosSupport.java` | 245 | ported, not audited | scripts/orc_outposts.rs |  | F256 |
 | `ai/areas/WallOfArgos/ElmoredenServantsGhost/ElmoredenServantsGhost.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/Wastelands/Wastelands.java` | 353 | not ported | — | Wastelands guards/commandos, Regenerated Kanilov/Poslof, Sakum: spawn, creature-see and kill AI |  |
+| `ai/areas/Wastelands/Wastelands.java` | 353 | ported, round 7 | scripts/wastelands.rs | guard salutes, Joel/Schuazen vs Kanilov/Poslof, Sakum commando waves; Java's swapped shouts and last-match attack loop fixed; tests `the_wastelands_commander_has_his_guards_salute`, `joel_goes_for_a_regenerated_kanilov`, `commandos_keep_coming_at_sakum` |  |
 | `ai/areas/WharfGludioAirships/FortuneTelling/FortuneTelling.java` | 63 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/WharfGludioAirships/ZealotOfShilen/ZealotOfShilen.java` | 110 | ported, not audited | scripts/area_scenes.rs |  | F256 |
 | `ai/areas/WindmillHill/Commando.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |

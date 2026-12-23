@@ -218,6 +218,12 @@ pub struct ZoneFlags {
     /// Java `isInsideZone(ZoneId.SAYUNE)`. Set by `SayuneZone.onEnter` only
     /// for a player who qualified on entry, so it is not the geometry.
     pub sayune: bool,
+    /// Java `isInsideZone(ZoneId.NO_LANDING)`, edge-triggering
+    /// `NoLandingZone.onEnter`/`onExit` (no membership bit is left).
+    pub in_no_landing: bool,
+    /// The fire tick of the pending `DismountTask` (`Player._dismountTask`),
+    /// 0 for none; a `NoLandingDismount` firing with another tick is stale.
+    pub no_landing_dismount_due: u64,
 }
 
 impl Default for ZoneFlags {
@@ -234,6 +240,8 @@ impl Default for ZoneFlags {
             fishing_poll_seq: 0,
             sayune_zone: None,
             sayune: false,
+            in_no_landing: false,
+            no_landing_dismount_due: 0,
         }
     }
 }

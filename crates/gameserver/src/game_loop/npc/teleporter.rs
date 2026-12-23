@@ -594,7 +594,7 @@ fn npc_castle_id(world: &World, npc_object_id: i32) -> Option<i32> {
         .zone_data
         .siege_castle_at(pos.x, pos.y, pos.z)
         // Java iterates castles, so a `SiegeZone` carrying no castle id (the
-        // stray later-chronicle `GainakSiege`) belongs to no castle.
+        // one of Gainak, run by `GainakSiege`) belongs to no castle.
         .filter(|&id| id > 0)
 }
 

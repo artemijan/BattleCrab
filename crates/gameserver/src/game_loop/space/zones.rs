@@ -186,6 +186,13 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         crate::game_loop::activities::fishing::on_fishing_zone_change(world, object_id, in_fishing);
     }
 
+    // NoLandingZone.onEnter/onExit: the wyvern rider's warning and delayed
+    // dismount. Geometry-queried (no membership bit).
+    let in_no_landing = world.data.zone_data.in_no_landing_zone(pos.x, pos.y, pos.z);
+    if in_no_landing != flags.in_no_landing {
+        crate::game_loop::admin::mounts::on_no_landing_change(world, object_id, in_no_landing);
+    }
+
     // Peace/NoRestart have no enter/exit side effects — membership itself is
     // the state their consumers check (`is_inside_peace_zone`; NO_RESTART has
     // no reader in this Mobius version beyond the login-inside teleport).
@@ -395,7 +402,7 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
     if in_pvp_instance(world, object_id) {
         mask = (mask & !peace_bit) | ZoneKind::Pvp.bit();
     }
-    mask
+    crate::scripts::gainak_siege::apply_war(world, pos, mask)
 }
 
 /// `getInstanceWorld().isPvP()`.

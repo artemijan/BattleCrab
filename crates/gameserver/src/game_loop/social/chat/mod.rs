@@ -798,7 +798,15 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 /// dist, so Java never registers it either and the line is said aloud —
 /// which is what happens here too. Porting it would need the login server's
 /// account-password path, since the game server does not hold credentials.
-fn voiced_command(world: &mut World, client_id: u32, sender_oid: i32, text: &str) -> bool {
+///
+/// The `voice .<command> [params]` html bypass (`bypass/npc/VoiceCommand`)
+/// reaches the same table through here.
+pub(crate) fn voiced_command(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    text: &str,
+) -> bool {
     let Some(rest) = text.strip_prefix('.') else {
         return false;
     };

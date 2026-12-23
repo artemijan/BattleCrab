@@ -394,6 +394,9 @@ pub(crate) fn apply_door_damage(
     damage: i32,
     hit: super::DamageHit,
 ) {
+    // `Creature.doAttack` / `SkillCaster`: `notifyAction(ATTACKED)` on the
+    // door's `DoorAI` before the damage lands.
+    crate::game_loop::siege::doors::call_defenders(world, door_oid, attacker_oid);
     // A door carries no buffs, so nothing overrides the amount.
     let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
     crate::game_loop::siege::damage_door(world, door_oid, damage);

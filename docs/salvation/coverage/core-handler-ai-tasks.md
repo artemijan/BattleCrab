@@ -63,7 +63,7 @@ By package (units / lines):
 | `gameserver/ai/BoatAI.java` | 180 | ported, not audited | `game_loop/space/boats.rs` | port snaps ferries waypoint to waypoint; R15 checked routes/fares, not BoatAI |
 | `gameserver/ai/CreatureAI.java` | 1369 | partial | `game_loop/combat/intent.rs`, `game_loop/character/sit_stand.rs` | parity-checked.md "Movement and actions": arrival sit and ready-to-act deferral; thinkAttack/thinkCast/move/attacked handlers not audited |
 | `gameserver/ai/DistrustAI.java` | 67 | ported, not audited | `game_loop/npc/ai/think.rs` | implemented from Java in the S7 `Distrust` slice (PLAN); no audit |
-| `gameserver/ai/DoorAI.java` | 169 | not ported | — | `onActionAttacked` calls visible `Defender`s within clan-help range to aggression on the attacker; no port found (door hits go through `combat/intent.rs::apply_door_damage`, no defender call). Likely gap |
+| `gameserver/ai/DoorAI.java` | 169 | ported, round 7 | `game_loop/siege/doors.rs::call_defenders` (from `combat/intent.rs::apply_door_damage`) | `onActionAttacked`: visible `Defender`s within their clan-help range get 15 aggression on the attacker; the empty intention handlers need nothing; test `a_struck_door_calls_defenders_in_clan_help_range` |
 | `gameserver/ai/DoppelgangerAI.java` | 286 | ported, not audited | `game_loop/npc/doppelganger.rs` | only "the part a clone ever runs" is ported (module doc) |
 | `gameserver/ai/FriendlyNpcAI.java` | 233 | ported, not audited | `game_loop/npc/ai/friendly.rs` | implemented in S7 script hooks (PLAN); no audit |
 | `gameserver/ai/Intention.java` | 54 | ported, not audited | `game_loop/npc/ai/intentions.rs`, `game_loop/servitor/ai.rs` | enum |

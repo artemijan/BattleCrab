@@ -578,3 +578,44 @@ fn the_real_action_data_binds_all_eight_tactical_rows() {
         assert_eq!(row.option, option, "id {id} is /targettacticalsign{option}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// InstanceZoneInfo, TeleportBookmark (round 7)
+// ---------------------------------------------------------------------------
+
+/// `/instancezone` from the action bar (`ActionData.xml` id 90 →
+/// `InstanceZoneInfo`): `ExInzoneWaiting(player, false)`, the window shown.
+#[test]
+fn the_instance_zone_action_opens_the_inzone_waiting_window() {
+    let (mut world, ..) = test_world();
+    world.data.action_data = ActionData::load_from(DIST);
+    let mut rx = ingame_player(&mut world, 1, 7004, 0, 0, 0);
+    drain(&mut rx);
+
+    press(&mut world, 1, 90);
+
+    let out = drain(&mut rx);
+    let pkt = out
+        .iter()
+        .find(|p| is_ex(p, opcodes::EX_INZONE_WAITING_INFO))
+        .expect("ExInzoneWaiting");
+    assert_eq!(pkt[3], 1, "hide = false: the window is shown");
+}
+
+/// `/myteleport` (`ActionData.xml` id 64 → `TeleportBookmark`): Java's
+/// handler body is empty, so the server answers nothing at all.
+#[test]
+fn the_teleport_bookmark_action_sends_nothing() {
+    let (mut world, ..) = test_world();
+    world.data.action_data = ActionData::load_from(DIST);
+    assert_eq!(
+        world.data.action_data.row(64).map(|r| r.handler.as_str()),
+        Some("TeleportBookmark")
+    );
+    let mut rx = ingame_player(&mut world, 1, 7005, 0, 0, 0);
+    drain(&mut rx);
+
+    press(&mut world, 1, 64);
+
+    assert!(drain(&mut rx).is_empty(), "no packet for My Teleports");
+}

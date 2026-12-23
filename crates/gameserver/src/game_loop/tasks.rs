@@ -234,6 +234,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ServitorLifeTick { servitor_oid } => {
                 servitor::handle_life_tick(world, servitor_oid);
             }
+            ScheduledTask::NoLandingDismount { player_oid, due } => {
+                admin::mounts::handle_no_landing_dismount(world, player_oid, due);
+            }
+            ScheduledTask::WarnUserTakeBreak { player_oid, since } => {
+                super::character::take_break::handle(world, player_oid, since);
+            }
             ScheduledTask::DismountWaterUserInfo { object_id } => {
                 // `if (isInWater()) broadcastUserInfo()` — the drowning task is
                 // Java's predicate here, so a rider who landed on the bank
