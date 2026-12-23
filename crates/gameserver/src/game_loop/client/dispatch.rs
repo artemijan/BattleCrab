@@ -1636,6 +1636,23 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         || oid.is_some_and(|oid| {
             crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.answer == 1)
         })
+        // `DoorClick`'s "Would you like to open / close the gate?", matched
+        // by the echoed message id as Java's `DlgAnswer` does — after the
+        // mercenary claim, which Java runs as an `OnPlayerDlgAnswer` listener
+        // ahead of `DlgAnswer`'s own branches.
+        || ((answer.message_id
+            == server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE as i32
+            || answer.message_id
+                == server_packets::sm_ids::WOULD_YOU_LIKE_TO_CLOSE_THE_GATE as i32)
+            && oid.is_some_and(|oid| {
+                crate::game_loop::combat::target::answer_door_request(
+                    world,
+                    oid,
+                    answer.message_id
+                        == server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE as i32,
+                    answer.answer == 1,
+                )
+            }))
         // `.offline`'s "Do you wish to exit the game?" — matched by the
         // echoed message id, as Java's `DlgAnswer` does.
         || (answer.message_id == server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32

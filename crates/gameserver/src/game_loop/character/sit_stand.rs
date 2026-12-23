@@ -15,9 +15,9 @@
 //! the cast/mount refusals) follows the **flag**; anything asking "may they
 //! act" follows the block.
 //!
-//! Not ported: the **chair** branch (`ChairSit` on a type-1 `StaticObject`) —
-//! `SitStand` only takes it when the player has such an object targeted and in
-//! range, and no throne/bench is interactive on this dist.
+//! The **chair** branch (`ChairSit` on a type-1 `StaticObject`, the castle
+//! thrones and the benches; 117 on this dist) is taken when the player has
+//! such an object targeted within 150.
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_sm_to_player;
@@ -116,7 +116,10 @@ pub(crate) fn on_move_intention(world: &mut World, object_id: i32) {
         .remove_component::<crate::model::components::social::SitOnArrival>(&object_id);
 }
 
-/// Java's `useSit`, minus the chair branch: toggle between seated and
+/// `StaticObject.INTERACTION_DISTANCE`: how near a throne or bench must be.
+const CHAIR_DISTANCE: f64 = 150.0;
+
+/// Java's `useSit`: sit on the targeted chair, or toggle between seated and
 /// standing.
 fn use_sit(world: &mut World, object_id: i32) {
     // `if (player.getMountType() != MountType.NONE) return false;` — a rider
@@ -126,6 +129,27 @@ fn use_sit(world: &mut World, object_id: i32) {
         .get_component::<Player>(&object_id)
         .is_some_and(Player::is_mounted)
     {
+        return;
+    }
+    // The chair: a standing player whose target is a type-1 `StaticObject`
+    // within 150 gets `ChairSit` (to itself, then `sitDown`, then to everyone
+    // with itself again, as Java's `sendPacket` + `broadcastPacket` do).
+    let chair = crate::game_loop::combat::target::current(world, object_id).and_then(|target| {
+        let static_id = world
+            .objects
+            .get_component::<crate::model::static_object::StaticObj>(&target)?
+            .static_id;
+        let kind = world.data.static_object_data.get(static_id)?.kind;
+        (kind == 1 && crate::geo::distance::within_2d(world, object_id, target, CHAIR_DISTANCE))
+            .then_some(static_id)
+    });
+    if !is_sitting(world, object_id)
+        && let Some(static_id) = chair
+    {
+        let cs = server_packets::chair_sit(object_id, static_id);
+        crate::game_loop::helpers::send_to_player(world, object_id, cs.clone());
+        sit_down(world, object_id);
+        broadcast::broadcast_including_self(world, object_id, &cs);
         return;
     }
     // `if (player.isFakeDeath()) stopEffects(FAKE_DEATH)` — the toggle is how

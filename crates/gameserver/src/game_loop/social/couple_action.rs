@@ -68,10 +68,13 @@ fn teleporting(world: &World, oid: i32) -> bool {
         .is_some_and(|p| p.teleporting)
 }
 
-/// `getAI().getIntention() == IDLE`: no order running and not moving.
+/// `getAI().getIntention() == IDLE`: no order running, not moving and not
+/// seated (`AI_INTENTION_REST`, which the seated flag stands in for).
 fn idle(world: &World, oid: i32) -> bool {
     use crate::model::components::{combat::Intent, space::Movement};
-    !world.objects.has_component::<Intent>(&oid) && !world.objects.has_component::<Movement>(&oid)
+    !world.objects.has_component::<Intent>(&oid)
+        && !world.objects.has_component::<Movement>(&oid)
+        && !crate::game_loop::character::sit_stand::is_resting(world, oid)
 }
 
 /// The first failing check of Java's requester list, as its message.

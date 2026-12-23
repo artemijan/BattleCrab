@@ -439,6 +439,14 @@ fn a_book_opens_its_help_page_and_survives() {
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
         .expect("the page opens");
     assert!(html.len() > 32, "and it carries the file's text");
+    // Round 10: the page is a plain `new NpcHtmlMessage()` — item id 0, so
+    // the window is not item-bound (only the missing-file stub carries it).
+    let n = html.len();
+    assert_eq!(
+        i32::from_le_bytes(html[n - 8..n - 4].try_into().unwrap()),
+        0,
+        "the found page carries no item id"
+    );
     assert_eq!(
         world
             .objects
@@ -583,4 +591,44 @@ fn a_reward_item_skill_needs_room_in_the_bag() {
         &drain(&mut rx),
         server_packets::sm_ids::YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY
     ));
+}
+
+/// Round 10, `ItemSkillsTemplate.checkReuse`: a static item skill still on
+/// its reuse is told as "There are $s2 sec. remaining in $s1's re-use time"
+/// even under 3 s (no short "is not available" form), with no `ActionFailed`,
+/// and the item is not spent.
+#[test]
+fn a_static_item_skill_on_reuse_tells_the_seconds_left() {
+    let (mut world, ..) = test_world();
+    r12h_potion(&mut world, ItemHandler::ItemSkillsTemplate, Vec::new());
+    world.data.skill_data.insert_for_test(Skill {
+        id: 9311,
+        level: 1,
+        name: "Potion".into(),
+        magic_type: 2,
+        reuse_delay: 2000,
+        ..Default::default()
+    });
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    give_item(&mut world, 3001, 60_021, 7311, 2);
+    items::handle_use_item(&mut world, 1, &use_item_body(60_021));
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(60_021));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
+    ));
+    assert!(
+        !out.iter()
+            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
+        "no ActionFailed"
+    );
+    let left = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&3001)
+        .unwrap()
+        .count_of(7311);
+    assert_eq!(left, 1, "the second use spends nothing");
 }

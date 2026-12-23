@@ -192,6 +192,12 @@ pub const HAIR_ACCESSORY_ENABLED: &str = "HAIR_ACCESSORY_ENABLED";
 #[derive(Component, Debug, Clone, Copy)]
 pub struct CharmOfCourage;
 
+/// Java `DoorRequestHolder` (`player.addScript`): the door a `DoorClick`
+/// asked its clan-hall or fortress owner to open or close, until the
+/// `DlgAnswer` takes it. Player-only.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct DoorRequest(pub i32);
+
 /// `//zone_build`'s working set: Java `ZoneBuildManager.PLAYER_LOCATIONS`
 /// for this GM, plus `PlayerAction.ADMIN_SAVE_ZONE` while the "save the
 /// zone?" dialog is open. Never stored.

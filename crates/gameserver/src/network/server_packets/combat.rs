@@ -135,6 +135,16 @@ pub mod wait_type {
     pub const STOP_FAKEDEATH: i32 = 3;
 }
 
+/// Port of `serverpackets/ChairSit` (0xED): the sitter and the static
+/// object id of the throne or bench they sit on.
+pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::CHAIR_SIT);
+    w.write_i32(object_id);
+    w.write_i32(static_object_id);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ChangeWaitType` (0x29) — tells every observing
 /// client to drop the character into (or out of) the fake-death pose. Carries
 /// the position so late-arriving observers place the body correctly.

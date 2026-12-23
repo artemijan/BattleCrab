@@ -286,8 +286,10 @@ fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32)
     }
 }
 
-/// Java `SocialAction.useSocial` — the guarded broadcast. Returns whether the
-/// emote played, which is what the Show Off branch keys its info refresh on.
+/// Java `SocialAction.useSocial` — the guarded broadcast. Returns `false`
+/// only for a fisher: Java answers `true` when `canMakeSocialAction()`
+/// refuses too, so Show Off refreshes the character's info even when the
+/// emote did not play. Kept as written.
 fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32) -> bool {
     if world
         .objects
@@ -297,12 +299,11 @@ fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32)
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3);
         return false;
     }
-    if !can_make_social_action(world, object_id) {
-        return false;
+    if can_make_social_action(world, object_id) {
+        let pkt = server_packets::social_action(object_id, social_id);
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+        crate::game_loop::quests::notify_social_action(world, object_id, social_id);
     }
-    let pkt = server_packets::social_action(object_id, social_id);
-    broadcast::broadcast_including_self(world, object_id, &pkt);
-    crate::game_loop::quests::notify_social_action(world, object_id, social_id);
     true
 }
 

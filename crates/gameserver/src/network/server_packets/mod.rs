@@ -99,7 +99,7 @@ pub use clan::{
 };
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,
-    change_wait_type, dice, die, ex_ask_couple_action, ex_duel_ask_start, ex_duel_end,
+    chair_sit, change_wait_type, dice, die, ex_ask_couple_action, ex_duel_ask_start, ex_duel_end,
     ex_duel_ready, ex_duel_start, ex_duel_update_user_info, ex_magic_attack_info, ex_rotation,
     magic_attack_info, revive, social_action, wait_type,
 };

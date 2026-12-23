@@ -305,6 +305,8 @@ pub mod sm_ids {
     pub const C1_HARVESTED_S3_S2_S: i16 = 1137;
     /// `$c1 harvested $s2.`
     pub const C1_HARVESTED_S2: i16 = 1138;
+    pub const WOULD_YOU_LIKE_TO_OPEN_THE_GATE: i16 = 1140;
+    pub const WOULD_YOU_LIKE_TO_CLOSE_THE_GATE: i16 = 1141;
     pub const THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING: i16 = 1516;
     // Multisell (G30): the enchanted-product ack and the ingredient-shortfall
     // message.

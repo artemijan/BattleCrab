@@ -100,6 +100,8 @@ pub const SOCIAL_ACTION: u8 = 0x27;
 pub const ACQUIRE_SKILL_LIST: u8 = 0x90;
 pub const CHANGE_MOVE_TYPE: u8 = 0x28;
 pub const CHANGE_WAIT_TYPE: u8 = 0x29;
+/// `ChairSit` — the character sits on a throne or bench (`SitStand`).
+pub const CHAIR_SIT: u8 = 0xED;
 /// `PetSummonInfo` — what a summon's **owner** sees (others get `SummonInfo`).
 pub const PET_INFO: u8 = 0xB2;
 /// `PetStatusUpdate` — the owner's pet/servitor status window refresh.
