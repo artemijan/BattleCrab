@@ -6,6 +6,7 @@
 //! the port checks level, race and class. F200: Andrei's and Gerkenshtein's
 //! buttons moved the quest on from any step, so a player could go from the
 //! master straight to the ashes; the port takes each from its own step.
+//! Round 7b: Gerkenshtein's step goes through cond 0, as Java's does.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -93,7 +94,12 @@ impl QuestScript for Q10370MenacingTimes {
         match event {
             "31292-02.html" => {}
             "31292-03.html" if ctx.is_started() && ctx.is_cond(1) => ctx.set_cond(2, true),
-            "33648-02.html" if ctx.is_started() && ctx.is_cond(2) => ctx.set_cond(3, true),
+            "33648-02.html" if ctx.is_started() && ctx.is_cond(2) => {
+                // Through 0, as Java does: the quest log's step flags
+                // (`__compltdStateFlags`) come from that jump.
+                ctx.set_cond(0, false);
+                ctx.set_cond(3, true);
+            }
             _ if master.is_some() && event.ends_with("-02.htm") => {}
             _ if master.is_some() && event.ends_with("-03.htm") => {
                 if !ctx.is_created()

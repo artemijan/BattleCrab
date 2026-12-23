@@ -1,12 +1,13 @@
 //! How Lavasauruses Are Made (901) — port of
 //! `dist/game/data/scripts/quests/Q00901_HowLavasaurusesAreMade/`: Rooney's
 //! daily from 76, ten fragments from each age of lavasaurus for a totem of
-//! the player's choice. The count closes on the kill after the last
-//! fragment, as written. F176: the start button checks nothing; the port
+//! the player's choice. F176: the start button checks nothing; the port
 //! checks the level. F201: the four totem buttons paid from any state, and
 //! again on every press after the day's run; the port pays once, at the
 //! end. After the daily reset an under-level player got `32049-02.html`,
-//! not in the folder; the port shows `32049-02.htm`.
+//! not in the folder; the port shows `32049-02.htm`. Round 7b: Java
+//! closed the count only on the kill after the last fragment; the port
+//! closes it with the last fragment.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -136,7 +137,11 @@ impl QuestScript for Q00901HowLavasaurusesAreMade {
         if ctx.quest_items_count(item) < NEEDED {
             ctx.give_items(item, 1);
             ctx.play_sound(quest_sounds::ITEMGET);
-        } else if got_all(ctx) {
+        }
+        // Java checks for all forty only on a kill that gives nothing, so
+        // the step waited for one kill more after the last fragment; the
+        // port moves on with the last one, as Java means.
+        if got_all(ctx) {
             ctx.set_cond(2, true);
         }
     }
