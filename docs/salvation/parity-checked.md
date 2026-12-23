@@ -251,7 +251,7 @@ Audits: `parity-audit-2026-12-23-round10-player-a`, `-player-b`,
 | Cursed weapon activation sent `EQUIPPED_S1` twice | fixed at merge: the equip path sends it once |
 | Both `Player` audits rewrote `setReputation`'s broadcast | fixed at merge: kept `broadcast_reputation` with the relation cache, as Java |
 | Quest choose window labels (Q10393 → NpcString 539301) | fixed (user): `Quest.getNpcStringId()`, a quest above 10000 takes id − 5000 |
-| Passive skills' non-equipment conditions (`OpCheckSkillList`, `OpNotOlympiad`, `CheckLevel`, `OpCheckAbnormal`, `RemainHpPer`, ~80 conditions) | fixed in round 11 (`parity-audit-2026-12-23-round11-passive-conditions`): the gate evaluates every condition against the world, re-read on level change, Olympiad entry and exit, buff landing and finishing, skill removal and HP change. Left: clan and residence skills (Residence Guard/Dominion `OpSocialClass`) and NPC passives, which bypass the pump |
+| Passive skills' non-equipment conditions (`OpCheckSkillList`, `OpNotOlympiad`, `CheckLevel`, `OpCheckAbnormal`, `RemainHpPer`, ~80 conditions) | fixed in round 11 (`parity-audit-2026-12-23-round11-passive-conditions`): the gate evaluates every condition against the world, re-read on level change, Olympiad entry and exit, buff landing and finishing, skill removal and HP change. Clan and residence skills fixed in round 12 (`parity-audit-2026-12-23-round12-clan-passives-night`). Left: NPC passives, which bypass the pump |
 
 ## Round 11 (2026-12-23)
 
@@ -265,7 +265,7 @@ Audits: `parity-audit-2026-12-23-round11-player-c`, `-player-d`,
 | `Player` lines 12000-end and `deleteMe` | 9 fixed; see `player-d` |
 | Items and inventory packets (net batch 4) | 8 fixed |
 | Targets, affect scopes, affect objects (handlers batch 6) | fixed; see `targets-scopes` |
-| Typed stat effects (handlers batch 7) | 7 fixed; Shadow Sense's night accuracy left |
+| Typed stat effects (handlers batch 7) | 7 fixed; Shadow Sense's night accuracy fixed in round 12 |
 | World data managers (spawns, zones, doors, walkers; managers batch 2) | fixed; `territory_war_hq.xml` left |
 | Passive skills' non-equipment conditions | fixed (round-10 row above) |
 | Skill reuse line: Java sends the time left *only* for Focus/Raise Shield, its comment says the opposite | J, fixed at merge: every skill gets the line, except those two shields under Final Ultimate Defense (10017) |

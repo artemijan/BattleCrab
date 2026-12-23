@@ -103,17 +103,23 @@ pub(crate) fn weapon_condition_passes(
 /// The passive buffs a player's skill book contributes **right now**, with each
 /// effect's own conditions evaluated against the state they name.
 ///
-/// `option_skills` are the `store = false` grants ([`OptionSkills`]) — Java
-/// keeps them in the same `_skills` map, so their passives pump exactly like
-/// learned ones. On a shared id the book's level wins.
+/// `grants` are the `store = false` sets, `skill_id → level`: the item /
+/// augment / soul crystal grants ([`OptionSkills`]) and the clan, residence
+/// and siege grants ([`ClanSkills`]). Java keeps them in the same `_skills`
+/// map, so their passives are gated and pumped exactly like learned ones. On
+/// a shared id the book's level wins, then the earlier set's.
 ///
 /// [`OptionSkills`]: crate::model::components::skills::OptionSkills
+/// [`ClanSkills`]: crate::model::components::skills::ClanSkills
 ///
 /// `hp_percent_now` is Java's `effected.getCurrentHpPercent()` —
 /// `(int) ((currentHp * 100) / maxHp)` — read by the
 /// `AbstractConditionalHpEffect` family. It is a parameter rather than a
 /// component read because this runs from `Player::from_char`, before the
 /// entity exists.
+///
+/// `night` is `GameTimeTaskManager.isNight()`, read by `NightStatModify.pump`
+/// (Shadow Sense 294): its grants join the effects only at night.
 ///
 /// `passive_gate` is the skill's own `checkConditions(PASSIVE, …)`: the
 /// world-aware [`passive_stat_gate`] from the live pump, the equipment-only
@@ -124,18 +130,20 @@ pub(crate) fn weapon_condition_passes(
 pub(crate) fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
-    option_skills: &crate::model::components::skills::OptionSkills,
+    grants: &[&std::collections::HashMap<i32, i32>],
     inventory: &Inventory,
     hp_percent_now: i32,
+    night: bool,
     passive_gate: impl Fn(&crate::model::skill::Skill) -> bool,
 ) -> Vec<ActiveBuff> {
     use crate::model::skill::target::OperateType;
     let mut out = Vec::new();
-    let option_only = option_skills
-        .0
-        .iter()
-        .filter(|(id, _)| !skills.0.contains_key(id));
-    for (&skill_id, &level) in skills.0.iter().chain(option_only) {
+    let granted_only = grants.iter().enumerate().flat_map(|(i, set)| {
+        set.iter().filter(move |(id, _)| {
+            !skills.0.contains_key(id) && !grants[..i].iter().any(|g| g.contains_key(id))
+        })
+    });
+    for (&skill_id, &level) in skills.0.iter().chain(granted_only) {
         let Some(skill) = data.skill_data.get(skill_id, level) else {
             continue;
         };
@@ -151,9 +159,11 @@ pub(crate) fn conditioned_passive_buffs(
         // own variants (`VampiricAttack`, `DamageShield`, `ReflectSkill`,
         // `ReduceDropPenalty`, `SphericBarrier`, `PolearmSingleTarget`): Java
         // pumps a passive's effects exactly as a buff's.
+        let night_grants = skill.night_stat_effects().filter(|_| night);
         let applicable: Vec<StatModifierEffect> = skill
             .stat_modifier_effects()
             .into_iter()
+            .chain(night_grants)
             .filter(|m| {
                 (m.armor_condition == 0 || armor_condition_passes(m.armor_condition, inventory, &data.item_data))
                     && (m.weapon_condition == 0 || weapon_condition_passes(m.weapon_condition, inventory, &data.item_data))

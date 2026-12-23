@@ -37,7 +37,7 @@ Cost: the gate is a test of an empty slice for every passive but the 84 carriers
 
 ## 4. Left
 
-1. **V: clan and residence skills bypass the pump.** `apply_clan_skill_to_member` folds a clan skill's effects in directly, ungated, so Residence Guard and Residence Dominion (32123/32124, `OpSocialClass -1`, leader only) reach every member. Fixing it means moving clan skills into the pump; their effects are built by `stat_modifier_effects()`, not the pump's filter, so it is a change of its own.
+1. **V: clan and residence skills bypass the pump.** `apply_clan_skill_to_member` folds a clan skill's effects in directly, ungated, so Residence Guard and Residence Dominion (32123/32124, `OpSocialClass -1`, leader only) reach every member. Fixing it means moving clan skills into the pump; their effects are built by `stat_modifier_effects()`, not the pump's filter, so it is a change of its own. *Fixed in round 12 (`parity-audit-2026-12-23-round12-clan-passives-night`).*
 2. **M: NPC passives are not gated.** `npc_stats::npc_passive_mods` folds an NPC's template passives with no PASSIVE check. Java checks them on the NPC's recalculation. No NPC skill list on this dist was checked for carriers.
 3. **M: trigger effects on passives.** `started_skills` (`triggers.rs`) gates a passive's trigger effects on the PASSIVE scope, now with the full gate. Java's `EffectList.addPassive` starts a passive's effects without checking it; only the stat pump does. Not changed here; worth a check in the trigger audit.
 4. **M: `CallSkill` passives.** Good/Bad of Life (22175) and State of the Mind (22176) are `RemainHpPer` + `OpNotOlympiad` passives whose only effect is `CallSkill`. The pump keeps only stat modifiers, so the gate now answers for them but nothing follows from it.

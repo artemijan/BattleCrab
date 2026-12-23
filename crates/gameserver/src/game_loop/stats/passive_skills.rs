@@ -14,7 +14,7 @@
 //! the conditions as a robe is worn or removed — mirroring [`expertise`].
 //! No-op when the applicable set is unchanged; resends `UserInfo` when it flips.
 
-use crate::model::components::skills::{OptionSkills, SkillBook};
+use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
 use crate::model::inventory::Inventory;
 use crate::model::skill::condition::SkillCondition;
 use crate::model::skill::effects::StatModifierEffect;
@@ -68,14 +68,16 @@ pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
                 })
             })
         })
-        || holds_passive_gated_on(world, object_id, |c| {
-            matches!(
-                c,
-                SkillCondition::RemainVital {
-                    vital: crate::model::skill::Vital::Hp,
-                    ..
-                }
-            )
+        || holds_passive_where(world, object_id, |s| {
+            s.passive_conditions.iter().any(|c| {
+                matches!(
+                    c,
+                    SkillCondition::RemainVital {
+                        vital: crate::model::skill::Vital::Hp,
+                        ..
+                    }
+                )
+            })
         });
     if !carries {
         return;
@@ -96,11 +98,16 @@ pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
 /// recalculates too, which is how `OpCheckSkillList` (Momentum Master 10324
 /// needs one of its listed attacks) turns a passive off when the skill it
 /// names goes. Only a player who holds a passive with such a condition pays
-/// for the re-pump: for everyone else this is one pass over the skill book
-/// and the option grants, looking at each passive's condition list, which is
-/// empty for all but a handful of skills.
+/// for the re-pump: for everyone else this is one pass over the skill book,
+/// the option grants and the clan grants, looking at each passive's condition
+/// list, which is empty for all but a handful of skills.
+///
+/// The clan side also re-reads here on a clan-leader handover
+/// (`force_new_leader`) and when clan or residence skills are taken away.
 pub(crate) fn refresh_world_gated_passives(world: &mut World, object_id: i32) {
-    if holds_passive_gated_on(world, object_id, needs_world) {
+    if holds_passive_where(world, object_id, |s| {
+        s.passive_conditions.iter().any(needs_world)
+    }) {
         refresh_conditioned_passives(world, object_id);
     }
 }
@@ -120,13 +127,13 @@ fn needs_world(c: &SkillCondition) -> bool {
     )
 }
 
-/// Whether `object_id` holds a passive — learned, or an item / augment / soul
-/// crystal grant, the two sets the pump manages — with a `<passiveConditions>`
-/// entry `pred` picks out.
-fn holds_passive_gated_on(
+/// Whether `object_id` holds a skill `pred` picks out among the three sets the
+/// pump manages: learned, an item / augment / soul crystal grant, or a clan /
+/// residence / siege grant.
+pub(crate) fn holds_passive_where(
     world: &World,
     object_id: i32,
-    pred: fn(&SkillCondition) -> bool,
+    pred: impl Fn(&crate::model::skill::Skill) -> bool,
 ) -> bool {
     let book = world
         .objects
@@ -138,9 +145,15 @@ fn holds_passive_gated_on(
         .get_component::<OptionSkills>(&object_id)
         .into_iter()
         .flat_map(|o| o.0.iter());
+    let clan = world
+        .objects
+        .get_component::<ClanSkills>(&object_id)
+        .into_iter()
+        .flat_map(|c| c.0.iter());
     book.chain(options)
+        .chain(clan)
         .filter_map(|(&id, &level)| world.data.skill_data.get(id, level))
-        .any(|s| s.passive_conditions.iter().any(pred))
+        .any(pred)
 }
 
 /// Re-derive the armor-conditioned passive contributions in place, **without**
@@ -159,9 +172,9 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     crate::game_loop::skills::effects::refresh_passive_skill_rates(world, object_id);
 
     // --- read phase: the buffs that should be applied now, and the ones that
-    // currently are (passive buffs whose skill is in the book or among the
-    // option grants — the expertise penalty buffs 6209/6213 are neither, so
-    // they're left alone). ---
+    // currently are (passive buffs whose skill is in the book, among the
+    // option grants or among the clan grants — the expertise penalty buffs
+    // 6209/6213 are none of these, so they're left alone). ---
     let Some(book) = world.objects.get_component::<SkillBook>(&object_id) else {
         return false;
     };
@@ -173,6 +186,18 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         .objects
         .get_component::<OptionSkills>(&object_id)
         .unwrap_or(&no_options);
+    // Java keeps the clan, residence and siege skills in the same `_skills`
+    // map (`addSkill(skill, false)`), so `recalculateStats` gates and pumps
+    // them like any passive: Residence Guard / Dominion (32123/32124) count
+    // for the clan leader only.
+    let no_clan = ClanSkills::default();
+    let clan = world
+        .objects
+        .get_component::<ClanSkills>(&object_id)
+        .unwrap_or(&no_clan);
+    // `NightStatModify.pump` reads `GameTimeTaskManager.isNight()`: Shadow
+    // Sense (294) grants its accuracy only at night.
+    let night = crate::game_loop::upkeep::game_time::is_night_at(world.now_millis());
     // `AbstractConditionalHpEffect` reads the live HP percentage, so this
     // recompute is also what turns Final Frenzy / Final Fortress on and off as
     // the bar crosses 30 %.
@@ -187,9 +212,10 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     let desired = crate::model::equip_conditions::conditioned_passive_buffs(
         &world.data,
         book,
-        options,
+        &[&options.0, &clan.0],
         inventory,
         hp_percent,
+        night,
         |skill| {
             crate::game_loop::skills::conditions::passive_stat_gate(world, object_id, target, skill)
         },
@@ -202,7 +228,9 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     let current: Vec<(i32, Vec<StatModifierEffect>)> =
         crate::game_loop::skills::effects::buffs_snapshot(world, object_id, |buff| {
             (buff.passive
-                && (book.0.contains_key(&buff.skill_id) || options.0.contains_key(&buff.skill_id)))
+                && (book.0.contains_key(&buff.skill_id)
+                    || options.0.contains_key(&buff.skill_id)
+                    || clan.0.contains_key(&buff.skill_id)))
             .then(|| (buff.skill_id, buff.effects.clone()))
         });
     if same_buff_set(&current, &desired_pairs) {

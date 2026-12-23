@@ -5,8 +5,10 @@
 //! depending on the clock, and a single global `OnDayNightChange` listener
 //! re-pumps every bearer when it flips. This port arrives at the same
 //! behaviour from the other end: `stat_modifier_effects` (which has no clock)
-//! never emits the grant, and this module rewrites the *landed buff's* stored
-//! modifiers whenever the answer changes. The stat hot path stays clock-free.
+//! never emits the grant. For a landed buff this module rewrites the buff's
+//! stored modifiers whenever the answer changes; for a passive (Shadow Sense
+//! itself) the passive pump adds `Skill::night_stat_effects` at night and the
+//! flip re-runs it. The stat hot path stays clock-free.
 //!
 //! Java keeps its bearers in a static `Set<Creature>` populated by
 //! `onStart`/`onExit`. There is no equivalent registry here, so the sweep walks
@@ -39,26 +41,20 @@ pub(crate) fn refresh_one(world: &mut World, object_id: i32, night: bool) -> boo
         buffs
             .0
             .iter()
+            // A passive's grant is the passive pump's to make (Shadow Sense
+            // 294 is a passive): `recompute_conditioned_passives` reads the
+            // clock itself, and rewriting its entry here would only be undone
+            // by the next recompute.
+            .filter(|b| !b.passive)
             .filter_map(|b| {
                 let skill = world.data.skill_data.get(b.skill_id, b.skill_level)?;
-                let grants: Vec<_> = skill
-                    .effects
-                    .iter()
-                    .filter_map(|e| match e {
-                        SkillEffect::NightStatModify { stat, amount, mode } if night => {
-                            Some(crate::model::skill::effects::StatModifierEffect {
-                                stat: *stat,
-                                mode: *mode,
-                                amount: *amount,
-                                ..Default::default()
-                            })
-                        }
-                        // During the day the grant is simply absent, which is
-                        // Java's early `return` from `pump`.
-                        SkillEffect::NightStatModify { .. } => None,
-                        _ => None,
-                    })
-                    .collect();
+                // During the day the grant is simply absent, which is Java's
+                // early `return` from `pump`.
+                let grants: Vec<_> = if night {
+                    skill.night_stat_effects().collect()
+                } else {
+                    Vec::new()
+                };
                 // Only buffs that *carry* the effect are rewritten; everything
                 // else keeps whatever it merged when it landed.
                 skill
@@ -111,9 +107,23 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
         sm_ids::IT_IS_DAWN_AND_THE_EFFECT_OF_S1_WILL_NOW_DISAPPEAR
     };
     for oid in players {
-        if !refresh_one(world, oid, night) {
+        let buff_moved = refresh_one(world, oid, night);
+        // The passive half: Shadow Sense (294) is a passive, pumped by
+        // `recompute_conditioned_passives`, which reads the clock. Only a
+        // holder of a night-gated passive pays for the re-pump.
+        let passive_moved =
+            crate::game_loop::stats::passive_skills::holds_passive_where(world, oid, |s| {
+                s.effects
+                    .iter()
+                    .any(|e| matches!(e, SkillEffect::NightStatModify { .. }))
+            }) && crate::game_loop::stats::passive_skills::recompute_conditioned_passives(
+                world, oid,
+            );
+        if !buff_moved && !passive_moved {
             continue;
         }
+        // `recalculateStats(true)`: the moved stat reaches the client.
+        crate::game_loop::character::player_info::send_user_info(world, oid);
         let knows = world
             .objects
             .get_component::<crate::model::components::skills::SkillBook>(&oid)

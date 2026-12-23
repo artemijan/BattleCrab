@@ -919,4 +919,21 @@ impl Skill {
             })
             .collect()
     }
+
+    /// `NightStatModify.pump`'s grants: each `NightStatModify` effect as the
+    /// stat modifier it merges at night. Kept out of
+    /// [`Self::stat_modifier_effects`], which has no clock; the callers that
+    /// know the hour (`night_stats` for a landed buff, the passive pump for
+    /// Shadow Sense 294) add these only while it is night.
+    pub fn night_stat_effects(&self) -> impl Iterator<Item = StatModifierEffect> + '_ {
+        self.effects.iter().filter_map(|e| match e {
+            SkillEffect::NightStatModify { stat, amount, mode } => Some(StatModifierEffect {
+                stat: *stat,
+                mode: *mode,
+                amount: *amount,
+                ..Default::default()
+            }),
+            _ => None,
+        })
+    }
 }

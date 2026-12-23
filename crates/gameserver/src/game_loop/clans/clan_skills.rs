@@ -8,7 +8,6 @@ use crate::game_loop::helpers;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::Player;
 use crate::model::components::skills::ClanSkills;
-use crate::model::skill::active_buff::ActiveBuff;
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
@@ -123,49 +122,42 @@ fn member_qualifies_for_clan_skill(
     pledge_class as i32 + 1 >= req as i32
 }
 
-/// Fold a clan (passive) skill's stat effects onto a member as a hidden
-/// permanent buff — the `passive: true` route [`crate::model::
-/// conditioned_passive_buffs`] uses, so it contributes to stats without an
-/// abnormal-status icon. Records it in [`ClanSkills`] (transient, never written
-/// to `character_skills`). Replaces any lower-level instance; a no-op if already
-/// applied at `level`.
-fn apply_clan_skill_to_member(world: &mut World, member_oid: i32, skill_id: i32, level: i32) {
+/// Java `Player.addSkill(skill, false)` for a clan, residence or siege skill:
+/// record it in [`ClanSkills`] (transient, never written to
+/// `character_skills`). Replaces any lower-level instance. Returns whether
+/// anything changed; a caller that changed something runs
+/// [`refresh_clan_passives`] once its batch is in, which is where a passive's
+/// stats are pumped — gated by its `<passiveConditions>` like any passive.
+fn apply_clan_skill_to_member(
+    world: &mut World,
+    member_oid: i32,
+    skill_id: i32,
+    level: i32,
+) -> bool {
     let existing = world
         .objects
         .get_component::<ClanSkills>(&member_oid)
         .and_then(|c| c.0.get(&skill_id).copied());
     if existing == Some(level) {
-        return;
+        return false;
     }
-    if existing.is_some() {
-        // Drop the old level's passive buff before re-adding (EffectList single slot).
-        crate::game_loop::skills::effects::handle_buff_expire(world, member_oid, skill_id);
-    }
-    if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&member_oid) {
-        c.0.insert(skill_id, level);
-    }
-    let effects = world
-        .data
-        .skill_data
-        .get(skill_id, level)
-        .map(|s| s.stat_modifier_effects())
-        .unwrap_or_default();
-    if effects.is_empty() {
-        return; // known for the skill list, but nothing to fold into stats
-    }
-    let buff = ActiveBuff::passive_pump(skill_id, level, effects);
-    apply_permanent_passive_buff(world, member_oid, buff);
+    // A level change needs no teardown here: the pump sees the old level's
+    // effects under the same id and swaps them (EffectList single slot).
+    let Some(c) = world.objects.get_component_mut::<ClanSkills>(&member_oid) else {
+        return false;
+    };
+    c.0.insert(skill_id, level);
+    true
 }
 
-/// The buff-application half of `apply_skill_effects` for a permanent passive:
-/// fold the effects into the member's stat maps, then rebroadcast UserInfo (no
-/// AbnormalStatusUpdate — passive buffs carry no icon).
-fn apply_permanent_passive_buff(world: &mut World, oid: i32, buff: ActiveBuff) {
-    crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| ctx.apply(buff));
-    // Clan skills like Clan Health / Clan Mind carry MaxHp/MaxMp modifiers that
-    // `recalculate_stats` doesn't consume — fold them into the vitals too.
-    crate::game_loop::skills::effects::recompute_max_vitals(world, oid);
-    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+/// `addSkill`'s `recalculateStats`, after clan grants changed: the passive
+/// pump re-reads every passive, the clan ones included, against its
+/// `<passiveConditions>` (Residence Guard / Dominion 32123/32124 are for the
+/// clan leader alone). Broadcasts `UserInfo` when the applied set moved.
+fn refresh_clan_passives(world: &mut World, oid: i32) {
+    if crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid) {
+        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    }
 }
 
 /// The clan's full skill set as an `(id, level)` list (for `PledgeSkillList`).
@@ -182,6 +174,7 @@ pub(crate) fn clan_skill_pairs(world: &World, clan_id: i32) -> Vec<(i32, i32)> {
 /// `PledgeSkillList`. Called on member login (`on_enter_world`).
 pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, member_oid: i32) {
     let mut applied = false;
+    let mut changed = false;
     for (id, level) in clan_skill_pairs(world, clan_id) {
         // Residence skills (a castle/clan-hall benefit) are never applied through
         // the pledge-grant channel — guards against legacy rows a pre-fix grant
@@ -191,7 +184,7 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
             continue;
         }
         if member_qualifies_for_clan_skill(world, clan_id, member_oid, id, level) {
-            apply_clan_skill_to_member(world, member_oid, id, level);
+            changed |= apply_clan_skill_to_member(world, member_oid, id, level);
             applied = true;
         }
     }
@@ -199,11 +192,19 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     // castle's residential skills on login.
     let castle_id = world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0);
     if castle_id > 0 {
-        give_residential_skills(world, member_oid, castle_id, clan_id);
+        let (any, moved) = record_residential_skills(world, member_oid, castle_id, clan_id);
+        applied |= any;
+        changed |= moved;
     }
     let fort_id = crate::game_loop::fort::fort_of(world, clan_id);
     if fort_id > 0 {
-        give_residential_skills(world, member_oid, fort_id, clan_id);
+        let (any, moved) = record_residential_skills(world, member_oid, fort_id, clan_id);
+        applied |= any;
+        changed |= moved;
+    }
+    // One pump for the whole batch.
+    if changed {
+        refresh_clan_passives(world, member_oid);
     }
     if applied {
         refresh_skill_list(world, member_oid);
@@ -240,6 +241,7 @@ pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, memb
     if clan.leader_id != member_oid || clan.level < world.data.siege_settings.siege_clan_min_level {
         return;
     }
+    // All three are active skills, so the passive pump has nothing to re-read.
     for id in SIEGE_SKILLS {
         apply_clan_skill_to_member(world, member_oid, id, 1);
     }
@@ -272,12 +274,17 @@ pub(crate) fn remove_clan_skills_from_member(world: &mut World, member_oid: i32)
     if ids.is_empty() {
         return;
     }
-    for id in ids {
-        crate::game_loop::skills::effects::handle_buff_expire(world, member_oid, id);
-    }
+    // Cleared before the buffs go: each removal re-reads the passives, and
+    // the pump must no longer count these as held.
     if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&member_oid) {
         c.0.clear();
     }
+    for id in ids {
+        crate::game_loop::skills::effects::handle_buff_expire(world, member_oid, id);
+    }
+    // `removeSkill`'s recalculation: a passive naming one of them
+    // (`OpCheckSkillList`) is re-read.
+    crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, member_oid);
     refresh_skill_list(world, member_oid);
 }
 
@@ -295,6 +302,24 @@ pub(crate) fn give_residential_skills(
     residence_id: i32,
     clan_id: i32,
 ) {
+    let (applied, changed) = record_residential_skills(world, member_oid, residence_id, clan_id);
+    if changed {
+        refresh_clan_passives(world, member_oid);
+    }
+    if applied {
+        refresh_skill_list(world, member_oid);
+    }
+}
+
+/// The recording half of [`give_residential_skills`], without the pump or
+/// the skill list, for a caller that batches them. Returns (any skill
+/// qualified, any grant changed).
+fn record_residential_skills(
+    world: &mut World,
+    member_oid: i32,
+    residence_id: i32,
+    clan_id: i32,
+) -> (bool, bool) {
     let skills: Vec<(i32, i32)> = world
         .data
         .pledge_skill_trees
@@ -303,15 +328,14 @@ pub(crate) fn give_residential_skills(
         .map(|l| (l.skill_id, l.skill_level))
         .collect();
     let mut applied = false;
+    let mut changed = false;
     for (id, level) in skills {
         if member_qualifies_for_clan_skill(world, clan_id, member_oid, id, level) {
-            apply_clan_skill_to_member(world, member_oid, id, level);
+            changed |= apply_clan_skill_to_member(world, member_oid, id, level);
             applied = true;
         }
     }
-    if applied {
-        refresh_skill_list(world, member_oid);
-    }
+    (applied, changed)
 }
 
 /// Java `AbstractResidence.removeResidentialSkills(player)` — strip a residence's
@@ -334,13 +358,14 @@ pub(crate) fn remove_residential_skills(world: &mut World, member_oid: i32, resi
         if !has {
             continue;
         }
-        crate::game_loop::skills::effects::handle_buff_expire(world, member_oid, id);
         if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&member_oid) {
             c.0.remove(&id);
         }
+        crate::game_loop::skills::effects::handle_buff_expire(world, member_oid, id);
         removed = true;
     }
     if removed {
+        crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, member_oid);
         refresh_skill_list(world, member_oid);
     }
 }
@@ -405,6 +430,11 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
             // `setPledgeClass` → `checkItemRestriction()`, which Java also
             // spells out for the ex-leader on the line after the handover.
             crate::game_loop::items::check_item_restriction(world, oid);
+            // The handover's recalculations (`removeSiegeSkills` /
+            // `addSiegeSkills`, the item checks) re-read the passives: a
+            // leader-only one (`OpSocialClass -1`, Residence Guard /
+            // Dominion 32123/32124) moves with the crown.
+            crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, oid);
             crate::game_loop::character::player_info::broadcast_user_info(world, oid);
         }
     }
@@ -443,7 +473,9 @@ pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, lev
         if !member_qualifies_for_clan_skill(world, clan_id, oid, skill_id, level) {
             continue;
         }
-        apply_clan_skill_to_member(world, oid, skill_id, level);
+        if apply_clan_skill_to_member(world, oid, skill_id, level) {
+            refresh_clan_passives(world, oid);
+        }
         helpers::send_to_player(
             world,
             oid,
@@ -480,10 +512,11 @@ pub(crate) fn remove_clan_skill(world: &mut World, clan_id: i32, skill_id: i32) 
             .get_component::<ClanSkills>(&oid)
             .is_some_and(|c| c.0.contains_key(&skill_id))
         {
-            crate::game_loop::skills::effects::handle_buff_expire(world, oid, skill_id);
             if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&oid) {
                 c.0.remove(&skill_id);
             }
+            crate::game_loop::skills::effects::handle_buff_expire(world, oid, skill_id);
+            crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, oid);
         }
         refresh_skill_list(world, oid);
     }
@@ -527,10 +560,10 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
                 .get_component::<ClanSkills>(&oid)
                 .is_some_and(|c| c.0.contains_key(&id))
             {
-                crate::game_loop::skills::effects::handle_buff_expire(world, oid, id);
                 if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&oid) {
                     c.0.remove(&id);
                 }
+                crate::game_loop::skills::effects::handle_buff_expire(world, oid, id);
             }
         }
     }

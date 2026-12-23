@@ -607,10 +607,12 @@ impl Player {
         for buff in conditioned_passive_buffs(
             data,
             &skills,
-            // Empty until enter-world grants them (`ensoul::apply_equipped`).
-            &components::skills::OptionSkills::default(),
+            // The option and clan grants are empty until enter-world grants
+            // them (`ensoul::apply_equipped`, `apply_clan_skills_to_member`).
+            &[],
             &inventory,
             hp_percent_of(vitals.cur_hp, vitals.max_hp),
+            crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis()),
             // No world yet: the equipment conditions only. Enter-world's
             // `refresh_conditioned_passives` runs the full gate.
             |skill| {
