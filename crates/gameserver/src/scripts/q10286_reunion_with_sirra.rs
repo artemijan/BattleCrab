@@ -8,7 +8,8 @@
 //! F176 on the start button. F208: Jinia's last page closed the hideout, and
 //! its "Go outside" button, which makes cond 5, had no Jinia left to answer
 //! it, so nobody could get past cond 4. Cond 5 now comes with the page, and
-//! the button does what it says.
+//! the button does what it says. Round 9: the hideout's step buttons work
+//! only at the NPC whose page carries them.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -83,21 +84,21 @@ impl QuestScript for Q10286ReunionWithSirra {
                 ctx.set_memo_state(1);
             }
             "32020-03.html" | "32760-02.html" | "32760-03.html" | "32760-04.html" if step >= 0 => {}
-            "32760-05.html" if step == 0 => {
+            "32760-05.html" if step == 0 && ctx.npc_id == JINIA => {
                 let world = ctx.npc_instance();
                 bring_sirra(ctx, world);
                 ctx.set_var(STEP, SIRRA_WAITS.to_string());
                 ctx.set_cond(3, true);
             }
             "32762-02.html" | "32762-03.html" if step == SIRRA_WAITS => {}
-            "32762-04.html" if step == SIRRA_WAITS => {
+            "32762-04.html" if step == SIRRA_WAITS && ctx.npc_id == SIRRA => {
                 if ctx.quest_items_count(BLACK_FROZEN_CORE) == 0 {
                     ctx.give_items(BLACK_FROZEN_CORE, 5);
                 }
                 ctx.set_var(STEP, "2");
                 ctx.set_cond(4, true);
             }
-            "32760-07.html" if step == 2 => {
+            "32760-07.html" if step == 2 && ctx.npc_id == JINIA => {
                 ctx.unset(STEP);
                 ctx.set_memo_state(2);
                 ctx.set_cond(5, true);

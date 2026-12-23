@@ -2,7 +2,8 @@
 //! `dist/game/data/scripts/quests/Q00240_ImTheOnlyOneYouCanTrust/`:
 //! Kintaijin wants 25 Stakato Fangs from 81; every Stakato Nest kill gives
 //! one to a party member on the quest. F176: the start button checked
-//! nothing; the port checks state and level.
+//! nothing; the port checks state and level. Round 9: the pages are
+//! answered only at Kintaijin.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -50,6 +51,9 @@ impl QuestScript for Q00240ImTheOnlyOneYouCanTrust {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
+        }
+        if ctx.npc_id != KINTAIJIN {
+            return None;
         }
         if event.eq_ignore_ascii_case("32640-3.htm") {
             if !ctx.is_created() || self.start_condition_html(ctx).is_some() {

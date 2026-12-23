@@ -4,7 +4,7 @@
 //! quest and in range is credited. F176: the start button checked nothing;
 //! the port checks level and state. F206: the reward button paid at any
 //! step, and again after the quest was done; the port pays once Zaken is
-//! dead.
+//! dead. Round 9: and only at Jeronin.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -55,7 +55,7 @@ impl QuestScript for Q10418TheImmortalPirateKing {
                 ctx.start_quest();
             }
             "30121-07.html" => {
-                if !ctx.is_started() || !ctx.is_cond(2) {
+                if !ctx.is_started() || !ctx.is_cond(2) || ctx.npc_id != JERONIN {
                     return None;
                 }
                 ctx.give_adena(359064, true);

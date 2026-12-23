@@ -5,7 +5,8 @@
 //! Rafforty gives one Forgotten Scroll of the player's choice.
 //!
 //! F176 on the start button. F208: Jinia's last page closed the hideout, so
-//! its "Go out" button had no Jinia left to answer it.
+//! its "Go out" button had no Jinia left to answer it. Round 9: the
+//! hideout's step buttons work only at the NPC whose page carries them.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -68,7 +69,7 @@ impl QuestScript for Q10287StoryOfThoseLeft {
             }
             "32020-08.html" if ctx.is_memo_state(2) => {}
             "32760-02.html" if told.is_some() => {}
-            "32760-03.html" if told == Some((false, false)) => {
+            "32760-03.html" if told == Some((false, false)) && ctx.npc_id == JINIA => {
                 ctx.set_var(JINIA_TOLD, "1");
                 ctx.set_cond(3, true);
             }
@@ -79,7 +80,7 @@ impl QuestScript for Q10287StoryOfThoseLeft {
                 return None;
             }
             "32761-02.html" if told == Some((true, false)) => {}
-            "32761-03.html" if told == Some((true, false)) => {
+            "32761-03.html" if told == Some((true, false)) && ctx.npc_id == KEGOR => {
                 ctx.set_var(KEGOR_TOLD, "1");
                 ctx.set_cond(4, true);
             }

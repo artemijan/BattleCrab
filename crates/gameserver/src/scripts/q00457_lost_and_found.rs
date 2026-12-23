@@ -11,6 +11,8 @@
 //! his small talk was sent to himself and never heard; and a player who
 //! logged out left him waiting for them. Here he appears for anyone who may
 //! take the quest, talks aloud, and a logout ends the day's escort.
+//! Round 9: the exit marker is looked for flat, as Java's
+//! `isInsideRadius2D`; the height between Gumiel and it does not count.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -68,7 +70,12 @@ fn check(ctx: &mut QuestCtx) {
         ctx.npc_say_typed_to_player(NPC_WHISPER, line);
         ctx.set_npc_script_value(strikes + 1);
     }
-    if ctx.npcs_near(ESCORT_CHECKER, 1000).is_empty() {
+    let out = ctx
+        .world
+        .npcs_with_id(ESCORT_CHECKER)
+        .iter()
+        .any(|&marker| ctx.in_range_of_npc(marker, 1000, false));
+    if !out {
         ctx.start_quest_timer("CHECK", 1000);
         return;
     }

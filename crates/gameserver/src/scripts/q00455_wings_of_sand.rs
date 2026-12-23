@@ -6,6 +6,9 @@
 //! state; the port starts only a new quest. F202: the baby dragons dropped
 //! for anyone who held the quest in any state, finished ones included,
 //! moving their cond; the port gives them only while the quest runs.
+//! Round 9: the pages are answered only at a Separated Soul, and the
+//! party range is measured flat and from both edges, as Java's
+//! `checkIfInRange(.., false)`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -86,7 +89,8 @@ impl QuestScript for Q00455WingsOfSand {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() || ctx.player_level() < MIN_LEVEL {
+        if !ctx.has_qs() || !SEPARATED_SOULS.contains(&ctx.npc_id) || ctx.player_level() < MIN_LEVEL
+        {
             return None;
         }
         match event {
@@ -126,13 +130,22 @@ impl QuestScript for Q00455WingsOfSand {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
+        // `checkIfInRange(range, npc, player, false)`: flat, and widened by
+        // both collision radii.
+        fn radius(world: &crate::world::World, oid: i32) -> f64 {
+            world
+                .objects
+                .get_component::<crate::model::components::space::Collision>(&oid)
+                .map_or(0.0, |c| c.radius)
+        }
         let npc = ctx.npc;
-        let range = f64::from(ctx.world.cfg.character.alt_party_range);
+        let range = f64::from(ctx.world.cfg.character.alt_party_range) + radius(ctx.world, npc);
         for member in ctx.players_for_each(true, false) {
             ctx.retarget(member);
+            let reach = range + radius(ctx.world, member);
             if !ctx.has_qs()
                 || !ctx.is_started()
-                || !crate::geo::distance::within_3d(ctx.world, member, npc, range)
+                || !crate::geo::distance::within_2d(ctx.world, member, npc, reach)
                 || ctx.roll(1000) >= CHANCE
             {
                 continue;

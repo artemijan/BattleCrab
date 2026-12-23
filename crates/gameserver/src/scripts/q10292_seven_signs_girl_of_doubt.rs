@@ -8,7 +8,8 @@
 //! F176 on the start button. F209: one player's two creatures made Elcadia
 //! busy in every tent; Franz's last button set the quest back to cond 2 at
 //! any time; and Wood's page for a player who is done does not exist under
-//! the name asked for.
+//! the name asked for. Round 9: the step buttons work only at the NPC whose
+//! page carries them.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -80,6 +81,9 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
         }
         let cond = ctx.cond();
         let marks = cond == 4 && ctx.quest_items_count(ELCADIAS_MARK) >= MARK_COUNT;
+        // Java takes a step's button at any NPC; each belongs to the NPC
+        // whose page carries it.
+        let at_elcadia = ctx.npc_id == ELCADIA;
         match event {
             "32593-04.htm" | "32593-06.htm" | "32597-02.html" | "32597-06.html" => {}
             "32593-05.htm" => {
@@ -88,18 +92,18 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
                 }
                 ctx.start_quest();
             }
-            "32597-07.html" if cond == 1 => ctx.set_cond(2, true),
+            "32597-07.html" if cond == 1 && ctx.npc_id == FRANZ => ctx.set_cond(2, true),
             "32784-02.html" if cond == 2 => {}
-            "32784-03.html" if cond == 2 => ctx.set_cond(3, true),
+            "32784-03.html" if cond == 2 && at_elcadia => ctx.set_cond(3, true),
             "32784-06.html" if marks => ctx.play_sound(quest_sounds::MIDDLE),
-            "32784-08.html" if marks => {
+            "32784-08.html" if marks && at_elcadia => {
                 ctx.take_items(ELCADIAS_MARK, MARK_COUNT);
                 ctx.set_cond(5, true);
             }
             "32784-12.html" | "32784-13.html" if cond == 6 => {}
-            "32784-14.html" if cond == 6 => ctx.set_cond(7, true),
+            "32784-14.html" if cond == 6 && at_elcadia => ctx.set_cond(7, true),
             "SPAWN" => {
-                if cond == 5 && ctx.npc_id == ELCADIA && !under_test(ctx) {
+                if cond == 5 && at_elcadia && !under_test(ctx) {
                     ctx.unset(FELLED);
                     let world = ctx.npc_instance();
                     for (id, at) in [
@@ -111,7 +115,7 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
                 }
                 return None;
             }
-            "30832-02.html" if cond == 7 => ctx.set_cond(8, true),
+            "30832-02.html" if cond == 7 && ctx.npc_id == HARDIN => ctx.set_cond(8, true),
             "30832-03.html" if cond == 8 => {}
             _ => return None,
         }

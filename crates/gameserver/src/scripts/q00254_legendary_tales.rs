@@ -4,7 +4,8 @@
 //! from 80 on, and pays a Vesper weapon of the player's choice. F176: the
 //! start button checks nothing; the port checks level and state. F202: a
 //! dragon's death gave a skull to every party member on the quest wherever
-//! they stood; the port gives it to those in party range.
+//! they stood; the port gives it to those in party range. Round 9: the
+//! buttons, the Vesper reward's included, are answered only at Gilmore.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -95,6 +96,9 @@ impl QuestScript for Q00254LegendaryTales {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
+        }
+        if ctx.npc_id != GILMORE {
+            return None;
         }
         match event {
             "30754-05.html" => {

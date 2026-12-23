@@ -8,7 +8,8 @@
 //! anywhere, at any cond and over and over, with its monsters each time;
 //! Elcadia's blessing fell on herself and not on the player; Eris's reward
 //! button did not ask about the subclass her page refuses; and the Odd Globe
-//! would not take back a player who left before seeing Eris again.
+//! would not take back a player who left before seeing Eris again. Round 9:
+//! Eris's step button works only at Eris.
 
 use super::ssq_monastery_of_silence::{ELCADIA as ELCADIA_INSTANCE, ERIS, monastery_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -151,7 +152,7 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
                 ctx.start_quest();
             }
             "32792-02.html" if cond == 1 => {}
-            "32792-03.html" if cond == 1 => ctx.set_cond(2, true),
+            "32792-03.html" if cond == 1 && ctx.npc_id == ERIS => ctx.set_cond(2, true),
             "32792-04.html" | "32792-05.html" | "32792-06.html" | "32803-02.html"
             | "32803-03.html" | "32822-02.html"
                 if cond == 2 => {}

@@ -7,7 +7,8 @@
 //! F176 on the start button. F210: the fight's timers were buttons too, so
 //! the player could go to Etis without the movie; the way out worked with
 //! Etis alive; the quest went back to cond 2 whenever the fight began; and a
-//! player refused by Eris was shown nothing.
+//! player refused by Eris was shown nothing. Round 9: Elcadia's, Hardin's and
+//! Franz's step buttons (Franz's pays) work only at their own NPC.
 
 use super::ssq_library_of_sages::both_to;
 use super::ssq_monastery_of_silence::{ELCADIA as ELCADIA_INSTANCE, ERIS, monastery_of};
@@ -92,9 +93,9 @@ impl QuestScript for Q10296SevenSignsPowerOfTheSeal {
                 }
                 return None;
             }
-            "32784-03.html" if cond == 3 => ctx.set_cond(4, true),
-            "30832-03.html" if cond == 4 => ctx.set_cond(5, true),
-            "32597-03.html" if cond == 5 => {
+            "32784-03.html" if cond == 3 && ctx.npc_id == ELCADIA => ctx.set_cond(4, true),
+            "30832-03.html" if cond == 4 && ctx.npc_id == HARDIN => ctx.set_cond(5, true),
+            "32597-03.html" if cond == 5 && ctx.npc_id == FRANZ => {
                 ctx.unset(ETIS_KILLED);
                 ctx.reward_items(CERTIFICATE_OF_DAWN, 1);
                 ctx.add_exp_and_sp(70_000_000, 16_800);

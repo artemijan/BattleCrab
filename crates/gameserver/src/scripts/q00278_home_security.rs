@@ -3,7 +3,8 @@
 //! repeatable from 82: 300 Sel Mahum Manes from the Beast Farm's raiders
 //! for enchant scrolls or Water Crystals. F176: the start button checked
 //! nothing; the port checks level and state. F206: the reward button paid
-//! at any step; the port pays for the 300 manes.
+//! at any step; the port pays for the 300 manes. Round 9: the buttons are
+//! answered only at Tunatun.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -59,7 +60,7 @@ impl QuestScript for Q00278HomeSecurity {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        if !ctx.has_qs() || ctx.npc_id != TUNATUN {
             return None;
         }
         let old_enough = ctx.player_level() >= MIN_LEVEL;

@@ -3,7 +3,8 @@
 //! page starts this daily from 82. Sophia names one of eight old friends to
 //! return the book to, each with their own reward. F206: any of the eight
 //! paid out the named one's reward; the port pays only at the one Sophia
-//! named.
+//! named. Round 9: Sophia's buttons are answered only at Sophia; Java
+//! named the friend and swapped the books at any NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -93,6 +94,7 @@ impl QuestScript for Q00464Oath {
             return None;
         }
         match event {
+            "32596-02.html" | "32596-03.html" | "32596-04.html" if ctx.npc_id != SOPHIA => None,
             "32596-02.html" | "32596-03.html" => Some(event.to_string()),
             "32596-04.html" => {
                 if ctx.quest_items_count(BOOK) == 0 {

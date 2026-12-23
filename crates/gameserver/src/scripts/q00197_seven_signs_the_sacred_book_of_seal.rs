@@ -8,7 +8,8 @@
 //! whether he was busy), and `despawn` was a plain event; the port runs one
 //! fight at a time and `despawn` only as the monster's timer. Java's
 //! script-wide busy flag is Lawrence's: he is busy while the monster he
-//! called lives.
+//! called lives. Round 9: his fight button shows his page (Java forgot
+//! it).
 
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -116,33 +117,32 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
                 true
             }
             "32595-02.html" | "32595-03.html" => cond == 3,
-            "32595-04.html" => {
+            "32595-04.html" if cond == 3 && ctx.npc_id == LAWRENCE => {
                 let (lawrence, player) = (ctx.npc, ctx.player);
-                // F203: one fight at a time.
-                if cond == 3
-                    && ctx.npc_id == LAWRENCE
-                    && !alive(ctx, ctx.npc_var_int_of(lawrence, FIGHT))
-                {
-                    let name = ctx.player_name();
-                    npc_say_param(
-                        ctx.world,
-                        lawrence,
-                        THAT_STRANGER_MUST_BE_DEFEATED,
-                        Some(&name),
-                    );
-                    if let Some(monster) =
-                        ctx.add_spawn(SHILENS_EVIL_THOUGHTS, MONSTER_AT, false, 0, 0)
-                    {
-                        ctx.set_npc_var_int_of(lawrence, FIGHT, monster);
-                        ctx.npc_say_of(monster, YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM);
-                        ctx.npc_set_running(monster);
-                        ctx.npc_add_damage_hate(monster, player, 0.0, 999.0);
-                        ctx.npc_attack_player_desire(monster, player);
-                        ctx.start_quest_timer_on("despawn", 300_000, monster);
-                    }
+                // F203: one fight at a time; a busy Lawrence answers his
+                // busy page, as his talk does.
+                if alive(ctx, ctx.npc_var_int_of(lawrence, FIGHT)) {
+                    return Some("32595-05.html".to_string());
                 }
-                // Java answers nothing here, its page or not.
-                false
+                let name = ctx.player_name();
+                npc_say_param(
+                    ctx.world,
+                    lawrence,
+                    THAT_STRANGER_MUST_BE_DEFEATED,
+                    Some(&name),
+                );
+                if let Some(monster) = ctx.add_spawn(SHILENS_EVIL_THOUGHTS, MONSTER_AT, false, 0, 0)
+                {
+                    ctx.set_npc_var_int_of(lawrence, FIGHT, monster);
+                    ctx.npc_say_of(monster, YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM);
+                    // Java's `setRunning`, 999 hate and ATTACK: one
+                    // `addAttackPlayerDesire`, not 999 on top of it.
+                    ctx.npc_attack_player_desire(monster, player);
+                    ctx.start_quest_timer_on("despawn", 300_000, monster);
+                }
+                // Round 9 (J): Java's branch forgets `htmltext = event`, so
+                // Lawrence's cry at the monster never showed.
+                true
             }
             "32595-06.html" | "32595-07.html" | "32595-08.html" => cond == 4 && sculpture,
             "32595-09.html" if cond == 4 && sculpture => {

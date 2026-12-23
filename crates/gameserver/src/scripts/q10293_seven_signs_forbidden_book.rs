@@ -6,6 +6,7 @@
 //! biography.
 //!
 //! F176 on the start button. F210: the reward button paid at any cond.
+//! Round 9: the step buttons work only at the NPC whose page carries them.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -68,6 +69,9 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
             return None;
         }
         let cond = ctx.cond();
+        // Java takes a step's button at any NPC; each belongs to the NPC
+        // whose page carries it.
+        let at_sophia = ctx.npc_id == SOPHIA2;
         match event {
             "32784-03.htm" | "32784-05.html" | "32861-13.html" | "32863-02.html"
             | "32863-03.html" => {}
@@ -87,14 +91,14 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
                 return Some("32784-09.html".to_string());
             }
             "32785-02.html" if cond == 1 => {}
-            "32785-07.html" if cond == 4 => ctx.set_cond(5, true),
+            "32785-07.html" if cond == 4 && ctx.npc_id == ELCADIA_INSTANCE => ctx.set_cond(5, true),
             "32596-03.html" | "32596-04.html" if (1..8).contains(&cond) => {}
             "32861-02.html" | "32861-03.html" if cond == 1 => {}
-            "32861-04.html" if cond == 1 => ctx.set_cond(2, true),
+            "32861-04.html" if cond == 1 && at_sophia => ctx.set_cond(2, true),
             "32861-07.html" if cond == 3 => {}
-            "32861-08.html" if cond == 3 => ctx.set_cond(4, true),
-            "32861-11.html" if cond == 5 => ctx.set_cond(6, true),
-            "32809-02.html" if cond == 6 => {
+            "32861-08.html" if cond == 3 && at_sophia => ctx.set_cond(4, true),
+            "32861-11.html" if cond == 5 && at_sophia => ctx.set_cond(6, true),
+            "32809-02.html" if cond == 6 && ctx.npc_id == PILE_OF_BOOKS1 => {
                 ctx.set_cond(7, true);
                 ctx.give_items(SOLINAS_BIOGRAPHY, 1);
             }
