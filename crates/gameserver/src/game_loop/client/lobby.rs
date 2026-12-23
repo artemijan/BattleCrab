@@ -832,7 +832,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         session.send(pkt);
     }
     session.send(ew::ex_get_bookmark_info(&bundle.player));
-    for pkt in ew::item_lists(&bundle.inventory, data) {
+    // Every row available here: the conditions need the player in the world
+    // store, so `conditions::on_enter_world` re-sends the red ones after spawn.
+    for pkt in ew::item_lists(&bundle.inventory, data, &[]) {
         session.send(pkt);
     }
     session.send(server_packets::shortcut_init(
@@ -1168,6 +1170,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     item_mana::on_enter_world(world, object_id);
     // …and its `isTimeLimitedItem` half: what expired while away goes now.
     crate::game_loop::items::life_time::on_enter_world(world, object_id);
+    // The item rows `Item.isAvailable()` draws red, now the player is spawned.
+    crate::game_loop::items::conditions::on_enter_world(world, object_id);
     // `PetitionManager.checkPetitionMessages`: a pending consultation replays.
     crate::game_loop::moderation::petition::on_enter_world(world, object_id);
     // `if (getClanJoinExpiryTime() > currentTimeMillis())`: still under the

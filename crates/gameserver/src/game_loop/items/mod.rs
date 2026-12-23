@@ -8,7 +8,7 @@ pub(crate) mod armor_sets;
 pub(crate) mod attributes;
 pub(crate) mod augment;
 pub(crate) mod compound;
-mod conditions;
+pub(crate) mod conditions;
 pub(crate) mod crystallize;
 pub(crate) mod cursed_weapon;
 pub mod enchant;

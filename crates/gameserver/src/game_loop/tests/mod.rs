@@ -298,6 +298,7 @@ mod romp_wilbert_tests;
 mod round10_click_tests;
 mod round12_clan_passive_tests;
 mod round12_items_a_tests;
+mod round12_items_b_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

@@ -71,6 +71,22 @@ pub(crate) fn write_item_entry(
     template: &ItemTemplate,
     equipped: bool,
 ) {
+    write_item_row(w, item, template, equipped, true);
+}
+
+/// [`write_item_entry`] with the "available" byte given: Java's
+/// `Item.isAvailable()`, the item's `<cond>` blocks tested on its owner, which
+/// the client draws red when false. Only the owner's own lists ask
+/// (`ItemList`, `ExQuestItemList`, `InventoryUpdate`); the caller computes it
+/// with the world (`game_loop::items::conditions::unavailable_items`), and
+/// every other row is written available.
+pub(crate) fn write_item_row(
+    w: &mut PacketWriter,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+    equipped: bool,
+    available: bool,
+) {
     let augmented = item.is_augmented();
     let ensouled = item.ensoul_options != [0; 2] || item.ensoul_special_option != 0;
     let enchant_options = template.enchant_options_at(item.enchant_level);
@@ -128,7 +144,7 @@ pub(crate) fn write_item_entry(
     } else {
         -9999
     });
-    w.write_u8(1); // available
+    w.write_u8(u8::from(available)); // `isAvailable()`: 0 draws it red
     w.write_u8(0); // protocol 140
     w.write_u8(0); // protocol 140
     if augmented {
@@ -186,11 +202,13 @@ pub(crate) fn templated_items<'a>(
 
 /// `ItemList` (0x11), protocol 140: Java sends it twice, `send_type` 1 (the
 /// header: no items) and then 2 (the items). Quest items go in
-/// `ExQuestItemList` instead.
+/// `ExQuestItemList` instead. `unavailable` are the object ids whose row says
+/// unavailable (see [`write_item_row`]).
 pub fn item_list(
     inventory: &crate::model::inventory::Inventory,
     data: &GameData,
     send_type: u8,
+    unavailable: &[i32],
 ) -> Vec<u8> {
     let entries: Vec<_> = templated_items(inventory, data)
         .filter(|(_, t)| !t.is_quest_item)
@@ -204,7 +222,8 @@ pub fn item_list(
         w.write_i32(entries.len() as i32);
         for (item, template) in &entries {
             let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
-            write_item_entry(&mut w, item, template, equipped);
+            let available = !unavailable.contains(&item.object_id);
+            write_item_row(&mut w, item, template, equipped, available);
         }
     } else {
         w.write_u8(1);
@@ -258,19 +277,22 @@ pub fn gm_view_item_list(
 /// `inventory` supplies the equipped flag (an arrow stack still on the
 /// paperdoll, an enchant landing on a worn piece); a `Removed` instance is by
 /// definition off the paperdoll, and the entry falls back to unequipped when
-/// the owner has no inventory at all.
+/// the owner has no inventory at all. `unavailable` are the object ids whose
+/// row says unavailable (see [`write_item_row`]).
 pub fn inventory_update_changes(
     data: &GameData,
     inventory: Option<&crate::model::inventory::Inventory>,
     changes: &[crate::model::inventory::ItemChange],
+    unavailable: &[i32],
 ) -> Vec<u8> {
-    item_changes_packet(0x21, data, inventory, changes)
+    item_changes_packet(0x21, data, inventory, changes, unavailable)
 }
 
 /// `PetInventoryUpdate` (0xB4) — Java's `Pet.destroyItem` /
 /// `destroyItemByItemId` / `transferItem` tell the owner what changed in the
 /// pet's bag. The same `AbstractInventoryUpdate.writeItems` body as
 /// [`inventory_update_changes`]; `inventory` is the pet's, for the worn flag.
+/// Every row is available: Java's `isAvailable()` is true for a `PET` item.
 pub fn pet_inventory_update_changes(
     data: &GameData,
     inventory: Option<&crate::model::inventory::Inventory>,
@@ -281,6 +303,7 @@ pub fn pet_inventory_update_changes(
         data,
         inventory,
         changes,
+        &[],
     )
 }
 
@@ -290,6 +313,7 @@ fn item_changes_packet(
     data: &GameData,
     inventory: Option<&crate::model::inventory::Inventory>,
     changes: &[crate::model::inventory::ItemChange],
+    unavailable: &[i32],
 ) -> Vec<u8> {
     use crate::model::inventory::ItemChange;
     let mut w = PacketWriter::new();
@@ -321,7 +345,8 @@ fn item_changes_packet(
         let equipped = kind != 3
             && inventory.is_some_and(|inv| inv.paperdoll_slot_of(item.object_id).is_some());
         w.write_i16(kind);
-        write_item_entry(&mut w, item, template, equipped);
+        let available = !unavailable.contains(&item.object_id);
+        write_item_row(&mut w, item, template, equipped, available);
     }
     w.into_bytes()
 }
@@ -811,6 +836,7 @@ pub fn ex_quest_item_list(
     inventory: &crate::model::inventory::Inventory,
     data: &GameData,
     send_type: u8,
+    unavailable: &[i32],
 ) -> Vec<u8> {
     let entries: Vec<_> = templated_items(inventory, data)
         .filter(|(_, t)| t.is_quest_item)
@@ -824,7 +850,8 @@ pub fn ex_quest_item_list(
     }
     w.write_i32(entries.len() as i32);
     for (item, template) in &entries {
-        write_item_entry(&mut w, item, template, false);
+        let available = !unavailable.contains(&item.object_id);
+        write_item_row(&mut w, item, template, false, available);
     }
     write_inventory_block(&mut w, inventory);
     w.into_bytes()
@@ -832,12 +859,16 @@ pub fn ex_quest_item_list(
 
 /// The four packets of `Player.sendItemList` and the enter-world burst:
 /// `ItemList` 1 and 2, then `ExQuestItemList` 1 and 2.
-pub fn item_lists(inventory: &crate::model::inventory::Inventory, data: &GameData) -> [Vec<u8>; 4] {
+pub fn item_lists(
+    inventory: &crate::model::inventory::Inventory,
+    data: &GameData,
+    unavailable: &[i32],
+) -> [Vec<u8>; 4] {
     [
-        item_list(inventory, data, 1),
-        item_list(inventory, data, 2),
-        ex_quest_item_list(inventory, data, 1),
-        ex_quest_item_list(inventory, data, 2),
+        item_list(inventory, data, 1, unavailable),
+        item_list(inventory, data, 2, unavailable),
+        ex_quest_item_list(inventory, data, 1, unavailable),
+        ex_quest_item_list(inventory, data, 2, unavailable),
     ]
 }
 

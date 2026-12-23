@@ -759,9 +759,10 @@ impl Inventory {
     ///
     /// `mana` is the moved instance's remaining shadow-item mana. Java moves the
     /// same `Item` object between containers, so its `_mana` rides along; here
-    /// the instance is rebuilt, so the caller has to carry it. Pass `-1` when
-    /// the item is genuinely new (server-generated adena, mail payouts) —
-    /// re-deriving it from the template instead would **refill** a worn shadow
+    /// the instance is rebuilt, so the caller has to carry it. A genuinely new
+    /// item (server-generated adena, a mail or auction prize) passes the
+    /// template's `duration`, as Java's `Item` constructor stamps it — but a
+    /// moved one must not: re-deriving it from the template would **refill** a worn shadow
     /// weapon on every private-warehouse round trip, and the private warehouse
     /// is the one container that accepts them (`Item.isDepositable`:
     /// `isPrivateWareHouse || (isTradeable() && !isShadowItem())`).
