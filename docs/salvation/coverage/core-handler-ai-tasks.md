@@ -56,17 +56,17 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/ai/AbstractAI.java` | 774 | ported, not audited | `game_loop/combat/intent.rs`, `game_loop/npc/ai/intentions.rs` | intention switching, `getClientMovingToPawnOffset`, follow task |
-| `gameserver/ai/Action.java` | 84 | ported, not audited | `game_loop/npc/ai/intentions.rs` | enum (THINK, ATTACKED …) |
+| `gameserver/ai/AbstractAI.java` | 774 | audited, round 7 | `game_loop/combat/intent.rs`, `game_loop/npc/ai/intentions.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
+| `gameserver/ai/Action.java` | 84 | audited, round 7 | `game_loop/npc/ai/intentions.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/AirShipAI.java` | 172 | ported, not audited | `game_loop/space/airships.rs` |  |
-| `gameserver/ai/AttackableAI.java` | 1599 | ported, not audited | `game_loop/npc/ai/{think,hate,faction,perception,tactics,movement}.rs` | monster think/attack/cast, aggro scan, faction call, leash, parameterized-cast gating; largest unaudited AI file |
+| `gameserver/ai/AttackableAI.java` | 1599 | audited, round 7 | `game_loop/npc/ai/{think,hate,faction,perception,tactics,movement}.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/BoatAI.java` | 180 | ported, not audited | `game_loop/space/boats.rs` | port snaps ferries waypoint to waypoint; R15 checked routes/fares, not BoatAI |
-| `gameserver/ai/CreatureAI.java` | 1369 | partial | `game_loop/combat/intent.rs`, `game_loop/character/sit_stand.rs` | parity-checked.md "Movement and actions": arrival sit and ready-to-act deferral; thinkAttack/thinkCast/move/attacked handlers not audited |
-| `gameserver/ai/DistrustAI.java` | 67 | ported, not audited | `game_loop/npc/ai/think.rs` | implemented from Java in the S7 `Distrust` slice (PLAN); no audit |
+| `gameserver/ai/CreatureAI.java` | 1369 | audited, round 7 | `game_loop/combat/intent.rs`, `game_loop/character/sit_stand.rs`, `game_loop/npc/ai/` | parity-audit-2026-12-23-round7-monster-ai.md (the NPC side); parity-checked.md "Movement and actions" (arrival sit, ready-to-act deferral); player thinkCast/thinkPickUp/thinkInteract not reached |
+| `gameserver/ai/DistrustAI.java` | 67 | audited, round 7 | `game_loop/npc/ai/think.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/DoorAI.java` | 169 | ported, round 7 | `game_loop/siege/doors.rs::call_defenders` (from `combat/intent.rs::apply_door_damage`) | `onActionAttacked`: visible `Defender`s within their clan-help range get 15 aggression on the attacker; the empty intention handlers need nothing; test `a_struck_door_calls_defenders_in_clan_help_range` |
 | `gameserver/ai/DoppelgangerAI.java` | 286 | ported, not audited | `game_loop/npc/doppelganger.rs` | only "the part a clone ever runs" is ported (module doc) |
-| `gameserver/ai/FriendlyNpcAI.java` | 233 | ported, not audited | `game_loop/npc/ai/friendly.rs` | implemented in S7 script hooks (PLAN); no audit |
-| `gameserver/ai/Intention.java` | 54 | ported, not audited | `game_loop/npc/ai/intentions.rs`, `game_loop/servitor/ai.rs` | enum |
+| `gameserver/ai/FriendlyNpcAI.java` | 233 | audited, round 7 | `game_loop/npc/ai/friendly.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
+| `gameserver/ai/Intention.java` | 54 | audited, round 7 | `game_loop/npc/ai/intentions.rs`, `game_loop/servitor/ai.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/NextAction.java` | 82 | audited | `game_loop/character/sit_stand.rs`, `game_loop/combat/intent.rs` | parity-checked.md "Movement and actions": deferred skill/move/equip after a cast or attack (fixed 2026-12-22) |
 | `gameserver/ai/PlayableAI.java` | 116 | ported, not audited | `game_loop/combat/intent.rs`, `game_loop/combat/pvp.rs` | attack/cast refusals for playables |
 | `gameserver/ai/PlayerAI.java` | 441 | partial | `game_loop/combat/intent.rs`, `game_loop/combat/target.rs` | parity-checked.md "Movement and actions" (deferred actions); thinkCast/thinkPickUp/thinkInteract not audited |
@@ -245,14 +245,14 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/taskmanagers/AttackStanceTaskManager.java` | 170 | ported, not audited | `game_loop/combat/mod.rs`, `game_loop/net/session.rs` |  |
-| `gameserver/taskmanagers/AttackableThinkTaskManager.java` | 132 | ported, not audited | `game_loop/npc/ai/mod.rs` |  |
+| `gameserver/taskmanagers/AttackableThinkTaskManager.java` | 132 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/AutoPlayTaskManager.java` | 423 | ported, not audited | `game_loop/automation/play.rs` | auto-play off on this dist (`EnableAutoPlay = False`) |
 | `gameserver/taskmanagers/AutoPotionTaskManager.java` | 160 | ported, not audited | `game_loop/automation/potions.rs` |  |
 | `gameserver/taskmanagers/AutoUseTaskManager.java` | 607 | ported, not audited | `game_loop/automation/use_items.rs` | PLAN R12f touched its reuse handling; not audited |
 | `gameserver/taskmanagers/BuyListTaskManager.java` | 136 | ported, not audited | `game_loop/commerce/shop.rs`, `scheduler.rs` |  |
 | `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | ported, not audited | `game_loop/combat/mod.rs`, `scheduler.rs` |  |
 | `gameserver/taskmanagers/CreatureFollowTaskManager.java` | 185 | ported, not audited | `game_loop/npc/ai/follow.rs`, `game_loop/combat/intent.rs` |  |
-| `gameserver/taskmanagers/CreatureSeeTaskManager.java` | 79 | ported, not audited | `game_loop/quests/dispatch.rs`, `scheduler.rs` |  |
+| `gameserver/taskmanagers/CreatureSeeTaskManager.java` | 79 | audited, round 7 | `game_loop/quests/dispatch.rs`, `scheduler.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/DecayTaskManager.java` | 179 | ported, not audited | `game_loop/combat/death/mod.rs`, `scheduler.rs` |  |
 | `gameserver/taskmanagers/GameTimeTaskManager.java` | 131 | ported, not audited | `game_loop/upkeep/game_time.rs` | night check used by `formula_parity.rs` transcriptions only |
 | `gameserver/taskmanagers/ItemAppearanceTaskManager.java` | 96 | ported, not audited | `game_loop/items/appearance.rs` |  |
@@ -263,7 +263,7 @@ By package (units / lines):
 | `gameserver/taskmanagers/MovementTaskManager.java` | 157 | ported, not audited | `game_loop/mod.rs` |  |
 | `gameserver/taskmanagers/PlayerAutoSaveTaskManager.java` | 105 | ported, not audited | `game_loop/mod.rs`, `world.rs` |  |
 | `gameserver/taskmanagers/PvpFlagTaskManager.java` | 94 | ported, not audited | `game_loop/combat/pvp.rs` |  |
-| `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | ported, not audited | `game_loop/npc/ai/mod.rs` |  |
+| `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | ported, not audited | `game_loop/npc/mod.rs`, `game_loop/combat/death/mod.rs` |  |
 
 ### gameserver/ui

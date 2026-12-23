@@ -9,7 +9,6 @@ use super::archer_backs_off;
 use super::chase;
 use super::check_hate;
 use super::check_target;
-use super::faction_call;
 use super::guard_aggro_scan;
 use super::move_npc_to;
 use super::notices_target;
@@ -20,6 +19,7 @@ use super::set_active;
 use super::set_hate_for;
 use super::shuffle_off_a_stacked_mob;
 use super::stop_npc;
+use super::summons_in_range_los;
 use super::target_reconsider;
 use crate::data::npc_data::AiType;
 use crate::game_loop;
@@ -37,6 +37,14 @@ use crate::model::npc::NpcAi;
 use crate::model::npc::NpcIntention;
 use crate::network::server_packets;
 use crate::world::World;
+/// `thinkAttack`: a mob that cannot see its target walks towards it only from
+/// closer than this (3D).
+const CHASE_UNSEEN_RANGE: f64 = 6000.0;
+
+/// `thinkActive`: `Rnd.get(500) == 0` — the idle mob's chance to forget who
+/// attacked it.
+const FORGET_ATTACKERS_RATE: i32 = 500;
+
 pub(super) fn think(world: &mut World, npc_oid: i32) {
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
         return;
@@ -248,6 +256,16 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
                 game_loop::queen_ant::on_aggro_range_enter(world, npc_oid, npc_id, player_oid);
             }
         }
+        // The scan takes every `Playable` in range, so an owned summon is
+        // noticed on its own. Its first sight seeds 1 hate (`addDamageHate(t,
+        // 0, 0)` with no player behind it) and raises no `onAggroRangeEnter`;
+        // `ON_NPC_HATE` is asked about the owner, the player Java means.
+        let mut summons = summons_in_range_los(world, npc_oid, region, (nx, ny, nz), aggro_range);
+        summons.retain(|&summon| {
+            let owner = game_loop::servitor::owner_of(world, summon).unwrap_or(0);
+            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, owner)
+        });
+        set_hate_for(world, npc_oid, summons);
     }
 
     // Town guards hunt PKs (`isAggressiveTowards`, the `me instanceof Guard`
@@ -258,10 +276,12 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // this a PK-hunting rule rather than general aggression — and it is the
     // *only* way a guard aggros a player, since the generic scan above is
     // monster-only (see the `is_monster()` note there).
-    if world
-        .objects
-        .get_component::<npc::Npc>(&npc_oid)
-        .is_some_and(|n| n.is_guard(world))
+    // Like every other scan it waits out the calm window (`_globalAggro >= 0`).
+    if global_aggro >= 0
+        && world
+            .objects
+            .get_component::<npc::Npc>(&npc_oid)
+            .is_some_and(|n| n.is_guard(world))
     {
         guard_aggro_scan(world, npc_oid, region);
     }
@@ -330,6 +350,45 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         }
     }
 
+    // "Chance to forget attackers after some time": at full HP and MP, a mob
+    // that someone has attacked (`getAttackByList()`, the damage tally here)
+    // drops its whole list on a 1-in-500 roll.
+    let full = world
+        .objects
+        .get_component::<components::stats::Vitals>(&npc_oid)
+        .is_some_and(|v| v.cur_hp >= f64::from(v.max_hp) && v.cur_mp >= f64::from(v.max_mp));
+    let attacked = world
+        .objects
+        .get_component::<AggroList>(&npc_oid)
+        .is_some_and(|a| a.0.values().any(|i| i.damage > 0.0));
+    if full && attacked && world.roll(FORGET_ATTACKERS_RATE) == 0 {
+        super::clear_aggro(world, npc_oid);
+    }
+
+    // `if (!npc.canReturnToSpawnPoint()) return;` — ahead of walking home, the
+    // minion follow and the random walk alike.
+    if !npc::spawn_scripts::returns_home(world, npc_oid) {
+        return;
+    }
+
+    // A minion has no spawn of its own (`MinionList.initializeNpc` never sets
+    // one), so it neither walks home nor wanders: it keeps to its leader while
+    // the leader lives, and otherwise stands.
+    if let Some(&npc::minions::MinionOf(leader)) = world
+        .objects
+        .get_component::<npc::minions::MinionOf>(&npc_oid)
+    {
+        let leader_alive = world
+            .objects
+            .get_component::<components::stats::Vitals>(&leader)
+            .is_some_and(|v| !v.dead)
+            && !helpers::is_alike_dead(world, leader);
+        if leader_alive {
+            follow_leader(world, npc_oid, leader);
+        }
+        return;
+    }
+
     // No target: either return to the spawn anchor when drifted too far
     // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
     // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).
@@ -367,8 +426,11 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     }
     let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
     if dist_sq > max_drift * max_drift {
+        // `!npc.isWalker()`: a route NPC's way home is its route. And
         // `onIntentionMoveTo` refuses a caster.
-        if !npc::spawn_scripts::returns_home(world, npc_oid)
+        if world
+            .objects
+            .has_component::<npc::walkers::WalkState>(&npc_oid)
             || world
                 .objects
                 .has_component::<components::combat::Casting>(&npc_oid)
@@ -378,7 +440,59 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         // Drifted out of range with nothing to chase: walk back home.
         move_npc_to(world, npc_oid, spawn.0, spawn.1, spawn.2);
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
+        // The random-walk roll first offers the mob its buffs; one that finds
+        // a target ends the think.
+        if npc::cast::try_idle_buff(world, npc_oid) {
+            return;
+        }
         random_walk_move(world, npc_oid, (x, y, z), spawn);
+    }
+}
+
+/// `thinkActive`'s "Minions following leader": keep within 200 of the leader
+/// (500 for a raid boss's escort), in step with its gait; past that, head for
+/// Java's odd point near it (`x1 = Rnd(60, 2·offset)`, `y1 = √(Rnd(x1,
+/// 2·offset)² − x1²)`, each folded back by `offset` or `minRadius` 30), and
+/// within it try the buffs on the 1-in-30 roll.
+fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
+    const MIN_RADIUS: i32 = 30;
+    let offset = if npc::minions::is_raid_minion(world, npc_oid) {
+        500
+    } else {
+        200
+    };
+    let leader_running = world
+        .objects
+        .get_component::<components::stats::Speeds>(&leader)
+        .is_some_and(|s| s.running);
+    if leader_running {
+        super::set_running(world, npc_oid);
+    } else {
+        super::set_walking(world, npc_oid);
+    }
+    let (Some(me), Some(lead)) = (
+        maybe_position(world, npc_oid),
+        maybe_position(world, leader),
+    ) else {
+        return;
+    };
+    let dist_sq = f64::from(lead.x - me.x).powi(2) + f64::from(lead.y - me.y).powi(2);
+    if dist_sq > f64::from(offset * offset) {
+        // `Rnd.get(min, max)` is inclusive of `max`.
+        let x1 = MIN_RADIUS * 2 + world.roll(offset * 2 - MIN_RADIUS * 2 + 1);
+        let y1 = x1 + world.roll(offset * 2 - x1 + 1);
+        let y1 = (f64::from(y1).powi(2) - f64::from(x1).powi(2)).sqrt() as i32;
+        let fold = |base: i32, d: i32| {
+            if d > offset + MIN_RADIUS {
+                base + d - offset
+            } else {
+                base - d + MIN_RADIUS
+            }
+        };
+        let (tx, ty) = (fold(lead.x, x1), fold(lead.y, y1));
+        move_npc_to(world, npc_oid, tx, ty, lead.z);
+    } else if world.roll(RANDOM_WALK_RATE) == 0 {
+        npc::cast::try_idle_buff(world, npc_oid);
     }
 }
 
@@ -550,7 +664,13 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             // shops count — a mob doesn't teleport home over an offline store.
             world.players_visible_from(region).next().is_some()
         };
+        // `npc.getSpawn() != null`: a minion has no spawn of its own
+        // (`MinionList.initializeNpc` never sets one), so it stays put.
+        let has_spawn = !world
+            .objects
+            .has_component::<npc::minions::MinionOf>(&npc_oid);
         if is_monster
+            && has_spawn
             && helpers::instance_of(world, npc_oid) == 0
             && (in_combat || !players_visible)
         {
@@ -603,19 +723,27 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             .geo_of(npc_oid)
             .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
         {
+            // `if (_actor.calculateDistance3D(target) < 6000) moveTo(target);`
+            let dist_sq = f64::from(tpos.x - npos.x).powi(2)
+                + f64::from(tpos.y - npos.y).powi(2)
+                + f64::from(tpos.z - npos.z).powi(2);
             let can_move = npc::npc_template(world, npc_oid).is_some_and(|t| t.can_move);
-            if can_move {
+            if can_move && dist_sq < CHASE_UNSEEN_RANGE * CHASE_UNSEEN_RANGE {
                 move_npc_to(world, npc_oid, tpos.x, tpos.y, tpos.z);
             }
             return;
         }
     }
 
-    // Call the faction for help before anything else this think (Java runs the
-    // block right after the geodata check, ahead of the cast ladder).
-    faction_call(world, npc_oid, target_oid);
+    // The SUICIDE block comes straight after the geodata gate. The faction call
+    // is not here: in this Java revision it lives in `onActionAttacked`, so it
+    // fires on the blow (`faction::faction_call_on_attacked`), not on every
+    // think of the fight.
+    if npc::cast::try_suicide(world, npc_oid, target_oid) {
+        return;
+    }
 
-    // The three movement blocks Java runs *between* the faction call and the
+    // The three movement blocks Java runs between the SUICIDE block and the
     // cast ladder. Each one ends the think when it fires.
     if shuffle_off_a_stacked_mob(world, npc_oid, target_oid) {
         return;
@@ -647,9 +775,18 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     // mob's *engagement* range is the flat bow range, not its template
     // `<attack range>` (40 on most of them). Without the override all 220
     // ARCHER templates on this dist walked into melee before shooting.
+    //
+    // `if (npc.isMoving()) range *= 2;` comes first: a mob still on the move
+    // engages at twice its reach, so a runner is struck as the chaser closes
+    // rather than only once it has stopped beside them.
     let combined_collision = attacker.collision_radius + victim.collision_radius;
+    let moving = world
+        .objects
+        .has_component::<components::space::Movement>(&npc_oid);
     let reach = if ai_type_of(world, npc_oid) == AiType::Archer {
         NPC_BOW_RANGE as f64 + combined_collision
+    } else if moving {
+        (attacker.atk_range as f64 + combined_collision) * 2.0
     } else {
         attacker.atk_range as f64 + combined_collision
     };

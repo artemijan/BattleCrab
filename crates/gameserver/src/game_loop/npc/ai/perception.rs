@@ -216,6 +216,48 @@ pub(super) fn players_in_range_los(
     out
 }
 
+/// The owned summons (servitors and pets) the aggro scan can take: alive,
+/// within `range` (3D) of (x,y,z) with line of sight, noticed by `npc_oid`
+/// ([`notices_target`] on the summon), and `isAutoAttackable` for a monster —
+/// `Summon.isAutoAttackable` is its owner's answer, which refuses only for an
+/// invisible owner — and not `isInvul()`, which for a summon is its owner's
+/// spawn protection.
+pub(super) fn summons_in_range_los(
+    world: &World,
+    npc_oid: i32,
+    region: (i32, i32),
+    (nx, ny, nz): (i32, i32, i32),
+    range: i32,
+) -> Vec<i32> {
+    let range_sq = f64::from(range) * f64::from(range);
+    world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|&summon| {
+            let Some(owner) = crate::game_loop::servitor::owner_of(world, summon) else {
+                return false;
+            };
+            let Some(pos) = world.objects.get_component::<Position>(&summon) else {
+                return false;
+            };
+            !is_dead(world, summon)
+                && f64::from(pos.x - nx).powi(2)
+                    + f64::from(pos.y - ny).powi(2)
+                    + f64::from(pos.z - nz).powi(2)
+                    <= range_sq
+                && world
+                    .geo_of(summon)
+                    .can_see_target(nx, ny, nz, pos.x, pos.y, pos.z)
+                && notices_target(world, npc_oid, summon)
+                && !world
+                    .objects
+                    .get_component::<crate::model::components::player::AdminFlags>(&owner)
+                    .is_some_and(|f| f.hidden)
+                && !crate::game_loop::combat::spawn_protection::is_protected(world, owner)
+        })
+        .collect()
+}
+
 /// Java `AttackableAI.isAggressiveTowards`, `me instanceof Guard` branch.
 /// Guards seed hate on nearby **PKs** (reputation < 0) so the ordinary attack
 /// loop takes over from there.
@@ -253,6 +295,67 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
     });
     // Guards run the same `isAggressiveTowards` (Java `Guard extends
     // Attackable`), so stealth and fake death hide a PK from them too.
-    pks.retain(|&pid| notices_target(world, npc_oid, pid));
-    set_hate_for(world, npc_oid, pks);
+    let mut players = players_in_range_los(world, region, nx, ny, nz, GUARD_AGGRO_RANGE);
+    players.retain(|&pid| notices_target(world, npc_oid, pid));
+    let guards = guards_in_range(world, npc_oid, region, (nx, ny, nz));
+    // `isAggressiveTowards`, for every player it is asked about: a guard
+    // within 500 that is swinging at that player draws this one in with 10
+    // hate (Java also `startFollow`s, which the attack it leads to replaces).
+    for &pid in &players {
+        let assisted = guards.iter().any(|&guard| {
+            world
+                .objects
+                .get_component::<crate::model::components::combat::AttackState>(&guard)
+                .is_some_and(|st| st.attack_end_tick > world.tick)
+                && world
+                    .objects
+                    .get_component::<AggroList>(&guard)
+                    .and_then(AggroList::most_hated)
+                    == Some(pid)
+        });
+        if assisted && let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
+            aggro.0.entry(pid).or_default().hate += 10.0;
+        }
+    }
+    pks.retain(|pid| players.contains(pid));
+    set_hate_for(world, npc_oid, pks.clone());
+    // A PK it takes also puts 10 hate on it in every other guard within 500
+    // (`guard.addDamageHate(t, 0, 10)`; the scan never visits itself).
+    for &pid in &pks {
+        for &guard in &guards {
+            if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&guard) {
+                aggro.0.entry(pid).or_default().hate += 10.0;
+            }
+        }
+    }
+}
+
+/// The other living `Guard`s within the hardcoded 500 (3D) of (x,y,z).
+fn guards_in_range(
+    world: &World,
+    npc_oid: i32,
+    region: (i32, i32),
+    (nx, ny, nz): (i32, i32, i32),
+) -> Vec<i32> {
+    world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|&other| {
+            other != npc_oid
+                && !is_dead(world, other)
+                && world
+                    .objects
+                    .get_component::<crate::model::npc::Npc>(&other)
+                    .is_some_and(|n| n.is_guard(world))
+                && world
+                    .objects
+                    .get_component::<Position>(&other)
+                    .is_some_and(|p| {
+                        f64::from(p.x - nx).powi(2)
+                            + f64::from(p.y - ny).powi(2)
+                            + f64::from(p.z - nz).powi(2)
+                            <= GUARD_AGGRO_RANGE * GUARD_AGGRO_RANGE
+                    })
+        })
+        .collect()
 }

@@ -169,11 +169,13 @@ pub(super) fn archer_backs_off(world: &mut World, npc_oid: i32, target_oid: i32)
         me.y - 300
     };
     let pos_z = me.z + 30;
+    // `setIntention(Intention.MOVE_TO, …)`: the think has no MOVE_TO case, so
+    // the mob finishes its retreat before it turns back to the fight.
     if world
         .geo_of(npc_oid)
         .can_move_to_target(me.x, me.y, me.z, pos_x, pos_y, pos_z)
     {
-        move_npc_to(world, npc_oid, pos_x, pos_y, pos_z);
+        super::set_move_to_intention(world, npc_oid, pos_x, pos_y, pos_z);
     }
     true
 }

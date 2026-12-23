@@ -65,19 +65,6 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         return false;
     };
 
-    // The SUICIDE block runs *before* the moving/mage gate (Java places it
-    // right after `isCoreAIDisabled`, with its own `hasSkillChance()` roll):
-    // below 30 % HP a bomber detonates on whoever it is fighting.
-    if !ai_skills.get(AiSkillScope::Suicide).is_empty()
-        && (hp_percent(world, npc_oid) as i32) < 30
-        && has_skill_chance(min_chance, max_chance)
-        && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Suicide, npc_oid)
-        && check_skill_target(world, npc_oid, target_oid, &skill)
-        && cast_at(world, npc_oid, target_oid, &skill)
-    {
-        return true;
-    }
-
     // `(!npc.isMoving() && npc.hasSkillChance()) || (npc.getAiType() == AIType.MAGE)`
     // — a mage casts on every think, regardless of movement or the roll. 402
     // NPCs on this dist are MAGE.
@@ -100,7 +87,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     {
         let hp_pct = hp_percent(world, heal_target);
         let heal_chance = (100.0 - hp_pct) * 1.5;
-        if rnd::chance(heal_chance) && cast_at(world, npc_oid, heal_target, &skill) {
+        if rnd::chance(heal_chance) && cast_at(world, npc_oid, heal_target, &skill, false) {
             return true;
         }
     }
@@ -109,7 +96,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     //    only itself. Java passes `insideCastRange = true` here.
     if let Some(skill) = pick(world, &ai_skills, AiSkillScope::Buff, npc_oid)
         && let Some(buff_target) = skill_target_reconsider(world, npc_oid, &skill, true)
-        && cast_at(world, npc_oid, buff_target, &skill)
+        && cast_at(world, npc_oid, buff_target, &skill, false)
     {
         return true;
     }
@@ -120,7 +107,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         .has_component::<crate::model::components::space::Movement>(&target_oid);
     if target_moving
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Immobilize, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill)
+        && cast_at(world, npc_oid, target_oid, &skill, true)
     {
         return true;
     }
@@ -128,7 +115,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     // 4. Mute a target that's mid-cast (Java's COT bucket).
     if world.objects.has_component::<Casting>(&target_oid)
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Cot, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill)
+        && cast_at(world, npc_oid, target_oid, &skill, true)
     {
         return true;
     }
@@ -137,19 +124,19 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     let dist = distance_2d(world, npc_oid, target_oid).unwrap_or(f64::MAX);
     if dist <= SHORT_RANGE
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::ShortRange, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill)
+        && cast_at(world, npc_oid, target_oid, &skill, true)
     {
         return true;
     }
     if let Some(skill) = pick(world, &ai_skills, AiSkillScope::LongRange, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill)
+        && cast_at(world, npc_oid, target_oid, &skill, true)
     {
         return true;
     }
 
     // 7. Anything at all.
     if let Some(skill) = pick(world, &ai_skills, AiSkillScope::General, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill)
+        && cast_at(world, npc_oid, target_oid, &skill, true)
     {
         return true;
     }
@@ -176,8 +163,20 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
 /// when the player is out of that ring. 1332 of this dist's NPC skill entries
 /// are `SELF`+`POINT_BLANK`, so this was every point-blank mob skill in the
 /// game, not one monster.
-fn cast_at(world: &mut World, npc_oid: i32, selected_oid: i32, skill: &Skill) -> bool {
+///
+/// `parameterized` is the `allowsParameterizedCast` term Java adds after
+/// `checkSkillTarget` on every rung but heal and buff.
+fn cast_at(
+    world: &mut World,
+    npc_oid: i32,
+    selected_oid: i32,
+    skill: &Skill,
+    parameterized: bool,
+) -> bool {
     if !check_skill_target(world, npc_oid, selected_oid, skill) {
+        return false;
+    }
+    if parameterized && !allows_parameterized_cast(world, npc_oid, skill, selected_oid) {
         return false;
     }
     let Some(cast_target) = resolve_npc_cast_target(world, npc_oid, selected_oid, skill) else {
@@ -185,6 +184,133 @@ fn cast_at(world: &mut World, npc_oid: i32, selected_oid: i32, skill: &Skill) ->
     };
     start_cast(world, npc_oid, cast_target, skill);
     true
+}
+
+/// `thinkAttack`'s SUICIDE block, which Java runs right after the
+/// line-of-sight gate — ahead of the crowd shuffle, the archer kite, the
+/// raid target chaos and the moving/mage gate of the cast ladder — with its
+/// own `hasSkillChance()` roll: below 30 % HP a bomber detonates on whoever
+/// it is fighting. Returns `true` when the think ends here.
+pub(crate) fn try_suicide(world: &mut World, npc_oid: i32, target_oid: i32) -> bool {
+    let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
+        return false;
+    };
+    let Some((min_chance, max_chance)) = world
+        .data
+        .npc_data
+        .get(npc_id)
+        .map(|t| (t.min_skill_chance, t.max_skill_chance))
+    else {
+        return false;
+    };
+    let Some(ai_skills) = world.data.npc_ai_skills.get(npc_id).cloned() else {
+        return false;
+    };
+    if !ai_skills.get(AiSkillScope::Suicide).is_empty()
+        && (hp_percent(world, npc_oid) as i32) < 30
+        && has_skill_chance(min_chance, max_chance)
+        && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Suicide, npc_oid)
+        && cast_at(world, npc_oid, target_oid, &skill, true)
+    {
+        return true;
+    }
+    false
+}
+
+/// `AttackableAI.MAX_PARAMETERIZED_SKILL_SLOTS`.
+const MAX_PARAMETERIZED_SKILL_SLOTS: i32 = 6;
+
+/// `AttackableAI.SKILL_PROBABILITY_SCALE`: `Skill0N_Probablity` is out of
+/// 10000.
+const SKILL_PROBABILITY_SCALE: i32 = 10_000;
+
+/// `AttackableAI.allowsParameterizedCast`: a skill the template names in a
+/// `Skill01_ID` … `Skill06_ID` parameter obeys that slot's gates. With no
+/// `Skill0N_Probablity` it is cast only when the slot also asks for a
+/// distance check, a high-HP gate or an attack hint (`AttackSplash`,
+/// `MainAttack`, `Target`); otherwise it is never an AI pick. With one, it
+/// passes `Rnd.get(10000) < probability`. Then `Dist_Min`/`Dist_Max` (2D,
+/// truncated) when `Check_Dist` is 1, and the HP of the caster
+/// (`HPTarget` 1) or the target must stay above `HighHP`. A skill in no
+/// slot, or a template with no parameters at all, passes.
+fn allows_parameterized_cast(world: &World, npc_oid: i32, skill: &Skill, target_oid: i32) -> bool {
+    let Some(t) = npc::npc_template(world, npc_oid) else {
+        return true;
+    };
+    let Some(slot) = (1..=MAX_PARAMETERIZED_SKILL_SLOTS).find(|slot| {
+        t.ai_skill_params
+            .get(&format!("Skill0{slot}_ID"))
+            .is_some_and(|&(id, _)| id == skill.id)
+    }) else {
+        return true;
+    };
+    let param =
+        |name: &str, default: i32| t.ai_param_i32(&format!("Skill0{slot}_{name}"), default);
+    let probability = param("Probablity", 0);
+    let checks_distance = param("Check_Dist", 0) == 1;
+    let high_hp = param("HighHP", 0);
+    if probability == 0 {
+        let attack_hint =
+            param("AttackSplash", 0) == 1 || param("MainAttack", 0) == 1 || param("Target", 0) > 0;
+        if !checks_distance && high_hp == 0 && !attack_hint {
+            return false;
+        }
+    } else if world.roll(SKILL_PROBABILITY_SCALE) >= probability {
+        return false;
+    }
+    if checks_distance {
+        let distance = distance_2d(world, npc_oid, target_oid).unwrap_or(f64::MAX) as i64;
+        if distance < i64::from(param("Dist_Min", 0))
+            || distance > i64::from(param("Dist_Max", i32::MAX))
+        {
+            return false;
+        }
+    }
+    if high_hp > 0 {
+        let hp_source = if param("HPTarget", 0) == 1 {
+            npc_oid
+        } else {
+            target_oid
+        };
+        let Some(fraction) = crate::game_loop::helpers::hp_fraction(world, hp_source) else {
+            return false;
+        };
+        if fraction * 100.0 <= f64::from(high_hp) {
+            return false;
+        }
+    }
+    true
+}
+
+/// `thinkAttack`'s idle buff, which Java runs on the random-walk roll (and,
+/// for a minion beside its leader, on the same 1-in-30 roll): each BUFF skill
+/// in list order goes to whoever `skillTargetReconsider(skill, true)` picks,
+/// and the first one that finds somebody is cast. Returns whether one found a
+/// target — Java's random walk `return`s then even when `doCast` refuses.
+pub(crate) fn try_idle_buff(world: &mut World, npc_oid: i32) -> bool {
+    let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
+        return false;
+    };
+    let Some(ai_skills) = world.data.npc_ai_skills.get(npc_id).cloned() else {
+        return false;
+    };
+    for &(id, level) in ai_skills.get(AiSkillScope::Buff) {
+        let Some(skill) = world.data.skill_data.get(id, level).cloned() else {
+            continue;
+        };
+        // `skillTargetReconsider` opens with `checkUseConditions`.
+        if !check_use_conditions(world, npc_oid, &skill) {
+            continue;
+        }
+        let Some(target) = skill_target_reconsider(world, npc_oid, &skill, true) else {
+            continue;
+        };
+        if let Some(cast_target) = resolve_npc_cast_target(world, npc_oid, target, &skill) {
+            start_cast(world, npc_oid, cast_target, &skill);
+        }
+        return true;
+    }
+    false
 }
 
 /// `Summon.useMagic` — a summon's owner-ordered cast: `skill.checkCondition(

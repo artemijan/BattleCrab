@@ -62,7 +62,11 @@ fn leash_home_point(world: &World, npc_oid: i32) -> Option<(i32, i32, i32)> {
     }
     let is_raid = t.is_raid();
     // `!npc.isWalker()` — a route NPC's "home" is wherever its route has it.
-    if world.objects.has_component::<WalkState>(&npc_oid) {
+    // `spawn != null` — a minion has none (`MinionList.initializeNpc`); it
+    // comes home with its leader's leash.
+    if world.objects.has_component::<WalkState>(&npc_oid)
+        || world.objects.has_component::<minions::MinionOf>(&npc_oid)
+    {
         return None;
     }
     if is_raid && !world.cfg.npc.aggro_distance_check_raids {

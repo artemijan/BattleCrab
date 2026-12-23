@@ -122,6 +122,14 @@ pub(super) fn apply_cast_consequences(
             // hate — it is the AI wake, not the hate, that Java suppresses.
             if !skill.has_hate_effect() {
                 crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, player_object_id);
+                // `addAttackerToAttackByList(caster)` came just before this
+                // notify, so its faction call goes out even for a first cast.
+                crate::game_loop::npc::ai::faction::faction_call_on_attacked(
+                    world,
+                    target_oid,
+                    player_object_id,
+                    true,
+                );
             }
             let hate = (-skill.effect_point) as f64;
             // `addDamageHate` refuses itself: a monster's harmful skill on
