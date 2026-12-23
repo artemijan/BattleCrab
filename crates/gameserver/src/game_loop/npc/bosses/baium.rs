@@ -201,7 +201,9 @@ pub(crate) fn wake_up(world: &mut World, stone_oid: i32, waker_oid: i32) -> Opti
         BAIUM_LOC.3,
     )?;
     // `disableCoreAI(true)` — pin him while the scene plays.
-    world.objects.add_components(&oid, (Immobilized, CoreAiDisabled));
+    world
+        .objects
+        .add_components(&oid, (Immobilized, CoreAiDisabled));
     world.objects.add_components(
         &oid,
         BaiumWaker {
@@ -542,7 +544,10 @@ fn despawn(world: &mut World, oid: i32) {
 
 /// A living player inside the boss zone.
 fn is_living_lair_player(world: &World, oid: i32) -> bool {
-    world.objects.get_component::<crate::model::Player>(&oid).is_some()
+    world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .is_some()
         && !crate::game_loop::helpers::is_dead(world, oid)
         && inside_baium_zone(world, oid)
 }
@@ -613,9 +618,8 @@ pub(crate) fn on_creature_see(world: &mut World, baium_oid: i32, creature: i32) 
     let Some((cur, max)) = crate::game_loop::helpers::hp_pair(world, baium_oid) else {
         return;
     };
-    let cleric = player.is_some_and(|class_id| {
-        world.data.categories.contains("CLERIC_GROUP", class_id)
-    });
+    let cleric =
+        player.is_some_and(|class_id| world.data.categories.contains("CLERIC_GROUP", class_id));
     let (damage, aggro) = if !cleric {
         (10_000, 1_000)
     } else if cur < max * 0.25 {
@@ -641,8 +645,7 @@ pub(crate) fn on_spell_finished(world: &mut World, baium_oid: i32) {
         world.tick + crate::scheduler::ms_to_ticks(MANAGE_SKILLS_DELAY_MS),
         ScheduledTask::BaiumManageSkills { baium_oid },
     );
-    if !crate::game_loop::helpers::is_dead(world, baium_oid)
-        && !inside_baium_zone(world, baium_oid)
+    if !crate::game_loop::helpers::is_dead(world, baium_oid) && !inside_baium_zone(world, baium_oid)
     {
         crate::game_loop::npc::relocate_npc(
             world,
@@ -676,12 +679,10 @@ pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32
             .get_component::<crate::model::npc::AggroList>(&angel)
             .and_then(|a| a.most_hated())
             .filter(|&m| {
-                crate::geo::distance::distance_3d(world, angel, m)
-                    .is_some_and(|d| d < SPEAR_REACH)
+                crate::geo::distance::distance_3d(world, angel, m).is_some_and(|d| d < SPEAR_REACH)
                     && inside_baium_zone(world, m)
             });
-        let target =
-            most_hated.or_else(|| inside_baium_zone(world, attacker).then_some(attacker));
+        let target = most_hated.or_else(|| inside_baium_zone(world, attacker).then_some(attacker));
         if let Some(t) = target {
             crate::game_loop::npc::cast::cast_skill(world, angel, t, SPEAR_ATTACK, 1);
         }

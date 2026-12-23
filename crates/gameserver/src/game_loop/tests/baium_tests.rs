@@ -1120,7 +1120,14 @@ fn lair_baium(world: &mut World) {
     insert_zone(world);
     insert_baium(world, 2); // IN_FIGHT
     add_test_npc(
-        world, BAIUM_OID, BAIUM, "GrandBoss", 75, 116_033, 17_447, 10_107,
+        world,
+        BAIUM_OID,
+        BAIUM,
+        "GrandBoss",
+        75,
+        116_033,
+        17_447,
+        10_107,
     );
 }
 
@@ -1198,7 +1205,16 @@ fn after_a_spell_baium_chooses_again_and_is_put_back() {
     let (mut world, _db, _l) = baium_world();
     insert_zone(&mut world);
     insert_baium(&mut world, 2);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 112_000, 17_447, 10_107);
+    add_test_npc(
+        &mut world,
+        BAIUM_OID,
+        BAIUM,
+        "GrandBoss",
+        75,
+        112_000,
+        17_447,
+        10_107,
+    );
 
     crate::game_loop::quests::notify_spell_finished(&mut world, BAIUM_OID, BAIUM, 4127, 0);
 
@@ -1206,11 +1222,19 @@ fn after_a_spell_baium_chooses_again_and_is_put_back() {
         .scheduler
         .pending_for_test()
         .into_iter()
-        .find(|(_, t)| *t == ScheduledTask::BaiumManageSkills { baium_oid: BAIUM_OID })
+        .find(|(_, t)| {
+            *t == ScheduledTask::BaiumManageSkills {
+                baium_oid: BAIUM_OID,
+            }
+        })
         .map(|(tick, _)| tick);
     assert_eq!(at, Some(world.tick + 10), "MANAGE_SKILLS in 1 s");
     let p = *world.objects.get_component::<Position>(&BAIUM_OID).unwrap();
-    assert_eq!((p.x, p.y, p.z), (116_033, 17_447, 10_107), "back on his spot");
+    assert_eq!(
+        (p.x, p.y, p.z),
+        (116_033, 17_447, 10_107),
+        "back on his spot"
+    );
 }
 
 /// `manageSkills` returns at once during the cinematic (`isCoreAIDisabled`)
@@ -1221,7 +1245,10 @@ fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
     lair_baium(&mut world);
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&BAIUM_OID).unwrap();
+        let v = world
+            .objects
+            .get_component_mut::<Vitals>(&BAIUM_OID)
+            .unwrap();
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
@@ -1341,7 +1368,10 @@ fn a_strayed_waker_is_replaced_by_a_player_in_the_lair() {
     let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
     assert_eq!((p.x, p.y), (0, 0), "the strayed waker was not");
     assert_eq!(
-        world.objects.get_component::<BaiumWaker>(&BAIUM_OID).map(|w| w.player_oid),
+        world
+            .objects
+            .get_component::<BaiumWaker>(&BAIUM_OID)
+            .map(|w| w.player_oid),
         Some(other)
     );
 }
@@ -1378,9 +1408,10 @@ fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
     let other = PLAYER + 1;
     let _rx2 = ingame_player(&mut world, 2, other, 116_050, 17_400, 10_107);
-    world
-        .objects
-        .add_components(&BAIUM_OID, (BaiumWaker { player_oid: PLAYER }, CoreAiDisabled));
+    world.objects.add_components(
+        &BAIUM_OID,
+        (BaiumWaker { player_oid: PLAYER }, CoreAiDisabled),
+    );
     world
         .objects
         .get_component_mut::<Vitals>(&PLAYER)
@@ -1389,14 +1420,22 @@ fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
 
     world.grand_bosses.get_mut(&BAIUM).unwrap().status = 0;
     baium::handle_cinematic_step(&mut world, 5);
-    assert_eq!(npc_count(&mut world, ARCHANGEL), 0, "no fight, no archangels");
+    assert_eq!(
+        npc_count(&mut world, ARCHANGEL),
+        0,
+        "no fight, no archangels"
+    );
     assert!(world.objects.has_component::<CoreAiDisabled>(&BAIUM_OID));
 
     world.grand_bosses.get_mut(&BAIUM).unwrap().status = 2;
     baium::handle_cinematic_step(&mut world, 5);
     assert_eq!(npc_count(&mut world, ARCHANGEL), 5);
     assert!(!world.objects.has_component::<CoreAiDisabled>(&BAIUM_OID));
-    assert_eq!(hate_of(&world, BAIUM_OID, PLAYER), 0.0, "not the dead waker");
+    assert_eq!(
+        hate_of(&world, BAIUM_OID, PLAYER),
+        0.0,
+        "not the dead waker"
+    );
     assert!(hate_of(&world, BAIUM_OID, other) > 0.0, "the living player");
 }
 
@@ -1438,6 +1477,13 @@ fn an_archangel_switching_targets_forgets_the_old_one() {
 
     baium::handle_select_target(&mut world);
 
-    assert_eq!(hate_of(&world, 601, gone), 0.0, "the departed one is forgotten");
-    assert!(hate_of(&world, 601, near) > 0.0, "the one in the lair is engaged");
+    assert_eq!(
+        hate_of(&world, 601, gone),
+        0.0,
+        "the departed one is forgotten"
+    );
+    assert!(
+        hate_of(&world, 601, near) > 0.0,
+        "the one in the lair is engaged"
+    );
 }

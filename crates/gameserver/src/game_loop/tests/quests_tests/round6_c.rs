@@ -114,11 +114,36 @@ fn irene_pays_the_nymph_mission_below_level_102() {
 /// 827–831: the quest's report NPCs in the field, with the first line of the
 /// report page and of the start NPC's day's-done page.
 const B_GLUDIN_DAILIES: [(&str, i32, &str, &str); 5] = [
-    ("Q00827_EinhasadsOrder", 34_151, "Did you succeed?", "Their ambitions will never"),
-    ("Q00828_EvasBlessing", 34_152, "you saved many of the captives", "Come back later."),
-    ("Q00829_MaphrsSalvation", 34_153, "Did you find the box?", "I have not a mission for you today"),
-    ("Q00830_TheWayOfTheGiantsPawn", 34_154, "Did you succeed?", "Their ambitions will never"),
-    ("Q00831_SayhasScheme", 34_155, "You're done! Any injuries?", "I was born and raised in Aden"),
+    (
+        "Q00827_EinhasadsOrder",
+        34_151,
+        "Did you succeed?",
+        "Their ambitions will never",
+    ),
+    (
+        "Q00828_EvasBlessing",
+        34_152,
+        "you saved many of the captives",
+        "Come back later.",
+    ),
+    (
+        "Q00829_MaphrsSalvation",
+        34_153,
+        "Did you find the box?",
+        "I have not a mission for you today",
+    ),
+    (
+        "Q00830_TheWayOfTheGiantsPawn",
+        34_154,
+        "Did you succeed?",
+        "Their ambitions will never",
+    ),
+    (
+        "Q00831_SayhasScheme",
+        34_155,
+        "You're done! Any injuries?",
+        "I was born and raised in Aden",
+    ),
 ];
 
 /// Round 6: in 827–831 the field NPC asks for the report at any step, as
@@ -136,7 +161,11 @@ fn gludin_dailies_field_npc_answers_every_step() {
         assert!(page.contains(report), "{quest} at cond 1: {page}");
 
         event(&mut world, field, quest, &format!("{field_id}-02.html"));
-        assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}: no pay at cond 1");
+        assert_eq!(
+            quest_cond(&world, PLAYER, quest),
+            Some(1),
+            "{quest}: no pay at cond 1"
+        );
 
         world
             .objects
@@ -164,5 +193,9 @@ fn building_up_strength_pays_without_a_level_check() {
     let dinford = npc_here(&mut world, 34_236);
     menu(&mut world, PLAYER, dinford, 846, 3101);
     assert!(quest_completed(&world, PLAYER, Q));
-    assert_eq!(item_count(&world, PLAYER, 47_175), 1, "the basic supply box");
+    assert_eq!(
+        item_count(&world, PLAYER, 47_175),
+        1,
+        "the basic supply box"
+    );
 }

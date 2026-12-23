@@ -697,15 +697,12 @@ pub(crate) fn manage_and_cast(world: &mut World, antharas_oid: i32) {
         || world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&antharas_oid)
-        || world
-            .objects
-            .has_component::<CoreAiDisabled>(&antharas_oid)
+        || world.objects.has_component::<CoreAiDisabled>(&antharas_oid)
         || !super::common::in_combat(world, antharas_oid)
     {
         return;
     }
-    let Some(target) =
-        super::boss_threat::take_top_threat_by(world, antharas_oid, top_threat_slot)
+    let Some(target) = super::boss_threat::take_top_threat_by(world, antharas_oid, top_threat_slot)
     else {
         return;
     };
@@ -877,9 +874,7 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
             .remove_component::<super::boss_threat::BossThreat>(&antharas_oid);
         // `_sandStormState = 0`, and the fear timers are cancelled: a walk in
         // progress hands his AI back.
-        world
-            .objects
-            .remove_component::<Sandstorm>(&antharas_oid);
+        world.objects.remove_component::<Sandstorm>(&antharas_oid);
         world
             .objects
             .remove_component::<CoreAiDisabled>(&antharas_oid);
@@ -902,7 +897,6 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
         ScheduledTask::AntharasCheckAttack { antharas_oid },
     );
 }
-
 
 // ---------------------------------------------------------------------------
 // The sandstorm (`TID_USED_FEAR` / `TID_FEAR_MOVE_TIMEOVER` /
@@ -1002,7 +996,13 @@ pub(crate) fn handle_used_fear(world: &mut World, antharas_oid: i32) {
     storm.state = SANDSTORM_WALKING;
     world.objects.add_components(&antharas_oid, storm);
     world.objects.add_components(&antharas_oid, CoreAiDisabled);
-    crate::game_loop::ai::move_npc_to(world, antharas_oid, FEAR_POINT.0, FEAR_POINT.1, FEAR_POINT.2);
+    crate::game_loop::ai::move_npc_to(
+        world,
+        antharas_oid,
+        FEAR_POINT.0,
+        FEAR_POINT.1,
+        FEAR_POINT.2,
+    );
     after_ms(
         world,
         FEAR_MOVE_FIRST_CHECK_MS,
@@ -1048,7 +1048,13 @@ pub(crate) fn handle_fear_move_timeover(world: &mut World, antharas_oid: i32) {
     } else if storm.move_retries <= MAX_MOVE_RETRIES {
         storm.move_retries += 1;
         world.objects.add_components(&antharas_oid, storm);
-        crate::game_loop::ai::move_npc_to(world, antharas_oid, FEAR_POINT.0, FEAR_POINT.1, FEAR_POINT.2);
+        crate::game_loop::ai::move_npc_to(
+            world,
+            antharas_oid,
+            FEAR_POINT.0,
+            FEAR_POINT.1,
+            FEAR_POINT.2,
+        );
         after_ms(
             world,
             FEAR_MOVE_RETRY_MS,

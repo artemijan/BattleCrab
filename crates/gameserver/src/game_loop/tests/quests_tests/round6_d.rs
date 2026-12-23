@@ -37,7 +37,13 @@ fn q10874_proofs_ignore_height_and_the_step_waits_for_level_103() {
     let (mut world, mut rx) = ti_world(102);
     world.cfg.character.alt_party_range = 1500;
     give_quest(&mut world, PLAYER, Q10874, "1");
-    give_item(&mut world, PLAYER, 0x4783_9000, PROOF_OF_QUALIFICATION, 9_998);
+    give_item(
+        &mut world,
+        PLAYER,
+        0x4783_9000,
+        PROOF_OF_QUALIFICATION,
+        9_998,
+    );
     // Two thousand above the monster: out of reach in 3D, not in 2D.
     set_position(&mut world, PLAYER, (SPOT.0, SPOT.1, SPOT.2 + 2_000));
     world.force_rolls([0; 1000]);

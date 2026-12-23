@@ -100,9 +100,21 @@ impl QuestScript for Q00775RetrievingTheChaosFragment {
                 }
                 let size = ctx.cond() - 4;
                 let (rare, some, most) = match size {
-                    1 => (ADVANCED_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX, BASIC_SUPPLY_BOX),
-                    2 => (ADVANCED_SUPPLY_BOX, BASIC_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX),
-                    _ => (BASIC_SUPPLY_BOX, INTERMEDIATE_SUPPLY_BOX, ADVANCED_SUPPLY_BOX),
+                    1 => (
+                        ADVANCED_SUPPLY_BOX,
+                        INTERMEDIATE_SUPPLY_BOX,
+                        BASIC_SUPPLY_BOX,
+                    ),
+                    2 => (
+                        ADVANCED_SUPPLY_BOX,
+                        BASIC_SUPPLY_BOX,
+                        INTERMEDIATE_SUPPLY_BOX,
+                    ),
+                    _ => (
+                        BASIC_SUPPLY_BOX,
+                        INTERMEDIATE_SUPPLY_BOX,
+                        ADVANCED_SUPPLY_BOX,
+                    ),
                 };
                 let prize = match ctx.roll(100) {
                     ..2 => rare,

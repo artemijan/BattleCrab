@@ -258,7 +258,10 @@ fn q10542_museum_run() {
     // Round 6: Java's "Watch out!" banner carries the effect flag.
     let banner =
         server_packets::ex_show_screen_message_npc_string_effect(1_032_322, 2, 4500, true, &[]);
-    assert!(drain(&mut rx).contains(&banner), "the banner with its effect");
+    assert!(
+        drain(&mut rx).contains(&banner),
+        "the banner with its effect"
+    );
     assert_eq!(item_count(&world, PLAYER, BOOK), 1);
 
     advance_world(&mut world, 20); // SPAWN_THIEFS_STAGE_1 after 1 s

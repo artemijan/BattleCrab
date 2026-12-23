@@ -249,9 +249,8 @@ fn krenaht_pays_a_player_below_the_quests_level() {
 fn a_lone_vestige_hunter_is_counted_within_party_range() {
     const QUEST: &str = "Q00783_VestigeOfTheMagicPower";
     let (mut world, _rx) = at_step(99, QUEST, "2");
-    let smaug =
-        game_loop::npc::spawn_npc_at(&mut world, 23_384, SPOT.0 + 1_200, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
+    let smaug = game_loop::npc::spawn_npc_at(&mut world, 23_384, SPOT.0 + 1_200, SPOT.1, SPOT.2, 0)
+        .expect("spawned");
     game_loop::npc::npc_do_die(&mut world, smaug, PLAYER);
     assert_eq!(hold(&world, 46_557), 1, "a fragment at 1200");
 }

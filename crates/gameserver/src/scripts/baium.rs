@@ -8,9 +8,7 @@
 //! [`baium`]; this script carries its NPC hooks — Baium's `onCreatureSee` and
 //! `onSpellFinished`, the archangels' `onAttack`.
 
-use crate::game_loop::baium::{
-    self, ANG_VORTEX, ARCHANGEL, BAIUM, BAIUM_STONE, FABRIC, TELE_CUBE,
-};
+use crate::game_loop::baium::{self, ANG_VORTEX, ARCHANGEL, BAIUM, BAIUM_STONE, FABRIC, TELE_CUBE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub struct Baium;

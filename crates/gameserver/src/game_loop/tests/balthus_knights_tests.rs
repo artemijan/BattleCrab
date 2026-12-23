@@ -508,7 +508,10 @@ fn a_balthus_reward_takes_no_quest_rate() {
     world.cfg.rates.rate_quest_reward_sp = 2.0;
     let stig = npc_here(&mut world, 34361);
     let before = {
-        let p = world.objects.get_component::<crate::model::Player>(&PLAYER).unwrap();
+        let p = world
+            .objects
+            .get_component::<crate::model::Player>(&PLAYER)
+            .unwrap();
         (p.exp, p.sp)
     };
     quests::dispatch::notify_menu_select(
@@ -519,7 +522,10 @@ fn a_balthus_reward_takes_no_quest_rate() {
         "menu_select?ask=10552&reply=10",
     );
     assert!(quest_completed(&world, PLAYER, Q10552));
-    let p = world.objects.get_component::<crate::model::Player>(&PLAYER).unwrap();
+    let p = world
+        .objects
+        .get_component::<crate::model::Player>(&PLAYER)
+        .unwrap();
     assert_eq!(p.exp - before.0, 414_745_398);
     assert_eq!(p.sp - before.1, 50_000);
 }
