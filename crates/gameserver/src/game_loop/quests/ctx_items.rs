@@ -130,6 +130,23 @@ impl<'w> QuestCtx<'w> {
         self.give_item_randomly_range(item_id, amount, amount, limit, chance, play_sound)
     }
 
+    /// The `giveItemRandomly(player, itemId, amount, limit, chance,
+    /// playSound)` overload, which passes no NPC: a champion's kill brings
+    /// no champion bonus.
+    pub fn give_item_randomly_without_npc(
+        &mut self,
+        item_id: i32,
+        amount: i64,
+        limit: i64,
+        chance: f64,
+        play_sound: bool,
+    ) -> bool {
+        let npc = std::mem::replace(&mut self.npc, 0);
+        let given = self.give_item_randomly(item_id, amount, limit, chance, play_sound);
+        self.npc = npc;
+        given
+    }
+
     /// The `minAmount, maxAmount` overload of [`Self::give_item_randomly`]:
     /// the amount is rolled in `min..=max` (both ×`RateQuestDrop` and the
     /// champion amount) before the chance roll, unless the two are equal.

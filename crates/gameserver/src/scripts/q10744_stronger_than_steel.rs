@@ -57,7 +57,12 @@ impl QuestScript for Q10744StrongerThanSteel {
         }
         match event {
             "33953-02.htm" | "33954-02.html" => {}
-            "33953-03.htm" => ctx.start_quest(),
+            "33953-03.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "33954-03.html" => {
                 if ctx.is_cond(1) {
                     ctx.set_cond(2, true);

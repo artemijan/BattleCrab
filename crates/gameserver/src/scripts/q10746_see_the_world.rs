@@ -54,7 +54,12 @@ impl QuestScript for Q10746SeeTheWorld {
             return None;
         }
         match event {
-            "33933-02.htm" => ctx.start_quest(),
+            "33933-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "33948-03.html" => {
                 if ctx.is_cond(2) {
                     let (x, y, z) = GLUDIN_VILLAGE;

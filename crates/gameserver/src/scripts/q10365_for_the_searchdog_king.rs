@@ -83,6 +83,9 @@ impl QuestScript for Q10365ForTheSearchdogKing {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if ctx.has_qs() && ctx.is_cond(1) && ctx.give_item_randomly(KINGS_TONIC, 1, 20, 0.5, true) {
+            // Through 0, as Java does: the quest log's step flags
+            // (`__compltdStateFlags`) come from that jump.
+            ctx.set_cond(0, false);
             ctx.set_cond(2, false);
             ctx.send_screen_message_npc_string(
                 USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_5,
