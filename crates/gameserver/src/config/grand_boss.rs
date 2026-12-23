@@ -41,6 +41,11 @@ pub struct GrandBossConfig {
     /// `AntharasWaitTime` — minutes between the first group entering the lair
     /// (WAITING) and Antharas teleporting in (`SPAWN_ANTHARAS`).
     pub antharas_wait_minutes: i32,
+    /// `AntharasRecognizeHero`, `ValakasRecognizeHero`, `BaiumRecognizeHero`:
+    /// whether the boss names a hero on the screen when the fight begins.
+    pub antharas_recognize_hero: bool,
+    pub valakas_recognize_hero: bool,
+    pub baium_recognize_hero: bool,
     pub valakas: RespawnWindow,
     /// `ValakasWaitTime` — minutes between the first player entering the lair
     /// (WAITING) and the `"beginning"` cinematic/spawn.
@@ -106,6 +111,9 @@ impl Default for GrandBossConfig {
                 random_hours: 72,
             },
             antharas_wait_minutes: 20,
+            antharas_recognize_hero: true,
+            valakas_recognize_hero: true,
+            baium_recognize_hero: true,
             valakas: RespawnWindow {
                 interval_hours: 264,
                 random_hours: 72,
@@ -200,6 +208,9 @@ impl GrandBossConfig {
             },
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
+            antharas_recognize_hero: p.get_bool("AntharasRecognizeHero", d.antharas_recognize_hero),
+            valakas_recognize_hero: p.get_bool("ValakasRecognizeHero", d.valakas_recognize_hero),
+            baium_recognize_hero: p.get_bool("BaiumRecognizeHero", d.baium_recognize_hero),
             valakas: w("Valakas", d.valakas),
             valakas_wait_minutes: p.get_int("ValakasWaitTime", d.valakas_wait_minutes),
             baium: w("Baium", d.baium),

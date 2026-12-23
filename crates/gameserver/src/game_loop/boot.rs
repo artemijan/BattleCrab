@@ -36,7 +36,12 @@ pub(super) fn boot(world: &mut World) {
     // Grand bosses spawn/respawn once their data lands — the `grandboss_data`
     // table arrives asynchronously as `DbEvent::GrandBossesLoaded`, so
     // `grand_boss::resolve_at_boot` runs from that handler, not
-    // here where `world.grand_bosses` is still empty.
+    // here where `world.grand_bosses` is still empty. Their five-minute
+    // `storeMe` beat starts now.
+    world.scheduler.schedule(
+        world.tick + crate::game_loop::grand_boss::STORE_INTERVAL_TICKS,
+        ScheduledTask::GrandBossStore,
+    );
     boats::spawn_boats(world);
     // `AirShipGludioGracia`: the regularly scheduled airship.
     crate::game_loop::space::airships::spawn_gludio_gracia(world);
@@ -75,6 +80,8 @@ pub(super) fn shutdown_flush(world: &mut World) {
     // `DBSpawnManager.updateDb` — every living raid boss's current HP/MP, so a
     // restart mid-fight resumes at the HP the boss was left on.
     boss_respawn::save_all_bosses(world);
+    // `GrandBossManager.storeMe` at `cleanUp`: the grand bosses' place and HP.
+    crate::game_loop::grand_boss::store_all(world);
     // `Olympiad.saveOlympiadStatus` — the period row + every noble's points.
     olympiad::save_all(world);
     // `Shutdown` → `CursedWeaponsManager.saveData()`: every live weapon's row.

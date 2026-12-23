@@ -1,39 +1,56 @@
 //! Core (`ai/bosses/Core`) — the second grand-boss script.
 //!
 //! Core's own mechanics are its **script-spawned minions**: they are not in the
-//! NPC minion table, they respawn on a 60 s timer while Core lives, and they
-//! are cleared 20 s after it dies.
-//!
-//! # The 19-that-are-3
-//!
-//! Java builds its spawn table as
-//! `Map<Integer, Location> MINNION_SPAWNS` and calls `put` **19 times** — ten
-//! Death Knights, five Doom Wraiths, four Susceptors, each at a different
-//! location. But the map is keyed by **npc id**, so every put overwrites the
-//! last: only **three** entries survive, one per minion type, at the last
-//! location listed for each.
-//!
-//! Core therefore spawns **3 minions, not 19**. That is plainly not what the
-//! author meant, and it is what the server does — porting the 19 locations as a
-//! list would hand Core six times the adds and a completely different fight.
-//! Ported as it behaves, pinned by a test.
+//! NPC minion table, they respawn on a 60 s timer while Core lives (where the
+//! fallen one lay), and they are cleared 20 s after it dies. Salvation's script
+//! keeps its 19 spawn points in a list per type (`Map<Integer, List<Location>>`),
+//! so all nineteen stand — ten Death Knights, five Doom Wraiths, four
+//! Susceptors. On death Core also leaves two Teleportation Cubics (899099) for
+//! a quarter of an hour.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 pub const CORE: i32 = 29006;
+/// `CORE_DEFAULT_SPAWN`: where Core comes back after death.
+pub(crate) const CORE_DEFAULT_SPAWN: (i32, i32, i32) = (17726, 108915, -6480);
 const DEATH_KNIGHT: i32 = 29007;
 const DOOM_WRAITH: i32 = 29008;
 const SUSCEPTOR: i32 = 29011;
 
-/// The three surviving entries of Java's overwritten map — the **last**
-/// location listed for each type.
-const MINION_SPAWNS: [(i32, i32, i32, i32); 3] = [
+/// `MINION_SPAWN_POINTS`, all nineteen.
+const MINION_SPAWNS: [(i32, i32, i32, i32); 19] = [
+    (DEATH_KNIGHT, 17191, 109298, -6488),
+    (DEATH_KNIGHT, 17564, 109548, -6488),
+    (DEATH_KNIGHT, 17855, 109552, -6488),
+    (DEATH_KNIGHT, 18280, 109202, -6488),
+    (DEATH_KNIGHT, 18784, 109253, -6488),
+    (DEATH_KNIGHT, 18059, 108314, -6488),
+    (DEATH_KNIGHT, 17300, 108444, -6488),
+    (DEATH_KNIGHT, 17148, 110071, -6648),
+    (DEATH_KNIGHT, 18318, 110077, -6648),
     (DEATH_KNIGHT, 17726, 110391, -6648),
+    (DOOM_WRAITH, 17113, 110970, -6648),
+    (DOOM_WRAITH, 17496, 110880, -6648),
+    (DOOM_WRAITH, 18061, 110990, -6648),
+    (DOOM_WRAITH, 18384, 110698, -6648),
     (DOOM_WRAITH, 17993, 111458, -6584),
+    (SUSCEPTOR, 17297, 111470, -6584),
+    (SUSCEPTOR, 17893, 110198, -6648),
+    (SUSCEPTOR, 17706, 109423, -6488),
     (SUSCEPTOR, 17849, 109388, -6480),
 ];
+
+/// `TELEPORT_CUBE_NPC_ID`, and where `onKill` places the two of them.
+pub(crate) const TELEPORT_CUBE: i32 = 899_099;
+const CUBE_SPOTS: [(i32, i32, i32); 2] = [(16502, 110165, -6394), (18948, 110166, -6397)];
+/// `TELEPORT_CUBE_DESPAWN_MS`.
+const CUBE_DESPAWN_MS: i64 = 900_000;
+/// The cube's two buttons (`899099.html`, `teleport OTHER 0/1`): the 3rd floor
+/// of Cruma's core (`LOCATION_CRUMA_CORE_FLOOR3`) and the tower's entrance
+/// (`LOCATION_CRUMA_ENTRANCE`).
+const CUBE_DESTINATIONS: [(i32, i32, i32); 2] = [(17719, 115590, -6584), (17253, 114232, -3440)];
 
 /// Core's lines (`NpcStringId`). The two intro lines fire **once**, on the
 /// first hit of a life; `REMOVING_INTRUDERS` is a 1-in-100 taunt thereafter.
@@ -42,6 +59,8 @@ const INTRUDER_REMOVAL_SYSTEM_INITIATED: i32 = 1_000_002;
 const REMOVING_INTRUDERS: i32 = 1_000_003;
 const A_FATAL_ERROR_HAS_OCCURRED: i32 = 1_000_004;
 const SYSTEM_IS_BEING_SHUT_DOWN: i32 = 1_000_005;
+/// `NpcStringId.EMPTY`, the third death line.
+const EMPTY: i32 = 18_568;
 
 /// `getRandom(100) == 0`.
 const TAUNT_CHANCE: i32 = 100;
@@ -66,7 +85,7 @@ pub(crate) fn on_core_spawned(world: &mut World, core_oid: i32) {
         .objects
         .add_components(&core_oid, CoreState { first_attacked });
     for (npc_id, x, y, z) in MINION_SPAWNS {
-        crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0);
+        spawn_minion(world, npc_id, (x, y, z));
     }
 }
 
@@ -123,36 +142,56 @@ pub(crate) fn is_core_minion(npc_id: i32) -> bool {
     MINION_SPAWNS.iter().any(|(id, ..)| *id == npc_id)
 }
 
-/// A Core minion died — respawn it in 60 s, **but only while Core is alive**.
-/// Java guards on `getStatus(CORE) == ALIVE`, so minions killed after Core
-/// stop coming back rather than repopulating an empty lair.
-pub(crate) fn on_minion_killed(world: &mut World, npc_id: i32) {
+/// A Core minion died — respawn it in 60 s where it fell (Java keeps the
+/// minion's own `getX/Y/Z` in `MinionRespawnData`), **but only while Core is
+/// alive**. Java guards on `getStatus(CORE) == ALIVE`, so minions killed after
+/// Core stop coming back rather than repopulating an empty lair.
+pub(crate) fn on_minion_killed(world: &mut World, minion_oid: i32, npc_id: i32) {
     if crate::game_loop::grand_boss::status(world, CORE)
         != Some(crate::game_loop::grand_boss::ALIVE)
     {
         return;
     }
+    let Some((x, y, z)) = crate::game_loop::space::position::pos_of(world, minion_oid) else {
+        return;
+    };
     world.scheduler.schedule(
         world.tick + MINION_RESPAWN_SECS * TICKS_PER_SECOND,
-        ScheduledTask::CoreMinionRespawn { npc_id },
+        ScheduledTask::CoreMinionRespawn { npc_id, x, y, z },
     );
 }
 
 /// The 60 s timer firing.
-pub(crate) fn handle_minion_respawn(world: &mut World, npc_id: i32) {
+pub(crate) fn handle_minion_respawn(world: &mut World, npc_id: i32, (x, y, z): (i32, i32, i32)) {
     // Core died while the timer ran: don't repopulate.
     if crate::game_loop::grand_boss::status(world, CORE)
         != Some(crate::game_loop::grand_boss::ALIVE)
     {
         return;
     }
-    if let Some((_, x, y, z)) = MINION_SPAWNS.iter().copied().find(|(id, ..)| *id == npc_id) {
-        crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0);
+    spawn_minion(world, npc_id, (x, y, z));
+}
+
+/// `spawnMinion`: a raid minion of Core's.
+fn spawn_minion(world: &mut World, npc_id: i32, (x, y, z): (i32, i32, i32)) {
+    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0) {
+        world
+            .objects
+            .add_components(&oid, crate::game_loop::npc::minions::RaidMinion);
     }
 }
 
-/// Core died: clear its minions after 20 s (Java's `despawn_minions` timer).
+/// Core died: clear its minions after 20 s (Java's `despawn_minions` timer)
+/// and set out the two exit cubes for 15 minutes.
 pub(crate) fn on_core_killed(world: &mut World) {
+    for (x, y, z) in CUBE_SPOTS {
+        if let Some(cube) = crate::game_loop::npc::spawn_npc_at(world, TELEPORT_CUBE, x, y, z, 0) {
+            world.scheduler.schedule(
+                world.tick + crate::scheduler::ms_to_ticks(CUBE_DESPAWN_MS),
+                ScheduledTask::DespawnNpc { npc_oid: cube },
+            );
+        }
+    }
     // `_firstAttacked = false` — the intro plays again next life.
     crate::game_loop::upkeep::global_vars::set(world, CORE_ATTACKED_VAR, false);
     let cores: Vec<i32> = world.npcs_with_id(CORE).to_vec();
@@ -182,4 +221,17 @@ pub(crate) fn handle_despawn_minions(world: &mut World) {
 pub(crate) fn say_death_lines(world: &mut World, core_oid: i32) {
     crate::game_loop::npc::say::npc_say(world, core_oid, A_FATAL_ERROR_HAS_OCCURRED);
     crate::game_loop::npc::say::npc_say(world, core_oid, SYSTEM_IS_BEING_SHUT_DOWN);
+    crate::game_loop::npc::say::npc_say(world, core_oid, EMPTY);
+}
+
+/// The cube's `teleport OTHER <n>` button. Java's cube is a `Teleporter` with
+/// no teleport list, so both buttons only log a warning there and nobody
+/// leaves; the script's own `TELEPORT floor3/ground` handler, which nothing
+/// calls, shows where they were meant to go. The port sends them there.
+pub(crate) fn cube_teleport(world: &mut World, player_oid: i32, button: Option<usize>) -> bool {
+    let Some((x, y, z)) = button.and_then(|i| CUBE_DESTINATIONS.get(i).copied()) else {
+        return false;
+    };
+    crate::game_loop::death::teleport_player(world, player_oid, x, y, z);
+    true
 }

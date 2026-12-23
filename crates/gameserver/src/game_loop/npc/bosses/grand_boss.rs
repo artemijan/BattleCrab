@@ -218,7 +218,7 @@ pub(crate) fn handle_grand_boss_respawn(world: &mut World, boss_id: i32) {
         b.respawn_time = 0;
     }
     persist(world, boss_id);
-    spawn_from_record(world, boss_id);
+    spawn_from_record(world, boss_id, true);
 }
 
 /// Boot resolution — Java's `onSpawn`/init block, which is a three-way branch
@@ -254,16 +254,120 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                     handle_grand_boss_respawn(world, boss_id);
                 }
             }
-            Some(_) => spawn_from_record(world, boss_id),
+            Some(_) => spawn_from_record(world, boss_id, false),
             None => {}
         }
     }
 }
 
-/// Place the boss at its stored location with its stored vitals.
-fn spawn_from_record(world: &mut World, boss_id: i32) {
+/// Where a script puts its boss rather than at the stored location: on a
+/// fresh respawn (`fresh`) its own spawn point, and at boot the rules each
+/// constructor applies to a living boss. `None` keeps the stored location.
+fn script_spawn_point(
+    world: &mut World,
+    boss: &crate::model::grand_boss::GrandBoss,
+    fresh: bool,
+) -> Option<(i32, i32, i32)> {
+    let id = boss.boss_id;
+    if id == crate::game_loop::queen_ant::QUEEN {
+        // `QUEEN_NEST` on unlock; at boot, the nest when she was saved
+        // outside zone 12012.
+        let outside = !fresh
+            && world
+                .data
+                .zone_data
+                .by_id(crate::game_loop::queen_ant::NEST_ZONE)
+                .is_some_and(|z| !z.contains(boss.loc_x, boss.loc_y, boss.loc_z));
+        return (fresh || outside).then_some(crate::game_loop::queen_ant::QUEEN_HOME);
+    }
+    if fresh && id == crate::game_loop::core_boss::CORE {
+        return Some(crate::game_loop::core_boss::CORE_DEFAULT_SPAWN);
+    }
+    if fresh && id == crate::game_loop::orfen::ORFEN {
+        return Some(crate::game_loop::orfen::roll_spawn_point(world));
+    }
+    if id == crate::game_loop::antharas::ANTHARAS
+        && (fresh || boss.status != crate::game_loop::antharas::IN_FIGHT)
+    {
+        // `ANTHARAS_IDLE_LOCATION` for every state but IN_FIGHT.
+        return Some(crate::game_loop::antharas::ANTHARAS_HOME);
+    }
+    if id == crate::game_loop::valakas::VALAKAS
+        && (fresh || boss.status != crate::game_loop::valakas::FIGHTING)
+    {
+        // `teleToLocation(LOC_VALAKAS_HIDE)` straight after the spawn.
+        return Some(crate::game_loop::valakas::VALAKAS_HIDE);
+    }
+    None
+}
+
+/// Write a live grand boss's place and vitals into its row and persist it —
+/// Java `GrandBossManager.storeMe`, every five minutes and at shutdown, so a
+/// restart in the middle of a fight brings the boss back where and as hurt
+/// as it was.
+pub(crate) fn store_all(world: &mut World) {
+    use crate::model::components::stats::Vitals;
+    let ids: Vec<i32> = world.grand_bosses.keys().copied().collect();
+    for boss_id in ids {
+        if status(world, boss_id) == Some(dead_status(boss_id)) {
+            continue;
+        }
+        let Some(oid) = super::common::living_npc(world, boss_id) else {
+            continue;
+        };
+        let Some(pos) = crate::game_loop::space::position::maybe_position(world, oid) else {
+            continue;
+        };
+        let Some((hp, mp)) = world
+            .objects
+            .get_component::<Vitals>(&oid)
+            .map(|v| (v.cur_hp, v.cur_mp))
+        else {
+            continue;
+        };
+        if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
+            b.loc_x = pos.x;
+            b.loc_y = pos.y;
+            b.loc_z = pos.z;
+            b.heading = pos.heading;
+            b.current_hp = hp;
+            b.current_mp = mp;
+        }
+        persist(world, boss_id);
+    }
+}
+
+/// `scheduleAtFixedRate(this::storeMe, 5 min, 5 min)`.
+pub(crate) const STORE_INTERVAL_TICKS: u64 = 3_000;
+
+/// The five-minute beat.
+pub(crate) fn handle_store_tick(world: &mut World) {
+    store_all(world);
+    world.scheduler.schedule(
+        world.tick + STORE_INTERVAL_TICKS,
+        ScheduledTask::GrandBossStore,
+    );
+}
+
+/// Place the boss at its stored location with its stored vitals. `fresh` is
+/// a respawn after death (the `*_unlock` timer), else a boot restore.
+fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool) {
     let Some(b) = world.grand_bosses.get(&boss_id).cloned() else {
         return;
+    };
+    let b = match script_spawn_point(world, &b, fresh) {
+        Some((x, y, z)) => {
+            if let Some(r) = world.grand_bosses.get_mut(&boss_id) {
+                (r.loc_x, r.loc_y, r.loc_z) = (x, y, z);
+            }
+            crate::model::grand_boss::GrandBoss {
+                loc_x: x,
+                loc_y: y,
+                loc_z: z,
+                ..b
+            }
+        }
+        None => b,
     };
     // Baium at rest is a **stone statue** (29025), not the live boss — the live
     // boss only exists mid-fight (or on crash-recovery of one). His script owns
@@ -332,13 +436,15 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     if boss_id == crate::game_loop::orfen::ORFEN {
         crate::game_loop::orfen::on_orfen_spawned(world, oid);
     }
-    // Antharas spawns DORMANT and stays wherever `grandboss_data` puts it —
-    // the cinematic (and the minion waves its tail starts) fire from
-    // `SPAWN_ANTHARAS`, twenty minutes after the first group enters through
-    // the Heart of Warding (`scripts::antharas_heart`). Valakas works the
-    // same way: his entry cinematic fires from `valakas::"beginning"`, armed
-    // by his own entry flow, not from this spawn hook.
-    let _ = crate::game_loop::antharas::ANTHARAS;
+    // Antharas and Valakas rest DORMANT; their cinematics fire from their
+    // entry flows. Brought back WAITING or mid-fight, the constructors re-arm
+    // the clock or the fight.
+    if boss_id == crate::game_loop::antharas::ANTHARAS {
+        crate::game_loop::antharas::on_spawned_from_record(world, oid, b.status, fresh);
+    }
+    if boss_id == crate::game_loop::valakas::VALAKAS {
+        crate::game_loop::valakas::on_spawned_from_record(world, oid, b.status, fresh);
+    }
 
     // A stored HP of 0 means "was never wounded" (a fresh respawn), so only a
     // positive value overrides the template's full vitals.

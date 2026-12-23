@@ -419,6 +419,8 @@ pub struct World {
     /// Ported faithfully (the Core-minions precedent); the 200 cap and the
     /// Klein crowding htmls both read it.
     pub valakas_entry_count: u32,
+    /// Sailren's fight state (Java's in-memory `_raidStatus`).
+    pub sailren: crate::game_loop::sailren::SailrenFight,
 
     /// The cursed weapons (Java `CursedWeaponsManager._cursedWeapons`), built at
     /// boot from `CursedWeapons.xml` config + the `cursed_weapons` state table
@@ -805,6 +807,7 @@ impl World {
             recruit_clan_lock: HashMap::new(),
             grand_bosses: HashMap::new(),
             valakas_entry_count: 0,
+            sailren: Default::default(),
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
             castle_side_npcs: HashMap::new(),

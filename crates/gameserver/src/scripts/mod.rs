@@ -76,6 +76,7 @@ mod class_transfer_talk;
 mod combat_npcs;
 mod command_post;
 mod commander_assassination;
+mod core_cube;
 mod cruma_alarm;
 pub mod crystal_caverns;
 mod crystal_caverns_coral_garden;
@@ -188,6 +189,7 @@ mod octavis_warzone;
 pub mod oly_buffer;
 mod oly_manager;
 mod orc_outposts;
+mod orfen;
 mod pagan_keys;
 mod pagan_teleporters;
 pub(crate) mod pailaka_devils_legacy;
@@ -1582,6 +1584,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(last_imperial_tomb::LastImperialTomb),
         Arc::new(sailren_altar::SailrenAltar),
         Arc::new(baium::Baium),
+        Arc::new(core_cube::Core),
+        Arc::new(orfen::Orfen),
         Arc::new(castle_chamberlain::CastleChamberlain),
         Arc::new(clan_hall_auctioneer::ClanHallAuctioneer),
         Arc::new(clan_hall_door_manager::ClanHallDoorManager),

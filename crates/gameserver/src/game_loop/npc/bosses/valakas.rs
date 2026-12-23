@@ -35,6 +35,11 @@ const ATTACKER_REMOVE: (i32, i32, i32) = (150_037, -57_255, -2_976);
 
 /// `VALAKAS_REGENERATION_LOC` — home, where an idle Valakas resets.
 const VALAKAS_HOME: (i32, i32, i32) = (-105_200, -253_104, -15_264);
+/// `LOC_VALAKAS_HIDE` — where he waits, untouchable, until the fight.
+pub(crate) const VALAKAS_HIDE: (i32, i32, i32) = (220_963, -104_895, -1_620);
+/// `S1_YOU_CANNOT_HOPE_TO_DEFEAT_ME_WITH_YOUR_MEAGER_STRENGTH`; Java builds
+/// the same words as a plain string ("<name>!!!! You cannot hope…").
+const HERO_GREETING: i32 = 1_000_520;
 /// `VALAKAS_REGENERATION` (4691, "Valakas Recovery") — the escalating self-heal.
 const VALAKAS_REGENERATION: i32 = 4691;
 /// The regen beat (Java `regen_task`, 60 s).
@@ -137,10 +142,13 @@ pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
 
     // Inactivity: nobody has landed a hit in 15 minutes → reset the encounter.
     if super::combat::idle_ticks(world, valakas_oid) >= INACTIVITY_TICKS {
-        position::set_position(
+        crate::game_loop::npc::relocate_npc(
             world,
             valakas_oid,
-            (VALAKAS_HOME.0, VALAKAS_HOME.1, VALAKAS_HOME.2),
+            VALAKAS_HOME.0,
+            VALAKAS_HOME.1,
+            VALAKAS_HOME.2,
+            0,
         );
         crate::game_loop::ai::clear_aggro(world, valakas_oid);
         // Through set_status so the revert is persisted — a raw field write
@@ -391,10 +399,15 @@ const CINEMATIC: [(u64, Option<[i32; 11]>); 10] = [
 /// and 9), and a chain of relative delays would be far easier to get subtly
 /// wrong.
 pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
-    position::set_position(
+    // `teleToLocation(LOC_VALAKAS_LAIR)`: out of hiding, in front of everyone.
+    let heading = maybe_position(world, valakas_oid).map_or(0, |p| p.heading);
+    crate::game_loop::npc::relocate_npc(
         world,
         valakas_oid,
-        (VALAKAS_LAIR.0, VALAKAS_LAIR.1, VALAKAS_LAIR.2),
+        VALAKAS_LAIR.0,
+        VALAKAS_LAIR.1,
+        VALAKAS_LAIR.2,
+        heading,
     );
     // `"broadcast_spawn"`, which Java arms 100 ms in: the lair theme plus
     // Valakas' roar animation, to everyone inside. A hundred milliseconds is
@@ -407,7 +420,7 @@ pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
     );
     for (i, (delay_ms, _)) in CINEMATIC.iter().enumerate() {
         world.scheduler.schedule(
-            world.tick + (delay_ms / 1000 * TICKS_PER_SECOND).max(1),
+            world.tick + crate::scheduler::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasCinematic {
                 valakas_oid,
                 step: i as u8,
@@ -453,6 +466,20 @@ pub(crate) fn handle_cinematic_step(world: &mut World, valakas_oid: i32, step: u
             // Through set_status so the lock survives a restart (raw field
             // writes here used to skip the persist).
             crate::game_loop::grand_boss::set_status(world, VALAKAS, FIGHTING);
+            crate::game_loop::npc::set_invul(world, valakas_oid, false);
+            // `ValakasRecognizeHero`: the first hero in the lair is named.
+            if world.cfg.grand_boss.valakas_recognize_hero {
+                let inside = super::common::players_in_lair_oids(world, BOSS_ZONE_ID);
+                if let Some(hero) = super::common::first_hero_name(world, &inside) {
+                    let pkt = crate::network::server_packets::ex_show_screen_message_npc_string(
+                        HERO_GREETING,
+                        2,
+                        4000,
+                        &[&hero],
+                    );
+                    broadcast_to_lair(world, &pkt);
+                }
+            }
             world.objects.add_components(
                 &valakas_oid,
                 super::combat::BossCombat {
@@ -549,7 +576,7 @@ pub(crate) fn on_valakas_killed(world: &mut World, valakas_oid: i32) {
 
     for (i, (delay_ms, _)) in DEATH_CINEMATIC.iter().enumerate() {
         world.scheduler.schedule(
-            world.tick + (delay_ms / 1000 * TICKS_PER_SECOND).max(1),
+            world.tick + crate::scheduler::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasDeathCinematic {
                 valakas_oid,
                 step: i as u8,
@@ -690,6 +717,40 @@ pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static
         );
     }
     None
+}
+
+/// Brought back from the table (`spawn_from_record`). A fresh respawn
+/// (`spawnDormantValakas`) and a boot restore short of FIGHTING both hide him
+/// invulnerable at `LOC_VALAKAS_HIDE`; WAITING re-arms the entry window and
+/// FIGHTING the fight's beats, as the constructor does.
+pub(crate) fn on_spawned_from_record(world: &mut World, valakas_oid: i32, status: i32, fresh: bool) {
+    if !fresh && status == FIGHTING {
+        world.objects.add_components(
+            &valakas_oid,
+            super::combat::BossCombat {
+                last_attack_tick: world.tick,
+                actual_victim: 0,
+            },
+        );
+        world.scheduler.schedule(
+            world.tick + REGEN_TICK_TICKS,
+            ScheduledTask::ValakasRegen { valakas_oid },
+        );
+        world.scheduler.schedule(
+            world.tick + SKILL_TASK_TICKS,
+            ScheduledTask::ValakasSkillTask { valakas_oid },
+        );
+        return;
+    }
+    // `grand_boss::spawn_from_record` already placed him at the hiding spot.
+    crate::game_loop::npc::set_invul(world, valakas_oid, true);
+    if !fresh && status == WAITING {
+        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1) as u64 * 60;
+        world.scheduler.schedule(
+            world.tick + wait_secs * TICKS_PER_SECOND,
+            ScheduledTask::ValakasBeginning,
+        );
+    }
 }
 
 /// `"beginning"` — the window elapsed: Valakas takes the lair and the entry

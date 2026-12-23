@@ -32,25 +32,22 @@ impl QuestScript for SailrenAltar {
         &[STATUE, CUBIC]
     }
     fn first_talk_npcs(&self) -> &[i32] {
-        &[STATUE, CUBIC]
+        // Only the statue: the cube shows `html/default/32107.htm`, whose
+        // button is `EXIT`.
+        &[STATUE]
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         None
     }
 
-    fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.npc_id == STATUE {
-            return Some("32109.html".to_string());
-        }
-        // The teleport cube: talking to it sends you home.
-        ctx.teleport_to(TOWN_EXIT.0, TOWN_EXIT.1, TOWN_EXIT.2);
-        None
+    fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        Some("32109.html".to_string())
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         match event {
-            "enter" => {
+            "ENTER" => {
                 // Refused? Show the reason. Otherwise take the Gazkh and let the
                 // leader's nearby party in (the wave arms 60 s later).
                 if let Some(refusal) = sailren::entry_refusal(ctx.world, ctx.player) {
@@ -61,7 +58,7 @@ impl QuestScript for SailrenAltar {
                 sailren::enter_party(ctx.world, leader);
                 None
             }
-            "teleportOut" => {
+            "EXIT" => {
                 ctx.teleport_to(TOWN_EXIT.0, TOWN_EXIT.1, TOWN_EXIT.2);
                 None
             }

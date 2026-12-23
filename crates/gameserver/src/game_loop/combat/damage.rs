@@ -768,29 +768,36 @@ pub(crate) fn npc_receive_damage(
         }
         if npc_id == crate::game_loop::baium::BAIUM {
             npc::bosses::combat::anti_strider(world, npc_oid, attacker_oid);
-            // A physical swing is Java's `skill == null` branch — the ×1000
-            // melee weighting.
+            // Only a hit with no skill is Java's `skill == null` branch, the
+            // ×1000 melee weighting; a skill goes by the HP ladder.
             crate::game_loop::baium::on_baium_damage(
                 world,
                 npc_oid,
                 attacker_oid,
                 damage as i32,
-                true,
+                auto_attack,
             );
         }
         if npc_id == crate::game_loop::antharas::ANTHARAS {
-            // A physical swing is Java's `skill == null` branch — the ×1000
-            // melee weighting. Same table and same order as Baium's.
+            // Same table and same order as Baium's.
             crate::game_loop::antharas::on_antharas_damage(
                 world,
                 npc_oid,
                 attacker_oid,
                 damage as i32,
-                true,
+                auto_attack,
             );
         }
         if npc_id == crate::game_loop::valakas::VALAKAS {
             crate::game_loop::valakas::on_valakas_attacked(world, npc_oid, attacker_oid);
+        }
+        // Sailren's `onAttack`: a blow on one of the fight's mobs.
+        if world
+            .objects
+            .has_component::<crate::model::components::summons::SailrenWaveMob>(&npc_oid)
+        {
+            let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
+            crate::game_loop::sailren::on_wave_mob_attacked(world, player);
         }
         if npc_id == crate::game_loop::orfen::ORFEN {
             crate::game_loop::orfen::on_orfen_attacked(world, npc_oid, attacker_oid);

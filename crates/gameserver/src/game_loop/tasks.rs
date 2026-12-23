@@ -315,6 +315,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::QueenAntDistanceCheck { queen_oid } => {
                 queen_ant::handle_distance_check(world, queen_oid);
             }
+            ScheduledTask::QueenAntAction { queen_oid } => {
+                queen_ant::handle_action(world, queen_oid);
+            }
             ScheduledTask::OrfenDistanceCheck { orfen_oid } => {
                 orfen::handle_distance_check(world, orfen_oid);
             }
@@ -327,6 +330,8 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SailrenAttackEnable { sailren_oid } => {
                 sailren::handle_attack_enable(world, sailren_oid)
             }
+            ScheduledTask::SailrenTimeOut { seq } => sailren::handle_time_out(world, seq),
+            ScheduledTask::SailrenCheckAttack { seq } => sailren::handle_check_attack(world, seq),
             ScheduledTask::ValakasCinematic { valakas_oid, step } => {
                 valakas::handle_cinematic_step(world, valakas_oid, step);
             }
@@ -384,12 +389,18 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AntharasCheckAttack { antharas_oid } => {
                 antharas::handle_check_attack(world, antharas_oid);
             }
-            ScheduledTask::CoreMinionRespawn { npc_id } => {
-                core_boss::handle_minion_respawn(world, npc_id);
+            ScheduledTask::CoreMinionRespawn { npc_id, x, y, z } => {
+                core_boss::handle_minion_respawn(world, npc_id, (x, y, z));
             }
             ScheduledTask::CoreDespawnMinions => {
                 core_boss::handle_despawn_minions(world);
             }
+            ScheduledTask::GrandBossStore => grand_boss::handle_store_tick(world),
+            ScheduledTask::OrfenCheck { orfen_oid } => orfen::handle_check(world, orfen_oid),
+            ScheduledTask::OrfenGuardRespawn { x, y, z } => {
+                orfen::handle_guard_respawn(world, (x, y, z));
+            }
+            ScheduledTask::OrfenDespawnGuards => orfen::handle_despawn_guards(world),
             ScheduledTask::LongTimeEventStart { idx } => {
                 let now = commons::util::now_millis();
                 crate::game_loop::events::long_time_event::start_event(world, idx, now);

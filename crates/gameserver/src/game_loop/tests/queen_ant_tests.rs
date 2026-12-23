@@ -203,20 +203,64 @@ fn a_nurse_of_another_master_does_not_heal_this_queen() {
     );
 }
 
-/// The larva is spawned immortal and rooted — you cannot kill it or move it, so
-/// the nurses always have it to heal. That is the fight.
+/// The larva is rooted but mortal: Salvation's `onSpawn` is
+/// `setImmobilized(true)` and `setUndying(false)`.
 #[test]
-fn the_larva_is_immobilized_and_undying() {
+fn the_larva_is_immobilized_but_can_be_killed() {
     let (mut world, _db, _l) = queen_world();
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
     queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
     let larva = find_npc_object_id(&mut world, LARVA).unwrap();
-    let flags = world
-        .objects
-        .get_component::<AdminFlags>(&larva)
-        .expect("larva has admin flags");
-    assert!(flags.undying, "the larva cannot be killed");
-    assert!(flags.paralyzed, "the larva cannot move");
+    assert!(abnormal::is_movement_disabled(&world, larva), "the larva cannot move");
+    assert!(
+        !world
+            .objects
+            .get_component::<AdminFlags>(&larva)
+            .is_some_and(|f| f.undying),
+        "the larva can be killed"
+    );
+}
+
+/// Her nurses come back ten seconds after they fall and her royal guards
+/// in 280-319 s, sooner than the five-minute raid-minion default.
+#[test]
+fn her_nurses_and_guards_return_on_her_own_clock() {
+    let (mut world, _db, _l) = queen_world();
+    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
+    assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, NURSE), Some(10_000));
+    world.force_roll(39);
+    assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, 29005), Some(319_000));
+    assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, 12077), None);
+}
+
+/// Whoever stands in the nest when she appears is sent out; one time in
+/// three she rears up on her 10 s beat.
+#[test]
+fn she_clears_her_nest_and_rears_up() {
+    let (mut world, _db, _l) = queen_world();
+    let mut rx = ingame_player(&mut world, 1, 100, -21_000, 181_000, -5_700);
+    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, -21_610, 181_594, -5_734);
+    // A test world has no zone 12012, so nobody is "in the nest"; the exit
+    // pick still rolls: 50 then 10 picks the second point.
+    world.force_rolls([50, 10]);
+    queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
+    while rx.try_recv().is_ok() {}
+
+    world.force_rolls([0, 1]);
+    queen_ant::handle_action(&mut world, QUEEN_OID);
+    let social: Vec<Vec<u8>> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p[0] == crate::network::server_packets::opcodes::SOCIAL_ACTION)
+        .collect();
+    assert_eq!(social.len(), 1, "she rears up");
+    world.force_roll(2);
+    queen_ant::handle_action(&mut world, QUEEN_OID);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .all(|p| p[0] != crate::network::server_packets::opcodes::SOCIAL_ACTION),
+        "two times in three she does not"
+    );
 }
 
 /// When the Queen dies, her immortal larva is finally removed with her.
