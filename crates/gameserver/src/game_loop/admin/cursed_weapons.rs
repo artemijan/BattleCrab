@@ -30,11 +30,23 @@ use crate::game_loop::combat::target;
 use crate::game_loop::character::inventory::send_inventory_item_list;
 pub(crate) use commons::util::now_millis;
 
-/// `CursedWeapon.saveData` — upsert this weapon's wielder row. Java calls it
-/// from `activate`, `increaseKills` and `CursedWeaponsManager.saveData` (the
-/// shutdown hook), so it is shared rather than inlined at the one site.
+/// `CursedWeapon.saveData` — delete this weapon's row, then write the
+/// wielder's back only while `_isActivated`. Java calls it from `activate`,
+/// `increaseKills` and `CursedWeaponsManager.saveData` (the shutdown hook), so
+/// it is shared rather than inlined at the one site.
+///
+/// Round 13: the port upserted whatever the state, so a weapon lying on the
+/// ground at shutdown (or just dropped by its dying wielder) came back at boot
+/// as activated, held by char 0 or by the dead wielder, who was re-cursed at
+/// the next login with no item.
 pub(crate) fn save_data(world: &World, idx: usize) {
     let cw = &world.cursed_weapons[idx];
+    if !cw.is_activated {
+        let _ = world.db.send(DbCommand::RemoveCursedWeapon {
+            item_id: cw.item_id,
+        });
+        return;
+    }
     let _ = world.db.send(DbCommand::StoreCursedWeapon {
         item_id: cw.item_id,
         char_id: cw.player_id,
@@ -387,7 +399,9 @@ pub(crate) fn activate(world: &mut World, idx: usize, target: i32) {
         cw.player_id = target;
         cw.player_reputation = saved_rep;
         cw.player_pk_kills = saved_pk;
-        cw.nb_kills = 0;
+        // Java `activate` keeps `_nbKills`: a weapon a dying wielder dropped
+        // passes its tally (and skill stage) to the next one; a fresh drop
+        // already has 0 from `reset`. Round 13: the port zeroed it here.
     }
     save_data(world, idx);
 

@@ -54,13 +54,20 @@ impl CursedWeapon {
         self.is_activated || self.is_dropped
     }
 
-    /// Java `getLevel()`: `1 + kills/stageKills` clamped to the skill max, or 0
-    /// when not activated.
+    /// Java `getLevel()`, the `UserInfo`/`CharInfo` glow byte:
+    /// `nbKills > stageKills * skillMaxLevel ? skillMaxLevel : nbKills /
+    /// stageKills` — no `1 +` (that is the skill level, `give_skill`'s), so
+    /// a fresh weapon shows 0. Round 13: the port added 1. Only read for a
+    /// wielder, so the activated test is kept for the unwielded case.
     pub fn level(&self) -> i32 {
-        if self.is_activated {
-            (1 + self.nb_kills / self.stage_kills.max(1)).min(self.skill_max_level.max(1))
+        if !self.is_activated {
+            return 0;
+        }
+        let stage = self.stage_kills.max(1);
+        if self.nb_kills > stage * self.skill_max_level {
+            self.skill_max_level
         } else {
-            0
+            self.nb_kills / stage
         }
     }
 

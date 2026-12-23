@@ -115,9 +115,10 @@ fn an_expertise_rune_lifts_the_grade_penalty() {
     wear(&mut world, &[69]);
     assert_eq!(penalty(&world), (1, 0));
 
-    world
-        .objects
-        .add_components(&PLAYER, OptionSkills([(17569, 1)].into_iter().collect()));
+    world.objects.add_components(
+        &PLAYER,
+        OptionSkills([(17569, 1)].into_iter().collect(), Default::default()),
+    );
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
     assert_eq!(penalty(&world), (0, 0));
 }

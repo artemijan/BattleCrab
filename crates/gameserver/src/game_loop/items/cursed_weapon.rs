@@ -200,7 +200,11 @@ pub(crate) fn try_pickup(
             world.cursed_weapons[held].nb_kills = world.cursed_weapons[held].stage_kills - 1;
             increase_kills(world, held);
         }
-        world.cursed_weapons[idx].reset();
+        // `setPlayer(player); endOfLife()`: for a weapon that never activated
+        // that is the row removed, `S1_HAS_DISAPPEARED` to everyone and the
+        // reset (the item never reached the bag). Round 13: the port only
+        // reset, so no announce and a row a wielder's drop wrote stayed.
+        crate::game_loop::admin::cursed_weapons::end_of_life(world, idx);
         let _ = client_id;
         return;
     }
@@ -578,14 +582,14 @@ pub(crate) fn is_cursed_item(world: &World, item_id: i32) -> bool {
     world.cursed_weapons.iter().any(|cw| cw.item_id == item_id)
 }
 
-/// `CursedWeaponsManager.saveData()` — persist every weapon that is in the
-/// world. Java's shutdown hook; the per-weapon row is otherwise only written
-/// when it changes hands or scores a kill.
+/// `CursedWeaponsManager.saveData()` — re-save every weapon: the wielded ones
+/// are written, the rest deleted. Java's shutdown hook; the per-weapon row is
+/// otherwise only written when it changes hands or scores a kill.
 pub(crate) fn save_all(world: &World) {
+    // Java `CursedWeaponsManager.saveData`: every weapon, so an inactive or
+    // dropped one has its row deleted.
     for idx in 0..world.cursed_weapons.len() {
-        if world.cursed_weapons[idx].is_active() {
-            crate::game_loop::admin::cursed_weapons::save_data(world, idx);
-        }
+        crate::game_loop::admin::cursed_weapons::save_data(world, idx);
     }
 }
 

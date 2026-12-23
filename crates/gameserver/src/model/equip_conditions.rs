@@ -136,7 +136,14 @@ pub(crate) fn conditioned_passive_buffs(
         .iter()
         .filter(|(id, _)| !skills.0.contains_key(id));
     for (&skill_id, &level) in skills.0.iter().chain(option_only) {
-        let Some(skill) = data.skill_data.get(skill_id, level) else {
+        // An option grant at a sub-level (a talisman's variant) pumps that
+        // instance; a book entry never has one here.
+        let sub = if skills.0.contains_key(&skill_id) {
+            0
+        } else {
+            option_skills.sub_level(skill_id)
+        };
+        let Some(skill) = data.skill_data.get_enchanted(skill_id, level, sub) else {
             continue;
         };
         if skill.operate_type != OperateType::Passive {

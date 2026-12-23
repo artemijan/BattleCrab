@@ -39,12 +39,17 @@ impl ItemSkillType {
 }
 
 /// Java `ItemSkillHolder` for every type but `NORMAL`, whose pairs stay in
-/// [`ItemTemplate::item_skills`]. `subLevel` is not kept: no skill sub-levels
-/// are ported, and only 26 `NORMAL` lines on this dist set one.
+/// [`ItemTemplate::item_skills`], plus every `NORMAL` line with a `subLevel`
+/// (see [`ItemTemplate::typed_skills`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemSkill {
     pub skill_id: i32,
     pub level: i32,
+    /// `subLevel`, default 0: the skill instance is `SkillData.getSkill(id,
+    /// level, subLevel)`. Only 26 `NORMAL` lines on this dist set one, all
+    /// Talisman - Abundance (21364) at 2001–9004, each its own variant.
+    #[serde(default)]
+    pub sub_level: i32,
     pub kind: ItemSkillType,
     /// `type_chance`, default 100.
     pub chance: i32,
@@ -249,6 +254,9 @@ pub struct ItemTemplate {
     pub item_skills: Vec<(i32, i32)>,
     /// The `<skills>` lines of every other [`ItemSkillType`], in document
     /// order. Java's `getAllSkills()` is these plus [`Self::item_skills`].
+    /// A `NORMAL` line with a `subLevel` is kept here too, whole, beside its
+    /// pair in [`Self::item_skills`]: [`Self::normal_sub_level`] reads it, so
+    /// the pair list (and every fixture that builds one) stays as it was.
     pub typed_skills: Vec<ItemSkill>,
     /// `<set name="equip_reuse_delay">` in ms (Java reads seconds and
     /// multiplies by 1000) — the lock an equipped item's active skills get.
@@ -363,6 +371,15 @@ impl ItemTemplate {
 }
 
 impl ItemTemplate {
+    /// The `subLevel` of this item's `NORMAL` line `(skill_id, level)` — 0
+    /// for every line but the talismans' (see [`Self::typed_skills`]).
+    pub fn normal_sub_level(&self, skill_id: i32, level: i32) -> i32 {
+        self.typed_skills
+            .iter()
+            .find(|s| s.kind == ItemSkillType::Normal && s.skill_id == skill_id && s.level == level)
+            .map_or(0, |s| s.sub_level)
+    }
+
     /// Java `isCrystallizable`: a grade and a crystal count.
     pub fn is_crystallizable(&self) -> bool {
         self.crystal_type != CrystalType::None && self.crystal_count > 0

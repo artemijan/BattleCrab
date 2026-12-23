@@ -129,8 +129,36 @@ pub struct AddedSkill {
 /// `SkillList` packet, into the cast path's known-skill lookup, which is what
 /// makes an augment active actually castable, and into the conditioned passive
 /// pump, which is where an ensoul passive's stats come from. Player-only.
+///
+/// The second map is the sub-level of a grant that has one (skill_id →
+/// subLevel; absent = 0): Java's `addSkill` stores the `Skill` instance,
+/// `SkillData.getSkill(id, level, subLevel)`, so a talisman's variant
+/// (skill 21364 at 2001–9004) is what pumps. Only the item listener grants
+/// one; [`Self::grant`] keeps the two maps in step and [`Self::sub_level`]
+/// ignores an entry whose id has left the first map.
 #[derive(Component, Debug, Clone, Default)]
-pub struct OptionSkills(pub HashMap<i32, i32>);
+pub struct OptionSkills(pub HashMap<i32, i32>, pub HashMap<i32, i32>);
+
+impl OptionSkills {
+    /// Grant `skill_id` at `(level, sub_level)`, replacing any earlier grant.
+    pub fn grant(&mut self, skill_id: i32, level: i32, sub_level: i32) {
+        self.0.insert(skill_id, level);
+        if sub_level > 0 {
+            self.1.insert(skill_id, sub_level);
+        } else {
+            self.1.remove(&skill_id);
+        }
+    }
+
+    /// The sub-level `skill_id` is held at, 0 when it has none or is not held.
+    pub fn sub_level(&self, skill_id: i32) -> i32 {
+        if self.0.contains_key(&skill_id) {
+            self.1.get(&skill_id).copied().unwrap_or(0)
+        } else {
+            0
+        }
+    }
+}
 
 /// The current tick chain of each buff on this creature, by skill id: every
 /// landing bumps it, and a `DamOverTimeTick` or `GetMomentumTick` armed under

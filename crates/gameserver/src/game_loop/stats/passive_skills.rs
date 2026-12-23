@@ -132,14 +132,14 @@ fn holds_passive_gated_on(
         .objects
         .get_component::<SkillBook>(&object_id)
         .into_iter()
-        .flat_map(|b| b.0.iter());
+        .flat_map(|b| b.0.iter().map(|(&id, &level)| (id, level, 0)));
     let options = world
         .objects
         .get_component::<OptionSkills>(&object_id)
         .into_iter()
-        .flat_map(|o| o.0.iter());
+        .flat_map(|o| o.0.iter().map(|(&id, &level)| (id, level, o.sub_level(id))));
     book.chain(options)
-        .filter_map(|(&id, &level)| world.data.skill_data.get(id, level))
+        .filter_map(|(id, level, sub)| world.data.skill_data.get_enchanted(id, level, sub))
         .any(|s| s.passive_conditions.iter().any(pred))
 }
 

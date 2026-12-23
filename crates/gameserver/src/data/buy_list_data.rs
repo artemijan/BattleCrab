@@ -248,7 +248,11 @@ fn parse_file(
                         let base_tax = attr("baseTax")
                             .and_then(|v| v.parse().ok())
                             .unwrap_or(default_base_tax);
-                        list.products.push(Product {
+                        // `ProductList._products` is a `LinkedHashMap` by item
+                        // id: a repeated line keeps the first one's place and
+                        // takes its own values (129 such lines on the dist).
+                        // Round 13: the port listed the item twice.
+                        let product = Product {
                             item_id,
                             price,
                             base_tax,
@@ -258,7 +262,11 @@ fn parse_file(
                                 .and_then(|v| v.parse::<i64>().ok())
                                 .unwrap_or(-1)
                                 * 60_000,
-                        });
+                        };
+                        match list.products.iter_mut().find(|p| p.item_id == item_id) {
+                            Some(slot) => *slot = product,
+                            None => list.products.push(product),
+                        }
                     }
                     _ => {}
                 }

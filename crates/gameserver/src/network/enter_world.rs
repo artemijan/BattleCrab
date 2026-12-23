@@ -363,13 +363,22 @@ pub fn skill_list(
     w.write_u8(0x5F);
     w.write_i32(merged.len() as i32);
     for (&skill_id, &level) in &merged {
-        let skill = data.skill_data.get(skill_id, level);
+        // The enchant sub-level (1001–3020) — how the client shows the +N —
+        // or, for an item grant the book does not hold, the item line's
+        // `subLevel` (a talisman's variant).
+        let sub = enchants.0.get(&skill_id).copied().unwrap_or_else(|| {
+            if skills.0.contains_key(&skill_id) || clan_skills.0.contains_key(&skill_id) {
+                0
+            } else {
+                option_skills.sub_level(skill_id)
+            }
+        });
+        let skill = data.skill_data.get_enchanted(skill_id, level, sub);
         let passive = skill
             .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Passive);
         w.write_i32(passive as i32);
         w.write_i16(level as i16);
-        // The enchant sub-level (1001–3020) — how the client shows the +N.
-        w.write_i16(enchants.0.get(&skill_id).copied().unwrap_or(0) as i16);
+        w.write_i16(sub as i16);
         w.write_i32(skill_id);
         w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
         // `isDisabled`: a clan skill while the clan's reputation is below 0.

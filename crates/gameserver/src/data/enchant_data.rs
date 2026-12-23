@@ -271,11 +271,13 @@ impl EnchantData {
         else {
             return -1.0;
         };
-        if chance < 0.0 {
-            return -1.0;
-        }
+        // Java tests `safeEnchant` before reading the group's chance, so a
+        // group with no rows still gives 100 under it (none on this dist).
         if safe_enchant > 0 && current_enchant < safe_enchant {
             return 100.0;
+        }
+        if chance < 0.0 {
+            return -1.0;
         }
         (chance + bonus_rate).min(100.0)
     }

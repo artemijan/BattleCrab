@@ -112,6 +112,14 @@ fn put_max(added: &mut BTreeMap<i32, Skill>, skill: Skill) {
     }
 }
 
+/// `ItemSkillHolder.getSkill()`: `SkillData.getSkill(id, level, subLevel)`.
+fn holder_skill<'a>(world: &'a World, holder: &ItemSkill) -> Option<&'a Skill> {
+    world
+        .data
+        .skill_data
+        .get_enchanted(holder.skill_id, holder.level, holder.sub_level)
+}
+
 fn typed(template: &ItemTemplate, kind: ItemSkillType) -> impl Iterator<Item = &ItemSkill> {
     template.typed_skills.iter().filter(move |s| s.kind == kind)
 }
@@ -172,12 +180,7 @@ fn equip_enchant_skill(
     if known_level(world, player_oid, holder.skill_id) >= holder.level || enchant < holder.value {
         return;
     }
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get(holder.skill_id, holder.level)
-        .cloned()
-    else {
+    let Some(skill) = holder_skill(world, holder).cloned() else {
         return;
     };
     if is_passive(&skill) && !passive_conditions_pass(world, player_oid, &skill) {
@@ -221,7 +224,13 @@ fn notify_equiped(
         if known_level(world, player_oid, skill_id) >= level {
             continue;
         }
-        let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
+        let sub = template.normal_sub_level(skill_id, level);
+        let Some(skill) = world
+            .data
+            .skill_data
+            .get_enchanted(skill_id, level, sub)
+            .cloned()
+        else {
             continue;
         };
         if is_passive(&skill) && !passive_conditions_pass(world, player_oid, &skill) {
@@ -258,7 +267,7 @@ fn notify_equiped(
     if !out.added.is_empty() {
         if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
             for skill in out.added.values() {
-                o.0.insert(skill.id, skill.level);
+                o.grant(skill.id, skill.level, skill.sub_level);
             }
         }
         refresh_skill_list(world, player_oid);
@@ -285,19 +294,19 @@ fn notify_unequiped(
         // "Retain item skill if an item with the same id is still equipped."
         if !others.iter().any(|o| o.item_id == item.item_id) {
             for holder in typed(&template, ItemSkillType::OnEnchant) {
-                if item.enchant_level >= holder.value
-                    && world
-                        .data
-                        .skill_data
-                        .get(holder.skill_id, holder.level)
-                        .is_some()
-                {
+                if item.enchant_level >= holder.value && holder_skill(world, holder).is_some() {
                     out.removed.push(holder.skill_id);
                     out.update = true;
                 }
             }
             for &(skill_id, level) in &template.item_skills {
-                if world.data.skill_data.get(skill_id, level).is_some() {
+                let sub = template.normal_sub_level(skill_id, level);
+                if world
+                    .data
+                    .skill_data
+                    .get_enchanted(skill_id, level, sub)
+                    .is_some()
+                {
                     out.removed.push(skill_id);
                     out.update = true;
                 }
@@ -308,11 +317,18 @@ fn notify_unequiped(
                 let Some(other_template) = world.data.item_data.get(other.item_id) else {
                     continue;
                 };
-                for &(skill_id, level) in &other_template.item_skills.clone() {
+                let other_template = other_template.clone();
+                for &(skill_id, level) in &other_template.item_skills {
                     if known_level(world, player_oid, skill_id) != 0 {
                         continue;
                     }
-                    let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
+                    let sub = other_template.normal_sub_level(skill_id, level);
+                    let Some(skill) = world
+                        .data
+                        .skill_data
+                        .get_enchanted(skill_id, level, sub)
+                        .cloned()
+                    else {
                         continue;
                     };
                     if is_active(&skill) && !has_skill_reuse(world, player_oid, &skill) {
@@ -342,7 +358,11 @@ fn notify_unequiped(
             if equipped.enchant_level < holder.value {
                 continue;
             }
-            let Some(skill) = world.data.skill_data.get(holder.skill_id, holder.level) else {
+            let Some(skill) = world.data.skill_data.get_enchanted(
+                holder.skill_id,
+                holder.level,
+                holder.sub_level,
+            ) else {
                 continue;
             };
             if is_passive(skill) && !passive_conditions_pass(world, player_oid, skill) {
@@ -364,7 +384,7 @@ fn notify_unequiped(
         remove_skills(world, player_oid, &out.removed);
         if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
             for skill in out.added.values() {
-                o.0.insert(skill.id, skill.level);
+                o.grant(skill.id, skill.level, skill.sub_level);
             }
         }
         refresh_skill_list(world, player_oid);
@@ -378,7 +398,7 @@ fn notify_unequiped(
 /// player, item))`: the effects land on the wearer at once, with no cast.
 fn activate(world: &mut World, player_oid: i32, template: &ItemTemplate, kind: ItemSkillType) {
     let skills: Vec<Skill> = typed(template, kind)
-        .filter_map(|h| world.data.skill_data.get(h.skill_id, h.level).cloned())
+        .filter_map(|h| holder_skill(world, h).cloned())
         .collect();
     for skill in skills {
         crate::game_loop::skills::effects::apply_skill_effects(
@@ -413,12 +433,7 @@ pub(crate) fn apply_conditional_skills(
         typed(template, kind).copied().collect()
     };
     for holder in procs {
-        let Some(skill) = world
-            .data
-            .skill_data
-            .get(holder.skill_id, holder.level)
-            .cloned()
-        else {
+        let Some(skill) = holder_skill(world, &holder).cloned() else {
             continue;
         };
         if world.roll(100) >= holder.chance {
@@ -510,19 +525,19 @@ fn notify_npcs_of_proc(world: &mut World, caster_oid: i32, target_oid: i32, skil
 /// conditions now fail: each stops (`stopSkillEffects(REMOVED, id)`).
 /// Whether any did.
 fn stop_failed_toggles(world: &mut World, player_oid: i32) -> bool {
-    let mut known: Vec<(i32, i32)> = Vec::new();
+    let mut known: Vec<(i32, i32, i32)> = Vec::new();
     if let Some(book) = world
         .objects
         .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
     {
-        known.extend(book.0.iter().map(|(&id, &lvl)| (id, lvl)));
+        known.extend(book.0.iter().map(|(&id, &lvl)| (id, lvl, 0)));
     }
     if let Some(o) = world.objects.get_component::<OptionSkills>(&player_oid) {
-        known.extend(o.0.iter().map(|(&id, &lvl)| (id, lvl)));
+        known.extend(o.0.iter().map(|(&id, &lvl)| (id, lvl, o.sub_level(id))));
     }
     let failed: Vec<i32> = known
         .into_iter()
-        .filter_map(|(id, lvl)| world.data.skill_data.get(id, lvl))
+        .filter_map(|(id, lvl, sub)| world.data.skill_data.get_enchanted(id, lvl, sub))
         .filter(|s| {
             s.operate_type == OperateType::Toggle
                 && crate::game_loop::skills::cast::buff_level(world, player_oid, s.id).is_some()
@@ -547,6 +562,7 @@ fn remove_skills(world: &mut World, player_oid: i32, skill_ids: &[i32]) {
     if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
         for id in skill_ids {
             o.0.remove(id);
+            o.1.remove(id);
         }
     }
     crate::game_loop::stats::context::with_stat_ctx(world, player_oid, |ctx| {
@@ -610,7 +626,9 @@ pub(crate) fn run_paperdoll_events(world: &mut World, player_oid: i32) {
             // listeners: the passives go on whatever the grade.
             let granted = give_skills_to_owner(world, player_oid, &item);
             if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-                o.0.extend(granted);
+                for (id, level, sub) in granted {
+                    o.grant(id, level, sub);
+                }
             }
             notify_equiped(world, player_oid, slot, &item, &doll, expertise, entered);
         } else {
@@ -657,12 +675,14 @@ pub(crate) fn apply_at_enter_world(world: &mut World, player_oid: i32) {
         notify_equiped(world, player_oid, slot, &item, &doll, 0, false);
     }
 
-    let mut granted: Vec<(i32, i32)> = Vec::new();
+    let mut granted: Vec<(i32, i32, i32)> = Vec::new();
     for item in worn(&doll) {
         granted.extend(give_skills_to_owner(world, player_oid, &item));
     }
     if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        o.0.extend(granted);
+        for (id, level, sub) in granted {
+            o.grant(id, level, sub);
+        }
     }
     // …and every rune in the bag.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
@@ -739,7 +759,9 @@ pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
             back.extend(give_skills_to_owner(world, player_oid, item));
         }
         if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-            o.0.extend(back);
+            for (id, level, sub) in back {
+                o.grant(id, level, sub);
+            }
         }
     }
     let grants: Vec<(i32, i32)> = want
@@ -790,26 +812,32 @@ pub(crate) fn sync_rune_skills_sweep(world: &mut World) {
 
 /// `Item.giveSkillsToOwner` for a worn item: its passive `NORMAL` skills the
 /// player does not know at that level, and its passive `ON_ENCHANT` skills at
-/// the item's enchant, whatever the grade. The grants, for `OptionSkills`.
-fn give_skills_to_owner(world: &World, player_oid: i32, item: &ItemInstance) -> Vec<(i32, i32)> {
+/// the item's enchant, whatever the grade. The grants, `(id, level,
+/// subLevel)`, for `OptionSkills`.
+fn give_skills_to_owner(
+    world: &World,
+    player_oid: i32,
+    item: &ItemInstance,
+) -> Vec<(i32, i32, i32)> {
     let mut granted = Vec::new();
     let Some(template) = world.data.item_data.get(item.item_id) else {
         return granted;
     };
     for &(skill_id, level) in &template.item_skills {
-        let Some(skill) = world.data.skill_data.get(skill_id, level) else {
+        let sub = template.normal_sub_level(skill_id, level);
+        let Some(skill) = world.data.skill_data.get_enchanted(skill_id, level, sub) else {
             continue;
         };
         if is_passive(skill) && known_level(world, player_oid, skill_id) < level {
-            granted.push((skill_id, level));
+            granted.push((skill_id, level, sub));
         }
     }
     for holder in typed(template, ItemSkillType::OnEnchant) {
-        let Some(skill) = world.data.skill_data.get(holder.skill_id, holder.level) else {
+        let Some(skill) = holder_skill(world, holder) else {
             continue;
         };
         if is_passive(skill) && item.enchant_level >= holder.value {
-            granted.push((holder.skill_id, holder.level));
+            granted.push((holder.skill_id, holder.level, holder.sub_level));
         }
     }
     granted
@@ -834,16 +862,18 @@ pub(crate) fn on_armor_enchanted(world: &mut World, player_oid: i32, item_oid: i
     if template.kind != crate::data::item_data::kinds::ItemKind::Armor {
         return;
     }
-    let granted: Vec<(i32, i32)> = typed(template, ItemSkillType::OnEnchant)
+    let granted: Vec<(i32, i32, i32)> = typed(template, ItemSkillType::OnEnchant)
         .filter(|h| item.enchant_level >= h.value)
-        .filter(|h| world.data.skill_data.get(h.skill_id, h.level).is_some())
-        .map(|h| (h.skill_id, h.level))
+        .filter(|h| holder_skill(world, h).is_some())
+        .map(|h| (h.skill_id, h.level, h.sub_level))
         .collect();
     if granted.is_empty() {
         return;
     }
     if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        o.0.extend(granted);
+        for (id, level, sub) in granted {
+            o.grant(id, level, sub);
+        }
     }
     refresh_skill_list(world, player_oid);
 }
