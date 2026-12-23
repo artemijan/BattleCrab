@@ -332,7 +332,9 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             }
             // `PhysicalDamageMute.onStart`: the swing in flight, raid or not.
             // `PhysicalMute.onStart` only notifies the AI.
-            SkillEffect::PhysicalDamageMute => crate::game_loop::combat::abort_attack(world, target_oid),
+            SkillEffect::PhysicalDamageMute => {
+                crate::game_loop::combat::abort_attack(world, target_oid)
+            }
             // `Fear.onStart` — the first shove, directly away from the caster.
             // The repeats come off the tick chain.
             SkillEffect::Fear { .. } if fear_can_start(world, target_oid) => {
@@ -527,10 +529,7 @@ pub(crate) fn block_actions_summon_exit(world: &mut World, summon_oid: i32, skil
         .objects
         .get_component::<crate::model::components::stats::Vitals>(&effector)
         .is_some_and(|v| !v.dead);
-    let owner_flagged = world
-        .objects
-        .get_component::<crate::model::Player>(&owner)
-        .is_some_and(|p| p.pvp_flag != 0);
+    let owner_flagged = crate::game_loop::combat::pvp::flag_of(world, owner) != 0;
     if effector == summon_oid
         || !effector_alive
         || (helpers::is_playable(world, effector) && !owner_flagged)

@@ -62,7 +62,12 @@ impl Player {
             return true;
         }
 
-        match stacking_conflict(buffs, buff.skill_id, &buff.abnormal_type, buff.abnormal_level) {
+        match stacking_conflict(
+            buffs,
+            buff.skill_id,
+            &buff.abnormal_type,
+            buff.abnormal_level,
+        ) {
             Some((_, true)) => return false,
             Some((idx, false)) => {
                 buffs.0.remove(idx);

@@ -44,7 +44,7 @@ pub(crate) fn is_pk(world: &World, oid: i32) -> bool {
         .is_some_and(|p| p.reputation < 0)
 }
 
-fn flag_of(world: &World, oid: i32) -> u8 {
+pub(crate) fn flag_of(world: &World, oid: i32) -> u8 {
     world
         .objects
         .get_component::<PvpState>(&oid)

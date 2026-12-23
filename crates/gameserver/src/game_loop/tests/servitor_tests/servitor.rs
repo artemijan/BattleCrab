@@ -805,7 +805,11 @@ fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
         Some(NpcIntention::Attack),
         "the servitor stops attacking"
     );
-    assert_eq!(hate_on(&world, servitor, OWNER), 0.0, "and forgets its owner");
+    assert_eq!(
+        hate_on(&world, servitor, OWNER),
+        0.0,
+        "and forgets its owner"
+    );
 }
 
 /// **A summon does not fight back on its own.** Java's `Summon` is not an
