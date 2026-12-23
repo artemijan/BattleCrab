@@ -630,14 +630,29 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> 
         let s = world
             .objects
             .get_component::<components::stats::Speeds>(&target_oid)
-            .map(|s| [s.run_spd, s.walk_spd, s.swim_run_spd, s.swim_walk_spd, s.move_multiplier]);
+            .map(|s| {
+                [
+                    s.run_spd,
+                    s.walk_spd,
+                    s.swim_run_spd,
+                    s.swim_walk_spd,
+                    s.move_multiplier,
+                ]
+            });
         let v = world
             .objects
             .get_component::<Vitals>(&target_oid)
             .map(|v| (v.max_hp, v.max_mp));
         (
             [c.p_atk, c.m_atk, c.p_def, c.m_def, c.crit_hit, c.m_crit_hit],
-            [c.p_atk_spd, c.m_atk_spd, c.evasion, c.accuracy, c.magic_evasion, c.magic_accuracy],
+            [
+                c.p_atk_spd,
+                c.m_atk_spd,
+                c.evasion,
+                c.accuracy,
+                c.magic_evasion,
+                c.magic_accuracy,
+            ],
             s,
             v,
         )

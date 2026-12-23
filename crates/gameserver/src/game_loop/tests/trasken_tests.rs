@@ -249,7 +249,15 @@ fn trasken_hides_strikes_and_dies_of_blows_too() {
     let trasken = to_trasken(&mut world, daichir);
     let beside = (CENTER.0 + 500, CENTER.1, CENTER.2);
     gather(&mut world, beside);
-    // Each blow may leave a puddle.
+    // Each blow may leave a puddle — whose poison an invulnerable player
+    // would block (`isDebuffBlocked`): this one only cannot die.
+    world.objects.add_components(
+        &PLAYER,
+        AdminFlags {
+            undying: true,
+            ..Default::default()
+        },
+    );
     let mut poisoned = false;
     for _ in 0..40 {
         strike(&mut world, trasken, 0.9);

@@ -331,5 +331,7 @@ fn the_sit_stand_toggle_ends_fake_death() {
         0,
         "the effect is gone"
     );
-    assert!(!crate::game_loop::character::sit_stand::is_sitting(&world, PLAYER));
+    assert!(!crate::game_loop::character::sit_stand::is_sitting(
+        &world, PLAYER
+    ));
 }

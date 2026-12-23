@@ -571,7 +571,12 @@ pub(crate) fn scattered_spot(
         .map_or(0.0, |c| c.collision_radius * 2.0)
         .min(f64::from(offset));
     let geo = world.geo_of(oid);
-    let roll = || (x0 - offset + world.roll(span), y0 - offset + world.roll(span));
+    let roll = || {
+        (
+            x0 - offset + world.roll(span),
+            y0 - offset + world.roll(span),
+        )
+    };
     let unfit = |(x, y): (i32, i32)| {
         f64::from(x - x0).hypot(f64::from(y - y0)) < collision
             || !geo.can_see_target(x0, y0, z, x, y, z)

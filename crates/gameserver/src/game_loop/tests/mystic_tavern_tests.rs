@@ -423,6 +423,15 @@ fn the_last_stand_of_the_dwarves() {
 #[test]
 fn trasken_and_the_dark_elves() {
     let (mut world, mut rx, id) = memory();
+    // The scene's debuffs must land, which an invulnerable player blocks
+    // (`isDebuffBlocked`): this one only cannot die.
+    world.objects.add_components(
+        &PLAYER,
+        AdminFlags {
+            undying: true,
+            ..Default::default()
+        },
+    );
     pass(&mut world, 34);
     game_loop::death::handle_appearing(&mut world, 1);
     let golem = alive(&world, id, 19189)[0];
@@ -472,6 +481,15 @@ fn trasken_and_the_dark_elves() {
 #[test]
 fn whoever_lingers_is_pulled_on() {
     let (mut world, _rx, _id) = memory();
+    // The scene's debuffs must land, which an invulnerable player blocks
+    // (`isDebuffBlocked`): this one only cannot die.
+    world.objects.add_components(
+        &PLAYER,
+        AdminFlags {
+            undying: true,
+            ..Default::default()
+        },
+    );
     pass(&mut world, 34);
     game_loop::death::handle_appearing(&mut world, 1);
     pass(&mut world, 144);

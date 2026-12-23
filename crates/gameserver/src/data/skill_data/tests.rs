@@ -2051,7 +2051,7 @@ fn levels_declared_past_to_level_are_built() {
         assert!(sd.get(292, level).is_some(), "Bison Spirit Totem {level}");
     }
     assert!(
-        sd.skills.get(&(292, 2)).is_none(),
+        !sd.skills.contains_key(&(292, 2)),
         "2-5 are declared by nothing"
     );
     assert_eq!(sd.max_level(292), 9);

@@ -354,6 +354,9 @@ fn resurrect_revives_a_dead_participant_at_their_team_spawn() {
         .dead = true;
 
     tvt::resurrect_player(&mut world, victim);
+    // Java's `doRevive` waits for the teleport to land (`onTeleported`).
+    let client = crate::game_loop::helpers::client_for_player(&world, victim).unwrap();
+    crate::game_loop::death::handle_appearing(&mut world, client);
 
     assert!(!world.objects.get_component::<Vitals>(&victim).unwrap().dead);
     // Teleported to the red spawn (x is not geo-adjusted, unlike z).

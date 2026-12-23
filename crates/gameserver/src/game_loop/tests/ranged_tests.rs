@@ -594,17 +594,26 @@ fn not_enough_mp_is_not_repeated_every_tick() {
     let (mut world, _db, _l) = bow_world();
     let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
     arm_archer(&mut world, 10, ARROW_ID);
+    // The bow's reach, which the intent loop reads (the test template has
+    // no weapon range of its own).
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::CombatStats>(&ARCHER)
+        .unwrap()
+        .atk_range = 500;
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
     world
         .objects
         .get_component_mut::<Vitals>(&ARCHER)
         .unwrap()
         .cur_mp = 0.0;
+    handle_action(&mut world, CID, &action_body(NPC_OID, 0));
     drain(&mut out);
 
     handle_attack_request(&mut world, CID, &attack_request_body(NPC_OID));
-    advance_ticks(&mut world, 5);
-    let refusals = drain(&mut out)
+    advance_world(&mut world, 5);
+    let pk = drain(&mut out);
+    let refusals = pk
         .iter()
         .filter(|p| {
             p[0] == server_packets::opcodes::SYSTEM_MESSAGE
@@ -629,7 +638,9 @@ fn an_arrow_into_a_wall_misses() {
     combat::handle_attack_hit(&mut world, ARCHER, NPC_OID, 50, false, false, 0);
     assert_eq!(nvit(&world, NPC_OID).cur_hp, before, "nothing lands");
     assert!(
-        drain(&mut out).iter().any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-            && sm_id(p) == server_packets::sm_ids::YOU_HAVE_MISSED)
+        drain(&mut out)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_MISSED)
     );
 }

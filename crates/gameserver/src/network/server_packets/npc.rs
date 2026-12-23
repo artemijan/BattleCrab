@@ -1335,7 +1335,10 @@ mod tests {
         cfg.show_npc_level = false;
         t.is_aggressive = true;
         t.title = "Raid Fighter".into();
-        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "[A] Raid Fighter");
+        assert_eq!(
+            super::npc_title(&t, &t.title, &cfg, None),
+            "[A] Raid Fighter"
+        );
         // A per-instance `setTitle` replaces `_title`, and `getTitle()` still
         // decorates it.
         assert_eq!(super::npc_title(&t, "Kaira", &cfg, None), "[A] Kaira");

@@ -1223,13 +1223,14 @@ pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u3
 /// Java `WorldObject.isTargetable()`: the `//settargetable` flag, the
 /// `UNTARGETABLE` effect, and an NPC template's `targetable`.
 pub(crate) fn is_targetable(world: &World, object_id: i32) -> bool {
-    let flagged = world
+    let flags = world
         .objects
-        .get_component::<components::player::AdminFlags>(&object_id)
-        .is_some_and(|f| f.untargetable);
-    let template_off = world
-        .objects
-        .get_component::<npc::Npc>(&object_id)
-        .is_some_and(|n| n.template(world).is_some_and(|t| !t.targetable));
+        .get_component::<components::player::AdminFlags>(&object_id);
+    let flagged = flags.is_some_and(|f| f.untargetable);
+    let template_off = !flags.is_some_and(|f| f.targetable_forced)
+        && world
+            .objects
+            .get_component::<npc::Npc>(&object_id)
+            .is_some_and(|n| n.template(world).is_some_and(|t| !t.targetable));
     !flagged && !template_off && !crate::game_loop::abnormal::is_untargetable(world, object_id)
 }

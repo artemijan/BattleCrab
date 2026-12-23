@@ -210,8 +210,13 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     let mut rolled: Vec<(i32, bool, bool, i32, bool)> = Vec::new();
     let mut shot_consumed = false;
     for _ in 0..if is_dual { 2 } else { 1 } {
-        let (miss, crit, damage) =
-            roll_hit(world, &swing, (target_oid, &target), is_dual, &mut shot_consumed);
+        let (miss, crit, damage) = roll_hit(
+            world,
+            &swing,
+            (target_oid, &target),
+            is_dual,
+            &mut shot_consumed,
+        );
         rolled.push((target_oid, miss, crit, damage, shot_consumed));
     }
     // The polearm sweep: each extra target gets a `generateHit` of its own —
@@ -220,8 +225,13 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         let Some(extra_target) = combatant(world, extra) else {
             continue;
         };
-        let (miss, crit, damage) =
-            roll_hit(world, &swing, (extra, &extra_target), false, &mut shot_consumed);
+        let (miss, crit, damage) = roll_hit(
+            world,
+            &swing,
+            (extra, &extra_target),
+            false,
+            &mut shot_consumed,
+        );
         rolled.push((extra, miss, crit, damage, shot_consumed));
     }
 
@@ -471,7 +481,9 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
         .then_some(player);
     let client = player.and_then(|p| helpers::client_for_player(world, p));
     // Java's `isNpc()`: not a summon or pet.
-    let attacker_is_npc = world.objects.has_component::<crate::model::npc::Npc>(&attacker_oid)
+    let attacker_is_npc = world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&attacker_oid)
         && !helpers::is_playable(world, attacker_oid);
     // `getAI().setIntention(ACTIVE)`: a player's (or a summon's) attack order
     // is dropped, an NPC's AI goes back to its scan. The summon AI re-decides
@@ -759,10 +771,7 @@ fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
     helpers::send_to_player(
         world,
         target,
-        server_packets::status_update(
-            target,
-            &[(server_packets::status_update_type::CUR_CP, 0)],
-        ),
+        server_packets::status_update(target, &[(server_packets::status_update_type::CUR_CP, 0)]),
     );
     crate::game_loop::party::notify_party_vitals(world, target);
 }
@@ -776,7 +785,10 @@ fn arrow_blocked(world: &World, attacker: i32, target: i32) -> bool {
     if weapon_id == 0 || !super::ranged::is_ranged(world.data.item_data.weapon_type(weapon_id)) {
         return false;
     }
-    let (Some(a), Some(t)) = (maybe_position(world, attacker), maybe_position(world, target)) else {
+    let (Some(a), Some(t)) = (
+        maybe_position(world, attacker),
+        maybe_position(world, target),
+    ) else {
         return false;
     };
     if world

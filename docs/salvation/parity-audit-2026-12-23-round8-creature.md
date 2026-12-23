@@ -125,3 +125,19 @@ Java vs `space/position.rs`, `npc/ai/movement.rs`, `space/visibility.rs`, `model
 - DOUBLE_CAST, the AI wiring (`getAI`/`initAI`), `calculateRewards`' body, ZoneRegion death/revive, PlayerStatus beyond the break ordering, Player.doRevive extras, `fullRestore` callers.
 - The attacker-side ON_CREATURE_ATTACK listeners, fake players, the event-team check, the surrounding-region check, counter-attack/vengeance (round 7), immobile-damage stats, Doppelganger/Trap `doAttack`, `canAbortCast`.
 - Template/stat plumbing and the `get*` stat accessors (stats/formulas agent), `isInCombat`, `refreshExpertisePenalty`, `stopStunning`, the summon run/walk leg, `computeStatusUpdate`, `setXYZ`, `getMoveType`, `getAttackType`'s transform base type.
+
+## Added at merge
+
+- **J, Memory of Disaster.** With `doAutoAttack`'s `!target.isTargetable()`
+  refusal now ported, the scripted chase stopped: Java's script sends the
+  Teredor at Wirphy (19195) and Wirphy's attacker on at Silvera (19194), but
+  both templates say `targetable="false"`, so Java refuses every swing and the
+  scene never ends. Fixed as Java means: the script makes both targetable when
+  it spawns them. `npc_set_targetable(true)` could not override a template
+  flag; it now can (`AdminFlags::targetable_forced`), as Java's per-instance
+  `setTargetable` does.
+- Tests updated for Java behaviour this round ported: a revive after a teleport
+  waits for the client's Appearing (TvT, Krateis Cube, Underground Coliseum);
+  an invulnerable player is debuff-blocked (Garden of Genesis trap, Bomona,
+  Istina's mark, Trasken's poison, the Mystic Tavern scenes now use undying);
+  an NPC teleport's `decayMe` clears its aggro list.

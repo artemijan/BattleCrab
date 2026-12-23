@@ -171,6 +171,9 @@ fn a_cube_match_from_the_manager_and_back() {
     assert_eq!(world.events.krateis.arenas[0].players[0], (a, 4));
     assert!(is_dead(&world, b));
     advance_ticks(&mut world, 102);
+    // The revive waits for the teleport to land (`onTeleported`).
+    let client = crate::game_loop::helpers::client_for_player(&world, b).unwrap();
+    crate::game_loop::death::handle_appearing(&mut world, client);
     assert!(!is_dead(&world, b), "up in the waiting room after 10 s");
     advance_ticks(&mut world, 150);
     assert!(first && !is_open(&world), "the doors turn");
@@ -327,6 +330,8 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     assert_eq!(fighter(&world, who[1]).room, Some(1));
     assert!(!die_options(&world, who[2]).to_village);
     advance_ticks(&mut world, 101);
+    let client = crate::game_loop::helpers::client_for_player(&world, who[2]).unwrap();
+    crate::game_loop::death::handle_appearing(&mut world, client);
     assert!(!is_dead(&world, who[2]));
 
     npc_do_die(&mut world, red_tower, who[0]);
@@ -350,6 +355,11 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     assert!(out.iter().any(|p| is_ex(p, opcodes::EX_PVP_MATCH_RECORD)));
     assert_eq!(fame(&world, who[0]) - before, 20);
     assert_eq!(fame(&world, who[2]), 0);
+    // The fallen get up once their teleport out lands (`onTeleported`).
+    for &oid in &who {
+        let client = crate::game_loop::helpers::client_for_player(&world, oid).unwrap();
+        crate::game_loop::death::handle_appearing(&mut world, client);
+    }
     for &oid in &who {
         assert!(!underground_coliseum::is_fighting(&world, oid) && !is_dead(&world, oid));
         assert!((pos_of(&world, oid).unwrap().2 + 10_728).abs() < 50);

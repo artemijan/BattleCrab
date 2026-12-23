@@ -283,9 +283,15 @@ fn helpers() {
     clear(&mut world, id);
     let at = *world.objects.get_component::<Position>(&adolph).unwrap();
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 100, at.y, at.z, 0).unwrap();
-    let v = world.objects.get_component_mut::<Vitals>(&guard).unwrap();
-    v.max_hp = 100_000_000;
-    v.cur_hp = 1e8;
+    // It must outlast the twelve seconds: undying, as a raised max HP would
+    // be put back by the next stat refresh.
+    world.objects.add_components(
+        &guard,
+        crate::model::components::player::AdminFlags {
+            undying: true,
+            ..Default::default()
+        },
+    );
     let mut fought = [false; 3];
     for _ in 0..12 {
         pass(&mut world, 1);
@@ -300,7 +306,13 @@ fn helpers() {
             .get_component::<Vitals>(&guard)
             .unwrap()
             .cur_hp
-            < 1e8
+            < f64::from(
+                world
+                    .objects
+                    .get_component::<Vitals>(&guard)
+                    .unwrap()
+                    .max_hp
+            )
     );
 
     // Two in need: a fifth of their HP each.

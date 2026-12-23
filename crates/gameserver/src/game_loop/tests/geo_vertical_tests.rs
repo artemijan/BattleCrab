@@ -294,10 +294,12 @@ fn a_timed_out_fighting_monster_teleports_home() {
         (800, 800),
         "teleported to spawn, not walked"
     );
-    assert_eq!(intention(&world, NPC_OID), NpcIntention::Active);
-    assert!(
-        hate_on(&world, NPC_OID, PLAYER) > 0.0,
-        "Java keeps the aggro list on timeout"
+    // `teleToLocation` → `decayMe()`: `clearAggroList()` and IDLE.
+    assert_ne!(intention(&world, NPC_OID), NpcIntention::Attack);
+    assert_eq!(
+        hate_on(&world, NPC_OID, PLAYER),
+        0.0,
+        "the teleport's decayMe clears the aggro list"
     );
 }
 

@@ -251,6 +251,8 @@ fn the_garden_of_genesis_bites() {
     game_loop::npc::despawn_npc_by_oid(&mut world, watchman);
     let trap = all(&mut world, &[18985, 18986])[0];
     let at = pos_of(&world, trap).unwrap();
+    // An invulnerable player is debuff-blocked (`isDebuffBlocked`).
+    world.objects.remove_component::<AdminFlags>(&PLAYER);
     stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
     pass(&mut world, 8);
     assert!(

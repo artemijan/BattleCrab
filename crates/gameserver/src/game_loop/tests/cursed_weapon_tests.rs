@@ -1484,7 +1484,10 @@ fn a_cursed_weapon_hit_wipes_the_targets_cp() {
 
     fill_cp(&mut world, 3002);
     hit(&mut world, 3001, 3002);
-    assert!(pcp(&world, 3002).cur_cp > 900.0, "a plain hit leaves the CP");
+    assert!(
+        pcp(&world, 3002).cur_cp > 900.0,
+        "a plain hit leaves the CP"
+    );
 
     world
         .objects

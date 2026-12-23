@@ -2025,7 +2025,7 @@ fn arriving_revalidates_the_zone() {
     assert!(!peace(&world), "starts outside");
 
     handle_move_to_location(&mut world, 1, &move_body((80, 0, 0), (0, 0, 0), 1));
-    advance_ticks(&mut world, 30);
+    advance_world(&mut world, 30);
     assert!(!world.objects.has_component::<Movement>(&4001), "arrived");
     assert!(peace(&world), "the arrival revalidated the zone");
 }

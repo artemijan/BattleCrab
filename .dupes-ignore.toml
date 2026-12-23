@@ -2993,3 +2993,23 @@ reason = "zone lookups for different kinds (every siege zone vs the first castle
 [[ignore]]
 fingerprint = "9aebb64d9fac57ea"
 reason = "small packet writers of the same shape with different opcodes and fields"
+
+[[ignore]]
+fingerprint = "15307cd02223ebd4"
+reason = "stop-on-damage and stop-on-action filters, each reading its own skill tag"
+
+[[ignore]]
+fingerprint = "5219b366167d19df"
+reason = "stop-on-damage and stop-on-action, each reading its own skill tag"
+
+[[ignore]]
+fingerprint = "8f63f7bce3def9c5"
+reason = "the HP and MP effect gates: Java's isHpBlocked and isMpBlocked legs"
+
+[[ignore]]
+fingerprint = "127dec91ffd1ba48"
+reason = "short component-reading closures over different components"
+
+[[ignore]]
+fingerprint = "47a1f8d16512987f"
+reason = "per-pool setters in two different effects (ticks vs trigger restore)"

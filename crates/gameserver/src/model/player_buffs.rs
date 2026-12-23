@@ -162,7 +162,7 @@ impl Player {
         // nothing.
         let cap = cap.filter(|_| counted(&buff));
         if let Some(cap) = cap.filter(|c| *c > 0) {
-            while buffs.0.iter().filter(|b| counted(*b)).count() as i32 >= cap {
+            while buffs.0.iter().filter(|b| counted(b)).count() as i32 >= cap {
                 let Some(oldest) = buffs.0.iter().position(|b| b.slot == slot && b.in_use) else {
                     break;
                 };

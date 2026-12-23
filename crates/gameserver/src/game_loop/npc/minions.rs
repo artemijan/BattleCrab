@@ -196,7 +196,8 @@ fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> b
         return false;
     };
 
-    match crate::game_loop::npc::spawn_minion_npc_at(world, minion_npc_id, new_x, new_y, z, heading) {
+    match crate::game_loop::npc::spawn_minion_npc_at(world, minion_npc_id, new_x, new_y, z, heading)
+    {
         Some(oid) => {
             world.objects.add_components(&oid, MinionOf(master_oid));
             // `initializeNpc`: in its master's instance.

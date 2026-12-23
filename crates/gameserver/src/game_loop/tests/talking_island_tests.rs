@@ -274,7 +274,7 @@ fn q10542_museum_run() {
     let hit = game_loop::combat::DamageHit::default();
     assert_eq!(
         game_loop::combat::fire_damage_events(&mut world, PLAYER, thief, 50.0, hit),
-        Some(game_loop::quests::DamageReturn::Override(0.0))
+        Some(game_loop::quests::DamageReturn::Terminate)
     );
     let skill = game_loop::combat::DamageHit {
         skill: true,

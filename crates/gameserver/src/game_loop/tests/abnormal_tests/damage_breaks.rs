@@ -136,6 +136,9 @@ fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
     // 0 would strip the mark, were it rolled.
     world.force_rolls([0]);
     hit(&mut world, VICTIM);
-    assert!(has(&world, VICTIM, REAL_TARGET_ID), "the Fury soaked the hit");
+    assert!(
+        has(&world, VICTIM, REAL_TARGET_ID),
+        "the Fury soaked the hit"
+    );
     world.clear_forced_rolls();
 }

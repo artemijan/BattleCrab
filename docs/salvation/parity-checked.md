@@ -207,6 +207,18 @@ that file's status section.
 | Damage, trigger, trait and dispel effects (37) | fixed 2026-12-23 |
 | Monster AI (AttackableAI and the NPC side of the AI) | fixed 2026-12-23; seven M items left, listed in the file |
 
+## Eighth audit, 2026-12-23 (`parity-audit-2026-12-23-round8-*.md`)
+
+| What | Result |
+|---|---|
+| Stats and formulas: the rest of `Formulas`, the 29 stat finalizers, `Stat`, `BaseStat`, `CreatureStat`, traits | fixed 2026-12-23 (NPC magic crit, magic accuracy and evasion, bow and dual hit timing, NPC shields, siege-flag regen and others) |
+| `Creature` (6,119 lines) | fixed 2026-12-23; partial: movement leftovers listed in the file |
+| Crowd-control and block effects (44) | fixed 2026-12-23 (start-of-landing work now waits for the land roll; AbnormalShield counter) |
+| Heal, restore, buff and over-time effects (46) | fixed 2026-12-23 (CP message, MP drain, Phoenix Cubic J fix and others) |
+| Quests batch 3: the Ertheia lines (30 quests), plus 10772's owl button | fixed 2026-12-23 |
+| Templates: skill, NPC, item, player-class, experience, armor-set, cubic, transform and starting-kit loaders | fixed 2026-12-23; 10 items left, listed in the file |
+| Memory of Disaster: Wirphy and Silvera are untargetable, so Java's chase never ends | J, fixed at merge: the script makes them targetable (`npc_set_targetable` now overrides a template flag, as Java's per-instance `setTargetable` does) |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

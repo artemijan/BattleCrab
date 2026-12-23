@@ -131,6 +131,10 @@ fn the_seed_has_its_escorts_ways_and_bomona() {
     assert!(near(&world, idle, SPOT, 300.0));
 
     stand(&mut world, PLAYER, SPOT);
+    // Soul Weakness is a debuff, which an invulnerable player blocks — and a
+    // player whose teleport has not landed is invulnerable too.
+    world.objects.remove_component::<AdminFlags>(&PLAYER);
+    game_loop::death::handle_appearing(&mut world, 1);
     let bomona = npc_here(&mut world, 32739);
     drain(&mut rx);
     event(&mut world, bomona, "SeedOfAnnihilation", "transform");

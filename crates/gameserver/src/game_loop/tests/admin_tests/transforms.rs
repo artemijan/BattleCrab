@@ -652,14 +652,22 @@ fn admin_untransform_stops_the_transform_buff() {
     land(&mut world, 8940, 8940, 2370);
     assert!(crate::game_loop::abnormal::has_buff(&world, 8940, 2370));
     assert_ne!(
-        world.objects.get_component::<Player>(&8940).unwrap().transform_id,
+        world
+            .objects
+            .get_component::<Player>(&8940)
+            .unwrap()
+            .transform_id,
         0,
         "the scroll transformed the player"
     );
 
     on_packet(&mut world, 1, build_admin("untransform"));
     assert_eq!(
-        world.objects.get_component::<Player>(&8940).unwrap().transform_id,
+        world
+            .objects
+            .get_component::<Player>(&8940)
+            .unwrap()
+            .transform_id,
         0
     );
     assert!(!crate::game_loop::abnormal::has_buff(&world, 8940, 2370));

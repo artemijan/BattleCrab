@@ -333,7 +333,9 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
         "ExStartScenePlayer with the movie id"
     );
     // `Player.isMovementDisabled()` ORs `_movieHolder != null`.
-    assert!(crate::game_loop::abnormal::is_movement_disabled(&world, 6495));
+    assert!(crate::game_loop::abnormal::is_movement_disabled(
+        &world, 6495
+    ));
 }
 
 /// `//announce_screen <msg>` puts the text on every player's screen as an

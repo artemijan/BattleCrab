@@ -445,6 +445,12 @@ impl QuestScript for MemoryOfDisaster {
                 }
                 for (who, to) in [(WIRPHY, WIRPHY_MOVE), (SILVERA, SILVERA_MOVE)] {
                     if let Some(who) = ctx.add_spawn(who, FLIGHT_AT, false, 0, world) {
+                        // Java bug, fixed as Java means: the script sends the
+                        // Teredor at Wirphy and Wirphy's attacker on at
+                        // Silvera, but both templates are untargetable, so
+                        // `doAutoAttack` refused every swing and the chase
+                        // never ended.
+                        ctx.npc_set_targetable(who, true);
                         ctx.npc_set_running(who);
                         ctx.npc_move_to(who, to);
                     }

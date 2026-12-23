@@ -340,6 +340,10 @@ pub struct AdminFlags {
     /// `//settargetable`'s `setTargetable(false)` — `handle_action` refuses to
     /// select this creature.
     pub untargetable: bool,
+    /// A script's `npc.setTargetable(true)` on an NPC whose template says
+    /// `targetable="false"`: Java copies the template flag into the instance
+    /// and the setter overrides it, so the instance value wins.
+    pub targetable_forced: bool,
 }
 
 /// The player's in-progress Monster Race bet (Java `Player._raceTickets[2]`,

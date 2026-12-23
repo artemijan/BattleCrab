@@ -206,7 +206,9 @@ impl QuestScript for MuseumDungeon {
             return Some(DamageReturn::Terminate);
         }
         Self::toyron_strikes(ctx, world, npc);
-        Some(DamageReturn::Override(ctx.npc_max_hp(npc) * DAMAGE_BY_SKILL))
+        Some(DamageReturn::Override(
+            ctx.npc_max_hp(npc) * DAMAGE_BY_SKILL,
+        ))
     }
 
     fn on_creature_death(&self, ctx: &mut QuestCtx, _killer: i32) {

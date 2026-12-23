@@ -423,11 +423,15 @@ impl QuestCtx<'_> {
             }
         }
         match self.world.objects.get_component_mut::<AdminFlags>(&npc) {
-            Some(f) => f.untargetable = !value,
+            Some(f) => {
+                f.untargetable = !value;
+                f.targetable_forced = value;
+            }
             None => self.world.objects.add_components(
                 &npc,
                 AdminFlags {
                     untargetable: !value,
+                    targetable_forced: value,
                     ..Default::default()
                 },
             ),

@@ -713,11 +713,7 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
     let _owner = ingame_player_access(&mut world, 3, 3003, 0);
     for (oid, x) in [(3001, 2000), (3002, 2000), (3003, 0)] {
-        world
-            .objects
-            .get_component_mut::<Position>(&oid)
-            .unwrap()
-            .x = x;
+        world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
         zones::revalidate_zone(&mut world, oid, true);
     }
     let summon = 9_100;

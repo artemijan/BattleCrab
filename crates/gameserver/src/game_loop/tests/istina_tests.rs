@@ -76,7 +76,16 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
     assert!(cast.contains(&14219) && cast.contains(&14215), "{cast:?}");
     assert!(!cast.contains(&14218), "{cast:?}");
     assert!(has_buff(world, istina, 14215));
-    // A tank is marked, and struck ten seconds later.
+    // A tank is marked, and struck ten seconds later. The mark is a debuff,
+    // which an invulnerable tank would block (`isDebuffBlocked`): this one
+    // only cannot die.
+    world.objects.add_components(
+        &PLAYER,
+        AdminFlags {
+            undying: true,
+            ..Default::default()
+        },
+    );
     world
         .objects
         .get_component_mut::<model::Player>(&PLAYER)
