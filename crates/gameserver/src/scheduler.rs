@@ -1143,6 +1143,14 @@ pub enum ScheduledTask {
     PunishmentExpire {
         punishment_id: i32,
     },
+    /// `JailHandler`'s `ThreadPool.schedule(new TeleportTask(player,
+    /// JailZone.getLocationIn()/Out()), 2000)`: the jail's scattering
+    /// teleport, two seconds after the jail or the release. A player who
+    /// logged out in between is not moved (`isOnline()`).
+    JailTeleport {
+        object_id: i32,
+        into_jail: bool,
+    },
     /// A castle function's renewal moment (Java `CastleFunction.FunctionTask`):
     /// charge the owning clan's warehouse and extend, or drop the function.
     /// `charge_warehouse` is Java's `_cwh` — false only for the run scheduled

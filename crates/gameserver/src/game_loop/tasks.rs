@@ -808,6 +808,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::PunishmentExpire { punishment_id } => {
                 punishment::on_expire(world, punishment_id)
             }
+            ScheduledTask::JailTeleport {
+                object_id,
+                into_jail,
+            } => punishment::run_jail_teleport(world, object_id, into_jail),
             ScheduledTask::CastleFunctionRenew {
                 castle_id,
                 func_type,

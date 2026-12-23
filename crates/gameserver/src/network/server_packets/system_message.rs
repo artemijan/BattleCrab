@@ -38,6 +38,7 @@ pub mod sm_ids {
     pub const S1_S2_HAS_BEEN_UNEQUIPPED: i16 = 1064;
     pub const YOU_MAY_CREATE_UP_TO_48_MACROS: i16 = 797;
     pub const INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS: i16 = 810;
+    pub const YOU_ARE_STUCK_YOU_WILL_BE_TRANSPORTED_TO_THE_NEAREST_VILLAGE_IN_FIVE_MIN: i16 = 809;
     pub const MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS: i16 = 837;
     pub const ENTER_THE_NAME_OF_THE_MACRO: i16 = 838;
     // User commands (`/time`, `/partyinfo`, `/channelinfo`, …) — G15.5 tail.
@@ -428,6 +429,8 @@ pub mod sm_ids {
     /// `Incorrect item count.` — two ids with the same text: 347 is the
     /// soul crystal extraction's, 351 `Player.destroyItem`'s.
     pub const INCORRECT_ITEM_COUNT: i16 = 347;
+    pub const CHAT_ENABLED: i16 = 345;
+    pub const CHAT_DISABLED: i16 = 346;
     pub const INCORRECT_ITEM_COUNT_2: i16 = 351;
     // Soul crystal system (`RequestItemEnsoul`).
     pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP: i16 = 4337;

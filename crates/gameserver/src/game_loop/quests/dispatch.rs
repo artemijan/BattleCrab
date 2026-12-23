@@ -179,23 +179,37 @@ fn show_quest_choose_window(
                 quest_name_npc_string_id(q.id()),
             ));
         };
+        let now = commons::util::now_millis();
         let qstate = world
             .objects
             .get_component::<Quests>(&player)
             .and_then(|qs| qs.0.get(q.name()))
-            .map(|qs| (qs.state, qs.is_started()));
+            .map(|qs| {
+                (
+                    qs.state,
+                    qs.is_started(),
+                    qs.state == state::COMPLETED && qs.is_now_available(now),
+                )
+            });
         match qstate {
-            None | Some((state::CREATED, _)) => {
+            // `qs == null || qs.isCreated() || (qs.isCompleted() &&
+            // qs.isNowAvailable())`: a repeatable quest whose restart time
+            // has passed is offered again like a new one.
+            None | Some((state::CREATED, _, _)) | Some((_, _, true)) => {
                 if !registry.is_start_npc(q.name(), npc_id) {
                     continue;
                 }
+                let created = !matches!(qstate, Some((_, _, true)));
                 let gate = {
                     let mut ctx = QuestCtx::new(world, client_id, player, npc_oid, q.clone());
                     q.start_condition_html(&mut ctx)
                 };
                 // `ScriptLink`: an empty start-condition page (a race or
                 // class gate) hides the quest rather than listing it red.
-                if gate.as_deref() == Some("") {
+                // `getStartConditionHtml` answers null for a quest state past
+                // CREATED, so a restartable one is only sorted green or red
+                // (`canStartQuest`).
+                if created && gate.as_deref() == Some("") {
                     continue;
                 }
                 if gate.is_none() {
@@ -210,12 +224,12 @@ fn show_quest_choose_window(
             // player, true))) continue;` sits ahead of both remaining arms: a
             // quest with nothing to say at this NPC gets no button at all.
             _ if talk_shows_no_quest(world, client_id, player, npc_oid, q) => continue,
-            Some((_, true)) => {
+            Some((_, true, _)) => {
                 start_count += 1;
                 start_quest = Some(q.name());
                 button(&mut started, "ffdd66", "02");
             }
-            Some((state::COMPLETED, _)) => button(&mut completed, "787878", "03"),
+            Some((state::COMPLETED, _, _)) => button(&mut completed, "787878", "03"),
             _ => {}
         }
     }
@@ -776,11 +790,11 @@ pub(crate) fn notify_item_talk(world: &mut World, client_id: u32, player: i32, i
 
 /// The tutorial window's `bypass`/`link` press (`RequestTutorialPassCmdToServer`
 /// / `RequestTutorialLinkHtml`). Both run the command the way Java's handlers
-/// do with no NPC behind it: `admin_` goes to the admin handler,
-/// `tutorial_close` closes the window (`TutorialClose`), and
-/// `Script <Name> <event>` fires the script event (`ScriptLink` →
-/// `processScriptEvent`). Only the bypass press (`fire_bypass_event`) then
-/// notifies the `ON_PLAYER_BYPASS` listeners.
+/// do with no NPC behind it: `admin_` goes to the admin handler, anything
+/// else to the bypass handler its first word names, with a null target
+/// (`tutorial_close`, `Script <Name> <event>`, `Link`, `player_help`, …).
+/// Only the bypass press (`fire_bypass_event`) then notifies the
+/// `ON_PLAYER_BYPASS` listeners.
 pub(crate) fn handle_tutorial_bypass(
     world: &mut World,
     client_id: u32,
@@ -792,12 +806,8 @@ pub(crate) fn handle_tutorial_bypass(
     };
     if bypass.starts_with("admin_") {
         crate::game_loop::admin::use_admin_command(world, client_id, bypass, true);
-    } else if bypass == "tutorial_close" {
-        helpers::send_to_client(world, client_id, server_packets::tutorial_close_html());
-    } else if let Some(rest) = bypass.strip_prefix("Script ")
-        && let Some((name, event)) = rest.trim().split_once(' ')
-    {
-        process_script_event(world, client_id, player, name, event.trim());
+    } else {
+        crate::game_loop::client::bypass::run_targetless_handler(world, client_id, player, bypass);
     }
     if fire_bypass_event {
         notify_player_bypass(world, client_id, player, bypass);

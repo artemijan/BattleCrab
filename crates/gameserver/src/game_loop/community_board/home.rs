@@ -6,17 +6,20 @@ use super::send_cb_html;
 use crate::world::World;
 use tracing::warn;
 /// A retail board that is just an html shell in Java (`MailBoard`,
-/// `MemoBoard`, `FriendsBoard` — their writes are Java TODOs).
+/// `MemoBoard`, `FriendsBoard` — their writes are Java TODOs): remember the
+/// page under the handler's own title (`addBypass`, what `bbs_add_fav`
+/// bookmarks), then serve the file.
 pub(super) fn show_shell(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     file: &str,
+    title: &str,
     command: &str,
 ) {
     world
         .cb_last_bypass
-        .insert(object_id, ("Board".to_string(), command.to_string()));
+        .insert(object_id, (title.to_string(), command.to_string()));
     if let Some(html) = read_html(
         world,
         client_id,

@@ -184,6 +184,28 @@ pub fn civil_from_millis(millis: i64) -> (i64, i64, i64, i64, i64, i64) {
     (year, month, day, tod / 3600, (tod % 3600) / 60, tod % 60)
 }
 
+/// Java `TimeUtil.formatDuration`: a span as "1 day, 2 hours, 3 minutes,
+/// 4 seconds, 5 milliseconds", each part only when non-zero and plural past
+/// one; "0 milliseconds" below one millisecond.
+pub fn format_duration(millis: i64) -> String {
+    if millis < 1 {
+        return "0 milliseconds".to_string();
+    }
+    let parts = [
+        (millis / 86_400_000, "day"),
+        ((millis % 86_400_000) / 3_600_000, "hour"),
+        ((millis % 3_600_000) / 60_000, "minute"),
+        ((millis % 60_000) / 1000, "second"),
+        (millis % 1000, "millisecond"),
+    ];
+    parts
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, unit)| format!("{n} {unit}{}", if *n > 1 { "s" } else { "" }))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Format epoch milliseconds as `yyyy-MM-dd HH:mm:ss` (UTC) — the shape a SQL
 /// `TIMESTAMP`/`DATETIME` column holds, read back by [`parse_datetime`].
 pub fn format_datetime(millis: i64) -> String {
@@ -223,5 +245,19 @@ mod datetime_tests {
         assert_eq!(super::parse_datetime(&text), Some(millis));
         assert_eq!(super::parse_datetime("2025-12-06 05:48:43.0"), Some(millis));
         assert_eq!(super::parse_datetime("yesterday"), None);
+    }
+}
+
+#[cfg(test)]
+mod duration_tests {
+    #[test]
+    fn a_duration_reads_like_java_time_util() {
+        assert_eq!(super::format_duration(0), "0 milliseconds");
+        assert_eq!(super::format_duration(60_000), "1 minute");
+        assert_eq!(
+            super::format_duration(86_400_000 + 2 * 3_600_000 + 5_000),
+            "1 day, 2 hours, 5 seconds"
+        );
+        assert_eq!(super::format_duration(1_001), "1 second, 1 millisecond");
     }
 }

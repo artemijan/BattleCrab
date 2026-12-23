@@ -296,6 +296,7 @@ mod resurrection_tests;
 mod ride_effect_tests;
 mod romp_wilbert_tests;
 mod round10_click_tests;
+mod round12_bypass_tests;
 mod round12_clan_passive_tests;
 mod round12_geo_tests;
 mod round12_items_a_tests;

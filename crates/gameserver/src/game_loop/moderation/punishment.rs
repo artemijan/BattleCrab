@@ -131,9 +131,30 @@ pub(crate) fn stop_punishment(
 /// `onStart`). JAIL confines, BAN disconnects, CHAT_BAN informs + refreshes the
 /// chat-block icon; PARTY_BAN has no immediate effect (it is a join-time gate).
 fn apply_effect(world: &mut World, task: &Punishment) {
+    // `BanHandler`'s ACCOUNT arm: `LoginServerThread.getClient(account)` with
+    // no player — a session still at character select — is disconnected too.
+    if task.ptype == PunishmentType::Ban && task.affect == PunishmentAffect::Account {
+        let lobby: Vec<u32> = world
+            .clients
+            .iter()
+            .filter(|(_, cs)| {
+                let account = match cs {
+                    ClientSession::Authenticated(s) => s.account(),
+                    ClientSession::InLobby(s) => s.account(),
+                    ClientSession::Entering(s) => s.account(),
+                    ClientSession::Connecting(_) | ClientSession::InGame(_) => return false,
+                };
+                account == task.key
+            })
+            .map(|(&cid, _)| cid)
+            .collect();
+        for cid in lobby {
+            crate::game_loop::helpers::kick_client(world, cid);
+        }
+    }
     for oid in players_matching(world, task) {
         match task.ptype {
-            PunishmentType::Jail => apply_jail_to_player(world, oid, task.expiration),
+            PunishmentType::Jail => apply_jail_to_player(world, oid, Some(task)),
             PunishmentType::Ban => crate::game_loop::helpers::disconnect_player(world, oid),
             PunishmentType::ChatBan => apply_chatban_to_player(world, oid, task.expiration),
             PunishmentType::PartyBan => {}
@@ -256,85 +277,149 @@ fn player_hwid(world: &World, object_id: i32) -> Option<String> {
         .map(|h| h.mac_address.clone())
 }
 
-/// Java `JailHandler.applyToPlayer`: mark the player jailed, teleport them into
-/// the prison, and tell them how long for. (Java delays the teleport 2 s and
-/// shows `jail_in.htm`; we teleport at once and send the duration line — a
-/// documented simplification, the confinement is what matters.)
-fn apply_jail_to_player(world: &mut World, player_oid: i32, expiration: i64) {
+/// Java `JailHandler.applyToPlayer`: mark the player jailed, take them out of
+/// any instance and the Olympiad, teleport them into the prison two seconds
+/// later, and show `jail_in.htm` with the reason. A punishment being applied
+/// (`task`) also names its length; the login re-apply passes none and says
+/// nothing more, as Java's `applyToPlayer(null, player)` does.
+fn apply_jail_to_player(world: &mut World, player_oid: i32, task: Option<&Punishment>) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.jailed = true;
     }
-    crate::game_loop::olympiad::matches::on_jailed(world, player_oid);
     // `JailHandler.applyToPlayer`: `setInstance(null)`.
     crate::game_loop::space::instances::leave(world, player_oid);
-    // `JailZone`'s `new TeleportTask(player, JAIL_IN_LOC)` scatters, so a
-    // mass jailing does not stack everyone on one tile.
-    crate::game_loop::death::teleport_player_scattered(
+    crate::game_loop::olympiad::matches::on_jailed(world, player_oid);
+    // `ThreadPool.schedule(new TeleportTask(player, JailZone.getLocationIn()),
+    // 2000)`.
+    let at = world.tick + 2 * TICKS_PER_SECOND;
+    world.scheduler.schedule(
+        at,
+        ScheduledTask::JailTeleport {
+            object_id: player_oid,
+            into_jail: true,
+        },
+    );
+    let html = crate::data::htm_cache::read_htm_for(
         world,
         player_oid,
-        JAIL_IN_LOC.0,
-        JAIL_IN_LOC.1,
-        JAIL_IN_LOC.2,
+        format!("{}data/html/jail_in.htm", world.data.root),
+    )
+    .map_or_else(
+        || "<html><body>You have been put in jail by an admin.</body></html>".to_string(),
+        |content| {
+            content
+                .replace("%reason%", task.map_or("", |t| t.reason.as_str()))
+                .replace("%punishedBy%", task.map_or("", |t| t.punished_by.as_str()))
+        },
     );
-    let now = commons::util::now_millis();
-    let text = if expiration > 0 {
-        let secs = (expiration - now) / 1000;
-        if secs > 60 {
-            format!("You've been jailed for {} minutes.", secs / 60)
-        } else {
-            format!("You've been jailed for {secs} seconds.")
-        }
+    crate::game_loop::helpers::send_to_player(
+        world,
+        player_oid,
+        crate::network::server_packets::npc_html_message(0, &html),
+    );
+    let Some(task) = task else {
+        return;
+    };
+    let left = task.expiration - commons::util::now_millis();
+    let text = if left > 0 {
+        // "Round up to nearest second to avoid showing 1 second less."
+        format!(
+            "You've been jailed for {}!",
+            commons::util::format_duration((left + 999) / 1000 * 1000)
+        )
     } else {
         "You've been jailed forever.".to_string()
     };
     crate::game_loop::helpers::send_text(world, player_oid, &text);
 }
 
-/// Java `JailHandler.removeFromPlayer`: clear the flag and teleport the player
-/// out of the prison.
+/// Java `JailHandler.removeFromPlayer`: clear the flag, teleport the player
+/// out of the prison two seconds later, and show `jail_out.htm`.
 fn remove_jail_from_player(world: &mut World, player_oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.jailed = false;
     }
-    crate::game_loop::death::teleport_player(
+    let at = world.tick + 2 * TICKS_PER_SECOND;
+    world.scheduler.schedule(
+        at,
+        ScheduledTask::JailTeleport {
+            object_id: player_oid,
+            into_jail: false,
+        },
+    );
+    let html = crate::data::htm_cache::read_htm_for(
         world,
         player_oid,
-        JAIL_OUT_LOC.0,
-        JAIL_OUT_LOC.1,
-        JAIL_OUT_LOC.2,
-    );
-    crate::game_loop::helpers::send_text(
+        format!("{}data/html/jail_out.htm", world.data.root),
+    )
+    .unwrap_or_else(|| {
+        "<html><body>You are free for now, respect server rules!</body></html>".to_string()
+    });
+    crate::game_loop::helpers::send_to_player(
         world,
         player_oid,
-        "You are free for now, respect server rules!",
+        crate::network::server_packets::npc_html_message(0, &html),
     );
+}
+
+/// `TeleportTask.run`: `teleToLocation(loc, true)` — the scattering
+/// flavour, so a mass jailing does not stack everyone on one tile — for a
+/// player still online.
+pub(crate) fn run_jail_teleport(world: &mut World, object_id: i32, into_jail: bool) {
+    if client_for_player(world, object_id).is_none() {
+        return;
+    }
+    let (x, y, z) = if into_jail { JAIL_IN_LOC } else { JAIL_OUT_LOC };
+    crate::game_loop::death::teleport_player_scattered(world, object_id, x, y, z);
 }
 
 // ---------------------------------------------------------------------------
 // Ban (Java `BanHandler`) + chat-ban (Java `ChatBanHandler`)
 // ---------------------------------------------------------------------------
 
-/// Java `ChatBanHandler.applyToPlayer`: tell the player, and refresh the
-/// chat-block icon (`EtcStatusUpdate`, whose mask now reads `is_chat_banned`).
+/// Java `ChatBanHandler.applyToPlayer`: "Chat disabled." and the length in
+/// hours and minutes (`delay` is the seconds left plus one, so a ban never
+/// reads "0 minutes"), or "forever" for a permanent one; then the chat-block
+/// icon (`EtcStatusUpdate`, whose mask now reads `is_chat_banned`).
+///
+/// J, fixed: Java writes "hour's." / "minute's." for the plural and puts a
+/// full stop after the hours before " and "; the port writes "2 hours and
+/// 5 minutes."
 fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) {
-    let now = commons::util::now_millis();
-    let text = if expiration > 0 {
-        let secs = (expiration - now) / 1000;
-        if secs > 60 {
-            format!("You've been chat banned for {} minutes.", secs / 60)
-        } else {
-            format!("You've been chat banned for {secs} seconds.")
+    let delay = (expiration - commons::util::now_millis()) / 1000 + 1;
+    if delay > 0 {
+        let hours = delay / 3600;
+        let minutes = (delay % 3600) / 60;
+        let mut message = "You've been chat banned for ".to_string();
+        if hours > 0 {
+            message.push_str(&format!("{hours} hour{}", if hours > 1 { "s" } else { "" }));
+            message.push_str(if minutes > 0 { " and " } else { "." });
         }
+        if minutes > 0 || hours == 0 {
+            message.push_str(&format!(
+                "{minutes} minute{}.",
+                if minutes > 1 { "s" } else { "" }
+            ));
+        }
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player_oid,
+            crate::network::server_packets::sm_ids::CHAT_DISABLED,
+        );
+        crate::game_loop::helpers::send_text(world, player_oid, &message);
     } else {
-        "You've been chat banned forever.".to_string()
-    };
-    crate::game_loop::helpers::send_text(world, player_oid, &text);
+        crate::game_loop::helpers::send_text(world, player_oid, "You've been chat banned forever.");
+    }
     refresh_etc_status(world, player_oid);
 }
 
-/// Java `ChatBanHandler.removeFromPlayer`.
+/// Java `ChatBanHandler.removeFromPlayer`: "Chat enabled." and the icon.
 fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
-    crate::game_loop::helpers::send_text(world, player_oid, "Your Chat ban has been lifted");
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        player_oid,
+        crate::network::server_packets::sm_ids::CHAT_ENABLED,
+    );
     refresh_etc_status(world, player_oid);
 }
 
@@ -430,7 +515,7 @@ pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
             .punishments
             .has_punishment(&hwid, PunishmentAffect::Hwid, PunishmentType::Jail)
     {
-        apply_jail_to_player(world, object_id, 0);
+        apply_jail_to_player(world, object_id, None);
     }
 }
 
@@ -475,16 +560,28 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
             p.jailed = true;
         }
         if !in_zone {
-            let expiration = world
-                .punishments
-                .get(
-                    &object_id.to_string(),
-                    PunishmentAffect::Character,
-                    PunishmentType::Jail,
+            apply_jail_to_player(world, object_id, None);
+        } else if let Some(expiration) = world
+            .punishments
+            .get(
+                &object_id.to_string(),
+                PunishmentAffect::Character,
+                PunishmentType::Jail,
+            )
+            .map(|t| t.expiration)
+        {
+            // Already inside: only the time left (the character's own jail;
+            // an account/IP/HWID one says nothing, as in Java).
+            let left = expiration - commons::util::now_millis();
+            let text = if left > 0 {
+                format!(
+                    "Jail time remaining: {}.",
+                    commons::util::format_duration((left + 999) / 1000 * 1000)
                 )
-                .map(|t| t.expiration)
-                .unwrap_or(0);
-            apply_jail_to_player(world, object_id, expiration);
+            } else {
+                "You are jailed forever.".to_string()
+            };
+            crate::game_loop::helpers::send_text(world, object_id, &text);
         }
     } else if in_zone && !is_gm {
         remove_jail_from_player(world, object_id);

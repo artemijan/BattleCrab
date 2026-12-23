@@ -21,13 +21,22 @@ const JAIL_OUT: (i32, i32) = (17836, 170178);
 /// arrival lands within `MaxOffsetOnTeleport` of the cell rather than on it.
 /// Asserting the exact tile would be asserting the bug.
 fn assert_near_jail(world: &World, oid: i32) {
+    assert_near(world, oid, JAIL_IN);
+}
+
+/// The release lands the same way (`TeleportTask(player, JAIL_OUT_LOC)`).
+fn assert_near(world: &World, oid: i32, (cx, cy): (i32, i32)) {
     let (x, y) = pos_xy(world, oid);
     let offset = world.cfg.character.teleport_offset();
     assert!(
-        (x - JAIL_IN.0).abs() <= offset && (y - JAIL_IN.1).abs() <= offset,
-        "expected to land within {offset} of {JAIL_IN:?}, got ({x}, {y})"
+        (x - cx).abs() <= offset && (y - cy).abs() <= offset,
+        "expected to land within {offset} of {:?}, got ({x}, {y})",
+        (cx, cy)
     );
 }
+
+/// `JailHandler` teleports two seconds after the jail or the release.
+const JAIL_TELEPORT_TICKS: u64 = 2 * crate::game_loop::time::TICKS_PER_SECOND;
 
 /// Register a jail zone around the jail-in point so `in_jail_zone` is meaningful
 /// (the test `GameData` ships no zones).
@@ -78,8 +87,10 @@ fn jail_teleports_marks_and_persists() {
     let applied = punishment::jail_character(&mut world, 3001, 0, "r".into(), "gm".into());
     assert!(applied);
 
-    // Flag set, teleported into the prison.
+    // Flag set at once; teleported into the prison two seconds later.
     assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
+    advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near_jail(&world, 3001);
 
     // Registered and persisted.
@@ -128,7 +139,8 @@ fn unjail_releases_teleports_out_and_deletes() {
 
     assert!(punishment::unjail_character(&mut world, 3001));
     assert!(!world.objects.get_component::<Player>(&3001).unwrap().jailed);
-    assert_eq!(pos_xy(&world, 3001), JAIL_OUT);
+    advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
+    assert_near(&world, 3001, JAIL_OUT);
     assert!(!world.punishments.has_punishment(
         "3001",
         punishment_models::PunishmentAffect::Character,
@@ -159,7 +171,7 @@ fn a_timed_jail_expires_and_releases_the_player() {
     advance_ticks(&mut world, 700);
 
     assert!(!world.objects.get_component::<Player>(&3001).unwrap().jailed);
-    assert_eq!(pos_xy(&world, 3001), JAIL_OUT);
+    assert_near(&world, 3001, JAIL_OUT);
     assert!(!world.punishments.has_punishment(
         "3001",
         punishment_models::PunishmentAffect::Character,
@@ -262,6 +274,7 @@ fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
 
     punishment::on_enter_world(&mut world, 1, 3001);
     assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near_jail(&world, 3001);
 }
 

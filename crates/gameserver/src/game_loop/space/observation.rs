@@ -6,13 +6,10 @@
 //! for three things — the Coliseum stands, the nine castle siege overlooks, and
 //! the Oracle Dusk/Dawn galleries — all off one table of 31 positions.
 //!
-//! **Only the Coliseum's three seats are reachable on this dist.** Exactly one
-//! `BroadcastingTower` npc ships (31031) and the twelve htmls under
-//! `data/html/observation/` bind `observe 18`, `19` and `20` — the Coliseum
-//! rows. `observesiege` and `observeoracle` appear in no html here, and the
-//! Oracle positions belong to Seven Signs, which this dist drops entirely. Both
-//! verbs are ported anyway: they are two arms over the same table, and leaving
-//! them out would mean explaining the absence at every future audit.
+//! Exactly one `BroadcastingTower` npc ships (31031). Its htmls under
+//! `data/html/observation/` bind all three verbs: `observe 18`-`20` (the
+//! Coliseum), `observeSiege 0`-`17` (the castle overlooks, refused outside a
+//! running siege) and `observeOracle 21`-`30` (the Dusk/Dawn galleries).
 //!
 //! This is the **plain** observer mode, not the Olympiad's
 //! (`olympiad::observer`). Java keeps one `_observerMode` flag for both but two
@@ -108,9 +105,9 @@ pub(crate) fn handle_bypass(
     if world
         .objects
         .get_component::<crate::model::Player>(&player_oid)
-        .is_some_and(|p| p.on_event)
+        .is_some_and(crate::model::Player::is_registered_on_event)
     {
-        send_message(world, client_id, "Cannot use while current Event");
+        send_message(world, client_id, "Cannot use while registered on an event.");
         return;
     }
 
@@ -153,7 +150,9 @@ fn do_observe(
     z: i32,
     cost: i64,
 ) {
-    if reduce_adena(world, player_oid, cost) {
+    // `reduceAdena(FEE, cost, npc, true)`: "not enough adena" when short, the
+    // inventory update and "$s1 Adena disappeared" when paid.
+    if crate::game_loop::character::inventory::reduce_adena(world, client_id, player_oid, cost) {
         enter_observer_mode(world, client_id, player_oid, x, y, z);
         // `player.sendItemList(false)` — the fee left the bag.
         crate::game_loop::items::handle_request_item_list(world, client_id);
@@ -226,23 +225,4 @@ pub(crate) fn handle_observer_return(world: &mut World, client_id: u32, player_o
 /// Java `Player.inObserverMode()` for the plain flavour.
 pub(crate) fn is_observing(world: &World, player_oid: i32) -> bool {
     world.objects.has_component::<Observing>(&player_oid)
-}
-
-fn reduce_adena(world: &mut World, player_oid: i32, count: i64) -> bool {
-    use crate::data::item_data::ADENA_ID;
-    use crate::model::inventory::Inventory;
-    if count <= 0 {
-        return true;
-    }
-    let enough = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .is_some_and(|inv| inv.adena() >= count);
-    if !enough {
-        return false;
-    }
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
-        inv.remove_item(ADENA_ID, count);
-    }
-    true
 }

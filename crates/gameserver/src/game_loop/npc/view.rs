@@ -54,15 +54,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         return;
     };
 
-    // Java `NpcHtmlMessage.setFile`: a missing file still sends the packet
-    // (empty content, logged) — mirror `interact_with_npc`'s stub fallback so
-    // the window always opens even when the datapack html is absent.
-    let mut html = crate::data::htm_cache::read_htm_for_client(
-        world,
-        client_id,
-        format!("{}data/html/mods/NpcView/Info.htm", world.data.root),
-    )
-    .unwrap_or_else(|| "<html><body>NPC Info<br>%name%</body></html>".to_string());
+    let mut html = read_view_htm(world, client_id, "Info.htm");
 
     let mut set = |needle: &str, value: &str| html = html.replace(needle, value);
     set("%name%", &t.name);
@@ -125,13 +117,24 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
     let Some(verb) = it.next() else { return };
     let verb = verb.to_ascii_lowercase();
     if verb == "droplist" {
-        // `dropList <DROP|SPOIL> <objId> [page]` — Java bails when fewer than
-        // two tokens follow.
-        let scope = it.next().unwrap_or("");
+        // `dropList <DROP|SPOIL|LUCKY> <objId> [page]` — Java bails when fewer
+        // than two tokens follow. The scope is `Enum.valueOf(DropType)`:
+        // case-sensitive, and LUCKY (no list of its own) reads the death
+        // drops. A page that does not parse is a `NumberFormatException`.
+        let Some(scope) = it.next() else { return };
+        if !matches!(scope, "DROP" | "SPOIL" | "LUCKY") {
+            return;
+        }
         let Some(npc_object_id) = it.next().and_then(|s| s.parse::<i32>().ok()) else {
             return;
         };
-        let page = it.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+        let page = match it.next() {
+            Some(p) => match p.parse::<i32>() {
+                Ok(page) => page,
+                Err(_) => return,
+            },
+            None => 0,
+        };
         if world
             .objects
             .has_component::<crate::model::npc::Npc>(&npc_object_id)
@@ -141,12 +144,17 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
         return;
     }
     // The shared `target = <objId argument> else player.getTarget()` prologue.
-    // A non-NPC target (or a stale id) is Java's `npc == null` → drop.
-    let Some(npc_object_id) = it
-        .next()
-        .and_then(|s| s.parse::<i32>().ok())
-        .or_else(|| target::current(world, object_id))
-        .filter(|id| world.objects.has_component::<crate::model::npc::Npc>(id))
+    // An argument that does not parse returns at once; a non-NPC target (or a
+    // stale id) is Java's `npc == null` → drop.
+    let target = match it.next() {
+        Some(arg) => match arg.parse::<i32>() {
+            Ok(id) => Some(id),
+            Err(_) => return,
+        },
+        None => target::current(world, object_id),
+    };
+    let Some(npc_object_id) =
+        target.filter(|id| world.objects.has_component::<crate::model::npc::Npc>(id))
     else {
         return;
     };
@@ -252,16 +260,13 @@ fn attacker_name(world: &World, object_id: i32) -> Option<String> {
     Some(npc.template(world)?.name.clone())
 }
 
-/// One of the three `data/html/mods/NpcView/*` files. Java's `setFile` sends
-/// the packet even when the file is missing (logged, empty body); mirror the
-/// stub fallback the info window already used so a window always opens.
+/// One of the `data/html/mods/NpcView/*` windows. Java's `setFile` sends the
+/// packet even when the file is missing, with its "My Text is missing" page.
 fn read_view_htm(world: &World, client_id: u32, file: &str) -> String {
-    crate::data::htm_cache::read_htm_for_client(
-        world,
-        client_id,
-        format!("{}data/html/mods/NpcView/{file}", world.data.root),
-    )
-    .unwrap_or_else(|| format!("<html><body>{file}<br>%npc_name%</body></html>"))
+    let path = format!("data/html/mods/NpcView/{file}");
+    let full = format!("{}{path}", world.data.root);
+    crate::data::htm_cache::read_htm_for_client(world, client_id, full)
+        .unwrap_or_else(|| format!("<html><body>My Text is missing:<br>{path}</body></html>"))
 }
 
 /// `NpcViewMod.getDropListButtons`: a "Show Drop" button when the NPC has any
@@ -298,20 +303,17 @@ fn drop_list_buttons(t: &NpcTemplate, npc_object_id: i32) -> String {
 /// row showing the server-rate amount and chance.
 ///
 /// The rates are the viewing player's, through [`drop_view_rates`]; a line
-/// whose chance comes to 0 is left out.
+/// whose chance comes to 0 is left out. An NPC with no list of the asked kind
+/// gets no page: Java's template keeps `null` for a missing list, and the
+/// handler returns (or throws, for SPOIL) before drawing.
 fn send_npc_drop_list(
     world: &World,
     client_id: u32,
     npc_object_id: i32,
-    scope: &str,
-    page_value: usize,
+    scope_token: &str,
+    page_value: i32,
 ) {
-    let is_spoil = scope.eq_ignore_ascii_case("SPOIL");
-    if !is_spoil && !scope.eq_ignore_ascii_case("DROP") {
-        return; // unknown scope: nothing to show.
-    }
-    // The scope token echoed back into paging bypasses (upper-case, like Java).
-    let scope_token = if is_spoil { "SPOIL" } else { "DROP" };
+    let is_spoil = scope_token == "SPOIL";
     let Some(npc) = world
         .objects
         .get_component::<crate::model::npc::Npc>(&npc_object_id)
@@ -326,6 +328,14 @@ fn send_npc_drop_list(
     // The list to show: the spoil list, or the combined death list (ungrouped
     // drops, then each group's drops with the group chance folded into the item
     // chance — Java `chance / 100`).
+    let no_list = if is_spoil {
+        t.drop_list_spoil.is_empty()
+    } else {
+        t.drop_list_death.is_empty() && t.drop_groups.is_empty()
+    };
+    if no_list {
+        return;
+    }
     let mut drop_list: Vec<DropHolder> = if is_spoil {
         t.drop_list_spoil.clone()
     } else {
@@ -369,20 +379,20 @@ fn send_npc_drop_list(
         pages_sb.push_str("</tr></table>");
     }
 
-    let page = if page_value >= pages {
-        pages.saturating_sub(1)
-    } else {
-        page_value
-    };
-    let start = page * DROP_LIST_ITEMS_PER_PAGE;
-    let end = (start + DROP_LIST_ITEMS_PER_PAGE).min(drop_list.len());
+    // Java's arithmetic, a negative page included: `start` is 0 unless the
+    // page is positive, and `end` runs from the page itself, so page -1 shows
+    // nothing.
+    let page = page_value.min(pages as i32 - 1);
+    let per_page = DROP_LIST_ITEMS_PER_PAGE as i32;
+    let start = if page > 0 { page * per_page } else { 0 } as usize;
+    let end = (page * per_page + per_page).clamp(0, drop_list.len() as i32) as usize;
 
     // Two balanced columns, like Java (`leftHeight`/`rightHeight`).
     let mut left_sb = String::new();
     let mut right_sb = String::new();
     let (mut left_h, mut right_h) = (0i32, 0i32);
     let mut limit_reached = "";
-    for d in &drop_list[start..end] {
+    for d in drop_list.get(start..end).unwrap_or_default() {
         let (rate_chance, rate_amount) =
             drop_view_rates(world, player, t.is_raid(), is_spoil, d.item_id);
         // "Do not display zero chance drops."
