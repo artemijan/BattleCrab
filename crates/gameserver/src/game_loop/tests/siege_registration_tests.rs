@@ -780,24 +780,42 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
             .map(|p| i32::from_le_bytes(p[21..25].try_into().unwrap()))
     };
 
-    let die_flag = |spoiled: bool| {
+    let die_flag = |spoiled: bool, loot: Option<Vec<(i32, i64)>>| {
         let (mut world, _tx, _db, _l) = test_world();
         let mut rx = ingame_player(&mut world, 1, KILLER, 0, 0, 0);
         add_test_npc(&mut world, MOB, 20001, "Monster", 5, 0, 0, 0);
         if spoiled {
-            world
+            // Round 9: the flag is `isSweepActive()`, loot actually waiting.
+            // A plundered mob keeps what Plunder left rather than rolling
+            // its spoil list again at death, which pins the loot here.
+            let npc = world
                 .objects
                 .get_component_mut::<model::npc::Npc>(&MOB)
-                .unwrap()
-                .spoiler_object_id = KILLER;
+                .unwrap();
+            npc.spoiler_object_id = KILLER;
+            npc.plundered = true;
+            npc.sweep_items = loot;
         }
         drain(&mut rx);
         crate::game_loop::npc::npc_do_die(&mut world, MOB, KILLER);
         sweepable_of(&drain(&mut rx)).expect("a Die packet was broadcast")
     };
 
-    assert_eq!(die_flag(false), 0, "an unspoiled corpse is not sweepable");
-    assert_eq!(die_flag(true), 1, "a spoiled one is");
+    assert_eq!(
+        die_flag(false, None),
+        0,
+        "an unspoiled corpse is not sweepable"
+    );
+    assert_eq!(
+        die_flag(true, Some(vec![(57, 1)])),
+        1,
+        "a spoiled one with loot waiting is"
+    );
+    assert_eq!(
+        die_flag(true, None),
+        0,
+        "a spoiled one with nothing left to sweep is not"
+    );
 }
 
 /// `BuildCampSkillCondition`'s last gate: a headquarters may only be planted

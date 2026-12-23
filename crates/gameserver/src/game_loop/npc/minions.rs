@@ -465,8 +465,10 @@ pub(crate) fn add_hate(world: &mut World, npc_oid: i32, attacker_oid: i32, hate:
     } else {
         hate
     };
+    let holder = super::ai::hate::hate_holder(world, attacker_oid);
     if let Some(aggro) = world.objects.get_component_mut::<npc::AggroList>(&npc_oid) {
-        let entry = aggro.0.entry(attacker_oid).or_insert(npc::AggroInfo {
+        // `addDamageHate`'s redirect: a player's symbol totem hands it on.
+        let entry = aggro.0.entry(holder).or_insert(npc::AggroInfo {
             hate: 0.0,
             damage: 0.0,
         });

@@ -62,8 +62,9 @@ pub(crate) fn go_calm(world: &mut World, npc_oid: i32) {
 
 /// `AggroInfo.checkHate`, run across the aggro list before every most-hated
 /// pick (Java runs it per-entry inside `Attackable.getMostHated`): hate
-/// silently zeroes for an attacker who is dead, despawned, or no longer
-/// inside the NPC's 3×3 surrounding regions. The entry survives — only its
+/// silently zeroes for an attacker who is dead or feigning death
+/// (`isAlikeDead`), despawned, or no longer inside the NPC's 3×3 surrounding
+/// regions. The entry survives — only its
 /// weight drops — and this is what actually makes a mob forget a target that
 /// left the neighbourhood; without it a hated player stays "most hated"
 /// forever and the mob chases across the world.
@@ -82,10 +83,8 @@ pub(super) fn check_hate(world: &mut World, npc_oid: i32) {
         .collect();
     let mut expired: Vec<i32> = Vec::new();
     for id in hated {
-        let alive_nearby = world
-            .objects
-            .get_component::<Vitals>(&id)
-            .is_some_and(|v| !v.dead)
+        let alive_nearby = world.objects.has_component::<Vitals>(&id)
+            && !crate::game_loop::helpers::is_alike_dead(world, id)
             && world
                 .objects
                 .get_component::<RegionCell>(&id)
@@ -103,6 +102,72 @@ pub(super) fn check_hate(world: &mut World, npc_oid: i32) {
                 info.hate = 0.0;
             }
         }
+    }
+}
+
+/// `Attackable.getHating(target)`, the hate `thinkActive` weighs its
+/// most-hated pick by. A player hidden, invulnerable or spawn-protected, and
+/// any attacker no longer spawned or hidden, is struck off the list (0); an
+/// attacker feigning death or dead keeps its entry with the hate stopped.
+pub(crate) fn get_hating(world: &mut World, npc_oid: i32, target: i32) -> f64 {
+    use crate::game_loop::combat::{damage_message, spawn_protection};
+    let Some(hate) = world
+        .objects
+        .get_component::<AggroList>(&npc_oid)
+        .and_then(|a| a.0.get(&target))
+        .map(|i| i.hate)
+    else {
+        return 0.0;
+    };
+    let hidden = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&target)
+        .is_some_and(|f| f.hidden)
+        || world
+            .objects
+            .has_component::<crate::model::components::space::HiddenNpc>(&target);
+    let player_shielded = world.objects.has_component::<crate::model::Player>(&target)
+        && (damage_message::is_invul(world, target)
+            || spawn_protection::is_protected(world, target));
+    let spawned = world.objects.has_component::<Vitals>(&target);
+    if hidden || player_shielded || !spawned {
+        if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
+            aggro.0.remove(&target);
+        }
+        return 0.0;
+    }
+    if crate::game_loop::helpers::is_alike_dead(world, target) {
+        if let Some(info) = world
+            .objects
+            .get_component_mut::<AggroList>(&npc_oid)
+            .and_then(|a| a.0.get_mut(&target))
+        {
+            info.hate = 0.0;
+        }
+        return 0.0;
+    }
+    hate
+}
+
+/// `Attackable.addDamageHate`'s redirect: an untargetable NPC that a player
+/// summoned (a symbol totem casting as itself) passes its damage and hate to
+/// that player. Anyone else holds their own.
+pub(crate) fn hate_holder(world: &World, attacker: i32) -> i32 {
+    let summoner = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonerRef>(&attacker)
+        .map(|s| s.0)
+        .filter(|&s| world.objects.has_component::<crate::model::Player>(&s));
+    match summoner {
+        Some(player)
+            if world
+                .objects
+                .has_component::<crate::model::npc::Npc>(&attacker)
+                && !crate::game_loop::combat::target::is_targetable(world, attacker) =>
+        {
+            player
+        }
+        _ => attacker,
     }
 }
 

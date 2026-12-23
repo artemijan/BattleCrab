@@ -439,7 +439,7 @@ pub(crate) fn apply_skill_damage(
     let damage = crate::game_loop::combat::do_attack_multipliers(
         world, caster_oid, target_oid, damage, is_dot,
     );
-    record_overhit(world, caster_oid, target_oid, damage, over_hit);
+    record_overhit(world, caster_oid, target_oid, over_hit);
     // `Formulas.calcCounterAttack`, which Java runs from `reduceCurrentHp`
     // *before* the damage lands ("Counterattacks happen before damage
     // received") whenever a skill is involved (G34 S4).
@@ -1085,39 +1085,23 @@ pub(crate) fn has_any_abnormal(world: &World, target_oid: i32, abnormals: &[Stri
             .is_some_and(|b| b.0.iter().any(|e| abnormals.contains(&e.abnormal_type)))
 }
 
-/// Java `AttackableStatus.reduceHp` + `Attackable.setOverhitValues`: bank the
-/// *excess* damage of a killing `<overHit>` blow, so the kill reward can pay a
-/// bonus for it.
-///
-/// `excess = damage - currentHp`. A blow that fails to kill (negative excess)
-/// **disarms** the state — as does any damage from a non-overhit skill — so the
-/// record only ever survives on a corpse, and only from the blow that made it
-/// one.
-pub(crate) fn record_overhit(
-    world: &mut World,
-    caster_oid: i32,
-    target_oid: i32,
-    damage: f64,
-    over_hit: bool,
-) {
+/// The damage handlers' `if (_overHit && effected.isAttackable())
+/// effected.asAttackable().overhitEnabled(true)`: arm the over-hit on a mob.
+/// The excess and the attacker are settled where `AttackableStatus.reduceHp`
+/// puts them, at the HP cut (`combat::npc_receive_damage`), from the value
+/// that actually lands; a blow that fails to kill disarms it there.
+pub(crate) fn record_overhit(world: &mut World, caster_oid: i32, target_oid: i32, over_hit: bool) {
     use crate::model::components::combat::Overhit;
-    if damage <= 0.0 {
-        return;
-    }
-    let cur_hp = world
-        .objects
-        .get_component::<Vitals>(&target_oid)
-        .map(|v| v.cur_hp)
-        .unwrap_or(0.0);
-    let excess = damage - cur_hp;
-    if !over_hit || excess < 0.0 {
-        world.objects.remove_component::<Overhit>(&target_oid);
+    if !over_hit
+        || !crate::game_loop::npc::npc_template(world, target_oid)
+            .is_some_and(|t| t.is_attackable_class())
+    {
         return;
     }
     world.objects.add_components(
         &target_oid,
         Overhit {
-            damage: excess,
+            damage: 0.0,
             attacker: caster_oid,
         },
     );

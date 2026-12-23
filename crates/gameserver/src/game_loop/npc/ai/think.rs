@@ -9,6 +9,7 @@ use super::archer_backs_off;
 use super::chase;
 use super::check_hate;
 use super::check_target;
+use super::get_hating;
 use super::guard_aggro_scan;
 use super::move_npc_to;
 use super::notices_target;
@@ -316,11 +317,9 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .get_component::<AggroList>(&npc_oid)
             .and_then(AggroList::most_hated);
         if let Some(target) = hated {
-            let aggro_list = world
-                .objects
-                .get_component::<AggroList>(&npc_oid)
-                .expect("checked");
-            let aggro = aggro_list.0.get(&target).map(|a| a.hate).unwrap_or(0.0);
+            // `getHating(hated)`: strikes a hidden, invulnerable or
+            // spawn-protected player off the list on the way.
+            let aggro = get_hating(world, npc_oid, target);
             if aggro + global_aggro as f64 > 0.0 {
                 let became_running = {
                     let ai = world

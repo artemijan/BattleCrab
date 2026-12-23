@@ -270,8 +270,9 @@ fn surrender_ends_the_duel() {
     ));
 }
 
-/// **A duel never kills.** The losing blow stops at 1 HP and ends the duel
-/// instead — the loser is alive and restored afterwards.
+/// **A duel never kills.** The losing blow stops at 1 HP and declares the
+/// other side winner (`onPlayerDefeat`); the next condition check ends the
+/// duel — the loser is alive and restored afterwards.
 #[test]
 fn losing_blow_does_not_kill() {
     let (mut world, _db, _l) = cast_test_world();
@@ -280,15 +281,128 @@ fn losing_blow_does_not_kill() {
     answer(&mut world, B_CID, true);
     advance_ticks(&mut world, 60);
 
-    // A blow far exceeding B's remaining HP.
-    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 10.0;
+    // A blow far exceeding B's remaining CP and HP.
+    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 100.0;
     combat::apply_physical_damage(&mut world, A, B, huge, combat::DamageHit::default());
 
     let v = world.objects.get_component::<Vitals>(&B).unwrap();
     assert!(!v.dead, "the duel loser is not killed");
-    assert!(world.duels.is_empty(), "and the duel ended");
+    assert_eq!(v.cur_hp, 1.0, "stopped at 1 HP");
+    let id = *world
+        .duels
+        .keys()
+        .next()
+        .expect("still running until the check");
+    assert_eq!(world.duels[&id].winner_team, 1, "A declared winner");
+
+    advance_ticks(&mut world, 11);
+    assert!(world.duels.is_empty(), "the duel ended");
     // Restored on the way out.
+    let v = world.objects.get_component::<Vitals>(&B).unwrap();
     assert_eq!(v.cur_hp, v.max_hp as f64, "the loser is restored");
+}
+
+/// `PlayerStatus.reduceHp`: CP soaks a duel blow first. A hit that CP
+/// covers is no defeat, even when it is bigger than the HP left — the old
+/// guard compared it with HP before CP and ended the duel.
+#[test]
+fn a_blow_cp_soaks_is_no_defeat() {
+    let (mut world, _db, _l) = cast_test_world();
+    let (_oa, _ob) = duelists(&mut world);
+    challenge(&mut world, A_CID, B);
+    answer(&mut world, B_CID, true);
+    advance_ticks(&mut world, 60);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&B)
+        .unwrap()
+        .cur_hp = 10.0;
+    {
+        let pv = world.objects.get_component_mut::<PlayerVitals>(&B).unwrap();
+        (pv.max_cp, pv.cur_cp) = (1000, 1000.0);
+    }
+
+    combat::player_receive_damage(&mut world, B, A, 500.0);
+    assert_eq!(
+        world.objects.get_component::<Vitals>(&B).unwrap().cur_hp,
+        10.0
+    );
+    let d = world.duels.values().next().expect("the duel goes on");
+    assert_eq!(d.winner_team, 0);
+    assert!(d.defeated.is_empty());
+}
+
+/// Any lethal damage to a duellist ends in defeat, not death — a monster's
+/// too (`newHp <= 0` with `isInDuel()`, whoever the attacker).
+#[test]
+fn a_monsters_lethal_blow_is_a_duel_defeat() {
+    let (mut world, _db, _l) = cast_test_world();
+    let (_oa, _ob) = duelists(&mut world);
+    challenge(&mut world, A_CID, B);
+    answer(&mut world, B_CID, true);
+    advance_ticks(&mut world, 60);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
+    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 100.0;
+
+    combat::player_receive_damage(&mut world, B, NPC_OID, huge);
+    let v = world.objects.get_component::<Vitals>(&B).unwrap();
+    assert!(!v.dead);
+    assert_eq!(v.cur_hp, 1.0);
+    assert_eq!(world.duels.values().next().unwrap().winner_team, 1);
+}
+
+/// `DUELSTATE_DEAD`: once knocked out, a duellist takes no more damage from
+/// a player.
+#[test]
+fn a_defeated_duellist_takes_no_more_player_damage() {
+    let (mut world, _db, _l) = cast_test_world();
+    let (_oa, _ob) = duelists(&mut world);
+    challenge(&mut world, A_CID, B);
+    answer(&mut world, B_CID, true);
+    advance_ticks(&mut world, 60);
+    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 100.0;
+    combat::player_receive_damage(&mut world, B, A, huge);
+    assert_eq!(
+        world.objects.get_component::<Vitals>(&B).unwrap().cur_hp,
+        1.0
+    );
+
+    combat::player_receive_damage(&mut world, B, A, huge);
+    let v = world.objects.get_component::<Vitals>(&B).unwrap();
+    assert!(!v.dead);
+    assert_eq!(v.cur_hp, 1.0, "the second blow was dropped");
+}
+
+/// `DUELSTATE_INTERRUPTED`: a player from outside the duel hitting a
+/// duellist, or a duellist hitting a monster, cancels a 1v1 on the next
+/// check.
+#[test]
+fn an_outside_hit_interrupts_the_duel() {
+    for outsider_hits in [true, false] {
+        let (mut world, _db, _l) = cast_test_world();
+        let (_oa, _ob) = duelists(&mut world);
+        let _oc = ingame_caster(&mut world, 3, 2003, 50, 0);
+        challenge(&mut world, A_CID, B);
+        answer(&mut world, B_CID, true);
+        advance_ticks(&mut world, 60);
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
+        let id = *world.duels.keys().next().unwrap();
+
+        if outsider_hits {
+            combat::player_receive_damage(&mut world, B, 2003, 1.0);
+        } else {
+            combat::npc_receive_damage(&mut world, NPC_OID, A, 1.0, combat::DamageHit::default());
+        }
+        assert!(
+            world.duels[&id].interrupted,
+            "outsider_hits={outsider_hits}"
+        );
+        advance_ticks(&mut world, 11);
+        assert!(
+            world.duels.is_empty(),
+            "cancelled, outsider_hits={outsider_hits}"
+        );
+    }
 }
 
 /// Drifting too far apart cancels the duel with no winner.
@@ -452,7 +566,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
 
     // A knocks out 2004 while 2003 still stands: team A is declared winner
     // (Java's inverted `teamdefeated` rule, ported as behaviour).
-    let capped = duel::duel_lethal_guard(&mut world, 2001, 2004, 1e9);
+    let capped = duel::duel_lethal_guard(&mut world, 2004, 1e9);
     assert!(capped, "the blow is capped, never lethal");
     assert_eq!(
         world.objects.get_component::<Vitals>(&2004).unwrap().cur_hp,

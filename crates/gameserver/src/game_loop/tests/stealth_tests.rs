@@ -123,6 +123,25 @@ fn a_fake_dead_player_is_ignored_even_by_a_raid_boss() {
     }
 }
 
+/// Round 9: `AggroInfo.checkHate` asks `isAlikeDead()`, so a grudge the mob
+/// already held stops when the player feigns death — hate to 0, the entry
+/// kept. The port's check asked only for a real corpse.
+#[test]
+fn feigning_death_stops_a_grudge_already_held() {
+    let (mut world, _db, _l) = stealth_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
+    add_hate(&mut world, MOB_OID, PLAYER, 100.0, 100.0);
+    give_flag_buff(&mut world, PLAYER, 60, effect_flag::FAKE_DEATH);
+
+    advance_world(&mut world, AGGRO_WARMUP);
+    let held = world
+        .objects
+        .get_component::<AggroList>(&MOB_OID)
+        .and_then(|a| a.0.get(&PLAYER).map(|i| i.hate));
+    assert_eq!(held, Some(0.0), "the entry stays, its hate stopped");
+}
+
 /// Guards run the same `isAggressiveTowards` (Java `Guard extends
 /// Attackable`), so a stealthed PK slips past them too — the guard-specific
 /// scan needed the gate as well, not just the generic monster one.

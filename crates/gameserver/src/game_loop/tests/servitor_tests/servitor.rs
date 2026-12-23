@@ -1404,6 +1404,189 @@ fn transfer_pain_moves_an_integer_share_to_the_servitor() {
     assert_eq!(hp(&world), 1.9, "(int) 2.9 − 1 = 1 moved");
 }
 
+/// Round 9: Transfer Pain sits inside `PlayerStatus.reduceHp`'s
+/// `attacker != player` block, so a fall or a drowning tick, which name the
+/// player as their own attacker, moves nothing to the servitor.
+#[test]
+fn transfer_pain_moves_nothing_of_a_fall() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let buff = stat_buff(
+        Stat::TransferDamageSummonPercent,
+        model::stats::StatModifierType::Diff,
+        50.0,
+    );
+    world.data.skill_data.insert_for_test(buff.clone());
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
+    let hp = |world: &World, oid: i32| world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp;
+    let (before, owner_before) = (hp(&world, servitor), hp(&world, OWNER));
+
+    combat::player_receive_damage_ex(
+        &mut world,
+        OWNER,
+        OWNER,
+        20.0,
+        combat::DamageHit {
+            direct_to_hp: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(hp(&world, servitor), before, "the servitor took nothing");
+    assert_eq!(
+        owner_before - hp(&world, OWNER),
+        20.0,
+        "the owner took it all"
+    );
+}
+
+/// Round 9: a player whose blow Transfer Pain split is told both shares
+/// (`YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR`).
+#[test]
+fn a_player_attacker_hears_the_servitors_share() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let rival = OWNER + 7;
+    let mut rival_rx = ingame_caster(&mut world, CID + 7, rival, 60, 0);
+    summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let buff = stat_buff(
+        Stat::TransferDamageSummonPercent,
+        model::stats::StatModifierType::Diff,
+        50.0,
+    );
+    world.data.skill_data.insert_for_test(buff.clone());
+    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
+    drain(&mut rival_rx);
+
+    combat::player_receive_damage(&mut world, OWNER, rival, 20.0);
+    let pkt = drain(&mut rival_rx)
+        .into_iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p)
+                    == server_packets::sm_ids::YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR
+        })
+        .expect("the split is reported");
+    // Opcode, id (i16), count (u8), then two (type u8, int) pairs: 10 to
+    // the owner, 10 to the servitor.
+    assert_eq!(i32::from_le_bytes(pkt[5..9].try_into().unwrap()), 10);
+    assert_eq!(i32::from_le_bytes(pkt[10..14].try_into().unwrap()), 10);
+}
+
+/// `attacker.isPlayable()`: a summon's blow on a player meets CP first, as
+/// its owner's would. The port asked "not an NPC object id", which a summon
+/// is, so its hits went straight to HP.
+#[test]
+fn a_summons_blow_meets_cp_first() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let victim = OWNER + 7;
+    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    {
+        let pv = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&victim)
+            .unwrap();
+        (pv.max_cp, pv.cur_cp) = (1000, 1000.0);
+    }
+    let hp = world
+        .objects
+        .get_component::<Vitals>(&victim)
+        .unwrap()
+        .cur_hp;
+
+    combat::player_receive_damage(&mut world, victim, servitor, 100.0);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&victim)
+            .unwrap()
+            .cur_cp,
+        900.0
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .unwrap()
+            .cur_hp,
+        hp
+    );
+}
+
+/// `SummonStatus.reduceHp`: a summon under its partyless owner's
+/// `TransferDamageToPlayer` buff sends that share to the owner.
+#[test]
+fn a_shielded_summon_sends_its_share_to_the_owner() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let buff = stat_buff(
+        Stat::TransferDamageToPlayer,
+        model::stats::StatModifierType::Diff,
+        50.0,
+    );
+    world.data.skill_data.insert_for_test(buff.clone());
+    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    world.objects.add_components(
+        &servitor,
+        model::components::combat::TransferDamageTo(OWNER),
+    );
+    let hp = |world: &World, oid: i32| world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp;
+    let (summon_before, owner_before) = (hp(&world, servitor), hp(&world, OWNER));
+
+    combat::npc_receive_damage(
+        &mut world,
+        servitor,
+        FOE,
+        20.0,
+        combat::DamageHit::default(),
+    );
+    assert_eq!(
+        owner_before - hp(&world, OWNER),
+        10.0,
+        "the owner took half"
+    );
+    assert_eq!(
+        summon_before - hp(&world, servitor),
+        10.0,
+        "the summon the rest"
+    );
+}
+
+/// `PetStatus.reduceHp`: the owner hears of each blow on the pet, but not of
+/// a DoT tick.
+#[test]
+fn the_owner_hears_of_blows_on_the_pet_but_not_of_dot_ticks() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    let pet = summoned_pet(&mut world);
+    drain(&mut rx);
+
+    combat::npc_receive_damage(
+        &mut world,
+        pet,
+        FOE,
+        1.0,
+        combat::DamageHit {
+            dot: true,
+            ..Default::default()
+        },
+    );
+    assert!(!has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1
+    ));
+    combat::npc_receive_damage(&mut world, pet, FOE, 1.0, combat::DamageHit::default());
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1
+    ));
+}
+
 /// `Formulas.calcAtkSpdMultiplier` for the summon's `PetSummonInfo`:
 /// `dexBonus × (base / 333) × mul + add / 333` — 1.0 was sent whatever the
 /// buffs.

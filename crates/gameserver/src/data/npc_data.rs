@@ -358,6 +358,31 @@ impl NpcTemplate {
             )
     }
 
+    /// Java's `Folk` subtree, whose `initCharStatus` installs `FolkStatus` —
+    /// a `reduceHp` that does nothing, so a merchant or a gatekeeper someone
+    /// forced an attack on never loses HP. `UCTower` is a `Folk` too but
+    /// overrides `reduceCurrentHp` itself, so it is left out.
+    pub fn has_folk_status(&self) -> bool {
+        matches!(
+            self.type_name.as_str(),
+            "Folk"
+                | "Doorman"
+                | "FortDoorman"
+                | "KrateisCubeManager"
+                | "KrateisMatchManager"
+                | "Merchant"
+                | "Fisherman"
+                | "FortLogistics"
+                | "FortManager"
+                | "PetManager"
+                | "Teleporter"
+                | "UCHelper"
+                | "UCManager"
+                | "VillageMaster"
+                | "Warehouse"
+        )
+    }
+
     /// `isAutoAttackable(Player)` narrowed to the no-PvP-state world: only the
     /// `Monster` subtree attacks/is attacked without force-use (Guards only
     /// auto-attack karma players, which don't exist yet).

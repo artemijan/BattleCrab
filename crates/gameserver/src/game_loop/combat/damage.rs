@@ -544,7 +544,7 @@ pub(crate) fn apply_physical_damage(
                 crate::game_loop::skills::effects::try_break_stun(world, target);
                 crate::game_loop::skills::effects::try_break_real_target(world, target);
             }
-            player_receive_damage_ex(world, target, attacker, damage, hit.direct_to_hp);
+            player_receive_damage_ex(world, target, attacker, damage, hit);
         }
         Some(damage)
     };
@@ -586,12 +586,17 @@ pub(crate) fn npc_receive_damage(
     crate::game_loop::fort::commander_was_hit(world, npc_oid, attacker_oid);
     // `SiegeFlag.reduceCurrentHp`: the struck camp warns its clan.
     crate::game_loop::siege::siege_flag_was_hit(world, npc_oid);
-    let level = world
+    let (level, folk) = world
         .objects
         .get_component::<Npc>(&npc_oid)?
         .template(world)
-        .map(|t| t.level)
-        .unwrap_or(1);
+        .map_or((1, false), |t| (t.level, t.has_folk_status()));
+    // `NpcStatus.reduceHp` / `SummonStatus.reduceHp`: a duellist who hits
+    // something outside the duel has interrupted it. `FolkStatus` overrides
+    // the whole method and interrupts nothing.
+    if !folk {
+        crate::game_loop::combat::duel::interrupt_on_npc_hit(world, npc_oid, attacker_oid);
+    }
     let now = world.tick;
     // Resolved before the component borrow below. `CHAMPION_HP == 0` disables
     // the division in Java (the `!= 0` guard), so it maps to a ×1 divisor.
@@ -671,32 +676,48 @@ pub(crate) fn npc_receive_damage(
     let summon_victim = world
         .objects
         .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
-    if !friendly_victim && !summon_victim && attacker_oid != npc_oid {
+    // A `Folk` is no `Attackable`: no `addDamage`, so no faction call, no
+    // hate and no AI reaction.
+    if !folk && !friendly_victim && !summon_victim && attacker_oid != npc_oid {
         npc::ai::faction::faction_call_on_attacked(world, npc_oid, attacker_oid, false);
     }
+    // `addDamageHate`: an untargetable NPC a player summoned (a symbol
+    // totem) hands the hate and the damage to that player.
+    let holder = npc::ai::hate::hate_holder(world, attacker_oid);
     // `addDamageHate`: `if (attacker == this) return;`. A monster whose own
     // poison ticked on it turned on itself.
-    if !attacker_ignored && attacker_oid != npc_oid {
+    if !folk && !attacker_ignored && attacker_oid != npc_oid {
         let (mut aggro, mut ai, mut speeds) =
             world
                 .objects
                 .get_many_mut::<(&mut AggroList, &mut NpcAi, &mut Speeds)>(&npc_oid)?;
-        // `addDamage`: hate = damage·100 / (level + 7); `onEvtAttacked`:
-        // reset the calm-after-spawn counter, arm the attack timeout, run.
+        // `addDamage(attacker, (int) value, skill)`: hate is
+        // `(long) damage * 100 / (getLevel() + 7)`, integer division;
+        // `onEvtAttacked`: reset the calm-after-spawn counter, arm the attack
+        // timeout, run.
         //
         // `Attackable.reduceCurrentHp` then scales it by the attacker's
         // `HATE_ATTACK` — but **only when `skill == null`**, i.e. for an
         // auto-attack. A skill's hate is deliberately not amplified, which is
         // why Sword/Blunt Weapon Mastery (217) helps a tank hold aggro through
-        // ordinary swings and does nothing for their taunts.
-        let hate = damage * 100.0 / (level + 7) as f64 * hate_attack_mul;
+        // ordinary swings and does nothing for their taunts. `hateValue *=`
+        // on a `long` and the `(int)` cast truncate the product.
+        let hate = ((damage as i64 * 100 / i64::from(level + 7)) as f64 * hate_attack_mul).trunc();
         // "traps does not cause aggro" — damage is tallied, hate is not.
-        let hate = if trap_hit { 0.0 } else { hate };
+        // Any other blow whose hate comes to 0 still adds 1 (`addDamageHate`'s
+        // two `aggro == 0` arms).
+        let hate = if trap_hit {
+            0.0
+        } else if hate == 0.0 {
+            1.0
+        } else {
+            hate
+        };
         // The damage tally is kept either way — it is what `doDie` reads to
         // decide who gets the kill credit, and that is true of a summon that
-        // never fought back.
-        let entry = aggro.0.entry(attacker_oid).or_default();
-        entry.damage += damage;
+        // never fought back. `AggroInfo` sums whole damage.
+        let entry = aggro.0.entry(holder).or_default();
+        entry.damage += damage.trunc();
         if friendly_victim {
             entry.hate += hate;
         } else if summon_retaliates && !trap_hit {
@@ -735,7 +756,9 @@ pub(crate) fn npc_receive_damage(
     let damage = match fire_damage_events(world, attacker_oid, npc_oid, damage, hit) {
         Some(DamageReturn::Terminate) => {
             // `addDamage` already queued the async `OnAttackableAttack`.
-            notify_quest_attack(world, npc_oid, attacker_oid, damage);
+            if !folk {
+                notify_quest_attack(world, npc_oid, attacker_oid, damage);
+            }
             return None;
         }
         Some(DamageReturn::Override(d)) => d,
@@ -749,7 +772,19 @@ pub(crate) fn npc_receive_damage(
     if helpers::is_dead(world, npc_oid) {
         return Some(hp_damage);
     }
-    let blocked = (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, npc_oid))
+    // `status.reduceHp(amount / CHAMPION_HP, …)`.
+    let reduce = hp_damage / hp_divisor;
+    // `SummonStatus.reduceHp`: a summon under a `TransferDamageToPlayer` buff
+    // (Shield of Faith) sends its share on, ahead of the HP-block test.
+    let value = if summon_victim {
+        transfer_damage_to_player(world, npc_oid, attacker_oid, reduce)
+    } else {
+        reduce
+    };
+    // `FolkStatus.reduceHp` is empty: a merchant or gatekeeper forced-attacked
+    // under `AltAttackableNpcs` keeps its HP and shrugs nothing off.
+    let blocked = folk
+        || (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, npc_oid))
         || gm_cannot_give_damage(world, attacker_oid);
     // `if (!isDOT && !isHPConsumption) { if (awake) stopEffectsOnDamage(); …
     // calcStunBreak … calcRealTargetBreak }` — a slept mob wakes on the first
@@ -764,10 +799,11 @@ pub(crate) fn npc_receive_damage(
     }
     // `setCurrentHp(max(cur - value, isUndying() ? 1 : 0))`.
     let undying = super::damage_message::is_undying(world, npc_oid);
-    let (cur_hp, max_hp) = {
+    let (cur_hp, max_hp, hp_before) = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&npc_oid) else {
             return Some(hp_damage);
         };
+        let hp_before = vitals.cur_hp;
         // `Creature.reduceCurrentHp`'s champion arm: the hit is divided by
         // `ChampionHp` — Java models a champion's bulk as damage reduction,
         // **not** as a bigger HP pool, so the health bar still reads 100 % and
@@ -777,15 +813,21 @@ pub(crate) fn npc_receive_damage(
         // the HP cut to `super`.
         if !blocked {
             let floor = if undying { 1.0 } else { 0.0 };
-            vitals.cur_hp = (vitals.cur_hp - hp_damage / hp_divisor).max(floor);
+            vitals.cur_hp = (vitals.cur_hp - value).max(floor);
             // `if (getCurrentHp() < 0.5) doDie()`.
             if vitals.cur_hp < 0.5 {
                 vitals.cur_hp = 0.0;
                 died = true;
             }
         }
-        (vitals.cur_hp as i32, vitals.max_hp)
+        (vitals.cur_hp as i32, vitals.max_hp, hp_before)
     };
+    settle_overhit(world, npc_oid, attacker_oid, value, hp_before, died);
+    // `PetStatus.reduceHp`, after the cut: the owner hears of every blow but a
+    // DoT tick, the amount as the pet's status was handed it.
+    if !hit.dot {
+        pet_damage_notice(world, npc_oid, attacker_oid, reduce);
+    }
     // `SummonAI.avoidAttack`: a passive summon steps aside. Java moves it on
     // the next 100 ms avoid-task run, which skips a summon this hit killed.
     if !died
@@ -843,7 +885,11 @@ pub(crate) fn npc_receive_damage(
         }
     }
 
-    notify_quest_attack(world, npc_oid, attacker_oid, damage);
+    // `OnAttackableAttack` comes out of `Attackable.addDamage`, which a
+    // `Folk` never reaches.
+    if !folk {
+        notify_quest_attack(world, npc_oid, attacker_oid, damage);
+    }
     let Some(region) = position::region_cell_of(world, npc_oid) else {
         return Some(hp_damage);
     };
@@ -877,6 +923,65 @@ pub(crate) fn npc_receive_damage(
         ),
     );
     Some(hp_damage)
+}
+
+/// `AttackableStatus.reduceHp`: an over-hit armed on the mob (by an
+/// `<overHit>` skill's handler, or left armed by a blow that never reached
+/// here) takes this blow's attacker and its excess over the HP the blow found
+/// (`setOverhitValues`). A blow with nothing to cut, no excess, or a mob still
+/// standing afterwards disarms it. `value` is what the status was handed:
+/// after the damage-taken stats and the champion division.
+fn settle_overhit(
+    world: &mut World,
+    npc_oid: i32,
+    attacker_oid: i32,
+    value: f64,
+    hp_before: f64,
+    died: bool,
+) {
+    use crate::model::components::combat::Overhit;
+    if !world.objects.has_component::<Overhit>(&npc_oid) {
+        return;
+    }
+    let excess = value - hp_before;
+    if died && value > 0.0 && excess >= 0.0 {
+        world.objects.add_components(
+            &npc_oid,
+            Overhit {
+                damage: excess,
+                attacker: attacker_oid,
+            },
+        );
+    } else {
+        world.objects.remove_component::<Overhit>(&npc_oid);
+    }
+}
+
+/// `PetStatus.reduceHp`'s notice to the owner: YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1
+/// with the attacker's name and `(int) value`. A no-op for anything but a pet.
+fn pet_damage_notice(world: &World, npc_oid: i32, attacker_oid: i32, value: f64) {
+    if !world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&npc_oid)
+    {
+        return;
+    }
+    let Some(client_id) = crate::game_loop::servitor::owner_of(world, npc_oid)
+        .and_then(|owner| helpers::client_for_player(world, owner))
+    else {
+        return;
+    };
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::system_message_with(
+            sm_ids::YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1,
+            &[
+                attacker_display_name(world, attacker_oid),
+                SmParam::Int(value as i32),
+            ],
+        ),
+    );
 }
 
 /// Quest `onAttack` (Java `addAttackId` scripts: `addDamage` queues the async
@@ -925,6 +1030,7 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
     } else {
         1.0
     };
+    let holder = npc::ai::hate::hate_holder(world, attacker_oid);
     let became_running = {
         let Some((mut aggro, mut ai, mut speeds)) =
             world
@@ -933,7 +1039,7 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
         else {
             return;
         };
-        aggro.0.entry(attacker_oid).or_default().hate += hate;
+        aggro.0.entry(holder).or_default().hate += hate;
         if ai.global_aggro < 0 {
             ai.global_aggro = 0;
         }
@@ -957,7 +1063,7 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
 /// playable attackers (mobs bite straight into HP), casts can break
 /// (`Formulas.calcAtkBreak`), 0 HP → `doDie`.
 /// `PlayerStatus.reduceHp`'s `TRANSFER_DAMAGE_SUMMON_PERCENT` block — returns
-/// the damage left for the owner after the servitor's share.
+/// the damage left for the owner after the servitor's share, and the share.
 ///
 /// Java's three guards all matter: there must *be* a first servitor, it must be
 /// within 1000 units, and the transfer is clamped to `currentHp - 1` so Transfer
@@ -967,20 +1073,20 @@ fn transfer_damage_to_servitor(
     player_oid: i32,
     attacker_oid: i32,
     damage: f64,
-) -> f64 {
+) -> (f64, i32) {
     let percent = helpers::stat_add(
         world,
         player_oid,
         crate::model::stats::Stat::TransferDamageSummonPercent,
     );
     if percent <= 0.0 {
-        return damage;
+        return (damage, 0);
     }
     let Some(servitor) = crate::game_loop::servitor::first_servitor(world, player_oid) else {
-        return damage;
+        return (damage, 0);
     };
     if !crate::geo::distance::within_3d(world, player_oid, servitor, 1000.0) {
-        return damage;
+        return (damage, 0);
     }
     // `((int) amount * (int) percent) / 100`: integer maths throughout, the
     // division included, and the cap is `(int) summon.getCurrentHp() - 1`.
@@ -990,8 +1096,9 @@ fn transfer_damage_to_servitor(
         .map_or(0, |v| v.cur_hp as i32);
     let transferred = (((damage as i32) * (percent as i32)) / 100).min(servitor_hp - 1);
     if transferred <= 0 {
-        return damage;
+        return (damage, 0);
     }
+    let moved = transferred;
     let transferred = f64::from(transferred);
     // `summon.reduceCurrentHp(transferDmg, attacker, null)`.
     apply_physical_damage(
@@ -1004,7 +1111,7 @@ fn transfer_damage_to_servitor(
             ..DamageHit::default()
         },
     );
-    damage - transferred
+    (damage - transferred, moved)
 }
 
 /// Arcane Shield 1556's skill id, the buff `PlayerStatus.reduceHp` stops
@@ -1060,15 +1167,18 @@ fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
     None
 }
 
-/// `PlayerStatus.reduceHp`'s `getTransferingDamageTo()` block (Shelter
-/// 47310): returns the damage left for the player after the share sent to
-/// the buff's caster.
+/// `PlayerStatus.reduceHp`'s and `SummonStatus.reduceHp`'s
+/// `getTransferingDamageTo()` block (Shelter 47310, Shield of Faith 528):
+/// returns the damage left for `victim` after the share sent to the buff's
+/// caster.
 ///
-/// The caster must be a living party mate within 1000 (3D). The share is
-/// capped at its `currentHp - 1`, CP pays first against a playable
-/// attacker, and the HP rest is split by the caster's party mates within
-/// 1000 (2D), dealt through `reduceHp` with `ignoreCP`. The player's damage
-/// drops only when someone is in range.
+/// The caster must be alive within 1000 (3D). For a player victim it must be
+/// a party mate; for a summon, a member of its owner's party — or, when the
+/// owner has no party, the owner itself. The share is capped at the caster's
+/// `currentHp - 1`, and CP pays first against a playable attacker. In a party
+/// the HP rest is split by the caster's party mates within 1000 (2D), and
+/// the victim's damage drops only when someone is in range; the owner of a
+/// partyless summon takes the whole rest.
 ///
 /// F26: Salvation takes CP and then the **whole** share again off HP, and
 /// through `reduceCurrentHp`, whose damage-taken modifiers push the capped
@@ -1076,28 +1186,36 @@ fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
 /// straight to the pool, as the Essence handler does.
 fn transfer_damage_to_player(
     world: &mut World,
-    player_oid: i32,
+    victim: i32,
     attacker_oid: i32,
     damage: f64,
 ) -> f64 {
     use crate::geo::distance::{distance_2d, within_3d_collision};
     let Some(caster) = world
         .objects
-        .get_component::<crate::model::components::combat::TransferDamageTo>(&player_oid)
+        .get_component::<crate::model::components::combat::TransferDamageTo>(&victim)
         .map(|t| t.0)
     else {
         return damage;
     };
-    if caster == player_oid
+    // The summon's owner stands in for it in the party tests.
+    let owner = crate::game_loop::servitor::owner_of(world, victim);
+    let anchor = owner.unwrap_or(victim);
+    let in_party = crate::game_loop::party::party_members(world, anchor).is_some();
+    let linked = if in_party {
+        caster != victim && crate::game_loop::party::same_party(world, anchor, caster)
+    } else {
+        owner == Some(caster)
+    };
+    if !linked
         || helpers::is_dead(world, caster)
-        || !crate::game_loop::party::same_party(world, player_oid, caster)
-        || !within_3d_collision(world, player_oid, caster, 1000.0)
+        || !within_3d_collision(world, victim, caster, 1000.0)
     {
         return damage;
     }
     let percent = helpers::stat_value(
         world,
-        player_oid,
+        victim,
         crate::model::stats::Stat::TransferDamageToPlayer,
         0.0,
     );
@@ -1124,7 +1242,7 @@ fn transfer_damage_to_player(
         })
         .count() as i32;
     let mut hp_damage = transfer;
-    if !is_npc_oid(attacker_oid)
+    if helpers::is_playable(world, attacker_oid)
         && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&caster)
         && pv.cur_cp > 0.0
     {
@@ -1133,21 +1251,28 @@ fn transfer_damage_to_player(
         hp_damage -= cp as i32;
         crate::game_loop::skills::effects::broadcast_vitals(world, caster);
     }
-    if members_in_range == 0 {
+    let share = if !in_party {
+        hp_damage
+    } else if members_in_range > 0 {
+        hp_damage / members_in_range
+    } else {
         return damage;
-    }
+    };
     player_receive_damage_ex(
         world,
         caster,
         attacker_oid,
-        f64::from(hp_damage / members_in_range),
-        true,
+        f64::from(share),
+        DamageHit {
+            direct_to_hp: true,
+            ..DamageHit::default()
+        },
     );
     damage - f64::from(transfer)
 }
 
-/// [`player_receive_damage_ex`] without `directlyToHp` — the tests' shorthand
-/// for a plain hit (`apply_physical_damage` passes the hit's own flag).
+/// [`player_receive_damage_ex`] for a plain hit — the tests' shorthand
+/// (`apply_physical_damage` passes the hit's own flags).
 #[cfg(test)]
 pub(crate) fn player_receive_damage(
     world: &mut World,
@@ -1155,38 +1280,30 @@ pub(crate) fn player_receive_damage(
     attacker_oid: i32,
     damage: f64,
 ) {
-    player_receive_damage_ex(world, player_oid, attacker_oid, damage, false)
+    player_receive_damage_ex(
+        world,
+        player_oid,
+        attacker_oid,
+        damage,
+        DamageHit::default(),
+    )
 }
 
-/// A player's `reduceCurrentHp` with Java's `directlyToHp` flag —
-/// `reduceCurrentHp`'s fifth argument, which `PlayerStatus.reduceHp` reads as
-/// "skip the CP pool entirely". Environmental damage (drowning, falling) and
-/// Backstab (through [`DamageHit::direct_to_hp`]) set it.
+/// A player's `PlayerStatus.reduceHp`. `hit` carries Java's `isDOT` (a DoT
+/// tick sends no damage line) and `directlyToHp` — `reduceCurrentHp`'s fifth
+/// argument, which `PlayerStatus.reduceHp` reads as "skip the CP pool
+/// entirely". Environmental damage (drowning, falling) and Backstab (through
+/// [`DamageHit::direct_to_hp`]) set it.
 pub(crate) fn player_receive_damage_ex(
     world: &mut World,
     player_oid: i32,
     attacker_oid: i32,
     damage: f64,
-    directly_to_hp: bool,
+    hit: DamageHit,
 ) {
-    // A duel is consequence-free: the losing blow stops at 1 HP and ends the
-    // duel instead of killing (Java caps it in the duel damage path, which is
-    // why a duel loser stands back up rather than dying).
-    //
-    // Java asks `CheatDeath` first, so a duellist who can cheat death does.
     let undying = super::damage_message::is_undying(world, player_oid);
     let can_cheat_death =
         !undying && crate::game_loop::skills::effects::can_cheat_death(world, player_oid);
-    if !can_cheat_death
-        && crate::game_loop::combat::duel::duel_lethal_guard(
-            world,
-            attacker_oid,
-            player_oid,
-            damage,
-        )
-    {
-        return;
-    }
     // `PlayerStatus.reduceHp`'s `OFFLINE_MODE_NO_DAMAGE` gate: an unattended
     // shop cannot be hurt at all. Java's condition also re-checks the store
     // type, which is what `is_damage_immune` folds in.
@@ -1225,7 +1342,19 @@ pub(crate) fn player_receive_damage_ex(
     if attacker_oid != player_oid && gm_cannot_give_damage(world, attacker_oid) {
         return;
     }
-    let attacker_is_playable = !is_npc_oid(attacker_oid);
+    // The duel block beside it, for a player attacker (`attacker.asPlayer()`):
+    // a duellist knocked out or already the winner takes nothing, and a
+    // stranger's hit interrupts the duel.
+    if attacker_oid != player_oid
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid)
+        && crate::game_loop::combat::duel::player_hit_blocked(world, player_oid, attacker_oid)
+    {
+        return;
+    }
+    // `attacker.isPlayable()`: a summon's blow meets CP like its owner's.
+    let attacker_is_playable = helpers::is_playable(world, attacker_oid);
     // `PlayerStatus.reduceHp` wraps its whole attacker-aware block — the CP
     // absorb *and* the `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` line — in
     // `if ((attacker != null) && (attacker != getActiveChar()))`. Damage you
@@ -1243,7 +1372,14 @@ pub(crate) fn player_receive_damage_ex(
     // redirected to the first servitor **within 1000 units**, capped so it can
     // never kill it (`min(summon.getCurrentHp() - 1, tDmg)`), and the
     // player's damage is reduced by whatever actually landed there.
-    let mut damage = transfer_damage_to_servitor(world, player_oid, attacker_oid, damage);
+    //
+    // It sits inside the `attacker != null && attacker != player` block too:
+    // a fall or a drowning tick moves nothing to the servitor.
+    let (mut damage, to_servitor) = if attacker_is_other {
+        transfer_damage_to_servitor(world, player_oid, attacker_oid, damage)
+    } else {
+        (damage, 0)
+    };
     // Java's `fullValue`, the figure the damage message reports: the
     // transfers lower it, the mana shield does not.
     let mut full_value = damage;
@@ -1261,8 +1397,8 @@ pub(crate) fn player_receive_damage_ex(
     }
     let mut died = false;
     let mut cheated_death = false;
-    let (cp_after, hp_after) = {
-        let Some((mut vitals, mut pvitals)) = world
+    let (remaining, cur_hp) = {
+        let Some((vitals, mut pvitals)) = world
             .objects
             .get_many_mut::<(&mut Vitals, &mut PlayerVitals)>(&player_oid)
         else {
@@ -1272,12 +1408,30 @@ pub(crate) fn player_receive_damage_ex(
             return;
         }
         let mut remaining = damage;
-        if attacker_is_other && attacker_is_playable && !directly_to_hp {
+        if attacker_is_other && attacker_is_playable && !hit.direct_to_hp {
             let cp_absorb = remaining.min(pvitals.cur_cp);
             pvitals.cur_cp -= cp_absorb;
             remaining -= cp_absorb;
         }
-        if remaining > 0.0 && vitals.cur_hp - remaining <= 0.0 && !undying && can_cheat_death {
+        (remaining, vitals.cur_hp)
+    };
+    // `newHp <= 0`: a listener's cheat death first, then a live duel's
+    // defeat — HP stays at 1 and the duel learns who fell. Whatever landed
+    // the blow, a player, a summon or a monster.
+    let lethal = remaining > 0.0 && !undying && cur_hp - remaining <= 0.0;
+    let duel_defeat = lethal
+        && !can_cheat_death
+        && crate::game_loop::combat::duel::duel_lethal_guard(world, player_oid, remaining);
+    let (cp_after, hp_after) = {
+        let Some((mut vitals, pvitals)) = world
+            .objects
+            .get_many_mut::<(&mut Vitals, &PlayerVitals)>(&player_oid)
+        else {
+            return;
+        };
+        if duel_defeat {
+            // Already at 1 HP.
+        } else if lethal && can_cheat_death {
             // `ON_PLAYER_CHEAT_DEATH`: `reduceHp` returns with HP as it was.
             cheated_death = true;
         } else {
@@ -1316,9 +1470,12 @@ pub(crate) fn player_receive_damage_ex(
     // Victim-side damage message + stance. Self-inflicted damage says nothing
     // (see `attacker_is_other`) — the environmental sources send their own
     // line instead, e.g. drowning's "you were unable to breathe".
-    if let Some(client_id) =
-        helpers::client_for_player(world, player_oid).filter(|_| attacker_is_other)
-    {
+    //
+    // `if ((fullValue > 0) && !isDOT)`: a poison tick or a fully transferred
+    // hit says nothing. The line carries the damage pop-up over the victim.
+    let full_value = full_value as i32;
+    let announce = attacker_is_other && full_value > 0 && !hit.dot;
+    if let Some(client_id) = helpers::client_for_player(world, player_oid).filter(|_| announce) {
         let attacker_name = attacker_display_name(world, attacker_oid);
         let victim_name = helpers::shown_name_or_empty(world, player_oid);
         helpers::send_to_client(
@@ -1329,9 +1486,28 @@ pub(crate) fn player_receive_damage_ex(
                 &[
                     SmParam::PlayerName(victim_name),
                     attacker_name,
-                    SmParam::Int(full_value as i32),
+                    SmParam::Int(full_value),
+                    SmParam::Popup {
+                        target: player_oid,
+                        attacker: attacker_oid,
+                        damage: -full_value,
+                    },
                 ],
             ),
+        );
+    }
+    // Transfer Pain's share is reported to a player attacker beside it.
+    if announce
+        && to_servitor > 0
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid)
+    {
+        helpers::send_sm_to_player(
+            world,
+            attacker_oid,
+            sm_ids::YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR,
+            &[SmParam::Int(full_value), SmParam::Int(to_servitor)],
         );
     }
     if !died {

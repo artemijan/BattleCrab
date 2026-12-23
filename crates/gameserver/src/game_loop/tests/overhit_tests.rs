@@ -226,3 +226,27 @@ fn plain_skill_banks_nothing() {
 
     assert!(world.objects.get_component::<Overhit>(&mob).is_none());
 }
+
+/// `AttackableStatus.reduceHp`: an armed over-hit is settled by whatever
+/// blow reaches the HP pool next, and a blow that leaves the mob standing
+/// disarms it — an auto-attack included, not only an `<overHit>` skill.
+#[test]
+fn any_blow_that_leaves_the_mob_standing_disarms_it() {
+    let (mut world, _db, _l) = overhit_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mob = wounded_mob(&mut world, 100_000.0);
+    world.objects.add_components(
+        &mob,
+        Overhit {
+            damage: 0.0,
+            attacker: CASTER,
+        },
+    );
+
+    combat::npc_receive_damage(&mut world, mob, CASTER, 10.0, combat::DamageHit::default());
+    assert!(!world.objects.get_component::<Vitals>(&mob).unwrap().dead);
+    assert!(
+        world.objects.get_component::<Overhit>(&mob).is_none(),
+        "the surviving mob is no over-hit"
+    );
+}

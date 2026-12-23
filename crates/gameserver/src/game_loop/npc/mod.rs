@@ -1169,12 +1169,13 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             ],
         ),
     );
-    // `_isSweepable = isAttackable() && isSweepActive()` — a spoiled corpse
-    // tells the client its loot can still be swept.
+    // `_isSweepable = isAttackable() && isSweepActive()` — a corpse with
+    // spoil loot rolled (`_sweepItems != null`) tells the client it can be
+    // swept. A spoil that rolled nothing, or a plundered mob, cannot.
     let sweepable = world
         .objects
         .get_component::<Npc>(&npc_oid)
-        .is_some_and(|n| n.spoiler_object_id != 0);
+        .is_some_and(|n| n.sweep_items.is_some());
     broadcast::broadcast_near_region_in(
         world,
         region,

@@ -155,3 +155,33 @@ fn the_casters_cp_pays_first_and_only_once() {
     assert_eq!(pools(&world, OTHER).0, 4960.0, "90 − 50 CP");
     assert_eq!(pools(&world, PLAYER).0, 4990.0);
 }
+
+/// Round 9: `if ((fullValue > 0) && !isDOT)` — a DoT tick says nothing, a
+/// plain hit announces itself with the damage line.
+#[test]
+fn a_dot_tick_sends_no_damage_line() {
+    let (mut world, mut rx) = world();
+    set_pools(&mut world, PLAYER, 5000.0, 0.0);
+    drain(&mut rx);
+    combat::player_receive_damage_ex(
+        &mut world,
+        PLAYER,
+        MOB,
+        10.0,
+        combat::DamageHit {
+            dot: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(pools(&world, PLAYER).0, 4990.0, "the tick still landed");
+    assert!(!has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2
+    ));
+
+    combat::player_receive_damage(&mut world, PLAYER, MOB, 10.0);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2
+    ));
+}
