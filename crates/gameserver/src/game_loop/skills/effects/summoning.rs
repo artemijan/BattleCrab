@@ -14,10 +14,8 @@ use crate::world::World;
 /// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems
 /// (PLAN_G19_SYMBOLS.md); every other template type takes Java's **default**
 /// plain-spawn branch (the Holiday Trees, Squash/Watermelon seeds, the death
-/// gates and portals). SKIP(G19): the `Decoy` branch — no reachable skill on
-/// this dist summons a template of type `Decoy` (Decoy 525 has no tree row or
-/// item grant; item 13769's "Life-size Decoy" 32544 is type `Folk`; verified
-/// 2026-08-06).
+/// gates and portals). The `Decoy` branch is Confusion Decoy's (10775, Yul
+/// Moonlight Sentinel; `npc::decoy`).
 ///
 /// Java spawns **one** NPC whatever `npcCount` says — it reads the count only
 /// to refuse a zero. Summon Hodling (11290) declares three; J, fixed: the
@@ -82,9 +80,16 @@ pub(crate) fn summon_npc(
             crate::game_loop::npc::on_decay(world, oid);
         }
     }
-    let is_effect_point = template_type == "EffectPoint";
     for _ in 0..npc_count {
-        if is_effect_point {
+        if template_type == "Decoy" {
+            crate::game_loop::npc::decoy::summon(
+                world,
+                target_oid,
+                npc_id,
+                (x, y, z),
+                despawn_delay,
+            );
+        } else if template_type == "EffectPoint" {
             crate::game_loop::skills::effect_point::spawn_effect_point(
                 world,
                 target_oid,

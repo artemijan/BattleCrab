@@ -47,6 +47,9 @@ fn register(world: &mut World, t: CubicTemplate) {
     let skill = Skill {
         id: CUBIC_SKILL,
         level: 1,
+        // Cubic Strike's `ENEMY`: `tryToUseSkill` runs the owner's target
+        // through `skill.getTarget`.
+        target_type: model::skill::target::TargetType::Enemy,
         effects: vec![model::skill::effects::SkillEffect::MagicalDamage {
             power: 50.0,
             debuff_modifier: 1.0,
@@ -197,8 +200,8 @@ fn the_cubic_attacks_the_owners_target() {
     );
 }
 
-/// With no target there is nothing to hit, and the cubic must not spend a
-/// charge on a cast that never happened.
+/// With no target there is nothing to hit: the cubic stays and casts
+/// nothing (not even at its owner).
 #[test]
 fn a_cubic_with_no_target_does_nothing() {
     let (mut world, _db, _l) = combat_test_world();
@@ -206,18 +209,16 @@ fn a_cubic_with_no_target_does_nothing() {
     register(&mut world, attack_template(1));
 
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    let before = hp(&world, OWNER);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert_eq!(
-        world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].remaining_count,
-        30,
-        "no charge spent when no skill fired"
-    );
+    assert_eq!(cubics(&world), vec![CUBIC_ID]);
+    assert_eq!(hp(&world, OWNER), before);
 }
 
-/// `maxCount` counts *actions*: the cubic goes away once it has acted that
-/// many times.
+/// Java reads `maxCount` into the template and never consults it: the cubic
+/// lives out its duration however often it acts.
 #[test]
-fn a_cubic_expires_after_max_count_actions() {
+fn a_cubic_outlives_its_max_count() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let mut t = attack_template(1);
@@ -240,13 +241,11 @@ fn a_cubic_expires_after_max_count_actions() {
     }
 
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert_eq!(cubics(&world), vec![CUBIC_ID], "one charge left");
-    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert!(
-        cubics(&world).is_empty(),
-        "spent its last charge and went away"
-    );
+    for _ in 0..3 {
+        handle_cubic_action(&mut world, OWNER, CUBIC_ID);
+    }
+    assert!(hp(&world, FOE) < 100_000.0, "the cubic acted");
+    assert_eq!(cubics(&world), vec![CUBIC_ID], "and is still out");
 }
 
 /// The cubic stops when its duration runs out.
@@ -262,10 +261,11 @@ fn a_cubic_expires_after_its_duration() {
     assert!(cubics(&world).is_empty(), "duration elapsed");
 }
 
-/// `<hp type="GREATER" percent="33"/>` gates the *owner*: a badly wounded
-/// player's attack cubic stops firing.
+/// `<hp type="GREATER" percent="33"/>` is Java's `HpCondition`, which reads
+/// the **target**: the cubic holds fire on a target at or below 33 %, however
+/// hurt its owner is.
 #[test]
-fn the_owner_hp_condition_gates_the_cast() {
+fn the_hp_condition_reads_the_target() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let mut t = attack_template(1);
@@ -282,22 +282,30 @@ fn the_owner_hp_condition_gates_the_cast() {
         .0 = Some(FOE);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
-    // Drop the owner to 10% — below the 33% floor.
+    // The target at 33 % — not above the floor.
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+        v.max_hp = 100_000;
+        v.cur_hp = 33_000.0;
+    }
+    let before = hp(&world, FOE);
+    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
+    assert_eq!(hp(&world, FOE), before, "a target at the floor is spared");
+
+    // A wounded owner and a healthy target: the cubic fires.
     {
         let v = world.objects.get_component_mut::<Vitals>(&OWNER).unwrap();
         v.cur_hp = v.max_hp as f64 * 0.10;
     }
-    let before = hp(&world, FOE);
-    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert_eq!(hp(&world, FOE), before, "wounded owner's cubic held fire");
-
-    // Back above the floor and it acts again.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&OWNER).unwrap();
-        v.cur_hp = v.max_hp as f64;
+        let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+        v.cur_hp = 100_000.0;
     }
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert!(hp(&world, FOE) < before, "healthy owner's cubic fires");
+    assert!(
+        hp(&world, FOE) < 100_000.0,
+        "the owner's own HP is not asked"
+    );
 }
 
 /// A target beyond `<range>` is not cast at.
@@ -353,10 +361,10 @@ fn char_info_carries_the_cubic_ids() {
     );
 }
 
-/// The converse of the max-count fix above, pinned so it can't regress: a
-/// cubic whose target is already dead does not spend a charge.
+/// A corpse is no `ENEMY` target (`skill.getTarget` refuses it), so the
+/// cubic casts nothing at it and stays out.
 #[test]
-fn a_dead_target_costs_no_charge() {
+fn a_dead_target_is_not_cast_at() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
@@ -373,12 +381,10 @@ fn a_dead_target_costs_no_charge() {
         .get_component_mut::<Vitals>(&FOE)
         .unwrap()
         .dead = true;
+    let before = hp(&world, FOE);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert_eq!(
-        world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].remaining_count,
-        30,
-        "no charge spent on a corpse"
-    );
+    assert_eq!(hp(&world, FOE), before, "nothing cast at a corpse");
+    assert_eq!(cubics(&world), vec![CUBIC_ID]);
 }
 
 /// The point of the caster entity: cubic damage must scale off the **cubic's**

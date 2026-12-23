@@ -595,6 +595,11 @@ pub enum ScheduledTask {
     DoppelgangerTick {
         npc_oid: i32,
     },
+    /// A Confusion Decoy's next due step: its `decoy_skill` cast, its
+    /// `HateSpam` cast, or its life running out (`npc::decoy`).
+    DecoyTick {
+        npc_oid: i32,
+    },
     /// Handy's Block Checker `SpawnRound`: blocks for round 1, 2 or 3 of
     /// `game` in `arena`.
     BlockCheckerRound {

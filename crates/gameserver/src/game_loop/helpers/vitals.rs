@@ -63,6 +63,27 @@ pub(crate) fn hp_fraction(world: &World, object_id: i32) -> Option<f64> {
         .map(|v| v.cur_hp / v.max_hp as f64)
 }
 
+/// Java `getCurrentHpPercent()` over a creature or a door, which keeps its HP
+/// on the `Door` itself: `(int) ((currentHp * 100) / maxHp)`, truncated. 0 for
+/// an object with neither.
+pub(crate) fn current_hp_percent(world: &World, object_id: i32) -> i32 {
+    if let Some(door) = world
+        .objects
+        .get_component::<crate::model::door::Door>(&object_id)
+    {
+        let max = world
+            .data
+            .door_data
+            .get(door.door_id)
+            .map_or(0, |t| t.hp_max);
+        return model::max_vitals::hp_percent_of(f64::from(door.current_hp), max);
+    }
+    world
+        .objects
+        .get_component::<Vitals>(&object_id)
+        .map_or(0, |v| model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
+}
+
 /// Whether a creature counts as dead — **`true` when it has no [`Vitals`] at
 /// all**.
 ///

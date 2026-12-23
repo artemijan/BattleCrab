@@ -36,19 +36,18 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     };
     // "Do not cast non transform skills when transformed": a form that cannot
     // use weapon stats (`canUseWeaponStats()` — anything but COMBAT and
-    // MODE_CHANGE) casts only what the form itself granted
-    // (`hasTransformSkill`). The packet's own gate; the queued replay and the
-    // ground packet go to `useMagic` without it.
+    // MODE_CHANGE) casts only its transform skills (`hasTransformSkill`): what
+    // the form granted and the collection skills `onTransform` adds. The
+    // packet's own gate; the queued replay and the ground packet go to
+    // `useMagic` without it.
     let transform_refuses = world
         .objects
         .get_component::<Player>(&object_id)
         .filter(|p| p.transform_id != 0)
         .and_then(|p| world.data.transforms.get(p.transform_id))
         .is_some_and(|t| !t.kind.weapon_overrides_base())
-        && !world
-            .objects
-            .get_component::<crate::model::components::skills::TransformGrantedSkills>(&object_id)
-            .is_some_and(|g| g.0.iter().any(|&(id, _)| id == pkt.magic_id));
+        && !crate::game_loop::admin::transforms::transform_skill_ids(world, object_id)
+            .is_some_and(|ids| ids.contains(&pkt.magic_id));
     if transform_refuses {
         helpers::send_action_failed(world, client_id);
         return;

@@ -192,6 +192,19 @@ pub(crate) fn apply_transform_state(
     let Some(tf) = world.data.transforms.get(transform_id) else {
         return;
     };
+    // `Creature.transform`'s refusals: a flying form east of Gracia, and a
+    // riding form inside an active siege unless `AllowRideMountsDuringSiege`.
+    let x = world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&target)
+        .map_or(0, |p| p.x);
+    if (tf.flying && x > GRACIA_MAX_X)
+        || (tf.riding
+            && !world.cfg.feature.allow_ride_mounts_during_siege
+            && super::mounts::in_active_siege(world, target))
+    {
+        return;
+    }
     // Java `getTransformationDisplayId()`: 0 for a non-visual transform
     // (`is_visual="0"`), which keeps the character's own model.
     let display_id = if tf.visual { tf.display_id } else { 0 };
@@ -202,10 +215,24 @@ pub(crate) fn apply_transform_state(
     let actions = tmpl.actions.clone();
     let items = tmpl.items.clone();
 
+    // `Transform.onTransform`: "Abort attacking and casting", then off the
+    // strider.
+    crate::game_loop::combat::abort_attack(world, target);
+    crate::game_loop::skills::cast::abort_cast(world, target);
+    super::mounts::dismount(world, target);
+
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.transform_id = transform_id;
         p.transform_display_id = display_id;
         p.transform_flying = flying;
+    }
+    // "Get player a bit higher so he doesn't drops underground after
+    // transformation happens": `z + getCollisionHeight(creature, 0)`.
+    if let Some(pos) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&target)
+    {
+        pos.z = (f64::from(pos.z) + height) as i32;
     }
     if radius > 0.0 || height > 0.0 {
         world
@@ -252,8 +279,13 @@ pub(crate) fn apply_transform_state(
             crate::network::enter_world::ex_basic_action_list_ids(&actions),
         );
     }
+    // `player.getEffectList().stopAllToggles()`.
+    super::mounts::stop_all_toggles(world, target);
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
 }
+
+/// Java `World.GRACIA_MAX_X`: a flying transform is refused east of it.
+const GRACIA_MAX_X: i32 = -166_168;
 
 /// Java `Transform.onLevelUp`, from `PlayerStat.addLevel`: each
 /// `<additionalSkills>` row the new level reaches whose skill the player holds
@@ -288,6 +320,45 @@ pub(crate) fn on_transform_level_up(world: &mut World, target: i32) {
         .map(|(id, skill_level, _)| (id, skill_level))
         .collect();
     grant_transform_skills(world, target, &due);
+}
+
+/// Java `Player._transformSkills` while the player is transformed and it is
+/// not empty: the ids the form granted, plus the collection skills the player
+/// knows (`Transform.onTransform` adds those as transform skills too, with
+/// the form's own). `None` when the form's skills were withheld
+/// (`ChangeBody`) or there are none. The collection skills are read live
+/// rather than recorded in [`TransformGrantedSkills`], whose untransform
+/// would put back the level they had at the transform.
+pub(crate) fn transform_skill_ids(world: &World, object_id: i32) -> Option<Vec<i32>> {
+    let transformed = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.transform_id != 0);
+    if !transformed
+        || world
+            .objects
+            .has_component::<TransformSkillsWithheld>(&object_id)
+    {
+        return None;
+    }
+    let mut ids: Vec<i32> = world
+        .objects
+        .get_component::<TransformGrantedSkills>(&object_id)
+        .map(|g| g.0.iter().map(|&(id, _)| id).collect())
+        .unwrap_or_default();
+    if let Some(book) = world.objects.get_component::<SkillBook>(&object_id) {
+        ids.extend(
+            world
+                .data
+                .skill_trees
+                .all_collect()
+                .iter()
+                .map(|s| s.skill_id)
+                .filter(|id| book.0.contains_key(id) && !ids.contains(id))
+                .collect::<Vec<_>>(),
+        );
+    }
+    (!ids.is_empty()).then_some(ids)
 }
 
 /// `addTransformSkill` for each `(id, level)`, recording in
@@ -379,6 +450,9 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     if transform_id == 0 {
         return false;
     }
+    // `Transform.onUntransform`: "Abort attacking and casting."
+    crate::game_loop::combat::abort_attack(world, target);
+    crate::game_loop::skills::cast::abort_cast(world, target);
     let is_female = world
         .objects
         .get_component::<Player>(&target)
@@ -427,6 +501,8 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     let default_bar = crate::network::enter_world::ex_basic_action_list(&world.data);
     crate::game_loop::helpers::send_to_player(world, target, default_bar);
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
+    // `player.sendPacket(new ExUserInfoEquipSlot(player))`.
+    crate::game_loop::character::player_info::send_user_info_equip_slot(world, target, None);
     true
 }
 
@@ -462,5 +538,18 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
         );
         crate::game_loop::helpers::send_to_client(world, cid, ave);
         refresh_skill_list(world, target);
+        // `if (player.hasTransformSkills()) { sendSkillList();
+        // sendPacket(new SkillCoolTime(player)); }`.
+        if transform_skill_ids(world, target).is_some()
+            && let Some(reuses) = world
+                .objects
+                .get_component::<crate::model::components::skills::Reuses>(&target)
+        {
+            crate::game_loop::helpers::send_to_client(
+                world,
+                cid,
+                crate::network::server_packets::skill_cool_time(reuses, world.tick),
+            );
+        }
     }
 }

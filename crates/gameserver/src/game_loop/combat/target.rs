@@ -58,8 +58,11 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if crate::game_loop::events::block_checker::is_block(world, target_oid) {
         return crate::game_loop::events::block_checker::block_attackable_by(world, attacker_oid);
     }
-    // `Doppelganger.isAutoAttackable`: whatever its summoner is.
-    if let Some(owner) = crate::game_loop::npc::doppelganger::owner_of(world, target_oid) {
+    // `Doppelganger.isAutoAttackable` and `Decoy.isAutoAttackable`: whatever
+    // its summoner is.
+    if let Some(owner) = crate::game_loop::npc::doppelganger::owner_of(world, target_oid)
+        .or_else(|| crate::game_loop::npc::decoy::owner_of(world, target_oid))
+    {
         return is_auto_attackable(world, attacker_oid, owner);
     }
     // `Summon.isAutoAttackable`: whatever its owner is — asked here for an NPC
@@ -499,7 +502,14 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&pkt.object_id) {
         // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
         let targetable = npc.template(world).is_none_or(|t| t.targetable);
-        if crate::game_loop::skills::trap::is_trap(world, pkt.object_id) {
+        let effect_point = npc
+            .template(world)
+            .is_some_and(|t| t.type_name == "EffectPoint");
+        if effect_point {
+            // `EffectPoint.onAction`/`onActionShift`: a symbol totem answers
+            // every click, shift and GM included, with `ActionFailed` alone.
+            helpers::send_action_failed(world, client_id);
+        } else if crate::game_loop::skills::trap::is_trap(world, pkt.object_id) {
             // `TrapClick`: select it, nothing more.
             set_target(world, client_id, object_id, Some(pkt.object_id));
         } else if npc

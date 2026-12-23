@@ -269,9 +269,9 @@ pub const STEALTH_CLIENT_ID: i16 = 21;
 /// `AbnormalType.getClientId()` — the id the client groups a buff icon by, as
 /// written into `AbnormalStatusUpdate` and `ExAbnormalStatusUpdateFromTarget`.
 ///
-/// Generated from Java's `AbnormalType` enum: it declares 535 constants,
-/// of which **309** carry a real id and the rest are `-1` (`NONE`). Only the
-/// 309 are listed; everything else — unknown names included — falls through
+/// Generated from Java's `AbnormalType` enum: it declares 550 constants,
+/// of which **324** carry a real id and the rest are `-1` (`NONE`). Only the
+/// 324 are listed; everything else — unknown names included — falls through
 /// to `-1`, which is exactly Java's default for an unmapped type.
 ///
 /// This used to map **two** names, so all but two buffs told the client `NONE`.

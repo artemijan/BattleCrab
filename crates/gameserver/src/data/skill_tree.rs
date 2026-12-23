@@ -1332,7 +1332,8 @@ struct TreeBlock {
 /// `new SkillLearn(StatSet)` over the `<skill>` attributes.
 fn new_learn(e: &quick_xml::events::BytesStart) -> SkillLearn {
     let flag = |key: &str| attr_str(e, key).as_deref() == Some("true");
-    // Java reads `_column` from the `row` attribute — upstream's typo, kept.
+    // Java reads `_column` from the `row` attribute (`set.getInt("row", 0)`),
+    // a typo; the `column` attribute is read here (J, fixed).
     let row = attr_i32(e, "row").unwrap_or(0);
     SkillLearn {
         skill_id: attr_i32(e, "skillId").unwrap_or(-1),
@@ -1347,7 +1348,7 @@ fn new_learn(e: &quick_xml::events::BytesStart) -> SkillLearn {
         learned_by_fs: flag("learnedByFS"),
         tree_id: attr_i32(e, "treeId").unwrap_or(0),
         row,
-        column: row,
+        column: attr_i32(e, "column").unwrap_or(0),
         points_required: attr_i32(e, "pointsRequired").unwrap_or(0),
         ..SkillLearn::default()
     }

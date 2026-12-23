@@ -90,6 +90,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     charm_of_courage_on_death(world, player_oid);
     battleground_death_syndrome(world, player_oid);
 
+    // `Player.doDie`: "Unsummon Cubics" — every cubic deactivates.
+    crate::game_loop::skills::cubic::stop_cubics(world, player_oid);
+
     // `Player.doDie`'s Doppelganger loop (F46: Java's list never holds them).
     crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
 

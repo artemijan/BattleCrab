@@ -209,6 +209,22 @@ pub struct Doppelganger {
     pub expires_tick: u64,
 }
 
+/// A Confusion Decoy (Java `Decoy`, from `SummonNpc` on a `Decoy` template):
+/// shown as its owner, provoking around itself until `expires_tick`. See
+/// `game_loop::npc::decoy`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Decoy {
+    pub owner: i32,
+    pub expires_tick: u64,
+    /// The `decoy_skill` task's next cast, and how many it has made (the
+    /// first is 100 ms in, the second `cast_time` later, then every
+    /// `skill_delay`). `None` for a template without one.
+    pub next_skill_tick: Option<u64>,
+    pub skill_casts: u32,
+    /// `HateSpam`'s next cast; `None` for a non-aggressive decoy.
+    pub next_hate_tick: Option<u64>,
+}
+
 /// A player's trap (Java `Trap`, from `SummonTrap`): hidden from all but its
 /// owner, the owner's party and whoever detected it, until it goes off.
 #[derive(Component, Debug, Clone, Default)]

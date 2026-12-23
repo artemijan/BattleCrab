@@ -304,6 +304,7 @@ mod round12_items_b_tests;
 mod round12_summon_effect_tests;
 mod round13_net_b5_tests;
 mod round13_npc_world_tests;
+mod round13_skill_objects_tests;
 mod round13_skill_tree_item_data_tests;
 mod round13_stat_registry_tests;
 mod round13_utility_effect_tests;
