@@ -246,7 +246,7 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
             }
             (GABRIELLE, 2) if ctx.is_started() => {
                 ctx.take_items(FEATHER_OF_GABRIELLE, 1);
-                ctx.take_items(MARK_OF_WATCHMAN, -1);
+                ctx.take_items(MARK_OF_WATCHMAN, 1);
                 ctx.give_items(HERALD_OF_SLAYER, 1);
                 ctx.set_cond(3, true);
                 "30753-11.html"

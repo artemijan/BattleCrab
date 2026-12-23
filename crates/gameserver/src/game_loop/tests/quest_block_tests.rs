@@ -161,6 +161,36 @@ fn a_sin_eater_turns_kills_into_penitence() {
     assert_eq!(hold(&world, 36_077), 10, "the eater is gone");
 }
 
+/// Round 5: after the day's penance the Dark Judge has Java's no-quest page,
+/// not the daily-reset notice.
+#[test]
+fn the_dark_judge_after_the_days_penance() {
+    let (mut world, mut rx) = at_step(85, CHAINS, "2");
+    let judge = npc_here(&mut world, 30_981);
+    give_item(&mut world, PLAYER, 990_500, 36_077, 10);
+    event(&mut world, judge, CHAINS, "30981-09.html");
+    assert!(quest_completed(&world, PLAYER, CHAINS));
+    drain(&mut rx);
+    talk(&mut world, judge, CHAINS);
+    let page = any_html(&mut rx);
+    assert!(page.contains("not on a quest"), "{page}");
+}
+
+/// Round 5: 337's Gabrielle takes one Mark of Watchman for the Herald, as in
+/// Java, not every mark held.
+#[test]
+fn gabrielle_takes_one_mark_for_the_herald() {
+    const AUDIENCE: &str = "Q00337_AudienceWithTheLandDragon";
+    const MARK: i32 = 3864;
+    let (mut world, _rx) = at_step(85, AUDIENCE, "2");
+    let gabrielle = npc_here(&mut world, 30_753);
+    give_item(&mut world, PLAYER, 990_337, MARK, 2);
+    talk(&mut world, gabrielle, AUDIENCE);
+    assert_eq!(quest_cond(&world, PLAYER, AUDIENCE), Some(3));
+    assert_eq!(hold(&world, MARK), 1);
+    assert_eq!(hold(&world, 3890), 1, "the Herald of Slayer");
+}
+
 /// 456: the corpses give to those of the channel who fought.
 #[test]
 fn the_corpses_give_their_essence_to_those_who_fought() {

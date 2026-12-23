@@ -162,6 +162,9 @@ impl QuestScript for Q00128PailakaSongOfIceAndFire {
         if ctx.is_completed() && ctx.npc_id == ADLER1 {
             return Some("32497-07.htm".to_string());
         }
+        if ctx.is_completed() && ctx.npc_id == ADLER2 {
+            return Some("32510-00.htm".to_string());
+        }
         let page = match (ctx.npc_id, ctx.cond()) {
             (ADLER1, _) if ctx.is_created() => "32497-01.htm",
             (ADLER1, 1) if ctx.is_started() => "32497-01.htm",

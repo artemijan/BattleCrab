@@ -93,7 +93,7 @@ impl QuestScript for Q00500BrothersBoundInChains {
         ctx.ensure_qs();
         if ctx.is_completed() {
             if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
+                return Some(ctx.no_quest_html());
             }
             ctx.set_state(state::CREATED);
             if let Some(refusal) = self.start_condition_html(ctx) {

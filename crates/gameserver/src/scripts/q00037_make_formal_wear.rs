@@ -4,8 +4,10 @@
 //! Kit, Jewel Box and Mysterious Cloth (quests 34–36), and finally the Dress
 //! Shoes Box (33), for the Formal Wear.
 //!
-//! As in Java, the events check no cond and the component quests are not
-//! gated on this one.
+//! The component quests are not gated on this one, as in Java. Java's step
+//! buttons check no cond, so the last one made the wear at any step for a
+//! holder of the shoes box and the others gave their items again or moved
+//! the quest back (round 5); here each answers at its own step only.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -106,6 +108,7 @@ impl QuestScript for Q00037MakeFormalWear {
         if !ctx.has_qs() {
             return None;
         }
+        let cond = ctx.cond();
         match event {
             "30842-03.htm" => {
                 if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
@@ -113,33 +116,33 @@ impl QuestScript for Q00037MakeFormalWear {
                 }
                 ctx.start_quest();
             }
-            "31520-02.html" => {
+            "31520-02.html" if ctx.is_started() && cond == 1 => {
                 ctx.give_items(SIGNET_RING, 1);
                 ctx.set_cond(2, true);
             }
-            "31521-02.html" => {
+            "31521-02.html" if ctx.is_started() && cond == 2 => {
                 ctx.give_items(ICE_WINE, 1);
                 ctx.set_cond(3, true);
             }
-            "31627-02.html" => {
+            "31627-02.html" if ctx.is_started() && cond == 3 => {
                 if !has(ctx, ICE_WINE) {
                     return Some(ctx.no_quest_html());
                 }
                 ctx.take_items(ICE_WINE, 1);
                 ctx.set_cond(4, true);
             }
-            "31521-05.html" => {
+            "31521-05.html" if ctx.is_started() && cond == 4 => {
                 ctx.give_items(BOX_OF_COOKIES, 1);
                 ctx.set_cond(5, true);
             }
-            "31520-05.html" => {
+            "31520-05.html" if ctx.is_started() && cond == 5 => {
                 if !has(ctx, BOX_OF_COOKIES) {
                     return Some(ctx.no_quest_html());
                 }
                 ctx.take_items(BOX_OF_COOKIES, 1);
                 ctx.set_cond(6, true);
             }
-            "31520-08.html" => {
+            "31520-08.html" if ctx.is_started() && cond == 6 => {
                 if !has_components(ctx) {
                     return Some("31520-09.html".to_string());
                 }
@@ -148,7 +151,7 @@ impl QuestScript for Q00037MakeFormalWear {
                 ctx.take_items(MYSTERIOUS_CLOTH, 1);
                 ctx.set_cond(7, true);
             }
-            "31520-12.html" => {
+            "31520-12.html" if ctx.is_started() && cond == 7 => {
                 if !has(ctx, DRESS_SHOES_BOX) {
                     return Some("31520-13.html".to_string());
                 }

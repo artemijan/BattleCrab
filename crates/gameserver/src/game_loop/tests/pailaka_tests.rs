@@ -132,6 +132,19 @@ fn the_forgotten_temple() {
     assert!(floor(&mut world, id).is_empty());
 }
 
+/// Round 5: the Adler at the temple's end sends one who has finished to
+/// the Scroll of Escape (`32510-00.htm`), not the no-quest page.
+#[test]
+fn adler_sends_the_finished_home() {
+    let (mut world, mut rx) = ti_world(50);
+    let adler = npc_here(&mut world, 32510);
+    super::talking_island_tests::complete(&mut world, Q128);
+    drain(&mut rx);
+    talk(&mut world, adler, Q128);
+    let page = any_html(&mut rx);
+    assert!(page.contains("Scroll of Escape I gave you"), "{page}");
+}
+
 #[test]
 fn a_hidden_npc_is_shown_to_a_gm_alone() {
     let (mut world, mut rx) = hardy(50);
