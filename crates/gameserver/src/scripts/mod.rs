@@ -1475,7 +1475,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(area_scenes::ZealotOfShilen),
         Arc::new(area_scenes::LindviorScene),
         Arc::new(arcan_city::AncientArcanCity),
-        Arc::new(limit_barrier::LimitBarrier),
         Arc::new(limit_barrier::SeeThroughSilentMove),
         Arc::new(siege_guards::SiegeGuards),
         Arc::new(area_scenes::GardenOfSpirits),
