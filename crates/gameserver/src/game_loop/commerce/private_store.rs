@@ -1140,6 +1140,46 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
     }
 }
 
+/// `Player.sendInfo`'s store half: the title of `owner`'s open store, as the
+/// packet a player who has just come into view gets after its `CharInfo`
+/// (`PrivateStoreMsgSell`, `ExPrivateStoreSetWholeMsg`, `PrivateStoreMsgBuy`
+/// or `RecipeShopMsg` by store type). `None` without an open store.
+pub(crate) fn store_msg_for_viewer(world: &World, owner: i32) -> Option<Vec<u8>> {
+    use crate::model::components::commerce::ManufactureStore;
+    let store_type = world
+        .objects
+        .get_component::<crate::model::Player>(&owner)?
+        .store_type;
+    let title = |store: Option<&PrivateStore>| store.map(|s| s.title.clone()).unwrap_or_default();
+    match store_type {
+        STORE_TYPE_SELL => Some(sp::msg_sell(
+            owner,
+            &title(world.objects.get_component::<PrivateStore>(&owner)),
+        )),
+        STORE_TYPE_PACKAGE_SELL => Some(sp::ex_private_store_whole_msg(
+            owner,
+            &title(world.objects.get_component::<PrivateStore>(&owner)),
+        )),
+        STORE_TYPE_BUY => Some(sp::msg_buy(
+            owner,
+            &world
+                .objects
+                .get_component::<PrivateBuyStore>(&owner)
+                .map(|s| s.title.clone())
+                .unwrap_or_default(),
+        )),
+        crate::game_loop::commerce::crafting::STORE_TYPE_MANUFACTURE => Some(sp::recipe_shop_msg(
+            owner,
+            &world
+                .objects
+                .get_component::<ManufactureStore>(&owner)
+                .map(|s| s.title.clone())
+                .unwrap_or_default(),
+        )),
+        _ => None,
+    }
+}
+
 /// `SetPrivateStoreWholeMsg` (ex 0x47): the **package** store's title. Java
 /// stores it on the sell list and echoes `ExPrivateStoreSetWholeMsg` to the
 /// owner only (the broadcast to bystanders happens when the store opens).

@@ -347,6 +347,16 @@ fn remove_flags(world: &mut World, castle_id: i32) {
 /// written rather than short-circuited, because an operator raising the amount
 /// should get the behaviour without a code change.
 pub(crate) fn arm_fame_task(world: &mut World, player_oid: i32) {
+    // `Player.startFameTask`: nothing with `EnableFameSystem` off, nor below
+    // level 40 or before the second class transfer (`getPlayerClass().level()
+    // < 2`).
+    let qualifies = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.level >= 40 && crate::model::class_names::class_level(p.class_id) >= 2);
+    if !world.cfg.character.enable_fame_system || !qualifies {
+        return;
+    }
     let (frequency, _) = fame_rules(world, player_oid);
     if frequency <= 0 || !world.siege_fame_armed.insert(player_oid) {
         return;

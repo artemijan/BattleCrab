@@ -659,6 +659,16 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32, clan_id: i32) {
     }
     contribution::on_leave_world(world, object_id, clan_id);
     notify_members(world, clan_id, object_id, false);
+    // `_clan.broadcastToOnlineMembers(new ExPledgeCount(_clan))`: the leaver
+    // is already offline there (`setOnlineStatus(false)`, `setPlayer(null)`).
+    let online: Vec<i32> = online_members(world, clan_id)
+        .into_iter()
+        .filter(|&oid| oid != object_id)
+        .collect();
+    let count = server_packets::ex_pledge_count(online.len() as i32);
+    for &oid in &online {
+        send_to_player(world, oid, count.clone());
+    }
     let is_leader = world
         .clans
         .get(&clan_id)

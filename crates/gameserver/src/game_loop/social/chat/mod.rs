@@ -1172,9 +1172,8 @@ fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u
 /// `player.removeSnooped(target)`).
 ///
 /// Java takes the *snooped* player's object id off the wire and looks them up
-/// in the world; a target who has since logged out leaves the GM's own
-/// `snooped` entry behind, which is Java's behaviour and harmless — the entry
-/// is only ever read to find live listeners.
+/// in the world; a target who has since logged out is not found, and its
+/// logout already took both halves apart ([`on_player_leave_world`]).
 pub(crate) fn handle_snoop_quit(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(gm) = world.player_oid(client_id) else {
         return;
@@ -1404,6 +1403,25 @@ pub(crate) fn on_player_leave_world(world: &mut World, player_object_id: i32) {
     world
         .published_items
         .retain(|_, publisher| *publisher != player_object_id);
+    // `Player.deleteMe`: `removeSnooper(this)` on everyone this GM snoops and
+    // `removeSnooped(this)` on every GM snooping this player, so a GM who
+    // comes back is not still listening, and nobody keeps listening to a
+    // character who left.
+    let (snooped, listeners) = world
+        .objects
+        .get_component::<Player>(&player_object_id)
+        .map(|p| (p.snooped.clone(), p.snoop_listeners.clone()))
+        .unwrap_or_default();
+    for target in snooped {
+        if let Some(t) = world.objects.get_component_mut::<Player>(&target) {
+            t.snoop_listeners.retain(|&oid| oid != player_object_id);
+        }
+    }
+    for gm in listeners {
+        if let Some(g) = world.objects.get_component_mut::<Player>(&gm) {
+            g.snooped.retain(|&oid| oid != player_object_id);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

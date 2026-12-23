@@ -452,3 +452,36 @@ fn an_invulnerable_player_discards_the_pending_fall() {
         "and the fall is dropped, not held for later"
     );
 }
+
+/// `Player.isInvul()` is `super.isInvul() || isTeleportProtected()`, so the
+/// fall a teleport's landing reports while the teleport spawn protection
+/// holds costs nothing. The port read the GM flag alone.
+#[test]
+fn the_teleport_protection_spares_a_fall() {
+    let (mut world, ..) = test_world();
+    let mut rx = faller(&mut world, 1000);
+    zones::revalidate_zone(&mut world, 4001, true);
+    drain(&mut rx);
+
+    handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -DROP, 0));
+    let until = world.tick + 1000;
+    world
+        .objects
+        .get_component_mut::<Player>(&4001)
+        .unwrap()
+        .teleport_protect_end_tick = until;
+
+    advance(&mut world, 15);
+    assert_eq!(
+        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
+        1000.0,
+        "a protected landing takes nothing"
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<FallingDamage>(&4001)
+            .is_none(),
+        "and the fall is dropped"
+    );
+}

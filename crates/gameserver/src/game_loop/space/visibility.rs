@@ -62,7 +62,7 @@ pub(crate) fn refresh_char_info(world: &World, player_id: i32) {
         let Some(cs) = world.clients.session_of_player(other_id) else {
             continue;
         };
-        send_char_info_with(world, cs, player_id, &packet);
+        send_char_info_with(world, cs, player_id, &packet, false);
     }
 }
 
@@ -73,7 +73,7 @@ fn send_char_info(world: &World, observer: &ClientSession, player_id: i32) {
     let Some(packet) = char_info_bytes(world, player_id, false) else {
         return;
     };
-    send_char_info_with(world, observer, player_id, &packet);
+    send_char_info_with(world, observer, player_id, &packet, true);
 }
 
 /// The `CharInfo` bytes describing one player.
@@ -139,26 +139,29 @@ pub(crate) fn char_info_sight(world: &World, subject: i32, viewer: i32) -> Optio
 }
 
 /// Deliver a prebuilt [`char_info_bytes`] to one observer, with the parts that
-/// genuinely differ per observer.
+/// genuinely differ per observer. `appearing`: the player has just come into
+/// the observer's view (Java `sendInfo`), not a `CharInfo` refresh (Java
+/// `broadcastCharInfo`, which sends neither the store title nor the second
+/// `CharInfo`).
 fn send_char_info_with(
     world: &World,
     observer: &ClientSession,
     player_id: i32,
     packet: &bytes::Bytes,
+    appearing: bool,
 ) {
     // A session not yet in game has no player: it sees only the visible.
     let viewer = match observer {
         ClientSession::InGame(s) => Some(s.player_object_id()),
         _ => None,
     };
-    match char_info_sight(world, player_id, viewer.unwrap_or(0)) {
+    let sent = match char_info_sight(world, player_id, viewer.unwrap_or(0)) {
         None => return,
-        Some(false) => observer.send(packet.clone()),
-        Some(true) => {
-            if let Some(see_invisible) = char_info_bytes(world, player_id, true) {
-                observer.send(see_invisible);
-            }
-        }
+        Some(false) => Some(packet.clone()),
+        Some(true) => char_info_bytes(world, player_id, true),
+    };
+    if let Some(char_info) = &sent {
+        observer.send(char_info.clone());
     }
     // `Player.sendInfo`: an airship rider is drawn aboard.
     if let Some(aboard) = crate::game_loop::space::airships::rider_packet(world, player_id) {
@@ -170,6 +173,25 @@ fn send_char_info_with(
     // to others outside a siege.
     if let Some(viewer) = viewer {
         observer.send(pvp::sendinfo_relation_changed(world, player_id, viewer));
+    }
+    // `sendInfo`: the open store's title, which only reached those in view
+    // when the store opened; then, for a transformed player, the `CharInfo`
+    // again ("Required for showing mount transformations to players that
+    // just entered the game").
+    if appearing
+        && let Some(msg) =
+            crate::game_loop::commerce::private_store::store_msg_for_viewer(world, player_id)
+    {
+        observer.send(msg);
+    }
+    if appearing
+        && world
+            .objects
+            .get_component::<crate::model::Player>(&player_id)
+            .is_some_and(|p| p.transform_id != 0)
+        && let Some(char_info) = sent
+    {
+        observer.send(char_info);
     }
     let Some(pos) = world.objects.get_component::<Position>(&player_id) else {
         return;
@@ -673,7 +695,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
                     }
                 };
                 if let Some(packet) = packet {
-                    send_char_info_with(world, cs, object_id, packet);
+                    send_char_info_with(world, cs, object_id, packet, true);
                 }
             }
             if let Some(cs) = my_client.and_then(|cid| world.clients.get(&cid)) {

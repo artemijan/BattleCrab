@@ -126,6 +126,30 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         .objects
         .get_component::<SkillEnchants>(&object_id)
         .unwrap_or(&no_enchants);
+    // `Player.getSkillList`: while transformed with transform skills, only
+    // the skills `allowOnTransform` (the passives) and the transform's own
+    // show.
+    if let Some(transform_ids) = transform_skill_ids(world, object_id) {
+        let shown = |skills: &std::collections::HashMap<i32, i32>| {
+            skills
+                .iter()
+                .filter(|&(&id, &level)| {
+                    transform_ids.contains(&id)
+                        || world.data.skill_data.get(id, level).is_some_and(|s| {
+                            s.operate_type == crate::model::skill::target::OperateType::Passive
+                        })
+                })
+                .map(|(&id, &level)| (id, level))
+                .collect()
+        };
+        return Some(crate::network::enter_world::skill_list(
+            &SkillBook(shown(&book.0)),
+            enchants,
+            &ClanSkills(shown(&clan.0)),
+            &OptionSkills(shown(&options.0)),
+            &world.data,
+        ));
+    }
     Some(crate::network::enter_world::skill_list(
         book,
         enchants,
@@ -133,6 +157,44 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         options,
         &world.data,
     ))
+}
+
+/// Java `Player._transformSkills` while it is not empty and the player is
+/// transformed: the ids the form granted, plus the collection skills the
+/// player knows (`Transform.onTransform` adds those too). `None` when the
+/// form gave no skills (`ChangeBody`, or a form without any).
+fn transform_skill_ids(world: &World, object_id: i32) -> Option<Vec<i32>> {
+    use crate::model::components::skills::{SkillBook, TransformGrantedSkills};
+    let transformed = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.transform_id != 0);
+    if !transformed
+        || world
+            .objects
+            .has_component::<crate::game_loop::admin::transforms::TransformSkillsWithheld>(
+                &object_id,
+            )
+    {
+        return None;
+    }
+    let mut ids: Vec<i32> = world
+        .objects
+        .get_component::<TransformGrantedSkills>(&object_id)
+        .map(|g| g.0.iter().map(|&(id, _)| id).collect())
+        .unwrap_or_default();
+    if let Some(book) = world.objects.get_component::<SkillBook>(&object_id) {
+        ids.extend(
+            world
+                .data
+                .skill_trees
+                .all_collect()
+                .iter()
+                .map(|s| s.skill_id)
+                .filter(|id| book.0.contains_key(id)),
+        );
+    }
+    (!ids.is_empty()).then_some(ids)
 }
 
 /// Send a fresh `EtcStatusUpdate` to one player, built from their current state
