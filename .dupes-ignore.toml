@@ -2929,3 +2929,47 @@ reason = "quest on_talk handlers with the same shape; each its own npcs and page
 [[ignore]]
 fingerprint = "b6903e5e6805ed74"
 reason = "daily quest on_talk handlers with the same shape; each its own npcs and pages"
+
+[[ignore]]
+fingerprint = "9e00bcade4f28204"
+reason = "the five Gludin dailies' on_talk: same shape, each its own NPCs and pages"
+
+[[ignore]]
+fingerprint = "bcb559a907172645"
+reason = "two hunt quests' kill steps with the same shape; their own monsters and counts"
+
+[[ignore]]
+fingerprint = "e133b72c4fda385f"
+reason = "quest on_event handlers with the same shape; each its own events, pages and items"
+
+[[ignore]]
+fingerprint = "0f15d19025da8309"
+reason = "quest handlers with the same shape; each its own npcs and pages"
+
+[[ignore]]
+fingerprint = "a4a829aa3681e823"
+reason = "one-line schedulers of the same shape over different tasks"
+
+[[ignore]]
+fingerprint = "c8fe3703f005993d"
+reason = "quest on_talk handlers with the same shape; each its own npcs and pages"
+
+[[ignore]]
+fingerprint = "a06ac1e8606c4526"
+reason = "boss timer handlers of the same shape over different groups"
+
+[[ignore]]
+fingerprint = "858f25caf140d60f"
+reason = "two daily quests' event tables with the same shape; their own items and rewards"
+
+[[ignore]]
+fingerprint = "eeb328eba80c5b86"
+reason = "closures of the same shape reading different state"
+
+[[ignore]]
+fingerprint = "b1460118fb062b4b"
+reason = "small setters of the same shape over different components"
+
+[[ignore]]
+fingerprint = "e77554ca512e5eb3"
+reason = "const struct constructors over unrelated structs"

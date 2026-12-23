@@ -16,7 +16,7 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
-use crate::game_loop::space::{instances, position};
+use crate::game_loop::space::instances;
 use crate::model::components::player::AdminFlags;
 use crate::model::components::space::{Movement, Position};
 use crate::network::server_packets;
@@ -527,7 +527,12 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             instances::broadcast_to_instance(
                 world,
                 instance_id,
-                &server_packets::ex_show_screen_message_npc_string(MOURNFUL_CHORALE_PRELUDE, 2, 5000, &[]),
+                &server_packets::ex_show_screen_message_npc_string(
+                    MOURNFUL_CHORALE_PRELUDE,
+                    2,
+                    5000,
+                    &[],
+                ),
             );
             camera(
                 world,
@@ -1012,7 +1017,9 @@ pub(crate) fn on_scarlet_killed(world: &mut World, killer_oid: i32) {
     }
     // The song loops stop the moment the fight is won.
     world.instances.set_var(instance_id, "fightActive", 0);
-    world.instances.set_var(instance_id, "finisher", killer_oid as i64);
+    world
+        .instances
+        .set_var(instance_id, "finisher", killer_oid as i64);
     let frintezza = var_oid(world, instance_id, "frintezza");
     if frintezza != 0 {
         instances::broadcast_to_instance(
@@ -1031,7 +1038,9 @@ pub(crate) fn on_scarlet_killed(world: &mut World, killer_oid: i32) {
         crate::game_loop::npc::npc_do_die(world, oid, 0);
     }
     for i in 0..PORTRAIT_SPAWNS.len() {
-        world.instances.set_var(instance_id, &format!("portrait{i}"), 0);
+        world
+            .instances
+            .set_var(instance_id, &format!("portrait{i}"), 0);
     }
     world.instances.set_var(instance_id, "demonCount", 0);
     let minutes = world.cfg.general.instance_finish_time_min;
@@ -1091,8 +1100,36 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
         0 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
             if scarlet != 0 {
-                camera(world, instance_id, scarlet, 300, heading - 180, 5, 0, 7000, 0, 0, 1, 0, 0);
-                camera(world, instance_id, scarlet, 200, heading, 85, 4000, 10000, 0, 0, 1, 0, 0);
+                camera(
+                    world,
+                    instance_id,
+                    scarlet,
+                    300,
+                    heading - 180,
+                    5,
+                    0,
+                    7000,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                );
+                camera(
+                    world,
+                    instance_id,
+                    scarlet,
+                    200,
+                    heading,
+                    85,
+                    4000,
+                    10000,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                );
             }
             schedule_finish(world, instance_id, 1, 7400);
             schedule_finish(world, instance_id, 2, 7500);
@@ -1107,14 +1144,56 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
         }
         2 => {
             if frintezza != 0 {
-                camera(world, instance_id, frintezza, 100, 120, 5, 0, 7000, 0, 0, 1, 0, 0);
-                camera(world, instance_id, frintezza, 100, 90, 5, 5000, 15000, 0, 0, 1, 0, 0);
+                camera(
+                    world,
+                    instance_id,
+                    frintezza,
+                    100,
+                    120,
+                    5,
+                    0,
+                    7000,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                );
+                camera(
+                    world,
+                    instance_id,
+                    frintezza,
+                    100,
+                    90,
+                    5,
+                    5000,
+                    15000,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                );
             }
             schedule_finish(world, instance_id, 3, 7000);
         }
         3 => {
             if frintezza != 0 {
-                camera(world, instance_id, frintezza, 900, 90, 25, 7000, 10000, 0, 0, 1, 0, 0);
+                camera(
+                    world,
+                    instance_id,
+                    frintezza,
+                    900,
+                    90,
+                    25,
+                    7000,
+                    10000,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                );
             }
             schedule_finish(world, instance_id, 4, 9000);
         }
@@ -1143,7 +1222,13 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // SCARLET_FIRST_MORPH: she casts 5017, and Frintezza plays.
         STEP_FIRST_MORPH => {
             if scarlet != 0 {
-                crate::game_loop::npc::cast::cast_skill(world, scarlet, scarlet, FIRST_MORPH_SKILL, 1);
+                crate::game_loop::npc::cast::cast_skill(
+                    world,
+                    scarlet,
+                    scarlet,
+                    FIRST_MORPH_SKILL,
+                    1,
+                );
             }
             play_song(world, instance_id);
         }
@@ -1170,8 +1255,36 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // `_CAMERA_1`: Frintezza gestures; the shot snaps in, then holds.
         s if s == MORPH_CAMERA + 1 => {
             social(world, instance_id, frintezza, 4);
-            camera(world, instance_id, frintezza, 250, 120, 15, 0, 1000, 0, 0, 1, 0, 0);
-            camera(world, instance_id, frintezza, 250, 120, 15, 0, 10000, 0, 0, 1, 0, 0);
+            camera(
+                world,
+                instance_id,
+                frintezza,
+                250,
+                120,
+                15,
+                0,
+                1000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
+            camera(
+                world,
+                instance_id,
+                frintezza,
+                250,
+                120,
+                15,
+                0,
+                10000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
             schedule_fight(world, instance_id, MORPH_CAMERA + 2, 7000);
         }
         // `_CAMERA_2`: the Mournful Chorale Prelude again.
@@ -1179,9 +1292,28 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             instances::broadcast_to_instance(
                 world,
                 instance_id,
-                &server_packets::ex_show_screen_message_npc_string(MOURNFUL_CHORALE_PRELUDE, 2, 5000, &[]),
+                &server_packets::ex_show_screen_message_npc_string(
+                    MOURNFUL_CHORALE_PRELUDE,
+                    2,
+                    5000,
+                    &[],
+                ),
             );
-            camera(world, instance_id, frintezza, 500, 70, 15, 3000, 10000, 0, 0, 1, 0, 0);
+            camera(
+                world,
+                instance_id,
+                frintezza,
+                500,
+                70,
+                15,
+                3000,
+                10000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
             if let Some(p) = maybe_position(world, frintezza) {
                 let src = (frintezza, p.x, p.y, p.z);
                 instances::broadcast_to_instance(
@@ -1193,7 +1325,21 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             schedule_fight(world, instance_id, MORPH_CAMERA + 3, 3000);
         }
         s if s == MORPH_CAMERA + 3 => {
-            camera(world, instance_id, frintezza, 2500, 90, 12, 6000, 10000, 0, 0, 1, 0, 0);
+            camera(
+                world,
+                instance_id,
+                frintezza,
+                2500,
+                90,
+                12,
+                6000,
+                10000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
             schedule_fight(world, instance_id, MORPH_CAMERA + 4, 3000);
         }
         // `_CAMERA_4`: the shot turns to face Scarlet; where she stands is
@@ -1214,8 +1360,36 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             ] {
                 world.instances.set_var(instance_id, key, i64::from(value));
             }
-            camera(world, instance_id, scarlet, 250, heading, 12, 0, 1000, 0, 0, 1, 0, 0);
-            camera(world, instance_id, scarlet, 250, heading, 12, 0, 10000, 0, 0, 1, 0, 0);
+            camera(
+                world,
+                instance_id,
+                scarlet,
+                250,
+                heading,
+                12,
+                0,
+                1000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
+            camera(
+                world,
+                instance_id,
+                scarlet,
+                250,
+                heading,
+                12,
+                0,
+                10000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
             schedule_fight(world, instance_id, MORPH_CAMERA + 5, 500);
         }
         // `_CAMERA_5`: the first form dies by her own hand.
@@ -1223,7 +1397,21 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             if scarlet != 0 {
                 crate::game_loop::npc::npc_do_die(world, scarlet, scarlet);
             }
-            camera(world, instance_id, scarlet, 450, heading, 14, 8000, 8000, 0, 0, 1, 0, 0);
+            camera(
+                world,
+                instance_id,
+                scarlet,
+                450,
+                heading,
+                14,
+                8000,
+                8000,
+                0,
+                0,
+                1,
+                0,
+                0,
+            );
             schedule_fight(world, instance_id, MORPH_CAMERA + 6, 6250);
             schedule_fight(world, instance_id, MORPH_CAMERA + 7, 7200);
         }
@@ -1235,13 +1423,32 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // `_CAMERA_7`: the final form rises where the first one fell.
         s if s == MORPH_CAMERA + 7 => {
             let at = |key: &str| world.instances.get_var(instance_id, key) as i32;
-            let (x, y, z, h) = (at("scarletX"), at("scarletY"), at("scarletZ"), at("scarletH"));
+            let (x, y, z, h) = (
+                at("scarletX"),
+                at("scarletY"),
+                at("scarletZ"),
+                at("scarletH"),
+            );
             if let Some(scarlet2) = spawn_frozen(world, instance_id, SCARLET2, x, y, z, h, true) {
                 world
                     .instances
                     .set_var(instance_id, "activeScarlet", scarlet2 as i64);
                 hold_weapon(world, scarlet2, SECOND_SCARLET_WEAPON, true);
-                camera(world, instance_id, scarlet2, 450, heading, 12, 500, 14000, 0, 0, 1, 0, 0);
+                camera(
+                    world,
+                    instance_id,
+                    scarlet2,
+                    450,
+                    heading,
+                    12,
+                    500,
+                    14000,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                );
             }
             schedule_fight(world, instance_id, MORPH_CAMERA + 8, 8100);
         }
@@ -1375,7 +1582,8 @@ fn play_song(world: &mut World, instance_id: i32) {
     if frintezza != 0 {
         if let Some(p) = maybe_position(world, frintezza) {
             // `skill.getSkill().getHitTime()`: the song's own length.
-            let hit_time = skills::skill_by_id(world, SONG_SKILL, n as i32 + 1).map_or(0, |s| s.hit_time);
+            let hit_time =
+                skills::skill_by_id(world, SONG_SKILL, n as i32 + 1).map_or(0, |s| s.hit_time);
             let src = (frintezza, p.x, p.y, p.z);
             instances::broadcast_to_instance(
                 world,
@@ -1539,9 +1747,11 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     let mut target = var_oid(world, instance_id, "scarletTarget");
     if world.roll(100) < 30 || target == 0 || helpers::is_dead(world, target) {
         let (id, level) = pick_daemon_skill(world, instance_id, npc_id);
-        world
-            .instances
-            .set_var(instance_id, "scarletSkill", i64::from(id) * 100 + i64::from(level));
+        world.instances.set_var(
+            instance_id,
+            "scarletSkill",
+            i64::from(id) * 100 + i64::from(level),
+        );
         target = pick_target(world, instance_id, scarlet, skill_range(id)).unwrap_or(0);
         world
             .instances
@@ -1562,7 +1772,12 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     let Some(skill) = skills::skill_by_id(world, id, level) else {
         return;
     };
-    if crate::geo::distance::within_3d_collision(world, scarlet, target, f64::from(skill.cast_range)) {
+    if crate::geo::distance::within_3d_collision(
+        world,
+        scarlet,
+        target,
+        f64::from(skill.cast_range),
+    ) {
         crate::game_loop::ai::stop_npc(world, scarlet);
         world.instances.set_var(instance_id, "scarletTarget", 0);
         crate::game_loop::npc::cast::start_cast(world, scarlet, target, &skill);

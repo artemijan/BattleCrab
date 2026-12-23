@@ -199,7 +199,10 @@ fn the_portal_checks_the_party_itself_first() {
     event(&mut world, portal, SCRIPT, "enterInstance");
     assert_eq!(instance_of(&world, PLAYER), 0);
     assert_eq!(instance_of(&world, RAID[3]), 0);
-    assert!(has_system_message(&drain(&mut rx), sm_ids::S1_2), "must come closer");
+    assert!(
+        has_system_message(&drain(&mut rx), sm_ids::S1_2),
+        "must come closer"
+    );
 
     let (mut world, mut rx, portal) = party();
     let until = world.now_millis() + 3_600_000;
@@ -241,5 +244,8 @@ fn the_guards_salute_without_the_third_eye() {
     for guard in guards {
         assert!(saluted.contains(&guard), "guard {guard} saluted");
     }
-    assert!(packets.iter().all(|p| p[0] != 0xD6), "no shot without the eye");
+    assert!(
+        packets.iter().all(|p| p[0] != 0xD6),
+        "no shot without the eye"
+    );
 }

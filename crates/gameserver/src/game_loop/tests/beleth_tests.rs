@@ -329,7 +329,15 @@ fn beleth_times_his_chase_with_his_live_speed() {
         s.swimming = false;
     }
     let t0 = world.tick;
-    game_loop::quests::timers::add(&mut world, "Beleth", "AFTER_CAST", 100, beleth, PLAYER, false);
+    game_loop::quests::timers::add(
+        &mut world,
+        "Beleth",
+        "AFTER_CAST",
+        100,
+        beleth,
+        PLAYER,
+        false,
+    );
     advance_world(&mut world, 1);
     let fire_at = world
         .scheduler

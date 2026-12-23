@@ -648,7 +648,11 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
             crate::geo::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
             "the lingering player was ousted to the region's town: {p:?}"
         ),
-        None => assert_eq!((p.x, p.y), (IN_LAIR.0, IN_LAIR.1), "no region, no fixed fallback"),
+        None => assert_eq!(
+            (p.x, p.y),
+            (IN_LAIR.0, IN_LAIR.1),
+            "no region, no fixed fallback"
+        ),
     }
     assert!(
         !((150_037..=150_537).contains(&p.x) && (-57_720..=-57_220).contains(&p.y)),
@@ -664,8 +668,19 @@ fn a_summons_hit_from_outside_kills_its_owner() {
     const SUMMON: i32 = PLAYER + 50;
     let (mut world, _db, _l) = valakas_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
-    add_test_npc(&mut world, SUMMON, 12077, "Servitor", 5, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    add_test_npc(
+        &mut world,
+        VALAKAS_OID,
+        VALAKAS,
+        "GrandBoss",
+        85,
+        IN_LAIR.0,
+        IN_LAIR.1,
+        IN_LAIR.2,
+    );
+    add_test_npc(
+        &mut world, SUMMON, 12077, "Servitor", 5, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2,
+    );
     world.objects.add_components(
         &SUMMON,
         ServitorOf {
@@ -693,18 +708,37 @@ fn a_summons_hit_from_outside_kills_its_owner() {
 #[test]
 fn a_cast_off_the_lair_floor_snaps_him_back() {
     let (mut world, _db, _l) = valakas_world();
-    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    add_test_npc(
+        &mut world,
+        VALAKAS_OID,
+        VALAKAS,
+        "GrandBoss",
+        85,
+        IN_LAIR.0,
+        IN_LAIR.1,
+        IN_LAIR.2,
+    );
     crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
     let at = |world: &World| {
-        let p = world.objects.get_component::<Position>(&VALAKAS_OID).unwrap();
+        let p = world
+            .objects
+            .get_component::<Position>(&VALAKAS_OID)
+            .unwrap();
         (p.x, p.y, p.z)
     };
     assert_eq!(at(&world), IN_LAIR, "on the floor: unmoved");
 
-    let p = world.objects.get_component_mut::<Position>(&VALAKAS_OID).unwrap();
+    let p = world
+        .objects
+        .get_component_mut::<Position>(&VALAKAS_OID)
+        .unwrap();
     (p.x, p.y, p.z) = (230_000, -100_000, -1_600);
     crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
-    assert_eq!(at(&world), (212_852, -114_842, -1_632), "snapped back to the lair");
+    assert_eq!(
+        at(&world),
+        (212_852, -114_842, -1_632),
+        "snapped back to the lair"
+    );
 }
 
 /// The recovery is cast (`doCast`), not laid on, and only when the level he
@@ -712,7 +746,16 @@ fn a_cast_off_the_lair_floor_snaps_him_back() {
 #[test]
 fn valakas_casts_his_recovery_when_its_level_changes() {
     let (mut world, _db, _l) = valakas_world();
-    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    add_test_npc(
+        &mut world,
+        VALAKAS_OID,
+        VALAKAS,
+        "GrandBoss",
+        85,
+        IN_LAIR.0,
+        IN_LAIR.1,
+        IN_LAIR.2,
+    );
     full_hp(&mut world, VALAKAS_OID);
     world.objects.add_components(
         &VALAKAS_OID,
@@ -736,10 +779,22 @@ fn valakas_casts_his_recovery_when_its_level_changes() {
 #[test]
 fn valakas_reads_his_health_in_whole_percents() {
     let (mut world, _db, _l) = valakas_world();
-    add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    add_test_npc(
+        &mut world,
+        VALAKAS_OID,
+        VALAKAS,
+        "GrandBoss",
+        85,
+        IN_LAIR.0,
+        IN_LAIR.1,
+        IN_LAIR.2,
+    );
     full_hp(&mut world, VALAKAS_OID);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&VALAKAS_OID).unwrap();
+        let v = world
+            .objects
+            .get_component_mut::<Vitals>(&VALAKAS_OID)
+            .unwrap();
         v.cur_hp = v.max_hp as f64 * 0.505;
     }
     world.objects.add_components(

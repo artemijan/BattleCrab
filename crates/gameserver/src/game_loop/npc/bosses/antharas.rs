@@ -497,19 +497,18 @@ pub struct Choice {
     pub level: i32,
 }
 
-const fn on_target(skill_id: i32) -> Choice {
+const fn choice(skill_id: i32, on_self: bool) -> Choice {
     Choice {
         skill_id,
-        on_self: false,
+        on_self,
         level: 1,
     }
 }
+const fn on_target(skill_id: i32) -> Choice {
+    choice(skill_id, false)
+}
 const fn on_self(skill_id: i32) -> Choice {
-    Choice {
-        skill_id,
-        on_self: true,
-        level: 1,
-    }
+    choice(skill_id, true)
 }
 /// `ANTHARAS_MOUTH_ATTACK = new SkillHolder(4110, 2)` — the Breath Attack is
 /// the one skill he casts at level 2 (twice the reach of level 1).

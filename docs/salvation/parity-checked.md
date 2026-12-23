@@ -186,8 +186,19 @@ that file's status section.
 | 30 quests below 10000 (lowest start level first) | fixed 2026-12-23 |
 | 30 quests from 10000 up (lowest start level first) | fixed 2026-12-23 |
 
+## Sixth audit, 2026-12-23 (`parity-audit-2026-12-23-round6-*.md`, round 5 bosses file updated)
+
+| What | Result |
+|---|---|
+| Antharas: sandstorm and bombers, skill choice, cinematic, regen, Heart entry | fixed 2026-12-23 |
+| Baium: creature-see threat, after-spell choice, archangel skills and targeting, awakening | fixed 2026-12-23 |
+| Sailren intro, Frintezza's Scarlet sequence and finish, Valakas, Queen Ant curse, Baylor, Beleth, respawn spread in ms | fixed 2026-12-23; Valakas' target choice left |
+| 60 more quests below 10000 (lowest and highest start levels) | fixed 2026-12-23 |
+| 60 more quests from 10000 up (lowest and highest start levels), npc-less drops without champion bonus | fixed 2026-12-23 |
+
 ## Not yet checked
 
-The remaining quests (each round 5 file lists which it covered), the boss
-mechanics round 5 left open, and the "Not covered" / "Not reached" lists of
-each audit.
+The remaining quests (each round 5 and 6 file lists which it covered),
+Valakas' target choice, `DoorAI` (a struck door calls the siege defenders; not
+ported), and the "Not covered" / "Not reached" lists of each audit. A full
+coverage census of the Java tree is being written to `docs/salvation/coverage/`.

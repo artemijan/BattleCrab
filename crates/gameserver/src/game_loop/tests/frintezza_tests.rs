@@ -435,7 +435,11 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
             .unwrap()
             .script_value
     };
-    assert_eq!(script_value(&world, scarlet1), 0, "healthy Scarlet has not morphed");
+    assert_eq!(
+        script_value(&world, scarlet1),
+        0,
+        "healthy Scarlet has not morphed"
+    );
 
     // Crossing 80 % arms the first morph: a real cast, and a song.
     set_hp_fraction(&mut world, scarlet1, 0.79);
@@ -449,7 +453,10 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
         "5017 is cast, not only shown"
     );
     let first = cast_ids(&drain(&mut arena_rx));
-    assert!(first.contains(&5007), "the first morph plays a song: {first:?}");
+    assert!(
+        first.contains(&5007),
+        "the first morph plays a song: {first:?}"
+    );
     world.objects.remove_component::<Casting>(&scarlet1);
 
     // Crossing 20 %: everyone freezes, and no song yet.
@@ -460,7 +467,10 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     assert!(paralyzed(&world, 100), "the party is frozen");
     assert!(invul(&world, scarlet1) && paralyzed(&world, scarlet1));
     let pkts = drain(&mut arena_rx);
-    assert!(!cast_ids(&pkts).contains(&5007), "the song waits for the end");
+    assert!(
+        !cast_ids(&pkts).contains(&5007),
+        "the song waits for the end"
+    );
 
     let camera = frintezza::MORPH_CAMERA;
     for (n, shots) in [(1, 2), (2, 1), (3, 1), (4, 2)] {
@@ -469,7 +479,10 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     }
     frintezza::handle_fight_step(&mut world, iid, camera + 5);
     assert!(
-        world.objects.get_component::<Vitals>(&scarlet1).is_none_or(|v| v.dead),
+        world
+            .objects
+            .get_component::<Vitals>(&scarlet1)
+            .is_none_or(|v| v.dead),
         "the first form dies"
     );
     frintezza::handle_fight_step(&mut world, iid, camera + 6);
@@ -483,7 +496,11 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     frintezza::handle_fight_step(&mut world, iid, camera + 7);
     let scarlet2 = world.instances.get_var(iid, "activeScarlet") as i32;
     assert_ne!(scarlet2, scarlet1, "a new actor took the field");
-    assert_eq!(npc_id_of(&world, scarlet2), frintezza::SCARLET2, "final form");
+    assert_eq!(
+        npc_id_of(&world, scarlet2),
+        frintezza::SCARLET2,
+        "final form"
+    );
     assert_eq!(
         world
             .objects
@@ -497,9 +514,15 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     frintezza::handle_fight_step(&mut world, iid, camera + 8);
     drain(&mut arena_rx);
     frintezza::handle_fight_step(&mut world, iid, camera + 9);
-    assert!(!invul(&world, scarlet2), "Scarlet2 is killable once control returns");
+    assert!(
+        !invul(&world, scarlet2),
+        "Scarlet2 is killable once control returns"
+    );
     assert!(!paralyzed(&world, 100), "the party moves again");
-    assert!(cast_ids(&drain(&mut arena_rx)).contains(&5007), "and Frintezza plays");
+    assert!(
+        cast_ids(&drain(&mut arena_rx)).contains(&5007),
+        "and Frintezza plays"
+    );
 }
 
 /// Round 6: one blow from above 80 % to below 20 % arms both morphs, as
@@ -541,14 +564,21 @@ fn the_second_morph_restarts_the_song_clock() {
     world.tick = first_due as u64;
     drain(&mut arena_rx);
     frintezza::handle_song(&mut world, iid);
-    assert!(!cast_ids(&drain(&mut arena_rx)).contains(&5007), "the old timer is stale");
+    assert!(
+        !cast_ids(&drain(&mut arena_rx)).contains(&5007),
+        "the old timer is stale"
+    );
     world.tick = (first_due + 100) as u64;
     world.force_rolls([1]); // the second song: Rondo of Solitude
     frintezza::handle_song(&mut world, iid);
     let pkts = drain(&mut arena_rx);
     assert!(cast_ids(&pkts).contains(&5007), "the new one plays");
-    let banner = server_packets::ex_show_screen_message_npc_string_effect(1_000_527, 2, 4000, true, &[]);
-    assert!(pkts.contains(&banner), "its name goes up as NpcString 1000527");
+    let banner =
+        server_packets::ex_show_screen_message_npc_string_effect(1_000_527, 2, 4000, true, &[]);
+    assert!(
+        pkts.contains(&banner),
+        "its name goes up as NpcString 1000527"
+    );
 }
 
 /// Round 6: Scarlet wakes at `INTRO_20` casting 5004.
@@ -579,15 +609,26 @@ fn scarlet_keeps_her_target_and_follows_it_into_range() {
     let (iid, scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
     world.objects.remove_component::<Casting>(&scarlet1);
     insert_skill(&mut world, 5014, 2, 10);
-    let at = world.objects.get_component::<Position>(&scarlet1).copied().unwrap();
+    let at = world
+        .objects
+        .get_component::<Position>(&scarlet1)
+        .copied()
+        .unwrap();
     set_position(&mut world, 100, (at.x + 140, at.y, at.z));
     frintezza::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
 
     // 0 < 30: pick; 50/50/50: the plain attack (5014 lv 2); the one candidate.
     world.force_rolls([0, 50, 50, 50, 0]);
     frintezza::handle_scarlet_skill(&mut world, iid);
-    assert_eq!(world.instances.get_var(iid, "scarletTarget"), 100, "a target in 150");
-    assert!(!world.objects.has_component::<Casting>(&scarlet1), "out of cast range");
+    assert_eq!(
+        world.instances.get_var(iid, "scarletTarget"),
+        100,
+        "a target in 150"
+    );
+    assert!(
+        !world.objects.has_component::<Casting>(&scarlet1),
+        "out of cast range"
+    );
 
     // 99: no new pick; the target is kept.
     world.force_rolls([99]);
@@ -597,8 +638,15 @@ fn scarlet_keeps_her_target_and_follows_it_into_range() {
     set_position(&mut world, 100, (at.x + 5, at.y, at.z));
     world.force_rolls([99]);
     frintezza::handle_scarlet_skill(&mut world, iid);
-    assert!(world.objects.has_component::<Casting>(&scarlet1), "in range: the cast");
-    assert_eq!(world.instances.get_var(iid, "scarletTarget"), 0, "and the target is let go");
+    assert!(
+        world.objects.has_component::<Casting>(&scarlet1),
+        "in range: the cast"
+    );
+    assert_eq!(
+        world.instances.get_var(iid, "scarletTarget"),
+        0,
+        "and the target is let go"
+    );
 }
 
 #[test]
@@ -752,6 +800,8 @@ fn scarlets_skill_table_only_yields_its_daemon_skills() {
 #[test]
 fn killing_the_final_form_runs_the_finish_cinematic() {
     let (mut world, _tx, _db, _l) = test_world();
+    // Java's `DefaultFinishTime`, so the instance outlives the cinematic.
+    world.cfg.general.instance_finish_time_min = 5;
     let (iid, _scarlet1, mut arena_rx) = arena_with_scarlet(&mut world);
     let frintezza_oid = world.instances.get_var(iid, "frintezza") as i32;
     let portraits: Vec<i32> = (0..4)
@@ -761,10 +811,17 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     // Player 100 (inside the instance) lands the killing blow on Scarlet2.
     frintezza::on_scarlet_killed(&mut world, 100);
     assert_eq!(world.instances.get_var(iid, "fightActive"), 0);
-    assert_eq!(world.instances.get_var(iid, "cleared"), 0, "cinematic pending");
+    assert_eq!(
+        world.instances.get_var(iid, "cleared"),
+        0,
+        "cinematic pending"
+    );
     for portrait in portraits {
         assert!(
-            world.objects.get_component::<Vitals>(&portrait).is_none_or(|v| v.dead),
+            world
+                .objects
+                .get_component::<Vitals>(&portrait)
+                .is_none_or(|v| v.dead),
             "killPortraitsAndDemons"
         );
     }
@@ -785,7 +842,10 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     assert_eq!(cameras(&drain(&mut arena_rx)).len(), 2, "_CAMERA_1");
     frintezza::handle_finish_step(&mut world, iid, 1);
     assert!(
-        world.objects.get_component::<Vitals>(&frintezza_oid).is_none_or(|v| v.dead),
+        world
+            .objects
+            .get_component::<Vitals>(&frintezza_oid)
+            .is_none_or(|v| v.dead),
         "Frintezza fell with its guardian"
     );
     for (step, shots) in [(2, 2), (3, 1)] {
@@ -793,7 +853,11 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
         assert_eq!(cameras(&drain(&mut arena_rx)).len(), shots, "step {step}");
     }
     frintezza::handle_finish_step(&mut world, iid, 4);
-    assert_eq!(world.instances.get_var(iid, "cleared"), 1, "encounter cleared");
+    assert_eq!(
+        world.instances.get_var(iid, "cleared"),
+        1,
+        "encounter cleared"
+    );
 }
 
 #[test]

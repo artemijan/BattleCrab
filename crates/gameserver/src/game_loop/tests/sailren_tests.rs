@@ -20,7 +20,16 @@ const MOVIE: i32 = 32110;
 
 /// Shilen's Stone Statue beside the party's meeting point.
 fn statue(world: &mut World) -> i32 {
-    add_test_npc(world, STATUE_OID, sailren::STATUE, "Folk", 1, 26_000, -6_000, -2_000);
+    add_test_npc(
+        world,
+        STATUE_OID,
+        sailren::STATUE,
+        "Folk",
+        1,
+        26_000,
+        -6_000,
+        -2_000,
+    );
     STATUE_OID
 }
 
@@ -241,8 +250,16 @@ fn the_statue_gathers_who_stands_near_it() {
         let p = world.objects.get_component::<Position>(&oid).unwrap();
         (p.x, p.y)
     };
-    assert_eq!(at(&world, 100), (27549, -6638), "the leader by the statue goes in");
-    assert_eq!(at(&world, 200), (26_000, -4_500), "1500 from the statue: left behind");
+    assert_eq!(
+        at(&world, 100),
+        (27549, -6638),
+        "the leader by the statue goes in"
+    );
+    assert_eq!(
+        at(&world, 200),
+        (26_000, -4_500),
+        "1500 from the statue: left behind"
+    );
 }
 
 /// Round 6: only the four pages Java lists are events; another `.html` name
@@ -250,6 +267,7 @@ fn the_statue_gathers_who_stands_near_it() {
 #[test]
 fn the_statue_serves_only_its_own_pages() {
     let (mut world, _db, _l) = sailren_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
     let mut rx = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
     let statue = statue(&mut world);
     drain(&mut rx);
@@ -275,14 +293,14 @@ fn the_statue_serves_only_its_own_pages() {
 fn the_cube_sends_survivors_to_the_nearest_town() {
     let (mut world, _db, _l) = sailren_world();
     let _rx = ingame_player(&mut world, 1, 100, 27_549, -6_638, -2_008);
-    add_test_npc(&mut world, STATUE_OID, CUBIC, "Folk", 1, 27_644, -6_638, -2_008);
-    let expected = world.data.map_region.town_respawn(
-        27_549,
-        -6_638,
-        -2_008,
-        crate::enums::Race::Human,
-        0,
+    add_test_npc(
+        &mut world, STATUE_OID, CUBIC, "Folk", 1, 27_644, -6_638, -2_008,
     );
+    let expected =
+        world
+            .data
+            .map_region
+            .town_respawn(27_549, -6_638, -2_008, crate::enums::Race::Human, 0);
     event(&mut world, STATUE_OID, "Sailren", "EXIT");
     let p = world.objects.get_component::<Position>(&100).unwrap();
     match expected {
@@ -319,17 +337,31 @@ fn sailren_enters_with_his_cinematic() {
             .collect()
     };
     assert_eq!(shots(&mut rx), vec![(movie, 60)], "the opening shot");
-    for (ticks, force) in [(41, 100), (30, 150), (30, 160), (30, 160), (30, 160), (70, 70)] {
+    for (ticks, force) in [
+        (41, 100),
+        (30, 150),
+        (30, 160),
+        (30, 160),
+        (30, 160),
+        (70, 70),
+    ] {
         advance_world(&mut world, ticks - 1);
         assert!(shots(&mut rx).is_empty(), "not before its time");
         advance_world(&mut world, 1);
         assert_eq!(shots(&mut rx), vec![(movie, force)]);
     }
-    let animation_armed = world.scheduler.pending_for_test().into_iter().any(|(_, t)| {
-        matches!(t, crate::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
+    let animation_armed = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .any(|(_, t)| {
+            matches!(t, crate::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
             if event == "ANIMATION" && npc == movie)
-    });
+        });
     assert!(animation_armed, "the pivot keeps casting");
     advance_world(&mut world, 260 - 231);
-    assert!(find_npc_object_id(&mut world, MOVIE).is_none(), "the pivot goes after 26 s");
+    assert!(
+        find_npc_object_id(&mut world, MOVIE).is_none(),
+        "the pivot goes after 26 s"
+    );
 }

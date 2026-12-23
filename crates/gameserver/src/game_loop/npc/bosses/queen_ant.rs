@@ -147,7 +147,8 @@ const RAID_CURSE_CAST_MS: i32 = 300;
 /// the port's aggro scan only seeds players, so that branch has no caller.
 pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32, player_oid: i32) {
     use crate::game_loop::npc::bosses::raid_curse::{LEVEL_GAP, RAID_CURSE, RAID_CURSE2};
-    if !matches!(npc_id, QUEEN | LARVA | NURSE | GUARD | ROYAL) || world.cfg.npc.disable_raid_curse {
+    if !matches!(npc_id, QUEEN | LARVA | NURSE | GUARD | ROYAL) || world.cfg.npc.disable_raid_curse
+    {
         return;
     }
     let Some((level, mage)) = world
@@ -169,7 +170,10 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
         && world.roll(4) == 0
     {
         use crate::game_loop::space::position::maybe_position;
-        if let (Some(n), Some(p)) = (maybe_position(world, npc_oid), maybe_position(world, player_oid)) {
+        if let (Some(n), Some(p)) = (
+            maybe_position(world, npc_oid),
+            maybe_position(world, player_oid),
+        ) {
             let pkt = crate::network::server_packets::magic_skill_use_raw(
                 (npc_oid, n.x, n.y, n.z),
                 (player_oid, p.x, p.y, p.z),
@@ -179,7 +183,9 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
             );
             crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &pkt);
         }
-        crate::game_loop::npc::bosses::raid_curse::apply_curse(world, npc_oid, player_oid, skill_id);
+        crate::game_loop::npc::bosses::raid_curse::apply_curse(
+            world, npc_oid, player_oid, skill_id,
+        );
     }
     // `stopHating(attacker)`: the hate drops to nothing.
     if let Some(aggro) = world

@@ -443,7 +443,11 @@ fn an_overlevelled_player_entering_her_range_is_cursed() {
     assert_eq!(hate(&world), Some(1.0), "48 vs 40 is not cursed");
 
     // Nine above, the 1-in-4 misses: no curse, but the hate is dropped.
-    world.objects.get_component_mut::<Player>(&PLAYER).unwrap().level = 49;
+    world
+        .objects
+        .get_component_mut::<Player>(&PLAYER)
+        .unwrap()
+        .level = 49;
     world.force_rolls([1]);
     queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
     assert!(!has_buff(&world, PLAYER, 4515));
@@ -459,7 +463,11 @@ fn an_overlevelled_player_entering_her_range_is_cursed() {
     // Already carrying it: no second roll is taken.
     world.force_rolls([0]);
     queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
-    assert_eq!(world.forced_rolls_len(), 1, "the abnormal check comes first");
+    assert_eq!(
+        world.forced_rolls_len(),
+        1,
+        "the abnormal check comes first"
+    );
     world.clear_forced_rolls();
 }
 

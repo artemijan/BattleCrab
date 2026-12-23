@@ -56,7 +56,10 @@ const FIRST_CAMERA_MS: u64 = 4_100;
 /// the two angles, time, range, duration, yaw, pitch, wide, angle, unknown —
 /// each with the milliseconds to the next (3 s, and 7 s from 5 to 6).
 const INTRO_SHOTS: [([i32; 11], u64); 7] = [
-    ([60, 110, 30, 4000, 1500, 20000, 0, 65, 1, 0, 0], FIRST_CAMERA_MS),
+    (
+        [60, 110, 30, 4000, 1500, 20000, 0, 65, 1, 0, 0],
+        FIRST_CAMERA_MS,
+    ),
     ([100, 180, 30, 3000, 1500, 20000, 0, 50, 1, 0, 0], 3_000),
     ([150, 270, 25, 3000, 1500, 20000, 0, 30, 1, 0, 0], 3_000),
     ([160, 360, 20, 3000, 1500, 20000, 10, 15, 1, 0, 0], 3_000),
@@ -342,7 +345,15 @@ pub(crate) fn handle_spawn_sailren(world: &mut World) {
     arm_attack(world, sailren);
     crate::game_loop::quests::timers::add(world, SCRIPT, ANIMATION, ANIMATION_MS, movie, 0, false);
     if let Some(delay) = next {
-        crate::game_loop::quests::timers::add(world, SCRIPT, &format!("{CAMERA}1"), delay, movie, 0, false);
+        crate::game_loop::quests::timers::add(
+            world,
+            SCRIPT,
+            &format!("{CAMERA}1"),
+            delay,
+            movie,
+            0,
+            false,
+        );
     }
 }
 
@@ -359,8 +370,22 @@ fn arm_attack(world: &mut World, sailren: i32) {
 /// pivot, to everyone in the zone; the delay to the next one, `None` after
 /// the last.
 pub(crate) fn intro_shot(world: &World, movie: i32, step: usize) -> Option<u64> {
-    let ([force, a1, a2, time, range, duration, yaw, pitch, wide, angle, unk], next) =
-        *INTRO_SHOTS.get(step)?;
+    let (
+        [
+            force,
+            a1,
+            a2,
+            time,
+            range,
+            duration,
+            yaw,
+            pitch,
+            wide,
+            angle,
+            unk,
+        ],
+        next,
+    ) = *INTRO_SHOTS.get(step)?;
     let pkt = crate::network::server_packets::special_camera(
         movie, force, a1, a2, time, range, duration, yaw, pitch, wide, angle, unk,
     );

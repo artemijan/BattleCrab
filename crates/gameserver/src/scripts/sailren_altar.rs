@@ -11,7 +11,12 @@ const CUBIC: i32 = 32107;
 /// Gazkh — the entry ticket, consumed on a successful start.
 const GAZKH: i32 = 8784;
 /// The pages `onEvent` hands back as they are; any other `.html` is no event.
-const PAGES: [&str; 4] = ["32109-01.html", "32109-01a.html", "32109-02a.html", "32109-03a.html"];
+const PAGES: [&str; 4] = [
+    "32109-01.html",
+    "32109-01a.html",
+    "32109-02a.html",
+    "32109-03a.html",
+];
 
 pub struct SailrenAltar;
 
@@ -61,7 +66,7 @@ impl QuestScript for SailrenAltar {
             "EXIT" => {
                 // `teleToLocation(TeleportWhereType.TOWN)`: the nearest town.
                 let player = ctx.player;
-                crate::game_loop::death::teleport_to_town(ctx.world, player, 0);
+                crate::game_loop::combat::death::teleport_to_town(ctx.world, player, 0);
                 None
             }
             // The static requirement/method pages the Statue menu links to.
