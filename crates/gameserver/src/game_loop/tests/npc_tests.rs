@@ -322,10 +322,15 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
     );
     assert!(rx.try_recv().is_err());
 
-    // Second click within INTERACTION_DISTANCE: the dialog opens (the html
-    // file itself is absent in the synthetic world, so the "text is missing"
-    // stub is served — the packet flow is what's under test).
+    // Second click within INTERACTION_DISTANCE: `NpcClick` turns the NPC to
+    // the player (`MoveToPawn`), then the dialog opens (the html file itself
+    // is absent in the synthetic world, so the "text is missing" stub is
+    // served — the packet flow is what's under test).
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    assert_eq!(
+        rx.try_recv().unwrap()[0],
+        server_packets::opcodes::MOVE_TO_PAWN
+    );
     assert_eq!(
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::NPC_HTML_MESSAGE

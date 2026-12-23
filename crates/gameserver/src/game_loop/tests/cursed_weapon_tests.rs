@@ -167,6 +167,22 @@ fn raid_kill_drops_nothing() {
 fn pickup_curses_the_finder() {
     let (mut world, _db, mut db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
+    // Zariche's template, so the weapon really goes on and the equip path
+    // says "You have equipped your $s1." (Java's `equipItem` + `EQUIPPED_S1`).
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id: ZARICHE,
+            name: "Demonic Sword Zariche".into(),
+            kind: crate::data::item_data::kinds::ItemKind::Weapon,
+            body_part: crate::data::item_data::SLOT_R_HAND,
+            time: -1,
+            duration: -1,
+            default_action: crate::data::item_data::kinds::ActionType::Other,
+            attack_radius: 40,
+            ..Default::default()
+        });
     world.id_pool = 0x3000_0000..0x3000_0100; // activate allocates the wielded item's oid
     let mut killer_rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     let mut picker_rx = ingame_player_access(&mut world, 2, PICKER_OID, 0);
@@ -201,8 +217,11 @@ fn pickup_curses_the_finder() {
     let picked = drain(&mut picker_rx);
     assert!(
         ids_after_opcode(&picked, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::EQUIPPED_S1),
-        "equip message to the picker"
+            .iter()
+            .filter(|&&id| id == server_packets::sm_ids::EQUIPPED_S1)
+            .count()
+            == 1,
+        "one equip message to the picker"
     );
     // Persisted to the DB (activate's saveData).
     let mut saw_store = false;

@@ -28,6 +28,7 @@ fn the_target_menu_targets_an_attackable_mob() {
         Some(NPC_OID)
     );
     drain(&mut rx);
+    world.tick += 10; // past the PlayerAction flood protector
     on_packet(
         &mut world,
         1,

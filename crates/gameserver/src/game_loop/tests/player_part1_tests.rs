@@ -32,6 +32,10 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         t.name = "Charm".into();
         t.kind = ItemKind::Armor;
         t.body_part = crate::data::item_data::SLOT_AGATHION;
+        // No mana and no time limit (`ItemTemplate::default()` has 0 mana,
+        // which `on_item_equipped` would burn out on the spot).
+        t.duration = -1;
+        t.time = -1;
         world.data.item_data.insert_for_test(t);
     }
     let mut t = crate::data::item_data::template::ItemTemplate::default();

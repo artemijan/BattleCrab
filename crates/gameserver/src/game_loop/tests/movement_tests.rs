@@ -204,7 +204,8 @@ fn move_to_location_interpolates_and_arrives() {
 /// Java's `MoveToLocation` early-returns with `StopMove` +
 /// `ActionFailed` when the client's echoed origin equals its target
 /// (used by the client as an explicit "stop" signal) — no movement state
-/// is set.
+/// is set. `stopMove(getLocation())` revalidates the zone before the
+/// `StopMove`, so this first revalidation's compass code leads.
 #[test]
 fn move_to_location_same_origin_and_target_sends_stop_move() {
     let (mut world, ..) = test_world();
@@ -216,13 +217,14 @@ fn move_to_location_same_origin_and_target_sends_stop_move() {
         &move_body((100, 100, 100), (100, 100, 100), 1),
     );
 
+    let opcodes: Vec<u8> = drain(&mut rx).iter().map(|p| p[0]).collect();
     assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STOP_MOVE
-    );
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
+        opcodes,
+        vec![
+            server_packets::opcodes::EX,
+            server_packets::opcodes::STOP_MOVE,
+            server_packets::opcodes::ACTION_FAIL,
+        ]
     );
     assert!(!world.objects.has_component::<Movement>(&5001));
 }

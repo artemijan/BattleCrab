@@ -136,9 +136,6 @@ pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: 
     quests.dedup_by_key(|q| q.id());
 }
 
-/// `QuestLink.showQuestChooseWindow`: one `<button>` per quest, colored and
-/// labeled by state (`<fstring>{nameId}01/02/03</fstring>`, `quest_name_npc_string_id` — client-side
-/// strings). A single *available* quest short-circuits straight to it.
 /// Port of `Quest.getNpcStringId()`: the NpcString block holding a quest's
 /// name (`<id>01` / `02` / `03` = can start / in progress / completed). Quests
 /// above 10000 keep their names 5000 lower (Q10393 -> 539301 "|Lv. 46 - 51|
@@ -153,6 +150,10 @@ fn quest_name_npc_string_id(quest_id: i32) -> i32 {
     }
 }
 
+/// `QuestLink.showQuestChooseWindow`: one `<button>` per quest, colored and
+/// labeled by state (`<fstring>{nameId}01/02/03</fstring>`, client-side
+/// strings, `nameId` from [`quest_name_npc_string_id`]). A single *available*
+/// quest short-circuits straight to it.
 fn show_quest_choose_window(
     world: &mut World,
     client_id: u32,

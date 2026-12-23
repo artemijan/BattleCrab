@@ -328,6 +328,12 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
             .get_component_mut::<Player>(&3001)
             .unwrap()
             .transform_id = transform_id;
+        // Granted by the form, so `RequestMagicSkillUse`'s "non transform
+        // skills" gate lets it through to the walk-to-cast gate under test.
+        world.objects.add_components(
+            &3001,
+            crate::model::components::skills::TransformGrantedSkills(vec![(1015, None)]),
+        );
         set_target(&mut world, 1, 3001, Some(3002));
         drain(&mut rx);
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
