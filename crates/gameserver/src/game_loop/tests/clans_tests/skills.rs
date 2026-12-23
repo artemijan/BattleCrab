@@ -806,6 +806,9 @@ fn pledge_skill_has_info_but_no_learn() {
     );
 
     // The info: nothing without a trainer, then the cost for the leader only.
+    // (The bypass above made the NPC the last one talked to; forget it.)
+    world.objects.remove_component::<LastFolkNpc>(&3001);
+    world.objects.remove_component::<LastFolkNpc>(&3002);
     handle_request_acquire_skill_info(&world, 1, 370, 1, PLEDGE);
     assert!(drain(&mut a_rx).is_empty());
     world.objects.add_components(&3001, LastFolkNpc(NPC_OID));

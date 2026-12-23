@@ -330,8 +330,16 @@ fn the_next_bid_is_escrowed_when_the_top_bid_is_cancelled() {
     place_bid(&mut world, ONYX, 10, 100_000_000, 0);
     place_bid(&mut world, ONYX, 20, 110_000_000, 1);
     place_bid(&mut world, ONYX, 30, 120_000_000, 2);
-    assert_eq!(clan_adena(&world, 10), 200_000_000, "outbid: repaid in full");
-    assert_eq!(clan_adena(&world, 20), 300_000_000, "outbid: repaid in full");
+    assert_eq!(
+        clan_adena(&world, 10),
+        200_000_000,
+        "outbid: repaid in full"
+    );
+    assert_eq!(
+        clan_adena(&world, 20),
+        300_000_000,
+        "outbid: repaid in full"
+    );
     // Clan 20 spends its warehouse elsewhere.
     world
         .clans
@@ -342,14 +350,22 @@ fn the_next_bid_is_escrowed_when_the_top_bid_is_cancelled() {
         .remove_item(crate::data::item_data::ADENA_ID, 250_000_000);
 
     assert!(cancel_bid(&mut world, ONYX, 30));
-    assert_eq!(clan_adena(&world, 30), 400_000_000 - 12_000_000, "less the tax");
+    assert_eq!(
+        clan_adena(&world, 30),
+        400_000_000 - 12_000_000,
+        "less the tax"
+    );
     assert_eq!(
         highest_bidder(&world, ONYX),
         Some((10, 100_000_000)),
         "clan 20 could not cover its bid and lost it; clan 10's bid is the top"
     );
     assert_eq!(clan_adena(&world, 10), 100_000_000, "and is held now");
-    assert_eq!(clan_adena(&world, 20), 50_000_000, "clan 20 was charged nothing");
+    assert_eq!(
+        clan_adena(&world, 20),
+        50_000_000,
+        "clan 20 was charged nothing"
+    );
 
     world.clans.insert(40, mk_clan(40, 5));
     fund_clan(&mut world, 40, 500_000_000);
@@ -832,7 +848,9 @@ fn banish_ejects_outsiders_but_not_members() {
         .unwrap()
         .clan_id = 100;
 
-    assert_eq!(world.cfg.character.teleport_offset(), 50);
+    // The test world turns the scatter off; Player.ini ships it on at 50.
+    world.cfg.character.offset_on_teleport_enabled = true;
+    world.cfg.character.max_offset_on_teleport = 50;
     world.force_rolls([0, 100]);
     crate::game_loop::clans::hall_auction::banish_others(&mut world, 23);
 

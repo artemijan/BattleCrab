@@ -15,16 +15,24 @@ const TOPAZ_2: i32 = 38851;
 const TOPAZ_A: i32 = 9701;
 const TOPAZ_B: i32 = 9702;
 const ADENA_OID: i32 = 9703;
+/// Topaz (Lv. 4), not droppable, and the droppable Topaz (Lv. 5) two of them
+/// make.
+const TOPAZ_4: i32 = 38853;
+const TOPAZ_5: i32 = 38854;
 
 fn compound_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    compound_world_with(TOPAZ)
+}
+
+fn compound_world_with(jewel: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = crate::data::dist::items_owned();
     world.data.combination_items =
         crate::data::combination_items::CombinationItemsData::load_from(crate::data::DIST_GAME);
     world.id_pool = 0x4500_0000..0x4500_0100;
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    give_item(&mut world, PLAYER, TOPAZ_A, TOPAZ, 1);
-    give_item(&mut world, PLAYER, TOPAZ_B, TOPAZ, 1);
+    give_item(&mut world, PLAYER, TOPAZ_A, jewel, 1);
+    give_item(&mut world, PLAYER, TOPAZ_B, jewel, 1);
     give_item(&mut world, PLAYER, ADENA_OID, 57, 100);
     drain(&mut rx);
     (world, rx)
@@ -70,11 +78,12 @@ fn a_successful_try_turns_two_into_the_next_level() {
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
 }
 
-/// `addItem`'s over-capacity drop: a result that leaves the bag past its slot
-/// limit lands on the ground at the player's feet.
+/// `addItem`'s over-capacity drop: a droppable result that leaves the bag
+/// past its slot limit lands on the ground at the player's feet. Two Topaz
+/// (Lv. 4) make a Topaz (Lv. 5), which can be dropped.
 #[test]
 fn a_result_into_a_full_bag_is_dropped() {
-    let (mut world, mut rx) = compound_world();
+    let (mut world, mut rx) = compound_world_with(TOPAZ_4);
     load_both(&mut world, &mut rx);
     world.cfg.character.inventory_max_no_dwarf = 1;
     world.cfg.character.inventory_max_dwarf = 1;
@@ -83,14 +92,29 @@ fn a_result_into_a_full_bag_is_dropped() {
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1));
     assert!(has_sm(&out, sm_ids::YOU_HAVE_DROPPED_S1));
-    assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 0);
+    assert_eq!(item_count(&world, PLAYER, TOPAZ_5), 0);
     let mut grounded = false;
     world
         .objects
         .for_each_mut::<(&crate::model::components::commerce::GroundItem,)>(|(g,)| {
-            grounded |= g.item_id == TOPAZ_2;
+            grounded |= g.item_id == TOPAZ_5;
         });
     assert!(grounded, "the result is on the ground");
+}
+
+/// `item.isDropable()`: a result that cannot be dropped (Topaz Lv. 2) stays
+/// in the bag, over the limit.
+#[test]
+fn an_undroppable_result_stays_in_a_full_bag() {
+    let (mut world, mut rx) = compound_world();
+    load_both(&mut world, &mut rx);
+    world.cfg.character.inventory_max_no_dwarf = 1;
+    world.cfg.character.inventory_max_dwarf = 1;
+    world.forced_rolls.borrow_mut().extend([0]);
+    send(&mut world, exop::REQUEST_NEW_ENCHANT_TRY, &[]);
+    let out = drain(&mut rx);
+    assert!(!has_sm(&out, sm_ids::YOU_HAVE_DROPPED_S1));
+    assert_eq!(item_count(&world, PLAYER, TOPAZ_2), 1);
 }
 
 #[test]

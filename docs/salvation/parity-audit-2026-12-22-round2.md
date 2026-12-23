@@ -4,38 +4,34 @@ Read-only comparison with Java at 368d1d560b0. Severity: V visible in ordinary p
 
 ## Status, 2026-12-23
 
-The fourth parity pass (cec82f15a) fixed most of the findings below; each
-was re-checked against the code on 2026-12-23. Of 125 numbered findings
-(plus one unnumbered, pets 5), 101 are fixed, 11 of them Java bugs the port
-does not copy. What is **not** fixed:
+Everything below is fixed except four items. The fourth parity pass
+(cec82f15a) fixed most of it; the sixth and seventh passes (2026-12-23)
+fixed the rest, Java bugs included (the port does what Java means):
+skill learning 6, 7, 9; skill enchant 8, 9, 10; hennas 4, 5, 6 (a timed dye
+now comes off online, on a scheduler task); crafting 4 (a crafted or
+compound item into a full bag is dropped if it can be); augmentation 6;
+pets 1.4, 1.7, 1.8, 1.9, 1.10, 1.12, 2.9, 3.12, 4.1, 4.2 and 5; chat 1.12,
+1.15; clan halls 3.10 (a cancelled top bid refunds 90 %, as the page says,
+and the next bid is taken from its clan at once) and 3.22.
 
-- **Java bugs still copied** (to fix, per the quirks rule): skill learning
-  6 (a learned skill's shortcut loses its enchant); skill enchant 8 (items
-  taken before the SP check), 9 (no step check at +0), 10 (`<=` roll, raw
-  fail level on a CHANGE failure); hennas 4 (expiry overflows), 5 (a timed
-  dye never comes off online), 6 (premium time left wraps); clan halls 3.10
-  (cancelling the top bid refunds nobody).
-- **Skill learning:** 7 is half done (the login path still counts upgrades
-  as new skills in the notice); 8, auto-got skills bump shortcut levels
-  every time (kept as the sane behaviour, not decided); 9, the port-only
-  clan skill learn path is still there.
-- **Crafting 4:** a crafted item, or a compound result, into a full
-  inventory is not dropped on the ground.
-- **Augmentation 6:** the item's unequip update goes out before the result
-  packet.
-- **Pets:** 1.1 summon-type byte (kept until checked in the client); 1.4
-  buffs not kept across unsummon; 1.7 attack-speed multiplier fixed at 1.0;
-  1.8 no ±100 spawn offset; 1.9 restore at EnterWorld, not on the first
-  action; 1.10 a servitor saved in its last seconds gets a full lifetime;
-  1.12 no pet-inventory message and flag on unsummon; 2.9 no passive
-  sidestep; 3.12 no pet weight penalty; 4.1 first upkeep at 240 s, not
-  235 s; 4.2 transfer-damage rounding in floats; 5, a dead summon's hate
-  is not handed to the owner.
-- **Chat:** 1.12 snoop mirrors only one direction; 1.14 a bad type or empty
-  text is dropped, not disconnected (deliberate); 1.15 voiced commands run
-  before the item-link publish and the say filter.
-- **Clan halls:** 3.22 banishing has no random offset; 3.8's dates are UTC
-  (the hosts run in UTC).
+Still different, on purpose:
+
+- **Skill learning 8:** an auto-learned skill updates its shortcut's level.
+  Java never does, so the slot keeps showing the old level: a Java bug,
+  not copied.
+- **Pets 1.1:** the summon-type byte, kept until checked in a client.
+- **Chat 1.14:** a bad chat type or empty text is dropped, not disconnected.
+- **Clan halls 3.8:** the dates are UTC (the hosts run in UTC).
+
+Smaller choices made while fixing:
+- Pets 1.9: the summons come back on the first action whenever it comes,
+  and both a pet and a servitor come back. Java restores only while spawn
+  protection lasts, and drops the pet when a servitor came back first.
+- Pets 2.9: the passive sidestep moves at once, not on Java's next 100 ms
+  tick, and an evaded blow does not trigger it.
+- Chat 1.12: NPC lines and announcements are not mirrored to snoopers.
+- Augmentation 6: cancelling still sends UserInfo after the unequip; Java
+  leaves the client's stats stale there.
 
 # Parity audit 2: skill learning, skill enchant, hennas
 

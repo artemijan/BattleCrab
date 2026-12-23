@@ -2897,3 +2897,7 @@ reason = "one Default per config type; each lists its own fields"
 [[ignore]]
 fingerprint = "313c83edf1b2faa1"
 reason = "similar closure over different data"
+
+[[ignore]]
+fingerprint = "4ff0dbaf1488a048"
+reason = "closures building unrelated tuples (dye list, multisell settings)"

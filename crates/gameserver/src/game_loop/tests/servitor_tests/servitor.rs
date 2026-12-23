@@ -137,6 +137,8 @@ fn an_idle_servitor_trails_its_owner() {
 fn a_servitor_already_close_does_not_move() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    // Spawned on the owner: the ±100 spawn offset rolls 0 and 0.
+    world.force_rolls([100, 100]);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
     world
@@ -1335,7 +1337,13 @@ fn transfer_pain_moves_an_integer_share_to_the_servitor() {
     );
     world.data.skill_data.insert_for_test(buff.clone());
     effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
-    let hp = |world: &World| world.objects.get_component::<Vitals>(&servitor).unwrap().cur_hp;
+    let hp = |world: &World| {
+        world
+            .objects
+            .get_component::<Vitals>(&servitor)
+            .unwrap()
+            .cur_hp
+    };
     let before = hp(&world);
 
     combat::player_receive_damage(&mut world, OWNER, FOE, 10.7);
@@ -1398,12 +1406,19 @@ fn a_passive_summon_sidesteps_a_strangers_blow() {
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
 
     // The owner's own blow never moves it.
-    combat::npc_receive_damage(&mut world, servitor, OWNER, 1.0, combat::DamageHit::default());
+    combat::npc_receive_damage(
+        &mut world,
+        servitor,
+        OWNER,
+        1.0,
+        combat::DamageHit::default(),
+    );
     assert!(world.objects.get_component::<Movement>(&servitor).is_none());
 
     // A stranger's does. A turn of 0° (`Rnd.get(-90, 90)` → 0) heads along
-    // `atan2(owner − me)`, so the point is 70 past the owner: (−70, 0).
-    world.force_roll(90);
+    // `atan2(owner − me)`, so the point is 70 past the owner: (−70, 0). The
+    // hit's real-target break rolls first (99: no break).
+    world.force_rolls([99, 90]);
     combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
     let m = world
         .objects

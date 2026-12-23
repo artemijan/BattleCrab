@@ -142,21 +142,21 @@ Add to this list whenever something is checked; do not remove lines.
 
 ## Second audit, 2026-12-22 (`parity-audit-2026-12-22-round2.md`)
 
-Status checked 2026-12-23; the open items are listed in that file's status
-section.
+Everything fixed by 2026-12-23 except four deliberate differences, listed in
+that file's status section.
 
 | What | Result |
 |---|---|
-| Skill learning: lists, refusals, replaced skills, race skills at 85 | fixed 2026-12-22 (open: 6, 7 at login, 8, 9) |
-| Skill enchant: awakened classes, item cost per step, window refresh, cooldown | fixed 2026-12-22 (open: 8, 9, 10, Java bugs) |
-| Hennas: awakened dye slots, refusals | fixed 2026-12-22 (open: 4, 5, 6, Java bugs) |
-| Crafting: manufacture shop list, `/generalmanufacture`, refusals | fixed 2026-12-22 (open: 4, full inventory) |
-| Augmentation: refusals, drop of augmented items | fixed 2026-12-22 (open: 6, packet order) |
+| Skill learning: lists, refusals, replaced skills, race skills at 85 | fixed 2026-12-23 |
+| Skill enchant: awakened classes, item cost per step, window refresh, cooldown | fixed 2026-12-23 |
+| Hennas: awakened dye slots, refusals | fixed 2026-12-23 |
+| Crafting: manufacture shop list, `/generalmanufacture`, refusals | fixed 2026-12-23 |
+| Augmentation: refusals, drop of augmented items | fixed 2026-12-23 |
 | Attributes, item compound | fixed 2026-12-22 |
-| Pets and servitors: restore, owner buffs, spawn packets, feeding, orders | fixed 2026-12-22 (open: 1.1, 1.4, 1.7–1.10, 1.12, 2.9, 3.12, 4.1, 4.2, 5) |
-| Chat: alliance, group block list, instances, jail, ban | fixed 2026-12-22 (open: 1.12, 1.14, 1.15) |
+| Pets and servitors: restore, owner buffs, spawn packets, feeding, orders | fixed 2026-12-23 |
+| Chat: alliance, group block list, instances, jail, ban | fixed 2026-12-23 |
 | Friends and block list | fixed 2026-12-22 |
-| Clan halls: auction schedule and rules, manager and door manager dialogs | fixed 2026-12-22 (open: 3.10 Java bug, 3.22) |
+| Clan halls: auction schedule and rules, manager and door manager dialogs | fixed 2026-12-23 |
 
 ## Third audit, 2026-12-23 (`parity-audit-2026-12-23-round3.md`)
 

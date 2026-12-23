@@ -269,23 +269,11 @@ fn stop_effects_on_death(world: &mut World, player_oid: i32) {
 
     // Java tests the two flags separately but does the same thing for each:
     // stop that one effect, keep the rest.
-    let sparing = effect_flag::NOBLESS_BLESSING | effect_flag::RESURRECTION_SPECIAL;
-    let blessed = crate::game_loop::abnormal::flags_of(world, player_oid) & sparing != 0;
-    crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |world, buff| {
-        !buff.passive
-            && if blessed {
-                // `stopEffects(EffectFlag.NOBLESS_BLESSING)` /
-                // `stopEffects(EffectFlag.RESURRECTION_SPECIAL)` — that effect
-                // and nothing else.
-                buff.effect_flags & sparing != 0
-            } else {
-                !world
-                    .data
-                    .skill_data
-                    .get(buff.skill_id, buff.skill_level)
-                    .is_some_and(|s| s.stay_after_death)
-            }
-    });
+    crate::game_loop::skills::effects::stop_effects_on_death(
+        world,
+        player_oid,
+        effect_flag::NOBLESS_BLESSING | effect_flag::RESURRECTION_SPECIAL,
+    );
 }
 
 /// `Playable.doDie`'s Charm of Courage block: the charm is spent by any

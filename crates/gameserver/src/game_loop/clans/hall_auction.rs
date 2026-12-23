@@ -159,7 +159,9 @@ pub(crate) fn banish_others(world: &mut World, hall_id: i32) {
     // true)` — scattered by `MaxOffsetOnTeleport`, so the ejected do not all
     // land on one tile.
     for oid in targets {
-        crate::game_loop::death::teleport_player_scattered(world, oid, banish.0, banish.1, banish.2);
+        crate::game_loop::death::teleport_player_scattered(
+            world, oid, banish.0, banish.1, banish.2,
+        );
     }
 }
 

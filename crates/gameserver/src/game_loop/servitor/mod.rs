@@ -982,7 +982,9 @@ fn attack_speed_multiplier(
         .get_component::<crate::model::components::skills::Buffs>(&summon_oid)
         .cloned()
         .unwrap_or_default();
-    buffs.0.extend(stats::ability_change_pump(world, summon_oid));
+    buffs
+        .0
+        .extend(stats::ability_change_pump(world, summon_oid));
     crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, template, &buffs)
 }
 

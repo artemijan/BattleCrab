@@ -807,8 +807,8 @@ fn voiced_command(world: &mut World, client_id: u32, sender_oid: i32, text: &str
         // `voiced/ExperienceGain`, registered unconditionally.
         "expoff" | "expon" => {
             let off = command == "expoff";
-            let was_off = crate::game_loop::helpers::player_var(world, sender_oid, "EXPOFF")
-                == Some("true");
+            let was_off =
+                crate::game_loop::helpers::player_var(world, sender_oid, "EXPOFF") == Some("true");
             if off != was_off {
                 crate::game_loop::helpers::set_player_var(
                     world,
@@ -859,18 +859,14 @@ fn voiced_command(world: &mut World, client_id: u32, sender_oid: i32, text: &str
             return true;
         }
         "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
-            super::super::automation::potions::handle_voiced(
-                world, client_id, sender_oid, command,
-            );
+            super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command);
             return true;
         }
         "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
             super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
             return true;
         }
-        "banchat" | "chatban" | "unbanchat" | "chatunban"
-            if world.cfg.custom_npc.chat_admin =>
-        {
+        "banchat" | "chatban" | "unbanchat" | "chatunban" if world.cfg.custom_npc.chat_admin => {
             handle_voiced_chat_admin(world, client_id, sender_oid, command, rest);
             return true;
         }

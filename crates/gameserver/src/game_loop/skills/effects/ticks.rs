@@ -549,6 +549,27 @@ pub(crate) fn expire_active_buffs(world: &mut World, object_id: i32) -> usize {
     expire_buffs_where(world, object_id, |_, buff| !buff.passive)
 }
 
+/// `Playable.doDie`'s effect stop: while the creature holds one of the
+/// `sparing` effect flags, only the effects carrying it stop
+/// (`stopEffects(EffectFlag.…)`); otherwise every timed effect stops but those
+/// whose skill lasts through death
+/// (`stopAllEffectsExceptThoseThatLastThroughDeath`). Passives always stay.
+pub(crate) fn stop_effects_on_death(world: &mut World, object_id: i32, sparing: u64) {
+    let spared = crate::game_loop::abnormal::flags_of(world, object_id) & sparing != 0;
+    expire_buffs_where(world, object_id, |world, buff| {
+        !buff.passive
+            && if spared {
+                buff.effect_flags & sparing != 0
+            } else {
+                !world
+                    .data
+                    .skill_data
+                    .get(buff.skill_id, buff.skill_level)
+                    .is_some_and(|s| s.stay_after_death)
+            }
+    });
+}
+
 /// `BuffFinishTask`, fired when a buff's `abnormalTime` elapses
 /// (`ScheduledTask::BuffExpire`). A buff already gone (re-cast/replaced) is a
 /// no-op, matching the scheduler's dead-id contract.

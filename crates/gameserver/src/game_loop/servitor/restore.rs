@@ -224,7 +224,10 @@ fn effects_key(world: &World, summon_oid: i32) -> Option<(i32, EffectsKey)> {
         .objects
         .get_component::<crate::model::Player>(&owner)?
         .class_index;
-    Some((owner, EffectsKey::Servitor(class_index, link.reference_skill)))
+    Some((
+        owner,
+        EffectsKey::Servitor(class_index, link.reference_skill),
+    ))
 }
 
 /// Java `Servitor.storeEffect` / `Pet.storeEffect`: overwrite what the summon

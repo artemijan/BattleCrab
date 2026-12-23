@@ -89,7 +89,7 @@ pub(crate) use support::{
 };
 pub(crate) use ticks::{
     expire_active_buffs, expire_buffs_where, handle_buff_expire, handle_dam_over_time_tick,
-    handle_get_momentum_tick, schedule_get_momentum,
+    handle_get_momentum_tick, schedule_get_momentum, stop_effects_on_death,
 };
 #[cfg(test)]
 pub(crate) use traits::pvp_pve_bonus_for_test;

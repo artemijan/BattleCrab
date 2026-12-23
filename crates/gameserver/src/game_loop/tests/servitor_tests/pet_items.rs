@@ -204,11 +204,13 @@ fn a_loaded_pet_takes_the_weight_penalty() {
     );
 
     // The owner's diet mode exempts the pet too.
-    world
+    let mut flags = world
         .objects
-        .get_component_mut::<model::components::player::AdminFlags>(&OWNER)
-        .unwrap()
-        .diet = true;
+        .get_component::<model::components::player::AdminFlags>(&OWNER)
+        .copied()
+        .unwrap_or_default();
+    flags.diet = true;
+    world.objects.add_components(&OWNER, flags);
     weight::refresh_pet_weight_penalty(&mut world, pet);
     assert_eq!(passive(&world), None, "diet: no penalty");
     assert!(!penalty(&world).overloaded);

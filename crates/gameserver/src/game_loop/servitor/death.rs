@@ -257,21 +257,11 @@ pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
     // otherwise everything but the effects that outlast death stops
     // (`stopAllEffectsExceptThoseThatLastThroughDeath`). What survives is what
     // the decay's `unSummon` → `storeEffect(true)` records next.
-    let special = crate::game_loop::abnormal::flags_of(world, summon_oid)
-        & effect_flag::RESURRECTION_SPECIAL
-        != 0;
-    crate::game_loop::skills::effects::expire_buffs_where(world, summon_oid, |world, buff| {
-        !buff.passive
-            && if special {
-                buff.effect_flags & effect_flag::RESURRECTION_SPECIAL != 0
-            } else {
-                !world
-                    .data
-                    .skill_data
-                    .get(buff.skill_id, buff.skill_level)
-                    .is_some_and(|s| s.stay_after_death)
-            }
-    });
+    crate::game_loop::skills::effects::stop_effects_on_death(
+        world,
+        summon_oid,
+        effect_flag::RESURRECTION_SPECIAL,
+    );
 }
 
 /// Java `Summon.doDie`'s tail: every live `Attackable` that can see the dead

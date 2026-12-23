@@ -452,6 +452,16 @@ pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i3
     if !same_draw {
         return;
     }
+    // The task fires on the tick, which `ms_to_ticks` may round a little
+    // ahead of the wall clock `remove_henna` reads; Java's task runs at the
+    // expiry itself, so its time left is never positive. Drop the variable
+    // first, so the removal always counts as run out (no fee, no dyes back).
+    if let Some(vars) = world
+        .objects
+        .get_component_mut::<components::player::PlayerVariables>(&oid)
+    {
+        vars.remove(&duration_var(slot));
+    }
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, oid) {
         remove_henna(world, client_id, oid, slot);
     }

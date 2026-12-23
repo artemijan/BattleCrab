@@ -616,7 +616,10 @@ fn a_servitor_summoned_again_comes_back_with_its_buffs() {
     );
 
     let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
-    assert!(all_buff_ids(&world, back).contains(&1144), "and it came back buffed");
+    assert!(
+        all_buff_ids(&world, back).contains(&1144),
+        "and it came back buffed"
+    );
     // A different summoning skill is a different entry.
     unsummon(&mut world, back);
     let other = summon_servitor(&mut world, OWNER, PANTHER, 2222, 1200, 0, 0).unwrap();
@@ -634,7 +637,11 @@ fn a_pet_summoned_again_comes_back_with_its_buffs() {
     let buff = servitor_wind_walk(1200);
     world.data.skill_data.insert_for_test(buff.clone());
     let pet = summoned_pet(&mut world);
-    let collar = world.objects.get_component::<PetOf>(&pet).unwrap().collar_object_id;
+    let collar = world
+        .objects
+        .get_component::<PetOf>(&pet)
+        .unwrap()
+        .collar_object_id;
     effects::apply_continuous_effects(&mut world, OWNER, pet, &buff, None);
 
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
@@ -654,7 +661,10 @@ fn a_pet_summoned_again_comes_back_with_its_buffs() {
 
     park_collar(&mut world, collar);
     let back = summon_pet(&mut world, OWNER).unwrap();
-    assert!(all_buff_ids(&world, back).contains(&1144), "and it came back buffed");
+    assert!(
+        all_buff_ids(&world, back).contains(&1144),
+        "and it came back buffed"
+    );
 }
 
 /// `Summon.doDie` without Noblesse: `storeEffect(false)` clears the entry,
@@ -685,7 +695,10 @@ fn a_servitor_that_died_comes_back_bare() {
     // Summoning again replaces the corpse; the unsummon of a corpse stores
     // what it still carries, which is nothing.
     let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
-    assert!(!all_buff_ids(&world, back).contains(&1144), "so it comes back bare");
+    assert!(
+        !all_buff_ids(&world, back).contains(&1144),
+        "so it comes back bare"
+    );
 }
 
 /// With `SummonStoreSkillCooltime` off nothing is stored or restored.
@@ -760,7 +773,10 @@ fn summons_out_at_logout_come_back_with_the_first_action() {
         .unwrap()
         .spawn_protect_end_tick = 0;
     crate::game_loop::combat::spawn_protection::on_action_request(&mut world, CID, OWNER);
-    assert!(first_servitor(&world, OWNER).is_some(), "the servitor came back");
+    assert!(
+        first_servitor(&world, OWNER).is_some(),
+        "the servitor came back"
+    );
     assert!(pet_of(&world, OWNER).is_some(), "and so did the pet");
 
     // Both restores were spent: putting them away and acting again brings
