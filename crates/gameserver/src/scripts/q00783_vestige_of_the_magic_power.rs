@@ -4,6 +4,7 @@
 //! from 99 after "Elikia's Letter". F176 on the start button. F237: the three
 //! missions all asked for 300, the advanced one could never be chosen (it set
 //! the intermediate one's step), and the choice could be changed under way.
+//! Round 6: a player alone is counted within `AltPartyRange`, as in Java.
 
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -138,11 +139,19 @@ impl QuestScript for Q00783VestigeOfTheMagicPower {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        for player in ctx.players_for_each(true, false) {
+        let players = ctx.players_for_each(true, false);
+        // Java measures a party member at 1000, but a player alone through
+        // `getRandomPartyMemberState`, at `AltPartyRange` (round 6).
+        let reach = if players.len() == 1 {
+            ctx.world.cfg.character.alt_party_range
+        } else {
+            1000
+        };
+        for player in players {
             ctx.retarget(player);
             let cond = ctx.cond();
             if (2..=4).contains(&cond)
-                && ctx.in_range_of_npc(player, 1000, true)
+                && ctx.in_range_of_npc(player, reach, true)
                 && ctx.give_item_randomly(
                     HIGH_GRADE_FRAGMENT_OF_CHAOS,
                     1,
