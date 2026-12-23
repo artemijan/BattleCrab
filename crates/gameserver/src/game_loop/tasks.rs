@@ -711,6 +711,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 pc_cafe::handle_reward(world, player_object_id, seq);
             }
+            ScheduledTask::DisconnectedLogout { player_object_id } => {
+                crate::game_loop::net::finish_disconnected_logout(world, player_object_id);
+            }
             ScheduledTask::CommissionExpire { commission_id } => {
                 crate::game_loop::commerce::commission::handle_expiry(world, commission_id);
             }

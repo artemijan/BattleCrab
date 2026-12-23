@@ -110,10 +110,9 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
         }
         out.push(char_data_of(db, row, slot as i32, prime_points, &account_vars).await);
     }
-    // Characters marked for deletion are listed last in the lobby; the stable
-    // sort keeps createDate order within each group. Slots are the list
-    // positions the client will send back, so renumber after sorting.
-    out.sort_by_key(|c| c.delete_time > 0);
+    // Java lists the characters in `createDate` order, a character marked for
+    // deletion included where it stands. Slots are the list positions the
+    // client will send back, so renumber past the purged ones.
     for (slot, c) in out.iter_mut().enumerate() {
         c.char_slot = slot as i32;
     }

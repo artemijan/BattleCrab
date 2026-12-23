@@ -134,9 +134,7 @@ pub(crate) async fn create_character(
     max_characters: i32,
     data: &NewCharacter,
 ) -> CreateResult {
-    if name_exists(db, &data.name).await {
-        return CreateResult::NameExists;
-    }
+    // Java's order: the account's character count, then the name.
     let count = entity::characters::Entity::find()
         .filter(entity::characters::Column::AccountName.eq(&data.account))
         .count(db)
@@ -144,6 +142,9 @@ pub(crate) async fn create_character(
         .unwrap_or(0) as i64;
     if max_characters > 0 && count >= max_characters as i64 {
         return CreateResult::TooMany;
+    }
+    if name_exists(db, &data.name).await {
+        return CreateResult::NameExists;
     }
 
     let char_id = *next_id;

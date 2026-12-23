@@ -36,6 +36,8 @@ pub const SYSTEM_MESSAGE: u8 = 0x62;
 pub const CONFIRM_DLG: u8 = 0xF3;
 pub const RESTART_RESPONSE: u8 = 0x71;
 pub const LOG_OUT_OK: u8 = 0x84;
+/// `ServerClose` — Java's name keeps the enum's `SEVER_CLOSE` spelling.
+pub const SEVER_CLOSE: u8 = 0x20;
 pub const SETUP_GAUGE: u8 = 0x6B;
 pub const SKILL_COOL_TIME: u8 = 0xC7;
 /// `ServerPackets.AGIT_DECO_INFO` — a clan hall's decoration stages.

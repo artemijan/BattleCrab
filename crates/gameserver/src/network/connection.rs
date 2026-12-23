@@ -458,6 +458,17 @@ async fn on_packet<W: AsyncWrite + Unpin>(
             }
             client.protocol_version = pv.version;
             client.protocol_ok = true;
+            // `client.setProtocolVersion(_version)`: the game thread's copy,
+            // read by `//editchar` and the client monitor.
+            if net_tx
+                .send(NetEvent::ProtocolVersion {
+                    client_id: client.client_id,
+                    version: pv.version,
+                })
+                .is_err()
+            {
+                return Ok(false);
+            }
             let key = client.enable_crypt();
             send(
                 client,
@@ -478,6 +489,12 @@ async fn on_packet<W: AsyncWrite + Unpin>(
             );
             Ok(true)
         }
+        // Before an accepted `ProtocolVersion` only `AuthLogin` and
+        // `ProtocolVersion` are valid (`ConnectionState.CONNECTED`), and
+        // `AuthLogin` refuses a client whose protocol is not ok with
+        // `closeNow()`. Anything else is not handled (`GamePacketHandler`
+        // returns null).
+        _ if !client.protocol_ok => Ok(opcode != cop::AUTH_LOGIN),
         // Past the handshake: hand the decrypted body to the game thread.
         _ => {
             // Waits when `MAX_PACKETS_IN_FLIGHT` packets are already queued —

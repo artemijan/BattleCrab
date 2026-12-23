@@ -196,9 +196,9 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         cop::ACTION | cop::ATTACK | cop::ATTACK_REQUEST => FloodAction::PlayerAction,
 
         // --- CharacterSelect ------------------------------------------------
-        cop::CHARACTER_DELETE | cop::CHARACTER_RESTORE | cop::CHARACTER_SELECT => {
-            FloodAction::CharacterSelect
-        }
+        // Not `CharacterDelete`: its `canSelectCharacter` call is commented
+        // out in Java.
+        cop::CHARACTER_RESTORE | cop::CHARACTER_SELECT => FloodAction::CharacterSelect,
 
         // --- UseItem (disabled on this dist: interval 0) --------------------
         cop::USE_ITEM | cop::REQUEST_PET_USE_ITEM => FloodAction::UseItem,

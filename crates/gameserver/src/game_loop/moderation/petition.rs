@@ -27,6 +27,28 @@ fn is_online(world: &World, object_id: i32) -> bool {
     client_for_player(world, object_id).is_some()
 }
 
+/// Java `PetitionManager.checkPetitionMessages`, from `EnterWorld` under
+/// `PetitioningAllowed`: a petitioner who reconnects with a petition still
+/// pending gets its consultation so far replayed.
+pub(crate) fn on_enter_world(world: &World, object_id: i32) {
+    if !world.cfg.character.petitioning_allowed {
+        return;
+    }
+    // One pending petition per player; the lowest id should there be more.
+    let Some(petition) = world
+        .petitions
+        .pending
+        .values()
+        .filter(|p| p.petitioner == object_id)
+        .min_by_key(|p| p.id)
+    else {
+        return;
+    };
+    for line in &petition.log {
+        send_to_player(world, object_id, line.clone());
+    }
+}
+
 /// Java `AdminData.isGmOnline` — at least one GM is connected.
 fn any_gm_online(world: &World) -> bool {
     world.clients.values().any(|cs| match cs {

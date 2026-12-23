@@ -155,8 +155,7 @@ fn variable_int(c: &crate::db::CharData, key: &str, default: i32) -> i32 {
         .unwrap_or(default)
 }
 
-/// Port of `serverpackets/CharSelectionInfo` (protocol 140). Augmentation and
-/// visual ids are zero until those systems are ported.
+/// Port of `serverpackets/CharSelectionInfo` (protocol 140).
 pub fn char_selection_info(
     login_name: &str,
     session_id: i32,
@@ -183,6 +182,22 @@ pub fn char_selection_info(
     };
 
     for (i, c) in chars.iter().enumerate() {
+        // `restoreChar`: a character on a subclass shows that class's exp,
+        // SP, level and vitality (`loadCharacterSubclassInfo`).
+        let active = (c.class_id != c.base_class_id)
+            .then(|| c.subclasses.iter().find(|s| s.class_id == c.class_id))
+            .flatten();
+        let (exp, sp, level, vitality_points) = active
+            .map_or((c.exp, c.sp, c.level, c.vitality_points), |s| {
+                (s.exp, s.sp, s.level, s.vitality_points)
+            });
+        // A base class of 0 (characters from before the column) shows the
+        // active class.
+        let base_class_id = if c.base_class_id == 0 && c.class_id > 0 {
+            c.class_id
+        } else {
+            c.base_class_id
+        };
         w.write_string(&c.name);
         w.write_i32(c.object_id);
         w.write_string(login_name);
@@ -191,17 +206,17 @@ pub fn char_selection_info(
         w.write_i32(0); // builder level
         w.write_i32(c.sex);
         w.write_i32(c.race);
-        w.write_i32(c.base_class_id);
+        w.write_i32(base_class_id);
         w.write_i32(1); // game server name
         w.write_i32(c.x);
         w.write_i32(c.y);
         w.write_i32(c.z);
         w.write_f64(c.cur_hp);
         w.write_f64(c.cur_mp);
-        w.write_i64(c.sp);
-        w.write_i64(c.exp);
-        w.write_f64(exp_percent(ctx.exp, c.exp, c.level));
-        w.write_i32(c.level);
+        w.write_i64(sp);
+        w.write_i64(exp);
+        w.write_f64(exp_percent(ctx.exp, exp, level));
+        w.write_i32(level);
         w.write_i32(c.reputation);
         w.write_i32(c.pk_kills);
         w.write_i32(c.pvp_kills);
@@ -231,9 +246,14 @@ pub fn char_selection_info(
             let enchant = inv.paperdoll_enchant_level(slot);
             w.write_i16(enchant as i16);
         }
-        w.write_i32(c.hair_style);
-        w.write_i32(c.hair_color);
-        w.write_i32(c.face);
+        // `CharacterInfoHolder.getHairStyle()` and the rest: a Beauty Shop
+        // look drawn over the character's own.
+        use crate::model::components::player::{
+            VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
+        };
+        w.write_i32(variable_int(c, VISUAL_HAIR_ID, c.hair_style));
+        w.write_i32(variable_int(c, VISUAL_HAIR_COLOR_ID, c.hair_color));
+        w.write_i32(variable_int(c, VISUAL_FACE_ID, c.face));
         w.write_f64(c.max_hp as f64);
         w.write_f64(c.max_mp as f64);
         w.write_i32(if c.access_level < 0 {
@@ -246,8 +266,10 @@ pub fn char_selection_info(
         w.write_i32(c.class_id);
         w.write_i32((i as i32 == active_id) as i32);
         w.write_u8(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127) as u8); // rhand weapon enchant (capped 127)
-        w.write_i32(0); // augmentation option 1
-        w.write_i32(0); // augmentation option 2
+        // The worn weapon's augmentation (`item_variations`), 0 when none.
+        let weapon = inv.paperdoll_item(PaperdollSlot::RHand);
+        w.write_i32(weapon.map_or(0, |i| i.augment_option1));
+        w.write_i32(weapon.map_or(0, |i| i.augment_option2));
         w.write_i32(0); // transform: retail shows none at character select
         w.write_i32(0); // pet npc id
         w.write_i32(0); // pet level
@@ -255,7 +277,7 @@ pub fn char_selection_info(
         w.write_i32(0); // pet food level
         w.write_f64(0.0); // pet hp
         w.write_f64(0.0); // pet mp
-        w.write_i32(c.vitality_points);
+        w.write_i32(vitality_points);
         // Java's `(int) RATE_VITALITY_EXP_MULTIPLIER * 100`: the cast binds
         // to the multiplier, so 2.5 shows as 200.
         w.write_i32((ctx.rate_vitality_exp_multiplier as i32).wrapping_mul(100));
@@ -276,6 +298,8 @@ pub fn char_selection_info(
     w.into_bytes()
 }
 
+/// Java `(float) (exp - base) / (next - base)`: a float division, widened to
+/// the double the packet carries.
 fn exp_percent(exp: &crate::data::ExperienceData, current_exp: i64, level: i32) -> f64 {
     let base = exp.exp_for_level(level);
     let next = exp.exp_for_level(level + 1);
@@ -283,7 +307,7 @@ fn exp_percent(exp: &crate::data::ExperienceData, current_exp: i64, level: i32) 
     if denom <= 0 {
         0.0
     } else {
-        (current_exp - base) as f64 / denom as f64
+        f64::from((current_exp - base) as f32 / denom as f32)
     }
 }
 
@@ -424,6 +448,14 @@ pub fn leave_world() -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ServerClose` (`SEVER_CLOSE`): sent before the server
+/// closes a connection it refuses (`CharacterSelect`'s ban gate).
+pub fn server_close() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SEVER_CLOSE);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/NetPing` — the answer to the base `RequestNetPing`:
 /// the in-game time (`GameTimeTaskManager.getGameTime`, game-minutes).
 pub fn net_ping(game_time: i32) -> Vec<u8> {
@@ -531,5 +563,101 @@ mod tests {
         assert_eq!(r.read_u8(), Some(1), "hero glow is a bool");
         assert_eq!(r.read_u8(), Some(1), "hair accessory defaults to shown");
         assert_eq!(r.remaining(), 0);
+    }
+
+    /// `CharacterInfoHolder` as Java fills it: a character on a subclass
+    /// shows that class's SP, exp, level and vitality; the Beauty Shop look
+    /// replaces the hair and face; the worn weapon's augmentation is shown.
+    #[test]
+    fn subclass_beauty_look_and_augmentation() {
+        use commons::network::PacketReader;
+
+        let sword = crate::db::ItemRow {
+            object_id: 900,
+            item_id: 2369,
+            count: 1,
+            enchant_level: 0,
+            loc: "PAPERDOLL".into(),
+            loc_data: crate::model::inventory::PaperdollSlot::RHand as i32,
+            custom_type1: 0,
+            custom_type2: 0,
+            mana_left: -1,
+            time: -1,
+            augment_mineral: 8723,
+            augment_option1: 11,
+            augment_option2: 22,
+            ensoul_options: [0; 2],
+            ensoul_special_option: 0,
+            appearance: Default::default(),
+            attributes: Default::default(),
+        };
+        let c = CharData {
+            object_id: 7,
+            name: "Sub".into(),
+            class_id: 12,
+            base_class_id: 10,
+            level: 40,
+            exp: 9_000,
+            sp: 1,
+            vitality_points: 5,
+            hair_style: 1,
+            hair_color: 1,
+            face: 1,
+            subclasses: vec![crate::model::SubClass {
+                class_id: 12,
+                class_index: 1,
+                level: 1,
+                exp: 50,
+                sp: 7,
+                vitality_points: 333,
+                dual: false,
+            }],
+            variables: vec![
+                ("visualHairId".into(), "4".into()),
+                ("visualHairColorId".into(), "5".into()),
+                ("visualFaceId".into(), "6".into()),
+            ],
+            items: vec![sword],
+            ..Default::default()
+        };
+        let olympiad = crate::model::olympiad::OlympiadState::default();
+        let exp = crate::data::ExperienceData::from_table(vec![0, 0, 100], 2);
+        let ctx = super::CharSelectCtx {
+            max_characters: 7,
+            exp: &exp,
+            olympiad: &olympiad,
+            rate_vitality_exp_multiplier: 1.0,
+            balthus_knights: false,
+        };
+        let pkt = super::char_selection_info("acct", 9, &[c], 0, &ctx);
+
+        let mut r = PacketReader::new(&pkt[1..]);
+        r.read_bytes(4 + 4 + 1 + 1 + 4 + 1 + 1); // header
+        r.read_string(); // name
+        r.read_i32(); // object id
+        r.read_string(); // login
+        r.read_bytes(4 * 5);
+        assert_eq!(r.read_i32(), Some(10), "base class");
+        r.read_bytes(4 * 4 + 8 * 2);
+        assert_eq!(r.read_i64(), Some(7), "the subclass's SP");
+        assert_eq!(r.read_i64(), Some(50), "…exp");
+        assert_eq!(r.read_f64(), Some(0.5), "…and its share of the level");
+        assert_eq!(r.read_i32(), Some(1), "…level");
+        r.read_bytes(4 * 12);
+        let paperdoll = super::CHAR_SELECT_PAPERDOLL_ORDER.len();
+        r.read_bytes(4 * paperdoll + 4 * 5);
+        r.read_bytes(4 * super::CHAR_SELECT_PAPERDOLL_VISUAL_ORDER.len());
+        r.read_bytes(2 * super::CHAR_SELECT_ENCHANT_ORDER.len());
+        assert_eq!(r.read_i32(), Some(4), "beauty hair");
+        assert_eq!(r.read_i32(), Some(5), "beauty hair colour");
+        assert_eq!(r.read_i32(), Some(6), "beauty face");
+        r.read_bytes(8 * 2 + 4); // max HP/MP, delete timer
+        assert_eq!(r.read_i32(), Some(12), "the active class");
+        r.read_i32(); // active
+        r.read_u8(); // weapon enchant
+        assert_eq!(r.read_i32(), Some(11), "augmentation option 1");
+        assert_eq!(r.read_i32(), Some(22), "augmentation option 2");
+        r.read_bytes(4 * 5 + 8 * 2); // transform, pet
+        assert_eq!(r.read_i32(), Some(333), "the subclass's vitality");
     }
 }

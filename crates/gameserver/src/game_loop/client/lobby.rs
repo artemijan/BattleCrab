@@ -15,6 +15,14 @@ use crate::network::server_packets;
 use crate::session::{ClientSession, SessionKey};
 use crate::world::{WaitingClient, World};
 
+/// `PlayerVariables.INTRO_VIDEO`: set on a new character under
+/// `ShowIntroVideo`, consumed by its first `EnterWorld`.
+const INTRO_VIDEO_VAR: &str = "INTRO_VIDEO";
+
+/// `ExShowUsm.ERTHEIA_INTRO_FOR_ERTHEIA` / `ERTHEIA_INTRO_FOR_OTHERS`.
+const USM_ERTHEIA_INTRO_FOR_ERTHEIA: i32 = 147;
+const USM_ERTHEIA_INTRO_FOR_OTHERS: i32 = 148;
+
 /// Port of `RequestCharacterNameCreatable.runImpl`: validate the name, then ask
 /// the DB whether it already exists; the reply is `ExIsCharNameCreatable`.
 pub(crate) fn handle_request_character_name_creatable(
@@ -154,9 +162,11 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
         return send(world, fail(0));
     };
+    // `PlayerTemplate.getCreationPoint`: one of the template's points at
+    // random (five per starting class).
     let spawn = template
         .creation_points
-        .first()
+        .get(world.roll(template.creation_points.len() as i32) as usize)
         .copied()
         .unwrap_or((0, 0, 0));
     let level = if balthus {
@@ -217,6 +227,14 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         ]
         .iter()
         .flat_map(|listener| listener(race.ordinal()))
+        // `initNewChar`: `if (SHOW_INTRO_VIDEO) vars.set(INTRO_VIDEO, true)`.
+        .chain(
+            world
+                .cfg
+                .character
+                .show_intro_video
+                .then(|| (INTRO_VIDEO_VAR.to_string(), "true".to_string())),
+        )
         .collect(),
     };
     let _ = world
@@ -357,6 +375,9 @@ fn delete_refusal(world: &World, char_id: i32, clan_id: i32) -> Option<i32> {
 }
 
 /// Port of `CharacterDelete.runImpl`: mark the slot's character for deletion.
+/// Whatever the outcome, Java ends with `new CharSelectionInfo(account,
+/// playOkID1, 0)`: the list again, with the first slot highlighted. No flood
+/// protector: Java's is commented out on this packet.
 pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(slot) = cp::session::read_char_slot(body) else {
         return;
@@ -367,17 +388,16 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
     }) else {
         return;
     };
+    let account = s.account().to_string();
     let Some(chr) = s.char_at(slot) else {
         s.send(server_packets::char_delete_fail(1)); // UNKNOWN
+        reload_list_first_active(world, client_id, account);
         return;
     };
-    let (char_id, account, char_name) = (chr.object_id, s.account().to_string(), chr.name.clone());
+    let (char_id, char_name) = (chr.object_id, chr.name.clone());
     if let Some(reason) = delete_refusal(world, char_id, chr.clan_id) {
         s.send(server_packets::char_delete_fail(reason));
-        // Java sends the selection list whatever the outcome.
-        let _ = world
-            .db
-            .send(db::DbCommand::LoadCharacters { client_id, account });
+        reload_list_first_active(world, client_id, account);
         return;
     }
     s.send(server_packets::char_delete_success());
@@ -386,10 +406,9 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
     crate::game_loop::mail::on_character_deleted(world, &char_name);
     if world.delete_days == 0 {
         let _ = world.db.send(db::DbCommand::DeleteCharacter { char_id });
-        let _ = world
-            .db
-            .send(db::DbCommand::LoadCharacters { client_id, account });
+        reload_list_first_active(world, client_id, account);
     } else {
+        set_list_first_active(world, client_id);
         let delete_time = commons::util::now_millis() + world.delete_days as i64 * 86_400_000;
         let _ = world.db.send(db::DbCommand::MarkDelete {
             client_id,
@@ -400,7 +419,24 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
     }
 }
 
-/// Port of `CharacterRestore.runImpl`: clear the deletion timer.
+/// `CharSelectionInfo(account, playOkID1, 0)`: the next list this lobby
+/// receives highlights slot 0 rather than the most recently played character.
+fn set_list_first_active(world: &mut World, client_id: u32) {
+    if let Some(ClientSession::InLobby(s)) = world.clients.get_mut(&client_id) {
+        s.state.next_active_id = 0;
+    }
+}
+
+/// Reload the account's list and send it with slot 0 highlighted.
+fn reload_list_first_active(world: &mut World, client_id: u32, account: String) {
+    set_list_first_active(world, client_id);
+    let _ = world
+        .db
+        .send(db::DbCommand::LoadCharacters { client_id, account });
+}
+
+/// Port of `CharacterRestore.runImpl`: clear the deletion timer, then send
+/// the list with slot 0 highlighted, as Java does even for an empty slot.
 pub(crate) fn handle_character_restore(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(slot) = cp::session::read_char_slot(body) else {
         return;
@@ -411,10 +447,15 @@ pub(crate) fn handle_character_restore(world: &mut World, client_id: u32, body: 
     }) else {
         return;
     };
-    let Some(chr) = s.char_at(slot) else { return };
-    let (char_id, account) = (chr.object_id, s.account().to_string());
+    let account = s.account().to_string();
+    let Some(chr) = s.char_at(slot) else {
+        reload_list_first_active(world, client_id, account);
+        return;
+    };
+    let char_id = chr.object_id;
     // `LOGGER_ACCOUNTING.info("Restore, " + objectId + ", " + this)`.
     crate::game_loop::net::record_accounting(world, client_id, "char_restore", Some(&chr.name));
+    set_list_first_active(world, client_id);
     let _ = world.db.send(db::DbCommand::RestoreCharacter {
         client_id,
         account,
@@ -438,24 +479,52 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     let Some(mut chr) = s.char_at(slot).cloned() else {
         return;
     };
-    // Java `CharacterSelect`'s ban gate (G31): a BAN on the chosen char id /
-    // account / IP / HWID refuses entry — Java closes the connection
-    // (`ServerClose`), which this port does by dropping the session.
     let account = s.account().to_string();
     let ip = s.addr.ip().to_string();
+    // "Disconnect offline trader": the character is still in the world — an
+    // offline shop, or a disconnect still waiting out its combat time. Java
+    // stores and removes it, then loads the character from the database. The
+    // lobby's copy predates that store, so the list is reloaded first and
+    // the select resumes from `on_characters_loaded`.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&chr.object_id)
+        .is_some()
+    {
+        if crate::game_loop::commerce::offline_trade::is_offline_trader(world, chr.object_id) {
+            crate::game_loop::commerce::offline_trade::remove_trader(world, chr.object_id);
+        } else {
+            crate::game_loop::events::tvt::on_player_logout(world, chr.object_id);
+            crate::game_loop::net::store_and_remove_player(world, chr.object_id);
+        }
+        if let Some(ClientSession::InLobby(s)) = world.clients.get_mut(&client_id) {
+            s.state.pending_select = Some(slot);
+        }
+        let _ = world
+            .db
+            .send(db::DbCommand::LoadCharacters { client_id, account });
+        return;
+    }
+    // Java `CharacterSelect`'s ban gate (G31): a BAN on the chosen char id /
+    // account / IP / HWID, or a negative access level ("compatibility with
+    // previous versions"), refuses entry with `close(ServerClose)`.
     let hwid = world.hwids.get(&client_id).map(|h| h.mac_address.clone());
-    if crate::game_loop::moderation::punishment::is_banned(
-        world,
-        chr.object_id,
-        &account,
-        &ip,
-        hwid.as_deref(),
-    ) {
+    if chr.access_level < 0
+        || crate::game_loop::moderation::punishment::is_banned(
+            world,
+            chr.object_id,
+            &account,
+            &ip,
+            hwid.as_deref(),
+        )
+    {
         info!(
             "GameLoop: refused banned character '{}' (account {account}) at select.",
             chr.name
         );
-        world.clients.remove(&client_id); // close(ServerClose)
+        if let Some(cs) = world.clients.remove(&client_id) {
+            cs.send(server_packets::server_close());
+        }
         return;
     }
     // `Config.DUALBOX_CHECK_MAX_PLAYERS_PER_IP` (0 here: unlimited, so skipped) —
@@ -466,8 +535,9 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     //
     // Like the TvT cap, the count is derived from the live session list rather
     // than kept in a parallel counter — a crashed client cannot leak a slot.
+    // Java runs it only below access level 100.
     let max_per_ip = world.cfg.dualbox.max_players_per_ip;
-    if max_per_ip > 0 {
+    if max_per_ip > 0 && chr.access_level < 100 {
         let limit = max_per_ip + world.cfg.dualbox.whitelist.get(&ip).copied().unwrap_or(0);
         let in_game = world
             .clients
@@ -712,6 +782,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // (`filter_skills_on_select`), so `bundle` carries the filtered skills and
     // already-correct passive stats — nothing to redo here.
 
+    // `vars.remove(INTRO_VIDEO)`: the flag goes with the first login.
+    let intro_video = world.cfg.character.show_intro_video
+        && bundle.variables.0.remove(INTRO_VIDEO_VAR).is_some();
     let view = bundle.view();
     let player = &bundle.player;
     let name = player.name.clone();
@@ -751,16 +824,6 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             world.cfg.rates.vitality_max_items_allowed,
         ));
     }
-    // The character's saved key layout rides the enter-world burst, like Java's
-    // `ExUISetting` there (it reads the same player variable).
-    let key_mapping = crate::game_loop::client::settings::decode_key_mapping(
-        bundle
-            .variables
-            .0
-            .get(crate::model::components::player::UI_KEY_MAPPING)
-            .map(String::as_str),
-    );
-    session.send(server_packets::ex_ui_setting(&key_mapping));
     // `MacroList.sendAllMacros` — one packet per stored macro (or one empty
     // LIST packet), in Java's position before the bookmark/item lists.
     for pkt in server_packets::send_all_macros(&bundle.macros) {
@@ -811,7 +874,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // or souls built up. `refresh_expertise_penalty` (after the player is registered below)
     // recomputes and resends if any gear is over-grade.
     session.send(ew::etc_status_update(0, 0, 0, 0, 0, 0));
-    session.send(ew::ex_pledge_waiting_list_alarm());
+    // A clan member gets the clan packets from `clans::on_enter_world`; the
+    // clanless get the recruitment-board alarm instead.
+    if player.clan_id == 0 {
+        session.send(ew::ex_pledge_waiting_list_alarm());
+    }
     session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
     session.send(ew::ex_user_info_inven_weight(
@@ -841,6 +908,22 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         world,
         &bundle.friends,
     ));
+    // `EnterWorld`'s intro video: a new character's first entry plays it,
+    // Balthus Knights excepted.
+    if intro_video
+        && !world
+            .data
+            .categories
+            .contains("ALLOWED_BALTHUS_CLASSES", player.class_id)
+    {
+        session.send(server_packets::ex_show_usm(
+            if player.race == crate::enums::Race::Ertheia.ordinal() {
+                USM_ERTHEIA_INTRO_FOR_ERTHEIA
+            } else {
+                USM_ERTHEIA_INTRO_FOR_OTHERS
+            },
+        ));
+    }
     session.send(server_packets::skill_cool_time(&bundle.reuses, world.tick));
     // `EnterWorld`: the recommendation panel state.
     session.send(server_packets::ex_vote_system_info(
@@ -1079,6 +1162,29 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     item_mana::on_enter_world(world, object_id);
     // …and its `isTimeLimitedItem` half: what expired while away goes now.
     crate::game_loop::items::life_time::on_enter_world(world, object_id);
+    // `PetitionManager.checkPetitionMessages`: a pending consultation replays.
+    crate::game_loop::moderation::petition::on_enter_world(world, object_id);
+    // `if (getClanJoinExpiryTime() > currentTimeMillis())`: still under the
+    // penalty of a recent dismissal.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.clan_join_expiry_time > world.now_millis())
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_HAVE_RECENTLY_BEEN_DISMISSED_FROM_A_CLAN_YOU_ARE_NOT_ALLOWED_TO_JOIN_ANOTHER_CLAN_FOR_24_HR,
+        );
+    }
+    // `checkBirthDay`: the day's greeting, or the countdown to it.
+    crate::game_loop::upkeep::birthday::on_enter_world(world, object_id);
+    // `ExAcquireAPSkillList` and, with world chat on, `ExWorldChatCnt`.
+    crate::game_loop::skills::ability::send_ap_skill_list(world, object_id);
+    if world.cfg.general.world_chat_enabled {
+        let left = crate::game_loop::social::chat::world_chat_points_left(world, object_id);
+        send_to_client(world, client_id, server_packets::ex_world_chat_cnt(left));
+    }
 
     // Java `EnterWorld`: a character that logged out dead comes back dead —
     // re-open the death dialog.

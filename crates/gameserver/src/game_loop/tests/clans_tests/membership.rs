@@ -327,6 +327,27 @@ fn clan_roster_notifications_and_chat() {
         .expect("online ping to A");
     let mut r = commons::network::PacketReader::new(&upd[1..]);
     assert_eq!(r.read_string().unwrap(), "P3002");
+    // `notifyClanMembers`: "Clan member $s1 has logged into game." to A only.
+    let login_sm = |p: &Vec<u8>| {
+        p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+            && sm_id(p) == server_packets::sm_ids::CLAN_MEMBER_S1_HAS_LOGGED_INTO_GAME
+    };
+    assert!(a_pkts.iter().any(login_sm), "A hears B log in");
+    assert!(!b_pkts.iter().any(login_sm), "B is not told of itself");
+    // `ExPledgeCount(clan)`: the online count, to both.
+    for pkts in [&a_pkts, &b_pkts] {
+        let count = pkts
+            .iter()
+            .find(|p| {
+                p[0] == server_packets::opcodes::EX
+                    && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_PLEDGE_COUNT
+            })
+            .expect("ExPledgeCount");
+        assert_eq!(
+            i32::from_le_bytes([count[3], count[4], count[5], count[6]]),
+            2
+        );
+    }
 
     // Clan chat from A reaches both.
     chat::handle_say2(

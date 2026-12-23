@@ -33,23 +33,27 @@ pub(crate) fn handle_save_key_mapping(world: &mut World, client_id: u32, body: &
 }
 
 /// The stored layout for this client's character, decoded back to raw bytes
-/// (empty when they never saved one) — Java `ExUISetting`'s payload.
+/// (empty when they never saved one) — Java `ExUISetting`'s payload. The
+/// client asks while still loading (`ENTERING`), before `EnterWorld`, so the
+/// character is read off the entering bundle then.
 pub(crate) fn stored_key_mapping(world: &World, client_id: u32) -> Vec<u8> {
-    let object_id = match world.clients.get(&client_id) {
-        Some(ClientSession::InGame(s)) => s.player_object_id(),
-        _ => return Vec::new(),
-    };
-    decode_key_mapping(crate::game_loop::helpers::player_var(
-        world,
-        object_id,
-        UI_KEY_MAPPING,
-    ))
+    match world.clients.get(&client_id) {
+        Some(ClientSession::Entering(s)) => decode_key_mapping(
+            s.player()
+                .variables
+                .0
+                .get(UI_KEY_MAPPING)
+                .map(String::as_str),
+        ),
+        Some(ClientSession::InGame(s)) => decode_key_mapping(
+            crate::game_loop::helpers::player_var(world, s.player_object_id(), UI_KEY_MAPPING),
+        ),
+        _ => Vec::new(),
+    }
 }
 
-/// Decode the tab-joined variable back to the raw blob the client saved. Shared
-/// with the enter-world burst, which reads the same variable off the freshly
-/// loaded character bundle.
-pub(crate) fn decode_key_mapping(stored: Option<&str>) -> Vec<u8> {
+/// Decode the tab-joined variable back to the raw blob the client saved.
+fn decode_key_mapping(stored: Option<&str>) -> Vec<u8> {
     stored
         .map(|stored| {
             stored

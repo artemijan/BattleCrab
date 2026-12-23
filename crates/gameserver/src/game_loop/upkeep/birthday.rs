@@ -107,6 +107,57 @@ fn send_gift(world: &mut World, char_id: i32, name: &str, age: i32) -> bool {
     )
 }
 
+/// `EnterWorld`'s birthday notice: "Happy birthday! Alegria has sent you a
+/// birthday gift." on the day itself, "There are $s1 days remaining until
+/// your birthday…" in the five days before it.
+pub(crate) fn on_enter_world(world: &World, object_id: i32) {
+    let Some(create_date) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map(|p| p.create_date.clone())
+    else {
+        return;
+    };
+    let today = world.now_millis().div_euclid(86_400_000);
+    use crate::network::server_packets::{self, SmParam, sm_ids};
+    match days_until_birthday(&create_date, today) {
+        -1 => {}
+        0 => crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            object_id,
+            sm_ids::HAPPY_BIRTHDAY_ALEGRIA_HAS_SENT_YOU_A_BIRTHDAY_GIFT,
+        ),
+        days => crate::game_loop::helpers::send_to_player(
+            world,
+            object_id,
+            server_packets::system_message_with(
+                sm_ids::THERE_ARE_S1_DAYS_REMAINING_UNTIL_YOUR_BIRTHDAY_ON_YOUR_BIRTHDAY_YOU_WILL_RECEIVE_A_GIFT_THAT_ALEGRIA_HAS_CAREFULLY_PREPARED,
+                &[SmParam::Text(days.to_string())],
+            ),
+        ),
+    }
+}
+
+/// `Player.checkBirthDay`: how many days from `today` (days since the epoch)
+/// until the next anniversary of `create_date` (`YYYY-MM-DD`), looking five
+/// days ahead; -1 when it is further off, and never the creation day itself.
+/// A 29 February character has its birthday on the 28th, every year.
+fn days_until_birthday(create_date: &str, today: i64) -> i32 {
+    let mut parts = create_date.splitn(3, '-').map(|v| v.trim().parse::<i64>());
+    let (Some(Ok(year)), Some(Ok(month)), Some(Ok(day))) =
+        (parts.next(), parts.next(), parts.next())
+    else {
+        return -1;
+    };
+    let day = if (month, day) == (2, 29) { 28 } else { day };
+    (0..6)
+        .find(|&i| {
+            let (y, m, d) = commons::util::civil_from_days(today + i64::from(i));
+            m == month && d == day && y != year
+        })
+        .unwrap_or(-1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,5 +200,24 @@ mod tests {
         assert_eq!(keys(&days_to_check(at(2028, 2, 29))), ["02-29"]);
         // 2100 is divisible by 100 but not 400 — not a leap year.
         assert_eq!(keys(&days_to_check(at(2100, 2, 28))), ["02-28", "02-29"]);
+    }
+
+    /// `Player.checkBirthDay`: 0 on the day, 1..=5 before it, -1 otherwise,
+    /// and nothing in the creation year.
+    #[test]
+    fn login_birthday_countdown() {
+        let today = |y, m, d| at(y, m, d) / DAY;
+        assert_eq!(days_until_birthday("2024-08-19", today(2026, 8, 19)), 0);
+        assert_eq!(days_until_birthday("2024-08-19", today(2026, 8, 14)), 5);
+        assert_eq!(days_until_birthday("2024-08-19", today(2026, 8, 13)), -1);
+        assert_eq!(days_until_birthday("2024-08-19", today(2026, 8, 20)), -1);
+        // Created this very day: no birthday yet.
+        assert_eq!(days_until_birthday("2026-08-19", today(2026, 8, 19)), -1);
+        // Across the new year.
+        assert_eq!(days_until_birthday("2024-01-02", today(2026, 12, 30)), 3);
+        // A leap-day character's birthday is the 28th, leap year or not.
+        assert_eq!(days_until_birthday("2024-02-29", today(2028, 2, 28)), 0);
+        assert_eq!(days_until_birthday("2024-02-29", today(2027, 2, 26)), 2);
+        assert_eq!(days_until_birthday("garbage", today(2026, 1, 1)), -1);
     }
 }
