@@ -84,9 +84,7 @@ fn a_mother_tree_adds_its_flat_regen_bonus() {
 /// standing still the step is `2 × 1.1 × (level + 89) / 100`.
 #[test]
 fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
-    use crate::game_loop::stats::regen::{
-        hp_regen_rate, move_type_of, movement_regen_multiplier,
-    };
+    use crate::game_loop::stats::regen::{hp_regen_rate, move_type_of, movement_regen_multiplier};
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let outside = hp_regen_rate(&world, PLAYER);
@@ -100,11 +98,14 @@ fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
         }),
     ));
     let inside = hp_regen_rate(&world, PLAYER);
-    let level = world.objects.get_component::<Player>(&PLAYER).unwrap().level;
-    let expected = 2.0
-        * movement_regen_multiplier(move_type_of(&world, PLAYER))
-        * (f64::from(level) + 89.0)
-        / 100.0;
+    let level = world
+        .objects
+        .get_component::<Player>(&PLAYER)
+        .unwrap()
+        .level;
+    let expected =
+        2.0 * movement_regen_multiplier(move_type_of(&world, PLAYER)) * (f64::from(level) + 89.0)
+            / 100.0;
     assert!(
         (inside - outside - expected).abs() < 1e-9,
         "{outside} -> {inside}, expected a step of {expected}"

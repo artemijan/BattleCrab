@@ -171,7 +171,8 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    let mut mana_burst = crate::model::skill::active_buff::ActiveBuff::passive_pump(11068, 1, vec![]);
+    let mut mana_burst =
+        crate::model::skill::active_buff::ActiveBuff::passive_pump(11068, 1, vec![]);
     mana_burst.abnormal_type = "DC_MOD".into();
     mana_burst.passive = false;
     world

@@ -231,8 +231,14 @@ mod tests {
     #[test]
     fn time_to_hit_fractions() {
         use crate::data::item_data::kinds::WeaponType;
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Sword, false, false), 1072);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Sword, true, false), 1224);
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Sword, false, false),
+            1072
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Sword, true, false),
+            1224
+        );
     }
 
     /// Round 8: `calculateTimeToHit`'s ranged and dual arms. A 1666 ms swing
@@ -242,12 +248,33 @@ mod tests {
     #[test]
     fn time_to_hit_ranged_and_dual_arms() {
         use crate::data::item_data::kinds::WeaponType;
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Bow, true, false), 1582);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Crossbow, false, false), 1582);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::TwoHandCrossbow, true, false), 1582);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Dual, true, false), 454);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::DualDagger, true, true), 999);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Pole, true, false), 1224);
-        assert_eq!(calculate_time_to_hit(1666, WeaponType::Fist, false, false), 1072);
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Bow, true, false),
+            1582
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Crossbow, false, false),
+            1582
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::TwoHandCrossbow, true, false),
+            1582
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Dual, true, false),
+            454
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::DualDagger, true, true),
+            999
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Pole, true, false),
+            1224
+        );
+        assert_eq!(
+            calculate_time_to_hit(1666, WeaponType::Fist, false, false),
+            1072
+        );
     }
 }

@@ -650,7 +650,10 @@ fn an_npc_heal_reads_as_a_plain_restore_and_cubic_heal_rejuvenates() {
     effects::apply_skill_effects(&mut world, NPC_OID, victim, &heal);
     assert_eq!(hp_of(&world, victim), 600.0);
     let out = drain(&mut victim_rx);
-    assert!(has_sm(&out, server_packets::sm_ids::S1_HP_HAS_BEEN_RESTORED));
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::S1_HP_HAS_BEEN_RESTORED
+    ));
     assert!(!has_sm(
         &out,
         server_packets::sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1
@@ -736,7 +739,10 @@ fn a_cp_change_reports_a_gain_and_truncates_a_percent() {
     effects::apply_skill_effects(&mut world, CASTER, victim, &loss);
     assert_eq!(cur_cp(&world), 500.0);
     let out = drain(&mut victim_rx);
-    assert!(!has_sm(&out, server_packets::sm_ids::S1_CP_HAS_BEEN_RESTORED));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::S1_CP_HAS_BEEN_RESTORED
+    ));
     assert!(!has_sm(
         &out,
         server_packets::sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1
@@ -766,11 +772,18 @@ fn a_negative_mp_amount_drains_mp() {
     );
     effects::apply_skill_effects(&mut world, CASTER, victim, &drain_mp);
     assert_eq!(
-        world.objects.get_component::<Vitals>(&victim).unwrap().cur_mp,
+        world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .unwrap()
+            .cur_mp,
         726.0
     );
     let out = drain(&mut victim_rx);
-    assert!(!has_sm(&out, server_packets::sm_ids::S1_MP_HAS_BEEN_RESTORED));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::S1_MP_HAS_BEEN_RESTORED
+    ));
     assert!(!has_sm(
         &out,
         server_packets::sm_ids::S2_MP_HAS_BEEN_RESTORED_BY_C1
@@ -796,7 +809,13 @@ fn a_static_mana_heal_skips_mana_charge() {
         let v = world.objects.get_component_mut::<Vitals>(&CASTER).unwrap();
         (v.max_mp, v.cur_mp) = (1000, 0.0);
     };
-    let cur_mp = |world: &World| world.objects.get_component::<Vitals>(&CASTER).unwrap().cur_mp;
+    let cur_mp = |world: &World| {
+        world
+            .objects
+            .get_component::<Vitals>(&CASTER)
+            .unwrap()
+            .cur_mp
+    };
 
     set_mp(&mut world);
     let potion = static_skill(9806, SkillEffect::ManaHeal { power: 100.0 });

@@ -210,7 +210,10 @@ pub(crate) fn npc_base_magic_evasion(t: &NpcTemplate) -> f64 {
 /// `MCritRateFinalizer` before the modifiers: `calcWeaponPlusBaseValue` is the
 /// template's `baseMCritRate`, which `CreatureTemplate` defaults to 5 and
 /// `NpcData` never sets, × WIT bonus × 10 (per mille).
-pub(crate) fn npc_base_m_crit_rate(t: &NpcTemplate, sb: &crate::data::stat_bonus::StatBonus) -> f64 {
+pub(crate) fn npc_base_m_crit_rate(
+    t: &NpcTemplate,
+    sb: &crate::data::stat_bonus::StatBonus,
+) -> f64 {
     5.0 * sb.bonus(crate::model::stats::BaseStat::Wit, t.base_wit) * 10.0
 }
 

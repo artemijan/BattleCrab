@@ -855,7 +855,11 @@ fn an_enchanted_aura_pulses_the_enchanted_pulse() {
     // 60 s is 600 game ticks; the plain pulse's 6 s (even doubled) is far
     // below 300.
     let expiry = buff_expiry(&world, mate, PULSE).expect("the mate is buffed");
-    assert!(expiry > world.tick + 300, "expires at {expiry}, now {}", world.tick);
+    assert!(
+        expiry > world.tick + 300,
+        "expires at {expiry}, now {}",
+        world.tick
+    );
 }
 
 /// `onStart` strips the pulsed abnormal type from the holder before blocking

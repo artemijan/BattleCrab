@@ -1361,7 +1361,10 @@ fn npc_finalizers_fill_the_magic_stats_and_truncate() {
 /// `MEvasionRateFinalizer`: 201.42 − 50 = 151.42 → 151.
 #[test]
 fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
-    use crate::model::stats::{Stat, StatModifierType::{Diff, Per}};
+    use crate::model::stats::{
+        Stat,
+        StatModifierType::{Diff, Per},
+    };
     let (world, ..) = cast_test_world();
     let mut t = crate::data::npc_data::default_template(90_802);
     t.type_name = "Monster".into();
@@ -1388,7 +1391,11 @@ fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
         model::npc_stats::NpcStatMods::default(),
     );
     assert!((cs.p_def - 20.0).abs() < 1e-9, "p_def {}", cs.p_def);
-    assert!((cs.m_crit_hit - 100.0).abs() < 1e-9, "m_crit {}", cs.m_crit_hit);
+    assert!(
+        (cs.m_crit_hit - 100.0).abs() < 1e-9,
+        "m_crit {}",
+        cs.m_crit_hit
+    );
     assert_eq!(cs.atk_range, 140);
     assert_eq!(cs.magic_evasion, 151);
 }

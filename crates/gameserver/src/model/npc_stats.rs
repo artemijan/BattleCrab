@@ -162,10 +162,8 @@ pub(crate) fn npc_finalized_stats(
     // The attack speeds are taken from the template again rather than from
     // `base`, whose integer fields are already Java's truncating getter: the
     // finalizer carries the fraction through the modifiers and truncates once.
-    let p_atk_spd =
-        t.base_p_atk_spd as f64 * sb.bonus(BaseStat::Dex, t.base_dex) * mods_in.spd_atk;
-    let m_atk_spd =
-        t.base_m_atk_spd as f64 * sb.bonus(BaseStat::Wit, t.base_wit) * mods_in.spd_atk;
+    let p_atk_spd = t.base_p_atk_spd as f64 * sb.bonus(BaseStat::Dex, t.base_dex) * mods_in.spd_atk;
+    let m_atk_spd = t.base_m_atk_spd as f64 * sb.bonus(BaseStat::Wit, t.base_wit) * mods_in.spd_atk;
     // `P|MDefenseFinalizer`'s raid pass. There is no champion equivalent —
     // a champion hits harder but is no tougher.
     base.p_def *= mods_in.raid_p_def;
@@ -199,9 +197,13 @@ pub(crate) fn npc_finalized_stats(
             Stat::AccuracyCombat,
             game_loop::npc::npc_base_accuracy(t),
         ) as i32,
-        evasion: finalize(&mods, Stat::EvasionRate, game_loop::npc::npc_base_evasion(t))
-            // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
-            .min(cap(caps.max_evasion)) as i32,
+        evasion: finalize(
+            &mods,
+            Stat::EvasionRate,
+            game_loop::npc::npc_base_evasion(t),
+        )
+        // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
+        .min(cap(caps.max_evasion)) as i32,
         magic_evasion: finalize(
             &mods,
             Stat::MagicEvasionRate,
