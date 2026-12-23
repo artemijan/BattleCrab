@@ -382,15 +382,32 @@ pub fn ex_show_procure_crop_detail(crop_id: i32, castles: &[(i32, i64, i64, u8)]
 /// `remainTime = 0`, `pointType` red when spending (`add < 0`) else cyan, and
 /// the trailing `time * 3` seconds value.
 pub fn ex_pccafe_point_info(points: i32, add_point: i32, time: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PCCAFE_POINT_INFO);
-    w.write_i32(points); // num points
-    w.write_i32(add_point); // points inc display
-    w.write_u8(1); // period type (1 = acquisition)
-    w.write_i32(0); // remain time
-    w.write_u8(if add_point < 0 { 2 } else { 1 }); // color (2 = red, 1 = cyan)
-    w.write_i32(time * 3); // seconds * 3
+    // Period type 1 = acquisition; colour 2 = red, 1 = cyan.
+    pccafe_point_info(
+        points,
+        add_point,
+        1,
+        if add_point < 0 { 2 } else { 1 },
+        time,
+    )
+}
+
+/// `new ExPCCafePointInfo()`: every field 0, period 0 ("don't show the
+/// window"). `EnterWorld` sends it to a player with no points.
+pub fn ex_pccafe_point_info_empty() -> Vec<u8> {
+    pccafe_point_info(0, 0, 0, 0, 0)
+}
+
+/// The packet body: points, the change, the period (0 hidden, 1 acquisition),
+/// the hours left (always 0), the change's colour and the seconds × 3.
+fn pccafe_point_info(points: i32, add_point: i32, period: u8, color: u8, time: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PCCAFE_POINT_INFO);
+    w.write_i32(points);
+    w.write_i32(add_point);
+    w.write_u8(period);
+    w.write_i32(0);
+    w.write_u8(color);
+    w.write_i32(time * 3);
     w.into_bytes()
 }
 

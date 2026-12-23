@@ -310,6 +310,18 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
 }
 
 /// Java `EnterWorld.runImpl`'s `PcCafePointsManager.getInstance().run(player)`.
+///
+/// `EnterWorld` first shows the counter while `PcCafeEnabled`: the points
+/// held, or the empty packet for none.
 pub(crate) fn on_enter_world(world: &mut World, player_object_id: i32) {
+    if world.cfg.premium.pc_cafe_enabled {
+        let points = points_of(world, player_object_id);
+        let packet = if points > 0 {
+            server_packets::ex_pccafe_point_info(points, 0, 1)
+        } else {
+            server_packets::ex_pccafe_point_info_empty()
+        };
+        send_to_player(world, player_object_id, packet);
+    }
     run(world, player_object_id);
 }

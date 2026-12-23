@@ -56,16 +56,19 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
         return;
     };
     // Java: a row *with* items becomes `PRIME_SHOP_GIFT`, one without stays
-    // `REGULAR`. That type is Kamael-era and outside this port's enum, so a
-    // gift lands as `Regular` too — the only difference is the client's icon,
-    // and `MailType`'s ordinals are the wire values, so inventing one would
-    // send a number this client does not know.
+    // `REGULAR` (Java tests the raw text, so a row whose items do not parse
+    // is still a gift).
+    let mail_type = if row.items.is_empty() {
+        MailType::Regular
+    } else {
+        MailType::PrimeShopGift
+    };
     let mut msg = Message::new_system_mail(
         message_id,
         row.receiver,
         row.subject.clone(),
         row.message.clone(),
-        MailType::Regular,
+        mail_type,
         commons::util::now_millis(),
     );
     msg.has_attachments = !items.is_empty();

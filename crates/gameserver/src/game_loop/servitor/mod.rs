@@ -812,14 +812,11 @@ fn build_pet_info(
         .get_component::<crate::model::Player>(&owner_oid)
         .map(|p| (p.name.clone(), p.reputation, p.team))?;
 
-    // Java divides the wire speeds by the move multiplier (the client
-    // multiplies them back) — the same treatment `UserInfo`/`CharInfo` already
-    // get on this port.
-    let mult = speeds.move_multiplier;
-    let run = (speeds.run_spd / mult).round() as i16;
-    let walk = (speeds.walk_spd / mult).round() as i16;
-    let swim_run = (speeds.swim_run_spd / mult).round() as i16;
-    let swim_walk = (speeds.swim_walk_spd / mult).round() as i16;
+    // Java divides the wire speeds by `getMovementSpeedMultiplier()` (the
+    // client multiplies them back), the run/walk pair water-aware: the same
+    // fields and multiplier `UserInfo`/`CharInfo`/`SummonInfo` write.
+    let mult = speeds.client_move_multiplier();
+    let [run, walk, swim_run, swim_walk] = speeds.client_speed_fields();
 
     // For a **pet** this pair is the real food bar; for a servitor Java reuses
     // the same two fields for its remaining lifetime, which is what draws the
