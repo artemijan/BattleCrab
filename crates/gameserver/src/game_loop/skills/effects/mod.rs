@@ -18,7 +18,6 @@
 //!   bonus, MP cost and reuse time.
 
 use crate::game_loop::helpers::client_for_player;
-use crate::game_loop::moderation::bot_report;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::skills::Buffs;
 use crate::model::components::stats::{BaseStats, CombatStats, StatModifiers, Vitals};
@@ -57,10 +56,9 @@ pub(crate) use continuous::{
     set_collision_grown, stop_fake_death,
 };
 pub(crate) use control::{
-    apply_block_actions_interrupt, apply_mute_interrupt, blink, bluff, break_fake_death_on_damage,
-    casting_resists_abnormal, confuse_chance_passes, fake_death, fear_action, fear_can_start,
-    knock_back, pull_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
-    try_break_real_target, try_break_stun,
+    blink, bluff, break_fake_death_on_damage, casting_resists_abnormal, confuse_chance_passes,
+    fear_action, knock_back, pull_back, random_bystander, retarget_onto, skill_turning,
+    stop_effects_on_damage, try_break_real_target, try_break_stun,
 };
 #[cfg(test)]
 pub(crate) use creature::creature_level_for_test;
@@ -79,7 +77,7 @@ pub(crate) use gathering::{
 };
 #[cfg(test)]
 pub(crate) use gathering::{calc_harvest_success, calc_sow_success};
-pub(crate) use summoning::{betray, summon_npc};
+pub(crate) use summoning::summon_npc;
 pub(crate) use summoning::{call_party, call_pc, call_pc_player, teleport_to_target};
 pub(crate) use support::send_sm;
 pub(crate) use support::{
@@ -865,7 +863,7 @@ pub(crate) fn apply_skill_effects(
                 randomize_hate(world, caster_oid, target_oid, skill, *chance);
             }
             // `Distrust` works in `onStart`/`onExit`, on the buff apply and
-            // expire paths.
+            // expire paths; `AirBind` in `continuousInstant`.
             SkillEffect::Distrust | SkillEffect::AirBind => {}
             // `KnockBack.instant` — the plain push, behind `calcSuccess`'s
             // `Formulas.calcProbability(100, …)`. The knock-down form is not
@@ -882,8 +880,8 @@ pub(crate) fn apply_skill_effects(
                     pull_back(world, caster_oid, target_oid, *fly_type, *timing);
                 }
             }
-            SkillEffect::Blink { angle, range, fly_type } => {
-                blink(world, target_oid, *angle, *range, *fly_type);
+            SkillEffect::Blink { angle, range, fly_type, timing } => {
+                blink(world, target_oid, *angle, *range, *fly_type, *timing);
             }
             // `MagicalAttackMp.instant()` — drain the target's **MP**, not HP.
             // Distinct from `MagicalAttack` in three ways: its own
@@ -1111,7 +1109,9 @@ pub(crate) fn apply_skill_effects(
             // *up*: its whole mechanic is `onExit`, which death fires — see
             // `handle_buff_expire`.
             SkillEffect::ReduceDropPenalty { .. } | SkillEffect::ResurrectionSpecial { .. } => {}
-            SkillEffect::Betray => betray(world, caster_oid, target_oid),
+            // `Betray.onStart`, run once the debuff has landed
+            // (`control::start_effects`).
+            SkillEffect::Betray => {}
             // `ImmobilePetBuff.onStart` — root the effected summon. The root
             // itself is the `IMMOBILIZED` flag the landed buff carries, so
             // there is nothing to do at instant time.
@@ -1386,27 +1386,10 @@ pub(crate) fn apply_skill_effects(
                 dispel::steal_abnormal(world, caster_oid, target_oid, skill, slot, *rate, *max);
             }
             // The bot-report punishments (`BotReportTable.handleReport` casts
-            // these on the reported character). Each is a Java `onStart` that
-            // starts a punishment for the buff's life; the matching `onExit`
-            // lives in `handle_buff_expire_inner`. Java passes expiration `0`
-            // — "forever" — because the *buff* is the timer.
-            SkillEffect::BlockChat => {
-                start_bot_report_punishment(world, target_oid, PunishmentType::ChatBan);
-            }
-            SkillEffect::BlockParty => {
-                start_bot_report_punishment(world, target_oid, PunishmentType::PartyBan);
-            }
-            SkillEffect::BlockAction { blocked_actions } => {
-                // Java only turns *two* of the blocked ids into punishments;
-                // the rest are enforced by `checkCondition` at the action's own
-                // call site (trade, `-2`).
-                if blocked_actions.contains(&bot_report::PARTY_ACTION_BLOCK_ID) {
-                    start_bot_report_punishment(world, target_oid, PunishmentType::PartyBan);
-                }
-                if blocked_actions.contains(&bot_report::CHAT_BLOCK_ID) {
-                    start_bot_report_punishment(world, target_oid, PunishmentType::ChatBan);
-                }
-            }
+            // these on the reported character): each is an `onStart`, run
+            // once the buff has landed (`control::start_effects`); the
+            // matching `onExit` lives in `handle_buff_expire_inner`.
+            SkillEffect::BlockChat | SkillEffect::BlockParty | SkillEffect::BlockAction { .. } => {}
             // `Flag.onStart` → `updatePvPFlag(1)`: the reported character can
             // be attacked freely while the debuff is up.
             SkillEffect::PvpFlag => {
@@ -1451,7 +1434,7 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::PhysicalDamageMute
             | SkillEffect::BlockResurrection
             | SkillEffect::BlockEscape
-            | SkillEffect::AbnormalShield
+            | SkillEffect::AbnormalShield { .. }
             // `BlockMove`: the whole mechanic is the `IMMOBILIZED` flag the
             // movement gate reads.
             | SkillEffect::BlockMove
@@ -1477,16 +1460,11 @@ pub(crate) fn apply_skill_effects(
             // choke point (`game_loop::combat::is_hp_blocked`) reads the
             // `HP_BLOCK` flag off the landed buff.
             | SkillEffect::DamageBlock { .. } => {}
-            SkillEffect::FakeDeath { .. } => fake_death(world, target_oid),
-            // `Fear.onStart` — the first shove, directly away from the caster.
-            // The repeats come off the tick chain (`handle_dam_over_time_tick`),
-            // which `schedule_dam_over_time` arms alongside the buff.
-            SkillEffect::Fear { .. } => {
-                if !fear_can_start(world, target_oid) {
-                    continue;
-                }
-                fear_action(world, Some(caster_oid), target_oid);
-            }
+            // `FakeDeath.onStart` and `Fear.onStart` (the first shove) run
+            // once the buff has landed (`control::start_effects`); a resisted
+            // or blocked fear moves nobody. The repeats come off the tick
+            // chain (`handle_dam_over_time_tick`).
+            SkillEffect::FakeDeath { .. } | SkillEffect::Fear { .. } => {}
             // `TargetCancel.instant` — roll `chance`, then drop the victim's
             // target and abort whatever they were doing (Java also sets the AI
             // to IDLE; the ported AI reaches the same state once the intent is
@@ -1600,27 +1578,10 @@ pub(crate) fn apply_skill_effects(
                 );
             }
             SkillEffect::Cp { amount, percent } => cp(world, target_oid, *amount, *percent),
-            // `Transformation.instant` — the state mutation half of
-            // `//transform` (display id, collision, granted transform skills,
-            // recomputed speed); no broadcast here, since the buff landing
-            // below sends `UserInfo`/`CharInfo` and the transform-specific
-            // extras (self AVE + SkillList refresh). The cast-time gate in
-            // `skills::cast` already refuses a second transform, so this is
-            // never reached while `transform_id != 0`.
-            SkillEffect::Transform { transformation_id } => {
-                crate::game_loop::admin::transforms::apply_transform_state(world, target_oid, *transformation_id, true);
-            }
-            // `ChangeBody.onStart`: one `Rnd.get(100)`, the first row with
-            // `min <= roll < max`, and `transform(id, false)` — no transform
-            // skills. Only a player has a transform state in this port.
-            SkillEffect::ChangeBody { templates } => {
-                if world.objects.has_component::<crate::model::Player>(&target_oid) {
-                    let roll = world.roll(100);
-                    if let Some(&(id, ..)) = templates.iter().find(|&&(_, min, max)| max > roll && roll >= min) {
-                        crate::game_loop::admin::transforms::apply_transform_state(world, target_oid, id, false);
-                    }
-                }
-            }
+            // `Transformation.onStart` / `ChangeBody.onStart`: run once the
+            // buff has landed (`control::start_effects`), so a resisted
+            // `ChangeBody` curse transforms nobody.
+            SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. } => {}
             SkillEffect::ProtectionBlessing => {}
             // DefenceTrait (Mental Shield / Resist Shock), VampiricAttack
             // (Vampiric Rage), and AttackTrait ("Detect <Category> Weakness"):
@@ -1839,12 +1800,14 @@ fn dam_over_time_crit_burst(world: &mut World, caster_oid: i32, target_oid: i32,
 }
 
 /// Java's `BlockChat`/`BlockParty`/`BlockAction` `onStart`: a punishment with
-/// expiration `0` — "forever" — because the *buff* is the timer. The matching
-/// `onExit` in `handle_buff_expire_inner` stops it.
+/// expiration `0` — "forever" — because the *buff* is the timer, under the
+/// handler's own reason text. The matching `onExit` in
+/// `handle_buff_expire_inner` stops it.
 pub(crate) fn start_bot_report_punishment(
     world: &mut World,
     player_oid: i32,
     ptype: PunishmentType,
+    reason: &str,
 ) {
     crate::game_loop::moderation::punishment::start_punishment(
         world,
@@ -1852,7 +1815,7 @@ pub(crate) fn start_bot_report_punishment(
         PunishmentAffect::Character,
         ptype,
         0,
-        "block action debuff".to_string(),
+        reason.to_string(),
         "system".to_string(),
     );
 }

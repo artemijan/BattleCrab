@@ -12,6 +12,27 @@ use super::skill::active_buff::ActiveBuff;
 use super::stat_finalize::apply_modifier;
 use super::stats::Stat;
 
+/// Java `EffectList.addActive`'s stacking rule: the live buff a new one
+/// collides with — the same skill id when the new buff has no abnormal type,
+/// the same abnormal type otherwise — and whether the new one is refused (the
+/// higher or equal abnormal level wins, so a lower one loses).
+pub fn stacking_conflict(
+    buffs: &Buffs,
+    skill_id: i32,
+    abnormal_type: &str,
+    abnormal_level: i32,
+) -> Option<(usize, bool)> {
+    let none_type = abnormal_type.is_empty() || abnormal_type == "NONE";
+    let idx = buffs.0.iter().position(|e| {
+        if none_type {
+            e.skill_id == skill_id
+        } else {
+            e.abnormal_type == abnormal_type
+        }
+    })?;
+    Some((idx, abnormal_level < buffs.0[idx].abnormal_level))
+}
+
 impl Player {
     /// Land a buff, applying Java `EffectList.addActive`'s stacking and the
     /// `MaxBuffAmount`/`MaxDanceAmount` slot caps, then recompute. Returns
@@ -41,24 +62,12 @@ impl Player {
             return true;
         }
 
-        // Java `EffectList.addActive` stacking: effects with no abnormal type
-        // conflict only with the same skill id; typed effects conflict with any
-        // buff of the same abnormal type.
-        let none_type = buff.abnormal_type.is_empty() || buff.abnormal_type == "NONE";
-        let conflict = buffs.0.iter().position(|e| {
-            if none_type {
-                e.skill_id == buff.skill_id
-            } else {
-                e.abnormal_type == buff.abnormal_type
-            }
-        });
-        if let Some(idx) = conflict {
-            // The higher (or equal) abnormal level wins; a lower one is refused.
-            if buff.abnormal_level >= buffs.0[idx].abnormal_level {
+        match stacking_conflict(buffs, buff.skill_id, &buff.abnormal_type, buff.abnormal_level) {
+            Some((_, true)) => return false,
+            Some((idx, false)) => {
                 buffs.0.remove(idx);
-            } else {
-                return false;
             }
+            None => {}
         }
 
         // Slot count cap: drop the oldest same-pool buff until this one fits

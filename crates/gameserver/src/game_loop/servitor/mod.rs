@@ -36,7 +36,7 @@ use crate::network::server_packets;
 use crate::world::World;
 pub(crate) use ai::{
     avoid_attack, handle_pet_action, handle_servitor_action, on_owner_death, servitor_follow_tick,
-    summon_attack, summon_cast_think, summon_stop,
+    summon_attack, summon_cast_think, summon_idle, summon_stop,
 };
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};

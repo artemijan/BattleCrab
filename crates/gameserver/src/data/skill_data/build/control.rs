@@ -61,7 +61,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "DisableTargeting" => vec![skill::effects::SkillEffect::DisableTargeting],
         "BlockResurrection" => vec![skill::effects::SkillEffect::BlockResurrection],
         "BlockEscape" => vec![skill::effects::SkillEffect::BlockEscape],
-        "AbnormalShield" => vec![skill::effects::SkillEffect::AbnormalShield],
+        "AbnormalShield" => vec![skill::effects::SkillEffect::AbnormalShield {
+            times: cx.int_param("times", -1),
+        }],
         "BlockControl" => vec![skill::effects::SkillEffect::BlockControl],
         "BlockMove" => vec![skill::effects::SkillEffect::BlockMove],
         // Fear (65/405/450/1092/1169/1272/1381/1400): forced flight.
@@ -235,11 +237,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             fly_type: value_at(params, "flyType", level)
                 .and_then(crate::enums::FlyType::from_name)
                 .unwrap_or(crate::enums::FlyType::Dummy),
+            timing: skill::effects::FlyTiming {
+                speed: cx.int_param("speed", 0),
+                delay: cx.int_param("delay", 0),
+                animation_speed: cx.int_param("animationSpeed", 0),
+            },
         }],
         "Hide" => vec![skill::effects::SkillEffect::Hide],
         "Detection" => vec![skill::effects::SkillEffect::Detection],
         "Bluff" => vec![skill::effects::SkillEffect::Bluff {
-            chance: param("chance").unwrap_or(100.0) as i32,
+            chance: cx.int_param("chance", 100),
         }],
         // Prophecy family / Heroic Miracle: block a set of abnormal
         // types from landing while this buff is up.

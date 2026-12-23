@@ -767,6 +767,47 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     );
 }
 
+/// `Betray.onExit` → `setIntention(IDLE)`: when the betrayal wears off the
+/// servitor stops attacking its owner instead of carrying on until the owner
+/// dies.
+#[test]
+fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
+    let (mut world, _db, _l) = servitor_world();
+    let _out = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let caster = OWNER + 1;
+    let _c = ingame_player(&mut world, CID + 1, caster, 30, 0, 0);
+    let betray = Skill {
+        id: 9421,
+        level: 1,
+        target_type: TargetType::EnemyOnly,
+        abnormal_time: 1200,
+        abnormal_type: "BETRAY".into(),
+        effects: vec![SkillEffect::Betray],
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(betray.clone());
+    effects::apply_skill_effects(&mut world, caster, servitor, &betray);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<NpcAi>(&servitor)
+            .map(|ai| ai.intention),
+        Some(NpcIntention::Attack)
+    );
+
+    effects::handle_buff_expire(&mut world, servitor, 9421);
+    assert_ne!(
+        world
+            .objects
+            .get_component::<NpcAi>(&servitor)
+            .map(|ai| ai.intention),
+        Some(NpcIntention::Attack),
+        "the servitor stops attacking"
+    );
+    assert_eq!(hate_on(&world, servitor, OWNER), 0.0, "and forgets its owner");
+}
+
 /// **A summon does not fight back on its own.** Java's `Summon` is not an
 /// `Attackable`: `SummonAI.onEvtAttacked` retaliates only in the `ServitorMode`
 /// defending stance, and a fresh summon starts passive. The port used to run

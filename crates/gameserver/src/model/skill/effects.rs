@@ -318,7 +318,14 @@ pub enum SkillEffect {
     PhysicalDamageMute,
     BlockResurrection,
     BlockEscape,
-    AbnormalShield,
+    /// `handlers/skill/effects/AbnormalShield.java` — the next `times`
+    /// debuffs aimed at the bearer are resisted outright
+    /// (`Creature.setAbnormalShieldBlocks`, read by
+    /// `Formulas.calcEffectSuccess` and `calcMagicAffected`). `-1` when the
+    /// XML has no `times`.
+    AbnormalShield {
+        times: i32,
+    },
     /// `handlers/effecthandlers/DebuffBlock.java` — incoming debuffs fail while
     /// this is up.
     DebuffBlock,
@@ -1275,11 +1282,13 @@ pub enum SkillEffect {
     /// `handlers/effecthandlers/Blink.java` — warp the effected creature
     /// `range` along `angle` from its own heading (0 = straight back, 180 =
     /// straight ahead), stopping at the last walkable point. Refused under
-    /// `CANNOT_ESCAPE`.
+    /// `CANNOT_ESCAPE`. `speed`, `delay` and `animationSpeed` ride the
+    /// `FlyToLocation` tail.
     Blink {
         angle: i32,
         range: i32,
         fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
     },
     /// `handlers/skill/effects/Synergy.java` — a ticking dance/song effect:
     /// with every `required_slots` abnormal on the caster and at least

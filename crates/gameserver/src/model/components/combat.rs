@@ -218,6 +218,13 @@ pub struct SitBlock;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct AirBound;
 
+/// `Creature._abnormalShieldBlocks`: how many more debuffs an
+/// `AbnormalShield` resists. Set by the effect's `onStart`, spent one per
+/// blocked debuff while above 0, removed by its `onExit` (Java's
+/// `Integer.MIN_VALUE`).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct AbnormalShieldBlocks(pub i32);
+
 /// Java `Playable._transferDmgTo`: the player a `TransferDamageToPlayer`
 /// buff sends this playable's damage share to. Set by the effect's
 /// `onStart`, cleared by its `onExit`.

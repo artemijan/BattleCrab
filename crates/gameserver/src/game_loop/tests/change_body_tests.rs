@@ -94,6 +94,25 @@ fn the_transform_skills_are_withheld() {
     assert!(knows(&world, DISPEL_TRANSFORM));
 }
 
+/// `ChangeBody.onStart` runs only for a curse that landed: resisted, it
+/// transforms nobody (and so leaves no transform without a buff to end it).
+#[test]
+fn a_resisted_curse_transforms_nobody() {
+    let mut world = world();
+    let curser = CASTER + 1;
+    let _c = ingame_player(&mut world, CID + 1, curser, 100, 0, 0);
+    let mut curse = skill_by_id(&world, CURSE, 1).unwrap();
+    curse.id = CURSE + 1;
+    curse.target_type = TargetType::Enemy;
+    curse.is_debuff = true;
+    curse.activate_rate = 0;
+    world.data.skill_data.insert_for_test(curse.clone());
+
+    world.force_rolls([99; 8]);
+    effects::apply_skill_effects(&mut world, curser, CASTER, &curse);
+    assert_eq!(transform_id(&world), 0, "a resisted curse changes nobody");
+}
+
 /// Frantic Curse (14524) spreads five templates over the hundred.
 #[test]
 fn frantic_curse_parses_its_templates() {

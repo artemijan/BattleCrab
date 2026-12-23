@@ -124,6 +124,28 @@ fn root_blocks_movement_requests() {
     );
 }
 
+/// `Root.onStart` → `stopMove(null)`: a root landing on a walking player
+/// stops them where they stand, rather than letting the walk already in
+/// flight run out.
+#[test]
+fn a_root_stops_a_walk_in_flight() {
+    let (mut world, _db, _l) = cc_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    handle_move_to_location(
+        &mut world,
+        VICTIM_CID,
+        &move_body((900, 0, 0), (50, 0, 0), 1),
+    );
+    assert!(world.objects.has_component::<Movement>(&VICTIM));
+
+    land(&mut world, ROOT_ID, VICTIM);
+    assert!(
+        !world.objects.has_component::<Movement>(&VICTIM),
+        "the root halts the walk"
+    );
+}
+
 /// A stunned player cannot cast; a rooted one still can.
 #[test]
 fn stun_blocks_casting_but_root_does_not() {
@@ -660,6 +682,36 @@ fn bluff_turns_the_target_but_not_a_raid_boss() {
         heading_of(&world, boss_oid),
         0,
         "a raid boss is immune — Java bails before the rotation"
+    );
+}
+
+/// `Bluff.instant` also names the siege Headquarters (35062): it must not
+/// rotate, whatever its template says.
+#[test]
+fn bluff_leaves_the_siege_headquarters_facing_its_way() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world.data.skill_data.insert_for_test(cc_skill(
+        9403,
+        SkillEffect::Bluff { chance: 100 },
+        "NONE",
+    ));
+    let hq = NPC_OID + 6;
+    add_test_npc(&mut world, hq, 35062, "Monster", 20, 100, 0, 0);
+    for (oid, h) in [(CASTER, 12_000), (hq, 0)] {
+        if let Some(p) = world.objects.get_component_mut::<Position>(&oid) {
+            p.heading = h;
+        }
+    }
+    world.force_rolls([0; 8]);
+    land(&mut world, 9403, hq);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Position>(&hq)
+            .map(|p| p.heading),
+        Some(0),
+        "the Headquarters does not turn"
     );
 }
 

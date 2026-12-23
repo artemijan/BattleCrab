@@ -256,6 +256,62 @@ fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     );
 }
 
+/// `DisableTargeting.onStart`: the bearer drops its own target and its
+/// attack order. `Untargetable.onStart` (a player bearer): whoever had the
+/// bearer selected lets go.
+#[test]
+fn targeting_effects_drop_the_selections_they_forbid() {
+    let (mut world, _db, _l) = cc2_world();
+    world.data.skill_data.insert_for_test(cc_skill(
+        9327,
+        SkillEffect::DisableTargeting,
+        "TARGETING_DISABLED",
+    ));
+    world.data.skill_data.insert_for_test(cc_skill(
+        9328,
+        SkillEffect::Untargetable,
+        "UNTARGETABLE",
+    ));
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+
+    world
+        .objects
+        .get_component_mut::<TargetRef>(&VICTIM)
+        .unwrap()
+        .0 = Some(NPC_OID);
+    world.objects.add_components(
+        &VICTIM,
+        Intent(model::PlayerIntent::Attack {
+            target_object_id: NPC_OID,
+        }),
+    );
+    land(&mut world, 9327, VICTIM);
+    assert_eq!(
+        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        None,
+        "the disabled player lets go of the mob"
+    );
+    assert!(
+        !world.objects.has_component::<Intent>(&VICTIM),
+        "and stops attacking it"
+    );
+
+    effects::handle_buff_expire(&mut world, VICTIM, 9327);
+    world
+        .objects
+        .get_component_mut::<TargetRef>(&VICTIM)
+        .unwrap()
+        .0 = Some(CASTER);
+    land(&mut world, 9328, CASTER);
+    assert_eq!(
+        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        None,
+        "nobody keeps an untargetable player selected"
+    );
+}
+
 /// G34 S4 sub-slice 3 — `TargetMe` (Aggression 28, Aggression Aura 18) and
 /// `TargetMeProbability` (Vengeance 368).
 ///

@@ -373,11 +373,15 @@ pub(super) fn magical_attack_mp(
     }
     let m_atk = effects::caster_m_atk(world, caster_oid);
     let m_def = effects::target_m_def(world, target_oid);
-    // `calcMagicAffected`: `defence` is the target's mDef only for
-    // an *active bad* skill — all four of these are.
+    // `calcMagicAffected`: a debuff is refused before any roll by an
+    // `AbnormalShield` block (spending it) or `DEBUFF_BLOCK`; otherwise
+    // `defence` is the target's mDef only for an *active bad* skill — all
+    // four of these are.
+    let shielded = skill.is_debuff
+        && (effects::control::consume_abnormal_shield(world, target_oid)
+            || crate::game_loop::abnormal::is_debuff_blocked(world, target_oid));
     let defence = if skill.is_bad() { m_def } else { 0.0 };
-    let gaussian = world.roll_gaussian();
-    if !formulas::magic::calc_magic_affected(m_atk, defence, gaussian) {
+    if shielded || !formulas::magic::calc_magic_affected(m_atk, defence, world.roll_gaussian()) {
         // Java messages both sides and bails.
         helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::YOUR_ATTACK_HAS_FAILED);
         helpers::send_sm_to_player(

@@ -348,6 +348,44 @@ fn randomize_hate_refuses_to_pass_aggro_to_a_clan_mate() {
     );
 }
 
+/// A confused **player** attacks the bystander, not just selects it: Java's
+/// `setTarget` + `setIntention(ATTACK)` both run. The port used to stop at
+/// the target swap, so Madness left a player idly staring at a mob.
+#[test]
+fn a_confused_player_attacks_the_bystander() {
+    let (mut world, _db, _l) = confuse_world();
+    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = 7002;
+    let _v = ingame_caster(&mut world, 2, victim, 100, 0);
+    add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
+
+    // Magic-crit throwaway, the chance gate, then index 1 of
+    // `[CASTER, BYSTANDER_OID]` (the victim never sees itself).
+    world.force_rolls([0, 0, 1]);
+    cast(
+        &mut world,
+        9813,
+        vec![SkillEffect::Confuse { chance: 100 }],
+        80,
+        victim,
+    );
+    assert_eq!(
+        crate::game_loop::combat::target::current(&world, victim),
+        Some(BYSTANDER_OID),
+        "the bystander is selected"
+    );
+    assert!(
+        matches!(
+            world
+                .objects
+                .get_component::<Intent>(&victim)
+                .map(|i| &i.0),
+            Some(model::PlayerIntent::Attack { target_object_id }) if *target_object_id == BYSTANDER_OID
+        ),
+        "and attacked"
+    );
+}
+
 /// Java bails when the effected is not an `Attackable` — a player cannot have
 /// their "hate" randomized.
 #[test]

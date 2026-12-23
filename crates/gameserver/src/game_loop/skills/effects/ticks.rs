@@ -652,6 +652,31 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             .objects
             .remove_component::<crate::model::components::combat::AirBound>(&player_object_id);
     }
+    let expiring_has = |world: &World, pred: fn(&SkillEffect) -> bool| {
+        world
+            .data
+            .skill_data
+            .get(skill_id, expiring_level)
+            .is_some_and(|s| s.effects.iter().any(pred))
+    };
+    // `AbnormalShield.onExit`: the blocks left go with it.
+    if expiring_has(world, |e| matches!(e, SkillEffect::AbnormalShield { .. })) {
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::AbnormalShieldBlocks>(
+                &player_object_id,
+            );
+    }
+    // `Betray.onExit`: the servitor lets go of its owner (`setIntention(IDLE)`).
+    if expiring_has(world, |e| matches!(e, SkillEffect::Betray))
+        && crate::game_loop::servitor::owner_of(world, player_object_id).is_some()
+    {
+        crate::game_loop::servitor::summon_idle(world, player_object_id);
+    }
+    // `BlockActions.onExit`, the summon branch (the player one is below).
+    if expiring_has(world, |e| matches!(e, SkillEffect::BlockActions { .. })) {
+        super::control::block_actions_summon_exit(world, player_object_id, skill_id);
+    }
 
     // `ResurrectionSpecial.onExit` — the auto-resurrect. The buff does nothing
     // while it is up; what fires it is being *stripped*, which is what death

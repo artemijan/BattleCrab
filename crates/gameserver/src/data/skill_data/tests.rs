@@ -1859,6 +1859,7 @@ fn knock_back_and_blink_effects_parse() {
             angle: 180,
             range: 600,
             fly_type: FlyType::Dummy,
+            ..
         }]
     ));
     assert!(out.gaps.into_inner().effects.is_empty());

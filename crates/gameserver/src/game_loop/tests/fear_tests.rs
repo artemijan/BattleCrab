@@ -183,6 +183,54 @@ fn fear_stops_pushing_once_the_buff_is_gone() {
     assert_eq!(pos(&world, VICTIM), settled, "no buff, no more shoves");
 }
 
+/// `Fear.onStart` runs only for a fear that landed: a resisted one moves
+/// nobody. (The first shove used to fire from the instant pass, ahead of the
+/// land roll, so a resisted fear still threw its victim.)
+#[test]
+fn a_resisted_fear_moves_nobody() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut skill = fear_skill(9608);
+    skill.activate_rate = 0;
+    world.data.skill_data.insert_for_test(skill.clone());
+    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
+
+    // A 99 fails any land rate the bounds allow.
+    world.force_rolls([99; 8]);
+    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
+    assert!(
+        !crate::game_loop::abnormal::has_buff(&world, VICTIM, 9608),
+        "the fear was resisted"
+    );
+    assert!(dest(&world, VICTIM).is_none(), "so nobody is shoved");
+}
+
+/// A fear out-stacked by a stronger one of the same abnormal type is refused
+/// (`EffectList.addActive`), and a refused buff starts nothing.
+#[test]
+fn an_out_stacked_fear_moves_nobody() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut strong = fear_skill(9609);
+    strong.abnormal_type = "FEAR_STACK".into();
+    strong.abnormal_level = 2;
+    strong.effects = vec![SkillEffect::BlockControl];
+    let mut weak = fear_skill(9610);
+    weak.abnormal_type = "FEAR_STACK".into();
+    world.data.skill_data.insert_for_test(strong.clone());
+    world.data.skill_data.insert_for_test(weak.clone());
+    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
+
+    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &strong);
+    assert!(crate::game_loop::abnormal::has_buff(&world, VICTIM, 9609));
+    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &weak);
+    assert!(
+        !crate::game_loop::abnormal::has_buff(&world, VICTIM, 9610),
+        "the weaker fear is refused"
+    );
+    assert!(dest(&world, VICTIM).is_none(), "and shoves nobody");
+}
+
 // ---------------------------------------------------------------------------
 // canStart
 // ---------------------------------------------------------------------------

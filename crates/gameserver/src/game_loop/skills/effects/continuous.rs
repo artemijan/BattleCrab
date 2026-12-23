@@ -1,6 +1,4 @@
-use super::apply_block_actions_interrupt;
 use super::apply_buff_to_npc;
-use super::apply_mute_interrupt;
 use super::attribute_mod;
 use super::buffs_snapshot;
 use super::calc_general_trait_bonus;
@@ -203,6 +201,10 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TrackLimitedSkill
             // Its lock is lifted by the buff's exit.
             | SkillEffect::DisableSkill { .. }
+            // Their punishment starts in `onStart` (`control::start_effects`)
+            // and ends with the buff's exit, so the buff must land.
+            | SkillEffect::BlockParty
+            | SkillEffect::BlockAction { .. }
             // Empty in Java: the buff and its icon are the whole effect.
             | SkillEffect::AttackBehind
             | SkillEffect::ChangeFishingMastery
@@ -244,7 +246,10 @@ pub(crate) fn apply_continuous_effects(
     // `C1_HAS_RESISTED_YOUR_S2` and sees the `RESISTED` popup.
     if skill.is_debuff
         && caster_oid != target_oid
-        && (casting_resists_abnormal(world, target_oid, &skill.abnormal_type) || {
+        && (casting_resists_abnormal(world, target_oid, &skill.abnormal_type)
+            // `AbnormalShield`: a block left spends one and resists.
+            || super::control::consume_abnormal_shield(world, target_oid)
+            || {
             let range = crate::game_loop::helpers::stat_value(
                 world,
                 target_oid,
@@ -498,22 +503,6 @@ pub(crate) fn apply_continuous_effects(
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,
     };
-    // `BuffInfo._effector`: who cast it, for the effects that ask later
-    // (`ResurrectionSpecial` proposes in the caster's name).
-    if let Some(c) = world
-        .objects
-        .get_component_mut::<crate::model::skill::active_buff::BuffCasters>(&target_oid)
-    {
-        c.0.insert(skill.id, caster_oid);
-    } else {
-        world.objects.add_components(
-            &target_oid,
-            crate::model::skill::active_buff::BuffCasters(std::collections::HashMap::from([(
-                skill.id, caster_oid,
-            )])),
-        );
-    }
-
     // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
     // and immediately after `EffectList.add(info)`: "Check for mesmerizing
     // debuffs and increase resist level." Position matters — it is on the
@@ -531,6 +520,46 @@ pub(crate) fn apply_continuous_effects(
             world,
             target_oid,
             skill.basic_property,
+        );
+    }
+
+    // `EffectList.addActive`'s stacking verdict, asked before anything that
+    // only a *landed* buff may do: a player already under a stronger buff of
+    // the same abnormal type refuses this one, and Java then adds no
+    // `BuffInfo` — no `onStart`, no ticks, no `_effector` record. Java runs
+    // `continuousInstant` ahead of the refusal, which leaves a refused
+    // `Disarmor` holding its slot blocked for good; the port does what Java
+    // means and starts nothing for a refused buff. (An NPC's buff list keeps
+    // one buff per skill and never refuses.)
+    if !crate::game_loop::combat::is_npc_oid(target_oid)
+        && world
+            .objects
+            .get_component::<Buffs>(&target_oid)
+            .and_then(|b| {
+                crate::model::player_buffs::stacking_conflict(
+                    b,
+                    skill.id,
+                    &skill.abnormal_type,
+                    skill.abnormal_level,
+                )
+            })
+            .is_some_and(|(_, refused)| refused)
+    {
+        return false;
+    }
+    // `BuffInfo._effector`: who cast it, for the effects that ask later
+    // (`ResurrectionSpecial` proposes in the caster's name).
+    if let Some(c) = world
+        .objects
+        .get_component_mut::<crate::model::skill::active_buff::BuffCasters>(&target_oid)
+    {
+        c.0.insert(skill.id, caster_oid);
+    } else {
+        world.objects.add_components(
+            &target_oid,
+            crate::model::skill::active_buff::BuffCasters(std::collections::HashMap::from([(
+                skill.id, caster_oid,
+            )])),
         );
     }
 
@@ -586,38 +615,31 @@ pub(crate) fn apply_continuous_effects(
             // `Grow.onStart` — `setCollisionHeight/Radius(getTemplate()
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
-            SkillEffect::Distrust => super::control::distrust_start(world, caster_oid, target_oid),
+            // `continuousInstant`; the `onStart` hooks run from
+            // `control::start_effects` once the buff is on.
             SkillEffect::AirBind => super::control::air_bind_start(world, target_oid),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
-            SkillEffect::ReplaceSkillBySkill { .. } => {
-                crate::game_loop::skills::replace::start(world, target_oid, effect)
-            }
             // `continuousInstant`, run as the buff lands.
             SkillEffect::Disarmor { slot } => {
                 crate::game_loop::items::disarmor_start(world, target_oid, *slot)
             }
-            SkillEffect::Compelling => {
-                super::control::compelling_start(world, caster_oid, target_oid)
-            }
-            SkillEffect::DisableSkill { skill_ids } => {
-                crate::game_loop::skills::cast::disable_known_skills(world, target_oid, skill_ids);
-            }
             SkillEffect::AbsorbDamage { damage, per } => {
                 super::triggers::absorb_damage_start(world, target_oid, *damage, *per)
             }
-            SkillEffect::Hide => super::control::hide_start(world, target_oid),
-            // `KnockBack.continuousInstant` — the knock-down push. The
-            // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the
-            // landed buff triggers below.
+            // `KnockBack.continuousInstant` — `startParalyze()`, raid or not,
+            // then the knock-down push unless one already holds the victim.
             SkillEffect::KnockBack {
                 distance,
                 knock_down: true,
                 fly_type,
                 timing,
-            } if !knocked_down => {
-                super::knock_back(
-                    world, caster_oid, target_oid, *distance, true, *fly_type, *timing,
-                );
+            } => {
+                super::control::start_paralyze(world, target_oid);
+                if !knocked_down {
+                    super::knock_back(
+                        world, caster_oid, target_oid, *distance, true, *fly_type, *timing,
+                    );
+                }
             }
             _ => {}
         }
@@ -630,10 +652,7 @@ pub(crate) fn apply_continuous_effects(
     // isn't reflected client-side until respawn; the combat math uses it now).
     if crate::game_loop::combat::is_npc_oid(target_oid) {
         apply_buff_to_npc(world, target_oid, buff, skill.id);
-        if skill.effect_flags() & crate::model::skill::effect_flag::BLOCK_ACTIONS != 0 {
-            apply_block_actions_interrupt(world, target_oid);
-        }
-        apply_mute_interrupt(world, target_oid, skill);
+        super::control::start_effects(world, caster_oid, target_oid, skill);
         if !permanent {
             world.scheduler.schedule(
                 expires_at_tick,
@@ -706,10 +725,7 @@ pub(crate) fn apply_continuous_effects(
         // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
         // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
         recompute_max_vitals(world, target_oid);
-        if skill.effect_flags() & crate::model::skill::effect_flag::BLOCK_ACTIONS != 0 {
-            apply_block_actions_interrupt(world, target_oid);
-        }
-        apply_mute_interrupt(world, target_oid, skill);
+        super::control::start_effects(world, caster_oid, target_oid, skill);
         // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats(true)`
         // follows with `broadcastUserInfo()`. Without this the client shows the
         // buff icon but never the changed stats or movement speed (and other
