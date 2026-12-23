@@ -43,6 +43,9 @@ pub(crate) struct DamageHit {
     /// skill)` overload, which `Summon` and `Doppelganger` override to tell
     /// the owner what their creature took. `doAttack`'s calls are not.
     pub overload: bool,
+    /// `directlyToHp` — a player's CP does not soak the hit. Backstab's
+    /// `doAttack` is the one skill caller that sets it.
+    pub direct_to_hp: bool,
 }
 
 impl DamageHit {
@@ -57,6 +60,7 @@ impl DamageHit {
         cast_range: 0,
         skill_id: 0,
         overload: false,
+        direct_to_hp: false,
     };
 }
 
@@ -225,9 +229,23 @@ pub(crate) fn apply_attack_damage(
         // `apply_skill_damage` sets the hit's skill around this call.
         skill_id: world.quest_attack_skill.unwrap_or(0),
         overload: false,
+        direct_to_hp: false,
     };
-    absorb_damage_to_hp(world, attacker, target, damage, is_dot, skill_magic);
-    absorb_damage_to_mp(world, attacker, target, damage, is_dot, skill_magic);
+    apply_attack_hit(world, attacker, target, damage, hit);
+}
+
+/// [`apply_attack_damage`] with the whole `doAttack` context supplied — what
+/// a skill hit needs to pass Backstab's `directlyToHp`.
+pub(crate) fn apply_attack_hit(
+    world: &mut World,
+    attacker: i32,
+    target: i32,
+    damage: f64,
+    hit: DamageHit,
+) {
+    let skill_magic = hit.skill.then_some(hit.magic);
+    absorb_damage_to_hp(world, attacker, target, damage, hit.dot, skill_magic);
+    absorb_damage_to_mp(world, attacker, target, damage, hit.dot, skill_magic);
     apply_physical_damage(world, attacker, target, damage, hit);
     reflect_damage(world, attacker, target, damage, hit, skill_magic);
 }
@@ -519,7 +537,7 @@ pub(crate) fn apply_physical_damage(
                 crate::game_loop::skills::effects::try_break_stun(world, target);
                 crate::game_loop::skills::effects::try_break_real_target(world, target);
             }
-            player_receive_damage(world, target, attacker, damage);
+            player_receive_damage_ex(world, target, attacker, damage, hit.direct_to_hp);
         }
         Some(damage)
     };
@@ -1114,6 +1132,9 @@ fn transfer_damage_to_player(
     damage - f64::from(transfer)
 }
 
+/// [`player_receive_damage_ex`] without `directlyToHp` — the tests' shorthand
+/// for a plain hit (`apply_physical_damage` passes the hit's own flag).
+#[cfg(test)]
 pub(crate) fn player_receive_damage(
     world: &mut World,
     player_oid: i32,
@@ -1123,10 +1144,10 @@ pub(crate) fn player_receive_damage(
     player_receive_damage_ex(world, player_oid, attacker_oid, damage, false)
 }
 
-/// [`player_receive_damage`] with Java's `directlyToHp` flag exposed —
+/// A player's `reduceCurrentHp` with Java's `directlyToHp` flag —
 /// `reduceCurrentHp`'s fifth argument, which `PlayerStatus.reduceHp` reads as
-/// "skip the CP pool entirely". Only environmental damage sets it (drowning is
-/// the one ported caller); ordinary hits go through the wrapper above.
+/// "skip the CP pool entirely". Environmental damage (drowning, falling) and
+/// Backstab (through [`DamageHit::direct_to_hp`]) set it.
 pub(crate) fn player_receive_damage_ex(
     world: &mut World,
     player_oid: i32,

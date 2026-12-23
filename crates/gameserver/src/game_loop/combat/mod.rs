@@ -52,7 +52,7 @@ pub(crate) use attack::{abort_attack, attacker_display_name, do_auto_attack, han
 #[cfg(test)]
 pub(crate) use damage::player_receive_damage;
 pub(crate) use damage::{
-    ATTACK_TIMEOUT_TICKS, DamageHit, apply_attack_damage, apply_physical_damage,
+    ATTACK_TIMEOUT_TICKS, DamageHit, apply_attack_damage, apply_attack_hit, apply_physical_damage,
     do_attack_multipliers, fire_damage_events, npc_receive_damage, npc_wake_on_attacked,
     player_receive_damage_ex,
 };
@@ -471,21 +471,26 @@ pub(crate) fn send_shield_message(world: &World, target_oid: i32, shield: u8) {
     crate::game_loop::helpers::send_sm_bare_to_player(world, target_oid, id);
 }
 
-/// `Formulas.calcShldUse(attacker, target)`: the block roll with its message.
-/// A back attack is not blocked unless the target shields from every angle.
+/// `Formulas.calcShldUse(attacker, target)`: the block roll with its message,
+/// for every skill that opens on the shield switch (the physical-skill family,
+/// the blows, `EnergyDamage`, `MagicalDamageRange`, `MagicalDamageMp`, item
+/// skills). An attacker outside the target's 120° front arc is not blocked
+/// unless the target shields from every angle, and a ranged attacker
+/// (`getAttackType().isRanged()`, an NPC archer's template type included)
+/// raises the rate by 30 %.
+///
+/// The two rolls are consumed even when the target has no shield — it is the
+/// *rate* that is zero, not the roll that is skipped — the same shape as the
+/// swing's [`attack::roll_landed_hit`].
 pub(crate) fn roll_shield_use(world: &mut World, attacker_oid: i32, target_oid: i32) -> u8 {
-    use crate::model::formulas::physical::{SHIELD_NONE, calc_shield_use};
-    let (Some(a), Some(t)) = (combatant(world, attacker_oid), combatant(world, target_oid)) else {
-        return SHIELD_NONE;
-    };
-    let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
-    let from_behind = matches!(position, crate::model::movement::Position::Back)
-        && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
-    let ranged = ranged::attacker_is_ranged(world, attacker_oid);
+    use crate::model::formulas::physical::calc_shield_use;
+    let (_, shield_rate, con_bonus) = shield_stats(world, target_oid);
+    let from_behind = outside_shield_arc(world, attacker_oid, target_oid);
+    let ranged = ranged::is_ranged(ranged::attack_type(world, attacker_oid));
     let (rate_roll, perfect_roll) = (world.roll(100), world.roll(100));
     let shield = calc_shield_use(
-        t.shield_rate,
-        t.con_bonus,
+        shield_rate,
+        con_bonus,
         ranged,
         from_behind,
         rate_roll,
@@ -493,6 +498,29 @@ pub(crate) fn roll_shield_use(world: &mut World, attacker_oid: i32, target_oid: 
     );
     send_shield_message(world, target_oid, shield);
     shield
+}
+
+/// `calcShldUse`'s `degreeside` test: the attacker is more than 60° off the
+/// target's facing, and the target is not `PHYSICAL_SHIELD_ANGLE_ALL`.
+///
+/// Java compares `|calculateDirectionTo(attacker) - heading°|` without
+/// wrapping, so a target facing 10° does not block an attacker at 350°, 20°
+/// in front of it; the difference is taken around the circle here instead
+/// (round 7).
+fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
+    if crate::game_loop::abnormal::shields_from_all_angles(world, target_oid) {
+        return false;
+    }
+    let (Some(a), Some(t)) = (
+        world.objects.get_component::<Position>(&attacker_oid),
+        world.objects.get_component::<Position>(&target_oid),
+    ) else {
+        return false;
+    };
+    let bearing = f64::from(a.y - t.y).atan2(f64::from(a.x - t.x)).to_degrees();
+    let off = (bearing - crate::game_loop::skills::affect::heading_to_degree(t.heading))
+        .rem_euclid(360.0);
+    off.min(360.0 - off) > 60.0
 }
 
 /// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus)`.

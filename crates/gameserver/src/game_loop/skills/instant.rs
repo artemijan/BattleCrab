@@ -332,35 +332,9 @@ pub(super) fn magical_attack_range(
         ..
     } = *ctx;
     // The shield roll, angle-gated exactly like the melee path (Aegis makes
-    // every angle a front angle). `combatant` carries the resolved shield
-    // stats and positions the melee swing reads.
-    let caster_ranged = crate::game_loop::combat::ranged::attacker_is_ranged(world, caster_oid);
-    let (shield, target_shield_def) = {
-        let (a, t) = (
-            crate::game_loop::combat::combatant(world, caster_oid),
-            crate::game_loop::combat::combatant(world, target_oid),
-        );
-        match (a, t) {
-            (Some(a), Some(t)) => {
-                let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
-                let from_behind = matches!(position, crate::model::movement::Position::Back)
-                    && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
-                (
-                    formulas::physical::calc_shield_use(
-                        t.shield_rate,
-                        t.con_bonus,
-                        caster_ranged,
-                        from_behind,
-                        world.roll(100),
-                        world.roll(100),
-                    ),
-                    t.shield_def,
-                )
-            }
-            _ => (formulas::physical::SHIELD_NONE, 0.0),
-        }
-    };
-    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
+    // every angle a front angle), with its message.
+    let (target_shield_def, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
+    let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
     } else {
@@ -418,19 +392,13 @@ pub(super) fn magical_attack_mp(
         return;
     }
 
+    // `effector.isAlikeDead()` — `instant`'s first line, after `calcSuccess`.
+    if helpers::is_alike_dead(world, caster_oid) {
+        return;
+    }
     // `calcShldUse` — a perfect block cuts the drain to 1.
-    let (shield_def, shield_rate, con_bonus) =
-        crate::game_loop::combat::shield_stats(world, target_oid);
-    let caster_ranged = crate::game_loop::combat::ranged::attacker_is_ranged(world, caster_oid);
-    let (rate_roll, perfect_roll) = (world.roll(100), world.roll(100));
-    let shield = formulas::physical::calc_shield_use(
-        shield_rate,
-        con_bonus,
-        caster_ranged,
-        false,
-        rate_roll,
-        perfect_roll,
-    );
+    let (shield_def, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
+    let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
 
     // Java: `mcrit = _critical && Formulas.calcCrit(skill.getMagicCriticalRate(), …)`.
     // All four skills are `<isMagic>1</isMagic>`, and `calcCrit`'s
@@ -457,10 +425,13 @@ pub(super) fn magical_attack_mp(
         })
         .and_then(|inv| crate::model::brooch_jewel::active_sapphire(inv))
         .map_or(0.0, |j| j.bonus);
-    let failure = effects::roll_magic_failure(world, caster_oid, target_oid, skill, false);
-    let damage = if shield == formulas::physical::SHIELD_PERFECT {
+    // A perfect block returns 1 before `calcManaDam` reaches its failure
+    // roll and its crit line.
+    let perfect = shield == formulas::physical::SHIELD_PERFECT;
+    let damage = if perfect {
         1.0
     } else {
+        let failure = effects::support::roll_mana_failure(world, caster_oid, target_oid, skill);
         formulas::magic::calc_mana_dam(
             m_atk,
             m_def
@@ -502,7 +473,11 @@ pub(super) fn magical_attack_mp(
         }
         drained
     };
-    if drain_crit {
+    // `effected.stopEffectsOnDamage()` once `damage > 0`, as a hit would.
+    if damage > 0.0 {
+        effects::stop_effects_on_damage(world, target_oid);
+    }
+    if drain_crit && !perfect {
         helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::M_CRITICAL);
     }
     helpers::send_sm_to_player(
@@ -618,6 +593,10 @@ pub(super) fn blow(
     if !landed {
         return;
     }
+    // `effector.isAlikeDead()` — `instant`'s first line, past `calcSuccess`.
+    if helpers::is_alike_dead(world, caster_oid) {
+        return;
+    }
 
     // `calcBlowDamage` opens on the shield switch: a normal block
     // adds the shield's sDef, a perfect one `return 1` outright.
@@ -662,14 +641,11 @@ pub(super) fn blow(
         }
     };
     // FatalBlow/Backstab double on a `calcCrit` roll; SoulBlow
-    // (`critical_chance == None`) doesn't. Java rolls this *after*
-    // the perfect-block shortcut, but on that path the 1 is
-    // returned before the crit is ever consulted — so the roll is
-    // kept here (it stays in the RNG stream either way) and simply
-    // has nothing to double.
+    // (`critical_chance == None`) doesn't. The roll sits in the handler,
+    // after `calcBlowDamage` has returned — so a perfect block's 1 doubles
+    // to 2 like any other result (round 7: the port left it at 1).
     if let Some(cc) = critical_chance
         && effects::roll_physical_skill_crit(world, caster_oid, cc)
-        && defence.is_some()
     {
         damage *= 2.0;
     }
@@ -688,7 +664,8 @@ pub(super) fn blow(
         damage *= 1.0 + f64::from(souls) * 0.048;
     }
     // Java passes `critical = true` to `doAttack` for every blow, so
-    // it always shows as a critical hit.
+    // it always shows as a critical hit; Backstab alone passes
+    // `directlyToHp = true`, so a player's CP does not soak it.
     effects::apply_skill_damage(
         world,
         caster_oid,
@@ -696,6 +673,7 @@ pub(super) fn blow(
         effects::SkillHit {
             damage,
             crit: true,
+            direct_to_hp: backstab,
             over_hit: skill.over_hit,
             skill_id: skill.id,
             cast_range: skill.cast_range,
@@ -716,6 +694,14 @@ pub(super) fn lethal(
         target_oid,
         ..
     } = *ctx;
+    // `effector.isPlayer() && !getAccessLevel().canGiveDamage()`.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&caster_oid)
+        .is_some_and(|p| !p.access_level_def(&world.data).give_damage)
+    {
+        return;
+    }
     // `skill.getMagicLevel() < effected.getLevel() - 6`: silently
     // refused against a target too far above the skill's level.
     let target_level = effects::creature_level(world, target_oid);
@@ -748,14 +734,17 @@ pub(super) fn lethal(
     }
     // None of the four outcome messages below take parameters
     // (`"Lethal Strike!"`, `"Half-Kill!"`, …).
-    //
-    // Java's `canGiveDamage()` gate is a GM access-level permission, not
-    // modelled here.
     let caster_client = helpers::client_for_player(world, caster_oid);
     let is_player_target = world
         .objects
         .get_component::<crate::model::Player>(&target_oid)
         .is_some();
+    // `effected.isMonster() || effected.isSummon()` — the only non-players
+    // whose HP a lethal touches; a guard or other plain `Attackable` keeps it
+    // (the caster still hears the strike).
+    let hp_target = !is_player_target
+        && (npc::npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+            || crate::game_loop::servitor::owner_of(world, target_oid).is_some());
     // `Lethal.instant`'s `chanceMultiplier` — **both** halves:
     // `calcAttributeBonus * calcGeneralTraitBonus(…, false)`. It
     // scales the full- and half-kill chances alike, so a victim
@@ -805,7 +794,9 @@ pub(super) fn lethal(
         }
         return;
     }
-    if world.roll(100) < ((full_lethal) * lethal_amod) as i32 {
+    // `Rnd.get(100) < chance` against the unrounded `double` (round 7: the
+    // port truncated the chance first, so 5.5 % lost the roll of 5).
+    if f64::from(world.roll(100)) < full_lethal * lethal_amod {
         if is_player_target {
             if let Some(v) = world
                 .objects
@@ -817,7 +808,7 @@ pub(super) fn lethal(
                 v.cur_hp = 1.0;
             }
             helpers::send_sm_bare_to_player(world, target_oid, sm_ids::LETHAL_STRIKE);
-        } else if crate::game_loop::combat::is_npc_oid(target_oid)
+        } else if hp_target
             && let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid)
         {
             v.cur_hp = 1.0;
@@ -826,7 +817,7 @@ pub(super) fn lethal(
         if let Some(client_id) = caster_client {
             helpers::send_sm_bare_to_client(world, client_id, sm_ids::HIT_WITH_LETHAL_STRIKE);
         }
-    } else if world.roll(100) < ((half_lethal) * lethal_amod) as i32 {
+    } else if f64::from(world.roll(100)) < half_lethal * lethal_amod {
         if is_player_target {
             if let Some(v) = world
                 .objects
@@ -840,7 +831,7 @@ pub(super) fn lethal(
                 target_oid,
                 sm_ids::YOUR_CP_WAS_DRAINED_BECAUSE_YOU_WERE_HIT_WITH_A_HALF_KILL_SKILL,
             );
-        } else if crate::game_loop::combat::is_npc_oid(target_oid)
+        } else if hp_target
             && let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid)
         {
             v.cur_hp *= 0.5;
@@ -1745,13 +1736,17 @@ fn hp_effect_damage(
     );
 }
 
-/// The `(skill_id, skill_level)` of every buff currently up on a target.
+/// The `(skill_id, skill_level)` of every active buff up on a target — Java's
+/// `_actives`, which is all `stopEffects(filter, …)` walks; passives live in
+/// their own list (round 7: they were walked too, and now that
+/// `DispelBySlotProbability` rolls for every candidate they would each have
+/// spent a roll).
 ///
 /// Snapshotted into a Vec because both dispel paths re-enter `world.data` to
 /// decide what to strip, which they cannot do while the `Buffs` borrow is live.
 fn buffs_on(world: &World, target_oid: i32) -> Vec<(i32, i32)> {
     crate::game_loop::skills::effects::buffs_snapshot(world, target_oid, |b| {
-        Some((b.skill_id, b.skill_level))
+        (!b.passive).then_some((b.skill_id, b.skill_level))
     })
 }
 
@@ -1762,6 +1757,10 @@ pub(super) fn dispel_by_slot(
     dispel: &[(String, i32)],
 ) {
     let CastCtx { target_oid, .. } = *ctx;
+    // `effected.isRaid()` refuses the whole dispel (round 7).
+    if npc::is_raid_npc(world, target_oid) {
+        return;
+    }
     // Java `DispelBySlot.instant`: stop each active effect whose
     // originating skill's `<abnormalType>` is in the dispel set and
     // whose `abnormalLevel` is at or below the listed level (a
@@ -1821,6 +1820,10 @@ pub(super) fn dispel_by_slot_probability(
     rate: i32,
 ) {
     let CastCtx { target_oid, .. } = *ctx;
+    // `effected.isRaid()` refuses the whole dispel (round 7).
+    if npc::is_raid_npc(world, target_oid) {
+        return;
+    }
     // Java `DispelBySlotProbability.instant`: the same cleanse as
     // `DispelBySlot`, except the `rate`% roll is evaluated **per
     // buff** inside the predicate — so a 40% Mass Warrior Bane
@@ -1838,15 +1841,19 @@ pub(super) fn dispel_by_slot_probability(
     let candidates = buffs_on(world, target_oid);
     let mut to_dispel: Vec<i32> = Vec::new();
     for (sid, slvl) in candidates {
-        let matches = world
+        let Some((replaceable, listed)) = world
             .data
             .skill_data
             .get(sid, slvl)
-            .is_some_and(|bs| !bs.stay_after_death && dispel.contains(&bs.abnormal_type));
-        // Roll per candidate, and only for candidates that match —
-        // keeping the roll count (and so the RNG stream) tied to the
-        // buffs actually at risk, as in Java's predicate.
-        if matches && world.roll(100) < rate {
+            .map(|bs| (!bs.stay_after_death, dispel.contains(&bs.abnormal_type)))
+        else {
+            continue;
+        };
+        // Java's predicate is `!irreplaceable && Rnd.get(100) < rate &&
+        // listed`: the roll comes *before* the type test, so every
+        // replaceable effect spends one, listed or not (round 7: the port
+        // rolled only for listed ones).
+        if replaceable && world.roll(100) < rate && listed {
             to_dispel.push(sid);
         }
     }

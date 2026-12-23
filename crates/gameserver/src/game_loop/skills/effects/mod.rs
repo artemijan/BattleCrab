@@ -192,6 +192,29 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
     )
 }
 
+/// The damage handlers whose `instant` opens on `if (effector.isAlikeDead())
+/// return;` — dead or faking it, the caster lands nothing. Checked after
+/// `calcSuccess` (the evasion roll), as Java runs it. The blows check it
+/// inside [`instant::blow`], past their own landing roll; `MagicalDamageMp`
+/// and `MagicalAbnormalDispelDamage` inside theirs. `EnergyDamage`,
+/// `MagicalDamageRange`, `Lethal` and `RealDamage` have no such line.
+fn refuses_alike_dead_caster(effect: &SkillEffect) -> bool {
+    matches!(
+        effect,
+        SkillEffect::MagicalDamage { .. }
+            | SkillEffect::MagicalSoulDamage { .. }
+            | SkillEffect::MagicalDamageByAbnormal { .. }
+            | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+            | SkillEffect::PhysicalDamage { .. }
+            | SkillEffect::PhysicalDamageHpLink { .. }
+            | SkillEffect::PhysicalDamageSaveHp { .. }
+            | SkillEffect::PhysicalDamageWeaponBonus { .. }
+            | SkillEffect::PhysicalSoulDamage { .. }
+            | SkillEffect::HpDrain { .. }
+            | SkillEffect::DeathLink { .. }
+    )
+}
+
 /// `Formulas.calcSkillEvasion` — a flat per-`magicType` dodge chance
 /// (`Rnd.get(100) < getSkillEvasionTypeValue(skill.getMagicType())`), granted
 /// by `SkillEvasion` (Ultimate Evasion 111, Evasion 446 — both bucket 0, the
@@ -638,6 +661,11 @@ pub(crate) fn apply_skill_effects(
         if is_damage_effect(effect) && skill_evasion_dodges(world, caster_oid, target_oid, skill) {
             continue;
         }
+        if refuses_alike_dead_caster(effect)
+            && crate::game_loop::helpers::is_alike_dead(world, caster_oid)
+        {
+            continue;
+        }
         match effect {
             // Pet food. Java branches on the *effected*: a pet's own bar is
             // filled through `servitor::apply_food_skill` (which targets the
@@ -913,7 +941,8 @@ pub(crate) fn apply_skill_effects(
             // getCharges())`), and a refused `decreaseCharges` reports the
             // skill unusable and lands nothing.
             // `_weaponBonus.get(effector.getAttackType())`: an unarmed
-            // creature's attack type is its template's, FIST.
+            // creature's attack type is its template's — FIST for a player,
+            // the `<attack type>` for an NPC.
             SkillEffect::PhysicalDamageWeaponBonus {
                 power,
                 p_def_mod,
@@ -921,9 +950,7 @@ pub(crate) fn apply_skill_effects(
                 ignore_shield_defence,
                 weapon_bonus,
             } => {
-                let attack_type =
-                    crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
-                        .unwrap_or(crate::data::item_data::kinds::WeaponType::Fist);
+                let attack_type = crate::game_loop::combat::ranged::attack_type(world, caster_oid);
                 let bonus = weapon_bonus
                     .iter()
                     .find(|(w, _)| *w == attack_type)

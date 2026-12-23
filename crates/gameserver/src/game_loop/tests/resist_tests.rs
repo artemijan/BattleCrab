@@ -304,6 +304,37 @@ fn zero_rate_dispel_strips_nothing() {
     assert!(has_buff(&world, VICTIM, 9422));
 }
 
+/// Java's predicate is `!irreplaceable && Rnd.get(100) < rate && listed`: the
+/// roll comes before the type test, so **every** replaceable effect spends one,
+/// listed or not. The port rolled only for listed types, which shifted every
+/// roll after the first unlisted buff.
+#[test]
+fn a_probability_dispel_rolls_for_unlisted_buffs_too() {
+    let (mut world, _db, _l) = seed_dispel_world();
+    world.data.skill_data.insert_for_test(base_skill(
+        9420,
+        vec![SkillEffect::DispelBySlotProbability {
+            dispel: vec!["SPEED_UP".into(), "IMPROVE_SPEED_AVOID_UP".into()],
+            rate: 50,
+        }],
+    ));
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    for id in [9421, 9422, 9423] {
+        land_skill_on_target(&mut world, id, VICTIM);
+    }
+    // Passives are not walked (Java keeps them out of `_actives`), so the
+    // roll count is these three buffs'.
+    assert_eq!(live_buffs(&world, VICTIM).len(), 3);
+
+    // Magic crit, then one losing roll per buff — 9423 (unlisted) included —
+    // and a sentinel that must be left over.
+    world.force_rolls([999, 99, 99, 99, 0]);
+    land_skill_on_target(&mut world, 9420, VICTIM);
+    assert_eq!(world.forced_rolls_len(), 1, "three buffs, three rolls");
+    assert_eq!(live_buffs(&world, VICTIM).len(), 3, "every roll lost");
+}
+
 // ---------------------------------------------------------------------------
 // Trait resistances (G16 sweep) — `DefenceTrait` vs a debuff's `<trait>`
 // ---------------------------------------------------------------------------
@@ -530,4 +561,26 @@ fn a_defence_trait_buff_installs_and_removes_its_resistance() {
         calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, CASTER, TraitType::Sleep, false),
         1.0
     );
+}
+
+/// `removeDefenceTrait` forgets a trait only when its sum is back to exactly
+/// 0: a vulnerability (the dist's negative `DefenceTrait` values) that
+/// outlasts a resistance stays negative. The port dropped any sum at or below
+/// zero, so the vulnerability vanished with the resistance.
+#[test]
+fn a_vulnerability_outlives_the_resistance_on_top_of_it() {
+    use crate::game_loop::skills::effects::{merge_defence_traits, remove_defence_traits};
+    use crate::model::components::stats::DefenceTraits;
+    use model::skill::traits::TraitType;
+
+    let (mut world, _db, _l) = cast_test_world();
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    merge_defence_traits(&mut world, VICTIM, &[(TraitType::Hold, -0.11)]);
+    merge_defence_traits(&mut world, VICTIM, &[(TraitType::Hold, 0.05)]);
+    remove_defence_traits(&mut world, VICTIM, &[(TraitType::Hold, 0.05)]);
+    let left = world
+        .objects
+        .get_component::<DefenceTraits>(&VICTIM)
+        .and_then(|dt| dt.resist.get(&TraitType::Hold).copied());
+    assert!(left.is_some_and(|v| (v + 0.11).abs() < 1e-9), "{left:?}");
 }

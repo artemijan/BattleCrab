@@ -411,3 +411,86 @@ fn a_trait_resistance_lowers_the_lethal_chance() {
         "a 50% SHOCK resistance halves the kill chance and the same roll misses"
     );
 }
+
+/// A no-trait `Lethal` riding the 1160 fixture, well above the mob's level.
+fn lethal_skill(world: &World, full_lethal: f64) -> model::skill::Skill {
+    use model::skill::effects::SkillEffect;
+    let mut skill = world.data.skill_data.get(1160, 1).expect("fixture").clone();
+    skill.id = 9902;
+    skill.magic_type = 0;
+    skill.activate_rate = -1;
+    skill.magic_level = 80;
+    skill.trait_type = model::skill::traits::TraitType::None;
+    skill.effects = vec![SkillEffect::Lethal {
+        full_lethal,
+        half_lethal: 0.0,
+    }];
+    skill
+}
+
+/// Fill `oid`'s HP bar and return its size.
+fn fill_hp(world: &mut World, oid: i32) -> f64 {
+    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    v.cur_hp = f64::from(v.max_hp);
+    v.cur_hp
+}
+
+/// `Rnd.get(100) < _fullLethal * chanceMultiplier` compares against the
+/// unrounded `double`: a 5.5 % strike lands on a roll of 5. The port cast the
+/// chance to `int` first, so 5 lost.
+#[test]
+fn a_fractional_lethal_chance_keeps_its_fraction() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    fill_hp(&mut world, npc_oid);
+    let skill = lethal_skill(&world, 5.5);
+    // Magic-crit throwaway, the instant-kill-resist roll (resist 0), then the
+    // full-lethal roll.
+    world.force_rolls([0, 0, 5]);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+    assert_eq!(world.objects.get_component::<Vitals>(&npc_oid).unwrap().cur_hp, 1.0);
+}
+
+/// `effected.isMonster() || effected.isSummon()`: a lethal that lands on any
+/// other NPC — a guard here — leaves its HP alone. The port cut every NPC's.
+#[test]
+fn a_lethal_leaves_a_non_monster_npcs_hp_alone() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let guard = NPC_OID + 15;
+    add_test_npc(&mut world, guard, 40070, "Guard", 5, 40, 0, 0);
+    let full = fill_hp(&mut world, guard);
+    let skill = lethal_skill(&world, 100.0);
+    world.force_rolls([0, 0, 0]);
+    effects::apply_skill_effects(&mut world, 3001, guard, &skill);
+    assert_eq!(world.objects.get_component::<Vitals>(&guard).unwrap().cur_hp, full);
+}
+
+/// `effector.isPlayer() && !getAccessLevel().canGiveDamage()` refuses the
+/// whole effect: a GM tier with `giveDamage="false"` cannot execute either.
+#[test]
+fn a_caster_without_give_damage_cannot_lethal() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    world
+        .data
+        .admin
+        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+            level: 80,
+            is_gm: true,
+            give_damage: false,
+            ..Default::default()
+        });
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .access_level = 80;
+    let full = fill_hp(&mut world, npc_oid);
+    let skill = lethal_skill(&world, 100.0);
+    world.force_rolls([0, 0, 0]);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+    assert_eq!(world.objects.get_component::<Vitals>(&npc_oid).unwrap().cur_hp, full);
+}

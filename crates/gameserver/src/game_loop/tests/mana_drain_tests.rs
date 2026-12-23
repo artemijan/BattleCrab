@@ -6,6 +6,7 @@
 //! Seal of Gloom 1210 pair it with an already-ported `ManaDamOverTime`, so they
 //! landed but did none of the up-front damage.
 
+use super::*;
 use crate::model::formulas;
 use crate::model::formulas::magic::MagicFailure;
 use crate::model::skill::effects::SkillEffect;
@@ -326,4 +327,89 @@ fn the_two_debuffs_and_the_two_nukes_differ_in_badness() {
             "skill {id} is a debuff"
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// The cast, end to end
+// ---------------------------------------------------------------------------
+
+/// Round 7, `calcManaDam`'s failure and the handler's tail:
+///
+/// - the failure is **one** `calcMagicSuccess` roll, not `calcMagicDam`'s pair,
+///   and its line is "damage is decreased because C1 resisted C2's magic"
+///   (2280);
+/// - a drain that took MP ends the target's `removedOnDamage` effects
+///   (`stopEffectsOnDamage`), as a hit would.
+#[test]
+fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
+    use crate::game_loop::abnormal::has_buff;
+    use crate::model::skill::Skill;
+    use crate::model::skill::effects::StatModifierEffect;
+    use crate::model::skill::target::OperateType;
+    use crate::model::stats::{Stat, StatModifierType};
+    use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mob = NPC_OID + 16;
+    add_test_npc(&mut world, mob, 40001, "Monster", 5, 40, 0, 0);
+
+    // A sleep stand-in: any buff that `removedOnDamage` ends.
+    let nap = Skill {
+        id: 9930,
+        level: 1,
+        name: "Nap".into(),
+        operate_type: OperateType::Active,
+        is_continuous: true,
+        magic_level: 1,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: "NAP".into(),
+        removed_on_damage: true,
+        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+            stat: Stat::PhysicalAttack,
+            mode: StatModifierType::Diff,
+            amount: 1.0,
+            armor_condition: 0,
+            weapon_condition: 0,
+            qualifier: None,
+            two_handed: false,
+            hp_percent: 0,
+        })],
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(nap.clone());
+    effects::apply_continuous_effects(&mut world, 3001, mob, &nap, None);
+    assert!(has_buff(&world, mob, 9930), "the nap landed");
+
+    let drain_skill = Skill {
+        id: 9931,
+        level: 1,
+        name: "Drain".into(),
+        operate_type: OperateType::Active,
+        magic_type: 1,
+        magic_level: 1,
+        activate_rate: -1,
+        effect_point: -100,
+        effects: vec![SkillEffect::MagicalDamageMp {
+            power: 1000.0,
+            critical: false,
+            critical_limit: 0.0,
+        }],
+        ..Default::default()
+    };
+    drain(&mut a_rx);
+    // Magic crit (no), the `calcMagicAffected` gaussian (u1 = 1e-6, u2 = 0:
+    // +5.3 sd, affected), the shield pair (no shield), then the failure roll:
+    // 99 is over the 97 % success rate. The trailing 0 is the second roll
+    // `calcMagicDam`'s failure would take and `calcManaDam`'s does not.
+    world.force_rolls([999, 1, 0, 99, 99, 99, 0]);
+    effects::apply_skill_effects(&mut world, 3001, mob, &drain_skill);
+
+    assert_eq!(world.forced_rolls_len(), 1, "one failure roll, not two");
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID as i16
+    ));
+    assert!(!has_buff(&world, mob, 9930), "the drain woke the target");
 }
