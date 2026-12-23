@@ -498,6 +498,7 @@ pub(crate) async fn run(
                 )
                 .await
             }
+            DbCommand::DeleteOlympiadNobles => olympiad::delete_olympiad_nobles(&db).await,
             DbCommand::SaveHeroes { heroes } => olympiad::save_heroes(&db, heroes).await,
             DbCommand::DeleteHeroItems { item_ids } => {
                 olympiad::delete_hero_items(&db, item_ids).await

@@ -300,6 +300,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         .get_component::<crate::model::components::skills::SkillEnchants>(&player_oid)
         .map(|e| e.0.clone())
         .unwrap_or_default();
+    let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
     let outgoing: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<SkillBook>(&player_oid)
@@ -310,6 +311,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 // skills, which the profession-change listener grants again.
                 .filter(|(id, _)| !world.data.skill_trees.is_certification_skill(**id))
                 .filter(|(id, _)| !crate::game_loop::social::mentoring::is_mentoring_skill(**id))
+                // Nor the hero skills: Java's `regiveTemporarySkills` grants
+                // them again only while the character is still a hero.
+                .filter(|(id, _)| !hero_skills.iter().any(|(h, _)| h == *id))
                 .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
                 .collect()
         })
@@ -322,12 +326,23 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.skills_by_index.get(&class_index).cloned()
     };
     let incoming = incoming.unwrap_or_default();
+    // `regiveTemporarySkills` → `setHero(true)` while `_hero`: the hero
+    // skills, on the base class only.
+    let hero_on_base = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_hero && p.base_class_id == p.class_id);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
         book.0.clear();
         // A slot played before restores exactly what it knew — including
         // *manually learned* skills, which re-deriving the tree would lose.
         for &(id, lvl, _) in &incoming {
             book.0.insert(id, lvl);
+        }
+        if hero_on_base {
+            for &(id, lvl) in &hero_skills {
+                book.0.insert(id, lvl);
+            }
         }
     }
     // Enchant sub-levels ride the same banked rows.

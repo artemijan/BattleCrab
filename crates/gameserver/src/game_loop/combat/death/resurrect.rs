@@ -423,7 +423,8 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     else {
         return;
     };
-    let Some(t) = world.data.npc_data.get(npc.npc_id) else {
+    let npc_id = npc.npc_id;
+    let Some(t) = world.data.npc_data.get(npc_id) else {
         return;
     };
     // Only a real raid boss, never its minions.
@@ -489,5 +490,21 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         );
         let amount = world.cfg.feature.clan_contribution_reward_for_raid;
         crate::game_loop::clans::contribution::increase(world, m, amount);
+        // `if (getNobleLevel() > 0) Hero.setRBkilled(objectId, getId())`.
+        if world
+            .objects
+            .get_component::<Player>(&m)
+            .is_some_and(|p| p.is_noble)
+        {
+            crate::game_loop::olympiad::record_hero_diary(
+                world,
+                m,
+                HERO_ACTION_RAID_KILLED,
+                npc_id,
+            );
+        }
     }
 }
+
+/// Java `Hero.ACTION_RAID_KILLED`.
+const HERO_ACTION_RAID_KILLED: i32 = 1;

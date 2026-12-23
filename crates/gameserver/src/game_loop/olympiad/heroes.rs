@@ -17,13 +17,19 @@ use crate::world::World;
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
     heroes: Vec<HeroRow>,
+    counts: Vec<(i32, i32)>,
     diary: Vec<(i32, i64, i8, i32)>,
     fights: Vec<(i32, FightRecord)>,
 ) {
     world.olympiad.hero_fights.clear();
     apply_hero_fights(world, fights);
     world.olympiad.heroes = heroes.iter().map(|h| (h.char_id, h.class_id)).collect();
-    world.olympiad.hero_counts = heroes.iter().map(|h| (h.char_id, h.count)).collect();
+    // `COMPLETE_HEROS`: the count of every hero there has been, so one who sat
+    // a round out counts on when crowned again.
+    world.olympiad.hero_counts = counts.into_iter().collect();
+    for h in &heroes {
+        world.olympiad.hero_counts.insert(h.char_id, h.count);
+    }
     world.olympiad.claimed_heroes = heroes
         .iter()
         .filter(|h| h.claimed)
@@ -81,7 +87,7 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
     let _ = world.db.send(DbCommand::ClaimHero { char_id: object_id });
 
     // "Clan member $c1 was named a hero. $s2 points have been added to your Clan
-    // Reputation." — clan level 3+ only, and the reputation is the clan's, not
+    // Reputation." — clan level 5+ only, and the reputation is the clan's, not
     // the hero's.
     let (clan_id, name) = world
         .objects
@@ -89,7 +95,7 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
         .map(|p| (p.clan_id, p.name.clone()))
         .unwrap_or((0, String::new()));
     let points = world.cfg.feature.hero_points;
-    if clan_id != 0 && world.clans.get(&clan_id).is_some_and(|c| c.level >= 3) {
+    if clan_id != 0 && world.clans.get(&clan_id).is_some_and(|c| c.level >= 5) {
         crate::game_loop::clans::add_clan_reputation(world, clan_id, points);
         let sm = sp::system_message_with(
             sm_ids::CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION,
@@ -108,13 +114,39 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
         &sp::social_action(object_id, HERO_SOCIAL_ACTION),
     );
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
-    // `setHeroGained` — the diary's "gained hero" entry.
-    let _ = world.db.send(DbCommand::SaveHeroDiary {
+    // `setHeroGained` — the diary's "gained hero" entry. Java then reloads the
+    // diary from the table (`loadDiary`); the live copy already holds every
+    // row, so appending the new one gives the same list.
+    record_hero_diary(world, object_id, HERO_ACTION_GAINED_HERO, 0);
+    // `HERO_MESSAGE.put(objectId, "")`, which Java's shutdown writes back: a
+    // re-crowned hero starts with no words, as the `heroes` row is kept.
+    if let Some(info) = world.olympiad.hero_info.get_mut(&object_id) {
+        info.message.clear();
+    }
+    let _ = world.db.send(DbCommand::UpdateHeroMessage {
         char_id: object_id,
-        time: commons::util::now_millis(),
-        action: HERO_ACTION_GAINED_HERO,
-        param: 0,
+        message: String::new(),
     });
+}
+
+/// Java `Hero.setDiaryData` with the live half of `setRBkilled` /
+/// `setCastleTaken` / `claimHero`'s reload: write the `heroes_diary` row and
+/// append it to the diary the window reads, so it shows without a restart.
+pub(crate) fn record_hero_diary(world: &mut World, char_id: i32, action: i32, param: i32) {
+    let time = commons::util::now_millis();
+    let _ = world.db.send(DbCommand::SaveHeroDiary {
+        char_id,
+        time,
+        action,
+        param,
+    });
+    world.olympiad.hero_diary.entry(char_id).or_default().push(
+        crate::model::olympiad::DiaryEntry {
+            time,
+            action: action as i8,
+            param,
+        },
+    );
 }
 
 /// `Olympiad.sortHerosToBe`: for each class of the `SIXTH_CLASS_GROUP`, the

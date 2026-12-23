@@ -215,6 +215,8 @@ pub enum DbEvent {
     /// entry (`heroes_diary`, `(charId, time, action, param)`), loaded at boot.
     HeroesLoaded {
         heroes: Vec<HeroRow>,
+        /// `(charId, count)` of every `heroes` row, past heroes included.
+        counts: Vec<(i32, i32)>,
         diary: Vec<(i32, i64, i8, i32)>,
         fights: Vec<(i32, crate::model::olympiad::FightRecord)>,
     },
