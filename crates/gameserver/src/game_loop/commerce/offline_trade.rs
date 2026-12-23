@@ -392,16 +392,25 @@ pub(crate) fn handle_voiced_offline(world: &mut World, client_id: u32) {
         s.send(sp::action_failed());
         return;
     }
-    // Java: `isInInstance() || isInVehicle() || !canLogout()`.
-    if crate::game_loop::helpers::instance_of(world, object_id) != 0
-        || crate::game_loop::combat::has_attack_stance(world, object_id)
-    {
+    if !may_leave_for_offline(world, object_id) {
         s.send(sp::action_failed());
         return;
     }
     s.send(sp::confirm_dlg(
         sp::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32,
     ));
+}
+
+/// Java's `!isInInstance() && !isInVehicle() && canLogout()`, shared by the
+/// command and its dialog answer: outside an instance, off any boat, airship
+/// or shuttle, and free to log out (no item window, no attack stance unless a
+/// GM with `GMRestartFighting`, no event).
+fn may_leave_for_offline(world: &World, object_id: i32) -> bool {
+    crate::game_loop::helpers::instance_of(world, object_id) == 0
+        && !world
+            .objects
+            .has_component::<crate::model::boat::InVehicle>(&object_id)
+        && crate::game_loop::net::can_logout(world, object_id)
 }
 
 /// Java `DlgAnswer`'s `DO_YOU_WISH_TO_EXIT_THE_GAME` branch: on "yes", re-run
@@ -430,9 +439,7 @@ pub(crate) fn handle_exit_game_answer(world: &mut World, client_id: u32, yes: bo
         ));
         return true;
     }
-    if crate::game_loop::helpers::instance_of(world, object_id) != 0
-        || crate::game_loop::combat::has_attack_stance(world, object_id)
-    {
+    if !may_leave_for_offline(world, object_id) {
         return true;
     }
     crate::game_loop::olympiad::unregister(world, object_id);

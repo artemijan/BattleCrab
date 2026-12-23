@@ -15,8 +15,8 @@ use std::collections::HashMap;
 
 use enum_ordinalize::Ordinalize;
 
-/// Java `enums/MailType`. The **ordinal is the wire value**, so the
-/// out-of-scope Kamael-era variants keep their slots and `Ordinalize` derives
+/// Java `enums/MailType`. The **ordinal is the wire value**, so every
+/// variant keeps its slot and `Ordinalize` derives
 /// both directions from the declaration (see `enums::Race`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize)]
 #[repr(i32)]
@@ -33,6 +33,9 @@ pub enum MailType {
     CommissionItemSold = 5,
     /// The Mentor Guide's letters (`ai/others/MentorGuide`).
     MentorNpc = 6,
+    /// A gift: `CustomMailManager` gives a row carrying items this type
+    /// (Java's prime-shop present uses it too).
+    PrimeShopGift = 7,
 }
 
 impl MailType {

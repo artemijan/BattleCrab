@@ -115,7 +115,7 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
 /// `GMRestartFighting` (**True** here, and Java's own default) is the exemption:
 /// `!(isGM() && Config.GM_RESTART_FIGHTING)`, the access level like every other
 /// member of the GM-restriction family.
-fn can_logout(world: &World, object_id: i32) -> bool {
+pub(crate) fn can_logout(world: &World, object_id: i32) -> bool {
     // An item window is open.
     if crate::game_loop::helpers::has_item_request(world, object_id) {
         return false;

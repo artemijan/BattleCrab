@@ -1586,9 +1586,12 @@ pub(crate) fn report_refused(world: &mut World, client_id: u32, kind: &'static s
 }
 
 /// The `DlgAnswer` claim chain: which system does a `ConfirmDlg` answer
-/// belong to? Tried in order — revive request, then the message-id-matched
-/// prompts (Summon Friend, `.offline`'s exit confirm) — with the admin
-/// command confirms as the unclaimed fallback.
+/// belong to? `MercTicket`'s `OnPlayerDlgAnswer` listener runs first on every
+/// answer and never terminates, so a pending mercenary placement is settled
+/// by whatever dialog is answered and the answer still goes on to Java's own
+/// branches. Then, in order, the revive request and the message-id-matched
+/// prompts (Summon Friend, the gates, `.offline`'s exit confirm), and on
+/// `S1_3` the zone save and the admin command confirm.
 ///
 /// The revive handler is tried only for the two message ids a resurrection
 /// dialog goes out with, as Java's `DlgAnswer` routes `reviveAnswer`:
@@ -1609,6 +1612,9 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         || answer.message_id
             == server_packets::sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
                 as i32;
+    if let Some(oid) = oid {
+        crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.answer == 1);
+    }
     let claimed = (revive_dialog
         && oid.is_some_and(|oid| {
             crate::game_loop::death::handle_revive_answer(world, oid, answer.answer == 1)
@@ -1627,16 +1633,8 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
                     answer.answer == 1,
                 )
             }))
-        // `MercTicket`'s "Place $s1 in the current location and direction" —
-        // claimed by the pending ticket on the player rather than the message
-        // id, since Java gates it on `removeAction(MERCENARY_CONFIRM)`.
-        || oid.is_some_and(|oid| {
-            crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.answer == 1)
-        })
         // `DoorClick`'s "Would you like to open / close the gate?", matched
-        // by the echoed message id as Java's `DlgAnswer` does — after the
-        // mercenary claim, which Java runs as an `OnPlayerDlgAnswer` listener
-        // ahead of `DlgAnswer`'s own branches.
+        // by the echoed message id as Java's `DlgAnswer` does.
         || ((answer.message_id
             == server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE as i32
             || answer.message_id
@@ -1656,10 +1654,12 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
             && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1))
         // `//zone_build_save`'s "Do you wish to save the zone?", claimed by
         // the pending save as Java's `removeAction(ADMIN_SAVE_ZONE)` is —
-        // ahead of the admin-command confirm, as in Java.
-        || oid.is_some_and(|oid| {
-            crate::game_loop::admin::zone_build::handle_save_answer(world, oid, client_id, answer.answer == 1)
-        });
+        // only on the `S1_3` dialog it went out with, and ahead of the
+        // admin-command confirm, as in Java.
+        || (answer.message_id == server_packets::S1_3_MESSAGE_ID
+            && oid.is_some_and(|oid| {
+                crate::game_loop::admin::zone_build::handle_save_answer(world, oid, client_id, answer.answer == 1)
+            }));
     if !claimed {
         crate::game_loop::admin::handle_dlg_answer(world, client_id, answer);
     }

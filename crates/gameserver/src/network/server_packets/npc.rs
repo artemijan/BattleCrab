@@ -967,7 +967,8 @@ pub fn ex_party_pet_window_delete(
 /// `PetItemList` (0xB3) — the contents of the pet's own inventory.
 ///
 /// Just a count and the standard item entries; unlike the player's
-/// `ItemList` (0x11) there is no "open window" flag or trailing block.
+/// `ItemList` (0x11) there is no "open window" flag or trailing block. A
+/// piece the pet wears is written equipped (`ItemInfo`'s `isEquipped()`).
 pub fn pet_item_list(
     inventory: &crate::model::inventory::Inventory,
     data: &crate::data::GameData,
@@ -978,7 +979,8 @@ pub fn pet_item_list(
     w.write_u8(0xB3);
     w.write_i16(entries.len() as i16);
     for (item, template) in &entries {
-        crate::network::enter_world::write_item_entry(&mut w, item, template, false);
+        let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
+        crate::network::enter_world::write_item_entry(&mut w, item, template, equipped);
     }
     w.into_bytes()
 }
