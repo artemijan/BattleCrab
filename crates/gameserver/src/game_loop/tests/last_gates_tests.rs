@@ -1,5 +1,5 @@
-//! The ceremony in Ancient Arcan City, the Limit Barrier, the guards of the
-//! castles, and what an open item window keeps one from. F258.
+//! The ceremony in Ancient Arcan City, the Limit Barrier that Java leaves off,
+//! the guards of the castles, and what an open item window keeps one from. F258.
 
 use super::crystal_caverns_tests::stand;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
@@ -60,34 +60,20 @@ fn arcan_holds_its_ceremony_every_other_half_hour() {
     assert_eq!(cats(&world), 0);
 }
 
+/// Java's `LimitBarrier` is `@Disabled`: no raid boss puts it up (round 5).
 #[test]
-fn six_hundred_blows_bring_the_barrier_down() {
-    for (blows, falls) in [(0, false), (599, false), (600, true)] {
-        let (mut world, mut rx) = world_of(99);
-        let boss = npc_here(&mut world, 29006);
-        let share = |world: &World| {
-            let v = world.objects.get_component::<Vitals>(&boss).unwrap();
-            v.cur_hp / f64::from(v.max_hp)
-        };
-        hit(&mut world, boss, 1);
-        pass(&mut world, 2);
-        assert!(!has_buff(&world, boss, 32203));
-        let v = world.objects.get_component_mut::<Vitals>(&boss).unwrap();
-        v.cur_hp = f64::from(v.max_hp) * 0.59;
-        drain(&mut rx);
-        hit(&mut world, boss, 3);
-        advance_ticks(&mut world, 3);
-        hit(&mut world, boss, 3);
-        assert_eq!(heard(&mut rx, 1_083_481), 1, "said once");
-        pass(&mut world, 1);
-        assert!(has_buff(&world, boss, 32203));
-        hit(&mut world, boss, blows);
-        pass(&mut world, 15);
-        assert!(!has_buff(&world, boss, 32203), "{blows}");
-        let line = if falls { 1_083_492 } else { 1_083_493 };
-        assert_eq!(heard(&mut rx, line), 1);
-        assert_eq!(share(&world) < 0.7, falls);
-    }
+fn no_raid_boss_puts_up_the_limit_barrier() {
+    let (mut world, mut rx) = world_of(99);
+    assert!(world.quests.by_name("LimitBarrier").is_none());
+    let boss = npc_here(&mut world, 29006);
+    hit(&mut world, boss, 1);
+    let v = world.objects.get_component_mut::<Vitals>(&boss).unwrap();
+    v.cur_hp = f64::from(v.max_hp) * 0.59;
+    drain(&mut rx);
+    hit(&mut world, boss, 3);
+    pass(&mut world, 1);
+    assert!(!has_buff(&world, boss, 32203));
+    assert_eq!(heard(&mut rx, 1_083_481), 0);
 }
 
 #[test]

@@ -9,6 +9,8 @@
 //! and all wards turned to whomever the last of them was sent after. It died in
 //! the same moment as it began its last burst, which therefore never came. If
 //! he was after a summon, the ward stopped before it began.
+//!
+//! Round 5: a ward struck down left its furnace lit for good.
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -35,6 +37,8 @@ const GONE: &str = "GONE";
 const FURNACES: &str = "FURNACES";
 /// On Anais and on a ward: the furnace it is about.
 const MINE: &str = "FURNACE";
+/// On a ward: whom it was sent after.
+const PREY: &str = "PREY";
 
 pub struct Anais;
 
@@ -69,6 +73,19 @@ impl QuestScript for Anais {
     fn attack_npcs(&self) -> &[i32] {
         &[ANAIS]
     }
+    fn kill_npcs(&self) -> &[i32] {
+        &[WARD]
+    }
+
+    /// A ward struck down puts out its furnace (`onKill`).
+    fn on_kill(&self, ctx: &mut QuestCtx) {
+        let ward = ctx.npc;
+        let prey = ctx.npc_var_int(PREY);
+        ctx.cancel_timer(GUARD_ATTACK, ward, prey);
+        ctx.cancel_timer(SUICIDE, ward, prey);
+        let furnace = ctx.npc_var_int(MINE);
+        ctx.npc_set_display_effect(furnace, OUT);
+    }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let (anais, lit) = (ctx.npc, ctx.npc_var_int(FURNACES) as usize);
@@ -100,6 +117,7 @@ impl QuestScript for Anais {
                     return;
                 };
                 ctx.set_npc_var_int_of(ward, MINE, furnace);
+                ctx.set_npc_var_int_of(ward, PREY, prey);
                 ctx.npc_set_running(ward);
                 ctx.npc_attack_player_desire(ward, prey);
                 ctx.add_repeating_timer(GUARD_ATTACK, 1000, ward, prey);

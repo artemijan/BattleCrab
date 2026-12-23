@@ -88,6 +88,24 @@ fn a_ward_gives_up_on_who_is_far() {
     assert!(world.npcs_with_id(FURNACE).contains(&furnace));
 }
 
+#[test]
+fn a_ward_struck_down_puts_out_its_furnace() {
+    let (mut world, mut rx, _) = raid();
+    npc_here(&mut world, FURNACE);
+    let furnaces = world.npcs_with_id(FURNACE).to_vec();
+    let anais = npc_here(&mut world, ANAIS);
+    world.objects.add_components(&anais, CoreAiDisabled);
+    strike(&mut world, anais, 0.9);
+    pass(&mut world, 4);
+    let ward = living(&world, WARD)[0];
+    drain(&mut rx);
+    npc_do_die(&mut world, ward, PLAYER);
+    assert_eq!(changes(&mut rx, &furnaces), [(0, 2)], "round 5");
+    // Nor does the dead ward burst later.
+    pass(&mut world, 20);
+    assert!(changes(&mut rx, &furnaces).is_empty());
+}
+
 fn heard(world: &World) -> (bool, bool) {
     let on = |id| {
         let zone = world.data.zone_data.by_id(id).unwrap();
