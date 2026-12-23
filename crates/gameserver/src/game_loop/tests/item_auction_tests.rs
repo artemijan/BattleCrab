@@ -425,7 +425,10 @@ fn a_bid_shows_the_adena_it_takes() {
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED));
     assert_eq!(ia_adena(&world, 100), 350_000);
-    assert!(has_sm(&out, sm_ids::YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1));
+    assert!(has_sm(
+        &out,
+        sm_ids::YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1
+    ));
 }
 
 /// Short of adena: Java's "not enough adena", then the bid refusal (which
@@ -538,7 +541,10 @@ fn the_auctioneer_names_the_next_auction_outside_the_auction_hour() {
 
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD));
-    let text = out.iter().find_map(|p| sysmsg_text(p)).expect("next-auction line");
+    let text = out
+        .iter()
+        .find_map(|p| sysmsg_text(p))
+        .expect("next-auction line");
     assert!(
         text.starts_with("The next auction will begin on the "),
         "{text}"

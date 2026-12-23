@@ -124,18 +124,17 @@ pub(crate) fn add_exp_and_sp(
     if !can_gain_exp(world, player_oid) {
         return;
     }
-    let (bonus_exp, bonus_sp) = if use_bonuses
-        && crate::game_loop::activities::fishing::is_fishing(world, player_oid)
-    {
-        crate::game_loop::activities::fishing::rod_exp_sp_multipliers(world, player_oid)
-    } else if use_bonuses {
-        (
-            crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
-            crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
-        )
-    } else {
-        (1.0, 1.0)
-    };
+    let (bonus_exp, bonus_sp) =
+        if use_bonuses && crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
+            crate::game_loop::activities::fishing::rod_exp_sp_multipliers(world, player_oid)
+        } else if use_bonuses {
+            (
+                crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
+                crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
+            )
+        } else {
+            (1.0, 1.0)
+        };
     let (base_exp, base_sp) = (exp, sp);
     let (mut add_exp, mut add_sp) = (exp * bonus_exp, sp * bonus_sp);
 

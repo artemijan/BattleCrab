@@ -1823,8 +1823,14 @@ fn the_manor_admin_page_reports_a_disabled_manor() {
     );
 
     let page = raw_html(&mut gm_rx).expect("the manor page");
-    assert!(page.contains("<font color=FF9900>DISABLED</font>"), "{page}");
-    assert!(page.contains("<font color=FF9900>Disabled</font>"), "{page}");
+    assert!(
+        page.contains("<font color=FF9900>DISABLED</font>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<font color=FF9900>Disabled</font>"),
+        "{page}"
+    );
 }
 
 /// Audit 3.1: **bought seeds come with "You have obtained"**
@@ -1858,8 +1864,15 @@ fn buying_seeds_twice_at_once_is_refused() {
     crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);
     crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);
 
-    assert_eq!(inv_count(&world, 5016), 5, "only the first buy went through");
-    assert_eq!(world.manor.seed_product(1, 5016, false).unwrap().amount, 495);
+    assert_eq!(
+        inv_count(&world, 5016),
+        5,
+        "only the first buy went through"
+    );
+    assert_eq!(
+        world.manor.seed_product(1, 5016, false).unwrap().amount,
+        495
+    );
 }
 
 /// Audit 3.3: **a purchase over the adena cap is punished and answered with
@@ -1917,7 +1930,11 @@ fn per_action_saving_writes_the_manor_a_trade_changed() {
         &procure_body(&[(crop_oid, 5073, 2, 10)]),
     );
     assert_eq!(inv_count(&world, 5073), 10, "the crops were sold");
-    assert_eq!(stored(&mut db), vec![2], "the crop's manor, not the manager's");
+    assert_eq!(
+        stored(&mut db),
+        vec![2],
+        "the crop's manor, not the manager's"
+    );
 }
 
 /// Audit 3.5: **a batch longer than `MAX_ITEM_IN_PACKET` is refused whole**
@@ -2019,7 +2036,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
     on_packet(
         &mut world,
         1,
-        ex_packet(
+        super::ex_packet(
             crate::network::client_packets::ex_opcodes::REQUEST_MANOR_LIST,
             &[],
         ),
@@ -2093,7 +2110,10 @@ fn a_raid_boss_is_unavailable_for_seeding() {
 
     assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING));
     assert_eq!(
-        world.objects.get_component::<Npc>(&NPC_OID).map(|n| n.seed_id),
+        world
+            .objects
+            .get_component::<Npc>(&NPC_OID)
+            .map(|n| n.seed_id),
         Some(0)
     );
 }
@@ -2145,8 +2165,16 @@ fn sown_corpse_world(
         npc.seeded = seeded;
         npc.harvest_item = seeded.then_some((5073, harvest));
     }
-    world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap().dead = true;
-    world.objects.get_component_mut::<Player>(&100).unwrap().level = 10;
+    world
+        .objects
+        .get_component_mut::<Vitals>(&NPC_OID)
+        .unwrap()
+        .dead = true;
+    world
+        .objects
+        .get_component_mut::<Player>(&100)
+        .unwrap()
+        .level = 10;
     drain(&mut rx);
     (world, rx)
 }
@@ -2190,6 +2218,9 @@ fn the_party_hears_of_a_harvest() {
     assert_eq!(inv_count(&world, 5073), 3);
     let own = sm_ids_of(&drain(&mut rx));
     assert!(own.contains(&sm_ids::YOU_HAVE_OBTAINED_S2_S1), "{own:?}");
-    assert!(!own.contains(&sm_ids::C1_HARVESTED_S3_S2_S), "not to the harvester");
+    assert!(
+        !own.contains(&sm_ids::C1_HARVESTED_S3_S2_S),
+        "not to the harvester"
+    );
     assert!(sm_ids_of(&drain(&mut mate_rx)).contains(&sm_ids::C1_HARVESTED_S3_S2_S));
 }

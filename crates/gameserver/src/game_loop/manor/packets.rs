@@ -237,11 +237,7 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         client_id,
         crate::config::flood_protector::FloodAction::Transaction,
     ) {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "You are buying seeds too fast!",
-        );
+        crate::game_loop::helpers::send_message(world, client_id, "You are buying seeds too fast!");
         return;
     }
     let Some((manor_id, items)) = parsed else {
@@ -372,9 +368,12 @@ fn give_with_obtained_message(
     item_id: i32,
     count: i64,
 ) {
-    send_to_client(world, client_id, server_packets::obtained_item_sm(item_id, count));
-    if let Some(changes) =
-        inventory::add_inventory_item_changes(world, player_oid, item_id, count)
+    send_to_client(
+        world,
+        client_id,
+        server_packets::obtained_item_sm(item_id, count),
+    );
+    if let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
     {
         inventory::send_inventory_update(world, player_oid, changes);
     }

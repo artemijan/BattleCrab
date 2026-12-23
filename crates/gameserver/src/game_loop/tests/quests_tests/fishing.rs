@@ -440,10 +440,17 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
     world.force_roll(41);
     advance_ticks(&mut world, 10);
     let out = drain(&mut rx);
-    assert!(has_sm(&out, sm_ids::THE_BAIT_HAS_BEEN_LOST_BECAUSE_THE_FISH_GOT_AWAY));
+    assert!(has_sm(
+        &out,
+        sm_ids::THE_BAIT_HAS_BEEN_LOST_BECAUSE_THE_FISH_GOT_AWAY
+    ));
     assert_eq!(end_reason(&out), Some(0), "LOSE");
     assert!(user_info_fishing_off(&out));
-    assert_eq!(item_count(&world, ANGLER, BAIT), 4, "the lost fish took the bait");
+    assert_eq!(
+        item_count(&world, ANGLER, BAIT),
+        4,
+        "the lost fish took the bait"
+    );
 
     // The recast after the one-second wait, then a landed fish.
     advance_ticks(&mut world, 10);
@@ -463,7 +470,11 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
 }
 
 fn set_angler_x(world: &mut World, x: i32) {
-    world.objects.get_component_mut::<Position>(&ANGLER).unwrap().x = x;
+    world
+        .objects
+        .get_component_mut::<Position>(&ANGLER)
+        .unwrap()
+        .x = x;
 }
 
 fn angler(world: &mut World) -> &mut Player {
@@ -494,16 +505,28 @@ fn fishing_refusals_name_their_reason() {
     let mut rx = shore_angler(&mut world);
 
     angler(&mut world).sitting = true;
-    assert!(refused_with(&mut world, &mut rx, sm_ids::YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED));
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED
+    ));
     angler(&mut world).sitting = false;
 
     world.cfg.premium.enabled = true;
     world.cfg.premium.only_fishing = true;
-    assert!(refused_with(&mut world, &mut rx, sm_ids::FISHING_IS_AVAILABLE_TO_PREMIUM_USERS_ONLY));
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::FISHING_IS_AVAILABLE_TO_PREMIUM_USERS_ONLY
+    ));
     world.cfg.premium.enabled = false;
 
     angler(&mut world).level = 101;
-    assert!(refused_with(&mut world, &mut rx, sm_ids::YOU_DO_NOT_MEET_THE_FISHING_LEVEL_REQUIREMENTS));
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::YOU_DO_NOT_MEET_THE_FISHING_LEVEL_REQUIREMENTS
+    ));
     angler(&mut world).level = 5;
 
     angler(&mut world).transform_id = 1;
@@ -529,15 +552,27 @@ fn fishing_refusals_name_their_reason() {
         sm_ids::YOU_CAN_T_FISH_HERE_YOUR_CHARACTER_IS_NOT_FACING_WATER_OR_YOU_ARE_NOT_IN_A_FISHING_GROUND
     ));
     set_angler_x(&mut world, 500);
-    assert!(refused_with(&mut world, &mut rx, sm_ids::YOU_CANNOT_FISH_WHILE_UNDER_WATER));
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::YOU_CANNOT_FISH_WHILE_UNDER_WATER
+    ));
     set_angler_x(&mut world, 100);
 
     let bait_only = Inventory::from_rows(&[item_row(0x4700_0042, BAIT, 5, PaperdollSlot::LHand)]);
     world.objects.add_components(&ANGLER, bait_only);
-    assert!(refused_with(&mut world, &mut rx, sm_ids::YOU_DO_NOT_HAVE_A_FISHING_POLE_EQUIPPED));
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::YOU_DO_NOT_HAVE_A_FISHING_POLE_EQUIPPED
+    ));
     let rod_only = Inventory::from_rows(&[item_row(0x4700_0041, ROD, 1, PaperdollSlot::RHand)]);
     world.objects.add_components(&ANGLER, rod_only);
-    assert!(refused_with(&mut world, &mut rx, sm_ids::YOU_MUST_PUT_BAIT_ON_YOUR_HOOK_BEFORE_YOU_CAN_FISH));
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::YOU_MUST_PUT_BAIT_ON_YOUR_HOOK_BEFORE_YOU_CAN_FISH
+    ));
 }
 
 /// The bob distance, the reel time and the wait are drawn from their windows
@@ -564,16 +599,26 @@ fn fishing_cast_draws_distance_reel_time_and_wait() {
 
     world.force_roll(41); // the reel loses
     advance_ticks(&mut world, 29);
-    assert_eq!(end_reason(&drain(&mut rx)), None, "still waiting for the bite");
+    assert_eq!(
+        end_reason(&drain(&mut rx)),
+        None,
+        "still waiting for the bite"
+    );
     advance_ticks(&mut world, 1);
     assert_eq!(end_reason(&drain(&mut rx)), Some(0), "reeled at 3 s");
 
     world.force_rolls([0, 0, 0]); // the next cast's distance, reel, wait
     advance_ticks(&mut world, 9);
-    assert!(!drain(&mut rx).iter().any(|p| is_ex(p, server_packets::opcodes::EX_FISHING_START)));
+    assert!(
+        !drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_FISHING_START))
+    );
     advance_ticks(&mut world, 1);
     assert!(
-        drain(&mut rx).iter().any(|p| is_ex(p, server_packets::opcodes::EX_FISHING_START)),
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_FISHING_START)),
         "recast after the 1 s wait rolled with the first cast"
     );
 }
@@ -589,7 +634,12 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
         crate::data::ExperienceData::from_table(vec![0, 0, 1_000_000_000, 2_000_000_000], 3);
     angler(&mut world).level = 1;
     let fd = &mut world.data.fishing_data;
-    (fd.xp_rate_min, fd.xp_rate_max, fd.sp_rate_min, fd.sp_rate_max) = (1.0, 3.0, 1.0, 1.0);
+    (
+        fd.xp_rate_min,
+        fd.xp_rate_max,
+        fd.sp_rate_min,
+        fd.sp_rate_max,
+    ) = (1.0, 3.0, 1.0, 1.0);
     fd.insert_rod_for_test(
         ROD,
         crate::data::fishing_data::FishingRod {
@@ -635,11 +685,16 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
     use crate::game_loop::character::sit_stand;
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
-    assert_eq!(crate::game_loop::combat::duel::can_duel(&world, ANGLER), Ok(()));
+    assert_eq!(
+        crate::game_loop::combat::duel::can_duel(&world, ANGLER),
+        Ok(())
+    );
 
     fishing::request_auto_fish(&mut world, ANGLER, true);
     assert!(fishing::is_fishing(&world, ANGLER));
-    assert!(crate::game_loop::abnormal::is_movement_disabled(&world, ANGLER));
+    assert!(crate::game_loop::abnormal::is_movement_disabled(
+        &world, ANGLER
+    ));
     assert_eq!(
         crate::game_loop::combat::duel::can_duel(&world, ANGLER),
         Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_FISHING)
@@ -650,14 +705,22 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
         1,
         &magic_skill_use_body(1177, false),
     );
-    assert!(has_sm(&drain(&mut rx), sm_ids::ONLY_FISHING_SKILLS_MAY_BE_USED_AT_THIS_TIME));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::ONLY_FISHING_SKILLS_MAY_BE_USED_AT_THIS_TIME
+    ));
     sit_stand::sit_down(&mut world, ANGLER);
     assert!(!sit_stand::is_sitting(&world, ANGLER));
 
     fishing::request_auto_fish(&mut world, ANGLER, false);
-    assert!(!crate::game_loop::abnormal::is_movement_disabled(&world, ANGLER));
+    assert!(!crate::game_loop::abnormal::is_movement_disabled(
+        &world, ANGLER
+    ));
     sit_stand::sit_down(&mut world, ANGLER);
-    assert!(sit_stand::is_sitting(&world, ANGLER), "free to sit after fishing");
+    assert!(
+        sit_stand::is_sitting(&world, ANGLER),
+        "free to sit after fishing"
+    );
 }
 
 /// `FishingZone`'s poll: the button lights for anyone in the zone who can fish
@@ -668,7 +731,9 @@ fn fishing_zone_poll_lights_the_button_once_the_player_can_fish() {
     use crate::model::components::space::ZoneFlags;
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
-    world.objects.add_components(&ANGLER, crate::model::inventory::Inventory::from_rows(&[]));
+    world
+        .objects
+        .add_components(&ANGLER, crate::model::inventory::Inventory::from_rows(&[]));
     world.objects.add_components(&ANGLER, ZoneFlags::default());
     set_angler_x(&mut world, 50_000);
     zones::revalidate_zone(&mut world, ANGLER, true);
@@ -677,9 +742,17 @@ fn fishing_zone_poll_lights_the_button_once_the_player_can_fish() {
 
     set_angler_x(&mut world, 100);
     zones::revalidate_zone(&mut world, ANGLER, true);
-    assert_eq!(last_auto_fish_available(&mut rx), None, "seated: no answer yet");
+    assert_eq!(
+        last_auto_fish_available(&mut rx),
+        None,
+        "seated: no answer yet"
+    );
 
     angler(&mut world).sitting = false;
     advance_ticks(&mut world, 15);
-    assert_eq!(last_auto_fish_available(&mut rx), Some(true), "the next beat lights it");
+    assert_eq!(
+        last_auto_fish_available(&mut rx),
+        Some(true),
+        "the next beat lights it"
+    );
 }

@@ -245,7 +245,11 @@ fn cast_line(world: &mut World, player: i32) {
     // `_isFishing` always holds here (start sets it first, recasts need it),
     // so Java's `if (_isFishing)` around the message is always true.
     if !can_fish(world, player) {
-        send_sm_bare_to_player(world, player, sm_ids::YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED);
+        send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::YOUR_ATTEMPT_AT_FISHING_HAS_BEEN_CANCELLED,
+        );
         stop_fishing(world, player, EndType::Error);
         return;
     }
@@ -406,7 +410,11 @@ fn reel_in_outcome(world: &mut World, player: i32, reason: u8, consume_bait: boo
     if reason == REASON_WIN && bait != 0 {
         award_catch(world, player, client_id, bait);
     } else if reason == REASON_LOSE {
-        send_sm_bare_to_player(world, player, sm_ids::THE_BAIT_HAS_BEEN_LOST_BECAUSE_THE_FISH_GOT_AWAY);
+        send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::THE_BAIT_HAS_BEEN_LOST_BECAUSE_THE_FISH_GOT_AWAY,
+        );
     }
     // `ON_PLAYER_FISHING`, raised only when bait was spent. A win whose
     // catch roll found nothing (`getRandom` null) stays a win.
@@ -443,8 +451,12 @@ fn award_catch(world: &mut World, player: i32, client_id: u32, bait: i32) {
         crate::model::stats::Stat::FishingExpSpBonus,
     );
     let fd = &world.data.fishing_data;
-    let (xp_min, xp_max, sp_min, sp_max) =
-        (fd.xp_rate_min, fd.xp_rate_max, fd.sp_rate_min, fd.sp_rate_max);
+    let (xp_min, xp_max, sp_min, sp_max) = (
+        fd.xp_rate_min,
+        fd.xp_rate_max,
+        fd.sp_rate_min,
+        fd.sp_rate_max,
+    );
     let xp = (rnd_between_f64(world, xp_min, xp_max) * lvl_mod * bonus) as i64;
     let sp_amt = (rnd_between_f64(world, sp_min, sp_max) * lvl_mod * bonus) as i64;
     if xp > 0 || sp_amt > 0 {
@@ -472,7 +484,11 @@ fn stop_fishing(world: &mut World, player: i32, end: EndType) {
     reel_in(world, player, REASON_STOP, false);
     set_session(world, player, |f| f.is_fishing = false);
     if end == EndType::PlayerStop {
-        send_sm_bare_to_player(world, player, sm_ids::YOU_REEL_YOUR_LINE_IN_AND_STOP_FISHING);
+        send_sm_bare_to_player(
+            world,
+            player,
+            sm_ids::YOU_REEL_YOUR_LINE_IN_AND_STOP_FISHING,
+        );
     }
 }
 
