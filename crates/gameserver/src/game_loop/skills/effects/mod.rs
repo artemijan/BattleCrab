@@ -49,7 +49,6 @@ pub(crate) mod triggers;
 mod vitals;
 
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::npc::ai::force_attack_target;
 pub(crate) use aggro::{add_hate, delete_hate, delete_hate_of_me, randomize_hate, target_me};
 pub(crate) use continuous::{
     apply_continuous_effects, refresh_abnormal_visuals, restore_persisted_buffs,
@@ -738,8 +737,16 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::TrapRemove { power } => {
                 crate::game_loop::skills::trap::remove(world, caster_oid, target_oid, *power);
             }
-            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay } => {
-                summon_npc(world, target_oid, skill, *npc_id, *npc_count, *despawn_delay);
+            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay, single_instance } => {
+                summon_npc(
+                    world,
+                    target_oid,
+                    skill,
+                    *npc_id,
+                    *npc_count,
+                    *despawn_delay,
+                    *single_instance,
+                );
             }
             SkillEffect::MagicalDamage { power, debuff_modifier, races, race_modifier } => {
                 instant::magical_attack(world, &ctx, skill, *power, *debuff_modifier, races, *race_modifier)
@@ -1511,7 +1518,9 @@ pub(crate) fn apply_instant_effects(
             } => {
                 skill_turning(world, caster_oid, target_oid, skill, *chance, *static_chance);
             }
-            SkillEffect::TargetMe => target_me(world, caster_oid, target_oid, skill, None),
+            // `TargetMe.onStart`, run once the debuff has landed
+            // (`control::start_effects`): a resisted taunt locks nobody.
+            SkillEffect::TargetMe => {}
             // `TransferDamageToPlayer.onStart`: a playable under a player's
             // buff starts sending its share to that player.
             SkillEffect::TransferDamageToPlayer => {
@@ -1529,15 +1538,7 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::TargetMeProbability { chance } => {
                 target_me(world, caster_oid, target_oid, skill, Some(*chance));
             }
-            // `GetAgro.instant` — the ported AI derives its attack target
-            // fresh from `AggroList::most_hated` every think tick (no cached
-            // "current target" field to force directly, unlike Java's AI
-            // object), so the faithful equivalent of "force intend-attack the
-            // caster" is making the caster's hate dominant: above the current
-            // highest entry, not an arbitrary huge constant that would make
-            // the taunt unbreakable. `NpcAi::intention` is set the same way
-            // `minions::add_hate` does, waking a currently-idle target.
-            SkillEffect::GetAgro => force_attack_target(world, target_oid, caster_oid),
+            SkillEffect::GetAgro => aggro::get_agro(world, caster_oid, target_oid),
             SkillEffect::AddHate { power } => add_hate(world, caster_oid, target_oid, *power),
             SkillEffect::DeleteHate { chance } => {
                 delete_hate(world, caster_oid, target_oid, skill, *chance)

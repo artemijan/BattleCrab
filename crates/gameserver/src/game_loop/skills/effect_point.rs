@@ -73,15 +73,13 @@ pub(crate) fn spawn_effect_point(
     }
 }
 
-/// `SummonNpc.instant`'s **default** branch — the plain world spawn. The
-/// reachable carriers on this dist are all item-cast: the Holiday Trees
-/// 5560/5561 (skills 2137/2138 → Folk 13006/13007) and the Squash/Watermelon
-/// seeds (skills 2003/2004/2508/2509/9029-9032 → the squash Monsters). Java:
-/// `new Spawn(template)` at the point with the summoner's heading,
-/// `stopRespawn()`, `doSpawn()`, `player.addSummonedNpc(npc)`, name *and*
-/// title set to the template's name, then `scheduleDespawn(despawnDelay)`.
-/// (None of the carriers set `randomOffset`/`singleInstance`/`isSummonSpawn`,
-/// so those Java params have nothing to model here.)
+/// `SummonNpc.instant`'s **default** branch — the plain world spawn (the
+/// Holiday Trees 5560/5561, the Squash/Watermelon seeds, the death gates and
+/// portals). Java: `new Spawn(template)` at the point with the summoner's
+/// heading, `stopRespawn()`, `doSpawn()`, `player.addSummonedNpc(npc)`, name
+/// *and* title set to the template's name, then
+/// `scheduleDespawn(despawnDelay)`. `singleInstance` is handled by the caller
+/// ([`crate::game_loop::skills::effects::summoning::summon_npc`]).
 pub(crate) fn spawn_plain_summon(
     world: &mut World,
     owner_oid: i32,

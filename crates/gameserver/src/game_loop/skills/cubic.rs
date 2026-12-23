@@ -99,16 +99,23 @@ pub(crate) fn summon_cubic(
     if cubic_id < 0 {
         return;
     }
-    if world
+    // `!effected.isPlayer() || effected.isAlikeDead()`, then
+    // `inObserverMode() || isMounted()`.
+    let Some(mounted) = world
         .objects
         .get_component::<crate::model::Player>(&owner_oid)
-        .is_none()
+        .map(crate::model::Player::is_mounted)
+    else {
+        return;
+    };
+    if mounted
+        || crate::game_loop::helpers::is_alike_dead(world, owner_oid)
+        || crate::game_loop::space::observation::is_observing(world, owner_oid)
     {
         return;
     }
-    if is_dead(world, owner_oid) {
-        return;
-    }
+    // Java looks the template up only after making room, so a missing one
+    // would cost the player a cubic for nothing (J, fixed): it is asked first.
     let Some(template) = world.data.cubic_data.get(cubic_id, cubic_level).cloned() else {
         return;
     };

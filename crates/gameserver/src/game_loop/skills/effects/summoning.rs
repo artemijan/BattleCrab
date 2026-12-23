@@ -8,18 +8,25 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::stats::Vitals;
 use crate::model::skill::Skill;
 use crate::network::server_packets;
 use crate::world::World;
 /// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems
 /// (PLAN_G19_SYMBOLS.md); every other template type takes Java's **default**
-/// plain-spawn branch (the Holiday Trees and Squash/Watermelon seeds —
-/// item-cast carriers, so "learnable" was never the right reachability test
-/// here). SKIP(G19): the `Decoy` branch — no reachable skill on this dist
-/// summons a template of type `Decoy` (Decoy 525 has no tree row or item
-/// grant; item 13769's "Life-size Decoy" 32544 is type `Folk`; verified
+/// plain-spawn branch (the Holiday Trees, Squash/Watermelon seeds, the death
+/// gates and portals). SKIP(G19): the `Decoy` branch — no reachable skill on
+/// this dist summons a template of type `Decoy` (Decoy 525 has no tree row or
+/// item grant; item 13769's "Life-size Decoy" 32544 is type `Folk`; verified
 /// 2026-08-06).
+///
+/// Java spawns **one** NPC whatever `npcCount` says — it reads the count only
+/// to refuse a zero. Summon Hodling (11290) declares three; J, fixed: the
+/// count is honoured.
+///
+/// `singleInstance` (the death gates, portals, Protection Stone, Summoning
+/// Stone) first `deleteMe`s every NPC of the same id in the player's
+/// summoned-NPC list — the plain spawns, which are the only ones Java adds to
+/// that list.
 pub(crate) fn summon_npc(
     world: &mut World,
     target_oid: i32,
@@ -27,26 +34,29 @@ pub(crate) fn summon_npc(
     npc_id: i32,
     npc_count: i32,
     despawn_delay: i32,
+    single_instance: bool,
 ) {
-    // Java: effected must be a live player (dead/observer gated).
-    let effected_alive_player = world
-        .objects
-        .has_component::<crate::model::Player>(&target_oid)
-        && world
-            .objects
-            .get_component::<Vitals>(&target_oid)
-            .is_some_and(|v| !v.dead);
-    if !effected_alive_player {
+    // `if ((_npcId <= 0) || (_npcCount <= 0))` — warned and refused.
+    if npc_id <= 0 || npc_count <= 0 {
         return;
     }
-    // `if (player.isMounted()) return;`
-    if world
+    // `!effected.isPlayer() || effected.isAlikeDead()`, then
+    // `inObserverMode()` and `isMounted()`.
+    if !world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
-        .is_some_and(|p| p.is_mounted())
+        .has_component::<crate::model::Player>(&target_oid)
+        || helpers::is_alike_dead(world, target_oid)
+        || crate::game_loop::space::observation::is_observing(world, target_oid)
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&target_oid)
+            .is_some_and(|p| p.is_mounted())
     {
         return;
     }
+    let Some(template_type) = world.data.npc_data.get(npc_id).map(|t| t.type_name.clone()) else {
+        return;
+    };
     // GROUND skills spawn at the stored world position; everything else at
     // the effected creature (`SummonNpc.instant`).
     let fallback = pos_of(world, target_oid).unwrap_or((0, 0, 0));
@@ -59,12 +69,21 @@ pub(crate) fn summon_npc(
     } else {
         fallback
     };
-    let is_effect_point = world
-        .data
-        .npc_data
-        .get(npc_id)
-        .is_some_and(|t| t.type_name == "EffectPoint");
-    for _ in 0..npc_count.max(1) {
+    if single_instance {
+        let earlier: Vec<i32> = world
+            .objects
+            .get_component::<crate::model::components::summons::SummonedNpcs>(&target_oid)
+            .map(|list| list.0.clone())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|&oid| crate::game_loop::npc::npc_id_of(world, oid) == Some(npc_id))
+            .collect();
+        for oid in earlier {
+            crate::game_loop::npc::on_decay(world, oid);
+        }
+    }
+    let is_effect_point = template_type == "EffectPoint";
+    for _ in 0..npc_count {
         if is_effect_point {
             crate::game_loop::skills::effect_point::spawn_effect_point(
                 world,
@@ -152,11 +171,14 @@ fn call_party_to(world: &mut World, caster_oid: i32, anchor: i32) {
         if member == anchor || member == caster_oid {
             continue;
         }
-        if let Some((sm, params)) = check_summon_target_status(world, member) {
+        if let Some((sm, params)) = check_summon_target_status(world, member)
+            .or_else(|| summon_from_instance_refusal(world, caster_oid))
+        {
             send_sm_with(world, caster_oid, sm, &params);
             continue;
         }
-        crate::game_loop::death::teleport_player(world, member, dest.x, dest.y, dest.z);
+        // `teleToLocation(loc, true)`: the scattering teleport.
+        crate::game_loop::death::teleport_player_scattered(world, member, dest.x, dest.y, dest.z);
     }
 }
 
@@ -197,9 +219,11 @@ pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
 /// `addPcName` — a plain string parameter, not the pc-name one the first three
 /// branches use. That is a real wire difference, so it is reproduced.
 ///
-/// Not ported: `isInTraingCamp` (never true in Java, see the branch) and the
-/// instance `isPlayerSummonAllowed` permission (instances exist, but the flag
-/// is not on the template). Both are noted at the branch they belong to.
+/// Not ported: `isInTraingCamp` (never true in Java, see the branch). Java's
+/// last branch, the *effector's* instance permission, is
+/// [`summon_from_instance_refusal`]: the callers that run `CallPc`'s own check
+/// chain it after this one, while `TeleportToPlayer`'s copy asks the target's
+/// instance instead.
 pub(crate) fn check_summon_target_status(
     world: &World,
     member: i32,
@@ -293,11 +317,24 @@ pub(crate) fn check_summon_target_status(
             text(),
         ));
     }
-    // Java's last branch is the instance's `isPlayerSummonAllowed`, read off
-    // the *caster's* instance world. The port's instance templates carry no
-    // such flag, so there is nothing to test — noted rather than silently
-    // dropped.
     None
+}
+
+/// `checkSummonTargetStatus`'s last branch: `effector.getInstanceWorld()`
+/// set and `!isPlayerSummonAllowed()` → `YOU_MAY_NOT_SUMMON_FROM_YOUR_CURRENT_
+/// LOCATION` to the effector. The permission is the template's
+/// `allowPlayerSummon` attribute, default `false`, and no instance on this
+/// dist sets it — so from inside any instance nobody can be called.
+pub(crate) fn summon_from_instance_refusal(
+    world: &World,
+    effector: i32,
+) -> Option<(i16, Vec<server_packets::SmParam>)> {
+    (helpers::instance_of(world, effector) != 0).then(|| {
+        (
+            server_packets::sm_ids::YOU_MAY_NOT_SUMMON_FROM_YOUR_CURRENT_LOCATION,
+            Vec::new(),
+        )
+    })
 }
 
 /// `CallPc.instant`'s **player** half — Summon Friend, Word of Invitation and
@@ -334,7 +371,9 @@ pub(crate) fn call_pc_player(
     {
         return;
     }
-    if let Some((sm, params)) = check_summon_target_status(world, target_oid) {
+    if let Some((sm, params)) = check_summon_target_status(world, target_oid)
+        .or_else(|| summon_from_instance_refusal(world, caster_oid))
+    {
         send_sm_with(world, caster_oid, sm, &params);
         return;
     }
@@ -411,33 +450,13 @@ pub(crate) fn accept_summon_request(
     else {
         return false;
     };
+    // `teleToLocation(holder.getLocation(), true)`: the scattering teleport.
     if accepted && req.summoner_object_id == requester_id {
-        crate::game_loop::death::teleport_player(world, target_oid, req.x, req.y, req.z);
+        crate::game_loop::death::teleport_player_scattered(world, target_oid, req.x, req.y, req.z);
     }
     true
 }
 
-/// `handlers/effecthandlers/CallPc.java`, the `player == null` branch — a
-/// **monster** dragging its victim to itself. This is Porta's (20213) "Summon"
-/// (4161), and Java's body is five lines:
-///
-/// ```text
-/// effected.abortCast();
-/// effected.abortAttack();
-/// effected.stopMove(null);
-/// effected.sendPacket(new FlyToLocation(effected, effector, FlyType.DUMMY, …));
-/// effected.setLocation(effector.getLocation());
-/// ```
-///
-/// Note `setLocation`, **not** `teleToLocation`: no fade, no decay/respawn, no
-/// `Appearing` round trip. The victim slides across on the client and the
-/// server just moves the point. The whole hop is bounded by the skill's
-/// `castRange` (600 for 4161), so it never crosses more than one world region
-/// and the ordinary visibility sweep picks up the new neighbourhood.
-///
-/// The `TargetType::Enemy` gate is Java's: `CallPc` on any other target type
-/// from a non-player effector falls to the `teleToLocation` branch, which is
-/// the *player* being recalled — not something a monster does.
 /// `TeleportToTarget.instant` — the mirror of [`call_pc`]: instead of dragging
 /// the victim to the caster, the **caster** dashes to a point 25 units behind
 /// the target.
@@ -529,6 +548,9 @@ pub(crate) fn teleport_to_summon(
         return;
     }
     dash_behind(world, caster_oid, summon);
+    // `effected.revalidateZone(true)` — the effected, which on Return (11775,
+    // `SELF`) is the caster that just moved.
+    crate::game_loop::space::zones::revalidate_zone(world, target_oid, true);
 }
 
 /// Java's shared dash: `mover` lands 25 units behind `anchor` (the anchor's
@@ -622,25 +644,40 @@ pub(crate) fn blink_swap(world: &mut World, caster_oid: i32, target_oid: i32) {
     }
 }
 
+/// `handlers/effecthandlers/CallPc.java`, the `player == null` branch — a
+/// **monster** dragging its victim to itself. This is Porta's (20213) "Summon"
+/// (4161), and Java's body is five lines:
+///
+/// ```text
+/// effected.abortCast();
+/// effected.abortAttack();
+/// effected.stopMove(null);
+/// effected.sendPacket(new FlyToLocation(effected, effector, FlyType.DUMMY, …));
+/// effected.setLocation(effector.getLocation());
+/// ```
+///
+/// Note `setLocation`, **not** `teleToLocation`: no fade, no decay/respawn, no
+/// `Appearing` round trip. The victim slides across on the client and the
+/// server just moves the point. The whole hop is bounded by the skill's
+/// `castRange` (600 for 4161), so it never crosses more than one world region
+/// and the ordinary visibility sweep picks up the new neighbourhood.
+///
+/// The `TargetType::Enemy` gate is Java's: `CallPc` on any other target type
+/// from a non-player effector falls to the `teleToLocation` branch instead.
 pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
     // "if (effector == effected) return" — a mob can't summon itself.
     if caster_oid == target_oid {
         return;
     }
-    // The ported half is the NPC one; a player effector wants the Summon
-    // Friend `ConfirmDlg` round trip, which isn't built (see
-    // `SkillEffect::CallPc`).
+    // A player effector is the Summon Friend half, [`call_pc_player`].
     if world
         .objects
         .has_component::<crate::model::Player>(&caster_oid)
     {
         return;
     }
-    if skill.target_type != crate::model::skill::target::TargetType::Enemy {
-        return;
-    }
-    // `effected.getActingPlayer()` — the branch is player-only; a servitor
-    // caught in the cast is left where it stands, as in Java.
+    // `effected.asPlayer()` — the branch is player-only; a servitor caught in
+    // the cast is left where it stands, as in Java.
     if !world
         .objects
         .has_component::<crate::model::Player>(&target_oid)
@@ -650,6 +687,16 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     let Some(dest) = maybe_position(world, caster_oid) else {
         return;
     };
+    // Any other target type: `target.teleToLocation(effector)` — the plain,
+    // exact teleport — with the victim's selection put back afterwards. No
+    // carrier on this dist reaches it (every non-`ENEMY` `CallPc` is a
+    // player's), but it is Java's branch.
+    if skill.target_type != crate::model::skill::target::TargetType::Enemy {
+        let previous = crate::game_loop::combat::target::current(world, target_oid);
+        crate::game_loop::death::teleport_player(world, target_oid, dest.x, dest.y, dest.z);
+        crate::game_loop::combat::target::set_ref(world, target_oid, previous);
+        return;
+    }
     let Some(from) = maybe_position(world, target_oid) else {
         return;
     };

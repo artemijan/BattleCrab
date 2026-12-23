@@ -55,8 +55,9 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     if npc_id <= 0 {
         return;
     }
-    let alive_player =
-        world.objects.has_component::<Player>(&effected) && !helpers::is_dead(world, effected);
+    // `!effected.isPlayer() || effected.isAlikeDead()` — feigning death counts.
+    let alive_player = world.objects.has_component::<Player>(&effected)
+        && !helpers::is_alike_dead(world, effected);
     if !alive_player
         || crate::game_loop::space::observation::is_observing(world, effected)
         || world

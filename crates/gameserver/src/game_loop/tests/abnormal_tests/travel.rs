@@ -32,9 +32,11 @@ fn chant_of_gate_recalls_the_party_but_not_someone_in_combat() {
             .map(|p| (p.x, p.y))
             .unwrap()
     };
-    assert_eq!(
-        pos(&world, willing),
-        (1000, 1000),
+    // `teleToLocation(effector, true)`: scattered within the teleport offset.
+    let (x, y) = pos(&world, willing);
+    let offset = world.cfg.character.teleport_offset();
+    assert!(
+        (x - 1000).abs() <= offset && (y - 1000).abs() <= offset,
         "the willing member is pulled to the caster, no dialog asked"
     );
     assert_eq!(

@@ -427,9 +427,12 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
         set_position(&mut world, CASTER, (15_000, 15_000, -2_000));
         (world, crx, trx)
     };
+    // The accept is `teleToLocation(summoner, true)`: scattered within the
+    // teleport offset of the cast site.
     let at_caster = |w: &World| {
         let p = w.objects.get_component::<Position>(&TARGET).unwrap();
-        (p.x, p.y) == (15_000, 15_000)
+        let o = w.cfg.character.teleport_offset();
+        (p.x - 15_000).abs() <= o && (p.y - 15_000).abs() <= o
     };
     let prompted = |packets: &[Vec<u8>]| packets.iter().any(|p| p[0] == opcodes::CONFIRM_DLG);
 

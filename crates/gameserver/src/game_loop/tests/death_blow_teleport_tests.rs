@@ -148,7 +148,10 @@ fn call_target_party_gathers_at_the_target() {
     let _c = ingame_caster(&mut world, 3, C, 0, 500);
     make_party(&mut world, &[A, B, C], LootRule::Random);
     summoning::call_target_party(&mut world, A, B);
-    assert_eq!(pos(&world, C), (2000, 0));
+    // Scattered within the teleport offset (`teleToLocation(target, true)`).
+    let (x, y) = pos(&world, C);
+    let offset = world.cfg.character.teleport_offset();
+    assert!((x - 2000).abs() <= offset && y.abs() <= offset);
     assert_eq!(pos(&world, A), (0, 0));
     assert_eq!(pos(&world, B), (2000, 0));
 }

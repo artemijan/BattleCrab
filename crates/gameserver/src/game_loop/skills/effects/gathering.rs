@@ -12,12 +12,20 @@ use crate::world::World;
 /// `handlers/effecthandlers/Spoil.java` + its `calcSuccess`
 /// (`Formulas.calcMagicSuccess`): mark a live monster spoiled so its `<spoil>`
 /// list rolls into sweep loot on death, wake its AI (`EVT_ATTACKED`), and
-/// message the caster. Non-monster/dead targets are rejected; an already-
-/// spoiled mob reports it; a resisted cast lands silently (no effect).
+/// message the caster. A resisted cast does nothing and says nothing — the
+/// roll comes first, as `applyEffectScope` asks `calcSuccess` before it runs
+/// `instant` — then non-monster/dead targets are rejected and an already-
+/// spoiled mob reports it.
 pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
     use crate::model::npc::Npc;
     use server_packets::sm_ids;
 
+    // `calcSuccess` = `Formulas.calcMagicSuccess`, unconditional here — Spoil's
+    // own handler calls it directly, so `MagicFailures` doesn't gate it. A
+    // failure skips `instant()` whole: no message at all.
+    if !magic_succeeds(world, caster_oid, target_oid, skill) {
+        return;
+    }
     // `!effected.isMonster() || effected.isDead()` → INVALID_TARGET.
     let is_monster = crate::game_loop::combat::is_npc_oid(target_oid)
         && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable());
@@ -38,13 +46,6 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
         .unwrap_or(false)
     {
         send_sm(world, caster_oid, sm_ids::IT_HAS_ALREADY_BEEN_SPOILED);
-        return;
-    }
-    // `calcSuccess` = `Formulas.calcMagicSuccess`, unconditional here — Spoil's
-    // own handler calls it directly, so `MagicFailures` doesn't gate it.
-    if !magic_succeeds(world, caster_oid, target_oid, skill) {
-        // Magic resisted: `applyEffectScope` skips `instant()` — no effect,
-        // and Java sends no message on a failed `calcSuccess`.
         return;
     }
     if let Some(npc) = world.objects.get_component_mut::<Npc>(&target_oid) {
@@ -140,7 +141,8 @@ pub(crate) fn apply_plunder(world: &mut World, caster_oid: i32, target_oid: i32,
             .into_iter()
             .map(|(id, count)| (id, count * factor))
             .collect();
-        hand_out_sweep(world, caster_oid, target_oid, items);
+        // Alone, `addItem(PICKUP, …)`: the "obtained" lines.
+        hand_out_sweep(world, caster_oid, target_oid, items, false);
     }
     // `getAI().notifyAction(Action.ATTACKED, effector)`.
     crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, caster_oid);
@@ -190,7 +192,18 @@ use crate::network::server_packets::sm_ids::C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWE
 /// the members in range, anything else to the sweeper (or to a member picked
 /// under a `*_INCLUDING_SPOIL` loot rule) with the "by using sweeper" notice
 /// to the rest of the party.
-fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Vec<(i32, i64)>) {
+///
+/// The looter's own line follows the `ItemProcessType` Java adds it under:
+/// `SWEEP` ("You have earned …") for the party's spoil looter and for a solo
+/// `Sweeper` (`solo_sweep`), `PICKUP` ("You have obtained …") for a solo
+/// `Plunder`.
+fn hand_out_sweep(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    items: Vec<(i32, i64)>,
+    solo_sweep: bool,
+) {
     use crate::model::components::space::Position;
     use server_packets::SmParam;
     let corpse = world
@@ -206,7 +219,11 @@ fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Ve
         // Sweep loot always enters the looter's inventory (Java `addItem`),
         // bypassing the auto-loot ground-drop toggle.
         let Some(party_id) = party_id else {
-            grant_and_notify(world, caster_oid, &[(item_id, count, 0)]);
+            if solo_sweep {
+                grant_sweep(world, caster_oid, item_id, count);
+            } else {
+                grant_and_notify(world, caster_oid, &[(item_id, count, 0)]);
+            }
             continue;
         };
         if item_id == crate::data::item_data::ADENA_ID {
@@ -218,7 +235,7 @@ fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Ve
         }
         let looter =
             crate::game_loop::party::spoil_looter(world, caster_oid, item_id, true, corpse);
-        grant_and_notify(world, looter, &[(item_id, count, 0)]);
+        grant_sweep(world, looter, item_id, count);
         let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
         let sm = if count > 1 {
             server_packets::system_message_with(
@@ -239,6 +256,33 @@ fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Ve
     }
 }
 
+/// `looter.addItem(ItemProcessType.SWEEP, …, true)`: the item with the
+/// "You have earned" line (`S2 S1(s)` for a stack of more than one), which is
+/// what `Player.addItem` sends for the `SWEEP` process.
+fn grant_sweep(world: &mut World, looter: i32, item_id: i32, count: i64) {
+    use server_packets::SmParam;
+    use server_packets::sm_ids;
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, looter) else {
+        grant_and_notify(world, looter, &[(item_id, count, 0)]);
+        return;
+    };
+    let sm = if count > 1 {
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_EARNED_S2_S1_S,
+            &[SmParam::ItemName(item_id), SmParam::Long(count)],
+        )
+    } else {
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_EARNED_S1,
+            &[SmParam::ItemName(item_id)],
+        )
+    };
+    let src = crate::model::inventory::ItemInstance::detached(0, item_id, count, 0);
+    crate::game_loop::character::inventory::give_item_carrying(
+        world, client_id, looter, item_id, count, &src, sm,
+    );
+}
+
 /// `handlers/skill/effects/Sweeper.java`: hand out the spoil loot rolled at
 /// death (`Attackable.takeSweep`). The `OpSweeper` cast condition already said
 /// why a sweep cannot happen; the effect re-runs the owner and room checks
@@ -247,7 +291,12 @@ fn hand_out_sweep(world: &mut World, caster_oid: i32, target_oid: i32, items: Ve
 pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32) {
     use crate::model::npc::Npc;
 
-    if !crate::game_loop::combat::is_npc_oid(target_oid) {
+    // `!effector.isPlayer() || !effected.isAttackable()`.
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+        || !npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
+    {
         return;
     }
     // `checkSpoilOwner(player, false)`.
@@ -277,7 +326,7 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
     else {
         return;
     };
-    hand_out_sweep(world, caster_oid, target_oid, items);
+    hand_out_sweep(world, caster_oid, target_oid, items, true);
 }
 
 /// `handlers/effecthandlers/Sow.java` — the manor sow (skill 2097). The Seed
@@ -548,9 +597,26 @@ pub(crate) fn calc_harvest_success(player_level: i32, target_level: i32, roll: i
 
 /// `handlers/effecthandlers/ConsumeBody.java`: decay the swept corpse at once
 /// (`Npc.endDecayTask` → `onDecay`). Paired after `Sweeper` on skill 42 so the
-/// body vanishes immediately. Only a dead NPC (the resolved corpse target).
-pub(crate) fn apply_consume_body(world: &mut World, _caster_oid: i32, target_oid: i32) {
-    if !crate::game_loop::combat::is_npc_oid(target_oid) {
+/// body vanishes immediately.
+///
+/// Only a dead NPC that is the caster's **own target** (`effector.getTarget()
+/// != effected` bails): Sweeper Festival (444) sweeps every corpse around the
+/// caster but consumes only the selected one. A summon's corpse is never
+/// consumed — Java's summon clause compares the effector with
+/// `effected.asPlayer()`, which is null for a summon. An NPC caster holds no
+/// target here (its aggro list is its aim), so the target clause is asked of
+/// a player only.
+pub(crate) fn apply_consume_body(world: &mut World, caster_oid: i32, target_oid: i32) {
+    if !crate::game_loop::combat::is_npc_oid(target_oid)
+        || crate::game_loop::servitor::owner_of(world, target_oid).is_some()
+    {
+        return;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+        && crate::game_loop::combat::target::current(world, caster_oid) != Some(target_oid)
+    {
         return;
     }
     if world

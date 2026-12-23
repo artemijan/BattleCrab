@@ -151,10 +151,10 @@ fn duelist_fury_shuts_out_players_without_it() {
     assert_eq!(hp(&world, B), 1.0);
 }
 
-/// `PER` moves only whole hundreds (Java's `int / 100`); `DIFF` adds and
-/// clamps to the pool.
+/// `PER` is a share of the max. Java's `int / 100` moved only whole
+/// hundreds (J, fixed, round 12); the result clamps to the pool.
 #[test]
-fn modify_vital_percent_truncates() {
+fn modify_vital_percent_is_a_share_of_the_max() {
     let (mut world, _rx) = two_players();
     let per = |hp| Skill {
         id: 9801,
@@ -167,8 +167,8 @@ fn modify_vital_percent_truncates() {
         }],
         ..Default::default()
     };
-    effects::apply_skill_effects(&mut world, A, B, &per(50));
-    assert_eq!(hp(&world, B), 4000.0, "50 / 100 is 0");
+    effects::apply_skill_effects(&mut world, A, B, &per(10));
+    assert_eq!(hp(&world, B), 4500.0, "+10 % of the 5000 max");
     effects::apply_skill_effects(&mut world, A, B, &per(100));
     assert_eq!(hp(&world, B), 5000.0, "+100 % of the max, clamped");
 }

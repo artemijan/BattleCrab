@@ -117,8 +117,9 @@ mod hate_effects {
     }
 
     /// `AddHate` (Charm 15/Lure 51): a flat hate change with no damage.
-    /// Positive raises hate and wakes the AI; negative (unused on this dist,
-    /// but Java supports it) lowers it, floored at 0.
+    /// Positive raises hate and wakes the AI; negative (the 3100s' and Erase
+    /// Impact's) lowers it — Java's double negation raised it (J, fixed,
+    /// round 12) — and, like `AggroInfo.addHate`, may take it below zero.
     #[test]
     fn add_hate_raises_then_lowers_caster_hate() {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -155,8 +156,8 @@ mod hate_effects {
                 .unwrap()
                 .0[&3001]
                 .hate,
-            0.0,
-            "floored at 0, not negative"
+            -300.0,
+            "lowered by 800, not floored"
         );
     }
 

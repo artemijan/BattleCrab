@@ -141,12 +141,16 @@ pub(crate) fn distrust_exit(world: &mut World, npc_oid: i32) {
     npc::ai::set_active(world, npc_oid);
 }
 
-/// Java `((Attackable) cha).isInMyClan(effectedMob)` — two NPCs sharing a clan
-/// tag. A player is never in an NPC's faction.
-fn same_npc_faction(world: &World, a_oid: i32, b_oid: i32) -> bool {
-    let clan_of = |oid: i32| npc::npc_template(world, oid).map(|t| t.clans.clone());
-    match (clan_of(a_oid), clan_of(b_oid)) {
-        (Some(a), Some(b)) => a.iter().any(|c| b.contains(c)),
+/// Java `cha.isAttackable() && cha.asAttackable().isInMyClan(effectedMob)` —
+/// `cha`'s template `isClan(effectedMob's clans)`, so an `ALL` bystander
+/// counts as a faction-mate and a non-attackable one never does. A player is
+/// never in an NPC's faction.
+fn same_npc_faction(world: &World, victim_oid: i32, cha_oid: i32) -> bool {
+    match (
+        npc::npc_template(world, victim_oid),
+        npc::npc_template(world, cha_oid),
+    ) {
+        (Some(victim), Some(cha)) => cha.is_attackable_class() && cha.is_clan(&victim.clans),
         _ => false,
     }
 }
@@ -428,6 +432,11 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             SkillEffect::Hide => hide_start(world, target_oid),
             SkillEffect::ReplaceSkillBySkill { .. } => {
                 crate::game_loop::skills::replace::start(world, target_oid, effect);
+            }
+            // `TargetMe.onStart`: only a landed taunt turns and locks the
+            // victim, so a resisted one leaves no lock that no expiry clears.
+            SkillEffect::TargetMe => {
+                super::aggro::target_me(world, caster_oid, target_oid, skill, None);
             }
             _ => {}
         }

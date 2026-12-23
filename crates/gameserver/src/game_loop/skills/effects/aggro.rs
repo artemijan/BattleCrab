@@ -5,6 +5,14 @@ use crate::game_loop::helpers;
 use crate::model::skill::Skill;
 use crate::world::World;
 
+/// Java `effected.isAttackable()` — the gate every hate effect opens with.
+/// Servitors and pets keep an [`AggroList`](crate::model::npc::AggroList)
+/// here too (it holds their attack order), so the list alone does not say
+/// "attackable": the template's class does.
+fn is_attackable(world: &World, oid: i32) -> bool {
+    crate::game_loop::npc::npc_template(world, oid).is_some_and(|t| t.is_attackable_class())
+}
+
 /// `RandomizeHate.instant` — move the *caster's* accumulated hate onto a
 /// random bystander, so the mob rounds on someone else instead of simply
 /// forgetting (Confusion 2, Switch 12).
@@ -15,11 +23,12 @@ pub(crate) fn randomize_hate(
     skill: &Skill,
     chance: i32,
 ) {
-    // Java: `if ((effected == effector) || !effected.isAttackable()) return;`
-    if target_oid == caster_oid || !crate::game_loop::combat::is_npc_oid(target_oid) {
+    // `calcSuccess` runs before `instant`, so the roll is spent first.
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
         return;
     }
-    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+    // Java: `if ((effected == effector) || !effected.isAttackable()) return;`
+    if target_oid == caster_oid || !is_attackable(world, target_oid) {
         return;
     }
     // The exclusions are wider here than for `Confuse`: never the caster, and
@@ -28,16 +37,19 @@ pub(crate) fn randomize_hate(
     let Some(victim) = random_bystander(world, target_oid, caster_oid, true) else {
         return;
     };
-    if let Some(aggro) = world
+    // `getHating(effector)` → `stopHating(effector)` → `addDamageHate(target,
+    // 0, hate)`: the hate is *moved*, not duplicated. `getHating` strikes a
+    // hidden or protected caster off the list (0); `addDamageHate` turns a 0
+    // into its floor of 1.
+    let hate = crate::game_loop::npc::ai::hate::get_hating(world, target_oid, caster_oid);
+    if let Some(entry) = world
         .objects
         .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+        .and_then(|a| a.0.get_mut(&caster_oid))
     {
-        // `getHating` → `stopHating` → `addDamageHate(target, 0, hate)`: the
-        // hate is *moved*, not duplicated.
-        let hate = aggro.0.get(&caster_oid).map(|i| i.hate).unwrap_or(0.0);
-        aggro.0.remove(&caster_oid);
-        aggro.0.entry(victim).or_default().hate += hate;
+        entry.hate = 0.0;
     }
+    crate::game_loop::npc::minions::add_hate(world, target_oid, victim, hate.max(1.0));
 }
 
 /// `TargetMe` / `TargetMeProbability` — the *playable*-side taunt. Java wraps
@@ -86,46 +98,52 @@ pub(crate) fn target_me(
     }
 }
 
-/// `AddHate.instant` — a flat hate change with no damage (positive:
-/// Charm/Lure; negative: unused on this dist but supported). Mirrors the
-/// add/reduce shape already used by `minions.rs`/`faction_call`.
+/// `AddHate.instant` — a flat hate change with no damage, on an attackable
+/// only (positive: Charm/Lure; negative: the 3100s' and 11831's hate drops).
 ///
-/// No `Attackable.reduceHate` tail here (the −25 calm window +
-/// `clearAggroList`), deliberately: Java can't reach it through this handler.
-/// `AddHate.instant` passes `(int) -val` for a negative `val`, so a
-/// `power=-1240` skill calls `reduceHate(effector, +1240)` →
-/// `ai.addHate(+1240)` — the double negation makes Java's "negative AddHate"
-/// *raise* hate, which never leaves `getMostHated() == null` and so never
-/// arms the calm window. The only genuine `reduceHate` caller is
-/// [`transfer_hate`]. Porting the tail onto this branch's reduce semantics
-/// would invent a 25 s stand-down Java never produces.
+/// A positive `power` is `addDamageHate(effector, 0, power)` +
+/// `setRunning()`.
+///
+/// A negative one is `reduceHate(effector, (int) -val)` in Java — and
+/// `reduceHate` *adds* its `amount`, so the double negation raises the hate
+/// by |power| (J, fixed): here it lowers it, as the skills mean, and runs
+/// `reduceHate`'s tail. The entry may go below zero, as `AggroInfo.addHate`
+/// allows; if what is left is not negative and the mob now hates nobody it
+/// clears its list and stands down for the −25 calm window
+/// ([`crate::game_loop::npc::ai::go_calm`]). No entry for the caster, no
+/// change.
 pub(crate) fn add_hate(world: &mut World, caster_oid: i32, target_oid: i32, power: f64) {
-    if caster_oid == target_oid {
+    if caster_oid == target_oid || !is_attackable(world, target_oid) {
         return;
     }
-    let Some(aggro) = world
-        .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
-    else {
+    if power > 0.0 {
+        crate::game_loop::npc::minions::add_hate(world, target_oid, caster_oid, power.trunc());
+        crate::game_loop::npc::ai::set_running(world, target_oid);
         return;
-    };
-    if power >= 0.0 {
-        aggro.0.entry(caster_oid).or_default().hate += power;
-    } else if let Some(entry) = aggro.0.get_mut(&caster_oid) {
-        entry.hate = (entry.hate + power).max(0.0);
     }
-    if power > 0.0
-        && world
+    if power == 0.0 {
+        return;
+    }
+    let calm = {
+        let Some(aggro) = world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&target_oid)
-            .is_some_and(|ai| ai.intention != crate::model::npc::NpcIntention::Attack)
-    {
-        crate::game_loop::ai::set_attack_intention(world, target_oid);
+            .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+        else {
+            return;
+        };
+        let Some(entry) = aggro.0.get_mut(&caster_oid) else {
+            return;
+        };
+        entry.hate += power.trunc();
+        entry.hate >= 0.0 && aggro.most_hated().is_none()
+    };
+    if calm {
+        crate::game_loop::npc::ai::go_calm(world, target_oid);
     }
 }
 
 /// `DeleteHate.instant` — wipe the *whole* aggro list and disengage (Java
-/// `setWalking()` + `setIntention(ACTIVE)`).
+/// `setWalking()` + `setIntention(ACTIVE)`). Not an attackable, nothing.
 ///
 /// The gate is **`calcSuccess`, not a bare roll**:
 ///
@@ -148,11 +166,13 @@ pub(crate) fn delete_hate(
     skill: &Skill,
     chance: i32,
 ) {
-    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
+        || !is_attackable(world, target_oid)
+    {
         return;
     }
-    crate::game_loop::ai::clear_aggro(world, target_oid);
-    crate::game_loop::ai::set_active(world, target_oid);
+    crate::game_loop::npc::ai::clear_aggro(world, target_oid);
+    crate::game_loop::npc::ai::set_active(world, target_oid);
 }
 
 /// `DeleteHateOfMe.instant` — `stopHating` just the caster's own entry, but
@@ -160,8 +180,8 @@ pub(crate) fn delete_hate(
 /// the next think tick re-picks the next-most-hated target on its own if any is
 /// left.
 ///
-/// Same `calcSuccess` gate as [`delete_hate`]; the learnable carriers here are
-/// Trick (11), Bluff (358) and Forget (1156).
+/// Same `calcSuccess` gate and attackable test as [`delete_hate`]; the
+/// learnable carriers here are Trick (11), Bluff (358) and Forget (1156).
 pub(crate) fn delete_hate_of_me(
     world: &mut World,
     caster_oid: i32,
@@ -169,7 +189,9 @@ pub(crate) fn delete_hate_of_me(
     skill: &Skill,
     chance: i32,
 ) {
-    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
+        || !is_attackable(world, target_oid)
+    {
         return;
     }
     if let Some(aggro) = world
@@ -179,12 +201,12 @@ pub(crate) fn delete_hate_of_me(
     {
         entry.hate = 0.0;
     }
-    crate::game_loop::ai::set_active(world, target_oid);
+    crate::game_loop::npc::ai::set_active(world, target_oid);
 }
 
 /// `DeleteTopAgro.instant` — an attackable `stopHating`s its most-hated (the
-/// entry stays, at 0) and walks back to idle. Same `calcSuccess` gate as
-/// [`delete_hate`].
+/// entry stays, at 0) and walks back to idle. Same `calcSuccess` gate and
+/// attackable test as [`delete_hate`].
 pub(crate) fn delete_top_agro(
     world: &mut World,
     caster_oid: i32,
@@ -192,7 +214,9 @@ pub(crate) fn delete_top_agro(
     skill: &Skill,
     chance: i32,
 ) {
-    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
+        || !is_attackable(world, target_oid)
+    {
         return;
     }
     let Some(aggro) = world
@@ -206,7 +230,61 @@ pub(crate) fn delete_top_agro(
     {
         entry.hate = 0.0;
     }
-    crate::game_loop::ai::set_active(world, target_oid);
+    crate::game_loop::npc::ai::set_active(world, target_oid);
+}
+
+/// `GetAgro.instant` (Aggression 28/18, Judgment 401, Tribunal 400) — an
+/// attackable turns on the caster, and its clan-mates come with it.
+///
+/// The ported AI derives its attack target fresh from `AggroList::most_hated`
+/// every think tick, so Java's `setIntention(ATTACK, effector)` is the caster
+/// put one point above the current top of the list
+/// ([`crate::game_loop::npc::ai::force_attack_target`]).
+///
+/// Then "monsters from the same clan should assist": every attackable within
+/// the effected's `clanHelpRange` (3D, same instance, never the effected) that
+/// can move and whose template `isClan` the effected's clans takes
+/// `addDamageHate(effector, 1, 200)`, the attack intention and `setRunning()`.
+/// Java does not skip a dead clan-mate; a corpse does nothing with the order,
+/// so it is skipped here.
+pub(crate) fn get_agro(world: &mut World, caster_oid: i32, target_oid: i32) {
+    if !is_attackable(world, target_oid) {
+        return;
+    }
+    crate::game_loop::npc::ai::force_attack_target(world, target_oid, caster_oid);
+    let Some((clans, help_range)) = crate::game_loop::npc::npc_template(world, target_oid)
+        .filter(|t| !t.clans.is_empty())
+        .map(|t| (t.clans.clone(), f64::from(t.clan_help_range)))
+    else {
+        return;
+    };
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, target_oid) else {
+        return;
+    };
+    let instance = helpers::instance_of(world, target_oid);
+    for nearby in world.npcs_visible_from(region) {
+        if nearby == target_oid
+            || helpers::instance_of(world, nearby) != instance
+            || helpers::is_dead(world, nearby)
+            || !crate::game_loop::npc::npc_template(world, nearby)
+                .is_some_and(|t| t.is_attackable_class() && t.is_clan(&clans))
+            || !crate::geo::distance::within_3d(world, target_oid, nearby, help_range)
+            || crate::game_loop::abnormal::is_movement_disabled(world, nearby)
+        {
+            continue;
+        }
+        crate::game_loop::npc::minions::add_hate(world, nearby, caster_oid, 200.0);
+        let holder = crate::game_loop::npc::ai::hate::hate_holder(world, caster_oid);
+        if let Some(entry) = world
+            .objects
+            .get_component_mut::<crate::model::npc::AggroList>(&nearby)
+            .and_then(|a| a.0.get_mut(&holder))
+        {
+            entry.damage += 1.0;
+        }
+        crate::game_loop::npc::ai::set_attack_intention(world, nearby);
+        crate::game_loop::npc::ai::set_running(world, nearby);
+    }
 }
 
 /// `TransferHate` (Shift Target 489): every attackable within the skill's

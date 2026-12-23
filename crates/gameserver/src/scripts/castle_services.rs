@@ -1009,17 +1009,25 @@ fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
     if !gate_up {
         return Some("courtmagician-02.html".to_string());
     }
-    if let Some((sm, params)) =
-        crate::game_loop::skills::effects::summoning::check_summon_target_status(
-            ctx.world, ctx.player,
-        )
-    {
-        crate::game_loop::helpers::send_to_player(
-            ctx.world,
-            ctx.player,
-            crate::network::server_packets::system_message_with(sm, &params),
-        );
+    // `checkSummonTargetStatus(player, clanLeader)`: the leader is the
+    // effector, so the leader asking for themselves is refused silently, a
+    // leader inside an instance refuses everyone, and every refusal line goes
+    // to the leader, not to the member at the magician.
+    if ctx.player == leader {
         return None;
+    }
+    {
+        use crate::game_loop::skills::effects::summoning;
+        if let Some((sm, params)) = summoning::check_summon_target_status(ctx.world, ctx.player)
+            .or_else(|| summoning::summon_from_instance_refusal(ctx.world, leader))
+        {
+            crate::game_loop::helpers::send_to_player(
+                ctx.world,
+                leader,
+                crate::network::server_packets::system_message_with(sm, &params),
+            );
+            return None;
+        }
     }
     let &crate::model::components::space::Position { x, y, z, .. } =
         ctx.world

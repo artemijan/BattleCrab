@@ -503,7 +503,19 @@ pub(crate) fn apply_continuous_effects(
             || caster_oid == target_oid
             || skill.self_effects.is_empty(),
         passive: false,
-        effect_flags: skill.effect_flags(),
+        // `Faceoff`, `DuelistFury` and `Disarm` are `canStart: isPlayer()`:
+        // on anyone else the buff lands without their flag.
+        effect_flags: if world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+        {
+            skill.effect_flags()
+        } else {
+            skill.effect_flags()
+                & !(crate::model::skill::effect_flag::FACEOFF
+                    | crate::model::skill::effect_flag::DUELIST_FURY
+                    | crate::model::skill::effect_flag::DISARMED)
+        },
         item_potion: world.skill_item_potion,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
