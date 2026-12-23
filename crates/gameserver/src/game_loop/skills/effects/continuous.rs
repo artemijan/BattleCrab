@@ -205,6 +205,8 @@ pub(crate) fn apply_continuous_effects(
             // and ends with the buff's exit, so the buff must land.
             | SkillEffect::BlockParty
             | SkillEffect::BlockAction { .. }
+            // `Flag`'s PvP flag likewise: `onStart` raises it, the exit drops it.
+            | SkillEffect::PvpFlag
             // Empty in Java: the buff and its icon are the whole effect.
             | SkillEffect::AttackBehind
             | SkillEffect::ChangeFishingMastery

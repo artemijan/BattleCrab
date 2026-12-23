@@ -86,6 +86,8 @@ fn pos_of(world: &World, oid: i32) -> (i32, i32) {
 #[test]
 fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
     let (mut world, ..) = cast_test_world();
+    // Pin the landing: `teleToLocation(loc, true, null)` scatters too.
+    world.cfg.character.offset_on_teleport_enabled = false;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
     world
@@ -139,6 +141,8 @@ fn clan_hall_escape_falls_through_to_town_without_a_hall() {
 fn castle_escape_honours_ownership_and_reputation() {
     for (reputation, expect) in [(0, (700, 800)), (-5, (900, 1000))] {
         let (mut world, ..) = cast_test_world();
+        // Pin the landing: `teleToLocation(loc, true, null)` scatters too.
+        world.cfg.character.offset_on_teleport_enabled = false;
         with_town(&mut world);
         let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
         {
@@ -274,6 +278,13 @@ fn give_sp_pays_nothing_when_the_target_is_dead() {
 fn set_skill_grants_the_skill_and_never_downgrades_it() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
+    // `SetSkill` grants only what `SkillData` holds.
+    for level in [1, 3] {
+        world
+            .data
+            .skill_data
+            .insert_for_test(dist::skills().get(1405, level).unwrap().clone());
+    }
 
     let book3 = instant(
         9216,

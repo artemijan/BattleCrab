@@ -418,6 +418,11 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
                     }
                 }
             }
+            // `Flag.onStart` → `updatePvPFlag(1)`, players only (`canStart`):
+            // the reported character can be attacked freely while it is up.
+            SkillEffect::PvpFlag if is_player => {
+                crate::game_loop::combat::pvp::update_pvp_flag(world, target_oid, 1);
+            }
             SkillEffect::DisableTargeting => disable_targeting_start(world, target_oid),
             SkillEffect::Untargetable if is_player => untargetable_start(world, target_oid),
             SkillEffect::AbnormalShield { times } => world.objects.add_components(

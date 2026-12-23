@@ -558,6 +558,14 @@ pub(crate) fn teleport_out(world: &mut World, player: i32, x: i32, y: i32, z: i3
     crate::game_loop::death::teleport_player(world, player, x, y, z);
 }
 
+/// `teleToLocation(loc, true, null)`: [`teleport_out`] with the landing
+/// scattered by `MaxOffsetOnTeleport`, as the `Teleport` and `Escape` effects
+/// have it.
+pub(crate) fn teleport_out_scattered(world: &mut World, player: i32, x: i32, y: i32, z: i32) {
+    leave(world, player);
+    crate::game_loop::death::teleport_player_scattered(world, player, x, y, z);
+}
+
 /// Send a player out of their instance (Java the exit location: `ORIGIN` sends
 /// them back to where they entered, a fixed exit to that spot). Arms the
 /// empty-destroy timer when the last member leaves.
