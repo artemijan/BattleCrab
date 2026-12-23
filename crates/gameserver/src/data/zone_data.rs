@@ -317,6 +317,10 @@ pub struct EffectZoneParams {
     pub casts_on_players: bool,
     /// `removeEffectsOnExit` — strip the zone's own skills when leaving.
     pub remove_effects_on_exit: bool,
+    /// `showDangerIcon` (Java `_isShowDangerIcon`, default **true**): standing
+    /// inside lights the danger-area icon (`ZoneId.DANGER_AREA`, the 0x02 bit
+    /// of `EtcStatusUpdate`).
+    pub show_danger_icon: bool,
 }
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
@@ -815,6 +819,7 @@ fn parse_file(
         enabled: bool,
         casts_on_players: bool,
         remove_effects_on_exit: bool,
+        show_danger_icon: bool,
         dmg_hp: i32,
         dmg_mp: i32,
         move_bonus: f64,
@@ -848,6 +853,7 @@ fn parse_file(
                         enabled: p.enabled,
                         casts_on_players: p.casts_on_players,
                         remove_effects_on_exit: p.remove_effects_on_exit,
+                        show_danger_icon: p.show_danger_icon,
                     });
                     let damage = (p.kind == ZoneKind::Damage).then_some(DamageZoneParams {
                         hp_per_tick: p.dmg_hp,
@@ -944,6 +950,7 @@ fn parse_file(
                     enabled: true,
                     casts_on_players: true,
                     remove_effects_on_exit: false,
+                    show_danger_icon: true,
                     dmg_hp: 200,
                     dmg_mp: 0,
                     move_bonus: 0.5,
@@ -1011,6 +1018,8 @@ fn parse_file(
                     "default_enabled" => p.enabled = val == "true",
                     "targetClass" => p.casts_on_players = val != "Npc",
                     "removeEffectsOnExit" => p.remove_effects_on_exit = val == "true",
+                    // `Boolean.parseBoolean`: anything but "true" is false.
+                    "showDangerIcon" => p.show_danger_icon = val.eq_ignore_ascii_case("true"),
                     "damageHPPerSec" => p.dmg_hp = val.parse().unwrap_or(p.dmg_hp),
                     "damageMPPerSec" => p.dmg_mp = val.parse().unwrap_or(p.dmg_mp),
                     "HpRegenBonus" => p.hp_regen_bonus = val.parse().unwrap_or(0),

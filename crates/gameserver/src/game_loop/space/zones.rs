@@ -56,29 +56,10 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         world.data.zone_data.mask_at(pos.x, pos.y, pos.z),
     );
 
-    // Compass indicator (`Player.revalidateZone`'s tail): peace icon vs
-    // general, only pushed when the code changes. Siege/PvP/altered codes
-    // wait for their zone types.
-    let compass = if new_mask & crate::data::zone_data::ZoneKind::Peace.bit() != 0 {
-        compass_zone::PEACE
-    } else {
-        compass_zone::GENERAL
-    };
-    let compass_changed = compass != flags.last_compass;
-
     let old_mask = flags.mask;
     if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
         f.mask = new_mask;
         f.last_validate = (pos.x, pos.y, pos.z);
-        f.last_compass = compass;
-    }
-
-    if compass_changed {
-        send_to_player(
-            world,
-            object_id,
-            server_packets::ex_set_compass_zone_code(compass),
-        );
     }
 
     // `SiegeZone.onEnter` → `startFameTask` for a registered participant. The
@@ -180,6 +161,10 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
 
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
     refresh_siege_zone_flag(world, object_id);
+
+    // EffectZone's danger icon and the compass code, which reads the
+    // active-siege state just refreshed above.
+    update_danger_and_compass(world, object_id, new_mask, (pos.x, pos.y, pos.z));
 
     // FishingZone.onEnter/onExit → the `ExAutoFishAvailable` poll (G32).
     let in_fishing = in_zone(world, object_id, ZoneKind::Fishing);
@@ -404,6 +389,51 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
         mask = (mask & !peace_bit) | ZoneKind::Pvp.bit();
     }
     crate::scripts::gainak_siege::apply_war(world, pos, mask)
+}
+
+/// `EffectZone.onEnter/onExit`'s danger icon — `EtcStatusUpdate` again when
+/// `ZoneId.DANGER_AREA` flips — and `Player.revalidateZone`'s compass tail:
+/// the first of ALTERED (an effect zone), SIEGEWARZONE2 (an active siege
+/// zone), PVPZONE, PEACEZONE, else GENERALZONE, pushed only when the code
+/// changes. Java's NOPVPZONE arm has no zone on this datapack. Its
+/// `updatePvPStatus` on leaving a siege for GENERAL is the PvP flag
+/// [`refresh_siege_zone_flag`] already starts on the way out.
+fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (i32, i32, i32)) {
+    let (altered, danger) = super::effect_zones::altered_and_danger_at(world, pos);
+    let Some(flags) = world
+        .objects
+        .get_component::<ZoneFlags>(&object_id)
+        .copied()
+    else {
+        return;
+    };
+    let compass = if altered {
+        compass_zone::ALTERED
+    } else if flags.in_active_siege {
+        compass_zone::SIEGE_WAR
+    } else if mask & ZoneKind::Pvp.bit() != 0 {
+        compass_zone::PVP
+    } else if mask & ZoneKind::Peace.bit() != 0 {
+        compass_zone::PEACE
+    } else {
+        compass_zone::GENERAL
+    };
+    if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+        f.last_compass = compass;
+        f.danger_area = danger;
+    }
+    if danger != flags.danger_area
+        && let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
+    {
+        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
+    }
+    if compass != flags.last_compass {
+        send_to_player(
+            world,
+            object_id,
+            server_packets::ex_set_compass_zone_code(compass),
+        );
+    }
 }
 
 /// `getInstanceWorld().isPvP()`.

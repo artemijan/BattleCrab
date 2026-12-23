@@ -44,14 +44,16 @@ pub fn ex_user_info_cubic(object_id: i32, cubic_ids: &[i32], agathion_id: i32) -
 pub fn ex_user_info_abnormal_visual_effect(
     object_id: i32,
     invisible: bool,
-    transform_display_id: i32,
+    transform_id: i32,
     visuals: &[i16],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT);
     w.write_i32(object_id);
-    w.write_i32(transform_display_id); // transformation id
+    // Java `getTransformationId()` — the transform's own id, not the display
+    // id `CharInfo` carries.
+    w.write_i32(transform_id);
     // The buff-driven visuals, plus STEALTH when GM-invisible (Java appends it
     // to the set rather than sending it alone).
     let extra = usize::from(invisible && !visuals.contains(&STEALTH_CLIENT_ID));
@@ -88,6 +90,18 @@ pub(crate) fn visual_appearance(v: &crate::model::PlayerView) -> (i32, i32, i32)
     )
 }
 
+/// The water/air byte `UserInfo` and `CharInfo` share:
+/// `isInsideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`.
+pub fn movement_kind(in_water: bool, transform_flying: bool) -> u8 {
+    if in_water {
+        1
+    } else if transform_flying {
+        2
+    } else {
+        0
+    }
+}
+
 pub fn user_info(
     v: &crate::model::PlayerView,
     data: &GameData,
@@ -108,7 +122,14 @@ pub fn user_info(
         ..
     } = v;
     let name_units = p.shown_name().encode_utf16().count() as i32;
-    let title_units = p.title.encode_utf16().count() as i32;
+    // `if (player.isGM() && player.isInvisible()) _title = "[Invisible]"`: a
+    // hidden GM reads the state off their own title bar.
+    let title: &str = if v.invisible && p.is_gm(data) {
+        "[Invisible]"
+    } else {
+        &p.title
+    };
+    let title_units = title.encode_utf16().count() as i32;
 
     // Java `calcBlockSize`: 5 header bytes + every block's length, where
     // BASIC_INFO and CLAN additionally carry the name/title UTF-16 bytes.
@@ -294,19 +315,22 @@ pub fn user_info(
         crate::model::attributes::element_value(v.mods, el, false, 0.0)
     }) as i16);
 
-    // CLAN (+ title*2). The large crest is mirrored onto the player at
-    // enter-world (and on every crest change), because this builder has no
-    // access to `World.clans` — the same reason `clan_crest_id` lives there.
+    // CLAN (+ title*2). Java writes the player's **own** pledge here — the raw
+    // `getClanId` / `getClanCrestId` / `getAllyId` getters, not the
+    // appearance's visible ones — so a cursed-weapon wielder or a CoC
+    // disguise still sees their own clan in the UI; only onlookers' `CharInfo`
+    // hides it. The large crest is `getClanCrestLargeId`, which the view
+    // resolves (castle or clan hall owners only).
     w.write_i16((UserInfoType::Clan.block_length() + title_units * 2) as i16);
-    w.write_sized_string(&p.title);
+    w.write_sized_string(title);
     w.write_i16(p.pledge_type as i16); // Java getPledgeType (0 = main clan)
-    w.write_i32(p.visible_clan_id());
-    w.write_i32(p.visible_clan_crest_large_id());
-    w.write_i32(p.visible_clan_crest_id()); // Java getClanCrestId
+    w.write_i32(p.clan_id);
+    w.write_i32(v.clan_crest_large_id);
+    w.write_i32(p.clan_crest_id); // Java getClanCrestId
     w.write_i32(p.clan_privs);
     w.write_u8(p.clan_leader as u8);
-    w.write_i32(p.visible_ally_id());
-    w.write_i32(p.visible_ally_crest_id());
+    w.write_i32(p.ally_id);
+    w.write_i32(if p.ally_id == 0 { 0 } else { p.ally_crest_id });
     w.write_u8(v.in_matching_room as u8); // isInMatchingRoom (G30)
 
     // SOCIAL
@@ -345,12 +369,11 @@ pub fn user_info(
     // MOVEMENTS
     w.write_i16(UserInfoType::Movements.block_length() as i16);
     // Java: `insideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`.
-    //
-    // The `2` arm stays unreachable on purpose: `isFlyingMounted()` is
-    // *transform*-based (Gracia sky mounts), and a wyvern rider is
-    // `isFlying()` but **not** `isFlyingMounted()`, so Java writes 0 for them
-    // here too — their flight renders from the mount npc id and the fly speeds.
-    w.write_u8(u8::from(v.in_water));
+    // `isFlyingMounted()` is *transform*-based (a flying transform such as
+    // the Gracia sky mounts); a wyvern rider is `isFlying()` but **not**
+    // `isFlyingMounted()`, so Java writes 0 for them — their flight renders
+    // from the mount npc id and the fly speeds.
+    w.write_u8(movement_kind(v.in_water, p.transform_flying));
     w.write_u8(speeds.running as u8);
 
     // COLOR

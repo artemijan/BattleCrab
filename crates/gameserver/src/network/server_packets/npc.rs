@@ -197,8 +197,15 @@ impl<'a> Blocks<'a> {
         masks::add_mask(&mut self.mask_bytes, ty.mask());
         match ty {
             T::Attackable | T::Relations => self.init_size += ty.block_length(),
-            T::Title => self.init_size += ty.block_length() + self.title.len() as i32 * 2,
-            T::Name => self.block_size += ty.block_length() + self.name.len() as i32 * 2,
+            // Java's `String.length()` counts UTF-16 units, not UTF-8 bytes —
+            // a Korean or accented title would otherwise oversize the block.
+            T::Title => {
+                self.init_size +=
+                    ty.block_length() + self.title.encode_utf16().count() as i32 * 2
+            }
+            T::Name => {
+                self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2
+            }
             _ => self.block_size += ty.block_length(),
         }
     }
@@ -235,6 +242,7 @@ pub fn npc_info(
         speeds,
         untargetable,
         in_combat,
+        combat,
     } = v;
     use NpcInfoType as T;
 
@@ -272,10 +280,17 @@ pub fn npc_info(
     if pos.heading > 0 {
         b.add(T::Heading);
     }
-    if t.base_p_atk_spd > 0.0 || t.base_m_atk_spd > 0 {
+    // `getStat().getPAtkSpd()` / `getMAtkSpd()`: the live values, so a
+    // hasted or champion mob swings at its real cadence on every client.
+    let (p_atk_spd, m_atk_spd) = combat.map_or(
+        (t.base_p_atk_spd as i32, t.base_m_atk_spd),
+        |c| (c.p_atk_spd, c.m_atk_spd),
+    );
+    if p_atk_spd > 0 || m_atk_spd > 0 {
         b.add(T::AtkCastSpeed);
     }
-    if t.base_run_spd > 0.0 {
+    // `npc.getRunSpeed() > 0`.
+    if speeds.run_spd > 0.0 {
         b.add(T::SpeedMultiplier);
     }
     let rhand = npc.rhand_override.unwrap_or(t.rhand);
@@ -407,13 +422,14 @@ pub fn npc_info(
         w.write_i32(pos.heading);
     }
     if b.contains(T::AtkCastSpeed) {
-        w.write_i32(t.base_p_atk_spd as i32);
-        w.write_i32(t.base_m_atk_spd);
+        w.write_i32(p_atk_spd);
+        w.write_i32(m_atk_spd);
     }
     if b.contains(T::SpeedMultiplier) {
-        // Current speed / template base speed — 1.0 until buffs/AI exist.
-        w.write_f32(1.0); // movement speed multiplier
-        w.write_f32(1.0); // attack speed multiplier
+        // `getMovementSpeedMultiplier()` / `getAttackSpeedMultiplier()`: the
+        // client's leg and swing animation rates — a slowed or hasted mob.
+        w.write_f32(speeds.client_move_multiplier() as f32);
+        w.write_f32(combat.map_or(1.0, |c| c.client_atk_speed_multiplier()) as f32);
     }
     if b.contains(T::Equipped) {
         w.write_i32(rhand);
@@ -527,8 +543,52 @@ pub(super) fn clip_html(html: &str) -> &str {
     }
 }
 
+/// What `SummonInfo` / `ExPetInfo` writes for one summon **as one viewer
+/// sees it** — Java builds the packet per recipient (`new SummonInfo(this,
+/// player, value)`), because attackability and the relation are the viewer's.
+/// Gathered by `game_loop::servitor::summon_info_packet`.
+pub struct SummonInfoView<'a> {
+    pub object_id: i32,
+    pub t: &'a NpcTemplate,
+    pub pos: &'a crate::model::components::space::Position,
+    pub vitals: &'a crate::model::components::stats::Vitals,
+    pub speeds: &'a crate::model::components::stats::Speeds,
+    pub combat: &'a crate::model::components::stats::CombatStats,
+    /// `_title`: the owner's name while the owner is online.
+    pub owner_name: &'a str,
+    /// `Summon.getName()` for the `NAME` block: a pet's own name; a servitor
+    /// (never named) the template's.
+    pub name: &'a str,
+    /// `_value`: 0 for `sendInfo` and the spawn broadcast, 1 for a status
+    /// update (`updateAndBroadcastStatus(1)`).
+    pub value: u8,
+    /// `isShowSummonAnimation()` — only while the spawn broadcast goes out.
+    pub show_summon_animation: bool,
+    /// `isAutoAttackable(viewer)` — the owner's (`Summon.isAutoAttackable`).
+    pub auto_attackable: bool,
+    /// `getOwner().getRelation(viewer)`.
+    pub relation: i32,
+    /// `isInCombat()` — the summon's own attack stance; status bit 0x01.
+    pub in_combat: bool,
+    /// `getPvpFlag()` / `getReputation()` / `getTeam()` — all the owner's.
+    pub pvp_flag: u8,
+    pub reputation: i32,
+    pub team: u8,
+    /// The owner's visible pledge, `[clanId, crestId, largeCrestId, allyId,
+    /// allyCrestId]`; `None` when the owner has no clan.
+    pub clan: Option<[i32; 5]>,
+    /// `getWeapon()` / `getArmor()`: a pet's worn right hand and chest item
+    /// ids; 0 for a servitor.
+    pub weapon: i32,
+    pub armor: i32,
+    /// `getEffectList().getCurrentAbnormalVisualEffects()` client ids.
+    pub abnormal_visuals: &'a [i16],
+    /// `Summon.isPet()` — `ExPetInfo` rather than `SummonInfo`.
+    pub pet: bool,
+}
+
 /// Port of `serverpackets/SummonInfo` (masked, same 37-bit `NpcInfoType`
-/// format as [`npc_info`]) — a servitor as seen by players **other than** its
+/// format as [`npc_info`]) — a summon as seen by players **other than** its
 /// owner. The owner gets `PetSummonInfo` (`PET_INFO`) instead, which is a flat
 /// packet with the fed/lifetime bar.
 ///
@@ -543,38 +603,49 @@ pub(super) fn clip_html(html: &str) -> &str {
 /// * `TITLE` is always present and carries the **owner's name**, which is what
 ///   draws "Servitor of X" under the model;
 /// * `PVP_FLAG` is always present (Java adds it unconditionally);
-/// * `NAME` rides along when the template's display id differs from its own id;
-/// * `SUMMONED` marks the spawn animation.
+/// * `NAME` rides along when the template's display id differs from its own id
+///   (Java also sets `_masks[2] |= 0x10` there, which is the `NAME` bit
+///   itself, so the size is counted once);
+/// * `SUMMONED` marks the spawn animation;
+/// * reputation, team and the clan block are the owner's.
 ///
-/// Not modelled and left at Java's defaults: clan crests (the owner's), team,
-/// reputation, water/fly and transformation. The weapon glow reads the
-/// **template's** `weaponEnchant` here — Java's `SummonInfo` does not use the
-/// random per-instance roll `NpcInfo` does, so a servitor only glows if its
-/// template says so (nothing in this dist does).
-#[allow(clippy::too_many_arguments)]
-pub fn summon_info(
-    object_id: i32,
-    t: &NpcTemplate,
-    pos: &crate::model::components::space::Position,
-    vitals: &crate::model::components::stats::Vitals,
-    speeds: &crate::model::components::stats::Speeds,
-    combat: &crate::model::components::stats::CombatStats,
-    owner_name: &str,
-    // `Summon.getName()` for the `NAME` block: a pet's own name; a servitor
-    // (never named) the template's.
-    name: &str,
-    relation: i32,
-    summoned: bool,
-    // `Summon.isBetrayed()` — Betray (1380) sets status bit `0x01`, which is
-    // what makes a servitor auto-attackable by its own owner.
-    betrayed: bool,
-    // `Summon.isPet()` — `ExPetInfo` rather than `SummonInfo`.
-    pet: bool,
-) -> Vec<u8> {
+/// Java's `CLAN` block swaps the ally id and the ally crest (`_allyCrest =
+/// getVisibleAllyId()`, `_allyId = getVisibleAllyCrestId()`); the port writes
+/// them the right way round, as `CharInfo` and `NpcInfo` do. Water/fly and
+/// transformation are not modelled for summons. The weapon glow reads the
+/// **template's** `weaponEnchant` — Java's `SummonInfo` does not use the
+/// random per-instance roll `NpcInfo` does.
+pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     use NpcInfoType as T;
+    let SummonInfoView {
+        object_id,
+        t,
+        pos,
+        vitals,
+        speeds,
+        combat,
+        owner_name,
+        name,
+        value,
+        show_summon_animation,
+        auto_attackable,
+        relation,
+        in_combat,
+        pvp_flag,
+        reputation,
+        team,
+        clan,
+        weapon,
+        armor,
+        abnormal_visuals,
+        pet,
+    } = *v;
 
     let mut b = Blocks::new(owner_name, name);
 
+    if t.display_id != t.id {
+        b.add(T::Name);
+    }
     // Java's unconditional set for a summon.
     b.add(T::Attackable);
     b.add(T::Relations);
@@ -584,9 +655,6 @@ pub fn summon_info(
     b.add(T::StopMode);
     b.add(T::MoveMode);
     b.add(T::PvpFlag);
-    if t.display_id != t.id {
-        b.add(T::Name);
-    }
     if pos.heading > 0 {
         b.add(T::Heading);
     }
@@ -595,6 +663,12 @@ pub fn summon_info(
     }
     if speeds.run_spd > 0.0 {
         b.add(T::SpeedMultiplier);
+    }
+    if weapon > 0 || armor > 0 {
+        b.add(T::Equipped);
+    }
+    if team != TEAM_NONE {
+        b.add(T::Team);
     }
     if vitals.max_hp > 0 {
         b.add(T::MaxHp);
@@ -608,17 +682,25 @@ pub fn summon_info(
     if vitals.cur_mp <= vitals.max_mp as f64 {
         b.add(T::CurrentMp);
     }
-    if summoned {
-        b.add(T::Summoned);
+    if !abnormal_visuals.is_empty() {
+        b.add(T::Abnormals);
     }
     if t.weapon_enchant > 0 {
         b.add(T::Enchant);
     }
+    if show_summon_animation {
+        b.add(T::Summoned);
+    }
+    if reputation != 0 {
+        b.add(T::Reputation);
+    }
+    if clan.is_some() {
+        b.add(T::Clan);
+    }
     b.add(T::PetEvolutionId);
-    // 0x01 auto-attackable (Java `isBetrayed()`), 0x02 dead, 0x04 targetable,
-    // 0x08 always.
+    // 0x01 in combat, 0x02 dead, 0x04 targetable, 0x08 always.
     let mut status_mask = 0x08u8;
-    if betrayed {
+    if in_combat {
         status_mask |= 0x01;
     }
     if vitals.dead {
@@ -637,15 +719,13 @@ pub fn summon_info(
         w
     };
     w.write_i32(object_id);
-    w.write_u8(if summoned { 2 } else { 1 }); // 0=teleported 1=default 2=summoned
+    w.write_u8(value); // 0=teleported 1=default 2=summoned
     w.write_i16(37); // mask_bits_37
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
     w.write_u8(b.init_size as u8);
-    // `isAutoAttackable(attacker)` — a servitor is only auto-attackable in a
-    // PvP state this port doesn't resolve per-viewer yet, so 0.
-    w.write_u8(0);
+    w.write_u8(auto_attackable as u8);
     w.write_i32(relation);
     w.write_string(owner_name);
 
@@ -663,11 +743,20 @@ pub fn summon_info(
         w.write_i32(combat.m_atk_spd);
     }
     if b.contains(T::SpeedMultiplier) {
-        w.write_f32(speeds.move_multiplier as f32);
-        w.write_f32(1.0);
+        // `getMovementSpeedMultiplier()` / `getAttackSpeedMultiplier()`.
+        w.write_f32(speeds.client_move_multiplier() as f32);
+        w.write_f32(combat.client_atk_speed_multiplier() as f32);
+    }
+    if b.contains(T::Equipped) {
+        w.write_i32(weapon);
+        w.write_i32(armor);
+        w.write_i32(0);
     }
     w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
     w.write_u8(speeds.running as u8); // MOVE_MODE
+    if b.contains(T::Team) {
+        w.write_u8(team);
+    }
     if b.contains(T::Enchant) {
         w.write_i32(t.weapon_enchant);
     }
@@ -688,10 +777,24 @@ pub fn summon_info(
         w.write_u8(2); // "do some animation on spawn"
     }
     if b.contains(T::Name) {
-        w.write_string(&t.name);
+        w.write_string(name);
     }
-    w.write_u8(0); // PVP_FLAG
+    w.write_u8(pvp_flag); // PVP_FLAG
+    if b.contains(T::Reputation) {
+        w.write_i32(reputation);
+    }
+    if let Some(clan) = clan {
+        for value in clan {
+            w.write_i32(value);
+        }
+    }
     w.write_u8(status_mask); // VISUAL_STATE
+    if b.contains(T::Abnormals) {
+        w.write_i16(abnormal_visuals.len() as i16);
+        for &id in abnormal_visuals {
+            w.write_i16(id);
+        }
+    }
     w.into_bytes()
 }
 
@@ -1119,6 +1222,7 @@ mod tests {
             speeds: &speeds,
             untargetable: false,
             in_combat: false,
+            combat: None,
         };
 
         let mut w = PacketWriter::new();
@@ -1183,6 +1287,7 @@ mod tests {
                     speeds: &speeds,
                     untargetable: false,
                     in_combat,
+                    combat: None,
                 },
                 &t,
                 &crate::config::NpcConfig::default(),
@@ -1222,6 +1327,7 @@ mod tests {
                     speeds: &speeds,
                     untargetable: false,
                     in_combat: false,
+                    combat: None,
                 },
                 &t,
                 &crate::config::NpcConfig::default(),
@@ -1263,6 +1369,7 @@ mod tests {
             speeds: &speeds,
             untargetable: false,
             in_combat: false,
+            combat: None,
         };
 
         let mut w = PacketWriter::new();
@@ -1346,5 +1453,178 @@ mod tests {
         // Non-monsters keep their template title untouched.
         t.type_name = "Folk".into();
         assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Raid Fighter");
+    }
+    /// `NpcInfo` reports the **live** attack/cast speeds (`getStat()`) and
+    /// the two animation multipliers — a hasted mob swings at its real
+    /// cadence; the template base was sent before. Same NPC as
+    /// [`npc_info_layout_matches_java`], whose offsets these are.
+    #[test]
+    fn npc_info_reports_live_speeds_and_multipliers() {
+        let mut t = crate::data::npc_data::default_template(30001);
+        t.name = "Gina".into();
+        t.server_side_name = true;
+        t.base_hp_max = 100.0;
+        t.base_mp_max = 50.0;
+        let (npc, (mut pos, _region, vitals, mut speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
+        pos.heading = 4000;
+        // Walking at 90 against a 60 base: legs at 1.5×.
+        speeds.walk_spd = 90.0;
+        let combat = crate::model::components::stats::CombatStats {
+            p_atk_spd: 666,
+            m_atk_spd: 500,
+            ..Default::default()
+        };
+        let pkt = super::npc_info(
+            &crate::model::npc::NpcView {
+                npc: &npc,
+                pos: &pos,
+                vitals: &vitals,
+                speeds: &speeds,
+                untargetable: false,
+                in_combat: false,
+                combat: Some(&combat),
+            },
+            &t,
+            &crate::config::NpcConfig::default(),
+            &crate::config::ChampionConfig::default(),
+            &[],
+            None,
+        );
+        let int = |at: usize| i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
+        let float = |at: usize| f32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
+        assert_eq!((int(41), int(45)), (666, 500), "p/m atk spd");
+        assert_eq!(float(49), 1.5, "movement multiplier");
+        assert_eq!(float(53), (666.0f64 / 333.0) as f32, "attack speed multiplier");
+    }
+
+    /// The NAME/TITLE block sizes count characters the way Java's
+    /// `String.length()` does — UTF-16 units — not UTF-8 bytes: a Cyrillic
+    /// name sizes block 2 exactly like a Latin one of the same length.
+    #[test]
+    fn npc_info_sizes_names_in_utf16_units() {
+        let mut t = crate::data::npc_data::default_template(30001);
+        t.server_side_name = true;
+        let (npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
+        let mut block2 = |name: &str| {
+            t.name = name.into();
+            let pkt = super::npc_info(
+                &crate::model::npc::NpcView {
+                    npc: &npc,
+                    pos: &pos,
+                    vitals: &vitals,
+                    speeds: &speeds,
+                    untargetable: false,
+                    in_combat: false,
+                    combat: None,
+                },
+                &t,
+                &crate::config::NpcConfig::default(),
+                &crate::config::ChampionConfig::default(),
+                &[],
+                None,
+            );
+            // Header 13 bytes, then block 1 (size byte + 5), then block 2's size.
+            i16::from_le_bytes(pkt[19..21].try_into().unwrap())
+        };
+        assert_eq!(block2("Ги"), block2("Gi"));
+    }
+    /// `SummonInfo` as one viewer sees it: attackability and relation in
+    /// block 1, then the owner's pvp flag, reputation and pledge, the
+    /// summon's own combat bit and its abnormal visuals at the tail —
+    /// Java's write order (PVP_FLAG, REPUTATION, CLAN, VISUAL_STATE,
+    /// ABNORMALS). The pledge is written ally id before ally crest, the order
+    /// Java's swapped fields meant.
+    #[test]
+    fn summon_info_carries_the_viewer_and_owner_state() {
+        let t = crate::data::npc_data::default_template(30001);
+        let (_npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0002, 30001, 100, 200, -300, 100, 50);
+        let combat = crate::model::components::stats::CombatStats::default();
+        let pkt = super::summon_info(&super::SummonInfoView {
+            object_id: 0x4000_0002,
+            t: &t,
+            pos: &pos,
+            vitals: &vitals,
+            speeds: &speeds,
+            combat: &combat,
+            owner_name: "Owner",
+            name: "Pet",
+            value: 1,
+            show_summon_animation: false,
+            auto_attackable: true,
+            relation: 0x80,
+            in_combat: true,
+            pvp_flag: 1,
+            reputation: -720,
+            team: 0,
+            clan: Some([11, 12, 13, 14, 15]),
+            weapon: 0,
+            armor: 0,
+            abnormal_visuals: &[21],
+            pet: false,
+        });
+        assert_eq!(pkt[0], super::opcodes::SUMMON_INFO);
+        assert_eq!(pkt[5], 1, "value: a status update");
+        assert_eq!(pkt[14], 1, "auto-attackable by this viewer");
+        assert_eq!(i32::from_le_bytes(pkt[15..19].try_into().unwrap()), 0x80);
+
+        let mut tail = PacketWriter::new();
+        tail.write_u8(1); // PVP_FLAG — the owner's
+        tail.write_i32(-720); // REPUTATION — the owner's
+        for v in [11, 12, 13, 14, 15] {
+            tail.write_i32(v); // CLAN: id, crest, large crest, ally id, ally crest
+        }
+        tail.write_u8(0x08 | 0x04 | 0x01); // VISUAL_STATE: always | targetable | in combat
+        tail.write_i16(1); // ABNORMALS
+        tail.write_i16(21);
+        let tail = tail.into_bytes();
+        assert_eq!(pkt[pkt.len() - tail.len()..], tail[..]);
+    }
+
+    /// A pet's worn weapon and chest ride in the EQUIPPED block (`Pet.getWeapon`
+    /// / `getArmor`), after the speed multipliers.
+    #[test]
+    fn summon_info_shows_a_pets_equipment() {
+        let t = crate::data::npc_data::default_template(30001);
+        let (_npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0002, 30001, 100, 200, -300, 100, 50);
+        let combat = crate::model::components::stats::CombatStats::default();
+        let view = |weapon, armor| super::SummonInfoView {
+            object_id: 0x4000_0002,
+            t: &t,
+            pos: &pos,
+            vitals: &vitals,
+            speeds: &speeds,
+            combat: &combat,
+            owner_name: "Owner",
+            name: "Pet",
+            value: 0,
+            show_summon_animation: false,
+            auto_attackable: false,
+            relation: 0,
+            in_combat: false,
+            pvp_flag: 0,
+            reputation: 0,
+            team: 0,
+            clan: None,
+            weapon,
+            armor,
+            abnormal_visuals: &[],
+            pet: true,
+        };
+        let bare = super::summon_info(&view(0, 0));
+        let geared = super::summon_info(&view(6644, 6646));
+        assert_eq!(geared.len(), bare.len() + 12, "the 3-int EQUIPPED block");
+        let mut eq = PacketWriter::new();
+        eq.write_i32(6644);
+        eq.write_i32(6646);
+        eq.write_i32(0);
+        let eq = eq.into_bytes();
+        assert!(
+            geared.windows(12).any(|w| w == eq.as_slice()),
+            "weapon, armor, 0"
+        );
     }
 }

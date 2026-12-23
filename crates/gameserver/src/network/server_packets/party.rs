@@ -333,7 +333,7 @@ pub fn party_spelled(
     w.write_i32(object_id);
     w.write_i32(buffs.len() as i32);
     for buff in buffs {
-        super::olympiad::write_spelled_buff(&mut w, buff, now_tick);
+        crate::network::enter_world::write_spelled_buff(&mut w, buff, now_tick);
     }
     w.into_bytes()
 }

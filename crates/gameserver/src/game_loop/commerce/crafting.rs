@@ -1081,7 +1081,7 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
             send_to_player(
                 world,
                 oid,
-                sp::status_update(oid, &[(status_update_type::CUR_CP, cp as i32)]),
+                sp::status_update(oid, true, 0, &[(status_update_type::CUR_CP, cp as i32)]),
             );
         }
         "EXP" => crate::game_loop::death::remove_exp_and_sp(world, oid, amount as i64, 0),

@@ -131,7 +131,13 @@ fn send_door_info(world: &World, client_id: u32, door_oid: i32) {
     crate::game_loop::helpers::send_to_client(
         world,
         client_id,
-        server_packets::static_object_info_door_targetable(door, t, open, true),
+        server_packets::static_object_info_door(
+            door,
+            t,
+            open,
+            true,
+            crate::game_loop::npc::doors::door_siege(world, door_oid, t.show_hp),
+        ),
     );
 
     // `Door.getFort()` / `getCastle()` go by the residence's siege zone;

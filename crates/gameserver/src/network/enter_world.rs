@@ -615,12 +615,10 @@ pub fn abnormal_status_update(
     for buff in shown {
         // Permanent (toggle / 0-`abnormalTime`) buffs carry a `u64::MAX`
         // sentinel expiry → Java's `-1` "infinite" duration.
-        let remaining_secs = buff.remaining_secs(now_tick);
-        w.write_i32(buff.skill_id);
-        w.write_i16(buff.skill_level as i16);
-        w.write_i16(0); // sub-level
-        w.write_i32(buff.abnormal_type_client_id);
-        w.write_i16(remaining_secs as i16);
+        // The same entry `PartySpelled` writes: display id/level, sub-level,
+        // the abnormal type as an int and `writeOptionalInt(time)` — so a
+        // buff over 32 767 s keeps its real duration instead of wrapping.
+        write_spelled_buff(&mut w, buff, now_tick);
     }
     w.into_bytes()
 }
@@ -628,32 +626,55 @@ pub fn abnormal_status_update(
 /// `ExAbnormalStatusUpdateFromTarget` (0xFE:0xE6): the buff/debuff row shown in
 /// the *target window* — sent to every player who has `object_id` selected when
 /// its effects change (Java `EffectList.updateEffectIcons` → the status
-/// listeners). Toggles/passives are excluded, like the self bar. The effector
-/// (caster) id is written as 0 — `ActiveBuff` doesn't track it, and it only
-/// feeds the "cast by" tooltip.
+/// listeners). Java takes every in-use entry of `getEffects()` (the active
+/// list — passives live apart) except toggles: unlike the self bar there is
+/// no `isDisplayedForEffected` gate. A permanent entry reads `-1` seconds
+/// (`getTime()`), and the effector id feeds the "cast by" tooltip.
 pub fn ex_abnormal_status_update_from_target(
     object_id: i32,
     buffs: &crate::model::components::skills::Buffs,
+    skill_data: &crate::data::SkillData,
     now_tick: u64,
 ) -> Vec<u8> {
+    use crate::model::skill::target::OperateType;
     let mut w = ex(0xE6);
     w.write_i32(object_id);
     let shown: Vec<_> = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.in_use && b.displayed)
+        .filter(|b| {
+            !b.passive
+                && b.in_use
+                && !skill_data
+                    .get(b.skill_id, b.skill_level)
+                    .is_some_and(|s| s.operate_type == OperateType::Toggle)
+        })
         .collect();
     w.write_i16(shown.len() as i16);
     for buff in shown {
-        let remaining_secs = (buff.expires_at_tick.saturating_sub(now_tick) / 10) as i32;
         w.write_i32(buff.skill_id); // displayId
         w.write_i16(buff.skill_level as i16); // displayLevel
         w.write_i16(0); // subLevel
         w.write_i16(buff.abnormal_type_client_id as i16); // abnormalType (short here)
-        write_optional_int(&mut w, remaining_secs); // writeOptionalInt(time)
-        w.write_i32(0); // effectorObjectId
+        write_optional_int(&mut w, buff.remaining_secs(now_tick)); // writeOptionalInt(time)
+        w.write_i32(buff.effector_oid); // effectorObjectId
     }
     w.into_bytes()
+}
+
+/// One `BuffInfo` row of `AbnormalStatusUpdate`, `ExOlympiadSpelledInfo` and
+/// `PartySpelled` (the three write it the same way): display id, display level, sub-level 0, the
+/// `AbnormalType` client id and `writeOptionalInt(getTime())`.
+pub(crate) fn write_spelled_buff(
+    w: &mut PacketWriter,
+    buff: &crate::model::skill::active_buff::ActiveBuff,
+    now_tick: u64,
+) {
+    w.write_i32(buff.skill_id);
+    w.write_i16(buff.skill_level as i16);
+    w.write_i16(0); // sub-level
+    w.write_i32(buff.abnormal_type_client_id);
+    write_optional_int(w, buff.remaining_secs(now_tick));
 }
 
 /// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one

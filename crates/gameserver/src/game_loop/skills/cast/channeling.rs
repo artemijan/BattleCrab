@@ -62,7 +62,7 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
                 world,
                 cid,
                 server_packets::status_update(
-                    player_object_id,
+                    player_object_id, true, 0,
                     &[(server_packets::status_update_type::CUR_MP, mp)],
                 ),
             );

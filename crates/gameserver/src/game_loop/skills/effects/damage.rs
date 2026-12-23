@@ -590,7 +590,10 @@ pub(crate) fn broadcast_target_buffs(world: &mut World, target_oid: i32) {
         .get_component::<components::skills::Buffs>(&target_oid)
     {
         Some(buffs) => crate::network::enter_world::ex_abnormal_status_update_from_target(
-            target_oid, buffs, now,
+            target_oid,
+            buffs,
+            &world.data.skill_data,
+            now,
         ),
         None => return,
     };
@@ -856,7 +859,7 @@ pub(crate) fn broadcast_vitals(world: &World, target_oid: i32) {
             world,
             target_oid,
             server_packets::status_update(
-                target_oid,
+                target_oid, true, 0,
                 &[
                     (server_packets::status_update_type::CUR_HP, v.cur_hp as i32),
                     (server_packets::status_update_type::CUR_MP, v.cur_mp as i32),

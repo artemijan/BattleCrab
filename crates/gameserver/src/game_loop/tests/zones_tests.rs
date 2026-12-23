@@ -340,12 +340,14 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
     world.set_player_region(3002, crate::world::region_of(5500, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
-    // (auto-attackable, relation bits) for the RelationChanged about `about`.
+    // (auto-attackable, relation bits) for the RelationChanged about `about`:
+    // the `SEND_MULTI` form, whose first entry starts after the count.
     let rc = |pkts: &[Vec<u8>], about: i32| -> Option<(u8, i32)> {
         pkts.iter().find_map(|p| {
             (p[0] == server_packets::opcodes::RELATION_CHANGED
-                && i32::from_le_bytes(p[2..6].try_into().unwrap()) == about)
-                .then(|| (p[10], i32::from_le_bytes(p[6..10].try_into().unwrap())))
+                && p[1] == 0x04
+                && i32::from_le_bytes(p[4..8].try_into().unwrap()) == about)
+                .then(|| (p[12], i32::from_le_bytes(p[8..12].try_into().unwrap())))
         })
     };
     let (a_attackable, a_rel) = rc(&drain(&mut a_rx), 3002).expect("A is told about B");
@@ -419,9 +421,10 @@ fn siege_relation_carries_clan_leader_crown_bit() {
 
     let leader_crown_rc = drain(&mut b_rx).iter().any(|p| {
         p[0] == server_packets::opcodes::RELATION_CHANGED
-            && i32::from_le_bytes(p[2..6].try_into().unwrap()) == 3001
+            && p[1] == 0x04
+            && i32::from_le_bytes(p[4..8].try_into().unwrap()) == 3001
             && {
-                let rel = i32::from_le_bytes(p[6..10].try_into().unwrap());
+                let rel = i32::from_le_bytes(p[8..12].try_into().unwrap());
                 rel & 0x80 != 0 // RELATION_LEADER (crown)
             }
     });
@@ -752,4 +755,46 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
         !zones::is_inside_peace_zone(&world, 3002, 3003),
         "allowPeaceAttack lets the GM through"
     );
+}
+
+/// A castle door during its siege: `Door.isEnemy()` (residence door, active
+/// siege zone, HP shown) and `getDamage()`'s crack grade reach the client,
+/// and `broadcastStatusUpdate` sends the residence door's `StaticObjectInfo`
+/// targetable even to a non-GM. Outside any residence the grade stays 0.
+#[test]
+fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
+    use crate::model::siege::Siege;
+    let (mut world, ..) = test_world();
+    let mut template = test_door(9001, crate::data::door_data::DoorOpenMethod::None);
+    template.show_hp = true;
+    let door_oid = model::door::spawn_door_for_test(&mut world, template);
+    world
+        .objects
+        .get_component_mut::<model::door::Door>(&door_oid)
+        .unwrap()
+        .current_hp = 500;
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+
+    let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    // No residence: no cracks, not an enemy, the plain (untargetable) info.
+    doors::broadcast_status(&world, door_oid);
+    let pkts = drain(&mut rx);
+    let dsu = pkts.iter().find(|p| is_door_status(p)).unwrap();
+    assert_eq!((int(dsu, 9), int(dsu, 13)), (0, 0), "damage grade, isEnemy");
+    let so = pkts.iter().find(|p| is_static_object_info(p)).unwrap();
+    assert_eq!(int(so, 13), 0, "untargetable");
+
+    insert_siege_zone(&mut world, 3, -500, 500, -500, 500);
+    world.sieges.insert(3, {
+        let mut s = Siege::new(3);
+        s.in_progress = true;
+        s
+    });
+    doors::broadcast_status(&world, door_oid);
+    let pkts = drain(&mut rx);
+    let dsu = pkts.iter().find(|p| is_door_status(p)).unwrap();
+    assert_eq!(int(dsu, 9), 3, "half HP: the third crack");
+    assert_eq!(int(dsu, 13), 1, "an enemy door while the siege runs");
+    let so = pkts.iter().find(|p| is_static_object_info(p)).unwrap();
+    assert_eq!(int(so, 13), 1, "a residence door is sent targetable");
 }

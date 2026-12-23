@@ -586,7 +586,7 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
         world,
         player_oid,
         &server_packets::status_update(
-            player_oid,
+            player_oid, true, 0,
             &[
                 (server_packets::status_update_type::MAX_HP, vitals.max_hp),
                 (

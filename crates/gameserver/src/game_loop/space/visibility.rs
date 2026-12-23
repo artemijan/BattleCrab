@@ -52,7 +52,7 @@ pub(crate) fn refresh_char_info(world: &World, player_id: i32) {
     };
     // One player, many observers — build the packet once (see
     // `char_info_bytes`) and refcount it out.
-    let Some(packet) = char_info_bytes(world, player_id) else {
+    let Some(packet) = char_info_bytes(world, player_id, false) else {
         return;
     };
     for other_id in world.in_game_players_visible_from(from.0) {
@@ -67,10 +67,10 @@ pub(crate) fn refresh_char_info(world: &World, player_id: i32) {
 }
 
 /// `CharInfo` + follow-up state for one player, to one observer session.
-/// A GM with `//hide` on (`AdminFlags.hidden`) is not described to others —
-/// Java's `isInvisible()` filter in `Creature.broadcastInfo`/knownlist.
+/// A hidden player (`AdminFlags.hidden`) is described only to those
+/// [`char_info_sight`] admits.
 fn send_char_info(world: &World, observer: &ClientSession, player_id: i32) {
-    let Some(packet) = char_info_bytes(world, player_id) else {
+    let Some(packet) = char_info_bytes(world, player_id, false) else {
         return;
     };
     send_char_info_with(world, observer, player_id, &packet);
@@ -83,9 +83,17 @@ fn send_char_info(world: &World, observer: &ClientSession, player_id: i32) {
 /// sends, and rebuilding it per observer meant re-reading the whole component
 /// set, the abnormal visuals and the party state each time. The observer-
 /// dependent parts (the hidden-GM filter, `RelationChanged`, the in-flight move)
-/// live in [`send_char_info_with`].
-fn char_info_bytes(world: &World, player_id: i32) -> Option<bytes::Bytes> {
-    let v = crate::model::PlayerView::of(&world.objects, player_id)?;
+/// live in [`send_char_info_with`]. `gm_see_invis` builds Java's
+/// `CharInfo(player, true)` variant instead (see [`char_info_sight`]).
+///
+/// The view is the world one, so the water byte and the cursed-weapon stage
+/// are real rather than the store-only defaults.
+pub(crate) fn char_info_bytes(
+    world: &World,
+    player_id: i32,
+    gm_see_invis: bool,
+) -> Option<bytes::Bytes> {
+    let v = crate::model::PlayerView::of_world(world, player_id)?;
     let cubics = world
         .objects
         .get_component::<crate::game_loop::skills::cubic::Cubics>(&player_id)
@@ -95,8 +103,39 @@ fn char_info_bytes(world: &World, player_id: i32) -> Option<bytes::Bytes> {
         &v,
         &crate::game_loop::abnormal::visual_effects(world, player_id),
         &cubics,
-        &crate::game_loop::character::player_info::char_info_state(world, player_id),
+        &server_packets::CharInfoState {
+            gm_see_invis,
+            ..crate::game_loop::character::player_info::char_info_state(world, player_id)
+        },
     )))
+}
+
+/// Java `Player.isVisibleFor(viewer)` and the `CharInfo` variant `sendInfo`
+/// picks: `None` when `viewer` may not see `subject`, else whether it gets
+/// the GM see-invisible variant (`isInvisible() && viewer.isGM()`).
+///
+/// A visible player is seen by all. An invisible one (`//hide`, the `Hide`
+/// effect) is still seen by a GM (`WorldObject.isVisibleFor`) and by its own
+/// party (`Player.isVisibleFor`'s party arm), the party with the plain packet.
+pub(crate) fn char_info_sight(world: &World, subject: i32, viewer: i32) -> Option<bool> {
+    let hidden = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&subject)
+        .is_some_and(|f| f.hidden);
+    if !hidden {
+        return Some(false);
+    }
+    let viewer_gm = world
+        .objects
+        .get_component::<crate::model::Player>(&viewer)
+        .is_some_and(|p| p.is_gm(&world.data));
+    if viewer_gm {
+        Some(true)
+    } else if crate::game_loop::party::same_party(world, subject, viewer) {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 /// Deliver a prebuilt [`char_info_bytes`] to one observer, with the parts that
@@ -107,26 +146,20 @@ fn send_char_info_with(
     player_id: i32,
     packet: &bytes::Bytes,
 ) {
-    if world
-        .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&player_id)
-        .is_some_and(|f| f.hidden)
-    {
-        // `isVisibleFor`: `!isInvisible() || player.isGM()` — a hidden player
-        // is still described to a GM observer. `Player`'s override also
-        // admits the hidden player's own party; that arm is not modelled.
-        let sees_all = match observer {
-            ClientSession::InGame(s) => world
-                .objects
-                .get_component::<crate::model::Player>(&s.player_object_id())
-                .is_some_and(|p| p.is_gm(&world.data)),
-            _ => false,
-        };
-        if !sees_all {
-            return;
+    // A session not yet in game has no player: it sees only the visible.
+    let viewer = match observer {
+        ClientSession::InGame(s) => Some(s.player_object_id()),
+        _ => None,
+    };
+    match char_info_sight(world, player_id, viewer.unwrap_or(0)) {
+        None => return,
+        Some(false) => observer.send(packet.clone()),
+        Some(true) => {
+            if let Some(see_invisible) = char_info_bytes(world, player_id, true) {
+                observer.send(see_invisible);
+            }
         }
     }
-    observer.send(packet.clone());
     // `Player.sendInfo`: an airship rider is drawn aboard.
     if let Some(aboard) = crate::game_loop::space::airships::rider_packet(world, player_id) {
         observer.send(aboard);
@@ -135,12 +168,8 @@ fn send_char_info_with(
     // viewer learns the relation bits CharInfo can't carry — notably the
     // clan-leader crown (`RELATION_LEADER`). Without it a leader shows no crown
     // to others outside a siege.
-    if let ClientSession::InGame(s) = observer {
-        observer.send(pvp::sendinfo_relation_changed(
-            world,
-            player_id,
-            s.player_object_id(),
-        ));
+    if let Some(viewer) = viewer {
+        observer.send(pvp::sendinfo_relation_changed(world, player_id, viewer));
     }
     let Some(pos) = world.objects.get_component::<Position>(&player_id) else {
         return;
@@ -168,12 +197,9 @@ fn send_summon_info(
     servitor_oid: i32,
     viewer_oid: i32,
 ) -> bool {
-    use crate::model::components::space::Position;
-    use crate::model::components::stats::{CombatStats, Speeds, Vitals};
-    use crate::model::components::summons::ServitorOf;
     let Some(link) = world
         .objects
-        .get_component::<ServitorOf>(&servitor_oid)
+        .get_component::<crate::model::components::summons::ServitorOf>(&servitor_oid)
         .copied()
     else {
         return false;
@@ -181,46 +207,12 @@ fn send_summon_info(
     if link.owner_object_id == viewer_oid {
         return true; // the owner's view is the PetInfo one
     }
-    let (Some(npc), Some(pos), Some(vitals), Some(speeds), Some(combat)) = (
-        world
-            .objects
-            .get_component::<crate::model::npc::Npc>(&servitor_oid),
-        world.objects.get_component::<Position>(&servitor_oid),
-        world.objects.get_component::<Vitals>(&servitor_oid),
-        world.objects.get_component::<Speeds>(&servitor_oid),
-        world.objects.get_component::<CombatStats>(&servitor_oid),
-    ) else {
-        return true;
-    };
-    let Some(t) = npc.template(world) else {
-        return true;
-    };
-    let owner_name = world
-        .objects
-        .get_component::<crate::model::Player>(&link.owner_object_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
-    let is_pet = world
-        .objects
-        .has_component::<crate::model::components::summons::PetOf>(&servitor_oid);
-    let summon_name =
-        crate::game_loop::servitor::pet::summon_display_name(world, servitor_oid, &t.name);
-    session.send(server_packets::summon_info(
-        servitor_oid,
-        t,
-        pos,
-        vitals,
-        speeds,
-        combat,
-        &owner_name,
-        &summon_name,
-        0, // relation — the per-viewer PvP relation isn't resolved here yet
-        false,
-        crate::game_loop::abnormal::flags_of(world, servitor_oid)
-            & crate::model::skill::effect_flag::BETRAYED
-            != 0,
-        is_pet,
-    ));
+    // `Summon.sendInfo`: `new SummonInfo(this, player, 0)`.
+    if let Some(pkt) =
+        crate::game_loop::servitor::summon_info_packet(world, servitor_oid, viewer_oid, 0, false)
+    {
+        session.send(pkt);
+    }
     true
 }
 
@@ -319,11 +311,22 @@ pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) 
     world.objects.add_components(&object_id, flags);
     if invisible {
         crate::game_loop::combat::target::release_target_holders(world, object_id);
-        crate::game_loop::net::broadcast::broadcast_to_others(
-            world,
-            object_id,
-            &server_packets::delete_object(object_id),
-        );
+        // `WorldObject.setInvisible`: `DeleteObject` only to the onlookers
+        // that may no longer see it (`!isVisibleFor`) — a GM and the party
+        // keep it, and `broadcastInfo` redraws it for them (now with the
+        // invisible byte / the see-invisible variant).
+        if let Some(region) = region_cell_of(world, object_id) {
+            let delete = bytes::Bytes::from(server_packets::delete_object(object_id));
+            for viewer in world.in_game_players_visible_from(region) {
+                if viewer != object_id
+                    && char_info_sight(world, object_id, viewer).is_none()
+                    && let Some(cs) = world.clients.session_of_player(viewer)
+                {
+                    cs.send(delete.clone());
+                }
+            }
+        }
+        refresh_char_info(world, object_id);
     } else if let Some(client_id) = client_for_player(world, object_id) {
         on_enter_world(world, client_id, object_id);
     }
@@ -665,7 +668,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
                 let packet = match &mover_info {
                     Some(p) => Some(p),
                     None => {
-                        mover_info = char_info_bytes(world, object_id);
+                        mover_info = char_info_bytes(world, object_id, false);
                         mover_info.as_ref()
                     }
                 };

@@ -912,7 +912,7 @@ pub(super) fn hp_drain(
                 world,
                 client_id,
                 server_packets::status_update(
-                    caster_oid,
+                    caster_oid, true, 0,
                     &[(server_packets::status_update_type::CUR_HP, cur)],
                 ),
             );
@@ -1174,11 +1174,13 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
         }
         vitals.cur_hp = (vitals.cur_hp + amount).min(vitals.max_hp as f64);
     }
-    broadcast_hp_bar(world, target_oid);
+    broadcast_hp_bar(world, target_oid, 0);
 }
 
 /// The HP bar (`MAX_HP`/`CUR_HP` `StatusUpdate`) to everyone near the object.
-pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
+/// `caster_oid` is the healer of Java's `broadcastStatusUpdate(effector)`, 0
+/// for none.
+pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i32) {
     let Some(hp) = world
         .objects
         .get_component::<Vitals>(&target_oid)
@@ -1190,7 +1192,7 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
         world,
         target_oid,
         &server_packets::status_update(
-            target_oid,
+            target_oid, helpers::is_playable(world, target_oid), caster_oid,
             &[
                 (server_packets::status_update_type::MAX_HP, hp.1),
                 (server_packets::status_update_type::CUR_HP, hp.0),
@@ -1258,7 +1260,7 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
         world,
         client_id,
         server_packets::status_update(
-            target_oid,
+            target_oid, true, caster_oid,
             &[(server_packets::status_update_type::CUR_HP, cur_hp)],
         ),
     );
@@ -1455,7 +1457,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
     }
     // `broadcastStatusUpdate`: the bar for everyone watching, and the
     // healed player's own pools and party row.
-    broadcast_hp_bar(world, target_oid);
+    broadcast_hp_bar(world, target_oid, caster_oid);
     effects::broadcast_vitals(world, target_oid);
 }
 

@@ -16,10 +16,13 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::network::server_packets;
 use crate::world::World;
 /// `SummonInfo` (a pet: `ExPetInfo`) to every nearby player except the owner
-/// (who has the `PetInfo` view) — Java's `Summon.broadcastNpcInfo`. Used when
-/// the servitor first appears.
+/// (who has the `PetInfo` view) — Java's `Summon.broadcastNpcInfo`, one packet
+/// per viewer. `summoned` is the spawn broadcast (`onSpawn`'s
+/// `updateAndBroadcastStatus(0)` with the summon animation still on); any
+/// other call is a status update (`value` 1).
 pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summoned: bool) {
     use crate::model::components::space::RegionCell;
+    let world: &World = world;
     let Some(link) = world
         .objects
         .get_component::<components::summons::ServitorOf>(&servitor_oid)
@@ -30,58 +33,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
     let Some(region) = position::region_cell_of(world, servitor_oid) else {
         return;
     };
-    let Some(npc) = world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&servitor_oid)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(world) else { return };
-    let (Some(pos), Some(vitals), Some(speeds), Some(combat)) = (
-        world
-            .objects
-            .get_component::<components::space::Position>(&servitor_oid),
-        world
-            .objects
-            .get_component::<components::stats::Vitals>(&servitor_oid),
-        world
-            .objects
-            .get_component::<components::stats::Speeds>(&servitor_oid),
-        world
-            .objects
-            .get_component::<components::stats::CombatStats>(&servitor_oid),
-    ) else {
-        return;
-    };
-    let owner_name = world
-        .objects
-        .get_component::<crate::model::Player>(&link.owner_object_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
-    // `Summon.isBetrayed()` — read before the borrow, since the packet build
-    // holds references into `world.objects`.
-    let betrayed = crate::game_loop::abnormal::flags_of(world, servitor_oid)
-        & crate::model::skill::effect_flag::BETRAYED
-        != 0;
-    let is_pet = world
-        .objects
-        .has_component::<crate::model::components::summons::PetOf>(&servitor_oid);
-    let summon_name =
-        crate::game_loop::servitor::pet::summon_display_name(world, servitor_oid, &t.name);
-    let pkt = server_packets::summon_info(
-        servitor_oid,
-        t,
-        pos,
-        vitals,
-        speeds,
-        combat,
-        &owner_name,
-        &summon_name,
-        0,
-        summoned,
-        betrayed,
-        is_pet,
-    );
+    let value = if summoned { 0 } else { 1 };
     for cs in world.clients.values() {
         let crate::session::ClientSession::InGame(session) = cs else {
             continue;
@@ -93,10 +45,109 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
             continue;
         };
-        if crate::world::regions_adjacent(region, vr.0) {
-            cs.send(pkt.clone());
+        if crate::world::regions_adjacent(region, vr.0)
+            && let Some(pkt) = summon_info_packet(world, servitor_oid, viewer, value, summoned)
+        {
+            cs.send(pkt);
         }
     }
+}
+
+/// `new SummonInfo(summon, viewer, value)` (a pet: `ExPetInfo`): the summon
+/// as `viewer` sees it — attackability and the relation are the viewer's, the
+/// reputation, pvp flag, team and pledge the owner's. `None` for a summon
+/// whose components are gone.
+pub(crate) fn summon_info_packet(
+    world: &World,
+    servitor_oid: i32,
+    viewer: i32,
+    value: u8,
+    show_summon_animation: bool,
+) -> Option<Vec<u8>> {
+    let link = world
+        .objects
+        .get_component::<components::summons::ServitorOf>(&servitor_oid)
+        .copied()?;
+    let owner_oid = link.owner_object_id;
+    let t = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&servitor_oid)?
+        .template(world)?;
+    let pos = world
+        .objects
+        .get_component::<components::space::Position>(&servitor_oid)?;
+    let vitals = world
+        .objects
+        .get_component::<components::stats::Vitals>(&servitor_oid)?;
+    let speeds = world
+        .objects
+        .get_component::<components::stats::Speeds>(&servitor_oid)?;
+    let combat = world
+        .objects
+        .get_component::<components::stats::CombatStats>(&servitor_oid)?;
+    let owner = world.objects.get_component::<crate::model::Player>(&owner_oid);
+    let is_pet = world
+        .objects
+        .has_component::<components::summons::PetOf>(&servitor_oid);
+    // `Pet.getWeapon()` / `getArmor()`: the pet's worn right hand and chest.
+    let (weapon, armor) = if is_pet {
+        world
+            .objects
+            .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+            .map_or((0, 0), |inv| {
+                use crate::model::inventory::PaperdollSlot;
+                (
+                    inv.0.paperdoll_item_id(PaperdollSlot::RHand),
+                    inv.0.paperdoll_item_id(PaperdollSlot::Chest),
+                )
+            })
+    } else {
+        (0, 0)
+    };
+    // `getOwner().getAppearance().getVisible*()`, gated on the owner having
+    // a clan at all.
+    let clan = owner.filter(|p| p.clan_id != 0).map(|p| {
+        let large = if p.hides_clan() {
+            0
+        } else {
+            crate::game_loop::character::player_info::clan_crest_large_id(world, p.clan_id)
+        };
+        [
+            p.visible_clan_id(),
+            p.visible_clan_crest_id(),
+            large,
+            p.visible_ally_id(),
+            p.visible_ally_crest_id(),
+        ]
+    });
+    let owner_name = owner.map(|p| p.name.clone()).unwrap_or_default();
+    let name = crate::game_loop::servitor::pet::summon_display_name(world, servitor_oid, &t.name);
+    let visuals = crate::game_loop::abnormal::visual_effects(world, servitor_oid);
+    Some(server_packets::summon_info(&server_packets::SummonInfoView {
+        object_id: servitor_oid,
+        t,
+        pos,
+        vitals,
+        speeds,
+        combat,
+        owner_name: &owner_name,
+        name: &name,
+        value,
+        show_summon_animation,
+        auto_attackable: crate::game_loop::combat::pvp::is_player_auto_attackable(
+            world, viewer, owner_oid,
+        ),
+        relation: crate::game_loop::combat::pvp::full_relation(world, owner_oid, viewer),
+        in_combat: crate::game_loop::combat::has_attack_stance(world, servitor_oid),
+        pvp_flag: crate::game_loop::combat::pvp::flag_of(world, owner_oid),
+        reputation: owner.map_or(0, |p| p.reputation),
+        team: owner.map_or(0, |p| p.team),
+        clan,
+        weapon,
+        armor,
+        abnormal_visuals: &visuals,
+        pet: is_pet,
+    }))
 }
 
 /// Java `Servitor.run()` — the 5-second upkeep tick.

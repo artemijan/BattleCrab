@@ -196,7 +196,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         world,
         player_oid,
         &server_packets::status_update(
-            player_oid,
+            player_oid, true, 0,
             &[(server_packets::status_update_type::CUR_HP, 0)],
         ),
     );

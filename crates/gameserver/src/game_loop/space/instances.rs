@@ -329,33 +329,9 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
         state.0 = open;
     }
     world.geo.doors.set_open_in(instance_id, door_id, open);
-    broadcast_instance_door(world, instance_id, door_oid);
-}
-
-/// Push a door copy's `StaticObjectInfo` + `DoorStatusUpdate` to the instance.
-fn broadcast_instance_door(world: &World, instance_id: i32, door_oid: i32) {
-    let Some(door) = world.objects.get_component::<Door>(&door_oid) else {
-        return;
-    };
-    let Some(t) = world.data.door_data.get(door.door_id) else {
-        return;
-    };
-    let Some(region) = region_cell_of(world, door_oid) else {
-        return;
-    };
-    let open = crate::game_loop::npc::doors::door_open_state(world, door_oid, door.door_id);
-    broadcast::broadcast_near_region_in(
-        world,
-        region,
-        instance_id,
-        &server_packets::static_object_info_door(door, t, open),
-    );
-    broadcast::broadcast_near_region_in(
-        world,
-        region,
-        instance_id,
-        &server_packets::door_status_update(door, t, open),
-    );
+    // The copy carries its `InstanceId`, so the shared broadcast scopes it to
+    // the instance's players.
+    crate::game_loop::npc::doors::broadcast_status(world, door_oid);
 }
 
 /// Spawn a named (non-`spawnByDefault`) group into a live instance and return

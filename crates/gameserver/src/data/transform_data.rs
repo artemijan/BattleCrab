@@ -203,6 +203,10 @@ pub struct Transform {
     /// templates set 0, the Rabbit (105) and the 30-day mount (20008) among
     /// them.
     pub can_attack: bool,
+    /// Java `Transform.isVisual()` — `is_visual` (default 1). With 0 the
+    /// transform keeps the character's own model: `getTransformationDisplayId`
+    /// reports 0 to `CharInfo`. Seven templates (312–318) set it.
+    pub visual: bool,
     /// The raw `type=` attribute. `combat`/`riding`/`flying` above are the
     /// long-standing derived flags; the stat pipeline needs the full value to
     /// tell `MODE_CHANGE` from the other non-`COMBAT` forms.
@@ -351,6 +355,7 @@ fn parse(content: &str) -> Option<Transform> {
     let mut combat = false;
     let mut can_swim = false;
     let mut can_attack = true;
+    let mut visual = true;
     let mut kind = TransformKind::Unknown;
     let mut male = TransformTemplate::default();
     let mut female = TransformTemplate::default();
@@ -463,6 +468,9 @@ fn parse(content: &str) -> Option<Transform> {
                     // `set.getInt("normal_attackable", 1) == 1`.
                     can_attack = attr(&e, "normal_attackable")
                         .is_none_or(|v| v.trim().parse::<i32>().ok() == Some(1));
+                    // `set.getInt("is_visual", 1) == 1`.
+                    visual = attr(&e, "is_visual")
+                        .is_none_or(|v| v.trim().parse::<i32>().ok() == Some(1));
                 }
                 "Male" => {
                     gender = 0;
@@ -521,6 +529,7 @@ fn parse(content: &str) -> Option<Transform> {
         riding,
         combat,
         can_attack,
+        visual,
         kind,
         can_swim,
         male,
@@ -582,6 +591,20 @@ mod tests {
         let f = t.female.base.as_ref().expect("female <base>");
         assert_eq!(f.p_atk, Some(10.0), "female base is the female block's");
         assert_eq!(f.attack_type.as_deref(), Some("FIST"));
+    }
+
+    /// `is_visual` (Java `set.getInt("is_visual", 1) == 1`): absent is a
+    /// visual transform; `0` keeps the character's own model.
+    #[test]
+    fn is_visual_defaults_on_and_reads_zero_as_off() {
+        let visual = parse(r#"<list><transform id="1" type="COMBAT"><Male/></transform></list>"#)
+            .expect("parses");
+        assert!(visual.visual);
+        let hidden = parse(
+            r#"<list><transform id="312" type="MODE_CHANGE" is_visual="0"><Male/></transform></list>"#,
+        )
+        .expect("parses");
+        assert!(!hidden.visual);
     }
 
     /// `<items>` per gender, as `(id, allowed)`; a missing `allowed` reads

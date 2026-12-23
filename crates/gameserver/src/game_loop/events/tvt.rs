@@ -858,7 +858,7 @@ fn buff_heal(world: &mut World, player: i32) {
         pv.cur_cp = f64::from(pv.max_cp);
         updates.push((sp::status_update_type::CUR_CP, pv.max_cp));
     }
-    helpers::send_to_player(world, player, sp::status_update(player, &updates));
+    helpers::send_to_player(world, player, sp::status_update(player, true, 0, &updates));
     crate::game_loop::party::notify_party_vitals(world, player);
 }
 

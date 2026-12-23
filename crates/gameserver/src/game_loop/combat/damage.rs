@@ -915,7 +915,7 @@ pub(crate) fn npc_receive_damage(
         region,
         helpers::instance_of(world, npc_oid),
         &server_packets::status_update(
-            npc_oid,
+            npc_oid, helpers::is_playable(world, npc_oid), 0,
             &[
                 (server_packets::status_update_type::MAX_HP, max_hp),
                 (server_packets::status_update_type::CUR_HP, cur_hp),
@@ -1518,7 +1518,7 @@ pub(crate) fn player_receive_damage_ex(
         world,
         player_oid,
         &server_packets::status_update(
-            player_oid,
+            player_oid, true, 0,
             &[
                 (server_packets::status_update_type::CUR_CP, cp_after),
                 (server_packets::status_update_type::CUR_HP, hp_after),

@@ -171,7 +171,7 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
 /// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's
 /// **coalesced** `CharInfo` to everyone who can see them:
 /// `broadcastCharInfo` never sends inline, it schedules
-/// `_broadcastCharInfoTask` 50 ms out and folds every call made in that
+/// `_broadcastCharInfoTask` 100 ms out and folds every call made in that
 /// window into one packet — which both spares onlookers a `CharInfo` per
 /// update in a burst and lands the packet *after* whatever actor swap (a
 /// `Ride`, a transform) preceded it.
@@ -230,7 +230,7 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     ) {
         crate::game_loop::servitor::recompute_servitors(world, object_id);
     }
-    // `if (_broadcastCharInfoTask == null) { schedule(50ms) }`.
+    // `if (_broadcastCharInfoTask == null) { schedule(100ms) }`.
     let pending = world
         .objects
         .get_component::<Player>(&object_id)
@@ -242,45 +242,73 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
         p.char_info_pending = true;
     }
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(50),
+        world.tick + crate::scheduler::ms_to_ticks(100),
         ScheduledTask::BroadcastCharInfo { object_id },
     );
 }
 
 /// The `_broadcastCharInfoTask` body: build the `CharInfo` **now** (state can
 /// have moved since the calls that scheduled it) and send it to onlookers.
+///
+/// Java checks `isVisibleFor` per recipient, so a hidden player still reaches
+/// GMs (with the see-invisible variant) and their own party — see
+/// [`visibility::char_info_sight`]. Without that gate any UserInfo-
+/// broadcasting action (transform, title, store, buff…) popped a hidden GM
+/// back onto every nearby client.
+///
+/// [`visibility::char_info_sight`]: crate::game_loop::space::visibility::char_info_sight
 pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
+    use crate::game_loop::space::visibility;
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.char_info_pending = false;
     }
-    let Some(v) = crate::model::PlayerView::of_world(world, object_id) else {
+    let world: &World = world;
+    let Some(char_info) = visibility::char_info_bytes(world, object_id, false) else {
         return;
     };
-    let cubics = world
-        .objects
-        .get_component::<crate::game_loop::skills::cubic::Cubics>(&object_id)
-        .map(|c| c.ids())
-        .unwrap_or_default();
-    // A hidden GM's CharInfo must not reach other players: Java's
-    // `broadcastCharInfo` checks `isVisibleFor` per recipient; the port
-    // suppresses wholesale, same as `visibility::send_char_info` (the
-    // `isGM()` and same-party arms aren't modeled). Without this gate any
-    // UserInfo-broadcasting action (transform, title, store, buff…) popped a
-    // hidden GM back onto every nearby client.
-    if world
+    let hidden = world
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&object_id)
-        .is_some_and(|f| f.hidden)
-    {
+        .is_some_and(|f| f.hidden);
+    if !hidden {
+        broadcast::broadcast_to_others(world, object_id, &char_info);
         return;
     }
-    let char_info = server_packets::char_info(
-        &v,
-        &crate::game_loop::abnormal::visual_effects(world, object_id),
-        &cubics,
-        &char_info_state(world, object_id),
-    );
-    broadcast::broadcast_to_others(world, object_id, &char_info);
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, object_id) else {
+        return;
+    };
+    let mut see_invisible = None;
+    for viewer in world.in_game_players_visible_from(region) {
+        if viewer == object_id {
+            continue;
+        }
+        let Some(gm_variant) = visibility::char_info_sight(world, object_id, viewer) else {
+            continue;
+        };
+        let Some(cs) = world.clients.session_of_player(viewer) else {
+            continue;
+        };
+        if gm_variant {
+            let packet = see_invisible
+                .get_or_insert_with(|| visibility::char_info_bytes(world, object_id, true));
+            if let Some(packet) = packet {
+                cs.send(packet.clone());
+            }
+        } else {
+            cs.send(char_info.clone());
+        }
+    }
+}
+
+/// Java `Player.getClanCrestLargeId()`: the large crest shows only while the
+/// clan holds a castle or a clan hall (`getCastleId() != 0 ||
+/// getHideoutId() != 0`); 0 otherwise and without a clan.
+pub(crate) fn clan_crest_large_id(world: &World, clan_id: i32) -> i32 {
+    world
+        .clans
+        .get(&clan_id)
+        .filter(|c| c.castle_id != 0 || crate::game_loop::clans::hideout_of(world, c.id) != 0)
+        .map_or(0, |c| c.crest_large_id)
 }
 
 /// Gather the manager-sourced `CharInfo` fields Java reads inside the packet
@@ -305,7 +333,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
                     .find(|w| w.item_id == p.cursed_weapon_equipped_id)
             })
             .map_or(0, |w| w.level() as u8),
-        clan_crest_large_id: clan.map_or(0, |c| c.crest_large_id),
+        clan_crest_large_id: p.map_or(0, |p| clan_crest_large_id(world, p.clan_id)),
         clan_reputation: clan.map_or(0, |c| c.reputation_score),
         fishing_bait: world
             .objects
@@ -326,5 +354,10 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
                 })
             })
             .unwrap_or_default(),
+        gm_see_invis: false,
+        invisible: world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+            .is_some_and(|f| f.hidden),
     }
 }

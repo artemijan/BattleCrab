@@ -759,19 +759,23 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
             .collect()
     };
 
-    // --- the large clan crest ---
+    // --- the large clan crest: Java `getClanCrestLargeId` shows it only for
+    // a clan holding a castle or a clan hall ---
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
+    world.objects.get_component_mut::<Player>(&OID).unwrap().clan_id = 77;
+    world.clans.insert(77, {
+        let mut c = test_clan(77, OID);
+        c.crest_large_id = 0x0A0B_0C0D;
+        c
+    });
+    // No castle and no hall: the crest is held back (0).
     let before = build(&world);
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .clan_crest_large_id = 0x0A0B_0C0D;
+    world.clans.get_mut(&77).unwrap().castle_id = 3;
     assert_eq!(
         one_byte_diff(&before, &build(&world)).len(),
         4,
-        "the large crest is a dword of its own"
+        "a castle owner's large crest is a dword of its own"
     );
 
     // --- raid-boss points ---

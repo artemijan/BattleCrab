@@ -49,10 +49,12 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
     let mut obs_rx = ingame_player(&mut world, 2, 6402, 200, 0, 0);
     // The observer's knownlist add exchanges CharInfo + RelationChanged.
     visibility::on_enter_world(&world, 2, 6402);
+    // `SEND_MULTI` (0x04): opcode, mask, count, then the first entry.
     let saw_crown = drain(&mut obs_rx).iter().any(|p| {
         p[0] == server_packets::opcodes::RELATION_CHANGED
-            && i32::from_le_bytes(p[2..6].try_into().unwrap()) == 6401
-            && i32::from_le_bytes(p[6..10].try_into().unwrap()) & 0x80 != 0
+            && p[1] == 0x04
+            && i32::from_le_bytes(p[4..8].try_into().unwrap()) == 6401
+            && i32::from_le_bytes(p[8..12].try_into().unwrap()) & 0x80 != 0
     });
     assert!(
         saw_crown,

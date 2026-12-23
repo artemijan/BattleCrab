@@ -514,6 +514,6 @@ pub(crate) fn modify_vital(
         }
     }
     crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
-    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid);
+    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid, 0);
     broadcast_vitals(world, target_oid);
 }

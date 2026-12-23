@@ -785,7 +785,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `vars.remove(INTRO_VIDEO)`: the flag goes with the first login.
     let intro_video = world.cfg.character.show_intro_video
         && bundle.variables.0.remove(INTRO_VIDEO_VAR).is_some();
-    let view = bundle.view();
+    let mut view = bundle.view();
+    view.clan_crest_large_id =
+        crate::game_loop::character::player_info::clan_crest_large_id(world, bundle.player.clan_id);
     let player = &bundle.player;
     let name = player.name.clone();
     let data = &world.data;

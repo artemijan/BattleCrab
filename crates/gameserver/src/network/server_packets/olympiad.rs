@@ -92,24 +92,9 @@ pub fn ex_olympiad_spelled_info(
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
     w.write_i32(shown.clone().count() as i32);
     for buff in shown {
-        write_spelled_buff(&mut w, buff, now_tick);
+        crate::network::enter_world::write_spelled_buff(&mut w, buff, now_tick);
     }
     w.into_bytes()
-}
-
-/// One `BuffInfo` row of `ExOlympiadSpelledInfo` and `PartySpelled` (the two
-/// write it the same way): display id, display level, sub-level 0, the
-/// `AbnormalType` client id and `writeOptionalInt(getTime())`.
-pub(super) fn write_spelled_buff(
-    w: &mut PacketWriter,
-    buff: &crate::model::skill::active_buff::ActiveBuff,
-    now_tick: u64,
-) {
-    w.write_i32(buff.skill_id);
-    w.write_i16(buff.skill_level as i16);
-    w.write_i16(0); // sub-level
-    w.write_i32(buff.abnormal_type_client_id);
-    crate::network::enter_world::write_optional_int(w, buff.remaining_secs(now_tick));
 }
 
 /// One fighter's line of [`ex_olympiad_match_result`].

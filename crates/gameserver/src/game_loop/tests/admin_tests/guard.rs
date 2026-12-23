@@ -709,6 +709,91 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
     );
 }
 
+/// The two halves Java's `isVisibleFor` and `CharInfo(player, gmSeeInvis)`
+/// add on top of [`a_hidden_gm_is_described_only_to_a_gm`]: a GM sees the
+/// hidden GM with the see-invisible variant (title "Invisible", the invisible
+/// byte, STEALTH appended), and the hidden GM's own party still sees them —
+/// with the plain packet.
+#[test]
+fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
+    use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7921, 100);
+    let mut watcher_rx = ingame_player_access(&mut world, 2, 7922, 100);
+    let mut mate_rx = ingame_player_access(&mut world, 3, 7923, 0);
+    make_party(&mut world, &[7921, 7923], LootRule::FindersKeepers);
+    world.objects.get_component_mut::<Player>(&7921).unwrap().title = String::new();
+    on_packet(&mut world, 1, build_admin("hide"));
+    drain(&mut gm_rx);
+    drain(&mut watcher_rx);
+    drain(&mut mate_rx);
+
+    let utf16 = |s: &str| -> Vec<u8> {
+        let mut b: Vec<u8> = s.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        b.extend([0, 0]);
+        b
+    };
+    let char_info_of = |pkts: Vec<Vec<u8>>| {
+        pkts.into_iter().find(|p| {
+            p[0] == server_packets::opcodes::CHAR_INFO
+                && i32::from_le_bytes(p[18..22].try_into().unwrap()) == 7921
+        })
+    };
+    let invisible_title = utf16("Invisible");
+
+    visibility::on_enter_world(&world, 2, 7922);
+    let seen_by_gm = char_info_of(drain(&mut watcher_rx)).expect("a GM is described the hidden GM");
+    assert!(
+        seen_by_gm
+            .windows(invisible_title.len())
+            .any(|w| w == invisible_title.as_slice()),
+        "the GM variant's title"
+    );
+    // Against the plain packet (an empty own title): "Invisible" in the
+    // title, and one more abnormal-visual short — STEALTH, appended last
+    // before the three trailing bytes.
+    let plain = visibility::char_info_bytes(&world, 7921, false).unwrap();
+    assert_eq!(seen_by_gm.len(), plain.len() + "Invisible".len() * 2 + 2);
+    let stealth_at = seen_by_gm.len() - 3 - 2;
+    assert_eq!(
+        seen_by_gm[stealth_at..stealth_at + 2],
+        STEALTH_CLIENT_ID.to_le_bytes(),
+        "STEALTH appended to the abnormal list"
+    );
+
+    visibility::on_enter_world(&world, 3, 7923);
+    let seen_by_mate =
+        char_info_of(drain(&mut mate_rx)).expect("the party still sees its hidden member");
+    assert!(
+        !seen_by_mate
+            .windows(invisible_title.len())
+            .any(|w| w == invisible_title.as_slice()),
+        "the party gets the plain packet"
+    );
+}
+
+/// `UserInfo`: `if (player.isGM() && player.isInvisible()) _title =
+/// "[Invisible]"` — the hidden GM reads it off their own title bar.
+#[test]
+fn a_hidden_gms_own_user_info_titles_them_invisible() {
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let _gm_rx = ingame_player_access(&mut world, 1, 7931, 100);
+    let title = |world: &World| -> bool {
+        let v = crate::model::PlayerView::of_world(world, 7931).unwrap();
+        let pkt = crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
+        let marker: Vec<u8> = "[Invisible]"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        pkt.windows(marker.len()).any(|w| w == marker.as_slice())
+    };
+    assert!(!title(&world), "visible: the own title");
+    on_packet(&mut world, 1, build_admin("hide"));
+    assert!(title(&world), "hidden: [Invisible]");
+}
+
 /// **The premium commands fall back to the target** (GitHub #5). Java takes an
 /// account name and nothing else; with a character selected and no argument —
 /// which is what the menu's own buttons send — the target's account is used.

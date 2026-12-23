@@ -4,48 +4,47 @@ use commons::network::PacketWriter;
 
 use super::opcodes;
 
-/// Port of `serverpackets/DoorStatusUpdate`. `enemy` (siege-active doors)
-/// and the HP-damage grade are always their idle values — no sieges, and
-/// nothing damages doors yet.
+/// A door's siege standing, which `Door.getCastle()`/`getFort()` resolve by
+/// the residence siege zone the door stands in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DoorSiege {
+    /// The door belongs to a castle or fortress.
+    pub residence: bool,
+    /// Java `Door.isEnemy()`: a residence door whose siege zone is active and
+    /// whose template shows HP — the client draws it as attackable.
+    pub enemy: bool,
+}
+
+/// Port of `serverpackets/DoorStatusUpdate`.
 pub fn door_status_update(
     door: &crate::model::door::Door,
     t: &crate::data::door_data::DoorTemplate,
     open: bool,
+    siege: DoorSiege,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::DOOR_STATUS_UPDATE);
     w.write_i32(door.object_id);
     w.write_i32(!open as i32); // "isClosed"
-    // `getDamage()` — the 0..6 crack grade the client draws on the gate mesh.
-    // Java returns 0 outright for a door belonging to no castle/fort; here a
-    // non-siege door never loses HP, so the same formula yields 0 for it.
-    w.write_i32(damage_grade(door.current_hp, t.hp_max));
-    w.write_i32(0); // isEnemy
+    w.write_i32(damage_grade(door.current_hp, t.hp_max, siege.residence)); // getDamage()
+    w.write_i32(siege.enemy as i32); // isEnemy
     w.write_i32(door.door_id);
     w.write_i32(door.current_hp);
     w.write_i32(t.hp_max);
     w.into_bytes()
 }
 
-/// Port of `serverpackets/StaticObjectInfo`'s door constructor
-/// (`type = 1`, mesh index 1 — `Door._meshindex` default), as `Door.sendInfo`
-/// sends it: `new StaticObjectInfo(door, false)`.
+/// Port of `serverpackets/StaticObjectInfo`'s door constructor (`type = 1`,
+/// mesh index 1 — `Door._meshindex` default): `new StaticObjectInfo(door,
+/// targetable)`, `_isTargetable = door.isTargetable() || targetable`.
+/// `Door.sendInfo` passes false; `DoorShiftClick` passes `isGM()`, and
+/// `broadcastStatusUpdate` true for a GM or a residence door.
 pub fn static_object_info_door(
     door: &crate::model::door::Door,
     t: &crate::data::door_data::DoorTemplate,
     open: bool,
-) -> Vec<u8> {
-    static_object_info_door_targetable(door, t, open, false)
-}
-
-/// `new StaticObjectInfo(door, targetable)`: `_isTargetable =
-/// door.isTargetable() || targetable`. `DoorShiftClick` passes `isGM()`, so a
-/// GM can aim at a door the template makes untargetable.
-pub fn static_object_info_door_targetable(
-    door: &crate::model::door::Door,
-    t: &crate::data::door_data::DoorTemplate,
-    open: bool,
     targetable: bool,
+    siege: DoorSiege,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::STATIC_OBJECT);
@@ -55,11 +54,11 @@ pub fn static_object_info_door_targetable(
     w.write_i32((t.targetable || targetable) as i32);
     w.write_i32(1); // mesh index
     w.write_i32(!open as i32); // isClosed
-    w.write_i32(0); // isEnemy
+    w.write_i32(siege.enemy as i32); // isEnemy
     w.write_i32(door.current_hp);
     w.write_i32(t.hp_max); // max HP
     w.write_i32(t.show_hp as i32);
-    w.write_i32(damage_grade(door.current_hp, t.hp_max));
+    w.write_i32(damage_grade(door.current_hp, t.hp_max, siege.residence));
     w.into_bytes()
 }
 
@@ -83,10 +82,12 @@ pub fn static_object_info(object: &crate::model::static_object::StaticObj) -> Ve
     w.into_bytes()
 }
 
-/// Java `Door.getDamage()`: `6 - ceil(cur / max * 6)`, clamped to `0..=6` — the
-/// visible damage grade, not a percentage. A full-HP gate is 0, a breached one 6.
-fn damage_grade(current_hp: i32, max_hp: i32) -> i32 {
-    if max_hp <= 0 {
+/// Java `Door.getDamage()`: 0 for a door of no castle or fortress, else
+/// `6 - ceil(cur / max * 6)` clamped to `0..=6` — the crack grade the client
+/// draws on the gate mesh, not a percentage. A full-HP gate is 0, a breached
+/// one 6.
+fn damage_grade(current_hp: i32, max_hp: i32, residence: bool) -> i32 {
+    if !residence || max_hp <= 0 {
         return 0;
     }
     let ratio = current_hp as f64 / max_hp as f64;
@@ -128,13 +129,21 @@ mod tests {
     /// the gate is below 5/6 HP, and a gate on its last hit point still shows 5.
     #[test]
     fn the_damage_grade_walks_zero_to_six() {
-        assert_eq!(damage_grade(1000, 1000), 0, "untouched");
-        assert_eq!(damage_grade(900, 1000), 0, "still within the top sixth");
-        assert_eq!(damage_grade(800, 1000), 1, "the first crack");
-        assert_eq!(damage_grade(500, 1000), 3, "half");
-        assert_eq!(damage_grade(1, 1000), 5, "one HP is not yet breached");
-        assert_eq!(damage_grade(0, 1000), 6, "breached");
+        assert_eq!(damage_grade(1000, 1000, true), 0, "untouched");
+        assert_eq!(damage_grade(900, 1000, true), 0, "still within the top sixth");
+        assert_eq!(damage_grade(800, 1000, true), 1, "the first crack");
+        assert_eq!(damage_grade(500, 1000, true), 3, "half");
+        assert_eq!(damage_grade(1, 1000, true), 5, "one HP is not yet breached");
+        assert_eq!(damage_grade(0, 1000, true), 6, "breached");
         // Defensive: a template with no HP can't divide.
-        assert_eq!(damage_grade(0, 0), 0);
+        assert_eq!(damage_grade(0, 0, true), 0);
+    }
+
+    /// `if (getCastle() == null && getFort() == null) return 0`: a door of no
+    /// residence never shows cracks, whatever its HP.
+    #[test]
+    fn a_door_of_no_residence_has_no_damage_grade() {
+        assert_eq!(damage_grade(0, 1000, false), 0);
+        assert_eq!(damage_grade(500, 1000, false), 0);
     }
 }

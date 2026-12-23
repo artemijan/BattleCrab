@@ -275,3 +275,57 @@ fn server_object_info_replaces_npc_info_at_run_speed_zero() {
     w.write_i32(0);
     assert_eq!(last_with(&out, 0x92), Some(w.into_bytes()));
 }
+
+/// `ExAbnormalStatusUpdateFromTarget`: every in-use effect but toggles (no
+/// `isDisplayedForEffected` gate here), each with the caster's object id —
+/// the "cast by" tooltip.
+#[test]
+fn target_window_buffs_skip_toggles_and_name_their_caster() {
+    let (mut world, ..) = combat_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, A, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, B, 100, 0);
+    let toggle = Skill {
+        operate_type: OperateType::Toggle,
+        abnormal_time: 0,
+        ..timed_buff(9611, "TEST_TOGGLE", 0)
+    };
+    land(&mut world, B, B, &toggle);
+    land(&mut world, A, B, &timed_buff(9612, "TEST_BUFF", 60));
+
+    let buffs = world.objects.get_component::<Buffs>(&B).unwrap();
+    let pkt = crate::network::enter_world::ex_abnormal_status_update_from_target(
+        B,
+        buffs,
+        &world.data.skill_data,
+        world.tick,
+    );
+    assert_eq!(i32::from_le_bytes(pkt[3..7].try_into().unwrap()), B);
+    assert_eq!(i16::from_le_bytes(pkt[7..9].try_into().unwrap()), 1, "the toggle is left out");
+    assert_eq!(i32::from_le_bytes(pkt[9..13].try_into().unwrap()), 9612);
+    // id, level, sub-level, abnormal type (short), time (short) — then the
+    // effector.
+    assert_eq!(i32::from_le_bytes(pkt[21..25].try_into().unwrap()), A, "cast by A");
+}
+
+/// `AbnormalStatusUpdate` writes the remaining time with `writeOptionalInt`:
+/// past `Short.MAX_VALUE` seconds a 0x7FFF marker and the full int, instead
+/// of a wrapped short.
+#[test]
+fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
+    let (mut world, ..) = combat_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, A, 0, 0);
+    land(&mut world, A, A, &timed_buff(9613, "TEST_LONG", 40_000));
+
+    let buffs = world.objects.get_component::<Buffs>(&A).unwrap();
+    let row = buffs.0.iter().find(|b| b.skill_id == 9613).unwrap();
+    let secs = row.remaining_secs(world.tick);
+    assert!(secs > i16::MAX as i32);
+    let pkt = crate::network::enter_world::abnormal_status_update(
+        &Buffs(vec![row.clone()]),
+        world.tick,
+    );
+    // 0x85, count, id(4) level(2) sub(2) type(4), then the time.
+    assert_eq!(pkt[15..17], i16::MAX.to_le_bytes(), "the marker");
+    assert_eq!(i32::from_le_bytes(pkt[17..21].try_into().unwrap()), secs);
+    assert_eq!(pkt.len(), 21);
+}

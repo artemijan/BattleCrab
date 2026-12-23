@@ -1038,7 +1038,6 @@ fn curse_hides_the_pledge_identity() {
         p.cursed_weapon_equipped_id = ZARICHE;
         assert_eq!(p.visible_clan_id(), 0, "clan hidden while cursed");
         assert_eq!(p.visible_clan_crest_id(), 0);
-        assert_eq!(p.visible_clan_crest_large_id(), 0);
         assert_eq!(p.visible_ally_id(), 0);
         assert_eq!(p.visible_ally_crest_id(), 0);
     }
