@@ -515,9 +515,12 @@ pub(crate) fn remove_defence_traits(
         if value < 1.0 {
             if let Some(cur) = dt.resist.get_mut(&t) {
                 *cur -= value;
-                // Float subtraction can leave a hair above zero; drop the entry
-                // rather than leaving a phantom 1e-17 resistance behind.
-                if *cur <= 1e-9 {
+                // Java drops the trait only when the sum is back to exactly 0;
+                // a negative remainder (the dist's 187 `DefenceTrait`
+                // vulnerabilities, e.g. `<HOLD>-11</HOLD>`) is kept. The
+                // tolerance absorbs float residue in either direction (round
+                // 7: anything below zero used to be dropped with it).
+                if cur.abs() < 1e-9 {
                     dt.resist.remove(&t);
                 }
             }

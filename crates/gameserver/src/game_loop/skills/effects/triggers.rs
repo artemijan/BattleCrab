@@ -670,14 +670,16 @@ pub(crate) fn fire_damage_received_triggers(
             continue;
         }
         // `hpPercent` is an *upper* bound: the bearer must be at or below it.
+        // `getCurrentHpPercent()` is `(int) (curHp * 100 / maxHp)`, so 50.9 %
+        // still passes an `hpPercent` of 50 (round 7: the port compared the
+        // unrounded share).
         if hp_percent < 100 {
             let share = world
                 .objects
                 .get_component::<Vitals>(&victim)
                 .filter(|v| v.max_hp > 0)
-                .map(|v| v.cur_hp * 100.0 / v.max_hp as f64)
-                .unwrap_or(100.0);
-            if share > f64::from(hp_percent) {
+                .map_or(100, |v| (v.cur_hp * 100.0 / f64::from(v.max_hp)) as i32);
+            if share > hp_percent {
                 continue;
             }
         }

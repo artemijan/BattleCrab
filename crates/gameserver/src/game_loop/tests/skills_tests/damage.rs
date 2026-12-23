@@ -912,3 +912,37 @@ fn magic_damage_varies_with_the_casters_random_spread() {
         "the caster's spread produced one value in 40 rolls"
     );
 }
+
+/// `calcMagicDam`'s half-damage failure (the first `calcMagicSuccess` lost,
+/// the second won) tells a player caster `YOUR_ATTACK_HAS_FAILED`. The port
+/// sent 2280, which is `calcManaDam`'s line.
+#[test]
+fn a_half_failed_nuke_says_the_attack_failed() {
+    use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
+    use model::skill::effects::SkillEffect;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    let mut skill = world.data.skill_data.get(1160, 1).expect("fixture").clone();
+    skill.id = 9903;
+    skill.magic_type = 1;
+    skill.activate_rate = -1;
+    skill.magic_level = 1; // the level-5 mob makes the success rate 97
+    skill.effects = vec![SkillEffect::MagicalDamage {
+        power: 10.0,
+        debuff_modifier: 1.0,
+        races: Vec::new(),
+        race_modifier: 1.0,
+    }];
+    // Magic crit (no), the first `calcMagicSuccess` (99: lost), the second
+    // (0: won, so the hit is halved rather than resisted).
+    world.force_rolls([999, 99, 0]);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+    let out = drain(&mut a_rx);
+    assert!(has_sm(&out, server_packets::sm_ids::YOUR_ATTACK_HAS_FAILED));
+    assert!(!has_sm(
+        &out,
+        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID as i16
+    ));
+}

@@ -27,9 +27,9 @@ use crate::world::World;
 /// damage branch, or `return 1` in `calcBlowDamage`. Otherwise the (possibly
 /// shield-augmented) defence.
 ///
-/// The two rolls are consumed even when the target has no shield, matching
-/// `calc_shield_use`'s own early return — it is the *rate* that is zero, not
-/// the roll that is skipped.
+/// The roll is [`crate::game_loop::combat::roll_shield_use`]: two rolls even
+/// when the target has no shield, no block from behind (round 7: this path
+/// used to block from every angle), and the shielding player's message.
 pub(crate) fn defence_after_shield(
     world: &mut World,
     attacker_oid: i32,
@@ -40,21 +40,8 @@ pub(crate) fn defence_after_shield(
     if ignore_shield_defence {
         return Some(base_defence);
     }
-    let (shield_def, shield_rate, con_bonus) =
-        crate::game_loop::combat::shield_stats(world, target_oid);
-    // `calcShldUse` reads the *attacker's* weapon: a bow raises the block rate
-    // by 30 %, on skills exactly as on plain swings — Java takes the flag off
-    // `attacker.getAttackType()` with no skill involved either way.
-    let ranged = crate::game_loop::combat::ranged::attacker_is_ranged(world, attacker_oid);
-    let (rate_roll, perfect_roll) = (world.roll(100), world.roll(100));
-    match formulas::physical::calc_shield_use(
-        shield_rate,
-        con_bonus,
-        ranged,
-        false,
-        rate_roll,
-        perfect_roll,
-    ) {
+    let (shield_def, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
+    match crate::game_loop::combat::roll_shield_use(world, attacker_oid, target_oid) {
         formulas::physical::SHIELD_PERFECT => None,
         formulas::physical::SHIELD_SUCCEED => Some(base_defence + shield_def),
         _ => Some(base_defence),
@@ -412,6 +399,8 @@ pub(crate) struct SkillHit {
     /// The skill's cast range — `reduceCurrentHp` zeroes a hit on a player the
     /// caster cannot see when it is positive.
     pub cast_range: i32,
+    /// `doAttack`'s `directlyToHp` — Backstab's hit skips a player's CP.
+    pub direct_to_hp: bool,
 }
 
 /// Port of `Creature.doAttack` → `reduceCurrentHp` for instant skill damage
@@ -433,7 +422,20 @@ pub(crate) fn apply_skill_damage(
         is_dot,
         skill_id,
         cast_range,
+        direct_to_hp,
     } = hit;
+    // The `doAttack` context every receiver below is handed.
+    let hit = crate::game_loop::combat::DamageHit {
+        dot: is_dot,
+        skill: true,
+        magic: is_magic,
+        critical: crit,
+        reflect: false,
+        cast_range,
+        skill_id,
+        overload: false,
+        direct_to_hp,
+    };
     let damage = crate::game_loop::combat::do_attack_multipliers(
         world, caster_oid, target_oid, damage, is_dot,
     );
@@ -462,14 +464,9 @@ pub(crate) fn apply_skill_damage(
                 caster_oid,
                 damage,
                 crate::game_loop::combat::DamageHit {
-                    dot: false,
-                    skill: true,
                     magic: true,
-                    critical: crit,
                     reflect: true,
-                    cast_range,
-                    skill_id,
-                    overload: false,
+                    ..hit
                 },
             );
             return;
@@ -487,16 +484,7 @@ pub(crate) fn apply_skill_damage(
             caster_oid,
             target_oid,
             damage as i32,
-            crate::game_loop::combat::DamageHit {
-                dot: is_dot,
-                skill: true,
-                magic: is_magic,
-                critical: crit,
-                reflect: false,
-                cast_range,
-                skill_id,
-                overload: false,
-            },
+            hit,
         );
         return;
     }
@@ -514,16 +502,7 @@ pub(crate) fn apply_skill_damage(
     // rides on the world for the duration of the hit so quest `onAttack` can
     // read it (Java threads `Skill` straight into the notification).
     world.quest_attack_skill = Some(skill_id);
-    crate::game_loop::combat::apply_attack_damage(
-        world,
-        caster_oid,
-        target_oid,
-        damage,
-        is_dot,
-        crit,
-        Some(is_magic),
-        cast_range,
-    );
+    crate::game_loop::combat::apply_attack_hit(world, caster_oid, target_oid, damage, hit);
     world.quest_attack_skill = None;
 }
 
@@ -912,10 +891,10 @@ pub(crate) fn physical_attack(
             let power = power + skill_power_add(world, caster_oid);
             // `weaponMod` is **70 with a `+pAtk+power` bonus term** for a
             // ranged weapon, 77 for melee — the difference between an
-            // archer's skill and a swordsman's.
+            // archer's skill and a swordsman's. `getAttackType()`, so an NPC
+            // archer's template `BOW` counts too (round 7).
             let ranged = crate::game_loop::combat::ranged::is_ranged(
-                crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
-                    .unwrap_or_default(),
+                crate::game_loop::combat::ranged::attack_type(world, caster_oid),
             );
             let traits = match kind {
                 PhysicalSkill::Damage { .. } | PhysicalSkill::WeaponBonus { .. } => {

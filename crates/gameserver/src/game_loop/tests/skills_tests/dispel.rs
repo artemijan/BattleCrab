@@ -510,6 +510,92 @@ mod dispel_by_category {
         effects::apply_skill_effects(&mut world, 3001, 3001, &steal);
         assert_eq!(live_buffs(&world, 3001).len(), 2);
     }
+
+    /// `DispelByCategory`, `DispelBySlot` and `DispelBySlotProbability` all
+    /// open on `effected.isRaid()` and return: a raid boss keeps its buffs
+    /// whatever the dispel. None of the three checked it.
+    #[test]
+    fn a_raid_boss_shrugs_off_every_dispel() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let raid = NPC_OID + 42;
+        add_test_npc(&mut world, raid, 40080, "RaidBoss", 5, 50, 0, 0);
+
+        let mut buff = base_skill(9001, "Raid Buff");
+        buff.abnormal_type = "PA_UP".into();
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        world.data.skill_data.insert_for_test(buff.clone());
+        effects::apply_continuous_effects(&mut world, 3001, raid, &buff, None);
+        assert_eq!(all_buff_ids(&world, raid), vec![9001], "the buff landed");
+
+        for (id, effect) in [
+            (
+                1056,
+                SkillEffect::DispelByCategory {
+                    slot: DispelSlot::Buff,
+                    rate: 100,
+                    max: 5,
+                },
+            ),
+            (
+                1057,
+                SkillEffect::DispelBySlot {
+                    dispel: vec![("PA_UP".into(), 9)],
+                },
+            ),
+            (
+                1058,
+                SkillEffect::DispelBySlotProbability {
+                    dispel: vec!["PA_UP".into()],
+                    rate: 100,
+                },
+            ),
+        ] {
+            let mut dispel = base_skill(id, "Dispel");
+            dispel.magic_level = 40;
+            dispel.effects = vec![effect];
+            world.force_rolls([0; 8]);
+            effects::apply_skill_effects(&mut world, 3001, raid, &dispel);
+            world.clear_forced_rolls();
+            assert_eq!(all_buff_ids(&world, raid), vec![9001], "skill {id}");
+        }
+    }
+
+    /// `canBeStolen()` refuses a static skill — `magicType` 2, the item and
+    /// cooking buffs — unless it is Caravan's Secret Medicine (2341). The
+    /// port's selection checked only `canBeDispelled`, so Cancellation took
+    /// scroll buffs.
+    #[test]
+    fn cancellation_leaves_static_buffs_but_takes_caravans_medicine() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = NPC_OID + 43;
+        spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+
+        let mut scroll = base_skill(9004, "Scroll Buff");
+        scroll.magic_type = 2;
+        scroll.abnormal_type = "SCROLL".into();
+        scroll.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let mut medicine = base_skill(2341, "Caravan's Secret Medicine");
+        medicine.magic_type = 2;
+        medicine.abnormal_type = "MEDICINE".into();
+        medicine.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
+        for s in [&scroll, &medicine] {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None);
+        }
+        assert_eq!(all_buff_ids(&world, npc_oid).len(), 2, "both landed");
+
+        let mut cancel = base_skill(1056, "Cancellation");
+        cancel.magic_level = 40;
+        cancel.effects = vec![SkillEffect::DispelByCategory {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max: 5,
+        }];
+        effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);
+        assert_eq!(all_buff_ids(&world, npc_oid), vec![9004]);
+    }
 }
 
 /// The `RequestDispel` ex body after the sub-opcode: objectId, skillId,

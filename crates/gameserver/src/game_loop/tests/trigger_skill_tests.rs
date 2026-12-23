@@ -636,3 +636,22 @@ fn an_hp_blocked_mob_still_hears_the_hit() {
         .unwrap_or(0.0);
     assert!(hate > 0.0, "and the hit still drew hate: {hate}");
 }
+
+/// `TriggerSkillByDamageReceived`'s `hpPercent` reads `getCurrentHpPercent()`,
+/// which is `(int) (curHp * 100 / maxHp)`: at 50.9 % the bearer counts as at
+/// 50 and a 50 bound passes, at 51.5 % it does not. The port compared the
+/// unrounded share, so 50.9 failed.
+#[test]
+fn a_received_trigger_reads_the_hp_percent_as_an_int() {
+    for (share, fires) in [(0.509, true), (0.515, false)] {
+        let (mut world, _db, _l) = armed(SkillEffect::TriggerSkillByDamageReceived {
+            trigger: damage_trigger(TRIGGERED),
+            hp_percent: 50,
+        });
+        pump(&mut world, TRIGGERED, 1, |s| s.target_type = TargetType::Self_);
+        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        v.cur_hp = f64::from(v.max_hp) * share;
+        combat::apply_attack_damage(&mut world, MOB_OID, PLAYER, 1.0, false, false, None, 0);
+        assert_eq!(triggered(&world, PLAYER), fires, "at {share}");
+    }
+}

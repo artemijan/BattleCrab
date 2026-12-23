@@ -288,29 +288,19 @@ pub(crate) fn roll_magic_failure(
         // not a reuse of the first one's result.
         let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
         if formulas::magic::calc_magic_success(&input, world.roll(100)) {
-            if is_drain {
-                // A drain keeps its own retail line, which says the same thing
-                // in the terms of the skill that caused it.
-                send_sm(
-                    world,
-                    caster_oid,
-                    sm_ids::DRAIN_WAS_ONLY_50_PERCENT_SUCCESSFUL,
-                );
-            } else {
-                // Java `Formulas.calcMagicDam`: the caster is told whose
-                // resistance halved it, target first then attacker, both as
-                // plain names.
-                use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
-                let message = DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
-                    creature_name(world, target_oid),
-                    creature_name(world, caster_oid),
-                );
-                helpers::send_to_player(
-                    world,
-                    caster_oid,
-                    server_packets::system_message(&message),
-                );
-            }
+            // Salvation's `calcMagicDam` says `YOUR_ATTACK_HAS_FAILED` for the
+            // halved hit (round 7: the port said 2280, which is
+            // `calcManaDam`'s line — see [`roll_mana_failure`]); a drain says
+            // its own.
+            send_sm(
+                world,
+                caster_oid,
+                if is_drain {
+                    sm_ids::DRAIN_WAS_ONLY_50_PERCENT_SUCCESSFUL
+                } else {
+                    sm_ids::YOUR_ATTACK_HAS_FAILED
+                },
+            );
             formulas::magic::MagicFailure::Half
         } else {
             let target_name = creature_name(world, target_oid);
@@ -348,6 +338,55 @@ pub(crate) fn roll_magic_failure(
     }
 
     outcome
+}
+
+/// `Formulas.calcManaDam`'s own `ALT_GAME_MAGICFAILURES` block, which is not
+/// [`roll_magic_failure`]'s: **one** `calcMagicSuccess` roll and no flat-1
+/// branch. A failed roll halves the drain only for a player attacker, who is
+/// told whose resistance did it; a player target hears it was weak.
+pub(crate) fn roll_mana_failure(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) -> formulas::magic::MagicFailure {
+    use commons::system_messages::generated::{
+        C1_WEAKLY_RESISTED_C2_S_MAGIC, DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC,
+    };
+    if !world.cfg.character.magic_failures {
+        return formulas::magic::MagicFailure::None;
+    }
+    let penalty = world
+        .cfg
+        .npc
+        .skill_chance_penalty_for_lvl_differences
+        .clone();
+    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
+    if formulas::magic::calc_magic_success(&input, world.roll(100)) {
+        return formulas::magic::MagicFailure::None;
+    }
+    let is_player = |oid: i32| world.objects.has_component::<crate::model::Player>(&oid);
+    let (caster_is_player, target_is_player) = (is_player(caster_oid), is_player(target_oid));
+    let (target_name, caster_name) = (
+        creature_name(world, target_oid),
+        creature_name(world, caster_oid),
+    );
+    if caster_is_player {
+        let message = DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
+            target_name.clone(),
+            caster_name.clone(),
+        );
+        helpers::send_to_player(world, caster_oid, server_packets::system_message(&message));
+    }
+    if target_is_player {
+        let message = C1_WEAKLY_RESISTED_C2_S_MAGIC::new(target_name, caster_name);
+        helpers::send_to_player(world, target_oid, server_packets::system_message(&message));
+    }
+    if caster_is_player {
+        formulas::magic::MagicFailure::Half
+    } else {
+        formulas::magic::MagicFailure::None
+    }
 }
 
 // --- arms extracted from the `apply_skill_effects` match -------------------

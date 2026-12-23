@@ -89,7 +89,9 @@ pub(crate) fn dispel_by_category(
     rate: i32,
     max: i32,
 ) {
-    if is_dead(world, target_oid) {
+    // `effected.isDead() || effected.isRaid()` (round 7: the raid half was
+    // missing, so Cancellation stripped a raid boss's buffs).
+    if is_dead(world, target_oid) || crate::game_loop::npc::is_raid_npc(world, target_oid) {
         return;
     }
     for skill_id in cancel_steal_effects(world, target_oid, skill, slot, rate, max) {
@@ -139,11 +141,7 @@ pub(crate) fn cancel_steal_effects(
                     let Some(bs) = world.data.skill_data.get(sid, slvl) else {
                         continue;
                     };
-                    // `canBeStolen()`: passive/toggle/debuff are already
-                    // excluded by the `Dance`/`Buff` slot filter above.
-                    // `isIrreplacableBuff()`/hero/GM/static-skill exclusions
-                    // aren't modeled.
-                    if !bs.can_be_dispelled {
+                    if !can_be_stolen(world, bs) {
                         continue;
                     }
                     let hit = rate >= 100 || {
@@ -180,6 +178,29 @@ pub(crate) fn cancel_steal_effects(
         DispelSlot::All => {}
     }
     to_dispel
+}
+
+/// Java `Skill.canBeStolen()` past the passive/toggle terms, which the
+/// `Dance`/`Buff` slot filter already applies: dispellable, not `isDebuff`,
+/// not `irreplaceableBuff` (folded into `stay_after_death`, as
+/// [`dispel_by_slot_myself`] reads it), not a hero or GM tree skill (the GM
+/// tree matched by id, where Java hashes id and level), and not static (`magicType` 2 — the scroll, potion
+/// and cooking buffs) unless it is Caravan's Secret Medicine. Round 7: only
+/// the first term was checked, so a Cancellation could strip a hero buff or an
+/// item buff Java protects.
+fn can_be_stolen(world: &World, bs: &Skill) -> bool {
+    /// `CommonSkill.CARAVANS_SECRET_MEDICINE`.
+    const CARAVANS_SECRET_MEDICINE: i32 = 2341;
+    bs.can_be_dispelled
+        && !bs.is_debuff
+        && !bs.stay_after_death
+        && !world
+            .data
+            .skill_trees
+            .hero_skills()
+            .contains(&(bs.id, bs.level))
+        && !world.data.skill_trees.is_gm_skill(bs.id)
+        && !(bs.magic_type == 2 && bs.id != CARAVANS_SECRET_MEDICINE)
 }
 
 /// `StealAbnormal.instant` — only from another player: the
