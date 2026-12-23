@@ -173,6 +173,37 @@ impl MapRegionData {
         })
     }
 
+    /// The `/loc` region id (`Loc.java`): inside a `RespawnZone`,
+    /// `getRestartRegionLocId(player, <the zone's HUMAN point>)` — that
+    /// region's `locId`, following its `<banned>` redirect for `race`, the
+    /// default respawn region's when the name is unknown — else the map
+    /// tile's (`getMapRegionLocId`), 0 off the map.
+    pub fn loc_id_at(&self, x: i32, y: i32, z: i32, race: Race) -> i32 {
+        let Some(zone) = self.respawn_zone_at(x, y, z) else {
+            return self.region_at(x, y).map_or(0, |r| r.loc_id);
+        };
+        let default = || self.region_by_name(DEFAULT_RESPAWN).map_or(0, |r| r.loc_id);
+        let Some(mut region) = zone
+            .race_points
+            .get(&Race::Human)
+            .and_then(|name| self.region_by_name(name))
+        else {
+            return default();
+        };
+        // Java recurses with no end; the walk is bounded as in
+        // `respawn_region`.
+        for _ in 0..self.regions.len() {
+            let Some(point) = self.banned_redirect(region, race) else {
+                break;
+            };
+            match self.region_by_name(point) {
+                Some(next) => region = next,
+                None => return default(),
+            }
+        }
+        region.loc_id
+    }
+
     /// The region `race` is sent to instead of `region`, when the region bans
     /// it (`bannedRaces`).
     fn banned_redirect(&self, region: &MapRegion, race: Race) -> Option<&str> {

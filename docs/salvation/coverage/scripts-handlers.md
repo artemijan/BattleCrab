@@ -156,11 +156,11 @@ By directory:
 | `bypass/communityboard/ClanBoard.java` | 322 | audited | game_loop/community_board/clan.rs | R1 §C Community board; PC "clan list, clan home, notice pages" |
 | `bypass/communityboard/DropSearchBoard.java` | 469 | audited | game_loop/community_board/drop_search.rs | R1 §C Community board; PC "drop chance format", NPC trace |
 | `bypass/communityboard/FavoriteBoard.java` | 146 | audited | game_loop/community_board/favorites.rs | PC "Community board: … favourites" |
-| `bypass/communityboard/FriendsBoard.java` | 60 | ported, not audited | game_loop/community_board/mod.rs, home.rs | R2 chat "Not covered" |
+| `bypass/communityboard/FriendsBoard.java` | 60 | audited, round 12 | game_loop/community_board/mod.rs, home.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §3: `_friendblocklist`, the titles and the router fixed |
 | `bypass/communityboard/HomeBoard.java` | 409 | audited | game_loop/community_board/home.rs, util.rs, merchant.rs | R1 §C; PC "routing, refusal texts, buffs, heal"; siege/fake-death/karma gates fixed |
-| `bypass/communityboard/HomepageBoard.java` | 47 | ported, not audited | game_loop/community_board/favorites.rs, mod.rs |  |
-| `bypass/communityboard/MailBoard.java` | 57 | ported, not audited | game_loop/community_board/home.rs |  |
-| `bypass/communityboard/MemoBoard.java` | 58 | ported, not audited | game_loop/community_board/home.rs |  |
+| `bypass/communityboard/HomepageBoard.java` | 47 | audited, round 12 | game_loop/community_board/favorites.rs, mod.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §3: matches |
+| `bypass/communityboard/MailBoard.java` | 57 | audited, round 12 | game_loop/community_board/home.rs, mod.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §3: the router and the title fixed |
+| `bypass/communityboard/MemoBoard.java` | 58 | audited, round 12 | game_loop/community_board/home.rs, mod.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §3: title fixed; `_bbstopics` is HomeBoard's in Java |
 | `bypass/communityboard/RegionBoard.java` | 191 | audited | game_loop/community_board/clan.rs | R1 §C; PC "region … pages" |
 
 ### bypass/npc
@@ -169,25 +169,25 @@ By directory:
 |---|---:|---|---|---|
 | `bypass/npc/Augment.java` | 75 | audited | game_loop/client/bypass.rs, items/augment.rs | R2 crafting "Compared": `Augment` bypass |
 | `bypass/npc/Buy.java` | 72 | audited | game_loop/commerce/shop.rs | R1 §B NPC shops; PC "NPC buy, sell, refund" |
-| `bypass/npc/ChatLink.java` | 74 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/ChatLink.java` | 74 | audited, round 12 | game_loop/client/bypass.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: matches |
 | `bypass/npc/ClanWarehouse.java` | 143 | audited | game_loop/commerce/warehouse.rs | R1 §B Warehouse; PC "clan warehouse refusals and view privilege" |
-| `bypass/npc/EnsoulWindow.java` | 67 | ported, not audited | game_loop/items/ensoul.rs |  |
+| `bypass/npc/EnsoulWindow.java` | 67 | audited, round 12 | game_loop/client/bypass.rs, items/ensoul.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: matches |
 | `bypass/npc/FindPvP.java` | 161 | n/a | - | `EnableFindPvP = False` (Custom/FindPvP.ini); not ported |
 | `bypass/npc/Freight.java` | 93 | audited | game_loop/commerce/warehouse.rs | R1 §B Warehouse; PC Freight rows |
 | `bypass/npc/ItemAuctionLink.java` | 139 | audited | game_loop/items/item_auction.rs | R4 auction §4 |
-| `bypass/npc/Link.java` | 142 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/Link.java` | 142 | audited, round 12 | game_loop/client/bypass.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: the tutorial route added |
 | `bypass/npc/Multisell.java` | 77 | audited | game_loop/commerce/multisell.rs | R1 §B NPC shops; PC Multisell rows |
-| `bypass/npc/NpcViewMod.java` | 633 | ported, not audited | game_loop/npc/view.rs | 633 lines: drop/spoil lists, skills, stats pages |
-| `bypass/npc/Observation.java` | 182 | ported, not audited | game_loop/space/observation.rs | Broadcasting Tower seats (Olympiad observer in R3 is another path) |
-| `bypass/npc/PlayerHelp.java` | 83 | ported, not audited | game_loop/client/bypass.rs |  |
+| `bypass/npc/NpcViewMod.java` | 633 | audited, round 12 | game_loop/npc/view.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: scope, page and id parsing, empty lists fixed |
+| `bypass/npc/Observation.java` | 182 | audited, round 12 | game_loop/space/observation.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: the fee and the event line fixed |
+| `bypass/npc/PlayerHelp.java` | 83 | audited, round 12 | game_loop/client/bypass.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: bad item id, missing page fixed |
 | `bypass/npc/PrivateWarehouse.java` | 107 | audited | game_loop/commerce/warehouse.rs | R1 §B Warehouse; PC "Warehouse deposit and withdraw packets", empty warehouse |
-| `bypass/npc/ReleaseAttribute.java` | 52 | partial | game_loop/items/attributes.rs | R2 crafting "Compared": `RequestExRemoveItemAttribute` prices/order; the bypass's window opening not named |
-| `bypass/npc/ScriptLink.java` | 358 | ported, not audited | game_loop/quests/dispatch.rs | 358 lines: quest list/talk routing |
+| `bypass/npc/ReleaseAttribute.java` | 52 | audited, round 12 | game_loop/client/bypass.rs, items/attributes.rs | R2 crafting "Compared" (prices); Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: the window, matches |
+| `bypass/npc/ScriptLink.java` | 358 | audited, round 12 | game_loop/quests/dispatch.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: a restartable completed quest is offered again |
 | `bypass/npc/SkillList.java` | 52 | audited | game_loop/skills/acquire.rs | R2 skills §1 and "Compared": `Folk.showSkillList` |
-| `bypass/npc/TerritoryStatus.java` | 86 | ported, not audited | game_loop/client/bypass.rs |  |
-| `bypass/npc/TutorialClose.java` | 48 | ported, not audited | game_loop/quests/dispatch.rs | PC "Tutorial (login hook, pages, voice)" matches, the close bypass not named |
+| `bypass/npc/TerritoryStatus.java` | 86 | audited, round 12 | game_loop/client/bypass.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: matches |
+| `bypass/npc/TutorialClose.java` | 48 | audited, round 12 | game_loop/client/bypass.rs, quests/dispatch.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: the bare bypass and the tutorial route fixed |
 | `bypass/npc/VoiceCommand.java` | 73 | ported, round 7 | game_loop/client/bypass.rs (`voice_command`) | `voice .cmd [params]` → voiced command; test `a_voice_bypass_runs_the_voiced_command` |
-| `bypass/npc/Wear.java` | 96 | ported, not audited | game_loop/commerce/shop.rs (try-on) |  |
+| `bypass/npc/Wear.java` | 96 | audited, round 12 | game_loop/client/bypass.rs, commerce/shop.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: matches |
 
 ### chat/channels
 
@@ -299,21 +299,21 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `chat/commands/user/ChannelDelete.java` | 62 | ported, not audited | game_loop/client/user_commands.rs | R2 chat "Not covered": user commands |
-| `chat/commands/user/ChannelInfo.java` | 60 | ported, not audited | game_loop/client/user_commands.rs |  |
-| `chat/commands/user/ChannelLeave.java` | 72 | ported, not audited | game_loop/client/user_commands.rs |  |
-| `chat/commands/user/ClanPenalty.java` | 94 | ported, not audited | game_loop/client/user_commands.rs |  |
-| `chat/commands/user/ClanWarsList.java` | 137 | ported, not audited | game_loop/client/user_commands.rs | Id 90 shadowed by InstanceZone, kept as Java |
-| `chat/commands/user/Dismount.java` | 58 | ported, not audited | game_loop/client/user_commands.rs |  |
-| `chat/commands/user/InstanceZone.java` | 51 | ported, not audited | game_loop/client/user_commands.rs |  |
-| `chat/commands/user/Loc.java` | 82 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/ChannelDelete.java` | 62 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches |
+| `chat/commands/user/ChannelInfo.java` | 60 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches |
+| `chat/commands/user/ChannelLeave.java` | 72 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: order fixed |
+| `chat/commands/user/ClanPenalty.java` | 94 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches |
+| `chat/commands/user/ClanWarsList.java` | 137 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches; id 90 shadowed by InstanceZone, kept as Java |
+| `chat/commands/user/Dismount.java` | 58 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches (no rented pets) |
+| `chat/commands/user/InstanceZone.java` | 51 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches |
+| `chat/commands/user/Loc.java` | 82 | audited, round 12 | game_loop/client/user_commands.rs, data/map_region.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: the RespawnZone region fixed |
 | `chat/commands/user/Mount.java` | 49 | audited | game_loop/client/user_commands.rs | R2 pets §2.10 (`/mount` gates) |
-| `chat/commands/user/MyBirthday.java` | 62 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/MyBirthday.java` | 62 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches |
 | `chat/commands/user/OlympiadStat.java` | 78 | audited | game_loop/client/user_commands.rs | R3 Olympiad "Compared": `/olympiadstat` |
-| `chat/commands/user/PartyInfo.java` | 94 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/PartyInfo.java` | 94 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches |
 | `chat/commands/user/SiegeStatus.java` | 99 | audited | game_loop/client/user_commands.rs | PC second pass: "Siege kill / death counters and `/siegestatus`" |
-| `chat/commands/user/Time.java` | 93 | ported, not audited | game_loop/client/user_commands.rs |  |
-| `chat/commands/user/Unstuck.java` | 122 | ported, not audited | game_loop/client/user_commands.rs |  |
+| `chat/commands/user/Time.java` | 93 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: matches; `DisplayServerTime` (off) not ported |
+| `chat/commands/user/Unstuck.java` | 122 | audited, round 12 | game_loop/client/user_commands.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §1: the refusals and the retail line fixed |
 
 ### chat/commands/voiced
 
@@ -346,16 +346,16 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `dailymissions/BossDailyMissionHandler.java` | 120 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/CeremonyOfChaosDailyMissionHandler.java` | 91 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/FishingDailyMissionHandler.java` | 102 | partial | game_loop/clans/mission.rs | R4 fishing "Compared": counts WIN within its level window; reset/claim paths not compared |
-| `dailymissions/JoinClanDailyMissionHandler.java` | 86 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/LevelDailyMissionHandler.java` | 116 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/LoginMonthDailyMissionHandler.java` | 67 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/LoginWeekendDailyMissionHandler.java` | 74 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/OlympiadDailyMissionHandler.java` | 107 | ported, not audited | game_loop/clans/mission.rs | R3 "Not reached": daily-mission listeners beyond their call sites |
-| `dailymissions/QuestDailyMissionHandler.java` | 93 | ported, not audited | game_loop/clans/mission.rs |  |
-| `dailymissions/SiegeDailyMissionHandler.java` | 95 | ported, not audited | game_loop/clans/mission.rs |  |
+| `dailymissions/BossDailyMissionHandler.java` | 120 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
+| `dailymissions/CeremonyOfChaosDailyMissionHandler.java` | 91 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
+| `dailymissions/FishingDailyMissionHandler.java` | 102 | audited, round 12 | game_loop/clans/mission.rs | R4 fishing "Compared"; Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
+| `dailymissions/JoinClanDailyMissionHandler.java` | 86 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches (F119 kept) |
+| `dailymissions/LevelDailyMissionHandler.java` | 116 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches (F14 kept) |
+| `dailymissions/LoginMonthDailyMissionHandler.java` | 67 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
+| `dailymissions/LoginWeekendDailyMissionHandler.java` | 74 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches (F118 kept) |
+| `dailymissions/OlympiadDailyMissionHandler.java` | 107 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
+| `dailymissions/QuestDailyMissionHandler.java` | 93 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
+| `dailymissions/SiegeDailyMissionHandler.java` | 95 | audited, round 12 | game_loop/clans/mission.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §5: matches |
 
 ### items
 
@@ -398,9 +398,9 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `punishments/BanHandler.java` | 116 | ported, not audited | game_loop/moderation/punishment.rs |  |
-| `punishments/ChatBanHandler.java` | 202 | partial | game_loop/moderation/punishment.rs | R2 chat §1.5–1.6 and PC "Chat: … ban" cover how a ban is honoured; the handler's apply/remove/notify not compared |
-| `punishments/JailHandler.java` | 285 | partial | game_loop/moderation/punishment.rs | PC jail rows (restart, instance exit, chat); the jail teleport/zone/timer of the handler not compared |
+| `punishments/BanHandler.java` | 116 | audited, round 12 | game_loop/moderation/punishment.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §2: the lobby session fixed |
+| `punishments/ChatBanHandler.java` | 202 | audited, round 12 | game_loop/moderation/punishment.rs | R2 chat §1.5–1.6; Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §2: the messages fixed |
+| `punishments/JailHandler.java` | 285 | audited, round 12 | game_loop/moderation/punishment.rs | PC jail rows; Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §2: the delayed teleport, pages and lines fixed |
 
 ### skill/conditions
 
@@ -539,7 +539,7 @@ The four admin batches bring both to about 99 %. Ordered by gameplay impact:
 | 5 | **Skill conditions.** Audited, round 10 (`parity-audit-2026-12-23-round10-skill-conditions.md`). The 91 ported ones not yet compared (the `Op*`, `Remain*`, `Equip*`, `Target*`, `Can*` families); 54 lines on average, so one batch | 91 | 4,897 | `data/skill_data/mod.rs` condition parser, `game_loop/skills/conditions.rs` |
 | 6 | **Targets, affect scopes, affect objects.** Audited, round 11 (`parity-audit-2026-12-23-round11-targets-scopes.md`). All 52 but PcBody (FortressFlagpole is in R3's "Not reached") | 51 | 4,336 | `data/skill_data/build/mod.rs`, `game_loop/skills/cast/target.rs`, `game_loop/skills/affect.rs` |
 | 7 | **Typed stat effects.** Audited, round 11 (`parity-audit-2026-12-23-round11-stat-effects.md`). All of `build/stats.rs` (64 effects plus the 3 that also sit in the registry) | 67 | 4,104 | `build/stats.rs`, `game_loop/stats/` |
-| 8 | **NPC bypass, board, user commands, missions, punishments.** Bypass ChatLink, Link, ScriptLink, NpcViewMod, Observation, PlayerHelp, TerritoryStatus, TutorialClose, EnsoulWindow, Wear, the rest of ReleaseAttribute; boards Friends/Mail/Memo/Homepage; 12 user commands (`/unstuck`, `/loc`, `/partyinfo`, the channel trio, …); the 10 daily-mission handlers; Ban/ChatBan/Jail | 40 | 4,584 | `client/bypass.rs`, `quests/dispatch.rs`, `npc/view.rs`, `community_board/`, `client/user_commands.rs`, `clans/mission.rs`, `moderation/punishment.rs` |
+| 8 | **NPC bypass, board, user commands, missions, punishments.** Audited, round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`). Bypass ChatLink, Link, ScriptLink, NpcViewMod, Observation, PlayerHelp, TerritoryStatus, TutorialClose, EnsoulWindow, Wear, the rest of ReleaseAttribute; boards Friends/Mail/Memo/Homepage; 12 user commands (`/unstuck`, `/loc`, `/partyinfo`, the channel trio, …); the 10 daily-mission handlers; Ban/ChatBan/Jail | 40 | 4,584 | `client/bypass.rs`, `quests/dispatch.rs`, `npc/view.rs`, `community_board/`, `client/user_commands.rs`, `clans/mission.rs`, `moderation/punishment.rs` |
 | 9 | **Summoning, gathering, aggro effects.** The 21 summoning effects not audited (CallPc, ServitorShare, RebalanceHPSummon, SacrificeSummon, TeleportToSummon, Unsummon are R2/R3 "Not reached"), the 4 other gathering effects (ConsumeBody, Plunder, Spoil, Sweeper), the 9 aggro effects. The port's summoning parser also holds Disarm, CheapShot, DuelistFury, Faceoff, Grow, Ride, the cubic, agathion, trap and NPC summons | 34 | 2,784 | `build/{summoning,gathering,aggro}.rs`, `skills/effects/` same names, `servitor/` |
 | 10 | **Utility effects.** The 35 `build/utility.rs` effects not yet compared: teleports, Escape's remainder, XP/SP/fame/recommendation rewards, CallSkill and limited-skill tracking, class change, open door/chest, fly-away, cloak and grade modifiers | 35 | 2,758 | `build/utility.rs`, `skills/effects/mod.rs`, `skills/instant.rs` |
 | 11 | **Plain stat effects and the registries.** The 84 `EFFECT_REGISTRY` names (one name, one `Stat`, add/mul mode), the 4 abstract stat bases, and the master handlers (EffectMasterHandler, SkillConditionMasterHandler, DailyMissionMasterHandler, the rest of MasterHandler). Mostly a name → stat → mode table check, so the count is high and the effort low | 92 | 4,615 | `data/skill_data/mod.rs`, `build/effect.rs`, `game_loop/stats/` |

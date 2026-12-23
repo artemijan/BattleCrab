@@ -101,22 +101,19 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
     }
 }
 
-/// Port of `usercommandhandlers/Loc.java`: the map region's `locId` is itself
-/// the "Current location: $s1 / $s2 / $s3 (near …)" system-message id.
-/// Simplifications: no `RespawnZone` redirect (zone type unported), and the
-/// three coordinate params are always attached — every `locId` this dist's
+/// Port of `usercommandhandlers/Loc.java`: the region's `locId` is itself
+/// the "Current location: $s1 / $s2 / $s3 (near …)" system-message id. Inside
+/// a `RespawnZone` the id is the restart region's (the zone's HUMAN point,
+/// following the player's race ban), else the map tile's. The three
+/// coordinate params are always attached — every `locId` this dist's
 /// mapregion files reference is a 3-param location message (Java checks
 /// `getParamCount() == 3` against its message table, which isn't ported).
 fn loc(world: &World, client_id: u32, object_id: i32) {
     let Some(pos) = world.objects.get_component::<Position>(&object_id) else {
         return;
     };
-    let loc_id = world
-        .data
-        .map_region
-        .region_at(pos.x, pos.y)
-        .map(|r| r.loc_id)
-        .unwrap_or(0);
+    let race = helpers::player_race_or_human(world, object_id);
+    let loc_id = world.data.map_region.loc_id_at(pos.x, pos.y, pos.z, race);
     let packet = if loc_id > 0 {
         server_packets::system_message_with(
             loc_id as i16,
@@ -136,12 +133,44 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
 }
 
 /// Port of `usercommandhandlers/Unstuck.java`: cast the escape skill and let
-/// its `Escape TOWN` effect do the teleport on landing. Skipped guards
-/// (systems don't exist): jail, faction, olympiad, mute, observer, combat
-/// flag, `isMovementDisabled` beyond death.
+/// its `Escape TOWN` effect do the teleport on landing. The faction-system
+/// refusal is left out (`EnableFactionSystem = False`, no port).
 fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
-    // `isCastingNow || isAlikeDead` → refuse silently (Java returns false).
-    if world.objects.has_component::<Casting>(&object_id) || helpers::is_dead(world, object_id) {
+    let Some(jailed) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map(|p| p.jailed)
+    else {
+        return;
+    };
+    if jailed {
+        send_message(
+            world,
+            client_id,
+            "You cannot use this function while you are jailed.",
+        );
+        return;
+    }
+    if world.olympiad.is_in_mode(object_id) {
+        send_sm(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_USE_THAT_SKILL_IN_A_OLYMPIAD_MATCH,
+            &[],
+        );
+        return;
+    }
+    // `isCastingNow || isMovementDisabled || isMuted || isAlikeDead ||
+    // inObserverMode || isCombatFlagEquipped` → refuse silently (Java
+    // returns false).
+    if world.objects.has_component::<Casting>(&object_id)
+        || crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+        || crate::game_loop::abnormal::is_muted(world, object_id)
+        || helpers::is_alike_dead(world, object_id)
+        || crate::game_loop::space::observation::is_observing(world, object_id)
+        || crate::game_loop::olympiad::is_observing(world, object_id)
+        || crate::game_loop::npc::teleporter::has_combat_flag(world, object_id)
+    {
         return;
     }
     let (is_gm, interval) = {
@@ -167,7 +196,16 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
         return;
     };
     if interval == 300 {
-        // The stock 5-minute skill matches the config — cast unmodified.
+        // The stock 5-minute skill matches the config: the retail line, then
+        // `stopMove(null)`, `abortCast()` and the unmodified cast.
+        send_sm(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_STUCK_YOU_WILL_BE_TRANSPORTED_TO_THE_NEAREST_VILLAGE_IN_FIVE_MIN,
+            &[],
+        );
+        crate::game_loop::space::position::stop_movement(world, object_id);
+        crate::game_loop::skills::cast::abort_cast(world, object_id);
         skills::cast::start_casting(world, client_id, object_id, &skill, object_id);
         return;
     }
@@ -383,8 +421,10 @@ fn channel_leave(world: &mut World, client_id: u32, object_id: i32) {
         return;
     };
     let leader_name = helpers::player_name_or_empty(world, object_id);
-    // Java: the leaving party's leader is told, and the channel is told whose
-    // party left — both *before* the party is unhooked.
+    // Java: `channel.removeParty(party)` first, then the leaving leader is
+    // told, then the channel — the parties still in it — hears whose party
+    // left. A channel the leave disbanded has nobody left to hear it.
+    crate::game_loop::party::command_channel::remove_party_from_channel(world, cc_id, party_id);
     send_sm(
         world,
         client_id,
@@ -397,7 +437,6 @@ fn channel_leave(world: &mut World, client_id: u32, object_id: i32) {
         sm_ids::C1_S_PARTY_HAS_LEFT_THE_COMMAND_CHANNEL,
         &[SmParam::PlayerName(leader_name)],
     );
-    crate::game_loop::party::command_channel::remove_party_from_channel(world, cc_id, party_id);
 }
 
 /// Port of `usercommandhandlers/ChannelInfo.java` — the channel roster window.

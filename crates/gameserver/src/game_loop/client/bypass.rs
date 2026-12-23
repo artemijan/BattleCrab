@@ -147,9 +147,10 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     } else if command == "pledgegame?command=apply" {
         // The invitation to the Ceremony of Chaos.
         crate::game_loop::events::ceremony_of_chaos::handle_join(world, client_id);
-    } else if command.starts_with("_bbs") {
+    } else if crate::game_loop::community_board::is_board_command(&command) {
         // Community-board buttons (`RequestBypassToServer`'s
-        // `isCommunityBoardCommand` branch) — home, buffs, heal, teleport, …
+        // `isCommunityBoardCommand` branch) — home, buffs, heal, teleport,
+        // the mail/friends tabs and the add-to-favorites button.
         crate::game_loop::community_board::handle_parse_command(world, client_id, &command);
     } else if command == "watchmatch" {
         // Olympiad spectate: the OlyManager's "watch a match" → the arena list.
@@ -208,11 +209,55 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         // `manor_menu_select` branch → `OnNpcManorBypass`). The folk NPC and
         // interaction range are re-derived/re-checked inside.
         crate::game_loop::manor::handle_manor_menu_select(world, client_id, object_id, &command);
-    } else {
+    } else if !run_targetless_handler(world, client_id, object_id, &command) {
         // Client-controlled, so the echo is bounded and deduped per connection
         // rather than written per request (see `super::probes`).
         super::dispatch::report_probe(world, client_id, super::probes::Probe::Bypass(&command));
     }
+}
+
+/// `BypassHandler.getHandler(command).onCommand(command, player, null)`: a
+/// handler run with no NPC behind it — the tutorial window's two packets, and
+/// a bare `RequestBypassToServer` command the routes above did not take (the
+/// tutorial htmls' `tutorial_close`). The handler is picked by the first word,
+/// lower-cased, as `BypassHandler` does. Only the handlers that do anything
+/// without a target are here; the NPC ones (`Chat`, `TerritoryStatus`, the
+/// windows) answer `!target.isNpc()` on a null target, which throws and is
+/// swallowed. Returns whether a handler took the command.
+pub(in crate::game_loop) fn run_targetless_handler(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    command: &str,
+) -> bool {
+    let word = command.split(' ').next().unwrap_or("").to_ascii_lowercase();
+    match word.as_str() {
+        // `TutorialClose`.
+        "tutorial_close" => {
+            send_to_client(world, client_id, server_packets::tutorial_close_html());
+        }
+        // `ScriptLink`: only the event form needs no NPC
+        // (`processScriptEvent` finds its own); the chooser and talk forms
+        // read `target.asNpc()`.
+        "script" => {
+            if let Some((name, event)) = command[word.len()..].trim().split_once(' ') {
+                crate::game_loop::quests::process_script_event(
+                    world,
+                    client_id,
+                    object_id,
+                    name,
+                    event.trim(),
+                );
+            }
+        }
+        // `Link` answers with object id 0.
+        "link" => handle_link(world, client_id, 0, command[word.len()..].trim()),
+        "player_help" => handle_player_help(world, client_id, command),
+        "npcviewmod" => view::handle_npc_view_bypass(world, client_id, object_id, command),
+        "voice" => voice_command(world, client_id, object_id, command),
+        _ => return false,
+    }
+    true
 }
 
 /// Port of `bypass/npc/VoiceCommand`: `voice .<command> [params]` runs the
@@ -354,25 +399,45 @@ fn handle_link(world: &mut World, client_id: u32, npc_object_id: i32, html_path:
 /// close when a button inside it is pressed, which is what lets the help book
 /// page through its own "Next Page" links.
 fn handle_player_help(world: &mut World, client_id: u32, command: &str) {
-    // `command.substring(12)` — everything past `player_help `.
-    let path = &command["player_help ".len()..];
+    // `if (command.length() < 13) return false;` then `command.substring(12)`
+    // — everything past `player_help `.
+    let Some(path) = command.get(12..).filter(|p| !p.is_empty()) else {
+        return;
+    };
     // Java's own traversal guard, verbatim.
-    if path.is_empty() || path.contains("..") {
+    if path.contains("..") {
         return;
     }
     // `new StringTokenizer(path).nextToken()` — the first whitespace-delimited
-    // token, then split on `#`.
-    let token = path.split_whitespace().next().unwrap_or("");
-    let (page, item_id) = match token.split_once('#') {
-        Some((page, id)) => (page, id.parse::<i32>().unwrap_or(0)),
-        None => (token, 0),
+    // token, then split on `#`. A token of blanks, or an item id that does
+    // not parse, throws inside Java's `try` and nothing is sent.
+    let Some(token) = path.split_whitespace().next() else {
+        return;
     };
+    // `String.split` drops trailing empty pieces: `page#` is a bare page.
+    let mut parts: Vec<&str> = token.split('#').collect();
+    while parts.last() == Some(&"") {
+        parts.pop();
+    }
+    let (page, item_id) = match parts.as_slice() {
+        [page] => (*page, 0),
+        [page, id, ..] => {
+            let Ok(id) = id.parse::<i32>() else {
+                return;
+            };
+            (*page, id)
+        }
+        [] => return,
+    };
+    // `setFile`'s missing-page text.
     let html = crate::data::htm_cache::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/help/{page}", world.data.root),
     )
-    .unwrap_or_default();
+    .unwrap_or_else(|| {
+        format!("<html><body>My Text is missing:<br>data/html/help/{page}</body></html>")
+    });
     send_to_client(
         world,
         client_id,

@@ -84,10 +84,35 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         t if t.starts_with("_bbsclan") => {
             return show_clan_board(world, client_id, object_id, command);
         }
-        "_maillist" => return show_shell(world, client_id, object_id, "mail.html", command),
-        "_bbsmemo" => return show_shell(world, client_id, object_id, "memo.html", command),
-        "_friendlist" => {
-            return show_shell(world, client_id, object_id, "friends_list.html", command);
+        "_maillist" => {
+            return show_shell(
+                world,
+                client_id,
+                object_id,
+                "mail.html",
+                "Mail Command",
+                command,
+            );
+        }
+        "_bbsmemo" => {
+            return show_shell(
+                world,
+                client_id,
+                object_id,
+                "memo.html",
+                "Memo Command",
+                command,
+            );
+        }
+        // `FriendsBoard` serves its pages on an exact `equals` only; any
+        // other command it was picked for does nothing.
+        "_friendlist" | "_friendblocklist" => {
+            let (file, title) = match command {
+                "_friendlist" => ("friends_list.html", "Friends List"),
+                "_friendblocklist" => ("friends_block_list.html", "Ignore list"),
+                _ => return,
+            };
+            return show_shell(world, client_id, object_id, file, title, command);
         }
         _ => {}
     }
@@ -146,6 +171,11 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         "_bbsexcmultisell" => do_multisell(world, client_id, object_id, command, true),
         "_bbssell" => do_sell(world, client_id, object_id, command),
         "_bbsdelevel" => do_delevel(world, client_id, object_id),
+        // `MemoBoard` lists `_bbstopics`, but Java picks the first handler in
+        // its command map with a matching prefix, and `HomeBoard`'s
+        // `_bbstop` comes first there: the command lands on `HomeBoard`,
+        // past its gates, and matches none of its branches.
+        "_bbstopics" => {}
         // The client names the command and chooses how often: a probe.
         _ => crate::game_loop::client::dispatch::report_probe(
             world,
@@ -153,6 +183,23 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
             crate::game_loop::client::probes::Probe::Bypass(command),
         ),
     }
+}
+
+/// `CommunityBoardHandler.isCommunityBoardCommand`: a bypass some board
+/// lists a (case-insensitive) prefix of. Every board command but four starts
+/// with `_bbs`; the other four are the toolbar's mail, friends and
+/// add-to-favorites buttons, which the router would otherwise miss.
+pub(crate) fn is_board_command(command: &str) -> bool {
+    let lower = command.to_ascii_lowercase();
+    [
+        "_bbs",
+        "_maillist",
+        "_friendlist",
+        "_friendblocklist",
+        "bbs_add_fav",
+    ]
+    .iter()
+    .any(|prefix| lower.starts_with(prefix))
 }
 
 /// Port of `CommunityBoardHandler.handleWriteCommand` — the `RequestBBSwrite`
