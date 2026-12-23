@@ -99,12 +99,7 @@ fn known_level(world: &World, player_oid: i32, skill_id: i32) -> i32 {
 
 /// `skill.checkConditions(SkillConditionScope.PASSIVE, player, player)`.
 fn passive_conditions_pass(world: &World, player_oid: i32, skill: &Skill) -> bool {
-    let no_items = Inventory::default();
-    let inv = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .unwrap_or(&no_items);
-    crate::game_loop::skills::conditions::passive_stat_gate(skill, inv, &world.data.item_data)
+    crate::game_loop::skills::conditions::passive_stat_gate(world, player_oid, player_oid, skill)
 }
 
 /// The `existingSkill.getLevel() < skill.getLevel()` merge into `addedSkills`.

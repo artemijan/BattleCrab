@@ -249,11 +249,7 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
         held.extend(t.skill_list.iter().copied());
     }
     held.sort_unstable();
-    let no_items = crate::model::inventory::Inventory::default();
-    let inventory = world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&oid)
-        .unwrap_or(&no_items);
+    let target = crate::game_loop::skills::conditions::passive_target(world, oid);
     out.extend(held.into_iter().filter_map(|(id, level)| {
         world
             .data
@@ -261,11 +257,7 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
             .get(id, level)
             .filter(|s| s.operate_type == OperateType::Passive)
             .filter(|s| {
-                crate::game_loop::skills::conditions::passive_stat_gate(
-                    s,
-                    inventory,
-                    &world.data.item_data,
-                )
+                crate::game_loop::skills::conditions::passive_stat_gate(world, oid, target, s)
             })
             .cloned()
     }));

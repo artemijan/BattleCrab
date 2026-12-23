@@ -586,6 +586,11 @@ fn port_to_arena(world: &mut World, arena: usize, side: usize, oid: i32, instanc
     let (x, y, z) = stadium::arena_of(arena).spawns[side];
     crate::game_loop::death::teleport_player(world, oid, x, y, z);
     helpers::send_to_player(world, oid, sp::ex_olympiad_mode(2));
+    // `OpNotOlympiad` passives (the sealed and expertise runes) go off. Java
+    // gets there through `removals`' effect stops, each a `recalculateStats`;
+    // the port re-reads them where the mode flips, which is the same moment
+    // with or without a buff to strip.
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
 }
 
 /// `AbstractOlympiadGame.removals`: nobody brings anything into the arena.
@@ -795,6 +800,10 @@ fn status_back(world: &mut World, oid: i32) {
     crate::game_loop::admin::transforms::remove_transform(world, oid);
     world.olympiad.in_mode.remove(&oid);
     helpers::send_to_player(world, oid, sp::ex_olympiad_mode(0));
+    // …and back on. Java recalculates here only for a clan member
+    // (`addSkillEffects`); a clanless player kept the runes off until the next
+    // recalculation, a stale-state bug not kept.
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
     let clan = crate::game_loop::clans::clan_of_or_zero(world, oid);
     if clan != 0 {
         crate::game_loop::clans::clan_skills::apply_clan_skills_to_member(world, clan, oid);

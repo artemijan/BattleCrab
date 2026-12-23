@@ -73,6 +73,9 @@ pub(crate) fn remove_player_skill(world: &mut World, object_id: i32, skill_id: i
     // no stat effects); otherwise it unmerges the modifiers, recomputes the max
     // vitals and rebroadcasts, exactly as a dispel of the same buff would.
     effects::handle_buff_expire(world, object_id, skill_id);
+    // `Creature.removeSkill` → `recalculateStats`, whether or not the skill
+    // landed anything: a passive whose `OpCheckSkillList` named it goes off.
+    super::stats::passive_skills::refresh_world_gated_passives(world, object_id);
 }
 
 /// Port of `clientpackets/RequestDispel.runImpl` — the client's alt+click

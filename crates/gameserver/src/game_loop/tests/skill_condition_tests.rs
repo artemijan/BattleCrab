@@ -241,8 +241,9 @@ fn a_gm_skips_every_skill_condition() {
 //   the block was "the only thing tying the bonus to a sword"; that came from a
 //   grep truncated before the `<weaponType>` at the end of the effect.
 // * **Inner Rhythm (428)** — `TargetMyParty` in a passive block, which Java's
-//   own handler answers `false` to (no target), disabling the passive outright.
-//   Deliberately not reproduced; see `passive_stat_gate`'s note.
+//   own handler answers against the selection (`getTarget()`), so the passive
+//   is off whenever no party member is selected. Deliberately not reproduced;
+//   see `passive_stat_gate`'s note.
 //
 // Neither of those two makes the gate observable.
 

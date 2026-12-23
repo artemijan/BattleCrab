@@ -736,6 +736,9 @@ pub(crate) fn apply_continuous_effects(
             &before,
             Some((skill.id, abnormal_time_override.is_none())),
         );
+        // `updateEffectList` → `recalculateStats`: a passive gated on what the
+        // bearer now carries is re-read.
+        crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, target_oid);
         // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
         // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
         // by a potion's positive `ADDITIONAL_POTION_HP / ticks`.

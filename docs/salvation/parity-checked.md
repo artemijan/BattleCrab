@@ -251,7 +251,7 @@ Audits: `parity-audit-2026-12-23-round10-player-a`, `-player-b`,
 | Cursed weapon activation sent `EQUIPPED_S1` twice | fixed at merge: the equip path sends it once |
 | Both `Player` audits rewrote `setReputation`'s broadcast | fixed at merge: kept `broadcast_reputation` with the relation cache, as Java |
 | Quest choose window labels (Q10393 → NpcString 539301) | fixed (user): `Quest.getNpcStringId()`, a quest above 10000 takes id − 5000 |
-| Passive skills' non-equipment conditions (`OpCheckSkillList`, `OpNotOlympiad`, `CheckLevel`, `OpCheckAbnormal`, `RemainHpPer`, ~80 conditions) | **open**: `passive_stat_gate` checks equipment conditions only, so these passives stay on where Java turns them off. Needs the stat pipeline to see the world |
+| Passive skills' non-equipment conditions (`OpCheckSkillList`, `OpNotOlympiad`, `CheckLevel`, `OpCheckAbnormal`, `RemainHpPer`, ~80 conditions) | fixed in round 11 (`parity-audit-2026-12-23-round11-passive-conditions`): the gate evaluates every condition against the world, re-read on level change, Olympiad entry and exit, buff landing and finishing, skill removal and HP change. Left: clan and residence skills (Residence Guard/Dominion `OpSocialClass`) and NPC passives, which bypass the pump |
 
 ## Not yet checked
 
