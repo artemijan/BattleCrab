@@ -283,10 +283,10 @@ fn ring_range_is_a_donut_around_the_target() {
 // Range.java's minion-buff fix (folded-in parity)
 // ---------------------------------------------------------------------------
 
-/// The dist's `Range.java` carries a local fix ("Fix minion buffs are given
-/// to players"): a monster's *good* RANGE skill never sweeps players in. The
-/// same sweep with a *bad* skill still hits the player — the gate is
-/// good-skill-from-monster specifically.
+/// `Skill.getTargetsAffected` ("Prevent monsters buffing playables"): a
+/// monster's *good* skill never lands on a player. The same sweep with a
+/// *bad* skill still hits the player — the gate is good-skill-from-monster
+/// specifically.
 #[test]
 fn monster_group_buffs_do_not_sweep_players_in() {
     let (mut world, _db, _l) = cast_test_world();

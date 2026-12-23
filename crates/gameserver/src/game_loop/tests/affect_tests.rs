@@ -1205,3 +1205,246 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
     );
     assert!(!friend(&world), "flagged");
 }
+
+// ---------------------------------------------------------------------------
+// Parity round 11: targets, affect scopes, affect objects
+// ---------------------------------------------------------------------------
+
+/// A servitor of `owner` at `(x, 0)`, as `ServitorOf` makes one.
+fn round11_servitor(world: &mut World, oid: i32, owner: i32, x: i32) {
+    use crate::model::components::summons::ServitorOf;
+    add_test_npc(world, oid, 12077, "Servitor", 5, x, 0, 0);
+    world.objects.add_components(
+        &oid,
+        ServitorOf {
+            owner_object_id: owner,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
+}
+
+/// `Single.java` asks the affect object about the target: a NOT_FRIEND nuke
+/// forced onto a neutral player lands on nobody, the same nuke on a monster
+/// lands, and a GROUND single skill lands on the caster once.
+#[test]
+fn round11_single_scope_asks_the_affect_object() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let stranger = 2002;
+    let _out2 = ingame_caster(&mut world, 2, stranger, 100, 0);
+    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let mut skill = aoe_skill(9101, AffectScope::Single, AffectObject::NotFriend, 0);
+
+    assert!(targets_affected(&mut world, CASTER, stranger, &skill).is_empty());
+    assert_eq!(targets_affected(&mut world, CASTER, mob, &skill), vec![mob]);
+
+    skill.target_type = TargetType::Ground;
+    skill.affect_object = AffectObject::Friend;
+    assert_eq!(
+        targets_affected(&mut world, CASTER, CASTER, &skill),
+        vec![CASTER]
+    );
+}
+
+/// The group scopes sweep playables and read a summon as its owner, run the
+/// target through the filter, and find nobody beyond it with no radius.
+/// `Party.java` leaves the caster out when the cast is aimed at someone else.
+#[test]
+fn round11_group_scopes_take_summons_and_need_a_radius() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mate = 2002;
+    let _out2 = ingame_caster(&mut world, 2, mate, 100, 0);
+    put_in_party(&mut world, CASTER, mate);
+    let (mates_pet, strangers_pet) = (9_200, 9_201);
+    round11_servitor(&mut world, mates_pet, mate, 150);
+    round11_servitor(&mut world, strangers_pet, 2999, 160);
+
+    let mut skill = aoe_skill(9102, AffectScope::Party, AffectObject::Friend, 1000);
+    skill.effect_point = 100;
+    skill.target_type = TargetType::Self_;
+    let mut hit = targets_affected(&mut world, CASTER, CASTER, &skill);
+    hit.sort_unstable();
+    assert_eq!(hit, vec![CASTER, mate, mates_pet], "the mate's summon too");
+
+    // Aimed at the mate (MY_PARTY): the caster is left out.
+    let hit = targets_affected(&mut world, CASTER, mate, &skill);
+    assert_eq!(hit.first(), Some(&mate));
+    assert!(!hit.contains(&CASTER), "the caster is not the target");
+
+    // No radius: Java's sweep of 0 finds nobody but the target.
+    skill.affect_range = 0;
+    assert_eq!(
+        targets_affected(&mut world, CASTER, CASTER, &skill),
+        vec![CASTER]
+    );
+
+    // A dead target is filtered like everyone else.
+    skill.affect_range = 1000;
+    mark_dead(&mut world, mate);
+    let hit = targets_affected(&mut world, CASTER, mate, &skill);
+    assert!(!hit.contains(&mate) && !hit.contains(&mates_pet));
+}
+
+/// `Skill.getTargetsAffected` strips every playable from a monster's good
+/// skill, the primary target included, whatever the scope.
+#[test]
+fn round11_a_monsters_buff_never_lands_on_a_playable() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let mut buff = aoe_skill(9103, AffectScope::Single, AffectObject::All, 0);
+    buff.effect_point = 100;
+    assert!(targets_affected(&mut world, mob, CASTER, &buff).is_empty());
+    assert_eq!(targets_affected(&mut world, mob, mob, &buff), vec![mob]);
+    buff.effect_point = -100;
+    assert_eq!(
+        targets_affected(&mut world, mob, CASTER, &buff),
+        vec![CASTER]
+    );
+}
+
+/// `Clan.java`: the caster itself always; a summon caster reads its owner's
+/// clan; a summon has no clan of its own. `ObjectDeadNpcBody` takes no
+/// summon, which `isNpc()` is not.
+#[test]
+fn round11_clan_and_dead_npc_body_objects() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let clannie = 2002;
+    let _out2 = ingame_caster(&mut world, 2, clannie, 100, 0);
+    let summon = 9_300;
+    round11_servitor(&mut world, summon, CASTER, 50);
+
+    assert!(passes_affect_object(
+        &world,
+        CASTER,
+        CASTER,
+        AffectObject::Clan
+    ));
+    assert!(!passes_affect_object(
+        &world,
+        CASTER,
+        clannie,
+        AffectObject::Clan
+    ));
+    for oid in [CASTER, clannie] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = 88;
+    }
+    assert!(passes_affect_object(
+        &world,
+        summon,
+        clannie,
+        AffectObject::Clan
+    ));
+    assert!(!passes_affect_object(
+        &world,
+        CASTER,
+        summon,
+        AffectObject::Clan
+    ));
+
+    mark_dead(&mut world, summon);
+    assert!(!passes_affect_object(
+        &world,
+        CASTER,
+        summon,
+        AffectObject::DeadNpcBody
+    ));
+}
+
+/// `NotFriend`: a Broadcasting Tower spectator is no enemy either
+/// (`inObserverMode()`).
+#[test]
+fn round11_an_observer_is_never_an_enemy() {
+    use crate::game_loop::skills::affect::passes_affect_object;
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let pk = 2002;
+    let _out2 = ingame_caster(&mut world, 2, pk, 100, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&pk)
+        .unwrap()
+        .reputation = -100;
+    assert!(passes_affect_object(
+        &world,
+        CASTER,
+        pk,
+        AffectObject::NotFriend
+    ));
+    world.objects.add_components(
+        &pk,
+        crate::model::components::player::Observing {
+            return_pos: (0, 0, 0),
+        },
+    );
+    assert!(!passes_affect_object(
+        &world,
+        CASTER,
+        pk,
+        AffectObject::NotFriend
+    ));
+}
+
+/// The player-path target handlers: `EnemyOnly` takes no Ctrl, `Enemy` does;
+/// `Target` asks for no Ctrl on a monster and takes a corpse.
+#[test]
+fn round11_target_handlers_follow_java() {
+    use crate::game_loop::skills::cast::resolve_cast_target;
+    use crate::model::components::space::Position;
+    use crate::network::server_packets::sm_ids;
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let clean = 2002;
+    let _out2 = ingame_caster(&mut world, 2, clean, 100, 0);
+    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let resolve = |world: &World, target: i32, skill: &Skill, ctrl: bool| {
+        let caster = world.objects.get_component::<Player>(&CASTER).unwrap();
+        let pos = *world.objects.get_component::<Position>(&CASTER).unwrap();
+        resolve_cast_target(world, caster, &pos, Some(target), skill, ctrl, false)
+    };
+
+    let mut nuke = aoe_skill(9104, AffectScope::Single, AffectObject::All, 0);
+    nuke.target_type = TargetType::Enemy;
+    assert_eq!(
+        resolve(&world, clean, &nuke, false),
+        Err(sm_ids::INVALID_TARGET)
+    );
+    assert_eq!(resolve(&world, clean, &nuke, true), Ok(clean));
+    nuke.target_type = TargetType::EnemyOnly;
+    assert_eq!(
+        resolve(&world, clean, &nuke, true),
+        Err(sm_ids::INVALID_TARGET),
+        "EnemyOnly has no force"
+    );
+    assert_eq!(resolve(&world, mob, &nuke, false), Ok(mob));
+
+    let mut buff = aoe_skill(9105, AffectScope::Single, AffectObject::All, 0);
+    buff.effect_point = 100;
+    buff.target_type = TargetType::Target;
+    assert_eq!(
+        resolve(&world, mob, &buff, false),
+        Ok(mob),
+        "no Ctrl asked for a monster"
+    );
+    mark_dead(&mut world, clean);
+    assert_eq!(
+        resolve(&world, clean, &buff, false),
+        Ok(clean),
+        "Target takes a corpse"
+    );
+}

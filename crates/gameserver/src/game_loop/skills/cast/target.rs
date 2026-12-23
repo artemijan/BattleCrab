@@ -81,7 +81,10 @@ pub(crate) fn resolve_cast_target(
             // `ZoneRegion.checkEffectRangeInsidePeaceZone`: a bad ground cast
             // is refused when its effect circle would clip a peace zone —
             // Java samples five points (centre + N/S/E/W at `effectRange`).
-            if skill.is_bad() {
+            // `!creature.isInInstance()`: never inside an instance.
+            if skill.is_bad()
+                && crate::game_loop::helpers::instance_of(world, caster.object_id) == 0
+            {
                 let r = skill.effect_range;
                 let clips_peace =
                     [(0, 0), (0, r), (0, -r), (r, 0), (-r, 0)]
@@ -124,41 +127,57 @@ pub(crate) fn resolve_cast_target(
                 })
                 .unwrap_or(caster.object_id));
         }
-        // `Target.java`: the selected target, friend or foe; self allowed
-        // (and self skips the LOS check — "you can always target yourself").
+        // `Target.java`: the selected target, friend or foe, alive or dead;
+        // self allowed (and self skips the LOS check — "you can always target
+        // yourself"). Java asks for no Ctrl here, on a monster or anyone.
         TargetType::Target => {
             let t = caster_target.ok_or(sm_ids::INVALID_TARGET)?;
             if t == caster.object_id {
                 return Ok(t);
             }
-            // Casting on a monster requires force (Ctrl). Java's `Target.java`
-            // is permissive and leans on the client to demand Ctrl for a good
-            // skill on a hostile creature; we enforce it server-side so buffing
-            // a mob needs a deliberate force-pick, matching the real client.
-            let is_monster = npc_template(world, t).is_some_and(|tm| tm.is_auto_attackable());
-            if is_monster && !ctrl {
-                return Err(sm_ids::INVALID_TARGET);
-            }
             t
         }
-        // `Enemy.java`/`EnemyOnly.java`: not self, and `isAutoAttackable ||
-        // forceUse`. Monsters are always auto-attackable; a player is only when
-        // flagged/PK (`isAutoAttackable` relation), so hitting a clean player
-        // still needs Ctrl (force-use), but a flagged one doesn't.
+        // `Enemy.java`/`EnemyOnly.java`: not self, not a corpse (unless the
+        // skill stays after death), not a door the caster may not attack even
+        // with Ctrl, and `isAutoAttackable` — `|| forceUse` for `Enemy` only.
+        // Monsters are always auto-attackable; a player is only when
+        // flagged/PK, so hitting a clean player needs Ctrl with `Enemy` and is
+        // refused outright with `EnemyOnly`.
         TargetType::Enemy | TargetType::EnemyOnly => {
             let t = caster_target.ok_or(sm_ids::INVALID_TARGET)?;
             if t == caster.object_id {
                 return Err(sm_ids::INVALID_TARGET);
             }
-            // `isAutoAttackable` over players, monsters, and — during a siege —
-            // castle doors, towers, HQ flags and stationed guards. A clean
-            // target still needs Ctrl (force-use).
-            let auto_attackable =
-                crate::game_loop::combat::target::is_auto_attackable(world, caster.object_id, t);
-            if !auto_attackable && !ctrl {
+            let (.., dead) = target_state(world, t).ok_or(sm_ids::INVALID_TARGET)?;
+            if dead && !skill.stay_after_death {
                 return Err(sm_ids::INVALID_TARGET);
             }
-            t
+            // `isAutoAttackable` over players, monsters, and — during a siege —
+            // castle doors, towers, HQ flags and stationed guards.
+            let auto_attackable =
+                crate::game_loop::combat::target::is_auto_attackable(world, caster.object_id, t);
+            if !auto_attackable
+                && (!ctrl
+                    || skill.target_type == TargetType::EnemyOnly
+                    || world.objects.has_component::<crate::model::door::Door>(&t))
+            {
+                return Err(sm_ids::INVALID_TARGET);
+            }
+            finalize_target(world, caster.object_id, t, skill.target_type, skill)?;
+            // "Siege friend check." under force: a temporary ally, the target
+            // read as its acting player.
+            if ctrl
+                && crate::game_loop::combat::pvp::is_siege_friend(
+                    world,
+                    caster.object_id,
+                    crate::game_loop::combat::pvp::acting_player(world, t),
+                )
+            {
+                return Err(
+                    sm_ids::FORCE_ATTACK_IS_IMPOSSIBLE_AGAINST_A_TEMPORARY_ALLIED_MEMBER_DURING_A_SIEGE,
+                );
+            }
+            return Ok(t);
         }
         // `EnemyNot.java`: "any friendly selected target" — the exact inverse
         // of `Enemy`/`EnemyOnly`'s gate, self always allowed, and **no**
@@ -215,17 +234,20 @@ pub(crate) fn resolve_cast_target(
         // (Servitor Heal/Recharge/shields/Haste/Wind Walk/Magic Boost and the
         // four class servitor buffs): 18 learnable skills that resolved to
         // `INVALID_TARGET` before this arm existed.
-        TargetType::Summon => crate::game_loop::servitor::first_servitor(world, caster.object_id)
-            .ok_or(sm_ids::INVALID_TARGET)?,
+        // No liveness or line-of-sight gate follows.
+        TargetType::Summon => {
+            return crate::game_loop::servitor::first_servitor(world, caster.object_id)
+                .ok_or(sm_ids::INVALID_TARGET);
+        }
         // `targethandlers/Others.java` — the selection, with one rule: it may
         // not be the caster, and Java refuses with its own message rather than
-        // the generic invalid-target one.
+        // the generic invalid-target one. No liveness or LOS gate follows.
         TargetType::Others => {
             let t = caster_target.ok_or(sm_ids::THAT_IS_AN_INCORRECT_TARGET)?;
             if t == caster.object_id {
                 return Err(sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
             }
-            t
+            return Ok(t);
         }
         // `targethandlers/DoorTreasure.java` — the selection itself is the
         // whole validation: a door or a chest passes, anything else (including
@@ -237,14 +259,14 @@ pub(crate) fn resolve_cast_target(
             if !is_door && !is_chest(world, t) {
                 return Err(sm_ids::THAT_IS_AN_INCORRECT_TARGET);
             }
-            t
+            return Ok(t);
         }
         // `targethandlers/OwnerPet.java` — `creature.getActingPlayer()`, which
         // for a **player** caster is the player themselves. No skill on this
         // dist puts OWNER_PET in a player's hands (every carrier is a pet
         // skill, resolved on the servitor path in `npc_cast`), but Java would
         // self-target here rather than refuse, so this does too.
-        TargetType::OwnerPet => caster.object_id,
+        TargetType::OwnerPet => return Ok(caster.object_id),
         // `HolyThing.java` / `Artillery.java` / `AdvanceBase.java` /
         // `FortressFlagpole.java` — one shape: the selection passes the
         // handler's own test or the cast is `THAT_IS_AN_INCORRECT_TARGET`.
@@ -269,18 +291,10 @@ pub(crate) fn resolve_cast_target(
             return Err(sm_ids::INVALID_TARGET);
         }
     };
-    let (.., target_dead) = target_state(world, resolved).ok_or(sm_ids::INVALID_TARGET)?;
-    // A corpse (`NPC_BODY`) is *supposed* to be dead; `EnemyNot` explicitly
-    // "works on dead targets... as well" (a heal landing on a fresh corpse
-    // ahead of a resurrection); every other target type rejects the dead.
-    if target_dead
-        && !matches!(
-            skill.target_type,
-            TargetType::NpcBody | TargetType::PcBody | TargetType::EnemyNot
-        )
-    {
-        return Err(sm_ids::INVALID_TARGET);
-    }
+    // Left here: `Target`, `EnemyNot`, `NpcBody`, `PcBody`. None refuses the
+    // dead on its own account (the two corpse handlers want them), so the
+    // target only has to exist before the closing LOS gate.
+    target_state(world, resolved).ok_or(sm_ids::INVALID_TARGET)?;
     finalize_target(world, caster.object_id, resolved, skill.target_type, skill)
 }
 
@@ -419,18 +433,21 @@ pub(crate) fn resolve_handler_target(
         // too. A playable reaches this only through a trigger, and no trigger
         // on this dist casts a GROUND skill.
         TargetType::Ground => return None,
-        // `Others.java`: the NPC's own selection, never itself. No NPC on this
-        // dist casts an `OTHERS` skill, so this is inert in practice.
+        // `Others.java`: the NPC's own selection, never itself, with no LOS
+        // gate. No NPC on this dist casts an `OTHERS` skill, so this is inert
+        // in practice.
         TargetType::Others => {
-            if selected_oid == caster_oid {
-                return None;
-            }
-            selected_oid
+            return (selected_oid != caster_oid).then_some(selected_oid);
         }
         // `DoorTreasure.java` reads `creature.getTarget()` and accepts only a
-        // door or a chest. No NPC on this dist casts Unlock, and an NPC has no
-        // reason to pick a lock, so this is inert on both sides.
-        TargetType::DoorTreasure => return None,
+        // door or a chest, with no further gate. No NPC on this dist casts
+        // Unlock.
+        TargetType::DoorTreasure => {
+            let is_door = world
+                .objects
+                .has_component::<crate::model::door::Door>(&selected_oid);
+            return (is_door || is_chest(world, selected_oid)).then_some(selected_oid);
+        }
         // `Summon.java`: a player with a summon out gets `getAnyServitor()` —
         // servitors only, so a pet alone yields null — and anyone else
         // `getPet()`, which is null for an NPC and, for a player with nothing
@@ -476,25 +493,31 @@ pub(crate) fn resolve_handler_target(
             if target::is_auto_attackable(world, caster_oid, selected_oid) {
                 return None;
             }
-            selected_oid
-        }
-        // `NpcBody.java` / `PcBody.java`: a corpse of the matching kind.
-        TargetType::NpcBody => {
-            if !helpers::is_dead(world, selected_oid)
-                || !world
-                    .objects
-                    .has_component::<crate::model::npc::Npc>(&selected_oid)
-            {
+            if dont_move && !within_cast_range(world, caster_oid, selected_oid, skill) {
                 return None;
             }
             selected_oid
         }
-        TargetType::PcBody => {
-            if !helpers::is_dead(world, selected_oid)
-                || !world
+        // `NpcBody.java` / `PcBody.java`: a corpse of the matching kind — an
+        // NPC or a summon (both carry `Npc` here), or a player or a pet —
+        // within cast range when the caster may not move.
+        TargetType::NpcBody | TargetType::PcBody => {
+            let kind = if target_type == TargetType::NpcBody {
+                world
+                    .objects
+                    .has_component::<crate::model::npc::Npc>(&selected_oid)
+            } else {
+                world
                     .objects
                     .has_component::<crate::model::Player>(&selected_oid)
-            {
+                    || world
+                        .objects
+                        .has_component::<crate::model::components::summons::PetOf>(&selected_oid)
+            };
+            if !kind || !helpers::is_dead(world, selected_oid) {
+                return None;
+            }
+            if dont_move && !within_cast_range(world, caster_oid, selected_oid, skill) {
                 return None;
             }
             selected_oid
@@ -536,9 +559,19 @@ pub(crate) fn resolve_handler_target(
             return selection_fits(world, caster_oid, selected_oid, target_type)
                 .then_some(selected_oid);
         }
-        // `Item.java` needs an item selection, `MyMentor.java` a player
-        // caster, and `WyvernTarget.java` is `return null`.
-        TargetType::Item | TargetType::MyMentor | TargetType::WyvernTarget => return None,
+        // `MyMentor.java`: a player caster's mentor, with no gate of its own.
+        TargetType::MyMentor => {
+            if !world
+                .objects
+                .has_component::<crate::model::Player>(&caster_oid)
+            {
+                return None;
+            }
+            return my_mentor(world, caster_oid);
+        }
+        // `Item.java` needs an item selection and `WyvernTarget.java` is
+        // `return null`.
+        TargetType::Item | TargetType::WyvernTarget => return None,
     };
 
     // The closing LOS + peace-zone gates, shared with the player resolver.
