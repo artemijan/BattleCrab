@@ -171,15 +171,20 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .get_component::<crate::model::components::skills::SkillEnchants>(&object_id)
         .map(|e| e.0.clone())
         .unwrap_or_default();
+    let transform_granted = world
+        .objects
+        .get_component::<crate::model::components::skills::TransformGrantedSkills>(&object_id);
     let skills = world
         .objects
         .get_component::<SkillBook>(&object_id)
         .map(|s| {
             s.0.iter()
-                // Transform-granted skills (Dismount 839, Dissonance 5437, …)
+                // Transform-only skills (Dismount 839, Dissonance 5437, …)
                 // sit in the live book while transformed but are session-only
                 // (Java `_transformSkills`, never written by `storeSkills`) —
                 // a flush mid-transform must not turn them into learned rows.
+                // A learnable id the transform overrode is saved at its
+                // pre-transform level below (`TransformGrantedSkills`).
                 .filter(|(id, _)| {
                     !world.data.transforms.is_transform_skill(**id)
                         && !world.data.armor_sets.is_armor_set_skill(**id)
@@ -210,8 +215,9 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 // An `AddSkillBySkill` raise is the same: the row keeps the
                 // level from before it, and a skill it brought in has none.
                 .filter_map(|(id, lvl)| {
+                    let lvl = transform_granted.map_or(Some(*lvl), |g| g.stored_level(*id, *lvl))?;
                     let lvl =
-                        crate::game_loop::skills::added::saved_level(world, object_id, *id, *lvl)?;
+                        crate::game_loop::skills::added::saved_level(world, object_id, *id, lvl)?;
                     let id =
                         crate::game_loop::skills::replace::original_skill(world, object_id, *id);
                     Some((id, lvl, skill_enchants.get(&id).copied().unwrap_or(0)))
@@ -319,7 +325,8 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
             })
             .unwrap_or_default();
     // Same session-only filter as the active book above, for banked subclass
-    // books (a transform active at subclass-swap time would bank its skills).
+    // books (rows an older build leaked; a subclass switch is refused while
+    // transformed, so no live transform skill is ever banked).
     for book in skills_by_index.values_mut() {
         book.retain(|&(id, _, _)| {
             !world.data.transforms.is_transform_skill(id)

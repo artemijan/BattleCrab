@@ -331,6 +331,13 @@ pub fn skill_list(
     for (&id, &lvl) in &option_skills.0 {
         merged.entry(id).or_insert(lvl);
     }
+    // `Player.getSkillList`: a `blockActionUseSkill` skill, or one with
+    // `displayInList` false, stays off the list.
+    merged.retain(|&id, &mut lvl| {
+        data.skill_data
+            .get(id, lvl)
+            .is_none_or(|s| !s.block_action_use_skill && s.display_in_list)
+    });
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);
     w.write_i32(merged.len() as i32);
@@ -634,7 +641,7 @@ pub fn ex_abnormal_status_update_from_target(
     let shown: Vec<_> = buffs
         .0
         .iter()
-        .filter(|b| !b.passive && b.displayed)
+        .filter(|b| !b.passive && b.in_use && b.displayed)
         .collect();
     w.write_i16(shown.len() as i16);
     for buff in shown {

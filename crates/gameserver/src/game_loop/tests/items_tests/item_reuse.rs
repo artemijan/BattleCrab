@@ -59,6 +59,8 @@ fn supply_box(world: &mut World) {
         min: 3,
         max: 3,
         chance: 100_000,
+        min_enchant: 0,
+        max_enchant: 0,
     }];
     world.data.item_data.insert_for_test(t);
     let mut mark = ItemTemplate::default();

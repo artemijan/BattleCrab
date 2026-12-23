@@ -166,6 +166,21 @@ fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64)
     );
 }
 
+/// `getEffectList().getDebuffCount() > 0`. Passives live in Java's separate
+/// `_passives` list and are never counted.
+pub(crate) fn has_debuff(world: &World, oid: i32) -> bool {
+    world.objects.get_component::<Buffs>(&oid).is_some_and(|b| {
+        b.0.iter().any(|e| {
+            !e.passive
+                && world
+                    .data
+                    .skill_data
+                    .get(e.skill_id, e.skill_level)
+                    .is_some_and(|s| s.is_debuff_type())
+        })
+    })
+}
+
 /// `MagicalDamage.instant` — `calcMagicDam`, then `debuffModifier` against a
 /// target carrying any debuff and `raceModifier` against one of `races`.
 pub(super) fn magical_attack(
@@ -179,22 +194,7 @@ pub(super) fn magical_attack(
 ) {
     let m_def = effects::target_m_def(world, ctx.target_oid);
     let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
-    // `getEffectList().getDebuffCount() > 0`.
-    if world
-        .objects
-        .get_component::<Buffs>(&ctx.target_oid)
-        .is_some_and(|b| {
-            // Passives live in Java's separate `_passives` list, never counted.
-            b.0.iter().any(|e| {
-                !e.passive
-                    && world
-                        .data
-                        .skill_data
-                        .get(e.skill_id, e.skill_level)
-                        .is_some_and(|s| s.is_debuff_type())
-            })
-        })
-    {
+    if has_debuff(world, ctx.target_oid) {
         damage *= debuff_modifier;
     }
     if crate::game_loop::skills::conditions::race_of(world, ctx.target_oid)

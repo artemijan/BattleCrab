@@ -21,7 +21,11 @@ fn skill_names_load_from_the_dist() {
     // A level above 1 resolves through the same per-id entry (Wind Strike
     // is `toLevel="5"`).
     assert!(sd.get(1177, 5).is_some(), "sanity: Wind Strike 5 parses");
-    assert!(sd.get(1177, 6).is_none(), "sanity: and 6 does not");
+    assert_eq!(
+        sd.get(1177, 6).map(|s| s.level),
+        Some(5),
+        "6 does not: Java's getSkill answers with the highest level"
+    );
     assert_eq!(sd.name(1177), Some("Wind Strike"));
 
     // **The dist ships 5 skills declaring `name=""`** (Salvation names the
@@ -1467,7 +1471,8 @@ fn physical_attack_range_parses_diff_and_per_bow_conditioned() {
 }
 
 /// `EnableModifySkillDuration`/`SkillDurationList`: an ordinary-level buff in
-/// the list has its `abnormalTime` replaced, a toggle in the list is exempt,
+/// the list has its `abnormalTime` replaced, a `T` toggle in the list is exempt
+/// (a `TG` one is not),
 /// and a skill absent from the list is untouched (Java `Skill` constructor).
 #[test]
 fn skill_duration_list_overrides_abnormal_time() {
@@ -1483,6 +1488,11 @@ fn skill_duration_list_overrides_abnormal_time() {
             <abnormalTime>1200</abnormalTime>
             <targetType>SELF</targetType>
         </skill>
+        <skill id="9998" toLevel="1" name="A Group Toggle">
+            <operateType>TG</operateType>
+            <abnormalTime>1200</abnormalTime>
+            <targetType>SELF</targetType>
+        </skill>
         <skill id="5555" toLevel="1" name="Not Listed">
             <operateType>A2</operateType>
             <abnormalTime>1200</abnormalTime>
@@ -1491,15 +1501,9 @@ fn skill_duration_list_overrides_abnormal_time() {
     </list>"#;
     let mut out = ParsedSkills::default();
     parse_str(xml, &mut out);
-    let mut sd = SkillData {
-        skills: out.skills,
-        enchanted: out.enchanted,
-        routes: out.routes,
-        names: out.names,
-        gaps: out.gaps.into_inner(),
-    };
+    let mut sd = SkillData::from_parsed(out);
 
-    let list = HashMap::from([(1078, 7200), (9999, 7200)]);
+    let list = HashMap::from([(1078, 7200), (9999, 7200), (9998, 7200)]);
     sd.apply_skill_duration_list(&list);
 
     assert_eq!(
@@ -1511,6 +1515,12 @@ fn skill_duration_list_overrides_abnormal_time() {
         sd.get(9999, 1).unwrap().abnormal_time,
         1200,
         "toggle is exempt"
+    );
+    // Java exempts `SkillOperateType.T` alone; a `TG` toggle takes the list.
+    assert_eq!(
+        sd.get(9998, 1).unwrap().abnormal_time,
+        7200,
+        "only T is exempt"
     );
     assert_eq!(
         sd.get(5555, 1).unwrap().abnormal_time,
@@ -1966,4 +1976,164 @@ fn skill_power_add_and_the_diff_skill_powers_feed_skill_power_add() {
             (Stat::PhysicalSkillPower, StatModifierType::Per, 10.0),
         ]
     );
+}
+
+/// Round 8: `<skill fromLevel>` starts the level range (Java
+/// `generalSkillInfo.getInt(".fromLevel", 1)`). The D-grade elixirs begin
+/// at 2 and Summon Lumi Power Passive at 101, so the levels below do not
+/// exist — and asking for one is a miss, not the highest-level fallback.
+#[test]
+fn skill_from_level_starts_the_level_range() {
+    let sd = dist::skills();
+    assert!(
+        sd.get(22043, 1).is_none(),
+        "Elixir of CP (D) has no level 1"
+    );
+    assert_eq!(sd.get(22043, 2).map(|s| s.level), Some(2));
+    assert_eq!(sd.max_level(22043), 6);
+    assert!(sd.get(11836, 100).is_none());
+    assert_eq!(sd.get(11836, 101).map(|s| s.level), Some(101));
+}
+
+/// Round 8: Java's `getSkill` answers a level above the highest built one
+/// with the highest (sub-level 0). Item skill 35107 is `toLevel="5"` and the
+/// item templates name it at 6–10.
+#[test]
+fn a_level_above_the_highest_answers_with_the_highest() {
+    let sd = dist::skills();
+    assert_eq!(sd.max_level(35107), 5);
+    assert_eq!(sd.get(35107, 8).map(|s| s.level), Some(5));
+    assert_eq!(sd.get_enchanted(35107, 8, 1001).map(|s| s.level), Some(5));
+    assert!(sd.get(35107, 0).is_none(), "below the range is a miss");
+}
+
+/// Round 8: an absent `<targetType>` is `SELF` (the `Skill` constructor's
+/// default). 3,385 active skills on this dist declare none — the appearance
+/// stones among them — and used to read as an unhandled type, which the
+/// cast path refuses as an invalid target.
+#[test]
+fn a_skill_without_target_type_targets_self() {
+    let sd = dist::skills();
+    let stone = sd.get(13494, 1).expect("Theor's Sword appearance stone");
+    assert_eq!(stone.target_type, skill::target::TargetType::Self_);
+}
+
+/// Round 8: Java builds an instance for every `(level, subLevel)` a row
+/// declares, condition params included. Berserker 10274's route 2 lives only
+/// in its `RemainHpPer` condition and Hurricane Rush 10267's route 3 only in
+/// `OpCheckCastRange`; both used to be missing, so the enchant window had no
+/// such route.
+#[test]
+fn enchant_routes_declared_by_a_condition_are_built() {
+    let sd = dist::skills();
+    assert_eq!(
+        sd.enchant_routes(10274, 3),
+        &[(1001, 1020), (2001, 2020)],
+        "Berserker 3: route 1 from its skill field, route 2 from the condition"
+    );
+    assert!(sd.get_enchanted(10274, 4, 2005).is_some());
+    assert!(
+        sd.enchant_routes(10267, 5).contains(&(3001, 3020)),
+        "Hurricane Rush 5, route 3"
+    );
+    assert!(sd.get_enchanted(10267, 5, 3017).is_some());
+}
+
+/// Round 8: levels a row or an effect range declares past `toLevel` exist in
+/// Java and count toward `getMaxLevel`. Bison Spirit Totem 292 is
+/// `toLevel="1"` with four effects at 6–9 (no sub-level), so 6–9 are built;
+/// Superior Aggression Aura 10027 (`toLevel="8"`) has route effects at 5–9,
+/// so level 9 exists only enchanted.
+#[test]
+fn levels_declared_past_to_level_are_built() {
+    let sd = dist::skills();
+    for level in 6..=9 {
+        assert!(sd.get(292, level).is_some(), "Bison Spirit Totem {level}");
+    }
+    assert!(
+        sd.skills.get(&(292, 2)).is_none(),
+        "2-5 are declared by nothing"
+    );
+    assert_eq!(sd.max_level(292), 9);
+
+    assert_eq!(sd.max_level(10027), 9);
+    assert!(sd.get_enchanted(10027, 9, 3001).is_some());
+    assert!(
+        sd.get(10027, 9).is_none(),
+        "no plain level 9, and 9 is not above the highest"
+    );
+}
+
+/// Round 8: Java's `matchesLevelAndSubLevel` lets a param row keyed exactly
+/// `(level, sub)` carry an effect outside its own range. Rush Impact 793's
+/// `MagicalDefence` is gated on route 2 but its amounts are route 3, so it is
+/// part of the route-3 instances.
+#[test]
+fn an_exactly_keyed_param_row_carries_its_effect() {
+    let sd = dist::skills();
+    let has = |sub: i32| {
+        sd.get_enchanted(793, 4, sub)
+            .expect("Rush Impact 4 enchanted")
+            .effect_names
+            .iter()
+            .any(|n| n == "MagicalDefence")
+    };
+    assert!(has(3005), "route 3 carries it through the exact rows");
+    assert!(!has(1005), "route 1 neither in range nor keyed");
+}
+
+/// The `Skill(StatSet)` tags the stacking, cast and skill-list rules read, with
+/// Java's defaults: `displayInList` true, `subordinationAbnormalType` NONE,
+/// `castRange`/`effectRange` -1, and `isHidingMessages()` folding in the
+/// P/A5/A6/TG operate types.
+#[test]
+fn stacking_cost_and_list_tags_load_with_java_defaults() {
+    let xml = r#"
+    <list>
+        <skill id="7001" toLevel="1" name="Tagged">
+            <operateType>A2</operateType>
+            <targetType>SELF</targetType>
+            <abnormalInstant>true</abnormalInstant>
+            <irreplaceableBuff>true</irreplaceableBuff>
+            <subordinationAbnormalType>POISON</subordinationAbnormalType>
+            <removedOnAnyActionExceptMove>true</removedOnAnyActionExceptMove>
+            <famePointConsume>1500</famePointConsume>
+            <clanRepConsume>100</clanRepConsume>
+            <blockActionUseSkill>true</blockActionUseSkill>
+            <displayInList>false</displayInList>
+        </skill>
+        <skill id="7002" toLevel="1" name="Plain">
+            <operateType>A2</operateType>
+            <targetType>SELF</targetType>
+        </skill>
+        <skill id="7003" toLevel="1" name="Synergy">
+            <operateType>A6</operateType>
+            <targetType>SELF</targetType>
+        </skill>
+    </list>"#;
+    let mut out = ParsedSkills::default();
+    parse_str(xml, &mut out);
+    let sd = SkillData::from_parsed(out);
+
+    let t = sd.get(7001, 1).unwrap();
+    assert!(t.abnormal_instant && t.irreplaceable_buff && t.removed_on_any_action_except_move);
+    assert_eq!(t.subordination_abnormal_type, "POISON");
+    assert_eq!((t.fame_point_consume, t.clan_rep_consume), (1500, 100));
+    assert!(t.block_action_use_skill && !t.display_in_list && t.stay_after_death);
+    assert!(!t.hiding_messages);
+
+    let p = sd.get(7002, 1).unwrap();
+    assert!(!p.abnormal_instant && !p.irreplaceable_buff && p.display_in_list);
+    assert_eq!(p.subordination_abnormal_type, "NONE");
+    assert_eq!((p.cast_range, p.effect_range), (-1, -1));
+    assert_eq!(p.operate_code, "A2");
+
+    assert!(
+        sd.get(7003, 1).unwrap().hiding_messages,
+        "A6 hides its messages"
+    );
+
+    // On the dist: the herbs carry the flag, poisons the subordination.
+    let dist = dist::skills();
+    assert!(dist.get(2280, 1).expect("Herb of Power").abnormal_instant);
 }

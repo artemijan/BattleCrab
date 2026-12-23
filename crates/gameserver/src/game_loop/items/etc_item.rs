@@ -743,7 +743,10 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 }
             }
         };
-        if skill.without_action || immediate_effect || ex_immediate_effect {
+        // `SkillCaster.run`'s `instantCast` also covers `isAbnormalInstant()`
+        // (the herbs): such a skill reaching `useMagic` is trigger-cast at once.
+        if skill.without_action || skill.abnormal_instant || immediate_effect || ex_immediate_effect
+        {
             world.skill_item_potion = item_potion;
             apply_skill_effects(world, object_id, target_oid, &skill);
             world.skill_item_potion = false;
@@ -911,7 +914,8 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         destroy_used_item(world, object_id, item_object_id);
     }
 
-    let mut granted: Vec<(i32, i64)> = Vec::new();
+    // `(item id, amount, (minEnchant, maxEnchant))`.
+    let mut granted: Vec<(i32, i64, (i32, i32))> = Vec::new();
     for _ in 0..1000 {
         for product in &capsules {
             if count_max > 0 && granted.len() as i32 >= count_max {
@@ -927,7 +931,11 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
                 product.min + world.roll(span) as i64
             };
             if amount != 0 {
-                granted.push((product.item_id, amount));
+                granted.push((
+                    product.item_id,
+                    amount,
+                    (product.min_enchant, product.max_enchant),
+                ));
             }
         }
         if granted.len() as i32 >= count_min {
@@ -944,13 +952,24 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         return true;
     }
 
-    for (item_id, amount) in granted {
-        let Some(changes) =
-            inventory::add_inventory_item_changes(world, object_id, item_id, amount)
+    for (item_id, amount, (min_enchant, max_enchant)) in granted {
+        let Some(added) = inventory::add_inventory_item_tracked(world, object_id, item_id, amount)
         else {
             warn!("ExtractableItems: object-id pool exhausted, dropping {item_id}x{amount}");
             continue;
         };
+        // `if (expi.getMaxEnchant() > 0) newItem.setEnchantLevel(Rnd.get(
+        // minEnchant, maxEnchant))`, once per instance created: a stackable (or
+        // a single item) is one instance, a non-stackable count one each.
+        if max_enchant > 0 {
+            for &(oid, _) in &added {
+                let level = min_enchant + world.roll(max_enchant - min_enchant + 1);
+                if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) {
+                    inv.set_enchant_level(oid, level);
+                }
+            }
+        }
+        let changes = inventory::added_changes(world, object_id, &added);
         helpers::send_to_client(
             world,
             client_id,

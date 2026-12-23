@@ -18,11 +18,10 @@
 //! The third is the load-bearing one and is easy to miss: without it the
 //! out-of-sync snap fights the client all the way down.
 //!
-//! **The safe height is a constant here.** `PlayerTemplate.getSafeFallHeight()`
-//! reads `baseSafeFall` off `stats/chars/*.xml`, and **no template on this dist
-//! declares it** — every class takes Java's `set.getInt("baseSafeFall", 333)`
-//! default. So there is nothing to load and nothing to key by class; see
-//! [`SAFE_FALL_HEIGHT`].
+//! **The safe height is per class.** `getBaseTemplate().getSafeFallHeight()`
+//! reads `<baseSafeFall>` off the player template, and every Salvation template
+//! declares it (180 for a Dwarf up to 500 for a Kamael); see
+//! [`safe_fall_height`].
 //!
 //! **`Stat.FALL` reduces the damage, not the height** — despite `SafeFallHeight`
 //! being the name of the effect that feeds it. See [`Stat::Fall`].
@@ -42,13 +41,19 @@ use crate::world::World;
 
 use crate::game_loop::helpers::{is_dead, send_sm_to_player, send_to_player};
 
-/// `PlayerTemplate._baseSafeFallHeight` — `set.getInt("baseSafeFall", 333)`.
-///
-/// A constant rather than a per-class template field **because the datapack
-/// makes it one**: `grep -c baseSafeFall dist/game/data/stats/chars/*.xml` is
-/// zero across every file, so all 31 classes fall back to Java's literal 333.
-/// Reading it per class would be a loader with one possible answer.
+/// Java's `set.getInt("baseSafeFall", 333)` default, for a player whose base
+/// class has no template.
 pub(crate) const SAFE_FALL_HEIGHT: i32 = 333;
+
+/// Java `getBaseTemplate().getSafeFallHeight()`: the `<baseSafeFall>` of the
+/// original class (Hardin's re-awakening), else of the base class.
+fn safe_fall_height(world: &World, player: &Player) -> i32 {
+    world
+        .data
+        .player_templates
+        .get(player.base_template_class())
+        .map_or(SAFE_FALL_HEIGHT, |t| t.base_safe_fall)
+}
 
 /// `Player.FALLING_VALIDATION_DELAY` (1000 ms), in ticks.
 const FALLING_VALIDATION_DELAY_TICKS: u64 = 10;
@@ -121,6 +126,7 @@ pub(crate) fn is_falling(world: &mut World, object_id: i32, client_z: i32) -> bo
     }
 
     let falling_until = player.falling_until_tick;
+    let safe_fall = safe_fall_height(world, player);
     if falling_until != 0 && world.tick < falling_until {
         return true;
     }
@@ -135,7 +141,7 @@ pub(crate) fn is_falling(world: &mut World, object_id: i32, client_z: i32) -> bo
     let delta_z = pos.z - client_z;
 
     // Within the safe height: not a fall at all, and the latch clears.
-    if delta_z <= SAFE_FALL_HEIGHT {
+    if delta_z <= safe_fall {
         clear_falling(world, object_id);
         return false;
     }

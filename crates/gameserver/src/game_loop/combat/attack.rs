@@ -18,6 +18,7 @@ use crate::model::components::combat::AttackState;
 use crate::model::components::combat::Intent;
 use crate::model::components::space::Position;
 use crate::model::formulas;
+use crate::model::inventory::PaperdollSlot;
 use crate::model::movement;
 use crate::model::movement::get_position;
 use crate::network::server_packets;
@@ -57,6 +58,20 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     {
         return;
     }
+    // `if ((_transform != null) && !_transform.canAttack())`: a transform
+    // with `normal_attackable="0"` (the Rabbit, the mounts) does not swing.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&attacker_oid)
+        .filter(|p| p.transform_id != 0)
+        .and_then(|p| world.data.transforms.get(p.transform_id))
+        .is_some_and(|t| !t.can_attack)
+    {
+        if let Some(client_id) = helpers::client_for_player(world, attacker_oid) {
+            helpers::send_action_failed(world, client_id);
+        }
+        return;
+    }
     // ... and `isAttackDisabled()` is also `isAttackingNow()`: a non-playable
     // mid-swing refuses the call. The NPC AIs think on every event, not only
     // on the tick, so without it a guard fighting a monster started a new
@@ -75,6 +90,10 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         return;
     }
 
+    // `stopEffectsOnAction()`, just ahead of the line-of-sight check: a swing
+    // ends the buffs that do not survive an action (stealth).
+    crate::game_loop::skills::effects::stop_effects_on_action(world, attacker_oid);
+
     // GeoData LOS check (`doAutoAttack`).
     if !world.geo_of(attacker_oid).can_see_target(
         attacker.x, attacker.y, attacker.z, target.x, target.y, target.z,
@@ -86,6 +105,36 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
                 sm_ids::CANNOT_SEE_TARGET,
                 &[],
             );
+        }
+        world.objects.remove_component::<Intent>(&attacker_oid);
+        return;
+    }
+
+    // `if (!weaponItem.isAttackWeapon() && !isGM())`: the corroded fishing
+    // rods and the siege / territory flags cannot strike. Only a player holds
+    // a weapon item here (`Npc.getActiveWeaponItem` is null). The intent is
+    // dropped as for the LOS refusal, so the loop does not retry every tick.
+    let non_attack_weapon = world
+        .objects
+        .get_component::<crate::model::Player>(&attacker_oid)
+        .filter(|p| !p.is_gm(&world.data))
+        .and_then(|_| {
+            world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+        })
+        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
+        .filter(|&rhand| rhand != 0 && !world.data.item_data.is_attack_weapon(rhand));
+    if let Some(rhand) = non_attack_weapon {
+        let sm = if world.data.item_data.weapon_type(rhand)
+            == crate::data::item_data::kinds::WeaponType::FishingRod
+        {
+            sm_ids::YOU_LOOK_ODDLY_AT_THE_FISHING_POLE_IN_DISBELIEF_AND_REALIZE_THAT_YOU_CAN_T_ATTACK_ANYTHING_WITH_THIS
+        } else {
+            sm_ids::THAT_WEAPON_CANNOT_PERFORM_ANY_ATTACKS
+        };
+        if let Some(client_id) = helpers::client_for_player(world, attacker_oid) {
+            helpers::send_sm_and_action_failed(world, client_id, sm, &[]);
         }
         world.objects.remove_component::<Intent>(&attacker_oid);
         return;

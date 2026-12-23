@@ -18,7 +18,7 @@ use crate::data::xml;
 use crate::model::stats::Stat;
 use kinds::{ArmorType, WeaponType};
 use parse::parse_file;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use template::{ItemStats, ItemTemplate};
 use tracing::info;
 
@@ -148,6 +148,23 @@ pub struct ItemData {
     /// community-board drop search's item-icon buttons (Java `ItemTemplate
     /// .getIcon()`); missing → the question-mark fallback (see [`ItemData::icon`]).
     icons: HashMap<i32, String>,
+    /// Weapons declaring `<set name="isAttackWeapon" val="false"/>` (Java
+    /// `Weapon._isAttackWeapon`, default **true**): the fishing rods, the
+    /// combat flag and the territory flags. `Creature.doAttack` refuses a
+    /// non-GM holding one. Sparse: only the weapons that opt out.
+    #[serde(default)]
+    non_attack_weapons: HashSet<i32>,
+    /// Weapons declaring `<set name="useWeaponSkillsOnly" val="true"/>` (Java
+    /// `Weapon._useWeaponSkillsOnly`): the combat and territory flags, whose
+    /// holder (unless GM) may cast only the weapon's own `NORMAL` skills
+    /// (`SkillCaster.checkUseConditions`).
+    #[serde(default)]
+    weapon_skills_only: HashSet<i32>,
+    /// `<set name="auto_destroy_time"/>` in ms (Java reads seconds × 1000),
+    /// kept only when positive: a dropped item's own ground lifetime, which
+    /// `ItemsAutoDestroyTaskManager` prefers over the config delays.
+    #[serde(default)]
+    auto_destroy_ms: HashMap<i32, i32>,
 }
 
 impl ItemData {
@@ -166,39 +183,17 @@ impl ItemData {
     /// exactly who would set the key, and a silently-ignored directory is the
     /// hardest kind of missing feature to diagnose.
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
-        let mut by_id = HashMap::new();
-        let mut stat_bonuses = HashMap::new();
-        let mut armor_types = HashMap::new();
-        let mut weapon_types = HashMap::new();
-        let mut weapon_shots = HashMap::new();
-        let mut icons = HashMap::new();
+        let mut data = Self::empty();
         let dir = format!("{file_path}{ITEMS_DIR}");
-        {
-            let mut paths = xml::xml_files_in(&dir);
-            if custom {
-                paths.extend(xml::xml_files_in(format!("{dir}/custom")));
-            }
-            for path in paths {
-                parse_file(
-                    &path,
-                    &mut by_id,
-                    &mut stat_bonuses,
-                    &mut armor_types,
-                    &mut weapon_types,
-                    &mut weapon_shots,
-                    &mut icons,
-                );
-            }
+        let mut paths = xml::xml_files_in(&dir);
+        if custom {
+            paths.extend(xml::xml_files_in(format!("{dir}/custom")));
         }
-        info!("ItemData: Loaded {} item templates.", by_id.len());
-        Self {
-            by_id,
-            stat_bonuses,
-            armor_types,
-            weapon_types,
-            weapon_shots,
-            icons,
+        for path in paths {
+            parse_file(&path, &mut data);
         }
+        info!("ItemData: Loaded {} item templates.", data.by_id.len());
+        data
     }
 
     /// `<set name="icon"/>` of an item, or the client question-mark fallback
@@ -261,6 +256,24 @@ impl ItemData {
             .unwrap_or(0)
     }
 
+    /// `Weapon.isAttackWeapon()`: false for the fishing rods and the flags,
+    /// which cannot attack. True for every other item id.
+    pub fn is_attack_weapon(&self, weapon_item_id: i32) -> bool {
+        !self.non_attack_weapons.contains(&weapon_item_id)
+    }
+
+    /// `Weapon.useWeaponSkillsOnly()`: the holder may cast only the weapon's
+    /// own skills.
+    pub fn uses_weapon_skills_only(&self, weapon_item_id: i32) -> bool {
+        self.weapon_skills_only.contains(&weapon_item_id)
+    }
+
+    /// `ItemTemplate.getAutoDestroyTime()` when positive: the item's own
+    /// ground lifetime in ms, before the config delays.
+    pub fn auto_destroy_ms(&self, item_id: i32) -> Option<i32> {
+        self.auto_destroy_ms.get(&item_id).copied()
+    }
+
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
@@ -270,6 +283,9 @@ impl ItemData {
             weapon_types: HashMap::new(),
             weapon_shots: HashMap::new(),
             icons: HashMap::new(),
+            non_attack_weapons: HashSet::new(),
+            weapon_skills_only: HashSet::new(),
+            auto_destroy_ms: HashMap::new(),
         }
     }
 
@@ -318,6 +334,9 @@ impl ItemData {
             weapon_types: HashMap::new(),
             weapon_shots: HashMap::new(),
             icons: HashMap::new(),
+            non_attack_weapons: HashSet::new(),
+            weapon_skills_only: HashSet::new(),
+            auto_destroy_ms: HashMap::new(),
         }
     }
 
@@ -352,6 +371,27 @@ impl ItemData {
 
     pub fn insert_for_test(&mut self, t: ItemTemplate) {
         self.by_id.insert(t.item_id, t);
+    }
+
+    /// Set the `<set>` flags kept in side maps — `isAttackWeapon="false"`,
+    /// `useWeaponSkillsOnly="true"`, `auto_destroy_time` (ms) — on a fixture.
+    #[cfg(test)]
+    pub fn insert_side_flags_for_test(
+        &mut self,
+        item_id: i32,
+        attack_weapon: bool,
+        weapon_skills_only: bool,
+        auto_destroy_ms: Option<i32>,
+    ) {
+        if !attack_weapon {
+            self.non_attack_weapons.insert(item_id);
+        }
+        if weapon_skills_only {
+            self.weapon_skills_only.insert(item_id);
+        }
+        if let Some(ms) = auto_destroy_ms {
+            self.auto_destroy_ms.insert(item_id, ms);
+        }
     }
 }
 

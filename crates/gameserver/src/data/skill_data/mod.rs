@@ -32,7 +32,6 @@ use tracing::info;
 use crate::model::skill::Skill;
 use crate::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
 use crate::model::skill::effects::RestorationGroup;
-use crate::model::skill::target::OperateType;
 use crate::model::stats::Stat;
 
 mod build;
@@ -338,7 +337,7 @@ pub struct SkillGaps {
     pub affect_scopes: GapMap,
     /// `<affectObject>` values that fell to [`AffectObject::Other`].
     pub affect_objects: GapMap,
-    /// `<operateType>` values that fell to [`OperateType::Other`].
+    /// `<operateType>` values that fell to [`crate::model::skill::target::OperateType::Other`].
     pub operate_types: GapMap,
 }
 
@@ -460,6 +459,9 @@ pub struct SkillData {
     /// one entry per id is the same data for a fraction of the strings. Read
     /// by the packets that name a skill back to the player.
     names: HashMap<i32, String>,
+    /// Java `SkillData._maxSkillLevels`: the highest level built per id,
+    /// enchanted instances included.
+    max_levels: HashMap<i32, i32>,
     /// What the parse dropped — see [`SkillGaps`].
     gaps: SkillGaps,
 }
@@ -472,6 +474,7 @@ pub(crate) struct ParsedSkills {
     pub(crate) enchanted: HashMap<(i32, i32, i32), Skill>,
     pub(crate) routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
     pub(crate) names: HashMap<i32, String>,
+    pub(crate) max_levels: HashMap<i32, i32>,
     /// `RefCell` because the recording sites sit inside `build_skill`'s
     /// `build_scope` closure, which is called once per effect scope and would
     /// otherwise have to become `FnMut` and fight the borrow checker for a
@@ -517,13 +520,17 @@ impl SkillData {
         // touches a learnable skill from one that only touches later-chronicle
         // datapack content needs the skill trees, which are not parsed yet;
         // `GameData::load` calls `parse::log_gaps` once they are.
-        let gaps = out.gaps.into_inner();
+        Self::from_parsed(out)
+    }
+
+    pub(crate) fn from_parsed(out: ParsedSkills) -> Self {
         Self {
             skills: out.skills,
             enchanted: out.enchanted,
             routes: out.routes,
             names: out.names,
-            gaps,
+            max_levels: out.max_levels,
+            gaps: out.gaps.into_inner(),
         }
     }
 
@@ -539,17 +546,35 @@ impl SkillData {
         &self.gaps
     }
 
+    /// Java `SkillData.getSkill(id, level)`: a level above the highest one
+    /// built answers with the plain skill at that highest level (Java's "fix
+    /// for transformation scripts"; the datapack's item and NPC templates
+    /// name 13 such levels, e.g. item skill 35107 at 6–10 of 5).
     pub fn get(&self, id: i32, level: i32) -> Option<&Skill> {
-        self.skills.get(&(id, level))
+        self.skills
+            .get(&(id, level))
+            .or_else(|| self.over_max_level(id, level))
     }
 
-    /// The skill at an enchant sub-level (`sub <= 0` = the plain skill).
+    /// The skill at an enchant sub-level (`sub <= 0` = the plain skill), with
+    /// [`Self::get`]'s fallback for a level above the highest.
     pub fn get_enchanted(&self, id: i32, level: i32, sub: i32) -> Option<&Skill> {
         if sub <= 0 {
             self.get(id, level)
         } else {
-            self.enchanted.get(&(id, level, sub))
+            self.enchanted
+                .get(&(id, level, sub))
+                .or_else(|| self.over_max_level(id, level))
         }
+    }
+
+    /// `getSkill`'s miss path: `maxLevel > 0 && level > maxLevel` gives the
+    /// sub-level 0 skill at `maxLevel`, anything else nothing.
+    fn over_max_level(&self, id: i32, level: i32) -> Option<&Skill> {
+        let max = self.max_level(id);
+        (max > 0 && level > max)
+            .then(|| self.skills.get(&(id, max)))
+            .flatten()
     }
 
     /// The enchant routes available to `(id, level)` as `(first, last)`
@@ -564,26 +589,24 @@ impl SkillData {
     /// Java `SkillData.getMaxLevel(id)` — the highest loaded level for a skill
     /// id (0 if the id is unknown). Used by `//cast` when no level is given.
     pub fn max_level(&self, id: i32) -> i32 {
-        self.skills
-            .keys()
-            .filter(|(sid, _)| *sid == id)
-            .map(|(_, lvl)| *lvl)
-            .max()
-            .unwrap_or(0)
+        self.max_levels.get(&id).copied().unwrap_or(0)
     }
 
     /// Java `Skill` constructor: `EnableModifySkillDuration` + `SkillDurationList`.
     /// When enabled, override a skill's `abnormalTime` from the config list — for
     /// ordinary levels (`< 100` or `> 140`) the config value replaces the XML
-    /// time; for enchanted levels (`100..140`) it is *added* to the base. Toggles
-    /// (`operateType=T`) are exempt. Applied once at boot (`main.rs`) so every
-    /// downstream reader of `abnormal_time` (buff expiry, DoT ticks) sees it.
+    /// time; for enchanted levels (`100..140`) it is *added* to the base. Only
+    /// `operateType=T` is exempt — Java compares `_operateType !=
+    /// SkillOperateType.T`, so the `TG`/`AU` toggles do take the list. Applied
+    /// once at boot (`main.rs`) so every downstream reader of `abnormal_time` (buff expiry, DoT ticks) sees it.
     pub fn apply_skill_duration_list(&mut self, list: &HashMap<i32, i32>) {
         if list.is_empty() {
             return;
         }
-        for skill in self.skills.values_mut() {
-            if skill.operate_type == OperateType::Toggle {
+        // Java runs this in the `Skill` constructor, so the enchanted
+        // instances get it as well.
+        for skill in self.skills.values_mut().chain(self.enchanted.values_mut()) {
+            if skill.operate_code == "T" {
                 continue;
             }
             if let Some(&secs) = list.get(&skill.id) {
@@ -603,12 +626,14 @@ impl SkillData {
             enchanted: HashMap::new(),
             routes: HashMap::new(),
             names: HashMap::new(),
+            max_levels: HashMap::new(),
             gaps: SkillGaps::default(),
         }
     }
 
     #[doc(hidden)]
     pub fn insert_for_test(&mut self, skill: Skill) {
+        self.note_level_for_test(skill.id, skill.level);
         self.skills.insert((skill.id, skill.level), skill);
     }
 
@@ -619,8 +644,14 @@ impl SkillData {
 
     #[doc(hidden)]
     pub fn insert_enchanted_for_test(&mut self, skill: Skill) {
+        self.note_level_for_test(skill.id, skill.level);
         self.enchanted
             .insert((skill.id, skill.level, skill.sub_level), skill);
+    }
+
+    fn note_level_for_test(&mut self, id: i32, level: i32) {
+        let max = self.max_levels.entry(id).or_insert(level);
+        *max = (*max).max(level);
     }
 
     #[doc(hidden)]
@@ -840,9 +871,9 @@ pub(crate) struct ParsedEffect {
     from_level: Option<i32>,
     to_level: Option<i32>,
     /// `fromSubLevel`/`toSubLevel`, likewise defaulting from `subLevel`.
-    /// Sub-levels are the **skill-enchant** routes (1001+/2001+); this port has
-    /// no enchanted skills, so a sub-level always reads as 0 and any effect
-    /// gated on a positive range never applies — see [`Self::applies_at`].
+    /// Sub-levels are the **skill-enchant** routes (1001+/2001+): such an
+    /// effect is part of the enchanted instances only — see
+    /// [`Self::applies_at`].
     from_sub_level: Option<i32>,
     to_sub_level: Option<i32>,
 }
@@ -864,24 +895,53 @@ impl ParsedEffect {
     /// `sub` is 0 for the unenchanted skill — the sub-level clause then
     /// rejects every effect that names a range (all of which start at 1001+),
     /// matching Java; the enchanted variants pass their real sub-level.
+    ///
+    /// Java's `matchesLevelAndSubLevel` checks one thing first: a param row
+    /// keyed exactly `(level, sub)` makes the effect apply whatever its own
+    /// range says. Rush Impact 793's `MagicalDefence` is gated on route 2
+    /// (2001–2020) but its `amount` rows are on route 3, so in Java it is a
+    /// route-3 effect (and an amount-less one on route 2). A range with only
+    /// one bound matches nothing, as Java's null checks have it.
     fn applies_at(&self, level: i32, sub: i32) -> bool {
-        let sub_level: i32 = sub;
-        let level_ok = match (self.from_level, self.to_level) {
+        let in_range = |bounds: (Option<i32>, Option<i32>), at: i32| match bounds {
             (None, None) => true,
-            (from, to) => from.is_none_or(|f| f <= level) && to.is_none_or(|t| t >= level),
+            (Some(from), Some(to)) => from <= at && at <= to,
+            _ => false,
         };
-        let sub_ok = match (self.from_sub_level, self.to_sub_level) {
-            (None, None) => true,
-            (from, to) => from.is_none_or(|f| f <= sub_level) && to.is_none_or(|t| t >= sub_level),
-        };
-        level_ok && sub_ok
+        self.keys_exactly(level, sub)
+            || (in_range((self.from_level, self.to_level), level)
+                && in_range((self.from_sub_level, self.to_sub_level), sub))
+    }
+
+    /// `info.get(level).containsKey(sub)` for a sub-level instance: an
+    /// enchant-route param row covering both. (A plain level row keys
+    /// sub-level -1 in Java, which no instance has.)
+    fn keys_exactly(&self, level: i32, sub: i32) -> bool {
+        sub > 0
+            && self.sub_params.values().flatten().any(|r| {
+                r.from_sub > 0
+                    && (r.from_level..=r.to_level).contains(&level)
+                    && (r.from_sub..=r.to_sub).contains(&sub)
+            })
+    }
+
+    /// Java `namedParamInfo.getInfo().containsKey(level)`: a `<value
+    /// level="N">` param row or a ranged param row covering `level`. Scalar
+    /// params key -1 in Java (0 here) and never count.
+    fn keys_level(&self, level: i32) -> bool {
+        (level != 0 && self.params.values().any(|table| table.contains_key(&level)))
+            || self
+                .sub_params
+                .values()
+                .flatten()
+                .any(|r| r.from_level <= level && level <= r.to_level)
     }
 }
 
 pub(crate) fn finalize_skill(
     id: i32,
     name: &str,
-    to_level: i32,
+    level_range: (i32, i32),
     values: &LeveledValues,
     effects: &[ParsedEffect],
     field_rows: &HashMap<String, Vec<RangedRow>>,
@@ -894,31 +954,36 @@ pub(crate) fn finalize_skill(
     if !name.is_empty() {
         out.names.insert(id, name.to_string());
     }
-    for level in 1..=to_level {
-        // The plain (sub 0) skill: ranged level rows resolved, sub rows inert.
-        let vals = patched_values(values, field_rows, level, 0);
-        let effs = patched_effects(effects, level, 0);
-        out.skills.insert(
-            (id, level),
-            build_skill(id, name, level, 0, &vals, &effs, conditions, &out.gaps),
-        );
-
-        // The enchanted variants — one instance per declared sub-level, like
-        // Java's parse loop, plus the route registration `addRouteForSkill`
-        // does per instance.
-        for (from_sub, to_sub) in declared_sub_ranges(field_rows, effects, level) {
+    for (level, subs) in declared_levels(level_range, field_rows, effects, conditions) {
+        let max = out.max_levels.entry(id).or_insert(level);
+        *max = (*max).max(level);
+        for &sub in &subs {
+            // Ranged level rows resolved, then (for `sub > 0`) the matching
+            // enchant-route rows on top.
+            let vals = patched_values(values, field_rows, level, sub);
+            let effs = patched_effects(effects, level, sub);
+            let skill = build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps);
+            if sub == 0 {
+                out.skills.insert((id, level), skill);
+            } else {
+                out.enchanted.insert((id, level, sub), skill);
+            }
+        }
+        // `EnchantSkillGroupsData.addRouteForSkill`, called for every built
+        // instance whose `subLevel % 1000 == 1`: the route is that first step;
+        // the port keeps it as `(first, last)` with `last` the route's highest
+        // built step at this level.
+        for &first in subs.iter().filter(|&&sub| sub % 1000 == 1) {
+            let last = subs
+                .range(first..)
+                .take_while(|&&sub| sub / 1000 == first / 1000)
+                .last()
+                .copied()
+                .unwrap_or(first);
             out.routes
                 .entry((id, level))
                 .or_default()
-                .push((from_sub, to_sub));
-            for sub in from_sub..=to_sub {
-                let vals = patched_values(values, field_rows, level, sub);
-                let effs = patched_effects(effects, level, sub);
-                out.enchanted.insert(
-                    (id, level, sub),
-                    build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps),
-                );
-            }
+                .push((first, last));
         }
     }
 }
@@ -1025,49 +1090,65 @@ fn patched_effects(effects: &[ParsedEffect], level: i32, sub: i32) -> Vec<Parsed
         .collect()
 }
 
-/// The distinct enchant-route sub-level ranges declared for this level —
-/// from field rows, effect param rows and effect-level sub gates.
-fn declared_sub_ranges(
+/// The `(level, subLevel)` instances Java's `SkillData.parseDocument` builds
+/// for one `<skill>`:
+///
+/// - `fromLevel..=toLevel` of the `<skill>` element (defaults 1 and 0), at
+///   sub-level 0;
+/// - every `(level, sub)` an enchant-route row declares — in a skill field, an
+///   effect param **or a condition param** (Berserker 10274's route 2 lives
+///   only in its `RemainHpPer` condition) — for each level of the row, which
+///   may lie past `toLevel` (Superior Aggression Aura 10027 at 9);
+/// - an `<effect>`'s own `fromLevel`/`toLevel` range: with a sub-level range,
+///   every pair in it; without, sub-level 0 at each level the effect's params
+///   do not already key (Mana Burn 292's effects declare levels 6–9 on a
+///   `toLevel="1"` skill, and Java builds those levels).
+///
+/// A plain level row (`fromLevel` without `fromSubLevel`, or `level=`) keys
+/// sub-level -1 in Java and declares nothing.
+fn declared_levels(
+    (from_level, to_level): (i32, i32),
     field_rows: &HashMap<String, Vec<RangedRow>>,
     effects: &[ParsedEffect],
-    level: i32,
-) -> Vec<(i32, i32)> {
-    // Rows within one route are often fragmented (`1001–1005`, `1006–1006`,
-    // …), so merge by the route bucket (`sub / 1000`) — the registry's unit
-    // is the route, and instances are built over the merged span.
-    let mut buckets: BTreeMap<i32, (i32, i32)> = BTreeMap::new();
-    let mut add = |from_sub: i32, to_sub: i32| {
-        let e = buckets.entry(from_sub / 1000).or_insert((from_sub, to_sub));
-        e.0 = e.0.min(from_sub);
-        e.1 = e.1.max(to_sub);
-    };
-    let covers = |from: i32, to: i32| from <= level && level <= to;
-    for rows in field_rows.values() {
-        for r in rows {
-            if r.from_sub > 0 && covers(r.from_level, r.to_level) {
-                add(r.from_sub, r.to_sub);
-            }
+    conditions: &[ParsedCondition],
+) -> BTreeMap<i32, BTreeSet<i32>> {
+    let mut levels: BTreeMap<i32, BTreeSet<i32>> = BTreeMap::new();
+    for level in from_level..=to_level {
+        levels.entry(level).or_default().insert(0);
+    }
+    let sub_rows = field_rows
+        .values()
+        .chain(effects.iter().flat_map(|e| e.sub_params.values()))
+        .chain(conditions.iter().flat_map(|c| c.sub_params.values()))
+        .flatten()
+        // A row with no `toLevel` reads as "every level" here (`ranged_bounds`);
+        // Java cannot parse one, so it declares nothing.
+        .filter(|r| r.from_sub > 0 && r.to_level != i32::MAX);
+    for r in sub_rows {
+        for level in r.from_level..=r.to_level {
+            levels
+                .entry(level)
+                .or_default()
+                .extend(r.from_sub..=r.to_sub);
         }
     }
     for e in effects {
-        for rows in e.sub_params.values() {
-            for r in rows {
-                if r.from_sub > 0 && covers(r.from_level, r.to_level) {
-                    add(r.from_sub, r.to_sub);
+        let (Some(from), Some(to)) = (e.from_level, e.to_level) else {
+            continue;
+        };
+        for level in from..=to {
+            match (e.from_sub_level, e.to_sub_level) {
+                (Some(from_sub), Some(to_sub)) => {
+                    levels.entry(level).or_default().extend(from_sub..=to_sub);
                 }
-            }
-        }
-        if let Some(from_sub) = e.from_sub_level.filter(|&f| f > 0) {
-            let level_ok = match (e.from_level, e.to_level) {
-                (None, None) => true,
-                (f, t) => f.is_none_or(|f| f <= level) && t.is_none_or(|t| t >= level),
-            };
-            if level_ok {
-                add(from_sub, e.to_sub_level.unwrap_or(from_sub));
+                _ if !e.keys_level(level) => {
+                    levels.entry(level).or_default().insert(0);
+                }
+                _ => {}
             }
         }
     }
-    buckets.into_values().collect()
+    levels
 }
 
 /// `<condition name="X">` → [`SkillCondition`] for one (level, sub) — the

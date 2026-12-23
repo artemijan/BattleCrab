@@ -8,8 +8,9 @@ use super::template::{
     CapsuledItem, ItemSkill, ItemSkillType, ItemStats, ItemTemplate, TradeFlags,
 };
 use super::{
-    ADENA_ID, ANCIENT_ADENA_ID, SLOT_L_BRACELET, SLOT_L_EAR, SLOT_L_FINGER, SLOT_NECK,
-    SLOT_R_BRACELET, TYPE1_ITEM_QUESTITEM_ADENA, TYPE1_SHIELD_ARMOR,
+    ADENA_ID, ANCIENT_ADENA_ID, ItemData, SLOT_L_BRACELET, SLOT_L_EAR, SLOT_L_FINGER,
+    SLOT_L_HAND, SLOT_LR_EAR, SLOT_LR_FINGER, SLOT_NECK, SLOT_R_BRACELET, SLOT_R_EAR,
+    SLOT_R_FINGER, TYPE1_ITEM_QUESTITEM_ADENA, TYPE1_SHIELD_ARMOR,
     TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_ACCESSORY, TYPE2_MONEY, TYPE2_OTHER, TYPE2_QUEST,
     TYPE2_SHIELD_ARMOR, TYPE2_WEAPON, slot_mask,
 };
@@ -34,15 +35,42 @@ fn damage_range_part(raw: Option<&String>, index: usize, fallback: i32) -> i32 {
         .unwrap_or(fallback)
 }
 
-pub(super) fn parse_file(
-    path: &std::path::Path,
-    out: &mut HashMap<i32, ItemTemplate>,
-    stats_out: &mut HashMap<i32, ItemStats>,
-    armor_out: &mut HashMap<i32, ArmorType>,
-    weapon_out: &mut HashMap<i32, WeaponType>,
-    weapon_shots_out: &mut HashMap<i32, (i32, i32)>,
-    icons_out: &mut HashMap<i32, String>,
-) {
+/// `StatSet.getBoolean(key, default)`: `Boolean.parseBoolean` once the key is
+/// present, so only a case-insensitive "true" counts.
+fn flag(attrs: &HashMap<String, String>, key: &str, default: bool) -> bool {
+    attrs
+        .get(key)
+        .map_or(default, |v| v.eq_ignore_ascii_case("true"))
+}
+
+/// `StatSet.getInt`/`getLong(key, default)`. Java throws on a value that is
+/// not a number, losing the item; every value on this dist parses, and the
+/// port takes the default instead.
+fn number<T: std::str::FromStr>(attrs: &HashMap<String, String>, key: &str, default: T) -> T {
+    attrs
+        .get(key)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+/// `Weapon`'s `reduced_soulshot` / `reduced_mp_consume`, both "chance,count":
+/// `String.split(",")` (trailing empty parts dropped) read only when it gives
+/// exactly two parts, `(0, 0)` otherwise.
+fn chance_count(attrs: &HashMap<String, String>, key: &str) -> (i32, i32) {
+    let Some(raw) = attrs.get(key) else {
+        return (0, 0);
+    };
+    let mut parts: Vec<&str> = raw.split(',').collect();
+    while parts.last() == Some(&"") {
+        parts.pop();
+    }
+    match parts.as_slice() {
+        [chance, count] => (chance.parse().unwrap_or(0), count.parse().unwrap_or(0)),
+        _ => (0, 0),
+    }
+}
+
+pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -116,8 +144,9 @@ pub(super) fn parse_file(
                 if cur_id.is_none() {
                     continue;
                 }
+                // `parseBeanSet` trims both the name and the value.
                 if let (Some(name), Some(val)) = (attr_str(&e, "name"), attr_str(&e, "val")) {
-                    attrs.insert(name, val);
+                    attrs.insert(name.trim().to_string(), val.trim().to_string());
                 }
             }
             Event::Start(e) if e.name().as_ref() == "capsuled_items" => {
@@ -138,6 +167,8 @@ pub(super) fn parse_file(
                         min,
                         max,
                         chance: (chance * 1000.0) as i32,
+                        min_enchant: attr_i32(&e, "minEnchant").unwrap_or(0),
+                        max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                     });
                 }
             }
@@ -206,39 +237,60 @@ pub(super) fn parse_file(
                         std::mem::take(&mut cur_conditions),
                     );
                     template.attributes = std::mem::take(&mut cur_attributes);
-                    out.insert(item_id, template);
+                    // `Armor.set`: a non-accessory left-hand armor with no
+                    // `armor_type` is a SHIELD. No item on this dist declares
+                    // SHIELD, so this is where every shield gets its type.
+                    let declared = attrs.get("armor_type").map(|s| ArmorType::from_name(s));
+                    let armor_type = match declared {
+                        None | Some(ArmorType::None)
+                            if cur_kind == ItemKind::Armor
+                                && template.type2 == TYPE2_SHIELD_ARMOR
+                                && template.body_part == SLOT_L_HAND =>
+                        {
+                            ArmorType::Shield
+                        }
+                        other => other.unwrap_or(ArmorType::None),
+                    };
+                    if armor_type != ArmorType::None {
+                        data.armor_types.insert(item_id, armor_type);
+                    }
+                    data.by_id.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
                     if !stats.bonuses.is_empty()
                         || stats.atk_range.is_some()
                         || stats.random_damage.is_some()
+                        || stats.shield_def.is_some()
+                        || stats.shield_rate.is_some()
                     {
-                        stats_out.insert(item_id, stats);
-                    }
-                    if let Some(at) = attrs.get("armor_type").map(|s| ArmorType::from_name(s))
-                        && at != ArmorType::None
-                    {
-                        armor_out.insert(item_id, at);
+                        data.stat_bonuses.insert(item_id, stats);
                     }
                     if let Some(wt) = attrs.get("weapon_type").map(|s| WeaponType::from_name(s))
                         && wt != WeaponType::None
                     {
-                        weapon_out.insert(item_id, wt);
+                        data.weapon_types.insert(item_id, wt);
                     }
                     // `Weapon._soulShotCount`/`_spiritShotCount` — only weapons
                     // declaring a non-zero count can charge that shot kind.
-                    let ss = attrs
-                        .get("soulshots")
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(0);
-                    let sps = attrs
-                        .get("spiritshots")
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(0);
-                    if ss != 0 || sps != 0 {
-                        weapon_shots_out.insert(item_id, (ss, sps));
+                    if cur_kind == ItemKind::Weapon {
+                        let ss = number(&attrs, "soulshots", 0);
+                        let sps = number(&attrs, "spiritshots", 0);
+                        if ss != 0 || sps != 0 {
+                            data.weapon_shots.insert(item_id, (ss, sps));
+                        }
+                        if !flag(&attrs, "isAttackWeapon", true) {
+                            data.non_attack_weapons.insert(item_id);
+                        }
+                        if flag(&attrs, "useWeaponSkillsOnly", false) {
+                            data.weapon_skills_only.insert(item_id);
+                        }
+                    }
+                    let auto_destroy_ms =
+                        number(&attrs, "auto_destroy_time", -1i32).saturating_mul(1000);
+                    if auto_destroy_ms > 0 {
+                        data.auto_destroy_ms.insert(item_id, auto_destroy_ms);
                     }
                     if let Some(icon) = attrs.get("icon") {
-                        icons_out.insert(item_id, icon.clone());
+                        data.icons.insert(item_id, icon.clone());
                     }
                 }
             }
@@ -256,38 +308,19 @@ fn make_template(
     skills: Vec<ItemSkill>,
     pre_conditions: Vec<ItemCondition>,
 ) -> ItemTemplate {
-    let weight = attrs
-        .get("weight")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0);
-    let is_stackable = attrs
-        .get("is_stackable")
-        .map(|v| v == "true")
-        .unwrap_or(false);
-    let is_quest_item = attrs
-        .get("is_questitem")
-        .map(|v| v == "true")
-        .unwrap_or(false);
-    let is_infinite = attrs
-        .get("is_infinite")
-        .map(|v| v == "true")
-        .unwrap_or(false);
+    let is_quest_item = flag(attrs, "is_questitem", false);
     let part = slot_mask(attrs.get("bodypart").map(|s| s.as_str()).unwrap_or("none"));
 
     let (type1, type2) = match kind {
         ItemKind::Weapon => (TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_WEAPON),
-        ItemKind::Armor => {
-            if part == SLOT_NECK
-                || (part & SLOT_L_EAR) != 0
-                || (part & SLOT_L_FINGER) != 0
-                || (part & SLOT_R_BRACELET) != 0
-                || (part & SLOT_L_BRACELET) != 0
-            {
+        // `Armor.set`: the nine jewellery body parts, compared whole.
+        ItemKind::Armor => match part {
+            SLOT_NECK | SLOT_L_EAR | SLOT_R_EAR | SLOT_LR_EAR | SLOT_L_FINGER | SLOT_R_FINGER
+            | SLOT_LR_FINGER | SLOT_R_BRACELET | SLOT_L_BRACELET => {
                 (TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_ACCESSORY)
-            } else {
-                (TYPE1_SHIELD_ARMOR, TYPE2_SHIELD_ARMOR)
             }
-        }
+            _ => (TYPE1_SHIELD_ARMOR, TYPE2_SHIELD_ARMOR),
+        },
         ItemKind::Etc => {
             let type2 = if is_quest_item {
                 TYPE2_QUEST
@@ -334,94 +367,74 @@ fn make_template(
         _ => ItemHandler::None,
     };
 
-    // `Weapon`: "chance,count", read only when there are exactly two parts.
-    let reduced_soulshot = attrs
-        .get("reduced_soulshot")
-        .and_then(|v| v.split_once(','))
-        .filter(|(_, count)| !count.contains(','))
-        .and_then(|(chance, count)| Some((chance.parse().ok()?, count.parse().ok()?)))
-        .unwrap_or((0, 0));
+    // The `Weapon.set` keys below are read for weapons only, as in Java.
+    let is_weapon = kind == ItemKind::Weapon;
+    let (reduced_soulshot, reduced_mp_consume) = if is_weapon {
+        (
+            chance_count(attrs, "reduced_soulshot"),
+            chance_count(attrs, "reduced_mp_consume"),
+        )
+    } else {
+        ((0, 0), (0, 0))
+    };
+    let damage_range = attrs.get("damage_range").filter(|_| is_weapon);
+    // `Weapon.set`: a ranged weapon with no `reuse_delay` gets 1500 ms.
+    let reuse_delay = match number(attrs, "reuse_delay", 0i32) {
+        0 if is_weapon
+            && matches!(
+                attrs.get("weapon_type").map(|s| WeaponType::from_name(s)),
+                Some(WeaponType::Bow | WeaponType::Crossbow | WeaponType::TwoHandCrossbow)
+            ) =>
+        {
+            1500
+        }
+        delay => delay,
+    };
     ItemTemplate {
         item_id,
         name,
         kind,
         crystal_type: CrystalType::from_name(attrs.get("crystal_type").map(|s| s.as_str())),
-        // `Boolean.parseBoolean`: case-insensitive "true", anything else false.
-        blessed: attrs
-            .get("blessed")
-            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-        is_dragon_weapon: attrs
-            .get("is_dragon_weapon")
-            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-        attack_radius: damage_range_part(attrs.get("damage_range"), 2, 40),
-        attack_angle: damage_range_part(attrs.get("damage_range"), 3, 0),
-        mp_consume: attrs
-            .get("mp_consume")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        reduced_mp_consume: attrs
-            .get("reduced_mp_consume")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        reduced_mp_consume_chance: attrs
-            .get("reduced_mp_consume_chance")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
+        blessed: flag(attrs, "blessed", false),
+        is_dragon_weapon: is_weapon && flag(attrs, "is_dragon_weapon", false),
+        attack_radius: damage_range_part(damage_range, 2, 40),
+        attack_angle: damage_range_part(damage_range, 3, 0),
+        mp_consume: if is_weapon {
+            number(attrs, "mp_consume", 0)
+        } else {
+            0
+        },
+        reduced_mp_consume_chance: reduced_mp_consume.0,
+        reduced_mp_consume: reduced_mp_consume.1,
         reduced_soulshot_chance: reduced_soulshot.0,
         reduced_soulshot: reduced_soulshot.1,
-        crystal_count: attrs
-            .get("crystal_count")
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(0),
+        crystal_count: number(attrs, "crystal_count", 0),
         body_part: part,
-        weight,
-        is_stackable,
-        is_infinite,
+        weight: number(attrs, "weight", 0),
+        is_stackable: flag(attrs, "is_stackable", false),
+        is_infinite: kind == ItemKind::Etc && flag(attrs, "is_infinite", false),
         type1,
         type2,
         is_quest_item,
-        is_sellable: attrs
-            .get("is_sellable")
-            .map(|v| v == "true")
-            .unwrap_or(true),
-        is_freightable: attrs.get("is_freightable").map(|v| v == "true") == Some(true),
+        is_sellable: flag(attrs, "is_sellable", true),
+        is_freightable: flag(attrs, "is_freightable", false),
         trade_flags: TradeFlags {
-            dropable: attrs
-                .get("is_dropable")
-                .map(|v| v == "true")
-                .unwrap_or(true),
-            tradable: attrs
-                .get("is_tradable")
-                .map(|v| v == "true")
-                .unwrap_or(true),
-            destroyable: attrs
-                .get("is_destroyable")
-                .map(|v| v == "true")
-                .unwrap_or(true),
-            // Java: quest items are never depositable (barring the
-            // `CustomDepositableQuestItems` config, which this dist leaves off).
-            depositable: !is_quest_item
-                && attrs
-                    .get("is_depositable")
-                    .map(|v| v == "true")
-                    .unwrap_or(true),
+            dropable: flag(attrs, "is_dropable", true),
+            tradable: flag(attrs, "is_tradable", true),
+            destroyable: flag(attrs, "is_destroyable", true),
+            // Java reads the tag (default true) with `CustomDepositableEnabled`
+            // off, as on this dist; a quest item is kept out of every deposit
+            // list anyway by `Item.isAvailable` (TYPE2_QUEST). The port folds
+            // that exclusion in here.
+            depositable: !is_quest_item && flag(attrs, "is_depositable", true),
         },
-        time: attrs.get("time").and_then(|v| v.parse().ok()).unwrap_or(-1),
-        duration: attrs
-            .get("duration")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(-1),
-        price: attrs.get("price").and_then(|v| v.parse().ok()).unwrap_or(0),
+        time: number(attrs, "time", -1),
+        duration: number(attrs, "duration", -1),
+        price: number(attrs, "price", 0),
         handler,
         capsuled_items,
-        extractable_count_min: attrs
-            .get("extractableCountMin")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        extractable_count_max: attrs
-            .get("extractableCountMax")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
+        extractable_count_min: number(attrs, "extractableCountMin", 0),
+        extractable_count_max: number(attrs, "extractableCountMax", 0),
         item_skills: skills
             .iter()
             .filter(|s| s.kind == ItemSkillType::Normal)
@@ -431,79 +444,36 @@ fn make_template(
             .into_iter()
             .filter(|s| s.kind != ItemSkillType::Normal)
             .collect(),
-        equip_reuse_delay_ms: attrs
-            .get("equip_reuse_delay")
-            .and_then(|v| v.parse::<i32>().ok())
-            .unwrap_or(0)
-            .saturating_mul(1000),
-        reuse_delay: attrs
-            .get("reuse_delay")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        shared_reuse_group: attrs
-            .get("shared_reuse_group")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
+        equip_reuse_delay_ms: number(attrs, "equip_reuse_delay", 0i32).saturating_mul(1000),
+        reuse_delay,
+        shared_reuse_group: number(attrs, "shared_reuse_group", 0),
         enchant_options: Default::default(),
-        is_appearanceable: attrs
-            .get("isAppearanceable")
-            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+        is_appearanceable: flag(attrs, "isAppearanceable", false),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
-        enchant_enabled: attrs
-            .get("enchant_enabled")
-            .map(|v| v == "true")
-            .unwrap_or(false),
-        enchant_limit: attrs
-            .get("enchant_limit")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        is_magic_weapon: kind == ItemKind::Weapon
-            && attrs
-                .get("is_magic_weapon")
-                .map(|v| v == "true")
-                .unwrap_or(false),
-        is_force_equip: kind == ItemKind::Weapon
-            && attrs
-                .get("isForceEquip")
-                .map(|v| v == "true")
-                .unwrap_or(false),
-        immediate_effect: attrs
-            .get("immediate_effect")
-            .map(|v| v == "true")
-            .unwrap_or(false),
-        ex_immediate_effect: attrs
-            .get("ex_immediate_effect")
-            .map(|v| v == "true")
-            .unwrap_or(false),
+        enchant_enabled: flag(attrs, "enchant_enabled", false),
+        enchant_limit: number(attrs, "enchant_limit", 0),
+        is_magic_weapon: is_weapon && flag(attrs, "is_magic_weapon", false),
+        is_force_equip: is_weapon && flag(attrs, "isForceEquip", false),
+        immediate_effect: flag(attrs, "immediate_effect", false),
+        ex_immediate_effect: flag(attrs, "ex_immediate_effect", false),
         default_action: ActionType::from_name(attrs.get("default_action").map(|s| s.as_str())),
         pre_conditions,
-        is_oly_restricted: attrs
-            .get("is_oly_restricted")
-            .map(|v| v == "true")
-            .unwrap_or(false),
-        is_event_restricted: attrs
-            .get("is_event_restricted")
-            .map(|v| v == "true")
-            .unwrap_or(false),
+        is_oly_restricted: flag(attrs, "is_oly_restricted", false),
+        is_event_restricted: flag(attrs, "is_event_restricted", false),
         // `set.getEnum("commissionItemType", …, OTHER_ITEM)`.
         commission_item_type: attrs
             .get("commissionItemType")
             .and_then(|v| super::kinds::commission_item_type_id(v))
             .unwrap_or(super::kinds::COMMISSION_OTHER_ITEM),
-        for_npc: attrs.get("for_npc").map(|v| v == "true").unwrap_or(false),
-        change_weapon_id: attrs
-            .get("change_weaponId")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        ensoul_normal_slots: attrs
-            .get("ensoulNormalSlots")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        ensoul_special_slots: attrs
-            .get("ensoulSpecialSlots")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        elementable: attrs.get("element_enabled").is_some_and(|v| v == "true"),
+        for_npc: flag(attrs, "for_npc", false),
+        change_weapon_id: if is_weapon {
+            number(attrs, "change_weaponId", 0)
+        } else {
+            0
+        },
+        ensoul_normal_slots: number(attrs, "ensoulNormalSlots", 0),
+        ensoul_special_slots: number(attrs, "ensoulSpecialSlots", 0),
+        elementable: flag(attrs, "element_enabled", false),
         attributes: Default::default(),
     }
 }

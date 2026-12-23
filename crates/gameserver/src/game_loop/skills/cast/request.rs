@@ -203,6 +203,13 @@ pub(crate) fn use_magic_on(
     else {
         return;
     };
+    // `RequestMagicSkillUse`: "Skill is blocked from player use." — the
+    // `blockActionUseSkill` skills (152 levels on this dist) are cast by
+    // the server alone.
+    if skill.block_action_use_skill {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
 
     // No casting while stunned, asleep or paralyzed, or while a script has
     // locked skills outright (the TvT freeze) — but for a skill that may be
@@ -529,6 +536,36 @@ pub(crate) fn use_magic_on(
         helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]);
         return;
     }
+    // `checkUseConditions`' weapon gate: a non-GM holding a
+    // `useWeaponSkillsOnly` weapon casts only its NORMAL item skills. Java's
+    // `getSkills(NORMAL)` is null — no gate — only when the weapon has no
+    // `<skills>` at all; one with only typed skills refuses everything. The
+    // message alone, no ActionFailed.
+    let rhand = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+        .unwrap_or(0);
+    if rhand != 0
+        && world.data.item_data.uses_weapon_skills_only(rhand)
+        && !world
+            .objects
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.is_gm(&world.data))
+        && let Some(weapon) = world.data.item_data.get(rhand)
+        && !(weapon.item_skills.is_empty() && weapon.typed_skills.is_empty())
+        && !weapon.item_skills.iter().any(|&(id, _)| id == skill.id)
+    {
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                sm_ids::THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL,
+                &[],
+            ),
+        );
+        return;
+    }
     // Reagent gate (`SkillCaster.checkUseConditions`): the skill's
     // `itemConsumeId × itemConsumeCount` must be in inventory — SM 2156.
     // (Java uses a different message for SUMMON-effect skills; that path is
@@ -551,6 +588,7 @@ pub(crate) fn use_magic_on(
     }
     if refused_in_sayune_zone(world, client_id, object_id)
         || refused_on_air_ship(world, client_id, object_id, &skill)
+        || refused_for_fame_or_clan_reputation(world, client_id, object_id, &skill)
         || refused_in_olympiad(world, client_id, object_id, target_oid, &skill)
     {
         return;
@@ -627,6 +665,42 @@ pub(crate) fn use_magic_on(
     }
 
     start_casting(world, client_id, object_id, &skill, target_oid);
+}
+
+/// `checkUseConditions`, right after the air ship gate: fame short of the
+/// skill's `famePointConsume` (Java answers with the clan reputation line), or
+/// no clan / a clan score short of its `clanRepConsume`. Both are paid at cast
+/// start.
+fn refused_for_fame_or_clan_reputation(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    use server_packets::sm_ids;
+    let Some(player) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+    else {
+        return false;
+    };
+    let refusal = if player.fame < skill.fame_point_consume {
+        Some(sm_ids::YOU_DON_T_HAVE_ENOUGH_CLAN_REPUTATION_POINTS_TO_DO_THAT)
+    } else if skill.clan_rep_consume > 0
+        && world
+            .clans
+            .get(&player.clan_id)
+            .is_none_or(|c| c.reputation_score < skill.clan_rep_consume)
+    {
+        Some(sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW)
+    } else {
+        None
+    };
+    let Some(sm) = refusal else {
+        return false;
+    };
+    helpers::send_sm_and_action_failed(world, client_id, sm, &[]);
+    true
 }
 
 /// The two Olympiad gates of `SkillCaster`: `castSkill` starts nothing hostile

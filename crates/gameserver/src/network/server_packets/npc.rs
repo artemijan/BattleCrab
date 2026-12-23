@@ -208,7 +208,7 @@ impl<'a> Blocks<'a> {
 
 /// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_37").
 /// Component selection follows the Java constructor with the not-yet-modeled
-/// state at its defaults: no summon animation, no water/fly/clone/transform,
+/// state at its defaults: no summon animation, no water/clone/transform,
 /// no clan, reputation 0, pvp flag 0. The localisation
 /// pass (`MULTILANG_ENABLE`) is skipped.
 /// `abnormal_visuals` are the mob's live `AbnormalVisualEffect` client ids
@@ -268,7 +268,7 @@ pub fn npc_info(
     if pos.heading > 0 {
         b.add(T::Heading);
     }
-    if t.base_p_atk_spd > 0 || t.base_m_atk_spd > 0 {
+    if t.base_p_atk_spd > 0.0 || t.base_m_atk_spd > 0 {
         b.add(T::AtkCastSpeed);
     }
     if t.base_run_spd > 0.0 {
@@ -335,6 +335,13 @@ pub fn npc_info(
     if npc.display_effect > 0 {
         b.add(T::DisplayEffect);
     }
+    // Java `if (isInsideZone(WATER) || isFlying()) SWIM_OR_FLY` and
+    // `if (isFlying()) FLYING`. NPC water state is not modelled, so only the
+    // template's `<status flying>` raises them.
+    if t.flying {
+        b.add(T::SwimOrFly);
+        b.add(T::Flying);
+    }
     // Java `if (npc.getClanId() > 0)` + its non-monster/peace-zone gate —
     // both already resolved into `clan_block` by the caller.
     if clan_block.is_some() {
@@ -396,7 +403,7 @@ pub fn npc_info(
         w.write_i32(pos.heading);
     }
     if b.contains(T::AtkCastSpeed) {
-        w.write_i32(t.base_p_atk_spd);
+        w.write_i32(t.base_p_atk_spd as i32);
         w.write_i32(t.base_m_atk_spd);
     }
     if b.contains(T::SpeedMultiplier) {
@@ -411,15 +418,20 @@ pub fn npc_info(
     }
     w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
     w.write_u8(speeds.running as u8); // MOVE_MODE
-    // Java's write order through here: SWIM_OR_FLY (never set — no NPC water/
-    // fly state), TEAM, ENCHANT, FLYING, CLONE, PET_EVOLUTION_ID,
-    // DISPLAY_EFFECT. The client reads them positionally, so the order matters
-    // more than the individual fields.
+    // Java's write order through here: SWIM_OR_FLY, TEAM, ENCHANT, FLYING,
+    // CLONE, PET_EVOLUTION_ID, DISPLAY_EFFECT. The client reads them
+    // positionally, so the order matters more than the individual fields.
+    if b.contains(T::SwimOrFly) {
+        w.write_u8(2); // `isInsideZone(WATER) ? 1 : isFlying() ? 2 : 0`
+    }
     if b.contains(T::Team) {
         w.write_u8(team);
     }
     if b.contains(T::Enchant) {
         w.write_i32(npc.enchant_effect);
+    }
+    if b.contains(T::Flying) {
+        w.write_i32(1); // `isFlying()`
     }
     if b.contains(T::CloneObj) {
         w.write_i32(npc.clone_object_id); // the player the clone looks like
@@ -1186,6 +1198,42 @@ mod tests {
         // The stop mode is the one other byte that says it.
         let differ = alive.iter().zip(&dead).filter(|(a, b)| a != b).count();
         assert_eq!(differ, 2);
+    }
+
+    /// A `<status flying>` template (Holiday Sled 105 and 54 more) raises
+    /// Java's SWIM_OR_FLY (component 0x0E: byte 1, 0x02) and FLYING (0x11:
+    /// byte 2, 0x40) and writes their 1 + 4 bytes; nothing else changes.
+    #[test]
+    fn npc_info_carries_the_flying_state() {
+        let mut t = crate::data::npc_data::default_template(30001);
+        let (npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
+        let mut info = |flying| {
+            t.flying = flying;
+            super::npc_info(
+                &crate::model::npc::NpcView {
+                    npc: &npc,
+                    pos: &pos,
+                    vitals: &vitals,
+                    speeds: &speeds,
+                    untargetable: false,
+                    in_combat: false,
+                },
+                &t,
+                &crate::config::NpcConfig::default(),
+                &crate::config::ChampionConfig::default(),
+                &[],
+                None,
+            )
+        };
+        let grounded = info(false);
+        let flying = info(true);
+        assert_eq!(flying.len(), grounded.len() + 5);
+        assert_eq!((grounded[9] & 0x02, grounded[10] & 0x40), (0, 0));
+        assert_eq!(
+            (flying[9], flying[10]),
+            (grounded[9] | 0x02, grounded[10] | 0x40)
+        );
     }
 
     /// `EnableRandomEnchantEffect`: an NPC whose weapon glows adds Java's

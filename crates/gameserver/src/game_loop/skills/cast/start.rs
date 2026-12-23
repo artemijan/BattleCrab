@@ -22,10 +22,8 @@ use crate::scheduler::ScheduledTask;
 use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 /// Port of `SkillCaster.startCasting` (phase 0). Narrowing: no skill mastery,
-/// no `MAGIC_REUSE_RATE` stat (reuse = the skill's `reuseDelay`), no fame/
-/// clan-rep consumes (item reagents ARE consumed — see below), no
-/// `stopEffectsOnAction`, no `MoveToPawn` cosmetic (only `ExRotation` for
-/// target facing).
+/// no `MAGIC_REUSE_RATE` stat (reuse = the skill's `reuseDelay`), no
+/// `MoveToPawn` cosmetic (only `ExRotation` for target facing).
 pub(crate) fn start_casting(
     world: &mut World,
     client_id: u32,
@@ -185,6 +183,12 @@ pub(crate) fn start_casting(
         );
     }
 
+    // "Stop effects since we started casting (except for skills without
+    // action)" — ahead of the cast bar and the mana, as in Java.
+    if !skill.without_action {
+        crate::game_loop::skills::effects::stop_effects_on_action(world, object_id);
+    }
+
     // Initial MP consume + StatusUpdate (re-checked here in Java too).
     let mut mp_update = None;
     if skill.mp_initial_consume > 0 {
@@ -240,20 +244,28 @@ pub(crate) fn start_casting(
             );
         }
     }
-    helpers::send_sm_to_client(
-        world,
-        client_id,
-        sm_ids::YOU_USE_S1,
-        &[SmParam::SkillName {
-            id: skill.id,
-            level: skill.level,
-        }],
-    );
+    // `if (!_skill.isHidingMessages())` — passives, A5/A6 and TG skills cast
+    // without the line.
+    if !skill.hiding_messages {
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_USE_S1,
+            &[SmParam::SkillName {
+                id: skill.id,
+                level: skill.level,
+            }],
+        );
+    }
     helpers::send_to_client(
         world,
         client_id,
         server_packets::setup_gauge(object_id, 0, displayed_cast_time),
     );
+
+    if !pay_fame_and_clan_reputation(world, client_id, object_id, skill) {
+        return;
+    }
 
     let cast_seq = {
         let Some(player) = world.objects.get_component_mut::<Player>(&object_id) else {
@@ -346,4 +358,67 @@ pub(crate) fn stop_casting(world: &mut World, object_id: i32) {
     stop_channelizing(world, object_id);
     run_queued_action(world, object_id, true);
     crate::game_loop::social::couple_action::on_finish_casting(world, object_id);
+}
+
+/// `startCasting`'s fame and clan reputation consumes: the skill's
+/// `famePointConsume` comes off the player's fame and its `clanRepConsume`
+/// off the clan's score, each with its "S1 … has been consumed" line. Falls
+/// through to `false` (the cast does not start) when either has run short
+/// since `checkUseConditions` looked; Java answers the fame shortfall with the
+/// clan reputation line, as written.
+fn pay_fame_and_clan_reputation(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    skill: &Skill,
+) -> bool {
+    use server_packets::{SmParam, sm_ids};
+    if skill.fame_point_consume > 0 {
+        let fame = world
+            .objects
+            .get_component::<Player>(&object_id)
+            .map_or(0, |p| p.fame);
+        if fame < skill.fame_point_consume {
+            helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_DON_T_HAVE_ENOUGH_CLAN_REPUTATION_POINTS_TO_DO_THAT,
+                &[],
+            );
+            return false;
+        }
+        crate::game_loop::siege::set_fame_clamped(world, object_id, |f| {
+            f - skill.fame_point_consume
+        });
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_FAME_HAS_BEEN_CONSUMED,
+            &[SmParam::Int(skill.fame_point_consume)],
+        );
+    }
+    if skill.clan_rep_consume > 0 {
+        let clan_id = world
+            .objects
+            .get_component::<Player>(&object_id)
+            .map_or(0, |p| p.clan_id);
+        let score = world.clans.get(&clan_id).map(|c| c.reputation_score);
+        if score.is_none_or(|s| s < skill.clan_rep_consume) {
+            helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW,
+                &[],
+            );
+            return false;
+        }
+        crate::game_loop::clans::add_clan_reputation(world, clan_id, -skill.clan_rep_consume);
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_CLAN_REPUTATION_HAS_BEEN_CONSUMED,
+            &[SmParam::Int(skill.clan_rep_consume)],
+        );
+    }
+    true
 }

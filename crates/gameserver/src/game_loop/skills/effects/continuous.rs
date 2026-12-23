@@ -501,6 +501,8 @@ pub(crate) fn apply_continuous_effects(
         item_potion: world.skill_item_potion,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
+        effector_oid: caster_oid,
+        in_use: true,
         effects: buff_effects,
     };
     // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
@@ -532,18 +534,18 @@ pub(crate) fn apply_continuous_effects(
     // means and starts nothing for a refused buff. (An NPC's buff list keeps
     // one buff per skill and never refuses.)
     if !crate::game_loop::combat::is_npc_oid(target_oid)
-        && world
-            .objects
-            .get_component::<Buffs>(&target_oid)
-            .and_then(|b| {
-                crate::model::player_buffs::stacking_conflict(
-                    b,
-                    skill.id,
-                    &skill.abnormal_type,
-                    skill.abnormal_level,
-                )
-            })
-            .is_some_and(|(_, refused)| refused)
+        && world.objects.get_component::<Buffs>(&target_oid).is_some_and(|b| {
+            crate::model::player_buffs::stacking_verdict(
+                &world.data,
+                b,
+                skill.id,
+                skill.level,
+                &skill.abnormal_type,
+                skill.abnormal_level,
+                caster_oid,
+            )
+            .is_none()
+        })
     {
         return false;
     }

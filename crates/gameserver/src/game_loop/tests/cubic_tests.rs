@@ -34,7 +34,7 @@ fn attack_template(level: i32) -> CubicTemplate {
             success_rate: 100,
             trigger_rate: 100,
             can_use_on_static_objects: true,
-            target_type: None,
+            ..Default::default()
         }],
         hp_condition: None,
         range: Some(1000),

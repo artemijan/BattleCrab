@@ -535,6 +535,11 @@ pub mod sm_ids {
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
     pub const CANNOT_SEE_TARGET: i16 = 181;
+    /// `Creature.doAttack`: a non-attack weapon (`isAttackWeapon="false"`).
+    pub const YOU_LOOK_ODDLY_AT_THE_FISHING_POLE_IN_DISBELIEF_AND_REALIZE_THAT_YOU_CAN_T_ATTACK_ANYTHING_WITH_THIS: i16 = 1472;
+    pub const THAT_WEAPON_CANNOT_PERFORM_ANY_ATTACKS: i16 = 2066;
+    /// `SkillCaster.checkUseConditions`: a `useWeaponSkillsOnly` weapon.
+    pub const THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL: i16 = 2067;
     /// "There are not enough necessary items to use the skill." — the reagent
     /// gate (`SkillCaster.checkUseConditions`, G19).
     pub const THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL: i16 = 2156;
@@ -973,6 +978,9 @@ pub mod sm_ids {
     pub const YOU_HAVE_NOT_DECLARED_A_CLAN_WAR_AGAINST_THE_CLAN_S1: i16 = 1678;
     pub const A_CLAN_WAR_CAN_NOT_BE_DECLARED_AGAINST_A_CLAN_THAT_IS_BEING_DISSOLVED: i16 = 1684;
     pub const THE_CLAN_REPUTATION_IS_TOO_LOW: i16 = 1860;
+    pub const YOU_DON_T_HAVE_ENOUGH_CLAN_REPUTATION_POINTS_TO_DO_THAT: i16 = 2327;
+    pub const S1_CLAN_REPUTATION_HAS_BEEN_CONSUMED: i16 = 3639;
+    pub const S1_FAME_HAS_BEEN_CONSUMED: i16 = 3640;
     pub const YOU_CANNOT_DECLARE_DEFEAT_AS_IT_HAS_NOT_BEEN_7_DAYS_SINCE_STARTING_A_CLAN_WAR_WITH_CLAN_S1: i16 = 3283;
     pub const THE_WAR_ENDED_BY_YOUR_DEFEAT_DECLARATION_WITH_THE_S1_CLAN: i16 = 3284;
     pub const THE_WAR_ENDED_BY_THE_S1_CLAN_S_DEFEAT_DECLARATION_YOU_HAVE_WON_THE_CLAN_WAR_OVER_THE_S1_CLAN: i16 = 3285;

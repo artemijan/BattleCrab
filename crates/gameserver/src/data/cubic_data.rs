@@ -56,9 +56,19 @@ pub struct CubicSkill {
     pub trigger_rate: i32,
     /// `canUseOnStaticObjects` — whether a door is a valid target.
     pub can_use_on_static_objects: bool,
-    /// A nested `targetType`, consulted only when the template's own type is
-    /// `BY_SKILL`.
+    /// The skill's `target` attribute (Java `set.getEnum("target", …,
+    /// TARGET)`), consulted only when the template's own type is `BY_SKILL`.
     pub target_type: Option<CubicTargetType>,
+    /// `targetDebuff="true"`: the skill wants a target carrying a debuff
+    /// (`CubicSkill.validateConditions`), the Cubic Cure of cubics 10 and 11.
+    pub target_debuff: bool,
+    /// The skill's own `<conditions>`, nested in its `<skill>` element. Java
+    /// means them for the skill (`CubicSkill` is an `ICubicConditionHolder`);
+    /// its `parseSkills` looks for them on the `<skills>` node and so never
+    /// registers one. Kept on the skill here, not lifted to the template.
+    pub hp_condition: Option<HpCondition>,
+    pub range: Option<i32>,
+    pub health_percent: Option<(i32, i32)>,
 }
 
 /// `<hp type="GREATER" percent="33"/>` — the owner must be above (or below)
@@ -66,7 +76,8 @@ pub struct CubicSkill {
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct HpCondition {
     pub percent: i32,
-    /// `type="GREATER"` (the only value on this dist) vs `LESS`.
+    /// `type="GREATER"` (the only value on this dist) vs `LESSER` (Java
+    /// `HpConditionType`).
     pub greater: bool,
 }
 
@@ -150,9 +161,13 @@ impl CubicData {
         reader.config_mut().trim_text(true);
         let mut buf = Vec::new();
         let mut cur: Option<CubicTemplate> = None;
+        // Inside an open `<skill>`: its `<conditions>` belong to that skill.
+        let mut in_skill = false;
 
         loop {
-            match reader.read_event_into(&mut buf) {
+            let event = reader.read_event_into(&mut buf);
+            let opens = matches!(event, Ok(Event::Start(_)));
+            match event {
                 Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                     let name = e.name();
                     let tag = name.as_ref().to_string();
@@ -202,43 +217,56 @@ impl CubicData {
                                     can_use_on_static_objects: attr("canUseOnStaticObjects")
                                         .map(|v| v == "true")
                                         .unwrap_or(false),
-                                    target_type: attr("targetType")
-                                        .map(|v| CubicTargetType::parse(&v)),
+                                    target_type: attr("target").map(|v| CubicTargetType::parse(&v)),
+                                    target_debuff: attr("targetDebuff")
+                                        .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+                                    ..Default::default()
                                 });
+                                in_skill = opens;
                             }
                         }
-                        "hp" => {
+                        "hp" | "range" | "healthPercent" => {
                             if let Some(t) = cur.as_mut() {
-                                t.hp_condition = Some(HpCondition {
-                                    percent: attr("percent")
-                                        .and_then(|v| v.parse().ok())
-                                        .unwrap_or(0),
-                                    greater: attr("type").map(|v| v != "LESS").unwrap_or(true),
-                                });
-                            }
-                        }
-                        "range" => {
-                            if let Some(t) = cur.as_mut() {
-                                t.range = attr("value").and_then(|v| v.parse().ok());
-                            }
-                        }
-                        "healthPercent" => {
-                            if let Some(t) = cur.as_mut() {
-                                let min = attr("min").and_then(|v| v.parse().ok()).unwrap_or(0);
-                                let max = attr("max").and_then(|v| v.parse().ok()).unwrap_or(100);
-                                t.health_percent = Some((min, max));
+                                // The condition's holder: the open skill, else
+                                // the template.
+                                let (hp, range, health) = match t.skills.last_mut() {
+                                    Some(s) if in_skill => {
+                                        (&mut s.hp_condition, &mut s.range, &mut s.health_percent)
+                                    }
+                                    _ => (&mut t.hp_condition, &mut t.range, &mut t.health_percent),
+                                };
+                                match tag.as_str() {
+                                    "hp" => {
+                                        *hp = Some(HpCondition {
+                                            percent: attr("percent")
+                                                .and_then(|v| v.parse().ok())
+                                                .unwrap_or(0),
+                                            greater: attr("type").is_none_or(|v| v != "LESSER"),
+                                        });
+                                    }
+                                    "range" => *range = attr("value").and_then(|v| v.parse().ok()),
+                                    _ => {
+                                        let min =
+                                            attr("min").and_then(|v| v.parse().ok()).unwrap_or(0);
+                                        let max =
+                                            attr("max").and_then(|v| v.parse().ok()).unwrap_or(100);
+                                        *health = Some((min, max));
+                                    }
+                                }
                             }
                         }
                         _ => {}
                     }
                 }
-                Ok(Event::End(e)) => {
-                    if e.name().as_ref() == "cubic"
-                        && let Some(t) = cur.take()
-                    {
-                        self.by_key.insert((t.id, t.level), t);
+                Ok(Event::End(e)) => match e.name().as_ref() {
+                    "cubic" => {
+                        if let Some(t) = cur.take() {
+                            self.by_key.insert((t.id, t.level), t);
+                        }
                     }
-                }
+                    "skill" => in_skill = false,
+                    _ => {}
+                },
                 Ok(Event::Eof) => break,
                 Err(_) => break,
                 _ => {}
@@ -283,6 +311,46 @@ mod tests {
             s.trigger_rate, 100,
             "a lone skill with no triggerRate must still win the roll"
         );
+    }
+
+    /// Round 8: a skill's `target` attribute (not `targetType`) and
+    /// `targetDebuff` are read, and the `<conditions>` nested in a `<skill>`
+    /// stay on that skill instead of being lifted to the template.
+    #[test]
+    fn skill_targets_and_conditions_stay_on_the_skill() {
+        let data = CubicData::load_from(DIST);
+
+        // Fire Bless: `BY_SKILL` with a `target="MASTER"` skill.
+        let bless = data.get(24, 1).expect("cubic 24 level 1");
+        assert_eq!(bless.target_type, CubicTargetType::BySkill);
+        assert_eq!(bless.skills[0].target_type, Some(CubicTargetType::Master));
+
+        // Life Cubic: three heals, one HP band each; none on the template.
+        let life = data.get(3, 1).expect("cubic 3 level 1");
+        assert_eq!(life.health_percent, None);
+        let bands: Vec<_> = life
+            .skills
+            .iter()
+            .map(|s| (s.success_rate, s.health_percent))
+            .collect();
+        assert_eq!(
+            bands,
+            vec![(13, Some((60, 90))), (33, Some((30, 60))), (53, Some((0, 30)))]
+        );
+
+        // Cubic 10: the two debuffs carry their own hp/range; the cure wants a
+        // debuffed master and has no conditions.
+        let ten = data.get(10, 1).expect("cubic 10 level 1");
+        assert!(ten.hp_condition.is_none() && ten.range.is_none());
+        let icy = &ten.skills[0];
+        assert_eq!(icy.target_type, Some(CubicTargetType::Target));
+        assert_eq!(icy.hp_condition.map(|c| (c.percent, c.greater)), Some((30, true)));
+        assert_eq!(icy.range, Some(1000));
+        let cure = &ten.skills[2];
+        assert!(cure.target_debuff);
+        assert_eq!(cure.target_type, Some(CubicTargetType::Master));
+        assert!(cure.hp_condition.is_none() && cure.range.is_none());
+        assert!(!icy.target_debuff);
     }
 
     /// Multi-skill cubics carry real `triggerRate` weights — the parse would

@@ -482,7 +482,7 @@ impl GameData {
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
         let player_templates = PlayerTemplateData::load_from_with(file_path, experience.max_level);
-        let data = Self {
+        let mut data = Self {
             root: file_path.to_string(),
             experience,
             player_templates,
@@ -573,10 +573,11 @@ impl GameData {
         // that touches a skill a player can learn from one that only touches
         // later-chronicle datapack content needs the skill trees, and this is
         // the first point at which they exist.
-        skill_data::parse::log_gaps(
-            data.skill_data.gaps(),
-            &data.skill_trees.all_learnable_skill_ids(),
-        );
+        let learnable = data.skill_trees.all_learnable_skill_ids();
+        skill_data::parse::log_gaps(data.skill_data.gaps(), &learnable);
+        // A transform skill a tree can also teach is a learned skill too, not
+        // one to filter out of saves (`TransformData::forget_learnable`).
+        data.transforms.forget_learnable(&learnable);
         data
     }
     pub fn load() -> Self {

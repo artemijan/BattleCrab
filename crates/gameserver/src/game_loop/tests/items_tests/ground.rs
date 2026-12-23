@@ -865,6 +865,42 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
     );
 }
 
+/// Round 8: an item's own `auto_destroy_time` comes first in
+/// `ItemsAutoDestroyTaskManager.run` — ahead of the herb and ordinary delays.
+/// The config gate still decides whether it is scheduled at all.
+#[test]
+fn an_item_auto_destroy_time_overrides_the_config_delay() {
+    use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
+    use crate::model::components::commerce::GroundItem;
+
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world
+        .data
+        .item_data
+        .insert_side_flags_for_test(57, true, false, Some(10_000));
+    world.cfg.general.autodestroy_item_after = 600;
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let _rx = ingame_player_access(&mut world, 1, 9300, 0);
+
+    let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
+    world.tick += 10 * 10 + 1;
+    apply_due_tasks(&mut world);
+    assert!(
+        !world.objects.has_component::<GroundItem>(&coin),
+        "swept on its own 10 s, not the 600 s config delay"
+    );
+
+    world.cfg.general.autodestroy_item_after = 0;
+    let kept = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
+    world.tick += 10 * 10 + 1;
+    apply_due_tasks(&mut world);
+    assert!(
+        world.objects.has_component::<GroundItem>(&kept),
+        "with the destroyer off it is never scheduled"
+    );
+}
+
 /// A player holding one Short Sword (item 1) runs `prepare` and sends one
 /// `RequestDropItem` for it: the packets the player got, and whether the
 /// sword is still in the inventory.
