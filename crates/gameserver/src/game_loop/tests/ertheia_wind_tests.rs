@@ -133,6 +133,67 @@ fn q10760_letter_waits_for_level_30() {
     assert!(quest_completed(&world, PLAYER, Q10760));
 }
 
+/// Round 5: the mark starts only a new letter. A sent mark id for a letter
+/// under way or finished gives no second Gludin scroll.
+#[test]
+fn a_letter_mark_starts_only_a_new_letter() {
+    let (mut world, _rx) = ertheia_world(20, ERTHEIA_FIGHTER);
+    dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10755);
+    assert_eq!(quest_cond(&world, PLAYER, Q10755), Some(1));
+    dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10755);
+    assert_eq!(
+        item_count(&world, PLAYER, 39491),
+        1,
+        "one scroll while under way"
+    );
+
+    let levian = npc_here(&mut world, LEVIAN);
+    let pio = npc_here(&mut world, PIO);
+    dispatch::handle_tutorial_bypass(&mut world, 1, "tutorial_close", true);
+    event(&mut world, levian, Q10755, "30037-03.html");
+    event(&mut world, pio, Q10755, "33963-03.html");
+    assert!(quest_completed(&world, PLAYER, Q10755));
+    set_level(&mut world, PLAYER, 20);
+    dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10755);
+    assert_eq!(item_count(&world, PLAYER, 39491), 0, "none once finished");
+    assert!(quest_completed(&world, PLAYER, Q10755));
+}
+
+/// Round 5: 10756 and 10770 call Java's `giveItemRandomly` without the NPC,
+/// so a champion's kill brings one wind or fragment, not the champion's
+/// multiple.
+#[test]
+fn q10756_and_q10770_drops_take_no_champion_bonus() {
+    for (quest, giver, start, level, mob, item) in [
+        (Q10756, PIO, "33963-05.htm", 20, 20078, 39493),
+        (Q10770, 30673, "30673-05.htm", 40, 20213, 39711),
+    ] {
+        let (mut world, _rx) = ertheia_world(level, ERTHEIA_FIGHTER);
+        world.cfg.champion = crate::config::ChampionConfig {
+            enable: true,
+            rewards_amount: 5.0,
+            ..Default::default()
+        };
+        world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
+        let giver = npc_here(&mut world, giver);
+        talk(&mut world, giver, quest);
+        event(&mut world, giver, quest, start);
+        assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
+
+        let mob = npc_here(&mut world, mob);
+        world
+            .objects
+            .get_component_mut::<model::npc::Npc>(&mob)
+            .unwrap()
+            .champion = true;
+        // Every roll of the kill hits, the quest's included.
+        world.force_rolls([0; 1000]);
+        game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+        world.clear_forced_rolls();
+        assert_eq!(item_count(&world, PLAYER, item), 1, "{quest}");
+    }
+}
+
 /// Pio's line: thirty winds, then five vortexes and a Windima, then the
 /// summoned Windima. F167: a second summon while it lives does nothing.
 #[test]

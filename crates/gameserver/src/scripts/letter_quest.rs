@@ -87,9 +87,11 @@ impl Letter {
         ctx.send_screen_message_npc_string(message, TOP_CENTER, 10000);
     }
 
-    /// `ON_PLAYER_PRESS_TUTORIAL_MARK`.
+    /// `ON_PLAYER_PRESS_TUTORIAL_MARK`. Java answers a press whatever the
+    /// quest's state, so a sent mark id gave a started or finished letter
+    /// another escape scroll each time; here only a new quest starts.
     pub(super) fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
-        if mark_id != self.quest_id || !self.can_start(ctx) {
+        if mark_id != self.quest_id || !ctx.is_created() || !self.can_start(ctx) {
             return;
         }
         let html = ctx

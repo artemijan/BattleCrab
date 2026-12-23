@@ -86,7 +86,7 @@ impl QuestScript for Q10770InSearchOfTheGrail {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if ctx.has_qs()
             && ctx.is_cond(1)
-            && ctx.give_item_randomly(MYSTERIOUS_FRAGMENT, 1, 20, DROP_RATE, true)
+            && ctx.give_item_randomly_without_npc(MYSTERIOUS_FRAGMENT, 1, 20, DROP_RATE, true)
         {
             ctx.set_cond(2, true);
         }

@@ -535,6 +535,43 @@ fn q10363_to_q10366_through_the_ruins() {
     assert!(quest_completed(&world, PLAYER, Q10366));
 }
 
+/// Round 5: 10364 and 10365 move on from their drops through cond 0, as
+/// Java's `setCond(0)` does, so the quest log's step flags are Java's: 10364
+/// shows step 2 as skipped (steps 1 and 3 done), 10365 steps 1 and 2.
+#[test]
+fn q10364_and_q10365_drops_move_the_cond_through_zero() {
+    const FLAGS: &str = "__compltdStateFlags";
+    let (mut world, _rx) = ti_world(17);
+    complete(&mut world, Q10363);
+    let celin = npc_here(&mut world, CELIN);
+    let walter = npc_here(&mut world, WALTER);
+    let dep = npc_here(&mut world, DEP);
+
+    talk(&mut world, celin, Q10364);
+    event(&mut world, celin, Q10364, "33451-03.html");
+    event(&mut world, walter, Q10364, "33452-04.html");
+    give_item(&mut world, PLAYER, 990_004, 17578, 5);
+    kill(&mut world, 22994);
+    assert_eq!(quest_cond(&world, PLAYER, Q10364), Some(3));
+    assert_eq!(
+        quest_var_int(&world, PLAYER, Q10364, FLAGS),
+        0x8000_0005u32 as i32
+    );
+    event(&mut world, dep, Q10364, "33453-04.html");
+    assert!(quest_completed(&world, PLAYER, Q10364));
+
+    set_level(&mut world, PLAYER, 17);
+    talk(&mut world, dep, Q10365);
+    event(&mut world, dep, Q10365, "33453-04.htm");
+    give_item(&mut world, PLAYER, 990_005, 47607, 20);
+    kill(&mut world, 22993);
+    assert_eq!(quest_cond(&world, PLAYER, Q10365), Some(2));
+    assert_eq!(
+        quest_var_int(&world, PLAYER, Q10365, FLAGS),
+        0x8000_0003u32 as i32
+    );
+}
+
 /// The devices teleport; the observatory's movie plays once.
 #[test]
 fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {

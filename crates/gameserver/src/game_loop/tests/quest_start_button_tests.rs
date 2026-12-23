@@ -6,7 +6,7 @@ use super::*;
 
 /// `(start NPC, quest, start button)`, each with a gate that a human at level
 /// 1 without any quest behind them fails.
-const STARTS: [(i32, &str, &str); 12] = [
+const STARTS: [(i32, &str, &str); 15] = [
     (30565, "Q10332_ToughRoad", "30565-02.html"),
     (30332, "Q10333_DisappearedSakum", "30332-05.html"),
     (33509, "Q10336_DividedSakumKanilov", "33509-03.html"),
@@ -19,6 +19,10 @@ const STARTS: [(i32, &str, &str); 12] = [
     (33858, "Q10391_ASuspiciousHelper", "33858-04.htm"),
     (30485, "Q10776_TheWrathOfTheGiants", "30485-03.htm"),
     (30838, "Q00033_MakeAPairOfDressShoes", "30838-03.htm"),
+    // Round 5: the Ertheia-only starts that had no gate.
+    (33952, "Q10743_StrangeFungus", "33952-03.htm"),
+    (33953, "Q10744_StrongerThanSteel", "33953-03.htm"),
+    (33933, "Q10746_SeeTheWorld", "33933-02.htm"),
 ];
 
 #[test]

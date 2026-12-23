@@ -97,6 +97,9 @@ impl QuestScript for Q10364ObligationsOfTheSeeker {
             && ctx.is_cond(2)
             && ctx.give_item_randomly(DIRTY_PAPER_PIECES, 1, 5, 0.5, true)
         {
+            // Through 0, as Java does: the quest log's step flags
+            // (`__compltdStateFlags`) come from that jump.
+            ctx.set_cond(0, false);
             ctx.set_cond(3, false);
             ctx.send_screen_message_npc_string(
                 USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_4,
