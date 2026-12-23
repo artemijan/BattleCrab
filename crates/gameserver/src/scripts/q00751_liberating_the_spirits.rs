@@ -97,7 +97,7 @@ impl QuestScript for Q00751LiberatingTheSpirits {
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
-        let enough = ctx.give_item_randomly(DEADMANS_FLESH, 1, NEEDED, 0.2, true);
+        let enough = ctx.give_item_randomly_without_npc(DEADMANS_FLESH, 1, NEEDED, 0.2, true);
         if enough && ctx.memo_state() != CALLED {
             ctx.set_memo_state(CALLED);
             ctx.send_screen_message_npc_string(SUMMON_SCALDISECT_OF_HELLFIRE, TOP_CENTER, 6000);

@@ -119,10 +119,23 @@ impl<'w> QuestCtx<'w> {
     ///
     /// Simulated probes are suppressed, as for every other send here.
     pub fn send_screen_message_npc_string(&self, npc_string_id: i32, position: i32, time: i32) {
-        self.send(server_packets::ex_show_screen_message_npc_string(
+        self.send_screen_message_npc_string_effect(npc_string_id, position, time, false);
+    }
+
+    /// The `showOnScreenMsg(player, npcString, position, time, showEffect)`
+    /// overload: [`Self::send_screen_message_npc_string`] with the effect flag.
+    pub fn send_screen_message_npc_string_effect(
+        &self,
+        npc_string_id: i32,
+        position: i32,
+        time: i32,
+        show_effect: bool,
+    ) {
+        self.send(server_packets::ex_show_screen_message_npc_string_effect(
             npc_string_id,
             position,
             time,
+            show_effect,
             &[],
         ));
     }

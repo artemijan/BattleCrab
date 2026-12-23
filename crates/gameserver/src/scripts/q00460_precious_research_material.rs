@@ -81,7 +81,7 @@ impl QuestScript for Q00460PreciousResearchMaterial {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if ctx.retarget_random_party_member(1, 3)
-            && ctx.give_item_randomly(TEREDOR_EGG_FRAGMENT, 1, FRAGMENTS, 0.7, true)
+            && ctx.give_item_randomly_without_npc(TEREDOR_EGG_FRAGMENT, 1, FRAGMENTS, 0.7, true)
         {
             ctx.set_cond(2, true);
         }

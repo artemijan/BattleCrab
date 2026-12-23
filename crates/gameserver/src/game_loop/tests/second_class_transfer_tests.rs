@@ -143,6 +143,20 @@ fn the_masters_gate_on_start_of_fate_and_the_players_side() {
     assert_eq!(any_html(&mut rx), page("30289-01.html", raymond));
 }
 
+/// Round 6: Selon's race button answers at cond 7 only. Java's sets the
+/// race's cond at any step, so a sent bypass skipped the three captains.
+#[test]
+fn selons_race_button_waits_for_the_shine_stone() {
+    let (mut world, _rx) = certification_world(true);
+    let rains = spawn(&mut world, RAINS);
+    talk(&mut world, rains);
+    event(&mut world, rains, "30288-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(1));
+    let selon = spawn(&mut world, SELON);
+    event(&mut world, selon, "33518-06.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(1));
+}
+
 /// The whole chain on a Human Warrior: Rains, Renfad, Kanilov, Joel, Poslof,
 /// Schuazen (and the transfer video), Sakum's Shine Stone, Selon's race
 /// cond, then Rains' class change into a Gladiator with its payout.

@@ -122,7 +122,7 @@ impl QuestScript for AdventurerDailyHunt {
         if ctx.has_qs()
             && ctx.is_started()
             && ctx.is_cond(1)
-            && ctx.give_item_randomly(self.item, 1, self.needed, 0.4, true)
+            && ctx.give_item_randomly_without_npc(self.item, 1, self.needed, 0.4, true)
         {
             ctx.set_cond(2, true);
         }

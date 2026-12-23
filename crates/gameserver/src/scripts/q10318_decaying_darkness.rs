@@ -104,7 +104,7 @@ impl QuestScript for Q10318DecayingDarkness {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if ctx.retarget_random_party_member(1, 3)
-            && ctx.give_item_randomly(CURSE_RESIDUE, 1, RESIDUES_NEEDED, 0.7, true)
+            && ctx.give_item_randomly_without_npc(CURSE_RESIDUE, 1, RESIDUES_NEEDED, 0.7, true)
         {
             ctx.set_cond(2, true);
         }

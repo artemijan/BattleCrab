@@ -71,7 +71,13 @@ impl QuestScript for Q10745TheSecretIngredients {
             return None;
         }
         match event {
-            "33954-02.htm" => ctx.start_quest(),
+            // F176: the button checks the offer, which Java's does not.
+            "33954-02.htm" => {
+                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
             "33954-05.html" => {
                 if ctx.is_cond(2) {
                     ctx.set_cond(3, true);

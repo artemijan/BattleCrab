@@ -472,7 +472,7 @@ impl QuestScript for Q00753ReactingToACrisis {
                 }
             }
         } else {
-            ctx.give_item_randomly(RED_GATE_KEY, 1, KEYS_NEEDED, 0.2, true);
+            ctx.give_item_randomly_without_npc(RED_GATE_KEY, 1, KEYS_NEEDED, 0.2, true);
         }
         if ctx.get_int(GENERATORS_DOWN) >= GENERATORS_NEEDED
             && ctx.quest_items_count(RED_GATE_KEY) >= KEYS_NEEDED

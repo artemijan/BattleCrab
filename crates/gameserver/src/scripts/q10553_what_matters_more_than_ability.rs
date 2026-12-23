@@ -86,7 +86,7 @@ impl QuestScript for Q10553WhatMattersMoreThanAbility {
             (MCCOY, 4) if ctx.is_started() => {
                 ctx.exit_quest(false, true);
                 ctx.send_screen_message_npc_string(TALK_TO_HATCHLING_MANAGER_MCCOY_AGAIN, 2, 10000);
-                ctx.add_exp_and_sp(646_931_009, 150_000);
+                ctx.add_plain_exp_and_sp(646_931_009, 150_000);
                 "mccoy_q10553_05.htm"
             }
             _ => return Some(ctx.no_quest_html()),
@@ -116,7 +116,7 @@ impl QuestScript for Q10553WhatMattersMoreThanAbility {
         if mob == HATCHLING {
             if ctx.player_var_int("BALTHUS_CAGE_EXP", 0) == 0 {
                 ctx.set_player_var_int("BALTHUS_CAGE_EXP", 1);
-                ctx.add_exp_and_sp(578_317_523, 100_000);
+                ctx.add_plain_exp_and_sp(578_317_523, 100_000);
             }
             ctx.set_cond(3, true);
         } else {

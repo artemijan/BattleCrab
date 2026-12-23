@@ -100,7 +100,7 @@ impl QuestScript for Q10538GiantsEvolution {
         if !ctx.has_qs() {
             return;
         }
-        if ctx.is_cond(1) && ctx.give_item_randomly(DEMON_TRACE, 1, 100, 1.0, true) {
+        if ctx.is_cond(1) && ctx.give_item_randomly_without_npc(DEMON_TRACE, 1, 100, 1.0, true) {
             ctx.set_cond(2, true);
         }
     }

@@ -103,7 +103,7 @@ impl QuestScript for Q10857SecretTeleport {
         if !ctx.retarget_random_party_member(2, 3) {
             return;
         }
-        if ctx.give_item_randomly(SUPERION_MAP_PIECE, 1, 20, 0.9, true) {
+        if ctx.give_item_randomly_without_npc(SUPERION_MAP_PIECE, 1, 20, 0.9, true) {
             ctx.set_cond(3, true);
         }
     }

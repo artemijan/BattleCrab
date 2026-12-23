@@ -121,7 +121,7 @@ impl QuestScript for Q10552ChallengeBalthusKnight {
                 2,
                 10000,
             );
-            ctx.add_exp_and_sp(414_745_398, 50_000);
+            ctx.add_plain_exp_and_sp(414_745_398, 50_000);
             let player = ctx.player;
             ctx.npc_cast(
                 player,

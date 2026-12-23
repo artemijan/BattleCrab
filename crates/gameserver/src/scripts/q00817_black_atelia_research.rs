@@ -93,7 +93,7 @@ impl QuestScript for Q00817BlackAteliaResearch {
         if !ctx.retarget_random_party_member(1, 5) {
             return;
         }
-        if ctx.give_item_randomly(BLACK_ATELIA_POWDER, 1, 1, 0.6, true) {
+        if ctx.give_item_randomly_without_npc(BLACK_ATELIA_POWDER, 1, 1, 0.6, true) {
             ctx.set_cond(2, true);
         }
     }

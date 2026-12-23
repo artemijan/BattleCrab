@@ -95,9 +95,14 @@ impl Q10360CertificationOfFate {
             .to_lowercase()
     }
 
-    /// Selon's `33518-06.htm`: the race's cond and page. Java checks no cond
-    /// here, and an Ertheia gets neither.
+    /// Selon's `33518-06.htm`: the race's cond and page; an Ertheia gets
+    /// neither. Java checks no cond here, so a sent bypass at cond 1–6 jumped
+    /// to the masters' class change past the captains; Selon's talk offers
+    /// it at cond 7 only, and so does the button here (audit 6).
     fn selon_race_cond(ctx: &mut QuestCtx) -> Option<String> {
+        if !ctx.is_started() || !ctx.is_cond(7) {
+            return None;
+        }
         let mage = ctx.is_mage_class();
         let (cond, html) = match ctx.player_race() {
             HUMAN if mage => (9, "33518-06.htm"),

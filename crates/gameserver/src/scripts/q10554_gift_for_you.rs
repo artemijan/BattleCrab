@@ -153,7 +153,7 @@ impl QuestScript for Q10554GiftForYou {
                     ctx.send_screen_message_npc_string(OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_SOULSHOTS, 2, 10000);
                     ctx.give_items(BK_REWARD_FIGHTER, 1);
                 }
-                ctx.add_exp_and_sp(643_615_638, 200_000);
+                ctx.add_plain_exp_and_sp(643_615_638, 200_000);
                 "stig_q10554_03.htm"
             }
             _ => return,
