@@ -153,19 +153,19 @@ impl QuestScript for Q00843GiantEvolutionControl {
             10 if ctx.is_cond(1) => missions(ctx, "06"),
             11 if ctx.is_cond(1) => page("09"),
             12 if ctx.is_cond(1) && trust(ctx) >= 5 => page("09a"),
+            // Java's `setCond(n)`: no sound.
             21 if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
+                ctx.set_cond(2, false);
                 ctx.give_items(SHINE_STONE, 1);
                 page("10")
             }
             22 if ctx.is_cond(1) && trust(ctx) >= 5 => {
-                ctx.set_cond(3, true);
+                ctx.set_cond(3, false);
                 ctx.give_items(SHINE_STONE, 1);
                 page("10a")
             }
-            3101 | 3102 | 3201 | 3202
-                if ctx.cond() == reply / 100 - 30 + 3 && ctx.player_level() >= MIN_LEVEL =>
-            {
+            // Java checks no level here, unlike the other faction dailies.
+            3101 | 3102 | 3201 | 3202 if ctx.cond() == reply / 100 - 30 + 3 => {
                 let size = reply / 100 - 30;
                 let tier = ["", "a"][size as usize - 1];
                 let doubled = reply % 100 == 2;

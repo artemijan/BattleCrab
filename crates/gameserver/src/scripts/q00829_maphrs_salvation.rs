@@ -72,8 +72,10 @@ impl QuestScript for Q00829MaphrsSalvation {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == BLACKSMITH_KLUTO {
-            if !ctx.is_now_available() {
+        if ctx.is_completed() {
+            // Java: the finished-for-today page at either NPC, the new day's
+            // offer only at the start NPC.
+            if ctx.npc_id != BLACKSMITH_KLUTO || !ctx.is_now_available() {
                 return Some("34098-06.html".to_string());
             }
             ctx.set_state(state::CREATED);
@@ -81,11 +83,12 @@ impl QuestScript for Q00829MaphrsSalvation {
                 return Some(refusal);
             }
         }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (BLACKSMITH_KLUTO, _) if ctx.is_created() => "34098-01.htm",
-            (BLACKSMITH_KLUTO, 1) if ctx.is_started() => "34098-05.html",
-            (BLACKSMITH_KLUTO, 2) if ctx.is_started() => "34098-05.html",
-            (BLACKSMITH_KLUTO_FINISH, 2) if ctx.is_started() => "34153-01.html",
+        // Java: the field NPC asks for the report at any step; its button
+        // pays at cond 2 only.
+        let page = match ctx.npc_id {
+            BLACKSMITH_KLUTO if ctx.is_created() => "34098-01.htm",
+            BLACKSMITH_KLUTO if ctx.is_started() => "34098-05.html",
+            BLACKSMITH_KLUTO_FINISH if ctx.is_started() => "34153-01.html",
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())

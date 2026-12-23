@@ -80,7 +80,10 @@ impl QuestScript for Q00817BlackAteliaResearch {
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "34051-01.htm",
             (_, 1) if ctx.is_started() => "34051-05.html",
-            (_, 2) if ctx.is_started() => "34051-06.html",
+            // Java `onTalk`: the reward page wants the powder too.
+            (_, 2) if ctx.is_started() && ctx.quest_items_count(BLACK_ATELIA_POWDER) > 0 => {
+                "34051-06.html"
+            }
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())

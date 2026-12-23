@@ -177,9 +177,8 @@ impl QuestScript for Q00846BuildingUpStrength {
                 ctx.set_cond(4, true);
                 page("10b")
             }
-            3101 | 3102 | 3201 | 3202 | 3301 | 3302
-                if ctx.cond() == reply / 100 - 30 + 4 && ctx.player_level() >= MIN_LEVEL =>
-            {
+            // Java pays at the cond alone, with no level check.
+            3101 | 3102 | 3201 | 3202 | 3301 | 3302 if ctx.cond() == reply / 100 - 30 + 4 => {
                 let size = reply / 100 - 30;
                 let tier = ["", "a", "b"][size as usize - 1];
                 let doubled = reply % 100 == 2;

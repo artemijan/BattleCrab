@@ -7,6 +7,7 @@ mod engine;
 mod fishing;
 mod high_level;
 mod hunting;
+mod round6_c;
 mod shops;
 mod story;
 mod trials;

@@ -6,7 +6,7 @@
 //! reward button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use crate::model::quest::{RESTART_VAR, state};
 
 const LIAS: i32 = 34265;
 const LILLIM_ROYAL_KNIGHT: i32 = 23801;
@@ -105,7 +105,13 @@ impl QuestScript for Q00928100DaySubjugationOperation {
         ctx.ensure_qs();
         if ctx.is_completed() {
             if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
+                // The hundredth trace closes the quest for good (no restart
+                // time): Java's plain "already completed" page.
+                return Some(if ctx.get_var(RESTART_VAR).is_some() {
+                    ctx.already_completed_daily_html()
+                } else {
+                    ctx.already_completed_html()
+                });
             }
             ctx.set_state(state::CREATED);
             if let Some(refusal) = self.start_condition_html(ctx) {

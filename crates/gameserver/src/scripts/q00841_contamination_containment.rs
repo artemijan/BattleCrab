@@ -165,23 +165,21 @@ impl QuestScript for Q00841ContaminationContainment {
             12 if ctx.is_cond(1) && trust(ctx) >= 4 => page("09a"),
             13 if ctx.is_cond(1) && trust(ctx) >= 5 => page("09b"),
             21 if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
+                ctx.set_cond(2, false);
                 ctx.give_items(PURIFIED_WATER, 1);
                 page("10")
             }
             22 if ctx.is_cond(1) && trust(ctx) >= 4 => {
-                ctx.set_cond(3, true);
+                ctx.set_cond(3, false);
                 ctx.give_items(PURIFIED_WATER, 1);
                 page("10a")
             }
             23 if ctx.is_cond(1) && trust(ctx) >= 5 => {
-                ctx.set_cond(4, true);
+                ctx.set_cond(4, false);
                 ctx.give_items(PURIFIED_WATER, 1);
                 page("10b")
             }
-            3101 | 3102 | 3201 | 3202 | 3301 | 3302
-                if ctx.cond() == reply / 100 - 30 + 4 && ctx.player_level() >= MIN_LEVEL =>
-            {
+            3101 | 3102 | 3201 | 3202 | 3301 | 3302 if ctx.cond() == reply / 100 - 30 + 4 => {
                 let size = reply / 100 - 30;
                 let tier = ["", "a", "b"][size as usize - 1];
                 let doubled = reply % 100 == 2;

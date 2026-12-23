@@ -72,8 +72,10 @@ impl QuestScript for Q00831SayhasScheme {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == YUYURIA {
-            if !ctx.is_now_available() {
+        if ctx.is_completed() {
+            // Java: the finished-for-today page at either NPC, the new day's
+            // offer only at the start NPC.
+            if ctx.npc_id != YUYURIA || !ctx.is_now_available() {
                 return Some("34100-06.html".to_string());
             }
             ctx.set_state(state::CREATED);
@@ -81,11 +83,12 @@ impl QuestScript for Q00831SayhasScheme {
                 return Some(refusal);
             }
         }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (YUYURIA, _) if ctx.is_created() => "34100-01.htm",
-            (YUYURIA, 1) if ctx.is_started() => "34100-05.html",
-            (YUYURIA, 2) if ctx.is_started() => "34100-05.html",
-            (YUYURIA_FINISH, 2) if ctx.is_started() => "34155-01.html",
+        // Java: the field NPC asks for the report at any step; its button
+        // pays at cond 2 only.
+        let page = match ctx.npc_id {
+            YUYURIA if ctx.is_created() => "34100-01.htm",
+            YUYURIA if ctx.is_started() => "34100-05.html",
+            YUYURIA_FINISH if ctx.is_started() => "34155-01.html",
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())
