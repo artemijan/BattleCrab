@@ -109,9 +109,10 @@ pub(crate) fn consume_kill_vitality(
 /// "bonus" slots — which is where the client's floating "+N XP bonus" comes
 /// from.
 ///
-/// Java's fishing-rod branch (`FANCY_FISHING_ROD_SKILL` → ×1.5) is not ported —
-/// fishing is G32. Amounts stay `f64` until the final `Math.round`, as in Java,
-/// so the bonus never compounds a rounding error.
+/// While fishing, the bonus is the fishing rod's `xpMultiplier` /
+/// `spMultiplier` in place of the vitality/skill one. Amounts stay `f64` until
+/// the final `Math.round`, as in Java, so the bonus never compounds a rounding
+/// error.
 pub(crate) fn add_exp_and_sp(
     world: &mut World,
     player_oid: i32,
@@ -123,7 +124,11 @@ pub(crate) fn add_exp_and_sp(
     if !can_gain_exp(world, player_oid) {
         return;
     }
-    let (bonus_exp, bonus_sp) = if use_bonuses {
+    let (bonus_exp, bonus_sp) = if use_bonuses
+        && crate::game_loop::activities::fishing::is_fishing(world, player_oid)
+    {
+        crate::game_loop::activities::fishing::rod_exp_sp_multipliers(world, player_oid)
+    } else if use_bonuses {
         (
             crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
             crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),

@@ -460,6 +460,12 @@ pub enum ScheduledTask {
         player_object_id: i32,
         cast_seq: u64,
     },
+    /// `FishingZone.onEnter`'s 1.5 s poll: `ExAutoFishAvailable` YES while the
+    /// player can fish. `poll_seq` must match `ZoneFlags::fishing_poll_seq`.
+    FishingZonePoll {
+        player_object_id: i32,
+        poll_seq: u64,
+    },
     /// Java `Cubic._skillUseTask` — one action attempt by a player's cubic.
     CubicAction {
         owner_oid: i32,

@@ -376,6 +376,9 @@ pub struct FishingSession {
     pub bait_x: i32,
     pub bait_y: i32,
     pub bait_z: i32,
+    /// The wait before the next cast, rolled with the cast (Java
+    /// `fishingWaitTime`, `Rnd.get(waitMin, waitMax)`).
+    pub wait_ms: i32,
 }
 
 /// Present while a character trains in the Royal Training Camp
