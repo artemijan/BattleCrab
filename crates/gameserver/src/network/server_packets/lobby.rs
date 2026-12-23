@@ -424,6 +424,15 @@ pub fn leave_world() -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `serverpackets/NetPing` — the answer to the base `RequestNetPing`:
+/// the in-game time (`GameTimeTaskManager.getGameTime`, game-minutes).
+pub fn net_ping(game_time: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NET_PING);
+    w.write_i32(game_time);
+    w.into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use super::lobby_active_id;

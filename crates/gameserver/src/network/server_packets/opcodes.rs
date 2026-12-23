@@ -511,3 +511,35 @@ pub const EX_RESPONSE_COMMISSION_BUY_INFO: i16 = 0xF8;
 pub const EX_RESPONSE_COMMISSION_BUY_ITEM: i16 = 0xF9;
 pub const EX_CLOSE_COMMISSION: i16 = 0x112;
 pub const EX_USE_SHARED_GROUP_ITEM: i16 = 0x4B;
+/// `NetPing` — the game-time answer to the base `RequestNetPing` (0xB1).
+pub const NET_PING: u8 = 0xD9;
+/// `NpcInfoAbnormalVisualEffect` — an NPC's abnormal visual effects alone.
+pub const NPC_INFO_ABNORMAL_VISUAL_EFFECT: u8 = 0x4B;
+/// `PartySpelled` — the buff icons of a party member, pet or servitor.
+pub const PARTY_SPELLED: u8 = 0xF4;
+/// `PetInventoryUpdate` — changed items of the owner's pet inventory.
+pub const PET_INVENTORY_UPDATE: u8 = 0xB4;
+/// `PetStatusShow` — opens the summon's status window for its owner.
+pub const PET_STATUS_SHOW: u8 = 0xB1;
+/// `ServerObjectInfo` — an NPC of the static-object kind as players see it.
+pub const SERVER_OBJECT_INFO: u8 = 0x92;
+/// `ShopPreviewList` — the try-on (wear) shop list.
+pub const SHOP_PREVIEW_LIST: u8 = 0xF5;
+/// `ShortBuffStatusUpdate` — the short-buff (potion) icon slot.
+pub const SHORT_BUFF_STATUS_UPDATE: u8 = 0xFA;
+/// `VehicleStarted` — a boat starting (1) or stopping (0).
+pub const VEHICLE_START: u8 = 0xC0;
+/// `ExBirthdayPopup` — the character's birthday notice at login.
+pub const EX_NOTIFY_BIRTH_DAY: i16 = 0x90;
+/// `ExBrLoadEventTopRankers` — the event ranking answer.
+pub const EX_BR_LOAD_EVENT_TOP_RANKERS: i16 = 0xBE;
+/// `ExBrPremiumState` — the premium-account flag of a player.
+pub const EX_BR_PREMIUM_STATE: i16 = 0xDA;
+/// `ExNeedToChangeName` — the rename dialog (0 = character, 1 = clan).
+pub const EX_NEED_TO_CHANGE_NAME: i16 = 0x6A;
+/// `ExNotifyPremiumItem` — premium items wait to be collected.
+pub const EX_NOTIFY_PREMIUM_ITEM: i16 = 0x86;
+/// `ExPetInfo` — a pet as seen by players other than its owner.
+pub const EX_PET_INFO: i16 = 0x15E;
+/// `ExSubPledgeSkillAdd` — a clan squad skill learned or changed.
+pub const EX_SUB_PLEDGET_SKILL_ADD: i16 = 0x77;

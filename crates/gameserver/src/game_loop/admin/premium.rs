@@ -125,18 +125,7 @@ fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, a
     // any. Note the `break`: the first match wins, so a dual-boxed account only
     // gets one of its characters re-armed. `pc_cafe::run` re-checks
     // `PC_CAFE_RETAIL_LIKE` itself.
-    let online = world.clients.values().find_map(|cs| match cs {
-        crate::session::ClientSession::InGame(s) => {
-            let oid = s.player_object_id();
-            world
-                .objects
-                .get_component::<crate::model::Player>(&oid)
-                .filter(|p| p.account == account)
-                .map(|_| oid)
-        }
-        _ => None,
-    });
-    if let Some(oid) = online {
+    if let Some(oid) = online_player_of(world, account) {
         super::super::character::pc_cafe::run(world, oid);
     }
 }
@@ -181,6 +170,13 @@ fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&st
         return;
     }
     if get_premium_expiration(world, account) > 0 {
+        // `removePremiumStatus(account, true)`: the first online character of
+        // the account that has premium is told it is gone.
+        if let Some(oid) =
+            online_player_of(world, account).filter(|&oid| has_premium_status(world, oid))
+        {
+            send_premium_state(world, oid, false);
+        }
         let key = account.to_lowercase();
         world.premium.remove(&key);
         let _ = world
@@ -216,12 +212,52 @@ pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis
     let key = account.to_lowercase();
     let now = commons::util::now_millis();
     let new_end = now.max(get_premium_expiration(world, account)) + duration_millis;
+    // Java then walks the online players for the first of this account and,
+    // unless it already had premium, `setPremiumStatus(true)` →
+    // `ExBrPremiumState`.
+    let gaining = online_player_of(world, account).filter(|&oid| !has_premium_status(world, oid));
     world.premium.insert(key.clone(), new_end);
     let _ = world.db.send(crate::db::DbCommand::StorePremium {
         account_name: key,
         enddate: new_end,
     });
+    if let Some(oid) = gaining {
+        send_premium_state(world, oid, true);
+    }
     new_end
+}
+
+/// The first in-game character of `account` (Java's `World.getPlayers()`
+/// walk with `equalsIgnoreCase` and `break`).
+fn online_player_of(world: &World, account: &str) -> Option<i32> {
+    world.clients.values().find_map(|cs| match cs {
+        crate::session::ClientSession::InGame(s) => {
+            let oid = s.player_object_id();
+            world
+                .objects
+                .get_component::<crate::model::Player>(&oid)
+                .filter(|p| p.account.eq_ignore_ascii_case(account))
+                .map(|_| oid)
+        }
+        _ => None,
+    })
+}
+
+/// `Player.setPremiumStatus` → `ExBrPremiumState` to the player.
+fn send_premium_state(world: &World, object_id: i32, premium: bool) {
+    crate::game_loop::helpers::send_to_player(
+        world,
+        object_id,
+        crate::network::server_packets::ex_br_premium_state(object_id, premium),
+    );
+}
+
+/// `PremiumManager`'s `OnPlayerLogin` listener, registered only with the
+/// premium system on: `setPremiumStatus(expiration > now)` sends the flag.
+pub(crate) fn on_enter_world(world: &World, object_id: i32) {
+    if premium_system_enabled(world) {
+        send_premium_state(world, object_id, has_premium_status(world, object_id));
+    }
 }
 
 /// Format a UTC epoch-millis timestamp as `dd.MM.yyyy HH:mm` (Java uses

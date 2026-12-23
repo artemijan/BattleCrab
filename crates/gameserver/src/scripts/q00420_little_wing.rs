@@ -76,7 +76,7 @@ const DELUXE_STONE_BREAKERS: [i32; 13] = [
     23566, 23567, 23568, 23569, 23570, 23571, 23572, 23573, 23578, 23579, 23580, 23581, 23582,
 ];
 /// `NpcStringId.THE_STONE_THE_ELVEN_STONE_BROKE`.
-const NS_STONE_BROKE: i32 = 1000308;
+const THE_STONE_THE_ELVEN_STONE_BROKE: i32 = 42048;
 
 fn count(ctx: &QuestCtx, item: i32) -> i64 {
     ctx.quest_items_count(item)
@@ -411,7 +411,7 @@ impl QuestScript for Q00420LittleWing {
         if ctx.has_qs() && has(ctx, DELUXE_FAIRY_STONE) && ctx.roll(100) < 30 {
             ctx.take_items(DELUXE_FAIRY_STONE, -1);
             ctx.play_sound(quest_sounds::MIDDLE);
-            ctx.npc_say(NS_STONE_BROKE);
+            ctx.npc_say(THE_STONE_THE_ELVEN_STONE_BROKE);
         }
     }
 }

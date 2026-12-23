@@ -251,6 +251,30 @@ pub(crate) fn show_buy_window_taxed(
     inventory::block_inventory(world, player);
 }
 
+/// `bypass/npc/Wear.showWearWindow`: block the inventory and send the try-on
+/// list (`ShopPreviewList`) of buy list `list_id` — no merchant or
+/// `npcsAllowed` check, as in Java.
+pub(crate) fn show_wear_window(world: &mut World, client_id: u32, player: i32, list_id: i32) {
+    let Some(list) = world.data.buy_lists.get(list_id) else {
+        warn!("BuyList not found! BuyListId:{list_id}");
+        send_action_failed(world, client_id);
+        return;
+    };
+    let money = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .map_or(0, |inv| inv.adena());
+    let packet = trade::shop_preview_list(
+        list,
+        &world.data,
+        money,
+        crate::game_loop::skills::expertise::expertise_level(world, player),
+        i64::from(world.cfg.general.wear_price),
+    );
+    inventory::block_inventory(world, player);
+    helpers::send_to_client(world, client_id, packet);
+}
+
 /// Java's `CUSTOM_CB_SELL_LIST`: the community board's shop window, which
 /// needs no merchant. (Absent from this dist's buy lists, so a request against
 /// it ends at the false-list punishment, as in Java.)

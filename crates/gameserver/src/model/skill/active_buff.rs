@@ -69,6 +69,31 @@ pub struct ActiveBuff {
 pub struct BuffCasters(pub std::collections::HashMap<i32, i32>);
 
 impl ActiveBuff {
+    /// Java `Skill.isHealingPotionSkill()`: an `HP_RECOVER` abnormal. Its icon
+    /// goes to the short-buff slot (`ShortBuffStatusUpdate`), never to the
+    /// buff bars (`AbnormalStatusUpdate`, `PartySpelled`,
+    /// `ExOlympiadSpelledInfo`).
+    pub fn is_healing_potion(&self) -> bool {
+        self.abnormal_type == "HP_RECOVER"
+    }
+
+    /// Whether `EffectList.updateEffectIcons` puts this buff on the buff bars:
+    /// an active (not passive) buff, `isDisplayedForEffected()`, and not a
+    /// healing potion.
+    pub fn on_buff_bar(&self) -> bool {
+        !self.passive && self.displayed && !self.is_healing_potion()
+    }
+
+    /// Java `BuffInfo.getTime()`: whole seconds left at `now_tick` (10 ticks a
+    /// second); a permanent entry (`u64::MAX` expiry) reads `-1`.
+    pub fn remaining_secs(&self, now_tick: u64) -> i32 {
+        if self.expires_at_tick == u64::MAX {
+            -1
+        } else {
+            (self.expires_at_tick.saturating_sub(now_tick) / 10) as i32
+        }
+    }
+
     /// A synthetic **passive stat pump**: displayed, but with no abnormal state
     /// of its own, `Uncapped`, and never scheduled to expire.
     ///

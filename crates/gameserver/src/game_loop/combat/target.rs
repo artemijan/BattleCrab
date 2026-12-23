@@ -446,9 +446,17 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 // `Action`'s own `obj.onAction(player, false)` — select only,
                 // never an attack. So shift is not "an attack that refuses to
                 // move"; it is not an attack at all.
+                // `SummonClick` opens the owner's status window on any click
+                // of the targeted servitor, shift or not (`PetClick` wants
+                // an interact click, like every other NPC).
+                let own_servitor = crate::game_loop::servitor::owner_of(world, pkt.object_id)
+                    == Some(object_id)
+                    && !world
+                        .objects
+                        .has_component::<components::summons::PetOf>(&pkt.object_id);
                 if !already_targeted {
                     set_target(world, client_id, object_id, Some(pkt.object_id));
-                } else if !shift {
+                } else if !shift || own_servitor {
                     interact_with_npc(world, client_id, object_id, pkt.object_id);
                 }
             }
@@ -877,11 +885,34 @@ pub(crate) fn interact_with_npc(
     {
         return;
     }
-    // `PetAction`/`SummonAction`: the owner interacting with their **own**
+    // `PetClick`/`SummonClick`: the owner interacting with their **own**
     // summon never reaches the NPC talk/attack flow — Java shows the status
-    // window and fires `ON_PLAYER_SUMMON_TALK`, whose only listener on this
-    // dist is the Sin Eater's grumbling.
+    // window (`PetStatusShow`) and fires `ON_PLAYER_SUMMON_TALK`, whose only
+    // listener on this dist is the Sin Eater's grumbling.
     if crate::game_loop::servitor::owner_of(world, npc_object_id) == Some(object_id) {
+        let is_pet = world
+            .objects
+            .has_component::<components::summons::PetOf>(&npc_object_id);
+        // `PetClick`: beyond 150 the owner walks up first
+        // (`Intention.INTERACT`), which re-enters here on arrival.
+        // `SummonClick` has no range check.
+        if is_pet && !crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
+            crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
+            return;
+        }
+        let summon_type = i32::from(crate::game_loop::servitor::summon_type(
+            world,
+            npc_object_id,
+        ));
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::pet_status_show(summon_type, npc_object_id),
+        );
+        // Only `SummonClick` follows it with an `ActionFailed`.
+        if !is_pet {
+            helpers::send_action_failed(world, client_id);
+        }
         crate::scripts::sin_eater::on_summon_talk(world, npc_object_id);
         return;
     }

@@ -699,6 +699,20 @@ fn npc_bypass(
                 );
             }
         }
+        // `bypass/npc/Wear.java`: the try-on window (`Wear <buy list>`), any
+        // NPC, refused outright without `AllowWear`. A missing or non-numeric
+        // list id is Java's `return false` / swallowed exception.
+        "Wear" if world.cfg.general.allow_wear => {
+            if let Some(list_id) = command
+                .split_whitespace()
+                .nth(1)
+                .and_then(|s| s.parse::<i32>().ok())
+            {
+                crate::game_loop::commerce::shop::show_wear_window(
+                    world, client_id, object_id, list_id,
+                );
+            }
+        }
         // `bypasshandlers/Multisell.java`: the exchange windows every merchant,
         // pet manager, fisherman and Mammon html opens (`multisell <id>` full /
         // `exc_multisell <id>` inventory-only). Java parses the id off a fixed
@@ -792,6 +806,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "observesiege",
         "observeoracle",
         "Buy",
+        "Wear",
         "Augment",
         "ReleaseAttribute",
         "show_ensoul_window",

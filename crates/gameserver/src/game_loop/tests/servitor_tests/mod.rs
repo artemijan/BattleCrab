@@ -12,6 +12,7 @@ mod multi;
 mod naming;
 mod persistence;
 mod pet_items;
+mod pet_packets;
 mod pet_summon;
 mod progression;
 mod pvp;

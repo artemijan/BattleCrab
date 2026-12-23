@@ -40,6 +40,7 @@ mod creature;
 pub(crate) mod damage;
 mod dispel;
 mod gathering;
+pub(crate) mod icons;
 pub(crate) mod souls;
 pub(crate) mod summoning;
 pub(crate) mod support;

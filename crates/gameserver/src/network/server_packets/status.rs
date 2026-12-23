@@ -72,3 +72,11 @@ pub fn relation_changed(
     w.write_u8(pvp_flag);
     w.into_bytes()
 }
+
+/// Port of `serverpackets/ExBrPremiumState` — a player's premium flag.
+pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_BR_PREMIUM_STATE);
+    w.write_i32(object_id);
+    w.write_u8(u8::from(premium));
+    w.into_bytes()
+}

@@ -1052,6 +1052,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
     // tutorial window's entry point (it queues its own 26 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    // …and `PremiumManager`'s: the premium flag (`ExBrPremiumState`).
+    crate::game_loop::admin::premium::on_enter_world(world, object_id);
     crate::game_loop::upkeep::announcements::show(world, client_id, object_id);
     // `EnterWorld`'s `.expoff` notice.
     if crate::game_loop::helpers::player_var(world, object_id, "EXPOFF") == Some("true") {
@@ -1064,6 +1066,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `OnPlayerMenteeStatus` / `OnPlayerMentorStatus`, right after the login
     // event.
     crate::game_loop::social::mentoring::on_enter_world(world, object_id);
+    // `EnterWorld`: Dimensional Merchant items waiting → `ExNotifyPremiumItem`.
+    crate::game_loop::items::premium_items::on_enter_world(world, client_id, object_id);
     // Java `EnterWorld`'s `onTransaction(player, true, false)`: this character
     // is back for real, so whatever offline-shop rows it left behind go away.
     crate::game_loop::commerce::offline_trade::on_enter_world(world, object_id);

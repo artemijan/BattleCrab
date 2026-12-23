@@ -253,6 +253,33 @@ pub fn inventory_update_changes(
     inventory: Option<&crate::model::inventory::Inventory>,
     changes: &[crate::model::inventory::ItemChange],
 ) -> Vec<u8> {
+    item_changes_packet(0x21, data, inventory, changes)
+}
+
+/// `PetInventoryUpdate` (0xB4) — Java's `Pet.destroyItem` /
+/// `destroyItemByItemId` / `transferItem` tell the owner what changed in the
+/// pet's bag. The same `AbstractInventoryUpdate.writeItems` body as
+/// [`inventory_update_changes`]; `inventory` is the pet's, for the worn flag.
+pub fn pet_inventory_update_changes(
+    data: &GameData,
+    inventory: Option<&crate::model::inventory::Inventory>,
+    changes: &[crate::model::inventory::ItemChange],
+) -> Vec<u8> {
+    item_changes_packet(
+        crate::network::server_packets::opcodes::PET_INVENTORY_UPDATE,
+        data,
+        inventory,
+        changes,
+    )
+}
+
+/// `AbstractInventoryUpdate.writeItems` behind `opcode`.
+fn item_changes_packet(
+    opcode: u8,
+    data: &GameData,
+    inventory: Option<&crate::model::inventory::Inventory>,
+    changes: &[crate::model::inventory::ItemChange],
+) -> Vec<u8> {
     use crate::model::inventory::ItemChange;
     let mut w = PacketWriter::new();
     // A change whose template is missing is skipped, so count what is
@@ -268,7 +295,7 @@ pub fn inventory_update_changes(
             data.item_data.get(item.item_id).map(|t| (kind, item, t))
         })
         .collect();
-    w.write_u8(0x21);
+    w.write_u8(opcode);
     // Protocol 140: `byte 0, int 0, int n` in place of the `short n`.
     w.write_u8(0);
     w.write_i32(0);
@@ -574,17 +601,14 @@ pub fn abnormal_status_update(
     // Passive stand-ins (grade penalties) drive stats but never show as an
     // abnormal icon — Java adds them via `addSkill`, not the effect list.
     // `displayed` is Java's `isDisplayedForEffected()` gate on the same loop:
-    // a self-continuous skill's debuff is felt but never shown.
-    let shown = buffs.0.iter().filter(|b| !b.passive && b.displayed);
+    // a self-continuous skill's debuff is felt but never shown. A healing
+    // potion goes to the short-buff slot instead (`AbnormalStatusUpdate.addSkill`).
+    let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
     w.write_i16(shown.clone().count() as i16);
     for buff in shown {
         // Permanent (toggle / 0-`abnormalTime`) buffs carry a `u64::MAX`
         // sentinel expiry → Java's `-1` "infinite" duration.
-        let remaining_secs = if buff.expires_at_tick == u64::MAX {
-            -1
-        } else {
-            (buff.expires_at_tick.saturating_sub(now_tick) / 10) as i32
-        };
+        let remaining_secs = buff.remaining_secs(now_tick);
         w.write_i32(buff.skill_id);
         w.write_i16(buff.skill_level as i16);
         w.write_i16(0); // sub-level

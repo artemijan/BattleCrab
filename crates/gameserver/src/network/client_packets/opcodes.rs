@@ -229,3 +229,5 @@ pub const REQUEST_TUTORIAL_QUESTION_MARK: u8 = 0x87;
 pub const REQUEST_TUTORIAL_CLIENT_EVENT: u8 = 0x88;
 /// Extended packets: opcode 0xD0 + a 2-byte little-endian sub-opcode.
 pub const EX_PACKET: u8 = 0xD0;
+/// `RequestNetPing` (base 0xB1; the extended `NET_PING` 0xCE is another packet).
+pub const NET_PING: u8 = 0xB1;

@@ -516,6 +516,13 @@ pub(super) fn clip_html(html: &str) -> &str {
 /// owner. The owner gets `PetSummonInfo` (`PET_INFO`) instead, which is a flat
 /// packet with the fed/lifetime bar.
 ///
+/// With `pet` set it is `serverpackets/ExPetInfo` instead: Java's
+/// `Summon.sendInfo` / `broadcastNpcInfo` / `updateAbnormalVisualEffects`
+/// send that one for a pet. Its body is `SummonInfo`'s byte for byte (the two
+/// Java classes differ only in the opcode, an owner null check and whether the
+/// speed multipliers are read through `getStat()`), so only the header
+/// changes: `0xFE` + `EX_PET_INFO` in place of `SUMMON_INFO`.
+///
 /// The differences from `npc_info` are all summon-specific:
 /// * `TITLE` is always present and carries the **owner's name**, which is what
 ///   draws "Servitor of X" under the model;
@@ -545,6 +552,8 @@ pub fn summon_info(
     // `Summon.isBetrayed()` — Betray (1380) sets status bit `0x01`, which is
     // what makes a servitor auto-attackable by its own owner.
     betrayed: bool,
+    // `Summon.isPet()` — `ExPetInfo` rather than `SummonInfo`.
+    pet: bool,
 ) -> Vec<u8> {
     use NpcInfoType as T;
 
@@ -604,8 +613,13 @@ pub fn summon_info(
     }
     b.add(T::VisualState);
 
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SUMMON_INFO);
+    let mut w = if pet {
+        super::ex(opcodes::EX_PET_INFO)
+    } else {
+        let mut w = PacketWriter::new();
+        w.write_u8(opcodes::SUMMON_INFO);
+        w
+    };
     w.write_i32(object_id);
     w.write_u8(if summoned { 2 } else { 1 }); // 0=teleported 1=default 2=summoned
     w.write_i16(37); // mask_bits_37
@@ -680,6 +694,16 @@ pub fn set_summon_remain_time(max_time: i32, remaining: i32) -> Vec<u8> {
 pub fn pet_delete(summon_type: i32, object_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PET_DELETE);
+    w.write_i32(summon_type);
+    w.write_i32(object_id);
+    w.into_bytes()
+}
+
+/// `serverpackets/PetStatusShow` (0xB1) — `PetClick` / `SummonClick` open the
+/// summon's status window when its owner clicks it while it is the target.
+pub fn pet_status_show(summon_type: i32, object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_STATUS_SHOW);
     w.write_i32(summon_type);
     w.write_i32(object_id);
     w.into_bytes()
@@ -993,6 +1017,12 @@ pub fn ex_get_premium_item_list(
     w.into_bytes()
 }
 
+/// `ExNotifyPremiumItem`: the login notice that Dimensional Merchant items
+/// are waiting. Header only.
+pub fn ex_notify_premium_item() -> Vec<u8> {
+    super::ex(opcodes::EX_NOTIFY_PREMIUM_ITEM).into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use commons::network::PacketWriter;
@@ -1206,4 +1236,57 @@ mod tests {
         t.type_name = "Folk".into();
         assert_eq!(super::npc_title(&t, &cfg, None), "Raid Fighter");
     }
+}
+
+/// `ServerObjectInfo` (0x92): how a player is shown an NPC whose run speed is
+/// 0, in place of `NpcInfo`. Per viewer: `attackable` is
+/// `npc.isAutoAttackable(viewer)`, which also gates the HP pair. `collision`
+/// is the NPC's current `(radius, height)`.
+pub fn server_object_info(
+    v: &crate::model::npc::NpcView,
+    t: &NpcTemplate,
+    attackable: bool,
+    collision: (f64, f64),
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SERVER_OBJECT_INFO);
+    w.write_i32(v.npc.object_id);
+    w.write_i32(t.display_id + 1_000_000);
+    w.write_string(if t.server_side_name { &t.name } else { "" });
+    w.write_i32(i32::from(attackable));
+    w.write_i32(v.pos.x);
+    w.write_i32(v.pos.y);
+    w.write_i32(v.pos.z);
+    w.write_i32(v.pos.heading);
+    w.write_f64(1.0); // movement multiplier
+    w.write_f64(1.0); // attack speed multiplier
+    w.write_f64(collision.0);
+    w.write_f64(collision.1);
+    w.write_i32(if attackable {
+        v.vitals.cur_hp as i32
+    } else {
+        0
+    });
+    w.write_i32(if attackable { v.vitals.max_hp } else { 0 });
+    w.write_i32(1); // object type
+    w.write_i32(0); // special effects
+    w.into_bytes()
+}
+
+/// `NpcInfoAbnormalVisualEffect` (0x4B): an NPC's abnormal visual effects
+/// alone, sent when they change (`Npc.updateAbnormalVisualEffects`).
+pub fn npc_info_abnormal_visual_effect(
+    object_id: i32,
+    transformation_display_id: i32,
+    abnormal_visuals: &[i16],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT);
+    w.write_i32(object_id);
+    w.write_i32(transformation_display_id);
+    w.write_i16(abnormal_visuals.len() as i16);
+    for &id in abnormal_visuals {
+        w.write_i16(id);
+    }
+    w.into_bytes()
 }
