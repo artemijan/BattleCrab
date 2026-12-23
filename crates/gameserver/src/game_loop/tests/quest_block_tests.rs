@@ -3,7 +3,7 @@
 //! a raid's corpse, and that the engine really tells the quests of a line on
 //! the world channel, of learned abilities and of a siege's end.
 
-use super::talking_island_tests::{PLAYER, SPOT, kill, npc_here, ti_world};
+use super::talking_island_tests::{PLAYER, SPOT, complete, kill, npc_here, ti_world};
 use super::tauti_tests::{RAID, alive, give_quest, raid};
 use super::*;
 use crate::game_loop::quests::notify_skill_see;
@@ -189,6 +189,71 @@ fn gabrielle_takes_one_mark_for_the_herald() {
     assert_eq!(quest_cond(&world, PLAYER, AUDIENCE), Some(3));
     assert_eq!(hold(&world, MARK), 1);
     assert_eq!(hold(&world, 3890), 1, "the Herald of Slayer");
+}
+
+/// Round 6: 738's start button refuses a player with Tarti's ten reports,
+/// as her talk does; with nine it starts.
+#[test]
+fn tarti_takes_no_one_with_the_ten_reports() {
+    const QUEST: &str = "Q00738_DimensionalExplorationOfTheUnworldlyVisitors";
+    const REPORT: i32 = 48_164;
+    for (reports, starts) in [(9, true), (10, false)] {
+        let (mut world, mut rx) = ti_world(95);
+        complete(&mut world, "Q10571_StrategicReconciliation");
+        give_item(&mut world, PLAYER, 990_738, REPORT, reports);
+        let tarti = npc_here(&mut world, 34_360);
+        drain(&mut rx);
+        talk(&mut world, tarti, QUEST);
+        let page = any_html(&mut rx);
+        assert_eq!(page.contains("dimension investigation"), !starts, "{page}");
+        event(&mut world, tarti, QUEST, "34360-04.htm");
+        assert_eq!(
+            quest_cond(&world, PLAYER, QUEST) == Some(1),
+            starts,
+            "{reports} reports"
+        );
+    }
+}
+
+/// Round 6: the Dark Rider counts for 760 in the killer's party within
+/// `AltPartyRange` only (F202), not for a member far away.
+#[test]
+fn the_dark_rider_counts_for_the_party_in_range() {
+    const QUEST: &str = "Q00760_BlockTheExit";
+    const FAR: i32 = 7_960;
+    let (mut world, _rx) = at_step(99, QUEST, "1");
+    let _far_rx = ingame_player(&mut world, 2, FAR, SPOT.0 + 20_000, SPOT.1, SPOT.2);
+    give_quest(&mut world, FAR, QUEST, "1");
+    make_party(&mut world, &[PLAYER, FAR], LootRule::FindersKeepers);
+    kill(&mut world, 26_102);
+    assert_eq!(quest_cond(&world, PLAYER, QUEST), Some(2));
+    assert_eq!(quest_cond(&world, FAR, QUEST), Some(1), "too far away");
+}
+
+/// Round 6: Krenaht pays 843 to a player who has since lost a level, as in
+/// Java; the reward has no level check.
+#[test]
+fn krenaht_pays_a_player_below_the_quests_level() {
+    const QUEST: &str = "Q00843_GiantEvolutionControl";
+    let (mut world, _rx) = at_step(99, QUEST, "4");
+    let krenaht = npc_here(&mut world, 34_237);
+    world.force_rolls([0]);
+    menu(&mut world, PLAYER, krenaht, 843, 3101);
+    assert!(quest_completed(&world, PLAYER, QUEST));
+    assert_eq!(hold(&world, 47_184), 1, "the basic supply box");
+}
+
+/// Round 6: alone, a 783 hunter is counted within `AltPartyRange` of the
+/// kill, as Java's `getRandomPartyMemberState` measures, not within 1000.
+#[test]
+fn a_lone_vestige_hunter_is_counted_within_party_range() {
+    const QUEST: &str = "Q00783_VestigeOfTheMagicPower";
+    let (mut world, _rx) = at_step(99, QUEST, "2");
+    let smaug =
+        game_loop::npc::spawn_npc_at(&mut world, 23_384, SPOT.0 + 1_200, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
+    game_loop::npc::npc_do_die(&mut world, smaug, PLAYER);
+    assert_eq!(hold(&world, 46_557), 1, "a fragment at 1200");
 }
 
 /// 456: the corpses give to those of the channel who fought.

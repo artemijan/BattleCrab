@@ -4,7 +4,10 @@
 //! Trackers' trust; an amity token doubles the pay. F176 on the start button.
 //! F237: Krenaht never gave the shine stone he talks of, and offered the
 //! trusted the smaller mission only, once the window was closed. The weekly
-//! request (837) it reports to is an empty shell in Java.
+//! request (837) it reports to is an empty shell in Java. The larger
+//! mission's plain reward (3201) draws its box as the amity one (3202) does:
+//! Java's 3201 copies the smaller mission's draw. Round 6: the reward has no
+//! level check, as in Java.
 
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -163,9 +166,9 @@ impl QuestScript for Q00843GiantEvolutionControl {
                 ctx.give_items(SHINE_STONE, 1);
                 page("10a")
             }
-            3101 | 3102 | 3201 | 3202
-                if ctx.cond() == reply / 100 - 30 + 3 && ctx.player_level() >= MIN_LEVEL =>
-            {
+            // Round 6: no level check here, as in Java; one had made a
+            // player who lost a level to a death wait, with no page, for it.
+            3101 | 3102 | 3201 | 3202 if ctx.cond() == reply / 100 - 30 + 3 => {
                 let size = reply / 100 - 30;
                 let tier = ["", "a"][size as usize - 1];
                 let doubled = reply % 100 == 2;

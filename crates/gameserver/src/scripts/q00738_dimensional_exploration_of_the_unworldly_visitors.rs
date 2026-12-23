@@ -1,7 +1,8 @@
 //! Dimensional Exploration Of The Unworldly Visitors (738) — port of
 //! `dist/game/data/scripts/quests/Q00738_DimensionalExplorationOfTheUnworldlyVisitors/`:
 //! Fifty fragments of dimensional energy for Tarti of the Dimensional Crack,
-//! daily, between 95 and 106. F176 on the start button.
+//! daily, between 95 and 106. F176 on the start button. Round 6: the start
+//! button refuses a player with the ten reports, as the talk does.
 
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -15,6 +16,12 @@ const DIMENSIONAL_ENERGY_FRAGMENT: i32 = 48163;
 const DIMENSIONAL_EXPLORATION_REPORT: i32 = 48164;
 const MIN_LEVEL: i32 = 95;
 const MAX_LEVEL: i32 = 106;
+
+/// Ten reports end Tarti's investigation. Java asks `== 10`, which only an
+/// eleventh report, got through its unchecked start button, gets past.
+fn done_for_good(ctx: &QuestCtx) -> bool {
+    ctx.quest_items_count(DIMENSIONAL_EXPLORATION_REPORT) >= 10
+}
 
 pub struct Q00738DimensionalExplorationOfTheUnworldlyVisitors;
 
@@ -60,7 +67,12 @@ impl QuestScript for Q00738DimensionalExplorationOfTheUnworldlyVisitors {
         match event {
             "34360-02.htm" | "34360-03.htm" => {}
             "34360-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // Round 6: the start button checks the ten reports as the talk
+                // does (`34360-08.html`).
+                if !ctx.is_created()
+                    || self.start_condition_html(ctx).is_some()
+                    || done_for_good(ctx)
+                {
                     return None;
                 }
                 ctx.start_quest();
@@ -88,12 +100,7 @@ impl QuestScript for Q00738DimensionalExplorationOfTheUnworldlyVisitors {
             }
         }
         let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _)
-                if ctx.is_created()
-                    && ctx.quest_items_count(DIMENSIONAL_EXPLORATION_REPORT) >= 10 =>
-            {
-                "34360-08.html"
-            }
+            (_, _) if ctx.is_created() && done_for_good(ctx) => "34360-08.html",
             (_, _) if ctx.is_created() => "34360-01.htm",
             (_, 1) if ctx.is_started() => "34360-05.html",
             (_, _) if ctx.is_started() => "34360-06.html",
