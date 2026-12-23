@@ -80,15 +80,17 @@ fn strip_hero_items(world: &mut World, hero: i32) {
 /// `Olympiad.loadNoblesRank`: rank the classified nobles (≥ 10 matches) by points
 /// into percentile tiers — 1 (top 1 %), 2 (10 %), 3 (25 %), 4 (50 %), 5 (rest).
 fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
-    let mut classified: Vec<(i32, i32)> = world
+    let mut classified: Vec<(i32, (i32, i32, i32))> = world
         .olympiad
         .nobles
         .iter()
         .filter(|(_, n)| n.comp_done >= world.cfg.olympiad.min_matches_for_points)
-        .map(|(&id, n)| (id, n.points))
+        .map(|(&id, n)| (id, (n.points, n.comp_done, n.comp_won)))
         .collect();
-    // Highest points first (Java orders the query by points DESC).
-    classified.sort_by_key(|b| std::cmp::Reverse(b.1));
+    // Java's `ORDER BY olympiad_points DESC, competitions_done DESC,
+    // competitions_won DESC`. A full tie falls to the character id, so the
+    // order does not hang on `HashMap` iteration.
+    classified.sort_by_key(|&(id, key)| (std::cmp::Reverse(key), id));
 
     let total = classified.len() as f64;
     let mut r1 = (total * 0.01).round() as usize;
@@ -381,7 +383,10 @@ pub(crate) fn class_leader_board(world: &World, class_id: i32) -> Vec<String> {
 pub(crate) fn handle_validation_end(world: &mut World) {
     world.olympiad.period = 0;
     world.olympiad.current_cycle += 1;
-    world.olympiad.nobles.clear(); // `deleteNobles` (TRUNCATE olympiad_nobles)
+    // `deleteNobles`: `TRUNCATE olympiad_nobles`, then the map. The rows have
+    // to go too, or the boot load brings the old round's records back.
+    world.olympiad.nobles.clear();
+    let _ = world.db.send(DbCommand::DeleteOlympiadNobles);
     crate::game_loop::helpers::announce_to_all_online(
         world,
         "Olympiad Validation Period has ended",

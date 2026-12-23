@@ -516,13 +516,18 @@ pub enum DbCommand {
         next_weekly_change: i64,
         nobles: Vec<OlympiadNobleRow>,
     },
+    /// `Olympiad.deleteNobles`' `TRUNCATE olympiad_nobles`: a new round starts
+    /// with no noble records, so the old ones must not come back at the next
+    /// boot. Sent ahead of the round's first `SaveOlympiad`.
+    DeleteOlympiadNobles,
     /// `Hero.deleteItemsInDb`: delete the rows of these item ids owned by any
     /// character whose access level is not above 0.
     DeleteHeroItems {
         item_ids: Vec<i32>,
     },
-    /// `Hero.computeNewHeroes` — replace the `heroes` table with the new crown
-    /// (all `played = 1`, `claimed = 'false'`).
+    /// `Hero.computeNewHeroes` — `updateHeroes(true)` (`played = 0` on every
+    /// row, which is kept for its hero count), then the new crown upserted
+    /// with `played = 1`, `claimed = 'false'`.
     SaveHeroes {
         heroes: Vec<HeroRow>,
     },

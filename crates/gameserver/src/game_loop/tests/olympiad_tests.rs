@@ -702,6 +702,7 @@ fn heroes_persist_and_apply_on_login() {
             // crown carries hero status across a login.
             claimed: true,
         }],
+        vec![(100, 2)],
         vec![],
         vec![],
     );
@@ -1261,8 +1262,8 @@ fn a_crowned_hero_has_no_status_until_they_claim_it() {
         "an unclaimed crown carries no hero status"
     );
 
-    // A clan of level 3+ is paid the hero reputation on the claim.
-    let clan_id = hero_clan(&mut world, 100, 3);
+    // A clan of level 5+ is paid the hero reputation on the claim.
+    let clan_id = hero_clan(&mut world, 100, 5);
     let before = world.clans[&clan_id].reputation_score;
     drain(&mut rx);
     drain_db(&mut db_rx);
@@ -1499,4 +1500,330 @@ fn a_season_end_strips_the_old_heroes_hero_items() {
         c,
         crate::db::DbCommand::DeleteHeroItems { item_ids } if item_ids.contains(&6611)
     )));
+}
+
+// ---------------------------------------------------------------------------
+// Parity audit 3: Olympiad and heroes
+// ---------------------------------------------------------------------------
+
+/// `ValidationEndTask.deleteNobles`: `TRUNCATE olympiad_nobles` goes to the
+/// database ahead of the new round's save, so a restart cannot bring the old
+/// round's nobles back.
+#[test]
+fn a_new_round_deletes_the_noble_rows() {
+    use crate::db::DbCommand;
+    let (mut world, _tx, mut db_rx, _l) = test_world();
+    insert_noble(&mut world, 100, 88, 50, 15, 5);
+    world.olympiad.period = 1;
+    drain_db(&mut db_rx);
+
+    crate::game_loop::olympiad::handle_validation_end(&mut world);
+
+    let cmds = drain_db(&mut db_rx);
+    let delete = cmds
+        .iter()
+        .position(|c| matches!(c, DbCommand::DeleteOlympiadNobles))
+        .expect("the noble rows are deleted");
+    let save = cmds
+        .iter()
+        .position(|c| matches!(c, DbCommand::SaveOlympiad { .. }))
+        .expect("the new round is saved");
+    assert!(delete < save, "deleted before the new round's save");
+}
+
+/// The bank of one offline noble's trade points, from the round end's
+/// `StoreCharVar` commands.
+fn banked_points(cmds: &[crate::db::DbCommand], oid: i32) -> Option<String> {
+    cmds.iter().find_map(|c| match c {
+        crate::db::DbCommand::StoreCharVar {
+            char_id,
+            var,
+            value,
+        } if *char_id == oid && var == crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR => {
+            Some(value.clone())
+        }
+        _ => None,
+    })
+}
+
+/// `loadNoblesRank` orders by points, then matches, then wins. Two nobles on
+/// equal points: rank 1 (60) goes to the one with more matches, the other
+/// falls to rank 3 (45); each adds 10 for a won match. The ids are chosen so
+/// that an id order would pick the other one.
+#[test]
+fn rank_ties_go_to_matches_then_wins() {
+    let (mut world, _tx, mut db_rx, _l) = test_world();
+    world.olympiad.period = 0;
+    insert_noble(&mut world, 300, 2, 50, 15, 5);
+    insert_noble(&mut world, 200, 2, 50, 12, 5);
+
+    crate::game_loop::olympiad::handle_olympiad_end(&mut world);
+    let cmds = drain_db(&mut db_rx);
+    assert_eq!(banked_points(&cmds, 300).as_deref(), Some("70"));
+    assert_eq!(banked_points(&cmds, 200).as_deref(), Some("55"));
+
+    // Equal points and matches: more wins comes first.
+    let (mut world, _tx, mut db_rx, _l) = test_world();
+    world.olympiad.period = 0;
+    insert_noble(&mut world, 300, 2, 50, 15, 6);
+    insert_noble(&mut world, 200, 2, 50, 15, 5);
+
+    crate::game_loop::olympiad::handle_olympiad_end(&mut world);
+    let cmds = drain_db(&mut db_rx);
+    assert_eq!(banked_points(&cmds, 300).as_deref(), Some("70"));
+    assert_eq!(banked_points(&cmds, 200).as_deref(), Some("55"));
+}
+
+/// `Olympiad.load` with the round's end already past: `setNewOlympiadEnd`
+/// moves the weekly refresh a full week on from boot, instead of firing the
+/// overdue one at once.
+#[test]
+fn an_expired_round_at_boot_moves_the_weekly_refresh_on() {
+    let (mut world, _tx, _db, _l) = test_world();
+    world.olympiad.period = 0;
+    world.olympiad.olympiad_end = MON_1800 - 40 * MS_PER_DAY;
+    world.olympiad.next_weekly_change = MON_1800 - 30 * MS_PER_DAY;
+
+    crate::game_loop::olympiad::schedule_at_boot_at(&mut world, MON_1800);
+
+    assert_eq!(
+        world.olympiad.next_weekly_change,
+        MON_1800 + world.cfg.olympiad.weekly_period_ms,
+        "a week from boot"
+    );
+    assert!(world.olympiad.olympiad_end > MON_1800, "a new round end");
+
+    // A round still running keeps its persisted refresh.
+    let (mut world, _tx, _db, _l) = test_world();
+    world.olympiad.period = 0;
+    world.olympiad.olympiad_end = MON_1800 + 10 * MS_PER_DAY;
+    world.olympiad.next_weekly_change = MON_1800 + 2 * MS_PER_DAY;
+
+    crate::game_loop::olympiad::schedule_at_boot_at(&mut world, MON_1800);
+
+    assert_eq!(world.olympiad.next_weekly_change, MON_1800 + 2 * MS_PER_DAY);
+    assert_eq!(world.olympiad.olympiad_end, MON_1800 + 10 * MS_PER_DAY);
+}
+
+/// J (not copied): Java's fought-out tie never counts `competitions_drawn`.
+/// The port counts it for both.
+#[test]
+fn a_fought_tie_counts_a_draw() {
+    let (mut world, _tx, _db, _l) = test_world();
+    stage_match(&mut world, 100, 200, 30, 20);
+
+    run_to_verdict(&mut world);
+
+    for oid in [100, 200] {
+        assert_eq!(world.olympiad.nobles[&oid].comp_drawn, 1);
+    }
+}
+
+/// `Hero.claimHero` pays the clan only from clan level 5.
+#[test]
+fn a_level_4_clan_gets_no_hero_reputation() {
+    let (mut world, _tx, _db, _l) = test_world();
+    world
+        .data
+        .categories
+        .insert_for_test("SIXTH_CLASS_GROUP", &[88]);
+    let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    insert_noble(&mut world, 100, 88, 50, 15, 5);
+    world.olympiad.period = 0;
+    crate::game_loop::olympiad::handle_olympiad_end(&mut world);
+    let clan_id = hero_clan(&mut world, 100, 4);
+    drain(&mut rx);
+
+    crate::game_loop::olympiad::claim_hero(&mut world, 100);
+
+    assert_eq!(world.clans[&clan_id].reputation_score, 0, "no reputation");
+    assert!(
+        !got_sm(
+            &drain(&mut rx),
+            crate::network::server_packets::sm_ids::CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION
+        ),
+        "and no clan message"
+    );
+    assert!(
+        world.olympiad.is_hero(100),
+        "the claim itself still goes through"
+    );
+}
+
+/// `claimHero`'s `setHeroGained` + `loadDiary`: the "Gained Hero status"
+/// entry is in the diary window at once, not after a restart.
+#[test]
+fn a_claimed_crown_shows_in_the_diary_at_once() {
+    let (mut world, _tx, _db, _l) = test_world();
+    world
+        .data
+        .categories
+        .insert_for_test("SIXTH_CLASS_GROUP", &[88]);
+    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    insert_noble(&mut world, 100, 88, 50, 15, 5);
+    world.olympiad.period = 0;
+    crate::game_loop::olympiad::handle_olympiad_end(&mut world);
+
+    crate::game_loop::olympiad::claim_hero(&mut world, 100);
+
+    let actions: Vec<(i8, i32)> = world.olympiad.hero_diary[&100]
+        .iter()
+        .map(|e| (e.action, e.param))
+        .collect();
+    assert_eq!(actions, vec![(2, 0)], "ACTION_HERO_GAINED, live");
+}
+
+/// `Attackable`'s raid-point award: `Hero.setRBkilled` for each noble who
+/// gets raid points — a `heroes_diary` row (action 1, the boss's npc id) and
+/// the live entry. A non-noble gets no diary line.
+#[test]
+fn a_raid_kill_reaches_a_nobles_hero_diary() {
+    use crate::db::DbCommand;
+    const BOSS_NPC: i32 = 29001;
+    let (mut world, mut db_rx, _l) = combat_test_world();
+    register_npc_hp(&mut world, BOSS_NPC, "RaidBoss", 20, 100_000.0);
+    let mut t = world.data.npc_data.get(BOSS_NPC).unwrap().clone();
+    t.raid_points = 100.0;
+    world.data.npc_data.insert_for_test(t);
+
+    for (noble, oid) in [(true, 9950), (false, 9951)] {
+        let boss = NPC_OID + 40 + (oid - 9950);
+        let _rx = ingame_caster(&mut world, oid as u32, oid, 0, 0);
+        if noble {
+            ennoble(&mut world, oid);
+        }
+        add_test_npc(&mut world, boss, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
+        world
+            .objects
+            .get_component_mut::<AggroList>(&boss)
+            .unwrap()
+            .0
+            .entry(oid)
+            .or_default()
+            .damage = 500.0;
+        drain_db(&mut db_rx);
+
+        crate::game_loop::npc::npc_do_die(&mut world, boss, oid);
+
+        let rows: Vec<(i32, i32)> = drain_db(&mut db_rx)
+            .into_iter()
+            .filter_map(|c| match c {
+                DbCommand::SaveHeroDiary {
+                    char_id,
+                    action,
+                    param,
+                    ..
+                } => Some((char_id, action * 100_000 + param)),
+                _ => None,
+            })
+            .collect();
+        let live: Vec<(i8, i32)> = world
+            .olympiad
+            .hero_diary
+            .get(&oid)
+            .map(|d| d.iter().map(|e| (e.action, e.param)).collect())
+            .unwrap_or_default();
+        if noble {
+            assert_eq!(rows, vec![(oid, 100_000 + BOSS_NPC)], "the diary row");
+            assert_eq!(live, vec![(1, BOSS_NPC)], "and the live entry");
+        } else {
+            assert!(rows.is_empty() && live.is_empty(), "not a noble: no diary");
+        }
+    }
+}
+
+/// `computeNewHeroes` keeps every `heroes` row (`played = 0`) and counts on
+/// from it: a hero who sat a round out is on their second crown, not a first.
+#[test]
+fn a_hero_who_skipped_a_round_counts_on() {
+    use crate::db::DbCommand;
+    let (mut world, _tx, mut db_rx, _l) = test_world();
+    world
+        .data
+        .categories
+        .insert_for_test("SIXTH_CLASS_GROUP", &[88]);
+    // No current crown; char 100 was hero once, two rounds ago.
+    crate::game_loop::olympiad::apply_heroes_loaded(
+        &mut world,
+        vec![],
+        vec![(100, 1)],
+        vec![],
+        vec![],
+    );
+    insert_noble(&mut world, 100, 88, 50, 15, 5);
+    world.olympiad.period = 0;
+    drain_db(&mut db_rx);
+
+    crate::game_loop::olympiad::handle_olympiad_end(&mut world);
+
+    let heroes = drain_db(&mut db_rx)
+        .into_iter()
+        .find_map(|c| match c {
+            DbCommand::SaveHeroes { heroes } => Some(heroes),
+            _ => None,
+        })
+        .expect("SaveHeroes emitted");
+    assert_eq!(heroes[0].count, 2, "second crown");
+    assert_eq!(world.olympiad.hero_counts[&100], 2);
+}
+
+const HERO_SKILL: i32 = 395;
+
+/// `setHero(false)` removes the hero skills with `cancelEffect`, so a running
+/// hero buff ends with the crown.
+#[test]
+fn losing_the_crown_ends_a_running_hero_buff() {
+    let (mut world, _tx, _db, _l) = test_world();
+    world
+        .data
+        .skill_trees
+        .set_hero_skills_for_test(vec![(HERO_SKILL, 1)]);
+    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    crate::game_loop::admin::hero::set_hero(&mut world, 100, true);
+    assert!(knows(&world, HERO_SKILL, 100));
+    give_flag_buff(&mut world, 100, HERO_SKILL, 0);
+
+    crate::game_loop::admin::hero::set_hero(&mut world, 100, false);
+
+    assert!(!knows(&world, HERO_SKILL, 100), "the skill is gone");
+    assert!(
+        !all_buff_ids(&world, 100).contains(&HERO_SKILL),
+        "and so is its running effect"
+    );
+}
+
+/// The subclass bank does not keep the hero skills: uncrowned while on a
+/// subclass, a former hero gets none back on returning to the base class. A
+/// hero still crowned gets them back (`regiveTemporarySkills`).
+#[test]
+fn hero_skills_do_not_come_back_from_the_subclass_bank() {
+    use crate::game_loop::character::subclass::{add_subclass, set_active_class};
+    for still_hero in [false, true] {
+        let (mut world, _db, _l) = combat_test_world();
+        let base = world.data.player_templates.get(0).unwrap().clone();
+        let mut sub = base.clone();
+        sub.class_id = 3;
+        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![base, sub]);
+        world
+            .data
+            .skill_trees
+            .set_hero_skills_for_test(vec![(HERO_SKILL, 1)]);
+        let _rx = ingame_caster(&mut world, 1, 2001, 0, 0);
+        add_subclass(&mut world, 2001, 3).unwrap();
+        crate::game_loop::admin::hero::set_hero(&mut world, 2001, true);
+        assert!(knows(&world, HERO_SKILL, 2001));
+
+        assert!(set_active_class(&mut world, 2001, 1));
+        assert!(!knows(&world, HERO_SKILL, 2001), "none on the subclass");
+        if !still_hero {
+            crate::game_loop::admin::hero::set_hero(&mut world, 2001, false);
+        }
+        assert!(set_active_class(&mut world, 2001, 0));
+
+        assert_eq!(
+            knows(&world, HERO_SKILL, 2001),
+            still_hero,
+            "hero skills on the base class only while still a hero"
+        );
+    }
 }

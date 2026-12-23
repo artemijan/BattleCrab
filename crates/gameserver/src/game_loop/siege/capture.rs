@@ -84,10 +84,8 @@ const HERO_ACTION_CASTLE_TAKEN: i32 = 3;
 /// Java `endSiege`'s `Hero.setCastleTaken` loop: every online **noble** member
 /// of the capturing clan gets a `heroes_diary` "castle taken" entry (the
 /// hero-eligibility record). A player's object id is their character id, so it
-/// keys the diary row directly. The in-memory hero-diary display (only for a
-/// currently-crowned hero) isn't modelled, so only the persistent row is written.
+/// keys the diary row directly; the live diary gets the entry too.
 pub(super) fn record_castle_taken_for_nobles(world: &mut World, clan_id: i32, castle_id: i32) {
-    let now = commons::util::now_millis();
     let nobles: Vec<i32> = crate::game_loop::clans::online_members(world, clan_id)
         .into_iter()
         .filter(|oid| {
@@ -98,12 +96,12 @@ pub(super) fn record_castle_taken_for_nobles(world: &mut World, clan_id: i32, ca
         })
         .collect();
     for char_id in nobles {
-        let _ = world.db.send(DbCommand::SaveHeroDiary {
+        crate::game_loop::olympiad::record_hero_diary(
+            world,
             char_id,
-            time: now,
-            action: HERO_ACTION_CASTLE_TAKEN,
-            param: castle_id,
-        });
+            HERO_ACTION_CASTLE_TAKEN,
+            castle_id,
+        );
     }
 }
 

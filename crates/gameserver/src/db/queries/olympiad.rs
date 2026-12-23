@@ -99,20 +99,28 @@ async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
         })
         .collect()
 }
-/// `Hero.init` — the currently-crowned heroes (`heroes` rows with `played = 1`).
-pub(crate) async fn load_heroes(db: &DatabaseConnection) -> Vec<HeroRow> {
+/// `Hero.init` — the currently-crowned heroes (`heroes` rows with `played = 1`),
+/// and `GET_ALL_HEROES`' `(charId, count)` of every row, past heroes included
+/// (`COMPLETE_HEROS`), so a hero crowned again counts on from it.
+pub(crate) async fn load_heroes(db: &DatabaseConnection) -> (Vec<HeroRow>, Vec<(i32, i32)>) {
     // The name/clan half of the row lives on `characters`; Java reads it
     // through `CharInfoTable` for the same reason there is no FK to follow.
-    let heroes = entity::heroes::Entity::find()
-        .filter(entity::heroes::Column::Played.eq(1))
+    let (heroes, past): (Vec<_>, Vec<_>) = entity::heroes::Entity::find()
         .all(db)
         .await
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .partition(|h| h.played == 1);
+    let counts = heroes
+        .iter()
+        .chain(&past)
+        .map(|h| (h.char_id, h.count))
+        .collect();
     if heroes.is_empty() {
-        return Vec::new();
+        return (Vec::new(), counts);
     }
     let chars = characters_by_id(db, heroes.iter().map(|h| h.char_id)).await;
-    heroes
+    let rows = heroes
         .into_iter()
         .map(|h| {
             let c = chars.iter().find(|c| c.char_id == h.char_id);
@@ -128,7 +136,8 @@ pub(crate) async fn load_heroes(db: &DatabaseConnection) -> Vec<HeroRow> {
                 claimed: h.claimed == "true",
             }
         })
-        .collect()
+        .collect();
+    (rows, counts)
 }
 /// Every hero-diary entry (Java `Hero.loadDiary` per hero, batched here into one
 /// query), oldest first: `(charId, time, action, param)`.

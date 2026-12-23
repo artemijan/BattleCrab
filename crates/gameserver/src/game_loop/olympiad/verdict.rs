@@ -75,12 +75,20 @@ pub(super) fn validate_winner(world: &mut World, arena: usize) {
                 update(world, &m, side, |n| n.comp_lost += 1);
             }
         }
-        Verdict::Tie => broadcast_sm(
-            world,
-            arena,
-            sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE,
-            &[],
-        ),
+        Verdict::Tie => {
+            broadcast_sm(
+                world,
+                arena,
+                sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE,
+                &[],
+            );
+            // J: Java's fought-out tie never calls `updateStat(COMP_DRAWN, 1)`
+            // (only an unreachable both-offline branch does), so
+            // `competitions_drawn` stays 0. The port counts the draw.
+            for side in 0..2 {
+                update(world, &m, side, |n| n.comp_drawn += 1);
+            }
+        }
         Verdict::Default(_) => {}
     }
     for side in 0..2 {

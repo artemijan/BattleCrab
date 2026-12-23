@@ -131,29 +131,35 @@ fn fire_at(world: &World, delay_ms: i64) -> u64 {
 /// `Olympiad.init` + `scheduleWeeklyChange`). Called once the persisted state
 /// has been applied.
 pub(crate) fn schedule_at_boot(world: &mut World) {
-    let now = commons::util::now_millis();
+    schedule_at_boot_at(world, commons::util::now_millis());
+}
 
-    // Weekly refresh: at the persisted instant (or soon, if it has passed).
-    let wk_delay = world.olympiad.next_weekly_change - now;
-    world.scheduler.schedule(
-        fire_at(world, wk_delay),
-        ScheduledTask::OlympiadWeeklyChange,
-    );
-
+/// [`schedule_at_boot`] at a given instant.
+pub(crate) fn schedule_at_boot_at(world: &mut World, now: i64) {
     if world.olympiad.period == 0 {
         // Competition period: arm the window + the month-end round transition.
         arm_comp_schedule(world, now);
-        if world.olympiad.olympiad_end <= now {
-            // Fresh install, or the end elapsed while the server was down: set a
-            // new period boundary rather than ending instantly.
-            world.olympiad.olympiad_end = next_olympiad_end(&world.cfg.olympiad, now);
+        if world.olympiad.olympiad_end == 0 || world.olympiad.olympiad_end < now {
+            // Fresh install, or the end elapsed while the server was down:
+            // `setNewOlympiadEnd`, which sets a new end and moves the weekly
+            // refresh a full week (or half) on from now.
+            begin_round(world, now);
+        } else {
+            // `scheduleWeeklyChange`: at the persisted instant, or at once if
+            // it has passed.
+            let wk_delay = world.olympiad.next_weekly_change - now;
+            world.scheduler.schedule(
+                fire_at(world, wk_delay),
+                ScheduledTask::OlympiadWeeklyChange,
+            );
         }
         world.scheduler.schedule(
             fire_at(world, world.olympiad.olympiad_end - now),
             ScheduledTask::OlympiadEnd,
         );
     } else {
-        // Validation period: only the transition back to a new cycle is armed.
+        // Validation period: only the transition back to a new cycle is armed;
+        // its `setNewOlympiadEnd` arms the weekly refresh again.
         world.scheduler.schedule(
             fire_at(world, world.olympiad.validation_end - now),
             ScheduledTask::OlympiadValidationEnd,
@@ -305,8 +311,8 @@ mod verdict;
 
 pub(crate) use heroes::{
     apply_hero_fights, apply_heroes_loaded, claim_hero, compute_heroes,
-    handle_request_write_hero_words, on_enter_world, send_hero_list, show_hero_diary,
-    show_hero_fights,
+    handle_request_write_hero_words, on_enter_world, record_hero_diary, send_hero_list,
+    show_hero_diary, show_hero_fights,
 };
 use matches::is_online;
 pub(crate) use matches::{handle_game_manager, handle_game_task, in_match};

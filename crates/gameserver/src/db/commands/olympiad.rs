@@ -72,9 +72,23 @@ pub(super) async fn save_olympiad(
     }
 }
 
+pub(super) async fn delete_olympiad_nobles(db: &DatabaseConnection) {
+    warn_err(
+        entity::olympiad_nobles::Entity::delete_many()
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_heroes(db: &DatabaseConnection, heroes: Vec<HeroRow>) {
-    // `Hero.computeNewHeroes` replaces the active crown.
-    warn_err(entity::heroes::Entity::delete_many().exec(db).await);
+    // `Hero.computeNewHeroes`: `UPDATE heroes SET played = 0`, then the new
+    // crown. The old rows stay, so a hero crowned again counts on from them.
+    warn_err(
+        entity::heroes::Entity::update_many()
+            .col_expr(entity::heroes::Column::Played, 0.into())
+            .exec(db)
+            .await,
+    );
     for h in heroes {
         warn_err(
             entity::heroes::Entity::insert(entity::heroes::ActiveModel {

@@ -256,10 +256,11 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(load_olympiad(db).await);
 
     // `Hero.init` — the currently-crowned heroes (`played = 1`) + their diaries.
-    let heroes = load_heroes(db).await;
+    let (heroes, counts) = load_heroes(db).await;
     let ids: Vec<i32> = heroes.iter().map(|h| h.char_id).collect();
     let _ = event_tx.send(DbEvent::HeroesLoaded {
         heroes,
+        counts,
         diary: load_hero_diary(db).await,
         fights: load_hero_fights(db, &ids).await,
     });

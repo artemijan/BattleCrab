@@ -104,15 +104,28 @@ pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
         .get_component::<Player>(&target)
         .is_some_and(|p| p.base_class_id == p.class_id);
     let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
-        if hero && on_base {
+    if hero && on_base {
+        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
             for (id, level) in &hero_skills {
                 book.0.insert(*id, *level);
             }
-        } else {
-            for (id, _) in &hero_skills {
-                book.0.remove(id);
-            }
+        }
+    } else {
+        // `removeSkill(skill, false, true)`: `cancelEffect` stops the effects
+        // of a skill that was known, so a running hero buff ends with it.
+        let known: Vec<i32> = world
+            .objects
+            .get_component::<SkillBook>(&target)
+            .map(|b| {
+                hero_skills
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .filter(|id| b.0.contains_key(id))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for id in known {
+            crate::game_loop::skills::remove_player_skill(world, target, id);
         }
     }
     // Hero glow = isHero || (isGM && GM_HERO_AURA).

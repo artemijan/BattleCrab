@@ -478,10 +478,11 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         }
         DbEvent::HeroesLoaded {
             heroes,
+            counts,
             diary,
             fights,
         } => {
-            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, diary, fights);
+            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, counts, diary, fights);
         }
         DbEvent::HeroFightsLoaded { fights } => {
             crate::game_loop::olympiad::apply_hero_fights(world, fights);
