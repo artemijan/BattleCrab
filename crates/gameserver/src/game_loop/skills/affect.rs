@@ -29,7 +29,8 @@
 //! **Deviation worth knowing:** Java sweeps `World.forEachVisibleObjectInRange`,
 //! which walks the region grid and so is bounded by *visibility*, not just the
 //! numeric radius. This port sweeps the same 3×3 region block
-//! (`npcs_visible_from` + the in-game player list) and then applies the radius,
+//! (`npcs_visible_from`, the in-game player list, and the doors and static
+//! objects, which are `Creature`s there too) and then applies the radius,
 //! which is the same set for every `affect_range` the dist actually uses (the
 //! largest is 2000, comfortably inside a region block).
 
@@ -285,7 +286,7 @@ fn sweep_radius(
         if seeds_target && candidate == caster_oid && target_oid != caster_oid {
             continue;
         }
-        if is_dead(world, candidate) && !keeps_dead {
+        if creature_dead(world, candidate) && !keeps_dead {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
@@ -298,9 +299,9 @@ fn sweep_radius(
             continue;
         }
         if let Some(from) = los_from
-            && !world
-                .geo_of(caster_oid)
-                .can_see_target(from.x, from.y, from.z, pos.x, pos.y, pos.z)
+            && !crate::game_loop::space::position::can_see_object(
+                world, caster_oid, &from, candidate, &pos,
+            )
         {
             continue;
         }
@@ -539,7 +540,7 @@ fn sweep_sorted_by_hp(
         if limit > 0 && affected >= limit {
             return false;
         }
-        if is_dead(world, c) {
+        if creature_dead(world, c) {
             return false;
         }
         if c == caster_oid && target_oid != caster_oid {
@@ -568,8 +569,24 @@ fn sweep_sorted_by_hp(
         out.push(target_oid);
     }
     // `Comparator.comparingInt(Creature::getCurrentHpPercent)` — a stable sort
-    // on `(int) ((currentHp * 100) / maxHp)`, multiplied before dividing.
+    // on `(int) ((currentHp * 100) / maxHp)`, multiplied before dividing. A
+    // door keeps its HP on the `Door` itself.
     out.sort_by_key(|&oid| {
+        if let Some(door) = world
+            .objects
+            .get_component::<crate::model::door::Door>(&oid)
+        {
+            let max = world
+                .data
+                .door_data
+                .get(door.door_id)
+                .map_or(0, |t| t.hp_max);
+            return if max > 0 {
+                (door.current_hp as f64 * 100.0 / max as f64) as i32
+            } else {
+                0
+            };
+        }
         world
             .objects
             .get_component::<crate::model::components::stats::Vitals>(&oid)
@@ -734,7 +751,7 @@ fn sweep_ground(
         if limit > 0 && affected >= limit {
             break;
         }
-        if is_dead(world, candidate) && !keeps_dead {
+        if creature_dead(world, candidate) && !keeps_dead {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
@@ -746,13 +763,12 @@ fn sweep_ground(
         if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
             continue;
         }
-        if !world.geo_of(caster_oid).can_see_target(
-            caster_pos.x,
-            caster_pos.y,
-            caster_pos.z,
-            pos.x,
-            pos.y,
-            pos.z,
+        if !crate::game_loop::space::position::can_see_object(
+            world,
+            caster_oid,
+            &caster_pos,
+            candidate,
+            &pos,
         ) {
             continue;
         }
@@ -813,7 +829,7 @@ fn sweep_fan(
             break;
         }
         // FAN_PB has no corpse-target exemption: the dead are always dropped.
-        if is_dead(world, candidate) && (pb || !corpse_skill(skill)) {
+        if creature_dead(world, candidate) && (pb || !corpse_skill(skill)) {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
@@ -832,10 +848,9 @@ fn sweep_fan(
         {
             continue;
         }
-        if !world
-            .geo_of(caster_oid)
-            .can_see_target(origin.x, origin.y, origin.z, pos.x, pos.y, pos.z)
-        {
+        if !crate::game_loop::space::position::can_see_object(
+            world, caster_oid, &origin, candidate, &pos,
+        ) {
             continue;
         }
         out.push(candidate);
@@ -888,7 +903,7 @@ fn sweep_square(
         if limit > 0 && affected >= limit {
             break;
         }
-        if is_dead(world, candidate) && (pb || !corpse_skill(skill)) {
+        if creature_dead(world, candidate) && (pb || !corpse_skill(skill)) {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
@@ -909,10 +924,9 @@ fn sweep_square(
         {
             continue;
         }
-        if !world
-            .geo_of(caster_oid)
-            .can_see_target(origin.x, origin.y, origin.z, pos.x, pos.y, pos.z)
-        {
+        if !crate::game_loop::space::position::can_see_object(
+            world, caster_oid, &origin, candidate, &pos,
+        ) {
             continue;
         }
         out.push(candidate);
@@ -951,7 +965,7 @@ fn sweep_ring(
         if limit > 0 && affected >= limit {
             break;
         }
-        if is_dead(world, candidate) {
+        if creature_dead(world, candidate) {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
@@ -967,10 +981,9 @@ fn sweep_ring(
         if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
             continue;
         }
-        if !world
-            .geo_of(caster_oid)
-            .can_see_target(centre.x, centre.y, centre.z, pos.x, pos.y, pos.z)
-        {
+        if !crate::game_loop::space::position::can_see_object(
+            world, caster_oid, &centre, candidate, &pos,
+        ) {
             continue;
         }
         out.push(candidate);
@@ -1001,8 +1014,12 @@ fn within_2d(a: &Position, b: &Position, range: i32) -> bool {
     dx * dx + dy * dy <= (range as f64) * (range as f64)
 }
 
-/// Every creature (player or NPC) that could be swept up around `centre_oid` —
-/// the port's stand-in for `World.forEachVisibleObjectInRange`'s candidate set.
+/// Every creature that could be swept up around `centre_oid` — the port's
+/// stand-in for `World.forEachVisibleObjectInRange(…, Creature.class, …)`'s
+/// candidate set: NPCs, players, and the doors and static objects, which are
+/// `Creature`s in Java too. Whether a door or a static object is then taken is
+/// the handler's filter and the affect object's call (a `NOT_FRIEND` sweep
+/// takes a door only when `isAutoAttackable` says so, a siege gate).
 fn candidates(world: &World, centre_oid: i32) -> Vec<i32> {
     let Some(region) = region_cell_of(world, centre_oid) else {
         return Vec::new();
@@ -1014,6 +1031,8 @@ fn candidates(world: &World, centre_oid: i32) -> Vec<i32> {
             .get_component::<RegionCell>(oid)
             .is_some_and(|r| regions_adjacent(region, r.0))
     }));
+    out.extend(world.doors_visible_from(region));
+    out.extend(world.statics_visible_from(region));
     out
 }
 

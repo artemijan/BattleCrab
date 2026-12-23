@@ -1,47 +1,58 @@
-//! Ports of `util/LinePointIterator` and `util/LinePointIterator3D` — the
-//! Bresenham-style cell walkers the geo engine drives its LOS / move checks
-//! with.
+//! Ports of `geoengine/util/GridLineIterator2D` and `GridLineIterator3D` —
+//! the Bresenham-style cell walkers the geo engine drives its LOS / move
+//! checks with.
 //!
 //! These are **not** `Iterator`s, and the stepping method is deliberately not
 //! called `next`. Java's is, but the two contracts differ in a way that would
 //! mislead here: `Iterator::next` *returns* the item and ends with `None`,
 //! whereas these return `bool` for "did I move?" and leave the caller to read
 //! `x()`/`y()`/`z()` afterwards. A method called `next` returning `bool` invites
-//! exactly the wrong reading. Hence [`advance`](LinePointIterator::advance),
+//! exactly the wrong reading. Hence [`advance`](GridLineIterator2D::advance),
 //! the same name on both types.
 //!
 //! (The struct names keep Java's `…Iterator` spelling because they are the
 //! citation — the doc line above is how you find the original.)
 
-/// `util/LinePointIterator`: walks geo cells from src to dst in 2D. The first
+/// `util/GridLineIterator2D`: walks geo cells from src to dst in 2D. The first
 /// [`advance`](Self::advance) yields the source point itself.
-pub struct LinePointIterator {
-    src_x: i32,
-    src_y: i32,
+///
+/// The error term runs Java's way: it starts at half the dominant delta, the
+/// minor delta is *subtracted* each step, and the minor axis steps when it
+/// goes negative. The older `LinePointIterator` added and stepped at `>=`,
+/// which rounds the other way whenever the dominant delta is even, so the two
+/// walk different cells on such lines (and a wall corner can sit on one and
+/// not the other).
+pub struct GridLineIterator2D {
+    cur_x: i32,
+    cur_y: i32,
     dst_x: i32,
     dst_y: i32,
     dx: i64,
     dy: i64,
-    sx: i64,
-    sy: i64,
+    sx: i32,
+    sy: i32,
+    steep: bool,
     error: i64,
     first: bool,
 }
 
-impl LinePointIterator {
+impl GridLineIterator2D {
     pub fn new(src_x: i32, src_y: i32, dst_x: i32, dst_y: i32) -> Self {
         let dx = (dst_x as i64 - src_x as i64).abs();
         let dy = (dst_y as i64 - src_y as i64).abs();
+        let steep = dy > dx;
         Self {
-            src_x,
-            src_y,
+            cur_x: src_x,
+            cur_y: src_y,
             dst_x,
             dst_y,
             dx,
             dy,
-            sx: if src_x < dst_x { 1 } else { -1 },
-            sy: if src_y < dst_y { 1 } else { -1 },
-            error: if dx >= dy { dx / 2 } else { dy / 2 },
+            // `Integer.compare(end, start)`: -1, 0 or 1.
+            sx: dst_x.cmp(&src_x) as i32,
+            sy: dst_y.cmp(&src_y) as i32,
+            steep,
+            error: if steep { dy / 2 } else { dx / 2 },
             first: true,
         }
     }
@@ -53,41 +64,40 @@ impl LinePointIterator {
             self.first = false;
             return true;
         }
-        if self.dx >= self.dy {
-            if self.src_x != self.dst_x {
-                self.src_x += self.sx as i32;
-                self.error += self.dy;
-                if self.error >= self.dx {
-                    self.src_y += self.sy as i32;
-                    self.error -= self.dx;
-                }
-                return true;
-            }
-        } else if self.src_y != self.dst_y {
-            self.src_y += self.sy as i32;
-            self.error += self.dx;
-            if self.error >= self.dy {
-                self.src_x += self.sx as i32;
-                self.error -= self.dy;
-            }
-            return true;
+        if self.cur_x == self.dst_x && self.cur_y == self.dst_y {
+            return false;
         }
-        false
+        if self.steep {
+            self.cur_y += self.sy;
+            self.error -= self.dx;
+            if self.error < 0 {
+                self.cur_x += self.sx;
+                self.error += self.dy;
+            }
+        } else {
+            self.cur_x += self.sx;
+            self.error -= self.dy;
+            if self.error < 0 {
+                self.cur_y += self.sy;
+                self.error += self.dx;
+            }
+        }
+        true
     }
 
     pub fn x(&self) -> i32 {
-        self.src_x
+        self.cur_x
     }
 
     pub fn y(&self) -> i32 {
-        self.src_y
+        self.cur_y
     }
 }
 
-/// `util/LinePointIterator3D`: 3D variant used by the LOS check; z steps along
+/// `util/GridLineIterator3D`: 3D variant used by the LOS check; z steps along
 /// the "bee line" between the two heights. Consecutive points may share the
 /// same x/y (z-major lines) — callers skip those.
-pub struct LinePointIterator3D {
+pub struct GridLineIterator3D {
     src_x: i32,
     src_y: i32,
     src_z: i32,
@@ -105,7 +115,7 @@ pub struct LinePointIterator3D {
     first: bool,
 }
 
-impl LinePointIterator3D {
+impl GridLineIterator3D {
     pub fn new(src_x: i32, src_y: i32, src_z: i32, dst_x: i32, dst_y: i32, dst_z: i32) -> Self {
         let dx = (dst_x as i64 - src_x as i64).abs();
         let dy = (dst_y as i64 - src_y as i64).abs();
@@ -212,7 +222,7 @@ mod tests {
     /// destination, and step one cell per `advance()` along the driving axis.
     #[test]
     fn line_2d_walks_from_src_to_dst() {
-        let mut it = LinePointIterator::new(0, 0, 5, 2);
+        let mut it = GridLineIterator2D::new(0, 0, 5, 2);
         let mut points = Vec::new();
         while it.advance() {
             points.push((it.x(), it.y()));
@@ -226,10 +236,30 @@ mod tests {
         }
     }
 
+    /// **Even dominant deltas round Java's way.** `GridLineIterator2D` steps
+    /// the minor axis only once the error goes negative, so (0,0)→(2,1)
+    /// passes (1,0), where the old add-and-compare walker passed (1,1).
+    #[test]
+    fn round12_line_2d_rounds_like_grid_line_iterator() {
+        let walk = |x1, y1| {
+            let mut it = GridLineIterator2D::new(0, 0, x1, y1);
+            let mut points = Vec::new();
+            while it.advance() {
+                points.push((it.x(), it.y()));
+            }
+            points
+        };
+        assert_eq!(walk(2, 1), vec![(0, 0), (1, 0), (2, 1)]);
+        assert_eq!(walk(1, 2), vec![(0, 0), (0, 1), (1, 2)]);
+        assert_eq!(walk(-2, -1), vec![(0, 0), (-1, 0), (-2, -1)]);
+        // A pure diagonal still steps both axes every time.
+        assert_eq!(walk(2, 2), vec![(0, 0), (1, 1), (2, 2)]);
+    }
+
     /// Degenerate line: a single point, yielded exactly once.
     #[test]
     fn line_2d_single_point() {
-        let mut it = LinePointIterator::new(3, 4, 3, 4);
+        let mut it = GridLineIterator2D::new(3, 4, 3, 4);
         assert!(it.advance());
         assert_eq!((it.x(), it.y()), (3, 4));
         assert!(!it.advance());
@@ -239,7 +269,7 @@ mod tests {
     /// lands exactly on the destination.
     #[test]
     fn line_3d_interpolates_z() {
-        let mut it = LinePointIterator3D::new(0, 0, 0, 10, 0, 5);
+        let mut it = GridLineIterator3D::new(0, 0, 0, 10, 0, 5);
         let mut points = Vec::new();
         while it.advance() {
             points.push((it.x(), it.y(), it.z()));

@@ -84,10 +84,22 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // ahead of the line-of-sight check.
     crate::game_loop::skills::effects::control::stop_effects_on_action(world, attacker_oid);
 
-    // GeoData LOS check (`doAutoAttack`).
-    if !world.geo_of(attacker_oid).can_see_target(
-        attacker.x, attacker.y, attacker.z, target.x, target.y, target.z,
+    // GeoData LOS check (`doAutoAttack`): the object form, so a siege gate or
+    // a Holy Artifact is always in sight.
+    let seen = match (
+        maybe_position(world, attacker_oid),
+        maybe_position(world, target_oid),
     ) {
+        (Some(a), Some(t)) => crate::game_loop::space::position::can_see_object(
+            world,
+            attacker_oid,
+            &a,
+            target_oid,
+            &t,
+        ),
+        _ => true,
+    };
+    if !seen {
         if let Some(client_id) = helpers::client_for_player(world, attacker_oid) {
             crate::game_loop::helpers::send_sm_and_action_failed(
                 world,
@@ -813,10 +825,7 @@ fn arrow_blocked(world: &World, attacker: i32, target: i32) -> bool {
     ) else {
         return false;
     };
-    if world
-        .geo_of(attacker)
-        .can_see_target(a.x, a.y, a.z, t.x, t.y, t.z)
-    {
+    if crate::game_loop::space::position::can_see_object(world, attacker, &a, target, &t) {
         return false;
     }
     helpers::send_sm_to_player(
