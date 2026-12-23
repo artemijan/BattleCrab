@@ -8,6 +8,7 @@ mod fishing;
 mod high_level;
 mod hunting;
 mod round6_c;
+mod round6_d;
 mod shops;
 mod story;
 mod trials;

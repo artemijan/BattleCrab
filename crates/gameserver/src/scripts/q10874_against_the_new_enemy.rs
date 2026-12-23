@@ -22,6 +22,11 @@ const FP: i32 = 4500;
 const MIN_LEVEL: i32 = 103;
 const PROOF_OF_QUALIFICATION_NEEDED: i32 = 10000;
 
+/// Every proof is there.
+fn proofs_full(ctx: &QuestCtx) -> bool {
+    ctx.quest_items_count(PROOF_OF_QUALIFICATION) >= i64::from(PROOF_OF_QUALIFICATION_NEEDED)
+}
+
 pub struct Q10874AgainstTheNewEnemy;
 
 impl QuestScript for Q10874AgainstTheNewEnemy {
@@ -100,7 +105,7 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (CAPTAIN_SPORCHA, _) if ctx.is_created() => "34230-01.htm",
-            (CAPTAIN_SPORCHA, 1) if ctx.is_started() => "34230-06.html",
+            (CAPTAIN_SPORCHA, 1) if ctx.is_started() && !proofs_full(ctx) => "34230-06.html",
             (CAPTAIN_SPORCHA, _) if ctx.is_started() => "34230-07.html",
             (LEONA_BLACKBIRD, 1) if ctx.is_started() => "31595-00.html",
             (LEONA_BLACKBIRD, 2) if ctx.is_started() => "31595-01.htm",
@@ -111,21 +116,26 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
+        // Java's `checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: the
+        // height is not counted. The proofs stop at ten thousand, and the
+        // step moves on only from level 103: who fell below it with every
+        // proof moves on at the first kill after levelling up again.
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
+            if !ctx.in_range_of_npc(player, range, false) {
                 continue;
             }
             ctx.retarget(player);
-            if !ctx.is_cond(1) || ctx.roll(100) >= 90 {
+            if !ctx.is_cond(1) {
                 continue;
             }
-            ctx.give_items(PROOF_OF_QUALIFICATION, 1);
-            if ctx.quest_items_count(PROOF_OF_QUALIFICATION)
-                >= i64::from(PROOF_OF_QUALIFICATION_NEEDED)
-            {
+            let given = !proofs_full(ctx) && ctx.roll(100) < 90;
+            if given {
+                ctx.give_items(PROOF_OF_QUALIFICATION, 1);
+            }
+            if proofs_full(ctx) && ctx.player_level() >= MIN_LEVEL {
                 ctx.set_cond(2, true);
-            } else {
+            } else if given {
                 ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
