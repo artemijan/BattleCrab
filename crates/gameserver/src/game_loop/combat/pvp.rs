@@ -322,6 +322,30 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
         || (blessed(a) && tp.level - ap.level >= 10 && tp.reputation < 0)
 }
 
+/// Java `PlayableAI`'s cursed-weapon refusals, run after the blessing pair
+/// with the same INCORRECT_TARGET answer. Both ends resolve through
+/// [`acting_player`]. The attack intention refuses a wielder's target at
+/// level 20 or below and a level-20-or-below attacker of a wielder; the
+/// bad-cast intention (`cast`) only knows the second case, but refuses it when
+/// **either** side is at level 20 or below — Java's two methods differ, and
+/// both are kept as written.
+pub(crate) fn cursed_weapon_blocks(world: &World, actor: i32, target: i32, cast: bool) -> bool {
+    let a = acting_player(world, actor);
+    let t = acting_player(world, target);
+    let (Some(ap), Some(tp)) = (
+        world.objects.get_component::<Player>(&a),
+        world.objects.get_component::<Player>(&t),
+    ) else {
+        return false;
+    };
+    let target_cursed = tp.cursed_weapon_equipped_id != 0;
+    if cast {
+        target_cursed && (ap.level <= 20 || tp.level <= 20)
+    } else {
+        (target_cursed && ap.level <= 20) || (ap.cursed_weapon_equipped_id != 0 && tp.level <= 20)
+    }
+}
+
 pub(crate) fn acting_player(world: &World, object_id: i32) -> i32 {
     crate::game_loop::servitor::owner_of(world, object_id)
         // A symbol totem (`EffectPoint`) also acts as its summoner — Java's

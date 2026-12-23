@@ -62,10 +62,9 @@ pub(crate) fn is_sitting(world: &World, object_id: i32) -> bool {
 /// (`sitDown` sets both, `StandUpTask` clears both), so the flag stands in for
 /// the intention the port doesn't model.
 ///
-/// `CreatureAI` refuses `MOVE_TO`, `FOLLOW`, `PICK_UP`, `INTERACT` and (magic)
-/// `CAST` outright while resting, each with a bare `clientActionFailed()`;
-/// `PlayableAI.onIntentionAttack` refuses `ATTACK` on `isSitting()` with **no**
-/// packet at all; and `Player.useMagic` refuses every skill on
+/// `CreatureAI` refuses `MOVE_TO`, `FOLLOW`, `PICK_UP`, `INTERACT`, `ATTACK`
+/// and (magic) `CAST` outright while resting, each with a bare
+/// `clientActionFailed()`; and `Player.useMagic` refuses every skill on
 /// `_waitTypeSitting` with a system message. Without these the port let a
 /// seated player cast, swing and run the moment the 2.5 s `SitBlock` animation
 /// block expired.

@@ -15,9 +15,6 @@ use crate::game_loop::{helpers, skills};
 use crate::model::components::space::Position;
 use crate::model::components::summons::{ServitorOf, SummonCastOrder, SummonHold};
 use crate::world::World;
-/// How close a servitor trails its owner before it stops — Java's
-/// `AI_INTENTION_FOLLOW` keeps roughly this spacing.
-const FOLLOW_RANGE: f64 = 150.0;
 
 /// `Summon.PASSIVE_SUMMONS` — "Sin eater, Big Boom, Wyvern can't attack with
 /// attack button": 12564, 12621 and 14702..=14736.
@@ -132,18 +129,13 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
     let Some(owner_oid) = super::owner_of(world, servitor_oid) else {
         return;
     };
-    let (Some(owner), Some(me)) = (
-        world.objects.get_component::<Position>(&owner_oid).copied(),
-        maybe_position(world, servitor_oid),
-    ) else {
-        return;
-    };
-    let dx = (owner.x - me.x) as f64;
-    let dy = (owner.y - me.y) as f64;
-    if (dx * dx + dy * dy).sqrt() <= FOLLOW_RANGE {
-        return;
+    // `CreatureFollowTaskManager.follow(summon, -1)`, once a second: back to
+    // a fresh `Rnd.get(50, 100)` of the owner, in 3D, by `moveToPawn`. An
+    // owner gone or more than 3000 away ends it with
+    // `setFollowStatus(false)` — IDLE, which also puts the summon on Hold.
+    if !crate::game_loop::npc::ai::follow::follow_step(world, servitor_oid, owner_oid) {
+        set_follow_status(world, servitor_oid, false);
     }
-    crate::game_loop::npc::ai::move_npc_to(world, servitor_oid, owner.x, owner.y, owner.z);
 }
 
 /// `SummonAI.thinkCast` — the summon holds an ordered skill it could not cast
@@ -1210,5 +1202,72 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
         .can_move_to_target(me.x, me.y, me.z, tx, ty, me.z)
     {
         crate::game_loop::npc::ai::move_npc_to(world, summon_oid, tx, ty, me.z);
+    }
+}
+
+/// Java `SummonAI.defendAttack(attacker)`: a defending servitor goes for
+/// whoever struck it or its owner.
+///
+/// Not while it is mid-swing or casting ("Cannot defend while attacking or
+/// casting"). More than 3000 from its owner it falls back to following them
+/// instead; otherwise it attacks, unless the attacker is its own owner, it is
+/// on the move, or `Summon.canAttack(attacker, false)` refuses — the same
+/// check, with the same messages to the owner, as an ordered attack.
+fn defend_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
+    let swinging = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&summon_oid)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    if swinging
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&summon_oid)
+    {
+        return;
+    }
+    let Some(owner_oid) = super::owner_of(world, summon_oid) else {
+        return;
+    };
+    let Some(distance) = crate::geo::distance::distance_3d(world, summon_oid, owner_oid) else {
+        return;
+    };
+    if distance > 3000.0 {
+        set_follow_intention(world, summon_oid);
+    } else if owner_oid != attacker_oid
+        && !world
+            .objects
+            .has_component::<crate::model::components::space::Movement>(&summon_oid)
+        && can_attack(world, summon_oid, owner_oid, attacker_oid, false)
+    {
+        summon_attack(world, summon_oid, attacker_oid);
+    }
+}
+
+/// Java `PlayerAI.onActionAttacked`: "Summons in defending mode defend its
+/// master when attacked." Every servitor of the owner (`getServitors()`, so
+/// not the pet) in the `ServitorMode` defending stance runs
+/// [`defend_attack`].
+pub(crate) fn defend_owner(world: &mut World, owner_oid: i32, attacker_oid: i32) {
+    for summon_oid in servitors_of(world, owner_oid) {
+        let defending = world
+            .objects
+            .get_component::<ServitorOf>(&summon_oid)
+            .is_some_and(|l| l.defending);
+        if defending {
+            defend_attack(world, summon_oid, attacker_oid);
+        }
+    }
+}
+
+/// Java `SummonAI.allServitorsDefend`, run when a defending summon is struck:
+/// when its owner has servitors, every defending one of them defends (the
+/// struck summon among them if it is one — a struck pet does not, which is
+/// Java's own reading); with none, the struck summon defends alone.
+pub(crate) fn all_servitors_defend(world: &mut World, summon_oid: i32, attacker_oid: i32) {
+    match super::owner_of(world, summon_oid) {
+        Some(owner_oid) if !servitors_of(world, owner_oid).is_empty() => {
+            defend_owner(world, owner_oid, attacker_oid);
+        }
+        _ => defend_attack(world, summon_oid, attacker_oid),
     }
 }

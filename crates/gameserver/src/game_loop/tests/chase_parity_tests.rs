@@ -237,8 +237,10 @@ fn a_fleeing_target_is_caught_inside_the_slack() {
     assert!(distance <= 139, "swung {distance} away");
 }
 
-/// `setIntentionAttack` → `stopFollow()`: clicking attack again mid-walk starts
-/// from the strict gate, so it cannot be used to swing from the slack band.
+/// `CreatureAI.onIntentionAttack` on the target already attacked:
+/// `clientActionFailed()` and nothing else — no think, so clicking attack again
+/// mid-walk cannot be used to swing from the slack band, and the running
+/// follow is left alone.
 #[test]
 fn repeating_the_attack_does_not_grant_the_slack() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_at(100);

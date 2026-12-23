@@ -640,6 +640,11 @@ pub(crate) fn refresh_attack_stance(world: &mut World, player_object_id: i32) {
     let was_in_stance = st.stance_until_tick > now;
     st.stance_until_tick = now + COMBAT_STANCE_TICKS;
     if !was_in_stance {
+        // `clientStartAutoAttack`: the pet and every servitor draw with
+        // their owner, ahead of the owner's own packet.
+        for summon in crate::game_loop::servitor::summons_of(world, player_object_id) {
+            broadcast::broadcast_from(world, summon, &server_packets::auto_attack_start(summon));
+        }
         broadcast::broadcast_including_self(
             world,
             player_object_id,
@@ -669,6 +674,11 @@ pub(crate) fn stance_tick(world: &mut World) {
             object_id,
             &server_packets::auto_attack_stop(object_id),
         );
+        // `AttackStanceTaskManager.run`: the pet and the servitors stand down
+        // with their owner.
+        for summon in crate::game_loop::servitor::summons_of(world, object_id) {
+            broadcast::broadcast_from(world, summon, &server_packets::auto_attack_stop(summon));
+        }
     }
 }
 

@@ -246,6 +246,12 @@ pub(crate) fn apply_attack_hit(
     hit: DamageHit,
 ) {
     let skill_magic = hit.skill.then_some(hit.magic);
+    // `doAttack`: `target.getAI().notifyAction(ATTACKED, this)` ahead of the
+    // damage — for a player, `PlayerAI.onActionAttacked` sends the servitors
+    // in the defending stance after the attacker.
+    if attacker != target && world.objects.has_component::<crate::model::Player>(&target) {
+        crate::game_loop::servitor::defend_owner(world, target, attacker);
+    }
     absorb_damage_to_hp(world, attacker, target, damage, hit.dot, skill_magic);
     absorb_damage_to_mp(world, attacker, target, damage, hit.dot, skill_magic);
     apply_physical_damage(world, attacker, target, damage, hit);
@@ -640,21 +646,15 @@ pub(crate) fn npc_receive_damage(
     };
     let mut became_running = false;
     let mut died = false;
-    // `SummonAI.onEvtAttacked` — an **owned summon** is not an `Attackable` in
-    // Java and does not retaliate on its own. It reacts only in the
-    // `ServitorMode` "defending" stance (`_isDefending`, action 1104); the
-    // passive stance runs `avoidAttack` instead, which merely sidesteps (see
-    // `servitor::avoid_attack`, once the hit has landed).
-    //
-    // Java's `defendAttack` also declines when the attacker *is* the owner, so
-    // a stray AoE from its own master cannot turn a summon on them.
-    let summon_retaliates = match world
+    // `SummonAI.onActionAttacked` — an **owned summon** is not an `Attackable`
+    // in Java: no hate, no fight-back reflex of its own. It reacts only
+    // through `SummonAI`, once the hit has landed below: the `ServitorMode`
+    // "defending" stance (`_isDefending`, action 1104) sends the owner's
+    // defending servitors after the attacker (`allServitorsDefend`), the
+    // passive stance sidesteps (`avoidAttack`).
+    let summon_retaliates = !world
         .objects
-        .get_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
-    {
-        Some(link) => link.defending && link.owner_object_id != attacker_oid,
-        None => true,
-    };
+        .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
     // `FriendlyNpc.addDamage`: a playable's or another friendly's blow never
     // reaches the hate list, and `FriendlyNpcAI.onActionAttacked` is empty, so
     // even a monster's blow only adds damage and hate — no fight-back reflex.
@@ -835,6 +835,22 @@ pub(crate) fn npc_receive_damage(
             .is_some_and(|l| !l.defending)
     {
         crate::game_loop::servitor::avoid_attack(world, npc_oid, attacker_oid);
+    }
+    // `SummonAI.allServitorsDefend`: a defending summon calls its owner's
+    // defending servitors on the attacker. A servitor hears `ATTACKED` from
+    // `Creature.doAttack`, which a DoT tick does not go through; a pet hears
+    // it from `PetStatus.reduceHp` on every blow, ticks included.
+    if !died
+        && world
+            .objects
+            .get_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+            .is_some_and(|l| l.defending)
+        && (!hit.dot
+            || world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(&npc_oid))
+    {
+        crate::game_loop::servitor::all_servitors_defend(world, npc_oid, attacker_oid);
     }
     // Orfen's `onAttack`: the half-HP relocation and the mid-range drag. Both
     // react to a hit that has already landed, so they sit alongside the raid

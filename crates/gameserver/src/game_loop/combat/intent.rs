@@ -70,10 +70,9 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // switching target the client may send only this packet — no preceding
     // `Action` — so selecting without engaging drops the "attack this next"
     // order (Java gets the select via a separate `Action` first, then
-    // `onForcedAttack`; we can't rely on that ordering). While casting or
-    // mid-swing, `start_attack_intent` parks the attack as the intention that
-    // fires when the cast/swing ends — Java's `onForcedAttack` →
-    // `setIntention(ATTACK)`, deferred to `_nextIntention` while busy.
+    // `onForcedAttack`; we can't rely on that ordering). Mid-swing the attack
+    // intention is set and the next swing waits for the current one; while
+    // casting `CreatureAI.onIntentionAttack` refuses it (see `attack_intent`).
     if target::current(world, object_id) != Some(pkt.object_id) {
         target::set_target(world, client_id, object_id, Some(pkt.object_id));
     }
@@ -135,16 +134,10 @@ fn attack_intent(
     target_object_id: i32,
     forced: bool,
 ) {
-    // `PlayableAI.onIntentionAttack`'s very first line: `if
-    // (getActingPlayer().isSitting()) return;`. A seated player never engages,
-    // and Java sends **nothing** back — not even `clientActionFailed()` — so
-    // the click is swallowed whole. (The `Action` click path does end with an
-    // unconditional `ActionFailed` of its own; the `AttackRequest` one doesn't.)
-    if crate::game_loop::character::sit_stand::is_resting(world, object_id) {
-        return;
-    }
-    // `PlayableAI.onIntentionAttack`'s Blessing of Protection pair: refused
-    // with INCORRECT_TARGET + ActionFailed for a playable target.
+    // `PlayableAI.onIntentionAttack`'s Blessing of Protection pair, then its
+    // cursed-weapon pair (a wielder and anyone at level 20 or below cannot
+    // touch each other): refused with INCORRECT_TARGET + ActionFailed for a
+    // playable target.
     let target_is_playable = world
         .objects
         .has_component::<crate::model::Player>(&target_object_id)
@@ -152,11 +145,16 @@ fn attack_intent(
             .objects
             .has_component::<components::summons::ServitorOf>(&target_object_id);
     if target_is_playable
-        && crate::game_loop::combat::pvp::protection_blessing_blocks(
+        && (crate::game_loop::combat::pvp::protection_blessing_blocks(
             world,
             object_id,
             target_object_id,
-        )
+        ) || crate::game_loop::combat::pvp::cursed_weapon_blocks(
+            world,
+            object_id,
+            target_object_id,
+            false,
+        ))
     {
         helpers::send_sm_and_action_failed(
             world,
@@ -216,6 +214,34 @@ fn attack_intent(
             helpers::send_action_failed(world, client_id);
             return;
         }
+    }
+    // `CreatureAI.onIntentionAttack`: a seated player (`Intention.REST`, which
+    // `sitDown` sets) and a player whose skills are all disabled, who is
+    // casting or whose control is blocked are refused with `ActionFailed`. A
+    // click during a cast is not kept for later: `PlayerAI.changeIntention`
+    // saves the running intention only when the new one is CAST.
+    if crate::game_loop::character::sit_stand::is_resting(world, object_id)
+        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
+        || crate::game_loop::abnormal::is_control_blocked(world, object_id)
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Already attacking this very target: `clientActionFailed()` and nothing
+    // else ("else client freezes until cancel target") — the running chase and
+    // swing loop are left as they are.
+    if world
+        .objects
+        .get_component::<components::combat::Intent>(&object_id)
+        .is_some_and(|i| {
+            matches!(i.0, PlayerIntent::Attack { target_object_id: t } if t == target_object_id)
+        })
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
     }
     stop_follow(world, object_id);
     world.objects.add_components(
@@ -1138,6 +1164,18 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
     if crate::game_loop::character::sit_stand::is_resting(world, object_id) {
         return;
     }
+    // `if (_actor.isAllSkillsDisabled() || _actor.isCastingNow())` →
+    // `clientActionFailed()`: no walk is started, nothing is kept for later.
+    if crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
+    {
+        if let Some(client_id) = helpers::client_for_player(world, object_id) {
+            helpers::send_action_failed(world, client_id);
+        }
+        return;
+    }
     stop_follow(world, object_id);
     world.objects.add_components(
         &object_id,
@@ -1159,7 +1197,11 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     else {
         return;
     };
+    // `thinkInteract`: `if (isAllSkillsDisabled() || isCastingNow()) return;`
+    // — a stunned, sleeping or paralysed player keeps the intention and acts
+    // on it once free.
     if helpers::is_dead(world, object_id)
+        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
@@ -1226,9 +1268,10 @@ pub(crate) fn start_pickup_intent(world: &mut World, object_id: i32, item_object
     }
     // `if (_actor.isAllSkillsDisabled() || _actor.isCastingNow())` — same
     // refusal, same bare ActionFailed.
-    if world
-        .objects
-        .has_component::<components::combat::Casting>(&object_id)
+    if crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
     {
         if let Some(client_id) = helpers::client_for_player(world, object_id) {
             helpers::send_action_failed(world, client_id);
@@ -1264,6 +1307,7 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
     // `isAllSkillsDisabled() || isCastingNow()` bail (which does *not* drop the
     // intention — the walk resumes once the cast ends).
     if helpers::is_dead(world, object_id)
+        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
@@ -1395,6 +1439,16 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
                     .map_or(0.0, |v| v.cur_mp);
                 if mp < f64::from(needed) {
                     return;
+                }
+                // "Recharge shots": `if (!isChargedShot(SOULSHOTS) &&
+                // !isChargedShot(BLESSED_SOULSHOTS)) rechargeShots(true,
+                // false, false)` before the queued skill goes off.
+                if !world
+                    .objects
+                    .get_component::<crate::model::Player>(&object_id)
+                    .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots))
+                {
+                    crate::game_loop::items::recharge_shots(world, object_id, true, false, false);
                 }
             }
             crate::game_loop::skills::cast::use_magic(

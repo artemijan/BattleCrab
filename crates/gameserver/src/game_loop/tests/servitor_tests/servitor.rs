@@ -141,11 +141,12 @@ fn a_servitor_already_close_does_not_move() {
     world.force_rolls([100, 100]);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
+    // Inside even the smallest `Rnd.get(50, 100)` follow range.
     world
         .objects
         .get_component_mut::<Position>(&OWNER)
         .unwrap()
-        .x = 100; // < FOLLOW_RANGE
+        .x = 40;
     servitor_follow_tick(&mut world, oid);
     assert!(
         world.objects.get_component::<Movement>(&oid).is_none(),
@@ -1742,4 +1743,101 @@ fn the_owners_relation_changed_lists_its_servitor() {
         "owner + servitor"
     );
     assert_eq!(rc[18..22], s.to_le_bytes(), "the servitor's entry");
+}
+
+/// `PlayerAI.onActionAttacked`: "Summons in defending mode defend its master
+/// when attacked." A blow on the owner sends a defending servitor after the
+/// attacker; a passive one (the default) stays out of it.
+#[test]
+fn a_defending_servitor_goes_for_whoever_strikes_its_owner() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+
+    combat::apply_attack_damage(&mut world, FOE, OWNER, 10.0, false, false, None, 0);
+    assert_ne!(
+        world
+            .objects
+            .get_component::<NpcAi>(&oid)
+            .unwrap()
+            .intention,
+        NpcIntention::Attack,
+        "a passive servitor leaves its owner's fight alone"
+    );
+
+    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2, false, false);
+    combat::apply_attack_damage(&mut world, FOE, OWNER, 10.0, false, false, None, 0);
+    assert!(hate_on(&world, oid, FOE) > 0.0, "it takes the attacker");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<NpcAi>(&oid)
+            .unwrap()
+            .intention,
+        NpcIntention::Attack
+    );
+}
+
+/// `CreatureFollowTaskManager.follow`: an owner more than 3000 away ("maybe
+/// also teleported") ends the follow with `setFollowStatus(false)`, which goes
+/// IDLE and so puts the servitor on Hold where it stands.
+#[test]
+fn a_servitor_left_3000_behind_stops_and_holds() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+
+    world
+        .objects
+        .get_component_mut::<Position>(&OWNER)
+        .unwrap()
+        .x = 5000;
+    servitor_follow_tick(&mut world, oid);
+
+    assert!(
+        world.objects.get_component::<Movement>(&oid).is_none(),
+        "no cross-map walk"
+    );
+    assert!(
+        !world
+            .objects
+            .get_component::<ServitorOf>(&oid)
+            .unwrap()
+            .following,
+        "it stops following"
+    );
+    assert!(
+        world.objects.has_component::<SummonHold>(&oid),
+        "and holds its ground"
+    );
+}
+
+/// `AttackStanceTaskManager`/`clientStartAutoAttack`: the owner's summons
+/// draw and stand down with them.
+#[test]
+fn a_servitor_enters_and_leaves_combat_stance_with_its_owner() {
+    let (mut world, _db, _l) = servitor_world();
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    drain(&mut rx);
+
+    combat::refresh_attack_stance(&mut world, OWNER);
+    let starts: Vec<i32> = drain(&mut rx)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::AUTO_ATTACK_START)
+        .map(|p| i32::from_le_bytes([p[1], p[2], p[3], p[4]]))
+        .collect();
+    assert!(starts.contains(&oid), "the servitor draws");
+    assert!(starts.contains(&OWNER), "with its owner");
+
+    world.tick += combat::COMBAT_STANCE_TICKS;
+    combat::stance_tick(&mut world);
+    let stops: Vec<i32> = drain(&mut rx)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::AUTO_ATTACK_STOP)
+        .map(|p| i32::from_le_bytes([p[1], p[2], p[3], p[4]]))
+        .collect();
+    assert!(stops.contains(&oid), "the servitor stands down");
+    assert!(stops.contains(&OWNER), "with its owner");
 }
