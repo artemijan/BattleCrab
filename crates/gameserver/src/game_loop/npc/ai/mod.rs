@@ -201,8 +201,11 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // Due: play an animation if idle (alive, not in combat, not moving),
-    // honouring the 6 s social throttle; then reschedule regardless.
+    // Due: play an animation if idle — alive, not in combat (Java's
+    // `isInCombat()` is the attack stance, which the port keeps for players
+    // only; the attack intention stands in for it), not moving and not
+    // `hasBlockActions()` (stunned, asleep, paralysed) — honouring the 6 s
+    // social throttle; then reschedule regardless.
     let idle = world
         .objects
         .get_component::<Vitals>(&npc_oid)
@@ -211,7 +214,8 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
             .objects
             .get_component::<NpcAi>(&npc_oid)
             .is_some_and(|ai| ai.intention != NpcIntention::Attack)
-        && !world.objects.has_component::<Movement>(&npc_oid);
+        && !world.objects.has_component::<Movement>(&npc_oid)
+        && !crate::game_loop::abnormal::is_blocked_from_actions(world, npc_oid);
     if idle {
         let throttled = world
             .objects
@@ -293,7 +297,7 @@ fn region_active(world: &World, npc_oid: i32) -> bool {
     world.in_game_players_visible_from(region).next().is_some()
 }
 
-mod faction;
+pub(crate) mod faction;
 pub(crate) mod follow;
 pub(crate) mod friendly;
 mod hate;
@@ -304,7 +308,6 @@ pub(super) mod tactics;
 mod think;
 
 use crate::game_loop::net::broadcast::broadcast_near_region_in;
-use faction::faction_call;
 pub(crate) use faction::faction_call_on_kill;
 #[cfg(test)]
 pub(crate) use faction::on_faction_call_script_for_test;
@@ -317,8 +320,8 @@ pub(crate) use movement::move_npc_to;
 use movement::{chase, npc_leash_return_home};
 pub(crate) use perception::notices_target;
 use perception::{
-    check_target, guard_aggro_scan, players_in_range_los, set_hate_for, target_reconsider,
-    target_reconsider_random,
+    check_target, guard_aggro_scan, players_in_range_los, set_hate_for, summons_in_range_los,
+    target_reconsider, target_reconsider_random,
 };
 use tactics::{
     ai_type_of, archer_backs_off, movement_disabled, raid_target_chaos, shuffle_off_a_stacked_mob,

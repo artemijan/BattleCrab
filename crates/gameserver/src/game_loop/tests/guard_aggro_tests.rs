@@ -60,6 +60,15 @@ fn guard_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
+/// Skip the spawn calm (`_globalAggro` −10), which every scan waits out.
+fn calm_over(world: &mut World, oid: i32) {
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&oid)
+        .unwrap()
+        .global_aggro = 0;
+}
+
 fn set_reputation(world: &mut World, oid: i32, rep: i32) {
     world
         .objects
@@ -77,12 +86,73 @@ fn guard_aggros_a_pk_in_range() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
     set_reputation(&mut world, PLAYER, -500);
+    calm_over(&mut world, GUARD_OID);
 
     advance_world(&mut world, 20);
 
     assert!(
         hate_on(&world, GUARD_OID, PLAYER) > 0.0,
         "a guard must aggro a PK standing 300 units away"
+    );
+}
+
+/// Round 7: the guard scan sits inside `if (_globalAggro >= 0)` like the
+/// rest of `thinkActive`'s scan — a guard fresh from its spawn lets a PK pass.
+#[test]
+fn a_freshly_spawned_guard_waits_out_its_calm() {
+    let (mut world, _db, _l) = guard_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
+    set_reputation(&mut world, PLAYER, -500);
+
+    ai::npc_ai_tick(&mut world);
+
+    assert_eq!(hate_on(&world, GUARD_OID, PLAYER), 0.0);
+}
+
+/// Round 7: a PK a guard takes also gets 10 hate from every other guard
+/// within 500 (`guard.addDamageHate(t, 0, 10)`).
+#[test]
+fn a_pk_puts_ten_hate_on_the_guards_around() {
+    let (mut world, _db, _l) = guard_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
+    add_test_npc(&mut world, MATE_OID, GUARD_ID, "Guard", 20, 400, 0, 0);
+    set_reputation(&mut world, PLAYER, -500);
+    // Only the first guard is past its calm, so only it scans.
+    calm_over(&mut world, GUARD_OID);
+
+    ai::npc_ai_tick(&mut world);
+
+    assert_eq!(hate_on(&world, GUARD_OID, PLAYER), 1.0, "the scanner seeds 1");
+    assert_eq!(hate_on(&world, MATE_OID, PLAYER), 10.0, "its neighbour takes 10");
+}
+
+/// Round 7: `isAggressiveTowards` draws a guard onto any player a guard
+/// within 500 is swinging at, lawful or not (10 hate).
+#[test]
+fn a_guard_joins_a_guard_swinging_at_a_player() {
+    let (mut world, _db, _l) = guard_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
+    add_test_npc(&mut world, MATE_OID, GUARD_ID, "Guard", 20, 200, 0, 0);
+    set_reputation(&mut world, PLAYER, 0);
+    calm_over(&mut world, GUARD_OID);
+    add_hate(&mut world, MATE_OID, PLAYER, 50.0, 0.0);
+    let swing_until = world.tick + 10;
+    world.objects.add_components(
+        &MATE_OID,
+        crate::model::components::combat::AttackState {
+            attack_end_tick: swing_until,
+            ..Default::default()
+        },
+    );
+
+    ai::npc_ai_tick(&mut world);
+
+    assert!(
+        hate_on(&world, GUARD_OID, PLAYER) >= 10.0,
+        "the guard joins its swinging neighbour"
     );
 }
 
@@ -93,6 +163,7 @@ fn guard_ignores_a_lawful_player_at_the_same_distance() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
     set_reputation(&mut world, PLAYER, 0);
+    calm_over(&mut world, GUARD_OID);
 
     advance_world(&mut world, 20);
 
@@ -110,6 +181,7 @@ fn guard_ignores_a_pk_beyond_500_units() {
     // 700 away: outside the hardcoded 500 guard range.
     add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 700, 0, 0);
     set_reputation(&mut world, PLAYER, -500);
+    calm_over(&mut world, GUARD_OID);
 
     advance_world(&mut world, 20);
 
@@ -156,6 +228,7 @@ fn a_plain_monster_does_not_inherit_the_pk_rule() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, GUARD_OID, LONER_ID, "Monster", 10, 300, 0, 0);
     set_reputation(&mut world, PLAYER, -500);
+    calm_over(&mut world, GUARD_OID);
 
     advance_world(&mut world, 20);
 
@@ -169,8 +242,8 @@ fn a_plain_monster_does_not_inherit_the_pk_rule() {
 // ---------------------------------------------------------------------------
 // Faction calls.
 
-/// Put an engaged mob (`ORC_A`) next to a clan-mate and run one think.
-/// `damage` seeds the aggro entry — the "was I actually attacked" gate.
+/// Put an engaged mob (`ORC_A`) next to a clan-mate. `damage` seeds the aggro
+/// entry — the "is the attacker on my attack-by list" gate.
 fn engaged_pair(world: &mut World, mate_npc_id: i32, mate_x: i32, damage: f64) {
     add_test_npc(world, GUARD_OID, ORC_A_ID, "Monster", 10, 100, 0, 0);
     add_test_npc(world, MATE_OID, mate_npc_id, "Monster", 10, mate_x, 0, 0);
@@ -178,11 +251,18 @@ fn engaged_pair(world: &mut World, mate_npc_id: i32, mate_x: i32, damage: f64) {
     ai_intention_test(world, GUARD_OID, NpcIntention::Attack);
 }
 
+/// `attacker` lands a blow on `ORC_A`: the call goes out from
+/// `onActionAttacked`, not from a think.
+fn strike(world: &mut World, attacker: i32) {
+    combat::npc_receive_damage(world, GUARD_OID, attacker, 1.0, combat::DamageHit::SKILL);
+}
+
 #[test]
 fn attacked_mob_pulls_its_clan_mate_in() {
     let (mut world, _db, _l) = guard_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -223,6 +303,7 @@ fn a_recruited_clan_mate_runs_rather_than_walks() {
         "an idle mob starts out walking"
     );
     drain(&mut out);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -251,6 +332,7 @@ fn a_different_faction_is_not_pulled_in() {
     let (mut world, _db, _l) = guard_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, LONER_ID, 200, 100.0);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -268,6 +350,7 @@ fn no_call_when_the_target_never_attacked_this_mob() {
     let (mut world, _db, _l) = guard_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 0.0);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -284,6 +367,7 @@ fn clan_mate_beyond_the_help_range_is_not_pulled_in() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     // clanHelpRange 300 + collision 10 + 10 = 320; put the mate at 900.
     engaged_pair(&mut world, ORC_B_ID, 1000, 100.0);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -305,6 +389,7 @@ fn an_ignored_npc_id_refuses_the_call() {
     }
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -325,6 +410,7 @@ fn all_clan_matches_any_faction() {
     }
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
+    strike(&mut world, PLAYER);
 
     advance_world(&mut world, 20);
 
@@ -343,6 +429,7 @@ fn a_clan_mate_already_fighting_is_left_alone() {
     let (mut world, _db, _l) = guard_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
+    strike(&mut world, PLAYER);
     add_hate(&mut world, MATE_OID, PLAYER, 5.0, 10.0);
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MATE_OID) {
         ai.intention = NpcIntention::Attack;
@@ -355,6 +442,68 @@ fn a_clan_mate_already_fighting_is_left_alone() {
         hate_on(&world, MATE_OID, PLAYER),
         5.0,
         "a clan-mate already in the fight must not have the call's hate stacked on top"
+    );
+}
+
+/// Round 7: in this Java revision the faction block is in
+/// `AttackableAI.onActionAttacked`, not `thinkAttack`. A mob that was hit
+/// once and is now only chasing pulls nobody however long it thinks beside a
+/// clan-mate; the next blow does.
+#[test]
+fn the_faction_is_called_on_a_blow_not_on_a_think() {
+    let (mut world, _db, _l) = guard_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
+
+    advance_world(&mut world, 30);
+    assert_eq!(
+        hate_on(&world, MATE_OID, PLAYER),
+        0.0,
+        "thinking in the fight calls nobody"
+    );
+
+    strike(&mut world, PLAYER);
+    assert!(
+        hate_on(&world, MATE_OID, PLAYER) > 0.0,
+        "the blow calls the clan-mate"
+    );
+}
+
+/// Round 7: the attacker joins the attack-by list in `NpcStatus.reduceHp`,
+/// after the blow has notified the AI, so the very first blow calls nobody
+/// and the second does.
+#[test]
+fn the_first_blow_calls_nobody_the_second_does() {
+    let (mut world, _db, _l) = guard_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, GUARD_OID, ORC_A_ID, "Monster", 10, 100, 0, 0);
+    add_test_npc(&mut world, MATE_OID, ORC_B_ID, "Monster", 10, 200, 0, 0);
+
+    strike(&mut world, PLAYER);
+    assert_eq!(hate_on(&world, MATE_OID, PLAYER), 0.0, "first blow");
+
+    strike(&mut world, PLAYER);
+    assert!(hate_on(&world, MATE_OID, PLAYER) > 0.0, "second blow");
+}
+
+/// Round 7: the call names the creature that struck, not the one the mob
+/// hates most.
+#[test]
+fn the_call_names_the_striker_not_the_most_hated() {
+    const OTHER: i32 = 2002;
+    let (mut world, _db, _l) = guard_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let _out2 = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
+    add_hate(&mut world, GUARD_OID, OTHER, 1.0, 10.0);
+
+    strike(&mut world, OTHER);
+
+    assert!(hate_on(&world, MATE_OID, OTHER) > 0.0, "the striker is called");
+    assert_eq!(
+        hate_on(&world, MATE_OID, PLAYER),
+        0.0,
+        "the most-hated player is not"
     );
 }
 

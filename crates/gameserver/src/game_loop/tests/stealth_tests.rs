@@ -48,8 +48,7 @@ fn stealth_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// Long enough for the aggro scan to actually run. `NpcAi.global_aggro` starts
 /// at **-10** and creeps up by 1 per think tick (every 10 game ticks), and the
 /// generic scan is gated on it reaching 0 — so a monster needs ~100 ticks of
-/// existence before it notices anybody. (Guards are exempt: their PK scan isn't
-/// gated on it, which is why the guard tests elsewhere get away with 20.)
+/// existence before it notices anybody. Guards' PK scan waits on it too.
 const AGGRO_WARMUP: u64 = 120;
 
 // ---------------------------------------------------------------------------

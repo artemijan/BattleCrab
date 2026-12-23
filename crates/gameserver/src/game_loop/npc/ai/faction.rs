@@ -1,11 +1,13 @@
 //! Faction (clan) help calls: dragging nearby clan-mates into a fight, on
 //! engagement and on a clan-mate death, plus the script-event dispatch.
 
+use super::set_attack_intention;
 use super::set_running;
 use crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
@@ -14,83 +16,85 @@ use crate::model::npc::AggroList;
 use crate::model::npc::NpcAi;
 use crate::model::npc::NpcIntention;
 use crate::world::World;
-/// Java `AttackableAI.thinkAttack`'s faction block: an engaged NPC drags its
-/// nearby clan-mates into the fight.
+/// Java `AttackableAI.onActionAttacked`'s faction block: a struck NPC calls its
+/// nearby idle clan-mates onto the creature that struck it.
 ///
-/// The gate that is easy to drop: **only if the target actually attacked *this*
-/// NPC.** Java checks `getAttackByList`; the port's proxy is a non-zero `damage`
-/// entry in the aggro list. Without it, walking up to one mob of a faction and
-/// hitting *nothing* would still pull the whole camp. The rest of the scan lives
-/// in [`faction_recruits`].
+/// It runs on the blow, not on the think: in this Java revision the block sits
+/// in `onActionAttacked` (it lived in `thinkAttack` in older ones), so a mob
+/// chasing someone across a camp pulls nobody it is not being hit beside, and
+/// the call names the attacker, not whoever the mob hates most.
 ///
-/// This runs from the think tick, so it never fires for a mob that dies before
-/// its first think — [`faction_call_on_kill`] is the site that covers that.
+/// The gate: the attacker must already be on the NPC's attack-by list. Java
+/// adds it there in `NpcStatus.reduceHp`, after `addDamage` has notified the
+/// AI, so the first auto-attack blow calls nobody and every later one does;
+/// the port's list is the damage tally in the aggro list. A player's harmful
+/// skill puts the caster on the list before its own notify
+/// (`SkillCaster.callSkill`), which is `just_listed`.
 ///
-/// Java routes the recruit through `EVT_AGGRESSION` (whose `Summon`-aware leg
-/// never applies — a faction recruit is always an `Attackable`) and fires the
-/// `OnAttackableFactionCall` script event; the port seeds hate directly and
-/// dispatches the event's two listeners via [`on_faction_call_script`].
-pub(super) fn faction_call(world: &mut World, npc_oid: i32, target_oid: i32) {
-    let Some((npc_id, help_range, collision)) = npc_id_of(world, npc_oid).and_then(|id| {
+/// A playable attacker gets `EVT_AGGRESSION … 1` from every recruit that can
+/// see it, and the `OnAttackableFactionCall` script event from every recruit;
+/// anything else is taken up, by a recruit that can see it, with the caller's
+/// hate (at least 1) and a bare attack intention.
+pub(crate) fn faction_call_on_attacked(
+    world: &mut World,
+    npc_oid: i32,
+    attacker_oid: i32,
+    just_listed: bool,
+) {
+    let Some((help_range, collision)) = npc_id_of(world, npc_oid).and_then(|id| {
         world
             .data
             .npc_data
             .get(id)
-            .map(|t| (id, t.clan_help_range, t.collision_radius))
+            .filter(|t| !t.clans.is_empty())
+            .map(|t| (t.clan_help_range, t.collision_radius))
     }) else {
         return;
     };
-    if help_range <= 0
-        || world
-            .data
-            .npc_data
-            .get(npc_id)
-            .is_none_or(|t| t.clans.is_empty())
-    {
-        return;
-    }
-
-    // Gate 1: this NPC must actually have been attacked by the target.
-    let was_attacked = world
+    let entry = world
         .objects
         .get_component::<AggroList>(&npc_oid)
-        .and_then(|a| a.0.get(&target_oid))
-        .is_some_and(|info| info.damage > 0.0);
-    if !was_attacked {
+        .and_then(|a| a.0.get(&attacker_oid).copied());
+    if !just_listed && !entry.is_some_and(|info| info.damage > 0.0) {
         return;
     }
-
-    let hate = world
-        .objects
-        .get_component::<AggroList>(&npc_oid)
-        .and_then(|a| a.0.get(&target_oid))
-        .map(|i| i.hate)
-        .unwrap_or(1.0);
-    let target_is_player = world
-        .objects
-        .has_component::<crate::model::Player>(&target_oid);
-    let Some(target_pos) = maybe_position(world, target_oid) else {
+    // `nearby.addDamageHate(target, 0, me.getHating(target))`: a zero becomes
+    // the `addDamageHate` floor of 1 for a non-player.
+    let caller_hate = entry.map_or(0.0, |info| info.hate).max(1.0);
+    let attacker_playable = is_playable(world, attacker_oid);
+    let Some(target_pos) = maybe_position(world, attacker_oid) else {
         return;
     };
 
-    // `thinkAttack` widens the scan by the caller's collision radius and honours
-    // `ignoreClanNpcIds`; `doDie` (see [`faction_call_on_kill`]) does neither.
-    let recruits = faction_recruits(
+    for other in faction_recruits(
         world,
         npc_oid,
         help_range as f64 + collision,
         target_pos.z,
         true,
-    );
-
-    for other in recruits {
-        // Java: a *playable* target gets `EVT_AGGRESSION … 1` (a nudge — the
-        // recruit picks its own target), anything else inherits the caller's
-        // full hate. Either way the recruit switches to the attack loop.
-        let added = if target_is_player { 1.0 } else { hate };
-        recruit_to_attack(world, other, target_oid, added);
-        let attacker = pvp::acting_player(world, target_oid);
-        on_faction_call_script(world, other, npc_oid, attacker);
+    ) {
+        let sees = maybe_position(world, other).is_some_and(|p| {
+            world.geo_of(other).can_see_target(
+                p.x,
+                p.y,
+                p.z,
+                target_pos.x,
+                target_pos.y,
+                target_pos.z,
+            )
+        });
+        if attacker_playable {
+            if sees {
+                recruit_to_attack(world, other, attacker_oid, 1.0);
+            }
+            let attacker = pvp::acting_player(world, attacker_oid);
+            on_faction_call_script(world, other, npc_oid, attacker);
+        } else if sees {
+            if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&other) {
+                aggro.0.entry(attacker_oid).or_default().hate += caller_hate;
+            }
+            set_attack_intention(world, other);
+        }
     }
 }
 
@@ -98,29 +102,23 @@ pub(super) fn faction_call(world: &mut World, npc_oid: i32, target_oid: i32) {
 /// of a monster that just *died* aggro its killer.
 ///
 /// This is the second of Java's two faction-call sites and is not a nicety — it
-/// is the only one that fires when a player one-shots a mob. [`faction_call`]
-/// runs from the AI think tick, so a monster killed before its first think in
-/// `AI_INTENTION_ATTACK` never gets to call anyone; without this block a
-/// high-level character farming low-level `[G]` mobs (Cave Blade Spiders, say)
-/// would never pull the pack, which reads as group aggro being broken.
+/// is the only one that fires when a player one-shots a mob.
+/// [`faction_call_on_attacked`] gates on the attack-by list, which the first
+/// blow is not yet on, so a monster killed by one hit never calls anyone;
+/// without this block a high-level character farming low-level `[G]` mobs
+/// (Cave Blade Spiders, say) would never pull the pack.
 ///
-/// Java's version deliberately differs from `thinkAttack`'s in three ways, all
+/// Java's version deliberately differs from `onActionAttacked`'s in three ways, all
 /// mirrored here: the killer must be a **non-GM playable**, the scan range is
 /// the bare `clanHelpRange` (no collision radius added), and
 /// `ignoreClanNpcIds` is *not* consulted.
 ///
-/// As with [`faction_call`], the recruit is seeded directly (Java's
+/// As with [`faction_call_on_attacked`], the recruit is seeded directly (Java's
 /// `EVT_AGGRESSION`) and the script event's listeners run via
 /// [`on_faction_call_script`].
 pub(crate) fn faction_call_on_kill(world: &mut World, npc_oid: i32, killer_oid: i32) {
-    // `killer.isPlayable()` — a player or a summon, not another NPC.
-    let killer_is_playable = world
-        .objects
-        .has_component::<crate::model::Player>(&killer_oid)
-        || world
-            .objects
-            .has_component::<crate::model::components::summons::ServitorOf>(&killer_oid);
-    if !killer_is_playable {
+    // `killer.isPlayable()` — a player, a servitor or a pet, not another NPC.
+    if !is_playable(world, killer_oid) {
         return;
     }
     // `!killer.getActingPlayer().isGM()` — a GM cleaning up a spawn is ignored.
@@ -310,17 +308,27 @@ pub(crate) fn on_faction_call_script_for_test(
     on_faction_call_script(world, recruit_oid, caller_oid, attacker_oid);
 }
 
-/// A faction-mate answering a call: seed hate on the target and switch it into
-/// the attack loop.
+/// A faction-mate answering a call — `AttackableAI.onActionAggression`: seed
+/// hate on the target, switch into the attack loop (running) unless already
+/// in it, and, for a monster, call its own pack (`MinionList.onAssist`).
 fn recruit_to_attack(world: &mut World, recruit_oid: i32, target_oid: i32, hate: f64) {
     if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&recruit_oid) {
         let entry = aggro.0.entry(target_oid).or_default();
         entry.hate += hate;
     }
-    // `onEvtAggression`: run **before** switching to the attack intention.
-    set_running(world, recruit_oid);
-    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&recruit_oid) {
-        ai.intention = NpcIntention::Attack;
-        ai.attack_timeout_tick = world.tick + ATTACK_TIMEOUT_TICKS;
+    let engaged = world
+        .objects
+        .get_component::<NpcAi>(&recruit_oid)
+        .is_some_and(|ai| ai.intention == NpcIntention::Attack);
+    if !engaged {
+        // `onEvtAggression`: run **before** switching to the attack intention.
+        set_running(world, recruit_oid);
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&recruit_oid) {
+            ai.intention = NpcIntention::Attack;
+            ai.attack_timeout_tick = world.tick + ATTACK_TIMEOUT_TICKS;
+        }
+    }
+    if crate::game_loop::npc::npc_template(world, recruit_oid).is_some_and(|t| t.is_monster()) {
+        crate::game_loop::npc::minions::on_assist(world, recruit_oid, target_oid);
     }
 }

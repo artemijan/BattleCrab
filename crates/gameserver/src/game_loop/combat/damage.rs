@@ -643,6 +643,16 @@ pub(crate) fn npc_receive_damage(
                 .get_component::<Npc>(&attacker_oid)
                 .is_some_and(|n| n.friendly_ai(world)));
     let trap_hit = crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid);
+    // `addDamage` → `notifyAction(ATTACKED)` → `AttackableAI.onActionAttacked`'s
+    // faction call, ahead of this blow's hate and of `NpcStatus` putting the
+    // attacker on the attack-by list. An owned summon (`SummonAI`) and a
+    // friendly (`FriendlyNpcAI`'s empty handler) call nobody.
+    let summon_victim = world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
+    if !friendly_victim && !summon_victim && attacker_oid != npc_oid {
+        npc::ai::faction::faction_call_on_attacked(world, npc_oid, attacker_oid, false);
+    }
     // `addDamageHate`: `if (attacker == this) return;`. A monster whose own
     // poison ticked on it turned on itself.
     if !attacker_ignored && attacker_oid != npc_oid {

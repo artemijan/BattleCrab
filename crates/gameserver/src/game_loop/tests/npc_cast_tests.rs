@@ -958,9 +958,8 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 60, 0);
     let npc = engage(&mut world);
 
-    // Full HP: the suicide block is skipped (and the mob has nothing else to
-    // cast, so no cast starts at all).
-    assert!(!crate::game_loop::npc::cast::try_cast(
+    // Full HP: the suicide block is skipped.
+    assert!(!crate::game_loop::npc::cast::try_suicide(
         &mut world, npc, PLAYER
     ));
     assert!(!world.objects.has_component::<Casting>(&npc));
@@ -970,11 +969,194 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
         let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
         v.cur_hp = v.max_hp as f64 * 0.2;
     }
-    assert!(crate::game_loop::npc::cast::try_cast(
+    assert!(crate::game_loop::npc::cast::try_suicide(
         &mut world, npc, PLAYER
     ));
     assert!(
         world.objects.has_component::<Casting>(&npc),
         "the bomber opened with its suicide skill"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Round 7 (monster AI).
+
+fn nuke() -> Skill {
+    npc_skill(
+        NUKE,
+        "Nuke",
+        vec![SkillEffect::MagicalDamage {
+            power: 50.0,
+            debuff_modifier: 1.0,
+            races: Vec::new(),
+            race_modifier: 1.0,
+        }],
+    )
+}
+
+/// Name `NUKE` in the mob's `Skill01_ID` parameter slot, with `params` as
+/// that slot's scalar rows (replacing any earlier ones).
+fn put_nuke_in_slot_one(world: &mut World, params: &[(&str, &str)]) {
+    let mut t = world.data.npc_data.get(MAGE_NPC).unwrap().clone();
+    t.ai_skill_params.insert("Skill01_ID".into(), (NUKE, 1));
+    t.ai_params.retain(|name, _| !name.starts_with("Skill01_"));
+    for (name, value) in params {
+        t.ai_params.insert(format!("Skill01_{name}"), (*value).into());
+    }
+    world.data.npc_data.insert_for_test(t);
+}
+
+/// `AttackableAI.allowsParameterizedCast`: a skill in a `Skill0N_ID` slot with
+/// no probability, no distance check, no high-HP gate and no attack hint is
+/// never an AI pick (1705 templates on this dist name skills this way).
+#[test]
+fn a_slotted_skill_without_a_probability_is_never_cast() {
+    let (mut world, _db, _l) = mob_world(&[nuke()]);
+    put_nuke_in_slot_one(&mut world, &[]);
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let npc = engage(&mut world);
+
+    assert!(!crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+    assert!(!world.objects.has_component::<Casting>(&npc));
+
+    // An attack hint alone lets it through.
+    put_nuke_in_slot_one(&mut world, &[("MainAttack", "1")]);
+    assert!(crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+}
+
+/// `Skill01_Probablity` is out of 10000: `Rnd.get(10000) < probability`.
+/// The nuke sits in both LONG_RANGE and GENERAL, so a refusal rolls twice.
+#[test]
+fn a_slot_probability_gates_the_cast() {
+    let (mut world, _db, _l) = mob_world(&[nuke()]);
+    put_nuke_in_slot_one(&mut world, &[("Probablity", "3000")]);
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let npc = engage(&mut world);
+
+    world.force_rolls([3000, 3000]);
+    assert!(!crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+    assert_eq!(world.forced_rolls_len(), 0, "both rungs rolled");
+
+    world.force_roll(2999);
+    assert!(crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+}
+
+/// `Check_Dist` with `Dist_Min`/`Dist_Max` (2D): out of the band, no cast.
+#[test]
+fn a_slot_distance_band_gates_the_cast() {
+    let (mut world, _db, _l) = mob_world(&[nuke()]);
+    put_nuke_in_slot_one(&mut world, &[("Check_Dist", "1"), ("Dist_Min", "300")]);
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let npc = engage(&mut world);
+
+    // The mob stands 100 from the player: inside Dist_Min.
+    assert!(!crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+
+    put_nuke_in_slot_one(&mut world, &[("Check_Dist", "1"), ("Dist_Max", "300")]);
+    assert!(crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+}
+
+/// `HighHP` with `HPTarget 1`: the caster must stay above the threshold.
+#[test]
+fn a_slot_high_hp_gate_reads_the_caster() {
+    let (mut world, _db, _l) = mob_world(&[nuke()]);
+    put_nuke_in_slot_one(&mut world, &[("HighHP", "50"), ("HPTarget", "1")]);
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let npc = engage(&mut world);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        v.cur_hp = v.max_hp as f64 * 0.5;
+    }
+    assert!(
+        !crate::game_loop::npc::cast::try_cast(&mut world, npc, PLAYER),
+        "at exactly 50 % it is not above HighHP"
+    );
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        v.cur_hp = v.max_hp as f64 * 0.8;
+    }
+    assert!(crate::game_loop::npc::cast::try_cast(
+        &mut world, npc, PLAYER
+    ));
+}
+
+/// The SUICIDE block runs straight after the geodata gate, ahead of the crowd
+/// shuffle: a crowded bomber below 30 % detonates instead of stepping aside.
+#[test]
+fn a_crowded_bomber_detonates_before_it_shuffles() {
+    let mut bomb = nuke();
+    bomb.is_suicide_attack = true;
+    let (mut world, _db, _l) = mob_world(&[bomb]);
+    {
+        let mut t = world.data.npc_data.get(MAGE_NPC).unwrap().clone();
+        t.min_skill_chance = 100;
+        t.max_skill_chance = 100;
+        world.data.npc_data.insert_for_test(t);
+    }
+    let _out = ingame_caster(&mut world, CID, PLAYER, 60, 0);
+    let npc = engage(&mut world);
+    // A second mob in the same spot: the shuffle's trigger.
+    add_test_npc(&mut world, NPC_OID + 1, 40001, "Monster", 5, 100, 0, 0);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        v.cur_hp = v.max_hp as f64 * 0.2;
+    }
+    // Would fire the 3-in-100 shuffle if it were reached first.
+    world.force_roll(0);
+
+    ai::npc_ai_tick(&mut world);
+
+    assert!(
+        world.objects.has_component::<Casting>(&npc),
+        "the bomber detonated"
+    );
+}
+
+/// `thinkActive`'s random walk first offers the mob its buffs: the 1-in-30
+/// roll casts the self-buff instead of wandering.
+#[test]
+fn the_random_walk_roll_casts_a_buff_first() {
+    let mut buff = npc_skill(SELF_BUFF, "Might", vec![]);
+    buff.is_continuous = true;
+    buff.is_debuff = false;
+    buff.abnormal_type = "MIGHT".into();
+    buff.abnormal_level = 1;
+    buff.effect_point = 100;
+    buff.target_type = TargetType::Self_;
+    let (mut world, _db, _l) = mob_world(&[buff]);
+    {
+        let mut t = world.data.npc_data.get(MAGE_NPC).unwrap().clone();
+        t.random_walk = true;
+        world.data.npc_data.insert_for_test(t);
+    }
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, MAGE_NPC, "Monster", 5, 100, 0, 0);
+    world.force_roll(0);
+
+    ai::npc_ai_tick(&mut world);
+
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Casting>(&NPC_OID)
+            .map(|c| c.0.skill_id),
+        Some(SELF_BUFF),
+        "the idle mob buffed itself"
+    );
+    assert!(
+        !world.objects.has_component::<Movement>(&NPC_OID),
+        "and did not wander"
     );
 }

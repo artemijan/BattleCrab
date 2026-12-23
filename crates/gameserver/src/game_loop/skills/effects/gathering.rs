@@ -57,6 +57,8 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
     );
     // `target.getAI().notifyEvent(EVT_ATTACKED, effector)`.
     crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, caster_oid);
+    // … whose `onActionAttacked` makes the faction call.
+    crate::game_loop::npc::ai::faction::faction_call_on_attacked(world, target_oid, caster_oid, false);
 }
 
 /// `Formulas.calcMagicSuccess` — the `calcSuccess` of `Spoil` and `Plunder`.
@@ -140,6 +142,8 @@ pub(crate) fn apply_plunder(world: &mut World, caster_oid: i32, target_oid: i32,
     }
     // `getAI().notifyAction(Action.ATTACKED, effector)`.
     crate::game_loop::combat::npc_wake_on_attacked(world, target_oid, caster_oid);
+    // … whose `onActionAttacked` makes the faction call.
+    crate::game_loop::npc::ai::faction::faction_call_on_attacked(world, target_oid, caster_oid, false);
 }
 
 /// `checkInventorySlotsAndWeight(getSpoilLootItems(), …)`: the slots and
