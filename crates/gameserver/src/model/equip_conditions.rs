@@ -129,7 +129,6 @@ pub(crate) fn conditioned_passive_buffs(
     hp_percent_now: i32,
     passive_gate: impl Fn(&crate::model::skill::Skill) -> bool,
 ) -> Vec<ActiveBuff> {
-    use crate::model::skill::effects::SkillEffect;
     use crate::model::skill::target::OperateType;
     let mut out = Vec::new();
     let option_only = option_skills
@@ -148,13 +147,13 @@ pub(crate) fn conditioned_passive_buffs(
         if !passive_gate(skill) {
             continue;
         }
+        // Every `pump` the skill carries, including the handlers kept as their
+        // own variants (`VampiricAttack`, `DamageShield`, `ReflectSkill`,
+        // `ReduceDropPenalty`, `SphericBarrier`, `PolearmSingleTarget`): Java
+        // pumps a passive's effects exactly as a buff's.
         let applicable: Vec<StatModifierEffect> = skill
-            .effects
-            .iter()
-            .filter_map(|e| match e {
-                SkillEffect::StatModifier(m) => Some(*m),
-                _ => None,
-            })
+            .stat_modifier_effects()
+            .into_iter()
             .filter(|m| {
                 (m.armor_condition == 0 || armor_condition_passes(m.armor_condition, inventory, &data.item_data))
                     && (m.weapon_condition == 0 || weapon_condition_passes(m.weapon_condition, inventory, &data.item_data))

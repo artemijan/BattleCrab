@@ -661,6 +661,14 @@ pub(crate) fn remove_skill_rates(world: &mut World, target_oid: i32, skill: &Ski
             RateKind::MpConsume => &mut rs.mp_consume,
             RateKind::Reuse => &mut rs.reuse,
         };
+        // A −100 rate (Maximum Ability 5547, Red Talisman - Maximum Clarity
+        // 3282) merged a factor of 0, which no division undoes: Java's
+        // `onExit` resets the bucket to 1 instead, dropping any other live
+        // factor in it with it.
+        if factor == 0.0 {
+            table.remove(&magic_type);
+            continue;
+        }
         if let Some(cur) = table.get_mut(&magic_type) {
             *cur /= factor;
             // Back to the identity → drop the entry, so a bearer with no live

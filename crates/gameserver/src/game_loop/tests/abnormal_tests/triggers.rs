@@ -92,7 +92,7 @@ fn skill_evasion_dodges_only_its_own_magic_type() {
         world
             .objects
             .get_component::<model::components::stats::StatModifiers>(&NPC_OID)
-            .and_then(|m| m.skill_evasion.get(&bucket).copied())
+            .and_then(|m| m.skill_evasion.get(&bucket)?.last().copied())
             .unwrap_or(0.0)
     };
     assert_eq!(evasion(&world, 0), 100.0, "the physical-skill bucket");
@@ -138,6 +138,65 @@ fn skill_evasion_dodges_only_its_own_magic_type() {
         evasion(&world, 0),
         0.0,
         "the dodge goes with the buff, or it never goes at all"
+    );
+}
+
+/// Parity round 11: Java keeps each `magicType` bucket as a `LinkedList`, reads
+/// the **last** amount added (`peekLast`) rather than a sum, and `onExit`
+/// removes the expiring effect's own amount. The port summed the bucket and
+/// removed the level-1 amount whatever level had landed, so Ultimate Evasion
+/// level 2 (40) left a permanent 15 % dodge behind it.
+#[test]
+fn skill_evasion_reads_the_last_source_and_unmerges_its_own_level() {
+    let (mut world, _db, _l) = cc2_world();
+    // Ultimate Evasion and Evasion sit in different abnormal slots, so both
+    // stay up.
+    let evasion_skill = |id: i32, level: i32, amount: f64, abnormal: &str| Skill {
+        level,
+        ..cc_skill(
+            id,
+            SkillEffect::SkillEvasion {
+                magic_type: 0,
+                amount,
+            },
+            abnormal,
+        )
+    };
+    world
+        .data
+        .skill_data
+        .insert_for_test(evasion_skill(9344, 1, 25.0, "AVOID_UP_SPECIAL"));
+    world
+        .data
+        .skill_data
+        .insert_for_test(evasion_skill(9344, 2, 40.0, "AVOID_UP_SPECIAL"));
+    world
+        .data
+        .skill_data
+        .insert_for_test(evasion_skill(9345, 1, 90.0, "AVOID_SKILL"));
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    let evasion = |world: &World| {
+        world
+            .objects
+            .get_component::<model::components::stats::StatModifiers>(&NPC_OID)
+            .and_then(|m| m.skill_evasion.get(&0)?.last().copied())
+            .unwrap_or(0.0)
+    };
+
+    let level2 = skill_by_id(&world, 9344, 2).expect("level 2");
+    effects::apply_skill_effects(&mut world, CASTER, NPC_OID, &level2);
+    assert_eq!(evasion(&world), 40.0, "the level that landed");
+    land(&mut world, 9345, NPC_OID);
+    assert_eq!(evasion(&world), 90.0, "the last source, not 130");
+
+    effects::handle_buff_expire(&mut world, NPC_OID, 9345);
+    assert_eq!(evasion(&world), 40.0, "back to the one still up");
+    effects::handle_buff_expire(&mut world, NPC_OID, 9344);
+    assert_eq!(
+        evasion(&world),
+        0.0,
+        "the level-2 amount leaves, not the level-1 one"
     );
 }
 

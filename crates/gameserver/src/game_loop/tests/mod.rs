@@ -334,6 +334,7 @@ mod solinas_tomb_tests;
 mod special_camera_tests;
 mod spheric_barrier_tests;
 mod stat_bonus_effect_tests;
+mod stat_effect_parity_tests;
 mod stat_up_tests;
 mod stealth_tests;
 mod subclass_tests;
