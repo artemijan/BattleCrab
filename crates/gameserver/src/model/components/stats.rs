@@ -324,7 +324,11 @@ pub struct StatModifiers {
     /// which is the only bucket this dist's learnable sources use). A separate
     /// map rather than a `Stat` because Java keeps it that way: a buff that
     /// dodges physical skills must not dodge magic.
-    pub skill_evasion: HashMap<i32, f64>,
+    ///
+    /// Each bucket is Java's `LinkedList`: every live source appends its own
+    /// amount and the dodge chance is the **last** one added (`peekLast`), not
+    /// a sum.
+    pub skill_evasion: HashMap<i32, Vec<f64>>,
     /// Java `CreatureStat._moveTypeStats` (`mergeMoveTypeValue`): flat
     /// contributions that only count in a particular locomotion state, from
     /// `StatByMoveType`. **Additive**, identity `0.0`.

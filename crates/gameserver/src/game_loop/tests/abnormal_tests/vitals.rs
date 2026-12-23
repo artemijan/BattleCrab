@@ -20,9 +20,8 @@ fn mp_vampiric_drains_on_skills_not_melee() {
     // 10 % of damage, and a `sum` chosen to make the chance exactly 1.0 so the
     // test is about the *gate*, not the roll: the finalizer is
     // `min(1, sum / (percent × 100) / 100)`, so `sum = 0.1 × 100 × 100 = 1000`.
-    // (Weapon Mastery's own `amount 10` gives sum 300 → **0.3**, which is
-    // Java's own "Classic: 30% chance" comment — using it here made the first
-    // draft of this test fail 70 % of the time.)
+    // (Weapon Mastery's own `amount 10` with Java's default `chance` 100 gives
+    // the same 1000.)
     let mut mods = world
         .objects
         .get_component::<model::components::stats::StatModifiers>(&CASTER)

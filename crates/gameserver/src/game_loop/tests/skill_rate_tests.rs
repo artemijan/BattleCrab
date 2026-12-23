@@ -140,6 +140,32 @@ fn overlapping_rate_buffs_compound_and_unmerge_out_of_order() {
     assert_eq!(mp_consume_for(&world, CASTER, &victim), 900);
 }
 
+/// Parity round 11: a −100 rate (Maximum Ability 5547, Red Talisman - Maximum
+/// Clarity 3282) merges a factor of 0. Java's `onExit` resets the bucket to 1;
+/// the port divided by 0, left NaN behind, and every skill of that
+/// `magicType` cost 0 MP from then on.
+#[test]
+fn a_free_cast_buff_restores_the_cost_when_it_ends() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = cost_skill(9500, 1, 100, 0);
+    let free = rate_skill(
+        9513,
+        vec![SkillEffect::MagicMpCost {
+            magic_type: 1,
+            amount: -100.0,
+        }],
+    );
+    merge_skill_rates(&mut world, CASTER, &free);
+    assert_eq!(mp_consume_for(&world, CASTER, &victim), 0, "free while up");
+    remove_skill_rates(&mut world, CASTER, &free);
+    assert_eq!(
+        mp_consume_for(&world, CASTER, &victim),
+        100,
+        "full price once it ends"
+    );
+}
+
 /// A positive amount is a **penalty**: Magical Backfire (1396) is `+200`, i.e.
 /// ×3 MP cost, and Seal of Suspension (1248) trebles cooldowns the same way.
 #[test]

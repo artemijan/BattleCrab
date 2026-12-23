@@ -228,7 +228,7 @@ fn skill_evasion_dodges(
     let chance = world
         .objects
         .get_component::<StatModifiers>(&target_oid)
-        .and_then(|m| m.skill_evasion.get(&skill.magic_type).copied())
+        .and_then(|m| m.skill_evasion.get(&skill.magic_type)?.last().copied())
         .unwrap_or(0.0);
     if chance <= 0.0 || (world.roll(100) as f64) >= chance {
         return false;
@@ -1499,7 +1499,10 @@ pub(crate) fn apply_instant_effects(
                     .get_component::<StatModifiers>(&target_oid)
                     .cloned()
                     .unwrap_or_default();
-                *mods.skill_evasion.entry(*magic_type).or_insert(0.0) += *amount;
+                mods.skill_evasion
+                    .entry(*magic_type)
+                    .or_default()
+                    .push(*amount);
                 world.objects.add_components(&target_oid, mods);
             }
             SkillEffect::SkillTurning {

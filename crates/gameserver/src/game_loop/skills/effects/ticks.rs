@@ -949,25 +949,41 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             );
         }
     }
-    // `SkillEvasion.onExit` — `removeSkillEvasionTypeValue(magicType, amount)`.
+    // `SkillEvasion.onExit` — `removeSkillEvasionTypeValue(magicType, amount)`:
+    // the first equal entry leaves the bucket, and an emptied bucket goes.
     // Merged onto a per-bucket map rather than a `Stat`, so it needs its own
     // unmerge; without it Ultimate Evasion's 40 % dodge would be permanent.
-    if let Some(evasions) = world.data.skill_data.get(skill_id, 1).map(|s| {
-        s.effects
-            .iter()
-            .filter_map(|e| match e {
-                SkillEffect::SkillEvasion { magic_type, amount } => Some((*magic_type, *amount)),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-    }) && !evasions.is_empty()
+    // The amount is the expiring level's (Ultimate Evasion is 25 at level 1
+    // and 40 at level 2).
+    if let Some(evasions) = world
+        .data
+        .skill_data
+        .get(skill_id, expiring_level)
+        .map(|s| {
+            s.effects
+                .iter()
+                .filter_map(|e| match e {
+                    SkillEffect::SkillEvasion { magic_type, amount } => {
+                        Some((*magic_type, *amount))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        })
+        && !evasions.is_empty()
         && let Some(mods) = world
             .objects
             .get_component_mut::<StatModifiers>(&player_object_id)
     {
         for (magic_type, amount) in evasions {
-            let entry = mods.skill_evasion.entry(magic_type).or_insert(0.0);
-            *entry = (*entry - amount).max(0.0);
+            if let Some(bucket) = mods.skill_evasion.get_mut(&magic_type) {
+                if let Some(i) = bucket.iter().position(|&v| v == amount) {
+                    bucket.remove(i);
+                }
+                if bucket.is_empty() {
+                    mods.skill_evasion.remove(&magic_type);
+                }
+            }
         }
     }
     // The bot-report punishments' `onExit`: each undoes what its `onStart`

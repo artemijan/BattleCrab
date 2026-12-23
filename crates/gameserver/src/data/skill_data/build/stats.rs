@@ -139,8 +139,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 Some("RECIPE_COMMON") => Stat::RecipeCommon,
                 _ => Stat::InventoryNormal,
             };
+            // `mergeAdd` whatever `<mode>` says.
             param("amount")
-                .map(|amount| stat_mod(stat, amount))
+                .map(|amount| flat_add(stat, amount))
                 .into_iter()
                 .collect()
         }
@@ -206,9 +207,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         )],
         // `MpVampiricAttack` pumps **two** values from one
         // `<amount>`: the percentage (÷100) and a `sum`
-        // (`amount × chance`, default chance 30 — "Classic:
-        // 30% chance" in Java's own comment) that the chance
-        // finalizer divides back out.
+        // (`amount × chance`) that the chance finalizer divides
+        // back out. Java at 368d1d560b0 reads
+        // `params.getDouble("chance", 100)`; the "Classic: 30%"
+        // default is a later revision's. Weapon Mastery (250), the
+        // one carrier, declares no `chance`, so it drains on every
+        // qualifying hit.
         // `VampiricDefence` is an `AbstractStatPercentEffect`,
         // so it merges as `mergeMul(stat, (amount/100)+1)`
         // **regardless of any declared `<mode>`** — hence an
@@ -227,7 +231,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .collect(),
         "MpVampiricAttack" => param("amount")
             .map(|amount| {
-                let chance = param("chance").unwrap_or(30.0);
+                let chance = param("chance").unwrap_or(100.0);
                 vec![
                     cx.fixed_stat_mod(
                         Stat::AbsorbManaDamagePercent,
@@ -265,7 +269,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .unwrap_or("FIRE")
                 .split(',')
                 .filter_map(|n| crate::model::stats::Element::from_xml(n.trim()))
-                .map(|el| stat_mod(el.attribute_stat(defence), amount))
+                // `mergeAdd` whatever `<mode>` says.
+                .map(|el| flat_add(el.attribute_stat(defence), amount))
                 .collect()
         }
         // The equipment-slot counters: `AgathionSlot` and `JewelSlot` are
@@ -437,13 +442,14 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect()
         }
-        // Rage 94, Frenzy 176, Two-handed Weapon Mastery 293.
-        // Java's handler carries eleven stat/mode pairs; the only
-        // ones any reachable skill sets are `pAtk` and
-        // `pAccuracy`, so those two are read and the rest keep
-        // their zero default (the same
-        // scope-to-what-the-dist-reaches call `TriggerSkillByDamageDealt`
-        // made).
+        // Rage 94, Frenzy 176, Two-handed Weapon Mastery 293, the
+        // two-handed sword special abilities 3840-3845. Java's handler
+        // carries eleven stat/mode pairs, each pumped only when its
+        // amount is non-zero: a `DIFF` merges the add, a `PER` merges
+        // `(amount/100)+1` (the crit-damage pairs split into the `_ADD`
+        // stat for `DIFF` and the multiplier for `PER`). `speedAmount`
+        // pumps `MOVE_SPEED`, which nothing in Java reads and no
+        // carrier sets, so that pair is not built.
         //
         // Two conditions, both from Java's static fields:
         // `ConditionUsingItemType(BLUNT|SWORD)` — expressed through
@@ -456,16 +462,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             } else {
                 crate::data::item_data::kinds::WeaponType::Sword.mask_bit()
             };
-            let pair = |amount_key: &str, mode_key: &str, stat: Stat| {
+            let pair = |amount_key: &str, mode_key: &str, per_stat: Stat, diff_stat: Stat| {
                 let amount =
                     value_at(params, amount_key, level).and_then(|v| v.parse::<f64>().ok())?;
                 if amount == 0.0 {
                     return None;
                 }
-                let mode = if value_at(params, mode_key, level) == Some("PER") {
-                    StatModifierType::Per
+                let (mode, stat) = if value_at(params, mode_key, level) == Some("PER") {
+                    (StatModifierType::Per, per_stat)
                 } else {
-                    StatModifierType::Diff
+                    (StatModifierType::Diff, diff_stat)
                 };
                 Some(skill::effects::SkillEffect::StatModifier(
                     skill::effects::StatModifierEffect {
@@ -480,8 +486,66 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 ))
             };
             [
-                pair("pAtkAmount", "pAtkMode", Stat::PhysicalAttack),
-                pair("pAccuracyAmount", "pAccuracyMode", Stat::AccuracyCombat),
+                pair(
+                    "pAtkAmount",
+                    "pAtkMode",
+                    Stat::PhysicalAttack,
+                    Stat::PhysicalAttack,
+                ),
+                pair(
+                    "mAtkAmount",
+                    "mAtkMode",
+                    Stat::MagicalAttack,
+                    Stat::MagicalAttack,
+                ),
+                pair(
+                    "pAtkSpeedAmount",
+                    "pAtkSpeedMode",
+                    Stat::PhysicalAttackSpeed,
+                    Stat::PhysicalAttackSpeed,
+                ),
+                pair(
+                    "mAtkSpeedAmount",
+                    "mAtkSpeedMode",
+                    Stat::MagicAttackSpeed,
+                    Stat::MagicAttackSpeed,
+                ),
+                pair(
+                    "pAccuracyAmount",
+                    "pAccuracyMode",
+                    Stat::AccuracyCombat,
+                    Stat::AccuracyCombat,
+                ),
+                pair(
+                    "mAccuracyAmount",
+                    "mAccuracyMode",
+                    Stat::AccuracyMagic,
+                    Stat::AccuracyMagic,
+                ),
+                pair(
+                    "pCritRateAmount",
+                    "pCritRateMode",
+                    Stat::CriticalRate,
+                    Stat::CriticalRate,
+                ),
+                pair(
+                    "mCritRateAmount",
+                    "mCritRateMode",
+                    Stat::MagicCriticalRate,
+                    Stat::MagicCriticalRate,
+                ),
+                pair(
+                    "pCritDamageAmount",
+                    "pCritDamageMode",
+                    Stat::CriticalDamage,
+                    Stat::CriticalDamageAdd,
+                ),
+                pair(
+                    "mCritDamageAmount",
+                    "mCritDamageMode",
+                    Stat::MagicCriticalDamage,
+                    Stat::MagicCriticalDamageAdd,
+                ),
             ]
             .into_iter()
             .flatten()
