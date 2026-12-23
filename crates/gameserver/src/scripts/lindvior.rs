@@ -784,7 +784,7 @@ impl QuestScript for Lindvior {
         _attacker: i32,
         _damage: f64,
         _skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let fight = ctx.world.lindvior.as_ref()?;
         let count = match (fight.stage, fight.marks) {
             (LANDED.., _) => return None,

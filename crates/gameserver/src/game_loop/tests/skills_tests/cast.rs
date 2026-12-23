@@ -150,6 +150,12 @@ fn incoming_magic_damage_can_break_precast() {
             .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
                 && sm_id(p) == server_packets::sm_ids::YOUR_CASTING_HAS_BEEN_INTERRUPTED)
     );
+    assert!(
+        !b_packets.iter().any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+            && sm_id(p)
+                == server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED),
+        "`breakCast` sends the interrupted line alone"
+    );
     let a_packets = drain(&mut a_rx);
     assert!(
         a_packets
@@ -160,6 +166,36 @@ fn incoming_magic_damage_can_break_precast() {
     // B's stale launch task fires and no-ops: no buff ever lands.
     advance_ticks(&mut world, 60);
     assert_eq!(pbuffs(&world, 3002), 0);
+}
+
+/// `Formulas.calcAtkBreak` opens with "cannot interrupt targets affected by
+/// Burst": a caster under `DC_MOD` (Mana Burst 11068) keeps casting through
+/// a hit, and no break roll is made.
+#[test]
+fn a_dc_mod_caster_is_not_interrupted() {
+    let (mut world, ..) = cast_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    handle_request_magic_skill_use(&mut world, 2, &magic_skill_use_body(91, false));
+    assert!(world.objects.has_component::<Casting>(&3002));
+    world
+        .objects
+        .get_component_mut::<Buffs>(&3002)
+        .unwrap()
+        .0
+        .push(model::skill::active_buff::ActiveBuff {
+            skill_id: 11068,
+            abnormal_type: "DC_MOD".to_string(),
+            ..test_buff()
+        });
+    // A 0 for the cast break would break it, were it rolled.
+    world.force_rolls([0]);
+    combat::player_receive_damage(&mut world, 3002, 3001, 10.0);
+    assert!(
+        world.objects.has_component::<Casting>(&3002),
+        "Burst casting is not interrupted"
+    );
+    world.clear_forced_rolls();
 }
 
 /// Casting any skill while running stops the move for good — Java's

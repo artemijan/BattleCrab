@@ -24,8 +24,7 @@ use crate::world::World;
 /// Port of `SkillCaster.startCasting` (phase 0). Narrowing: no skill mastery,
 /// no `MAGIC_REUSE_RATE` stat (reuse = the skill's `reuseDelay`), no fame/
 /// clan-rep consumes (item reagents ARE consumed — see below), no
-/// `stopEffectsOnAction`, no `MoveToPawn` cosmetic (only `ExRotation` for
-/// target facing).
+/// `MoveToPawn` cosmetic (only `ExRotation` for target facing).
 pub(crate) fn start_casting(
     world: &mut World,
     client_id: u32,
@@ -183,6 +182,12 @@ pub(crate) fn start_casting(
             object_id,
             &crate::network::enter_world::ex_rotation(object_id, heading),
         );
+    }
+
+    // "Stop effects since we started casting (except for skills without
+    // action). It should be sent before casting bar and mana consume."
+    if !skill.without_action {
+        crate::game_loop::skills::effects::control::stop_effects_on_action(world, object_id);
     }
 
     // Initial MP consume + StatusUpdate (re-checked here in Java too).

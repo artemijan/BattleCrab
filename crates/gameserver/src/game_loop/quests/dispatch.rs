@@ -1067,7 +1067,7 @@ pub(crate) fn notify_damage_received(
     attacker: i32,
     damage: f64,
     skill: bool,
-) -> Option<f64> {
+) -> Option<super::DamageReturn> {
     let npc_id = crate::game_loop::npc::npc_id_of(world, npc_oid)?;
     let registry = world.quests.clone();
     let scripts = registry.damage_received_quests(npc_id);

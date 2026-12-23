@@ -136,6 +136,7 @@ fn synthetic_buff(
         delete_abnormal_on_leave: false,
         can_cast_while_disabled: false,
         removed_on_damage: false,
+        removed_on_any_action_except_move: false,
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),

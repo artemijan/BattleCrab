@@ -858,7 +858,7 @@ impl QuestScript for AntharasNest {
         _attacker: i32,
         _damage: f64,
         _skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let world = ctx.npc_instance();
         if ctx.instance_template(world) == TEMPLATE_ID
             && ctx.instance_status(world) == 1

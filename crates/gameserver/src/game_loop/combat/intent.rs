@@ -532,6 +532,14 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     {
         return;
     }
+    // A refused ranged shot re-thinks only after Java's `NotifyAITask` delay.
+    if world
+        .objects
+        .get_component::<components::combat::AttackThinkHold>(&object_id)
+        .is_some_and(|h| h.until_tick > world.tick)
+    {
+        return;
+    }
     // A skill queued during the swing fires before the next swing (Java
     // `thinkAttack`'s queued-skill check). Normally the `AttackFinish` task
     // consumed it already this tick — this is the in-loop backstop. A cast

@@ -398,7 +398,7 @@ impl QuestScript for Ramona {
         _attacker: i32,
         damage: f64,
         skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let (queen, player) = (ctx.npc, ctx.player);
         if player != 0 {
             // A thousandfold of it still has to fit.

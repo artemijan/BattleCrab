@@ -101,7 +101,8 @@ pub(crate) fn prepare_ranged_shot(
     attacker_oid: i32,
     weapon_type: WeaponType,
 ) -> Result<(), RangedRefusal> {
-    // 1. Reload delay (`_disableRangedAttackEndTime > now`).
+    // 1. Reload delay (`_disableRangedAttackEndTime > now`) — any creature
+    // with a ranged weapon in hand, NPC archers included.
     if world
         .objects
         .get_component::<crate::model::components::combat::RangedReload>(&attacker_oid)
@@ -110,6 +111,48 @@ pub(crate) fn prepare_ranged_shot(
         return Err(RangedRefusal::Reloading);
     }
 
+    // Ammunition and MP are `isPlayer()`-only; an NPC archer then arms its
+    // reload like anyone else.
+    let is_player = world
+        .objects
+        .has_component::<crate::model::Player>(&attacker_oid);
+    if is_player {
+        player_shot_costs(world, attacker_oid, weapon_type)?;
+    }
+
+    // 4. Fire: arm the reload, show the gauge.
+    let reuse_ms = reuse_time_ms(world, attacker_oid);
+    world.objects.add_components(
+        &attacker_oid,
+        crate::model::components::combat::RangedReload {
+            ready_at_tick: world.tick + crate::scheduler::ms_to_ticks(reuse_ms),
+        },
+    );
+    if !is_player {
+        return Ok(());
+    }
+    if is_crossbow(weapon_type) {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            attacker_oid,
+            sm_ids::YOUR_CROSSBOW_IS_PREPARING_TO_FIRE,
+        );
+    }
+    crate::game_loop::helpers::send_to_player(
+        world,
+        attacker_oid,
+        server_packets::setup_gauge(attacker_oid, GAUGE_RED, reuse_ms),
+    );
+    Ok(())
+}
+
+/// A player's shot costs, in Java's order: find (or equip) the ammunition,
+/// pay the MP, spend one arrow.
+fn player_shot_costs(
+    world: &mut World,
+    attacker_oid: i32,
+    weapon_type: WeaponType,
+) -> Result<(), RangedRefusal> {
     let ammo_type = if is_crossbow(weapon_type) {
         EtcItemType::Bolt
     } else {
@@ -143,39 +186,33 @@ pub(crate) fn prepare_ranged_shot(
         }
         spend_mp(world, attacker_oid, mp_cost);
     }
-
-    // 4. Fire: spend the arrow, arm the reload, show the gauge.
     consume_one(world, attacker_oid, ammo_object_id);
-    let reuse_ms = reuse_time_ms(world, attacker_oid);
-    world.objects.add_components(
-        &attacker_oid,
-        crate::model::components::combat::RangedReload {
-            ready_at_tick: world.tick + crate::scheduler::ms_to_ticks(reuse_ms),
-        },
-    );
-    if is_crossbow(weapon_type) {
-        crate::game_loop::helpers::send_sm_bare_to_player(
-            world,
-            attacker_oid,
-            sm_ids::YOUR_CROSSBOW_IS_PREPARING_TO_FIRE,
-        );
-    }
-    crate::game_loop::helpers::send_to_player(
-        world,
-        attacker_oid,
-        server_packets::setup_gauge(attacker_oid, GAUGE_RED, reuse_ms),
-    );
     Ok(())
 }
 
 /// Tell the player why the shot didn't happen, with Java's packet for each case.
+///
+/// A reload refusal re-thinks after 300 ms and a NOT_ENOUGH_MP one after
+/// 1000 ms (Java's `NotifyAITask(READY_TO_ACT)` delays), not on the next tick.
 pub(crate) fn report_refusal(world: &mut World, attacker_oid: i32, why: RangedRefusal) {
     let Some(client_id) = client_for_player(world, attacker_oid) else {
         return;
     };
+    let hold_ms = match why {
+        RangedRefusal::Reloading => 300,
+        RangedRefusal::NotEnoughMp => 1000,
+        RangedRefusal::OutOfAmmo => 0,
+    };
+    if hold_ms > 0 {
+        world.objects.add_components(
+            &attacker_oid,
+            crate::model::components::combat::AttackThinkHold {
+                until_tick: world.tick + crate::scheduler::ms_to_ticks(hold_ms),
+            },
+        );
+    }
     match why {
-        // Java only schedules an AI re-think and sends ActionFailed; the swing
-        // is retried on the next combat tick.
+        // Java schedules the AI re-think and sends ActionFailed.
         RangedRefusal::Reloading => {
             send_action_failed(world, client_id);
         }

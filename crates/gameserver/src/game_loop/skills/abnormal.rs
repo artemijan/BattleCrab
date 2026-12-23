@@ -213,15 +213,19 @@ pub(crate) fn is_physical_muted(world: &World, object_id: i32) -> bool {
 /// `dist/game/data/scripts/handlers/effecthandlers/`, and five of them read it
 /// (`MagicalAttackMp`, `Mp`, `ManaHeal`, `ManaHealByLevel`, `ManaHealPercent`).
 /// The `MP_BLOCK` doc comment has been corrected accordingly.
+///
+/// `isInvul() || isAffected(MP_BLOCK)`: an invulnerable creature (GM
+/// `//invul`, mid-teleport, spawn-protected) is MP-blocked too.
 pub(crate) fn is_mp_blocked(world: &World, object_id: i32) -> bool {
-    flags_of(world, object_id) & effect_flag::MP_BLOCK != 0
+    crate::game_loop::combat::damage_message::is_invul(world, object_id)
+        || flags_of(world, object_id) & effect_flag::MP_BLOCK != 0
 }
 
-/// Java `Creature.isDebuffBlocked()` — incoming debuffs fail outright. (Java
-/// also ORs `isInvul()`; GM invulnerability is tracked separately in this port
-/// and is not folded in here.)
+/// Java `Creature.isDebuffBlocked()` — incoming debuffs fail outright:
+/// `isInvul() || isAffected(DEBUFF_BLOCK)`.
 pub(crate) fn is_debuff_blocked(world: &World, object_id: i32) -> bool {
-    flags_of(world, object_id) & effect_flag::DEBUFF_BLOCK != 0
+    crate::game_loop::combat::damage_message::is_invul(world, object_id)
+        || flags_of(world, object_id) & effect_flag::DEBUFF_BLOCK != 0
 }
 
 /// `effector.isPlayer() && effected.isPlayer() &&
@@ -295,6 +299,10 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
         || flags_of(world, object_id)
             & (effect_flag::BLOCK_ACTIONS | effect_flag::ROOTED | effect_flag::IMMOBILIZED)
             != 0
-        // `Player.isMovementDisabled()`: `|| _fishing.isFishing()`.
+        // `Player.isMovementDisabled()`: `|| (_movieHolder != null) ||
+        // _fishing.isFishing()`.
+        || world
+            .objects
+            .has_component::<crate::model::components::space::InMovie>(&object_id)
         || crate::game_loop::activities::fishing::is_fishing(world, object_id)
 }

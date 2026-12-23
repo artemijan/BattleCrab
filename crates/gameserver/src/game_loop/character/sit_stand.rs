@@ -130,11 +130,13 @@ fn use_sit(world: &mut World, object_id: i32) {
     }
     // `if (player.isFakeDeath()) stopEffects(FAKE_DEATH)` — the toggle is how
     // a rogue gets up off the floor, and it does *not* also sit them down.
+    // The effect itself comes off (its `onExit` sends the stand-up), not only
+    // the pose: otherwise the server keeps treating them as alike-dead.
     if crate::game_loop::abnormal::flags_of(world, object_id)
         & crate::model::skill::effect_flag::FAKE_DEATH
         != 0
     {
-        crate::game_loop::skills::effects::stop_fake_death(world, object_id);
+        crate::game_loop::skills::effects::break_fake_death_on_damage(world, object_id);
         return;
     }
     if is_sitting(world, object_id) {

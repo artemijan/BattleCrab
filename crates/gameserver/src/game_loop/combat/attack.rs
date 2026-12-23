@@ -75,6 +75,14 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         return;
     }
 
+    if refuses_swing(world, attacker_oid, target_oid) {
+        return;
+    }
+    // `stopEffectsOnAction()`: swinging drops Hide, Celestial Shield and the
+    // other `removedOnAnyActionExceptMove` buffs — after the refusals above,
+    // ahead of the line-of-sight check.
+    crate::game_loop::skills::effects::control::stop_effects_on_action(world, attacker_oid);
+
     // GeoData LOS check (`doAutoAttack`).
     if !world.geo_of(attacker_oid).can_see_target(
         attacker.x, attacker.y, attacker.z, target.x, target.y, target.z,
@@ -91,15 +99,21 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         return;
     }
 
-    // Ranged weapons run Java's `doAttack` BOW/CROSSBOW gate before the swing:
-    // reload delay, ammunition, MP. Only players carry ammunition — an NPC
-    // archer shoots freely, as in Java (the whole block is `isPlayer()`-gated
-    // apart from the reuse timer).
-    let weapon_type = super::ranged::equipped_weapon_type(world, attacker_oid).unwrap_or_default();
+    // `getActiveWeaponItem()` — a player's right hand, an NPC's template
+    // `rhand` — and `getAttackType()` (that weapon's type, else the
+    // template's base attack type).
+    let weapon_id = active_weapon_id(world, attacker_oid);
+    let weapon_type = if weapon_id != 0 {
+        world.data.item_data.weapon_type(weapon_id)
+    } else {
+        crate::data::item_data::kinds::WeaponType::None
+    };
+    let attack_type = super::ranged::attack_type(world, attacker_oid);
+
+    // Ranged weapons run Java's BOW/CROSSBOW gate before the swing: the
+    // reload delay for any creature holding one, then (players only)
+    // ammunition and MP.
     if super::ranged::is_ranged(weapon_type)
-        && world
-            .objects
-            .has_component::<crate::model::Player>(&attacker_oid)
         && let Err(why) = super::ranged::prepare_ranged_shot(world, attacker_oid, weapon_type)
     {
         super::ranged::report_refusal(world, attacker_oid, why);
@@ -137,84 +151,43 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         crate::game_loop::items::recharge_shots(world, attacker_oid, true, false, false);
     }
 
-    // Roll the hit (`generateHit`): miss → everything else skipped.
-    let position = get_position(attacker.x, attacker.y, target.x, target.y, target.heading);
-    let condition = world.data.hit_condition_bonus.condition_bonus(
-        attacker.z,
-        target.z,
-        position,
-        // `World::now_millis` rather than the free function: the night flag is
-        // a decision the client can observe, and tests pin the clock with it.
-        crate::game_loop::upkeep::game_time::is_night_at(world.now_millis()),
-    );
     // `generateAttackTargetData` — one swing can carry several hits, and a
-    // **dual** weapon rolls the whole ladder twice (miss, shield, crit,
+    // **dual** attack type rolls the whole ladder twice (miss, shield, crit,
     // damage), each hit at half damage; the soulshot is consumed by the first
     // non-missing hit and its boost rides the rest of the swing (Java threads
     // `shotConsumed` through `generateHit`).
-    let weapon_id = world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
-        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
-        .unwrap_or(0);
     let is_dual = matches!(
-        world.data.item_data.weapon_type(weapon_id),
+        attack_type,
         crate::data::item_data::kinds::WeaponType::Dual
             | crate::data::item_data::kinds::WeaponType::DualBlunt
             | crate::data::item_data::kinds::WeaponType::DualDagger
             | crate::data::item_data::kinds::WeaponType::DualFist
     );
+    let swing = Swing {
+        attacker_oid,
+        attacker: &attacker,
+        attack_type,
+        ranged_weapon: super::ranged::is_ranged(weapon_type),
+    };
 
-    // Rolled per hit: (miss, crit, damage, ss, shield).
-    let mut rolled: Vec<(bool, bool, i32, bool, u8)> = Vec::new();
+    // Rolled per hit: (target, miss, crit, damage, ss).
+    let mut rolled: Vec<(i32, bool, bool, i32, bool)> = Vec::new();
     let mut shot_consumed = false;
     for _ in 0..if is_dual { 2 } else { 1 } {
-        let miss_roll = world.roll(1000);
-        let miss = formulas::physical::calc_hit_miss(
-            attacker.accuracy,
-            target.evasion,
-            condition,
-            miss_roll,
-        );
-        // `generateHit`: a charged soulshot is spent on the first non-miss and
-        // doubles the swing (`unchargeShot(SOULSHOTS)`); a later hit of the
-        // same swing reuses the charge.
-        if !shot_consumed && !miss {
-            shot_consumed = if is_npc_oid(attacker_oid) {
-                crate::game_loop::servitor::uncharge_soulshot(world, attacker_oid)
-            } else {
-                world
-                    .objects
-                    .get_component_mut::<crate::model::Player>(&attacker_oid)
-                    .is_some_and(|p| p.uncharge_shot(crate::model::ShotType::Soulshots))
-            };
-        }
-        let ss = shot_consumed;
-        // `Stat.SHOTS_BONUS`: an enchanted weapon lifts the soulshot multiplier
-        // above the flat 2 (`ShotsBonusFinalizer`).
-        let shots_bonus = shots_bonus_of(world, attacker_oid);
-        let (crit, damage, shield) = if miss {
-            (false, 0, formulas::physical::SHIELD_NONE)
-        } else {
-            let (crit, dmg, shield) = roll_landed_hit(
-                world,
-                (attacker_oid, &attacker),
-                (target_oid, &target),
-                weapon_type,
-                position,
-                ss,
-                shots_bonus,
-            );
-            // Java `generateHit`'s `halfDamage` — each dual hit is half a swing.
-            let dmg = if is_dual { dmg / 2.0 } else { dmg };
-            (crit, dmg as i32, shield)
-        };
-        // Notify a shielding player their block landed — per hit, like
-        // Java's `calcShldUse`.
-        super::send_shield_message(world, target_oid, shield);
-        rolled.push((miss, crit, damage, ss, shield));
+        let (miss, crit, damage) =
+            roll_hit(world, &swing, (target_oid, &target), is_dual, &mut shot_consumed);
+        rolled.push((target_oid, miss, crit, damage, shot_consumed));
     }
-    let (miss, crit, damage, ss, _shield) = rolled[0];
+    // The polearm sweep: each extra target gets a `generateHit` of its own —
+    // its own miss, shield, crit and damage rolls against its own defences.
+    for extra in sweep_targets(world, attacker_oid, target_oid, weapon_id) {
+        let Some(extra_target) = combatant(world, extra) else {
+            continue;
+        };
+        let (miss, crit, damage) =
+            roll_hit(world, &swing, (extra, &extra_target), false, &mut shot_consumed);
+        rolled.push((extra, miss, crit, damage, shot_consumed));
+    }
 
     // `Hit.getGrade()`: the equipped weapon's crystal-grade ordinal, only when
     // a soulshot was actually spent.
@@ -230,19 +203,9 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     };
 
     let mut hits: Vec<server_packets::AttackHit> = Vec::new();
-    for &(miss, crit, damage, ss, _) in &rolled {
+    for &(hit_target, miss, crit, damage, ss) in &rolled {
         hits.push(server_packets::AttackHit {
-            target_object_id: target_oid,
-            damage,
-            miss,
-            crit,
-            soulshot: ss,
-            ss_grade,
-        });
-    }
-    for extra in sweep_targets(world, attacker_oid, target_oid, weapon_id) {
-        hits.push(server_packets::AttackHit {
-            target_object_id: extra,
+            target_object_id: hit_target,
             damage,
             miss,
             crit,
@@ -342,8 +305,15 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     //
     // A plain monster resolves to itself, is not a player, and so still flags
     // nobody.
+    //
+    // `!player.isInsideZone(PVP) && player != target`: an attacker inside an
+    // arena (or a running siege's field) neither flags nor stances, even
+    // against someone standing outside it.
     let actor = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
-    if world.objects.has_component::<crate::model::Player>(&actor) {
+    if world.objects.has_component::<crate::model::Player>(&actor)
+        && actor != target_oid
+        && !crate::game_loop::combat::pvp::inside_pvp_zone(world, actor)
+    {
         refresh_attack_stance(world, actor);
         crate::game_loop::combat::pvp::update_pvp_status_target(world, actor, target_oid);
     }
@@ -363,6 +333,153 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
 /// Attack (317), a toggle that trades the sweep for accuracy and crit damage.
 /// Its two stat halves landed long before the sweep gate did, so until G34 S4
 /// the toggle was a pure bonus with no cost.
+/// The attacker's side of one swing, shared by every hit it rolls.
+struct Swing<'a> {
+    attacker_oid: i32,
+    attacker: &'a super::Combatant,
+    /// `getAttackType()` — the shield's ranged bonus.
+    attack_type: crate::data::item_data::kinds::WeaponType,
+    /// `getActiveWeaponItem()` is a bow or crossbow — the damage formula's
+    /// 154 weapon mod.
+    ranged_weapon: bool,
+}
+
+/// `generateHit` for one target: the miss roll, the soulshot (spent on the
+/// swing's first hit that lands, its boost riding the rest), then the shield,
+/// crit and damage of a hit that lands, halved for a dual hit. The shield
+/// message goes out per hit. Returns (miss, crit, damage).
+fn roll_hit(
+    world: &mut World,
+    swing: &Swing,
+    (target_oid, target): (i32, &super::Combatant),
+    half_damage: bool,
+    shot_consumed: &mut bool,
+) -> (bool, bool, i32) {
+    let attacker = swing.attacker;
+    let position = get_position(attacker.x, attacker.y, target.x, target.y, target.heading);
+    let condition = world.data.hit_condition_bonus.condition_bonus(
+        attacker.z,
+        target.z,
+        position,
+        // `World::now_millis` rather than the free function: the night flag is
+        // a decision the client can observe, and tests pin the clock with it.
+        crate::game_loop::upkeep::game_time::is_night_at(world.now_millis()),
+    );
+    let miss_roll = world.roll(1000);
+    let miss =
+        formulas::physical::calc_hit_miss(attacker.accuracy, target.evasion, condition, miss_roll);
+    if !*shot_consumed && !miss {
+        *shot_consumed = if is_npc_oid(swing.attacker_oid) {
+            crate::game_loop::servitor::uncharge_soulshot(world, swing.attacker_oid)
+        } else {
+            world
+                .objects
+                .get_component_mut::<crate::model::Player>(&swing.attacker_oid)
+                .is_some_and(|p| p.uncharge_shot(crate::model::ShotType::Soulshots))
+        };
+    }
+    if miss {
+        super::send_shield_message(world, target_oid, formulas::physical::SHIELD_NONE);
+        return (true, false, 0);
+    }
+    // `Stat.SHOTS_BONUS`: an enchanted weapon lifts the soulshot multiplier
+    // above the flat 2 (`ShotsBonusFinalizer`).
+    let shots_bonus = shots_bonus_of(world, swing.attacker_oid);
+    let (crit, dmg, shield) = roll_landed_hit(
+        world,
+        (swing.attacker_oid, attacker),
+        (target_oid, target),
+        swing.attack_type,
+        swing.ranged_weapon,
+        position,
+        *shot_consumed,
+        shots_bonus,
+    );
+    super::send_shield_message(world, target_oid, shield);
+    let dmg = if half_damage { dmg / 2.0 } else { dmg };
+    (false, crit, dmg as i32)
+}
+
+/// `getActiveWeaponItem()`'s id: a player's right hand, an NPC's template
+/// `rhand` (0 when empty-handed).
+fn active_weapon_id(world: &World, oid: i32) -> i32 {
+    if let Some(inv) = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&oid)
+    {
+        return inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand);
+    }
+    npc::npc_template(world, oid).map_or(0, |t| t.rhand)
+}
+
+/// `doAutoAttack`'s refusals between the attack-disabled gate and
+/// `stopEffectsOnAction`: an untargetable target; an NPC swinging at a
+/// fake-dead one; a transform that cannot attack (`normal_attackable="0"`);
+/// and for a player or a summon (`asPlayer()` is the owner) a siege ally and
+/// a target now inside a peace zone, which also drop the attack. True when
+/// the swing is refused.
+fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool {
+    if !super::target::is_targetable(world, target_oid) {
+        return true;
+    }
+    let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
+    let player = world
+        .objects
+        .has_component::<crate::model::Player>(&player)
+        .then_some(player);
+    let client = player.and_then(|p| helpers::client_for_player(world, p));
+    // Java's `isNpc()`: not a summon or pet.
+    let attacker_is_npc = world.objects.has_component::<crate::model::npc::Npc>(&attacker_oid)
+        && !helpers::is_playable(world, attacker_oid);
+    // `getAI().setIntention(ACTIVE)`: a player's (or a summon's) attack order
+    // is dropped, an NPC's AI goes back to its scan. The summon AI re-decides
+    // on its own beat, so it is not touched here.
+    let drop_attack = |world: &mut World| {
+        world.objects.remove_component::<Intent>(&attacker_oid);
+        if attacker_is_npc {
+            npc::ai::set_active_intention(world, attacker_oid);
+        }
+    };
+    if attacker_is_npc && helpers::is_alike_dead(world, target_oid) {
+        drop_attack(world);
+        return true;
+    }
+    let cannot_attack_form = world
+        .objects
+        .get_component::<crate::model::Player>(&attacker_oid)
+        .filter(|p| p.transform_id != 0)
+        .and_then(|p| world.data.transforms.get(p.transform_id))
+        .is_some_and(|t| !t.can_attack);
+    if cannot_attack_form {
+        if let Some(cid) = client {
+            helpers::send_action_failed(world, cid);
+        }
+        return true;
+    }
+    let Some(player) = player else {
+        return false;
+    };
+    if crate::game_loop::combat::pvp::is_siege_friend(world, player, target_oid) {
+        if let Some(cid) = client {
+            helpers::send_sm_and_action_failed(
+                world,
+                cid,
+                sm_ids::FORCE_ATTACK_IS_IMPOSSIBLE_AGAINST_A_TEMPORARY_ALLIED_MEMBER_DURING_A_SIEGE,
+                &[],
+            );
+        }
+        return true;
+    }
+    if crate::game_loop::space::zones::is_inside_peace_zone(world, attacker_oid, target_oid) {
+        drop_attack(world);
+        if let Some(cid) = client {
+            helpers::send_action_failed(world, cid);
+        }
+        return true;
+    }
+    false
+}
+
 fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: i32) -> Vec<i32> {
     let max_targets = helpers::stat_add(
         world,
@@ -455,9 +572,20 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
 ///
 /// A creature with no `AttackState` has never swung, so there is nothing to
 /// abort — the miss is not silent, it is vacuous.
+///
+/// Java does it only `if (isAttackingNow())`, and then also sends the
+/// attacker `ActionFailed`, so the client stops the swing animation.
 pub(crate) fn abort_attack(world: &mut World, object_id: i32) {
-    if let Some(st) = world.objects.get_component_mut::<AttackState>(&object_id) {
-        st.swing_seq = st.swing_seq.wrapping_add(1);
+    let now = world.tick;
+    let Some(st) = world.objects.get_component_mut::<AttackState>(&object_id) else {
+        return;
+    };
+    if st.attack_end_tick <= now {
+        return;
+    }
+    st.swing_seq = st.swing_seq.wrapping_add(1);
+    if let Some(cid) = helpers::client_for_player(world, object_id) {
+        helpers::send_action_failed(world, cid);
     }
 }
 
@@ -527,11 +655,12 @@ pub(crate) fn handle_attack_hit(
 
     if miss {
         // `notifyAttackAvoid` — no message: Salvation's callers never pass
-        // `sendDamageMessage` a miss.
-        if helpers::client_for_player(world, target).is_some() {
-            refresh_attack_stance(world, target);
-        }
+        // `sendDamageMessage` a miss. Nor a combat stance for the target:
+        // that comes only from `doAttack` on a landed hit.
         crate::game_loop::skills::effects::fire_avoid_triggers(world, attacker, target);
+        return;
+    }
+    if arrow_blocked(world, attacker, target) {
         return;
     }
 
@@ -553,6 +682,75 @@ pub(crate) fn handle_attack_hit(
             crate::data::item_data::template::ItemSkillType::OnCriticalSkill,
         );
     }
+    wipe_cp_on_cursed_hit(world, attacker, target);
+}
+
+/// `onHitTarget`'s tail: "If hit by a cursed weapon, CP is reduced to 0. If a
+/// cursed weapon is hit by a Hero, CP is reduced to 0." — unless the target
+/// is HP-blocked. `setCurrentCp(0)` sends the StatusUpdate (self and party).
+fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
+    let cursed = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::Player>(&oid)
+            .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+    };
+    let Some(hero) = world
+        .objects
+        .get_component::<crate::model::Player>(&attacker)
+        .map(|p| p.is_hero)
+    else {
+        return;
+    };
+    if crate::game_loop::abnormal::is_hp_blocked(world, target)
+        || !(cursed(world, attacker) || (hero && cursed(world, target)))
+    {
+        return;
+    }
+    let Some(pv) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::PlayerVitals>(&target)
+    else {
+        return;
+    };
+    pv.cur_cp = 0.0;
+    helpers::send_to_player(
+        world,
+        target,
+        server_packets::status_update(
+            target,
+            &[(server_packets::status_update_type::CUR_CP, 0)],
+        ),
+    );
+    crate::game_loop::party::notify_party_vitals(world, target);
+}
+
+/// `onHitTimeNotDual`: "Avoid arrows dealing damage when the target hides
+/// behind something" — a bow or crossbow hit whose target is out of sight
+/// when it lands does nothing; the target is told it avoided the attack and
+/// the shooter that it missed. True when the arrow is stopped.
+fn arrow_blocked(world: &World, attacker: i32, target: i32) -> bool {
+    let weapon_id = active_weapon_id(world, attacker);
+    if weapon_id == 0 || !super::ranged::is_ranged(world.data.item_data.weapon_type(weapon_id)) {
+        return false;
+    }
+    let (Some(a), Some(t)) = (maybe_position(world, attacker), maybe_position(world, target)) else {
+        return false;
+    };
+    if world
+        .geo_of(attacker)
+        .can_see_target(a.x, a.y, a.z, t.x, t.y, t.z)
+    {
+        return false;
+    }
+    helpers::send_sm_to_player(
+        world,
+        target,
+        sm_ids::YOU_HAVE_AVOIDED_C1_S_ATTACK,
+        &[SmParam::Text(helpers::object_name(world, attacker))],
+    );
+    helpers::send_sm_bare_to_player(world, attacker, sm_ids::YOU_HAVE_MISSED);
+    true
 }
 
 /// How an attacker shows up in the *victim's* damage messages ($c2).
@@ -576,7 +774,8 @@ pub(crate) fn roll_landed_hit(
     world: &mut World,
     (attacker_oid, attacker): (i32, &super::Combatant),
     (target_oid, target): (i32, &super::Combatant),
-    weapon_type: crate::data::item_data::kinds::WeaponType,
+    attack_type: crate::data::item_data::kinds::WeaponType,
+    ranged_weapon: bool,
     position: crate::model::movement::Position,
     ss: bool,
     shots_bonus: f64,
@@ -592,7 +791,7 @@ pub(crate) fn roll_landed_hit(
     let shield = formulas::physical::calc_shield_use(
         target.shield_rate,
         target.con_bonus,
-        super::ranged::is_ranged(weapon_type),
+        super::ranged::is_ranged(attack_type),
         from_behind,
         world.roll(100),
         world.roll(100),
@@ -641,9 +840,10 @@ pub(crate) fn roll_landed_hit(
             crit_damage_auto(world, attacker_oid, target_oid, position),
             ss,
             shots_bonus,
-            // A bow/crossbow swings on Java's **154** weapon mod, and
-            // its crits split across both halves of the expression.
-            super::ranged::is_ranged(weapon_type),
+            // A bow/crossbow (`getActiveWeaponItem()`) swings on Java's
+            // **154** weapon mod, and its crits split across both halves of
+            // the expression.
+            ranged_weapon,
             // `calcAutoAttackDamage`'s own `damage *= calcAttackTraitBonus(...)`
             // — the weapon trait plus every group-2 weakness, which is what
             // makes the Hunter's "Detect … Weakness" line pay off.

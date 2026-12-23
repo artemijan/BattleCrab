@@ -376,7 +376,7 @@ impl QuestScript for KartiaHelpers {
         attacker: i32,
         _damage: f64,
         _skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let (world, npc) = (ctx.npc_instance(), ctx.npc);
         let role = Role::of(ctx.npc_id)?;
         if world == 0 || is_playable(ctx.world, attacker) || ctx.npc_is_friendly(attacker) {

@@ -205,7 +205,11 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // like any other walk and falls back to the path worker (stairs), which
     // is the retail-faithful outcome the rest of Java's design (LOS-gated
     // aggro and engagement) clearly intends.
+    // A flying NPC (`isFlying()`, from the template) skips the whole
+    // geodata block and moves on a 3D line.
+    let flying = crate::game_loop::npc::npc_template(world, npc_oid).is_some_and(|t| t.flying);
     if world.path_finding > 0
+        && !flying
         && original_distance <= 3000.0
         && !(start.2 - z > 300 && original_distance < 300.0)
     {
@@ -226,8 +230,9 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // The clamp cut the move short — the direct line is blocked, so ask the
     // path worker for a route to the *original* destination. `playable: false`
     // is Java's cheaper single-pass filter for AI movers. The move starts when
-    // the reply lands in `handle_path_result`.
-    if world.path_finding > 0 && (original_distance - distance) > 30.0 {
+    // the reply lands in `handle_path_result`. Java's threshold is
+    // `isPlayer() ? 30 : 15`.
+    if world.path_finding > 0 && !flying && (original_distance - distance) > 15.0 {
         // One outstanding request at a time: the AI re-issues a chase every
         // think (1 s), which would otherwise flood the worker with duplicates
         // for the same mob.
@@ -258,7 +263,14 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     if distance < 1.0 {
         return;
     }
-    let total_ticks = ((10.0 * distance / speed).round() as u64).max(1);
+    // A floating mover is timed over the 3D distance.
+    let travel = if flying {
+        let dz = (z - start.2) as f64;
+        (distance * distance + dz * dz).sqrt()
+    } else {
+        distance
+    };
+    let total_ticks = ((10.0 * travel / speed).round() as u64).max(1);
     let heading = crate::model::movement::calculate_heading(dx, dy);
     let start_tick = world.tick;
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {

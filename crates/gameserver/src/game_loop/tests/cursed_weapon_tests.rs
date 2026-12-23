@@ -1459,3 +1459,48 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
         at.z
     );
 }
+
+/// `Creature.onHitTarget`: a cursed-weapon wielder's landed hit wipes the
+/// target's CP — and so does a hero's hit on a wielder.
+#[test]
+fn a_cursed_weapon_hit_wipes_the_targets_cp() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b = ingame_caster(&mut world, 2, 3002, 30, 0);
+    let fill_cp = |world: &mut World, oid: i32| {
+        let pv = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&oid)
+            .unwrap();
+        pv.max_cp = 1000;
+        pv.cur_cp = 1000.0;
+    };
+    let hit = |world: &mut World, from: i32, to: i32| {
+        // The real-target break roll and spares; 99 breaks nothing.
+        world.force_rolls([99, 99, 99]);
+        combat::handle_attack_hit(world, from, to, 1, false, false, 0);
+        world.clear_forced_rolls();
+    };
+
+    fill_cp(&mut world, 3002);
+    hit(&mut world, 3001, 3002);
+    assert!(pcp(&world, 3002).cur_cp > 900.0, "a plain hit leaves the CP");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .cursed_weapon_equipped_id = ZARICHE;
+    hit(&mut world, 3001, 3002);
+    assert_eq!(pcp(&world, 3002).cur_cp, 0.0, "the cursed hit wipes it");
+
+    // A hero hitting the wielder.
+    fill_cp(&mut world, 3001);
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .is_hero = true;
+    hit(&mut world, 3002, 3001);
+    assert_eq!(pcp(&world, 3001).cur_cp, 0.0);
+}

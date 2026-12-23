@@ -73,6 +73,23 @@ pub(crate) fn spawn_tamed_beast(
     Some(oid)
 }
 
+/// `Player.onTeleported`: "for (TamedBeast tamedBeast : _tamedBeast)
+/// tamedBeast.deleteMe()" — a teleport sends the owner's beasts away rather
+/// than leaving them to trot across the map.
+pub(crate) fn despawn_owned_beasts(world: &mut World, owner: i32) {
+    let mut beasts = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&crate::model::npc::Npc, &TamedBeastOf)>(|(n, t)| {
+            if t.owner == owner {
+                beasts.push(n.object_id);
+            }
+        });
+    for beast in beasts {
+        despawn_npc_by_oid(world, beast);
+    }
+}
+
 /// The 60 s `CheckDuration` beat of a Freya beast: one food item from the
 /// owner's bag (with the "disappeared" message) and the beast's eating
 /// animation, or the beast leaves.

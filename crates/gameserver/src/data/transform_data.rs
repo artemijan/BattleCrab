@@ -185,12 +185,22 @@ pub struct Transform {
     /// refusal: a player in a **non**-combat form who would have to walk into
     /// range is refused instead of walked.
     pub combat: bool,
+    /// Java `Transform.canAttack()` — `normal_attackable` (default 1): 73 of
+    /// the 174 templates on this dist set it to 0 (every riding form, the
+    /// non-combat and flying ones), and `Creature.doAutoAttack` refuses a
+    /// swing in them.
+    #[serde(default = "can_attack_default")]
+    pub can_attack: bool,
     /// The raw `type=` attribute. `combat`/`riding`/`flying` above are the
     /// long-standing derived flags; the stat pipeline needs the full value to
     /// tell `MODE_CHANGE` from the other non-`COMBAT` forms.
     pub kind: TransformKind,
     pub male: TransformTemplate,
     pub female: TransformTemplate,
+}
+
+fn can_attack_default() -> bool {
+    true
 }
 
 impl Transform {
@@ -298,6 +308,7 @@ fn parse(content: &str) -> Option<Transform> {
     let mut riding = false;
     let mut combat = false;
     let mut can_swim = false;
+    let mut can_attack = true;
     let mut kind = TransformKind::Unknown;
     let mut male = TransformTemplate::default();
     let mut female = TransformTemplate::default();
@@ -406,6 +417,10 @@ fn parse(content: &str) -> Option<Transform> {
                     combat = ty.as_deref() == Some("COMBAT");
                     // `set.getInt("can_swim", 0) == 1` — absent means "no".
                     can_swim = attr(&e, "can_swim").as_deref() == Some("1");
+                    // `set.getInt("normal_attackable", 1) == 1`.
+                    can_attack = attr(&e, "normal_attackable")
+                        .and_then(|s| s.trim().parse::<i32>().ok())
+                        .is_none_or(|v| v == 1);
                 }
                 "Male" => {
                     gender = 0;
@@ -454,6 +469,7 @@ fn parse(content: &str) -> Option<Transform> {
         combat,
         kind,
         can_swim,
+        can_attack,
         male,
         female,
     })

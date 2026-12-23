@@ -603,7 +603,7 @@ impl QuestScript for KartiasLabyrinth {
         _attacker: i32,
         _damage: f64,
         _skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
         let calls = ctx.npc_script_value();
         let world = ctx.npc_instance();
         if world != 0 && calls < 3 && ctx.npc_hp_ratio() <= 0.75 - 0.25 * f64::from(calls) {

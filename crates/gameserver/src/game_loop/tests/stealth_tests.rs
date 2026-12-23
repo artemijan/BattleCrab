@@ -316,3 +316,20 @@ fn real_dist_silent_move_skills_contribute_the_flag() {
         );
     }
 }
+
+/// The sit/stand action on a fake-dead player is `SitStand`'s
+/// `stopEffects(FAKE_DEATH)`: the effect comes off, not only the pose, so the
+/// server stops treating them as alike-dead — and they are not sat down.
+#[test]
+fn the_sit_stand_toggle_ends_fake_death() {
+    let (mut world, _db, _l) = stealth_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    give_flag_buff(&mut world, PLAYER, 60, effect_flag::FAKE_DEATH);
+    crate::game_loop::character::sit_stand::handle_sit_stand(&mut world, PLAYER);
+    assert_eq!(
+        abnormal::flags_of(&world, PLAYER) & effect_flag::FAKE_DEATH,
+        0,
+        "the effect is gone"
+    );
+    assert!(!crate::game_loop::character::sit_stand::is_sitting(&world, PLAYER));
+}

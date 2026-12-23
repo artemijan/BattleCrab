@@ -206,6 +206,21 @@ pub(crate) fn stop_effects_on_damage(world: &mut World, object_id: i32) {
     });
 }
 
+/// Java `Creature.stopEffectsOnAction` → `EffectList.stopEffectsOnAction`:
+/// attacking or starting a cast drops every buff whose skill carries
+/// `<removedOnAnyActionExceptMove>` (Hide, Celestial Shield, Flames of
+/// Invincibility, the barriers). Read off the skill table like
+/// [`stop_effects_on_damage`].
+pub(crate) fn stop_effects_on_action(world: &mut World, object_id: i32) {
+    expire_buffs_where(world, object_id, |world, buff| {
+        world
+            .data
+            .skill_data
+            .get(buff.skill_id, buff.skill_level)
+            .is_some_and(|s| s.removed_on_any_action_except_move)
+    });
+}
+
 /// How far one fear shove throws the victim — Java `Fear.FEAR_RANGE`.
 const FEAR_RANGE: f64 = 500.0;
 
@@ -504,9 +519,10 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     // `startFakeDeath` calls `abortAttack()` too: you cannot play dead and
     // still land the swing you were mid-way through.
     crate::game_loop::combat::abort_attack(world, target_oid);
-    world
-        .objects
-        .remove_component::<crate::model::components::space::Movement>(&target_oid);
+    // `stopMove(null)`: the walk ends with a StopMove (sent unconditionally)
+    // to the onlookers, who would otherwise see the body slide on to the old
+    // destination.
+    crate::game_loop::space::position::stop_move_at(world, target_oid, None);
     crate::game_loop::character::sit_stand::broadcast_wait_type(
         world,
         target_oid,

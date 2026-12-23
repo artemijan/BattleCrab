@@ -256,6 +256,36 @@ fn polearm_with_mastery_sweeps_neighbours() {
     );
 }
 
+/// Each swept target gets a `generateHit` of its own: the main target's hit
+/// lands while the neighbour's own miss roll misses — the extra hit no longer
+/// copies the main one.
+#[test]
+fn each_swept_target_rolls_its_own_hit() {
+    let (mut world, _db, _l) = melee_world();
+    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    equip(&mut world, POLE_ID);
+    grant_hit_number(&mut world, 1.0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 55, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Position>(&ATTACKER)
+        .unwrap()
+        .heading = 0;
+    drain(&mut out);
+
+    // Main: lands (0), no shield (99, 99), no crit (99), random 0.
+    // Neighbour: its miss roll (999) misses.
+    world.force_rolls([0, 99, 99, 99, 0, 999]);
+    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+    world.clear_forced_rolls();
+    let hits = attack_hits(&drain(&mut out));
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    assert_eq!(hits[0].0, NPC_OID);
+    assert!(hits[0].1 > 0, "the main hit lands: {hits:?}");
+    assert_eq!(hits[1], (NPC_OID + 1, 0), "the neighbour's own roll missed");
+}
+
 /// The sweep is capped by `ATTACK_COUNT_MAX` — one extra target means two hits
 /// total, however many neighbours are in reach.
 #[test]

@@ -114,3 +114,44 @@ fn detection_reveals_a_hidden_stranger_only() {
     assert!(!hidden(&world, OTHER));
     assert!(!crate::game_loop::abnormal::has_buff(&world, OTHER, 922));
 }
+
+/// Hide carries `<removedOnAnyActionExceptMove>`: `Creature.doAutoAttack`'s
+/// `stopEffectsOnAction` drops it the moment the hider swings, and the hider
+/// is visible again.
+#[test]
+fn a_swing_breaks_hide() {
+    let mut world = world();
+    assert!(
+        skill_by_id(&world, 922, 1)
+            .unwrap()
+            .removed_on_any_action_except_move,
+        "the tag is parsed"
+    );
+    add_test_npc(&mut world, MOB, 20001, "Monster", 5, 30, 0, 0);
+    land(&mut world, PLAYER, PLAYER, 922);
+    assert!(hidden(&world, PLAYER));
+    // The miss roll (999 misses), so nothing else needs pinning.
+    world.force_rolls([999]);
+    crate::game_loop::combat::do_auto_attack(&mut world, PLAYER, MOB);
+    world.clear_forced_rolls();
+    assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 922));
+    assert!(!hidden(&world, PLAYER));
+}
+
+/// `SkillCaster.startCasting` calls `stopEffectsOnAction` only when the skill
+/// is not `isWithoutAction`.
+#[test]
+fn starting_a_cast_breaks_hide() {
+    let mut world = world();
+    land(&mut world, PLAYER, PLAYER, 922);
+    assert!(hidden(&world, PLAYER));
+    set_target(&mut world, 1, PLAYER, Some(OTHER));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
+    assert!(
+        world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&PLAYER),
+        "the heal started"
+    );
+    assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 922));
+}

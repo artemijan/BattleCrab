@@ -12,7 +12,6 @@ use super::maybe_buff_level;
 use super::recompute_max_vitals;
 use super::recompute_npc_buffed_stats;
 use super::refresh_abnormal_visuals;
-use super::refresh_summon_info;
 use super::remove_attack_traits;
 use super::remove_defence_traits;
 use super::remove_skill_rates;
@@ -912,7 +911,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         {
             ai.intention = crate::model::npc::NpcIntention::Active;
         }
-        recompute_npc_buffed_stats(world, player_object_id);
+        let changed = recompute_npc_buffed_stats(world, player_object_id);
         if had_visuals {
             crate::game_loop::npc::object_info::update_abnormal_visual_effects(
                 world,
@@ -921,9 +920,11 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         }
         super::icons::update_effect_icons(world, player_object_id);
         broadcast_target_buffs(world, player_object_id);
-        // The expiry has to reach the client too, or the summon keeps showing
-        // the buffed speed after the buff is gone.
-        refresh_summon_info(world, player_object_id);
+        // The expiry has to reach the client too, or the mob or summon keeps
+        // showing the buffed speed after the buff is gone.
+        if changed {
+            super::damage::broadcast_npc_modified_stats(world, player_object_id);
+        }
         return;
     }
     // `Transformation` buffs carry no stat modifier — `remove_buff` below is a

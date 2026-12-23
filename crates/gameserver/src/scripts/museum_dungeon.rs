@@ -12,7 +12,7 @@
 //! Gaps against Java: a plain attack's `DamageReturn` terminate is a hit for
 //! 0 here, and the Spoil check matches the skill id only.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::scripts::q10542_searching_for_new_power as q10542;
 
 // NPCs
@@ -183,7 +183,7 @@ impl QuestScript for MuseumDungeon {
         attacker: i32,
         _damage: f64,
         skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<DamageReturn> {
         let npc = ctx.npc;
         let world = Self::museum(ctx)?;
         if ctx.player == 0 {
@@ -203,10 +203,10 @@ impl QuestScript for MuseumDungeon {
             return None;
         }
         if !skill {
-            return Some(0.0);
+            return Some(DamageReturn::Terminate);
         }
         Self::toyron_strikes(ctx, world, npc);
-        Some(ctx.npc_max_hp(npc) * DAMAGE_BY_SKILL)
+        Some(DamageReturn::Override(ctx.npc_max_hp(npc) * DAMAGE_BY_SKILL))
     }
 
     fn on_creature_death(&self, ctx: &mut QuestCtx, _killer: i32) {

@@ -412,3 +412,16 @@ fn forced_attack_never_reaches_an_artefact() {
     handle_attack_request(&mut world, 2, &attack_request_body(NPC_OID));
     assert!(!world.objects.has_component::<Intent>(&3002));
 }
+
+/// A missed swing is only `notifyAttackAvoid`: the target is not put in
+/// combat stance (that comes from `doAttack` on a landed hit).
+#[test]
+fn a_miss_leaves_the_target_out_of_combat_stance() {
+    use crate::model::components::combat::AttackState;
+    let (mut world, _db, _l) = combat_test_world();
+    let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b = ingame_caster(&mut world, 2, 3002, 30, 0);
+    world.objects.add_components(&3002, AttackState::default());
+    combat::handle_attack_hit(&mut world, 3001, 3002, 0, true, false, 0);
+    assert!(!combat::has_attack_stance(&world, 3002));
+}

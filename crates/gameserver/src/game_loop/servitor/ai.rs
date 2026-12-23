@@ -365,11 +365,7 @@ fn can_attack(
         );
         return false;
     }
-    let allow_peace_attack = world
-        .objects
-        .get_component::<crate::model::Player>(&owner_oid)
-        .is_some_and(|p| p.access_level_def(&world.data).allow_peace_attack);
-    if !allow_peace_attack && inside_peace_zone(world, summon_oid, owner_oid, target_oid) {
+    if crate::game_loop::space::zones::is_inside_peace_zone(world, summon_oid, target_oid) {
         helpers::send_sm_bare_to_player(
             world,
             owner_oid,
@@ -424,39 +420,6 @@ fn auto_attackable_by(world: &World, target_oid: i32, attacker_oid: i32) -> bool
         ),
         None => target::is_auto_attackable(world, attacker_oid, target_oid),
     }
-}
-
-/// Java `Creature.isInsidePeaceZone(attacker, target)` with a summon as the
-/// attacker: only a playable target is protected, the karma exception reads
-/// the two acting players, and either side standing in a peace zone is
-/// enough. (The access-level leg is the caller's.)
-fn inside_peace_zone(world: &World, summon_oid: i32, owner_oid: i32, target_oid: i32) -> bool {
-    use crate::data::zone_data::ZoneKind;
-    if !helpers::is_playable(world, target_oid) {
-        return false;
-    }
-    if world
-        .cfg
-        .character
-        .alt_karma_player_can_be_killed_in_peace_zone
-    {
-        let target_player = crate::game_loop::combat::pvp::acting_player(world, target_oid);
-        let reputation = |oid: i32| {
-            world
-                .objects
-                .get_component::<crate::model::Player>(&oid)
-                .map_or(0, |p| p.reputation)
-        };
-        let flagged = world
-            .objects
-            .get_component::<crate::model::components::combat::PvpState>(&target_player)
-            .is_some_and(|s| s.flag > 0);
-        if reputation(target_player) < 0 || (reputation(owner_oid) < 0 && flagged) {
-            return false;
-        }
-    }
-    crate::game_loop::space::zones::in_zone(world, target_oid, ZoneKind::Peace)
-        || crate::game_loop::space::zones::in_zone(world, summon_oid, ZoneKind::Peace)
 }
 
 fn send_action_failed_to(world: &World, player_oid: i32) {

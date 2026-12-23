@@ -375,3 +375,43 @@ fn the_escort_returns_home_with_its_leader() {
         assert_eq!(hate_count(&world, oid), 0, "minion forgot its attacker");
     }
 }
+
+/// The attack-timeout return home is `npc.teleToLocation(spawn)`, whose
+/// `decayMe` clears an `Attackable`'s aggro list and drops its AI to rest:
+/// the monster does not arrive still hating the player and run straight back
+/// out on the next think.
+#[test]
+fn an_attack_timeout_teleport_home_forgets_the_attacker() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 1200, 0);
+    // Inside the leash (1000 < 1500), still in combat stance from its own
+    // swings (`npc.isInCombat()`), so the timeout sends it home.
+    place_dragged_mob(&mut world, "Monster", (1000, 0), (0, 0, 0), 0);
+    world.tick += 100;
+    let tick = world.tick;
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&MOB)
+        .unwrap()
+        .attack_timeout_tick = tick - 1;
+    world.objects.add_components(
+        &MOB,
+        crate::model::components::combat::AttackState {
+            stance_until_tick: tick + 100,
+            ..Default::default()
+        },
+    );
+
+    ai::npc_ai_tick(&mut world);
+
+    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "teleported onto its spawn");
+    assert_eq!(hate_count(&world, MOB), 0, "forgot the attacker");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<NpcAi>(&MOB)
+            .unwrap()
+            .intention,
+        NpcIntention::Active
+    );
+}

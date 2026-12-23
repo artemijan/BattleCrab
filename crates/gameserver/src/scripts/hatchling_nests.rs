@@ -7,7 +7,7 @@
 //!
 //! F253: the yoke never held, its spell having no effects.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::game_loop::skills::expertise;
 use crate::model::components::skills::SkillBook;
 
@@ -194,7 +194,7 @@ impl QuestScript for HatchlingCage {
         _attacker: i32,
         _damage: f64,
         skill: bool,
-    ) -> Option<f64> {
+    ) -> Option<DamageReturn> {
         let npc = ctx.npc;
         if ctx.player == 0 || ctx.instance_template(ctx.npc_instance()) != CAGE {
             return None;
@@ -207,11 +207,11 @@ impl QuestScript for HatchlingCage {
                 ctx.npc_enable_core_ai(npc);
                 ctx.npc_do_cast(npc, npc, YOKE_RELEASE);
             }
-            return Some(ctx.npc_max_hp(npc) * 0.5);
+            return Some(DamageReturn::Override(ctx.npc_max_hp(npc) * 0.5));
         }
         yoked.then(|| {
             ctx.send_screen_message_npc_string(USE_A_SKILL, TOP_CENTER, 5000);
-            0.0
+            DamageReturn::Terminate
         })
     }
 

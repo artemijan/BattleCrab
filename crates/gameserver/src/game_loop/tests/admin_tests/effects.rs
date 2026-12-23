@@ -685,6 +685,13 @@ fn admin_para_blocks_actions_until_unpara() {
         is_blocked_from_actions(&world, 6492),
         "GM paralysis blocks actions"
     );
+    // `startParalyze`'s `stopMove(null)` broadcasts StopMove.
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p.first() == Some(&crate::network::server_packets::opcodes::STOP_MOVE)),
+        "the walk is stopped"
+    );
     assert!(is_movement_disabled(&world, 6492), "and movement");
     assert!(
         visual_effects(&world, 6492).contains(&11),

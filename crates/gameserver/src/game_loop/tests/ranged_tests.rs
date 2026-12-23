@@ -546,3 +546,90 @@ fn unequip_bow(world: &mut World) {
             .unequip_item(bow_oid);
     }
 }
+
+/// An NPC holding a bow (`rhand`) runs the reload like anyone else
+/// (`_disableRangedAttackEndTime`, `900000 / pAtkSpd`): past its swing but
+/// inside the reload it does not swing again. Only ammunition and MP are
+/// player-only.
+#[test]
+fn an_npc_archer_waits_out_its_reload() {
+    use crate::model::components::combat::AttackState;
+    let (mut world, _db, _l) = bow_world();
+    let _out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    let mut t = world.data.npc_data.get(20001).unwrap().clone();
+    t.rhand = BOW_ID;
+    world.data.npc_data.insert_for_test(t);
+
+    combat::do_auto_attack(&mut world, NPC_OID, ARCHER);
+    let ready_at = world
+        .objects
+        .get_component::<RangedReload>(&NPC_OID)
+        .expect("the NPC's shot armed a reload")
+        .ready_at_tick;
+    let swing_end = world
+        .objects
+        .get_component::<AttackState>(&NPC_OID)
+        .unwrap()
+        .attack_end_tick;
+    assert!(ready_at > swing_end, "the reload outlasts the swing");
+
+    world.tick = swing_end;
+    combat::do_auto_attack(&mut world, NPC_OID, ARCHER);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<AttackState>(&NPC_OID)
+            .unwrap()
+            .attack_end_tick,
+        swing_end,
+        "no new swing inside the reload"
+    );
+}
+
+/// NOT_ENOUGH_MP re-thinks after Java's 1000 ms, so the attack loop sends the
+/// message once per second rather than every tick.
+#[test]
+fn not_enough_mp_is_not_repeated_every_tick() {
+    let (mut world, _db, _l) = bow_world();
+    let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
+    arm_archer(&mut world, 10, ARROW_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&ARCHER)
+        .unwrap()
+        .cur_mp = 0.0;
+    drain(&mut out);
+
+    handle_attack_request(&mut world, CID, &attack_request_body(NPC_OID));
+    advance_ticks(&mut world, 5);
+    let refusals = drain(&mut out)
+        .iter()
+        .filter(|p| {
+            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::NOT_ENOUGH_MP
+        })
+        .count();
+    assert_eq!(refusals, 1, "one refusal in half a second");
+}
+
+/// `onHitTimeNotDual`: an arrow whose target has gone out of sight by the
+/// time it lands does nothing — the shooter is told it missed.
+#[test]
+fn an_arrow_into_a_wall_misses() {
+    let (mut world, _db, _l) = bow_world();
+    install_wall_region(&mut world);
+    let mut out = ingame_caster(&mut world, CID, ARCHER, 8, 8);
+    arm_archer(&mut world, 10, ARROW_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 328, 8, 0);
+    let before = nvit(&world, NPC_OID).cur_hp;
+    drain(&mut out);
+
+    combat::handle_attack_hit(&mut world, ARCHER, NPC_OID, 50, false, false, 0);
+    assert_eq!(nvit(&world, NPC_OID).cur_hp, before, "nothing lands");
+    assert!(
+        drain(&mut out).iter().any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+            && sm_id(p) == server_packets::sm_ids::YOU_HAVE_MISSED)
+    );
+}

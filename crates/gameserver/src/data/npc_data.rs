@@ -194,6 +194,11 @@ pub struct NpcTemplate {
     /// NPC cannot be killed. 681 NPCs carry it on this dist. Read by the
     /// champion-monster lottery, which must never pick one.
     pub undying: bool,
+    /// `<status flying>` (Java `NpcTemplate.isFlying`, default false; `Npc`
+    /// spawns with `setFlying(template.isFlying())`). A flying NPC skips the
+    /// geodata clamp and the path worker and keeps its height in the air.
+    #[serde(default)]
+    pub flying: bool,
     /// `<status isDeathPenalty>` (default false): a death to this NPC always
     /// brings Shilen's Breath, with no chance roll.
     pub death_penalty: bool,
@@ -641,6 +646,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         can_move: true,
         can_be_sown: false,
         undying: false,
+        flying: false,
         death_penalty: false,
         random_walk: false,
         random_animation: true,
@@ -953,6 +959,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     t.can_move = attr_bool(&e, "canMove").unwrap_or(true);
                     t.can_be_sown = attr_bool(&e, "canBeSown").unwrap_or(false);
                     t.undying = attr_bool(&e, "undying").unwrap_or(false);
+                    t.flying = attr_bool(&e, "flying").unwrap_or(false);
                     t.death_penalty = attr_bool(&e, "isDeathPenalty").unwrap_or(false);
                     if let Some(v) = attr_bool(&e, "randomWalk") {
                         t.random_walk = v;
@@ -1313,6 +1320,9 @@ mod tests {
         let t = data.get(101).expect("npc 101");
         assert!(!t.attackable);
         assert!(!t.can_move);
+        assert!(!t.flying);
+        // Mutant Bird: <status undying="false" flying="true" canBeSown="true"/>.
+        assert!(data.get(22602).expect("npc 22602").flying);
     }
 
     /// An NPC whose `<parameters>` nests `<minions><npc .../></minions>` must

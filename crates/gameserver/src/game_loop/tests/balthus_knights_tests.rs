@@ -126,13 +126,16 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     drain(&mut rx);
     for &dragon in &dragons {
         let full = hp(&world, dragon);
-        combat::npc_receive_damage(
+        let landed = combat::npc_receive_damage(
             &mut world,
             dragon,
             PLAYER,
             300.0,
             combat::DamageHit::default(),
         );
+        // `DamageReturn(terminate)`: `reduceCurrentHp` returns before the HP
+        // cut and the damage message, so no "0 damage" line either.
+        assert_eq!(landed, None, "the blow is terminated, not zeroed");
         assert_eq!(hp(&world, dragon), full, "in the yoke");
         assert!(says(&drain(&mut rx), 1_803_461), "Use a skill");
         combat::npc_receive_damage(&mut world, dragon, PLAYER, 1.0, combat::DamageHit::SKILL);

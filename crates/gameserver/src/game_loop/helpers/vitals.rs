@@ -139,6 +139,18 @@ pub(crate) fn recalculate_player_stats(world: &mut World, object_id: i32) {
     {
         p.recalculate_stats(&world.data, base, mods, inventory, &mut speeds, &mut combat);
     }
+    // `broadcastModifiedStats`: "If this creature was previously moving, but
+    // now due to stat change can no longer move, broadcast StopMove packet."
+    let halted = world
+        .objects
+        .has_component::<crate::model::components::space::Movement>(&object_id)
+        && world
+            .objects
+            .get_component::<crate::model::components::stats::Speeds>(&object_id)
+            .is_some_and(|s| s.move_speed() <= 0.0);
+    if halted {
+        crate::game_loop::space::position::stop_move_at(world, object_id, None);
+    }
 }
 
 /// [`recalculate_player_stats`] plus the max HP/MP/CP pass, which Java runs

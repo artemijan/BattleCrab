@@ -233,6 +233,12 @@ pub struct Skill {
     /// `FORCE_MEDITATION` and a few transforms. Without it a slept player stays
     /// action-blocked while the mob beats on them.
     pub removed_on_damage: bool,
+    /// Java `Skill.isRemovedOnAnyActionExceptMove()`
+    /// (`<removedOnAnyActionExceptMove>`, default false) — the buff drops when
+    /// its holder attacks or starts a cast (`EffectList.stopEffectsOnAction`):
+    /// Hide, Celestial Shield, Flames of Invincibility, Sonic/Force Barrier.
+    #[serde(default)]
+    pub removed_on_any_action_except_move: bool,
     pub effects: Vec<SkillEffect>,
     /// The `<effects>` (General scope) names at this level, including ones
     /// the port has no handler for: Java's effect classes, as
@@ -497,6 +503,7 @@ impl Default for Skill {
             delete_abnormal_on_leave: false,
             can_cast_while_disabled: false,
             removed_on_damage: false,
+            removed_on_any_action_except_move: false,
             effects: Vec::new(),
             self_continuous: false,
             synergy: false,

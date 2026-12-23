@@ -60,9 +60,12 @@ fn in_peace(world: &World, oid: i32) -> bool {
 }
 
 /// In an `ArenaZone` (`ZoneId.PVP`): free-for-all, and hostile actions there
-/// don't raise a flag.
+/// don't raise a flag. Java's `isInsideZone(PVP)` is false where a peace zone
+/// overlaps the arena (`Creature.isInsideZone`: `PVP > 0 && PEACE == 0`).
 pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
-    crate::game_loop::space::zones::has_zone_flag(world, oid, crate::data::zone_data::ZoneKind::Pvp)
+    use crate::data::zone_data::ZoneKind;
+    use crate::game_loop::space::zones::has_zone_flag;
+    has_zone_flag(world, oid, ZoneKind::Pvp) && !has_zone_flag(world, oid, ZoneKind::Peace)
 }
 
 /// Java `isInsideZone(ZoneId.PVP)` in full: an arena, or a siege zone whose
@@ -923,7 +926,10 @@ pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, bro
     let Some(rank) = world.cfg.pvp_title_color.rank_for(kills) else {
         return;
     };
-    let (title, color) = (format!("® {} ®", rank.title), rank.color);
+    let (title, color) = (
+        crate::model::player_title(&format!("® {} ®", rank.title)),
+        rank.color,
+    );
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.title = title;
         p.title_color = color;

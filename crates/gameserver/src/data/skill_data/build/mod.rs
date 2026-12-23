@@ -374,6 +374,13 @@ pub(crate) fn build_skill(
             // compare as above, the dist writes `true` and `True` both.
             removed_on_damage: value_at(values, "removedOnDamage", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            // Java `set.getBoolean("removedOnAnyActionExceptMove", false)`.
+            removed_on_any_action_except_move: value_at(
+                values,
+                "removedOnAnyActionExceptMove",
+                level,
+            )
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             effects: skill_effects,
             effect_names,
             self_continuous,

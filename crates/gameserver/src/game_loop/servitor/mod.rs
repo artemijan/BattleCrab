@@ -608,17 +608,14 @@ pub(crate) fn on_owner_revived(world: &mut World, owner_oid: i32) {
         .filter(|&s| crate::game_loop::combat::pvp::active_siege_residence(world, s).is_none())
         .collect();
     for summon in pet.into_iter().chain(servitors) {
-        let offset = world.cfg.character.teleport_offset();
-        let (x, y) = if offset > 0 {
-            let span = offset * 2 + 1;
-            (
-                pos.x - offset + world.roll(span),
-                pos.y - offset + world.roll(span),
-            )
-        } else {
-            (pos.x, pos.y)
-        };
-        teleport_summon(world, owner_oid, summon, (x, y, pos.z));
+        // `summon.teleToLocation(this, true)`: the owner's spot, scattered.
+        let spot = crate::game_loop::combat::death::restart::scattered_spot(
+            world,
+            summon,
+            (pos.x, pos.y, pos.z),
+            false,
+        );
+        teleport_summon(world, owner_oid, summon, spot);
     }
 }
 

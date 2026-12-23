@@ -135,6 +135,16 @@ pub struct RangedReload {
     pub ready_at_tick: u64,
 }
 
+/// A refused ranged shot's re-think time: Java schedules
+/// `NotifyAITask(READY_TO_ACT)` 300 ms after a reload refusal and 1000 ms
+/// after a NOT_ENOUGH_MP one instead of trying again at once. The port's
+/// attack think runs every tick, so it waits out this tick first — otherwise
+/// the refusal (and its message) repeats ten times a second.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct AttackThinkHold {
+    pub until_tick: u64,
+}
+
 /// A **summon's** or monster's charged shots — Java's
 /// `Creature._chargedShots`.
 ///

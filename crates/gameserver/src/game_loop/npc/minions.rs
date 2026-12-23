@@ -160,14 +160,13 @@ pub(crate) fn live_pack(world: &World, master_oid: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `MinionList.initializeNpc`'s placement, transcribed. The odd
+/// `MinionList.initializeNpc`'s placement, transcribed (and
+/// `onMasterTeleported`'s, which is the same): a spot near the leader. The odd
 /// `sqrt(newY² - newX²)` shape is Java's own — it biases minions into a band
 /// around the leader rather than a uniform disc, and is kept as-is so packs
 /// sit the way retail players expect.
-fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> bool {
-    let Some(master_pos) = maybe_position(world, master_oid) else {
-        return false;
-    };
+pub(crate) fn minion_spot(world: &World, master_oid: i32) -> Option<(i32, i32, i32)> {
+    let master_pos = maybe_position(world, master_oid)?;
     let min_radius = npc_template(world, master_oid)
         .map(|t| t.collision_radius as i32 + 30)
         .unwrap_or(30);
@@ -186,15 +185,18 @@ fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> b
     } else {
         master_pos.y - new_y + min_radius
     };
+    Some((new_x, new_y, master_pos.z))
+}
 
-    match crate::game_loop::npc::spawn_minion_npc_at(
-        world,
-        minion_npc_id,
-        new_x,
-        new_y,
-        master_pos.z,
-        master_pos.heading,
-    ) {
+fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> bool {
+    let Some(heading) = maybe_position(world, master_oid).map(|p| p.heading) else {
+        return false;
+    };
+    let Some((new_x, new_y, z)) = minion_spot(world, master_oid) else {
+        return false;
+    };
+
+    match crate::game_loop::npc::spawn_minion_npc_at(world, minion_npc_id, new_x, new_y, z, heading) {
         Some(oid) => {
             world.objects.add_components(&oid, MinionOf(master_oid));
             // `initializeNpc`: in its master's instance.

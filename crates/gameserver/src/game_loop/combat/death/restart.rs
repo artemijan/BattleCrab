@@ -535,8 +535,7 @@ pub(crate) fn teleport_to_town(world: &mut World, player_oid: i32, pick: usize) 
 /// client's `Appearing` before becoming visible again.
 /// `teleToLocation(x, y, z, heading, randomOffset = true)` — the scattering
 /// flavour, for the handful of callers that ask not to stack arrivals on one
-/// tile. Java's offset is `Rnd.get(-o, o)` on x and y, inclusive at both ends.
-/// Everything else must use [`teleport_player`], which lands exactly.
+/// tile. Everything else must use [`teleport_player`], which lands exactly.
 pub(crate) fn teleport_player_scattered(
     world: &mut World,
     player_oid: i32,
@@ -544,19 +543,66 @@ pub(crate) fn teleport_player_scattered(
     y: i32,
     z: i32,
 ) {
-    let offset = world.cfg.character.teleport_offset();
-    let (x, y) = if offset > 0 {
-        let span = offset * 2 + 1;
-        (x - offset + world.roll(span), y - offset + world.roll(span))
-    } else {
-        (x, y)
-    };
+    let flying = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_flying());
+    let (x, y, z) = scattered_spot(world, player_oid, (x, y, z), flying);
     teleport_player(world, player_oid, x, y, z);
 }
 
+/// `teleToLocation(x, y, z, heading, randomOffset, instance)`'s scatter:
+/// `Rnd.get(-o, o)` on x and y, re-rolled (up to 100 times) while the spot is
+/// within `min(collisionRadius·2, o)` of the point or the point cannot see or
+/// walk to it, then — unless flying — clamped by `getValidLocation`. The
+/// point itself when the offset is 0.
+pub(crate) fn scattered_spot(
+    world: &World,
+    oid: i32,
+    (x0, y0, z): (i32, i32, i32),
+    flying: bool,
+) -> (i32, i32, i32) {
+    let offset = world.cfg.character.teleport_offset();
+    if offset <= 0 {
+        return (x0, y0, z);
+    }
+    let span = offset * 2 + 1;
+    let collision = crate::game_loop::combat::combatant(world, oid)
+        .map_or(0.0, |c| c.collision_radius * 2.0)
+        .min(f64::from(offset));
+    let geo = world.geo_of(oid);
+    let roll = || (x0 - offset + world.roll(span), y0 - offset + world.roll(span));
+    let unfit = |(x, y): (i32, i32)| {
+        f64::from(x - x0).hypot(f64::from(y - y0)) < collision
+            || !geo.can_see_target(x0, y0, z, x, y, z)
+            || !geo.can_move_to_target(x0, y0, z, x, y, z)
+    };
+    let mut spot = roll();
+    let mut count = 0;
+    while count < 100 && unfit(spot) {
+        spot = roll();
+        count += 1;
+    }
+    if flying {
+        (spot.0, spot.1, z)
+    } else {
+        geo.get_valid_location(x0, y0, z, spot.0, spot.1, z)
+    }
+}
+
 pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32, z: i32) {
-    if world.objects.get_component::<Player>(&player_oid).is_none() {
+    let Some(pending_revive) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| p.pending_revive)
+    else {
         return;
+    };
+    // "Prepare creature for teleport": `if (_isPendingRevive) doRevive()` —
+    // a corpse the restart point raised gets up where it lay, before the
+    // teleport (the onlookers there see the Revive).
+    if pending_revive && helpers::is_dead(world, player_oid) {
+        do_revive(world, player_oid);
     }
     // `if ((_vehicle != null) && !_vehicle.isTeleporting()) setVehicle(null)`:
     // a rider teleported by anything but their own ship's jump is off it.
@@ -570,9 +616,17 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
             .objects
             .remove_component::<crate::model::boat::InVehicle>(&player_oid);
     }
-    // Java grounds the z on the geodata (`GeoEngine.getHeight`, non-flying)
-    // and then lifts it "a bit" (`z += 5`).
-    let z = world.geo.get_height(x, y, z) + 5;
+    // Java grounds the z on the geodata (`GeoEngine.getHeight`) unless the
+    // creature is flying, and then lifts it "a bit" (`z += 5`).
+    let flying = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_flying());
+    let z = if flying {
+        z
+    } else {
+        world.geo.get_height(x, y, z)
+    } + 5;
     world.objects.remove_component::<Movement>(&player_oid);
     world.objects.remove_component::<Intent>(&player_oid);
     world
@@ -687,6 +741,7 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     if let Some(cid) = client_id {
         crate::game_loop::space::visibility::on_enter_world(world, cid, object_id);
     }
+    crate::game_loop::servitor::tamed_beast::despawn_owned_beasts(world, object_id);
     // "Update last player position upon teleport", unless aboard an airship.
     if !crate::game_loop::space::airships::in_air_ship(world, object_id)
         && let Some(pos) = crate::game_loop::space::position::pos_of(world, object_id)
