@@ -55,14 +55,48 @@ pub const SKILLS_DIR: &str = "data/stats/skills";
 /// Java `Fear.getTicks()` — hard-coded, not a datapack param.
 pub(crate) const FEAR_TICKS: i32 = 5;
 
-/// The `<effect name>` → [`Stat`] lookup behind [`EFFECT_REGISTRY`], shared with
-/// the augment-option loader (`data/stats/augmentation/options/*` uses the same
-/// effect names as skills).
-pub fn stat_for_effect_name(name: &str) -> Option<Stat> {
-    EFFECT_REGISTRY
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map(|(_, s)| *s)
+/// One augment-option `<effect>` → the stat modifiers it pumps.
+///
+/// Java's `OptionData` builds an option's effects through the same
+/// `EffectHandler` factories skills use, so this runs the skill effect builder
+/// rather than a name table of its own: `CriticalDamage` and
+/// `PhysicalSkillCriticalDamage` pick their stat by mode, `Speed` pumps the
+/// four speeds, `DefenceAttribute` adds its element resist, `StatUp` its base
+/// stat. `params` are the effect's child elements, `<mode>` included.
+///
+/// `AttackTrait`/`DefenceTrait` build trait effects, not stat modifiers; the
+/// option runtime folds stat modifiers only, so those two are dropped here.
+pub fn option_stat_modifiers(
+    name: &str,
+    params: &HashMap<String, String>,
+) -> Vec<crate::model::skill::effects::StatModifierEffect> {
+    let effect = ParsedEffect {
+        scope: EffectScope::General,
+        name: name.to_string(),
+        params: params
+            .iter()
+            .map(|(k, v)| (k.clone(), HashMap::from([(0, v.clone())])))
+            .collect(),
+        sub_params: HashMap::new(),
+        mode: params
+            .get("mode")
+            .cloned()
+            .unwrap_or_else(|| "DIFF".to_string()),
+        groups: Vec::new(),
+        armor_condition: 0,
+        weapon_condition: 0,
+        from_level: None,
+        to_level: None,
+        from_sub_level: None,
+        to_sub_level: None,
+    };
+    build::effect::of(&effect, 1, 0, &RefCell::new(SkillGaps::default()))
+        .into_iter()
+        .filter_map(|e| match e {
+            crate::model::skill::effects::SkillEffect::StatModifier(m) => Some(m),
+            _ => None,
+        })
+        .collect()
 }
 
 pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[

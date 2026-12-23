@@ -2137,3 +2137,110 @@ fn stacking_cost_and_list_tags_load_with_java_defaults() {
     let dist = dist::skills();
     assert!(dist.get(2280, 1).expect("Herb of Power").abnormal_instant);
 }
+
+/// Every `<effect>` in a dist file, as `(name, params)` — the child elements
+/// with plain text, which is all an option effect carries. Read with a regex
+/// rather than the parsers under test, so a parser that drops a name cannot
+/// also hide it here.
+fn dist_effects_in(dir: &str) -> Vec<(String, HashMap<String, String>)> {
+    let effect =
+        regex::Regex::new(r#"(?s)<effect name="([A-Za-z0-9]+)"[^>]*?(/>|>(.*?)</effect>)"#)
+            .expect("effect regex");
+    let param =
+        regex::Regex::new(r"<([A-Za-z0-9]+)>([^<]*)</([A-Za-z0-9]+)>").expect("param regex");
+    let mut out = Vec::new();
+    for file in crate::data::xml::xml_files_in(format!("{}{dir}", crate::data::DIST_GAME)) {
+        let text = std::fs::read_to_string(&file).expect("dist file");
+        for c in effect.captures_iter(&text) {
+            let params = c
+                .get(3)
+                .map(|body| {
+                    param
+                        .captures_iter(body.as_str())
+                        .filter(|p| p[1] == p[3])
+                        .map(|p| (p[1].to_string(), p[2].trim().to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            out.push((c[1].to_string(), params));
+        }
+    }
+    out
+}
+
+/// Round 13, `EffectMasterHandler`: Java registers a factory for every
+/// `<effect name>` the dist uses, in skills and augment options alike (checked
+/// against `368d1d560b0`: no dist name is missing from the master handler). The
+/// port must likewise build every one, or name it here as deliberately
+/// skipped with the reason.
+///
+/// * Skills: no dist name may land in the parser's gap record.
+/// * Options: every name must build at least one stat modifier through
+///   [`super::option_stat_modifiers`], bar `AttackTrait`/`DefenceTrait`, which
+///   build trait effects the option runtime does not fold (the trait options
+///   are a recorded gap in the round-13 audit).
+#[test]
+fn every_dist_effect_name_is_built() {
+    const OPTION_SKIPPED: &[&str] = &["AttackTrait", "DefenceTrait"];
+
+    let skill_names: BTreeSet<String> = dist_effects_in(super::SKILLS_DIR)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert!(
+        skill_names.len() > 300,
+        "{} skill effect names",
+        skill_names.len()
+    );
+    let gaps = &dist::skills().gaps().effects;
+    let unbuilt: Vec<&String> = skill_names
+        .iter()
+        .filter(|n| gaps.contains_key(*n))
+        .collect();
+    assert!(
+        unbuilt.is_empty(),
+        "skill effects the port drops: {unbuilt:?}"
+    );
+
+    let options = dist_effects_in(crate::data::option_data::OPTIONS_DIR);
+    assert!(options.len() > 30_000, "{} option effects", options.len());
+    let mut dropped: BTreeSet<&str> = BTreeSet::new();
+    for (name, params) in &options {
+        if !OPTION_SKIPPED.contains(&name.as_str())
+            && super::option_stat_modifiers(name, params).is_empty()
+        {
+            dropped.insert(name);
+        }
+    }
+    assert!(
+        dropped.is_empty(),
+        "option effects the port drops: {dropped:?}"
+    );
+}
+
+/// Round 13: the registry's two side tables stay consistent with it. A
+/// `PERCENT_EFFECTS` name is an `AbstractStatPercentEffect`; it must either
+/// resolve through `EFFECT_REGISTRY`, be built by its own arm
+/// (`VampiricDefence`), or have no dist carrier at all (the five
+/// `ImmobileDamage*`/`PveRaid*DamageBonus` handlers Java registers and no skill
+/// or option uses).
+#[test]
+fn percent_effects_resolve_or_are_unused() {
+    let used: BTreeSet<String> = [super::SKILLS_DIR, crate::data::option_data::OPTIONS_DIR]
+        .into_iter()
+        .flat_map(dist_effects_in)
+        .map(|(name, _)| name)
+        .collect();
+    for name in super::PERCENT_EFFECTS {
+        let in_registry = super::EFFECT_REGISTRY.iter().any(|(n, _)| n == name);
+        assert!(
+            in_registry || *name == "VampiricDefence" || !used.contains(*name),
+            "{name}: a percent effect the dist uses but nothing builds"
+        );
+    }
+    // No registry name appears twice (the first would shadow the second).
+    let mut seen = BTreeSet::new();
+    for (name, _) in super::EFFECT_REGISTRY {
+        assert!(seen.insert(name), "{name} registered twice");
+    }
+}

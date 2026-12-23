@@ -694,6 +694,9 @@ pub(crate) fn apply_continuous_effects(
     // isn't reflected client-side until respawn; the combat math uses it now).
     if crate::game_loop::combat::is_npc_oid(target_oid) {
         apply_buff_to_npc(world, target_oid, buff, skill.id);
+        if abnormal_time_override.is_none() {
+            super::vitals::max_vital_heal(world, target_oid, skill);
+        }
         super::control::start_effects(world, caster_oid, target_oid, skill);
         if !permanent {
             world.scheduler.schedule(
@@ -783,6 +786,14 @@ pub(crate) fn apply_continuous_effects(
         // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
         // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
         recompute_max_vitals(world, target_oid);
+        // `MaxHp`/`MaxMp`/`MaxCp`'s `heal`, a `continuousInstant`: run for a
+        // cast (`applyEffects(…, instant = true, …)`), not for a buff restored
+        // at login or onto a resummoned servitor, which pass their stored time.
+        // `StealAbnormal` passes one too but applies instantly; it calls this
+        // itself.
+        if abnormal_time_override.is_none() {
+            super::vitals::max_vital_heal(world, target_oid, skill);
+        }
         super::control::start_effects(world, caster_oid, target_oid, skill);
         // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats(true)`
         // follows with `broadcastUserInfo()`. Without this the client shows the

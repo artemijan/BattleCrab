@@ -2,8 +2,9 @@
 //! bonuses an augmented weapon's two option ids grant while it is equipped.
 //!
 //! Each `<option>` is one bonus: a list of `<effects>` (the same
-//! `<effect name>` vocabulary skills use, so the stat mapping is shared with
-//! [`crate::data::skill_data::stat_for_effect_name`]), plus optional skills —
+//! `<effect name>` vocabulary skills use, so each one is built by the skill
+//! effect builder, [`crate::data::skill_data::option_stat_modifiers`]), plus
+//! optional skills —
 //! `passive_skill` (always on), `active_skill` (added to the skill list), and
 //! the three activation kinds (`attack_skill` / `magic_skill` /
 //! `critical_skill`, which Java feeds to `Player.addTriggerSkill`).
@@ -20,7 +21,6 @@ use quick_xml::events::Event;
 use tracing::info;
 
 use crate::model::skill::effects::StatModifierEffect;
-use crate::model::stats::StatModifierType;
 
 pub const OPTIONS_DIR: &str = "data/stats/augmentation/options";
 
@@ -47,9 +47,8 @@ pub struct OptionTrigger {
 pub struct OptionEntry {
     pub id: i32,
     /// Stat contributions, already mapped to the port's stat vocabulary.
-    /// Effect names the port doesn't model yet (`DefenceTrait`,
-    /// `DefenceAttribute`, `AttackTrait`, …) are dropped here, the
-    /// same way an unmapped skill effect is.
+    /// `AttackTrait`/`DefenceTrait` options build no stat modifier and are
+    /// dropped here (see [`crate::data::skill_data::option_stat_modifiers`]).
     pub effects: Vec<StatModifierEffect>,
     pub passive_skills: Vec<(i32, i32)>,
     pub active_skills: Vec<(i32, i32)>,
@@ -129,11 +128,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
     // `<effect name="X"><amount>N</amount><mode>DIFF</mode></effect>` — the
     // parameters are child *nodes*, so they are accumulated as text lands.
     let mut effect_name: Option<String> = None;
-    let mut amount: Option<f64> = None;
-    let mut mode = StatModifierType::Diff;
-    // `StatUp`'s `<stat>` list (Java's default `STR`).
-    let mut stat_names: Option<String> = None;
-    let mut text_target: Option<&'static str> = None;
+    let mut effect_params: HashMap<String, String> = HashMap::new();
+    let mut text_target: Option<String> = None;
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -152,13 +148,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
                     }
                     "effect" => {
                         effect_name = attr("name");
-                        amount = None;
-                        mode = StatModifierType::Diff;
-                        stat_names = None;
+                        effect_params.clear();
                     }
-                    "amount" => text_target = Some("amount"),
-                    "stat" => text_target = Some("stat"),
-                    "mode" => text_target = Some("mode"),
                     tag @ ("passive_skill" | "active_skill" | "attack_skill" | "magic_skill"
                     | "critical_skill") => {
                         if let (Some(o), Some(id), Some(level)) = (
@@ -182,67 +173,25 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
                             }
                         }
                     }
+                    // Any other child of an `<effect>` is one of its params.
+                    tag if effect_name.is_some() => text_target = Some(tag.to_string()),
                     _ => {}
                 }
             }
             Ok(Event::Text(t)) => {
                 let value = t.into_inner().trim().to_string();
-                match text_target.take() {
-                    Some("amount") => amount = value.parse().ok(),
-                    Some("stat") => stat_names = Some(value),
-                    Some("mode") => {
-                        mode = if value == "PER" {
-                            StatModifierType::Per
-                        } else {
-                            StatModifierType::Diff
-                        };
-                    }
-                    _ => {}
+                if let Some(key) = text_target.take() {
+                    effect_params.insert(key, value);
                 }
             }
             Ok(Event::End(e)) => match e.name().as_ref() {
                 "effect" => {
-                    let names = stat_names.take();
-                    if let (Some(o), Some("StatUp"), Some(amount)) =
-                        (current.as_mut(), effect_name.as_deref(), amount)
-                    {
-                        // `StatUp.pump` merges a flat add whatever the `<mode>`.
-                        for stat in crate::data::skill_data::stat_up_stats(
-                            names.as_deref().unwrap_or("STR"),
-                        )
-                        .unwrap_or_default()
-                        {
-                            o.effects.push(StatModifierEffect {
-                                stat,
-                                mode: StatModifierType::Diff,
-                                amount,
-                                armor_condition: 0,
-                                weapon_condition: 0,
-                                qualifier: None,
-                                two_handed: false,
-                                hp_percent: 0,
-                            });
-                        }
-                    }
-                    if let (Some(o), Some(name), Some(amount)) =
-                        (current.as_mut(), effect_name.take(), amount.take())
-                        && let Some(stat) = crate::data::skill_data::stat_for_effect_name(&name)
-                    {
-                        o.effects.push(StatModifierEffect {
-                            stat,
-                            mode,
-                            amount,
-                            armor_condition: 0,
-                            weapon_condition: 0,
-                            qualifier: None,
-                            two_handed: false,
-                            // Augment options carry no `hpPercent`: the five
-                            // `AbstractConditionalHpEffect` names that could
-                            // (`PhysicalAttack`, `PhysicalDefence`,
-                            // `PhysicalEvasion`, `CriticalRate`, `HpRegen`)
-                            // appear here as plain stat rows.
-                            hp_percent: 0,
-                        });
+                    if let (Some(o), Some(name)) = (current.as_mut(), effect_name.take()) {
+                        o.effects
+                            .extend(crate::data::skill_data::option_stat_modifiers(
+                                &name,
+                                &effect_params,
+                            ));
                     }
                 }
                 "option" => {
@@ -262,6 +211,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::stats::StatModifierType;
 
     const DIST: &str = crate::data::DIST_GAME;
 
@@ -299,5 +249,50 @@ mod tests {
         assert_eq!(o.effects[0].stat, crate::model::stats::Stat::StatStr);
         assert_eq!(o.effects[0].mode, StatModifierType::Diff);
         assert_eq!(o.effects[0].amount, 1.0);
+    }
+
+    /// Round 13: option effects are built by the skill effect builder, so the
+    /// names outside the stat registry land too — Java's `OptionData` builds
+    /// them through the same `EffectHandler`. Before, these four kinds (about
+    /// 750 options) were dropped and the augment did nothing.
+    #[test]
+    fn option_effects_outside_the_registry_land() {
+        use crate::model::stats::Stat;
+        let data = OptionData::load_from(DIST);
+        let only = |id: i32| {
+            let o = data.get(id).unwrap_or_else(|| panic!("option {id}"));
+            o.effects
+                .iter()
+                .map(|e| (e.stat, e.mode, e.amount))
+                .collect::<Vec<_>>()
+        };
+        // `CriticalDamage` PER → the multiplier, not `CRITICAL_DAMAGE_ADD`.
+        assert_eq!(
+            only(31240),
+            vec![(Stat::CriticalDamage, StatModifierType::Per, 1.65)]
+        );
+        assert_eq!(
+            only(31250),
+            vec![(
+                Stat::PhysicalSkillCriticalDamage,
+                StatModifierType::Per,
+                1.65
+            )]
+        );
+        // `Speed` pumps the four speeds.
+        assert_eq!(only(40143).len(), 4);
+        assert!(
+            only(40143)
+                .iter()
+                .all(|&(_, m, a)| m == StatModifierType::Diff && a == 1.0)
+        );
+        // `DefenceAttribute` FIRE +3.
+        assert_eq!(
+            only(31942),
+            vec![(Stat::FireRes, StatModifierType::Diff, 3.0)]
+        );
+        // `AttackTrait` builds a trait effect, which the option runtime does
+        // not fold.
+        assert!(only(30800).is_empty());
     }
 }

@@ -240,7 +240,12 @@ pub(crate) fn steal_abnormal(
         handle_buff_expire(world, target_oid, skill_id);
         // Java adds the stolen `BuffInfo` straight to the list, past any
         // landing roll: the self-cast form skips it the same way.
-        super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining));
+        // `applyEffectScope(GENERAL, stolen, true, true)`: instant, so a
+        // stolen `MaxHp` heal tops the thief up.
+        if super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining))
+        {
+            super::vitals::max_vital_heal(world, caster_oid, &stolen);
+        }
     }
 }
 
