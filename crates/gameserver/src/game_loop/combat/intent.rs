@@ -1,4 +1,3 @@
-use super::Combatant;
 use super::combatant;
 use super::distance_2d;
 use super::do_auto_attack;
@@ -6,6 +5,7 @@ use super::refresh_attack_stance;
 use super::target;
 use super::target_is_dead;
 use super::wields_two_handed;
+use super::{Combatant, stationary_pawn};
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
@@ -127,7 +127,7 @@ pub(crate) fn start_attack_intent(
 /// [`start_attack_intent`] with `forced` set for `AttackRequest` — Java's
 /// `onForcedAttack`, which (unlike the click path) lets a non-auto-attackable
 /// NPC be engaged when it `canBeAttacked()` or the attacker's access level
-/// has `allowPeaceAttack` (see [`super::target::npc_can_be_attacked`]).
+/// has `allowPeaceAttack` (see [`target::npc_can_be_attacked`]).
 fn attack_intent(
     world: &mut World,
     client_id: u32,
@@ -150,7 +150,7 @@ fn attack_intent(
         .has_component::<crate::model::Player>(&target_object_id)
         || world
             .objects
-            .has_component::<crate::model::components::summons::ServitorOf>(&target_object_id);
+            .has_component::<components::summons::ServitorOf>(&target_object_id);
     if target_is_playable
         && crate::game_loop::combat::pvp::protection_blessing_blocks(
             world,
@@ -158,7 +158,7 @@ fn attack_intent(
             target_object_id,
         )
     {
-        crate::game_loop::helpers::send_sm_and_action_failed(
+        helpers::send_sm_and_action_failed(
             world,
             client_id,
             sm_ids::THAT_IS_AN_INCORRECT_TARGET,
@@ -195,7 +195,7 @@ fn attack_intent(
         if crate::game_loop::space::zones::is_inside_peace_zone(world, object_id, target_object_id)
         {
             if let Some(client_id) = helpers::client_for_player(world, object_id) {
-                crate::game_loop::helpers::send_sm_and_action_failed(
+                helpers::send_sm_and_action_failed(
                     world,
                     client_id,
                     sm_ids::YOU_MAY_NOT_ATTACK_THIS_TARGET_IN_A_PEACEFUL_ZONE,
@@ -210,7 +210,7 @@ fn attack_intent(
         // which attackers (anyone but a defender) may attack. Anything else
         // needs a forced attack (Ctrl) and passes `Creature.onForcedAttack`'s
         // `!target.canBeAttacked() && !allowPeaceAttack` refusal.
-        let attackable = super::target::is_auto_attackable(world, object_id, target_object_id)
+        let attackable = target::is_auto_attackable(world, object_id, target_object_id)
             || (forced && forced_npc_attack_allowed(world, object_id, target_object_id));
         if !attackable || target_dead {
             helpers::send_action_failed(world, client_id);
@@ -236,7 +236,7 @@ fn forced_npc_attack_allowed(world: &World, attacker_oid: i32, target_oid: i32) 
     {
         return false;
     }
-    super::target::npc_can_be_attacked(world, target_oid)
+    target::npc_can_be_attacked(world, target_oid)
         || world
             .objects
             .get_component::<crate::model::Player>(&attacker_oid)
@@ -538,7 +538,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     // takes over the turn; anything else interleaves with the loop.
     if world
         .objects
-        .has_component::<crate::model::components::combat::QueuedAction>(&object_id)
+        .has_component::<components::combat::QueuedAction>(&object_id)
     {
         run_queued_action(world, object_id, false);
         if world
@@ -775,7 +775,7 @@ fn maybe_move_to_pawn(
             .is_some_and(|tr| !tr.combat);
         if non_combat_form {
             if let Some(cid) = helpers::client_for_player(world, object_id) {
-                crate::game_loop::helpers::send_sm_and_action_failed(
+                helpers::send_sm_and_action_failed(
                     world,
                     cid,
                     sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
@@ -943,7 +943,7 @@ fn chase_pawn(
     if total_ticks > REVALIDATE_MIN_LEG_TICKS {
         world.scheduler.schedule(
             start_tick + REVALIDATE_DELAY_TICKS,
-            crate::scheduler::ScheduledTask::ArrivedRevalidate { object_id },
+            ScheduledTask::ArrivedRevalidate { object_id },
         );
     }
     if let Some(pos) = world
@@ -1070,7 +1070,7 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     }
     let cast_range = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+        .get_component::<components::skills::SkillBook>(&object_id)
         .and_then(|book| book.0.get(&skill_id))
         .and_then(|&level| world.data.skill_data.get(skill_id, level))
         .map(|s| s.cast_range);
@@ -1184,10 +1184,10 @@ fn player_interact_think(world: &mut World, object_id: i32) {
         .objects
         .has_component::<crate::model::static_object::StaticObj>(&target_object_id)
     {
-        super::target::read_static_object(world, client_id, target_object_id);
+        target::read_static_object(world, client_id, target_object_id);
         return;
     }
-    super::target::interact_with_npc(world, client_id, object_id, target_object_id);
+    target::interact_with_npc(world, client_id, object_id, target_object_id);
 }
 
 /// `maybeMoveToPawn`'s offset for the pick-up/interact think loops — Java
@@ -1260,7 +1260,7 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
         maybe_position(world, item_object_id),
         world
             .objects
-            .has_component::<crate::model::components::commerce::GroundItem>(&item_object_id),
+            .has_component::<components::commerce::GroundItem>(&item_object_id),
     ) else {
         world
             .objects
@@ -1271,7 +1271,7 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
     // picker's collision radius to the 36-unit offset — and never follows it,
     // which is why a pick-up gets none of the moving-target slack a creature
     // chase does.
-    let item = stationary_pawn(item_pos);
+    let item = stationary_pawn(&item_pos);
     if maybe_move_to_pawn(
         world,
         object_id,
@@ -1296,32 +1296,6 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
         object_id,
         item_object_id,
     );
-}
-
-/// A zero-extent `Combatant` standing at a point — lets the shared chase/reach
-/// geometry (`distance_2d`/`pawn_destination`/`chase_pawn`) run against a plain
-/// `WorldObject` such as a ground item, which carries none of the combat
-/// components. Every stat field is inert; only the coordinates are read.
-pub(crate) fn stationary_pawn(pos: components::space::Position) -> Combatant {
-    Combatant {
-        x: pos.x,
-        y: pos.y,
-        z: pos.z,
-        heading: pos.heading,
-        collision_radius: 0.0,
-        dead: false,
-        p_atk: 0.0,
-        p_def: 0.0,
-        crit_stat: 0.0,
-        accuracy: 0,
-        evasion: 0,
-        p_atk_spd: 0,
-        random_dmg: 0,
-        atk_range: 0,
-        shield_def: 0.0,
-        shield_rate: 0.0,
-        con_bonus: 1.0,
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1379,13 +1353,7 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
             let Some(cur) = maybe_position(world, object_id) else {
                 return;
             };
-            crate::game_loop::space::position::intention_move_to(
-                world,
-                client_id,
-                object_id,
-                cur,
-                (x, y, z),
-            );
+            position::intention_move_to(world, client_id, object_id, cur, (x, y, z));
         }
         QueuedAction::Skill {
             skill_id,
@@ -1398,7 +1366,7 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
             if !after_cast {
                 let level = world
                     .objects
-                    .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+                    .get_component::<components::skills::SkillBook>(&object_id)
                     .and_then(|b| b.0.get(&skill_id).copied())
                     .unwrap_or(1);
                 let needed = world
