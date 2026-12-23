@@ -94,7 +94,6 @@ const TRANSFORMATIONS: [i32; 2] = [119, 120];
 const YOU_NEED_MORE_ENERGY: i32 = 3_000_097;
 
 const RESPAWN_VAR: &str = "RamonaRespawn";
-const HOUR_MS: i64 = 3_600_000;
 const FORM_MS: u64 = 1_200_000;
 const ESCORT_MS: u64 = 600_000;
 /// How long she may go without a blow.
@@ -455,8 +454,7 @@ impl QuestScript for Ramona {
             return;
         }
         let window = ctx.world.cfg.grand_boss.ramona;
-        let spread = ctx.roll(window.random_hours * 2 + 1) - window.random_hours;
-        let wait = i64::from((window.interval_hours + spread).max(1)) * HOUR_MS;
+        let wait = window.delay_millis(|bound| ctx.roll(bound));
         global_vars::set(ctx.world, RESPAWN_VAR, commons::util::now_millis() + wait);
         ctx.add_timer(UNLOCK, wait as u64, 0, 0);
         ctx.cancel_timer(WATCH, 0, 0);

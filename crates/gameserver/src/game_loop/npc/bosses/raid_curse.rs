@@ -19,13 +19,13 @@ use crate::model::Player;
 use crate::world::World;
 
 /// `CommonSkill.RAID_CURSE` — silence, for helping from a distance.
-const RAID_CURSE: i32 = 4215;
+pub(crate) const RAID_CURSE: i32 = 4215;
 /// `CommonSkill.RAID_CURSE2` — petrification, for laying hands on the boss.
-const RAID_CURSE2: i32 = 4515;
+pub(crate) const RAID_CURSE2: i32 = 4515;
 
 /// Java's `> 8`, i.e. nine levels above. Written as Java writes it so the
 /// off-by-one is not reintroduced by "improving" it to `>= 9`.
-const LEVEL_GAP: i32 = 8;
+pub(crate) const LEVEL_GAP: i32 = 8;
 
 /// `Creature.giveRaidCurse()` — true for a raid boss or grand boss, and for a
 /// **raid minion**, which inherits the answer from its master
@@ -125,7 +125,7 @@ const PARTY_RANGE: f64 = 1500.0;
 /// `curse.getSkill().applyEffects(attackable, player)` — the **boss** is the
 /// caster, so the debuff cannot be resisted as if the victim had cast it on
 /// themselves, and its landing rate reads the boss's level.
-fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skill_id: i32) {
+pub(crate) fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skill_id: i32) {
     let Some(skill) = skill_by_id(world, skill_id, 1) else {
         return;
     };

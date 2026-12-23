@@ -36,6 +36,8 @@ const NEST_EXITS: [(i32, i32, i32); 3] = [
 /// The royal guards and the nurses come back sooner than the raid-minion
 /// default: `onKill` hands their leader `(280 + rnd(40)) s` and 10 s.
 const ROYAL: i32 = 29005;
+/// The Queen's guards (`GUARD_ID`), also watched by `onAggroRangeEnter`.
+const GUARD: i32 = 29004;
 const ROYAL_RESPAWN_BASE_MS: i32 = 280_000;
 const ROYAL_RESPAWN_SPREAD_SECS: i32 = 40;
 const NURSE_RESPAWN_MS: i32 = 10_000;
@@ -129,6 +131,63 @@ pub(crate) fn minion_respawn_ms(world: &World, master_oid: i32, minion_npc_id: i
         ROYAL => Some(ROYAL_RESPAWN_BASE_MS + world.roll(ROYAL_RESPAWN_SPREAD_SECS) * 1000),
         NURSE => Some(NURSE_RESPAWN_MS),
         _ => None,
+    }
+}
+
+/// `RAID_CURSE_CAST_TIME_MILLIS`: the curse's `MagicSkillUse` hit time.
+const RAID_CURSE_CAST_MS: i32 = 300;
+
+/// Java `onAggroRangeEnter` for the Queen, her larva, nurses and guards: a
+/// player more than 8 levels above the NPC who walks into its aggro range is,
+/// one time in four, cursed — silenced (4215) if a mage, petrified (4515)
+/// otherwise, unless already carrying that curse's abnormal — and the NPC stops
+/// hating them whether or not the curse landed.
+///
+/// Java also handles the summon case (`isSummon`, curse the servitor or pet);
+/// the port's aggro scan only seeds players, so that branch has no caller.
+pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32, player_oid: i32) {
+    use crate::game_loop::npc::bosses::raid_curse::{LEVEL_GAP, RAID_CURSE, RAID_CURSE2};
+    if !matches!(npc_id, QUEEN | LARVA | NURSE | GUARD | ROYAL) || world.cfg.npc.disable_raid_curse {
+        return;
+    }
+    let Some((level, mage)) = world
+        .objects
+        .get_component::<crate::model::Player>(&player_oid)
+        .map(|p| (p.level, crate::model::class_names::is_mage(p.class_id)))
+    else {
+        return;
+    };
+    let npc_level = crate::game_loop::npc::lvl_of_npc(world, npc_oid).unwrap_or(0);
+    if level - npc_level <= LEVEL_GAP {
+        return;
+    }
+    let skill_id = if mage { RAID_CURSE } else { RAID_CURSE2 };
+    let abnormal = crate::game_loop::skills::skill_by_id(world, skill_id, 1)
+        .map(|s| s.abnormal_type)
+        .unwrap_or_default();
+    if !crate::game_loop::abnormal::has_abnormal_type(world, player_oid, &abnormal)
+        && world.roll(4) == 0
+    {
+        use crate::game_loop::space::position::maybe_position;
+        if let (Some(n), Some(p)) = (maybe_position(world, npc_oid), maybe_position(world, player_oid)) {
+            let pkt = crate::network::server_packets::magic_skill_use_raw(
+                (npc_oid, n.x, n.y, n.z),
+                (player_oid, p.x, p.y, p.z),
+                skill_id,
+                1,
+                RAID_CURSE_CAST_MS,
+            );
+            crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &pkt);
+        }
+        crate::game_loop::npc::bosses::raid_curse::apply_curse(world, npc_oid, player_oid, skill_id);
+    }
+    // `stopHating(attacker)`: the hate drops to nothing.
+    if let Some(aggro) = world
+        .objects
+        .get_component_mut::<crate::model::npc::AggroList>(&npc_oid)
+        && let Some(entry) = aggro.0.get_mut(&player_oid)
+    {
+        entry.hate = 0.0;
     }
 }
 

@@ -16,7 +16,6 @@
 //!
 //! [`SailrenWaveMob`]: SailrenWaveMob
 use crate::game_loop::character::inventory;
-use crate::game_loop::common::near_leader;
 use crate::model::components::combat::Immobilized;
 use crate::model::components::player::AdminFlags;
 use crate::model::components::stats::Vitals;
@@ -34,6 +33,37 @@ const CUBIC: i32 = 32107;
 pub(crate) const STATUE: i32 = 32109;
 /// Gazkh — the party leader's entry ticket.
 const GAZKH: i32 = 8784;
+
+/// The script's name (`Quest Sailren <event>` in the htmls), which its
+/// timers run under.
+pub(crate) const SCRIPT: &str = "Sailren";
+/// `TELEPORT_STATUE_RADIUS`: who stands this near the statue (3D) goes in.
+const GATHER_RANGE: f64 = 1000.0;
+
+/// The invisible camera pivot of the intro (`MOVIE_NPC_ID`), spawned 30 above
+/// Sailren for `MOVIE_NPC_LIFETIME_MILLIS`.
+const MOVIE_NPC: i32 = 32110;
+const MOVIE_LIFETIME_MS: u64 = 26_000;
+/// `ANIMATION`: every 2 s the pivot casts 5090 on itself.
+pub(crate) const ANIMATION: &str = "ANIMATION";
+pub(crate) const ANIMATION_MS: u64 = 2_000;
+pub(crate) const CINEMATIC_SKILL: (i32, i32) = (5090, 1);
+/// `CAMERA_1` .. `CAMERA_6`, with the step's number behind it.
+pub(crate) const CAMERA: &str = "CAMERA_";
+/// `CAMERA_STEP_ONE_DELAY_MILLIS`.
+const FIRST_CAMERA_MS: u64 = 4_100;
+/// The intro's shots: the opening one, then `CAMERA_1` .. `CAMERA_6` — force,
+/// the two angles, time, range, duration, yaw, pitch, wide, angle, unknown —
+/// each with the milliseconds to the next (3 s, and 7 s from 5 to 6).
+const INTRO_SHOTS: [([i32; 11], u64); 7] = [
+    ([60, 110, 30, 4000, 1500, 20000, 0, 65, 1, 0, 0], FIRST_CAMERA_MS),
+    ([100, 180, 30, 3000, 1500, 20000, 0, 50, 1, 0, 0], 3_000),
+    ([150, 270, 25, 3000, 1500, 20000, 0, 30, 1, 0, 0], 3_000),
+    ([160, 360, 20, 3000, 1500, 20000, 10, 15, 1, 0, 0], 3_000),
+    ([160, 450, 10, 3000, 1500, 20000, 0, 10, 1, 0, 0], 3_000),
+    ([160, 560, 0, 3000, 1500, 20000, 0, 10, 1, 0, 0], 7_000),
+    ([70, 560, 0, 500, 1500, 7000, -15, 20, 1, 0, 0], 0),
+];
 
 /// Where the admitted party lands (Java `teleToLocation(27549, -6638, -2008)`).
 const ENTER_LOC: (i32, i32, i32) = (27549, -6638, -2008);
@@ -105,18 +135,17 @@ pub(crate) fn entry_refusal(world: &mut World, leader_oid: i32) -> Option<&'stat
     None
 }
 
-/// Admit the leader's nearby party members and arm the first wave (Java teleports
-/// each member within 1000, then `SPAWN_VELOCIRAPTOR` 60 s out). The Gazkh is
-/// taken by the caller (it needs the inventory-aware `QuestCtx`).
-pub(crate) fn enter_party(world: &mut World, leader_oid: i32) {
+/// Admit the party members standing near the statue and arm the first wave
+/// (Java teleports each member within 1000 of the statue, 3D, then
+/// `SPAWN_VELOCIRAPTOR` 60 s out). The Gazkh is taken by the caller (it needs
+/// the inventory-aware `QuestCtx`).
+pub(crate) fn enter_party(world: &mut World, leader_oid: i32, statue_oid: i32) {
     let Some((_, members)) = crate::game_loop::party::leader_and_members(world, leader_oid) else {
         return;
     };
-    // Gather the near members *before* teleporting anyone — teleporting the
-    // leader first would move the reference point and strand the rest.
     let near: Vec<i32> = members
         .into_iter()
-        .filter(|&m| near_leader(world, leader_oid, m))
+        .filter(|&m| crate::geo::distance::within_3d(world, m, statue_oid, GATHER_RANGE))
         .collect();
     for member in near {
         crate::game_loop::death::teleport_player(
@@ -267,8 +296,9 @@ pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
 }
 
 /// `SPAWN_SAILREN`: Sailren enters invulnerable and rooted for the intro; the
-/// `ATTACK` timer then lets him fight. (The `SpecialCamera` movie is abbreviated,
-/// as with the other cinematic bosses.)
+/// `ATTACK` timer then lets him fight. The intro is seen from an invisible
+/// pivot (32110) 30 above him: an opening shot, then `CAMERA_1` .. `CAMERA_6`,
+/// while the pivot casts 5090 every 2 s until it goes after 26 s.
 pub(crate) fn handle_spawn_sailren(world: &mut World) {
     let Some(sailren) = crate::game_loop::npc::spawn_npc_at(
         world,
@@ -291,12 +321,51 @@ pub(crate) fn handle_spawn_sailren(world: &mut World) {
             Immobilized,
         ),
     );
+    let Some(movie) = crate::game_loop::npc::spawn_npc_at(
+        world,
+        MOVIE_NPC,
+        SAILREN_POS.0,
+        SAILREN_POS.1,
+        SAILREN_POS.2 + 30,
+        0,
+    ) else {
+        // Java returns here, before `setInvul`; the port keeps him rooted
+        // and arms `ATTACK` all the same, so he cannot stay rooted forever.
+        arm_attack(world, sailren);
+        return;
+    };
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(MOVIE_LIFETIME_MS),
+        ScheduledTask::DespawnNpc { npc_oid: movie },
+    );
+    let next = intro_shot(world, movie, 0);
+    arm_attack(world, sailren);
+    crate::game_loop::quests::timers::add(world, SCRIPT, ANIMATION, ANIMATION_MS, movie, 0, false);
+    if let Some(delay) = next {
+        crate::game_loop::quests::timers::add(world, SCRIPT, &format!("{CAMERA}1"), delay, movie, 0, false);
+    }
+}
+
+fn arm_attack(world: &mut World, sailren: i32) {
     world.scheduler.schedule(
         world.tick + crate::scheduler::ms_to_ticks(ATTACK_ENABLE_MS),
         ScheduledTask::SailrenAttackEnable {
             sailren_oid: sailren,
         },
     );
+}
+
+/// Shot `step` of the intro (0 the opening one, 1-6 `CAMERA_n`) from the
+/// pivot, to everyone in the zone; the delay to the next one, `None` after
+/// the last.
+pub(crate) fn intro_shot(world: &World, movie: i32, step: usize) -> Option<u64> {
+    let ([force, a1, a2, time, range, duration, yaw, pitch, wide, angle, unk], next) =
+        *INTRO_SHOTS.get(step)?;
+    let pkt = crate::network::server_packets::special_camera(
+        movie, force, a1, a2, time, range, duration, yaw, pitch, wide, angle, unk,
+    );
+    crate::game_loop::space::zones::broadcast_to_zone(world, ZONE, &pkt);
+    (step + 1 < INTRO_SHOTS.len()).then_some(next)
 }
 
 /// `ATTACK`: the intro is over — Sailren can be hurt and can move.

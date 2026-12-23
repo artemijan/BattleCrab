@@ -23,6 +23,29 @@ pub struct RespawnWindow {
     pub random_hours: i32,
 }
 
+impl RespawnWindow {
+    const MILLIS_PER_HOUR: i64 = 3_600_000;
+
+    /// Java's `INTERVAL * 3600000 + getRandom(-RANDOM * 3600000, RANDOM * 3600000)`:
+    /// the spread is drawn in **milliseconds**, so a boss can come back at any
+    /// minute, not on the hour. `roll(bound)` is `Rnd.get(bound)`, `[0, bound)`;
+    /// both ends of Java's range are inclusive, hence `2r + 1`. A spread wider
+    /// than an `i32` roll (about ±298 h) is clamped to it.
+    ///
+    /// Never below one hour, so a config with `RANDOM > INTERVAL` cannot respawn
+    /// a boss before his body has gone (Java would arm a negative timer).
+    pub fn delay_millis(&self, roll: impl FnOnce(i32) -> i32) -> i64 {
+        let range = i64::from(self.random_hours.max(0)) * Self::MILLIS_PER_HOUR;
+        let range = range.min(i64::from(i32::MAX - 1) / 2);
+        let spread = if range > 0 {
+            i64::from(roll((range * 2 + 1) as i32)) - range
+        } else {
+            0
+        };
+        (i64::from(self.interval_hours) * Self::MILLIS_PER_HOUR + spread).max(Self::MILLIS_PER_HOUR)
+    }
+}
+
 /// Whom a gatekeeper lets through: how many, and of what levels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EntryLimits {

@@ -94,6 +94,7 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
             {
                 ctx.npc_disable_core_ai(baylor);
                 ctx.npc_stay_put(baylor);
+                ctx.npc_no_random_animation(baylor);
                 ctx.set_npc_var_int_of(baylor, "is_after_you", after as i32);
             }
             ctx.add_timer(&format!("{SCENE}13"), 300, eye, 0);
@@ -107,10 +108,7 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
             }
         }
         14 => {
-            let Some(third) = ctx.instance_npc(world, EYE_3) else {
-                return;
-            };
-            eye = third;
+            // The salute does not wait on the third eye; only its shot does.
             for guard in ctx.instance_alive_npcs(world, PRISON_GUARD) {
                 match ctx.roll(100) {
                     0..20 => ctx.npc_social_action(guard, 2),
@@ -120,6 +118,10 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
                     _ => ctx.add_timer(SALUTE, 800, guard, 0),
                 }
             }
+            let Some(third) = ctx.instance_alive_npcs(world, EYE_3).into_iter().next() else {
+                return;
+            };
+            eye = third;
         }
         _ => {}
     }
@@ -133,7 +135,41 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
     instances::broadcast_to_instance(ctx.world, world, &camera);
     if let Some((scene, delay)) = next {
         ctx.add_timer(&format!("{SCENE}{scene}"), delay, eye, 0);
+    } else if ctx.instance_alive_npcs(world, EYE).is_empty() {
+        // The last shot is seen from the third eye, which the force spared
+        // for it; the fight is already on, so it goes now.
+        ctx.delete_npc_of(eye);
     }
+}
+
+/// The script's own checks on the leader's party, before the template's:
+/// everyone within 1000 of the portal, and no one still barred from coming
+/// back (told to the rest of the party). `false` when the party is refused.
+fn party_ready(ctx: &mut QuestCtx, party: &[i32]) -> bool {
+    for &member in party {
+        let name = crate::game_loop::helpers::player_name(ctx.world, member).unwrap_or_default();
+        if !crate::geo::distance::within_3d(ctx.world, member, ctx.npc, 1000.0) {
+            crate::game_loop::helpers::send_text(
+                ctx.world,
+                ctx.player,
+                &format!("Player {name} must come closer."),
+            );
+            return false;
+        }
+        if instances::instance_time(ctx.world, member, TEMPLATE).is_some() {
+            // `party.broadcastToPartyMembers(member, msg)`: all but him.
+            for &other in party.iter().filter(|&&m| m != member) {
+                crate::game_loop::helpers::send_sm_to_player(
+                    ctx.world,
+                    other,
+                    sm_ids::C1_MAY_NOT_RE_ENTER_YET,
+                    &[server_packets::SmParam::Text(name.clone())],
+                );
+            }
+            return false;
+        }
+    }
+    true
 }
 
 fn enter(ctx: &mut QuestCtx) {
@@ -155,6 +191,9 @@ fn enter(ctx: &mut QuestCtx) {
         };
         if refusal != 0 {
             crate::game_loop::helpers::send_sm_bare_to_player(ctx.world, ctx.player, refusal);
+            return;
+        }
+        if !party.is_empty() && !party_ready(ctx, &party) {
             return;
         }
     }
@@ -268,6 +307,12 @@ impl QuestScript for BaylorWarzone {
         }
         for npc_id in [EYE_2, EYE_3, EYE] {
             for eye in ctx.instance_alive_npcs(world, npc_id) {
+                // Java deletes the third eye here too, and with it the last
+                // shot of the entrance still to come (`START_SCENE_19`); it
+                // stays until that shot is seen.
+                if npc_id == EYE_3 && ctx.has_timer(&format!("{SCENE}19"), eye, 0) {
+                    continue;
+                }
                 ctx.delete_npc_of(eye);
             }
         }

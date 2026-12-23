@@ -10,8 +10,8 @@ use crate::game_loop::sailren::{self, STATUE};
 const CUBIC: i32 = 32107;
 /// Gazkh — the entry ticket, consumed on a successful start.
 const GAZKH: i32 = 8784;
-/// Java `TeleportWhereType.TOWN` for the nest → Rune Township, the nearest town.
-const TOWN_EXIT: (i32, i32, i32) = (43835, -47749, -792);
+/// The pages `onEvent` hands back as they are; any other `.html` is no event.
+const PAGES: [&str; 4] = ["32109-01.html", "32109-01a.html", "32109-02a.html", "32109-03a.html"];
 
 pub struct SailrenAltar;
 
@@ -20,7 +20,7 @@ impl QuestScript for SailrenAltar {
         -1
     }
     fn name(&self) -> &'static str {
-        "Sailren"
+        sailren::SCRIPT
     }
     fn html_dir(&self) -> &'static str {
         "ai/bosses/Sailren"
@@ -54,17 +54,38 @@ impl QuestScript for SailrenAltar {
                     return Some(refusal.to_string());
                 }
                 ctx.take_items(GAZKH, 1);
-                let leader = ctx.player;
-                sailren::enter_party(ctx.world, leader);
+                let (leader, statue) = (ctx.player, ctx.npc);
+                sailren::enter_party(ctx.world, leader, statue);
                 None
             }
             "EXIT" => {
-                ctx.teleport_to(TOWN_EXIT.0, TOWN_EXIT.1, TOWN_EXIT.2);
+                // `teleToLocation(TeleportWhereType.TOWN)`: the nearest town.
+                let player = ctx.player;
+                crate::game_loop::death::teleport_to_town(ctx.world, player, 0);
                 None
             }
             // The static requirement/method pages the Statue menu links to.
-            e if e.ends_with(".html") => Some(e.to_string()),
+            e if PAGES.contains(&e) => Some(e.to_string()),
             _ => None,
+        }
+    }
+
+    /// The intro: the pivot's 5090 every 2 s, and the shots `CAMERA_1` ..
+    /// `CAMERA_6`. Both end with the pivot.
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        let npc = ctx.npc;
+        if npc == 0 || ctx.is_oid_dead(npc) {
+            return;
+        }
+        if event == sailren::ANIMATION {
+            ctx.npc_do_cast(npc, npc, sailren::CINEMATIC_SKILL);
+            ctx.add_timer(sailren::ANIMATION, sailren::ANIMATION_MS, npc, 0);
+        } else if let Some(step) = event
+            .strip_prefix(sailren::CAMERA)
+            .and_then(|s| s.parse::<usize>().ok())
+            && let Some(delay) = sailren::intro_shot(ctx.world, npc, step)
+        {
+            ctx.add_timer(&format!("{}{}", sailren::CAMERA, step + 1), delay, npc, 0);
         }
     }
 }

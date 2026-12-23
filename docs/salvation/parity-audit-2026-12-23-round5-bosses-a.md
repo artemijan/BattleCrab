@@ -10,6 +10,7 @@ Line numbers on the port side are from before this pass.
 
 1. **V: a live grand boss is never stored.** Java `GrandBossManager` runs `storeMe` every 5 min and at shutdown, writing each live boss's location, heading, HP and MP. The port never updates `loc_*`/`current_hp` while a boss lives (`grand_boss.rs`), so a restart puts a hurt boss back at full health where it last respawned. **F** `grand_boss::store_all` (5 min `GrandBossStore` beat armed at boot, and `shutdown_flush`).
 2. **V: per-script spawn points ignored.** Java's unlock timers spawn at script points (Queen Ant `QUEEN_NEST`, Core `CORE_DEFAULT_SPAWN`, Orfen a rolled roaming point, Antharas `ANTHARAS_IDLE_LOCATION`, Valakas hidden at `LOC_VALAKAS_HIDE`); the port spawned every boss at its stored row. **F** `grand_boss::script_spawn_point`.
+3. **M: the respawn spread was drawn in whole hours** (`grand_boss.rs:155-158`); Java draws `getRandom(-range, range)` in milliseconds. **F** (round 6) `RespawnWindow::delay_millis`, used by every grand boss and by Ramona; the timer is scheduled with `ms_to_ticks`. Test `the_respawn_spread_is_drawn_in_milliseconds`.
 
 ## 1. Antharas
 
@@ -75,7 +76,7 @@ Java `ai/bosses/QueenAnt/QueenAnt.java` vs `game_loop/npc/bosses/queen_ant.rs`.
 3. **M: no `action` beat.** Every 10 s, one time in three, social 3 or 4. **F**
 4. **M: a boot restore outside zone 12012 should go to the nest.** **F** (shared item 2).
 5. **V: nurses and royal guards came back on the 300 s raid default.** Java's `onKill` gives nurses 10 s and royal guards 280-319 s. **F**
-6. **M: the raid curse on aggro range is not checked.** Not reached in this batch.
+6. **M: the raid curse on aggro range is not checked.** **F** (round 6) `queen_ant::on_aggro_range_enter`, from the AI's aggro-range notice: Queen, larva, nurses, guards and royal guards curse a player more than 8 levels above them one time in four (4215 for a mage, else 4515, cast 300 ms) unless he already wears it, and put him on their hate list at 0. Java's summon branch has no caller here (no summon aggro-range event). Tests `an_overlevelled_player_entering_her_range_is_cursed`, `an_overlevelled_mage_entering_her_range_is_silenced`.
 
 ## 6. Valakas
 
@@ -87,7 +88,16 @@ Java `ai/bosses/Valakas/Valakas.java` vs `game_loop/npc/bosses/valakas.rs`, `scr
 4. **V: cinematic delays truncated to whole seconds** (`valakas.rs:410`, `:552`). **F** `ms_to_ticks`.
 5. **V: hero greeting missing** (`ValakasRecognizeHero`). Java builds the line as a plain string; the port sends the matching NpcString 1000520. **F**
 6. **M:** the idle reset moved him silently. **F** `relocate_npc`.
-7. **M:** snap back to the lair after a cast outside zone 13010; oust to town vs the cube exit; summons' hits skip the attack rules; target choice; skill range 3D + collision; HP percent truncation; recovery applied, not cast; roaming geodata; respawn in whole hours. Not reached in this batch.
+7. **M:** round 6:
+   - snap back to `LOC_VALAKAS_LAIR` after a cast that ends outside zone 13010: **F** `valakas::on_spell_finished`, called from the cast's finish (test `a_cast_off_the_lair_floor_snaps_him_back`);
+   - `oustAllPlayers` sends to town, not to the cube exit (the 15-minute clear and the idle reset): **F** (test `remove_players_ousts_lingering_players_through_the_loop`, updated);
+   - a summon's hit skipped the attack rules: **F** the owner is judged (test `a_summons_hit_from_outside_kills_its_owner`);
+   - HP percent truncated to a whole number: **F** (test `valakas_reads_his_health_in_whole_percents`);
+   - the recovery is cast (`doCast`), only when the level he wears differs: **F** (test `valakas_casts_his_recovery_when_its_level_changes`);
+   - skill range 3D with collision radii: **F**, no own test (the test NPCs have no collision radius, so 2D and 3D agree on a flat floor; the existing cast tests still cover the in-range path);
+   - roaming only where `canMoveToTarget` allows: **F**, no test (tests run without geodata, so the check always passes);
+   - respawn in whole hours: **F** by shared item 3;
+   - target choice (Java: any visible living playable, summons included, kept while in his surrounding region; port: living players in the lair zone): still left (round 6 ran out).
 8. **J:** the recovery level oscillation (the port already fixes it); the entry counter never resets (copied, as the plan records).
 
 ## 7. Sailren
@@ -100,8 +110,8 @@ Java `ai/bosses/Sailren/Sailren.java` vs `game_loop/npc/bosses/sailren.rs`, `scr
 4. **V: no one-hour lock after the kill** (`SailrenRespawn` global, `32109-04`). **F**
 5. **V: no `TIME_OUT` (3 200 000 ms) and no `CHECK_ATTACK` (120 s, idle 600 000 ms).** **F**
 6. **V: no clean-up after the kill:** the cube lives 300 s, then `TIME_OUT` clears the zone. **F**
-7. **V: the intro cinematic (movie NPC 32110, skill 5090, cameras) is missing.** Not reached in this batch.
-8. **M:** gathering is 3D 1000 of the statue; the exit town is hard-coded; any `.html` is served. Not reached in this batch.
+7. **V: the intro cinematic (movie NPC 32110, skill 5090, cameras) is missing.** **F** (round 6) `sailren::intro_shot` and the `ANIMATION` / `CAMERA_n` timers: the pivot 30 above Sailren for 26 s, casting 5090 every 2 s, the opening shot and six more at Java's delays, all to Sailren's zone. Test `sailren_enters_with_his_cinematic`.
+8. **M:** gathering is 3D 1000 of the statue; the exit town is hard-coded; any `.html` is served. **F** (round 6) members within 3D 1000 of the statue go in; the cube's exit is `teleport_to_town`; only the four pages Java serves are. Tests `the_statue_gathers_who_stands_near_it`, `the_cube_sends_survivors_to_the_nearest_town`, `the_statue_serves_only_its_own_pages`.
 9. **J:** a kill outside the zone is ignored. Left as is.
 
 ## 8. Frintezza (Last Imperial Tomb)
@@ -114,8 +124,21 @@ Java `instances/LastImperialTomb/LastImperialTomb.java` vs `scripts/last_imperia
 4. **V: `onEnter` did not take the 8556 dewdrops; a re-entry after status 3 did not go to (-87773,-151624,-9168).** **F**
 5. **V: the Hall Alarm (18328) was not immobile/AI-less; the dummies 29052/29053 were not invulnerable.** **F**
 6. **V: the dewdrop (2276) went through `on_attack`, which never fires for a skill on a portrait;** Java uses `onSkillSee`. **F**
-7. **V: Scarlet's intro cast 5004 missing; the first morph is an animation only, not a cast of 5017; the second morph sequence is condensed; Scarlet's second death does not kill the portraits and demons nor finish the instance (5 min); Scarlet's AI timing (500 ms, keeps skill/target, follows).** Not reached in this batch.
-8. **M:** weapons 8204/7903; the finish cinematic condensed; intro camera values (INTRO_2, INTRO_5, INTRO_15); screen messages as text vs NpcStrings 1000526, 1000522-1000527; song animation hit times; song debuff roll; demon cap 25 vs 24; both morphs on one blow; room aggro. Not reached in this batch.
+7. **V:** round 6, all **F**:
+   - Scarlet casts 5004 (and runs) at `INTRO_20` (test `scarlet_wakes_casting_her_intro_skill`);
+   - the first morph is a real cast of 5017 with a song (test `scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form`);
+   - the second morph runs Java's steps: freeze party, demons and Scarlet, cancel the song and re-arm its 90 s timer, then `SCARLET_SECOND_MORPH_CAMERA_1`..`_9` (gesture, prelude, turn, the first form's death by her own hand, the final form where she fell, social 2, hand-back and song) (same test, and `the_second_morph_restarts_the_song_clock`);
+   - Scarlet's second death kills the portraits and demons and calls `finishInstance` (test `killing_the_final_form_runs_the_finish_cinematic`);
+   - Scarlet's AI: a 500 ms `getSkillAI` that keeps skill and target (re-picks one time in three or when the target dies), casts when in the skill's cast range (3D + collision) and lets the target go, else follows; a 5 s retarget; a new beat after every cast (`onSpellFinished`). Java's `getRandomTarget` means to skip players more than 100 above or below her but writes it with `&&`, so it never holds; the port applies the intent (J). Test `scarlet_keeps_her_target_and_follows_it_into_range`.
+8. **M:** round 6:
+   - weapons 8204 (right, first form) / 7903 (left, final form): **F** (in the morph test);
+   - the finish cinematic runs Java's `FINISH_CAMERA_1`..`_5`, Frintezza dies by the finisher's hand rather than vanishing: **F** (test `killing_the_final_form_runs_the_finish_cinematic`);
+   - intro camera values `INTRO_2`, `INTRO_5`, `INTRO_15`: **F** (test `the_intro_plays_its_full_camera_choreography_off_the_dummies`, updated);
+   - NpcStrings 1000526 (prelude) and 1000522-1000527 (songs, `SKILL_MSG` order) instead of text; the 5007 animation uses the song's own hit time: **F** (test `the_second_morph_restarts_the_song_clock`);
+   - both morphs on one blow: **F** (test `one_heavy_blow_arms_both_morphs`);
+   - room aggro (`attackPlayer`: a random living visible member, 500 hate, run; no one: walk to the room centre): **F** (test `a_spawned_room_immediately_aggros_the_intruder`, updated);
+   - song debuff roll: still left. Java calls `doCast` per player, but an NPC casts one skill at a time, so only the first player's cast goes through; copying that needs a cast queue the port does not have, and the port already does what Java means (everyone);
+   - demon cap: Java's `>` lets a 25th demon in; the port keeps 24, the cap Java means (J).
 9. **J:** suicide soldier 18333 NPE in Java. Left.
 
 ## 9. Zaken (Cavern of the Pirate Captain)
@@ -128,10 +151,10 @@ No new finding. The port's `call` (`:89-93`) also checks that the player is stil
 
 Java `instances/BaylorWarzone/BaylorWarzone.java` vs `scripts/baylor_warzone.rs`.
 
-1. **M, unconfirmed: the third eye may be deleted before shot 19.** `on_spell_finished` (`:269`) deletes every eye. Whether that drops camera shot 19 (`:240`) depends on whether the 5401 cast time is scaled by attack speed. Not reached in this batch (needs a run to confirm).
-2. **M: `START_SCENE_12` does not turn off the Baylors' random animation** (`:95-96`). Not reached in this batch.
-3. **M: the script's own party checks before the template's:** "Player <name> must come closer." (1000, 3D) to the leader, and `C1_MAY_NOT_RE_ENTER_YET` to the other members (`:139-161`). The port relies on the template conditions, which send other messages. Not reached in this batch.
-4. **M: `START_SCENE_14` without eye 29109 skips the guards' salute** (`:110-112`); Java salutes and skips only the camera. Not reached in this batch.
+1. **M, unconfirmed: the third eye may be deleted before shot 19.** `on_spell_finished` (`:269`) deletes every eye. Whether that drops camera shot 19 (`:240`) depends on whether the 5401 cast time is scaled by attack speed. **F** (round 6): confirmed, shot 19 was lost. Eye 3 now stays while `START_SCENE_19` is pending and goes after the last shot. Java's own `NPC_DESPAWN` in `START_SCENE_15` would delete it before shots 18 and 19 (J); the port keeps the shots. Test `both_baylors_come_and_fall` (now expects all shots, the last at 700).
+2. **M: `START_SCENE_12` does not turn off the Baylors' random animation** (`:95-96`). **F** (round 6) (in `both_baylors_come_and_fall`).
+3. **M: the script's own party checks before the template's:** "Player <name> must come closer." (1000, 3D) to the leader, and `C1_MAY_NOT_RE_ENTER_YET` to the other members (`:139-161`). The port relies on the template conditions, which send other messages. **F** (round 6) `party_ready`. Test `the_portal_checks_the_party_itself_first`.
+4. **M: `START_SCENE_14` without eye 29109 skips the guards' salute** (`:110-112`); Java salutes and skips only the camera. **F** (round 6). Test `the_guards_salute_without_the_third_eye`.
 
 ## 11. Beleth (leftovers)
 
@@ -139,7 +162,7 @@ Java `ai/bosses/Beleth/Beleth.java` vs `scripts/beleth.rs`. Items already in the
 
 1. **M: the closing scene's camera (29122) was spawned with the centre's heading 49152** (`:398`); Java uses `new Location(16323, 213170, -9357)`, heading 0. **F** (no test: the heading only changes how the client frames the shot).
 2. **M: reach measured in 3D.** Java measures 890 (fireball reach), 500 and 900 (`onAttack`) in 2D; the port used `within_3d` (`:546`, `:744`, `:750`). **F**
-3. **M: the chase is timed with the template run speed,** not the live speed (`:552-553`). Not reached in this batch.
+3. **M: the chase is timed with the template run speed,** not the live speed (`:552-553`). **F** (round 6) the live `Speeds::move_speed()`. Test `beleth_times_his_chase_with_his_live_speed`.
 
 ## Compared and found matching
 
@@ -155,4 +178,5 @@ Java `ai/bosses/Beleth/Beleth.java` vs `scripts/beleth.rs`. Items already in the
 ## Not reached
 
 - Every item above marked "Not reached in this batch": the large V items (Antharas sandstorm and bombers, Baium's creature-see and archangel skills, the Sailren intro, the remaining Frintezza/Scarlet sequence) and the M items around them.
-- All grand bosses: the respawn spread is drawn in whole hours (`grand_boss.rs:155-158`); Java draws it in milliseconds.
+- All grand bosses: the respawn spread is drawn in whole hours (`grand_boss.rs:155-158`); Java draws it in milliseconds. **F** (round 6), section 0 item 3.
+- Round 6 left: Valakas's target choice (section 6 item 7) and the Frintezza song debuff roll (section 8 item 8).

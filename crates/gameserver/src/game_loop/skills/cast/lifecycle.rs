@@ -404,6 +404,10 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             cast.skill_id,
             cast.target_object_id,
         );
+        // `Valakas.addSpellFinishedId` — his script is not a quest script here.
+        if npc_id == crate::game_loop::valakas::VALAKAS {
+            crate::game_loop::valakas::on_spell_finished(world, player_object_id);
+        }
     }
 
     // `finishSkill`'s last line, "On each repeat recharge shots before cast":

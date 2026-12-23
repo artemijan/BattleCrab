@@ -109,6 +109,42 @@ fn the_respawn_window_varies() {
     );
 }
 
+/// Round 6: Java draws the spread in milliseconds
+/// (`getRandom(-RANDOM * 3600000, RANDOM * 3600000)`), so the boss can come back
+/// at any minute, not only on the hour. Queen Ant is 36 h ± 17 h: a forced roll
+/// of `r` lands at `19 h + r ms`, and the timer is armed on that tick.
+#[test]
+fn the_respawn_spread_is_drawn_in_milliseconds() {
+    let window = crate::config::grand_boss::RespawnWindow {
+        interval_hours: 36,
+        random_hours: 17,
+    };
+    let range = 17 * 3_600_000_i64;
+    let mut asked = 0;
+    let delay = window.delay_millis(|bound| {
+        asked = bound;
+        1_234_567
+    });
+    assert_eq!(i64::from(asked), range * 2 + 1, "inclusive on both ends");
+    assert_eq!(delay, 19 * 3_600_000 + 1_234_567);
+
+    let (mut world, _db, _l) = boss_world();
+    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
+    world.force_roll(1_234_567);
+    let start = world.tick;
+    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+    let fire_at = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .find_map(|(at, t)| {
+            matches!(t, crate::scheduler::ScheduledTask::GrandBossRespawn { boss_id } if boss_id == QUEEN)
+                .then_some(at)
+        })
+        .expect("the unlock timer is armed");
+    assert_eq!(fire_at - start, crate::scheduler::ms_to_ticks(delay));
+}
+
 /// The timer firing brings the boss back, alive and in the world.
 #[test]
 fn the_respawn_timer_brings_the_boss_back() {

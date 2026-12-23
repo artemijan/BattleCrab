@@ -15,6 +15,14 @@ const TREX: i32 = 22217;
 const CUBIC: i32 = 32107;
 /// A stand-in killer id — only used as an aggro key.
 const KILLER: i32 = 500;
+const STATUE_OID: i32 = NPC_OID + 90;
+const MOVIE: i32 = 32110;
+
+/// Shilen's Stone Statue beside the party's meeting point.
+fn statue(world: &mut World) -> i32 {
+    add_test_npc(world, STATUE_OID, sailren::STATUE, "Folk", 1, 26_000, -6_000, -2_000);
+    STATUE_OID
+}
 
 fn sailren_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
@@ -139,7 +147,8 @@ fn admitting_a_party_teleports_members_and_arms_the_wave() {
     make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
     let before = world.scheduler.len();
 
-    sailren::enter_party(&mut world, 100);
+    let statue = statue(&mut world);
+    sailren::enter_party(&mut world, 100, statue);
 
     let pos = world.objects.get_component::<Position>(&200).unwrap();
     assert_eq!(
@@ -158,7 +167,8 @@ fn a_second_party_is_refused_before_the_first_wave() {
     let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
     let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
     make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
-    sailren::enter_party(&mut world, 100);
+    let statue = statue(&mut world);
+    sailren::enter_party(&mut world, 100, statue);
     assert_eq!(
         sailren::entry_refusal(&mut world, 100),
         Some("32109-05.html")
@@ -173,7 +183,8 @@ fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
     let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
     let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
     make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
-    sailren::enter_party(&mut world, 100);
+    let statue = statue(&mut world);
+    sailren::enter_party(&mut world, 100, statue);
 
     give_item(&mut world, 100, 700_003, 8784, 1);
     sailren::on_wave_kill(&mut world, KILLER, SAILREN);
@@ -202,7 +213,8 @@ fn an_idle_fight_times_out() {
     let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
     make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
     give_item(&mut world, 100, 700_002, 8784, 1);
-    sailren::enter_party(&mut world, 100);
+    let statue = statue(&mut world);
+    sailren::enter_party(&mut world, 100, statue);
     assert!(world.sailren.in_fight);
     // A blow at four minutes keeps it going past the first check at ten...
     advance_ticks(&mut world, 2400);
@@ -212,4 +224,112 @@ fn an_idle_fight_times_out() {
     // ...and the check after the tenth idle minute ends it.
     advance_ticks(&mut world, 3600);
     assert!(!world.sailren.in_fight, "timed out");
+}
+
+/// Round 6: Java gathers whoever stands within 1000 of the **statue** (3D),
+/// not of the leader: a member beside the leader but far from the statue
+/// stays behind.
+#[test]
+fn the_statue_gathers_who_stands_near_it() {
+    let (mut world, _db, _l) = sailren_world();
+    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
+    let _b = ingame_player(&mut world, 2, 200, 26_000, -4_500, -2_000);
+    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
+    let statue = statue(&mut world);
+    sailren::enter_party(&mut world, 100, statue);
+    let at = |world: &World, oid: i32| {
+        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        (p.x, p.y)
+    };
+    assert_eq!(at(&world, 100), (27549, -6638), "the leader by the statue goes in");
+    assert_eq!(at(&world, 200), (26_000, -4_500), "1500 from the statue: left behind");
+}
+
+/// Round 6: only the four pages Java lists are events; another `.html` name
+/// is not served.
+#[test]
+fn the_statue_serves_only_its_own_pages() {
+    let (mut world, _db, _l) = sailren_world();
+    let mut rx = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
+    let statue = statue(&mut world);
+    drain(&mut rx);
+    event(&mut world, statue, "Sailren", "32109-01a.html");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
+        "a listed page is shown"
+    );
+    event(&mut world, statue, "Sailren", "32109-04.html");
+    assert!(
+        !drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
+        "an unlisted page is not"
+    );
+}
+
+/// Round 6: the cube's `EXIT` is `TeleportWhereType.TOWN` — the town the map
+/// region names for where the player stands, not a fixed point.
+#[test]
+fn the_cube_sends_survivors_to_the_nearest_town() {
+    let (mut world, _db, _l) = sailren_world();
+    let _rx = ingame_player(&mut world, 1, 100, 27_549, -6_638, -2_008);
+    add_test_npc(&mut world, STATUE_OID, CUBIC, "Folk", 1, 27_644, -6_638, -2_008);
+    let expected = world.data.map_region.town_respawn(
+        27_549,
+        -6_638,
+        -2_008,
+        crate::enums::Race::Human,
+        0,
+    );
+    event(&mut world, STATUE_OID, "Sailren", "EXIT");
+    let p = world.objects.get_component::<Position>(&100).unwrap();
+    match expected {
+        // `teleToLocation` scatters the landing a little.
+        Some((x, y, _)) => assert!(
+            crate::geo::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
+            "landed by the region's town"
+        ),
+        None => assert_eq!((p.x, p.y), (27_549, -6_638), "no region, no fixed fallback"),
+    }
+}
+
+/// Round 6: Sailren's intro — the pivot 32110 30 above him, the opening shot,
+/// `CAMERA_1` 4.1 s later, then every 3 s, the last 7 s after the fifth; the
+/// pivot keeps casting 5090 every 2 s and is gone after 26 s.
+#[test]
+fn sailren_enters_with_his_cinematic() {
+    let (mut world, _db, _l) = sailren_world();
+    register_npc_hp(&mut world, MOVIE, "Folk", 1, 100.0);
+    let mut rx = ingame_player(&mut world, 1, 100, 27_549, -6_638, -2_008);
+    drain(&mut rx);
+    sailren::handle_spawn_sailren(&mut world);
+    let movie = find_npc_object_id(&mut world, MOVIE).expect("the camera pivot");
+    {
+        let p = world.objects.get_component::<Position>(&movie).unwrap();
+        assert_eq!((p.x, p.y, p.z), (27_549, -6_638, -2_008 + 30));
+    }
+    let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    let shots = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<(i32, i32)> {
+        drain(rx)
+            .iter()
+            .filter(|p| p[0] == 0xD6)
+            .map(|p| (int(p, 1), int(p, 5)))
+            .collect()
+    };
+    assert_eq!(shots(&mut rx), vec![(movie, 60)], "the opening shot");
+    for (ticks, force) in [(41, 100), (30, 150), (30, 160), (30, 160), (30, 160), (70, 70)] {
+        advance_world(&mut world, ticks - 1);
+        assert!(shots(&mut rx).is_empty(), "not before its time");
+        advance_world(&mut world, 1);
+        assert_eq!(shots(&mut rx), vec![(movie, force)]);
+    }
+    let animation_armed = world.scheduler.pending_for_test().into_iter().any(|(_, t)| {
+        matches!(t, crate::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
+            if event == "ANIMATION" && npc == movie)
+    });
+    assert!(animation_armed, "the pivot keeps casting");
+    advance_world(&mut world, 260 - 231);
+    assert!(find_npc_object_id(&mut world, MOVIE).is_none(), "the pivot goes after 26 s");
 }

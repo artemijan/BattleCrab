@@ -65,6 +65,10 @@ impl QuestScript for LastImperialTomb {
     fn skill_see_npcs(&self) -> &[i32] {
         &PORTRAITS
     }
+    /// `ScarletVanHalisha.addSpellFinishedId`: her next move follows each cast.
+    fn spell_finished_npcs(&self) -> &[i32] {
+        ATTACK_NPCS
+    }
     fn instance_templates(&self) -> &[i32] {
         &[TEMPLATE_ID]
     }
@@ -126,6 +130,11 @@ impl QuestScript for LastImperialTomb {
         } else {
             frintezza::on_monster_killed(ctx.world, killer, npc, npc_id);
         }
+    }
+
+    fn on_spell_finished(&self, ctx: &mut QuestCtx, _skill_id: i32) {
+        let npc = ctx.npc;
+        frintezza::on_scarlet_spell_finished(ctx.world, npc);
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
