@@ -107,6 +107,21 @@ fn b_q10777_report_goes_only_by_the_owl() {
     assert_eq!(quest_cond(&world, PLAYER, B_Q10777), Some(2));
 }
 
+/// 10772's owl button, like 10777's: only at the owl.
+#[test]
+fn b_q10772_report_goes_only_by_the_owl() {
+    const Q10772: &str = "Q10772_ReportsFromCrumaTowerPart1";
+    let (mut world, _rx) = ti_world(45);
+    give_quest(&mut world, PLAYER, Q10772, "1");
+    let janssen = npc_here(&mut world, 30484);
+    event(&mut world, janssen, Q10772, "despawn_owl");
+    assert_eq!(quest_cond(&world, PLAYER, Q10772), Some(1), "no owl");
+
+    let owl = npc_here(&mut world, 33991); // Magic Owl
+    event(&mut world, owl, Q10772, "despawn_owl");
+    assert_eq!(quest_cond(&world, PLAYER, Q10772), Some(2));
+}
+
 const C_Q10791: &str = "Q10791_TheManOfMystery";
 const C_Q10794: &str = "Q10794_InvestigateTheForest";
 const C_Q10797: &str = "Q10797_CrossingFate";

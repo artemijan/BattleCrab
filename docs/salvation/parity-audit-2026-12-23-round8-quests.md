@@ -140,3 +140,9 @@ F176 stands.
 - Talk at a warning fire, the Enforcer or the control device for a completed quest through a generic Quest button: those NPCs' pages carry no such button (first talk / default page only).
 - The client-side look of Kain's run (Java's `setRunning`) when he lands next to the player in 10791: the port sets him on the captain, which makes him run, but no test watches his move type.
 - 10791's NPC log: Java's `getNpcLogList` is the default (empty), so its log shows only from the packet `onKill` sends; the port's `npc_log_list` returns both counts and so also shows them at the start and after a relog. Kept (what Java means); not a parity difference worth a fix.
+
+## Added at merge
+
+- **J, 10772 (round 5's file).** The same any-NPC `despawn_owl` button as
+  10777: sent by hand at Janssen it finished the step with no owl. Fixed the
+  same way; test `b_q10772_report_goes_only_by_the_owl`.

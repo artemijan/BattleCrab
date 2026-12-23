@@ -70,7 +70,9 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
             }
             "despawn_owl" => {
                 let owl = ctx.npc;
-                if ctx.is_cond(1) && owl != 0 {
+                // Only at the owl (round 8, as 10777): sent by hand at
+                // Janssen it finished the step with no owl.
+                if ctx.is_cond(1) && ctx.npc_id == MAGIC_OWL {
                     ctx.add_timer("DESPAWN_OWL", 4000, owl, 0);
                     ctx.npc_say_of(owl, TO_QUEEN_NAVARI_OF_FAERON);
                     ctx.npc_cast(owl, owl, OWL_TELEPORT, 1);
