@@ -218,3 +218,51 @@ fn real_dist_templates_carry_regen() {
         "expected >10k templates with a positive hpRegen, got {with_regen}"
     );
 }
+
+/// Round 8: `RegenHPFinalizer` / `RegenMPFinalizer` end in
+/// `Stat.defaultValue(creature, stat, baseValue)` for an NPC as well, so an
+/// `HpRegen` / `MpRegen` buff moves a mob's rate: the template's 8.5 under a
+/// +100 % pump and a flat +1.5 is `8.5 × 2 + 1.5` = 18.5 per tick; MP 2 × 2 = 4.
+#[test]
+fn regen_buffs_move_an_npcs_rate() {
+    use crate::model::stats::{Stat, StatModifierType};
+    let (mut world, _db, _l) = regen_world();
+    let oid = place(&mut world, MOB_ID, 500.0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&oid)
+        .unwrap()
+        .cur_mp = 100.0;
+    let effect = |stat, mode, amount| crate::model::skill::effects::StatModifierEffect {
+        stat,
+        mode,
+        amount,
+        armor_condition: 0,
+        weapon_condition: 0,
+        qualifier: None,
+        two_handed: false,
+        hp_percent: 0,
+    };
+    world.objects.add_components(
+        &oid,
+        crate::model::components::skills::Buffs(vec![
+            crate::model::skill::active_buff::ActiveBuff::passive_pump(
+                1,
+                1,
+                vec![
+                    effect(Stat::RegenerateHpRate, StatModifierType::Per, 100.0),
+                    effect(Stat::RegenerateHpRate, StatModifierType::Diff, 1.5),
+                    effect(Stat::RegenerateMpRate, StatModifierType::Per, 100.0),
+                ],
+            ),
+        ]),
+    );
+
+    regen(&mut world, 1);
+
+    assert_eq!(hp(&world, oid), 518.5);
+    assert_eq!(
+        world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp,
+        104.0
+    );
+}

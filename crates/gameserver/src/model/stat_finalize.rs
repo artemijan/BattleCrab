@@ -178,6 +178,14 @@ pub(crate) fn apply_modifier(mods: &mut StatModifiers, effect: &StatModifierEffe
         StatModifierType::Diff => {
             *mods.add.entry(effect.stat).or_insert(0.0) += effect.amount;
         }
+        // `Stat.CRITICAL_RATE` is the one stat whose *mul* function is
+        // `MathUtil::add` (`Stat.java:133`), and its only percent source,
+        // the `CriticalRate` handler, merges `amount / 100` rather than
+        // `amount / 100 + 1`: the percents sum onto the reset 1, so +30 % and
+        // +20 % make 1.5, not 1.56.
+        StatModifierType::Per if effect.stat == crate::model::stats::Stat::CriticalRate => {
+            *mods.mul.entry(effect.stat).or_insert(1.0) += effect.amount / 100.0;
+        }
         StatModifierType::Per => {
             let entry = mods.mul.entry(effect.stat).or_insert(1.0);
             *entry *= (effect.amount / 100.0) + 1.0;
@@ -203,4 +211,40 @@ pub(crate) fn weapon_base_stat(inventory: &Inventory, data: &GameData, stat: Sta
         .iter()
         .find(|&&(s, _)| s == stat)
         .map(|&(_, v)| v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn per(stat: Stat, amount: f64) -> StatModifierEffect {
+        StatModifierEffect {
+            stat,
+            mode: StatModifierType::Per,
+            amount,
+            armor_condition: 0,
+            weapon_condition: 0,
+            qualifier: None,
+            two_handed: false,
+            hp_percent: 0,
+        }
+    }
+
+    /// Round 8: `CRITICAL_RATE`'s mul merges with `MathUtil::add` and the
+    /// `CriticalRate` handler merges `amount / 100`, so +30 % and +20 % on a
+    /// base of 100 give `100 × (1 + 0.3 + 0.2)` = 150 — while every other
+    /// percent stat still compounds: P.Atk 100 × 1.3 × 1.2 = 156.
+    #[test]
+    fn critical_rate_percents_sum_and_others_compound() {
+        let mut mods = StatModifiers::default();
+        for amount in [30.0, 20.0] {
+            apply_modifier(&mut mods, &per(Stat::CriticalRate, amount));
+            apply_modifier(&mut mods, &per(Stat::PhysicalAttack, amount));
+        }
+        assert!((finalize(&mods, Stat::CriticalRate, 100.0) - 150.0).abs() < 1e-9);
+        assert!((finalize(&mods, Stat::PhysicalAttack, 100.0) - 156.0).abs() < 1e-9);
+        // A crit debuff subtracts the same way: 1 + 0.3 + 0.2 − 0.6 = 0.9.
+        apply_modifier(&mut mods, &per(Stat::CriticalRate, -60.0));
+        assert!((finalize(&mods, Stat::CriticalRate, 100.0) - 90.0).abs() < 1e-9);
+    }
 }
