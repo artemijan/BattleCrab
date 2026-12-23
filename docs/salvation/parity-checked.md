@@ -235,6 +235,24 @@ that file's status section.
 | A character on a subclass loaded with the base class's level for max HP/MP/CP | fixed after the merge |
 | A reflected skill landed whole on the caster | fixed after the merge: continuous half on the caster, instant half on the target (Java's comment; its code also hits the caster, J) |
 
+## Round 10 (2026-12-23)
+
+Audits: `parity-audit-2026-12-23-round10-player-a`, `-player-b`,
+`-combat-packets`, `-item-click-handlers`, `-skill-conditions`, `-player-ai`.
+
+| What | Result |
+|---|---|
+| `Player` lines 1-8000 and `PlayerStat` | 31 fixed; see the two `player-*` audits |
+| Movement, targeting, attack and casting packets (42 units) | 29 fixed, 9 left with reasons |
+| Item and click handlers (handlers batch 4) | 20 fixed |
+| Skill conditions (handlers batch 5) | 19 fixed |
+| Player and summon AI, combat timers (core-ai batch 2) | 14 fixed |
+| Ctrl-click attack mid-cast | follows Java since 2026-12-23 (user decision): the target switches, the attack is refused with `ActionFailed`, nothing swings after the cast. The earlier field-report behaviour (attack parked until the cast ends) is gone |
+| Cursed weapon activation sent `EQUIPPED_S1` twice | fixed at merge: the equip path sends it once |
+| Both `Player` audits rewrote `setReputation`'s broadcast | fixed at merge: kept `broadcast_reputation` with the relation cache, as Java |
+| Quest choose window labels (Q10393 → NpcString 539301) | fixed (user): `Quest.getNpcStringId()`, a quest above 10000 takes id − 5000 |
+| Passive skills' non-equipment conditions (`OpCheckSkillList`, `OpNotOlympiad`, `CheckLevel`, `OpCheckAbnormal`, `RemainHpPer`, ~80 conditions) | **open**: `passive_stat_gate` checks equipment conditions only, so these passives stay on where Java turns them off. Needs the stat pipeline to see the world |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

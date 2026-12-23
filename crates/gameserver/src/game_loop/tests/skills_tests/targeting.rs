@@ -142,14 +142,15 @@ fn skill_queued_during_cast_replays_on_current_target() {
     );
 }
 
-/// A Ctrl-click (force attack) mid-cast on a *new* target must record the
-/// attack as the next intention, so the swing starts once the cast ends —
-/// Java's `onForcedAttack` → `setIntention(ATTACK)` (deferred to
-/// `_nextIntention` while casting). Regression for the "it changes the target
-/// but forgets to put the next intention, so when the cast finishes it doesn't
-/// start a new action" report: a single ctrl-click used to only select.
+/// A Ctrl-click (force attack) mid-cast on a *new* target switches the
+/// target and is refused: `CreatureAI.onIntentionAttack` answers
+/// `ActionFailed` while `isCastingNow()`, and `PlayerAI` saves a next
+/// intention only when a non-offensive cast starts, so nothing swings once
+/// the cast ends. (Before round 10 the port parked the attack to fire after
+/// the cast; that field-report behaviour was dropped for Java's on
+/// 2026-12-23.)
 #[test]
-fn force_attack_mid_cast_engages_new_target_after_cast() {
+fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     // Nuke victim + the mob we force-attack next (in melee reach at x=20).
@@ -167,8 +168,8 @@ fn force_attack_mid_cast_engages_new_target_after_cast() {
     );
     drain(&mut a_rx);
 
-    // A SINGLE Ctrl-click on the second monster mid-cast: switches target AND
-    // parks the attack as the intention (it can't swing yet — still casting).
+    // A single Ctrl-click on the second monster mid-cast: the target
+    // switches, the attack is refused.
     on_packet(
         &mut world,
         1,
@@ -180,24 +181,29 @@ fn force_attack_mid_cast_engages_new_target_after_cast() {
         "target switched to the ctrl-clicked mob"
     );
     assert!(
-        matches!(
+        !matches!(
             world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { target_object_id })) if *target_object_id == next
+            Some(Intent(model::PlayerIntent::Attack { .. }))
         ),
-        "the force-attack is remembered as the next intention"
+        "no attack is parked for after the cast"
+    );
+    assert!(
+        has_opcode(&drain(&mut a_rx), server_packets::opcodes::ACTION_FAIL),
+        "the refused attack answers ActionFailed"
     );
     assert!(
         world.objects.has_component::<Casting>(&3001),
         "the running nuke is untouched"
     );
 
-    // When the nuke finishes, the parked attack engages the new mob.
+    // When the nuke finishes, nothing swings at the new mob.
     let hp_before = nvit(&world, next).cur_hp;
     world.force_rolls(std::iter::repeat_n([0i32, 99, 10], 12).flatten());
     advance_world(&mut world, 55);
-    assert!(
-        nvit(&world, next).cur_hp < hp_before,
-        "the new target took melee damage after the cast"
+    assert_eq!(
+        nvit(&world, next).cur_hp,
+        hp_before,
+        "the new target took no melee damage after the cast"
     );
 }
 
