@@ -40,13 +40,12 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
 #[test]
 fn siege_start_evicts_non_owners_to_town() {
     use model::clan::{Clan, ClanMember};
-    use model::siege::Siege;
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, ..) = test_world();
     world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.castles = vec![castle_row(3, "Giran")];
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     // Owner clan 500 holds castle 3.
     world.clans.insert(
         500,
@@ -89,7 +88,7 @@ fn siege_start_evicts_non_owners_to_town() {
         .unwrap()
         .clan_id = 500;
 
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
 
     // Owner-clan member stays in the battlefield.
     let op = *world.objects.get_component::<Position>(&9002).unwrap();
@@ -118,29 +117,23 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
         .data
         .npc_data
         .insert_for_test(crate::data::npc_data::default_template(35085));
-    world.sieges.insert(3, Siege::new(3));
-    world.siege_guards.insert(
-        3,
-        vec![
-            SiegeSpawn {
-                npc_id: 35085,
-                x: 100,
-                y: 100,
-                z: 0,
-                heading: 0,
-            },
-            SiegeSpawn {
-                npc_id: 35085,
-                x: 200,
-                y: 100,
-                z: 0,
-                heading: 0,
-            },
-        ],
-    );
+    let mut siege = Siege::new(3);
+    siege.add_clan(700, model::siege::SiegeClanType::Attacker);
+    world.sieges.insert(3, siege);
+    let guard = |x| model::siege::StationedGuard {
+        spawn: SiegeSpawn {
+            npc_id: 35085,
+            x,
+            y: 100,
+            z: 0,
+            heading: 0,
+        },
+        respawn_delay: 0,
+    };
+    world.siege_guards.insert(3, vec![guard(100), guard(200)]);
 
     // start_siege → both guards spawn as live NPCs, tracked on the siege.
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     let guard_oids = world.sieges[&3].spawned_npcs.clone();
     assert_eq!(guard_oids.len(), 2, "two stationed guards spawned");
     assert!(
@@ -267,6 +260,18 @@ fn siege_sides_world(
     a_kind: model::siege::SiegeClanType,
     b_kind: model::siege::SiegeClanType,
 ) -> World {
+    siege_sides_world_rx(a_kind, b_kind).0
+}
+
+/// [`siege_sides_world`], keeping the two players' receivers (4001, 4002).
+fn siege_sides_world_rx(
+    a_kind: model::siege::SiegeClanType,
+    b_kind: model::siege::SiegeClanType,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
     use model::clan::Clan;
     use model::siege::Siege;
 
@@ -308,8 +313,8 @@ fn siege_sides_world(
         };
         world.clans.insert(id, clan);
     }
-    let _a = ingame_player(&mut world, 1, 4001, 500, 500, 0);
-    let _b = ingame_player(&mut world, 2, 4002, 510, 510, 0);
+    let a = ingame_player(&mut world, 1, 4001, 500, 500, 0);
+    let b = ingame_player(&mut world, 2, 4002, 510, 510, 0);
     world
         .objects
         .get_component_mut::<Player>(&4001)
@@ -320,7 +325,7 @@ fn siege_sides_world(
         .get_component_mut::<Player>(&4002)
         .unwrap()
         .clan_id = 700;
-    world
+    (world, a, b)
 }
 
 /// **Same-side clans don't fight.** Java's `isAutoAttackable` siege block:
@@ -468,5 +473,284 @@ fn ending_a_siege_clears_only_its_own_clans_counters() {
         world.siege_kill_counts.get(&950),
         Some(&(3, 1)),
         "an unregistered clan is never reset"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Third parity audit: the castle siege lifecycle (`Siege.startSiege`,
+// `ScheduleEndSiegeTask`, `endSiege`).
+// ---------------------------------------------------------------------------
+
+/// `siege_sides_world` with clan 500 holding castle 3, 700 attacking, and the
+/// siege not yet started — the roster as the DB rows leave it, without the
+/// owner.
+fn owned_castle_before_the_bell() -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    use model::siege::SiegeClanType::Attacker;
+    let (mut world, owner_rx, attacker_rx) = siege_sides_world_rx(Attacker, Attacker);
+    world.clans.get_mut(&500).unwrap().castle_id = 3;
+    let siege = world.sieges.get_mut(&3).unwrap();
+    siege.in_progress = false;
+    siege.clans.retain(|c| c.clan_id != 500);
+    (world, owner_rx, attacker_rx)
+}
+
+/// Audit 1.2: `loadSiegeClan` puts the owner on the defending side, so its
+/// members carry siege state 2 though no `siege_clans` row names it.
+#[test]
+fn the_castle_owner_defends_without_a_roster_row() {
+    let (mut world, ..) = owned_castle_before_the_bell();
+    assert!(!world.sieges[&3].is_defender(500));
+
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+
+    let siege = &world.sieges[&3];
+    assert!(siege.is_defender(500), "the owner defends");
+    assert_eq!(siege.clans[0].kind, model::siege::SiegeClanType::Owner);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&4001)
+            .unwrap()
+            .siege_state,
+        2,
+        "its members are marked as defenders"
+    );
+}
+
+/// Audit 1.1: `endSiege` → `clearSiegeClan`: the roster goes, in memory and in
+/// `siege_clans` (the castle's rows and every row of its owner), and the owner
+/// is dropped from the other castles' rosters.
+#[test]
+fn ending_a_siege_clears_the_roster() {
+    let (mut world, _db_tx, mut db_rx, _link) = test_world();
+    let (fixture, ..) = owned_castle_before_the_bell();
+    world.castles = fixture.castles;
+    world.clans = fixture.clans;
+    world.sieges = fixture.sieges;
+    let mut other = model::siege::Siege::new(5);
+    other.add_clan(500, model::siege::SiegeClanType::DefenderPending);
+    world.sieges.insert(5, other);
+
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    drain_db(&mut db_rx);
+    crate::game_loop::siege::end_siege(&mut world, 3);
+
+    assert!(world.sieges[&3].clans.is_empty(), "the roster is empty");
+    assert!(
+        !world.sieges[&5].is_registered(500),
+        "the owner's other registration is gone too"
+    );
+    assert!(
+        drain_db(&mut db_rx).iter().any(|c| matches!(
+            c,
+            db::DbCommand::ClearSiegeClans {
+                castle_id: 3,
+                owner_clan_id: 500
+            }
+        )),
+        "and the rows are deleted"
+    );
+}
+
+/// Audit 1.3: with nobody registered to attack, `startSiege` calls the siege
+/// off — `…CANCELED_DUE_TO_LACK_OF_INTEREST` for an NPC castle; for a held one
+/// `…NO_CLANS_THAT_PARTICIPATED` and the defence's Blood Alliance. The next
+/// date is booked two weeks on (audit 1.5) and announced (audit 1.7).
+#[test]
+fn a_siege_nobody_attacks_is_called_off() {
+    use crate::data::siege_data::SiegeScheduleEntry;
+    const DAY: i64 = 86_400_000;
+    const HOUR: i64 = 3_600_000;
+    // 1970-01-04 was a Sunday; the bell rings at 16:00 that day.
+    let bell = 3 * DAY + 16 * HOUR;
+    for owned in [false, true] {
+        let (mut world, _owner_rx, mut rx) = owned_castle_before_the_bell();
+        if !owned {
+            world.clans.get_mut(&500).unwrap().castle_id = 0;
+        }
+        world.sieges.get_mut(&3).unwrap().clans.clear();
+        world.data.siege_schedule.insert(
+            3,
+            SiegeScheduleEntry {
+                weekday: 6,
+                hour: 16,
+                enabled: true,
+            },
+        );
+        world.castles[0].siege_date = bell;
+        let before = world.clans[&500].blood_alliance_count;
+        drain(&mut rx);
+
+        crate::game_loop::siege::start_siege(&mut world, 3, bell + 1000);
+
+        assert!(!world.sieges[&3].in_progress, "no siege runs");
+        let pkts = drain(&mut rx);
+        let expected = if owned {
+            server_packets::sm_ids::S1_S_SIEGE_WAS_CANCELED_BECAUSE_THERE_WERE_NO_CLANS_THAT_PARTICIPATED
+        } else {
+            server_packets::sm_ids::THE_SIEGE_OF_S1_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_INTEREST
+        };
+        assert!(has_system_message(&pkts, expected), "owned={owned}");
+        assert!(
+            has_system_message(
+                &pkts,
+                server_packets::sm_ids::S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME
+            ),
+            "the next date is announced"
+        );
+        assert_eq!(
+            world.castles[0].siege_date,
+            bell + 14 * DAY,
+            "the next siege is two weeks on"
+        );
+        assert!(!world.castles[0].time_registration_over);
+        assert_eq!(
+            world.castles[0].siege_time_registration_end,
+            bell + 1000 + DAY,
+            "the owner has a day to pick the hour"
+        );
+        let paid = world.clans[&500].blood_alliance_count - before;
+        assert_eq!(
+            paid,
+            if owned {
+                world.data.siege_settings.blood_alliance_reward
+            } else {
+                0
+            }
+        );
+    }
+}
+
+/// Audit 1.4: `ScheduleEndSiegeTask` warns both sides — 2 h, then minutes at
+/// the 60/10/5-minute rungs, seconds in the last ten — and then ends it.
+#[test]
+fn both_sides_hear_the_end_of_siege_countdown() {
+    use server_packets::sm_ids::{
+        S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION, S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION,
+        THIS_CASTLE_SIEGE_WILL_END_IN_S1_SEC,
+    };
+    let (mut world, mut owner_rx, mut attacker_rx) = owned_castle_before_the_bell();
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    let end = world.sieges[&3].siege_end_tick;
+    assert_eq!(end, world.tick + 120 * 60 * 10, "two hours of 100 ms ticks");
+
+    let warning = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx)
+            .into_iter()
+            .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
+            .map(|p| {
+                (
+                    i16::from_le_bytes([p[1], p[2]]),
+                    i32::from_le_bytes([p[5], p[6], p[7], p[8]]),
+                )
+            })
+            .find(|&(id, _)| {
+                [
+                    S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION,
+                    S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION,
+                    THIS_CASTLE_SIEGE_WILL_END_IN_S1_SEC,
+                ]
+                .contains(&id)
+            })
+    };
+    drain(&mut owner_rx);
+    drain(&mut attacker_rx);
+    // Ticks are 100 ms.
+    for (now, expected) in [
+        (world.tick + 10, (S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION, 2)),
+        (end - 36_000, (S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION, 60)),
+        (end - 6_000, (S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION, 10)),
+        (end - 3_000, (S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION, 5)),
+        (end - 70, (THIS_CASTLE_SIEGE_WILL_END_IN_S1_SEC, 7)),
+    ] {
+        crate::game_loop::siege::run_end_task(&mut world, 3, now);
+        assert_eq!(warning(&mut owner_rx), Some(expected), "defender at {now}");
+        assert_eq!(
+            warning(&mut attacker_rx),
+            Some(expected),
+            "attacker at {now}"
+        );
+        assert!(world.sieges[&3].in_progress);
+    }
+    crate::game_loop::siege::run_end_task(&mut world, 3, end);
+    assert!(!world.sieges[&3].in_progress, "and then it is over");
+}
+
+/// Audit 1.8: neither the bell nor the end plays a sound — the pinned Java
+/// sends no `PlaySound` there.
+#[test]
+fn the_siege_bells_are_silent() {
+    let (mut world, mut rx, _attacker_rx) = owned_castle_before_the_bell();
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    crate::game_loop::siege::end_siege(&mut world, 3);
+    assert!(
+        !drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::PLAY_SOUND),
+        "no PlaySound"
+    );
+}
+
+/// Audit 1.9: `teleportPlayer(NotOwner, …)` leaves a jailed player and one in
+/// observer mode where they are.
+#[test]
+fn the_bell_leaves_the_jailed_and_observers_alone() {
+    const ROOT: &str = crate::data::DIST_GAME;
+    let (mut world, ..) = owned_castle_before_the_bell();
+    world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
+    let _j = ingame_player(&mut world, 3, 4003, 600, 600, 0);
+    let _o = ingame_player(&mut world, 4, 4004, 610, 610, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&4003)
+        .unwrap()
+        .jailed = true;
+    world.objects.add_components(
+        &4004,
+        crate::model::components::player::Observing {
+            return_pos: (610, 610, 0),
+        },
+    );
+
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+
+    let at = |w: &World, oid| {
+        let p = *w.objects.get_component::<Position>(&oid).unwrap();
+        (p.x, p.y)
+    };
+    assert_eq!(at(&world, 4003), (600, 600), "the jailed player stays");
+    assert_eq!(at(&world, 4004), (610, 610), "the observer stays");
+    assert_ne!(at(&world, 4002), (510, 510), "the attacker is sent out");
+}
+
+/// Audit 1.10: the owning clan, still in the castle when the siege ends, leaves
+/// a *deactivated* combat zone: told so, but not PvP-flagged.
+#[test]
+fn the_owners_are_not_flagged_when_the_siege_ends() {
+    use crate::model::components::combat::PvpState;
+    let (mut world, mut rx, _attacker_rx) = owned_castle_before_the_bell();
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    drain(&mut rx);
+
+    crate::game_loop::siege::end_siege(&mut world, 3);
+
+    assert!(
+        has_system_message(
+            &drain(&mut rx),
+            server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE
+        ),
+        "the owner hears the zone close"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PvpState>(&4001)
+            .map_or(0, |s| s.flag),
+        0,
+        "and is not flagged"
     );
 }

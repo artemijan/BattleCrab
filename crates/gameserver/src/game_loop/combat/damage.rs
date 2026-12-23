@@ -562,6 +562,8 @@ pub(crate) fn npc_receive_damage(
     // every other NPC).
     crate::scripts::sin_eater::on_attacked(world, npc_oid);
     crate::game_loop::fort::commander_was_hit(world, npc_oid, attacker_oid);
+    // `SiegeFlag.reduceCurrentHp`: the struck camp warns its clan.
+    crate::game_loop::siege::siege_flag_was_hit(world, npc_oid);
     // `SiegeFlagStatus.reduceHp` — an advanced HQ takes half. Java omits an
     // `else` and applies `value/2` *and* `value` for 1.5x; fixed (plan F16,
     // see `AdvancedHeadquarter`).

@@ -418,8 +418,10 @@ fn eval(
             ok(world.objects.has_component::<crate::model::Player>(&target)
                 && world.mentoring.is_pair(caster, target))
         }
-        skill::condition::SkillCondition::CanSummonSiegeGolem
-        | skill::condition::SkillCondition::BuildCamp => ok(siege_deployable(world, caster)),
+        skill::condition::SkillCondition::CanSummonSiegeGolem => {
+            ok(siege_deployable(world, caster))
+        }
+        skill::condition::SkillCondition::BuildCamp => build_camp(world, caster),
         // ---- the narrow ones (PLAN_G34: the off-chronicle tail) -----------
         skill::condition::SkillCondition::Constant { passes } => ok(*passes),
         skill::condition::SkillCondition::NotOnAirShip => ok(is_player(world, caster)
@@ -1149,6 +1151,56 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
                     })
             })
         })
+}
+
+/// `BuildCampSkillCondition`: [`siege_deployable`], then the caster must be
+/// the clan leader, the clan below its headquarters cap (`MaxFlags`), and the
+/// caster inside a headquarters area (`ZoneId.HQ`) — refused up front, before
+/// the cast and its Gemstones, with `YOU_CANNOT_SET_UP_A_BASE_HERE` for the
+/// last. (Java's own refusals send `S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS`
+/// from the condition and again from `Skill.checkCondition`; the port sends it
+/// once.)
+fn build_camp(world: &World, caster: i32) -> Result<(), Refusal> {
+    if !siege_deployable(world, caster) {
+        return Err(Refusal(None));
+    }
+    let Some(clan_id) = helpers::player(world, caster).map(|p| p.clan_id) else {
+        return Err(Refusal(None));
+    };
+    if world.clans.get(&clan_id).map(|c| c.leader_id) != Some(caster) {
+        return Err(Refusal(None));
+    }
+    let Some(pos) = maybe_position(world, caster) else {
+        return Err(Refusal(None));
+    };
+    let Some(residence) =
+        crate::game_loop::siege::active_siege_residence_at(world, pos.x, pos.y, pos.z)
+    else {
+        return Err(Refusal(None));
+    };
+    let max_flags = if crate::data::zone_data::is_fort(residence) {
+        world.data.fort_siege.max_flags
+    } else {
+        world.data.siege_settings.max_flags
+    };
+    if world
+        .sieges
+        .get(&residence)
+        .is_some_and(|s| s.flag_count(clan_id) >= max_flags)
+    {
+        return Err(Refusal(None));
+    }
+    if world
+        .data
+        .zone_data
+        .hq_residence_at(pos.x, pos.y, pos.z)
+        .is_none()
+    {
+        return Err(Refusal(Some(RefusalLine::Sm(
+            sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE,
+        ))));
+    }
+    Ok(())
 }
 
 /// `isInsideZone(ZoneId.SIEGE)` — the flag a siege zone hands out only while

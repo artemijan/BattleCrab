@@ -470,6 +470,16 @@ fn camp_restart(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
     position::pos_of(world, camp)
 }
 
+/// `teleToLocation(TeleportWhereType.SIEGEFLAG)`: an attacker standing on a
+/// running siege goes to its clan's headquarters, anyone without one to
+/// [`teleport_to_town`]. Scattered like every typed teleport.
+pub(crate) fn teleport_to_siege_flag(world: &mut World, player_oid: i32) {
+    match camp_restart(world, player_oid) {
+        Some((x, y, z)) => teleport_player_scattered(world, player_oid, x, y, z),
+        None => teleport_to_town(world, player_oid, 0),
+    }
+}
+
 /// Java's `Creature.teleToLocation(ILocational)` overload — send `subject` to
 /// wherever `anchor` currently stands.
 ///

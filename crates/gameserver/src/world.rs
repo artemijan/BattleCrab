@@ -485,7 +485,7 @@ pub struct World {
 
     /// Per-castle siege-guard spawn points (`castle_siege_guards`, the stationed
     /// garrison), spawned at siege start (`DbEvent::SiegeGuardsLoaded`).
-    pub siege_guards: HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
+    pub siege_guards: HashMap<i32, Vec<crate::model::siege::StationedGuard>>,
 
     /// `ZoneManager._debugItems` — the adena markers `//zone_visual` drops
     /// along zone borders, so `//zone_visual_clear` can decay exactly those and

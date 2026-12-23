@@ -155,27 +155,18 @@ pub(crate) fn check_can_register(
     RegisterOutcome::Approved
 }
 
-/// `(attacker count, defender+pending count)` for the side-limit checks.
+/// `(attacker count, defender+pending count)` for the side-limit checks. The
+/// defender side counts the owner, which Java's `getDefenderClans()` holds.
 fn side_counts(world: &World, castle_id: i32) -> (usize, usize) {
     let Some(siege) = world.sieges.get(&castle_id) else {
         return (0, 0);
     };
-    let attackers = siege
+    let pending = siege
         .clans
         .iter()
-        .filter(|c| c.kind == SiegeClanType::Attacker)
+        .filter(|c| c.kind == SiegeClanType::DefenderPending)
         .count();
-    let defenders = siege
-        .clans
-        .iter()
-        .filter(|c| {
-            matches!(
-                c.kind,
-                SiegeClanType::Defender | SiegeClanType::DefenderPending
-            )
-        })
-        .count();
-    (attackers, defenders)
+    (siege.attacker_count(), siege.defender_count() + pending)
 }
 
 /// Register a clan for a siege (Java `registerAttacker`/`registerDefender`). On
@@ -226,6 +217,7 @@ pub(crate) fn approve_defender(world: &mut World, castle_id: i32, clan_id: i32) 
             clan_id,
             kind: SiegeClanType::Defender.as_db(),
         });
+        super::load_siege_clan(world, castle_id);
     }
     promoted
 }
@@ -244,6 +236,7 @@ pub(crate) fn remove_registration(world: &mut World, castle_id: i32, clan_id: i3
         let _ = world
             .db
             .send(DbCommand::RemoveSiegeClan { castle_id, clan_id });
+        super::load_siege_clan(world, castle_id);
     }
     removed
 }

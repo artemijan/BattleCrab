@@ -92,6 +92,50 @@ pub struct Siege {
     /// (owning clan id + flag npc oid). A flag is an attacker's respawn point
     /// (`getTeleToLocation(SIEGEFLAG)`) until a defender destroys it.
     pub flags: Vec<(i32, i32)>,
+    /// `SiegeFlag._canTalk`: the tick before which a struck HQ flag stays
+    /// quiet (`YOUR_BASE_IS_BEING_ATTACKED`, at most once per 20 s), by flag oid.
+    pub flag_quiet_until: std::collections::HashMap<i32, u64>,
+    /// Java `_siegeEndDate`, as the world tick it falls on — what
+    /// `ScheduleEndSiegeTask` counts down to. A stale countdown hop carries an
+    /// older value and dies.
+    pub siege_end_tick: u64,
+    /// Bumped by every `startAutoTask`: the start chain's hops carry the value
+    /// they were armed under, and a hop from a superseded chain does nothing
+    /// (Java cancels `_scheduledStartSiegeTask`).
+    pub auto_task_gen: u32,
+    /// The stationed garrison of this siege (`SiegeGuardManager`'s spawned
+    /// `Spawn`s): where each guard stands, its respawn delay, the live npc and
+    /// whether it still respawns.
+    pub guards: Vec<GuardSlot>,
+    /// Bumped whenever the garrison is unspawned, so a respawn armed for the
+    /// old garrison finds nothing to do.
+    pub guard_epoch: u32,
+    /// Live flame towers and the trap zones each one switched on
+    /// (`FlameTower.enableZones`), switched off again when it dies or goes.
+    pub flame_towers: Vec<(i32, Vec<i32>)>,
+}
+
+/// One garrison `Spawn` (`castle_siege_guards`, `isHired = 0`).
+#[derive(Debug, Clone, Copy)]
+pub struct GuardSlot {
+    pub spawn: SiegeSpawn,
+    /// `respawnDelay`, seconds; 0 = never respawns.
+    pub respawn_delay: i32,
+    /// The guard standing for this slot now (0 while it waits to respawn).
+    pub oid: i32,
+    /// `Spawn._doRespawn`: cleared by `stopRespawn` (the slot's control tower
+    /// fell, or the castle is owned and the slot holds a mercenary).
+    pub do_respawn: bool,
+    /// The control tower this guard answers to (`ControlTower.registerGuard`),
+    /// 0 for none.
+    pub tower_oid: i32,
+}
+
+/// A stationed garrison row as loaded: the spot plus its `respawnDelay`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StationedGuard {
+    pub spawn: SiegeSpawn,
+    pub respawn_delay: i32,
 }
 
 impl Siege {
@@ -104,6 +148,12 @@ impl Siege {
             spawned_npcs: Vec::new(),
             control_tower_count: 0,
             flags: Vec::new(),
+            flag_quiet_until: std::collections::HashMap::new(),
+            siege_end_tick: 0,
+            auto_task_gen: 0,
+            guards: Vec::new(),
+            guard_epoch: 0,
+            flame_towers: Vec::new(),
         }
     }
 
@@ -158,6 +208,22 @@ impl Siege {
         } else {
             0
         }
+    }
+
+    /// `getDefenderClans()` — the owner and the approved defenders.
+    pub fn defender_count(&self) -> usize {
+        self.clans
+            .iter()
+            .filter(|c| matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender))
+            .count()
+    }
+
+    /// `getAttackerClans().size()`.
+    pub fn attacker_count(&self) -> usize {
+        self.clans
+            .iter()
+            .filter(|c| c.kind == SiegeClanType::Attacker)
+            .count()
     }
 
     /// Any clan registered as an ATTACKER (`getAttackerClans().isEmpty()`).

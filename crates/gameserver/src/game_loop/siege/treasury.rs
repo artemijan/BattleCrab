@@ -490,6 +490,57 @@ pub(crate) fn set_trap_upgrade(world: &mut World, castle_id: i32, tower_index: i
     );
 }
 
+/// Java `Castle.removeUpgrade()`: the door upgrades (`removeDoorUpgrade` —
+/// each door back to ratio 1, its HP cut to the plain maximum), the trap
+/// upgrades (`removeTrapUpgrade`), and every rented castle function.
+pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
+    for oid in super::doors::castle_door_oids(world, castle_id) {
+        let Some(door_id) = world
+            .objects
+            .get_component::<crate::model::door::Door>(&oid)
+            .map(|d| d.door_id)
+        else {
+            continue;
+        };
+        crate::game_loop::upkeep::global_vars::remove(world, &door_upgrade_key(door_id));
+        let base = world
+            .data
+            .door_data
+            .get(door_id)
+            .map(|t| t.hp_max)
+            .unwrap_or(0);
+        if let Some(d) = world
+            .objects
+            .get_component_mut::<crate::model::door::Door>(&oid)
+        {
+            d.current_hp = d.current_hp.min(base);
+        }
+    }
+    let trap_prefix = trap_upgrade_key(castle_id, 0);
+    let trap_prefix = trap_prefix.trim_end_matches('0');
+    let traps: Vec<String> = world
+        .global_vars
+        .keys()
+        .filter(|k| {
+            k.strip_prefix(trap_prefix)
+                .is_some_and(|i| i.parse::<i32>().is_ok())
+        })
+        .cloned()
+        .collect();
+    for key in traps {
+        crate::game_loop::upkeep::global_vars::remove(world, &key);
+    }
+    let functions: Vec<i32> = world
+        .castle_functions
+        .keys()
+        .filter(|&&(c, _)| c == castle_id)
+        .map(|&(_, func_type)| func_type)
+        .collect();
+    for func_type in functions {
+        remove_castle_function(world, castle_id, func_type);
+    }
+}
+
 /// Java `Castle.banishForeigners` → `CastleZone.banishForeigners(ownerId)`:
 /// everyone inside the castle residence zone who is *not* in the owning clan
 /// is ported out to the zone's banish spawns — the same eviction shape as

@@ -34,19 +34,24 @@ pub(crate) async fn load_cursed_weapons(db: &DatabaseConnection) -> Vec<CursedWe
 pub(crate) async fn load_hired_siege_guards(
     db: &DatabaseConnection,
 ) -> Vec<(i32, crate::model::siege::SiegeSpawn)> {
-    load_guards_where(db, 1).await
+    load_guards_where(db, 1)
+        .await
+        .into_iter()
+        .map(|(castle_id, g)| (castle_id, g.spawn))
+        .collect()
 }
 /// The stationed siege guards (`castle_siege_guards WHERE isHired=0`) — the
-/// non-mercenary garrison spawned at siege start.
+/// non-mercenary garrison spawned at siege start, with each row's
+/// `respawnDelay`.
 pub(crate) async fn load_siege_guards(
     db: &DatabaseConnection,
-) -> Vec<(i32, crate::model::siege::SiegeSpawn)> {
+) -> Vec<(i32, crate::model::siege::StationedGuard)> {
     load_guards_where(db, 0).await
 }
 async fn load_guards_where(
     db: &DatabaseConnection,
     is_hired: i32,
-) -> Vec<(i32, crate::model::siege::SiegeSpawn)> {
+) -> Vec<(i32, crate::model::siege::StationedGuard)> {
     entity::castle_siege_guards::Entity::find()
         .filter(entity::castle_siege_guards::Column::IsHired.eq(is_hired))
         .all(db)
@@ -56,12 +61,15 @@ async fn load_guards_where(
         .map(|r| {
             (
                 r.castle_id,
-                crate::model::siege::SiegeSpawn {
-                    npc_id: r.npc_id,
-                    x: r.x,
-                    y: r.y,
-                    z: r.z,
-                    heading: r.heading,
+                crate::model::siege::StationedGuard {
+                    spawn: crate::model::siege::SiegeSpawn {
+                        npc_id: r.npc_id,
+                        x: r.x,
+                        y: r.y,
+                        z: r.z,
+                        heading: r.heading,
+                    },
+                    respawn_delay: r.respawn_delay,
                 },
             )
         })

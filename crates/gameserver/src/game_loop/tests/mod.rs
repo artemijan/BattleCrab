@@ -1148,6 +1148,7 @@ async fn character_create_inserts_into_real_schema() {
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         four_sepulchers: crate::data::FourSepulchersData::empty(),
         siege_towers: std::collections::HashMap::new(),
+        flame_tower_zones: std::collections::HashMap::new(),
         siege_settings: Default::default(),
         siege_schedule: std::collections::HashMap::new(),
         residence_restart_points: std::collections::HashMap::new(),
@@ -3062,6 +3063,22 @@ fn castle_row(id: i32, name: &str) -> model::castle::Castle {
 }
 
 /// A synthetic siege-zone cuboid tied to `castle_id`.
+/// A fresh siege for `castle_id` with one attacker registered — `startSiege`
+/// calls off a siege nobody signed up to attack, so a fixture that wants one
+/// running needs a challenger. The clan has no row: it is only a name on the
+/// roster.
+fn siege_with_attacker(castle_id: i32) -> crate::model::siege::Siege {
+    let mut siege = crate::model::siege::Siege::new(castle_id);
+    siege.add_clan(
+        SIEGE_FIXTURE_ATTACKER,
+        crate::model::siege::SiegeClanType::Attacker,
+    );
+    siege
+}
+
+/// The roster-only attacker clan of [`siege_with_attacker`].
+const SIEGE_FIXTURE_ATTACKER: i32 = 999_001;
+
 fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, y2: i32) {
     world.data.zone_data.insert(crate::data::zone_data::Zone {
         id: 0,

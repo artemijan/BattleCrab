@@ -228,7 +228,7 @@ pub enum DbEvent {
     /// pushed unprompted at boot. `(castle_id, spawn)`; grouped by castle on the
     /// game thread.
     SiegeGuardsLoaded {
-        guards: Vec<(i32, crate::model::siege::SiegeSpawn)>,
+        guards: Vec<(i32, crate::model::siege::StationedGuard)>,
     },
     /// The same table's `isHired = 1` rows — the mercenaries the owning clans
     /// posted between sieges. Pushed unprompted at boot beside the garrison.

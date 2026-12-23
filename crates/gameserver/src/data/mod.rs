@@ -336,6 +336,8 @@ pub struct GameData {
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
+    /// Per castle, each flame tower's trap zone ids (`Siege.ini`), by tower index.
+    pub flame_tower_zones: std::collections::HashMap<i32, Vec<Vec<i32>>>,
     /// `Siege.ini`'s scalar settings: the caps, the clan level, the length.
     pub siege_settings: siege_data::SiegeSettings,
     /// The weekly per-castle siege calendar (`config/SiegeSchedule.xml`).
@@ -541,6 +543,7 @@ impl GameData {
             class_list: class_list_data::ClassListData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
+            flame_tower_zones: siege_data::load_flame_tower_zones(file_path),
             siege_settings: siege_data::SiegeSettings::load_from(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
             residence_restart_points: castle_zone_data::load_residence_restart_points(file_path),
@@ -647,6 +650,7 @@ impl GameData {
             class_list: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
+            flame_tower_zones: std::collections::HashMap::new(),
             siege_settings: siege_data::SiegeSettings::default(),
             siege_schedule: std::collections::HashMap::new(),
             residence_restart_points: std::collections::HashMap::new(),

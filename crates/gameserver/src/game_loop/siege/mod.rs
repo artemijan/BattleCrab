@@ -1,18 +1,14 @@
-//! Castle siege lifecycle — Java `Siege.startSiege`/`endSiege`, the timed-event
-//! skeleton: announce the start to everyone, set the in-progress flag, and
-//! schedule the auto-end after the siege length; the auto-end announces the
-//! finish and clears the flag.
+//! Castle siege lifecycle — Java `Siege.startSiege`/`endSiege`: the start (or
+//! its cancellation for want of attackers), the end countdown
+//! (`ScheduleEndSiegeTask`), and the end with its roster clear and the next
+//! date.
 //!
-//! The battlefield landed with G24 and lives here too: control/flame towers and
-//! siege guards (`spawn_siege_npcs`), the siege zone and its PvP
-//! (`zones::refresh_siege_zone_for_all`), siege flags, and the winner's
-//! ownership change (`capture`).
+//! The battlefield lives here too: control/flame towers and the garrison or
+//! mercenaries (`battlefield`), the siege zone and its PvP
+//! (`zones::refresh_siege_zone_for_all`), siege flags, and the change of owner
+//! (`capture`, `midVictory`).
 //!
-//! What is still deferred is narrow and marked at its own site: castle crests,
-//! `Castle.removeUpgrade()` (castle *functions* — the chamberlain's door/trap
-//! tiers — are not modelled at all, so there is nothing to strip), the
-//! members-inside-the-zone fame task (see `update_player_siege_state_flags`),
-//! and two registration refusal messages.
+//! What is still deferred is narrow and marked at its own site.
 
 mod battlefield;
 mod capture;
@@ -32,26 +28,26 @@ mod schedule;
 pub(crate) mod side;
 pub(crate) mod treasury;
 
+use crate::db::DbCommand;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_sm_to_player};
 use crate::model::Player;
+use crate::model::siege::SiegeClanType;
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
-use battlefield::spawn_siege_npcs;
+#[cfg(test)]
+pub(crate) use battlefield::spawn_towers as spawn_towers_for_test;
 pub(crate) use battlefield::{
     active_siege_guard_residence, active_siege_residence_at, attackable_siege_flag,
-    attackable_siege_guard, attackable_siege_tower, is_siege_defender, killed_control_tower,
-    killed_siege_flag, place_siege_flag,
+    attackable_siege_guard, attackable_siege_tower, flame_tower_gone, is_siege_defender,
+    killed_control_tower, killed_siege_flag, place_siege_flag, respawn_guard,
+    schedule_guard_respawn, siege_flag_was_hit,
 };
-#[cfg(test)]
-#[cfg(test)]
-pub(crate) use capture::spawn_towers_for_test;
 pub(crate) use capture::{capture, set_show_npc_crest};
 use capture::{
-    increase_blood_alliance, record_castle_taken_for_nobles, reopen_time_registration,
-    reset_castle_ticket_count, teleport_all_to_town,
+    increase_blood_alliance, record_castle_taken_for_nobles, reset_castle_ticket_count,
+    teleport_all_to_town,
 };
 pub(crate) use doors::{attackable_door, damage_door, engrave, oust_all_players};
 use doors::{despawn_siege_npcs, spawn_castle_doors, teleport_non_owners};
@@ -68,11 +64,13 @@ pub(crate) use registration::{
 use schedule::can_pick_siege_time;
 pub(crate) use schedule::effective_siege_millis;
 #[cfg(test)]
+pub(crate) use schedule::next_siege_date;
+#[cfg(test)]
 pub(crate) use schedule::run_auto_task;
+#[cfg(test)]
+pub(crate) use schedule::start_auto_task;
 pub(crate) use schedule::{handle_scheduled_siege_start, next_siege_millis, schedule_all_at_boot};
 
-/// `Siege.startSiege` (lifecycle slice). Called only with a registered attacker
-/// (the admin path guards that).
 /// `Player.setFame`: every fame write is clamped to
 /// `[0, MaxPersonalFamePoints]`.
 ///
@@ -87,72 +85,238 @@ pub(crate) fn set_fame_clamped(world: &mut World, player_oid: i32, f: impl Fn(i3
     }
 }
 
-pub(crate) fn start_siege(world: &mut World, castle_id: i32) {
+/// `Siege.startSiege`. With no attacker registered the siege is cancelled
+/// instead (the admin path refuses that case before calling).
+pub(crate) fn start_siege(world: &mut World, castle_id: i32, now: i64) {
     // The castle owner at start — `endSiege` compares against it (Java
     // `_firstOwnerClanId = _castle.getOwnerId()`).
     let first_owner = owner_clan_id(world, castle_id);
-    match world.sieges.get_mut(&castle_id) {
+    let has_attackers = match world.sieges.get_mut(&castle_id) {
         Some(siege) if !siege.in_progress => {
-            siege.in_progress = true;
             siege.first_owner_clan_id = first_owner;
+            siege.has_attackers()
         }
         _ => return, // unknown castle or already in progress
+    };
+    // Nobody to fight: the siege is called off. An owned castle's clan is paid
+    // the Blood Alliance a successful defence would have earned.
+    if !has_attackers {
+        let message = if first_owner <= 0 {
+            sm_ids::THE_SIEGE_OF_S1_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_INTEREST
+        } else {
+            increase_blood_alliance(world, first_owner);
+            sm_ids::S1_S_SIEGE_WAS_CANCELED_BECAUSE_THERE_WERE_NO_CLANS_THAT_PARTICIPATED
+        };
+        broadcast_sm(world, message, castle_id);
+        schedule::save_castle_siege(world, castle_id, now);
+        return;
     }
-
-    // Java `updatePlayerSiegeStateFlags(false)` + `updateZoneStatusForCharacters
-    // Inside`: now that the siege is active, participants standing in the zone
-    // gain the in-siege crown (UserInfo 0x80) + attackable icon. Runs before the
-    // teleport below, matching Java's order.
-    super::space::zones::refresh_siege_zone_for_all(world);
-
-    // "The <castle> siege has started." + the siege sound, to everyone.
-    broadcast_sm(world, sm_ids::THE_S1_SIEGE_HAS_STARTED, castle_id);
-    world.broadcast_to_all_online(&server_packets::play_sound("systemmsg_eu.17"));
-
-    // Auto-end after the siege length (Java `ScheduleEndSiegeTask`).
-    let fire_at = world.tick + ms_to_ticks(world.data.siege_settings.siege_length * 60 * 1000);
-    world
-        .scheduler
-        .schedule(fire_at, ScheduledTask::SiegeEnd { castle_id });
-    // `ON_CASTLE_SIEGE_START`: the siege daily mission.
-    crate::game_loop::clans::mission::on_siege_start(world, castle_id);
-
-    // `teleportPlayer(NotOwner, TOWN)` — Java clears the battlefield of
-    // everyone but the owning clan at the bell, attackers included; they walk
-    // back in and an attacker leader plants a headquarters
-    // (`build_headquarters`) to respawn there instead of in town.
-    teleport_non_owners(world, castle_id);
-
-    // `_castle.spawnDoor()` — close the castle gates at full HP for the battle.
-    spawn_castle_doors(world, castle_id, false);
-    // `spawnControlTower()` / `spawnFlameTower()` + `spawnSiegeGuard()`.
-    let towers = world
-        .data
-        .siege_towers
-        .get(&castle_id)
-        .cloned()
-        .unwrap_or_default();
-    spawn_siege_npcs(world, castle_id, &towers);
-    let guards = world
-        .siege_guards
-        .get(&castle_id)
-        .cloned()
-        .unwrap_or_default();
-    spawn_siege_npcs(world, castle_id, &guards);
-    // …and the mercenaries the owner posted with tickets between sieges.
-    mercenaries::spawn_hired(world, castle_id);
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.in_progress = true;
+    }
+    // `loadSiegeClan()` — the owner heads the defending side.
+    load_siege_clan(world, castle_id);
 
     // `updatePlayerSiegeStateFlags(false)` — every online member of a
     // registered clan learns which side they are on.
     update_player_siege_state_flags(world, castle_id, false);
 
+    // `teleportPlayer(NotOwner, TOWN)` — Java clears the battlefield of
+    // everyone but the owning clan at the bell, attackers included; they walk
+    // back in and an attacker leader plants a headquarters
+    // (`build_headquarters`) to respawn there instead of in town. Java does
+    // this before the zone goes live, so the evicted leave a zone that is not
+    // yet a combat zone: no message, no flag.
+    teleport_non_owners(world, castle_id);
+
+    // `_controlTowerCount = 0`, `spawnControlTower()` / `spawnFlameTower()`.
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.control_tower_count = 0;
+    }
+    battlefield::spawn_towers(world, castle_id);
+    // `_castle.spawnDoor()` — close the castle gates at full HP for the battle.
+    spawn_castle_doors(world, castle_id, false);
+    // `spawnSiegeGuard()` — the garrison of an NPC castle, the posted
+    // mercenaries of a player one.
+    battlefield::spawn_siege_guards(world, castle_id);
+    // `SiegeGuardManager.deleteTickets` — the tickets leave the ground; the
+    // hired rows stay until the siege ends.
+    mercenaries::delete_tickets(world, castle_id);
+
+    // `_castle.getZone().setActive(true)` + `updateZoneStatusForCharacters
+    // Inside`: those left standing in the zone gain the in-siege crown
+    // (UserInfo 0x80) + attackable icon.
+    super::space::zones::refresh_siege_zone_for_all(world);
+
+    // Java `ScheduleEndSiegeTask`, first run one second in. The end date is
+    // kept as the tick it falls on, so the countdown runs on the loop's clock.
+    let length_ms = i64::from(world.data.siege_settings.siege_length) * 60 * 1000;
+    let end_tick = world.tick + crate::scheduler::ms_to_ticks(length_ms);
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.siege_end_tick = end_tick;
+    }
+    crate::game_loop::time::schedule_in_ms(
+        world,
+        1000,
+        ScheduledTask::SiegeEnd {
+            castle_id,
+            end_tick,
+        },
+    );
+
+    // "The <castle> siege has started.", to everyone.
+    broadcast_sm(world, sm_ids::THE_S1_SIEGE_HAS_STARTED, castle_id);
+    // `ON_CASTLE_SIEGE_START`: the siege daily mission.
+    crate::game_loop::clans::mission::on_siege_start(world, castle_id);
     crate::scripts::venom::on_siege_start(world, castle_id);
 
     // The control-tower consequences are both live now: the guardian-tower
     // resurrection refusal (`death::revive_request`) and the mass
     // gatekeeper's 8-minute evacuation delay once the towers are gone.
-    // `Castle.getZone().setActive` is modelled by the in-progress flag the
-    // siege-zone PvP check reads.
+}
+
+/// One hop of `Siege.ScheduleEndSiegeTask` (the scheduled firing). A hop armed
+/// for an earlier siege of the castle carries a stale `end_tick` and stops.
+pub(crate) fn handle_siege_end_task(world: &mut World, castle_id: i32, end_tick: u64) {
+    if !world
+        .sieges
+        .get(&castle_id)
+        .is_some_and(|s| s.in_progress && s.siege_end_tick == end_tick)
+    {
+        return;
+    }
+    run_end_task(world, castle_id, world.tick);
+}
+
+/// `ScheduleEndSiegeTask.run` at tick `now`: warn both sides how long is
+/// left, re-arm for the next rung, or end the siege.
+pub(crate) fn run_end_task(world: &mut World, castle_id: i32, now: u64) {
+    let Some(end_tick) = world
+        .sieges
+        .get(&castle_id)
+        .filter(|s| s.in_progress)
+        .map(|s| s.siege_end_tick)
+    else {
+        return;
+    };
+    let remaining = (end_tick as i64 - now as i64) * 100;
+    let minutes = SmParam::Int((remaining / 60_000) as i32);
+    let (message, param, next_rung) = if remaining > 3_600_000 {
+        (
+            sm_ids::S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION,
+            SmParam::Int(2),
+            3_600_000,
+        )
+    } else if remaining > 600_000 {
+        (
+            sm_ids::S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION,
+            minutes,
+            600_000,
+        )
+    } else if remaining > 300_000 {
+        (
+            sm_ids::S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION,
+            minutes,
+            300_000,
+        )
+    } else if remaining > 10_000 {
+        (
+            sm_ids::S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION,
+            minutes,
+            10_000,
+        )
+    } else if remaining > 0 {
+        let seconds = SmParam::Int((remaining / 1000) as i32);
+        (sm_ids::THIS_CASTLE_SIEGE_WILL_END_IN_S1_SEC, seconds, 0)
+    } else {
+        end_siege(world, castle_id);
+        return;
+    };
+    let pkt = server_packets::system_message_with(message, &[param]);
+    announce_to_both_sides(world, castle_id, &pkt);
+    crate::game_loop::time::schedule_in_ms(
+        world,
+        remaining - next_rung,
+        ScheduledTask::SiegeEnd {
+            castle_id,
+            end_tick,
+        },
+    );
+}
+
+/// `Siege.announceToPlayer(message, true)`: every online member of the
+/// defending clans (owner first), then of the attacking ones.
+fn announce_to_both_sides(world: &World, castle_id: i32, pkt: &[u8]) {
+    let Some(siege) = world.sieges.get(&castle_id) else {
+        return;
+    };
+    let defenders = siege.clans.iter().filter(|c| siege.side_of(c.clan_id) == 2);
+    let attackers = siege.clans.iter().filter(|c| siege.side_of(c.clan_id) == 1);
+    for c in defenders.chain(attackers) {
+        for member in super::clans::online_members(world, c.clan_id) {
+            crate::game_loop::helpers::send_to_player(world, member, pkt.to_vec());
+        }
+    }
+}
+
+/// Java `Siege.loadSiegeClan()`'s owner line: the castle owner heads the
+/// defender list as `OWNER` on every load. The port keeps the roster in
+/// memory, so a load only has to put the current owner on it (and drop a
+/// stale one).
+pub(crate) fn load_siege_clan(world: &mut World, castle_id: i32) {
+    let owner = owner_clan_id(world, castle_id);
+    let Some(siege) = world.sieges.get_mut(&castle_id) else {
+        return;
+    };
+    siege
+        .clans
+        .retain(|c| c.kind != SiegeClanType::Owner && (owner <= 0 || c.clan_id != owner));
+    if owner > 0 {
+        siege.clans.insert(
+            0,
+            crate::model::siege::SiegeClan {
+                clan_id: owner,
+                kind: SiegeClanType::Owner,
+            },
+        );
+    }
+}
+
+/// Java `Siege.clearSiegeClan()`: the castle's whole roster goes, in memory
+/// and in `siege_clans`, together with every row the owning clan holds at any
+/// castle.
+fn clear_siege_clan(world: &mut World, castle_id: i32) {
+    let owner = owner_clan_id(world, castle_id);
+    let _ = world.db.send(DbCommand::ClearSiegeClans {
+        castle_id,
+        owner_clan_id: owner,
+    });
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.clans.clear();
+    }
+    if owner > 0 {
+        for (&id, siege) in world.sieges.iter_mut() {
+            if !crate::data::zone_data::is_fort(id) {
+                siege.remove_clan(owner);
+            }
+        }
+    }
+}
+
+/// `removeFlags()`: every headquarters of the siege comes down.
+fn remove_flags(world: &mut World, castle_id: i32) {
+    let flags = world
+        .sieges
+        .get_mut(&castle_id)
+        .map(|s| std::mem::take(&mut s.flags))
+        .unwrap_or_default();
+    for (_, oid) in flags {
+        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        if let Some(siege) = world.sieges.get_mut(&castle_id) {
+            siege.spawned_npcs.retain(|&o| o != oid);
+            siege.flag_quiet_until.remove(&oid);
+        }
+    }
 }
 
 /// Port of `Siege.updatePlayerSiegeStateFlags(clear)`: stamp (or wipe) the
@@ -295,11 +459,19 @@ fn update_clans_reputation(world: &mut World, former_owner: i32, new_owner: Opti
         f.castle_defended_points,
         f.loose_castle_points,
     );
+    let won = |world: &World, clan_id: i32, points: i32| {
+        let pkt = server_packets::system_message_with(
+            sm_ids::SINCE_YOUR_CLAN_EMERGED_VICTORIOUS_FROM_THE_SIEGE_S1_POINT_S_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION,
+            &[SmParam::Int(points)],
+        );
+        crate::game_loop::clans::broadcast_to_clan(world, clan_id, &pkt);
+    };
     if former_owner == 0 {
         // `_formerOwner == null` — an unowned castle taken: the captor gets the
         // full amount with no cap.
         if let Some(new) = new_owner {
             crate::game_loop::clans::add_clan_reputation(world, new, take);
+            won(world, new, take);
         }
         return;
     }
@@ -311,67 +483,42 @@ fn update_clans_reputation(world: &mut World, former_owner: i32, new_owner: Opti
                 .map_or(0, |c| c.reputation_score)
                 .max(0);
             crate::game_loop::clans::add_clan_reputation(world, former_owner, -loose);
-            crate::game_loop::clans::add_clan_reputation(world, new, take.min(max_reward));
+            let gained = take.min(max_reward);
+            crate::game_loop::clans::add_clan_reputation(world, new, gained);
+            won(world, new, gained);
+            let lost = server_packets::system_message_with(
+                sm_ids::SINCE_YOUR_CLAN_WAS_DEFEATED_IN_A_SIEGE_S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_YOUR_CLAN_REPUTATION_AND_GIVEN_TO_THE_OPPOSING_CLAN,
+                &[SmParam::Int(loose)],
+            );
+            crate::game_loop::clans::broadcast_to_clan(world, former_owner, &lost);
         }
         // Held it, or nobody took it: Java's `else` branch is "the owner is the
         // former owner", which covers the draw too.
         _ => {
             crate::game_loop::clans::add_clan_reputation(world, former_owner, defended);
+            won(world, former_owner, defended);
         }
     }
 }
 
 pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
-    let (first_owner, fought) = match world.sieges.get_mut(&castle_id) {
-        Some(siege) if siege.in_progress => {
-            siege.in_progress = false;
-            // `getAttackerClans()` + `getDefenderClans()` (the owner is a
-            // defender); a defender still awaiting approval is in neither.
-            let fought: Vec<i32> = siege
-                .clans
-                .iter()
-                .filter(|c| c.kind != crate::model::siege::SiegeClanType::DefenderPending)
-                .map(|c| c.clan_id)
-                .collect();
-            (siege.first_owner_clan_id, fought)
-        }
+    let now = commons::util::now_millis();
+    let first_owner = match world.sieges.get(&castle_id) {
+        Some(siege) if siege.in_progress => siege.first_owner_clan_id,
         _ => return, // unknown castle or not in progress
     };
-    // `clan.clearSiegeKills()` + `clearSiegeDeaths()` over both rosters — the
-    // only place the counters reset. A clan that only passed through the
-    // field, or one counting from another siege, keeps its numbers.
-    for clan_id in fought {
-        world.siege_kill_counts.remove(&clan_id);
-    }
-
-    // Java `updatePlayerSiegeStateFlags(true)`: the siege is over, so clear the
-    // side off every registered clan's members (and the in-siege crown/icon
-    // from everyone on the now-inactive field). Runs **before** the ownership
-    // bookkeeping below, while the roster still names the clans that fought.
-    update_player_siege_state_flags(world, castle_id, true);
-    // `endSiege` then walks both rosters calling `checkItemRestriction()` on
-    // every online member: the siege that let a `<cond SiegeZone>` item be
-    // worn has just stopped being one.
-    for member in registered_online_members(world, castle_id) {
-        crate::game_loop::items::check_item_restriction(world, member);
-    }
-    super::space::zones::refresh_siege_zone_for_all(world);
-    // `_castle.setFirstMidVictory(false)`.
-    if let Some(c) = world.castle_mut(castle_id) {
-        c.first_mid_victory = false;
-    }
 
     broadcast_sm(world, sm_ids::THE_S1_SIEGE_HAS_FINISHED, castle_id);
-    world.broadcast_to_all_online(&server_packets::play_sound("systemmsg_eu.18"));
 
     // The winner is whoever owns the castle at the end (an attacker only owns it
     // if they captured it mid-siege via `capture`).
-    match world
+    let owner = world
         .clans
         .values()
         .find(|c| c.castle_id == castle_id)
-        .map(|c| (c.id, c.name.clone()))
-    {
+        .map(|c| (c.id, c.name.clone()));
+    let owner_id = owner.as_ref().map(|(id, _)| *id);
+    match owner {
         Some((owner_id, owner_name)) => {
             // "Clan <owner> is victorious over <castle>'s castle siege!"
             let pkt = server_packets::system_message_with(
@@ -388,7 +535,6 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
                 reset_castle_ticket_count(world, castle_id);
                 record_castle_taken_for_nobles(world, owner_id, castle_id);
             }
-            update_clans_reputation(world, first_owner, Some(owner_id));
         }
         None => {
             broadcast_sm(
@@ -396,9 +542,28 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
                 sm_ids::THE_SIEGE_OF_S1_HAS_ENDED_IN_A_DRAW,
                 castle_id,
             );
-            update_clans_reputation(world, first_owner, None);
         }
     }
+
+    // `clan.clearSiegeKills()` + `clearSiegeDeaths()` over both rosters — the
+    // only place the counters reset. A clan that only passed through the
+    // field, or one counting from another siege, keeps its numbers.
+    let fought: Vec<i32> = world
+        .sieges
+        .get(&castle_id)
+        .into_iter()
+        .flat_map(|siege| siege.clans.iter())
+        .filter(|c| c.kind != SiegeClanType::DefenderPending)
+        .map(|c| c.clan_id)
+        .collect();
+    for clan_id in fought {
+        world.siege_kill_counts.remove(&clan_id);
+    }
+
+    // `_castle.updateClansReputation()`.
+    update_clans_reputation(world, first_owner, owner_id);
+    // `removeFlags()` — before anyone is sent away.
+    remove_flags(world, castle_id);
 
     // `ON_CASTLE_SIEGE_FINISH`, heard by 10825 while everyone who fought is
     // still on the field (F237: Java sends the losers off first).
@@ -410,15 +575,48 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
         crate::game_loop::quests::notify_castle_siege_finish(world, fighter);
     }
 
-    // `teleportPlayer(NotOwner, TOWN)` — clear the battlefield at the end too.
+    // `teleportPlayer(NotOwner, TOWN)` — clear the battlefield while the zone
+    // is still live, so those sent off leave a combat zone (and are flagged
+    // for it, as in Java); the owning clan stays where it stands.
     teleport_non_owners(world, castle_id);
+
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.in_progress = false;
+    }
+    // Java `updatePlayerSiegeStateFlags(true)`: the siege is over, so clear the
+    // side off every registered clan's members. Runs while the roster still
+    // names the clans that fought.
+    update_player_siege_state_flags(world, castle_id, true);
+    // `endSiege` walks both rosters calling `checkItemRestriction()` on every
+    // online member: the siege that let a `<cond SiegeZone>` item be worn has
+    // just stopped being one.
+    for member in registered_online_members(world, castle_id) {
+        crate::game_loop::items::check_item_restriction(world, member);
+    }
+    // `saveCastleSiege()` — the next date, the owner's hour-picking window,
+    // a fresh start chain — then `clearSiegeClan()`.
+    schedule::save_castle_siege(world, castle_id, now);
+    clear_siege_clan(world, castle_id);
+    // `removeTowers()`, `unspawnSiegeGuard`, and for an owned castle
+    // `removeSiegeGuards` — the mercenaries are spent.
+    battlefield::remove_towers(world, castle_id);
+    battlefield::unspawn_siege_guards(world, castle_id);
+    if owner_clan_id(world, castle_id) > 0 {
+        mercenaries::clear_castle(world, castle_id);
+    }
+    // Anything else still standing on the battlefield.
+    despawn_siege_npcs(world, castle_id);
     // `_castle.spawnDoor()` — restore the gates to full HP + closed.
     spawn_castle_doors(world, castle_id, false);
-    // Despawn the siege guards (+ any towers) from the battlefield.
-    despawn_siege_npcs(world, castle_id);
+    // `_castle.setFirstMidVictory(false)`.
+    if let Some(c) = world.castle_mut(castle_id) {
+        c.first_mid_victory = false;
+    }
+    // `getZone().setActive(false)` + `updateZoneStatusForCharactersInside()`:
+    // whoever is still inside (the owning clan) is told they left a combat
+    // zone, and — unlike walking out of a live one — is not flagged for it.
+    super::space::zones::deactivate_siege_zone_for_all(world);
     crate::scripts::venom::on_siege_finish(world, castle_id);
-    // Java `saveCastleSiege()` — reopen the owner's hour-picking window.
-    reopen_time_registration(world, castle_id);
 }
 
 /// The clan id owning `castle_id` (0 = NPC/none).
