@@ -25,9 +25,13 @@ const MOB_ID: i32 = 45100;
 
 /// A monster beside the player carrying `hate` for them already, with the
 /// AI left in whatever calm state the caller wants to test.
+///
+/// The hate is seeded with no damage, like a faction call or a script: a
+/// damage tally would arm `thinkActive`'s 1-in-500 "forget attackers" roll on
+/// every calm think, which cleared the list in ~2% of runs.
 fn mob_hating_player(world: &mut World, hate: f64) {
     add_test_npc(world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
-    add_hate(world, MOB, PLAYER, hate, hate);
+    add_hate(world, MOB, PLAYER, hate, 0.0);
 }
 
 fn intention(world: &World) -> NpcIntention {
