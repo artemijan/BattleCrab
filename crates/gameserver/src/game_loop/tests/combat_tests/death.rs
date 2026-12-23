@@ -696,7 +696,11 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
         "death rolled the guaranteed spoil item into sweep loot"
     );
 
-    // Sweep → loot lands in the caster's inventory and the corpse is consumed.
+    // Sweep → loot lands in the caster's inventory and the corpse is consumed
+    // (`ConsumeBody` takes only the caster's selected corpse).
+    world
+        .objects
+        .add_components(&3001, model::components::combat::TargetRef(Some(npc_oid)));
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &sweeper);
     assert_eq!(
         world

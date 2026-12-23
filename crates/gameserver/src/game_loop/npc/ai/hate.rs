@@ -43,11 +43,11 @@ const CALM_GLOBAL_AGGRO: i32 = -25;
 /// The tail Java runs when a mob stops hating everyone — `setGlobalAggro(-25)`
 /// + `clearAggroList()` + `setWalking()` + `setIntention(ACTIVE)`. It appears
 ///   in `Attackable.setTarget(null)` (`Attackable.java` 1861-1881), which is what
-///   [`on_forget_object`] ports, and in the three `Attackable.reduceHate`
-///   branches, whose one real caller is `TransferHate`
-///   ([`crate::game_loop::skills::effects::aggro::transfer_hate`]); `AddHate`
-///   double-negates its way into *raising* hate (see the note in
-///   `skills::effects`) and never gets there.
+///   [`on_forget_object`] and `TargetCancel` port, and in the three
+///   `Attackable.reduceHate` branches, reached by `TransferHate`
+///   ([`crate::game_loop::skills::effects::aggro::transfer_hate`]) and by a
+///   negative `AddHate` once its sign is fixed
+///   ([`crate::game_loop::skills::effects::aggro::add_hate`]).
 ///
 /// Without this a mob whose last hated player vanished re-seeds hate from the
 /// very next scan tick and re-aggros instantly; Java stands it down for ~25 s.

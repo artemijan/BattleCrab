@@ -714,14 +714,16 @@ pub enum SkillEffect {
     /// `handlers/effecthandlers/SummonNpc.java`, narrowed to the `EffectPoint`
     /// branch (PLAN_G19_SYMBOLS.md): drop a totem NPC at the aimed ground
     /// point that pulses its template's `union_skill` every `skill_delay`
-    /// seconds until `despawn_time`. The `Decoy` and default-spawn branches
-    /// are not ported — Decoy's only carrier (525) is in no skill tree, and
-    /// every reachable carrier is an `EffectPoint` symbol; `despawn_delay` is the effect's
-    /// fallback when the template declares no `despawn_time`.
+    /// seconds until `despawn_time`; any other template takes the plain-spawn
+    /// branch. The `Decoy` branch is not ported — Decoy's only carrier (525)
+    /// is in no skill tree. `despawn_delay` is the effect's fallback when the
+    /// template declares no `despawn_time`; `single_instance` deletes the
+    /// player's earlier plain spawns of the same id first.
     SummonNpc {
         npc_id: i32,
         npc_count: i32,
         despawn_delay: i32,
+        single_instance: bool,
     },
     /// `handlers/skill/effects/PhysicalDamage.java` — instant physical skill
     /// damage (`77·((pAtk·pAtkMod)·levelMod + power) / (pDef·pDefMod)`). The

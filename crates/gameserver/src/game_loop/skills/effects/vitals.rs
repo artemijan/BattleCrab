@@ -496,7 +496,10 @@ pub(crate) fn modify_vital(
             VitalModify::Diff => cur + f64::from(value),
             VitalModify::Set if value >= 0 => f64::from(value),
             VitalModify::Set => return None,
-            VitalModify::Per => cur + f64::from(max) * f64::from(value / 100),
+            // Java writes `getMaxCp() * (_cp / 100)` with an `int` `_cp`, so
+            // anything under 100 % truncates to nothing (J, fixed: the share
+            // is taken as a fraction). No dist carrier uses `PER`.
+            VitalModify::Per => cur + f64::from(max) * (f64::from(value) / 100.0),
         };
         Some(v.clamp(0.0, f64::from(max)))
     };

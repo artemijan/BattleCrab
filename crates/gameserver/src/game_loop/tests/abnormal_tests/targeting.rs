@@ -370,6 +370,40 @@ fn target_me_locks_a_playable_and_ignores_a_monster() {
     );
 }
 
+/// `TargetMe` is a continuous effect: its target swap and lock are `onStart`,
+/// which runs only once the debuff lands. A debuff-blocked victim refuses the
+/// taunt, so nothing is locked — before round 12 the swap ran as an instant
+/// effect, ahead of the land roll, and a resisted taunt locked the victim with
+/// no buff left to lift it.
+#[test]
+fn a_resisted_target_me_locks_nothing() {
+    let (mut world, _db, _l) = cc2_world();
+    world
+        .data
+        .skill_data
+        .insert_for_test(cc_skill(9333, SkillEffect::TargetMe, "TARGET_ME"));
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+
+    land(&mut world, DBLOCK_ID, VICTIM);
+    land(&mut world, 9333, VICTIM);
+    assert!(!has_buff(&world, VICTIM, 9333), "the taunt is refused");
+    assert!(
+        !world
+            .objects
+            .has_component::<model::components::combat::LockedTarget>(&VICTIM),
+        "and a refused taunt locks nothing"
+    );
+    assert_ne!(
+        world
+            .objects
+            .get_component::<TargetRef>(&VICTIM)
+            .and_then(|t| t.0),
+        Some(CASTER),
+        "nor drags the selection"
+    );
+}
+
 /// The lock's whole purpose: `Npc.canTarget` refuses a *different NPC* while it
 /// holds ("Failed to change enmity"). `PlayerClick` and the summon, trap and
 /// decoy clicks refuse the same way (round 10); items, doors and static

@@ -341,6 +341,17 @@ impl NpcTemplate {
         self.clans.iter().any(|c| other.clans.contains(c))
     }
 
+    /// Java `NpcTemplate.isClan(Set<Integer> clans)` read one way round: is
+    /// this template in any of `clans`? Unlike [`Self::shares_clan_with`],
+    /// only *this* side's `ALL` matches everything — Java tests the generic
+    /// clan id against its own set, never against the argument.
+    pub fn is_clan(&self, clans: &[String]) -> bool {
+        if self.clans.is_empty() || clans.is_empty() {
+            return false;
+        }
+        self.clans.iter().any(|c| c == "ALL") || clans.iter().any(|c| self.clans.contains(c))
+    }
+
     /// Membership in Java's `Attackable` subtree (`Creature.isAttackable()`
     /// override) — what `NpcInfo`'s ATTACKABLE byte and the HP status-bar on
     /// target derive from.

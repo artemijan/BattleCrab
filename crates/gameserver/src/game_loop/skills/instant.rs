@@ -1028,16 +1028,10 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
         target_oid,
         ..
     } = *ctx;
-    // `canStart`: the *effected* must be a summon. The port keys
-    // ownership the other way (owner → `SummonRef`), so find the
-    // owner by asking the target's own back-reference.
-    let Some(owner) = crate::game_loop::servitor::owner_of(world, target_oid) else {
-        // Not a servitor — Java's `canStart` refuses outright.
-        return;
-    };
     // `calcSuccess`: a negative chance always lands; otherwise the
     // magic-level gate `(effected.getLevel() - 9) <= magicLevel`
-    // has to pass first.
+    // has to pass first. Java never asks an instant effect's `canStart`
+    // (`isSummon()`), so this rolls against whatever the scope hit.
     if chance >= 0 {
         let target_level = effects::creature_level(world, target_oid);
         if skill.magic_level > 0 && (target_level - 9) > skill.magic_level {
@@ -1056,11 +1050,24 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
             return;
         }
     }
-    // Capture a pet's state first (Java `unSummon` → `storeMe`).
+    // `if (effected.isServitor())`: a pet is a summon but no servitor, so
+    // Erase lands on it and does nothing. The port keys ownership the other
+    // way (owner → `SummonRef`), so the owner comes off the target's
+    // back-reference.
+    let Some(owner) = crate::game_loop::servitor::owner_of(world, target_oid) else {
+        return;
+    };
     if crate::game_loop::servitor::pet_of(world, owner) == Some(target_oid) {
-        crate::game_loop::servitor::sync_pet_row(world, owner);
+        return;
     }
+    // `abortAttack()`, `abortCast()`, `stopAllEffects()`, `unSummon(owner)`:
+    // the despawn ends all four at once.
     crate::game_loop::servitor::unsummon(world, target_oid);
+    helpers::send_sm_bare_to_player(
+        world,
+        owner,
+        server_packets::sm_ids::YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE,
+    );
 }
 
 pub(super) fn death_link(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
@@ -1918,6 +1925,42 @@ pub(super) fn dispel_by_slot_probability(
     }
 }
 
+/// The NPC half of `TargetCancel`'s `setTarget(null)` + `setIntention(IDLE)`.
+///
+/// An attackable runs `Attackable.setTarget(null)`: alive, it strikes its
+/// current target — the most hated, which is what an NPC here aims at — off
+/// the aggro list; a list left empty sends it into the −25 calm window
+/// (walking, list cleared); either way the AI goes `ACTIVE`, which is where
+/// the following `IDLE` request lands an attackable with players about.
+/// A summon drops its target and stands idle (`SummonAI.onIntentionIdle`).
+fn target_cancel_npc(world: &mut World, target_oid: i32) {
+    use crate::model::npc::AggroList;
+    if crate::game_loop::servitor::owner_of(world, target_oid).is_some() {
+        crate::game_loop::servitor::summon_idle(world, target_oid);
+        return;
+    }
+    if !crate::game_loop::npc::npc_template(world, target_oid)
+        .is_some_and(|t| t.is_attackable_class())
+        || helpers::is_dead(world, target_oid)
+    {
+        return;
+    }
+    let emptied = world
+        .objects
+        .get_component_mut::<AggroList>(&target_oid)
+        .is_some_and(|aggro| {
+            if let Some(top) = aggro.most_hated() {
+                aggro.0.remove(&top);
+            }
+            aggro.0.is_empty()
+        });
+    if emptied {
+        crate::game_loop::npc::ai::go_calm(world, target_oid);
+    } else {
+        crate::game_loop::npc::ai::set_active_intention(world, target_oid);
+    }
+}
+
 pub(super) fn target_cancel(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: i32) {
     let CastCtx {
         caster_oid,
@@ -1949,6 +1992,10 @@ pub(super) fn target_cancel(world: &mut World, ctx: &CastCtx, skill: &Skill, cha
     if !effects::confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
         return;
     }
+    // `if (effected.isRaid()) return;` — a raid boss is never shaken off.
+    if crate::game_loop::npc::is_raid_npc(world, target_oid) {
+        return;
+    }
     // `setTarget(null)` — the Player override broadcasts
     // `TargetUnselected` with includeSelf, which is what clears the
     // client's selection ring.
@@ -1957,6 +2004,7 @@ pub(super) fn target_cancel(world: &mut World, ctx: &CastCtx, skill: &Skill, cha
     } else {
         // NPC: no client to notify.
         crate::game_loop::combat::target::set_ref(world, target_oid, None);
+        target_cancel_npc(world, target_oid);
     }
     // `abortAttack()` / `abortCast()`.
     world
