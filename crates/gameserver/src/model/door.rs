@@ -68,6 +68,9 @@ pub fn spawn_door_for_test(
             template.z_max(),
             template.open_by_default,
         );
+        if !template.check_collision {
+            geo.doors.ignore_collision(template.id);
+        }
     }
     world.data.door_data.insert_for_test(template);
     spawn_door_at(world, world.data.door_data.doors.len() - 1)

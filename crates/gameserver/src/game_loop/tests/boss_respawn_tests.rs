@@ -119,7 +119,7 @@ fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
         crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
         let oid = live_boss(&mut world).expect("boss placed");
         crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
-        // The corpse has to decay before `decreaseCount` schedules the respawn.
+        // `Npc.doDie` → `updateStatus` schedules it; the decay adds nothing.
         crate::game_loop::npc::handle_npc_decay(&mut world, oid);
         npc_respawn_delay(&world)
     };
@@ -159,6 +159,39 @@ fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
         86_400 * 10,
         "an ordinary spawn's window must not be scaled"
     );
+}
+
+/// `DatabaseSpawnManager` owns a `dbSave` boss's respawn: `Npc.doDie` rolls
+/// it at the death, so the wait does not start only when the corpse decays,
+/// and `Npc.onDecay` skips `decreaseCount` for it — the decay adds no second
+/// respawn, and a boss deleted alive does not come back.
+#[test]
+fn a_db_boss_respawn_runs_from_its_death_and_once() {
+    let (mut world, _db, _l) = boss_world();
+    game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    let respawns = |world: &World| {
+        world
+            .scheduler
+            .pending_for_test()
+            .into_iter()
+            .filter(|(_, task)| matches!(task, crate::scheduler::ScheduledTask::NpcRespawn { .. }))
+            .count()
+    };
+    let oid = live_boss(&mut world).expect("boss placed");
+    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    assert_eq!(respawns(&world), 1, "scheduled at the death");
+    assert_eq!(npc_respawn_delay(&world), 86_400 * 10);
+    crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+    assert_eq!(respawns(&world), 1, "the decay schedules no second one");
+
+    let (mut world, _db, _l) = boss_world();
+    game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    let oid = live_boss(&mut world).expect("boss placed");
+    crate::game_loop::npc::on_decay(&mut world, oid);
+    assert!(live_boss(&mut world).is_none(), "removed");
+    assert_eq!(respawns(&world), 0, "deleted alive, it stays gone");
 }
 
 #[test]
@@ -296,13 +329,8 @@ fn killing_a_boss_banks_its_absolute_respawn_time() {
     let oid = live_boss(&mut world).expect("spawned");
     let _ = drain_db(&mut db); // discard the spawn-time insert
 
-    // Kill it and run the corpse through to decay.
-    {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
-        v.cur_hp = 0.0;
-        v.dead = true;
-    }
-    crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+    // Kill it: `Npc.doDie` banks the time, the corpse need not decay.
+    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
 
     let cmds = drain_db(&mut db);
     let banked = cmds.iter().find_map(|c| match c {

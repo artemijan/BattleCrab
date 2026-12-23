@@ -58,7 +58,7 @@ By package (cells: units (lines)):
 | CustomMailManager.java | 143 | ported, not audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | enabled on this dist |
 | DailyResetManager.java | 610 | partial | `game_loop/upkeep/daily_tasks.rs` | F9, F10, F90 (weekly / vitality resets); PLAN line ~1048 lists the gaps (boot catch-up, daily skill/item resets) |
 | DatabaseIdManager.java | 294 | ported, not audited | `db/commands/mod.rs` | orphan-row cleanup at boot |
-| DatabaseSpawnManager.java | 656 | ported, not audited | `game_loop/npc/bosses/boss_respawn.rs` | raid spawn table; round5 bosses-b "Not reached" names respawn bookkeeping |
+| DatabaseSpawnManager.java | 656 | audited | `game_loop/npc/bosses/boss_respawn.rs` | round11 world-data §2 (respawn from death, decay skip, window floor); admin add/delete spawn not reached |
 | DuelManager.java | 246 | partial | `game_loop/combat/duel.rs` | round1 store-mode refusal (parity-checked "Second pass"); PLAN line ~2634 PvP-flag cancel. Duel lifecycle not compared |
 | FakePlayerChatManager.java | 205 | n/a | — | fake players off (`FakePlayers.ini`); SCOPE.md |
 | FortManager.java | 176 | partial | `model/fort.rs`, `world.rs` | round3 fortress sieges use it; fort loading / lookups not compared |
@@ -68,7 +68,7 @@ By package (cells: units (lines)):
 | GrandBossManager.java | 280 | audited | `game_loop/npc/bosses/grand_boss.rs` | parity-audit-2026-12-23-round5-bosses-a.md §0 |
 | HandysBlockCheckerManager.java | 385 | partial | `game_loop/events/block_checker.rs` | F49, F53 (roster removal, disconnect); PLAN S7 "Handy's Block Checker" |
 | IdManager.java | 205 | ported, not audited | `db/mod.rs`, `db/boot.rs` | `IdManager.ini` bounds (PLAN S5) |
-| InstanceManager.java | 792 | partial | `game_loop/space/instances.rs`, `data/instance_data.rs` | round1 C "Instances" (entry, persistence, re-entry, logout timer); the XML template parser (175 templates) not compared |
+| InstanceManager.java | 792 | audited | `game_loop/space/instances.rs`, `data/instance_data.rs` | round1 C "Instances" (runtime); round11 world-data §6 (XML template parser, instance door HP quirk kept as J) |
 | ItemAuctionManager.java | 169 | audited | `model/item_auction.rs`, `game_loop/items/item_auction.rs` | parity-audit-2026-12-23-round4-auction.md §2–5 |
 | ItemCommissionManager.java | 566 | audited | `game_loop/commerce/commission.rs` | parity-audit-2026-12-23-round4-auction.md §1; F113, F115 |
 | ItemManager.java | 253 | ported, not audited | `game_loop/character/inventory.rs` | createItem / destroyItem |
@@ -86,9 +86,9 @@ By package (cells: units (lines)):
 | ServerRestartManager.java | 156 | ported, not audited | `game_loop/upkeep/restart.rs` |  |
 | SiegeGuardManager.java | 424 | audited | `data/castle_siege_guards.rs` | parity-audit-2026-12-23-round3.md §4 |
 | SiegeManager.java | 335 | partial | `data/siege_data.rs`, `model/siege.rs` | round3 §1–2; "Not reached": `addSiegeSkills`, siege golem / flag conditions |
-| WalkingManager.java | 519 | partial | `game_loop/npc/walkers.rs`, `data/route_data.rs` | PLAN R19 line ~2047 (stopMoving, run flag) fixed for every walker; no audit doc |
+| WalkingManager.java | 519 | audited | `game_loop/npc/walkers.rs`, `data/route_data.rs` | round11 world-data §5 (start, 3000 teleport, conveyor, route-finished per lap, arrival chat) |
 | ZoneBuildManager.java | 215 | partial | `game_loop/admin/zone_build.rs` | F162 (point delete redraw); admin-only |
-| ZoneManager.java | 867 | partial | `data/zone_data.rs`, `game_loop/space/zones.rs` | round4 fishing §2 (`getZones`); zone loading and the 40 zone types are other census parts |
+| ZoneManager.java | 867 | partial | `data/zone_data.rs`, `game_loop/space/zones.rs` | round11 world-data §4 (file loading, `enabled="false"`, krateis/ctf/ssq loaded); `territory_war_hq.xml` HQ zones left; zone types are other census parts |
 
 ### `managers/events/`
 
@@ -112,7 +112,7 @@ By package (cells: units (lines)):
 |---|---|---|---|---|
 | BotReportTable.java | 634 | ported, not audited | `game_loop/moderation/bot_report.rs` |  |
 | SchemeBufferTable.java | 485 | ported, not audited | `data/scheme_buffer.rs` |  |
-| SpawnTable.java | 150 | ported, not audited | `data/spawn_data.rs`, `world.rs` |  |
+| SpawnTable.java | 150 | audited | `data/spawn_data.rs`, `world.rs` | round11 world-data (matching; removeSpawn notify quirk inert) |
 
 ### `data/enums/`
 
@@ -142,7 +142,7 @@ By package (cells: units (lines)):
 | MonsterBookRewardHolder.java | 60 | partial | `data/monster_book.rs` | F261 |
 | MultisellEntryHolder.java | 71 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell) |
 | MultisellListHolder.java | 105 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell, list with no `<npcs>`) |
-| NpcRoutesHolder.java | 72 | ported, not audited | `data/route_data.rs` |  |
+| NpcRoutesHolder.java | 72 | audited | `data/route_data.rs` | round11 world-data (matching) |
 | PetData.java | 274 | partial | `data/pet_data.rs` | round2 pets §3.1 (food sets); other fields not compared |
 | PetLevelData.java | 231 | partial | `data/pet_data.rs` | round2 pets "Compared": PetStat exp, deathPenalty; per-level stats not compared |
 | PreparedMultisellListHolder.java | 118 | audited | `data/multisell_data.rs`, `game_loop/commerce/multisell.rs` | round1 B multisell (enchant carry-over, product enchant) |
@@ -152,8 +152,8 @@ By package (cells: units (lines)):
 | RecipeHolder.java | 344 | audited | `data/recipe_data.rs`, `game_loop/commerce/crafting.rs` | round2 (crafting/augment) §1 Crafting |
 | SayuneEntry.java | 101 | ported, not audited | `data/sayune_data.rs` |  |
 | SellBuffHolder.java | 48 | ported, not audited | `game_loop/commerce/sell_buffs.rs` |  |
-| SpawnHolder.java | 76 | ported, not audited | `scripts/anakim_and_lilith.rs`, `scripts/helios.rs` | only used by three boss scripts (F233, F240 are script fixes) |
-| StringStringHolder.java | 46 | ported, not audited | `data/instance_data.rs` | only InstanceManager's instance names |
+| SpawnHolder.java | 76 | audited | `scripts/anakim_and_lilith.rs`, `scripts/helios.rs` | round11 world-data (matching) |
+| StringStringHolder.java | 46 | audited | `data/instance_data.rs` | round11 world-data (matching) |
 | TrainingHolder.java | 105 | partial | `game_loop/character/training_camp.rs` | F121 |
 | WarpedSpaceHolder.java | 44 | n/a | — | unused in Java |
 
@@ -195,7 +195,7 @@ By package (cells: units (lines)):
 | CombinationItemsData.java | 136 | partial | `data/combination_items.rs` | round2 compound flow compared; "Not reached": CombinationItemsData loading |
 | CubicData.java | 153 | audited, round 8 | `data/cubic_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | DailyMissionData.java | 151 | partial | `data/daily_mission_data.rs` | F14, F15, F117–F119 (handlers) |
-| DoorData.java | 296 | ported, not audited | `data/door_data.rs` |  |
+| DoorData.java | 296 | audited | `data/door_data.rs` | round11 world-data §3 (collision radius, isCheckCollision) |
 | DynamicExpRateData.java | 128 | n/a | — | every row of `config/DynamicExpRates.xml` is 1/1, so Java's `_enabled` is false |
 | ElementalAttributeData.java | 241 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes ("ElementalAttributeData (20/5/6 …)") |
 | EnchantItemData.java | 181 | partial | `data/enchant_data.rs` | round1 A "Enchanting" (scroll rules); loader not compared |
@@ -207,7 +207,7 @@ By package (cells: units (lines)):
 | ExperienceData.java | 160 | audited, round 8 | `data/experience.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ExperienceLossData.java | 96 | audited, round 8 | `data/experience_loss_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | FakePlayerData.java | 125 | n/a | — | fake players off |
-| FenceData.java | 317 | partial | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267 |
+| FenceData.java | 317 | audited | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267; round11 world-data (matching) |
 | FishingData.java | 249 | audited | `data/fishing_data.rs` | round4 fishing "Compared and found matching": Fishing.xml parsing |
 | HennaData.java | 191 | partial | `data/henna_data.rs` | round2 §3 Hennas (consumer); loader not compared |
 | HitConditionBonusData.java | 167 | audited, round 8 | `data/hit_condition_bonus.rs` | parity-audit-2026-12-23-round8-templates.md |
@@ -236,8 +236,8 @@ By package (cells: units (lines)):
 | SiegeScheduleData.java | 129 | audited | `data/siege_data.rs` | round3 §1 "lifecycle and schedule" |
 | SkillData.java | 1406 | audited, round 8 | `data/skill_data/` | parity-audit-2026-12-23-round8-templates.md |
 | SkillTreeData.java | 2096 | partial | `data/skill_tree.rs` | round2 §1 (getAvailable*Skills); "Not covered": getAllAvailableSkills, hero/noble/GM/residential grants |
-| SpawnData.java | 829 | ported, not audited | `data/spawn_data.rs` |  |
-| StaticObjectData.java | 114 | ported, not audited | `data/static_object_data.rs` |  |
+| SpawnData.java | 829 | audited | `data/spawn_data.rs` | round11 world-data §1 (territory spawn point geodata checks, centroid); admin XML writing not reached |
+| StaticObjectData.java | 114 | audited | `data/static_object_data.rs` | round11 world-data (matching) |
 | TeleporterData.java | 148 | partial | `data/teleporter_data.rs` | round1 C "Gatekeepers" (consumer); loader not compared |
 | TransformData.java | 247 | audited, round 8 | `data/transform_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | VariationData.java | 264 | audited | `data/variation_data.rs` | round2 §2 Augmentation (fee lookup, option roll) |

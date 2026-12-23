@@ -122,10 +122,16 @@ pub(crate) struct Combatant {
     pub con_bonus: f64,
 }
 
-/// Stand-in collision radius for a siege door's extent (the gate carries no
-/// `Collision` component). Added to the attacker's reach so a swing/chase
-/// lands at roughly the gate face rather than its polygon centre.
-pub(crate) const DOOR_COLLISION_RADIUS: f64 = 80.0;
+/// A door's collision radius (the gate carries no `Collision` component):
+/// its template's, which `DoorData.applyCollisions` derives from the first
+/// two nodes (at least 20). Added to the attacker's reach like any target's.
+pub(crate) fn door_collision_radius(world: &World, door_id: i32) -> f64 {
+    world
+        .data
+        .door_data
+        .get(door_id)
+        .map_or(0.0, |t| f64::from(t.collision_radius))
+}
 /// A zero-extent `Combatant` standing at a point — lets the shared chase/reach
 /// geometry (`distance_2d`/`pawn_destination`/`chase_pawn`) run against a plain
 /// `WorldObject` such as a ground item, which carries none of the combat
@@ -174,7 +180,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             y: pos.y,
             z: pos.z,
             heading: pos.heading,
-            collision_radius: DOOR_COLLISION_RADIUS,
+            collision_radius: door_collision_radius(world, door.door_id),
             dead: door.current_hp <= 0,
             p_atk: 0.0,
             p_def,

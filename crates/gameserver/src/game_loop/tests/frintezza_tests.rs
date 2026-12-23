@@ -46,6 +46,8 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             node_y: [-141000; 4],
             node_z: -9168,
             height: 150,
+            collision_radius: 20,
+            check_collision: true,
             x: -87000,
             y: -141000,
             z: -9168,

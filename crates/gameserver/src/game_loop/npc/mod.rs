@@ -770,7 +770,13 @@ fn resolve_location(
     Some((x, y, z, -1))
 }
 
-/// `getRandomPoint` of one of the `territories`, outside every `banned` one.
+/// `NpcSpawnTemplate.getSpawnLocation`'s territory branch: a `getRandomPoint`
+/// of one of the `territories`, in Java's three passes. With `banned`
+/// territories: up to 100 points that are outside all of them, whose ground
+/// is not above the territory's `maxZ` and which see the territory's centre;
+/// then up to 100 that are only outside the banned ones. Then (or at once,
+/// with none banned) up to 100 that pass the two geodata checks, and last
+/// whatever the next roll gives.
 pub(crate) fn random_territory_point(
     rng: &mut rand::rngs::StdRng,
     geo: &crate::geo::GeoEngine,
@@ -781,22 +787,41 @@ pub(crate) fn random_territory_point(
         return None;
     }
     let territory = &territories[rnd::get(territories.len() as i32) as usize];
-    // Java tries 100 points for one outside every banned territory, then
-    // takes whatever the next roll gives.
+    let (cx, cy, cz) = territory.center_point();
     let inside_banned = |x: i32, y: i32, z: i32| {
         banned
             .iter()
             .any(|b| z >= b.min_z && z <= b.max_z && b.contains_2d(x, y))
     };
-    let mut tries = if banned.is_empty() { 0 } else { 100 };
-    loop {
+    // `getHeight(random) > getHighZ()` or `!canSeeTarget(random, centre)`.
+    let geo_ok = |x: i32, y: i32, z: i32| {
+        geo.get_height(x, y, z) <= territory.max_z && geo.can_see_target(x, y, z, cx, cy, cz)
+    };
+    let mut point = || -> Option<(i32, i32, i32)> {
         let (x, y) = random_point_2d(rng, territory)?;
-        let z = geo.get_height(x, y, territory.mid_z());
-        if tries == 0 || !inside_banned(x, y, z) {
+        Some((x, y, geo.get_height(x, y, territory.mid_z())))
+    };
+    if !banned.is_empty() {
+        for _ in 0..100 {
+            let (x, y, z) = point()?;
+            if !inside_banned(x, y, z) && geo_ok(x, y, z) {
+                return Some((x, y, z));
+            }
+        }
+        for _ in 0..100 {
+            let (x, y, z) = point()?;
+            if !inside_banned(x, y, z) {
+                return Some((x, y, z));
+            }
+        }
+    }
+    for _ in 0..100 {
+        let (x, y, z) = point()?;
+        if geo_ok(x, y, z) {
             return Some((x, y, z));
         }
-        tries -= 1;
     }
+    point()
 }
 
 /// `ZoneForm.getRandomPoint`: uniform in the bounding box, rejection-sampled
@@ -1082,6 +1107,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
 
     calculate_rewards(world, npc_oid, killer_oid);
     mp_reward::on_npc_death(world, npc_oid, killer_oid);
+    // `Npc.doDie`'s last line: `DatabaseSpawnManager.updateStatus(this, true)`.
+    boss_respawn::on_boss_death(world, npc_oid);
 
     // `Creature.doDie`'s effect stop: an `Attackable` drops every active
     // effect (`stopAllEffects` with a respawn, `stopAllEffectsWithoutExclusions`
@@ -1251,10 +1278,10 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     let Some(npc) = world.objects.get_component::<Npc>(&npc_oid).cloned() else {
         return;
     };
-    // A `dbSave` boss's row is written from its *spawn* position, which the
-    // despawn below drops along with the entity — so read it first.
+    // `Npc.onDecay` calls `decreaseCount` only for an NPC `DatabaseSpawnManager`
+    // does not define: a `dbSave` boss's respawn was set at its death
+    // (`boss_respawn::on_boss_death`), and one deleted alive does not return.
     let db_saved = boss_respawn::is_db_saved(world, npc.spawn_ref);
-    let corpse_pos = maybe_position(world, npc_oid);
     crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     crate::game_loop::fort::schedule_respawn(world, npc_oid);
     siege::schedule_guard_respawn(world, npc_oid);
@@ -1262,40 +1289,40 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
 
     // `Spawn.decreaseCount`: respawn only when the spawn line asked for it
     // (`_doRespawn = respawnMinDelay > 0`), with the ± random spread.
-    if npc.respawn_secs > 0 {
-        let mut min = (npc.respawn_secs - npc.respawn_random_secs).max(0);
-        let mut max = npc.respawn_secs + npc.respawn_random_secs;
-        // `DBSpawnManager.updateStatus` scales the window before rolling it:
-        // `respawnMinDelay = getRespawnMinDelay() * RAID_MIN_RESPAWN_MULTIPLIER`
-        // and the same for max. Only the DB-backed bosses go through that
-        // manager — an ordinary spawn line's respawn is `Spawn.decreaseCount`,
-        // which never sees the multipliers. Both are 1.0 on this dist.
-        if db_saved {
-            min = (f64::from(min) * world.cfg.npc.raid_min_respawn_multiplier) as i32;
-            max = (f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier) as i32;
-            max = max.max(min);
-        }
-        let delay_secs = if max > min {
-            min + world.roll(max - min + 1)
-        } else {
-            min
-        };
-        let (spawn_idx, group_idx, npc_idx) = npc.spawn_ref;
-        world.scheduler.schedule(
-            world.tick + delay_secs as u64 * 10,
-            ScheduledTask::NpcRespawn {
-                spawn_idx,
-                group_idx,
-                npc_idx,
-            },
-        );
-        // `DBSpawnManager.updateStatus(npc, true)`: bank the absolute due time
-        // so a restart inside the (up to 24 h + 12 h random) window resumes the
-        // wait instead of handing the boss back immediately.
-        if db_saved && let Some(pos) = corpse_pos {
-            boss_respawn::persist_death_at(world, npc.npc_id, pos, delay_secs);
-        }
+    if npc.respawn_secs > 0 && !db_saved {
+        let window = respawn_window_secs(npc.respawn_secs, npc.respawn_random_secs);
+        schedule_line_respawn(world, npc.spawn_ref, window);
     }
+}
+
+/// `Spawn.setRespawnDelay(delay, randomInterval)`: the window
+/// `[delay − random, delay + random]`, each end at least 1 s.
+pub(crate) fn respawn_window_secs(delay: i32, random: i32) -> (i32, i32) {
+    ((delay - random).max(1), (delay + random).max(1))
+}
+
+/// Roll a delay in `(min, max)` seconds (`Rnd.get(min, max)`, or `min` when
+/// they agree) and schedule the spawn line's respawn after it. Returns the
+/// delay.
+pub(crate) fn schedule_line_respawn(
+    world: &mut World,
+    (spawn_idx, group_idx, npc_idx): (usize, usize, usize),
+    (min, max): (i32, i32),
+) -> i32 {
+    let delay_secs = if max > min {
+        min + world.roll(max - min + 1)
+    } else {
+        min
+    };
+    world.scheduler.schedule(
+        world.tick + delay_secs as u64 * 10,
+        ScheduledTask::NpcRespawn {
+            spawn_idx,
+            group_idx,
+            npc_idx,
+        },
+    );
+    delay_secs
 }
 
 /// Remove an NPC from the world: despawn the entity, drop it from the region

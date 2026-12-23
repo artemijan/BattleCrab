@@ -68,6 +68,8 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
             node_y: [-36864; 4],
             node_z: -10759,
             height: 150,
+            collision_radius: 20,
+            check_collision: true,
             x: -16654,
             y: -36864,
             z: -10759,

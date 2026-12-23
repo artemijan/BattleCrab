@@ -43,8 +43,8 @@ pub struct WalkState {
     pub fought: bool,
 }
 
-/// `WalkingManager.onSpawn`: attach the route a target names for this NPC
-/// id at its spawn point. Called from the spawn path, next to the minion hook.
+/// `WalkingManager.onSpawn`: start the route a target names for this NPC id
+/// at its spawn point. Called from the spawn path, next to the minion hook.
 pub(crate) fn on_npc_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     let Some(spawn_loc) = world
         .objects
@@ -53,27 +53,15 @@ pub(crate) fn on_npc_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     else {
         return;
     };
-    let Some((route_idx, route)) = world.data.routes.route_for_spawn(npc_id, spawn_loc) else {
+    let Some((route_idx, _)) = world.data.routes.route_for_spawn(npc_id, spawn_loc) else {
         return;
     };
-    if route.nodes.is_empty() {
-        return;
-    }
-    world.objects.add_components(
-        &npc_oid,
-        WalkState {
-            route_idx,
-            node: 0,
-            forward: true,
-            travelling: false,
-            resume_at: 0,
-            fought: false,
-        },
-    );
+    begin(world, npc_oid, route_idx);
 }
 
-/// `WalkingManager.startMoving(npc, routeName)`: off to the route's first
-/// node, then along it.
+/// `WalkingManager.startMoving(npc, routeName)`: off along the route; an NPC
+/// already on a route goes on with the one it has, whatever is named (Java's
+/// "resume" branch).
 pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
     let Some(route_idx) = world
         .data
@@ -85,10 +73,42 @@ pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
         tracing::warn!("Walking route {route} does not exist.");
         return;
     };
-    let Some(first) = world.data.routes.routes[route_idx].nodes.first() else {
+    if let Some(state) = world.objects.get_component::<WalkState>(&npc_oid).copied() {
+        // A walker waiting out a node's delay is `blocked`; one travelling
+        // is sent on to its node again.
+        if state.travelling {
+            go_to_node(world, npc_oid, state.route_idx, state.node);
+        }
+        return;
+    }
+    begin(world, npc_oid, route_idx);
+}
+
+/// `startMoving`'s new walk: the first node, or the second when the NPC
+/// already stands on the first ("adjust next waypoint, if NPC spawns at first
+/// waypoint"); an NPC more than 3000 from it is teleported there; then it
+/// walks (or runs) to it at once.
+fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
+    if is_dead(world, npc_oid) {
+        return;
+    }
+    let Some(route) = world.data.routes.get(route_idx) else {
         return;
     };
-    let (x, y, z) = (first.x, first.y, first.z);
+    let Some(first) = route.nodes.first() else {
+        return;
+    };
+    let mut node = 0;
+    let mut forward = true;
+    if crate::game_loop::space::position::maybe_position(world, npc_oid)
+        .is_some_and(|p| p.x == first.x && p.y == first.y)
+        && let Some(next) = advance(route, 0, &mut forward)
+    {
+        node = next;
+    }
+    let Some(&crate::data::route_data::WalkNode { x, y, z, .. }) = route.nodes.get(node) else {
+        return;
+    };
     // `!npc.isInsideRadius3D(node, 3000)`.
     if !crate::geo::distance::within_3d_xyz(world, npc_oid, x, y, z, 3000.0) {
         super::relocate_npc(world, npc_oid, x, y, z, 0);
@@ -97,14 +117,14 @@ pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
         &npc_oid,
         WalkState {
             route_idx,
-            node: 0,
-            forward: true,
+            node,
+            forward,
             travelling: true,
             resume_at: 0,
             fought: false,
         },
     );
-    go_to_node(world, npc_oid, route_idx, 0);
+    go_to_node(world, npc_oid, route_idx, node);
 }
 
 /// Off to a node, at the pace the route gives for it.
@@ -189,32 +209,62 @@ pub(crate) fn walker_tick(world: &mut World) {
             // The `Movement` vanished, so the NPC reached `node`: bank its
             // delay, then wait (Java schedules `ArrivedTask` with the node's
             // `delay` and blocks the walk check meanwhile).
-            let delay_ticks = world
-                .data
-                .routes
-                .get(state.route_idx)
-                .and_then(|r| r.nodes.get(state.node))
+            let Some(route) = world.data.routes.get(state.route_idx) else {
+                continue;
+            };
+            let delay_ticks = route
+                .nodes
+                .get(state.node)
                 .map_or(0, |n| n.delay.max(0) as u64 * 10)
                 // `100 + delay * 1000` ms.
                 + 1;
-            if let Some(npc_id) = super::npc_id_of(world, oid) {
+            let chat = route
+                .nodes
+                .get(state.node)
+                .map(|n| n.chat.clone())
+                .unwrap_or_default();
+            // `calculateNextNode` runs on arrival. Stepping past the last node
+            // fires `ON_NPC_MOVE_ROUTE_FINISHED` on every pass, repeating or
+            // not; a `conveyor` route then teleports back to the spawn point.
+            let wraps = route.repeat_style != RepeatStyle::Random
+                && state.forward
+                && state.node + 1 == route.nodes.len();
+            let conveyor =
+                wraps && route.repeat && route.repeat_style == RepeatStyle::TeleportFirst;
+            // A route that has run out ends there, whatever its last node's
+            // delay.
+            let mut forward = state.forward;
+            let over = advance(route, state.node, &mut forward).is_none();
+            let npc_id = super::npc_id_of(world, oid);
+            if let Some(npc_id) = npc_id {
                 crate::game_loop::quests::dispatch::notify_node_arrived(world, oid, npc_id);
             }
             state.travelling = false;
             state.resume_at = world.tick + delay_ticks;
-            // `calculateNextNode` runs on arrival: a route that has run out
-            // ends there, whatever its last node's delay.
-            let mut forward = state.forward;
-            let over = world
-                .data
-                .routes
-                .get(state.route_idx)
-                .is_some_and(|r| advance(r, state.node, &mut forward).is_none());
-            if !over {
+            if over {
+                world.objects.remove_component::<WalkState>(&oid);
+            } else {
                 world.objects.add_components(&oid, state);
-                continue;
             }
-            state.resume_at = world.tick;
+            if conveyor
+                && let Some((x, y, z)) = world
+                    .objects
+                    .get_component::<crate::model::npc::Npc>(&oid)
+                    .map(|n| n.spawn_loc)
+            {
+                // `npc.teleToLocation(npc.getSpawn().getLocation())`.
+                let heading = crate::game_loop::space::position::maybe_position(world, oid)
+                    .map_or(0, |p| p.heading);
+                super::relocate_npc(world, oid, x, y, z, heading);
+            }
+            // `onArrived`: the node's `string` is said aloud.
+            if !chat.is_empty() {
+                super::say::npc_say_text(world, oid, &chat);
+            }
+            if wraps && let Some(npc_id) = npc_id {
+                crate::game_loop::quests::dispatch::notify_route_finished(world, oid, npc_id);
+            }
+            continue;
         }
 
         if world.tick < state.resume_at {
@@ -230,9 +280,6 @@ pub(crate) fn walker_tick(world: &mut World) {
         let Some(next) = next else {
             // A non-repeating route ends at its last node.
             world.objects.remove_component::<WalkState>(&oid);
-            if let Some(npc_id) = super::npc_id_of(world, oid) {
-                crate::game_loop::quests::dispatch::notify_route_finished(world, oid, npc_id);
-            }
             continue;
         };
         state.node = next;
@@ -283,11 +330,9 @@ fn advance(
                 *forward = false;
                 node -= 2;
             }
-            // `conveyor` teleports rather than walks back; without NPC
-            // teleport plumbing it behaves as `cycle` here.
-            // `TeleportFirst` would teleport rather than walk back to node 0.
-            // Not a deferral: no route in `dist/game/data` declares that repeat
-            // style, so the branch has no way to be reached.
+            // `conveyor` (the four `YeS_*` routes) has already been
+            // teleported to its spawn point on arrival (`walker_tick`); from
+            // there it walks to node 0.
             RepeatStyle::GoFirst | RepeatStyle::TeleportFirst => node = 0,
             _ => return None,
         }
