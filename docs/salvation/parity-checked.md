@@ -290,6 +290,22 @@ Audits: `parity-audit-2026-12-23-round12-items-a`, `-items-b`,
 | Clan and residence passives, Shadow Sense | fixed: clan/residence passives go through the passive gate (leader-only 32123/32124); Shadow Sense +3 accuracy at night; leader handover re-checks (J, fixed) |
 | `hate_takes_effect_once_the_calm_window_closes` failed the round-11 CI ~2% of runs | fixed on main: the fixture's damage tally armed the 1-in-500 "forget attackers" roll |
 
+## Round 13 (2026-12-24)
+
+Audits: `parity-audit-2026-12-23-round13-net-b5`, `-npc-world`,
+`-skill-objects`, `-skill-trees-item-data`, `-stat-registries`,
+`-utility-effects`.
+
+| What | Result |
+|---|---|
+| Network batch 5: trade/mail holders, pets, compound and attribute layouts, bookmarks, dialogs | fixed: hasted pet speeds in the pet window, worn pet gear listed as equipped, dialog-answer routing (merc tickets, zone save), offline-exit gates, `PRIME_SHOP_GIFT` mail type, PC café counter at enter-world |
+| The NPC world (core-model batch 11) | fixed: struck guards call the post, raid bosses no longer wander (grand bosses too, J, fixed), raid spawn music, instance spawns tagged before they show, `Monster.doCast` buff refusal (AI casts only: scripts like the Maguen plasma keep theirs, J, fixed) |
+| Skill objects: cubics, traps, decoys, transforms (core-model batch 12) | fixed: cubic target/HP/range/reuse rules, heal cubic covers summons and skips the dead (J, fixed), real Confusion Decoy, transform gates (Gracia fliers, sieges) and side effects, `SkillLearn.column` read from `column` (J, fixed) |
+| Skill trees, enchanting, item systems (managers/data batch 3) | fixed: talisman sub-levels (26 variants now grant their own effects), option passives get all effects, buy-list repeats replace in place, cursed-weapon level/save/second-pickup, `getAllAvailableSkills` ported whole, magic-blunt appearance (J, fixed) |
+| Plain stat effects and the registries (handlers batch 11) | fixed: an effect with no `<amount>` no longer drops its buff, `MaxHp/MaxMp/MaxCp` `heal`, augment options build through the effect registry |
+| Utility effects (handlers batch 10) | fixed: Scrolls of Escape and residence escapes scatter by `MaxOffsetOnTeleport`, fliers escape to town, `TeleportToNpc` hop radius, `ResetInstanceEntry` resets, `TeleportToTarget` zone revalidation (J, fixed), fame scrolls refresh the window (J, fixed) |
+| Merge: 19 failures | the `Monster.doCast` gate had stopped script casts (Maguen plasma, Baium, Valakas, Antharas, Rifter…), moved to the AI path; fixture and count updates for the faithful cursed level, buy-list dedup and auto-learn max-level filter |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),
