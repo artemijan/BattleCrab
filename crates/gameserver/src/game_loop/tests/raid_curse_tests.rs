@@ -89,6 +89,20 @@ fn eight_levels_above_is_not_cursed() {
     );
 }
 
+/// Round 9: `attacker.getLevel()` — any creature over the gap is cursed, not
+/// only a player: a summon (by its own level) or, as here, an NPC.
+#[test]
+fn an_over_levelled_non_player_attacker_is_cursed_too() {
+    let (mut world, _db, _l) = curse_world();
+    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
+    let hitter = BOSS + 1;
+    add_test_npc(&mut world, hitter, 29003, "Monster", 29, 80, 0, 0);
+
+    crate::game_loop::raid_curse::on_raid_attacked(&mut world, BOSS, hitter);
+    assert!(has_buff(&world, hitter, RAID_CURSE2));
+}
+
 /// An ordinary monster never curses, however over-levelled the attacker.
 #[test]
 fn an_ordinary_monster_does_not_curse() {

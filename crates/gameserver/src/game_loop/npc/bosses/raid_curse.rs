@@ -56,23 +56,36 @@ fn is_raid_template(world: &World, npc_id: i32) -> bool {
         .is_some_and(|t| matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss"))
 }
 
-/// The shared gate: curse enabled, the NPC curses, the actor is a player, and
-/// they are more than 8 levels above it.
-fn should_curse(world: &World, npc_oid: i32, player_oid: i32) -> bool {
+/// The shared gate: curse enabled, the NPC curses, and the actor is more
+/// than 8 levels above it. `Attackable.reduceCurrentHp` reads
+/// `attacker.getLevel()` of whatever hit it — a pet's own level, a
+/// servitor's or a monster's template level — not only a player's; the
+/// post-cast scan admits players alone before it gets here.
+fn should_curse(world: &World, npc_oid: i32, actor_oid: i32) -> bool {
     if world.cfg.npc.disable_raid_curse {
         return false;
     }
     if !gives_raid_curse(world, npc_oid) {
         return false;
     }
-    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
+    let level = if let Some(p) = world.objects.get_component::<Player>(&actor_oid) {
+        p.level
+    } else if let Some(pet) = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&actor_oid)
+    {
+        pet.level
+    } else if let Some(level) = lvl_of_npc(world, actor_oid) {
+        level
+    } else {
         return false;
     };
     let boss_level = lvl_of_npc(world, npc_oid).unwrap_or(0);
-    p.level > boss_level + LEVEL_GAP
+    level > boss_level + LEVEL_GAP
 }
 
-/// `Attackable.reduceCurrentHp` — an over-levelled attacker is petrified.
+/// `Attackable.reduceCurrentHp` — an over-levelled attacker is petrified,
+/// a summon as much as a player.
 ///
 /// Java's own comment: *"In retail you deal damage to raid before curse."* So
 /// this is called **after** the damage lands, and the hit that triggers the

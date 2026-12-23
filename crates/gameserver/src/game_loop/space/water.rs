@@ -156,7 +156,16 @@ pub(crate) fn drown_tick(world: &mut World) {
         // **true**, so CP does not soak it. Routing this through the ordinary
         // player-damage path would have let a full CP bar hold its breath
         // indefinitely.
-        crate::game_loop::combat::player_receive_damage_ex(world, oid, oid, reduce_hp, true);
+        crate::game_loop::combat::player_receive_damage_ex(
+            world,
+            oid,
+            oid,
+            reduce_hp,
+            crate::game_loop::combat::DamageHit {
+                direct_to_hp: true,
+                ..Default::default()
+            },
+        );
         // Its own attacker, so only an "attack has been blocked" can show.
         crate::game_loop::combat::send_damage_message(
             world,

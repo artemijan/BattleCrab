@@ -212,9 +212,9 @@ fn a_summon_killing_a_player_gives_its_owner_the_karma() {
     );
 }
 
-/// **A duel never kills** (G20's invariant). The lethal guard resolves the
-/// attacker to its acting player, or a summon's blow slips past it and really
-/// kills the opponent.
+/// **A duel never kills** (G20's invariant). Round 9: `PlayerStatus.reduceHp`
+/// stops any lethal blow on a duellist at 1 HP, a summon's included, and
+/// reports the defeat — the summon side wins on the next condition check.
 #[test]
 fn a_summons_blow_cannot_kill_a_duel_opponent() {
     let (mut world, _db, _l) = servitor_world();
@@ -252,6 +252,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
             instance_id: 0,
             defeated: Vec::new(),
             winner_team: 0,
+            interrupted: false,
         },
     );
     world
@@ -260,18 +261,19 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
         .unwrap()
         .cur_hp = 50.0;
 
-    let capped =
-        crate::game_loop::combat::duel::duel_lethal_guard(&mut world, servitor, foe_player, 9999.0);
-    assert!(capped, "the summon's lethal blow was capped");
-    // The cap sets 1 HP and ends the duel, and ending it runs
-    // `restorePlayerConditions`, which heals both sides — so the observable
-    // post-condition is "alive", not "at 1 HP".
-    let v = world.objects.get_component::<Vitals>(&foe_player).unwrap();
-    assert!(
-        !v.dead && v.cur_hp > 0.0,
-        "the duel opponent survived ({} HP)",
-        v.cur_hp
+    // Far past CP and HP together, through the real damage path.
+    combat::apply_physical_damage(
+        &mut world,
+        servitor,
+        foe_player,
+        1_000_000.0,
+        combat::DamageHit::default(),
     );
+    let v = world.objects.get_component::<Vitals>(&foe_player).unwrap();
+    assert!(!v.dead, "the duel opponent survived");
+    assert_eq!(v.cur_hp, 1.0, "stopped at 1 HP");
+    assert_eq!(world.duels[&1].winner_team, 1, "the owner's side won");
+    assert_eq!(world.duels[&1].defeated, vec![foe_player]);
 }
 
 /// The clan-war kill counter also follows the acting player: a kill by the

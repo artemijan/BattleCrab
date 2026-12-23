@@ -252,7 +252,16 @@ pub(crate) fn falling_damage_tick(world: &mut World) {
         // null, false, true, false, false)` — attacker is the faller, and
         // `directlyToHp` is **true**, so a full CP bar does not absorb a fall.
         let applied = (damage as f64).min(cur_hp - 1.0);
-        crate::game_loop::combat::player_receive_damage_ex(world, oid, oid, applied, true);
+        crate::game_loop::combat::player_receive_damage_ex(
+            world,
+            oid,
+            oid,
+            applied,
+            crate::game_loop::combat::DamageHit {
+                direct_to_hp: true,
+                ..Default::default()
+            },
+        );
         // Its own attacker, so only an "attack has been blocked" can show.
         crate::game_loop::combat::send_damage_message(
             world,

@@ -151,10 +151,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/Attackable.java` | 1892 | partial | model/npc.rs, game_loop/combat/death/rewards.rs | parity-audit-2026-12-22 §A Drops, Exp and SP (calculateExpAndSp, reward split, drop owner, raid drops); parity-audit-2026-12-23-round3 heroes 2.2 (raid points); parity-audit-2026-12-23-round4-manor (setSeeded). Missing: hate list (addDamageHate/reduceHate/getMostHated), over-hit, command-channel loot claim, champion, returnHome, sweep/spoil state |
+| `actor/Attackable.java` | 1892 | partial | model/npc.rs, game_loop/combat/death/rewards.rs, game_loop/combat/damage.rs, game_loop/npc/ai/hate.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §5: hate list, getHating, over-hit, CC loot claim, raid curse, sweep flag); parity-audit-2026-12-22 §A Drops, Exp and SP; parity-audit-2026-12-23-round3 heroes 2.2 (raid points); parity-audit-2026-12-23-round4-manor (setSeeded). Not reached: returnHome; champion instance gate left (ChampionEnable off) |
 | `actor/Creature.java` | 6119 | partial | game_loop/combat/, game_loop/skills/, game_loop/space/ | audited, round 8 (parity-audit-2026-12-23-round8-creature); also removeSkill (round 3 heroes 2.5) and the shot recharge (parity-audit-2026-12-22 Shots). Not reached: broadcastMoveToLocation, NPC broadcastStatusUpdate, DOUBLE_CAST, AI wiring, stat accessors. Left: mid-walk speed change, player walk z, NPC no-path fallbacks, the cast break's place in doAttack, swing timing by weapon type |
-| `actor/Npc.java` | 2052 | partial | model/npc.rs, game_loop/npc/mod.rs | only rechargeShots (parity-checked, second pass). Not compared: onBypass/showChatWindow, doDie (mp reward), getCastle/getClanHall, broadcastSay, spawn/decay |
-| `actor/Playable.java` | 338 | ported, not audited | game_loop/combat/pvp.rs |  |
+| `actor/Npc.java` | 2052 | partial | model/npc.rs, game_loop/npc/mod.rs, game_loop/combat/target.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §6: showChatWindow, doDie and the MP reward, canInteract); rechargeShots (second pass). Not reached: getCastle/getClanHall, sendInfo. Left: showChatWindow's ActionFailed outside the click path, the NPC_GENERAL say radius |
+| `actor/Playable.java` | 338 | partial | game_loop/combat/pvp.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §6: doDie; isPlayable in the damage path §1.1). Not reached: checkIfPvP and the rest past doDie |
 | `actor/Player.java` | 15366 | partial | model/mod.rs, game_loop/character/, game_loop/combat/death/ | compared slices: sitDown/standUp, death and karma/PK/PvP, reviveRequest, setPlayerClass, setActiveClass/subclass add, rewardSkills/removeSkill, setHero, private-store paths, enchant gates (parity-audit-2026-12-22 §A–F, parity-audit-2026-12-22-round2 §1, parity-audit-2026-12-23-round3 heroes, parity-audit-2026-12-23-round4-fishing §7). Not compared: most of the 15k lines (equip/use item, teleport, logout/deleteMe, onPlayerEnter tasks, recommendations, vitality, mount, observer, fame, inventory hooks, store/load) |
 | `actor/Summon.java` | 1203 | partial | game_loop/servitor/mod.rs | parity-audit-2026-12-22-round2 pets §1–2, §5 (summon/unsummon, spawn packets, control). Not reached: SummonInfo, sendDamageMessage/reduceCurrentHp, isAutoAttackable, invul under spawn protection |
 | `actor/Tower.java` | 78 | ported, not audited | game_loop/siege/battlefield.rs |  |
@@ -366,13 +366,13 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/status/AttackableStatus.java` | 84 | ported, not audited | game_loop/combat/damage.rs |  |
-| `actor/status/CreatureStatus.java` | 428 | ported, not audited | game_loop/stats/regen.rs, game_loop/combat/damage.rs |  |
-| 5 files: DoorStatus, FolkStatus, NpcStatus, PetStatus, PlayableStatus | 278 | ported, not audited | game_loop/combat/damage.rs |  |
-| `actor/status/PlayerStatus.java` | 442 | partial | game_loop/combat/damage.rs | parity-audit-2026-12-22-round2 pets 2 (transfer-damage rounding in reduceHp); Olympiad fall not reached (parity-audit-2026-12-23-round3) |
-| `actor/status/SiegeFlagStatus.java` | 55 | ported, not audited | game_loop/combat/damage.rs |  |
-| `actor/status/StaticObjectStatus.java` | 37 | ported, not audited | game_loop/combat/damage.rs |  |
-| `actor/status/SummonStatus.java` | 130 | ported, not audited | game_loop/combat/damage.rs |  |
+| `actor/status/AttackableStatus.java` | 84 | audited, round 9 | game_loop/combat/damage.rs | parity-audit-2026-12-23-round9-hp-npc §3.3 |
+| `actor/status/CreatureStatus.java` | 428 | partial | game_loop/stats/regen.rs, game_loop/combat/damage.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §4). Not reached: NPC MP-only regen StatusUpdate. Left: regen task phase |
+| 5 files: DoorStatus, FolkStatus, NpcStatus, PetStatus, PlayableStatus | 278 | audited, round 9 | game_loop/combat/damage.rs, data/npc_data.rs | parity-audit-2026-12-23-round9-hp-npc §2-3 |
+| `actor/status/PlayerStatus.java` | 442 | partial | game_loop/combat/damage.rs, game_loop/combat/duel.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §1); parity-audit-2026-12-22-round2 pets 2 (transfer-damage rounding). Not reached: the olympiad branch at 0 HP. Left: attacker ACTIVE/ActionFailed and disableAllSkills on a duel defeat |
+| `actor/status/SiegeFlagStatus.java` | 55 | audited, round 9 | game_loop/combat/damage.rs | parity-audit-2026-12-23-round9-hp-npc §3.4 (round 8 F16) |
+| `actor/status/StaticObjectStatus.java` | 37 | audited, round 9 | game_loop/combat/damage.rs | parity-audit-2026-12-23-round9-hp-npc §3.4 |
+| `actor/status/SummonStatus.java` | 130 | audited, round 9 | game_loop/combat/damage.rs | parity-audit-2026-12-23-round9-hp-npc §2 |
 
 ### `actor/tasks/attackable`
 

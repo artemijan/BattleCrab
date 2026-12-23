@@ -225,3 +225,115 @@ fn a_grudge_seeded_across_the_map_is_not_a_forget() {
     assert_eq!(hate_count(&world), 1, "the seeded grudge survives");
     assert_ne!(global_aggro(&world), -25, "no spurious stand-down");
 }
+
+// ---------------------------------------------------------------------------
+// Round 9: what a hit puts on the list, and what `getHating` strikes off.
+// ---------------------------------------------------------------------------
+
+fn info_of(world: &World, npc: i32, attacker: i32) -> Option<(f64, f64)> {
+    world
+        .objects
+        .get_component::<AggroList>(&npc)
+        .and_then(|a| a.0.get(&attacker))
+        .map(|i| (i.hate, i.damage))
+}
+
+/// `Attackable.addDamage`: `(long) damage * 100 / (getLevel() + 7)`, whole
+/// numbers, on the `(int)` damage; a blow whose hate comes to 0 still adds 1
+/// (`addDamageHate`'s `aggro == 0` arm), and the tally sums whole damage.
+#[test]
+fn a_hits_hate_is_whole_numbers_and_never_zero() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
+
+    combat::npc_receive_damage(&mut world, MOB, PLAYER, 10.9, combat::DamageHit::SKILL);
+    assert_eq!(
+        info_of(&world, MOB, PLAYER),
+        Some((37.0, 10.0)),
+        "1000 / 27 = 37"
+    );
+    combat::npc_receive_damage(&mut world, MOB, PLAYER, 0.2, combat::DamageHit::SKILL);
+    assert_eq!(
+        info_of(&world, MOB, PLAYER),
+        Some((38.0, 10.0)),
+        "a 0 hate blow adds 1"
+    );
+}
+
+/// `FolkStatus.reduceHp` is empty and a `Folk` is no `Attackable`: a
+/// merchant someone forced an attack on keeps its HP and takes no grudge.
+#[test]
+fn a_merchant_takes_no_damage_and_no_hate() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    let merchant = NPC_OID + 1;
+    add_test_npc(&mut world, merchant, MOB_ID + 1, "Merchant", 20, 100, 0, 0);
+    let hp = world
+        .objects
+        .get_component::<Vitals>(&merchant)
+        .unwrap()
+        .cur_hp;
+
+    combat::apply_physical_damage(
+        &mut world,
+        PLAYER,
+        merchant,
+        10_000.0,
+        combat::DamageHit::default(),
+    );
+    let v = world.objects.get_component::<Vitals>(&merchant).unwrap();
+    assert!(!v.dead);
+    assert_eq!(v.cur_hp, hp);
+    assert_eq!(
+        info_of(&world, merchant, PLAYER),
+        None,
+        "no hate list entry"
+    );
+}
+
+/// `addDamageHate`: an untargetable NPC a player summoned (a symbol totem
+/// casting as itself) hands its damage and hate to that player.
+#[test]
+fn a_players_totem_hands_its_hate_to_the_player() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
+    let totem = NPC_OID + 2;
+    let mut t = crate::data::npc_data::default_template(MOB_ID + 2);
+    t.type_name = "EffectPoint".into();
+    t.targetable = false;
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(&mut world, totem, MOB_ID + 2, "EffectPoint", 1, 50, 0, 0);
+    world.objects.add_components(
+        &totem,
+        crate::model::components::summons::SummonerRef(PLAYER),
+    );
+
+    combat::npc_receive_damage(&mut world, MOB, totem, 27.0, combat::DamageHit::SKILL);
+    assert_eq!(info_of(&world, MOB, PLAYER), Some((100.0, 27.0)));
+    assert_eq!(info_of(&world, MOB, totem), None, "the totem holds nothing");
+}
+
+/// `Attackable.getHating`: a hated player who turned invulnerable is struck
+/// off the list when the mob weighs its pick, and the mob does not engage.
+#[test]
+fn an_invulnerable_target_is_struck_off_when_weighed() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    mob_hating_player(&mut world, 100.0);
+    world.objects.add_components(
+        &PLAYER,
+        AdminFlags {
+            invul: true,
+            ..Default::default()
+        },
+    );
+    drain(&mut rx);
+
+    for _ in 0..11 {
+        ai::npc_ai_tick(&mut world);
+    }
+    assert_eq!(hate_count(&world), 0, "struck off");
+    assert_eq!(intention(&world), NpcIntention::Active);
+}

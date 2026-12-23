@@ -86,6 +86,10 @@ pub struct Duel {
     /// 0 = undecided; 1/2 = that team was declared winner (Java's
     /// `DUELSTATE_WINNER` on the leaders, read by the tick).
     pub winner_team: u8,
+    /// A duellist set `DUELSTATE_INTERRUPTED`: hit by a player from outside
+    /// the duel, or hitting an NPC or a stranger's summon. A 1v1 is cancelled
+    /// on the next condition check; a party duel ignores it, as in Java.
+    pub interrupted: bool,
 }
 
 impl Duel {
@@ -115,6 +119,31 @@ impl Duel {
         } else {
             0
         }
+    }
+
+    /// The duellist's side: its roster in a party duel, A = 1 / B = 2 in a
+    /// 1v1, 0 for a stranger.
+    fn side_of(&self, oid: i32) -> u8 {
+        if self.party {
+            self.team_of(oid)
+        } else if oid == self.player_a {
+            1
+        } else if oid == self.player_b {
+            2
+        } else {
+            0
+        }
+    }
+
+    /// `getDuelState() == DUELSTATE_DEAD || == DUELSTATE_WINNER`: knocked
+    /// out, or on the side already declared winner (a party surrender sets
+    /// the same two states, `doSurrender`).
+    fn out_of_the_fight(&self, oid: i32) -> bool {
+        let side = self.side_of(oid);
+        if self.defeated.contains(&oid) || (self.winner_team != 0 && side == self.winner_team) {
+            return true;
+        }
+        self.party && self.surrender != 0 && side != 0
     }
 }
 
@@ -168,6 +197,68 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
 
 pub(crate) fn is_in_duel(world: &World, oid: i32) -> bool {
     world.objects.has_component::<DuelRef>(&oid)
+}
+
+/// `Player.isInDuel()`: the duel id once `startDuel` ran `setInDuel` — the
+/// countdown is over. During the countdown Java has only `_startingDuel`.
+fn live_duel_id(world: &World, oid: i32) -> Option<u32> {
+    let id = world.objects.get_component::<DuelRef>(&oid)?.0;
+    world
+        .duels
+        .get(&id)
+        .is_some_and(|d| d.countdown <= 0)
+        .then_some(id)
+}
+
+fn interrupt(world: &mut World, duel_id: u32) {
+    if let Some(d) = world.duels.get_mut(&duel_id) {
+        d.interrupted = true;
+    }
+}
+
+/// `PlayerStatus.reduceHp`'s duel block, for a hit on `victim` by the player
+/// `attacker`: a duellist knocked out or already declared winner takes no
+/// player's damage (true = drop the hit), and a hit from a player outside
+/// the duel interrupts it.
+pub(crate) fn player_hit_blocked(world: &mut World, victim: i32, attacker: i32) -> bool {
+    let Some(id) = live_duel_id(world, victim) else {
+        return false;
+    };
+    if world
+        .duels
+        .get(&id)
+        .is_some_and(|d| d.out_of_the_fight(victim))
+    {
+        return true;
+    }
+    if world
+        .objects
+        .get_component::<DuelRef>(&attacker)
+        .map(|r| r.0)
+        != Some(id)
+    {
+        interrupt(world, id);
+    }
+    false
+}
+
+/// `NpcStatus.reduceHp` / `SummonStatus.reduceHp`: a duelling player who
+/// hits an NPC, or a summon whose owner is not in the same duel, interrupts
+/// the duel. Only a player attacker counts (`attacker.asPlayer()`): a
+/// duellist's summon may fight on.
+pub(crate) fn interrupt_on_npc_hit(world: &mut World, npc: i32, attacker: i32) {
+    if !world.objects.has_component::<Player>(&attacker) {
+        return;
+    }
+    let Some(id) = live_duel_id(world, attacker) else {
+        return;
+    };
+    let same_duel = crate::game_loop::servitor::owner_of(world, npc)
+        .and_then(|owner| world.objects.get_component::<DuelRef>(&owner))
+        .is_some_and(|r| r.0 == id);
+    if !same_duel {
+        interrupt(world, id);
+    }
 }
 
 /// Are these two currently dueling *each other*? Damage between them is
@@ -553,6 +644,7 @@ fn start_countdown(
             instance_id: 0,
             defeated: Vec::new(),
             winner_team: 0,
+            interrupted: false,
         },
     );
     // Everyone is "in" the duel from the countdown on, so nobody can be
@@ -733,33 +825,34 @@ pub(crate) fn handle_tick(world: &mut World, duel_id: u32) {
         end_duel(world, duel_id, DuelResult::Canceled);
         return;
     }
-    if duel.party {
-        // A team already declared winner (the defeat rule) ends it.
-        match duel.winner_team {
-            1 => {
-                end_duel(
-                    world,
-                    duel_id,
-                    DuelResult::Win {
-                        winner: a,
-                        loser: b,
-                    },
-                );
-                return;
-            }
-            2 => {
-                end_duel(
-                    world,
-                    duel_id,
-                    DuelResult::Win {
-                        winner: b,
-                        loser: a,
-                    },
-                );
-                return;
-            }
-            _ => {}
+    // A side already declared winner (`onPlayerDefeat`) ends it, for a 1v1
+    // and a party duel alike.
+    match duel.winner_team {
+        1 => {
+            end_duel(
+                world,
+                duel_id,
+                DuelResult::Win {
+                    winner: a,
+                    loser: b,
+                },
+            );
+            return;
         }
+        2 => {
+            end_duel(
+                world,
+                duel_id,
+                DuelResult::Win {
+                    winner: b,
+                    loser: a,
+                },
+            );
+            return;
+        }
+        _ => {}
+    }
+    if duel.party {
         if world.tick >= duel.ends_at_tick {
             end_duel(world, duel_id, DuelResult::Canceled);
             return;
@@ -783,6 +876,11 @@ pub(crate) fn handle_tick(world: &mut World, duel_id: u32) {
         }
     }
     if world.tick >= duel.ends_at_tick {
+        end_duel(world, duel_id, DuelResult::Canceled);
+        return;
+    }
+    // "Duel was interrupted e.g.: player was attacked by mobs / other players".
+    if duel.interrupted {
         end_duel(world, duel_id, DuelResult::Canceled);
         return;
     }
@@ -861,69 +959,60 @@ pub(crate) fn end_duel(world: &mut World, duel_id: u32, result: DuelResult) {
     }
 }
 
-/// A duel never actually kills: Java stops the loser at 1 HP and ends the duel
-/// instead. Called from the damage path before death is decided.
+/// A duel never actually kills: `PlayerStatus.reduceHp`'s `newHp <= 0` arm.
+/// Called at the HP cut, after the CP pool and the cheat-death check, with
+/// the damage left for HP: any blow that would drop a duellist of a live duel
+/// to 0 — a player's, a summon's or a monster's — leaves them at 1 HP and
+/// reports the defeat (`DuelManager.onPlayerDefeat`). The duel then ends on
+/// its next condition check.
 ///
-/// Returns true when the blow was capped, i.e. the target is a duel opponent of
-/// the attacker and this hit would have finished them.
-pub(crate) fn duel_lethal_guard(
-    world: &mut World,
-    attacker: i32,
-    target: i32,
-    damage: f64,
-) -> bool {
-    // The duellist is the acting player: a summon carries no `DuelRef`, so
-    // without resolving, its blow is not recognised as duel damage and slips
-    // past the cap — really killing the opponent and breaking the invariant
-    // this function exists to hold.
-    let attacker = crate::game_loop::combat::pvp::acting_player(world, attacker);
-    if !are_dueling(world, attacker, target) {
-        return false;
-    }
-    let Some(v) = world.objects.get_component::<Vitals>(&target) else {
+/// Returns true when the blow was capped.
+pub(crate) fn duel_lethal_guard(world: &mut World, target: i32, damage: f64) -> bool {
+    let Some(duel_id) = live_duel_id(world, target) else {
         return false;
     };
-    if damage < v.cur_hp {
+    let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
+        return false;
+    };
+    if v.cur_hp - damage > 0.0 {
         return false;
     }
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&target) {
-        v.cur_hp = 1.0;
-    }
-    let Some(duel_id) = world.objects.get_component::<DuelRef>(&target).map(|r| r.0) else {
-        return true;
-    };
-    let is_party = world.duels.get(&duel_id).is_some_and(|d| d.party);
-    if is_party {
-        // Java `onPlayerDefeat`, quirk included: the knockout hands the WIN
-        // to the attacker's team as long as a teammate of the victim still
-        // stands; felling the LAST member sets no winner, and the bout runs
-        // to its timeout tie. (Retail surely meant last-man-standing — port
-        // the behaviour, not the intent.)
-        if let Some(d) = world.duels.get_mut(&duel_id) {
-            if !d.defeated.contains(&target) {
-                d.defeated.push(target);
-            }
-            let victim_team = d.team_of(target);
-            let teammate_standing = match victim_team {
-                1 => d.team_a.iter().any(|m| !d.defeated.contains(m)),
-                2 => d.team_b.iter().any(|m| !d.defeated.contains(m)),
-                _ => false,
-            };
-            if teammate_standing && d.winner_team == 0 {
-                d.winner_team = if victim_team == 1 { 2 } else { 1 };
-            }
-        }
-        return true;
-    }
-    end_duel(
-        world,
-        duel_id,
-        DuelResult::Win {
-            winner: attacker,
-            loser: target,
-        },
-    );
+    v.cur_hp = 1.0;
+    on_player_defeat(world, duel_id, target);
     true
+}
+
+/// `Duel.onPlayerDefeat`: the victim is `DUELSTATE_DEAD`; in a 1v1 the other
+/// side wins. In a party duel, Java quirk ported as behaviour: the knockout
+/// hands the WIN to the other team as long as a teammate of the victim still
+/// stands; felling the LAST member sets no winner, and the bout runs to its
+/// timeout tie. (Retail surely meant last-man-standing.)
+fn on_player_defeat(world: &mut World, duel_id: u32, target: i32) {
+    let Some(d) = world.duels.get_mut(&duel_id) else {
+        return;
+    };
+    if !d.defeated.contains(&target) {
+        d.defeated.push(target);
+    }
+    let victim_side = d.side_of(target);
+    let other_side = if victim_side == 1 { 2 } else { 1 };
+    // A side already declared winner stays so (the tick ends the duel
+    // within the second).
+    if d.winner_team != 0 {
+        return;
+    }
+    if !d.party {
+        d.winner_team = other_side;
+        return;
+    }
+    let teammate_standing = match victim_side {
+        1 => d.team_a.iter().any(|m| !d.defeated.contains(m)),
+        2 => d.team_b.iter().any(|m| !d.defeated.contains(m)),
+        _ => false,
+    };
+    if teammate_standing {
+        d.winner_team = other_side;
+    }
 }
 
 // ---------------------------------------------------------------------------

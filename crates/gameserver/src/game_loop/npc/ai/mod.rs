@@ -300,7 +300,7 @@ fn region_active(world: &World, npc_oid: i32) -> bool {
 pub(crate) mod faction;
 pub(crate) mod follow;
 pub(crate) mod friendly;
-mod hate;
+pub(crate) mod hate;
 mod intentions;
 mod movement;
 pub(crate) mod perception;
@@ -311,7 +311,7 @@ use crate::game_loop::net::broadcast::broadcast_near_region_in;
 pub(crate) use faction::faction_call_on_kill;
 #[cfg(test)]
 pub(crate) use faction::on_faction_call_script_for_test;
-use hate::check_hate;
+use hate::{check_hate, get_hating};
 pub(crate) use hate::{clear_aggro, go_calm, on_forget_object, stop_npc};
 pub(crate) use intentions::{
     force_attack_target, set_active_intention, set_attack_intention, set_move_to_intention,
