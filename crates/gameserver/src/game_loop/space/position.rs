@@ -943,6 +943,8 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         if player.blink_active {
             player.blink_active = false;
         } else {
+            // F278: Java compares its stale `realZ`, grounding a descending
+            // flyer or swimmer; `pos.z` already holds the client's z there.
             let z = if pos.z > pkt.z {
                 geo.get_height(pkt.x, pkt.y, pos.z)
             } else {

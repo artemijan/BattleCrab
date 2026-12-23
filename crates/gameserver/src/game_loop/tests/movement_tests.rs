@@ -477,6 +477,47 @@ fn validate_position_reconciles_client_and_server() {
     assert_eq!((c.x, c.y, c.z), (3000, 1000, 0));
 }
 
+/// F278: a flyer or swimmer who went down and is out of sync keeps the
+/// client's z. Java's stale `realZ` would put them on the geodata ground
+/// (z 0 here), the terrain under the wyvern or the sea floor.
+#[test]
+fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
+    let (mut world, ..) = test_world();
+    install_wall_region(&mut world);
+
+    // Wyvern rider at z 1500 reports 2000 units east and 700 lower.
+    let _rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 1500);
+    {
+        let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        speeds.run_spd = 600.0;
+        speeds.running = true;
+    }
+    world.objects.get_component_mut::<Player>(&4001).unwrap().mount_type = 2;
+    // Set the server z outright: the old-z code would ground anything above 800.
+    world.objects.get_component_mut::<Position>(&4001).unwrap().z = 1500;
+    handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, 800, 0));
+    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    assert_eq!((pos.x, pos.y, pos.z), (3000, 1000, 800), "flyer stays aloft");
+
+    // Swimmer at z 300 reports 2000 units east and 200 lower (under the
+    // fall threshold, so the fall check stays out of it).
+    let _rx = ingame_player(&mut world, 2, 4002, 1000, 1000, 300);
+    {
+        let speeds = world.objects.get_component_mut::<Speeds>(&4002).unwrap();
+        speeds.swim_run_spd = 600.0;
+        speeds.running = true;
+        speeds.swimming = true;
+    }
+    world.objects.get_component_mut::<Position>(&4002).unwrap().z = 300;
+    handle_validate_position(&mut world, 2, &validate_position_body(3000, 1000, 100, 0));
+    let pos = world.objects.get_component::<Position>(&4002).unwrap();
+    assert_eq!(
+        (pos.x, pos.y, pos.z),
+        (3000, 1000, 100),
+        "swimmer stays in the water"
+    );
+}
+
 /// `ValidatePosition` is ignored while teleporting (Java's `isTeleporting()`
 /// bail): during a far teleport the client keeps reporting its OLD position
 /// until the destination region loads — without the bail the desync snap
