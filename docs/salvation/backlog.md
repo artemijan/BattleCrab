@@ -1,0 +1,482 @@
+# Salvation parity backlog
+
+Every item the Salvation parity audits (`parity-audit-*.md`) left unfixed,
+in one list. It is to be worked through right after the parity rounds
+finish. Tick an item when it is fixed, then remove it; when a whole group
+is done, remove the group.
+
+Already tracked elsewhere, not repeated here: the "Still open" lists in `docs/PLAN_SALVATION.md` (what Salvation's datapack leaves out, and the dashboard icon atlas).
+
+Each line: severity, what differs, and the audit it comes from (file name
+without the `parity-audit-2026-12-2x-` prefix, then the section). Severity:
+**V** visible in ordinary play, **M** minor or edge case, **J** Java's own
+bug (the port copies it, or departs from it and needs a decision). Items
+marked "Not compared" / "Not audited" were never checked against Java and
+need an audit first. V items come first in each group.
+
+## Items
+
+- [ ] **V** Augment/option `AttackTrait` and `DefenceTrait` effects (340 + 672 options) do nothing: the option runtime (`game_loop/stats/options.rs`) folds only stat modifiers; needs a trait fold on equip/unequip — round13-stat-registries §3.3, round13-skill-trees-item-data §8
+- [ ] **V** Cursed weapon drop: Java's checkDrop excludes Defender/Guard/GrandBoss/FeedableBeast/FortCommander and drops through dropItem (scatter, instance, 15 s protection); the port refuses cursed killers and every raid, drops on the exact spot with no protection, and checks the cursed branch before the pickup gates — round13-skill-trees-item-data §7.1.5
+- [ ] **M** Freight to an offline recipient is refused after the fact (items and fee come back a moment later); Java refuses up front — 2026-12-22 §Status (Freight)
+- [ ] **M** Not compared: augment options when equipped — instant option effects, reuse-timestamp restore (SkillCoolTime), subclass-change removeBonus vs Options.apply/remove — 2026-12-22-round2 §Crafting/augment, Not reached
+- [ ] **M** Not compared: how enchanting interacts with augments and attributes — 2026-12-22-round2 §Crafting/augment, Not reached
+- [ ] **M** Fishing: CharInfo writes zeros for the bob after fishing; Java writes the last bob location (zeros after a failed cast) with flag 0 — round4-fishing §4.11
+- [ ] **M** addAdena callers' messages "You have failed to earn $s1 adena." and "You have exceeded your out-of-pocket adena limit." not sent (the cap itself is fixed) — round10-player-a §4.1
+- [ ] **M** Not audited: recipe book registerCommonRecipeList/registerDwarvenRecipeList/unregisterRecipeList and their DB writes — round10-player-a §Not reached
+- [ ] **M** Not audited: addItem(Item)'s cursed-weapon and combat-flag branches, addAncientAdena/reduceAncientAdena — round10-player-a §Not reached
+- [ ] **M** Not audited: storeItemReuseDelay and the premium item list (loadPremiumItemList, updatePremiumItem, deletePremiumItem) — round10-player-b §Not reached
+- [ ] **M** Not audited: restoreRecipeBook's dwarven/common split per class index, restoreCharData's pet inventory restore — round10-player-b §Not reached
+- [ ] **M** `add_item_dropping_overflow` does not drop-protect the item for the player (Java dropItem(..., true, true)) — round10-player-b §Not reached
+- [ ] **M** RequestDropItem: the toss DropItem packet for a player's drop writes 0 for augmented/soul-crystal count, because `spawn_ground_item` broadcasts before the caller attaches `carried` (42 call sites) — round11-inventory-packets §2.2
+- [ ] **M** RequestDropItem of a worn item: the port unequips with an InventoryUpdate; Java uses unEquipItemInSlot + broadcastUserInfo + a full sendItemList() — round11-inventory-packets §2.3
+- [ ] **M** RequestDropItem: the flood gate is charged before the dead check; Java returns for a dead player first — round11-inventory-packets §2.4
+- [ ] **M** ItemLifeTime: an item moved into the bag with under 1 min left can outlive its stamp by up to a minute; timed items in a pet bag, clan warehouse or mail are not swept — round12-item-conditions-timers §3.1
+- [ ] **M** ItemAppearance: a look on a warehoused item ends only at the next load; the whole UserInfo is sent instead of Java's update — round12-item-conditions-timers §3.3
+- [ ] **M** ItemsAutoDestroy: Java sweeps every 5 s (up to 5 s late); the port fires exactly on the delay — round12-item-conditions-timers §3.4.3
+- [ ] **M** BuyList restock: Java's sweep runs every 60 s; the port fires on the exact deadline — round12-item-conditions-timers §3.5.2
+- [ ] **M** Inventory.reloadEquippedItems on a subclass switch not ported: no re-add of item skills the new expertise allows, no re-fired ON_EQUIP/ON_UNEQUIP skills (agathion summons), no re-derived armor sets — round12-items-a §1.4
+- [ ] **M** Double-clicking arrows/bolts does nothing (`is_worn_by_use` excludes them); Java equips them through equipItem with the same-grade gate — round12-items-a §2.3
+- [ ] **M** Inventory.restore does not move a non-hero's worn hero item back to the bag at login — round12-items-a §2.4
+- [ ] **M** destroyItemByItemId: Java destroys nothing when a multi-count destroy of a non-stackable finds too few unworn copies; the port clamps — round12-items-a §3.1
+- [ ] **M** WeaponType.ETC folds into None in `kinds.rs` (44 dist items), so its own attack trait is lost and FIST's is used — round12-items-a §5.2
+- [ ] **M** Not compared: Item.setEnchantLevel agathion sub-skill swap and clearArmorSetEnchant — round12-items-b §Not reached
+- [ ] **M** Not compared: giveSkillsToOwner/removeSkillsFromOwner for ENCHT_ATTR_RUNE items — round12-items-b §Not reached
+- [ ] **M** Not compared: visual-set skills (applyVisualSetSkills) — round12-items-b §Not reached
+- [ ] **M** Not compared: Item.dropMe geodata Z/position clamp — round12-items-b §Not reached
+- [ ] **M** Not compared: Item.updateDatabase lazy-update and LEASE rules — round12-items-b §Not reached
+- [ ] **M** CursedWeapon.activate has no mounted check — round13-skill-trees-item-data §7.1.6
+- [ ] **M** CursedWeaponsManager.controlPlayers at boot (reset reputation on stray holders) not ported — round13-skill-trees-item-data §7.1.6
+- [ ] **M** Cursed weapon region message uses the monster's coordinates — round13-skill-trees-item-data §7.1.6
+- [ ] **M** ItemsOnGroundManager: the port stores drop_time -1 for an NPC drop whose decay is not armed (Java keeps a real stamp) — round13-skill-trees-item-data §7.2.3
+- [ ] **M** Loot protection: Java has ownerId (CC-aware) plus DropProtection (15 s, killer's party only) on every NPC drop; the port has one CC-aware owner check, so a CC member outside the killer's party loots at once — round13-skill-trees-item-data §7.3.1
+- [ ] **M** Quest-script drops (`QuestCtx::drop_item_from_npc`) skip Npc.dropItem (protection, scatter, geo) — round13-skill-trees-item-data §7.3.2
+- [ ] **M** The `pets` DB row is deleted on only three item-destroy paths; should be every collar destroy — round13-skill-trees-item-data §7.3.2
+- [ ] **J** Drop roll kept as Java writes it: grouped drops roll per line against the cumulative chance, and the occurrence test applies the per-id rate twice (`NpcTemplate.calculateDrops`, pinned by `drop_parity_tests`); fix per the Salvation-quirks rule — 2026-12-22 §Status (Drops), §E
+- [ ] **J** Duplicate item id 48133 in two ItemData files: Java keeps whichever its hash set puts last, the port the one that sorts first; pick one rule on purpose — round8-templates §ItemData 12
+
+## Skills/effects
+
+- [ ] **M** Magic crit is rolled once per cast for every skill (`game_loop/skills/effects/mod.rs` ~line 575); Java rolls it only inside damage effects. Shifts the RNG stream, no visible effect — found in conversation (round 13)
+- [ ] **M** Not compared: Player.checkPlayerSkills/deacreaseSkillLevel vs `delevel_skill_changes` (round 11 thought round 2 did it; round 2 lists it as not covered) — 2026-12-22-round2 §Skill learning, Not covered
+- [ ] **M** Not compared: GM skill grants, clan-skill social-class gating, regiveTemporarySkills, giveAvailableAutoGetSkills — 2026-12-22-round2 §Skill learning, Not covered, round10-player-a §Not reached
+- [ ] **M** Not checked: Ertheia race-skill grant path — 2026-12-22-round2 §Skill learning, Not covered
+- [ ] **M** Not compared: siege skills (SiegeManager.addSiegeSkills) — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** RealDamage to 0 HP in the Olympiad: the port's player_do_die ends the match; Java leaves the player standing at 0 HP — round7-effects-damage §Not reached
+- [ ] **M** Lethal's message to a summon caster: Java's effector.sendPacket on a summon forwards to the owner; the port only messages player casters — round7-effects-damage §Not reached
+- [ ] **M** Not compared: StealAbnormal's effector on the stolen copy, and getBuffCount's hidden-buff subtraction — round7-effects-damage §Not reached
+- [ ] **M** ChangeBody and Transformation on NPCs: only players have a transform state in the port — round8-effects-control §Not reached
+- [ ] **M** Not compared: BlockActions' allowed-skills list on raids — round8-effects-control §Not reached
+- [ ] **M** Not compared: DisableSkill with no `disable` list — round8-effects-control §Not reached
+- [ ] **M** Not re-audited: Heal's magic-crit roll order relative to the other rolls (single roll per cast) — round8-effects-heal-buff §Not reached
+- [ ] **M** Cancel duration uses the skill's abnormal_time instead of the BuffInfo's remaining time — round8-stats-formulas §Left as they are
+- [ ] **M** Skill `attachSkillList` parsed but unused: its only Java consumer is AutoUseTaskManager, which the port's auto-use lacks — round8-templates §SkillData 14
+- [ ] **M** NPC buff stacking: apply_buff_to_npc has no abnormal-type stacking — round8-templates §Not reached
+- [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached
+- [ ] **M** Transform: an auto-get skill raised by a level-up while transformed goes back to its pre-transform level on untransform — round8-templates §Not reached
+- [ ] **M** BuffInfo.setInUse(true): a buff restored at login and later un-parked should not say "felt" (hideStartMessage); ActiveBuff does not keep that flag — round9-skill-runtime §4.4
+- [ ] **M** Skill.activateSkill: buffing a flagged summon should update the caster's PvP status — round9-skill-runtime §Not reached
+- [ ] **M** Not compared: TimeStamp item-reuse half (shared item reuse groups) and getRemaining rounding — round9-skill-runtime §Not reached
+- [ ] **M** Not compared: EffectType enum-to-handler mapping (used by dispel-by-type) — round9-skill-runtime §Not reached
+- [ ] **M** EffectFlag RELAXING, CONDITIONAL_BLOCK_ACTIONS, DOUBLE_CAST, ATTACK_BEHIND, PROTECTION_BLESSING have no bit; check their handlers model them — round9-skill-runtime §Not reached
+- [ ] **M** Not re-audited: raid-curse leg in Attackable.reduceCurrentHp — round9-skill-runtime §Not reached
+- [ ] **M** Not audited: Player.useMagic reuse system messages — round9-skill-runtime §Not reached
+- [ ] **M** Not audited: findFistsWeaponItem (unarmed template: atk speed 325, range 40, random damage) — round10-player-a §Not reached
+- [ ] **M** OpResurrection on a living target: Java sends S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS twice; the port once (same for BuildCamp, PossessHolything) — round10-skill-conditions §5.2
+- [ ] **M** `started_skills` (`triggers.rs`) gates a passive's trigger effects on the PASSIVE scope; Java's EffectList.addPassive starts them unchecked — round11-passive-conditions §4.3
+- [ ] **M** CallSkill passives Good/Bad of Life (22175) and State of the Mind (22176): the pump keeps only stat modifiers, so their CallSkill never runs — round11-passive-conditions §4.4
+- [ ] **M** useMagic failed-condition nextAction CAST (re-enter the cast intention) not ported; only ATTACK was done — round11-player-c §2.7
+- [ ] **M** useMagic: getAttachedSkill (stance-attached elemental skills) not ported — round11-player-c §2.8
+- [ ] **M** useMagic: double-cast queueing (DOUBLE_CAST) not ported — round11-player-c §2.8, round8-creature §Not reached
+- [ ] **M** useMagic: the "do not queue a skill called by an item" rule not ported — round11-player-c §2.8
+- [ ] **M** Not audited: Player.restoreEffects buff half and its disableSkill for short remaining reuses — round11-player-c §Not reached
+- [ ] **M** TargetMe on a summon: Java's isPlayable includes summons (target swap and lock); the port locks players only — round12-summon-gather-aggro §1.9
+- [ ] **M** ImmobilePetBuff gate not ported (SKIP in census) — round12-summon-gather-aggro §4.9
+- [ ] **M** Trap.isVisibleFor: in the Olympiad the other side sees the trap; the port hides an armed trap from every in-match viewer but its owner — round13-skill-objects §2.2
+- [ ] **M** NPC transforms (the isNpc branches of Transform) not ported — round13-skill-objects §4.7
+- [ ] **M** SkillOperateType.isActive leaves out DA3 (and CA2); the port's `Active` includes DA3 — round13-skill-objects §5.2
+- [ ] **M** giveAvailableSkills: Java stops a running non-necessary toggle it is about to replace; the port does not — round13-skill-trees-item-data §1.3
+- [ ] **M** MaxHp/MaxMp/MaxCp `heal` runs at once after the recompute; Java delays it 100 ms — round13-stat-registries §2.5
+- [ ] **M** Ceremony of Chaos: `events::may_teleport_away` refuses Escape/Teleport for a CoC challenger; Java refuses only Underground Coliseum and takes the player out of Krateis' Cube; decide in the arena audit — round13-utility-effects §5.1
+- [ ] **M** ClassChange effect runs at once; Java defers it 500 ms (and has an isSubclassLocked term) — round13-utility-effects §5.3
+- [ ] **M** No display id on skills: CallSkill's MagicSkillUse and SkillList send the skill id/level, not getDisplayId/getDisplayLevel; SkillList also lacks Java's 300 ms debounce — round13-utility-effects §5.4, round11-player-c §6.3
+- [ ] **M** AddSkillBySkill skips the recalculateStats + broadcastUserInfo Java runs 100 ms after a raise — round13-utility-effects §5.5
+- [ ] **J** Inner Rhythm (428) TargetMyParty passive condition: Java checks it against the current selection; the port always passes it (kept deliberately) — round11-passive-conditions §2.3
+- [ ] **J** Dead* scopes: Java also accepts (and resurrects) a living summon whose owner is a dead group member; the port takes players only — round11-targets-scopes §2.12
+- [ ] **J** RecoverVitalityInPeaceZone onExit amount×100 bonus never fires in Java (removeActive drops the BuffInfo first); the port does not pay it either; decide whether to fix — round13-utility-effects §5.6
+
+## NPC/AI
+
+- [ ] **V** PlayerClick on a non-attackable player: Java sets FOLLOW; the port has no player follow intention (sends only ActionFailed) — round10-item-click-handlers §4.3
+- [ ] **V** SummonClick on another player's summon: Java's FOLLOW not ported (no player follow intention) — round10-item-click-handlers §4.4
+- [ ] **V** NpcClick talk: the NPC's onRandomAnimation on talk not done (Folk carry no NpcAi throttle) — round10-item-click-handlers §5.2
+- [ ] **M** Passive-stance sidestep (SummonAI.avoidAttack): the port moves at once, not on Java's next 100 ms tick, and an evaded blow does not trigger it — 2026-12-22-round2 §Status (Pets 2.9)
+- [ ] **M** Not compared: ExAlchemySkillList contents, and the Trandon, Monk of Chaos, Healer Trainer and Alchemist Manager scripts beyond the list openers — 2026-12-22-round2 §Skill learning, Not covered
+- [ ] **M** Not compared: pet resurrection (reviveRequest/reviveAnswer for a pet, Pet.doRevive restarting the feed task, `resurrect.rs`) — 2026-12-22-round2 §Pets, Not reached
+- [ ] **M** Not compared: Summon.isInvul while the owner is spawn-protected — 2026-12-22-round2 §Pets, Not reached
+- [ ] **M** Not compared: pet evolve (`servitor/evolve.rs`), baby-pet and Sin Eater scripts, tamed beasts beyond the teleport loss — 2026-12-22-round2 §Pets, Not reached
+- [ ] **M** Not compared line by line: unsummon on a subclass change (Player.setActiveClass) — 2026-12-22-round2 §Pets, Not reached
+- [ ] **M** Summon.doDie handing the dead summon's damage/hate on nearby mobs to the owner (addDamageHate(owner, …)) not ported — 2026-12-22-round2 §5
+- [ ] **M** Not checked: CommissionManager.isAutoAttackable (monsters may attack the commission manager) — round4-auction §Not reached
+- [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4
+- [ ] **M** NPC isInCombat (attack stance) not modelled; the ATTACK intention stands in (RandomAnimation, minion onAssist) — round7-monster-ai §5.2
+- [ ] **M** CreatureSeeTaskManager: Java sweeps only NPCs in active regions; `handle_creature_see_sweep` sweeps every registered creature (~34 test fixtures depend on this) — round7-monster-ai §6.1
+- [ ] **M** CoreAiDisabled: the port's early return skips the thinkActive scan bookkeeping and the leash that Java still runs — round7-monster-ai §6.3
+- [ ] **M** set_active sets walking speed; Java's setIntention(ACTIVE) leaves the gait to thinkActive — round7-monster-ai §6.4
+- [ ] **M** The `[A]` aggressive title decoration ignores the PASSIVE effect (npc_info cannot read effects) — round8-creature §7.10
+- [ ] **M** NPC setRunning: no run-speed guard and no NpcInfo resend — round8-creature §7.12
+- [ ] **M** NPC no-path fallbacks missing: the Attackable 500-unit grid search, the straight move, dangerousFall, the control-blocked gate, the NPC water clip — round8-creature §8.8
+- [ ] **M** Not compared: Summon/Doppelganger/Cubic.onTeleported — round8-creature §Not reached
+- [ ] **M** Not compared: NPC AI skill categorisation (`npc_ai_skills.rs`) — round8-templates §Not reached
+- [ ] **M** PlayerStatus duel defeat: also set the attacker's AI ACTIVE with ActionFailed, disableAllSkills and stop regen on the loser — round9-hp-npc §1.7
+- [ ] **M** Regen task phase: Java starts it on the first HP loss; the port runs one global 3 s tick (up to 3 s offset on the first tick) — round9-hp-npc §4
+- [ ] **M** Npc.broadcastSay with NPC_GENERAL should use radius 1250; the port's say helpers take the radius from each caller (per-caller review) — round9-hp-npc §6.4
+- [ ] **M** Not audited: Npc.getCastle/getClanHall lookups and their range rules — round9-hp-npc §Not reached
+- [ ] **M** Not audited: Attackable.returnHome — round9-hp-npc §Not reached
+- [ ] **M** Not audited: Playable.checkIfPvP and the rest of Playable after doDie — round9-hp-npc §Not reached
+- [ ] **M** Duel 1v1 does not check Java's zone list or isDuelistInPvp (only separation and the interrupt) — round9-hp-npc §Not reached
+- [ ] **M** DecoyClick not compared; reachable now that round 13 spawns a real Decoy (Confusion Decoy 10775) — round10-item-click-handlers §Not reached
+- [ ] **M** setReputation guard wake (IDLE guards go ACTIVE when a player turns PK) not ported; port guards always scan — round10-player-a §2.4
+- [ ] **M** PlayerAI.onActionAttacked from SkillCaster (bad non-damage skill on a player): the servitor owner-defence hook sits only on the damage path — round10-player-ai §Not reached
+- [ ] **M** Passive.onStart (Veil 106, Requiem 1049) sets only the PASSIVE flag; Java also drops the monster's target, sets it walking and sets intention ACTIVE — round11-stat-effects §4.1
+- [ ] **M** WalkingManager: onArrived's 10-unit "really arrived" check and the 10 s startMoving retry for a busy NPC not ported — round11-world-data §Not reached
+- [ ] **M** NPC passive skills are not gated by their conditions: `npc_stats::npc_passive_mods` folds template passives with no PASSIVE-scope check; Java checks them on the NPC's recalculation — round11-passive-conditions §4.2, round12-clan-passives-night §4.2
+- [ ] **M** Door.isAutoAttackable remainder: the owning clan may not attack its own gate, and a door without `showHp` is never attackable; neither is in `attackable_door` — round12-geodata §5.5
+- [ ] **M** MinionList.onAssist leader test is `!_master.isInCombat()` (attack stance, 15 s tail); the port checks for an attack intention — round13-npc-world §3.2
+- [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3
+- [ ] **M** NpcStat.getPhysicalAttackAngle (template `width`) not ported; only NPC multi-target auto-attack (ATTACK_COUNT_MAX > 1) reads it; the sweep itself is not ported either — round13-npc-world §5.2, round8-templates §Not reached
+- [ ] **M** FriendlyMob (5 quest pixies) has no AI in the port; Java runs AttackableAI, so they hit back when struck — round13-npc-world §6.2
+- [ ] **M** CommandChannelTimer expires the loot claim on a 10 s poll (interval to interval + 10 s); the port expires it exactly at the interval — round13-npc-world §7.3
+- [ ] **M** Decoy.sendPacket forwards packets to the owner; the port has no such forwarding (nothing sends to a decoy today) — round13-skill-objects §3.4
+- [ ] **M** Doppelganger copies the owner's pvp flag and team once at spawn; Java reads them live — round13-skill-objects §3.5
+- [ ] **M** Doppelganger's 3-arg reduceCurrentHp damage message to the owner not ported — round13-skill-objects §3.6
+- [ ] **J** Teleporter's nearest-castle siege check is not in the port; decide whether to port it — 2026-12-22 §E (Not in the port)
+
+## Network/packets
+
+- [ ] **V** Summon type byte swapped against Java (Java servitor=1, pet=2; the port writes pet=1, servitor=2) in PetSummonInfo, PetStatusUpdate, PetStatusShow, PetDelete, ExPartyPetWindow* and the party rows (`servitor::summon_type`, `party::summon_views`); check the client before flipping — round13-net-b5 §1.3, 2026-12-22-round2 §1.1
+- [ ] **M** Not compared: canManufacture/canPerformTransaction flood protectors on the recipe packets — 2026-12-22-round2 §Crafting/augment, Not reached
+- [ ] **M** Not compared: order of friend online/offline notices at EnterWorld and logout — 2026-12-22-round2 §Chat, Not covered
+- [ ] **M** Manor RequestProcureCropList: Java takes the castle from npc.getCastle() and refuses a mismatched manor_id; the port trusts the packet — round4-manor §Not reached
+- [ ] **M** No NPC attack stance broadcast (AutoAttackStart/Stop from clientStartAutoAttack/clientStopAutoAttack for NPCs) — round7-monster-ai §Not reached
+- [ ] **M** Teleport packet details: DeleteObject/TeleportToLocation order, StopMove broadcast before the teleport, zone revalidation before Appearing, heading for heading 0 — round8-creature §2.8
+- [ ] **M** Not compared: broadcastMoveToLocation (MoveToPawn vs MoveToLocation, the once-a-second resend) — round8-creature §Not reached
+- [ ] **M** Npc.showChatWindow: send ActionFailed on the `Chat N` bypass and on script-opened windows (today only the Action click path sends it) — round9-hp-npc §6.1
+- [ ] **M** NPC broadcastStatusUpdate when only MP regenerates (no StatusUpdate is sent for MP-only regen) — round9-hp-npc §4 Not reached
+- [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6
+- [ ] **M** AbnormalStatusUpdate/PartySpelled write sub-level 0 (ActiveBuff keeps none), so enchanted buffs show their base icon (`write_spelled_buff`) — round9-info-packets §AbnormalStatusUpdate 2
+- [ ] **M** AbnormalStatusUpdate: aura skills (A5/A6) should send time -1 (isAura()); the buff writer does not tell auras apart — round9-info-packets §Not reached
+- [ ] **M** NpcInfo: NPC water state (SWIM_OR_FLY=1) and NPC invisibility (STEALTH entry) not modelled — round9-info-packets §Not reached, round8-templates §Not reached
+- [ ] **M** SummonInfo: the summon water/fly and transformation blocks not modelled — round9-info-packets §Not reached
+- [ ] **M** CharSelectionInfo: item display ids in the lobby not modelled — round9-session §Not reached
+- [ ] **M** Not compared: GameClient outbound queue, encryption hand-off, per-client IP/HWID bookkeeping fields — round9-session §Not reached
+- [ ] **M** Not compared: GamePacketHandler ConnectionState sets of the other ~400 opcodes (each port handler checks its own) — round9-session §Not reached
+- [ ] **M** CharacterCreate race/class/appearance checks run in a different order from Java (only matters for a forged packet) — round9-session §2.3
+- [ ] **M** RequestTargetActionMenu scan walks creatures only; Java walks every visible WorldObject, so a siege door with the right id is missed — round10-combat-packets §1.11
+- [ ] **M** MyTargetSelected colour for doors is always 0; Java gives the level gap when Door.isAutoAttackable (siege); door level not modelled in `target_info` — round10-combat-packets §1.13
+- [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8
+- [ ] **M** MoveToLocation: the port corrects the target Z by collision height, which Java 368d1d560b0 does not (added later, 7680f6aba); geodata adaptation to decide on — round10-combat-packets §3.7
+- [ ] **M** ValidatePosition clears the blink flag at once (Java after 100 ms) and also re-runs zone revalidation — round10-combat-packets §3.8
+- [ ] **M** `magic_skill_use_raw` (~20 script/NPC sites) writes no ground point in MagicSkillUse — round10-combat-packets §4.4
+- [ ] **M** MagicSkillUse actionId pair is always 0; Java fills it for summon skills started by RequestActionUse (client cooldown display) — round10-combat-packets §4.5
+- [ ] **M** onActionRequest for RequestMagicSkillUse is hoisted to dispatch; Java calls it inside useMagic after its checks, so in the port a refused cast still ends spawn protection — round10-combat-packets §4.6
+- [ ] **M** Not audited: Player.sendDamageMessage's EVADED ExMagicAttackInfo — round10-combat-packets §Not reached
+- [ ] **M** Hoisted flood gates (`flood.rs`) drop a flooded packet silently; Java answers with ActionFailed — round10-combat-packets §Not reached
+- [ ] **M** ItemClick refusal also sets the target and IDLE in Java; the port's target model is creature-only, so only the message goes out — round10-item-click-handlers §Not reached
+- [ ] **M** useEquippableItem: Java's second, delayed ExUserInfoEquipSlot omitted (noted in `finish_equip_change`) — round10-player-a §1.5
+- [ ] **M** Relation loop lacks the isVisibleFor(player) filter for a hidden GM: the hidden GM's summons' relation entries still reach onlookers — round10-player-a §2.5
+- [ ] **M** Not traced: Broadcast.toKnownPlayers' RelationChanged side effect for CharInfo, toPlayersTargettingMyself, toKnownPlayersInRadius/toSelfAndKnownPlayersInRadius callers — round10-player-ai §Not reached
+- [ ] **M** Party/Olympiad/duel HP updates go out on every change; Java's needCp/Hp/MpUpdate send PartySmallWindowUpdate only on a bar-pixel move with the changed parts, and Olympiad audience/duel get CP/HP only — round10-player-b §3.3
+- [ ] **M** `pvp::update_pvp_flag` sends RelationChanged without updating `known_relations`, so a later CharInfo may resend the relation once — round10-player-b §Not reached
+- [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2
+- [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached
+- [ ] **M** Not audited: the trade-row writeItem(ItemInfo, count) variant (writes 1 for customType2) and the TradeItem/WarehouseItem/Product ItemInfo constructors — round11-inventory-packets §Not reached
+- [ ] **M** onTeleported: AirShip.sendInfo for a passenger not sent — round11-player-c §5.5
+- [ ] **M** Silent target refusals: `Others` with nothing selected, `Summon` with no servitor, `Ground` out of range under Shift give a bare ActionFailed in Java; the port sends a message (needs a silent Err arm in `resolve_cast_target`) — round11-targets-scopes §1.8
+- [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached
+- [ ] **M** ScriptLink: Java answers a bare non-event `Script` bypass with ActionFailed; the port sends nothing — round12-bypass-board-commands §Left
+- [ ] **M** Bare `Link`/`player_help` routing on RequestBypassToServer is case-sensitive; Java's BypassHandler.getHandler lower-cases — round12-bypass-board-commands §Left
+- [ ] **M** refreshExpertisePenalty ends with sendSkillList(); the port's grade-penalty skills (6209/6213) are pump buffs outside the book, so the skill window does not list them — round12-items-a §6, round10-player-a §3.4
+- [ ] **M** The "available" byte is still 1 in other ItemInfo(Item) rows: GMViewItemList, warehouse deposit list, ExBuySellList sell tab, ExRpItemLink, attribute/ensoul windows — round12-items-b §1.3
+- [ ] **M** Item.getVisualId() race filter not applied to item rows (0 when the appearance stone's races exclude the owner) — round12-items-b §4.5
+- [ ] **M** SummonNpc `isSummonSpawn` spawn-animation flag not sent — round12-summon-gather-aggro §4.7
+- [ ] **M** Summon.sendInfo re-show to the owner: Java sends PetSummonInfo(isDead()?0:1) plus PetItemList for a pet; the port always sends 1, adds PetStatusUpdate/ExPartyPetWindowUpdate and skips PetItemList — round13-net-b5 §1.4
+- [ ] **M** ExUnReadMailCount: Java sends it only at login and on arrival; the port also sends it after read/delete/return/expire (`mail send_unread_count`) — round13-net-b5 §3.2, round12-item-conditions-timers §3.6
+- [ ] **M** ExEnchantSkillInfo route order: Java's HashSet order (2001, 4001, 1001, 3001); the port sends ascending — round13-skill-trees-item-data §2.1
+
+## Bosses/instances
+
+- [ ] **M** Not compared: fortress FortCommander/killedCommander shouts, barracks seizure and restore timing (`fort/npcs.rs`), fortress guards, doors and the control-room door — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** Not compared: SiegeZone.onDieInside (Battleground Death Syndrome 5660, `player_death.rs`) — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, Venom, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** Valakas target choice: Java targets any visible living playable, summons included, and keeps it while it stays in his region; the port takes living players in lair zone 13010 only — round5-bosses-a §6.7
+- [ ] **M** Frintezza song debuff: Java calls doCast once per player, so only the first player's cast lands; the port debuffs everyone (copying needs an NPC cast queue) — round5-bosses-a §8.8
+- [ ] **M** Baium PLAYER_PORT/SPAWN_ARCHANGEL fallback picks the nearest lair player; Java takes the first its scan yields — round5-bosses-a §2.4
+- [ ] **M** Zaken CavernOfThePirateCaptain `call`: the port also checks the player is still in the instance before the crew attacks — round5-bosses-a §9
+- [ ] **M** Octavis ATTACK_TIMER range test is 3D in the port, 2D in Java — round5-bosses-b §4.2
+- [ ] **M** Istina battleTeleport answers only while the fight is on; Java teleports in any status — round5-bosses-b §5.2
+- [ ] **M** Freya IceQueensCastle ATTACK_KNIGHT: the port adds hate only; Java also sets the attack intention — round5-bosses-b §7.1
+- [ ] **M** Not traced: grand boss respawn bookkeeping on kill (GrandBossManager status and respawn_time) boss by boss — round5-bosses-b §Not reached
+- [ ] **M** Not audited: instance scripts SSQDisciplesNecropolisPast (196's Seals of Binding, Lilims, doors) and SSQSanctumOftheLordsOfDawn — round9-quests §Not reached
+- [ ] **M** Not compared: Seven Signs/Freya instance templates' spawn lists and door states beyond what the scripts name — round9-quests §Not reached
+- [ ] **M** Not audited: Ice Queen's Castle fights (IceQueensCastle, IceQueensCastleBattle, FreyasSteward, Sirra), only the 10285/10286 hand-offs — round9-quests §Not reached
+- [ ] **M** `territory_war_hq.xml`'s 19 HqZones not loaded; needs `hq_residence_at`/`siege/battlefield.rs` widened to any HQ zone (flag planting) — round11-world-data §4.3
+- [ ] **J** Valakas entry counter never resets (Java bug copied) — round5-bosses-a §6.8
+- [ ] **J** Sailren: a kill outside the zone is ignored (Java behaviour copied) — round5-bosses-a §7.9
+- [ ] **J** Frintezza suicide soldier 18333: Java throws an NPE here; the port's path not reviewed — round5-bosses-a §8.9
+- [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
+- [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
+- [ ] **J** Instance doors: Java's DoorData.parseDoor forces baseHpMax = 1 on every instance `<doorlist>` door; the port keeps the template HP — round11-world-data §6.1
+
+## Quests
+
+- [ ] **M** Q10338 Seize Your Destiny start condition still differs from Java (the dual-class part was fixed) — 2026-12-22 §Status (Q10338)
+- [ ] **M** Not compared beyond their `verdict.rs` call sites: quests 551, 10304, 462, 10819 and the ON_OLYMPIAD_MATCH_RESULT/daily-mission listeners — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Not audited: fishing quest Q10575 (`best_choice_missions.rs`) beyond the shared cast — round4-fishing §Not reached
+- [ ] **M** Not audited: Q726 (fortress/castle dungeon) and Q833 Devil's Treasure (Mystic Tavern) — round5-quests-a §Not reached, round6-quests-c §Not reached
+- [ ] **M** Not audited on its own: Q497 (`kartia_incarnations.rs`), marked partial in coverage/quests.md — round5-quests-a §Not reached
+- [ ] **M** `QuestCtx::give_item_randomly` lacks Java giveItemRandomly's validateCapacityByItemId check (a full inventory drops nothing) — round5-quests-b §Not reached
+- [ ] **M** Start-condition order: Java's conditions are an unordered ConcurrentHashMap key set; the port checks a fixed order (10391, 10392, 10394, 10395, 10460 and others) — round5-quests-b §Not reached, round6-quests-b §Not reached
+- [ ] **M** Lindvior's scale drops call the npc-less giveItemRandomly (no champion bonus); the boss script was not switched to `give_item_randomly_without_npc` — round6-quests-b §Fourteen scripts
+- [ ] **M** Not compared: PowerOf* halls (`balthus_powers.rs`) and Faeron Village beyond the awakening, against their Java instance scripts — round6-quests-b §Not reached
+- [ ] **M** Not checked: world spawns of Kanilov, Poslof and Sakum (Q10360/10335) — round6-quests-b §Not reached
+- [ ] **M** Quest html page texts not compared, except where a page decides a flow — round6-quests-b §Not reached
+- [ ] **M** Q10841: Java gives another piece at every Kelbim kill while the quest is on; the port only at cond 1 — round6-quests-d §10841
+- [ ] **M** A re-clicked stale accept button (startQuest on a quest already under way) answers nothing because of the F176 guard; Java returns the page (10390, 10398, 10399, 10402/10403, 10405/10406, 10409–10413, 10416, 10417, 10420–10427, ~70 scripts) — round7-quests-a §10398
+- [ ] **M** Not audited: Q747 Defending the Forsaken Plains and Q748 Endless Revenge (only their shared monster ids) — round7-quests-a §Not reached
+- [ ] **M** Not re-read: quest engine helpers (give_item_randomly, start_quest, exit_quest, give_story_quest_reward, NpcLogList refresh after a kill) — round7-quests-a §Not reached
+- [ ] **M** Not re-read: LetterQuest's popup, teleport refusals and abandon handling — round7-quests-b §Not reached
+- [ ] **M** Not compared: QuestState.setCond with the same value (764/765 call setCond(2, true) again at the 900th badge) — round7-quests-b §Not reached
+- [ ] **M** `QuestCtx::in_range_of_npc` measures centre to centre and ignores instances; Java's checkIfInRange adds both collision radii and refuses other instances (only Q455 fixed, in round 9) — round7-quests-b §Not reached
+- [ ] **M** Q61: start-condition check order (level, race, class) not verified against Java's map order — round7-quests-b §Not reached
+- [ ] **M** Q61: the PunishmentManager branch, and whether set_class_id sends everything setPlayerClass + broadcastUserInfo sends, not compared — round7-quests-b §Not reached
+- [ ] **M** Not compared: daily quest reset time (isNowAvailable) for 491/901 — round7-quests-b §Not reached
+- [ ] **M** Not compared: engine answer to an empty-html level refusal (addCondLevel(..., "")) for 476/485/488/489 — round7-quests-b §Not reached
+- [ ] **M** Q10800 onEvent with no quest state: Java answers with the no-quest page, the port answers nothing — round8-quests §10799/10800
+- [ ] **M** Not compared: Q10776 AI of Narsides and his minions after spawning — round8-quests §Not reached
+- [ ] **M** Q10791: Kain's run move type (Java setRunning) when he lands next to the player untested — round8-quests §Not reached
+- [ ] **M** Q10791 NPC log: the port shows both counts at quest start and after a relog; Java shows them only from onKill — round8-quests §Not reached
+- [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached
+- [ ] **M** `QuestCtx::retarget_random_party_member` measures against the dead NPC and range-checks a lone killer; Java measures against the killer's target and does not range-check a lone killer (238, 239, 240) — round9-quests §Not reached
+- [ ] **M** Q454: the soldier's onCreatureSee/onAttacked rush at players left out (template neither fighter nor attackable); re-examine — round9-quests §Not reached
+- [ ] **M** ScriptLink: `canStartQuest` for a quest with conditions but no html not handled — round12-bypass-board-commands §Left
+- [ ] **M** Script events ON_PLAYER_ITEM_UNEQUIP/EQUIP/ADD/DESTROY/DROP and the clan-warehouse events not dispatched; each waits on its listening script — round12-items-a §1.5
+- [ ] **M** No ON_ITEM_CREATE event (Q10766/Q10767 check on talk instead) — round13-skill-trees-item-data §7.3.2
+- [ ] **J** Q623 The Finest Food: a roll of 940–999 takes 300 ingredients and pays nothing (Java quirk copied) — round5-quests-a §623.1
+- [ ] **J** Q10530: Java's Den of Evil hint shown at Dragon Valley is kept as written — round7-quests-b §Not reached
+
+## Admin
+
+- [ ] **M** Snoop: NPC lines and announcements are not mirrored to snoopers (Java's CreatureSay.runImpl mirrors every line a receiver gets) — 2026-12-22-round2 §Status (Chat 1.12)
+- [ ] **M** Not compared: AdminClanHall — 2026-12-22-round2 §Clan halls, Not covered
+- [ ] **M** Not compared: AdminOlympiad and the hero admin commands (`//sethero`, `//givehero`, `//olympiad_game`) — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Fixed values set by CreatureStat skip validateValue in Java; the port's callers clamp after finalize (only admin commands set them) — round8-stats-formulas §Left as they are
+- [ ] **M** Not compared: //reload and CustomSkillsLoad for skills — round8-templates §Not reached
+- [ ] **M** EffectList.add: the GM canGiveDamage debuff refusal not ported — round9-skill-runtime §3.4
+- [ ] **M** NpcShiftClick GM window: stat-cell number formatting not compared cell by cell — round10-item-click-handlers §7
+- [ ] **M** UseItem GM branch runs `admin_use_item` without Java's obj.isItem() test — round11-inventory-packets §1.3
+- [ ] **M** AdminHide `on`/`off` argument not supported (only toggles) — round11-player-c §5.3
+- [ ] **M** SpawnData.addNewSpawn/deleteSpawn (admin permanent spawn writing XML) not ported (deviation noted in `game_loop/admin/spawn.rs`) — round11-world-data §Not reached
+- [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
+- [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
+
+## Data/datapack
+
+- [ ] **M** Not compared: skill and henna persistence in `db/` (removed/learned skills, henna rows) — 2026-12-22-round2 §Skill learning, Not covered
+- [ ] **M** Check Java's enchant route values against the port's `enchant_routes` starts (only the packet arithmetic was compared) — 2026-12-22-round2 §Skill learning, Not covered
+- [ ] **M** Variations.xml: option ids missing from OptionData (Java skips them, the port keeps them), and the same option twice in a category (Java keeps one, the port counts both) — 2026-12-22-round2 §Crafting/augment, Not reached
+- [ ] **M** Not compared: persistence SQL for friends, blocks, clan hall bids and functions — 2026-12-22-round2 §Clan halls, Not covered
+- [ ] **M** Not compared: FortUpdater, fortress functions and supply levels; FortSiege.ini/Siege.ini tower/flag/commander tables (`fort_data.rs`, `siege_data.rs`) — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** Not compared: `fishingSkillTree.xml` contents — round4-fishing §Not reached
+- [ ] **M** NpcData `<sex>` and `<parameters><location>` not compared; a repeated skill id whose later level is missing from SkillData not handled (Java keeps the earlier one) — round8-templates §Not reached
+- [ ] **M** Stored Z not run through GeoEngine.getHeight on load (`from_char` has no geodata) — round10-player-b §4.5
+- [ ] **M** EnchantSkillHolder required-item order: Java HashSet order; the port keeps file order — round13-skill-trees-item-data §2.2
+- [ ] **M** Recipes.xml: item 5008 taught by recipes 138 and 436 (138 asks for the scroll itself); Java's findAny meets 138, the port keeps 436 — round13-skill-trees-item-data §5.5
+
+## Other
+
+- [ ] **V** A speed change mid-walk does not reach the leg in progress (the port interpolates over a tick count fixed at the start; MoveData needs a speed and a rebase) — round8-creature §8.6
+- [ ] **M** Party vitality: a raid minion is charged at the mob divisor, not the boss one — 2026-12-22 §Status (Party vitality)
+- [ ] **M** Siege kill/death counters are kept per siege, not on the clan as Java does — 2026-12-22 §Status (Siege counters)
+- [ ] **M** Class switch: `character_skills_save` rows for a non-active class from before the per-class store can bring back an old buff on the first switch (needs a one-off cleanup) — 2026-12-22 §Status (Class switch)
+- [ ] **M** Not compared: voiced handler internals (`.offline`, `.premium`, auto-play, banking texts) — 2026-12-22-round2 §Chat, Not covered
+- [ ] **M** Not compared: contacts (`contacts.rs`) and mentoring (MentorManager bonds, ConfirmMenteeAdd checks) — 2026-12-22-round2 §Chat, Not covered, round9-town-npcs §Not reached
+- [ ] **M** Not compared: provisional clan halls and the 33360 manager branch (ClanHallManager-01b/11b, zone-based Npc.getClanHall()) — 2026-12-22-round2 §Clan halls, Not covered
+- [ ] **M** Not compared: ClanHallData loading, hall teleport list and fees, ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
+- [ ] **M** Not compared: the ~80 other isInOlympiadMode()/inObserverMode() call sites (skill conditions, dispels, CallPc, trade/party/friend refusals, AutoPotion) — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Not compared: the Olympiad branch of PlayerStatus.reduceHp (pending revive at 0 HP) — 2026-12-23-round3 §Olympiad, Not reached, round9-hp-npc §Not reached
+- [ ] **M** updateZoneInfoForObservers: Java re-teleports each spectator to the stand and re-sends mode 3; the port re-sends the bars only — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Not compared: Hero.loadFights current-month cut, and an unclaimed hero's pages before the next restart (Java shows none) — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached
+- [ ] **M** Shield rolls when the target has no shield: the port spends both Rnd rolls where Java returns before them (RNG shape, also on the swing) — round7-effects-damage §Not reached
+- [ ] **M** Auto-attack shield arc (`combat/attack.rs` roll_landed_hit) still uses the FRONT/SIDE/BACK bands instead of calcShldUse's 120° front arc — round7-effects-damage §Not reached
+- [ ] **M** OffsetOnTeleportEnabled not folded into the scatter offset in `restart::scattered_spot` — round8-creature §2.5
+- [ ] **M** Polearm sweep only takes NPCs auto-attackable by template (Java takes every visible creature that isAutoAttackable); NPC attackers never sweep — round8-creature §5.2
+- [ ] **M** DoT ticks do not feed absorb, and reflected damage does not go back through doAttack — round8-creature §6.5
+- [ ] **M** Damage cast-break sits in player_receive_damage_ex, not at the end of doAttack: falling and drowning can break a cast, and a casting NPC is never broken by damage — round8-creature §6.6, round8-stats-formulas
+- [ ] **M** A player's walk keeps the client's z; Java takes the geodata floor — round8-creature §8.7
+- [ ] **M** Movement details: no MoveToLocation sync on arrival, arrival timing (3D minus collision), the Attackable layer-jump guard, route points ignore movement-disabled, destination rounding — round8-creature §8.9
+- [ ] **M** Not compared (Creature): getAI/initAI wiring, ZoneRegion death/revive, PlayerStatus beyond the break ordering, Player.doRevive extras, fullRestore callers — round8-creature §Not reached
+- [ ] **M** Not compared (Creature): attacker-side ON_CREATURE_ATTACK listeners, the event-team check, the surrounding-region check, immobile-damage stats, Doppelganger/Trap doAttack — round8-creature §Not reached
+- [ ] **M** Not compared (Creature): isInCombat, stopStunning, the summon run/walk leg, computeStatusUpdate, setXYZ, getMoveType, getAttackType's transform base type — round8-creature §Not reached
+- [ ] **M** Q10790 module note says "after 10789", but Java (and the port) has no completed-quest condition; fix the comment — round8-quests §10790
+- [ ] **M** Pet defence floor uses the pet row's base; Java floors at the NPC template base × 0.2 — round8-stats-formulas §Left as they are
+- [ ] **M** Counter and reflect skip their Rnd roll when the chance is ≤ 0, where Java still uses it up (RNG shape) — round8-stats-formulas §Left as they are
+- [ ] **M** Not compared: transform base accuracy and evasion, calcAtkSpdMultiplier under a transform — round8-stats-formulas §Not reached
+- [ ] **M** Not compared line by line: Formulas.calcLethal — round8-stats-formulas §Not reached
+- [ ] **M** SellBuffsManager community-board menus: row html/layout not compared — round9-town-npcs §Not reached
+- [ ] **M** Not reached: UserInfo.isSubclassLocked and the MULTILANG_ENABLE localisation pass — round9-info-packets §Not reached
+- [ ] **M** Not audited: Player shortcut and macro wrappers — round10-player-a §Not reached
+- [ ] **M** Not audited: getRace's PLAYER_RACE variable (Balthus Knight creation race) and getBaseTemplate's original class — round10-player-a §Not reached
+- [ ] **M** Not audited: PlayerStat.onRecalculateStats' 50 ms debounce — round10-player-a §Not reached
+- [ ] **M** Not audited: Player fields block (lines 1-860) beyond the fields the audited methods read — round10-player-a §Not reached
+- [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1
+- [ ] **M** `space/boats.rs` heading_toward differs from Java's calculateHeadingFrom (+360°, ×182.044444444) by one unit for some angles — round10-player-ai §Not reached
+- [ ] **M** Olympiad fighter's pre-arena _lastLoc not saved by storeCharBase during a match (the port keeps Fighter::return_pos) — round10-player-b §4.4
+- [ ] **M** Community board forums (getMail, getMemo) not modelled — round10-player-b §Not reached
+- [ ] **M** Observer mode does not set setBlockActions(true) (the observer gates on Action/useMagic cover it) — round11-player-c §4.1
+- [ ] **M** Not audited: isBlocking/isBlocked and the refusal toggles, setTeam's summon status broadcast, startWarnUserTakeBreak — round11-player-c §Not reached
+- [ ] **M** Not audited: mount feeding (startFeed, setCurrentFeed, isHungry, storePetFood), the mount branch of getCollisionRadius/Height, enteredNoLanding/exitedNoLanding — round11-player-d §Not reached
+- [ ] **M** Not audited: stopAllTasks one by one, ability and prime points, getPlayerSide — round11-player-d §Not reached
+- [ ] **M** Dismount user command: the rented-pet arm (`Player.isRentedPet`) has no counterpart; the port has no wyvern/strider rental — round12-bypass-board-commands §Left
+- [ ] **M** DropSearchBoard (community board) not compared; Java does not register it in MasterHandler, so check first whether it is reachable — round12-bypass-board-commands §Left
+- [ ] **M** PathFindBuffers: the port sorts buffer sizes (Java takes the first fitting size in file order) and skips a malformed entry (Java aborts boot) — round12-geodata §4.4
+- [ ] **M** Object form of `canSeeTarget` (true for a door/artefact, false across instances) not used at ~25 other callers (cast range conditions, channeling, NPC AIs, scripts) — round12-geodata §Left
+- [ ] **M** DoorData.checkIfDoorsBetween and FenceData.checkIfFenceBetween (`geo/doors.rs`, `geo/fences.rs`) not compared — round12-geodata §Left
+- [ ] **M** MessageDeletion uses a 10 s sweep where Java uses an exact timer — round12-item-conditions-timers §3.6
+- [ ] **M** PlayerAutoSave: Java saves the first due entry in hash order, the port the lowest object id — round12-item-conditions-timers §3.7
+- [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6
+- [ ] **M** OffsetOnTeleportEnabled=False: `CharacterConfig::teleport_offset` returns 0 and cancels explicit randomOffset callers; Java still scatters by MaxOffsetOnTeleport when randomOffset > 0 — round13-utility-effects §5.2
+- [ ] **J** Clan war: Java's mutual-war flags are swapped; not in the port, needs a decision — 2026-12-22 §E (Not in the port)
+- [ ] **J** calculateKarmaGain overwrites the summon karma value in Java; not in the port, needs a decision (round 8 may have settled it) — 2026-12-22 §E (Not in the port)
+- [ ] **J** `_bbstopics` goes to HomeBoard and does nothing (Java's HashMap prefix order sends it there before MemoBoard); the port copies this, it should reach MemoBoard — round12-bypass-board-commands §3.3
+
+## Won't fix (reason recorded)
+
+- [ ] **M** Fake players' shots — 2026-12-22 §Status (Monster shots) (fake players off)
+- [ ] **M** Monster shots almost never fire (796 templates at 30 % carry no count, 148 with a count have chance 0) — 2026-12-22 §Status (Monster shots) (datapack quirk kept as Java)
+- [ ] **M** Daily/weekly resets, Olympiad class week and windows, castle siege hours, clan hall auction dates run in UTC where Java uses server time — 2026-12-22 §Status (UTC), 2026-12-22-round2 §Clan halls 3.8, 2026-12-23-round3 §1.6 (hosts run in UTC)
+- [ ] **M** Olympiad: a defaulted match is dropped at once — 2026-12-22 §C (deliberate deviation F259)
+- [ ] **M** Resurrection on a siege field: the battleground scroll is let through — 2026-12-22 §A (deliberate)
+- [ ] **M** A bad chat type or empty text is dropped, not disconnected — 2026-12-22-round2 §Status (Chat 1.14) (deliberate deviation)
+- [ ] **M** Faction chat and ChatRandomizer — 2026-12-22-round2 §Chat, Not covered (faction system off)
+- [ ] **M** Fake-player whisper branch — 2026-12-22-round2 §Chat, Not covered (fake players off)
+- [ ] **M** Siege maxConcurrent (5) — 2026-12-23-round3 §1.5 (never reached on this dist)
+- [ ] **M** SiegeZone.onPlayerLogoutInside (a non-owner in a siege zone goes to town at logout) — 2026-12-23-round3 §Sieges, Not reached, round11-player-d §1.3 (position already stored; never reaches the DB)
+- [ ] **M** WarriorFishingBlock — round4-fishing §Not reached (no Salvation fishing spawn uses it)
+- [ ] **M** OpFishingCast/OpFishingPumping/OpFishingReeling conditions and the fishing skills — round4-fishing §Not reached (no dist skill uses them)
+- [ ] **M** PlayerStat rod branch NPE for a rod with no `<rod>` row — round4-fishing §Not reached (unreachable)
+- [ ] **M** SellListProcure server packet — round4-manor §Not reached (nothing in Java sends it)
+- [ ] **M** How the client draws the manor windows — round4-manor §Not reached (client-only)
+- [ ] **M** Q843 weekly report to Q837 RequestFromTheGiantTrackers — round6-quests-a §Not reached (Java's own `not_done/`)
+- [ ] **M** Q843 Krenaht gives the Shine Stone, mission replies check cond 1 + trust, cond-1 talk offers `08a` — round6-quests-c §843.5 (kept as F237 decided)
+- [ ] **M** Q846 captives free on talk, counts under their written ids, boxes 47175–47177, paid page `_13{,a,b}` — round6-quests-c §846.5 (kept as F237 decided; datapack lacks Java's menu page)
+- [ ] **M** CancelReturn in DispelByCategory/DispelBySlotProbability — round7-effects-damage §Not reached (config off)
+- [ ] **M** ClassBalance damage multipliers — round7-effects-damage §Not reached (Custom/ClassBalance.ini empty)
+- [ ] **M** AttackTrait with an `<amount>` key: Java throws on load, the port merges a harmless NONE — round7-effects-damage §Not reached (no dist data uses it)
+- [ ] **M** MagicalDamageRange/FatalBlow `power` has no default — round7-effects-damage §Not reached (every dist skill sets it)
+- [ ] **M** EnergyDamage criticalChance read with getInt — round7-effects-damage §Not reached (every dist value is whole)
+- [ ] **M** ATTACKABLES_CAMP_PLAYER_CORPSES branch — round7-monster-ai §4.5 (config off)
+- [ ] **M** Npc.hasRandomAnimation tests MAX_NPC_ANIMATION for every NPC; the port uses the monster bound for attackables — round7-monster-ai §5.3 (both keys positive on the dist)
+- [ ] **M** Fake-player branches of AttackableAI/Creature — round7-monster-ai §Not reached (no fake players)
+- [ ] **M** A confused player may force-attack (gate missing) — round8-creature §5.16 (CONFUSED never set on the dist)
+- [ ] **M** Transformation's `;`-separated id-list form — round8-effects-control §Not reached (no dist skill uses it)
+- [ ] **M** Untargetable and BlockChat canStart do not mask the flag on non-players — round8-effects-control §Not reached (no dist skill aims them at one)
+- [ ] **M** Restoration on a pet target (pet inventory + PetItemList) — round8-effects-heal-buff §Not reached (no Restoration item usable by a pet)
+- [ ] **M** RestorationRandom per-Item aggregation — round8-effects-heal-buff §Not reached (no group lists an item twice)
+- [ ] **M** Relax/ChameleonRest NPC branch (setIntention(REST)) — round8-effects-heal-buff §Not reached (no NPC carries either)
+- [ ] **M** Over-time effect parsers require power/ticks where Java defaults power to 0 — round8-effects-heal-buff §Over-time effects (every carrier names both)
+- [ ] **M** Generic Quest button at a warning fire, the Enforcer or the control device for a completed quest — round8-quests §Not reached (those pages have no such button)
+- [ ] **M** Counter attack with damage ≤ 0 returns before the messages — round8-stats-formulas §Left as they are (cannot come up with dist data)
+- [ ] **M** npc_regen decides "raid" from the template type, not the instance raid flag — round8-stats-formulas §Left as they are (both multipliers 1 on the dist)
+- [ ] **M** NPC move-type regen term — round8-stats-formulas §Left as they are (no NPC carries StatByMoveType skills)
+- [ ] **M** ADD_MAX_PHYSICAL_CRITICAL_RATE and SPEED_LIMIT stats — round8-stats-formulas §Not reached (no dist skill uses them)
+- [ ] **M** Olympiad enchant limits — round8-stats-formulas §Not reached (all -1 on the dist)
+- [ ] **M** canDoubleCast tag not read — round8-templates §SkillData 14 (no DoubleCast effect on the dist)
+- [ ] **M** A value Java fails to parse drops the item in Java; the port takes defaults — round8-templates §Not reached (every dist value parses)
+- [ ] **M** ClientHardwareInfoHolder fields not stored — round9-session §Not reached (only needed if HardwareInfo limits are enabled)
+- [ ] **M** Champion lottery's instance gate — round9-hp-npc §5.8 (ChampionEnable false)
+- [ ] **M** FakePlayerInfo has no writer — round9-info-packets §Not reached (fake players off)
+- [ ] **M** NOPVPZONE compass code — round9-info-packets §Not reached (no NoPvPZone in the datapack)
+- [ ] **M** Player.canLogout isSubclassLocked — round9-session §4.2 (a class change runs inside one packet)
+- [ ] **M** EnterWorld branches: PC café points, attendance, wedding, restart schedule, server news, screen welcome, delayed HWID checks, fake players, CnameTemplate, StartingLevel/SP — round9-session §Not reached (configs off or inert)
+- [ ] **M** EffectList is7Signs exemption from limit eviction — round9-skill-runtime §3.4 (no Seven Signs skill)
+- [ ] **M** sellbuffbuyskill holder lookup before the seller MP check — round9-town-npcs §SellBuff (unreachable)
+- [ ] **M** TeleportToUndergroundColiseum `.htm` echo — round9-town-npcs §Compared (nothing sends it)
+- [ ] **M** Teleport sends one ActionFailed; Java sends NORMAL and NORMAL_SECOND — round10-combat-packets §3.9 (no DoubleCast skill on the dist)
+- [ ] **M** Npc talk blocking (notMoveUntil, NpcTalkBlockingTime, PLAYER_MOVEMENT_BLOCK_TIME) — round10-combat-packets §Not reached, round10-item-click-handlers §Not reached (inert at dist value 0)
+- [ ] **M** Airship helm click (ControllableAirShip) — round10-combat-packets §Not reached (no controllable airship spawns)
+- [ ] **M** MercTicket refusals send an extra ActionFailed — round10-item-click-handlers §3.3 (client-only, no state change)
+- [ ] **M** NpcClick fake-player follow — round10-item-click-handlers §Not reached (no fake players)
+- [ ] **M** useEquippableItem's abortAttack() — round10-player-a §1.5 (unreachable: a mid-swing equip is queued)
+- [ ] **M** PlayerStat.setStartingExp — round10-player-a §Not reached (EnableBotReportButton off)
+- [ ] **M** DecayTaskManager player branch OfflinePlayLogoutOnDeath / DisconnectAfterDeath — round10-player-ai §Not reached (offline play off; DisconnectAfterDeath False)
+- [ ] **M** disarmWeapons combat-flag refusal and abortAttack() — round10-player-b §5.1 (unreachable)
+- [ ] **M** startOfflinePlay — round10-player-b §Not reached (offline play off)
+- [ ] **M** Wedding fields and engageAnswer — round10-player-b §Not reached (AllowWedding off)
+- [ ] **M** UseItem's ON_ITEM_USE event — round11-inventory-packets §1.2 (no dist script listens)
+- [ ] **M** isCrafting() not in the appearance-stone busy gate — round11-inventory-packets §7.2 (unreachable)
+- [ ] **M** No re-read of passives on a selection change (TARGET-condition passives 19269/19286/35121) — round11-passive-conditions §3.7 (matches Java)
+- [ ] **M** isAutoAttackable `wantsPeace` arm — round11-player-c §1.8 (never set at this revision)
+- [ ] **M** isAutoAttackable faction good/evil arms — round11-player-c §1.8 (faction system off)
+- [ ] **M** teleToLocation flying-mount z clamp — round11-player-c §5.5 (Java undoes it; no state change)
+- [ ] **M** stopRentPet — round11-player-c §Not reached (no callers)
+- [ ] **M** deleteMe: WYVERN_BREATH removal, stopAllToggles/Passives/Options, variables saveNow, inventory/warehouse/freight deleteMe, clearRefund — round11-player-d §1.4 (go with the despawn)
+- [ ] **M** getSkillList revelation-skill re-adds while transformed — round11-player-d §2.3 (no state change)
+- [ ] **M** Player.sendInfo `rc2` reverse RelationChanged (the viewer's relation sent to the subject) — round11-player-d §3.4, round9-info-packets §RelationChanged 3 (covered by both-way CharInfo)
+- [ ] **M** isSilenceMode(playerObjId)/addSilenceModeExcluded — round11-player-d §Not reached (SilenceModeExclude off)
+- [ ] **M** getAttendanceInfo/setAttendanceInfo — round11-player-d §Not reached (VIP attendance out of scope)
+- [ ] **M** setLang/getHtmlPrefix — round11-player-d §Not reached (multilingual off)
+- [ ] **M** canAttackCreature — round11-player-d §Not reached (no caller in Java)
+- [ ] **M** TwoHandedSwordBonus `speedAmount` → MOVE_SPEED — round11-stat-effects §2.2 (nothing reads it, no carrier)
+- [ ] **M** `pCritRate` PER in TwoHandedSwordBonus — round11-stat-effects §2.5 (no carrier declares PER)
+- [ ] **M** ReduceDropPenalty type ANY — round11-stat-effects §4.3 (no carrier declares ANY)
+- [ ] **M** spawnAnimation (13 instance NPCs) — round11-world-data §Not reached (client-only visual)
+- [ ] **M** Parse-time skip of spawn lines with an unknown npc id (the port skips at spawn time) — round11-world-data §Not reached (same effect)
+- [ ] **M** Dynamic zone ids (300000+) for id-less zones — round11-world-data §Not reached (nothing addresses them by id)
+- [ ] **M** Time user command: DisplayServerTime — round12-bypass-board-commands §Left (config False on this dist)
+- [ ] **M** Loc: Java's getParamCount message check — round12-bypass-board-commands §Left (message already built with the right count)
+- [ ] **M** Unstuck: faction check — round12-bypass-board-commands §Left (faction system off)
+- [ ] **M** NpcViewMod: RAID_*_RESPAWN_MULTIPLIER — round12-bypass-board-commands §Left (1.0 on this dist)
+- [ ] **M** NpcViewMod NPE on an item with no template — round12-bypass-board-commands §Left (Java crash)
+- [ ] **M** TerritoryStatus NPE on a castle owner clan missing from the table — round12-bypass-board-commands §Left (Java crash)
+- [ ] **M** OpSocialClass other than -1: moving a member between sub-pledges re-reads no passives — round12-clan-passives-night §4.1 (no dist carrier uses another value)
+- [ ] **M** ~80 parsePlayerCondition/parseTargetCondition arms and `<using>`/`<game>` elements for item conditions — round12-item-conditions-timers §1.1, §7.2 (no dist item uses them; a test guards it)
+- [ ] **M** A malformed condition value drops one attribute where Java loses the whole file — round12-item-conditions-timers §1.2 (every dist value parses)
+- [ ] **M** "Proper talisman display on login" (setPaperdollItem re-adding skills before hasEnteredWorld) — round12-items-a §1.6 (unreachable)
+- [ ] **M** SiegeZone condition for a non-player in an inactive castle zone answers the NOT_ZONE bit — round12-items-b §2.5 (none of the 22 items is pet gear)
+- [ ] **M** ItemTemplate.getDefaultEnchantLevel (`enchanted`) not read — round12-items-b §3.2 (no dist auction item uses it)
+- [ ] **M** An offline item-auction winner's prize is written with mana -1 — round12-items-b §4.4 (no auctioned shadow item)
+- [ ] **M** Item restore keeps attributes/soul crystals for non-equipable rows — round12-items-b §4.6 (unreachable)
+- [ ] **M** Item event dispatches (ON_ITEM_*) — round12-items-b §Not reached (no listener on this dist)
+- [ ] **M** AddHate `affectSummoner` parameter — round12-summon-gather-aggro §1.10 (no dist skill sets it)
+- [ ] **M** Accepting a Summon Friend into an instance world — round12-summon-gather-aggro §3.6 (unreachable: the instance gate refuses the cast)
+- [ ] **M** SummonNpc `randomOffset` and the Decoy branch — round12-summon-gather-aggro §4.7 (dist values read false; no SummonNpc targets a Decoy)
+- [ ] **M** TrapRemove ON_TRAP_ACTION event — round12-summon-gather-aggro §4.8 (no script listens)
+- [ ] **M** DlgAnswer `.offlineplay` and wedding (USER_ENGAGE) branches — round13-net-b5 §2.4 (custom features, off)
+- [ ] **M** MerchantZeroSellPrice in ExBuySellList/RequestSellItem/RequestRefundItem — round13-net-b5 §6.3 (custom config off)
+- [ ] **M** Guard faction branches of isAutoAttackable/onAction — round13-npc-world §1.3 (faction system off)
+- [ ] **M** Monster.isAutoAttackable GUARD_ATTACK_AGGRO_MOB and fake-player arms — round13-npc-world §2.9, round7-monster-ai §6.5 (config off, no fake players)
+- [ ] **M** Monster.setUseRaidCurse — round13-npc-world §2.10 (never called; default matches)
+- [ ] **M** Spawn getHighZ for a `zone=` spawn — round13-npc-world §4.3 (no dist spawn uses zone=)
+- [ ] **M** Script-set raid minion with no master counts for the CC loot claim — round13-npc-world §7.3 (not on the dist)
+- [ ] **M** ArrivedTask.broadcastInfo on walker arrival — round13-npc-world §7.4 (client refresh, no state change)
+- [ ] **M** Walker route with `repeat` and no repeat style (Java stops at the last node, the port ends the route) — round13-npc-world §7.5 (no dist route has it)
+- [ ] **M** Cubic MagicSkillUse broadcast from the owner, not the cubic — round13-skill-objects §1.13 (client-only, same animation)
+- [ ] **M** Per-item altScrollGroupId in EnchantItemGroupsData — round13-skill-trees-item-data §3.2 (no dist data uses it)
+- [ ] **M** Load-time item-type check skipping bad enchant scrolls/supports — round13-skill-trees-item-data §3.3 (all dist entries pass)
+- [ ] **M** `magicWeapon` compared case-sensitively — round13-skill-trees-item-data §3.4 (dist writes lowercase)
+- [ ] **M** EnchantItemOptionsData log counter counts a line Java skips — round13-skill-trees-item-data §3.4 (log only)
+- [ ] **M** ensoulFees.xml declares grade C twice; the second kept as Java — round13-skill-trees-item-data §5.7 (datapack quirk kept)
+- [ ] **M** ImmobileDamageBonus/ImmobileDamageResist/PveRaid*DamageBonus not in EFFECT_REGISTRY; DragonWeaponDefence has no carrier — round13-stat-registries §1.4 (no dist data uses them)
+- [ ] **M** AbstractStatEffect inCombat/magicWeapon/twoHandWeapon conditions on registry carriers ignored — round13-stat-registries §2.7 (no dist carrier)
+- [ ] **J** Summons come back on the first action whenever it comes, pet and servitor both; Java restores only during spawn protection and drops the pet if a servitor came back first — 2026-12-22-round2 §Status (Pets 1.9) (kept deviation)
+- [ ] **J** Q10360 `classChange` stricter than Java's childOf check — round6-quests-b §10360 (Java hole closed on purpose)
+- [ ] **J** Q10880/10881 second NPC answers noItem.html for a CREATED quest in Java; the port lists a CREATED quest only at its start NPC — round6-quests-d §10880/10881 (engine-wide quest-list rule)
+- [ ] **J** NpcData hitTime stored from `<stats>`, and `<abnormalResist magical>` vs Java's `magic` — round8-templates §NpcData 9-10 (no reader on either side)
+- [ ] **J** EnchantItemHPBonusData getOlyEnchantLevel never caps the Olympiad armour enchant — round8-templates §EnchantItemHPBonusData 1 (OlympiadArmorEnchantLimit -1 on the dist)
+- [ ] **J** Blacksmith Pinter 30298 academy page 30298-1.htm missing from the datapack; the port serves the ordinary page — round9-hp-npc §6.3 (datapack quirk)
+- [ ] **J** CanTransform skill condition refuses a TvT registrant; Java's condition has no event leg — round10-skill-conditions §1.5 (kept stricter on purpose)
+- [ ] **J** GetMomentum._ticks static in Java; the port keeps each effect's own — round11-stat-effects §4.2 (one carrier, same result)
+- [ ] **J** ConditionPlayerIsInCombat is inverted in Java; not built — round12-items-b §2.6 (no dist carrier declares inCombat)

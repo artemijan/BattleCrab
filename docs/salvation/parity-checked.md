@@ -312,3 +312,5 @@ The remaining quests (each round 5 and 6 file lists which it covered),
 Valakas' target choice, `DoorAI` (a struck door calls the siege defenders; not
 ported), and the "Not covered" / "Not reached" lists of each audit. A full
 coverage census of the Java tree is being written to `docs/salvation/coverage/`.
+
+Everything the audits left open is collected in [`backlog.md`](backlog.md), to be done right after the parity rounds.
