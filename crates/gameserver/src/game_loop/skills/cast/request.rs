@@ -247,6 +247,18 @@ pub(crate) fn use_magic_on(
     if !toggling_off {
         crate::game_loop::skills::alter::clear_on_use(world, object_id);
     }
+    // `Player.useMagic`: "Check if fishing and trying to use non-fishing
+    // skills." No skill on this dist has a FISHING/FISHING_START effect, so
+    // every skill is refused, with the message and no `ActionFailed`.
+    // Switching a toggle off is `RequestMagicSkillUse`'s, ahead of `useMagic`.
+    if !toggling_off && crate::game_loop::activities::fishing::is_fishing(world, object_id) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::ONLY_FISHING_SKILLS_MAY_BE_USED_AT_THIS_TIME,
+        );
+        return;
+    }
     // `Player.useMagic`: "Check if the caster is sitting" — a seated player may
     // cast nothing at all, passive-or-not, toggle-or-not, and is told so.
     // This gate is *not* the 2.5 s `SitBlock` animation block checked above:

@@ -87,7 +87,7 @@ fn cast_until_caught(world: &mut World) {
     insert_zone(world, ZoneKind::Fishing, 0, 160, 0, 1000);
     insert_zone(world, ZoneKind::Water, 160, 1000, 0, 1000);
     let fish = item_count(world, PLAYER, 46736);
-    game_loop::activities::fishing::toggle_fishing(world, PLAYER);
+    game_loop::activities::fishing::request_auto_fish(world, PLAYER, true);
     world.force_rolls([0; 8]);
     advance_world(world, 1100);
     world.clear_forced_rolls();
@@ -96,7 +96,7 @@ fn cast_until_caught(world: &mut World) {
         fish + 1,
         "a practice fish"
     );
-    game_loop::activities::fishing::stop_fishing(world, PLAYER, 2);
+    game_loop::activities::fishing::request_auto_fish(world, PLAYER, false);
     game_loop::space::position::set_position(world, PLAYER, stood);
     // The rod taken off takes the bait with it.
     let rod = oid_of(world, 46738);

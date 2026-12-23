@@ -295,4 +295,6 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
         || flags_of(world, object_id)
             & (effect_flag::BLOCK_ACTIONS | effect_flag::ROOTED | effect_flag::IMMOBILIZED)
             != 0
+        // `Player.isMovementDisabled()`: `|| _fishing.isFishing()`.
+        || crate::game_loop::activities::fishing::is_fishing(world, object_id)
 }

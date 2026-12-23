@@ -46,15 +46,14 @@ pub struct FishingBait {
 impl FishingBait {
     /// Java `FishingBait.getRandom`: pick a catch weighted by its `chance`.
     /// `roll` is a caller-supplied `0..100` value (so the RNG stays testable).
+    /// A roll past a table whose chances sum below 100 (Practice Bait's 70)
+    /// catches nothing.
     pub fn pick_catch(&self, roll: i32) -> Option<&FishingCatch> {
         let mut acc = 0;
-        for c in &self.catches {
+        self.catches.iter().find(|c| {
             acc += c.chance;
-            if roll < acc {
-                return Some(c);
-            }
-        }
-        self.catches.last()
+            roll < acc
+        })
     }
 }
 
@@ -233,5 +232,9 @@ mod tests {
             10000
         );
         assert!((data.xp_rate_min - 1.0).abs() < 1e-9); // <xpRate min="1" max="1">
+        // Practice Bait's one 70 % row: rolls 70..99 catch nothing.
+        let practice = data.bait(46737).expect("practice bait");
+        assert_eq!(practice.pick_catch(69).unwrap().item_id, 46736);
+        assert!(practice.pick_catch(70).is_none());
     }
 }

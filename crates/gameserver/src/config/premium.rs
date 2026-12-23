@@ -6,8 +6,7 @@
 //! It also carries the **PC-café (PA) point** block, which the same ini owns —
 //! `game_loop::character::pc_cafe` is the subsystem that reads it.
 //!
-//! Only the keys the ported subsystems read are loaded. Not here (no backing
-//! subsystem yet): `PremiumOnlyFishing` (G32).
+//! Only the keys the ported subsystems read are loaded.
 
 use commons::config::PropertiesParser;
 
@@ -47,6 +46,10 @@ pub struct PremiumConfig {
     // --- Premium henna slot ---------------------------------------------
     /// `EnablePremiumHennaSlot` (True) — the 4th dye slot exists.
     pub henna_slot_enabled: bool,
+    /// `PremiumOnlyFishing` — `Fishing.castLine` refuses a cast without
+    /// premium while the system is on. Java's default is true, the dist's
+    /// False.
+    pub only_fishing: bool,
     /// `EnablePremiumHennaSlotforNonPremium` (True) — and is open to every
     /// account, premium or not.
     pub henna_slot_for_all: bool,
@@ -114,6 +117,7 @@ impl Default for PremiumConfig {
             rate_drop_chance_by_id: std::collections::HashMap::new(),
             rate_drop_amount_by_id: std::collections::HashMap::new(),
             henna_slot_enabled: true,
+            only_fishing: true,
             henna_slot_for_all: true,
             henna_slot_all_dyes: false,
             pc_cafe_enabled: false,
@@ -168,6 +172,7 @@ impl PremiumConfig {
                 &p.get_string("PremiumRateDropAmountByItemId", ""),
             ),
             henna_slot_enabled: p.get_bool("EnablePremiumHennaSlot", d.henna_slot_enabled),
+            only_fishing: p.get_bool("PremiumOnlyFishing", d.only_fishing),
             henna_slot_for_all: p
                 .get_bool("EnablePremiumHennaSlotforNonPremium", d.henna_slot_for_all),
             henna_slot_all_dyes: p.get_bool("EnableAnyHennaAtPremiumSlot", d.henna_slot_all_dyes),
