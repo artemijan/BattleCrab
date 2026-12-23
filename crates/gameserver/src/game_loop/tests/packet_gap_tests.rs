@@ -614,6 +614,70 @@ fn two_items_for_one_slot_are_refused() {
     assert_eq!(adena_of(&world, 3001), before, "nothing charged");
 }
 
+/// **The fee goes through `reduceAdena(…, true)`**: a paid try-on says what
+/// it cost, and one the player cannot afford is refused with "not enough
+/// adena" twice (once from `reduceAdena`, once from `RequestPreviewItem`).
+#[test]
+fn a_try_on_pays_through_reduce_adena() {
+    let (mut world, mut rx) = preview_world();
+    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
+    body.extend_from_slice(&0i32.to_le_bytes());
+    body.extend_from_slice(&3i32.to_le_bytes());
+    body.extend_from_slice(&1i32.to_le_bytes());
+    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
+    on_packet(&mut world, 1, body.clone());
+    let out = drain(&mut rx);
+    assert!(sm_ids_of(&out).contains(&sm_ids::S1_ADENA_DISAPPEARED));
+
+    let held = adena_of(&world, 3001);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&3001)
+        .unwrap()
+        .remove_item(crate::data::item_data::ADENA_ID, held);
+    world.tick += 100; // past the transaction flood gate
+    on_packet(&mut world, 1, body);
+    let out = drain(&mut rx);
+    assert!(!has_opcode(
+        &out,
+        server_packets::opcodes::SHOP_PREVIEW_INFO
+    ));
+    assert_eq!(
+        sm_ids_of(&out)
+            .iter()
+            .filter(|&&id| id == sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA)
+            .count(),
+        2
+    );
+}
+
+/// **A GM with no merchant targeted gets nothing**: Java lets a GM past the
+/// range gate, then stops at its "Null merchant!" return.
+#[test]
+fn a_gm_try_on_needs_a_merchant_targeted() {
+    let (mut world, mut rx) = preview_world();
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .access_level = 100;
+    assert!(crate::game_loop::helpers::is_gm(&world, 3001));
+    crate::game_loop::combat::target::set_ref(&mut world, 3001, None);
+    let before = adena_of(&world, 3001);
+    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
+    body.extend_from_slice(&0i32.to_le_bytes());
+    body.extend_from_slice(&3i32.to_le_bytes());
+    body.extend_from_slice(&1i32.to_le_bytes());
+    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
+    on_packet(&mut world, 1, body);
+    assert!(!has_opcode(
+        &drain(&mut rx),
+        server_packets::opcodes::SHOP_PREVIEW_INFO
+    ));
+    assert_eq!(adena_of(&world, 3001), before);
+}
+
 /// **The try-on wears off after `WearDelay`**, telling the client to redraw
 /// the real outfit.
 #[test]

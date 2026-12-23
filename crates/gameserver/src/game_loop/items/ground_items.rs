@@ -153,6 +153,10 @@ pub(crate) fn ground_item_view(world: &World, oid: i32) -> Option<GroundItemView
         stackable,
         count: g.count,
         enchant: g.enchant,
+        augmented: g.carried.is_some_and(|c| c.is_augmented()),
+        special_abilities: g.carried.map_or(0, |c| {
+            c.ensoul_options.iter().filter(|&&id| id != 0).count() as u8
+        }),
     })
 }
 

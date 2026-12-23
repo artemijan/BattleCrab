@@ -95,7 +95,14 @@ pub(crate) fn write_item_entry(
     w.write_u8(mask);
     w.write_i32(item.object_id);
     w.write_i32(item.item_id);
-    w.write_u8(if equipped { 0xFF } else { 0 }); // T1
+    // T1: `isQuestItem() || equipped ? 0xFF : getLocation()`. The location
+    // (`Item._locData`, the client's saved grid slot) is not kept per item:
+    // the port keeps the saved order as the list order instead, so 0.
+    w.write_u8(if equipped || template.is_quest_item {
+        0xFF
+    } else {
+        0
+    });
     w.write_i64(item.count);
     w.write_u8(template.type2 as u8);
     w.write_u8(item.custom_type1 as u8);
@@ -104,18 +111,22 @@ pub(crate) fn write_item_entry(
     w.write_u8(item.enchant_level as u8);
     w.write_u8(item.custom_type2 as u8);
     w.write_i32(item.mana_left);
-    // `ItemInfo.getTime()`: a timed restyle shows its seconds left where the
-    // item has no time of its own.
+    // `ItemInfo.getTime()`: `_time > 0 ? _time : _visualExpiration > 0 ?
+    // _visualExpiration : -9999`, so a timed restyle shows its seconds left
+    // where the item has none of its own left.
     let now = commons::util::now_millis();
     let visual_left = if item.appearance.life_time > 0 {
         (item.appearance.life_time - now) / 1000
     } else {
         0
     };
-    w.write_i32(if !item.is_time_limited() && visual_left > 0 {
+    let own_left = item.packet_time(now);
+    w.write_i32(if own_left > 0 {
+        own_left
+    } else if visual_left > 0 {
         visual_left as i32
     } else {
-        item.packet_time(now)
+        -9999
     });
     w.write_u8(1); // available
     w.write_u8(0); // protocol 140
@@ -283,18 +294,24 @@ fn item_changes_packet(
     use crate::model::inventory::ItemChange;
     let mut w = PacketWriter::new();
     // A change whose template is missing is skipped, so count what is
-    // actually written.
-    let entries: Vec<_> = changes
-        .iter()
-        .filter_map(|change| {
-            let (kind, item) = match change {
-                ItemChange::Added(item) => (1i16, item),
-                ItemChange::Modified(item) => (2i16, item),
-                ItemChange::Removed(item) => (3i16, item),
-            };
-            data.item_data.get(item.item_id).map(|t| (kind, item, t))
-        })
-        .collect();
+    // actually written. Java keys the entries by object id
+    // (`_items.put(objectId, …)`), so a second change of one item replaces
+    // the first rather than adding a row.
+    let mut entries: Vec<(i16, &ItemInstance, &ItemTemplate)> = Vec::with_capacity(changes.len());
+    for change in changes {
+        let (kind, item) = match change {
+            ItemChange::Added(item) => (1i16, item),
+            ItemChange::Modified(item) => (2i16, item),
+            ItemChange::Removed(item) => (3i16, item),
+        };
+        let Some(t) = data.item_data.get(item.item_id) else {
+            continue;
+        };
+        match entries.iter_mut().find(|e| e.1.object_id == item.object_id) {
+            Some(e) => *e = (kind, item, t),
+            None => entries.push((kind, item, t)),
+        }
+    }
     w.write_u8(opcode);
     // Protocol 140: `byte 0, int 0, int n` in place of the `short n`.
     w.write_u8(0);

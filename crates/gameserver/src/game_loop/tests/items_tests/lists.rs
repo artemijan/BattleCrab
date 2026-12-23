@@ -113,3 +113,61 @@ fn inventory_update_header_and_augment_block() {
     assert_eq!(r.read_i32(), Some(222));
     assert_eq!(r.remaining(), 0);
 }
+
+/// `writeItem`'s T1 byte is `isQuestItem() || equipped ? 0xFF : location`:
+/// every row of `ExQuestItemList` carries 0xFF, an unworn sword 0.
+#[test]
+fn a_quest_item_row_writes_ff_in_t1() {
+    let (mut world, mut rx, quest_item) = bag();
+    crate::game_loop::items::handle_request_item_list(&mut world, 1);
+    let out = drain(&mut rx);
+    let quest = out
+        .iter()
+        .filter(|p| is_ex(p, EX_QUEST_ITEM_LIST))
+        .nth(1)
+        .expect("ExQuestItemList phase 2");
+    let mut r = PacketReader::new(&quest[3..]);
+    r.read_bytes(1 + 4 + 4 + 1 + 4); // phase, count, count, mask, object id
+    assert_eq!(r.read_i32(), Some(quest_item));
+    assert_eq!(r.read_u8(), Some(0xFF), "quest item T1");
+
+    let list = out
+        .iter()
+        .filter(|p| p[0] == ITEM_LIST)
+        .nth(1)
+        .expect("ItemList phase 2");
+    let mut r = PacketReader::new(&list[1..]);
+    r.read_bytes(1 + 4 + 4);
+    let t1s: Vec<_> = (0..2)
+        .map(|_| {
+            r.read_bytes(1 + 4 + 4);
+            let t1 = r.read_u8();
+            r.read_bytes(43 - 10);
+            t1
+        })
+        .collect();
+    assert_eq!(t1s, vec![Some(0), Some(0)], "adena and the unworn sword");
+}
+
+/// `AbstractInventoryUpdate` keys its rows by object id: two changes of one
+/// item are one row, the later one.
+#[test]
+fn inventory_update_writes_one_row_per_item() {
+    let (world, mut rx, _) = bag();
+    let sword = item_oid(&world, 9900, 2551);
+    let mut changes = inventory::modified_changes(&world, 9900, &[sword]);
+    changes.extend(inventory::modified_changes(&world, 9900, &[sword]));
+    assert_eq!(changes.len(), 2);
+    inventory::send_inventory_update(&world, 9900, changes);
+    let out = drain(&mut rx);
+    let iu = out
+        .iter()
+        .find(|p| p[0] == INVENTORY_UPDATE)
+        .expect("InventoryUpdate");
+    let mut r = PacketReader::new(&iu[1..]);
+    r.read_bytes(5);
+    assert_eq!(r.read_i32(), Some(1), "one row");
+    assert_eq!(r.read_i16(), Some(2));
+    r.read_bytes(43);
+    assert_eq!(r.remaining(), 0);
+}

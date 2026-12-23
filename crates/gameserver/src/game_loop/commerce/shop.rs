@@ -167,16 +167,6 @@ pub(crate) fn is_merchant(world: &World, npc_object_id: i32) -> bool {
     })
 }
 
-/// The `Merchant merchant = (target instanceof Merchant) ? … : null` prologue
-/// the buy / sell / refund packets all open with: the *currently selected*
-/// target, but only if it is a merchant still in interaction range. Reading
-/// the target instead of trusting the packet is what stops a hand-built
-/// `RequestBuyItem` from shopping at an NPC across the map.
-fn targeted_merchant(world: &World, player: i32) -> Option<i32> {
-    target::current(world, player)
-        .filter(|&t| is_merchant(world, t) && target::can_interact(world, player, t))
-}
-
 /// `bypasshandlers/Buy.java` → `Merchant.showBuyWindow`: the buy tab +
 /// the accompanying sell tab. The caller (bypass router) already verified
 /// existence and interaction distance.
@@ -966,6 +956,15 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
         wanted.push(id);
     }
 
+    // `canPerformTransaction()`, charged here so the refusal has its text.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        send_message(world, client_id, "You are buying too fast.");
+        return;
+    }
     // `AltGameKarmaPlayerCanShop` — a criminal may not even window-shop.
     let reputation = world
         .objects
@@ -974,14 +973,21 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     if !world.cfg.character.alt_karma_player_can_shop && reputation < 0 {
         return;
     }
-    // The merchant + range gate, skipped outright for a GM (who may preview
-    // from the `//gmshop` window with nothing targeted).
-    let is_merchant_target = targeted_merchant(world, player).is_some();
-    if !helpers::is_gm(world, player) && !is_merchant_target {
+    // `target instanceof Merchant`, then `isInsideRadius2D(target,
+    // INTERACTION_DISTANCE)`; a GM skips the range and the type here, but
+    // Java's "Null merchant!" return below still wants a merchant targeted.
+    let merchant = target::current(world, player).filter(|&t| is_merchant(world, t));
+    let in_range = merchant.is_some_and(|m| {
+        crate::geo::distance::within_2d(world, player, m, target::INTERACTION_DISTANCE)
+    });
+    if !helpers::is_gm(world, player) && !in_range {
         return;
     }
     if count < 1 || list_id >= 4_000_000 {
         send_action_failed(world, client_id);
+        return;
+    }
+    if merchant.is_none() {
         return;
     }
     let Some(list) = world.data.buy_lists.get(list_id) else {
@@ -1050,11 +1056,10 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
             }
         }
         if outfit.contains_key(&slot) {
-            send_sm_and_action_failed(
+            helpers::send_sm_bare_to_client(
                 world,
                 client_id,
                 sm_ids::YOU_CAN_NOT_TRY_THOSE_ITEMS_ON_AT_THE_SAME_TIME,
-                &[],
             );
             return;
         }
@@ -1073,9 +1078,11 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
         }
     }
 
-    // "a Try On is not Free".
-    if total_price > 0 && !inventory::take_items(world, client_id, player, ADENA_ID, total_price) {
-        send_sm_and_action_failed(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
+    // "a Try On is not Free": `reduceAdena(FEE, totalPrice, …, true)`, which
+    // says "S1 adena disappeared" or, when short, "You do not have enough
+    // adena." — and Java then sends that line a second time (kept).
+    if !inventory::reduce_adena(world, client_id, player, total_price) {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
         return;
     }
     if outfit.is_empty() {

@@ -143,11 +143,11 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestDeleteMacro` | 46 | ported, not audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs |  |
 | `clientpackets/RequestDeleteReceivedPost` | 93 | audited | network/client_packets/social.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestDeleteSentPost` | 93 | audited | network/client_packets/social.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `clientpackets/RequestDestroyItem` | 244 | partial | game_loop/items/handlers.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only |
+| `clientpackets/RequestDestroyItem` | 244 | audited | game_loop/items/handlers.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only; parity-audit-2026-12-23-round11-inventory-packets §1 (audited, round 11) |
 | `clientpackets/RequestDismissAlly` | 53 | ported, not audited | game_loop/clans/alliance.rs |  |
 | `clientpackets/RequestDismissPartyRoom` | 54 | ported, not audited | game_loop/party/rooms.rs |  |
 | `clientpackets/RequestDispel` | 104 | audited | game_loop/skills/mod.rs, network/client_packets/combat.rs (+2) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `clientpackets/RequestDropItem` | 227 | partial | game_loop/items/ground_items.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only |
+| `clientpackets/RequestDropItem` | 227 | audited | game_loop/items/ground_items.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only; parity-audit-2026-12-23-round11-inventory-packets §2 (audited, round 11) |
 | `clientpackets/RequestDuelAnswerStart` | 122 | ported, not audited | game_loop/combat/duel.rs, network/client_packets/combat.rs |  |
 | `clientpackets/RequestDuelStart` | 237 | ported, not audited | game_loop/combat/duel.rs, network/client_packets/combat.rs |  |
 | `clientpackets/RequestDuelSurrender` | 44 | ported, not audited | game_loop/combat/duel.rs |  |
@@ -184,7 +184,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestExPledgeCrestLarge` | 66 | ported, not audited | game_loop/clans/crests.rs |  |
 | `clientpackets/RequestExRemoveEnchantSupportItem` | 58 | audited | game_loop/items/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
 | `clientpackets/RequestExRemoveItemAttribute` | 209 | audited | game_loop/items/attributes.rs, network/server_packets/system_message.rs | parity-audit-2026-12-22-round2 crafting §3 Attributes (F98, F99, F102) |
-| `clientpackets/RequestExRqItemLink` | 57 | ported, not audited | game_loop/social/chat/mod.rs, network/enter_world.rs (+1) |  |
+| `clientpackets/RequestExRqItemLink` | 57 | audited | game_loop/social/chat/mod.rs, network/enter_world.rs (+1) | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `clientpackets/RequestExSetPledgeCrestLarge` | 110 | ported, not audited | game_loop/clans/crests.rs |  |
 | `clientpackets/RequestExShowContactList` | 50 | ported, not audited | game_loop/social/contacts.rs |  |
 | `clientpackets/RequestExTryToPutEnchantSupportItem` | 88 | audited | game_loop/items/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
@@ -212,7 +212,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestInfoItemAuction` | 67 | audited | game_loop/items/item_auction.rs, model/components/commerce.rs | parity-audit-2026-12-23-round4-auction §2–5 Item auction |
 | `clientpackets/RequestInzoneWaitingTime` | 50 | ported, not audited | game_loop/client/user_commands.rs, network/server_packets/party.rs |  |
 | `clientpackets/RequestItemAuctionStatus` | 47 | audited | game_loop/items/item_auction.rs | parity-audit-2026-12-23-round4-auction §2–5 Item auction |
-| `clientpackets/RequestItemList` | 51 | ported, not audited | game_loop/items/handlers.rs, world.rs |  |
+| `clientpackets/RequestItemList` | 51 | audited | game_loop/items/handlers.rs, world.rs | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `clientpackets/RequestJoinAlly` | 79 | ported, not audited | game_loop/clans/alliance.rs |  |
 | `clientpackets/RequestJoinParty` | 289 | audited | game_loop/party/invite.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestJoinPledge` | 121 | audited | game_loop/clans/membership.rs, model/components/social.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
@@ -272,7 +272,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestPledgeWarList` | 57 | ported, not audited | game_loop/clans/wars.rs |  |
 | `clientpackets/RequestPostAttachment` | 261 | audited | game_loop/mail/attachments.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestPostItemList` | 62 | audited | game_loop/mail/mod.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `clientpackets/RequestPreviewItem` | 242 | ported, not audited | game_loop/commerce/shop.rs, scheduler.rs |  |
+| `clientpackets/RequestPreviewItem` | 242 | audited | game_loop/commerce/shop.rs, scheduler.rs | parity-audit-2026-12-23-round11-inventory-packets §5 (audited, round 11) |
 | `clientpackets/RequestPrivateStoreBuy` | 170 | audited | game_loop/commerce/offline_trade.rs, game_loop/commerce/private_store.rs (+1) | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/RequestPrivateStoreManageBuy` | 52 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/RequestPrivateStoreManageSell` | 54 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
@@ -308,7 +308,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestRestart` | 116 | audited | game_loop/net/session.rs, network/server_packets/lobby.rs (+1) | parity-audit-2026-12-23-round9-session §4 (audited, round 9) |
 | `clientpackets/RequestRestartPoint` | 298 | audited | game_loop/combat/death/mod.rs, game_loop/combat/death/restart.rs (+3) | parity-audit-2026-12-22 §A Resurrection and restart; parity-checked Kills, death, resurrection |
 | `clientpackets/RequestSaveBookMarkSlot` | 50 | partial | game_loop/character/bookmarks.rs | PLAN F44 (teleportBookmarkGo) only |
-| `clientpackets/RequestSaveInventoryOrder` | 81 | ported, not audited | game_loop/items/handlers.rs, network/client_packets/items.rs (+2) |  |
+| `clientpackets/RequestSaveInventoryOrder` | 81 | audited | game_loop/items/handlers.rs, network/client_packets/items.rs (+2) | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `clientpackets/RequestSeedPhase` | 47 | ported, not audited | game_loop/client/dispatch.rs |  |
 | `clientpackets/RequestSellItem` | 190 | audited | game_loop/commerce/shop.rs, network/client_packets/commerce.rs (+3) | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `clientpackets/RequestSendPost` | 382 | audited | game_loop/mail/send.rs, game_loop/social/chat/block_list.rs (+3) | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
@@ -341,7 +341,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestTutorialLinkHtml` | 64 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
 | `clientpackets/RequestTutorialPassCmdToServer` | 71 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
 | `clientpackets/RequestTutorialQuestionMark` | 57 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
-| `clientpackets/RequestUnEquipItem` | 129 | partial | game_loop/items/handlers.rs, game_loop/items/mod.rs (+1) | protocol.md §3 read changes; handler logic not audited |
+| `clientpackets/RequestUnEquipItem` | 129 | audited | game_loop/items/handlers.rs, game_loop/items/mod.rs (+1) | protocol.md §3 read changes; handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §1.1 (audited, round 11) |
 | `clientpackets/RequestVoteNew` | 121 | ported, not audited | game_loop/character/reco.rs, network/server_packets/system_message.rs |  |
 | `clientpackets/RequestWithDrawPremiumItem` | 109 | ported, not audited | game_loop/items/premium_items.rs |  |
 | `clientpackets/RequestWithDrawalParty` | 66 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
@@ -361,7 +361,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/StartRotating` | 65 | audited | game_loop/space/clan_airships.rs, game_loop/space/position.rs | parity-audit-2026-12-23-round10-combat-packets §3.6 (audited, round 10) |
 | `clientpackets/TradeDone` | 108 | audited | game_loop/commerce/trade.rs, network/server_packets/player_trade.rs | parity-audit-2026-12-22 §B Trade; parity-checked Economy |
 | `clientpackets/TradeRequest` | 241 | audited | game_loop/client/actions.rs, game_loop/commerce/trade.rs (+3) | parity-audit-2026-12-22 §B Trade; parity-checked Economy |
-| `clientpackets/UseItem` | 387 | partial | game_loop/admin/items.rs, game_loop/combat/spawn_protection.rs (+20) | parity-audit-2026-12-22-round2 pets (summon items gate) only |
+| `clientpackets/UseItem` | 387 | audited | game_loop/admin/items.rs, game_loop/combat/spawn_protection.rs (+20) | parity-audit-2026-12-22-round2 pets (summon items gate) only; parity-audit-2026-12-23-round11-inventory-packets §1 (audited, round 11) |
 | `clientpackets/ValidatePosition` | 145 | audited | game_loop/combat/death/restart.rs, game_loop/skills/effects/summoning.rs (+7) | parity-audit-2026-12-23-round10-combat-packets §3.8 (audited, round 10) |
 
 ### `clientpackets/ability/` (6 files, 589 lines)
@@ -386,7 +386,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/appearance/` all 4: RequestExCancelShape_Shifting_Item, RequestExTryToPutShapeShiftingEnchantSupportItem, RequestExTryToPutShapeShiftingTargetItem, RequestShapeShiftingItem | 618 | ported, not audited | game_loop/items/appearance.rs, model/components/commerce.rs |  |
+| `clientpackets/appearance/` all 4: RequestExCancelShape_Shifting_Item, RequestExTryToPutShapeShiftingEnchantSupportItem, RequestExTryToPutShapeShiftingTargetItem, RequestShapeShiftingItem | 618 | audited | game_loop/items/appearance.rs, model/components/commerce.rs | parity-audit-2026-12-23-round11-inventory-packets §7 (audited, round 11) |
 
 ### `clientpackets/attendance/` (2 files, 166 lines)
 
@@ -434,7 +434,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/ensoul/` all 2: RequestItemEnsoul, RequestTryEnSoulExtraction | 452 | ported, not audited | game_loop/items/ensoul.rs, network/server_packets/system_message.rs |  |
+| `clientpackets/ensoul/` all 2: RequestItemEnsoul, RequestTryEnSoulExtraction | 452 | audited | game_loop/items/ensoul.rs, network/server_packets/system_message.rs | parity-audit-2026-12-23-round11-inventory-packets §6 (audited, round 11) |
 
 ### `clientpackets/faction/` (1 files, 52 lines)
 
@@ -544,8 +544,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `enums/ExBrProductReplyType` | 52 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `enums/ExManagePartyRoomMemberType` | 27 | ported, not audited | network/server_packets/command_channel.rs |  |
 | `enums/HtmlActionScope` | 29 | n/a |  | html-action bypass cache not ported by design: recorded deviation in game_loop/client/bypass.rs (distance re-check instead; config/general.rs html_action_cache_debug) |
-| `enums/InventorySlot` | 87 | partial | network/enter_world.rs, network/server_packets/mod.rs (+3) | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests) |
-| `enums/ItemListType` | 44 | partial | network/enter_world.rs | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests) |
+| `enums/InventorySlot` | 87 | audited | network/enter_world.rs, network/server_packets/mod.rs (+3) | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests); parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
+| `enums/ItemListType` | 44 | audited | network/enter_world.rs | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests); parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
 | `enums/LuckyGameItemType` | 39 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `enums/LuckyGameResultType` | 40 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `enums/LuckyGameType` | 27 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
@@ -601,8 +601,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 |---|---:|---|---|---|
 | `serverpackets/AbnormalStatusUpdate` | 65 | partial | network/enter_world.rs | parity-audit-2026-12-23-round9-info-packets.md: time via writeOptionalInt fixed; sub-level (not on ActiveBuff) and aura -1 time not reached; earlier: protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/AbstractHtmlPacket` | 167 | partial | network/server_packets/npc.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
-| `serverpackets/AbstractInventoryUpdate` | 136 | partial |  | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; NB: no port code found |
-| `serverpackets/AbstractItemPacket` | 309 | partial | network/enter_world.rs, network/trade.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/AbstractInventoryUpdate` | 136 | audited |  | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; NB: no port code found; parity-audit-2026-12-23-round11-inventory-packets §3.5 (audited, round 11; port is network/enter_world.rs item_changes_packet) |
+| `serverpackets/AbstractItemPacket` | 309 | partial | network/enter_world.rs, network/trade.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §3: not reached: T1 location (§3.2), isAvailable (§3.4), the trade-row writeItem(ItemInfo, count) (partial, round 11) |
 | `serverpackets/AbstractMaskPacket` | 82 | audited, round 9 | network/enter_world.rs, network/masks.rs | parity-audit-2026-12-23-round9-info-packets.md (masks.rs matches) |
 | `serverpackets/AcquireSkillDone` | 37 | ported, not audited | network/server_packets/skill.rs |  |
 | `serverpackets/AcquireSkillInfo` | 135 | audited | network/server_packets/skill.rs, network/enter_world.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
@@ -641,7 +641,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/Die` | 135 | audited | network/server_packets/combat.rs | parity-audit-2026-12-22 §A Resurrection and restart; parity-checked Kills, death, resurrection |
 | `serverpackets/DoorInfo` | 44 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/DoorStatusUpdate` | 49 | audited, round 9 | network/server_packets/door.rs, game_loop/npc/doors.rs | parity-audit-2026-12-23-round9-info-packets.md: isEnemy, residence-only damage grade |
-| `serverpackets/DropItem` | 67 | partial | network/server_packets/ground_item.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/DropItem` | 67 | partial | network/server_packets/ground_item.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §2.1-2.2: the toss of a player drop still writes 0/0 for augment and soul crystals (partial, round 11) |
 | `serverpackets/Earthquake` | 77 | partial | network/server_packets/effect.rs | parity-audit-2026-12-23-round5-bosses-a §0/§6 (one call site) |
 | `serverpackets/EnchantResult` | 78 | audited | network/server_packets/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
 | `serverpackets/EtcStatusUpdate` | 57 | audited, round 9 | network/enter_world.rs, game_loop/helpers/send.rs, game_loop/space/zones.rs | parity-audit-2026-12-23-round9-info-packets.md: danger-area bit 0x02 from effect zones; earlier: parity-audit-2026-12-22-round2 chat (block-all icon) / parity-audit-2026-12-22 §F only |
@@ -779,7 +779,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExPutIntensiveResultForVariationMake` | 54 | audited | network/server_packets/variation.rs | parity-audit-2026-12-22-round2 crafting §2 Augmentation ("all six variation server packets"; F133) |
 | `serverpackets/ExPutItemResultForVariationCancel` | 56 | audited | network/server_packets/variation.rs | parity-audit-2026-12-22-round2 crafting §2 Augmentation ("all six variation server packets"; F133) |
 | `serverpackets/ExPutItemResultForVariationMake` | 46 | audited | network/server_packets/variation.rs | parity-audit-2026-12-22-round2 crafting §2 Augmentation ("all six variation server packets"; F133) |
-| `serverpackets/ExQuestItemList` | 76 | partial | network/enter_world.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/ExQuestItemList` | 76 | audited | network/enter_world.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §3.1 (audited, round 11) |
 | `serverpackets/ExQuestNpcLogList` | 69 | partial | network/server_packets/quest.rs | parity-audit-2026-12-22 §F (startQuest log list) only |
 | `serverpackets/ExRedSky` | 41 | ported, not audited | network/server_packets/effect.rs |  |
 | `serverpackets/ExRegenMax` | 49 | audited, round 9 | network/server_packets/status.rs | parity-audit-2026-12-23-round9-info-packets.md (matches) |
@@ -795,7 +795,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExResponseResetList` | 50 | ported, not audited | network/server_packets/beauty.rs |  |
 | `serverpackets/ExRestartClient` | 39 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExRotation` | 44 | audited | network/server_packets/combat.rs, network/enter_world.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/ExRpItemLink` | 46 | partial | network/enter_world.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/ExRpItemLink` | 46 | audited | network/enter_world.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
 | `serverpackets/ExSearchOrc` | 39 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExSendManorList` | 55 | audited | network/server_packets/manor.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `serverpackets/ExSendUIEvent` | 150 | ported, not audited | network/server_packets/quest.rs |  |
@@ -842,7 +842,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExTeleportToLocationActivate` | 51 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/ExTutorialShowId` | 45 | partial | network/server_packets/quest.rs | parity-audit-2026-12-23-round5-quests-b (quest call sites only) |
 | `serverpackets/ExUnReadMailCount` | 43 | partial | network/server_packets/mail.rs | parity-audit-2026-12-22 §B Mail touches it; layout not listed |
-| `serverpackets/ExUseSharedGroupItem` | 50 | partial | network/server_packets/skill.rs | PLAN F135 |
+| `serverpackets/ExUseSharedGroupItem` | 50 | audited | network/server_packets/skill.rs | PLAN F135; parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `serverpackets/ExUserInfoAbnormalVisualEffect` | 58 | audited, round 9 | network/user_info.rs | parity-audit-2026-12-23-round9-info-packets.md: transform id, not display id |
 | `serverpackets/ExUserInfoCubic` | 45 | audited, round 9 | network/user_info.rs | parity-audit-2026-12-23-round9-info-packets.md (matches) |
 | `serverpackets/ExUserInfoEquipSlot` | 88 | audited, round 9 | network/enter_world.rs | parity-audit-2026-12-23-round9-info-packets.md (matches); earlier: protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
@@ -865,7 +865,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/GMViewSkillInfo` | 63 | ported, not audited | network/server_packets/gm_view.rs |  |
 | `serverpackets/GMViewWarehouseWithdrawList` | 80 | partial | network/server_packets/gm_view.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/GameGuardQuery` | 44 | n/a | network/client_packets/mod.rs | result never read; GameGuardQuery never sent (client_packets/mod.rs) |
-| `serverpackets/GetItem` | 49 | ported, not audited | network/server_packets/ground_item.rs |  |
+| `serverpackets/GetItem` | 49 | audited | network/server_packets/ground_item.rs | parity-audit-2026-12-23-round11-inventory-packets §2 (audited, round 11) |
 | `serverpackets/GetOffVehicle` | 60 | ported, not audited | network/server_packets/vehicle.rs |  |
 | `serverpackets/GetOnVehicle` | 55 | ported, not audited | network/server_packets/vehicle.rs |  |
 | `serverpackets/GmViewQuestInfo` | 58 | ported, not audited | network/server_packets/gm_view.rs |  |
@@ -874,8 +874,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/HennaItemDrawInfo` | 72 | audited | network/server_packets/henna.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
 | `serverpackets/HennaItemRemoveInfo` | 72 | audited | network/server_packets/henna.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
 | `serverpackets/HennaRemoveList` | 62 | audited | network/server_packets/henna.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
-| `serverpackets/InventoryUpdate` | 52 | partial | network/enter_world.rs | protocol.md §2 Tier 1 header; parity-audit-2026-12-22-round2 (one-update batching, F131) |
-| `serverpackets/ItemList` | 77 | partial | network/enter_world.rs, network/server_packets/npc.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/InventoryUpdate` | 52 | audited | network/enter_world.rs | protocol.md §2 Tier 1 header; parity-audit-2026-12-22-round2 (one-update batching, F131); parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
+| `serverpackets/ItemList` | 77 | audited | network/enter_world.rs, network/server_packets/npc.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
 | `serverpackets/JoinParty` | 43 | audited | network/server_packets/party.rs | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `serverpackets/JoinPledge` | 42 | audited | network/server_packets/clan.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `serverpackets/KeyPacket` | 58 | audited | network/server_packets/lobby.rs, network/cipher.rs (+4) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
@@ -916,7 +916,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/PartySmallWindowUpdate` | 123 | ported, not audited | network/server_packets/party.rs |  |
 | `serverpackets/PartySpelled` | 88 | audited, round 9 | network/server_packets/party.rs, game_loop/skills/effects/icons.rs, game_loop/party/membership.rs | parity-audit-2026-12-23-round9-info-packets.md (re-checked, matches); earlier: R7 port (EffectList.updateEffectIcons, Party.addPartyMember); game_loop/tests/effect_icon_packets_tests.rs `party_spelled_shows_a_members_buffs_to_the_party_without_toggles`, `party_spelled_goes_out_when_a_buffed_player_joins`, `party_spelled_is_not_sent_for_a_player_out_of_a_party`, `party_spelled_shows_a_servitors_buffs_to_its_owner` |
 | `serverpackets/PetDelete` | 45 | partial | network/server_packets/npc.rs | parity-audit-2026-12-22-round2 pets §1 (spawn packets sent); layouts "Not reached" |
-| `serverpackets/PetInventoryUpdate` | 52 | audited | network/enter_world.rs, game_loop/servitor/feeding.rs | R7 port (pet food, item taken from the pet, pet item skills); game_loop/tests/servitor_tests/pet_packets.rs `a_pet_eating_from_its_bag_sends_pet_inventory_update`, `taking_from_the_pet_sends_pet_inventory_update` |
+| `serverpackets/PetInventoryUpdate` | 52 | audited | network/enter_world.rs, game_loop/servitor/feeding.rs | R7 port (pet food, item taken from the pet, pet item skills); game_loop/tests/servitor_tests/pet_packets.rs `a_pet_eating_from_its_bag_sends_pet_inventory_update`, `taking_from_the_pet_sends_pet_inventory_update`; parity-audit-2026-12-23-round11-inventory-packets §3 (layout re-compared, round 11) |
 | `serverpackets/PetItemList` | 49 | partial | network/enter_world.rs, network/server_packets/npc.rs | parity-audit-2026-12-22-round2 pets §1 (spawn packets sent); layouts "Not reached" |
 | `serverpackets/PetStatusShow` | 49 | partial | network/server_packets/npc.rs, game_loop/combat/target.rs | R7 port (PetClick, SummonClick); game_loop/tests/servitor_tests/pet_packets.rs `clicking_your_servitor_opens_its_status_window`, `clicking_your_pet_opens_its_status_window_within_150`. Writes the port's servitor::summon_type, which swaps Java's 1 (servitor) / 2 (pet) pending a client check |
 | `serverpackets/PetStatusUpdate` | 78 | partial | network/server_packets/npc.rs | parity-audit-2026-12-22-round2 pets §1 (spawn packets sent); layouts "Not reached" |
@@ -966,8 +966,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ServerPacket` | 153 | partial | network/enter_world.rs, network/server_packets/char_info.rs (+2) | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/SetSummonRemainTime` | 45 | ported, not audited | network/server_packets/npc.rs |  |
 | `serverpackets/SetupGauge` | 63 | audited | network/server_packets/skill.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/ShopPreviewInfo` | 70 | ported, not audited | network/server_packets/npc.rs |  |
-| `serverpackets/ShopPreviewList` | 95 | audited | network/trade.rs, game_loop/commerce/shop.rs, game_loop/client/bypass.rs | R7 port (bypass Wear); game_loop/tests/misc_packets_tests.rs `the_wear_bypass_sends_the_try_on_list` |
+| `serverpackets/ShopPreviewInfo` | 70 | audited | network/server_packets/npc.rs | parity-audit-2026-12-23-round11-inventory-packets §5 (audited, round 11) |
+| `serverpackets/ShopPreviewList` | 95 | audited | network/trade.rs, game_loop/commerce/shop.rs, game_loop/client/bypass.rs | R7 port (bypass Wear); game_loop/tests/misc_packets_tests.rs `the_wear_bypass_sends_the_try_on_list`; parity-audit-2026-12-23-round11-inventory-packets §5 (re-compared, round 11) |
 | `serverpackets/ShortBuffStatusUpdate` | 56 | audited, round 9 | network/server_packets/skill.rs, game_loop/skills/effects/icons.rs | parity-audit-2026-12-23-round9-info-packets.md (re-checked, matches); earlier: R7 port (HP_RECOVER buff icon and its reset); game_loop/tests/effect_icon_packets_tests.rs `short_buff_status_update_shows_and_clears_a_healing_potion` |
 | `serverpackets/ShortcutInit` | 112 | partial | network/server_packets/shortcut.rs | parity-audit-2026-12-22-round2 §1 (giveSkill packet order) only; layout not compared |
 | `serverpackets/ShortcutRegister` | 113 | ported, not audited | network/server_packets/shortcut.rs |  |
@@ -984,7 +984,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/SkillList` | 95 | partial | network/enter_world.rs | parity-audit-2026-12-22-round2 §1.3 (lastLearnedSkillId) + protocol.md §2 wire; full layout not compared |
 | `serverpackets/Snoop` | 56 | ported, not audited | network/server_packets/chat.rs |  |
 | `serverpackets/SocialAction` | 55 | audited | network/mod.rs, network/server_packets/combat.rs (+1) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/SpawnItem` | 58 | partial | network/server_packets/ground_item.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/SpawnItem` | 58 | audited | network/server_packets/ground_item.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §2.1 (audited, round 11) |
 | `serverpackets/SpecialCamera` | 126 | ported, not audited | network/server_packets/npc.rs |  |
 | `serverpackets/StartPledgeWar` | 45 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/StartRotation` | 51 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
@@ -1044,7 +1044,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/appearance/` all 5: ExChooseShapeShiftingItem, ExCuriousHouseMemberUpdate, ExPutShapeShiftingExtractionItemResult, ExPutShapeShiftingTargetItemResult, ExShapeShiftingResult | 256 | ported, not audited | network/server_packets/appearance.rs, network/server_packets/games.rs |  |
+| `serverpackets/appearance/` all 5: ExChooseShapeShiftingItem, ExCuriousHouseMemberUpdate, ExPutShapeShiftingExtractionItemResult, ExPutShapeShiftingTargetItemResult, ExShapeShiftingResult | 256 | audited | network/server_packets/appearance.rs, network/server_packets/games.rs | parity-audit-2026-12-23-round11-inventory-packets §7 (audited, round 11) |
 
 ### `serverpackets/attendance/` (2 files, 123 lines)
 
@@ -1106,7 +1106,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/ensoul/` all 4: ExEnSoulExtractionResult, ExEnsoulResult, ExShowEnsoulExtractionWindow, ExShowEnsoulWindow | 215 | ported, not audited | network/server_packets/ensoul.rs |  |
+| `serverpackets/ensoul/` all 4: ExEnSoulExtractionResult, ExEnsoulResult, ExShowEnsoulExtractionWindow, ExShowEnsoulWindow | 215 | audited | network/server_packets/ensoul.rs | parity-audit-2026-12-23-round11-inventory-packets §6 (audited, round 11) |
 
 ### `serverpackets/faction/` (1 files, 58 lines)
 
@@ -1256,6 +1256,8 @@ Starting point: 38.6% of lines, 37.6% of units. More than 90% of lines is reache
 38 units, 4,227 Java lines (15 partial, 21 ported, not audited, 2 not ported). After: **78.0% of lines, 51.3% of units**. Why: use/equip/drop/destroy and the inventory packets every item change sends; ensoul and appearance stones.
 
 `C:UseItem`, `C:RequestUnEquipItem`, `C:RequestDropItem`, `C:RequestDestroyItem`, `C:RequestItemList`, `C:RequestSaveInventoryOrder`, `C:RequestPreviewItem`, `S:ShopPreviewInfo`, `S:ShopPreviewList`, `S:ItemList`, `S:ExQuestItemList`, `S:InventoryUpdate`, `S:AbstractInventoryUpdate`, `S:AbstractItemPacket`, `S:PetInventoryUpdate`, `S:GetItem`, `S:SpawnItem`, `S:DropItem`, `S:ExUseSharedGroupItem`, `C:RequestExRqItemLink`, `S:ExRpItemLink`, `enums/ItemListType`, `enums/InventorySlot`, `C:ensoul/RequestItemEnsoul`, `C:ensoul/RequestTryEnSoulExtraction`, `S:ensoul/ExEnSoulExtractionResult`, `S:ensoul/ExEnsoulResult`, `S:ensoul/ExShowEnsoulExtractionWindow`, `S:ensoul/ExShowEnsoulWindow`, `C:appearance/RequestExCancelShape_Shifting_Item`, `C:appearance/RequestExTryToPutShapeShiftingEnchantSupportItem`, `C:appearance/RequestExTryToPutShapeShiftingTargetItem`, `C:appearance/RequestShapeShiftingItem`, `S:appearance/ExChooseShapeShiftingItem`, `S:appearance/ExCuriousHouseMemberUpdate`, `S:appearance/ExPutShapeShiftingExtractionItemResult`, `S:appearance/ExPutShapeShiftingTargetItemResult`, `S:appearance/ExShapeShiftingResult`
+
+**Done in round 11** (`parity-audit-2026-12-23-round11-inventory-packets.md`): 36 units audited, 2 partial (`serverpackets/AbstractItemPacket`, `serverpackets/DropItem`; their rows name what was not reached). The two "not ported" units (`PetInventoryUpdate`, `ShopPreviewList`) had been ported in round 7. The summary figures above are not yet recounted.
 
 ### Batch 5: Finish the half-audited areas: trade and mail holders, pets, compound and attribute layouts, bookmarks, dialogs
 

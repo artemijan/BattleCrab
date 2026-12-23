@@ -130,3 +130,35 @@ fn a_gm_click_on_another_player_s_item_uses_it_for_them() {
         "the GM sees the owner's list"
     );
 }
+
+/// `RequestUnEquipItem` says what came off ("$s1 has been unequipped."),
+/// once, ahead of the `InventoryUpdate`.
+#[test]
+fn unequip_by_slot_says_the_item_came_off() {
+    use crate::model::inventory::PaperdollSlot;
+
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    world
+        .data
+        .item_data
+        .insert_for_test(gear(7705, ItemKind::Weapon, SLOT_R_HAND));
+    give_item(&mut world, PLAYER, 50_006, 7705, 1);
+    items::handle_use_item(&mut world, 1, &use_item_body(50_006));
+    assert!(worn(&world, PLAYER, 50_006));
+    drain(&mut rx);
+
+    let index = PaperdollSlot::RHand as i32;
+    items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());
+    assert!(!worn(&world, PLAYER, 50_006));
+    let out = drain(&mut rx);
+    let sm = server_packets::sm_ids::S1_HAS_BEEN_UNEQUIPPED;
+    let at = |p: &Vec<u8>| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == sm;
+    assert_eq!(out.iter().filter(|&p| at(p)).count(), 1);
+    let line = out.iter().position(at).unwrap();
+    let iu = out
+        .iter()
+        .position(|p| p[0] == 0x21)
+        .expect("InventoryUpdate");
+    assert!(line < iu, "the line comes first");
+}

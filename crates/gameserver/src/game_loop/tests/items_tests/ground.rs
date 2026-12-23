@@ -1072,3 +1072,30 @@ fn an_item_with_a_visual_id_cannot_be_discarded() {
             .contains(&server_packets::sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED)
     );
 }
+
+/// `SpawnItem`/`DropItem` end with `getAugmentation() != null` and
+/// `getSpecialAbilities().size()`: a player's dropped instance keeps both, a
+/// new item writes 0 and 0.
+#[test]
+fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
+    use crate::game_loop::items::ground_items::{
+        DropSource, ground_item_view, set_carried, spawn_ground_item,
+    };
+    let (mut world, ..) = admin_world();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let ground = spawn_ground_item(&mut world, 2551, 1, 0, 100, 200, -3000, 0, DropSource::Npc);
+    let view = ground_item_view(&world, ground).unwrap();
+    assert!(!view.augmented);
+    assert_eq!(view.special_abilities, 0);
+
+    let mut carried = model::inventory::ItemInstance::detached(ground, 2551, 1, 0);
+    carried.augment_option1 = 111;
+    carried.ensoul_options = [0, 77];
+    carried.ensoul_special_option = 88;
+    set_carried(&mut world, ground, Some(carried));
+    let view = ground_item_view(&world, ground).unwrap();
+    assert!(view.augmented);
+    assert_eq!(view.special_abilities, 1, "the regular slots only");
+    let pkt = server_packets::spawn_item(&view);
+    assert_eq!(pkt[pkt.len() - 2..], [1, 1]);
+}

@@ -173,12 +173,12 @@ impl FloodProtectors {
 /// The protector slot guarding a plain (single-byte) opcode, or `None` if Java
 /// does not flood-protect that packet.
 ///
-/// Every row is one Java `getFloodProtectors().canX()` call site. Four Java
+/// Every row is one Java `getFloodProtectors().canX()` call site. Three Java
 /// sites have no row because the port does not dispatch the packet:
-/// `RequestCrystallizeEstimate`, `RequestCrystallizeItemCancel`,
-/// `RequestPreviewItem` (Transaction) and `RequestOneDayRewardReceive`
-/// (PlayerAction) — each unported for its own reasons, and each will need a row
-/// here when it lands.
+/// `RequestCrystallizeEstimate`, `RequestCrystallizeItemCancel` and
+/// `RequestOneDayRewardReceive` (PlayerAction) — each unported for its own
+/// reasons, and each will need a row here when it lands. `RequestPreviewItem`
+/// charges `Transaction` itself, with its "buying too fast" text.
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
     Some(match opcode {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
@@ -554,6 +554,8 @@ mod tests {
         // `RequestDestroyItem` charges `Transaction` itself, after its count
         // check, with its own refusal text.
         assert_eq!(action_for_opcode(cop::REQUEST_DESTROY_ITEM), None);
+        // So does `RequestPreviewItem`.
+        assert_eq!(action_for_opcode(cop::REQUEST_PREVIEW_ITEM), None);
         assert_eq!(
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)

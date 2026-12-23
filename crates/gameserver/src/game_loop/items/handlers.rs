@@ -351,7 +351,16 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
     };
+    let worn_enchant = Inventory::body_part_index(body_part)
+        .and_then(|s| inventory.paperdoll_item(s).map(|i| i.enchant_level))
+        .unwrap_or(0);
     let changed = inventory.unequip_body_part(body_part);
+    // "This can be 0 if the user pressed the right mouse button twice very
+    // fast": the "has been unequipped" line names the item taken off, ahead
+    // of the `InventoryUpdate`.
+    if !changed.is_empty() {
+        super::send_equip_line(world, client_id, worn_item_id, worn_enchant, false);
+    }
     finish_equip_change(world, client_id, object_id, &changed);
 }
 
