@@ -11,17 +11,16 @@ use super::*;
 fn siege_doors_close_on_start_and_breach_on_damage() {
     use crate::data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     let door =
         model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None)); // closed, hp 1000
     crate::game_loop::npc::doors::open_door(&mut world, door);
     assert!(world.geo.doors.is_open(24190001), "door starts open");
 
     // start_siege → the castle gate is closed at full HP.
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     assert!(!world.geo.doors.is_open(24190001), "siege closes the gate");
     assert_eq!(
         world
@@ -313,10 +312,10 @@ fn door_click_does_not_attack_outside_siege() {
 #[test]
 fn siege_control_tower_destruction_decrements_the_count() {
     use crate::game_loop::npc;
-    use model::siege::{Siege, SiegeSpawn};
+    use model::siege::SiegeSpawn;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
-    world.sieges.insert(3, Siege::new(3));
+    world.sieges.insert(3, siege_with_attacker(3));
     // A control-tower template (type ControlTower) + its spawn point in the zone.
     let mut t = crate::data::npc_data::default_template(13002);
     t.type_name = "ControlTower".into();
@@ -333,7 +332,7 @@ fn siege_control_tower_destruction_decrements_the_count() {
         }],
     );
 
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     assert_eq!(
         world.sieges[&3].control_tower_count, 1,
         "one control tower counted at spawn"
@@ -624,4 +623,215 @@ fn an_advanced_headquarters_takes_half_damage() {
         950.0,
         "an advanced camp takes half — not 1.5x, which is Java's missing-else bug"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Third parity audit: garrison, traps and headquarters
+// ---------------------------------------------------------------------------
+
+/// Audit 4.2: an NPC castle's garrison respawns on its row's delay — until the
+/// guard's nearest control tower falls (`ControlTower.doDie` →
+/// `stopRespawn`).
+#[test]
+fn the_garrison_respawns_until_its_control_tower_falls() {
+    use model::siege::{SiegeSpawn, StationedGuard};
+    let (mut world, ..) = test_world();
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world.sieges.insert(3, siege_with_attacker(3));
+    let mut ct = crate::data::npc_data::default_template(13002);
+    ct.type_name = "ControlTower".into();
+    ct.base_hp_max = 100.0;
+    world.data.npc_data.insert_for_test(ct);
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::default_template(35085));
+    world.data.siege_towers.insert(
+        3,
+        vec![SiegeSpawn {
+            npc_id: 13002,
+            x: 100,
+            y: 0,
+            z: 0,
+            heading: 0,
+        }],
+    );
+    world.siege_guards.insert(
+        3,
+        vec![StationedGuard {
+            spawn: SiegeSpawn {
+                npc_id: 35085,
+                x: 150,
+                y: 0,
+                z: 0,
+                heading: 0,
+            },
+            respawn_delay: 60,
+        }],
+    );
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    let guard = world.sieges[&3].guards[0].oid;
+    assert_ne!(guard, 0, "the guard stands");
+    let tower = world.sieges[&3]
+        .spawned_npcs
+        .iter()
+        .copied()
+        .find(|&oid| oid != guard)
+        .expect("the tower stands");
+    assert_eq!(
+        world.sieges[&3].guards[0].tower_oid, tower,
+        "answers to the tower"
+    );
+
+    // Killed and decayed: back after its 60 s.
+    npc::on_decay(&mut world, guard);
+    assert_eq!(world.sieges[&3].guards[0].oid, 0);
+    advance_ticks(&mut world, 599);
+    assert_eq!(world.sieges[&3].guards[0].oid, 0, "not before its delay");
+    advance_ticks(&mut world, 2);
+    let back = world.sieges[&3].guards[0].oid;
+    assert!(
+        back != 0 && world.objects.has_component::<model::npc::Npc>(&back),
+        "respawned"
+    );
+
+    // The tower falls: the next death is final.
+    npc::npc_do_die(&mut world, tower, 0);
+    npc::on_decay(&mut world, back);
+    advance_ticks(&mut world, 700);
+    assert_eq!(
+        world.sieges[&3].guards[0].oid, 0,
+        "no respawn without its tower"
+    );
+}
+
+/// Audit 4.5: a flame tower arms `level * 2` of its `castle_trap.xml` zones
+/// while it stands, at the level the owner bought; its fall disarms them.
+#[test]
+fn a_bought_trap_arms_with_its_flame_tower() {
+    use crate::data::zone_data::{DamageZoneParams, Zone, ZoneKind};
+    use model::siege::SiegeSpawn;
+    let (mut world, ..) = test_world();
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world.sieges.insert(3, siege_with_attacker(3));
+    let mut ft = crate::data::npc_data::default_template(13004);
+    ft.type_name = "FlameTower".into();
+    ft.base_hp_max = 100.0;
+    world.data.npc_data.insert_for_test(ft);
+    world.data.siege_towers.insert(
+        3,
+        vec![SiegeSpawn {
+            npc_id: 13004,
+            x: 100,
+            y: 0,
+            z: 0,
+            heading: 0,
+        }],
+    );
+    for id in [70_001, 70_002, 70_003, 70_004] {
+        world.data.zone_data.insert(Zone {
+            id,
+            name: format!("trap_{id}"),
+            kind: ZoneKind::Damage,
+            territory: Territory {
+                form: crate::data::spawn_data::ZoneForm::Cuboid {
+                    x1: 0,
+                    x2: 10,
+                    y1: 0,
+                    y2: 10,
+                },
+                min_z: -10,
+                max_z: 10,
+            },
+            castle_id: 0,
+            clan_hall_id: 0,
+            effect: None,
+            damage: Some(DamageZoneParams {
+                hp_per_tick: 100,
+                mp_per_tick: 0,
+                initial_delay: 10,
+                reuse: 5000,
+                enabled: false,
+                castle_id: 3,
+            }),
+            swamp: None,
+            condition: None,
+            mother_tree: None,
+            sayune_map_id: -1,
+            sayune_shut: false,
+            teleport: None,
+        });
+    }
+    world
+        .data
+        .flame_tower_zones
+        .insert(3, vec![vec![70_001, 70_002, 70_003, 70_004]]);
+    crate::game_loop::siege::treasury::set_trap_upgrade(&mut world, 3, 0, 1);
+    let armed = |w: &World| -> Vec<i32> {
+        w.data
+            .zone_data
+            .zones
+            .iter()
+            .filter(|z| z.damage.as_ref().is_some_and(|d| d.enabled))
+            .map(|z| z.id)
+            .collect()
+    };
+    assert!(armed(&world).is_empty(), "all off by default");
+
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    assert_eq!(armed(&world), vec![70_001, 70_002], "level 1 arms two");
+
+    let tower = *world.sieges[&3].spawned_npcs.first().expect("the tower");
+    npc::npc_do_die(&mut world, tower, 0);
+    assert!(armed(&world).is_empty(), "its fall disarms them");
+}
+
+/// Audit 5.2: the headquarters wears its clan's name, and a blow to it warns
+/// the clan — then not again for 20 s.
+#[test]
+fn the_headquarters_names_its_clan_and_calls_for_help() {
+    use model::siege::{Siege, SiegeClanType};
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    insert_hq_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::default_template(35062));
+    let mut siege = Siege::new(3);
+    siege.in_progress = true;
+    siege.add_clan(700, SiegeClanType::Attacker);
+    world.sieges.insert(3, siege);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 40, 50);
+    attacker_clan(&mut world, 3001);
+    assert!(crate::game_loop::siege::place_siege_flag(
+        &mut world, 3001, false
+    ));
+    let flag = world.sieges[&3].flag_of(700).unwrap();
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&flag)
+            .unwrap()
+            .title_override
+            .as_deref(),
+        Some("Attackers"),
+        "the flag wears the clan name"
+    );
+    let warned = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        has_system_message(
+            &drain(rx),
+            server_packets::sm_ids::YOUR_BASE_IS_BEING_ATTACKED,
+        )
+    };
+    drain(&mut rx);
+
+    crate::game_loop::siege::siege_flag_was_hit(&mut world, flag);
+    assert!(warned(&mut rx), "the clan is warned");
+    advance_ticks(&mut world, 100);
+    crate::game_loop::siege::siege_flag_was_hit(&mut world, flag);
+    assert!(!warned(&mut rx), "quiet for 20 s");
+    advance_ticks(&mut world, 101);
+    crate::game_loop::siege::siege_flag_was_hit(&mut world, flag);
+    assert!(warned(&mut rx), "and warns again after");
 }

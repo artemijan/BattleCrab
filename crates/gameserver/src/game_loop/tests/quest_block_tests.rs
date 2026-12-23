@@ -241,13 +241,13 @@ fn a_sieges_end_gives_a_mark_of_valor_on_the_field() {
     for (place, marks) in [(SPOT, 0), (field, 1)] {
         let (mut world, _rx) = at_step(100, QUEST, "1");
         world.castles = vec![castle_row(GIRAN, "Giran")];
-        world.sieges.insert(GIRAN, model::siege::Siege::new(GIRAN));
+        world.sieges.insert(GIRAN, siege_with_attacker(GIRAN));
         let on = world
             .data
             .zone_data
             .siege_castle_at(place.0, place.1, place.2);
         assert_eq!(on == Some(GIRAN), marks == 1);
-        crate::game_loop::siege::start_siege(&mut world, GIRAN);
+        crate::game_loop::siege::start_siege(&mut world, GIRAN, 0);
         set_position(&mut world, PLAYER, place);
         crate::game_loop::siege::end_siege(&mut world, GIRAN);
         assert_eq!(hold(&world, 46_059), marks);

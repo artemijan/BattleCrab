@@ -27,7 +27,7 @@ pub(crate) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
 /// The object ids of a castle's doors — the doors standing inside its siege
 /// zone (Java `Door.getCastle()` is region-based; the siege-zone polygon is the
 /// port's proxy for the castle grounds).
-fn castle_door_oids(world: &World, castle_id: i32) -> Vec<i32> {
+pub(super) fn castle_door_oids(world: &World, castle_id: i32) -> Vec<i32> {
     world
         .door_regions
         .values()
@@ -240,9 +240,19 @@ pub(super) fn on_battlefield(world: &World, player: i32, castle_id: i32) -> bool
         == Some(castle_id)
 }
 
+/// `Siege.teleportPlayer`'s loop guard: a GM or a jailed player is never
+/// moved, whichever side is being sent away.
+pub(super) fn exempt_from_siege_teleport(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_none_or(|p| p.is_gm(&world.data) || p.jailed)
+}
+
 /// `Siege.teleportPlayer(NotOwner, TOWN)`: send every player standing in the
-/// castle's siege zone who isn't in the owning clan (nor a GM) to their nearest
-/// town.
+/// castle's siege zone who isn't in the owning clan to their nearest town —
+/// except a player in observer mode (dropped from the list) and a GM or a
+/// jailed player (skipped by the loop).
 pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
     let owner_clan_id = world
         .clans
@@ -257,11 +267,16 @@ pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
             let Some(p) = world.objects.get_component::<Player>(&oid) else {
                 return false;
             };
-            // Owner clan stays; GMs (`isGM()`) stay.
-            if (owner_clan_id != 0 && p.clan_id == owner_clan_id) || p.is_gm(&world.data) {
+            if owner_clan_id != 0 && p.clan_id == owner_clan_id {
                 return false;
             }
-            on_battlefield(world, oid, castle_id)
+            // `player.inObserverMode()`.
+            if crate::game_loop::space::observation::is_observing(world, oid)
+                || crate::game_loop::olympiad::is_observing(world, oid)
+            {
+                return false;
+            }
+            !exempt_from_siege_teleport(world, oid) && on_battlefield(world, oid, castle_id)
         })
         .collect();
 

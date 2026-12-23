@@ -11,31 +11,6 @@ use crate::model::siege::SiegeClanType;
 use crate::model::siege::SiegeSpawn;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
-/// Spawn a set of siege NPCs (the stationed guards / control + flame towers)
-/// onto the battlefield, tracking their object ids on the siege for despawn at
-/// the end. NPCs carry their template AI, so aggressive guards engage attackers.
-pub(super) fn spawn_siege_npcs(world: &mut World, castle_id: i32, spawns: &[SiegeSpawn]) {
-    for s in spawns {
-        if let Some(oid) =
-            crate::game_loop::npc::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
-        {
-            crate::game_loop::npc::introduce_npc(world, oid);
-            // Java `spawnControlTower` counts the live control towers.
-            let is_control_tower = world
-                .data
-                .npc_data
-                .get(s.npc_id)
-                .is_some_and(|t| t.type_name == "ControlTower");
-            if let Some(siege) = world.sieges.get_mut(&castle_id) {
-                siege.spawned_npcs.push(oid);
-                if is_control_tower {
-                    siege.control_tower_count += 1;
-                }
-            }
-        }
-    }
-}
-
 /// The castle or fortress whose siege is **currently running** over
 /// `(x, y, z)` — the siege zone lookup plus the `in_progress` test every "is
 /// this spot a live battlefield" check needs.
@@ -68,8 +43,16 @@ pub(crate) fn killed_control_tower(world: &mut World, npc_oid: i32) {
     let Some(castle_id) = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z) else {
         return;
     };
-    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+    if let Some(siege) = world.sieges.get_mut(&castle_id)
+        && siege.in_progress
+    {
         siege.control_tower_count = (siege.control_tower_count - 1).max(0);
+        // `ControlTower.doDie`: every guard registered to this tower stops
+        // respawning (`spawn.stopRespawn()`); the ones standing fight on.
+        for g in siege.guards.iter_mut().filter(|g| g.tower_oid == npc_oid) {
+            g.do_respawn = false;
+            g.tower_oid = 0;
+        }
         // The count picks the *rejection message* a normal resurrection gets
         // during a siege — every branch of `ConditionPlayerCanResurrect`
         // refuses, so the count never decides whether the revive happens, only
@@ -135,6 +118,9 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     else {
         return false;
     };
+    // `flag.setTitle(clan.getName())` — the camp wears its clan's name.
+    let clan_name = crate::game_loop::clans::clan_name_or_empty(world, clan_id);
+    crate::game_loop::npc::set_npc_title(world, oid, clan_name);
     crate::game_loop::npc::introduce_npc(world, oid);
     // `new SiegeFlag(player, template, isAdvanced)` — skill 326's flag is the
     // same NPC (35062) but takes half damage (plan F16; see
@@ -160,11 +146,35 @@ pub(crate) fn attackable_siege_flag(world: &World, npc_oid: i32) -> bool {
         .any(|s| s.in_progress && s.flags.iter().any(|&(_, oid)| oid == npc_oid))
 }
 
+/// `SiegeFlag.reduceCurrentHp`'s warning: while its siege runs, a struck
+/// headquarters tells its clan `YOUR_BASE_IS_BEING_ATTACKED`, then keeps quiet
+/// for 20 s (`_canTalk` + `ScheduleTalkTask`). No-op for any other NPC.
+pub(crate) fn siege_flag_was_hit(world: &mut World, npc_oid: i32) {
+    let now = world.tick;
+    let quiet = crate::scheduler::ms_to_ticks(20_000);
+    let clan_id = world.sieges.values_mut().find_map(|s| {
+        let clan_id = s.flags.iter().find(|&&(_, oid)| oid == npc_oid)?.0;
+        if !s.in_progress || s.flag_quiet_until.get(&npc_oid).is_some_and(|&t| now < t) {
+            return None;
+        }
+        s.flag_quiet_until.insert(npc_oid, now + quiet);
+        Some(clan_id)
+    });
+    if let Some(clan_id) = clan_id {
+        let pkt = crate::network::server_packets::system_message_with(
+            sm_ids::YOUR_BASE_IS_BEING_ATTACKED,
+            &[],
+        );
+        crate::game_loop::clans::broadcast_to_clan(world, clan_id, &pkt);
+    }
+}
+
 /// Java `Siege.killedFlag` — a defender destroyed an attacker's HQ flag; drop it
 /// so the attacker loses that respawn point.
 pub(crate) fn killed_siege_flag(world: &mut World, npc_oid: i32) {
     for siege in world.sieges.values_mut() {
         if siege.remove_flag(npc_oid) {
+            siege.flag_quiet_until.remove(&npc_oid);
             break;
         }
     }
@@ -227,5 +237,310 @@ pub(crate) fn attackable_siege_guard(world: &World, guard_oid: i32, attacker_oid
     match active_siege_guard_residence(world, guard_oid) {
         Some(castle_id) => !is_siege_defender(world, castle_id, attacker_oid),
         None => false,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Towers (`Siege.spawnControlTower` / `spawnFlameTower` / `removeTowers`)
+// ---------------------------------------------------------------------------
+
+/// `spawnControlTower()` + `spawnFlameTower()`: the castle's towers from
+/// `Siege.ini`. Each flame tower switches on the trap zones its upgrade level
+/// pays for (`FlameTower.setZoneList` → `enableZones(true)`): `level × 2` of
+/// its zone list. Java indexes the list blindly, so on the eight castles whose
+/// towers list only two zones a level-2+ upgrade throws and aborts the rest of
+/// the tower spawn; the port switches on the zones that exist.
+pub(crate) fn spawn_towers(world: &mut World, castle_id: i32) {
+    let towers = world
+        .data
+        .siege_towers
+        .get(&castle_id)
+        .cloned()
+        .unwrap_or_default();
+    let zone_lists = world
+        .data
+        .flame_tower_zones
+        .get(&castle_id)
+        .cloned()
+        .unwrap_or_default();
+    let mut flame_index = 0;
+    for s in &towers {
+        let Some(oid) =
+            crate::game_loop::npc::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
+        else {
+            continue;
+        };
+        crate::game_loop::npc::introduce_npc(world, oid);
+        let type_name = world
+            .data
+            .npc_data
+            .get(s.npc_id)
+            .map(|t| t.type_name.clone())
+            .unwrap_or_default();
+        let mut enabled = Vec::new();
+        if type_name == "FlameTower" {
+            let level = super::treasury::trap_upgrade_level(world, castle_id, flame_index);
+            if let Some(list) = zone_lists.get(flame_index as usize) {
+                enabled = list
+                    .iter()
+                    .copied()
+                    .take((level.max(0) * 2) as usize)
+                    .collect();
+            }
+            flame_index += 1;
+            for &zone_id in &enabled {
+                set_trap_zone_enabled(world, zone_id, true);
+            }
+        }
+        if let Some(siege) = world.sieges.get_mut(&castle_id) {
+            siege.spawned_npcs.push(oid);
+            match type_name.as_str() {
+                "ControlTower" => siege.control_tower_count += 1,
+                "FlameTower" => siege.flame_towers.push((oid, enabled)),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// `ZoneType.setEnabled` on one castle trap zone (`castle_trap.xml` holds
+/// damage, swamp and effect zones, all `default_enabled = false`).
+fn set_trap_zone_enabled(world: &mut World, zone_id: i32, on: bool) {
+    for z in world
+        .data
+        .zone_data
+        .zones
+        .iter_mut()
+        .filter(|z| z.id == zone_id)
+    {
+        if let Some(p) = z.damage.as_mut() {
+            p.enabled = on;
+        }
+        if let Some(p) = z.swamp.as_mut() {
+            p.enabled = on;
+        }
+        if let Some(p) = z.effect.as_mut() {
+            p.enabled = on;
+        }
+    }
+}
+
+/// `FlameTower.doDie` / `deleteMe` → `enableZones(false)`: the tower's trap
+/// zones go dark with it. No-op for anything that is not a live flame tower.
+pub(crate) fn flame_tower_gone(world: &mut World, npc_oid: i32) {
+    let zones: Vec<i32> = world
+        .sieges
+        .values_mut()
+        .find_map(|s| {
+            let at = s.flame_towers.iter().position(|(oid, _)| *oid == npc_oid)?;
+            Some(s.flame_towers.remove(at).1)
+        })
+        .unwrap_or_default();
+    for zone_id in zones {
+        set_trap_zone_enabled(world, zone_id, false);
+    }
+}
+
+/// `removeTowers()`: every control and flame tower of the castle goes.
+pub(super) fn remove_towers(world: &mut World, castle_id: i32) {
+    let towers: Vec<i32> = world
+        .sieges
+        .get(&castle_id)
+        .map(|s| {
+            s.spawned_npcs
+                .iter()
+                .copied()
+                .filter(|&oid| {
+                    npc_template(world, oid).is_some_and(|t| {
+                        matches!(t.type_name.as_str(), "ControlTower" | "FlameTower")
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for oid in towers {
+        flame_tower_gone(world, oid);
+        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        if let Some(siege) = world.sieges.get_mut(&castle_id) {
+            siege.spawned_npcs.retain(|&o| o != oid);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Siege guards (`SiegeGuardManager.spawnSiegeGuard` / `unspawnSiegeGuard`,
+// `Siege.spawnSiegeGuard`'s control-tower registration)
+// ---------------------------------------------------------------------------
+
+/// `Siege.spawnSiegeGuard()`. `SiegeGuardManager.loadSiegeGuard` reads
+/// `isHired = (ownerId > 0 ? 1 : 0)`: an NPC castle is held by its stationed
+/// garrison, a player castle only by the mercenaries its owner posted. The
+/// garrison respawns on each row's `respawnDelay`; a mercenary (or a row with
+/// no delay) does not (`stopRespawn`). A guard whose ticket says stationary
+/// stands still (`setImmobilized`). Every guard then answers to its nearest
+/// control tower, whose fall stops its respawn.
+pub(super) fn spawn_siege_guards(world: &mut World, castle_id: i32) {
+    let owned = super::owner_clan_id_opt(world, castle_id).is_some();
+    let rows: Vec<crate::model::siege::StationedGuard> = if owned {
+        world
+            .mercenaries
+            .get(&castle_id)
+            .map(|list| {
+                list.iter()
+                    .map(|m| crate::model::siege::StationedGuard {
+                        spawn: SiegeSpawn {
+                            npc_id: m.npc_id,
+                            x: m.x,
+                            y: m.y,
+                            z: m.z,
+                            heading: m.heading,
+                        },
+                        respawn_delay: 0,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    } else {
+        world
+            .siege_guards
+            .get(&castle_id)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let towers: Vec<(i32, (i32, i32, i32))> = world
+        .sieges
+        .get(&castle_id)
+        .map(|s| {
+            s.spawned_npcs
+                .iter()
+                .copied()
+                .filter(|&oid| {
+                    npc_template(world, oid).is_some_and(|t| t.type_name == "ControlTower")
+                })
+                .filter_map(|oid| maybe_position(world, oid).map(|p| (oid, (p.x, p.y, p.z))))
+                .collect()
+        })
+        .unwrap_or_default();
+    for row in rows {
+        let s = row.spawn;
+        // `ct.calculateDistance3D(spawn)` against the spawn point.
+        let tower_oid = towers
+            .iter()
+            .map(|&(oid, (x, y, z))| {
+                let (dx, dy, dz) = ((x - s.x) as f64, (y - s.y) as f64, (z - s.z) as f64);
+                (oid, dx * dx + dy * dy + dz * dz)
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map_or(0, |(oid, _)| oid);
+        let slot = crate::model::siege::GuardSlot {
+            spawn: s,
+            respawn_delay: row.respawn_delay,
+            oid: 0,
+            do_respawn: !owned && row.respawn_delay > 0,
+            tower_oid,
+        };
+        let index = match world.sieges.get_mut(&castle_id) {
+            Some(siege) => {
+                siege.guards.push(slot);
+                siege.guards.len() - 1
+            }
+            None => return,
+        };
+        spawn_guard(world, castle_id, index);
+    }
+}
+
+/// `Spawn.doSpawn` for one garrison slot.
+fn spawn_guard(world: &mut World, castle_id: i32, index: usize) {
+    let Some(s) = world
+        .sieges
+        .get(&castle_id)
+        .and_then(|siege| siege.guards.get(index))
+        .map(|g| g.spawn)
+    else {
+        return;
+    };
+    let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
+    else {
+        return;
+    };
+    // `spawn.getLastSpawn().setImmobilized(holder.isStationary())`, for an npc
+    // a mercenary ticket describes.
+    if world
+        .data
+        .castle_siege_guards
+        .by_npc(castle_id, s.npc_id)
+        .is_some_and(|h| h.stationary)
+    {
+        world
+            .objects
+            .add_components(&oid, crate::model::components::combat::Immobilized);
+    }
+    crate::game_loop::npc::introduce_npc(world, oid);
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.spawned_npcs.push(oid);
+        if let Some(g) = siege.guards.get_mut(index) {
+            g.oid = oid;
+        }
+    }
+}
+
+/// `SiegeGuardManager.unspawnSiegeGuard`: every guard of the castle goes, and
+/// none of them comes back.
+pub(super) fn unspawn_siege_guards(world: &mut World, castle_id: i32) {
+    let oids: Vec<i32> = match world.sieges.get_mut(&castle_id) {
+        Some(siege) => {
+            siege.guard_epoch = siege.guard_epoch.wrapping_add(1);
+            std::mem::take(&mut siege.guards)
+                .into_iter()
+                .map(|g| g.oid)
+                .filter(|&oid| oid != 0)
+                .collect()
+        }
+        None => return,
+    };
+    for oid in oids {
+        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        if let Some(siege) = world.sieges.get_mut(&castle_id) {
+            siege.spawned_npcs.retain(|&o| o != oid);
+        }
+    }
+}
+
+/// `Spawn.decreaseCount` for a garrison guard whose corpse just decayed: arm
+/// its respawn `respawnDelay` seconds out, if its spawn still respawns.
+pub(crate) fn schedule_guard_respawn(world: &mut World, npc_oid: i32) {
+    let found = world.sieges.iter_mut().find_map(|(&castle_id, siege)| {
+        let index = siege.guards.iter().position(|g| g.oid == npc_oid)?;
+        let g = &mut siege.guards[index];
+        g.oid = 0;
+        siege.spawned_npcs.retain(|&o| o != npc_oid);
+        g.do_respawn
+            .then_some((castle_id, siege.guard_epoch, index, g.respawn_delay))
+    });
+    if let Some((castle_id, epoch, slot, delay)) = found {
+        crate::game_loop::time::schedule_in_ms(
+            world,
+            i64::from(delay) * 1000,
+            crate::scheduler::ScheduledTask::SiegeGuardRespawn {
+                castle_id,
+                epoch,
+                slot,
+            },
+        );
+    }
+}
+
+/// The respawn [`schedule_guard_respawn`] armed: the guard comes back unless
+/// its garrison was unspawned or its control tower fell in the meantime.
+pub(crate) fn respawn_guard(world: &mut World, castle_id: i32, epoch: u32, slot: usize) {
+    let due = world.sieges.get(&castle_id).is_some_and(|s| {
+        s.guard_epoch == epoch
+            && s.guards
+                .get(slot)
+                .is_some_and(|g| g.do_respawn && g.oid == 0)
+    });
+    if due {
+        spawn_guard(world, castle_id, slot);
     }
 }

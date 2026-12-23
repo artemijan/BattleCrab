@@ -2885,3 +2885,15 @@ reason = "similar closure over different data"
 [[ignore]]
 fingerprint = "4b4745d75f9e9bac"
 reason = "packets with a similar field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "4a2d9c6d572a128e"
+reason = "the same stale-token guard over different state (siege start chain, door auto-close)"
+
+[[ignore]]
+fingerprint = "f4e11a033362aade"
+reason = "one Default per config type; each lists its own fields"
+
+[[ignore]]
+fingerprint = "313c83edf1b2faa1"
+reason = "similar closure over different data"

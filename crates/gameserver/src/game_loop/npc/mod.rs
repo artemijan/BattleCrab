@@ -1010,6 +1010,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `ControlTower.onDeath` → `Siege.killedCT`: a felled control tower weakens
     // the defenders (no-op for every other NPC).
     siege::killed_control_tower(world, npc_oid);
+    // `FlameTower.doDie` → `enableZones(false)`.
+    siege::flame_tower_gone(world, npc_oid);
     // `SiegeFlag.doDie` → `Siege.killedFlag`: a destroyed HQ flag stops being an
     // attacker respawn point.
     siege::killed_siege_flag(world, npc_oid);
@@ -1173,6 +1175,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     let corpse_pos = maybe_position(world, npc_oid);
     crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     crate::game_loop::fort::schedule_respawn(world, npc_oid);
+    siege::schedule_guard_respawn(world, npc_oid);
     despawn_npc(world, npc_oid, region);
 
     // `Spawn.decreaseCount`: respawn only when the spawn line asked for it

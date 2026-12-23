@@ -272,40 +272,13 @@ fn at_npc_limit(world: &World, _castle_id: i32, item_id: i32, max: i32) -> bool 
     count >= max
 }
 
-/// `SiegeGuardManager.spawnSiegeGuard`'s hired half — called at siege start
-/// beside the garrison spawn.
-pub(super) fn spawn_hired(world: &mut World, castle_id: i32) {
-    let spawns: Vec<crate::model::siege::SiegeSpawn> = world
-        .mercenaries
-        .get(&castle_id)
-        .map(|list| {
-            list.iter()
-                .map(|m| crate::model::siege::SiegeSpawn {
-                    npc_id: m.npc_id,
-                    x: m.x,
-                    y: m.y,
-                    // `npc.spawnMe(x, y, z + 20)`.
-                    z: m.z + 20,
-                    heading: m.heading,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    if spawns.is_empty() {
-        return;
-    }
-    super::spawn_siege_npcs(world, castle_id, &spawns);
-}
-
-/// `SiegeGuardManager.deleteTickets` + `removeSiegeGuards` — every posting for
-/// this castle is undone, which is what a change of ownership does.
-pub(crate) fn clear_castle(world: &mut World, castle_id: i32) {
+/// `SiegeGuardManager.deleteTickets(castleId)`, run at siege start: the
+/// castle's tickets leave the ground. The hired rows stay in the table — they
+/// are what a restart mid-siege re-drops tickets from — until the siege ends.
+pub(super) fn delete_tickets(world: &mut World, castle_id: i32) {
     let Some(list) = world.mercenaries.remove(&castle_id) else {
         return;
     };
-    if list.is_empty() {
-        return;
-    }
     for m in &list {
         if m.ticket_oid != 0
             && let Some(region) = position::region_cell_of(world, m.ticket_oid)
@@ -313,6 +286,13 @@ pub(crate) fn clear_castle(world: &mut World, castle_id: i32) {
             crate::game_loop::items::ground_items::despawn_ground_item(world, m.ticket_oid, region);
         }
     }
+}
+
+/// `deleteTickets` + `SiegeGuardManager.removeSiegeGuards(castle)` — every
+/// posting for this castle is undone and its hired rows deleted: what a
+/// change of hands and the end of an owned castle's siege do.
+pub(crate) fn clear_castle(world: &mut World, castle_id: i32) {
+    delete_tickets(world, castle_id);
     let _ = world
         .db
         .send(DbCommand::ClearHiredSiegeGuards { castle_id });

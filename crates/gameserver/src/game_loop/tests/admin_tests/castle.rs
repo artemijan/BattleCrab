@@ -469,7 +469,19 @@ fn admin_castlemanage_siege_registration_and_state() {
         "end announced"
     );
 
-    // Re-start, then let the scheduled auto-end fire (Siege.ScheduleEndSiegeTask).
+    // `endSiege` cleared the roster (`clearSiegeClan`), so the attacker signs
+    // up again; then re-start and let the auto-end (Siege.ScheduleEndSiegeTask)
+    // run out, its clock pinned past the window.
+    assert!(!world.sieges[&3].has_attackers(), "the roster was cleared");
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::SEND_BYPASS_BUILD_CMD],
+            build_cmd_body("castlemanage 3 addAttacker"),
+        ]
+        .concat(),
+    );
     on_packet(
         &mut world,
         1,
@@ -481,8 +493,8 @@ fn admin_castlemanage_siege_registration_and_state() {
     );
     assert!(world.sieges[&3].in_progress);
     drain(&mut rx);
-    world.tick += 120 * 60 * 10 + 1; // past the 120-minute window (100 ms ticks)
-    apply_due_tasks(&mut world);
+    world.tick = world.sieges[&3].siege_end_tick - 1;
+    advance_ticks(&mut world, 1);
     assert!(
         !world.sieges[&3].in_progress,
         "auto-ended after the siege window"

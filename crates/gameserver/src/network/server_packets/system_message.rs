@@ -224,6 +224,16 @@ pub mod sm_ids {
     pub const THE_S1_SIEGE_HAS_FINISHED: i16 = 712;
     pub const CLAN_S1_IS_VICTORIOUS_OVER_S2_S_CASTLE_SIEGE: i16 = 291;
     pub const THE_SIEGE_OF_S1_HAS_ENDED_IN_A_DRAW: i16 = 856;
+    // `Siege.startSiege` with no attackers, `ScheduleEndSiegeTask`'s countdown,
+    // `Castle.updateClansReputation` and `SiegeFlag.reduceCurrentHp`.
+    pub const THE_SIEGE_OF_S1_HAS_BEEN_CANCELED_DUE_TO_LACK_OF_INTEREST: i16 = 846;
+    pub const S1_S_SIEGE_WAS_CANCELED_BECAUSE_THERE_WERE_NO_CLANS_THAT_PARTICIPATED: i16 = 295;
+    pub const S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION: i16 = 358;
+    pub const S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION: i16 = 359;
+    pub const THIS_CASTLE_SIEGE_WILL_END_IN_S1_SEC: i16 = 360;
+    pub const SINCE_YOUR_CLAN_WAS_DEFEATED_IN_A_SIEGE_S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_YOUR_CLAN_REPUTATION_AND_GIVEN_TO_THE_OPPOSING_CLAN: i16 = 1772;
+    pub const SINCE_YOUR_CLAN_EMERGED_VICTORIOUS_FROM_THE_SIEGE_S1_POINT_S_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION: i16 = 1773;
+    pub const YOUR_BASE_IS_BEING_ATTACKED: i16 = 286;
     // Clan admin (`//pledge`, `//give_clan_skills`)
     pub const S1_IS_NOT_A_CLAN_LEADER: i16 = 9;
     pub const THE_TARGET_MUST_BE_A_CLAN_MEMBER: i16 = 234;

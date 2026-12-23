@@ -608,3 +608,35 @@ fn a_town_map_from_afar_is_walked_to_and_read() {
     }
     assert!(seen, "the map opens on arrival");
 }
+
+/// Third parity audit 1.10, the fortress half: the owners still on the field
+/// when the battle ends leave a closed combat zone — told so, not flagged.
+#[test]
+fn the_fortress_owners_are_not_flagged_when_the_battle_ends() {
+    use crate::model::components::combat::PvpState;
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    attack(&mut s.world);
+    stand(&mut s.world, OWNER, POLE);
+    assert!(
+        crate::game_loop::combat::pvp::active_siege_residence(&s.world, OWNER) == Some(SHANTY),
+        "the owner stands on the battlefield"
+    );
+    drain(&mut s.owner);
+
+    advance_ticks(&mut s.world, 60 * 600 + 5);
+
+    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert!(has_system_message(
+        &drain(&mut s.owner),
+        sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE
+    ));
+    assert_eq!(
+        s.world
+            .objects
+            .get_component::<PvpState>(&OWNER)
+            .map_or(0, |p| p.flag),
+        0,
+        "the owner is not flagged"
+    );
+}

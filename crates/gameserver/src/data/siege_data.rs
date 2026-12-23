@@ -29,6 +29,8 @@ pub struct SiegeSettings {
     pub siege_length: i32,
     /// `BloodAllianceReward`: what an owner that holds its castle gains.
     pub blood_alliance_reward: i32,
+    /// `SiegeCycle`: weeks between a castle's sieges.
+    pub siege_cycle: i32,
 }
 
 impl Default for SiegeSettings {
@@ -40,6 +42,7 @@ impl Default for SiegeSettings {
             siege_clan_min_level: 5,
             siege_length: 120,
             blood_alliance_reward: 1,
+            siege_cycle: 2,
         }
     }
 }
@@ -58,6 +61,7 @@ impl SiegeSettings {
             siege_clan_min_level: p.get_int("SiegeClanMinLevel", d.siege_clan_min_level),
             siege_length: p.get_int("SiegeLength", d.siege_length),
             blood_alliance_reward: p.get_int("BloodAllianceReward", d.blood_alliance_reward),
+            siege_cycle: p.get_int("SiegeCycle", d.siege_cycle),
         }
     }
 }
@@ -108,9 +112,41 @@ pub fn load_siege_towers(file_path: &str) -> HashMap<i32, Vec<SiegeSpawn>> {
     out
 }
 
+/// The trap zones of each castle's flame towers, in `Siege.ini` order (the
+/// `towerIndex` the chamberlain sells upgrades by): every field after the
+/// first four of `<Castle>FlameTower<N>` (Java `TowerSpawn.getZoneList`).
+pub fn load_flame_tower_zones(file_path: &str) -> HashMap<i32, Vec<Vec<i32>>> {
+    let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
+    let mut out: HashMap<i32, Vec<Vec<i32>>> = HashMap::new();
+    for (name, castle_id) in CASTLE_NAMES {
+        for n in 1..20 {
+            let key = format!("{name}FlameTower{n}");
+            if !p.contains_key(&key) {
+                break;
+            }
+            let zones: Vec<i32> = p
+                .get_string(&key, "")
+                .split(',')
+                .skip(4)
+                .filter_map(|s| s.trim().parse().ok())
+                .collect();
+            out.entry(castle_id).or_default().push(zones);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Gludio's first flame tower carries two trap zones, Aden's eight.
+    #[test]
+    fn loads_flame_tower_zones_from_dist() {
+        let zones = load_flame_tower_zones(crate::data::DIST_GAME);
+        assert_eq!(zones[&1], vec![vec![70017, 70019], vec![70018, 70020]]);
+        assert_eq!(zones[&5][0].len(), 8);
+    }
 
     /// The shipped `Siege.ini`, which is also Java's defaults.
     #[test]

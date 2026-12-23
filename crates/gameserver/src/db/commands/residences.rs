@@ -249,6 +249,23 @@ pub(super) async fn remove_siege_clan(db: &DatabaseConnection, castle_id: i32, c
     );
 }
 
+pub(super) async fn clear_siege_clans(db: &DatabaseConnection, castle_id: i32, owner_clan_id: i32) {
+    warn_err(
+        entity::siege_clans::Entity::delete_many()
+            .filter(entity::siege_clans::Column::CastleId.eq(castle_id))
+            .exec(db)
+            .await,
+    );
+    if owner_clan_id > 0 {
+        warn_err(
+            entity::siege_clans::Entity::delete_many()
+                .filter(entity::siege_clans::Column::ClanId.eq(owner_clan_id))
+                .exec(db)
+                .await,
+        );
+    }
+}
+
 pub(super) async fn save_fort(db: &DatabaseConnection, row: FortRow) {
     use entity::fort::Column;
     warn_err(

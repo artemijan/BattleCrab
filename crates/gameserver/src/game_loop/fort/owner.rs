@@ -61,7 +61,7 @@ pub(crate) fn set_owner(world: &mut World, fort_id: i32, clan_id: i32, reputatio
     if old != 0 && old != clan_id {
         let lost = world.cfg.feature.loose_fort_points;
         clans::add_clan_reputation(world, old, -lost);
-        dismount_wyvern(world, old);
+        clans::dismount_leader_wyvern(world, old);
         remove_owner(world, fort_id);
     }
     npcs::despawn(world, fort_id, |r| r == FortRole::Envoy);
@@ -107,20 +107,6 @@ pub(crate) fn set_owner(world: &mut World, fort_id: i32, clan_id: i32, reputatio
     super::end_siege(world, fort_id);
     clans::grant_residential_skills_to_clan(world, clan_id, fort_id);
     true
-}
-
-/// "dismount old leader": a wyvern is the fortress's.
-fn dismount_wyvern(world: &mut World, clan_id: i32) {
-    let Some(leader) = world.clans.get(&clan_id).map(|c| c.leader_id) else {
-        return;
-    };
-    let flies = world
-        .objects
-        .get_component::<crate::model::Player>(&leader)
-        .is_some_and(|p| p.is_mounted() && p.is_flying());
-    if flies {
-        crate::game_loop::admin::mounts::dismount(world, leader);
-    }
 }
 
 /// `Fort.removeOwner` and, as every caller but a new owner does or means,

@@ -350,7 +350,7 @@ fn start_siege(world: &mut World, client_id: u32, idx: usize) {
         .get(&castle_id)
         .is_some_and(|s| s.has_attackers())
     {
-        crate::game_loop::siege::start_siege(world, castle_id);
+        crate::game_loop::siege::start_siege(world, castle_id, commons::util::now_millis());
     } else {
         helpers::send_message(
             world,

@@ -72,7 +72,8 @@ fn the_dist_schedule_loads_all_nine_castles() {
 fn schedule_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     world.castles = vec![castle_row(1, "Gludio"), castle_row(2, "Dion")];
-    world.sieges.insert(1, Siege::new(1));
+    // Castle 1 has a challenger, or its siege would be called off.
+    world.sieges.insert(1, siege_with_attacker(1));
     world.sieges.insert(2, Siege::new(2));
     world.data.siege_schedule.insert(
         1,
@@ -158,7 +159,7 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
         10_000 - 1,
     ] {
         let (mut w, _d, _l) = schedule_world();
-        w.sieges.insert(1, Siege::new(1));
+        w.sieges.insert(1, siege_with_attacker(1));
         // The stored date is what the chain reads; boot stamps it in
         // production, and this test drives `run_auto_task` directly.
         w.castles.iter_mut().find(|c| c.id == 1).unwrap().siege_date = siege_at;
@@ -445,4 +446,92 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         .dead = false;
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 125, "…but earns again once it stands up");
+}
+
+/// Audit 1.5: Java `setNextSiegeDate` sets the schedule's weekday and hour in
+/// the base date's week (Sunday to Saturday) and, if that is behind now, adds
+/// `SiegeCycle` (2) weeks. A siege ending on its Sunday is next fought two
+/// Sundays on; a stored date still ahead is kept.
+#[test]
+fn the_next_castle_siege_is_two_weeks_on() {
+    use crate::game_loop::siege::next_siege_date;
+    // 1970-01-04 was a Sunday.
+    let sunday = 3 * DAY_MS;
+    let slot = sunday + 16 * HOUR_MS;
+    let ended = slot + 2 * HOUR_MS;
+    assert_eq!(next_siege_date(slot, ended, 6, 16, 2), slot + 14 * DAY_MS);
+    // Corrected on the Wednesday after: that week's Sunday is behind too.
+    let wednesday = sunday + 3 * DAY_MS;
+    assert_eq!(next_siege_date(0, wednesday, 6, 16, 2), slot + 14 * DAY_MS);
+    // Corrected on a Saturday: the week's Sunday (6 days back) plus two weeks.
+    let saturday = sunday + 6 * DAY_MS;
+    assert_eq!(next_siege_date(0, saturday, 6, 16, 2), slot + 14 * DAY_MS);
+    // A stored date still ahead stays where it is.
+    let ahead = slot + 14 * DAY_MS;
+    assert_eq!(next_siege_date(ahead, ended, 6, 16, 2), ahead);
+    // The cycle is the config's.
+    assert_eq!(next_siege_date(slot, ended, 6, 16, 1), slot + 7 * DAY_MS);
+}
+
+/// `startAutoTask` → `correctSiegeDateTime` + `loadSiegeClan`: a date the
+/// server slept through is moved on (and announced), and the owner joins the
+/// roster.
+#[test]
+fn the_auto_task_corrects_a_missed_date_and_seats_the_owner() {
+    let (mut world, _db, _l) = schedule_world();
+    world.clans.insert(10, owning_clan(10, 1));
+    let sunday = 3 * DAY_MS;
+    world
+        .castles
+        .iter_mut()
+        .find(|c| c.id == 1)
+        .unwrap()
+        .siege_date = sunday + 16 * HOUR_MS;
+    let mut rx = ingame_player(&mut world, 9, 9009, 0, 0, 0);
+    drain(&mut rx);
+
+    let now = sunday + 2 * DAY_MS; // the Tuesday after
+    crate::game_loop::siege::start_auto_task(&mut world, 1, now);
+
+    let c = world.castles.iter().find(|c| c.id == 1).unwrap();
+    assert_eq!(c.siege_date, sunday + 16 * HOUR_MS + 14 * DAY_MS);
+    assert!(has_system_message(
+        &drain(&mut rx),
+        server_packets::sm_ids::S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME
+    ));
+    assert!(world.sieges[&1].is_defender(10), "the owner is seated");
+}
+
+/// Audit 2.1: Java keeps `_isRegistrationOver` from the registration-close
+/// rung until the siege ends, so a clan registering during the siege is told
+/// the deadline has passed. The stored date now stays behind the clock until
+/// `endSiege` books the next one.
+#[test]
+fn registering_during_a_siege_hears_the_deadline_has_passed() {
+    use crate::game_loop::siege::{RegisterOutcome, check_can_register, is_registration_over};
+    let (mut world, _db, _l) = schedule_world();
+    world.clans.insert(
+        77,
+        Clan {
+            level: 5,
+            ..test_clan(77, 7700)
+        },
+    );
+    let siege_at = 3 * DAY_MS + 16 * HOUR_MS;
+    world
+        .castles
+        .iter_mut()
+        .find(|c| c.id == 1)
+        .unwrap()
+        .siege_date = siege_at;
+
+    crate::game_loop::siege::run_auto_task(&mut world, 1, siege_at + 1);
+    assert!(world.sieges[&1].in_progress);
+
+    let later = siege_at + 30 * 60_000;
+    assert!(is_registration_over(&world, 1, later));
+    assert_eq!(
+        check_can_register(&world, 1, 77, true, later),
+        RegisterOutcome::RegistrationOver
+    );
 }

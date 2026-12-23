@@ -443,6 +443,13 @@ pub enum DbCommand {
         castle_id: i32,
         clan_id: i32,
     },
+    /// `Siege.clearSiegeClan` — every row of the castle, and (for an owned
+    /// castle) every row of its owning clan at any castle.
+    ClearSiegeClans {
+        castle_id: i32,
+        /// 0 for an NPC castle.
+        owner_clan_id: i32,
+    },
     /// `Fort.updateOwnerInDB`, `setFortState`, `saveFortVariables` and
     /// `FortSiege.saveSiegeDate`: everything of a fortress that changes.
     SaveFort(FortRow),

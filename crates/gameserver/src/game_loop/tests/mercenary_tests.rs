@@ -53,7 +53,13 @@ fn siege_zone(castle_id: i32) -> Zone {
 /// A castle owned by `CLAN`, its siege zone, one guard row, and a lord standing
 /// inside with a ticket and the `CS_MERCENARIES` privilege.
 fn merc_world(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
+    let (world, rx, _db) = merc_world_db(max_npc_amount);
+    (world, rx)
+}
+
+/// [`merc_world`], keeping the DB command receiver.
+fn merc_world_db(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, _tx, db_rx, _link) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4600_0000..0x4600_0200;
     world.data.zone_data.insert(siege_zone(CASTLE));
@@ -106,7 +112,7 @@ fn merc_world(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
         p.clan_id = CLAN;
     }
     inventory::add_inventory_item(&mut world, LORD, TICKET, 5).unwrap();
-    (world, rx)
+    (world, rx, db_rx)
 }
 
 fn ticket_oid(world: &World) -> i32 {
@@ -269,22 +275,22 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     t.level = 60;
     t.base_hp_max = 3000.0;
     world.data.npc_data.insert_for_test(t);
-    // `start_siege` is a no-op without a registered siege for the castle.
-    world
-        .sieges
-        .insert(CASTLE, model::siege::Siege::new(CASTLE));
+    // `start_siege` is a no-op without a registered siege for the castle,
+    // and calls the siege off without an attacker.
+    world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     place(&mut world);
     let spot = *world.objects.get_component::<Position>(&LORD).unwrap();
 
     let before = npc_count(&mut world, GUARD_NPC);
-    crate::game_loop::siege::start_siege(&mut world, CASTLE);
+    crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);
 
     assert_eq!(
         npc_count(&mut world, GUARD_NPC),
         before + 1,
         "the hired mercenary is on the field"
     );
-    // `npc.spawnMe(x, y, z + 20)`.
+    // `loadSiegeGuard`'s `spawn.setXYZ(row)` — the `z + 20` lift belongs to the
+    // 3-second preview at posting time, not to the siege spawn.
     let mut placed = None;
     world
         .objects
@@ -299,7 +305,7 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
         (spot.x, spot.y),
         "where it was posted"
     );
-    assert_eq!(placed.z, spot.z + 20, "lifted 20 units, as Java does");
+    assert_eq!(placed.z, spot.z, "at the posted height");
 }
 
 /// A change of ownership wipes the former lord's postings — the rows, the
@@ -328,5 +334,68 @@ fn a_change_of_ownership_clears_the_postings() {
             .objects
             .has_component::<model::components::commerce::GroundItem>(&ticket_ground_oid),
         "and the ticket with them"
+    );
+}
+
+/// Audits 4.1, 4.3, 4.4: a player-held castle is defended by its posted
+/// mercenaries only — not the NPC garrison (`isHired = ownerId > 0`) — the
+/// stationary ones stand still, the tickets leave the ground at the bell, and
+/// the hired rows are spent when the siege ends.
+#[test]
+fn an_owned_castle_fights_with_its_mercenaries_alone() {
+    const GARRISON_NPC: i32 = 35085;
+    let (mut world, _rx, mut db_rx) = merc_world_db(5);
+    let mut t = crate::data::npc_data::default_template(GUARD_NPC);
+    t.type_name = "Defender".into();
+    world.data.npc_data.insert_for_test(t);
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::default_template(GARRISON_NPC));
+    world.siege_guards.insert(
+        CASTLE,
+        vec![model::siege::StationedGuard {
+            spawn: model::siege::SiegeSpawn {
+                npc_id: GARRISON_NPC,
+                x: 500,
+                y: 500,
+                z: 0,
+                heading: 0,
+            },
+            respawn_delay: 60,
+        }],
+    );
+    world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
+    place(&mut world);
+    let ticket = world.mercenaries[&CASTLE][0].ticket_oid;
+
+    crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);
+
+    assert_eq!(npc_count(&mut world, GARRISON_NPC), 0, "no NPC garrison");
+    assert_eq!(npc_count(&mut world, GUARD_NPC), 1, "the mercenary stands");
+    let merc = world.sieges[&CASTLE].guards[0].oid;
+    assert!(
+        world
+            .objects
+            .has_component::<model::components::combat::Immobilized>(&merc),
+        "a stationary ticket's mercenary does not walk"
+    );
+    assert!(
+        !world
+            .objects
+            .has_component::<model::components::commerce::GroundItem>(&ticket),
+        "the ticket left the ground"
+    );
+    // A mercenary does not respawn.
+    assert!(!world.sieges[&CASTLE].guards[0].do_respawn);
+
+    drain_db(&mut db_rx);
+    crate::game_loop::siege::end_siege(&mut world, CASTLE);
+    assert!(
+        drain_db(&mut db_rx).iter().any(|c| matches!(
+            c,
+            db::DbCommand::ClearHiredSiegeGuards { castle_id: CASTLE }
+        )),
+        "the hired rows are spent"
     );
 }

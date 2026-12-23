@@ -55,7 +55,7 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
     let mut rx = ingame_player(&mut world, 1, 8002, 0, 0, 0); // hears the announcements
     drain(&mut rx);
 
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     assert_eq!(
         world.sieges[&3].first_owner_clan_id, 500,
         "first owner captured at start"
@@ -143,7 +143,7 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
 fn castle_capture_reputation_is_capped_by_what_the_loser_had() {
     let (mut world, _db_rx, _l) = siege_world_for_capture();
     world.clans.get_mut(&500).unwrap().reputation_score = 0;
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     crate::game_loop::siege::capture(&mut world, 3, 700);
     crate::game_loop::siege::end_siege(&mut world, 3);
     assert_eq!(
@@ -158,7 +158,7 @@ fn castle_capture_reputation_is_capped_by_what_the_loser_had() {
 fn a_successful_defence_pays_castle_defended_points() {
     let (mut world, _db_rx, _l) = siege_world_for_capture();
     world.clans.get_mut(&500).unwrap().reputation_score = 100;
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     // No capture: the defenders hold.
     crate::game_loop::siege::end_siege(&mut world, 3);
     assert_eq!(
@@ -185,7 +185,7 @@ fn siege_end_world(tickets: i32) -> (World, UnboundedReceiver<db::DbCommand>) {
     world.sieges.insert(3, siege);
     world.clans.insert(500, siege_clan(500, "Clan500", 5000, 3));
     world.clans.insert(700, siege_clan(700, "Clan700", 7000, 0));
-    crate::game_loop::siege::start_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
     assert_eq!(world.sieges[&3].first_owner_clan_id, 500);
     (world, db_rx)
 }
@@ -311,6 +311,8 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     // be there — an empty one resolves no respawn point and nobody moves.
     world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
     world.castles = vec![castle_row(3, "Giran")];
+    // Both players stand on the field: Java evicts the attackers *in the zone*.
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     world
         .clans
         .insert(500, siege_clan(500, "Defenders", 8002, 3));
@@ -494,4 +496,280 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         !world.castles[0].show_npc_crest,
         "capture ran Castle.setOwner's setShowNpcCrest(false)"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Third parity audit: `Siege.midVictory` and `Castle.setOwner`
+// ---------------------------------------------------------------------------
+
+/// An NPC castle 3 under siege by the given `(clan, ally)` attackers, the zone
+/// spanning ±1000.
+fn npc_castle_siege(attackers: &[(i32, i32)]) -> World {
+    use model::siege::{Siege, SiegeClanType};
+    let (mut world, ..) = test_world();
+    world.castles = vec![castle_row(3, "Giran")];
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    let mut siege = Siege::new(3);
+    siege.in_progress = true;
+    for &(clan_id, ally_id) in attackers {
+        siege.add_clan(clan_id, SiegeClanType::Attacker);
+        let mut clan = siege_clan(clan_id, &format!("Clan{clan_id}"), clan_id * 10, 0);
+        clan.ally_id = ally_id;
+        world.clans.insert(clan_id, clan);
+    }
+    world.sieges.insert(3, siege);
+    world
+}
+
+/// Audit 3.1: taking an NPC castle ends the siege at once when the captor was
+/// its only attacker, or when every attacker is in the captor's alliance.
+#[test]
+fn a_lone_or_all_allied_captor_ends_the_siege() {
+    for attackers in [vec![(700, 0)], vec![(700, 9), (701, 9)]] {
+        let mut world = npc_castle_siege(&attackers);
+        crate::game_loop::siege::capture(&mut world, 3, 700);
+        assert!(
+            !world.sieges[&3].in_progress,
+            "nobody left to fight: {attackers:?}"
+        );
+        assert_eq!(world.clans[&700].castle_id, 3, "the captor holds it");
+    }
+    // An unallied attacker left: the siege goes on.
+    let mut world = npc_castle_siege(&[(700, 9), (701, 9), (702, 0)]);
+    crate::game_loop::siege::capture(&mut world, 3, 700);
+    assert!(world.sieges[&3].in_progress, "702 still fights");
+}
+
+/// Audit 3.2: the captor's allies among the attackers move to its defence.
+#[test]
+fn the_captors_allies_join_its_defence() {
+    use model::siege::SiegeClanType;
+    let mut world = npc_castle_siege(&[(700, 9), (701, 9), (702, 0)]);
+    crate::game_loop::siege::capture(&mut world, 3, 700);
+    let kind = |id| {
+        world.sieges[&3]
+            .clans
+            .iter()
+            .find(|c| c.clan_id == id)
+            .map(|c| c.kind)
+    };
+    assert_eq!(kind(700), Some(SiegeClanType::Owner));
+    assert_eq!(kind(701), Some(SiegeClanType::Defender), "the ally defends");
+    assert_eq!(kind(702), Some(SiegeClanType::Attacker));
+}
+
+/// Audit 3.3: on a capture the attackers *standing in the zone* go to their
+/// headquarters (or town without one) and the spectators in the zone to town;
+/// a member of an attacking clan elsewhere in the world is not moved.
+#[test]
+fn a_capture_moves_only_the_field() {
+    use model::siege::SiegeClanType;
+    const ROOT: &str = crate::data::DIST_GAME;
+    let (mut world, _db_tx, _db_rx, _link) = test_world();
+    world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
+    world.castles = vec![castle_row(3, "Giran")];
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    let mut old = siege_clan(500, "Defenders", 8002, 3);
+    old.members.push(clan_leader(8007));
+    world.clans.insert(500, old);
+    world.clans.insert(700, siege_clan(700, "Captors", 8003, 0));
+    world.clans.insert(701, siege_clan(701, "Others", 8006, 0));
+    let mut siege = model::siege::Siege::new(3);
+    siege.in_progress = true;
+    siege.add_clan(500, SiegeClanType::Owner);
+    siege.add_clan(700, SiegeClanType::Attacker);
+    siege.add_clan(701, SiegeClanType::Attacker);
+    world.sieges.insert(3, siege);
+    // 701's headquarters, out on the field.
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::default_template(35062));
+    let flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 300, 300, 0, 0).unwrap();
+    world.sieges.get_mut(&3).unwrap().add_flag(701, flag);
+
+    let players = [
+        (8002, 500, (10, 10)),         // old owner, on the field
+        (8007, 500, (50_000, 50_000)), // old owner, far away
+        (8003, 700, (20, 20)),         // the captor
+        (8006, 701, (30, 30)),         // another attacker, on the field
+        (8008, 0, (40, 40)),           // a spectator
+    ];
+    let mut rxs = Vec::new();
+    for (i, &(oid, clan, (x, y))) in players.iter().enumerate() {
+        rxs.push(ingame_player(&mut world, i as u32 + 1, oid, x, y, 0));
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = clan;
+    }
+
+    crate::game_loop::siege::capture(&mut world, 3, 700);
+
+    let at = |oid| {
+        let p = *world.objects.get_component::<Position>(&oid).unwrap();
+        (p.x, p.y)
+    };
+    let on_field = |oid| {
+        let (x, y) = at(oid);
+        world.data.zone_data.siege_castle_at(x, y, 0) == Some(3)
+    };
+    assert!(!on_field(8002), "the new attacker leaves the field");
+    assert_eq!(at(8007), (50_000, 50_000), "a member elsewhere stays put");
+    assert_eq!(at(8003), (20, 20), "the captor stays");
+    assert!(!on_field(8008), "the spectator is sent to town");
+    let offset = world.cfg.character.teleport_offset();
+    let (x, y) = at(8006);
+    assert!(
+        (x - 300).abs() <= offset && (y - 300).abs() <= offset,
+        "the attacker goes to its headquarters, got ({x}, {y})"
+    );
+}
+
+/// Audits 3.4, 3.5, 3.6: a capture unspawns the garrison and spends the old
+/// owner's mercenaries, strips the castle's door and trap upgrades and its
+/// functions, and gives the captor the refreshed pledge window and the
+/// victory fanfare.
+#[test]
+fn a_capture_clears_the_old_owners_castle() {
+    use crate::data::door_data::DoorOpenMethod;
+    use model::siege::SiegeClanType;
+    let (mut world, mut db_rx, ()) = siege_world_for_capture();
+    world.sieges.get_mut(&3).unwrap().in_progress = true;
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world.sieges.get_mut(&3).unwrap().clans[0].kind = SiegeClanType::Owner;
+    // A standing guard.
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::default_template(35085));
+    let guard = crate::game_loop::npc::spawn_npc_at(&mut world, 35085, 50, 50, 0, 0).unwrap();
+    {
+        let siege = world.sieges.get_mut(&3).unwrap();
+        siege.guards.push(model::siege::GuardSlot {
+            spawn: model::siege::SiegeSpawn {
+                npc_id: 35085,
+                x: 50,
+                y: 50,
+                z: 0,
+                heading: 0,
+            },
+            respawn_delay: 60,
+            oid: guard,
+            do_respawn: true,
+            tower_oid: 0,
+        });
+        siege.spawned_npcs.push(guard);
+    }
+    // An upgraded gate, an armed trap and a rented function.
+    let door =
+        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    crate::game_loop::siege::treasury::set_door_upgrade(&mut world, 24190001, 3);
+    crate::game_loop::siege::treasury::set_trap_upgrade(&mut world, 3, 0, 2);
+    world.castle_functions.insert(
+        (3, 1),
+        model::castle::CastleFunc {
+            level: 1,
+            lease: 1000,
+            rate_ms: 1000,
+            end_time: 0,
+        },
+    );
+    let mut captor_rx = ingame_player(&mut world, 1, 8003, 5000, 5000, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&8003)
+        .unwrap()
+        .clan_id = 700;
+    drain(&mut captor_rx);
+    drain_db(&mut db_rx);
+
+    crate::game_loop::siege::capture(&mut world, 3, 700);
+
+    assert!(
+        !world.objects.has_component::<model::npc::Npc>(&guard),
+        "the garrison is gone"
+    );
+    assert!(world.sieges[&3].guards.is_empty());
+    assert!(
+        drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::ClearHiredSiegeGuards { castle_id: 3 })),
+        "the hired rows are spent"
+    );
+    assert_eq!(
+        crate::game_loop::siege::treasury::door_upgrade_ratio(&world, 24190001),
+        1,
+        "the door upgrade is gone"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::door::Door>(&door)
+            .unwrap()
+            .current_hp,
+        1000,
+        "back to base HP"
+    );
+    assert_eq!(
+        crate::game_loop::siege::treasury::trap_upgrade_level(&world, 3, 0),
+        0
+    );
+    assert!(
+        world.castle_functions.is_empty(),
+        "no functions carried over"
+    );
+    let pkts = drain(&mut captor_rx);
+    assert!(
+        pkts.iter()
+            .any(|p| p[0] == server_packets::opcodes::PLEDGE_SHOW_INFO_UPDATE),
+        "the captor's pledge window is refreshed"
+    );
+    assert!(
+        pkts.iter()
+            .any(|p| p[0] == server_packets::opcodes::PLAY_SOUND),
+        "and the fanfare plays"
+    );
+}
+
+/// Audit 3.7: the reputation change is told — the captor hears its gain, the
+/// loser its loss; a held castle hears the defence points.
+#[test]
+fn the_siege_reputation_change_is_announced() {
+    use server_packets::sm_ids::{
+        SINCE_YOUR_CLAN_EMERGED_VICTORIOUS_FROM_THE_SIEGE_S1_POINT_S_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION as WON,
+        SINCE_YOUR_CLAN_WAS_DEFEATED_IN_A_SIEGE_S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_YOUR_CLAN_REPUTATION_AND_GIVEN_TO_THE_OPPOSING_CLAN as LOST,
+    };
+    for taken in [true, false] {
+        let (mut world, _db, ()) = siege_world_for_capture();
+        world.clans.get_mut(&500).unwrap().reputation_score = 5000;
+        let mut old_rx = ingame_player(&mut world, 1, 8002, 50_000, 50_000, 0);
+        let mut new_rx = ingame_player(&mut world, 2, 8003, 50_000, 50_000, 0);
+        world
+            .objects
+            .get_component_mut::<Player>(&8002)
+            .unwrap()
+            .clan_id = 500;
+        world
+            .objects
+            .get_component_mut::<Player>(&8003)
+            .unwrap()
+            .clan_id = 700;
+        crate::game_loop::siege::start_siege(&mut world, 3, 0);
+        if taken {
+            crate::game_loop::siege::capture(&mut world, 3, 700);
+        }
+        drain(&mut old_rx);
+        drain(&mut new_rx);
+        crate::game_loop::siege::end_siege(&mut world, 3);
+        let (old, new) = (drain(&mut old_rx), drain(&mut new_rx));
+        if taken {
+            assert!(has_system_message(&old, LOST), "the loser is told");
+            assert!(has_system_message(&new, WON), "the captor is told");
+        } else {
+            assert!(has_system_message(&old, WON), "the defence is rewarded");
+            assert!(!has_system_message(&new, WON));
+        }
+    }
 }

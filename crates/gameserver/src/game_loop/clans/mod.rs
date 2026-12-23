@@ -895,6 +895,21 @@ pub(crate) fn hideout_of(world: &World, clan_id: i32) -> i32 {
 
 /// `clan.broadcastToOnlineMembers(new PledgeShowInfoUpdate(clan))`: the
 /// members' clan window picks up the residence it now holds or lost.
+/// `Castle.setOwner` / `Fort.setOwner`'s "dismount old leader": the losing
+/// clan's leader, if online on a wyvern, is put back on the ground.
+pub(crate) fn dismount_leader_wyvern(world: &mut World, clan_id: i32) {
+    let Some(leader) = world.clans.get(&clan_id).map(|c| c.leader_id) else {
+        return;
+    };
+    let flies = world
+        .objects
+        .get_component::<crate::model::Player>(&leader)
+        .is_some_and(|p| p.is_mounted() && p.is_flying());
+    if flies {
+        crate::game_loop::admin::mounts::dismount(world, leader);
+    }
+}
+
 pub(crate) fn broadcast_pledge_info(world: &World, clan_id: i32) {
     let Some(clan) = world.clans.get(&clan_id) else {
         return;

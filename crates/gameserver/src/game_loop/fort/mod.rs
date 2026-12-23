@@ -406,14 +406,19 @@ pub(crate) fn end_siege(world: &mut World, fort_id: i32) {
     }
     // `removeFlags`: the camps.
     siege::doors::despawn_siege_npcs(world, fort_id);
-    crate::game_loop::space::zones::refresh_siege_zone_for_all(world);
     let owner = world.forts.get(&fort_id).map_or(0, |f| f.owner_id);
-    // `getZone().banishForeigners(ownerId)`.
+    // `getZone().banishForeigners(ownerId)` while the zone is still live, so
+    // the banished leave a combat zone (and are flagged for it)…
     for player in players_on_field(world, fort_id) {
         if owner == 0 || crate::game_loop::clans::clan_of_or_zero(world, player) != owner {
             crate::game_loop::death::teleport_to_town(world, player, 0);
+            // `teleToLocation` → `revalidateZone(true)`.
+            crate::game_loop::space::zones::refresh_siege_zone_flag(world, player);
         }
     }
+    // …then `setActive(false)` + `updateZoneStatusForCharactersInside()`: the
+    // owners who stay are told the combat zone is gone, with no flag.
+    crate::game_loop::space::zones::deactivate_siege_zone_for_all(world);
     clear_siege_clans(world, fort_id);
     npcs::despawn(world, fort_id, |r| matches!(r, FortRole::Commander(_)));
     npcs::spawn_npc_commanders(world, fort_id);

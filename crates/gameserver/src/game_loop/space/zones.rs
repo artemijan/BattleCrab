@@ -424,6 +424,14 @@ fn in_pvp_instance(world: &World, object_id: i32) -> bool {
 /// (the attackable siege icon), and — on exit — flag the player (`startPvPFlag`),
 /// which the PvP task then blinks out.
 pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
+    update_siege_zone_flag(world, object_id, true);
+}
+
+/// The body of [`refresh_siege_zone_flag`]. `walked_out` is false only for a
+/// siege zone being switched off under the player (`SiegeZone.
+/// updateZoneStatusForCharactersInside` on an inactive zone): they are told
+/// they left the combat zone but, unlike `onExit`, are not PvP-flagged.
+fn update_siege_zone_flag(world: &mut World, object_id: i32, walked_out: bool) {
     let now_active_siege = pvp::active_siege_residence(world, object_id).is_some();
     let was = world
         .objects
@@ -449,7 +457,9 @@ pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
     // RelationChanged — the attackable siege icon vs everyone nearby.
     pvp::broadcast_siege_relation(world, object_id);
     if !now_active_siege {
-        pvp::start_pvp_flag_on_siege_exit(world, object_id);
+        if walked_out {
+            pvp::start_pvp_flag_on_siege_exit(world, object_id);
+        }
         crate::game_loop::fort::flags::leave_field(world, object_id);
     }
 }
@@ -492,6 +502,17 @@ pub(crate) fn refresh_siege_zone_for_all(world: &mut World) {
     let players: Vec<i32> = world.in_game_player_oids().collect();
     for oid in players {
         refresh_siege_zone_flag(world, oid);
+    }
+}
+
+/// [`refresh_siege_zone_for_all`] for a siege that has just ended: the zone
+/// went inactive around whoever still stands in it, which Java's
+/// `updateZoneStatusForCharactersInside` answers with `YOU_HAVE_LEFT_A_COMBAT_
+/// ZONE` and no PvP flag.
+pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
+    let players: Vec<i32> = world.in_game_player_oids().collect();
+    for oid in players {
+        update_siege_zone_flag(world, oid, false);
     }
 }
 

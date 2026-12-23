@@ -997,3 +997,177 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     player_do_die(&mut world, ONLOOKER, FIGHTER);
     assert_eq!(level(&world, ONLOOKER), None, "not registered");
 }
+
+// ---------------------------------------------------------------------------
+// Third parity audit: registration packets and the headquarters cast
+// ---------------------------------------------------------------------------
+
+/// Audit 2.2: `SiegeDefenderList`'s third int is `(_owner != null) &&
+/// castle.isTimeRegistrationOver()` — whether the owner's hour is fixed — not
+/// the attacker/defender deadline.
+#[test]
+fn the_defender_list_flags_the_fixed_hour() {
+    let (mut world, mut rx) = world_with_leader();
+    world.clans.get_mut(&10).unwrap().castle_id = CASTLE;
+    let valid = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        let _ = take_packet(rx, 0);
+        crate::game_loop::siege::handle_request_siege_defender_list(world, 5, &list_body(CASTLE));
+        let pkt = take_packet(rx, 0xCB).expect("defender list sent");
+        i32::from_le_bytes(pkt[9..13].try_into().unwrap())
+    };
+    let set_over = |world: &mut World, over: bool| {
+        world
+            .castles
+            .iter_mut()
+            .find(|c| c.id == CASTLE)
+            .unwrap()
+            .time_registration_over = over;
+    };
+    set_over(&mut world, false);
+    assert_eq!(valid(&mut world, &mut rx), 0, "the owner may still pick");
+    set_over(&mut world, true);
+    assert_eq!(valid(&mut world, &mut rx), 1, "the hour is fixed");
+    // An NPC castle writes 0 whatever the window says.
+    world.clans.get_mut(&10).unwrap().castle_id = 0;
+    assert_eq!(valid(&mut world, &mut rx), 0, "no owner");
+}
+
+/// Audit 2.3: a clanless player's `RequestJoinSiege` fails `hasAccess` first
+/// and is told `YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT`.
+#[test]
+fn a_clanless_join_request_is_not_authorized() {
+    let (mut world, mut rx) = world_with_leader();
+    world
+        .objects
+        .get_component_mut::<Player>(&LEADER)
+        .unwrap()
+        .clan_id = 0;
+    drain(&mut rx);
+
+    crate::game_loop::siege::handle_request_join_siege(&mut world, 5, &join_body(CASTLE, 1, 1));
+
+    assert!(has_system_message(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
+    ));
+    assert!(attackers(&world, CASTLE).is_empty());
+}
+
+/// Audit 5.1: `BuildCampSkillCondition` refuses the headquarters cast up front
+/// — not the leader, or the clan at `MaxFlags`, with the generic refusal;
+/// outside an HQ patch with `YOU_CANNOT_SET_UP_A_BASE_HERE` — so no Gemstones
+/// or reuse are spent on a camp that cannot go up.
+#[test]
+fn the_headquarters_cast_is_refused_up_front() {
+    use crate::data::zone_data::{Zone, ZoneKind};
+    use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
+    use crate::model::skill::condition::SkillCondition;
+
+    const LEADER: i32 = 8820;
+    const MEMBER: i32 = 8821;
+    const CLAN: i32 = 700;
+
+    fn zone(name: &str, kind: ZoneKind, x1: i32, x2: i32) -> Zone {
+        Zone {
+            id: 0,
+            name: name.into(),
+            kind,
+            territory: Territory {
+                form: crate::data::spawn_data::ZoneForm::Cuboid {
+                    x1,
+                    x2,
+                    y1: -500,
+                    y2: 500,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+            castle_id: CASTLE,
+            clan_hall_id: 0,
+            effect: None,
+            damage: None,
+            swamp: None,
+            condition: None,
+            mother_tree: None,
+            sayune_map_id: -1,
+            sayune_shut: false,
+            teleport: None,
+        }
+    }
+
+    let (mut world, _tx, _db, _l) = test_world();
+    world
+        .data
+        .zone_data
+        .insert(zone("battlefield", ZoneKind::Siege, -500, 500));
+    world
+        .data
+        .zone_data
+        .insert(zone("hq_patch", ZoneKind::Hq, 100, 500));
+    let mut siege = Siege::new(CASTLE);
+    siege.in_progress = true;
+    siege.add_clan(CLAN, SiegeClanType::Attacker);
+    world.sieges.insert(CASTLE, siege);
+    let _l_rx = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
+    let _m_rx = ingame_player(&mut world, 2, MEMBER, 200, 0, 0);
+    for oid in [LEADER, MEMBER] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = CLAN;
+    }
+    let mut clan = mk_clan(CLAN, 5, 0, 0);
+    clan.leader_id = LEADER;
+    world.clans.insert(CLAN, clan);
+
+    let skill = crate::model::skill::Skill {
+        conditions: vec![SkillCondition::BuildCamp],
+        ..Default::default()
+    };
+    enum Verdict {
+        Ok,
+        Generic,
+        NotHere,
+        Other,
+    }
+    let verdict = |world: &World, caster: i32| match check_cast(world, caster, &skill, caster) {
+        Ok(()) => Verdict::Ok,
+        Err(r) => match r.0 {
+            None => Verdict::Generic,
+            Some(RefusalLine::Sm(id))
+                if id == server_packets::sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE =>
+            {
+                Verdict::NotHere
+            }
+            Some(_) => Verdict::Other,
+        },
+    };
+
+    assert!(
+        matches!(verdict(&world, MEMBER), Verdict::Generic),
+        "only the leader may build"
+    );
+    assert!(
+        matches!(verdict(&world, LEADER), Verdict::NotHere),
+        "not outside the HQ patch"
+    );
+    world
+        .objects
+        .get_component_mut::<Position>(&LEADER)
+        .unwrap()
+        .x = 200;
+    assert!(
+        matches!(verdict(&world, LEADER), Verdict::Ok),
+        "on the patch"
+    );
+    world
+        .sieges
+        .get_mut(&CASTLE)
+        .unwrap()
+        .add_flag(CLAN, 0x6000_0001);
+    assert!(
+        matches!(verdict(&world, LEADER), Verdict::Generic),
+        "one headquarters per clan (MaxFlags = 1)"
+    );
+}

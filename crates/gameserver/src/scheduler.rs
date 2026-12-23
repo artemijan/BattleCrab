@@ -930,10 +930,19 @@ pub enum ScheduledTask {
     /// back to 7, at `BotReportPointsResetHour`. Separate from `DailyReset`:
     /// Java schedules it on its own clock (00:00 here, not 06:30).
     BotReportPointsReset,
-    /// `Siege.ScheduleEndSiegeTask`: a castle siege's timed window elapsed —
-    /// auto-end the siege.
+    /// `Siege.ScheduleEndSiegeTask`: one hop of a castle siege's end
+    /// countdown — warn both sides, or end the siege once `end_tick` (the
+    /// siege's `_siegeEndDate` when the hop was armed) has passed.
     SiegeEnd {
         castle_id: i32,
+        end_tick: u64,
+    },
+    /// A castle garrison guard's `Spawn` respawning (`respawnDelay` after its
+    /// corpse decayed), unless its control tower fell meanwhile.
+    SiegeGuardRespawn {
+        castle_id: i32,
+        epoch: u32,
+        slot: usize,
     },
     /// Every timer of a fortress.
     Fort {
@@ -944,6 +953,8 @@ pub enum ScheduledTask {
     /// the siege and re-arms next week (G24 slice 1).
     SiegeStart {
         castle_id: i32,
+        /// The `startAutoTask` this hop belongs to (`Siege::auto_task_gen`).
+        chain: u32,
     },
     /// The castle-manor daily mode change (`CastleManorManager.changeMode`):
     /// advances APPROVED → MAINTENANCE → MODIFIABLE → APPROVED on the wall

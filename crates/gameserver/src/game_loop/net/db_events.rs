@@ -562,7 +562,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::SiegeGuardsLoaded { guards } => {
             let mut by_castle: std::collections::HashMap<
                 i32,
-                Vec<crate::model::siege::SiegeSpawn>,
+                Vec<crate::model::siege::StationedGuard>,
             > = std::collections::HashMap::new();
             for (castle_id, spawn) in guards {
                 by_castle.entry(castle_id).or_default().push(spawn);
@@ -631,6 +631,12 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 .collect();
             for (clan_id, due) in pending {
                 crate::game_loop::clans::schedule_clan_dissolve(world, clan_id, due);
+            }
+            // `Siege.loadSiegeClan`'s owner line, which `startAutoTask` ran at
+            // `SiegesLoaded` before the clans (and so the owners) were known.
+            let castle_ids: Vec<i32> = world.castles.iter().map(|c| c.id).collect();
+            for castle_id in castle_ids {
+                crate::game_loop::siege::load_siege_clan(world, castle_id);
             }
         }
         DbEvent::FortsLoaded { forts, clans } => {
