@@ -171,7 +171,7 @@ fn rnd_between_f64(world: &World, min: f64, max: f64) -> f64 {
 }
 
 /// `isInBoat()`: aboard a boat (not an airship).
-fn in_boat(world: &World, player: i32) -> bool {
+pub(crate) fn in_boat(world: &World, player: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::boat::InVehicle>(&player)

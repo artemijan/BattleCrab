@@ -6,17 +6,24 @@ use commons::network::PacketWriter;
 use super::opcodes;
 use crate::model::Player;
 
-/// Port of `serverpackets/MagicSkillUse` (no ground-targeted skills, no
-/// `RequestActionUse` action id yet). `casting_bar_id` is
-/// `SkillCastingType.NORMAL`'s client bar id (0). `hit_time` is the
-/// client-displayed cast time (`_hitTime + _cancelTime`). Self-casts pass the
-/// caster as `target`. `reuse_group` is the skill's `reuseDelayGroup` — -1
-/// when ungrouped (the client greys *every* icon on 0, Java's constructor
-/// default is -1).
+/// Port of `serverpackets/MagicSkillUse` (no `RequestActionUse` action id
+/// yet). `casting_bar_id` is `SkillCastingType.NORMAL`'s client bar id (0).
+/// `hit_time` is the client-displayed cast time (`_hitTime + _cancelTime`).
+/// Self-casts pass the caster as `target`. `reuse_group` is the skill's
+/// `reuseDelayGroup` — -1 when ungrouped (the client greys *every* icon on 0,
+/// Java's constructor default is -1).
+///
+/// `ground` is the caster's `getCurrentSkillWorldPosition()` (the
+/// `GroundSkillTarget` component). Java's constructor reads it for every
+/// player caster, whatever the skill: the field is never cleared, so once a
+/// player has aimed a ground skill every later `MagicSkillUse` of theirs
+/// carries that point.
+#[allow(clippy::too_many_arguments)]
 pub fn magic_skill_use(
     caster: &Player,
     caster_pos: &crate::model::components::space::Position,
     target: (i32, i32, i32, i32), // (object_id, x, y, z) — player or NPC
+    ground: Option<(i32, i32, i32)>,
     skill_id: i32,
     skill_level: i32,
     hit_time: i32,
@@ -36,8 +43,16 @@ pub fn magic_skill_use(
     w.write_i32(caster_pos.x);
     w.write_i32(caster_pos.y);
     w.write_i32(caster_pos.z);
-    w.write_i16(0); // isGroundTargetSkill
-    w.write_i16(0); // no ground location
+    w.write_i16(0); // isGroundTargetSkill ? 65535 : 0
+    match ground {
+        None => w.write_i16(0),
+        Some((x, y, z)) => {
+            w.write_i16(1);
+            w.write_i32(x);
+            w.write_i32(y);
+            w.write_i32(z);
+        }
+    }
     w.write_i32(target.1);
     w.write_i32(target.2);
     w.write_i32(target.3);

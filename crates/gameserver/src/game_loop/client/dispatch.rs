@@ -90,17 +90,14 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         }
         return;
     }
-    // `Player.onActionRequest()` — Java calls it at the head of these four
-    // packets; `UseItem` calls it itself, after its gates, and so does
-    // starting auto play. See `game_loop::spawn_protection`.
-    if matches!(
-        opcode,
-        cop::ACTION
-            | cop::ATTACK
-            | cop::ATTACK_REQUEST
-            | cop::MOVE_TO_LOCATION
-            | cop::REQUEST_MAGIC_SKILL_USE
-    ) && let Some(player) = world.player_oid(client_id)
+    // `Player.onActionRequest()` for `RequestMagicSkillUse`. Java calls it
+    // after the packet's own unknown-skill, blocked-skill, airship and
+    // transform refusals; here it runs ahead of them. `Action`,
+    // `AttackRequest` and `MoveToLocation` call it themselves, after their
+    // gates, and so do `UseItem` and starting auto play. See
+    // `game_loop::spawn_protection`.
+    if opcode == cop::REQUEST_MAGIC_SKILL_USE
+        && let Some(player) = world.player_oid(client_id)
     {
         crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, player);
     }

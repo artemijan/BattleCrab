@@ -1114,6 +1114,71 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
     assert_eq!(pos.x, 300, "no drift after the stop");
 }
 
+/// **A move click onto the spot the client stands on stops the walk.**
+/// `MoveToLocation` with target == origin is `player.stopMove(getLocation())`:
+/// the server-side walk ends and `StopMove` is broadcast, onlookers included.
+#[test]
+fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    for oid in [3001, 3002] {
+        let sp = world.objects.get_component_mut::<Speeds>(&oid).unwrap();
+        sp.run_spd = 100.0;
+        sp.running = true;
+    }
+    handle_move_to_location(&mut world, 1, &move_body((5000, 0, 0), (0, 0, 0), 1));
+    assert!(world.objects.has_component::<Movement>(&3001), "walking");
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    handle_move_to_location(&mut world, 1, &move_body((0, 0, 0), (0, 0, 0), 1));
+
+    assert!(
+        !world.objects.has_component::<Movement>(&3001),
+        "the walk is over"
+    );
+    assert!(has_opcode(
+        &drain(&mut a_rx),
+        server_packets::opcodes::STOP_MOVE
+    ));
+    assert!(
+        has_opcode(&drain(&mut b_rx), server_packets::opcodes::STOP_MOVE),
+        "onlookers see the stop too"
+    );
+}
+
+/// **A stuck report from a player standing still moves nothing.**
+/// `clientStopMoving` stops only a creature that `isMoving()`; without that
+/// guard a hand-built `CannotMoveAnymore` placed its sender anywhere it named.
+#[test]
+fn a_stuck_report_while_standing_still_places_nobody() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    let mut w = PacketWriter::new();
+    for v in [40_000, 40_000, 0, 16384] {
+        w.write_i32(v);
+    }
+    let mut body = vec![cp::opcodes::CANNOT_MOVE_ANYMORE];
+    body.extend_from_slice(&w.into_bytes());
+    on_packet(&mut world, 1, body);
+
+    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    assert_eq!((pos.x, pos.y), (0, 0), "the player stays where it stood");
+    assert!(
+        !has_opcode(&drain(&mut a_rx), server_packets::opcodes::STOP_MOVE),
+        "no StopMove for the mover"
+    );
+    assert!(
+        !has_opcode(&drain(&mut b_rx), server_packets::opcodes::STOP_MOVE),
+        "nor for the onlooker"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Sitting (G29 sweep) — `sitDown`/`standUp` + the SitStand player action
 // ---------------------------------------------------------------------------
@@ -1174,6 +1239,82 @@ fn sitting_down_and_standing_up_each_take_an_animation() {
     );
     advance_ticks(&mut world, 26);
     assert!(!seated(&world), "on their feet");
+}
+
+/// **A targeted throne is sat on with `ChairSit`.** `SitStand.useSit` takes
+/// the chair branch for a type-1 static object within 150 units: `ChairSit`
+/// to the sitter, `sitDown()`, then the same packet broadcast with self
+/// included — the sitter gets it twice, onlookers once.
+#[test]
+fn sitting_with_a_throne_targeted_sends_chair_sit() {
+    let (mut world, ..) = cast_test_world();
+    world
+        .data
+        .action_data
+        .insert_row_for_test(actions::action::SIT_STAND, "SitStand", 0);
+    const THRONE_OID: i32 = 50_010;
+    const THRONE_ID: i32 = 19_210_010;
+    world.data.static_object_data.objects.push(
+        crate::data::static_object_data::StaticObjectTemplate {
+            id: THRONE_ID,
+            name: "gludio_castle_throne".into(),
+            kind: 1,
+            texture: String::new(),
+            map: (0, 0),
+            x: 100,
+            y: 0,
+            z: 0,
+        },
+    );
+    world.objects.spawn(
+        THRONE_OID,
+        (
+            crate::model::static_object::StaticObj {
+                object_id: THRONE_OID,
+                static_id: THRONE_ID,
+                mesh: 0,
+            },
+            Position {
+                x: 100,
+                y: 0,
+                z: 0,
+                heading: 0,
+            },
+        ),
+    );
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
+    world
+        .objects
+        .get_component_mut::<TargetRef>(&3001)
+        .unwrap()
+        .0 = Some(THRONE_OID);
+    drain(&mut rx);
+    drain(&mut b_rx);
+
+    actions::handle_request_action_use(&mut world, 1, &sit_action_body(0));
+
+    assert!(crate::game_loop::character::sit_stand::is_sitting(
+        &world, 3001
+    ));
+    let mine: Vec<Vec<u8>> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::CHAIR_SIT)
+        .collect();
+    assert_eq!(mine.len(), 2, "sent, then broadcast with self included");
+    assert_eq!(
+        i32::from_le_bytes([mine[0][1], mine[0][2], mine[0][3], mine[0][4]]),
+        3001
+    );
+    assert_eq!(
+        i32::from_le_bytes([mine[0][5], mine[0][6], mine[0][7], mine[0][8]]),
+        THRONE_ID,
+        "the throne's template id, not its object id"
+    );
+    assert!(has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::CHAIR_SIT
+    ));
 }
 
 /// **Sitting down keeps the selection.** `PlayerAI.onIntentionRest` calls

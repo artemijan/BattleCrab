@@ -34,6 +34,25 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // "Do not cast non transform skills when transformed": a form that cannot
+    // use weapon stats (`canUseWeaponStats()` — anything but COMBAT and
+    // MODE_CHANGE) casts only what the form itself granted
+    // (`hasTransformSkill`). The packet's own gate; the queued replay and the
+    // ground packet go to `useMagic` without it.
+    let transform_refuses = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .filter(|p| p.transform_id != 0)
+        .and_then(|p| world.data.transforms.get(p.transform_id))
+        .is_some_and(|t| !t.kind.weapon_overrides_base())
+        && !world
+            .objects
+            .get_component::<crate::model::components::skills::TransformGrantedSkills>(&object_id)
+            .is_some_and(|g| g.0.iter().any(|&(id, _)| id == pkt.magic_id));
+    if transform_refuses {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     use_magic(
         world,
         client_id,
@@ -85,6 +104,15 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `if (player.getSkillLevel(_skillId) <= 0)` and `if (skill == null)`:
+    // an unknown skill is refused before the aimed point is stored or the
+    // caster turns toward it.
+    let known = known_skill_level(world, object_id, pkt.skill_id)
+        .is_some_and(|level| level > 0 && world.data.skill_data.get(pkt.skill_id, level).is_some());
+    if !known {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     world.objects.add_components(
         &object_id,
         crate::model::components::space::GroundSkillTarget {
@@ -357,6 +385,10 @@ pub(crate) fn use_magic_on(
                 caster,
                 &pos,
                 (object_id, pos.x, pos.y, pos.z),
+                world
+                    .objects
+                    .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
+                    .map(|g| (g.x, g.y, g.z)),
                 skill.id,
                 skill.level,
                 0,

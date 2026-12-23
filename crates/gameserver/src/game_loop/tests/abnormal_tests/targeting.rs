@@ -418,6 +418,39 @@ fn a_locked_target_cannot_click_a_different_npc() {
     );
 }
 
+/// **A locked target cannot be cancelled either.** `RequestTargetCanceld`
+/// refuses with "Failed to remove enmity." while `isLockedTarget()`, before it
+/// touches the cast or the selection.
+#[test]
+fn a_locked_target_cannot_be_cancelled() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    handle_action(&mut world, CID, &action_body(NPC_OID, 0));
+    world
+        .objects
+        .add_components(&CASTER, model::components::combat::LockedTarget(NPC_OID));
+    drain(&mut out);
+
+    handle_request_target_canceld(&mut world, CID, &target_canceld_body(true));
+
+    assert!(
+        has_system_message(
+            &drain(&mut out),
+            server_packets::sm_ids::FAILED_TO_REMOVE_ENMITY
+        ),
+        "the refusal is explained"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<TargetRef>(&CASTER)
+            .and_then(|t| t.0),
+        Some(NPC_OID),
+        "and the taunter stays selected"
+    );
+}
+
 /// **`UNDEAD_REAL_ENEMY`** — the priest anti-undead auras (Sanctuary 97, Holy
 /// Aura 107, Repose 1034, Requiem 1049) are `SELF` + `POINT_BLANK`, so without
 /// this filter they sweep *everything* nearby: friendly players and every

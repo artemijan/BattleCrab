@@ -78,6 +78,34 @@ fn control_block_refuses_item_use() {
     assert!(drain(&mut out).is_empty(), "Java answers with nothing");
 }
 
+/// `BLOCK_CONTROL` refuses a move click too: `MoveToLocation`'s "Can't move
+/// if character is confused" answers with a bare `ActionFailed` and no walk.
+#[test]
+fn control_block_refuses_a_move_click() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    land(&mut world, CBLOCK_ID, CASTER);
+    drain(&mut out);
+
+    handle_move_to_location(&mut world, CID, &move_body((500, 0, 0), (0, 0, 0), 1));
+
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::space::Movement>(&CASTER)
+            && !world
+                .objects
+                .has_component::<crate::model::components::space::PathWait>(&CASTER),
+        "no walk starts while control-blocked"
+    );
+    assert!(
+        drain(&mut out)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
+        "the click is answered with ActionFailed"
+    );
+}
+
 const BUFFBLOCK_ID: i32 = 9321;
 
 const PACIFY_ID: i32 = 9322;

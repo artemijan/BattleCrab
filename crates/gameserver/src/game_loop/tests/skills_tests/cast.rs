@@ -419,3 +419,101 @@ fn a_charged_spiritshot_shortens_the_cast() {
         "a channeling skill's timing is static"
     );
 }
+
+/// **`MagicSkillUse` carries the caster's last aimed ground point.** Java's
+/// constructor reads `getCurrentSkillWorldPosition()` for every player caster
+/// and the field is never cleared, so after one ground cast each later
+/// `MagicSkillUse` writes `1` and the point instead of `0`.
+#[test]
+fn magic_skill_use_writes_the_stored_ground_point() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    world.objects.add_components(
+        &3001,
+        crate::model::components::space::GroundSkillTarget {
+            x: 11,
+            y: 22,
+            z: 33,
+        },
+    );
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    drain(&mut a_rx);
+
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+
+    let msu = drain(&mut a_rx)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+        .expect("MagicSkillUse");
+    // opcode, bar, caster, target, id, level, hit time, group, delay, x, y, z
+    // = 1 + 11 × 4 = 45; then the ground-skill short and the location flag.
+    let short_at = |o: usize| i16::from_le_bytes([msu[o], msu[o + 1]]);
+    let int_at = |o: usize| i32::from_le_bytes([msu[o], msu[o + 1], msu[o + 2], msu[o + 3]]);
+    assert_eq!(short_at(45), 0, "isGroundTargetSkill stays 0");
+    assert_eq!(short_at(47), 1, "a ground location follows");
+    assert_eq!((int_at(49), int_at(53), int_at(57)), (11, 22, 33));
+}
+
+/// **A ground cast of a skill the player does not know aims nothing.**
+/// `RequestExMagicSkillUseGround` refuses `getSkillLevel(id) <= 0` with an
+/// `ActionFailed` before it stores the point or turns the caster.
+#[test]
+fn an_unknown_ground_skill_stores_no_point() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    drain(&mut a_rx);
+    let mut w = PacketWriter::new();
+    for v in [500, 600, 0, 99_999, 0] {
+        w.write_i32(v);
+    }
+    w.write_u8(0);
+
+    handle_request_magic_skill_use_ground(&mut world, 1, &w.into_bytes());
+
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::space::GroundSkillTarget>(&3001),
+        "no ground point is stored"
+    );
+    assert!(has_opcode(
+        &drain(&mut a_rx),
+        server_packets::opcodes::ACTION_FAIL
+    ));
+}
+
+/// **A non-combat form casts only its own skills.** `RequestMagicSkillUse`:
+/// "Do not cast non transform skills when transformed" — a transform that
+/// cannot use weapon stats (here NON_COMBAT) refuses a class skill with an
+/// `ActionFailed`, and nothing starts.
+#[test]
+fn a_non_combat_transform_refuses_class_skills() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    world.data.transforms.insert_xml_for_test(
+        r#"<list><transform id="4245" type="NON_COMBAT">
+            <Male></Male>
+            <Female></Female>
+        </transform></list>"#,
+    );
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .transform_id = 4245;
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    drain(&mut a_rx);
+
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+
+    assert!(
+        !world.objects.has_component::<Casting>(&3001),
+        "the class skill is refused in a non-combat form"
+    );
+    assert_eq!(
+        drain(&mut a_rx).iter().map(|p| p[0]).collect::<Vec<_>>(),
+        vec![server_packets::opcodes::ACTION_FAIL]
+    );
+}

@@ -249,8 +249,21 @@ fn flash(world: &World, oid: i32) {
         return;
     };
     let target = (oid, pos.x, pos.y, pos.z);
-    let packet =
-        server_packets::magic_skill_use(p, &pos, target, CUBE_LUCK.0, CUBE_LUCK.1, 500, -1, 1500);
+    let ground = world
+        .objects
+        .get_component::<crate::model::components::space::GroundSkillTarget>(&oid)
+        .map(|g| (g.x, g.y, g.z));
+    let packet = server_packets::magic_skill_use(
+        p,
+        &pos,
+        target,
+        ground,
+        CUBE_LUCK.0,
+        CUBE_LUCK.1,
+        500,
+        -1,
+        1500,
+    );
     crate::game_loop::net::broadcast::broadcast_including_self(world, oid, &packet);
 }
 
