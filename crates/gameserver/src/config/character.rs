@@ -53,6 +53,9 @@ pub struct CharacterConfig {
     /// `FameForDeadPlayers` (False on this dist) — whether a corpse lying in
     /// the zone keeps earning.
     pub fame_for_dead_players: bool,
+    /// `EnableFameSystem` (True on this dist): off, `Player.startFameTask`
+    /// never arms the siege-zone fame task.
+    pub enable_fame_system: bool,
     /// `RemoveCastleCirclets` (True on this dist) — strip the castle's circlet
     /// from a clan's members when it loses the castle, and from a member who
     /// leaves the clan. Java gates both call sites on this one flag.
@@ -715,6 +718,7 @@ impl Default for CharacterConfig {
             castle_zone_fame_task_frequency: 300,
             castle_zone_fame_acquire_points: 125,
             fame_for_dead_players: true,
+            enable_fame_system: true,
             remove_castle_circlets: true,
             delete_days: 1,
             mentor_penalty_for_mentee_complete: 86_400_000,
@@ -1044,6 +1048,7 @@ impl CharacterConfig {
                 d.castle_zone_fame_acquire_points,
             ),
             fame_for_dead_players: p.get_bool("FameForDeadPlayers", d.fame_for_dead_players),
+            enable_fame_system: p.get_bool("EnableFameSystem", d.enable_fame_system),
             remove_castle_circlets: p.get_bool("RemoveCastleCirclets", d.remove_castle_circlets),
             auto_loot: p.get_bool("AutoLoot", d.auto_loot),
             auto_loot_raids: p.get_bool("AutoLootRaids", d.auto_loot_raids),

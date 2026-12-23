@@ -387,6 +387,18 @@ fn clan_roster_notifications_and_chat() {
         .expect("offline ping to A");
     // Online-status byte is the packet tail.
     assert_eq!(*upd.last().unwrap(), 0, "offline");
+    // `deleteMe` → `ExPledgeCount(clan)`: A alone is online now.
+    let count = a_pkts
+        .iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_PLEDGE_COUNT
+        })
+        .expect("ExPledgeCount on logout");
+    assert_eq!(
+        i32::from_le_bytes([count[3], count[4], count[5], count[6]]),
+        1
+    );
 }
 
 fn oust_body(name: &str) -> Vec<u8> {

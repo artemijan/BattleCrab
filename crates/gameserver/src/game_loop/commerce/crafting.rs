@@ -31,7 +31,7 @@ use crate::world::World;
 const SKILL_CREATE_DWARVEN: i32 = 172;
 const SKILL_CREATE_COMMON: i32 = 1320;
 /// `PrivateStoreType.MANUFACTURE` (the CharInfo/UserInfo store byte).
-const STORE_TYPE_MANUFACTURE: u8 = 5;
+pub(crate) const STORE_TYPE_MANUFACTURE: u8 = 5;
 
 // --- small accessors -------------------------------------------------------
 

@@ -122,6 +122,16 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         p.selling_buffs = true;
         p.store_type = STORE_TYPE_PACKAGE_SELL;
     }
+    // `getSellList().setTitle(title)` / `setPackaged(true)`: the title a
+    // player who comes into view later reads (`Player.sendInfo`).
+    let mut store = world
+        .objects
+        .get_component::<crate::model::components::commerce::PrivateStore>(&player_oid)
+        .cloned()
+        .unwrap_or_default();
+    store.title = title.clone();
+    store.packaged = true;
+    world.objects.add_components(&player_oid, store);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
     let packet = sp::ex_private_store_whole_msg(player_oid, &title);
     broadcast::broadcast_including_self(world, player_oid, &packet);

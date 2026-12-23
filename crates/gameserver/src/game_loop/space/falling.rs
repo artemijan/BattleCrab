@@ -233,11 +233,10 @@ pub(crate) fn falling_damage_tick(world: &mut World) {
         if damage <= 0 {
             continue;
         }
-        let invul = world
-            .objects
-            .get_component::<components::player::AdminFlags>(&oid)
-            .is_some_and(|f| f.invul);
-        if invul {
+        // `Player.isInvul()`: the invul flag, a teleport in flight, or the
+        // teleport spawn protection — so a landing right after a teleport
+        // costs nothing.
+        if crate::game_loop::combat::damage_message::is_invul(world, oid) {
             continue;
         }
         let Some(cur_hp) = world

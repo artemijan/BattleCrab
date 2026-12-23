@@ -348,12 +348,15 @@ pub fn skill_list(
     for (&id, &lvl) in &option_skills.0 {
         merged.entry(id).or_insert(lvl);
     }
-    // `Player.getSkillList`: a `blockActionUseSkill` skill, or one with
-    // `displayInList` false, stays off the list.
+    // `Player.getSkillList`: a `blockActionUseSkill` skill, an alchemy skill
+    // (`ExAlchemySkillList` shows those), or one with `displayInList` false,
+    // stays off the list.
     merged.retain(|&id, &mut lvl| {
-        data.skill_data
-            .get(id, lvl)
-            .is_none_or(|s| !s.block_action_use_skill && s.display_in_list)
+        !data.skill_trees.is_alchemy_skill(id, lvl)
+            && data
+                .skill_data
+                .get(id, lvl)
+                .is_none_or(|s| !s.block_action_use_skill && s.display_in_list)
     });
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);

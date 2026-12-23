@@ -2,8 +2,8 @@
 //! when it comes up, fires Lucky Clover (18103) on them and turns the
 //! outcome it was asked about into a success.
 //!
-//! Java calls it from crafting, enchanting, Plunder and the NPC drop roll;
-//! only the craft requests call it here so far.
+//! Java calls it from crafting, enchanting, Plunder and the NPC drop roll,
+//! and so does the port.
 
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::model::components::stats::BaseStats;

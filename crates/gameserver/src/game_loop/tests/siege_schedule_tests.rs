@@ -363,7 +363,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     const CASTLE: i32 = 1;
     const CID: u32 = 1;
 
-    let build = || {
+    let build_at = |level: i32, class_id: i32| {
         let (mut world, _db, _l) = combat_test_world();
         world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
         world.cfg.character.castle_zone_fame_task_frequency = 300;
@@ -381,11 +381,12 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
             .get_component_mut::<Position>(&PLAYER)
             .unwrap()
             .z = POS.2;
-        world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .clan_id = 700;
+        {
+            let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+            p.clan_id = 700;
+            p.level = level;
+            p.class_id = class_id;
+        }
         let mut siege = Siege::new(CASTLE);
         siege.in_progress = true;
         siege.add_clan(700, SiegeClanType::Attacker);
@@ -393,8 +394,21 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         zones::revalidate_zone(&mut world, PLAYER, true);
         (world, rx)
     };
+    // A level-40 Gladiator: `startFameTask` wants level 40 and the second
+    // class.
+    let build = || build_at(40, 2);
 
     let fame = |w: &World| w.objects.get_component::<Player>(&PLAYER).unwrap().fame;
+
+    // `startFameTask`: below level 40, or before the second class, nothing is
+    // armed.
+    for (level, class_id) in [(39, 2), (40, 1)] {
+        let (world, _rx) = build_at(level, class_id);
+        assert!(
+            !world.siege_fame_armed.contains(&PLAYER),
+            "level {level}, class {class_id}: no fame task"
+        );
+    }
 
     // Entering the zone arms the task; it pays on the configured cadence.
     let (mut world, mut rx) = build();
