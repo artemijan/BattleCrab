@@ -329,7 +329,10 @@ fn a_moving_mob_engages_at_twice_its_reach() {
     // On the move, the same distance is inside twice its reach.
     world.force_roll(99);
     ai::npc_ai_tick(&mut world);
-    assert!(swinging(&world, npc_oid), "a moving mob swings at 1.5 reach");
+    assert!(
+        swinging(&world, npc_oid),
+        "a moving mob swings at 1.5 reach"
+    );
 }
 
 /// `thinkAttack`: a mob that cannot see its target walks towards it only when
@@ -350,12 +353,20 @@ fn an_unseen_target_is_walked_to_only_from_within_6000() {
     };
 
     // Behind the wall at x 160..176 and 6055 away in 3D.
-    world.objects.get_component_mut::<Position>(&3001).unwrap().z = 2500;
+    world
+        .objects
+        .get_component_mut::<Position>(&3001)
+        .unwrap()
+        .z = 2500;
     ai::npc_ai_tick(&mut world);
     assert!(!heading_for_it(&world), "too far to go after");
 
     // At ground level the same spot is 5515 away.
-    world.objects.get_component_mut::<Position>(&3001).unwrap().z = 0;
+    world
+        .objects
+        .get_component_mut::<Position>(&3001)
+        .unwrap()
+        .z = 0;
     ai::npc_ai_tick(&mut world);
     assert!(heading_for_it(&world), "close enough to walk round to");
 }
@@ -385,9 +396,11 @@ fn a_stunned_npc_plays_no_idle_animation() {
     ai::npc_ai_tick(&mut world);
 
     assert!(
-        !drain(&mut a_rx)
-            .iter()
-            .any(|p| is_for(p, server_packets::opcodes::SOCIAL_ACTION, npc_oid)),
+        !drain(&mut a_rx).iter().any(|p| is_for(
+            p,
+            server_packets::opcodes::SOCIAL_ACTION,
+            npc_oid
+        )),
         "a stunned NPC does not idle"
     );
     let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
@@ -524,7 +537,10 @@ fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
         world.objects.get_component::<Position>(&minion).unwrap().x < 1000,
         "not snapped to a spawn point"
     );
-    assert!(hate_on(&world, minion, 3001) > 0.0, "and still in the fight");
+    assert!(
+        hate_on(&world, minion, 3001) > 0.0,
+        "and still in the fight"
+    );
 }
 
 /// `thinkAttack`'s archer kite is `setIntention(MOVE_TO, …)`: the think has
@@ -546,7 +562,11 @@ fn a_backing_archer_holds_a_move_to_intention() {
     ai::npc_ai_tick(&mut world);
 
     assert_eq!(
-        world.objects.get_component::<NpcAi>(&npc_oid).unwrap().intention,
+        world
+            .objects
+            .get_component::<NpcAi>(&npc_oid)
+            .unwrap()
+            .intention,
         NpcIntention::MoveTo
     );
     assert!(world.objects.has_component::<Movement>(&npc_oid));
@@ -594,9 +614,17 @@ fn an_aggressive_monster_aggros_a_summon_in_range() {
     ai::npc_ai_tick(&mut world);
 
     assert_eq!(hate_on(&world, npc_oid, summon), 1.0, "first sight, 1 hate");
-    assert_eq!(hate_on(&world, npc_oid, 3001), 0.0, "the owner is out of range");
     assert_eq!(
-        world.objects.get_component::<NpcAi>(&npc_oid).unwrap().intention,
+        hate_on(&world, npc_oid, 3001),
+        0.0,
+        "the owner is out of range"
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<NpcAi>(&npc_oid)
+            .unwrap()
+            .intention,
         NpcIntention::Attack
     );
     assert!(is_auto_attackable(&world, npc_oid, summon));

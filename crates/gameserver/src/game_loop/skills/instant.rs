@@ -808,8 +808,7 @@ pub(super) fn lethal(
                 v.cur_hp = 1.0;
             }
             helpers::send_sm_bare_to_player(world, target_oid, sm_ids::LETHAL_STRIKE);
-        } else if hp_target
-            && let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid)
+        } else if hp_target && let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid)
         {
             v.cur_hp = 1.0;
         }
@@ -831,8 +830,7 @@ pub(super) fn lethal(
                 target_oid,
                 sm_ids::YOUR_CP_WAS_DRAINED_BECAUSE_YOU_WERE_HIT_WITH_A_HALF_KILL_SKILL,
             );
-        } else if hp_target
-            && let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid)
+        } else if hp_target && let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid)
         {
             v.cur_hp *= 0.5;
         }
@@ -1815,13 +1813,17 @@ pub(super) fn dispel_by_slot(
 pub(super) fn dispel_by_slot_probability(
     world: &mut World,
     ctx: &CastCtx,
-    _skill: &Skill,
+    skill: &Skill,
     dispel: &[String],
     rate: i32,
 ) {
+    /// The Giants Particle Dissolver (item 47129), made only to break Helios'
+    /// Pranarach shield (`INVINCIBILITY_SPECIAL`).
+    const GIANTS_PARTICLE_DISSOLVER: i32 = 16626;
     let CastCtx { target_oid, .. } = *ctx;
-    // `effected.isRaid()` refuses the whole dispel (round 7).
-    if npc::is_raid_npc(world, target_oid) {
+    // `effected.isRaid()` refuses the whole dispel (round 7). Java bug, not
+    // copied: Helios is a raid, so in Java the dissolver never works.
+    if npc::is_raid_npc(world, target_oid) && skill.id != GIANTS_PARTICLE_DISSOLVER {
         return;
     }
     // Java `DispelBySlotProbability.instant`: the same cleanse as

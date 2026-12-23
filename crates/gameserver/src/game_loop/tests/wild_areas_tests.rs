@@ -278,6 +278,9 @@ fn the_treasure_of_the_silent_valley() {
 #[test]
 fn the_lizardmens_plain_is_generous() {
     let (mut world, _rx) = world_of(85);
+    // The gifts and the mushroom's stuns are rolled; a fixed seed keeps the
+    // draw the same every run.
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     world.objects.remove_component::<AdminFlags>(&PLAYER);
     for _ in 0..60 {
         let lizardman = npc_here(&mut world, 22769);

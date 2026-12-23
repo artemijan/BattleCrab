@@ -196,6 +196,17 @@ that file's status section.
 | 60 more quests below 10000 (lowest and highest start levels) | fixed 2026-12-23 |
 | 60 more quests from 10000 up (lowest and highest start levels), npc-less drops without champion bonus | fixed 2026-12-23 |
 
+## Seventh audit, 2026-12-23 (`parity-audit-2026-12-23-round7-*.md`; coverage census in `coverage/`)
+
+| What | Result |
+|---|---|
+| NpcString ids: every id the port sends checked against Java (`npc_string_ids.rs`) | one wrong id fixed (Q420) |
+| The missing packets (pet view, party buff icons, short buff, ping, wear list and others) | ported; four partial, four n/a |
+| The missing units: DoorAI, take-a-break notice, no-landing dismount, Wastelands, Gainak siege, Zofan, page NPCs, GM shift-click windows, two player actions, the voice bypass | ported |
+| Quests batches 1 and 2 (61 quests) | fixed 2026-12-23 |
+| Damage, trigger, trait and dispel effects (37) | fixed 2026-12-23 |
+| Monster AI (AttackableAI and the NPC side of the AI) | fixed 2026-12-23; seven M items left, listed in the file |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

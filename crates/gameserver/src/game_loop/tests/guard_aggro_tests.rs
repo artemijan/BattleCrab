@@ -124,8 +124,16 @@ fn a_pk_puts_ten_hate_on_the_guards_around() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(hate_on(&world, GUARD_OID, PLAYER), 1.0, "the scanner seeds 1");
-    assert_eq!(hate_on(&world, MATE_OID, PLAYER), 10.0, "its neighbour takes 10");
+    assert_eq!(
+        hate_on(&world, GUARD_OID, PLAYER),
+        1.0,
+        "the scanner seeds 1"
+    );
+    assert_eq!(
+        hate_on(&world, MATE_OID, PLAYER),
+        10.0,
+        "its neighbour takes 10"
+    );
 }
 
 /// Round 7: `isAggressiveTowards` draws a guard onto any player a guard
@@ -499,7 +507,10 @@ fn the_call_names_the_striker_not_the_most_hated() {
 
     strike(&mut world, OTHER);
 
-    assert!(hate_on(&world, MATE_OID, OTHER) > 0.0, "the striker is called");
+    assert!(
+        hate_on(&world, MATE_OID, OTHER) > 0.0,
+        "the striker is called"
+    );
     assert_eq!(
         hate_on(&world, MATE_OID, PLAYER),
         0.0,

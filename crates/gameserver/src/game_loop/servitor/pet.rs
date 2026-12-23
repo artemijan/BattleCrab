@@ -72,6 +72,21 @@ pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> 
     pet_name(world, owner, pet.collar_object_id)
 }
 
+/// The name a summon shows: a pet's own name (none if unnamed), else the
+/// servitor template's name.
+pub(crate) fn summon_display_name(world: &World, summon_oid: i32, template_name: &str) -> String {
+    let is_pet = world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&summon_oid);
+    summon_pet_name(world, summon_oid).unwrap_or_else(|| {
+        if is_pet {
+            String::new()
+        } else {
+            template_name.to_string()
+        }
+    })
+}
+
 pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return;

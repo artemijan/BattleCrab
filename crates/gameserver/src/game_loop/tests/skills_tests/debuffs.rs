@@ -449,7 +449,14 @@ fn a_fractional_lethal_chance_keeps_its_fraction() {
     // full-lethal roll.
     world.force_rolls([0, 0, 5]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(world.objects.get_component::<Vitals>(&npc_oid).unwrap().cur_hp, 1.0);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Vitals>(&npc_oid)
+            .unwrap()
+            .cur_hp,
+        1.0
+    );
 }
 
 /// `effected.isMonster() || effected.isSummon()`: a lethal that lands on any
@@ -464,7 +471,14 @@ fn a_lethal_leaves_a_non_monster_npcs_hp_alone() {
     let skill = lethal_skill(&world, 100.0);
     world.force_rolls([0, 0, 0]);
     effects::apply_skill_effects(&mut world, 3001, guard, &skill);
-    assert_eq!(world.objects.get_component::<Vitals>(&guard).unwrap().cur_hp, full);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Vitals>(&guard)
+            .unwrap()
+            .cur_hp,
+        full
+    );
 }
 
 /// `effector.isPlayer() && !getAccessLevel().canGiveDamage()` refuses the
@@ -492,5 +506,12 @@ fn a_caster_without_give_damage_cannot_lethal() {
     let skill = lethal_skill(&world, 100.0);
     world.force_rolls([0, 0, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(world.objects.get_component::<Vitals>(&npc_oid).unwrap().cur_hp, full);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Vitals>(&npc_oid)
+            .unwrap()
+            .cur_hp,
+        full
+    );
 }

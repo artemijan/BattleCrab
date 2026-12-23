@@ -2973,3 +2973,23 @@ reason = "small setters of the same shape over different components"
 [[ignore]]
 fingerprint = "e77554ca512e5eb3"
 reason = "const struct constructors over unrelated structs"
+
+[[ignore]]
+fingerprint = "d8524b610c8c44a2"
+reason = "online-player lookups by different fields (character name, account)"
+
+[[ignore]]
+fingerprint = "f84cfbdad77ff794"
+reason = "online-player lookups by different fields (character name, account)"
+
+[[ignore]]
+fingerprint = "3b1f035bba192cbd"
+reason = "one-line predicates over different components"
+
+[[ignore]]
+fingerprint = "c7195b6c029ff90e"
+reason = "zone lookups for different kinds (every siege zone vs the first castle zone)"
+
+[[ignore]]
+fingerprint = "9aebb64d9fac57ea"
+reason = "small packet writers of the same shape with different opcodes and fields"

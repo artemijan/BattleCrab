@@ -1001,7 +1001,8 @@ fn put_nuke_in_slot_one(world: &mut World, params: &[(&str, &str)]) {
     t.ai_skill_params.insert("Skill01_ID".into(), (NUKE, 1));
     t.ai_params.retain(|name, _| !name.starts_with("Skill01_"));
     for (name, value) in params {
-        t.ai_params.insert(format!("Skill01_{name}"), (*value).into());
+        t.ai_params
+            .insert(format!("Skill01_{name}"), (*value).into());
     }
     world.data.npc_data.insert_for_test(t);
 }

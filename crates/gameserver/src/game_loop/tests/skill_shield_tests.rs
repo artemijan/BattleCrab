@@ -636,7 +636,11 @@ fn a_shield_only_blocks_inside_its_front_arc() {
         // Rate roll 0 always blocks; perfect roll 0 keeps it ordinary.
         world.force_rolls([0, 0]);
         let blocked = defence_after_shield(world, CASTER, victim, 100.0, false) == Some(228.0);
-        assert_eq!(world.forced_rolls_len(), 0, "both rolls are spent either way");
+        assert_eq!(
+            world.forced_rolls_len(),
+            0,
+            "both rolls are spent either way"
+        );
         blocked
     };
 
@@ -650,7 +654,10 @@ fn a_shield_only_blocks_inside_its_front_arc() {
         !blocks_at(&mut world, (50, 0, 16384)),
         "90° off: a flank is outside it"
     );
-    assert!(!blocks_at(&mut world, (50, 0, 0)), "facing away: from behind");
+    assert!(
+        !blocks_at(&mut world, (50, 0, 0)),
+        "facing away: from behind"
+    );
     // West of the caster and a little north: the caster bears ~350°, the
     // victim faces 10° (heading 1820).
     assert!(
@@ -724,15 +731,27 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     // The formula: `ignoreShieldDefence`, so the shield takes no rolls.
     let skill = physical_skill(&world, 9711, 50.0, true);
     let hit_from = |world: &mut World, attacker: i32| {
-        let max = world.objects.get_component::<Vitals>(&victim).unwrap().max_hp as f64;
-        world.objects.get_component_mut::<Vitals>(&victim).unwrap().cur_hp = max;
+        let max = world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .unwrap()
+            .max_hp as f64;
+        world
+            .objects
+            .get_component_mut::<Vitals>(&victim)
+            .unwrap()
+            .cur_hp = max;
         if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&victim) {
             pv.cur_cp = 0.0;
         }
         // [magic crit, physical crit]: neither crits.
         world.force_rolls([999, 99]);
         effects::apply_skill_effects(world, attacker, victim, &skill);
-        max - world.objects.get_component::<Vitals>(&victim).unwrap().cur_hp
+        max - world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .unwrap()
+            .cur_hp
     };
     let melee = hit_from(&mut world, swordsman);
     let ranged = hit_from(&mut world, archer);
@@ -788,8 +807,16 @@ fn a_backstab_skips_the_victims_cp() {
         p.heading = 0;
     }
     let lost = |world: &mut World, skill: &Skill| {
-        let max = world.objects.get_component::<Vitals>(&victim).unwrap().max_hp as f64;
-        world.objects.get_component_mut::<Vitals>(&victim).unwrap().cur_hp = max;
+        let max = world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .unwrap()
+            .max_hp as f64;
+        world
+            .objects
+            .get_component_mut::<Vitals>(&victim)
+            .unwrap()
+            .cur_hp = max;
         world
             .objects
             .get_component_mut::<PlayerVitals>(&victim)
@@ -799,8 +826,16 @@ fn a_backstab_skips_the_victims_cp() {
         // a `criticalChance`.
         world.force_rolls([999, 0, 99, 99]);
         effects::apply_skill_effects(world, CASTER, victim, skill);
-        let cp = world.objects.get_component::<PlayerVitals>(&victim).unwrap().cur_cp;
-        let hp = world.objects.get_component::<Vitals>(&victim).unwrap().cur_hp;
+        let cp = world
+            .objects
+            .get_component::<PlayerVitals>(&victim)
+            .unwrap()
+            .cur_cp;
+        let hp = world
+            .objects
+            .get_component::<Vitals>(&victim)
+            .unwrap()
+            .cur_hp;
         (50.0 - cp, max - hp)
     };
 
@@ -839,5 +874,8 @@ fn an_alike_dead_caster_lands_no_damage() {
     world.clear_forced_rolls();
 
     let blow = blow_skill(&world, 9716, Some(100.0), false);
-    assert_eq!(hit_for(&mut world, victim, &blow, &[999, 0, 99, 99, 0]), 0.0);
+    assert_eq!(
+        hit_for(&mut world, victim, &blow, &[999, 0, 99, 99, 0]),
+        0.0
+    );
 }

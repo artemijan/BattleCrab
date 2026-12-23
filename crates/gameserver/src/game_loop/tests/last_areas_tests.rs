@@ -192,6 +192,9 @@ fn plasmas_become_powers_or_explode() {
         (vec![(1, 2)], true),
     ] {
         let (mut world, mut rx) = world_of(85);
+        // The Maguen's colour and its plasma rolls are random; a fixed seed
+        // keeps the draw the same every run.
+        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
         let nemo = npc_here(&mut world, 32735);
         event(&mut world, nemo, "Nemo", "summonMaguen");
         let maguen = alive(&world, 18839)[0];

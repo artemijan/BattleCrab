@@ -648,7 +648,9 @@ fn a_received_trigger_reads_the_hp_percent_as_an_int() {
             trigger: damage_trigger(TRIGGERED),
             hp_percent: 50,
         });
-        pump(&mut world, TRIGGERED, 1, |s| s.target_type = TargetType::Self_);
+        pump(&mut world, TRIGGERED, 1, |s| {
+            s.target_type = TargetType::Self_
+        });
         let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
         v.cur_hp = f64::from(v.max_hp) * share;
         combat::apply_attack_damage(&mut world, MOB_OID, PLAYER, 1.0, false, false, None, 0);

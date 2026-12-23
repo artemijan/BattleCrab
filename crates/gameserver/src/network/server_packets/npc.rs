@@ -1023,6 +1023,59 @@ pub fn ex_notify_premium_item() -> Vec<u8> {
     super::ex(opcodes::EX_NOTIFY_PREMIUM_ITEM).into_bytes()
 }
 
+/// `ServerObjectInfo` (0x92): how a player is shown an NPC whose run speed is
+/// 0, in place of `NpcInfo`. Per viewer: `attackable` is
+/// `npc.isAutoAttackable(viewer)`, which also gates the HP pair. `collision`
+/// is the NPC's current `(radius, height)`.
+pub fn server_object_info(
+    v: &crate::model::npc::NpcView,
+    t: &NpcTemplate,
+    attackable: bool,
+    collision: (f64, f64),
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SERVER_OBJECT_INFO);
+    w.write_i32(v.npc.object_id);
+    w.write_i32(t.display_id + 1_000_000);
+    w.write_string(if t.server_side_name { &t.name } else { "" });
+    w.write_i32(i32::from(attackable));
+    w.write_i32(v.pos.x);
+    w.write_i32(v.pos.y);
+    w.write_i32(v.pos.z);
+    w.write_i32(v.pos.heading);
+    w.write_f64(1.0); // movement multiplier
+    w.write_f64(1.0); // attack speed multiplier
+    w.write_f64(collision.0);
+    w.write_f64(collision.1);
+    w.write_i32(if attackable {
+        v.vitals.cur_hp as i32
+    } else {
+        0
+    });
+    w.write_i32(if attackable { v.vitals.max_hp } else { 0 });
+    w.write_i32(1); // object type
+    w.write_i32(0); // special effects
+    w.into_bytes()
+}
+
+/// `NpcInfoAbnormalVisualEffect` (0x4B): an NPC's abnormal visual effects
+/// alone, sent when they change (`Npc.updateAbnormalVisualEffects`).
+pub fn npc_info_abnormal_visual_effect(
+    object_id: i32,
+    transformation_display_id: i32,
+    abnormal_visuals: &[i16],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT);
+    w.write_i32(object_id);
+    w.write_i32(transformation_display_id);
+    w.write_i16(abnormal_visuals.len() as i16);
+    for &id in abnormal_visuals {
+        w.write_i16(id);
+    }
+    w.into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use commons::network::PacketWriter;
@@ -1236,57 +1289,4 @@ mod tests {
         t.type_name = "Folk".into();
         assert_eq!(super::npc_title(&t, &cfg, None), "Raid Fighter");
     }
-}
-
-/// `ServerObjectInfo` (0x92): how a player is shown an NPC whose run speed is
-/// 0, in place of `NpcInfo`. Per viewer: `attackable` is
-/// `npc.isAutoAttackable(viewer)`, which also gates the HP pair. `collision`
-/// is the NPC's current `(radius, height)`.
-pub fn server_object_info(
-    v: &crate::model::npc::NpcView,
-    t: &NpcTemplate,
-    attackable: bool,
-    collision: (f64, f64),
-) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SERVER_OBJECT_INFO);
-    w.write_i32(v.npc.object_id);
-    w.write_i32(t.display_id + 1_000_000);
-    w.write_string(if t.server_side_name { &t.name } else { "" });
-    w.write_i32(i32::from(attackable));
-    w.write_i32(v.pos.x);
-    w.write_i32(v.pos.y);
-    w.write_i32(v.pos.z);
-    w.write_i32(v.pos.heading);
-    w.write_f64(1.0); // movement multiplier
-    w.write_f64(1.0); // attack speed multiplier
-    w.write_f64(collision.0);
-    w.write_f64(collision.1);
-    w.write_i32(if attackable {
-        v.vitals.cur_hp as i32
-    } else {
-        0
-    });
-    w.write_i32(if attackable { v.vitals.max_hp } else { 0 });
-    w.write_i32(1); // object type
-    w.write_i32(0); // special effects
-    w.into_bytes()
-}
-
-/// `NpcInfoAbnormalVisualEffect` (0x4B): an NPC's abnormal visual effects
-/// alone, sent when they change (`Npc.updateAbnormalVisualEffects`).
-pub fn npc_info_abnormal_visual_effect(
-    object_id: i32,
-    transformation_display_id: i32,
-    abnormal_visuals: &[i16],
-) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT);
-    w.write_i32(object_id);
-    w.write_i32(transformation_display_id);
-    w.write_i16(abnormal_visuals.len() as i16);
-    for &id in abnormal_visuals {
-        w.write_i16(id);
-    }
-    w.into_bytes()
 }

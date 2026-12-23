@@ -517,7 +517,9 @@ fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool
     ) else {
         return false;
     };
-    let bearing = f64::from(a.y - t.y).atan2(f64::from(a.x - t.x)).to_degrees();
+    let bearing = f64::from(a.y - t.y)
+        .atan2(f64::from(a.x - t.x))
+        .to_degrees();
     let off = (bearing - crate::game_loop::skills::affect::heading_to_degree(t.heading))
         .rem_euclid(360.0);
     off.min(360.0 - off) > 60.0

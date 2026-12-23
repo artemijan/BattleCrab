@@ -244,8 +244,7 @@ fn allows_parameterized_cast(world: &World, npc_oid: i32, skill: &Skill, target_
     }) else {
         return true;
     };
-    let param =
-        |name: &str, default: i32| t.ai_param_i32(&format!("Skill0{slot}_{name}"), default);
+    let param = |name: &str, default: i32| t.ai_param_i32(&format!("Skill0{slot}_{name}"), default);
     let probability = param("Probablity", 0);
     let checks_distance = param("Check_Dist", 0) == 1;
     let high_hp = param("HighHP", 0);

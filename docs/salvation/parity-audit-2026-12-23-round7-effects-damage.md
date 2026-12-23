@@ -231,3 +231,11 @@ new and unrun.
   the FRONT/SIDE/BACK bands; it is the auto-attack path, outside this batch.
 - **Kept fixes:** AbnormalTimeChange (F28) and PhysicalDamageSaveHp (F33) keep
   their earlier deviations from Java's bugs.
+
+## Added at merge
+
+- **J, Giants Particle Dissolver (16626).** `DispelBySlotProbability` refuses
+  every raid, and Helios is one, so in Java the dissolver item (47129), whose
+  only use is to break Helios' Pranarach shield, never works. The port
+  exempts that one skill from the raid refusal (`instant.rs`
+  `dispel_by_slot_probability`); `helios_falls_in_three_forms` covers it.
