@@ -79,6 +79,23 @@ fn follow(world: &mut World, npc_oid: i32) {
     else {
         return;
     };
+    if !follow_step(world, npc_oid, target_oid) {
+        give_up(world, npc_oid);
+    }
+}
+
+/// One pass of `CreatureFollowTaskManager.follow(creature, -1)` toward
+/// `target_oid`: a fresh `Rnd.get(50, 100)` range each pass, measured in 3D;
+/// outside it the follower `moveToPawn`s back to that range. Returns `false`
+/// where Java gives up — the target gone, or more than 3000 away ("maybe also
+/// teleported") — and leaves the giving up to the caller: an NPC goes idle, a
+/// summon `setFollowStatus(false)`.
+///
+/// A Clone Attack clone runs `DoppelgangerAI.moveToPawn`, which walks to a
+/// random point within the range of the target on each axis
+/// (`pawn ± Rnd.get(-offset, offset)`, the target's z) and announces it with
+/// `MoveToLocation` rather than `MoveToPawn`.
+pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> bool {
     let (Some(me), Some(target)) = (
         world.objects.get_component::<Position>(&npc_oid).copied(),
         world
@@ -86,8 +103,7 @@ fn follow(world: &mut World, npc_oid: i32) {
             .get_component::<Position>(&target_oid)
             .copied(),
     ) else {
-        give_up(world, npc_oid);
-        return;
+        return false;
     };
     let range = rnd::get_range(50, 100);
     let (dx, dy, dz) = (
@@ -97,13 +113,19 @@ fn follow(world: &mut World, npc_oid: i32) {
     );
     let distance = (dx * dx + dy * dy + dz * dz).sqrt();
     if distance <= f64::from(range) {
-        return;
+        return true;
     }
     if distance > FOLLOW_ABANDON_DISTANCE {
-        give_up(world, npc_oid);
-        return;
+        return false;
     }
-    chase(world, npc_oid, target_oid, f64::from(range));
+    if crate::game_loop::npc::doppelganger::is_doppelganger(world, npc_oid) {
+        let x = target.x + rnd::get_range(-range, range);
+        let y = target.y + rnd::get_range(-range, range);
+        super::movement::move_npc_to(world, npc_oid, x, y, target.z);
+    } else {
+        chase(world, npc_oid, target_oid, f64::from(range));
+    }
+    true
 }
 
 /// `ai.setIntention(IDLE)`, which also stops the follow.

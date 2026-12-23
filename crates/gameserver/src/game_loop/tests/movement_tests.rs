@@ -1299,8 +1299,8 @@ fn a_shopkeeper_cannot_stand_while_the_store_is_open() {
 /// character stays in the chair — so every gate that reads only
 /// `hasBlockActions()` goes quiet after two and a half seconds. Java refuses on
 /// the seat itself, in three separate places: `Player.useMagic`'s
-/// `_waitTypeSitting` branch (SM 31), `PlayableAI.onIntentionAttack`'s
-/// `isSitting()` early return (silent — no packet at all), and
+/// `_waitTypeSitting` branch (SM 31), `CreatureAI.onIntentionAttack`'s
+/// `Intention.REST` branch (`clientActionFailed`), and
 /// `CreatureAI.onIntentionMoveTo`'s `AI_INTENTION_REST` branch
 /// (`clientActionFailed`). Without them a player who sat down mid-fight kept
 /// casting, swinging and running from the chair.
@@ -1353,11 +1353,18 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
         "no cast from the chair"
     );
 
-    // Attack: refused silently — Java's `onIntentionAttack` just returns.
+    // Attack: `onIntentionAttack`'s REST branch answers ActionFailed.
+    drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     assert!(
         !world.objects.has_component::<Intent>(&3001),
         "no attack intent from the chair"
+    );
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
+        "the attack click is answered with ActionFailed"
     );
 
     // Move: ActionFailed, no movement, no drift.
@@ -2028,4 +2035,99 @@ fn arriving_revalidates_the_zone() {
     advance_world(&mut world, 30);
     assert!(!world.objects.has_component::<Movement>(&4001), "arrived");
     assert!(peace(&world), "the arrival revalidated the zone");
+}
+
+/// `CreatureAI.onIntentionAttack`: an attack click while casting is refused
+/// with `ActionFailed` and is **not** kept for after the cast —
+/// `PlayerAI.changeIntention` saves the running intention only when the new
+/// one is CAST, and the attack checks `isCastingNow()` before it gets there.
+#[test]
+fn an_attack_click_during_a_cast_is_refused_not_kept() {
+    use crate::model::components::combat::Intent;
+
+    let (mut world, ..) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    let npc_oid = NPC_OID + 24;
+    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
+    world
+        .npc_regions
+        .entry(extra.1.0)
+        .or_default()
+        .push(npc_oid);
+    world.objects.spawn(npc_oid, (npc, extra));
+    let cs = crate::game_loop::npc::npc_combat_stats(
+        world.data.npc_data.get(40001).unwrap(),
+        &world.data.stat_bonus,
+    );
+    world.objects.add_components(&npc_oid, cs);
+
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+    assert!(world.objects.has_component::<Casting>(&3001));
+    drain(&mut rx);
+
+    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
+        "refused with ActionFailed"
+    );
+    assert!(
+        !world.objects.has_component::<Intent>(&3001),
+        "no attack parked behind the cast"
+    );
+}
+
+/// `PlayableAI.onIntentionAttack`'s cursed-weapon pair: a character at level
+/// 20 or below cannot attack a cursed-weapon wielder (and the other way
+/// round) — INCORRECT_TARGET, no attack.
+#[test]
+fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
+    use crate::model::components::combat::Intent;
+
+    let (mut world, ..) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    world
+        .objects
+        .get_component_mut::<model::Player>(&3001)
+        .unwrap()
+        .level = 20;
+    world
+        .objects
+        .get_component_mut::<model::Player>(&3002)
+        .unwrap()
+        .cursed_weapon_equipped_id = 8190;
+    drain(&mut rx);
+
+    handle_attack_request(&mut world, 1, &attack_request_body(3002));
+    assert!(
+        has_system_message(
+            &drain(&mut rx),
+            server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+        ),
+        "refused as an incorrect target"
+    );
+    assert!(!world.objects.has_component::<Intent>(&3001));
+
+    // At 21 the attacker is past the protection.
+    world
+        .objects
+        .get_component_mut::<model::Player>(&3001)
+        .unwrap()
+        .level = 21;
+    assert!(!crate::game_loop::combat::pvp::cursed_weapon_blocks(
+        &world, 3001, 3002, false
+    ));
+    // The cast check refuses a wielder's target when either side is at 20.
+    world
+        .objects
+        .get_component_mut::<model::Player>(&3002)
+        .unwrap()
+        .level = 20;
+    assert!(crate::game_loop::combat::pvp::cursed_weapon_blocks(
+        &world, 3001, 3002, true
+    ));
 }

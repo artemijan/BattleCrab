@@ -64,14 +64,14 @@ By package (units / lines):
 | `gameserver/ai/CreatureAI.java` | 1369 | audited, round 7 | `game_loop/combat/intent.rs`, `game_loop/character/sit_stand.rs`, `game_loop/npc/ai/` | parity-audit-2026-12-23-round7-monster-ai.md (the NPC side); parity-checked.md "Movement and actions" (arrival sit, ready-to-act deferral); player thinkCast/thinkPickUp/thinkInteract not reached |
 | `gameserver/ai/DistrustAI.java` | 67 | audited, round 7 | `game_loop/npc/ai/think.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/DoorAI.java` | 169 | ported, round 7 | `game_loop/siege/doors.rs::call_defenders` (from `combat/intent.rs::apply_door_damage`) | `onActionAttacked`: visible `Defender`s within their clan-help range get 15 aggression on the attacker; the empty intention handlers need nothing; test `a_struck_door_calls_defenders_in_clan_help_range` |
-| `gameserver/ai/DoppelgangerAI.java` | 286 | ported, not audited | `game_loop/npc/doppelganger.rs` | only "the part a clone ever runs" is ported (module doc) |
+| `gameserver/ai/DoppelgangerAI.java` | 286 | audited, round 10 | `game_loop/npc/doppelganger.rs`, `game_loop/npc/ai/follow.rs` | parity-audit-2026-12-23-round10-player-ai.md §4 (moveToPawn random point + MoveToLocation) |
 | `gameserver/ai/FriendlyNpcAI.java` | 233 | audited, round 7 | `game_loop/npc/ai/friendly.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/Intention.java` | 54 | audited, round 7 | `game_loop/npc/ai/intentions.rs`, `game_loop/servitor/ai.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/NextAction.java` | 82 | audited | `game_loop/character/sit_stand.rs`, `game_loop/combat/intent.rs` | parity-checked.md "Movement and actions": deferred skill/move/equip after a cast or attack (fixed 2026-12-22) |
-| `gameserver/ai/PlayableAI.java` | 116 | ported, not audited | `game_loop/combat/intent.rs`, `game_loop/combat/pvp.rs` | attack/cast refusals for playables |
-| `gameserver/ai/PlayerAI.java` | 441 | partial | `game_loop/combat/intent.rs`, `game_loop/combat/target.rs` | parity-checked.md "Movement and actions" (deferred actions); thinkCast/thinkPickUp/thinkInteract not audited |
+| `gameserver/ai/PlayableAI.java` | 116 | audited, round 10 | `game_loop/combat/intent.rs`, `game_loop/combat/pvp.rs`, `game_loop/skills/cast/request.rs` | parity-audit-2026-12-23-round10-player-ai.md §1.1, §2.1 (cursed-weapon pair on attack and cast) |
+| `gameserver/ai/PlayerAI.java` | 441 | audited, round 10 | `game_loop/combat/intent.rs`, `game_loop/combat/target.rs`, `game_loop/combat/damage.rs` | parity-audit-2026-12-23-round10-player-ai.md §1-§3 (attack intention gates, thinkPickUp/thinkInteract disabled gate, queued-skill soulshot, servitors defend the owner); J kept: static-object arrival, second INTERACT click |
 | `gameserver/ai/ShuttleAI.java` | 142 | ported, not audited | `game_loop/space/shuttles.rs` |  |
-| `gameserver/ai/SummonAI.java` | 449 | partial | `game_loop/servitor/ai.rs` | parity-audit-2026-12-22-round2.md pets §2 (return after kill, Stop/Hold, avoidAttack); `thinkCast` `_lastAttack` listed "Not reached" |
+| `gameserver/ai/SummonAI.java` | 449 | audited, round 10 | `game_loop/servitor/ai.rs`, `game_loop/combat/damage.rs` | parity-audit-2026-12-23-round10-player-ai.md §3 (allServitorsDefend/defendAttack, follow range and 3000 give-up, _lastAttack matching); parity-audit-2026-12-22-round2.md pets §2 |
 
 ### gameserver/cache
 
@@ -244,27 +244,27 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/taskmanagers/AttackStanceTaskManager.java` | 170 | ported, not audited | `game_loop/combat/mod.rs`, `game_loop/net/session.rs` |  |
+| `gameserver/taskmanagers/AttackStanceTaskManager.java` | 170 | audited, round 10 | `game_loop/combat/mod.rs`, `game_loop/net/session.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (summons AutoAttackStart/Stop with the owner) |
 | `gameserver/taskmanagers/AttackableThinkTaskManager.java` | 132 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/AutoPlayTaskManager.java` | 423 | ported, not audited | `game_loop/automation/play.rs` | auto-play off on this dist (`EnableAutoPlay = False`) |
 | `gameserver/taskmanagers/AutoPotionTaskManager.java` | 160 | ported, not audited | `game_loop/automation/potions.rs` |  |
 | `gameserver/taskmanagers/AutoUseTaskManager.java` | 607 | ported, not audited | `game_loop/automation/use_items.rs` | PLAN R12f touched its reuse handling; not audited |
 | `gameserver/taskmanagers/BuyListTaskManager.java` | 136 | ported, not audited | `game_loop/commerce/shop.rs`, `scheduler.rs` |  |
-| `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | ported, not audited | `game_loop/combat/mod.rs`, `scheduler.rs` |  |
-| `gameserver/taskmanagers/CreatureFollowTaskManager.java` | 185 | ported, not audited | `game_loop/npc/ai/follow.rs`, `game_loop/combat/intent.rs` |  |
+| `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | audited, round 10 | `game_loop/combat/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
+| `gameserver/taskmanagers/CreatureFollowTaskManager.java` | 185 | audited, round 10 | `game_loop/npc/ai/follow.rs`, `game_loop/servitor/ai.rs`, `game_loop/combat/intent.rs` | parity-audit-2026-12-23-round10-player-ai.md §3.3 (summon follow), §6 |
 | `gameserver/taskmanagers/CreatureSeeTaskManager.java` | 79 | audited, round 7 | `game_loop/quests/dispatch.rs`, `scheduler.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/taskmanagers/DecayTaskManager.java` | 179 | ported, not audited | `game_loop/combat/death/mod.rs`, `scheduler.rs` |  |
-| `gameserver/taskmanagers/GameTimeTaskManager.java` | 131 | ported, not audited | `game_loop/upkeep/game_time.rs` | night check used by `formula_parity.rs` transcriptions only |
+| `gameserver/taskmanagers/DecayTaskManager.java` | 179 | audited, round 10 | `game_loop/combat/death/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching); player branches off or not ported |
+| `gameserver/taskmanagers/GameTimeTaskManager.java` | 131 | audited, round 10 | `game_loop/upkeep/game_time.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.1: left, UTC anchor vs Java local midnight |
 | `gameserver/taskmanagers/ItemAppearanceTaskManager.java` | 96 | ported, not audited | `game_loop/items/appearance.rs` |  |
 | `gameserver/taskmanagers/ItemLifeTimeTaskManager.java` | 96 | ported, not audited | `game_loop/items/life_time.rs` |  |
 | `gameserver/taskmanagers/ItemManaTaskManager.java` | 101 | ported, not audited | `game_loop/items/item_mana.rs` |  |
 | `gameserver/taskmanagers/ItemsAutoDestroyTaskManager.java` | 106 | ported, not audited | `game_loop/items/ground_items.rs` |  |
 | `gameserver/taskmanagers/MessageDeletionTaskManager.java` | 133 | partial | `game_loop/mail/expiry.rs` | parity-checked.md "Mail: … expired system mail" (round 1); the rest of the expiry sweep not audited |
-| `gameserver/taskmanagers/MovementTaskManager.java` | 157 | ported, not audited | `game_loop/mod.rs` |  |
+| `gameserver/taskmanagers/MovementTaskManager.java` | 157 | audited, round 10 | `game_loop/mod.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 | `gameserver/taskmanagers/PlayerAutoSaveTaskManager.java` | 105 | ported, not audited | `game_loop/mod.rs`, `world.rs` |  |
-| `gameserver/taskmanagers/PvpFlagTaskManager.java` | 94 | ported, not audited | `game_loop/combat/pvp.rs` |  |
+| `gameserver/taskmanagers/PvpFlagTaskManager.java` | 94 | audited, round 10 | `game_loop/combat/pvp.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (matching) |
 | `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | ported, not audited | `game_loop/npc/mod.rs`, `game_loop/combat/death/mod.rs` |  |
+| `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | audited, round 10 | `game_loop/npc/mod.rs`, `game_loop/combat/death/mod.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 
 ### gameserver/ui
 
@@ -280,7 +280,7 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/util/ArrayUtil.java` | 112 | n/a | — | generic array helpers; Rust std |
-| `gameserver/util/Broadcast.java` | 252 | ported, not audited | `game_loop/net/broadcast.rs` | who receives each broadcast (known list, radius, region) |
+| `gameserver/util/Broadcast.java` | 252 | partial | `game_loop/net/broadcast.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.3 (visible-object set); radius and targeting variants not traced |
 | `gameserver/util/DDSConverter.java` | 414 | ported, not audited | `game_loop/moderation/captcha/image.rs` | captcha image; captcha off on this dist |
 | `gameserver/util/DocumentBase.java` | 1464 | ported, not audited | `data/item_cond.rs`, `game_loop/skills/conditions.rs` | item/armour-set condition XML (`<cond>` trees) |
 | `gameserver/util/DocumentItem.java` | 300 | ported, not audited | `data/item_data/parse.rs`, `data/item_cond.rs` | item XML parsing |
@@ -291,10 +291,10 @@ By package (units / lines):
 | `gameserver/util/GMAudit.java` | 127 | ported, not audited | `crates/commons/src/audit.rs`, `game_loop/admin/mod.rs` |  |
 | `gameserver/util/GeoUtils.java` | 319 | ported, not audited | `game_loop/admin/debug_draw.rs`, `geo/mod.rs` | admin geo debug grid |
 | `gameserver/util/HtmlUtil.java` | 483 | ported, not audited | `game_loop/community_board/clan.rs`, `game_loop/npc/view.rs` | gauges and page builders |
-| `gameserver/util/LocationUtil.java` | 211 | ported, not audited | `geo/distance.rs`, `game_loop/commerce/private_store.rs` | range checks, `isInsideRadius`, heading |
+| `gameserver/util/LocationUtil.java` | 211 | audited, round 10 | `geo/distance.rs`, `game_loop/commerce/private_store.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.4 (matching) |
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
-| `gameserver/util/MathUtil.java` | 418 | ported, not audited | `geo/distance.rs`, `model/formulas/` | distance, heading, clamp; clamp calls transcribed in `tools/tests/formula_parity.rs` |
+| `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `geo/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
 | `gameserver/util/PolygonTerritory.java` | 197 | ported, not audited | `game_loop/npc/mod.rs` (`random_territory_point`), `scripts/seed_of_destruction.rs` | only user: Tiat `Stage1` spawn zones |
 | `gameserver/util/PrimeCapacityAllocator.java` | 313 | n/a | — | IdManager BitSet sizing; config-keys.md: the port's id counter has none |
 

@@ -426,14 +426,16 @@ pub(crate) fn use_magic_on(
     let caster_target =
         forced_target.or_else(|| crate::game_loop::combat::target::current(world, object_id));
     // `PlayableAI.onIntentionCast`: a bad skill aimed at a playable runs the
-    // Blessing of Protection pair before anything else about the cast.
+    // Blessing of Protection pair, then the cursed-weapon check, before
+    // anything else about the cast.
     if skill.is_bad()
         && let Some(t) = caster_target
         && (world.objects.has_component::<Player>(&t)
             || world
                 .objects
                 .has_component::<crate::model::components::summons::ServitorOf>(&t))
-        && crate::game_loop::combat::pvp::protection_blessing_blocks(world, object_id, t)
+        && (crate::game_loop::combat::pvp::protection_blessing_blocks(world, object_id, t)
+            || crate::game_loop::combat::pvp::cursed_weapon_blocks(world, object_id, t, true))
     {
         helpers::send_sm_and_action_failed(
             world,

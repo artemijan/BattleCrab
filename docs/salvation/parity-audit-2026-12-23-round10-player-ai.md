@@ -1,0 +1,77 @@
+# Parity audit 10: player and summon AI, combat timers, broadcast and range helpers (core-ai batch 2)
+
+Java = L2J_Mobius 368d1d560b0, `L2J_Mobius_05.0_Salvation`, `java/org/l2jmobius/gameserver/`: `ai/PlayerAI.java`, `ai/PlayableAI.java`, `ai/SummonAI.java`, `ai/DoppelgangerAI.java`, `taskmanagers/CreatureAttackTaskManager.java`, `CreatureFollowTaskManager.java`, `AttackStanceTaskManager.java`, `PvpFlagTaskManager.java`, `MovementTaskManager.java`, `DecayTaskManager.java`, `RespawnTaskManager.java`, `GameTimeTaskManager.java`, `util/MathUtil.java`, `util/LocationUtil.java`, `util/Broadcast.java`, with the parts of `CreatureAI` (`onIntentionAttack`, `onIntentionInteract`, `onIntentionPickUp`, `onActionAttacked`), `AbstractAI` (`setIntention`, `clientStartAutoAttack`, `startFollow`), `Creature.doAttack`, `Summon.setFollowStatus` and `World.forEachVisibleObject` they call. Port = `crates/gameserver/src`: `game_loop/combat/intent.rs`, `combat/pvp.rs`, `combat/damage.rs`, `combat/mod.rs`, `skills/cast/request.rs`, `servitor/ai.rs`, `npc/ai/follow.rs`, `npc/doppelganger.rs`, `npc/mod.rs`, `upkeep/game_time.rs`, `net/broadcast.rs`, `geo/distance.rs`, `model/movement.rs`.
+Severity: V = visible in ordinary play, M = minor/edge, J = Java's own bug (the port does what Java means).
+Outcome: **F** = fixed in this pass (with a test where one could be written); otherwise the reason it was left.
+
+Line numbers on the port side are from before this pass. Nothing in this pass was compiled or run; the main agent builds and tests after the merge. Java's task managers are threads on millisecond clocks; the port's 10-tick-per-second loop was compared on outcomes and timings, not on thread structure.
+
+Units: `ai/PlayerAI`, `ai/PlayableAI`, `ai/SummonAI`, `ai/DoppelgangerAI`, `taskmanagers/CreatureAttackTaskManager`, `taskmanagers/CreatureFollowTaskManager`, `taskmanagers/AttackStanceTaskManager`, `taskmanagers/PvpFlagTaskManager`, `taskmanagers/MovementTaskManager`, `taskmanagers/DecayTaskManager`, `taskmanagers/RespawnTaskManager`, `taskmanagers/GameTimeTaskManager`, `util/MathUtil`, `util/LocationUtil`, `util/Broadcast`.
+
+## 1. The attack intention (`PlayableAI.onIntentionAttack`, `CreatureAI.onIntentionAttack`)
+
+Java `PlayableAI.java:43-80`, `CreatureAI.java:235-288`, `AbstractAI.java:146-152` vs `combat/intent.rs:131-226` `attack_intent`, `combat/target.rs:212-227`.
+
+1. **M: the cursed-weapon pair was missing from the attack intention.** `PlayableAI` refuses a playable target with INCORRECT_TARGET + ActionFailed when the target wields a cursed weapon and the attacker is level 20 or below, or the attacker wields one and the target is (`:65-77`). The port had only the click path's `PlayerAction` copy (`target.rs:215`), so a Ctrl-attack (`AttackRequest`) or an auto-play attack went through. **F** `pvp::cursed_weapon_blocks(…, cast = false)` next to the blessing pair, both ends through `acting_player`. Test `a_low_level_player_cannot_attack_a_cursed_weapon_wielder`.
+2. **M: a seated player's attack click got no answer.** The port returned silently, citing a `PlayableAI` `isSitting()` return that is not in this revision. Java's refusal is `CreatureAI`'s `getIntention() == REST` branch (`:243-248`; `sitDown` sets REST), which sends `ActionFailed`. **F** the check moved to the `CreatureAI` block below and answers `ActionFailed`; `sit_stand::is_resting`'s doc corrected. Test `a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses` (now checks the `ActionFailed`).
+3. **M: an attack click during a cast was parked and swung after the cast.** `onIntentionAttack` refuses with `ActionFailed` when `isAllSkillsDisabled() || isCastingNow() || isControlBlocked()` (`:250-255`), and `PlayerAI.changeIntention` saves the running intention only when the new one is CAST (`PlayerAI.java:62-87`), so nothing is kept. The port set the attack intent, which ran when the cast ended. **F** the four gates before the intent is set. Test `an_attack_click_during_a_cast_is_refused_not_kept`.
+4. **M: a click on the target already being attacked restarted the chase.** Java answers `clientActionFailed()` and does nothing else (`:258-274`; `setIntention` does not `stopFollow` for ATTACK). The port stopped the follow and thought again. **F** `ActionFailed`, the running intent left alone. `chase_parity_tests::repeating_the_attack_does_not_grant_the_slack` (doc updated) still holds.
+
+## 2. The cast intention and the other thinks (`PlayableAI.onIntentionCast`, `PlayerAI` think methods)
+
+Java `PlayableAI.java:84-114`, `PlayerAI.java:263-399`, `CreatureAI.java:456-538` vs `skills/cast/request.rs:430-447`, `combat/intent.rs:1131-1330`.
+
+1. **M: the cursed-weapon check was missing from the bad-skill cast.** `onIntentionCast` refuses a bad skill on a playable when the target wields a cursed weapon and **either** side is level 20 or below (`:106`); unlike the attack it has no "attacker wields one" case. Both kept as written. **F** `cursed_weapon_blocks(…, cast = true)` after the blessing pair. Same test.
+2. **M: walking to pick up or to talk went on through a stun.** `thinkPickUp`/`thinkInteract` return on `isAllSkillsDisabled() || isCastingNow()` (`:356`, `:378`), and `onIntentionPickUp`/`onIntentionInteract` refuse with `ActionFailed` on the same pair (`CreatureAI.java:517-522`). The port checked only the cast in all four, and `start_interact_intent` not even that, so a stunned player in reach lifted the item or opened the dialog, and an interact click mid-cast queued a walk. **F** `abnormal::all_skills_disabled` added to the four; `start_interact_intent` answers `ActionFailed`.
+3. **M: a queued skill fired without the soulshot recharge.** `thinkAttack` recharges soulshots (`rechargeShots(true, false, false)`) before `useMagic` on the queued skill when none is charged (`:279-282`). **F** in `run_queued_action`'s attack branch. Java's `abortAttack` there has no counterpart: the port only runs the queued skill once the swing has ended.
+4. **J: arriving at a static object did nothing.** `thinkInteract` skips `doInteract` for a `StaticObject` (`:394`), so walking up to a sign board, whose click handler set the INTERACT intention precisely to walk there (`StaticObjectClick`), ended without showing it. Left as the port has it: the board is read on arrival.
+5. **J: a second NPC click while walking to the first was ignored.** `onIntentionInteract` changes the intention only `if (getIntention() != INTERACT)` (`CreatureAI.java:527`), so the walk to the first NPC continued and its click on arrival found another target selected. Left as the port has it: the new click replaces the walk.
+6. Matching: `onIntentionMoveTo`'s REST refusal and `saveNextIntention` while busy, `onActionReadyToAct`/`onActionFinishCasting` replaying the saved intention, the queued skill's MP check (`getMpInitialConsume` is the skill's own value), `thinkCast`'s range walk and cast, `thinkPickUp`'s 36 range and IDLE before `doPickupItem`, `onIntentionRest`/`onIntentionActive`.
+
+## 3. Summons defending, following and casting (`PlayerAI.onActionAttacked`, `SummonAI`, `CreatureFollowTaskManager`)
+
+Java `PlayerAI.java:160-196`, `SummonAI.java:109-133`, `:244-345`, `:390-402`, `CreatureFollowTaskManager.java:107-149`, `Creature.java:4964-4972`, `Summon.java:529-540` vs `combat/damage.rs:241-252`, `:645-657`, `:823-832`, `servitor/ai.rs:82-145`, `npc/ai/follow.rs:76-113`.
+
+1. **V: a defending servitor never defended its owner.** `Creature.doAttack` notifies the target's AI (`ATTACKED`) before the damage; `PlayerAI.onActionAttacked` then has every servitor in the defending stance run `defendAttack(attacker)`. The port had no player side of it. **F** `servitor::defend_owner`, called from `apply_attack_hit` (the `doAttack` analog) for a player target. Test `a_defending_servitor_goes_for_whoever_strikes_its_owner`.
+2. **V: a struck defending summon retaliated through the monster hate path, alone and without `defendAttack`'s gates.** Java's summon is no `Attackable`: `SummonAI.onActionAttacked` → `allServitorsDefend` sends all the owner's defending servitors (or the struck summon alone when the owner has none) through `defendAttack`: not mid-swing or casting; past 3000 from the owner it follows instead; otherwise it attacks unless the attacker is the owner, it is moving, or `canAttack(attacker, false)` refuses. The port added hate to the struck summon only and switched it to attack whatever it was doing. **F** `servitor::{defend_attack, all_servitors_defend}`; a summon victim takes no hate (the damage tally for kill credit stays). A servitor hears it on non-DoT hits (`doAttack`), a pet on every blow (`PetStatus.reduceHp:65`). Tests `servitor_mode_defending_makes_it_fight_back`, `a_defending_summon_never_turns_on_its_owner` (unchanged, now through `defendAttack`).
+3. **V: summons trailed at 150 flat and walked onto their owner.** The follow task runs once a second with a fresh `Rnd.get(50, 100)` range measured in 3D and `moveToPawn`s to that offset; past 3000 it calls `setFollowStatus(false)`, which is IDLE and so Hold (`SummonAI.onIntentionIdle` clears `_startFollow`). The port used 150 in 2D, walked to the owner's own point and never gave up. **F** `follow::follow_step`, shared with the NPC follow (whose body it was), used by `servitor_follow_tick`; past 3000 `set_follow_status(false)`. Tests `a_servitor_already_close_does_not_move` (owner now at 40), `a_servitor_left_3000_behind_stops_and_holds`.
+4. Matching (round 2 left it "Not reached"): `onIntentionCast`'s `_lastAttack` and `onActionFinishCasting`'s return to it. An ordered cast does not clear the summon's aggro list, so its attack intention resumes after the cast, and an idle summon goes back to `setFollowStatus(_startFollow)` through `servitor_follow_tick`.
+5. Matching: `avoidAttack` and the avoid task (round 2), `thinkAttack`'s lost-target return to follow, `thinkCast`'s walk and the Hold restore, `notifyFollowStatusChange`, `onActionThink`'s cast gate. `onActionEvaded` (player and summon) is never fired at this revision: nothing calls `notifyAction(EVADED)`.
+
+## 4. Clone Attack clones (`DoppelgangerAI`)
+
+Java `DoppelgangerAI.java:214-275` vs `npc/ai/follow.rs:76-104`.
+
+1. **M: clones followed like any NPC.** `DoppelgangerAI.moveToPawn` walks to a random point `pawn ± Rnd.get(-offset, offset)` on each axis at the pawn's z and broadcasts `MoveToLocation`; the port's follow aimed at the reach point and sent `MoveToPawn`. **F** `follow_step`'s doppelganger branch. No new test: the follow range comes from the unseeded `Rnd`, as before.
+2. Matching: the rest is the part `npc/doppelganger.rs` ports (attack task, follow controller); `thinkCast`/`thinkInteract`/`notifyFollowStatusChange` are never reached by a clone.
+
+## 5. Combat stance and PvP flag (`AttackStanceTaskManager`, `PvpFlagTaskManager`)
+
+Java `AttackStanceTaskManager.java:60-140`, `AbstractAI.java:586-623`, `PvpFlagTaskManager.java:45-75` vs `combat/mod.rs:632-675`, `combat/pvp.rs:709-741`.
+
+1. **V: a player's summons never drew or sheathed with them.** `clientStartAutoAttack` broadcasts `AutoAttackStart` for the pet and every servitor along with the owner's, and the stance task broadcasts `AutoAttackStop` for them when the owner's 15 s run out. The port sent only the owner's. **F** both edges in `refresh_attack_stance`/`stance_tick`, from each summon's region. Test `a_servitor_enters_and_leaves_combat_stance_with_its_owner`.
+2. Matching: the 15 s `COMBAT_TIME`, the 1 s sweep, `hasAttackStanceTask` resolving a summon to its owner (`acting_player` at the callers). Java's strict `>` against a millisecond clock moves the end by at most one sweep only when the deadline falls on the sweep's own millisecond; the port's tick deadline is within that resolution.
+3. Matching: the PvP flag sweep (1 s, blink in the last 20 s, `stopPvPFlag`), same note on the boundary.
+
+## 6. The other timers and helpers
+
+Java `CreatureAttackTaskManager.java`, `MovementTaskManager.java`, `DecayTaskManager.java:85-120`, `RespawnTaskManager.java:45-85`, `GameTimeTaskManager.java:30-100`, `MathUtil.java`, `LocationUtil.java`, `Broadcast.java`, `World.java:656-693` vs `combat/attack.rs` (scheduled hits), `game_loop/mod.rs` movement tick, `npc/mod.rs:989-1003`, `:1197`, `upkeep/game_time.rs`, `net/broadcast.rs`, `geo/distance.rs`, `model/movement.rs:57`.
+
+1. **M: the in-game clock is anchored to UTC midnight, Java's to local midnight.** `_referenceTime` is today's midnight in the server's zone (`:55-59`); the port's module doc relies on every midnight being a whole number of in-game days past the epoch, which holds for UTC only. On a server whose zone is not a multiple of 4 h off UTC, day/night and the clock in `CharSelected` are shifted. Left: the port runs on UTC throughout (no timezone support; see `siege/schedule.rs`); a server on UTC matches.
+2. Matching: `CreatureAttackTaskManager`'s hit and finish timings (`hitTime`, the dual second hit, `attackTime`) as scheduled tasks; `MovementTaskManager`'s position update and `ARRIVED` (Java polls players every 50 ms, the port every 100 ms tick, positions are time-based either way); `DecayTaskManager`'s corpse time, `SpoiledCorpseExtendTime` for a spoiled or seeded corpse, the 1 s sweep; `RespawnTaskManager` (respawn at the stored time, `_scheduledCount`); `GameTimeTaskManager`'s game minute (10 s), the 4 h day, night before 06:00.
+3. Matching: `Broadcast`: `forEachVisibleObject` is the 3×3 region block in the same instance, which `broadcast_to_others`/`broadcast_including_self`/`broadcast_from` walk; `toAllOnlinePlayers`, `toAllPlayersInZoneType`.
+4. Matching: `LocationUtil.calculateHeadingFrom` (`model/movement.rs` `calculate_heading`), `convertHeadingToDegree`, `calculateDistance`, `checkIfInRange` with both collision radii (`within_3d_collision`), `isInsideRangeOfObjectId`; `MathUtil.clamp`/`scaleToRange` (transcribed in `tools/tests/formula_parity.rs`). The checked `add`/`mul`/`div` and the min/max helpers have no port callers.
+
+## Compared and found matching
+
+- `PlayerAI`: the next-intention bookkeeping, `onIntentionMoveTo`, `thinkCast`, `clientNotifyDead`, `onActionThink`'s re-entry guard.
+- `PlayableAI`: the Blessing of Protection pair on both intentions.
+- `SummonAI`: `changeIntention`'s avoid-task start/stop (ACTIVE/FOLLOW only), `thinkPickUp`/`thinkInteract` (pet fetch), `setDefending`.
+- The task managers' periods: decay and respawn 1 s, stance 1 s, PvP flag 1 s, follow 1 s (normal) / 0.5 s (attack, the player chase's own throttle in `intent.rs`).
+
+## Not reached
+
+- `Broadcast.toKnownPlayers`' `RelationChanged` side effect for `CharInfo` (round 9's info-packet audit has `RelationChanged`), `toPlayersTargettingMyself`, `toKnownPlayersInRadius`/`toSelfAndKnownPlayersInRadius`: their callers are spread over the port and were not traced one by one.
+- `DecayTaskManager`'s player branches: `OfflinePlayLogoutOnDeath` (offline play not ported) and `DisconnectAfterDeath` (False on this dist).
+- `PlayerAI` when the target of `ATTACKED` comes from `SkillCaster` (a bad non-damage skill on a player): the owner-defence hook sits on the damage path only.
+- Outside this batch, noticed on the way: `space/boats.rs:887` `heading_toward` computes the heading by `/ TAU * 65536` and `rem_euclid` where `LocationUtil.calculateHeadingFrom` adds 360° and multiplies by 182.044444444, off by one unit for some angles (BoatAI is batch 5).
