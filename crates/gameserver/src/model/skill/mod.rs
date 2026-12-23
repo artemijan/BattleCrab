@@ -168,6 +168,10 @@ pub struct Skill {
     /// Java `isMentoring`: the mentor/mentee buffs, which are never saved
     /// with the effects and are dropped together (`cancelAllMentoringBuffs`).
     pub is_mentoring: bool,
+    /// Java `isRecoveryHerb`: a Herb of Life/Mana, whose instant heal is
+    /// shared with the eater's servitors too (`applyEffects`' "buff sharing
+    /// feature including healing herbs").
+    pub is_recovery_herb: bool,
     /// `<itemConsumeId>`/`<itemConsumeCount>` (Java `Skill.getItemConsumeId`
     /// / `getItemConsumeCount`, 0 = none) — the "reagent" the skill spends.
     /// Read by `ItemSkillsTemplate.checkConsume` to decide whether the item
@@ -516,6 +520,7 @@ impl Default for Skill {
             without_action: false,
             is_suicide_attack: false,
             is_mentoring: false,
+            is_recovery_herb: false,
             item_consume_id: 0,
             item_consume_count: 0,
             abnormal_time: 0,
@@ -567,15 +572,19 @@ impl Default for Skill {
 }
 
 /// Which count-cap pool a landed buff occupies (Java `SkillBuffType`, trimmed
-/// to the pools the caps use). `Uncapped` folds Java's DEBUFF/TOGGLE/TRIGGER/
-/// passive types — none are limited by `MaxBuffAmount`/`MaxDanceAmount`.
+/// to the pools `EffectList.isLimitExceeded` caps). `Uncapped` folds Java's
+/// TOGGLE and NONE types and the passives, none of which are limited.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuffSlot {
     /// A good buff — counted against `MaxBuffAmount`.
     Buff,
     /// A dance/song (`isMagic == 3`) — counted against `MaxDanceAmount`.
     Dance,
-    /// Debuff / toggle / passive — not slot-limited here.
+    /// A triggered skill's buff — counted against `MaxTriggeredBuffAmount`.
+    Trigger,
+    /// An `isDebuff` skill — at most 24 at once.
+    Debuff,
+    /// Toggle / passive / healing potion — not slot-limited.
     Uncapped,
 }
 
@@ -677,21 +686,32 @@ impl Skill {
             && !self.is_dance()
     }
 
-    /// Java `Skill.getBuffType()` collapsed to the [`BuffSlot`] pools: a
-    /// passive/toggle or a debuff is `Uncapped`, a dance/song (`isMagic == 3`)
-    /// is `Dance`, everything else is a `Buff`.
+    /// Java `Skill.getBuffType()` as a [`BuffSlot`] pool, in Java's order:
+    /// a triggered skill is `TRIGGER`, a toggle `TOGGLE`, a dance/song
+    /// (`isMagic == 3`) `DANCE`, an `isDebuff` skill `DEBUFF`, and anything
+    /// else a `BUFF` — except a healing potion (`HP_RECOVER`), which is `NONE`
+    /// and takes no buff slot. A passive never enters the active list.
     pub fn buff_slot(&self) -> BuffSlot {
-        if matches!(
-            self.operate_type,
-            OperateType::Passive | OperateType::Toggle
-        ) || self.is_bad()
-        {
+        if self.operate_type == OperateType::Passive {
             BuffSlot::Uncapped
-        } else if self.magic_type == 3 {
+        } else if self.is_triggered_skill {
+            BuffSlot::Trigger
+        } else if self.operate_type == OperateType::Toggle {
+            BuffSlot::Uncapped
+        } else if self.is_dance() {
             BuffSlot::Dance
+        } else if self.is_debuff {
+            BuffSlot::Debuff
+        } else if self.abnormal_type == "HP_RECOVER" {
+            BuffSlot::Uncapped
         } else {
             BuffSlot::Buff
         }
+    }
+
+    /// Java `SkillOperateType.isAura()`: `A5`, `A6` and `AU`.
+    pub fn is_aura(&self) -> bool {
+        matches!(self.operate_code.as_str(), "A5" | "A6" | "AU")
     }
 
     /// The id a reuse is tracked and broadcast under: the shared

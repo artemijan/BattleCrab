@@ -87,8 +87,9 @@ pub(crate) use support::{
     reset_instance_entry, roll_magic_failure, send_system_message_to_clan, vitality_point_up,
 };
 pub(crate) use ticks::{
-    expire_active_buffs, expire_buffs_where, handle_buff_expire, handle_dam_over_time_tick,
-    handle_get_momentum_tick, schedule_get_momentum, stop_effects_on_death,
+    FinishType, buff_message_rows, expire_active_buffs, expire_buffs_where, handle_buff_expire,
+    handle_buff_finish, handle_dam_over_time_tick, handle_get_momentum_tick,
+    notify_buff_list_change, schedule_get_momentum, stop_effects_on_death,
 };
 #[cfg(test)]
 pub(crate) use traits::pvp_pve_bonus_for_test;
@@ -1606,10 +1607,11 @@ pub(crate) fn apply_skill_effects(
         }
     }
 
-    if apply_continuous_effects(world, caster_oid, target_oid, skill, None) {
+    let landed = apply_continuous_effects(world, caster_oid, target_oid, skill, None);
+    if landed {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill);
-        share_with_servitor(world, caster_oid, target_oid, skill);
     }
+    share_with_servitor(world, caster_oid, target_oid, skill, landed);
 }
 
 /// Java `Skill.applyEffects`' **buff-sharing** branch: a continuous, non-debuff
@@ -1617,9 +1619,12 @@ pub(crate) fn apply_skill_effects(
 ///
 /// The guard is Java's, clause for clause: `_isSharedWithSummon && effected
 /// .isPlayer() && effected.hasServitors() && !isTransformation() &&
-/// addContinuousEffects && isContinuous() && !_isDebuff`. `addContinuousEffects`
-/// is the caller's `apply_continuous_effects` return — sharing only follows a
-/// buff that actually landed, so a resisted one is not shared either.
+/// ((addContinuousEffects && isContinuous() && !_isDebuff) || _isRecoveryHerb)`.
+/// `addContinuousEffects` is the caller's `apply_continuous_effects` return —
+/// sharing only follows a buff that actually landed, so a resisted one is not
+/// shared either. The servitor gets `applyEffects(effector, s,
+/// _isRecoveryHerb, 0)`: a recovery herb's whole skill, instant heal
+/// included; any other buff's continuous part only, rolled afresh.
 ///
 /// **A pet is not a servitor here.** Java reads `getServitors()`, and `_pet` is
 /// a separate field, so a wolf/hatchling receives nothing — only skill-summoned
@@ -1721,8 +1726,16 @@ fn clan_hall_escape(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
 
 /// The recursion terminates: the servitor is an NPC, so the re-applied cast
 /// fails this function's `isPlayer()` clause and shares no further.
-fn share_with_servitor(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
-    if !skill.shared_with_summon || skill.is_debuff || !skill.is_continuous {
+fn share_with_servitor(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    landed: bool,
+) {
+    if !skill.shared_with_summon
+        || !((landed && skill.is_continuous && !skill.is_debuff) || skill.is_recovery_herb)
+    {
         return;
     }
     // Java `isTransformation()` — a transform is not shared onto the summon.
@@ -1738,7 +1751,11 @@ fn share_with_servitor(world: &mut World, caster_oid: i32, target_oid: i32, skil
     }
     // `effected.getServitors().values().forEach(s -> applyEffects(effector, s, …))`.
     for servitor in crate::game_loop::servitor::servitors_of(world, target_oid) {
-        apply_skill_effects(world, caster_oid, servitor, skill);
+        if skill.is_recovery_herb {
+            apply_skill_effects(world, caster_oid, servitor, skill);
+        } else if !is_ignoring_skill_effects(world, servitor, skill.id, skill.level) {
+            apply_continuous_effects(world, caster_oid, servitor, skill, None);
+        }
     }
 }
 

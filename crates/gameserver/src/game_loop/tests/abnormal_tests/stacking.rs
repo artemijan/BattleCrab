@@ -244,3 +244,176 @@ fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
     assert_eq!(i32::from_le_bytes(packet[1..5].try_into().unwrap()), 1);
     assert_eq!(i32::from_le_bytes(packet[13..17].try_into().unwrap()), 9411);
 }
+
+/// How many `SystemMessage`s with `id` are in `out`.
+fn sm_count(out: &[Vec<u8>], id: i16) -> usize {
+    out.iter()
+        .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == id)
+        .count()
+}
+
+/// `BuffInfo`'s lines to the bearer: "S1's effect can be felt." when a buff
+/// lands, "The effect of S1 has been removed." for the copy a re-cast
+/// replaces and for any removal, "S1 has worn off." when one runs out, and
+/// nothing at all for a skill that hides its messages.
+#[test]
+fn buff_messages_follow_buff_info() {
+    use crate::network::server_packets::sm_ids::{
+        S1_HAS_WORN_OFF, S1_S_EFFECT_CAN_BE_FELT, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED,
+    };
+    let (mut world, _db, _l) = cc2_world();
+    world.data.skill_data.insert_for_test(pa_up(MIGHT, 1, 10.0));
+    let mut quiet = pa_up(9412, 1, 5.0);
+    quiet.abnormal_type = "PD_UP".into();
+    quiet.hiding_messages = true;
+    world.data.skill_data.insert_for_test(quiet);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    drain(&mut out);
+
+    land(&mut world, MIGHT, CASTER);
+    let pkts = drain(&mut out);
+    assert_eq!(sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT), 1, "felt on landing");
+    assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 0);
+
+    land(&mut world, MIGHT, CASTER);
+    let pkts = drain(&mut out);
+    assert_eq!(
+        sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
+        1,
+        "the re-cast takes the old copy off"
+    );
+    assert_eq!(sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT), 1);
+
+    effects::handle_buff_finish(&mut world, CASTER, MIGHT, effects::FinishType::Normal);
+    let pkts = drain(&mut out);
+    assert_eq!(sm_count(&pkts, S1_HAS_WORN_OFF), 1, "ran its course");
+    assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 0);
+
+    land(&mut world, MIGHT, CASTER);
+    drain(&mut out);
+    effects::handle_buff_expire(&mut world, CASTER, MIGHT);
+    let pkts = drain(&mut out);
+    assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 1, "taken off");
+    assert_eq!(sm_count(&pkts, S1_HAS_WORN_OFF), 0);
+
+    land(&mut world, MIGHT, CASTER);
+    drain(&mut out);
+    effects::handle_buff_finish(&mut world, CASTER, MIGHT, effects::FinishType::Silent);
+    let pkts = drain(&mut out);
+    assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 0, "silent");
+    assert_eq!(sm_count(&pkts, S1_HAS_WORN_OFF), 0, "silent");
+
+    land(&mut world, 9412, CASTER);
+    effects::handle_buff_expire(&mut world, CASTER, 9412);
+    let pkts = drain(&mut out);
+    assert_eq!(sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT), 0, "isHidingMessages");
+    assert_eq!(
+        sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
+        0,
+        "isHidingMessages"
+    );
+}
+
+/// `BuffInfo.setInUse`: the buff an herb parks reads as removed, and when the
+/// herb ends it can be felt again.
+#[test]
+fn a_parked_buff_reads_removed_then_felt_again() {
+    use crate::network::server_packets::sm_ids::{
+        S1_S_EFFECT_CAN_BE_FELT, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED,
+    };
+    let (mut world, _db, _l) = cc2_world();
+    world.data.skill_data.insert_for_test(pa_up(MIGHT, 1, 10.0));
+    let mut herb = pa_up(HERB, 2, 100.0);
+    herb.abnormal_instant = true;
+    world.data.skill_data.insert_for_test(herb);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    land(&mut world, MIGHT, CASTER);
+    drain(&mut out);
+
+    land(&mut world, HERB, CASTER);
+    let pkts = drain(&mut out);
+    assert_eq!(
+        sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
+        1,
+        "the parked buff"
+    );
+    assert_eq!(sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT), 1, "the herb");
+
+    effects::handle_buff_expire(&mut world, CASTER, HERB);
+    let pkts = drain(&mut out);
+    assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 1, "the herb");
+    assert_eq!(sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT), 1, "the buff, back");
+}
+
+/// `EffectList.addActive`'s "fix for stacking trigger skills": a triggered
+/// skill already on at the same level or higher is left alone — its clock is
+/// not restarted.
+#[test]
+fn a_triggered_buff_already_on_is_not_refreshed() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut proc_buff = pa_up(9413, 1, 10.0);
+    proc_buff.is_triggered_skill = true;
+    world.data.skill_data.insert_for_test(proc_buff);
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+
+    land(&mut world, 9413, CASTER);
+    let first = entry(&world, CASTER, 9413).expect("landed").expires_at_tick;
+    world.tick += 50;
+    land(&mut world, 9413, CASTER);
+    assert_eq!(
+        entry(&world, CASTER, 9413).expect("still on").expires_at_tick,
+        first,
+        "the second proc did not restart the clock"
+    );
+}
+
+/// `SkillOperateType.isAura()` in `applyEffects`: an aura the target already
+/// holds has its abnormal time reset in place, not re-added.
+#[test]
+fn an_aura_already_on_has_its_clock_reset() {
+    let (mut world, _db, _l) = cc2_world();
+    let mut aura = pa_up(9414, 1, 10.0);
+    aura.operate_code = "A5".into();
+    world.data.skill_data.insert_for_test(aura);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+
+    land(&mut world, 9414, CASTER);
+    let first = entry(&world, CASTER, 9414).expect("landed").expires_at_tick;
+    drain(&mut out);
+    world.tick += 50;
+    land(&mut world, 9414, CASTER);
+    assert_eq!(
+        entry(&world, CASTER, 9414).expect("still on").expires_at_tick,
+        first + 50,
+        "the clock starts over"
+    );
+    let pkts = drain(&mut out);
+    assert_eq!(
+        sm_count(&pkts, server_packets::sm_ids::THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
+        0,
+        "not taken off and put back"
+    );
+}
+
+/// `EffectList.add`: nothing lands on the dead but a skill that stays after
+/// death.
+#[test]
+fn a_buff_does_not_land_on_the_dead_unless_it_stays_after_death() {
+    let (mut world, _db, _l) = cc2_world();
+    world.data.skill_data.insert_for_test(pa_up(MIGHT, 1, 10.0));
+    let mut lasting = pa_up(9415, 1, 10.0);
+    lasting.abnormal_type = "PD_UP".into();
+    lasting.stay_after_death = true;
+    world.data.skill_data.insert_for_test(lasting);
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&CASTER)
+        .unwrap()
+        .dead = true;
+
+    land(&mut world, MIGHT, CASTER);
+    land(&mut world, 9415, CASTER);
+    assert!(entry(&world, CASTER, MIGHT).is_none(), "refused on the dead");
+    assert!(entry(&world, CASTER, 9415).is_some(), "stayAfterDeath lands");
+}

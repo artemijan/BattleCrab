@@ -60,6 +60,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         without_action: false,
         is_suicide_attack: false,
         is_mentoring: false,
+        is_recovery_herb: false,
         icon: String::from("icon.skill0000"),
         trait_type: model::skill::traits::TraitType::None,
         static_reuse: false,

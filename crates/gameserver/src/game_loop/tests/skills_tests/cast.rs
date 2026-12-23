@@ -62,8 +62,8 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     );
 }
 
-/// Finish-phase MP shortfall stops the cast quietly: SM 24 +
-/// ActionFailed to the caster, but no `MagicSkillCanceled` (Java
+/// Finish-phase MP shortfall stops the cast quietly: SM 24 to the caster,
+/// but no `ActionFailed` and no `MagicSkillCanceled` (Java
 /// `stopCasting(false)`), and no effects land.
 #[test]
 fn finish_phase_mp_shortfall_aborts_quietly() {
@@ -91,11 +91,7 @@ fn finish_phase_mp_shortfall_aborts_quietly() {
         sm_id(&a_rx.try_recv().unwrap()),
         server_packets::sm_ids::NOT_ENOUGH_MP
     );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(a_rx.try_recv().is_err());
+    assert!(a_rx.try_recv().is_err(), "no ActionFailed on a quiet stop");
     assert_eq!(
         b_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MAGIC_SKILL_LAUNCHED

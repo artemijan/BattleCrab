@@ -667,6 +667,35 @@ fn a_debuff_on_the_owner_is_never_shared() {
     );
 }
 
+/// "Support for buff sharing feature including healing herbs": a recovery
+/// herb is instant, not a buff, and its heal still reaches the servitor —
+/// `applyEffects(effector, s, _isRecoveryHerb, 0)` runs the instant part for
+/// it alone.
+#[test]
+fn a_recovery_herb_heals_the_servitor_too() {
+    let (mut world, _db, _l) = sharing_world();
+    world.data.skill_data.insert_for_test(Skill {
+        id: 9504,
+        level: 1,
+        name: "Herb 9504".into(),
+        shared_with_summon: true,
+        is_recovery_herb: true,
+        effects: vec![SkillEffect::Heal { power: 100.0 }],
+        ..Default::default()
+    });
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let hp = |world: &World| world.objects.get_component::<Vitals>(&servitor).unwrap().cur_hp;
+    world
+        .objects
+        .get_component_mut::<Vitals>(&servitor)
+        .unwrap()
+        .cur_hp = 1.0;
+
+    land_on(&mut world, 9504, OWNER);
+    assert!(hp(&world) > 1.0, "the herb's heal reached the servitor");
+}
+
 /// **A pet is not a servitor.** Java shares through `getServitors()`, and `_pet`
 /// is a separate field, so a wolf receives nothing. Easy to get wrong here
 /// because this port hangs `ServitorOf` on pets too.

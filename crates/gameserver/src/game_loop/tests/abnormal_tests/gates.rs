@@ -352,3 +352,66 @@ fn an_abnormal_shield_spends_one_block_per_debuff() {
     effects::handle_buff_expire(&mut world, VICTIM, 9340);
     assert!(!world.objects.has_component::<AbnormalShieldBlocks>(&VICTIM));
 }
+
+/// `Skill.getBuffType()`'s ladder: triggered skills and debuffs fill pools of
+/// their own (`MaxTriggeredBuffAmount`, a fixed 24), and a healing potion
+/// (`HP_RECOVER`) takes no slot at all.
+#[test]
+fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
+    let (mut world, _db, _l) = cc2_world();
+    world.data.combat_caps.max_buff_count = 2;
+    world.data.combat_caps.max_triggered_buff_count = 2;
+    for id in 9391..9394 {
+        let mut b = cc_skill(id, SkillEffect::Root, &format!("T{id}"));
+        b.effect_point = 100;
+        b.is_debuff = false;
+        b.is_triggered_skill = true;
+        world.data.skill_data.insert_for_test(b);
+    }
+    // Two ordinary buffs fill the buff pool of 2; the potion is a third.
+    for (id, abnormal) in [(9394, "B9394"), (9395, "B9395"), (9396, "HP_RECOVER")] {
+        let mut b = cc_skill(id, SkillEffect::Root, abnormal);
+        b.effect_point = 100;
+        b.is_debuff = false;
+        world.data.skill_data.insert_for_test(b);
+    }
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let held = |world: &World, ids: std::ops::Range<i32>| {
+        ids.filter(|&id| has_buff(world, CASTER, id)).count()
+    };
+
+    for id in 9391..9394 {
+        land(&mut world, id, CASTER);
+    }
+    assert_eq!(held(&world, 9391..9394), 2, "the triggered pool holds 2");
+    assert!(!has_buff(&world, CASTER, 9391), "the oldest proc went");
+
+    for id in 9394..9397 {
+        land(&mut world, id, CASTER);
+    }
+    assert_eq!(
+        held(&world, 9394..9397),
+        3,
+        "the potion takes no buff slot, so both buffs stay"
+    );
+    assert_eq!(held(&world, 9391..9394), 2, "nor does it touch the procs");
+
+    // 25 debuffs: the 25th pushes the oldest out.
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    for id in 9500..9525 {
+        world.data.skill_data.insert_for_test(cc_skill(
+            id,
+            SkillEffect::Root,
+            &format!("D{id}"),
+        ));
+    }
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
+    for id in 9500..9525 {
+        land(&mut world, id, VICTIM);
+    }
+    let debuffs = (9500..9525)
+        .filter(|&id| has_buff(&world, VICTIM, id))
+        .count();
+    assert_eq!(debuffs, 24, "at most 24 debuffs");
+    assert!(!has_buff(&world, VICTIM, 9500), "the oldest debuff went");
+}

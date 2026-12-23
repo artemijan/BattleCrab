@@ -115,6 +115,8 @@ fn the_item_a_cast_consumes_cannot_be_dropped() {
                 cool_ms: 0,
                 trigger_item_object_id: 0,
                 item_potion: false,
+                targets: None,
+                shift: false,
             }),
         );
     };
@@ -229,6 +231,8 @@ fn the_warehouse_needs_its_keeper_in_reach() {
             cool_ms: 0,
             trigger_item_object_id: 0,
             item_potion: false,
+            targets: None,
+            shift: false,
         }),
     );
     deposit(&mut world, &[(adena, 100)]);

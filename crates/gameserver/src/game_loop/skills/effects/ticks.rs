@@ -64,6 +64,17 @@ pub(crate) fn handle_dam_over_time_tick(
     let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
         return;
     };
+    // `BuffInfo.onTick`: a buff hidden by an herb or an irreplaceable buff
+    // (`!_isInUse`) does nothing on its ticks, but the ticking goes on.
+    let in_use = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
+        .is_none_or(|b| b.in_use);
+    if !in_use {
+        super::schedule_dam_over_time(world, caster_oid, target_oid, &skill, chain);
+        return;
+    }
     // Effector name for the damage message (`Player.sendDamageMessage`); empty
     // for an NPC effector (no client to message — the base no-op).
 
@@ -581,17 +592,176 @@ pub(crate) fn stop_effects_on_death(world: &mut World, object_id: i32, sparing: 
     });
 }
 
-/// `BuffFinishTask`, fired when a buff's `abnormalTime` elapses
-/// (`ScheduledTask::BuffExpire`). A buff already gone (re-cast/replaced) is a
-/// no-op, matching the scheduler's dead-id contract.
+/// Java `SkillFinishType`: how a buff ended, which decides the line its
+/// bearer reads (`BuffInfo.finishEffects`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FinishType {
+    /// Ran its course (`BuffFinishTask`): "S1 has worn off."
+    Normal,
+    /// Taken off — dispelled, replaced, stopped by an action, death:
+    /// "The effect of S1 has been removed."
+    Removed,
+    /// Taken off without a word (a trigger ladder stepping up a rung).
+    Silent,
+}
+
+/// One buff row as the `BuffInfo` messages need it: skill id and level,
+/// `isInUse()`, `isDisplayedForEffected()`. Passive stand-ins are left out —
+/// Java keeps passives off the active list, so they never message.
+pub(crate) type BuffMessageRow = (i32, i32, bool, bool);
+
+pub(crate) fn buff_message_rows(world: &World, object_id: i32) -> Vec<BuffMessageRow> {
+    buffs_snapshot(world, object_id, |b| {
+        (!b.passive).then_some((b.skill_id, b.skill_level, b.in_use, b.displayed))
+    })
+}
+
+/// `BuffInfo.finishEffects`' closing line to the effected player: nothing for
+/// a silent finish, a buff not displayed for its bearer, or a skill hiding
+/// its messages; "S1 has been aborted." for a toggle; "The effect of S1 has
+/// been removed." for a removal; "S1 has worn off." for one that ran out.
+fn notify_buff_finished(
+    world: &World,
+    object_id: i32,
+    (skill_id, skill_level, _, displayed): BuffMessageRow,
+    finish: FinishType,
+) {
+    use crate::model::skill::target::OperateType;
+    use crate::network::server_packets::{SmParam, sm_ids};
+    if finish == FinishType::Silent || !displayed {
+        return;
+    }
+    let Some(skill) = world.data.skill_data.get(skill_id, skill_level) else {
+        return;
+    };
+    if skill.hiding_messages {
+        return;
+    }
+    let sm = if skill.operate_type == OperateType::Toggle {
+        sm_ids::S1_HAS_BEEN_ABORTED
+    } else if finish == FinishType::Removed {
+        sm_ids::THE_EFFECT_OF_S1_HAS_BEEN_REMOVED
+    } else {
+        sm_ids::S1_HAS_WORN_OFF
+    };
+    helpers::send_sm_to_player(
+        world,
+        object_id,
+        sm,
+        &[SmParam::SkillName {
+            id: skill_id,
+            level: skill_level,
+        }],
+    );
+}
+
+/// `BuffInfo.initializeEffects`' "S1's effect can be felt." and
+/// `BuffInfo.setInUse`'s pair: a buff coming (back) into use is felt —
+/// unless it is an aura or not displayed for its bearer — and one put out of
+/// use (hidden by an herb or an irreplaceable buff) reads as removed, or
+/// aborted for a toggle. A skill hiding its messages says nothing.
+pub(crate) fn notify_buff_in_use(
+    world: &World,
+    object_id: i32,
+    (skill_id, skill_level, _, displayed): BuffMessageRow,
+    in_use: bool,
+) {
+    use crate::model::skill::target::OperateType;
+    use crate::network::server_packets::{SmParam, sm_ids};
+    let Some(skill) = world.data.skill_data.get(skill_id, skill_level) else {
+        return;
+    };
+    if skill.hiding_messages {
+        return;
+    }
+    let sm = if in_use {
+        if skill.is_aura() || !displayed {
+            return;
+        }
+        sm_ids::S1_S_EFFECT_CAN_BE_FELT
+    } else if skill.operate_type == OperateType::Toggle {
+        sm_ids::S1_HAS_BEEN_ABORTED
+    } else {
+        sm_ids::THE_EFFECT_OF_S1_HAS_BEEN_REMOVED
+    };
+    helpers::send_sm_to_player(
+        world,
+        object_id,
+        sm,
+        &[SmParam::SkillName {
+            id: skill_id,
+            level: skill_level,
+        }],
+    );
+}
+
+/// The lines a change to the bearer's buff list owes them, measured against
+/// the rows read before it (`before`): each buff gone — replaced by stacking,
+/// dropped by a slot cap — reads as removed, each one hidden as removed too;
+/// then the buff that just `landed` (`Some((skill_id, announce))`) is felt,
+/// unless it landed hidden or `announce` is off (a buff restored at login,
+/// Java's `hideStartMessage`); then each buff brought back into use is felt.
+/// A re-cast of a buff already on removes the old copy first, as Java's
+/// stacking does.
+pub(crate) fn notify_buff_list_change(
+    world: &World,
+    object_id: i32,
+    before: &[BuffMessageRow],
+    landed: Option<(i32, bool)>,
+) {
+    let after = buff_message_rows(world, object_id);
+    let now = |id: i32| after.iter().find(|r| r.0 == id).copied();
+    let landed_id = landed.map(|(id, _)| id);
+    for &row in before {
+        match now(row.0) {
+            Some(_) if landed_id == Some(row.0) => {
+                notify_buff_finished(world, object_id, row, FinishType::Removed);
+            }
+            None => notify_buff_finished(world, object_id, row, FinishType::Removed),
+            Some(r) if row.2 && !r.2 => notify_buff_in_use(world, object_id, r, false),
+            _ => {}
+        }
+    }
+    if let Some((id, true)) = landed
+        && let Some(r) = now(id)
+        && r.2
+    {
+        notify_buff_in_use(world, object_id, r, true);
+    }
+    for &row in before {
+        if !row.2
+            && landed_id != Some(row.0)
+            && let Some(r) = now(row.0)
+            && r.2
+        {
+            notify_buff_in_use(world, object_id, r, true);
+        }
+    }
+}
+
+/// [`handle_buff_finish`] for a buff taken off (`SkillFinishType.REMOVED`) —
+/// what every removal but a natural expiry and the silent trigger ladders is.
+pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill_id: i32) {
+    handle_buff_finish(world, player_object_id, skill_id, FinishType::Removed);
+}
+
 /// Java `EffectList.remove` — take the buff off and run everything that hangs
 /// off its removal, ending with `applyEffectScope(EffectScope.END, …)`.
+/// `BuffFinishTask` (`ScheduledTask::BuffExpire`) calls it with
+/// [`FinishType::Normal`] when a buff's `abnormalTime` elapses. A buff already
+/// gone (re-cast/replaced) is a no-op, matching the scheduler's dead-id
+/// contract.
 ///
 /// The END scope is applied *here* rather than inside the removal body because
 /// that body has several early exits (the NPC path returns before the player
 /// broadcasts); hanging the end-effects off the wrapper means every removal
 /// route fires them exactly once, which is what Java's single call site does.
-pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill_id: i32) {
+pub(crate) fn handle_buff_finish(
+    world: &mut World,
+    player_object_id: i32,
+    skill_id: i32,
+    finish: FinishType,
+) {
     // Read before the removal — the buff has to still be there to know whether
     // this call is the one that actually took it off.
     let was_active = has_buff(world, player_object_id, skill_id);
@@ -601,10 +771,20 @@ pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill
         .get(skill_id, 1)
         .map(|s| s.end_effects.clone())
         .unwrap_or_default();
+    // The finishing buff's row, for its own line, and the rest, to catch a
+    // hidden buff the removal brings back into use.
+    let (finishing, others): (Vec<BuffMessageRow>, Vec<BuffMessageRow>) =
+        buff_message_rows(world, player_object_id)
+            .into_iter()
+            .partition(|r| r.0 == skill_id);
 
     handle_buff_expire_inner(world, player_object_id, skill_id);
     if was_active {
         crate::game_loop::skills::limits::on_removed(world, player_object_id, skill_id);
+        if let Some(&row) = finishing.first() {
+            notify_buff_finished(world, player_object_id, row, finish);
+        }
+        notify_buff_list_change(world, player_object_id, &others, None);
     }
 
     // Anchor (1170) is the learnable carrier: its first stage holds the body

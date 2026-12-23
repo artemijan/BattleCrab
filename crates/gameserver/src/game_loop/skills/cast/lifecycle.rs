@@ -91,6 +91,17 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
         }
     }
 
+    // "Gather list of affected targets by this skill." — `launchSkill` picks
+    // them here, names them all in `MagicSkillLaunched`, and `finishSkill`
+    // lands on this list: a mob that walks into an AoE during the cancel
+    // window is not hit, one that walks out still is.
+    let targets = crate::game_loop::skills::affect::targets_affected(
+        world,
+        player_object_id,
+        cast.target_object_id,
+        &skill,
+    );
+
     // "Finish flying by setting the target location after picking targets.
     // Packet is sent before MagicSkillLaunched."
     if let Some(fly) = skill.fly {
@@ -105,7 +116,7 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
                 player_object_id,
                 skill.id,
                 skill.level,
-                &[cast.target_object_id],
+                &targets,
             ),
         );
     }
@@ -115,6 +126,7 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
         .get_component_mut::<Casting>(&player_object_id)
     {
         c.0.launched = true;
+        c.0.targets = Some(targets);
     }
     world.scheduler.schedule(
         world.tick + ms_to_ticks(cast.cancel_ms),
@@ -137,46 +149,51 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     };
     let client_id = helpers::client_for_player(world, player_object_id);
 
-    // MP/HP re-check at landing (no refund of the initial consume).
+    // MP, then HP, re-checked and spent at landing (no refund of the initial
+    // consume). Java spends the MP before it looks at the HP, so a cast the
+    // HP check stops has still paid its MP.
     let scaled_mp_consume =
         crate::game_loop::skills::effects::mp_consume_for(world, player_object_id, &skill);
-    let Some(v) = world.objects.get_component::<Vitals>(&player_object_id) else {
-        return;
-    };
-    let insufficient_mp = v.cur_mp < scaled_mp_consume as f64;
-    let insufficient_hp = v.cur_hp <= skill.hp_consume as f64;
-    if insufficient_mp || insufficient_hp {
-        if let Some(client_id) = client_id {
-            let sm = if insufficient_mp {
-                sm_ids::NOT_ENOUGH_MP
-            } else {
-                sm_ids::NOT_ENOUGH_HP
-            };
-            helpers::send_sm_and_action_failed(world, client_id, sm, &[]);
-        }
-        stop_casting(world, player_object_id);
-        return;
-    }
-
     let mut updates = Vec::new();
+    let mut refusal = None;
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&player_object_id) {
         // Java keys the branch off the *raw* cost (`_skill.getMpConsume() > 0
         // ? getStat().getMpConsume(_skill) : 0`), so a skill that costs
         // nothing stays free however the rates move.
-        if skill.mp_consume > 0 {
-            vitals.cur_mp = (vitals.cur_mp - scaled_mp_consume as f64).max(0.0);
-            updates.push((
-                server_packets::status_update_type::CUR_MP,
-                vitals.cur_mp as i32,
-            ));
+        if skill.mp_consume > 0 && scaled_mp_consume > 0 {
+            if vitals.cur_mp < scaled_mp_consume as f64 {
+                refusal = Some(sm_ids::NOT_ENOUGH_MP);
+            } else {
+                vitals.cur_mp = (vitals.cur_mp - scaled_mp_consume as f64).max(0.0);
+                updates.push((
+                    server_packets::status_update_type::CUR_MP,
+                    vitals.cur_mp as i32,
+                ));
+            }
         }
-        if skill.hp_consume > 0 {
-            vitals.cur_hp = (vitals.cur_hp - skill.hp_consume as f64).max(0.0);
-            updates.push((
-                server_packets::status_update_type::CUR_HP,
-                vitals.cur_hp as i32,
-            ));
+        if refusal.is_none() && skill.hp_consume > 0 {
+            if vitals.cur_hp <= skill.hp_consume as f64 {
+                refusal = Some(sm_ids::NOT_ENOUGH_HP);
+            } else {
+                vitals.cur_hp = (vitals.cur_hp - skill.hp_consume as f64).max(0.0);
+                updates.push((
+                    server_packets::status_update_type::CUR_HP,
+                    vitals.cur_hp as i32,
+                ));
+            }
         }
+    } else {
+        return;
+    }
+    if let Some(sm) = refusal {
+        // Java returns before its `StatusUpdate`; the MP already spent shows
+        // with the next update. Only the line: the `stopCasting(false)` that
+        // follows sends no `ActionFailed` (that is the aborted arm's).
+        if let Some(client_id) = client_id {
+            helpers::send_sm_to_client(world, client_id, sm, &[]);
+        }
+        stop_casting(world, player_object_id);
+        return;
     }
     if !updates.is_empty() {
         if let Some(client_id) = client_id {
@@ -236,15 +253,19 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // skill's affect scope, then run `callSkill` per affected creature. A
     // single-target skill resolves to exactly the primary target, so this is
     // the old path with one extra element in the loop.
-    let affected = if target_state(world, cast.target_object_id).is_some() {
+    // The list `launchSkill` picked; a cast that never launched (a test
+    // driving the finish alone) picks it now.
+    let affected = if target_state(world, cast.target_object_id).is_none() {
+        Vec::new()
+    } else if let Some(targets) = cast.targets.clone() {
+        targets
+    } else {
         crate::game_loop::skills::affect::targets_affected(
             world,
             player_object_id,
             cast.target_object_id,
             &skill,
         )
-    } else {
-        Vec::new()
     };
     // `Npc.onSkillSee` witnesses. Java scans **every NPC within 1000 units of
     // the caster** (`forEachVisibleObjectInRange(player, Npc.class, 1000, …)`),
@@ -288,8 +309,17 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         &skill,
     );
 
-    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: per
-    // affected target, the weapon's `ON_MAGIC_SKILL` procs on a live target,
+    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: first the
+    // raid curse of a raid boss the skill is aimed at.
+    for &target_oid in &affected {
+        crate::game_loop::raid_curse::on_skill_target(
+            world,
+            player_object_id,
+            target_oid,
+            skill.is_bad(),
+        );
+    }
+    // Then, per affected target, the weapon's `ON_MAGIC_SKILL` procs on a live target,
     // then the augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a
     // physical one. A static skill fires neither, and only a single-target
     // cast fires either (F136).
@@ -376,19 +406,24 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         }
     }
 
+    // The skill-see scan's raid curse: an over-levelled player casting near a
+    // raid boss that is fighting.
+    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, player_object_id, skill.is_bad());
+
     apply_self_effects(world, player_object_id, &skill);
     // The tail of `Skill.activateSkill`: the shot is spent once per cast,
     // after every target and the self effects.
     crate::game_loop::skills::effects::uncharge_cast_shot(world, player_object_id, &skill);
 
-    // Attack stance is caster-scoped, so it fires once per cast rather than
-    // per affected target.
-    if skill.is_bad() {
-        // Start attack stance (finalizer, right after `callSkill`): a bad skill
-        // with an action draws the weapon and starts the 15 s combat timer, so
-        // `canLogout` refuses a relogin. Java also excludes `isWithoutAction()`
-        // skills and `DOOR_TREASURE` targets; neither is modeled here, so
-        // `is_bad()` is the whole gate.
+    // Start attack stance (`finishSkill`, right after `callSkill`): a bad skill
+    // with an action draws the weapon and starts the 15 s combat timer, so
+    // `canLogout` refuses a relogin. Not for a `withoutAction` skill, nor one
+    // aimed with `DOOR_TREASURE` (opening a chest or a door is no fight).
+    // Caster-scoped, so once per cast rather than per affected target.
+    if skill.is_bad()
+        && !skill.without_action
+        && skill.target_type != crate::model::skill::target::TargetType::DoorTreasure
+    {
         crate::game_loop::combat::refresh_attack_stance(world, player_object_id);
     }
 
@@ -469,10 +504,15 @@ pub(crate) fn activate_on_target(
 /// `Skill.activateSkill`'s `EffectScope.SELF` — a separate
 /// `applyEffects(caster, caster, …)` after the target loop, so a skill can buff
 /// its caster while debuffing its target (Blinding Blow 321, Critical Blow 409,
-/// Vengeance 368, …).
+/// Vengeance 368, …). A copy of the skill the caster already holds is taken
+/// off first (`stopSkillEffects(REMOVED, id)`), so the self part always lands
+/// fresh rather than being weighed against itself by the stacking.
 pub(crate) fn apply_self_effects(world: &mut World, caster_oid: i32, skill: &Skill) {
     if skill.self_effects.is_empty() {
         return;
+    }
+    if crate::game_loop::abnormal::has_buff(world, caster_oid, skill.id) {
+        crate::game_loop::skills::effects::handle_buff_expire(world, caster_oid, skill.id);
     }
     let self_skill = Skill {
         self_continuous: false,
@@ -487,7 +527,7 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     let Some(cast) = live_cast(world, player_object_id, cast_seq) else {
         return;
     };
-    let (skill_id, target) = (cast.skill_id, cast.target_object_id);
+    let (skill_id, target, shift) = (cast.skill_id, cast.target_object_id, cast.shift);
     let skill_level = cast.skill_level;
     // `caster.getAI().getNextIntention() == null`: whatever the player asked
     // for during the cast runs from `stop_casting` and is not overridden.
@@ -501,7 +541,7 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     if next_intention {
         return;
     }
-    resume_action_after_cast(world, player_object_id, target, skill_id, skill_level);
+    resume_action_after_cast(world, player_object_id, target, skill_id, skill_level, shift);
 }
 
 /// Test hook for [`resume_action_after_cast`], private to this module.
@@ -512,8 +552,9 @@ pub(crate) fn resume_action_after_cast_for_test(
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    shift: bool,
 ) {
-    resume_action_after_cast(world, caster_oid, target_oid, skill_id, skill_level);
+    resume_action_after_cast(world, caster_oid, target_oid, skill_id, skill_level, shift);
 }
 
 /// `SkillCaster.finishSkill`'s next-action block — see the call site.
@@ -523,6 +564,7 @@ fn resume_action_after_cast(
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    shift: bool,
 ) {
     use crate::model::skill::NextAction;
 
@@ -554,9 +596,10 @@ fn resume_action_after_cast(
         return;
     }
     match next {
-        // "Auto play handles the attacking."
+        // "Auto play handles the attacking." A shift-cast (`_shiftPressed`)
+        // does not start the attack at all.
         NextAction::Attack => {
-            if !crate::game_loop::automation::play::is_auto_playing(world, caster_oid) {
+            if !shift && !crate::game_loop::automation::play::is_auto_playing(world, caster_oid) {
                 crate::game_loop::combat::resume_attack_intent(world, caster_oid, target_oid);
             }
         }
