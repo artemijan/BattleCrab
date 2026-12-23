@@ -214,7 +214,11 @@ impl QuestScript for Q10331StartOfFate {
                 (3..=8).contains(&ctx.cond()).then(|| event.to_string())
             }
             "32978-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // F176: also Sebion's level 18, which his talk checks.
+                if !ctx.is_created()
+                    || self.start_condition_html(ctx).is_some()
+                    || ctx.player_level() < MIN_LEVEL
+                {
                     return None;
                 }
                 ctx.start_quest();

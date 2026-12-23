@@ -252,8 +252,13 @@ fn q10542_museum_run() {
     quests::notify_first_talk(&mut world, 1, PLAYER, wrong, DESK);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(3));
     stand_by(&mut world, book_desk[0]);
+    drain(&mut rx);
     quests::notify_first_talk(&mut world, 1, PLAYER, book_desk[0], DESK);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(4));
+    // Round 6: Java's "Watch out!" banner carries the effect flag.
+    let banner =
+        server_packets::ex_show_screen_message_npc_string_effect(1_032_322, 2, 4500, true, &[]);
+    assert!(drain(&mut rx).contains(&banner), "the banner with its effect");
     assert_eq!(item_count(&world, PLAYER, BOOK), 1);
 
     advance_world(&mut world, 20); // SPAWN_THIEFS_STAGE_1 after 1 s
@@ -474,6 +479,11 @@ fn q10362_ten_of_each() {
         kill(&mut world, 22991);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(3));
+    // Round 6: through cond 0, as Java's `setCond(0)`: step 2 shows skipped.
+    assert_eq!(
+        quest_var_int(&world, PLAYER, Q10362, "__compltdStateFlags"),
+        0x8000_0005u32 as i32
+    );
     event(&mut world, chesha, Q10362, "33449-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(3), "F81");
     event(&mut world, nagel, Q10362, "33450-02.html");

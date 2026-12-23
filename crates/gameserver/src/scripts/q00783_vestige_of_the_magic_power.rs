@@ -33,7 +33,7 @@ fn pay(ctx: &mut QuestCtx, size: i32) {
     .into_iter()
     .zip(chances)
     {
-        ctx.give_item_randomly(supply, 1, 1, chance, false);
+        ctx.give_item_randomly_without_npc(supply, 1, 1, chance, false);
     }
     if size == 3 {
         ctx.give_items(ADVANCED_SUPPLY_BOX, 1);

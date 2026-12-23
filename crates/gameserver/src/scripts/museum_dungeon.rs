@@ -266,10 +266,11 @@ impl QuestScript for MuseumDungeon {
                         qs.set_cond(4, true);
                         qs.give_items(q10542::THE_WAR_OF_GODS_AND_GIANTS, 1);
                     });
-                    ctx.send_screen_message_npc_string(
+                    ctx.send_screen_message_npc_string_effect(
                         WATCH_OUT_YOU_ARE_BEING_ATTACKED,
                         TOP_CENTER,
                         4500,
+                        true,
                     );
                     ctx.add_timer("SPAWN_THIEFS_STAGE_1", 1000, npc, player);
                     if let Some(t) = ctx.instance_npc(world, TOYRON) {

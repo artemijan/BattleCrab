@@ -103,16 +103,21 @@ fn power(class_id: i32) -> i32 {
         _ => LAKCIS_POWER,
     }
 }
+/// `CommonSkill.PRODUCTION_CLAN_TRANSFER`: the awakening's flash.
+const PRODUCTION_CLAN_TRANSFER: i32 = 5103;
 /// `changeBalthusClass`: the awakened class, its gifts with `power` among them, and a minute to leave.
 pub(super) fn change_balthus_class(ctx: &mut QuestCtx, class_id: i32, power: i32) {
     let player = ctx.player;
     ctx.set_class_id(class_id);
     ctx.unset_player_var("PLAYER_RACE");
-    ctx.send_screen_message_npc_string(
+    ctx.send_screen_message_npc_string_effect(
         TALK_TO_THE_MONK_OF_CHAOS_NYOU_CAN_LEARN_ABOUT_THE_REVELATION_SKILLS,
         2,
         5000,
+        true,
     );
+    // `MagicSkillUse(player, PRODUCTION_CLAN_TRANSFER, 1, 1000, 0)`.
+    ctx.cast_visual_at(player, player, PRODUCTION_CLAN_TRANSFER, 1, 1000);
     ctx.broadcast_social_action(20);
     ctx.give_items(AGATHION_GRIFFIN, 1);
     ctx.give_items(power, 1);

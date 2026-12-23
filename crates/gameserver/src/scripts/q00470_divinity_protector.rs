@@ -116,7 +116,7 @@ impl QuestScript for Q00470DivinityProtector {
         if ctx.has_qs()
             && ctx.is_started()
             && ctx.is_cond(1)
-            && ctx.give_item_randomly(ASH, 1, 20, 0.20, true)
+            && ctx.give_item_randomly_without_npc(ASH, 1, 20, 0.20, true)
         {
             ctx.set_cond(2, false);
         }

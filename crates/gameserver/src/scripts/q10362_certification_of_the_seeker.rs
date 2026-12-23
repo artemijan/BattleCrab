@@ -109,6 +109,9 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
             ctx.play_sound(quest_sounds::ITEMGET);
         }
         if stalkers == 10 && crawlers == 10 {
+            // Through 0, as Java does: the skip to 3 stores the quest log's
+            // completed-step flags (step 2 skipped).
+            ctx.set_cond(0, false);
             ctx.set_cond(3, true);
         }
     }

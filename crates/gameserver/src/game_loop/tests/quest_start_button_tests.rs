@@ -6,7 +6,7 @@ use super::*;
 
 /// `(start NPC, quest, start button)`, each with a gate that a human at level
 /// 1 without any quest behind them fails.
-const STARTS: [(i32, &str, &str); 15] = [
+const STARTS: [(i32, &str, &str); 17] = [
     (30565, "Q10332_ToughRoad", "30565-02.html"),
     (30332, "Q10333_DisappearedSakum", "30332-05.html"),
     (33509, "Q10336_DividedSakumKanilov", "33509-03.html"),
@@ -23,6 +23,9 @@ const STARTS: [(i32, &str, &str); 15] = [
     (33952, "Q10743_StrangeFungus", "33952-03.htm"),
     (33953, "Q10744_StrongerThanSteel", "33953-03.htm"),
     (33933, "Q10746_SeeTheWorld", "33933-02.htm"),
+    // Round 6: Sebion's level 18 and Dolkin's Ertheia-only offer.
+    (32978, "Q10331_StartOfFate", "32978-03.htm"),
+    (33954, "Q10745_TheSecretIngredients", "33954-02.htm"),
 ];
 
 #[test]

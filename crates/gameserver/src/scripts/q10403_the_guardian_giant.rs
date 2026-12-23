@@ -110,7 +110,7 @@ impl QuestScript for Q10403TheGuardianGiant {
             ctx.set_cond(3, true);
             ctx.take_items(FRAGMENT, -1);
             ctx.npc_say_of(ctx.npc, CEASE_YOUR_MASQUERADING);
-        } else if ctx.is_cond(1) && ctx.give_item_randomly(FRAGMENT, 1, 90, 1.0, true) {
+        } else if ctx.is_cond(1) && ctx.give_item_randomly_without_npc(FRAGMENT, 1, 90, 1.0, true) {
             ctx.set_cond(2, true);
             if let Some(at) = ctx.npc_location(ctx.npc)
                 && let Some(akum) = ctx.add_spawn(AKUM, at, false, 0, 0)

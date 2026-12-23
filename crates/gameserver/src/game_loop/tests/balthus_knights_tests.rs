@@ -375,12 +375,19 @@ fn faeron_village_awakens_an_ertheia() {
         first_talk(&mut world, navari);
         let page = any_html(&mut rx);
         assert!(page.contains(&format!("reply={reply}")), "{page}");
+        drain(&mut rx);
         menu(&mut world, PLAYER, navari, 10338, reply);
         let p = world
             .objects
             .get_component::<crate::model::Player>(&PLAYER)
             .unwrap();
         assert_eq!(p.class_id, becomes);
+        // Round 6: the class-transfer flash and the banner with its effect.
+        let seen = drain(&mut rx);
+        assert!(super::frintezza_tests::cast_ids(&seen).contains(&5103));
+        let banner =
+            server_packets::ex_show_screen_message_npc_string_effect(1_803_438, 2, 5000, true, &[]);
+        assert!(seen.contains(&banner), "the banner with its effect");
     }
 }
 
@@ -489,4 +496,30 @@ fn a_balthus_knight_begins_at_level_80() {
     );
     let human = create(&mut world, 0, 0, false).expect("as ever");
     assert_eq!((human.level, human.exp), (1, 0));
+}
+
+/// Round 6: Java's 10552–10554 pay with `player.addExpAndSp`, not the quest
+/// helper, so the quest reward rates leave the knight's pay as it is.
+#[test]
+fn a_balthus_reward_takes_no_quest_rate() {
+    let (mut world, _rx) = knight(139, 0, Q10552);
+    give_quest(&mut world, PLAYER, Q10552, "5");
+    world.cfg.rates.rate_quest_reward_xp = 2.0;
+    world.cfg.rates.rate_quest_reward_sp = 2.0;
+    let stig = npc_here(&mut world, 34361);
+    let before = {
+        let p = world.objects.get_component::<crate::model::Player>(&PLAYER).unwrap();
+        (p.exp, p.sp)
+    };
+    quests::dispatch::notify_menu_select(
+        &mut world,
+        1,
+        PLAYER,
+        stig,
+        "menu_select?ask=10552&reply=10",
+    );
+    assert!(quest_completed(&world, PLAYER, Q10552));
+    let p = world.objects.get_component::<crate::model::Player>(&PLAYER).unwrap();
+    assert_eq!(p.exp - before.0, 414_745_398);
+    assert_eq!(p.sp - before.1, 50_000);
 }

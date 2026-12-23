@@ -107,7 +107,7 @@ impl QuestScript for Q10405KartiasSeed {
         if ctx.has_qs()
             && ctx.is_started()
             && ctx.is_cond(1)
-            && ctx.give_item_randomly(KARTIA_SEED, 1, 100, 1.0, true)
+            && ctx.give_item_randomly_without_npc(KARTIA_SEED, 1, 100, 1.0, true)
         {
             ctx.set_cond(2, false);
         }
