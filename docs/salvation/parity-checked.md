@@ -273,6 +273,23 @@ Audits: `parity-audit-2026-12-23-round11-player-c`, `-player-d`,
 | A `Folk` hazard NPC's harmful NOT_FRIEND sweep (Trasken's poison cloud, the Crystal Caverns fire) never hits a lawful player in Java | J, fixed at merge: a `Folk` caster's NOT_FRIEND takes playables |
 | `isOnSoloEvent` was not ported, so Ceremony of Chaos fighters could not hit each other once `isAutoAttackable` read the event | fixed at merge: `Player::on_solo_event`, set by the ceremony |
 
+## Round 12 (2026-12-23)
+
+Audits: `parity-audit-2026-12-23-round12-items-a`, `-items-b`,
+`-bypass-board-commands`, `-summon-gather-aggro`, `-item-conditions-timers`,
+`-geodata`, `-clan-passives-night`.
+
+| What | Result |
+|---|---|
+| Items A: inventories and equipping (core-model batch 9) | 7 fixed: bracelet/brooch dependants come off, ammunition follows the bow, store/hero equip gates, capacity rule |
+| Items B: item, template, conditions (core-model batch 10) | 7 fixed: the "available" byte (unusable items show red), `flyMounted` vs wyverns, pets' condition reads, shadow mana on mail/auction items |
+| NPC bypass, boards, user commands, missions, punishments (handlers batch 8) | fixed: `/unstuck` gates, jail timing and pages, chat-ban messages, board routing, tutorial links, NpcViewMod |
+| Summoning, gathering, aggro effects (handlers batch 9) | fixed: hate effects skip non-attackables, GetAgro clan call, AddHate negatives (J, fixed), TargetMe only when landed, recalls refused from instances and scattered |
+| Item conditions, item timers, daily missions (core-ai batch 3) | 3 fixed; shadow mana flag after an unequip inside the beat (J, fixed); talisman sub-levels left |
+| Geodata engine (core-ai batch 6) | fixed: NW diagonal, rise limit, `AvoidObstructedPathNodes`, multilayer heights, 2D line rounding, A* path search; area sweeps include doors |
+| Clan and residence passives, Shadow Sense | fixed: clan/residence passives go through the passive gate (leader-only 32123/32124); Shadow Sense +3 accuracy at night; leader handover re-checks (J, fixed) |
+| `hate_takes_effect_once_the_calm_window_closes` failed the round-11 CI ~2% of runs | fixed on main: the fixture's damage tally armed the 1-in-500 "forget attackers" roll |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

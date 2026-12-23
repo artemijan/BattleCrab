@@ -533,6 +533,8 @@ fn illegal_action_jail_books_a_timed_jail_punishment() {
     );
     advance_ticks(&mut world, 51);
     assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    // `JailZone.onEnter`'s teleport runs 2 s after the jail is applied.
+    advance_ticks(&mut world, 20);
     assert_near_jail(&world, 3001);
     assert!(world.punishments.has_punishment(
         "3001",
