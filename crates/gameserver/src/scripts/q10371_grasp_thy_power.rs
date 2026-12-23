@@ -6,6 +6,7 @@
 //! button paid from any state, and again on every press after the quest was
 //! done; the port pays once, at the end. The level refusal named
 //! `no_level.html`, not in the folder; the port shows `no_level.htm`.
+//! Round 7b: the count's sound goes to the killer, as Java's `playSound`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -98,6 +99,7 @@ impl QuestScript for Q10371GraspThyPower {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMemberState(killer, 1, 3, npc)`.
+        let killer = ctx.player;
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
@@ -107,7 +109,12 @@ impl QuestScript for Q10371GraspThyPower {
             let kills = ctx.get_int(&key);
             if kills < needed {
                 ctx.set_var(&key, (kills + 1).to_string());
+                // Java's `playSound(killer, …)`: the killer hears it, not the
+                // member who took the credit.
+                let member = ctx.player;
+                ctx.retarget(killer);
                 ctx.play_sound(quest_sounds::ITEMGET);
+                ctx.retarget(member);
             }
         }
         let log: Vec<_> = TARGETS

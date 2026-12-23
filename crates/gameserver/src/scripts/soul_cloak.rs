@@ -86,14 +86,16 @@ impl QuestScript for SoulCloak {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let npc = ctx.npc;
-        let range = f64::from(ctx.world.cfg.character.alt_party_range);
+        // Java's `checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: the
+        // height is not counted, so a member a floor above or below the boss
+        // collects too.
+        let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, true) {
             ctx.retarget(player);
             if !ctx.has_qs()
                 || !ctx.is_started()
                 || !ctx.is_cond(1)
-                || !crate::geo::distance::within_3d(ctx.world, player, npc, range)
+                || !ctx.in_range_of_npc(player, range, false)
             {
                 continue;
             }

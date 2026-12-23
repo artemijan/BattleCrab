@@ -57,12 +57,12 @@ Helper classes (not counted above):
 | Q00042_HelpTheUncle | 224 | 25+ | audited | `q00042_help_the_uncle.rs` | PLAN S12 re-check 1-3 (2026-12-08) |
 | Q00043_HelpTheSister | 227 | 26+ | audited | `q00043_help_the_sister.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
 | Q00044_HelpTheSon | 222 | 24+ | audited | `q00044_help_the_son.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00061_LawEnforcement | 214 | 76+ | partial | `q00061_law_enforcement.rs` | F201 (named fixes only) |
+| Q00061_LawEnforcement | 214 | 76+ | audited | `q00061_law_enforcement.rs` | round 7b |
 | Q00109_InSearchOfTheNest | 179 | 81+ | audited | `q00109_in_search_of_the_nest.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62 |
 | Q00110_ToThePrimevalIsle | 147 | 75+ | audited | `q00110_to_the_primeval_isle.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62, F176 |
 | Q00111_ElrokianHuntersProof | 490 | 75+ | audited | `q00111_elrokian_hunters_proof.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
 | Q00115_TheOtherSideOfTruth | 809 | 53+ | partial | `q00115_the_other_side_of_truth.rs` | F184 (named fixes only) |
-| Q00119_LastImperialPrince | 161 | 74+* | partial | `q00119_last_imperial_prince.rs` | F197 (named fixes only) |
+| Q00119_LastImperialPrince | 161 | 74+* | audited | `q00119_last_imperial_prince.rs` | round 7b |
 | Q00124_MeetingTheElroki | 292 | 75+* | audited | `q00124_meeting_the_elroki.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
 | Q00125_TheNameOfEvil1 | 605 | 76+* | audited | `q00125_the_name_of_evil_1.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
 | Q00126_TheNameOfEvil2 | 784 | 77+* | audited | `q00126_the_name_of_evil_2.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
@@ -138,13 +138,13 @@ Helper classes (not counted above):
 | Q00472_ChallengeSteamCorridor | 132 | 97+ | audited | `q00472_challenge_steam_corridor.rs` | round6-quests-a* |
 | Q00473_InTheCoralGarden | 131 | 97+ | audited | `q00473_in_the_coral_garden.rs` | round6-quests-a* |
 | Q00474_WaitingForTheSummer | 190 | 60-64 | audited | `q00474_waiting_for_the_summer.rs` | round5-quests-a |
-| Q00476_PlainMission | 238 | 65-69 | ported, not audited | `q00476_plain_mission.rs` | ported from Java in S12 batches |
+| Q00476_PlainMission | 238 | 65-69 | audited | `q00476_plain_mission.rs` | round 7b |
 | Q00482_RecertificationOfValue | 342 | 48+ | partial | `q00482_recertification_of_value.rs` | F180 (named fixes only) |
 | Q00483_IntendedTactic | 187 | 48+ | partial | `q00483_intended_tactic.rs` | F181 (named fixes only) |
-| Q00485_HotSpringWater | 164 | 70-74 | ported, not audited | `q00485_hot_spring_water.rs` | ported from Java in S12 batches |
-| Q00488_WondersOfCaring | 166 | 75-79 | partial | `q00488_wonders_of_caring.rs` | F197 (named fixes only) |
-| Q00489_InThisQuietPlace | 163 | 75-79 | ported, not audited | `q00489_in_this_quiet_place.rs` | ported from Java in S12 batches |
-| Q00491_InNominePatris | 165 | 76-81 | partial | `q00491_in_nomine_patris.rs` | F200 (named fixes only) |
+| Q00485_HotSpringWater | 164 | 70-74 | audited | `q00485_hot_spring_water.rs` | round 7b |
+| Q00488_WondersOfCaring | 166 | 75-79 | audited | `q00488_wonders_of_caring.rs` | round 7b |
+| Q00489_InThisQuietPlace | 163 | 75-79 | audited | `q00489_in_this_quiet_place.rs` | round 7b |
+| Q00491_InNominePatris | 165 | 76-81 | audited | `q00491_in_nomine_patris.rs` | round 7b |
 | Q00492_TombRaiders | 154 | 80+ | partial | `q00492_tomb_raiders.rs` | F202 (named fixes only) |
 | Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | ported, not audited | `seal_of_shilen_missions.rs` | ported from Java in S12 batches |
 | Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | partial | `kartia_incarnations.rs` | F214 (named fixes only) |
@@ -237,8 +237,8 @@ Helper classes (not counted above):
 | Q00761_AssistingTheGoldenRamArmy | 204 | 65-70 | audited | `q00761_assisting_the_golden_ram_army.rs` | round5-quests-a |
 | Q00762_AnOminousRequest | 233 | 65-70 | partial | `q00762_an_ominous_request.rs` | F196 (named fixes only) |
 | Q00763_ADauntingTask | 222 | 70-75 | partial | `q00763_a_daunting_task.rs` | F196 (named fixes only) |
-| Q00764_WeakeningTheVarkaSilenosForces | 264 | 76-80 | partial | `q00764_weakening_the_varka_silenos_forces.rs` | F201 (named fixes only) |
-| Q00765_WeakeningTheKetraOrcForces | 264 | 76-80 | partial | `q00765_weakening_the_ketra_orc_forces.rs` | F201 (named fixes only) |
+| Q00764_WeakeningTheVarkaSilenosForces | 264 | 76-80 | audited | `q00764_weakening_the_varka_silenos_forces.rs` | round 7b |
+| Q00765_WeakeningTheKetraOrcForces | 264 | 76-80 | audited | `q00765_weakening_the_ketra_orc_forces.rs` | round 7b |
 | Q00772_PurifyingSouls | 193 | 99+ | audited | `q00772_purifying_souls.rs` | round6-quests-a*; round6-quests-c* |
 | Q00773_ToCalmTheFlood | 274 | 88-98 | ported, not audited | `fairy_settlement_dailies.rs` | ported from Java in S12 batches |
 | Q00774_DreamingOfPeace | 206 | 90-100 | partial | `fairy_settlement_dailies.rs` | F213 (named fixes only) |
@@ -278,7 +278,7 @@ Helper classes (not counted above):
 | Q00844_GiantsTreasure | 296 | 100+ | audited | `q00844_giants_treasure.rs` | round6-quests-a*; round6-quests-c* |
 | Q00845_SabotageTheEmbryoSupplies | 370 | 101+ | audited | `q00845_sabotage_the_embryo_supplies.rs` | round6-quests-c* |
 | Q00846_BuildingUpStrength | 719 | 101+ | audited | `q00846_building_up_strength.rs` | round6-quests-c* |
-| Q00901_HowLavasaurusesAreMade | 226 | 76+* | partial | `q00901_how_lavasauruses_are_made.rs` | F201 (named fixes only) |
+| Q00901_HowLavasaurusesAreMade | 226 | 76+* | audited | `q00901_how_lavasauruses_are_made.rs` | round 7b |
 | Q00902_ReclaimOurEra | 244 | 80+ | partial | `q00902_reclaim_our_era.rs` | F202 (named fixes only) |
 | Q00903_TheCallOfAntharas | 197 | 85+* | audited | `q00903_the_call_of_antharas.rs` | round6-quests-a* |
 | Q00905_RefinedDragonBlood | 217 | 85+* | partial | `q00905_refined_dragon_blood.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -298,8 +298,8 @@ Helper classes (not counted above):
 | Q00987_AdventureGuildsSpecialRequestLv3 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00988_AdventureGuildsSpecialRequestLv4 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00989_AdventureGuildsSpecialRequestLv5 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10273_GoodDayToFly | 187 | 75+* | partial | `q10273_good_day_to_fly.rs` | F197 (named fixes only) |
-| Q10274_CollectingInTheAir | 178 | 75+* | ported, not audited | `q10274_collecting_in_the_air.rs` | ported from Java in S12 batches |
+| Q10273_GoodDayToFly | 187 | 75+* | audited | `q10273_good_day_to_fly.rs` | round 7b |
+| Q10274_CollectingInTheAir | 178 | 75+* | audited | `q10274_collecting_in_the_air.rs` | round 7b |
 | Q10282_ToTheSeedOfAnnihilation | 134 | 85+ | partial | `q10282_to_the_seed_of_annihilation.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10283_RequestOfIceMerchant | 183 | 82+* | partial | `q10283_request_of_ice_merchant.rs` | F207 (named fixes only) |
 | Q10284_AcquisitionOfDivineSword | 336 | 82+* | partial | `q10284_acquisition_of_divine_sword.rs` | F207 (named fixes only) |
@@ -362,9 +362,9 @@ Helper classes (not counted above):
 | Q10365_ForTheSearchdogKing | 165 | 15-25 | audited | `q10365_for_the_searchdog_king.rs` | round5-quests-b |
 | Q10366_ReportOnTheSituationAtTheRuins | 179 | 17-25 | audited | `q10366_report_on_the_situation_at_the_ruins.rs` | round5-quests-b |
 | Q10369_NoblesseSoulTesting | 670 | 75+ | audited | `q10369_noblesse_soul_testing.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10370_MenacingTimes | 313 | 76-81 | partial | `q10370_menacing_times.rs` | F200 (named fixes only) |
-| Q10371_GraspThyPower | 214 | 76-81 | partial | `q10371_grasp_thy_power.rs` | F200 (named fixes only) |
-| Q10372_PurgatoryVolvere | 195 | 76-81 | partial | `q10372_purgatory_volvere.rs` | F200 (named fixes only) |
+| Q10370_MenacingTimes | 313 | 76-81 | audited | `q10370_menacing_times.rs` | round 7b |
+| Q10371_GraspThyPower | 214 | 76-81 | audited | `q10371_grasp_thy_power.rs` | round 7b |
+| Q10372_PurgatoryVolvere | 195 | 76-81 | audited | `q10372_purgatory_volvere.rs` | round 7b |
 | Q10373_ExploringTheDimensionSealingTheDimension | 114 | 95+ | partial | `q10373_exploring_the_dimension_sealing_the_dimension.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10374_ThatPlaceSuccubus | 281 | 80+ | partial | `q10374_that_place_succubus.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10375_SuccubusDisciples | 251 | 80+ | partial | `q10375_succubus_disciples.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -425,7 +425,7 @@ Helper classes (not counted above):
 | Q10446_HitAndRun | 176 | 99+ | partial | `q10446_hit_and_run.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10447_TimingIsEverything | 174 | 99+ | partial | `q10447_timing_is_everything.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10450_ADarkAmbition | 135 | 99+ | partial | `q10450_a_dark_ambition.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10452_IsItEdible | 179 | 81+ | partial | `q10452_is_it_edible.rs` | F204 (named fixes only) |
+| Q10452_IsItEdible | 179 | 81+ | audited | `q10452_is_it_edible.rs` | round 7b |
 | Q10453_StoppingTheWindDragon | 121 | 95+ | partial | `q10453_stopping_the_wind_dragon.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10454_FinalEmbryoApostle | 149 | 102+ | partial | `q10454_final_embryo_apostle.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10455_ElikiasLetter | 151 | 99+ | partial | `q10455_elikias_letter.rs` | F232 (named fixes only) |
@@ -434,25 +434,25 @@ Helper classes (not counted above):
 | Q10459_ASickAmbition | 163 | 99+ | partial | `q10459_a_sick_ambition.rs` | F232 (named fixes only) |
 | Q10460_ReturnOfTheAlligatorHunter | 172 | 40-46 | audited | `q10460_return_of_the_alligator_hunter.rs` | round5-quests-b |
 | Q10472_WindsOfFateEncroachingShadows | 571 | 85+* | audited | `q10472_winds_of_fate_encroaching_shadows.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F246 |
-| Q10501_ZakenEmbroideredSoulCloak | 141 | 78+* | ported, not audited | `q10501_zaken_embroidered_soul_cloak.rs` | ported from Java in S12 batches |
-| Q10502_FreyaEmbroideredSoulCloak | 151 | 82+* | ported, not audited | `q10502_freya_embroidered_soul_cloak.rs` | ported from Java in S12 batches |
-| Q10503_FrintezzaEmbroideredSoulCloak | 142 | 80+* | ported, not audited | `q10503_frintezza_embroidered_soul_cloak.rs` | ported from Java in S12 batches |
+| Q10501_ZakenEmbroideredSoulCloak | 141 | 78+* | audited | `q10501_zaken_embroidered_soul_cloak.rs` | round 7b |
+| Q10502_FreyaEmbroideredSoulCloak | 151 | 82+* | audited | `q10502_freya_embroidered_soul_cloak.rs` | round 7b |
+| Q10503_FrintezzaEmbroideredSoulCloak | 142 | 80+* | audited | `q10503_frintezza_embroidered_soul_cloak.rs` | round 7b |
 | Q10504_JewelOfAntharas | 170 | 85+* | partial | `q10504_jewel_of_antharas.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10505_JewelOfValakas | 170 | 85+* | partial | `q10505_jewel_of_valakas.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10506_DianasRequest | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10521_QueenNavarisLetterVarkaSilenosBarracks | 144 | 76+* | ported, not audited | `q10521_queen_navaris_letter_varka_silenos_barracks.rs` | ported from Java in S12 batches |
-| Q10522_TheDarkSecretOfVarkaSilenos | 235 | 76-80 | ported, not audited | `q10522_the_dark_secret_of_varka_silenos.rs` | ported from Java in S12 batches |
-| Q10523_TheAssassinationOfTheVarkaSilenosCommander | 152 | 76-80 | ported, not audited | `q10523_the_assassination_of_the_varka_silenos_commander.rs` | ported from Java in S12 batches |
-| Q10524_TheAssassinationOfTheVarkaSilenosCommanderChief | 158 | 76-80 | ported, not audited | `q10524_the_assassination_of_the_varka_silenos_commander_chief.rs` | ported from Java in S12 batches |
-| Q10525_QueenNavarisLetterKetraOrcOutpost | 143 | 76+* | ported, not audited | `q10525_queen_navaris_letter_ketra_orc_outpost.rs` | ported from Java in S12 batches |
-| Q10526_TheDarkSecretOfTheKetraOrcs | 245 | 76-80 | ported, not audited | `q10526_the_dark_secret_of_the_ketra_orcs.rs` | ported from Java in S12 batches |
-| Q10527_TheAssassinationOfTheKetraOrcCommander | 153 | 76-80 | partial | `q10527_the_assassination_of_the_ketra_orc_commander.rs` | F199 (named fixes only) |
-| Q10528_TheAssassinationOfTheKetraOrcChief | 159 | 76-80 | ported, not audited | `q10528_the_assassination_of_the_ketra_orc_chief.rs` | ported from Java in S12 batches |
+| Q10521_QueenNavarisLetterVarkaSilenosBarracks | 144 | 76+* | audited | `q10521_queen_navaris_letter_varka_silenos_barracks.rs` | round 7b |
+| Q10522_TheDarkSecretOfVarkaSilenos | 235 | 76-80 | audited | `q10522_the_dark_secret_of_varka_silenos.rs` | round 7b |
+| Q10523_TheAssassinationOfTheVarkaSilenosCommander | 152 | 76-80 | audited | `q10523_the_assassination_of_the_varka_silenos_commander.rs` | round 7b |
+| Q10524_TheAssassinationOfTheVarkaSilenosCommanderChief | 158 | 76-80 | audited | `q10524_the_assassination_of_the_varka_silenos_commander_chief.rs` | round 7b |
+| Q10525_QueenNavarisLetterKetraOrcOutpost | 143 | 76+* | audited | `q10525_queen_navaris_letter_ketra_orc_outpost.rs` | round 7b |
+| Q10526_TheDarkSecretOfTheKetraOrcs | 245 | 76-80 | audited | `q10526_the_dark_secret_of_the_ketra_orcs.rs` | round 7b |
+| Q10527_TheAssassinationOfTheKetraOrcCommander | 153 | 76-80 | audited | `q10527_the_assassination_of_the_ketra_orc_commander.rs` | round 7b |
+| Q10528_TheAssassinationOfTheKetraOrcChief | 159 | 76-80 | audited | `q10528_the_assassination_of_the_ketra_orc_chief.rs` | round 7b |
 | Q10529_IvoryTowersResearchSeaOfSporesJournal | 250 | 106+ | partial | `q10529_ivory_towers_research_sea_of_spores_journal.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10530_KekropusLetterTheDragonsTransition | 158 | 81+* | ported, not audited | `q10530_kekropus_letter_the_dragons_transition.rs` | ported from Java in S12 batches |
-| Q10531_OddHappeningsAtDragonValley | 194 | 81-84 | partial | `q10531_odd_happenings_at_dragon_valley.rs` | F204 (named fixes only) |
-| Q10532_UncoveringTheConspiracy | 190 | 81-84 | partial | `q10532_uncovering_the_conspiracy.rs` | F204 (named fixes only) |
-| Q10534_HatchlingResearch | 153 | 81-84 | ported, not audited | `q10534_hatchling_research.rs` | ported from Java in S12 batches |
+| Q10530_KekropusLetterTheDragonsTransition | 158 | 81+* | audited | `q10530_kekropus_letter_the_dragons_transition.rs` | round 7b |
+| Q10531_OddHappeningsAtDragonValley | 194 | 81-84 | audited | `q10531_odd_happenings_at_dragon_valley.rs` | round 7b |
+| Q10532_UncoveringTheConspiracy | 190 | 81-84 | audited | `q10532_uncovering_the_conspiracy.rs` | round 7b |
+| Q10534_HatchlingResearch | 153 | 81-84 | audited | `q10534_hatchling_research.rs` | round 7b |
 | Q10535_BlacksmithsSoul3 | 249 | 99+ | partial | `q10535_blacksmiths_soul_3.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10537_KamaelDisarray | 374 | 100+ | partial | `q10537_kamael_disarray.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10538_GiantsEvolution | 194 | 100+ | partial | `q10538_giants_evolution.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |

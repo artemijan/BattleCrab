@@ -110,6 +110,12 @@ impl QuestScript for WeakeningForces {
                 return Some(self.page("06.html"));
             }
             ctx.set_state(state::CREATED);
+            // F201 offers the quest on this talk, where Java showed the
+            // no-quest page and checked the start conditions on the next
+            // one; the offer still goes through them.
+            if let Some(page) = self.start_condition_html(ctx) {
+                return Some(page);
+            }
         }
         let page = if ctx.is_created() {
             Some("01.htm")

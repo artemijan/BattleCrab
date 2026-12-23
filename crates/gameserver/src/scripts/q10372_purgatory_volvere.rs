@@ -8,6 +8,7 @@
 //! whatever item id the bypass named; the port takes the report at step 2
 //! and pays only the six stones the page offers. The level refusal named
 //! `no_level.html`, not in the folder; the port shows `no_level.htm`.
+//! Round 7b: the report step goes through cond 0, as Java's does.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -74,6 +75,9 @@ impl QuestScript for Q10372PurgatoryVolvere {
             "33648-07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 ctx.take_items(SUCCUBUS_ESSENCE, -1);
                 ctx.give_items(GERKENSHTEINS_REPORT, 1);
+                // Through 0, as Java does: the quest log's step flags
+                // (`__compltdStateFlags`) come from that jump.
+                ctx.set_cond(0, false);
                 ctx.set_cond(3, true);
             }
             _ => {
