@@ -330,9 +330,10 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
                 *cur = cur.max(max * pct / 100.0);
             }
         };
-        raise(&mut vitals.cur_hp, f64::from(vitals.max_hp), hp);
-        raise(&mut vitals.cur_mp, f64::from(vitals.max_mp), mp);
-        raise(&mut pvitals.cur_cp, f64::from(pvitals.max_cp), cp);
+        let (max_hp, max_mp, max_cp) = (vitals.max_hp, vitals.max_mp, pvitals.max_cp);
+        raise(&mut vitals.cur_hp, f64::from(max_hp), hp);
+        raise(&mut vitals.cur_mp, f64::from(max_mp), mp);
+        raise(&mut pvitals.cur_cp, f64::from(max_cp), cp);
     }
     // "Notify instance": `Instance.doRevive` cancels the eject-on-death task.
     crate::game_loop::space::instances::on_revive(world, player_oid);
@@ -341,7 +342,7 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
     broadcast::broadcast_including_self(world, player_oid, &server_packets::revive(player_oid));
     crate::game_loop::party::notify_party_vitals(world, player_oid);
     let Some((vitals, pvitals)) = helpers::vitals_pair(world, player_oid) else {
-        return;
+        return true;
     };
     broadcast::broadcast_including_self(
         world,
@@ -364,6 +365,7 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
             ],
         ),
     );
+    true
 }
 
 /// `Pet.doRevive(revivePower)` — restore a share of the exp the death penalty

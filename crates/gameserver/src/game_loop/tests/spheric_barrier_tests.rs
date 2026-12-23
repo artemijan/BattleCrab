@@ -37,7 +37,7 @@ fn damage_from_outside_the_barrier_is_zeroed() {
     let hit = crate::game_loop::combat::DamageHit::default();
     assert_eq!(
         crate::game_loop::combat::fire_damage_events(&mut world, FAR, BEARER, 500.0, hit),
-        Some(0.0)
+        Some(crate::game_loop::quests::DamageReturn::Override(0.0))
     );
     assert_eq!(
         crate::game_loop::combat::fire_damage_events(&mut world, NEAR, BEARER, 500.0, hit),
@@ -46,7 +46,7 @@ fn damage_from_outside_the_barrier_is_zeroed() {
     let dot = crate::game_loop::combat::DamageHit { dot: true, ..hit };
     assert_eq!(
         crate::game_loop::combat::fire_damage_events(&mut world, FAR, BEARER, 50.0, dot),
-        Some(0.0),
+        Some(crate::game_loop::quests::DamageReturn::Override(0.0)),
         "a DoT tick too"
     );
 }

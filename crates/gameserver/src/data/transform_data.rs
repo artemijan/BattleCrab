@@ -523,7 +523,6 @@ fn parse(content: &str) -> Option<Transform> {
         can_attack,
         kind,
         can_swim,
-        can_attack,
         male,
         female,
     })

@@ -945,7 +945,7 @@ fn a_flying_rider_keeps_its_height_on_a_teleport() {
     );
     world.geo = std::sync::Arc::new(engine);
     let _rx = ingame_player(&mut world, 1, 8921, 0, 0, 0);
-    let z_after = |world: &mut World, mount_type: i32| {
+    let z_after = |world: &mut World, mount_type: u8| {
         world
             .objects
             .get_component_mut::<Player>(&8921)
