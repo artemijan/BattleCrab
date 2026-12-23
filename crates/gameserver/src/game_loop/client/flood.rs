@@ -226,9 +226,11 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
         | exop::REQUEST_POST_ATTACHMENT
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
-        exop::REQUEST_EX_ENCHANT_SKILL | exop::EX_PLEDGE_MISSION_REWARD => {
-            FloodAction::PlayerAction
-        }
+        // `RequestTargetActionMenu` answers a flooded request with an
+        // ActionFailed; the gate here drops it silently (see the module docs).
+        exop::REQUEST_EX_ENCHANT_SKILL
+        | exop::EX_PLEDGE_MISSION_REWARD
+        | exop::REQUEST_TARGET_ACTION_MENU => FloodAction::PlayerAction,
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
 
         _ => return None,
@@ -565,6 +567,11 @@ mod tests {
         assert_eq!(
             action_for_ex_opcode(exop::REQUEST_INFO_ITEM_AUCTION),
             Some(FloodAction::ItemAuction)
+        );
+        // `RequestTargetActionMenu.canPerformPlayerAction()`.
+        assert_eq!(
+            action_for_ex_opcode(exop::REQUEST_TARGET_ACTION_MENU),
+            Some(FloodAction::PlayerAction)
         );
         // The ex-packet envelope itself must not be charged, or every extended
         // packet would pay twice — once for 0xD0, once for its sub-opcode.

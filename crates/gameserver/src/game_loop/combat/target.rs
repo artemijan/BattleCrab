@@ -14,7 +14,7 @@ use crate::network::client_packets as cp;
 use crate::network::server_packets;
 use crate::world::World;
 
-use crate::game_loop::skills::cast::abort_cast;
+use crate::game_loop::skills::cast::abort_all_skill_casters;
 use crate::model;
 
 /// `Npc.INTERACTION_DISTANCE`.
@@ -242,18 +242,85 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     };
     let shift = pkt.action_id == 1;
 
-    // `Action.runImpl`: a spectator clicks nothing. The Broadcasting Tower's
-    // free-look camera would otherwise let a viewer target and act on whatever
-    // it is pointed at.
+    // `Action.runImpl`: a spectator clicks nothing, and is told so. The
+    // Broadcasting Tower's free-look camera would otherwise let a viewer
+    // target and act on whatever it is pointed at.
     if crate::game_loop::space::observation::is_observing(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::OBSERVERS_CANNOT_PARTICIPATE,
+            &[],
+        );
+        return;
+    }
+
+    // The bot-report penalty: a `BOT_PENALTY` buff whose `BlockAction` lists
+    // -4 (`checkCondition(-4)`) refuses every click.
+    if crate::game_loop::moderation::bot_report::is_action_blocked(world, object_id, -4) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_YOUR_ACTIONS_HAVE_BEEN_RESTRICTED,
+            &[],
+        );
+        return;
+    }
+
+    // `if (obj == null)`: nothing in the world by that id.
+    if maybe_position(world, pkt.object_id).is_none() {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // `if ((!obj.isTargetable() || player.isTargetingDisabled()) &&
+    // !player.isGM())` — for every kind of object, ground items included: the
+    // `//settargetable` flag and the `UNTARGETABLE` effect on the clicked
+    // object, `TARGETING_DISABLED` on the clicker (G34 S3). An NPC
+    // template's `targetable="false"` is `Npc.isTargetable`'s other half and
+    // is handled in the NPC branch below, where a GM is refused too.
+    if (world
+        .objects
+        .get_component::<components::player::AdminFlags>(&pkt.object_id)
+        .is_some_and(|f| f.untargetable)
+        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
+        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id))
+        && !helpers::is_gm(world, object_id)
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // "Players can't interact with objects in the other instances", and
+    // "Only GMs can directly interact with invisible characters"
+    // (`isVisibleFor`: a hidden player is seen by GMs and its party).
+    if helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id)
+        || (world.objects.has_component::<model::Player>(&pkt.object_id)
+            && crate::game_loop::space::visibility::char_info_sight(
+                world,
+                pkt.object_id,
+                object_id,
+            )
+            .is_none())
+    {
         helpers::send_action_failed(world, client_id);
         return;
     }
 
     // `player.getActiveRequester() != null`: a player with a request waiting
-    // on them clicks nothing. Every Java gate before this one answers with a
-    // bare ActionFailed too, so its place among them does not show.
+    // on them clicks nothing.
     if crate::game_loop::character::requests::active_requester(world, object_id).is_some() {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
+    // `player.onActionRequest()`, after every gate above: a refused click
+    // leaves the spawn protection up.
+    crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
+
+    // `switch (_actionId)`: 0 is a click, 1 a shift-click; anything else is
+    // logged as a cheat and answered with a bare ActionFailed.
+    if pkt.action_id > 1 {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -358,21 +425,6 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         {
             crate::game_loop::combat::start_pickup_intent(world, object_id, pkt.object_id);
         }
-    } else if (world
-        .objects
-        .get_component::<components::player::AdminFlags>(&pkt.object_id)
-        .is_some_and(|f| f.untargetable)
-        // Java `Action`: `if ((!obj.isTargetable() || player.isTargetingDisabled())
-        // && !player.isGM())` — the two effect-driven halves of the same gate
-        // the `//settargetable` admin flag already stands in for (G34 S3).
-        // `UNTARGETABLE` is on the *clicked* object, `TARGETING_DISABLED` on
-        // the *clicker*, and a GM passes all three.
-        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id))
-        && !helpers::is_gm(world, object_id)
-    {
-        // `//settargetable` off — Java's `isTargetable()` gate in `canTarget`.
-        helpers::send_action_failed(world, client_id);
     } else if world.objects.has_component::<model::Player>(&pkt.object_id) {
         // A player running a private store, clicked while already targeted, opens
         // their store window for the customer (Java `Player.onAction`).
@@ -569,11 +621,13 @@ pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) 
     }
 }
 
-/// Port of `clientpackets/RequestTargetCanceld.runImpl`: clear a queued
-/// skill (`setQueuedSkill(null, …)`), abort an in-flight cast (Java
-/// `abortAllSkillCasters`, regardless of the `targetLost` flag), then clear
-/// the target if `targetLost`, and on an airship tell everyone the target is
-/// dropped. The locked-target guard is a feature that doesn't exist yet.
+/// Port of `clientpackets/RequestTargetCanceld.runImpl`: a taunt-locked
+/// player is refused with "Failed to remove enmity." and nothing else;
+/// otherwise clear a queued skill (`setQueuedSkill(null, …)`), abort every
+/// running cast (Java `abortAllSkillCasters`: no `canAbortCast` gate, so a
+/// launched cast stops too, and regardless of the `targetLost` flag), then
+/// clear the target if `targetLost`, and on an airship tell everyone the
+/// target is dropped.
 ///
 /// The client sends this packet on a plain target *switch* too, not just
 /// Esc — Java's handler never touches the AI intention, so a walk-to-cast
@@ -589,6 +643,19 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `if (player.isLockedTarget())`: no ActionFailed, the target stays.
+    if world
+        .objects
+        .has_component::<components::combat::LockedTarget>(&object_id)
+    {
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_REMOVE_ENMITY,
+            &[],
+        );
+        return;
+    }
     if matches!(
         world
             .objects
@@ -599,7 +666,7 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
             .objects
             .remove_component::<components::combat::QueuedAction>(&object_id);
     }
-    abort_cast(world, object_id);
+    abort_all_skill_casters(world, object_id);
     if pkt.target_lost {
         drop_target(world, client_id, object_id);
     }
@@ -647,11 +714,18 @@ struct TargetInfo {
     y: i32,
 }
 
-fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<TargetInfo> {
-    if world
+/// `MyTargetSelected`'s `_color`: `target.isAutoAttackable(player) ?
+/// (player.getLevel() - target.getLevel()) : 0`, for players as for NPCs.
+fn target_info(
+    world: &World,
+    viewer_oid: i32,
+    viewer_level: i32,
+    target_id: i32,
+) -> Option<TargetInfo> {
+    if let Some(target_level) = world
         .objects
         .get_component::<model::Player>(&target_id)
-        .is_some()
+        .map(|p| p.level)
     {
         let pos = world
             .objects
@@ -663,7 +737,11 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             z: pos.z,
             max_hp: vitals.max_hp,
             cur_hp: vitals.cur_hp as i32,
-            color: 0,
+            color: if is_auto_attackable(world, viewer_oid, target_id) {
+                (viewer_level - target_level) as i16
+            } else {
+                0
+            },
             is_npc: false,
             heading: pos.heading,
             x: pos.x,
@@ -724,7 +802,7 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
         z: pos.z,
         max_hp: vitals.max_hp,
         cur_hp: vitals.cur_hp as i32,
-        color: if t.is_auto_attackable() {
+        color: if is_auto_attackable(world, viewer_oid, target_id) {
             (viewer_level - t.level) as i16
         } else {
             0
@@ -760,7 +838,7 @@ pub(crate) fn set_target(
     };
     // Prevents /target exploiting: reject targets too far away in Z.
     let new_target = new_target.filter(|&t| {
-        target_info(world, viewer_level, t)
+        target_info(world, object_id, viewer_level, t)
             .map(|i| (i.z - ppos.z).abs() <= 1000)
             .unwrap_or(false)
     });
@@ -770,7 +848,7 @@ pub(crate) fn set_target(
 
     let (px, py, pz) = (ppos.x, ppos.y, ppos.z);
     if let Some(t) = new_target {
-        let Some(info) = target_info(world, viewer_level, t) else {
+        let Some(info) = target_info(world, object_id, viewer_level, t) else {
             return;
         };
         // Java sends ValidateLocation for any creature target; the

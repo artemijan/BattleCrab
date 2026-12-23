@@ -206,18 +206,18 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         ranged_weapon: super::ranged::is_ranged(weapon_type),
     };
 
-    // Rolled per hit: (target, miss, crit, damage, ss).
-    let mut rolled: Vec<(i32, bool, bool, i32, bool)> = Vec::new();
+    // Rolled per hit: (target, miss, crit, damage, ss, blocked).
+    let mut rolled: Vec<(i32, bool, bool, i32, bool, bool)> = Vec::new();
     let mut shot_consumed = false;
     for _ in 0..if is_dual { 2 } else { 1 } {
-        let (miss, crit, damage) = roll_hit(
+        let (miss, crit, damage, blocked) = roll_hit(
             world,
             &swing,
             (target_oid, &target),
             is_dual,
             &mut shot_consumed,
         );
-        rolled.push((target_oid, miss, crit, damage, shot_consumed));
+        rolled.push((target_oid, miss, crit, damage, shot_consumed, blocked));
     }
     // The polearm sweep: each extra target gets a `generateHit` of its own —
     // its own miss, shield, crit and damage rolls against its own defences.
@@ -225,38 +225,40 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         let Some(extra_target) = combatant(world, extra) else {
             continue;
         };
-        let (miss, crit, damage) = roll_hit(
+        let (miss, crit, damage, blocked) = roll_hit(
             world,
             &swing,
             (extra, &extra_target),
             false,
             &mut shot_consumed,
         );
-        rolled.push((extra, miss, crit, damage, shot_consumed));
+        rolled.push((extra, miss, crit, damage, shot_consumed, blocked));
     }
 
-    // `Hit.getGrade()`: the equipped weapon's crystal-grade ordinal, only when
-    // a soulshot was actually spent.
-    let ss_grade = if shot_consumed {
-        world
-            .data
-            .item_data
-            .get(weapon_id)
-            .map(|t| t.crystal_type.level())
-            .unwrap_or(0)
-    } else {
-        0
-    };
+    // `Hit.getGrade()`: `(shotConsumed && weapon != null) ?
+    // weapon.getItemGrade().ordinal() : 0`, per hit — a hit rolled before the
+    // shot was spent carries 0. `ItemGrade` folds S80/S84 into S (5) and
+    // R95/R99 into R (6); it has no EVENT grade (Java's `valueOf` returns null
+    // there and `ordinal()` would throw), which is sent as 0.
+    let weapon_grade = world.data.item_data.get(weapon_id).map_or(0, |t| {
+        use crate::data::item_data::kinds::CrystalType;
+        match t.crystal_type.plus() {
+            CrystalType::R => 6,
+            CrystalType::Event => 0,
+            other => other.level(),
+        }
+    });
 
     let mut hits: Vec<server_packets::AttackHit> = Vec::new();
-    for &(hit_target, miss, crit, damage, ss) in &rolled {
+    for &(hit_target, miss, crit, damage, ss, blocked) in &rolled {
         hits.push(server_packets::AttackHit {
             target_object_id: hit_target,
             damage,
             miss,
             crit,
             soulshot: ss,
-            ss_grade,
+            ss_grade: if ss { weapon_grade } else { 0 },
+            blocked,
         });
     }
 
@@ -320,9 +322,20 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         );
     }
 
-    // Broadcast the swing (all of its hits in one packet).
+    // Broadcast the swing (all of its hits in one packet). The brooch-jewel
+    // substitute is a player's only (`attacker.asPlayer()`).
+    let soulshot_visual = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+        .filter(|_| {
+            world
+                .objects
+                .has_component::<crate::model::Player>(&attacker_oid)
+        })
+        .map_or(0, crate::model::brooch_jewel::soulshot_visual_substitute);
     let pkt = server_packets::attack(
         attacker_oid,
+        soulshot_visual,
         &hits,
         attacker.x,
         attacker.y,
@@ -399,14 +412,16 @@ struct Swing<'a> {
 /// `generateHit` for one target: the miss roll, the soulshot (spent on the
 /// swing's first hit that lands, its boost riding the rest), then the shield,
 /// crit and damage of a hit that lands, halved for a dual hit. The shield
-/// message goes out per hit. Returns (miss, crit, damage).
+/// message goes out per hit. Returns (miss, crit, damage, blocked), where
+/// `blocked` is `Hit`'s BLOCKED mask: a landed hit on a shield block or an
+/// HP-blocked target.
 fn roll_hit(
     world: &mut World,
     swing: &Swing,
     (target_oid, target): (i32, &super::Combatant),
     half_damage: bool,
     shot_consumed: &mut bool,
-) -> (bool, bool, i32) {
+) -> (bool, bool, i32, bool) {
     let attacker = swing.attacker;
     let position = get_position(attacker.x, attacker.y, target.x, target.y, target.heading);
     let condition = world.data.hit_condition_bonus.condition_bonus(
@@ -432,7 +447,7 @@ fn roll_hit(
     }
     if miss {
         super::send_shield_message(world, target_oid, formulas::physical::SHIELD_NONE);
-        return (true, false, 0);
+        return (true, false, 0, false);
     }
     // `Stat.SHOTS_BONUS`: an enchanted weapon lifts the soulshot multiplier
     // above the flat 2 (`ShotsBonusFinalizer`).
@@ -449,7 +464,9 @@ fn roll_hit(
     );
     super::send_shield_message(world, target_oid, shield);
     let dmg = if half_damage { dmg / 2.0 } else { dmg };
-    (false, crit, dmg as i32)
+    let blocked = shield != formulas::physical::SHIELD_NONE
+        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid);
+    (false, crit, dmg as i32, blocked)
 }
 
 /// `getActiveWeaponItem()`'s id: a player's right hand, an NPC's template

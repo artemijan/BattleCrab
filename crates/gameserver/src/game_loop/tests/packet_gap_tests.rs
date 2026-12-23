@@ -199,10 +199,11 @@ fn gmlist_shows_hidden_gms_to_a_gm() {
 #[test]
 fn a_keyboard_turn_commits_the_heading_and_is_broadcast() {
     let (mut world, _db, _l) = quest_test_world();
-    let _turner = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut turner_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     // A second player standing in range is who the rotation is *for*.
     let mut watcher_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut watcher_rx);
+    drain(&mut turner_rx);
 
     let mut body = vec![cop::FINISH_ROTATING];
     body.extend_from_slice(&32_000i32.to_le_bytes());
@@ -222,11 +223,15 @@ fn a_keyboard_turn_commits_the_heading_and_is_broadcast() {
         has_opcode(&drain(&mut watcher_rx), 0x61),
         "onlookers are told the turn settled (StopRotation)"
     );
+    assert!(
+        has_opcode(&drain(&mut turner_rx), 0x61),
+        "and so is the turner: `Player.broadcastPacket` includes self"
+    );
 }
 
 /// **`StartRotating` (0x5B) is broadcast but changes no state.** Java sends
-/// the opening half to onlookers only and leaves the heading alone until
-/// `FinishRotating` — mid-turn the server has no committed answer.
+/// the opening half to onlookers and the turner and leaves the heading alone
+/// until `FinishRotating` — mid-turn the server has no committed answer.
 #[test]
 fn the_opening_half_of_a_turn_moves_no_heading() {
     let (mut world, _db, _l) = quest_test_world();
@@ -256,6 +261,23 @@ fn the_opening_half_of_a_turn_moves_no_heading() {
     assert!(
         has_opcode(&drain(&mut watcher_rx), 0x7A),
         "but onlookers see the spin start (StartRotation)"
+    );
+}
+
+/// **`Appearing` (0x3A) outside a teleport still refreshes `UserInfo`.**
+/// Java's handler calls `onTeleported()` only while teleporting, but
+/// `updateUserInfo()` unconditionally.
+#[test]
+fn appearing_without_a_teleport_sends_user_info() {
+    let (mut world, _db, _l) = quest_test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+
+    on_packet(&mut world, 1, vec![cop::APPEARING]);
+
+    assert!(
+        has_opcode(&drain(&mut rx), crate::network::user_info::OPCODE_USER_INFO),
+        "the client gets its UserInfo"
     );
 }
 

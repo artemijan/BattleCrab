@@ -212,6 +212,12 @@ pub(crate) fn start_casting(
                     caster,
                     caster_pos,
                     (target_oid, tx, ty, tz),
+                    world
+                        .objects
+                        .get_component::<crate::model::components::space::GroundSkillTarget>(
+                            &object_id,
+                        )
+                        .map(|g| (g.x, g.y, g.z)),
                     skill.id,
                     skill.level,
                     displayed_cast_time,

@@ -1440,6 +1440,12 @@ pub mod sm_ids {
     pub const YOU_HAVE_DODGED_C1_S_ATTACK: i16 = 2000;
     /// "Failed to change enmity." — a locked target refusing a new selection.
     pub const FAILED_TO_CHANGE_ENMITY: i16 = 564;
+    /// "Failed to remove enmity." — `RequestTargetCanceld` on a locked target.
+    pub const FAILED_TO_REMOVE_ENMITY: i16 = 563;
+    /// "Observers cannot participate." — `Action` from a spectator.
+    pub const OBSERVERS_CANNOT_PARTICIPATE: i16 = 781;
+    /// "This is not allowed while riding a ferry or boat." — `AttackRequest`.
+    pub const THIS_IS_NOT_ALLOWED_WHILE_RIDING_A_FERRY_OR_BOAT: i16 = 1129;
     /// "Only the clan leader is enabled."
     pub const ONLY_THE_CLAN_LEADER_IS_ENABLED: i16 = 236;
     /// "$c1 wishes to summon you from $s2. Do you accept?"

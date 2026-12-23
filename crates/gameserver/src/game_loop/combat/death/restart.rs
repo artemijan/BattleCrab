@@ -698,7 +698,9 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
 
 /// Port of `clientpackets/Appearing`: the client finished loading after a
 /// teleport — `onTeleported` (spawnMe → mutual CharInfo/NpcInfo, pending
-/// revive resolves, fresh `UserInfo`).
+/// revive resolves, fresh `UserInfo`). Java's `updateUserInfo()` runs whether
+/// or not a teleport was pending, so a stray `Appearing` still gets its
+/// `UserInfo`; `on_teleported` sends it on the teleport path.
 pub(crate) fn handle_appearing(world: &mut World, client_id: u32) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
@@ -708,6 +710,11 @@ pub(crate) fn handle_appearing(world: &mut World, client_id: u32) {
         .get_component::<Player>(&object_id)
         .is_some_and(|p| p.teleporting)
     {
+        if let Some(pkt) =
+            crate::game_loop::character::player_info::user_info_packet(world, object_id)
+        {
+            helpers::send_to_client(world, client_id, pkt);
+        }
         return;
     }
     on_teleported(world, Some(client_id), object_id);

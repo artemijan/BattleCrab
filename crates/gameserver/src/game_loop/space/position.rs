@@ -50,13 +50,15 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         return;
     }
 
+    // `player.stopMove(player.getLocation())`: the walk in flight ends where
+    // the player is, and `StopMove` is broadcast (self included), not only
+    // sent back. A path request still out is dropped with the walk.
     if pkt.target_x == pkt.origin_x && pkt.target_y == pkt.origin_y && pkt.target_z == pkt.origin_z
     {
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::stop_move(object_id, cur.x, cur.y, cur.z, cur.heading),
-        );
+        world
+            .objects
+            .remove_component::<components::space::PathWait>(&object_id);
+        stop_move_at(world, object_id, Some((cur.x, cur.y, cur.z)));
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -122,14 +124,43 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     // / rest / dead gates, which live inside `PlayerAI.onIntentionMoveTo`, i.e.
     // inside the `default:` arm — so an armed GM warps even while stunned or
     // seated. `NORMAL` falls through to the ordinary walk below.
+    let zone_point = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.tele_mode == crate::enums::AdminTeleportType::ZonePoint);
     if take_admin_tele_mode(
         world,
         object_id,
         (pkt.target_x, pkt.target_y, target_z),
         client_id,
     ) {
+        // DEMONIC, SAYUNE and CHARGE `break` out of the switch to the
+        // `onActionRequest()` at the end; ZONE_POINT returns before it.
+        if !zone_point {
+            crate::game_loop::combat::spawn_protection::on_action_request(
+                world, client_id, object_id,
+            );
+        }
         return;
     }
+
+    // The `default:` arm's own two refusals, ahead of `setIntention`:
+    // "Can't move if character is confused" (`isControlBlocked`), and "Can't
+    // move if character is trying to move a huge distance" (9900²). Neither
+    // reaches `onActionRequest()`.
+    if crate::game_loop::abnormal::is_control_blocked(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    let (dx, dy) = ((pkt.target_x - cur.x) as f64, (pkt.target_y - cur.y) as f64);
+    if dx * dx + dy * dy > 98_010_000.0 {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Java runs `onActionRequest()` after `setIntention(MOVE_TO)`, whatever
+    // the AI made of the order (a stunned, seated or busy player included);
+    // nothing below depends on the order of the two.
+    crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
 
     // Stunned/asleep/paralyzed or rooted players can't move either — the rest
     // of `isMovementDisabled`'s effect-driven terms.
@@ -296,6 +327,12 @@ fn take_admin_tele_mode(
                         p,
                         &at,
                         (object_id, x, y, z),
+                        world
+                            .objects
+                            .get_component::<crate::model::components::space::GroundSkillTarget>(
+                                &object_id,
+                            )
+                            .map(|g| (g.x, g.y, g.z)),
                         CHARGE_SKILL_ID,
                         CHARGE_SKILL_LEVEL,
                         500,
@@ -519,13 +556,11 @@ pub(crate) fn intention_move_to(
     crate::game_loop::social::couple_action::on_intention(world, object_id, false);
     crate::game_loop::character::sit_stand::on_move_intention(world, object_id);
     let (mut target_x, mut target_y, mut target_z) = target;
+    // The 9900-unit click limit is `MoveToLocation`'s, checked in the packet
+    // handler: a queued move, a GM `//move_to` and an effect-driven walk go
+    // through `setIntention(MOVE_TO)` without it.
     let mut dx = (target_x - cur.x) as f64;
     let mut dy = (target_y - cur.y) as f64;
-    if dx * dx + dy * dy > 98_010_000.0 {
-        // 9900² — Java's max single-click move distance.
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
     let mut distance = (dx * dx + dy * dy).sqrt();
 
     // Java `Creature.moveToLocation` gates the whole geodata section on
@@ -1017,12 +1052,14 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
 /// `EVT_ARRIVED_BLOCKED`: the client reports that the move it was walking is
 /// blocked, at the location it actually reached.
 ///
-/// Java's `CreatureAI.onEvtArrivedBlocked` drops a `MOVE_TO`/`CAST` intention
-/// back to `ACTIVE`, stops the movement server- and client-side at that
-/// location, and re-thinks. The port does the same: the in-flight move (and any
-/// pending path request) is dropped, the intent is cleared for those two kinds,
-/// the player is placed where the client says it stopped, and `StopMove` goes
-/// out to everyone including the mover.
+/// Java's `CreatureAI.onActionArrivedBlocked` drops a `MOVE_TO`/`CAST`
+/// intention back to `ACTIVE`, then `clientStopMoving(location)`, then
+/// re-thinks. `clientStopMoving` stops only a creature that **is moving**
+/// (`if (_actor.isMoving()) _actor.stopMove(loc)`): the in-flight move (and any
+/// pending path request) is dropped, the player is placed where the client
+/// says it stopped, and `StopMove` goes out to everyone including the mover.
+/// A player standing still is neither moved nor announced, so the packet
+/// cannot place a character anywhere it asks.
 pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = commons::network::PacketReader::new(body);
     let Some([x, y, z, heading]) = r.read_i32_array::<4>() else {
@@ -1032,15 +1069,15 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
         return;
     };
 
-    world
+    // `isMoving()` is `_move != null`; a path request still out stands for
+    // a move Java would already have started.
+    let moving = world
         .objects
-        .remove_component::<components::space::Movement>(&object_id);
-    world
-        .objects
-        .remove_component::<components::space::PathWait>(&object_id);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
-        p.cursor_key_movement = false;
-    }
+        .has_component::<components::space::Movement>(&object_id)
+        || world
+            .objects
+            .has_component::<components::space::PathWait>(&object_id);
+
     // `if (getIntention() == MOVE_TO || getIntention() == CAST) setIntention(ACTIVE)`
     // — an attack or interact intention survives, and its own think re-issues
     // the walk.
@@ -1057,7 +1094,20 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
             .remove_component::<components::combat::Intent>(&object_id);
     }
 
-    // `clientStopMoving(location)`: land where the client says it stopped.
+    if !moving {
+        return;
+    }
+    // `stopMove(loc)`: `_move = null`, `_cursorKeyMovement = false`, and land
+    // where the client says it stopped.
+    world
+        .objects
+        .remove_component::<components::space::Movement>(&object_id);
+    world
+        .objects
+        .remove_component::<components::space::PathWait>(&object_id);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.cursor_key_movement = false;
+    }
     set_position_heading(world, object_id, (x, y, z), heading);
     super::zones::revalidate_zone(world, object_id, true);
     broadcast::broadcast_including_self(
@@ -1072,7 +1122,8 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
 /// their screens mid-turn.
 ///
 /// An airship's captain turns the ship instead, and everyone sees it
-/// (`getAirShip().broadcastPacket`).
+/// (`getAirShip().broadcastPacket`). Either way the turner's own client gets
+/// the packet too: `Player.broadcastPacket(packet)` includes self.
 pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u8]) {
     if !world.cfg.character.keyboard_movement {
         return;
@@ -1086,13 +1137,7 @@ pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u
     };
     let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
     let pkt = server_packets::start_rotation(subject, degree, side, 0);
-    if subject != object_id {
-        broadcast::broadcast_including_self(world, object_id, &pkt);
-        return;
-    }
-    // `broadcastPacket` — onlookers only; the turning client is already
-    // drawing its own rotation.
-    broadcast::broadcast_to_others(world, object_id, &pkt);
+    broadcast::broadcast_including_self(world, object_id, &pkt);
 }
 
 /// `FinishRotating` (0x5C) — the turn settled. Unlike its opening half this
@@ -1118,12 +1163,10 @@ pub(crate) fn handle_finish_rotating(world: &mut World, client_id: u32, body: &[
     {
         pos.heading = degree;
     }
+    // `broadcastPacket(new StopRotation(...))`, self included, for the ship
+    // and the player alike.
     let pkt = server_packets::stop_rotation(subject, degree, 0);
-    if subject != object_id {
-        broadcast::broadcast_including_self(world, object_id, &pkt);
-    } else {
-        broadcast::broadcast_to_others(world, object_id, &pkt);
-    }
+    broadcast::broadcast_including_self(world, object_id, &pkt);
 }
 
 /// `CannotMoveAnymoreInVehicle` (0x76) — the deck-walking counterpart of

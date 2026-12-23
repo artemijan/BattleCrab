@@ -220,6 +220,11 @@ fn a_spectator_cannot_click_anything() {
             .is_none(),
         "a spectator's click selects nothing"
     );
+    assert!(
+        drain(&mut rx).iter().any(|p| sysmsg_id(p)
+            == Some(crate::network::server_packets::sm_ids::OBSERVERS_CANNOT_PARTICIPATE)),
+        "and is told \"Observers cannot participate.\""
+    );
 
     // …and the very same click lands once they are out of the mode, which is
     // what makes the assertion above about observing rather than about range.

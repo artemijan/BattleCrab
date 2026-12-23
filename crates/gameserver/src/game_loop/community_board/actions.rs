@@ -237,6 +237,10 @@ pub(super) fn cast_animation(
         caster,
         caster_pos,
         (target_oid, target_pos.x, target_pos.y, target_pos.z),
+        world
+            .objects
+            .get_component::<crate::model::components::space::GroundSkillTarget>(&caster_oid)
+            .map(|g| (g.x, g.y, g.z)),
         skill.id,
         skill.level,
         skill.hit_time,

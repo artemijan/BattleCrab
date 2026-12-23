@@ -1453,3 +1453,39 @@ fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
         (148.0, 20.0, 1.0)
     );
 }
+
+/// **`Action`'s own refusals.** An action id other than 0 (click) or 1
+/// (shift-click) is answered with a bare `ActionFailed` and selects nothing;
+/// so is a click on an object in another instance, and on an id nothing in
+/// the world carries.
+#[test]
+fn action_refuses_bad_ids_and_other_instances() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    drain(&mut a_rx);
+    let target = |w: &World| w.objects.get_component::<TargetRef>(&3001).unwrap().0;
+
+    handle_action(&mut world, 1, &action_body(3002, 2));
+    assert_eq!(target(&world), None, "action id 2 selects nothing");
+    assert_eq!(
+        drain(&mut a_rx).iter().map(|p| p[0]).collect::<Vec<_>>(),
+        vec![server_packets::opcodes::ACTION_FAIL]
+    );
+
+    handle_action(&mut world, 1, &action_body(987_654, 0));
+    assert_eq!(target(&world), None, "an unknown id selects nothing");
+    drain(&mut a_rx);
+
+    world
+        .objects
+        .add_components(&3002, crate::model::components::space::InstanceId(7));
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    assert_eq!(target(&world), None, "another instance is out of reach");
+
+    world
+        .objects
+        .add_components(&3002, crate::model::components::space::InstanceId(0));
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    assert_eq!(target(&world), Some(3002), "the same click lands at home");
+}

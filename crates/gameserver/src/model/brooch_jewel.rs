@@ -61,6 +61,14 @@ pub fn active_sapphire(inventory: &Inventory) -> Option<&'static BroochJewel> {
     best_worn(inventory, &SAPPHIRES)
 }
 
+/// The `Attack` packet's `_soulshotVisualSubstitute` for a player attacker:
+/// the active ruby's item id, else the active sapphire's, else 0.
+pub fn soulshot_visual_substitute(inventory: &Inventory) -> i32 {
+    active_ruby(inventory)
+        .or_else(|| active_sapphire(inventory))
+        .map_or(0, |j| j.item_id)
+}
+
 /// `ShotsBonusFinalizer.isMageCaster`: a mage class that is not an Orc; the
 /// Iss classes (171–175) count as fighters.
 pub fn is_mage_caster(class_id: i32, race: i32) -> bool {

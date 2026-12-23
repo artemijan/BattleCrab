@@ -15,14 +15,17 @@ pub struct AttackHit {
     /// A charged soulshot was spent on this hit (`SHOT_USED` flag + `getGrade`):
     /// the client plays the soulshot swing animation.
     pub soulshot: bool,
-    /// `Hit.getGrade()` — the weapon's crystal-grade ordinal, sent only with a
-    /// soulshot hit (0 otherwise).
+    /// `Hit.getGrade()` — the weapon's `ItemGrade` ordinal (NONE 0 … S 5,
+    /// R 6), set once a soulshot has been spent on the swing (0 otherwise).
     pub ss_grade: i32,
+    /// `(target.isHpBlocked()) || (shld > 0)`: the hit landed on a shield
+    /// block or an HP-blocked target.
+    pub blocked: bool,
 }
 
 /// Java `enums/AttackType` masks folded by `Hit`'s constructor: `MISSED` =
-/// 0x01, `BLOCKED` = 0x02 (never set — no shield defence), `CRITICAL` = 0x04,
-/// `SHOT_USED` = 0x08 (a charged soulshot was spent).
+/// 0x01 (and nothing else), `BLOCKED` = 0x02, `CRITICAL` = 0x04, `SHOT_USED`
+/// = 0x08 (a charged soulshot was spent).
 fn hit_flags(hit: &AttackHit) -> i32 {
     if hit.miss {
         return 0x01;
@@ -31,17 +34,23 @@ fn hit_flags(hit: &AttackHit) -> i32 {
     if hit.soulshot {
         flags |= 0x08;
     }
+    if hit.blocked {
+        flags |= 0x02;
+    }
     flags
 }
 
-/// Port of `serverpackets/Attack` (single-hit melee shape — the trailing
-/// extra-hit list is empty, matching non-dual weapons).
-/// One swing, which may land **several hits**: a dual weapon strikes twice, and
-/// a polearm sweep adds one hit per extra target (Java `Attack.addHit`). `hits`
-/// must be non-empty; the first is written inline and the rest follow the
-/// `writeShort(size - 1)` count.
+/// Port of `serverpackets/Attack`: one swing, which may land **several
+/// hits**: a dual weapon strikes twice, and a polearm sweep adds one hit per
+/// extra target (Java `Attack.addHit`). `hits` must be non-empty; the first is
+/// written inline and the rest follow the `writeShort(size - 1)` count.
+/// `soulshot_visual` is Java's `_soulshotVisualSubstitute`: the item id of a
+/// player attacker's active ruby, else sapphire, else 0
+/// (`brooch_jewel::soulshot_visual_substitute`).
+#[allow(clippy::too_many_arguments)]
 pub fn attack(
     attacker_object_id: i32,
+    soulshot_visual: i32,
     hits: &[AttackHit],
     ax: i32,
     ay: i32,
@@ -57,7 +66,7 @@ pub fn attack(
     w.write_u8(opcodes::ATTACK);
     w.write_i32(attacker_object_id);
     w.write_i32(first.target_object_id);
-    w.write_i32(0); // soulshot visual substitute (brooch jewels)
+    w.write_i32(soulshot_visual); // Ertheia: brooch jewel substitute
     w.write_i32(first.damage);
     w.write_i32(hit_flags(first));
     w.write_i32(first.ss_grade); // Hit.getGrade() — weapon crystal grade on a soulshot hit
@@ -146,6 +155,17 @@ pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) 
     w.write_i32(x);
     w.write_i32(y);
     w.write_i32(z);
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ChairSit` — the player sits on the static object
+/// whose template id (`StaticObject.getId()`, not its object id) is
+/// `static_object_id`.
+pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::CHAIR_SIT);
+    w.write_i32(object_id);
+    w.write_i32(static_object_id);
     w.into_bytes()
 }
 

@@ -523,6 +523,10 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
             caster,
             &pos,
             (target, tp.x, tp.y, tp.z),
+            world
+                .objects
+                .get_component::<crate::model::components::space::GroundSkillTarget>(&owner_oid)
+                .map(|g| (g.x, g.y, g.z)),
             skill.id,
             skill.level,
             skill.hit_time,

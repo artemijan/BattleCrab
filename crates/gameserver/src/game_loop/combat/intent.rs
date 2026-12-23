@@ -36,32 +36,79 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    let Some(player) = world
+    if !world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
-    else {
+        .has_component::<crate::model::Player>(&object_id)
+    {
         return;
-    };
+    }
+
+    // "Avoid Attacks in Boat."
+    if crate::game_loop::activities::fishing::in_boat(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::THIS_IS_NOT_ALLOWED_WHILE_RIDING_A_FERRY_OR_BOAT,
+            &[],
+        );
+        return;
+    }
+    // The bot-report penalty: a `BOT_PENALTY` buff whose `BlockAction` lists
+    // -1 (`checkCondition(-1)`).
+    if crate::game_loop::moderation::bot_report::is_action_blocked(world, object_id, -1) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_YOUR_ACTIONS_HAVE_BEEN_RESTRICTED,
+            &[],
+        );
+        return;
+    }
+    // `if (target == null)`.
+    if maybe_position(world, pkt.object_id).is_none() {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Java `AttackRequest`: `if ((!target.isTargetable() ||
+    // player.isTargetingDisabled()) && !player.isGM())` — the force-attack
+    // path has the same targeting gate as `Action`, GM exemption included.
+    if (crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
+        || !target::is_targetable(world, pkt.object_id))
+        && !helpers::is_gm(world, object_id)
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // "Players can't attack objects in the other instances", and "Only GMs
+    // can directly attack invisible characters".
+    if helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id)
+        || (world
+            .objects
+            .has_component::<crate::model::Player>(&pkt.object_id)
+            && crate::game_loop::space::visibility::char_info_sight(
+                world,
+                pkt.object_id,
+                object_id,
+            )
+            .is_none())
+    {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `player.onActionRequest()`, after the gates above.
+    crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
 
     if helpers::is_dead(world, object_id) {
         helpers::send_action_failed(world, client_id);
         return;
     }
-
-    let _ = player;
     // `Creature.isAttackDisabled()` → `isDisabled()` → `hasBlockActions()`: a
     // stunned/asleep/paralyzed attacker is refused outright. Java's same
     // predicate also ORs `isPhysicalAttackMuted()` — the auto-attack lock,
-    // distinct from `PHYSICAL_MUTED`'s skill lock (G34 S3).
-    // Java `AttackRequest`: `if ((!target.isTargetable() ||
-    // player.isTargetingDisabled()) && !player.isGM())` — the force-attack
-    // path has the same targeting gate as `Action`, GM exemption included.
-    // The exemption covers the targeting pair only, not the disabled check.
+    // distinct from `PHYSICAL_MUTED`'s skill lock (G34 S3). Java reaches these
+    // inside the AI; the port refuses here, before the select below.
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::abnormal::is_physical_attack_muted(world, object_id)
-        || ((crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
-            || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id))
-            && !helpers::is_gm(world, object_id))
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -369,9 +416,17 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         crit: false,
         soulshot: false,
         ss_grade: 0,
+        blocked: false,
     };
+    // A door swing is a player's (`player_attack_think`): the brooch-jewel
+    // substitute applies as on any other `Attack`.
+    let soulshot_visual = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+        .map_or(0, crate::model::brooch_jewel::soulshot_visual_substitute);
     let pkt = server_packets::attack(
         attacker_oid,
+        soulshot_visual,
         std::slice::from_ref(&hit),
         attacker.x,
         attacker.y,
