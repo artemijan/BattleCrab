@@ -71,6 +71,9 @@ pub struct ItemAuction {
     /// The last player to bid, for the extend-only-on-a-different-bidder gate
     /// (Java `_lastBidPlayerObjId`).
     pub last_bid_player: i32,
+    /// Whose bid leads (Java `_highestBid`): moved only by [`Self::note_bid`],
+    /// so an equal bid leaves the earlier bidder in front.
+    pub highest_bidder: Option<i32>,
 }
 
 impl ItemAuction {
@@ -93,15 +96,27 @@ impl ItemAuction {
             scheduled_extend_state: ExtendState::Initial,
             bids: Vec::new(),
             last_bid_player: 0,
+            highest_bidder: None,
         }
     }
 
-    /// The current highest bid (Java `_highestBid`), ignoring canceled ones.
+    /// The current highest bid (Java `_highestBid`), ignoring a canceled one.
     pub fn highest_bid(&self) -> Option<&ItemAuctionBid> {
-        self.bids
-            .iter()
+        self.highest_bidder
+            .and_then(|p| self.bid_of(p))
             .filter(|b| !b.is_canceled())
-            .max_by_key(|b| b.last_bid)
+    }
+
+    /// Java `onPlayerBid`'s head and the constructor's scan over loaded bids:
+    /// `player_obj_id`'s bid takes the lead only when it is strictly above the
+    /// current highest one.
+    pub fn note_bid(&mut self, player_obj_id: i32) {
+        let Some(bid) = self.bid_of(player_obj_id).map(|b| b.last_bid) else {
+            return;
+        };
+        if self.highest_bid().is_none_or(|h| h.last_bid < bid) {
+            self.highest_bidder = Some(player_obj_id);
+        }
     }
 
     pub fn bid_of(&self, player_obj_id: i32) -> Option<&ItemAuctionBid> {

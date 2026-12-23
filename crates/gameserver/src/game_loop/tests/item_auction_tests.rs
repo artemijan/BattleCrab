@@ -103,6 +103,9 @@ fn highest_bid_ignores_canceled_bids() {
         player_obj_id: 30,
         last_bid: 300,
     });
+    for p in [10, 20, 30] {
+        a.note_bid(p);
+    }
     assert_eq!(a.highest_bid().unwrap().player_obj_id, 10);
 }
 
@@ -176,6 +179,11 @@ use crate::model::inventory::Inventory;
 /// An enabled world with one instance, a live STARTED auction (id 1), and an
 /// in-game bidder (oid `player`) holding `adena`.
 fn bidding_world(player: i32, adena: i64) -> World {
+    bidding_world_rx(player, adena).0
+}
+
+/// [`bidding_world`], keeping the bidder's (client 1) packet receiver.
+fn bidding_world_rx(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let mut world = world_with_instance(31113);
     world.id_pool = 0x9000_0000..0x9000_0100;
     insert_adena_template(&mut world);
@@ -199,9 +207,9 @@ fn bidding_world(player: i32, adena: i64) -> World {
             next: None,
         },
     );
-    ingame_player(&mut world, 1, player, 0, 0, 0);
+    let rx = ingame_player(&mut world, 1, player, 0, 0, 0);
     inventory::add_inventory_item(&mut world, player, 57, adena);
-    world
+    (world, rx)
 }
 
 fn ia_adena(world: &World, oid: i32) -> i64 {
@@ -311,10 +319,7 @@ fn warehouse_count(world: &World, oid: i32, item_id: i32) -> i64 {
 fn a_winning_bidder_gets_the_item_in_their_warehouse() {
     let mut world = bidding_world(100, 500_000);
     // Register the auctioned item (9901) so the reward can be built.
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
-    t.item_id = 9901;
-    t.name = "Reward".into();
-    world.data.item_data.insert_for_test(t);
+    register_reward_template(&mut world);
     // Bid, then finish the auction (end is far out → no extension).
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     item_auction::run_state_task(&mut world, 1); // STARTED → FINISHED + deliver
@@ -370,4 +375,268 @@ fn an_expired_finished_auction_is_dropped_at_boot() {
         !world.item_auctions.auctions.contains_key(&7),
         "expired auction dropped"
     );
+}
+
+// --- Round 4 parity fixes ---
+
+use crate::network::client_packets::ex_opcodes as exop;
+use crate::network::server_packets::sm_ids;
+
+/// A second in-game bidder on client 2 holding `adena`.
+fn second_bidder(world: &mut World, player: i32, adena: i64) -> UnboundedReceiver<bytes::Bytes> {
+    let rx = ingame_player(world, 2, player, 0, 0, 0);
+    inventory::add_inventory_item(world, player, 57, adena);
+    rx
+}
+
+fn register_reward_template(world: &mut World) {
+    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    t.item_id = 9901;
+    t.name = "Reward".into();
+    world.data.item_data.insert_for_test(t);
+}
+
+fn auction_infos(out: &[Vec<u8>]) -> usize {
+    out.iter()
+        .filter(|p| is_ex(p, server_packets::opcodes::EX_ITEM_AUCTION_INFO))
+        .count()
+}
+
+fn instance_body(instance_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_i32(instance_id);
+    w.into_bytes()
+}
+
+fn bid_body(instance_id: i32, bid: i64) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_i32(instance_id);
+    w.write_i64(bid);
+    w.into_bytes()
+}
+
+/// Java `reduceItemCount` → `Player.reduceAdena(…, true)`: the escrow shows
+/// in the inventory and says how much adena went.
+#[test]
+fn a_bid_shows_the_adena_it_takes() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    drain(&mut rx);
+    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED));
+    assert_eq!(ia_adena(&world, 100), 350_000);
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1));
+}
+
+/// Short of adena: Java's "not enough adena", then the bid refusal (which
+/// Java repeats; once here).
+#[test]
+fn a_bid_without_the_adena_is_refused_once() {
+    let (mut world, mut rx) = bidding_world_rx(100, 120_000);
+    drain(&mut rx);
+    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA));
+    let refusals = out
+        .iter()
+        .filter(|p| sysmsg_id(p) == Some(sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA_FOR_THIS_BID))
+        .count();
+    assert_eq!(refusals, 1);
+    assert_eq!(ia_adena(&world, 100), 120_000);
+}
+
+/// Java `increaseItemCount` → `Player.addAdena(…, true)`: the refund shows
+/// and is announced.
+#[test]
+fn a_canceled_bid_refund_is_announced() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    let _rx2 = second_bidder(&mut world, 200, 500_000);
+    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
+    item_auction::register_bid(&mut world, 31113, 2, 200, 200_000);
+    drain(&mut rx);
+    assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_EARNED_S1_ADENA));
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_CANCELED_YOUR_BID));
+    assert_eq!(ia_adena(&world, 100), 500_000);
+}
+
+/// Java `onPlayerBid`: a bid equal to the highest is taken but does not lead;
+/// the earlier bidder stays in front and is not told they were outbid.
+#[test]
+fn an_equal_bid_leaves_the_earlier_bidder_in_front() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    let _rx2 = second_bidder(&mut world, 200, 500_000);
+    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
+    drain(&mut rx);
+    item_auction::register_bid(&mut world, 31113, 2, 200, 150_000);
+    assert_eq!(ia_adena(&world, 200), 350_000, "the equal bid is escrowed");
+    let a = &world.item_auctions.auctions[&1];
+    assert_eq!(a.highest_bid().unwrap().player_obj_id, 100);
+    assert!(!has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA
+    ));
+    // A higher bid does take the lead, and says so.
+    item_auction::register_bid(&mut world, 31113, 2, 200, 160_000);
+    assert_eq!(
+        world.item_auctions.auctions[&1]
+            .highest_bid()
+            .unwrap()
+            .player_obj_id,
+        200
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA
+    ));
+}
+
+/// Java `onAuctionFinished`: "auction has ended" to every bidder, a canceled
+/// one included, and the winner is told where the item went.
+#[test]
+fn the_end_of_an_auction_is_told_to_bidders_and_the_winner() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    let mut rx2 = second_bidder(&mut world, 200, 500_000);
+    register_reward_template(&mut world);
+    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
+    item_auction::register_bid(&mut world, 31113, 2, 200, 200_000);
+    assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
+    drain(&mut rx);
+    drain(&mut rx2);
+
+    item_auction::run_state_task(&mut world, 1);
+
+    let loser = drain(&mut rx);
+    assert!(has_sm(&loser, sm_ids::S1_S_AUCTION_HAS_ENDED));
+    assert!(!has_sm(
+        &loser,
+        sm_ids::YOU_HAVE_BID_THE_HIGHEST_PRICE_AND_HAVE_WON_THE_ITEM_THE_ITEM_CAN_BE_FOUND_IN_YOUR_PERSONAL_WAREHOUSE
+    ));
+    let winner = drain(&mut rx2);
+    assert!(has_sm(&winner, sm_ids::S1_S_AUCTION_HAS_ENDED));
+    assert!(has_sm(
+        &winner,
+        sm_ids::YOU_HAVE_BID_THE_HIGHEST_PRICE_AND_HAVE_WON_THE_ITEM_THE_ITEM_CAN_BE_FOUND_IN_YOUR_PERSONAL_WAREHOUSE
+    ));
+    assert_eq!(warehouse_count(&world, 200, 9901), 1);
+}
+
+/// `ItemAuctionLink` "show" outside an auction: Java adds when the next one
+/// begins. The command word is matched case-insensitively.
+#[test]
+fn the_auctioneer_names_the_next_auction_outside_the_auction_hour() {
+    let mut world = world_with_instance(31113);
+    item_auction::on_loaded(&mut world, 1, vec![]);
+    let rt = world.item_auctions.instances[&31113];
+    assert!(rt.current.is_none() && rt.next.is_some());
+    let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 31113, "Folk", 70, 0, 0, 0);
+    drain(&mut rx);
+
+    item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction SHOW");
+
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD));
+    let text = out.iter().find_map(|p| sysmsg_text(p)).expect("next-auction line");
+    assert!(
+        text.starts_with("The next auction will begin on the "),
+        "{text}"
+    );
+}
+
+/// Java `ItemAuctionLink` with `AltItemAuctionEnabled` off: any NPC answers
+/// that it is not an auction period.
+#[test]
+fn with_auctions_off_the_link_says_it_is_not_an_auction_period() {
+    let (mut world, _tx, _rx, _link) = test_world();
+    world.cfg.general.alt_item_auction_enabled = false;
+    let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 34328, "Folk", 70, 0, 0, 0);
+    drain(&mut rx);
+    item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction show");
+    assert!(has_sm(&drain(&mut rx), sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD));
+}
+
+/// Java `isItemAuctionPolling`: for two seconds after `RequestInfoItemAuction`
+/// answered with the window, the "show" link is refused.
+#[test]
+fn the_show_link_waits_while_the_window_polls() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    add_test_npc(&mut world, NPC_OID, 31113, "Folk", 70, 0, 0, 0);
+    drain(&mut rx);
+
+    item_auction::on_request_info(&mut world, 1, &instance_body(31113));
+    assert_eq!(auction_infos(&drain(&mut rx)), 1);
+    item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction show");
+    assert_eq!(auction_infos(&drain(&mut rx)), 0, "refused while polling");
+
+    world.tick += 20; // 2 s
+    item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction show");
+    assert_eq!(auction_infos(&drain(&mut rx)), 1);
+}
+
+/// `RequestBidItemAuction` drops only bids past `MaxAdena`; one above Java's
+/// 100 bn bid cap but under it gets the cap message.
+#[test]
+fn a_bid_past_the_bid_cap_is_told_so() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    world.cfg.character.max_adena = 9_999_999_999_999;
+    drain(&mut rx);
+    item_auction::on_request_bid(&mut world, 1, &bid_body(31113, 200_000_000_000));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THE_HIGHEST_BID_IS_OVER_999_9_BILLION_THEREFORE_YOU_CANNOT_PLACE_A_BID
+    ));
+}
+
+/// `RequestBidItemAuction`'s transaction flood check answers in words.
+#[test]
+fn bidding_too_fast_is_told() {
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+        &commons::config::PropertiesParser::from_content(
+            "FloodProtector.ini",
+            "FloodProtectorTransactionInterval = 10\n",
+        ),
+    );
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::REQUEST_BID_ITEM_AUCTION, &bid_body(31113, 150_000)),
+    );
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::REQUEST_BID_ITEM_AUCTION, &bid_body(31113, 160_000)),
+    );
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t == "You are bidding too fast.")
+    );
+    assert_eq!(
+        world.item_auctions.auctions[&1]
+            .highest_bid()
+            .unwrap()
+            .last_bid,
+        150_000
+    );
+}
+
+/// Java `loadAuction`: a configured instance's auction whose times are
+/// inverted or whose catalogue item is gone is dropped at boot; another
+/// instance's auctions are never looked at.
+#[test]
+fn a_broken_auction_is_dropped_at_boot() {
+    let mut world = world_with_instance(31113);
+    let no_item = ItemAuction::new(7, 31113, 99, 1_000, 2_000, AuctionState::Created);
+    let no_time = ItemAuction::new(8, 31113, 1, 2_000, 2_000, AuctionState::Created);
+    let elsewhere = ItemAuction::new(9, 555, 99, 1_000, 2_000, AuctionState::Created);
+    item_auction::on_loaded(&mut world, 10, vec![no_item, no_time, elsewhere]);
+    assert!(!world.item_auctions.auctions.contains_key(&7));
+    assert!(!world.item_auctions.auctions.contains_key(&8));
+    assert!(world.item_auctions.auctions.contains_key(&9));
 }

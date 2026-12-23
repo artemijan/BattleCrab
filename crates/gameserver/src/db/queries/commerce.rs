@@ -58,6 +58,15 @@ pub(crate) async fn load_item_auctions(
         }
     }
 
+    // Java's `ItemAuction` constructor: the lead goes to the first of the
+    // highest bids, in load order.
+    for a in &mut auctions {
+        let bidders: Vec<i32> = a.bids.iter().map(|b| b.player_obj_id).collect();
+        for p in bidders {
+            a.note_bid(p);
+        }
+    }
+
     let next_id = auctions.iter().map(|a| a.auction_id).max().unwrap_or(0) + 1;
     (next_id, auctions)
 }

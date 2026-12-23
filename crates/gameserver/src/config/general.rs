@@ -586,8 +586,8 @@ pub struct GeneralConfig {
     pub allow_race: bool,
 
     /// `AltItemAuctionEnabled`: whether the item-auction house runs (G30.5).
-    /// Dist ships `True`, but `ItemAuctions.xml` is empty, so nothing auctions
-    /// until an operator adds instances.
+    /// Dist ships `True` (Java's default too), with one instance in
+    /// `ItemAuctions.xml`: the Giran auctioneer on Saturdays.
     pub alt_item_auction_enabled: bool,
     /// `AltItemAuctionExpiredAfter` (days, dist 14): how long a finished auction
     /// + its bids linger before cleanup / after which a bid can't be canceled.
@@ -832,8 +832,7 @@ impl GeneralConfig {
             allow_mail: p.get_bool("AllowMail", true),
             allow_attachments: p.get_bool("AllowAttachments", true),
             allow_race: p.get_bool("AllowRace", d.allow_race),
-            alt_item_auction_enabled: p
-                .get_bool("AltItemAuctionEnabled", d.alt_item_auction_enabled),
+            alt_item_auction_enabled: p.get_bool("AltItemAuctionEnabled", true),
             alt_item_auction_expired_after_days: p.get_int("AltItemAuctionExpiredAfter", 14),
             // Java parses seconds then converts to millis for the extend amount.
             alt_item_auction_time_extends_on_bid: p.get_int("AltItemAuctionTimeExtendsOnBid", 0)
@@ -948,6 +947,14 @@ mod tests {
             g.alt_item_auction_enabled,
             "AltItemAuctionEnabled=True on this dist"
         );
+    }
+
+    /// Java's code default for `AltItemAuctionEnabled` is `true`: an ini
+    /// without the key still runs the item auctions.
+    #[test]
+    fn item_auctions_run_when_the_key_is_missing() {
+        let g = GeneralConfig::from_parser(&PropertiesParser::from_content("General.ini", ""));
+        assert!(g.alt_item_auction_enabled);
     }
 
     /// The dist ground-item auto-destroy block: NPC drops decay after 600 s,

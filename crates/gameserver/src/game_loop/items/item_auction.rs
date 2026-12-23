@@ -14,7 +14,7 @@ use tracing::info;
 use crate::db::DbCommand;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client as send_sm};
 use crate::game_loop::npc;
-use crate::model::inventory::Inventory;
+use crate::model::components::commerce::ItemAuctionPolledAt;
 use crate::model::item_auction::{AuctionState, ExtendState, ItemAuction};
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
@@ -29,6 +29,8 @@ const MAX_BID: i64 = 100_000_000_000;
 const EXTEND_WINDOW_MILLIS: i64 = 10 * MILLIS_PER_MINUTE;
 const EXTEND_5_MILLIS: i64 = 5 * MILLIS_PER_MINUTE;
 const EXTEND_3_MILLIS: i64 = 3 * MILLIS_PER_MINUTE;
+/// Java `isItemAuctionPolling`'s window.
+const POLLING_MILLIS: u64 = 2_000;
 
 /// Boot restore (Java `ItemAuctionManager` constructor), driven by
 /// `DbEvent::ItemAuctionsLoaded`: gate on `AltItemAuctionEnabled`, seed the
@@ -42,15 +44,22 @@ pub(crate) fn on_loaded(world: &mut World, next_auction_id: i32, auctions: Vec<I
     world.item_auctions.next_auction_id = next_auction_id.max(1);
     world.item_auctions.auctions = auctions.into_iter().map(|a| (a.auction_id, a)).collect();
 
-    // Drop finished auctions past the expiry window (Java `loadAuction` returns
-    // null → `deleteAuction` for a stale finished auction).
+    // Java `loadAuction` returns null, and the row goes, for a configured
+    // instance's auction that starts no earlier than it ends, whose catalogue
+    // item is gone, or that finished past the expiry window.
     let now = commons::util::now_millis();
     let expiry = world.cfg.general.alt_item_auction_expired_after_days as i64 * 86_400_000;
-    let expired: Vec<i32> = world
+    let w: &World = world;
+    let expired: Vec<i32> = w
         .item_auctions
         .auctions
         .values()
-        .filter(|a| a.state == AuctionState::Finished && a.starting_time < now - expiry)
+        .filter(|a| {
+            w.data.item_auctions.get(a.instance_id).is_some()
+                && (a.starting_time >= a.ending_time
+                    || catalogue_item(w, a.instance_id, a.auction_item_id).is_none()
+                    || (a.state == AuctionState::Finished && a.starting_time < now - expiry))
+        })
         .map(|a| a.auction_id)
         .collect();
     for id in expired {
@@ -233,10 +242,17 @@ fn reschedule_for_extend(world: &mut World, auction_id: i32) -> bool {
     true
 }
 
-/// Java `onAuctionFinished`: hand the won item to the highest bidder's
-/// warehouse (online → the live component; offline → a direct DB insert), then
-/// clear the canceled bids. With no bids the auction simply closes.
+/// Java `onAuctionFinished`: tell every bidder it ended, hand the won item to
+/// the highest bidder's warehouse (online → the live component and a message;
+/// offline → a direct DB insert), then clear the canceled bids. With no bids
+/// the auction simply closes.
 fn on_auction_finished(world: &mut World, auction_id: i32) {
+    broadcast_to_bidders(
+        world,
+        auction_id,
+        sm_ids::S1_S_AUCTION_HAS_ENDED,
+        &[SmParam::Int(auction_id)],
+    );
     let Some(a) = world.item_auctions.auctions.get(&auction_id) else {
         return;
     };
@@ -265,6 +281,11 @@ fn on_auction_finished(world: &mut World, auction_id: i32) {
                 wh.0.insert_instance(data, oid, item_id, count, enchant, -1);
             }
         }
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            winner,
+            sm_ids::YOU_HAVE_BID_THE_HIGHEST_PRICE_AND_HAVE_WON_THE_ITEM_THE_ITEM_CAN_BE_FOUND_IN_YOUR_PERSONAL_WAREHOUSE,
+        );
     } else if let Some(object_id) = world.alloc_object_id() {
         // Offline: write the item row directly (Java's offline branch).
         let _ = world.db.send(DbCommand::StoreOfflineWarehouseItem {
@@ -472,7 +493,10 @@ pub(crate) fn register_bid(
             bid - b.last_bid
         }
     };
-    if !reduce_adena(world, player, charge) {
+    // `reduceItemCount` → `Player.reduceAdena(…, true)`: the adena update and
+    // its message, or "not enough adena" and then this one. Java sends this
+    // one twice (its caller repeats it); once here.
+    if !inventory::reduce_adena(world, client_id, player, charge) {
         send_sm(
             world,
             client_id,
@@ -481,32 +505,30 @@ pub(crate) fn register_bid(
         return;
     }
 
-    // Record the bid.
-    let prev_highest_player = world
-        .item_auctions
-        .auctions
-        .get(&auction_id)
-        .and_then(|a| a.highest_bid())
-        .map(|b| b.player_obj_id);
-    {
-        let a = world.item_auctions.auctions.get_mut(&auction_id).unwrap();
-        match a.bids.iter_mut().find(|b| b.player_obj_id == player) {
-            Some(b) => b.last_bid = bid,
-            None => a.bids.push(crate::model::item_auction::ItemAuctionBid {
-                player_obj_id: player,
-                last_bid: bid,
-            }),
-        }
+    // Record the bid; it leads only if strictly above the highest one.
+    let Some(a) = world.item_auctions.auctions.get_mut(&auction_id) else {
+        return;
+    };
+    let prev_highest_player = a.highest_bid().map(|b| b.player_obj_id);
+    match a.bids.iter_mut().find(|b| b.player_obj_id == player) {
+        Some(b) => b.last_bid = bid,
+        None => a.bids.push(crate::model::item_auction::ItemAuctionBid {
+            player_obj_id: player,
+            last_bid: bid,
+        }),
     }
+    a.note_bid(player);
+    let new_highest_player = a.highest_bid().map(|b| b.player_obj_id);
     let _ = world.db.send(DbCommand::StoreItemAuctionBid {
         auction_id,
         player_obj_id: player,
         bid,
     });
 
-    // Notify a displaced previous highest bidder (Java `onPlayerBid`).
+    // Notify a displaced previous highest bidder (Java `onPlayerBid`; Java
+    // leaves the `$s1` empty).
     if let Some(prev) = prev_highest_player
-        && prev != player
+        && new_highest_player != Some(prev)
         && let Some(cid) = crate::game_loop::helpers::client_for_player(world, prev)
     {
         send_to_client(
@@ -587,12 +609,14 @@ fn apply_ending_extend(world: &mut World, auction_id: i32, player: i32) {
             world,
             auction_id,
             sm_ids::BIDDER_EXISTS_THE_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_5_MIN,
+            &[],
         );
     } else if extended_3 {
         broadcast_to_bidders(
             world,
             auction_id,
             sm_ids::BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MIN,
+            &[],
         );
     }
 }
@@ -638,7 +662,11 @@ pub(crate) fn cancel_bid(world: &mut World, auction_id: i32, client_id: u32, pla
         return false;
     }
 
-    add_adena(world, player, bid.last_bid);
+    // `increaseItemCount` → `Player.addAdena(…, true)`: the adena update and
+    // "You have earned s1 adena".
+    if bid.last_bid > 0 {
+        inventory::give_item_with_earned_message(world, client_id, player, ADENA_ID, bid.last_bid);
+    }
     let finished = matches!(state_of(world, auction_id), AuctionState::Finished);
     if let Some(a) = world.item_auctions.auctions.get_mut(&auction_id)
         && let Some(b) = a.bids.iter_mut().find(|b| b.player_obj_id == player)
@@ -675,54 +703,84 @@ pub(crate) fn link_bypass(
     npc_oid: i32,
     command: &str,
 ) {
-    // No npc there ⇒ id 0, which never matches an auction instance below.
-    let instance_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
-    if !world.item_auctions.instances.contains_key(&instance_id) {
+    // Java answers any NPC this way while the auctions are off.
+    if !world.cfg.general.alt_item_auction_enabled {
+        send_sm(world, client_id, sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD);
         return;
     }
-    match command.split_whitespace().nth(1) {
-        Some("show") => match world.item_auctions.instances[&instance_id].current {
-            Some(cur) => {
-                let pkt = build_info_packet(
-                    world,
-                    false,
-                    cur,
-                    world.item_auctions.instances[&instance_id].next,
-                );
-                send_to_client(world, client_id, pkt);
-            }
-            None => send_sm(world, client_id, sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD),
-        },
-        Some("cancel") => {
-            // Cancel every held bid across this instance's auctions (Java
-            // `getAuctionsByBidder`).
-            let ids: Vec<i32> = world
-                .item_auctions
-                .auctions_for(instance_id)
-                .filter(|a| a.state != AuctionState::Created && a.bid_of(player).is_some())
-                .map(|a| a.auction_id)
-                .collect();
-            let mut returned = false;
-            for id in ids {
-                if cancel_bid(world, id, client_id, player) {
-                    returned = true;
-                }
-            }
-            if !returned {
-                send_sm(
+    // No npc there ⇒ id 0, which never matches an auction instance below.
+    let instance_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+    let Some(rt) = world.item_auctions.instances.get(&instance_id).copied() else {
+        return;
+    };
+    let cmd = command.split_whitespace().nth(1).unwrap_or("");
+    if cmd.eq_ignore_ascii_case("show") {
+        // `canUseItemAuction`, then `isItemAuctionPolling`: refused silently.
+        if !crate::game_loop::client::flood::gate(
+            world,
+            client_id,
+            crate::config::flood_protector::FloodAction::ItemAuction,
+        ) || is_polling(world, player)
+        {
+            return;
+        }
+        let Some(cur) = rt.current else {
+            send_sm(world, client_id, sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD);
+            if let Some(next) = rt.next.and_then(|id| world.item_auctions.auctions.get(&id)) {
+                // Java's `SimpleDateFormat("HH:mm:ss dd.MM.yyyy")`, in UTC.
+                let (y, mo, d, h, mi, s) = commons::util::civil_from_millis(next.starting_time);
+                crate::game_loop::helpers::send_message(
                     world,
                     client_id,
-                    sm_ids::THERE_ARE_NO_OFFERINGS_I_OWN_OR_I_MADE_A_BID_FOR,
+                    &format!(
+                        "The next auction will begin on the {h:02}:{mi:02}:{s:02} {d:02}.{mo:02}.{y:04}."
+                    ),
                 );
             }
+            return;
+        };
+        let pkt = build_info_packet(world, false, cur, rt.next);
+        send_to_client(world, client_id, pkt);
+    } else if cmd.eq_ignore_ascii_case("cancel") {
+        // Cancel every held bid across this instance's auctions (Java
+        // `getAuctionsByBidder`).
+        let ids: Vec<i32> = world
+            .item_auctions
+            .auctions_for(instance_id)
+            .filter(|a| a.state != AuctionState::Created && a.bid_of(player).is_some())
+            .map(|a| a.auction_id)
+            .collect();
+        let mut returned = false;
+        for id in ids {
+            if cancel_bid(world, id, client_id, player) {
+                returned = true;
+            }
         }
-        _ => {}
+        if !returned {
+            send_sm(
+                world,
+                client_id,
+                sm_ids::THERE_ARE_NO_OFFERINGS_I_OWN_OR_I_MADE_A_BID_FOR,
+            );
+        }
     }
 }
 
+/// Java `Player.isItemAuctionPolling`: an auction window was sent in answer
+/// to `RequestInfoItemAuction` less than two seconds ago.
+fn is_polling(world: &World, player: i32) -> bool {
+    world
+        .objects
+        .get_component::<ItemAuctionPolledAt>(&player)
+        .is_some_and(|&ItemAuctionPolledAt(tick)| {
+            world.tick < tick + crate::scheduler::ms_to_ticks(POLLING_MILLIS)
+        })
+}
+
 /// `RequestBidItemAuction` (Ex 0x36): read `(instanceId, bid)` and bid on the
-/// instance's current auction (Java `RequestBidItemAuction.runImpl`;
-/// `Inventory.MAX_ADENA` is the same cap as `MAX_BID`).
+/// instance's current auction (Java `RequestBidItemAuction.runImpl`). The
+/// packet's own cap is `Inventory.MAX_ADENA` (`MaxAdena`); a bid between that
+/// and `MAX_BID` gets `register_bid`'s message.
 pub(crate) fn on_request_bid(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = player_of(world, client_id) else {
         return;
@@ -731,7 +789,7 @@ pub(crate) fn on_request_bid(world: &mut World, client_id: u32, body: &[u8]) {
     let (Some(instance_id), Some(bid)) = (r.read_i32(), r.read_i64()) else {
         return;
     };
-    if !(0..=MAX_BID).contains(&bid) {
+    if !(0..=world.cfg.character.max_adena).contains(&bid) {
         return;
     }
     register_bid(world, instance_id, client_id, player, bid);
@@ -740,6 +798,9 @@ pub(crate) fn on_request_bid(world: &mut World, client_id: u32, body: &[u8]) {
 /// `RequestInfoItemAuction` (Ex 0x37): read `instanceId` and send its current
 /// auction window (Java `RequestInfoItemAuction.runImpl`).
 pub(crate) fn on_request_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = player_of(world, client_id) else {
+        return;
+    };
     let mut r = commons::network::PacketReader::new(body);
     let Some(instance_id) = r.read_i32() else {
         return;
@@ -748,6 +809,11 @@ pub(crate) fn on_request_info(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     if let Some(cur) = rt.current {
+        // `updateLastItemAuctionRequest`.
+        let tick = world.tick;
+        world
+            .objects
+            .add_components(&player, ItemAuctionPolledAt(tick));
         let pkt = build_info_packet(world, true, cur, rt.next);
         send_to_client(world, client_id, pkt);
     }
@@ -822,36 +888,14 @@ fn catalogue_item(
         .find(|it| it.auction_item_id == auction_item_id)
 }
 
-fn reduce_adena(world: &mut World, player: i32, count: i64) -> bool {
-    let Some(inv) = world.objects.get_component::<Inventory>(&player) else {
-        return false;
-    };
-    if inv.adena() < count {
-        return false;
-    }
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        inv.remove_item(ADENA_ID, count);
-    }
-    true
-}
-
-fn add_adena(world: &mut World, player: i32, count: i64) {
-    if count > 0 {
-        inventory::add_inventory_item(world, player, ADENA_ID, count);
-    }
-}
-
-fn broadcast_to_bidders(world: &World, auction_id: i32, sm_id: i16) {
+/// Java `broadcastToAllBidders(Internal)`: every online player with a bid on
+/// the auction, a canceled one included.
+fn broadcast_to_bidders(world: &World, auction_id: i32, sm_id: i16, params: &[SmParam]) {
     let Some(a) = world.item_auctions.auctions.get(&auction_id) else {
         return;
     };
     for b in &a.bids {
-        if b.is_canceled() {
-            continue;
-        }
-        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, b.player_obj_id) {
-            send_sm(world, cid, sm_id);
-        }
+        crate::game_loop::helpers::send_sm_to_player(world, b.player_obj_id, sm_id, params);
     }
 }
 

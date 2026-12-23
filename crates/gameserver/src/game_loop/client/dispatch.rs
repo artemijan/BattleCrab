@@ -649,6 +649,10 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
     if let Some(action) = flood::action_for_ex_opcode(sub)
         && !flood::gate(world, client_id, action)
     {
+        // `RequestBidItemAuction` is the one refusal Java words.
+        if sub == exop::REQUEST_BID_ITEM_AUCTION {
+            crate::game_loop::helpers::send_message(world, client_id, "You are bidding too fast.");
+        }
         return;
     }
     match sub {
