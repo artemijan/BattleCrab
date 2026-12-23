@@ -5,9 +5,12 @@
 //! <event>`, so this script's **name is load-bearing**.
 //!
 //! The boss-side machinery (spawn/awakening/combat) lives in
-//! [`baium`].
+//! [`baium`]; this script carries its NPC hooks — Baium's `onCreatureSee` and
+//! `onSpellFinished`, the archangels' `onAttack`.
 
-use crate::game_loop::baium::{self, ANG_VORTEX, BAIUM_STONE, FABRIC, TELE_CUBE};
+use crate::game_loop::baium::{
+    self, ANG_VORTEX, ARCHANGEL, BAIUM, BAIUM_STONE, FABRIC, TELE_CUBE,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub struct Baium;
@@ -32,6 +35,29 @@ impl QuestScript for Baium {
         // Only the vortex has a script-dir landing page. The cube and the statue
         // use their `data/html/default/` htmls, served by the core.
         &[ANG_VORTEX]
+    }
+    fn creature_see_npcs(&self) -> &[i32] {
+        &[BAIUM]
+    }
+    fn spell_finished_npcs(&self) -> &[i32] {
+        &[BAIUM]
+    }
+    /// Baium's own `onAttack` runs from the damage path; the archangels'
+    /// comes through here.
+    fn attack_npcs(&self) -> &[i32] {
+        &[ARCHANGEL]
+    }
+
+    fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
+        baium::on_creature_see(ctx.world, ctx.npc, creature);
+    }
+
+    fn on_spell_finished(&self, ctx: &mut QuestCtx, _skill_id: i32) {
+        baium::on_spell_finished(ctx.world, ctx.npc);
+    }
+
+    fn on_attack(&self, ctx: &mut QuestCtx) {
+        baium::on_archangel_attacked(ctx.world, ctx.npc, ctx.player);
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

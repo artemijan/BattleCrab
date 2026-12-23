@@ -6,7 +6,11 @@
 //!
 //! The cubic has no first-talk: it speaks through `html/default/31859.htm`
 //! (the ordinary default-chat path), whose button carries the named bypass.
+//!
+//! The script's NPC hooks are Antharas's too: his `onSpellFinished` and the
+//! Dragon Bombers' `onAggroRangeEnter` / `onAttack` / `onMoveFinished`.
 
+use crate::game_loop::antharas::{ANTHARAS, BOMBER};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const HEART: i32 = 13001;
@@ -33,6 +37,36 @@ impl QuestScript for AntharasHeart {
     fn first_talk_npcs(&self) -> &[i32] {
         &[HEART]
     }
+    fn spell_finished_npcs(&self) -> &[i32] {
+        &[ANTHARAS]
+    }
+    fn aggro_enter_npcs(&self) -> &[i32] {
+        &[BOMBER]
+    }
+    fn attack_npcs(&self) -> &[i32] {
+        &[BOMBER]
+    }
+    fn move_finished_npcs(&self) -> &[i32] {
+        &[BOMBER]
+    }
+
+    fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
+        crate::game_loop::antharas::on_spell_finished(ctx.world, ctx.npc, skill_id);
+    }
+
+    /// A player walked into a bomber's aggro range: it goes off on them.
+    fn on_aggro_range_enter(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::antharas::bomber_explode(ctx.world, ctx.npc, ctx.player);
+    }
+
+    fn on_attack(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::antharas::on_bomber_attacked(ctx.world, ctx.npc, ctx.player);
+    }
+
+    /// A bomber reached its point on the rim: it goes off on nobody.
+    fn on_move_finished(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::antharas::bomber_explode(ctx.world, ctx.npc, 0);
+    }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         // The Heart's window comes from `on_first_talk`; the cubic talks
@@ -50,7 +84,9 @@ impl QuestScript for AntharasHeart {
             // `13001.html`: `Script Antharas ENTER`.
             "ENTER" => {
                 let player = ctx.player;
-                crate::game_loop::antharas::heart_enter(ctx.world, player).map(str::to_string)
+                let heart = ctx.npc;
+                crate::game_loop::antharas::heart_enter(ctx.world, player, heart)
+                    .map(str::to_string)
             }
             // `html/default/31859.htm`: `Script Antharas EXIT`.
             "EXIT" => {

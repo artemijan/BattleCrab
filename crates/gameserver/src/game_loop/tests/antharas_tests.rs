@@ -300,7 +300,7 @@ fn a_solo_player_with_a_stone_is_admitted() {
     give_stone(&mut world, LEADER);
 
     assert_eq!(
-        crate::game_loop::antharas::try_enter(&mut world, LEADER),
+        crate::game_loop::antharas::try_enter(&mut world, LEADER, LEADER),
         EntryVerdict::Admitted(vec![LEADER])
     );
 }
@@ -312,7 +312,7 @@ fn no_stone_no_entry() {
     let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
 
     assert_eq!(
-        crate::game_loop::antharas::try_enter(&mut world, LEADER),
+        crate::game_loop::antharas::try_enter(&mut world, LEADER, LEADER),
         EntryVerdict::NoStone
     );
 }
@@ -331,7 +331,7 @@ fn the_boss_state_is_checked_before_the_ticket() {
         world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = status;
 
         assert_eq!(
-            crate::game_loop::antharas::try_enter(&mut world, LEADER),
+            crate::game_loop::antharas::try_enter(&mut world, LEADER, LEADER),
             expected
         );
     }
@@ -348,7 +348,7 @@ fn a_party_member_cannot_let_the_group_in() {
     give_stone(&mut world, MEMBER);
 
     assert_eq!(
-        crate::game_loop::antharas::try_enter(&mut world, MEMBER),
+        crate::game_loop::antharas::try_enter(&mut world, MEMBER, MEMBER),
         EntryVerdict::NotLeader
     );
 }
@@ -373,7 +373,7 @@ fn the_leader_brings_only_nearby_members() {
     );
     give_stone(&mut world, LEADER);
 
-    match crate::game_loop::antharas::try_enter(&mut world, LEADER) {
+    match crate::game_loop::antharas::try_enter(&mut world, LEADER, LEADER) {
         EntryVerdict::Admitted(v) => {
             assert!(
                 v.contains(&LEADER) && v.contains(&MEMBER),
@@ -401,13 +401,13 @@ fn a_group_too_large_for_the_remaining_room_is_refused() {
 
     // 199 already inside: room for one, and the party is two.
     assert_eq!(
-        crate::game_loop::antharas::try_enter_with_occupancy(&mut world, LEADER, 199),
+        crate::game_loop::antharas::try_enter_with_occupancy(&mut world, LEADER, LEADER, 199),
         EntryVerdict::LairFull,
         "refused outright rather than admitting only the leader"
     );
     // Room for both, and they get in.
     assert!(matches!(
-        crate::game_loop::antharas::try_enter_with_occupancy(&mut world, LEADER, 198),
+        crate::game_loop::antharas::try_enter_with_occupancy(&mut world, LEADER, LEADER, 198),
         EntryVerdict::Admitted(_)
     ));
 }
@@ -437,11 +437,11 @@ fn a_command_channel_enters_under_its_leader() {
     give_stone(&mut world, other_leader);
 
     assert_eq!(
-        crate::game_loop::antharas::try_enter(&mut world, other_leader),
+        crate::game_loop::antharas::try_enter(&mut world, other_leader, other_leader),
         EntryVerdict::NotLeader,
         "a party leader inside a channel does not lead it"
     );
-    match crate::game_loop::antharas::try_enter(&mut world, LEADER) {
+    match crate::game_loop::antharas::try_enter(&mut world, LEADER, LEADER) {
         EntryVerdict::Admitted(mut v) => {
             v.sort_unstable();
             assert_eq!(v, vec![LEADER, MEMBER, other_leader, other_member]);
@@ -458,7 +458,7 @@ fn a_full_lair_refuses_immediately() {
     give_stone(&mut world, LEADER);
 
     assert_eq!(
-        crate::game_loop::antharas::try_enter_with_occupancy(&mut world, LEADER, 200),
+        crate::game_loop::antharas::try_enter_with_occupancy(&mut world, LEADER, LEADER, 200),
         EntryVerdict::LairFull
     );
 }
@@ -656,6 +656,8 @@ fn a_hit_makes_antharas_cast() {
         level: 1,
         ..Default::default()
     });
+    // In combat: the hit's own `addDamageHate` already ran.
+    add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
     while rx.try_recv().is_ok() {}
 
     // No jitter, then the tail's opening roll.
@@ -691,6 +693,7 @@ fn a_second_hit_mid_cast_starts_nothing() {
         hit_time: 5_000,
         ..Default::default()
     });
+    add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
     for _ in 0..3 {
         world.force_roll(0);
     }
@@ -728,7 +731,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
     while rx2.try_recv().is_ok() {}
 
     assert_eq!(
-        crate::game_loop::antharas::heart_enter(&mut world, LEADER),
+        crate::game_loop::antharas::heart_enter(&mut world, LEADER, LEADER),
         None,
         "admitted"
     );
@@ -753,7 +756,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
     // must NOT restart.
     advance_ticks(&mut world, 10 * 60 * 10);
     assert_eq!(
-        crate::game_loop::antharas::heart_enter(&mut world, MEMBER),
+        crate::game_loop::antharas::heart_enter(&mut world, MEMBER, MEMBER),
         None,
         "second entrant admitted"
     );
@@ -823,13 +826,13 @@ fn the_heart_serves_the_refusal_htmls() {
     let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
 
     assert_eq!(
-        crate::game_loop::antharas::heart_enter(&mut world, LEADER),
+        crate::game_loop::antharas::heart_enter(&mut world, LEADER, LEADER),
         Some("13001-03.html"),
         "no stone"
     );
     world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = 3;
     assert_eq!(
-        crate::game_loop::antharas::heart_enter(&mut world, LEADER),
+        crate::game_loop::antharas::heart_enter(&mut world, LEADER, LEADER),
         Some("13001-01.html"),
         "dead boss wins over the missing stone"
     );
@@ -872,7 +875,7 @@ fn a_dead_antharas_stores_three_and_still_respawns() {
         "four-state DEAD"
     );
     assert_eq!(
-        crate::game_loop::antharas::try_enter(&mut world, LEADER),
+        crate::game_loop::antharas::try_enter(&mut world, LEADER, LEADER),
         EntryVerdict::BossDead,
         "a dead boss refuses entry even with the stone"
     );
@@ -1225,19 +1228,51 @@ fn antharas_heals_for_his_current_hp_band() {
     assert!(world.scheduler.len() > before, "the regen beat re-armed");
 }
 
-/// The regen beat stops once the fight is over.
+/// The regen beat stops with Antharas's death.
 #[test]
-fn the_regen_beat_stops_when_the_fight_is_over() {
+fn the_regen_beat_stops_when_antharas_dies() {
     let (mut world, _db, _l) = antharas_world();
     fighting_antharas(&mut world);
     world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = 3; // DEAD
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&ANTHARAS_OID)
+        .unwrap()
+        .dead = true;
     let before = world.scheduler.len();
 
     crate::game_loop::antharas::handle_set_regen(&mut world, ANTHARAS_OID);
 
     assert_eq!(world.scheduler.len(), before, "no re-arm");
     assert_eq!(casting_skill(&world, ANTHARAS_OID), None, "no cast");
+}
+
+/// Java arms `SET_REGEN` in `onSpawn` and never checks the fight's state: a
+/// resting Antharas heals too, and the beat is armed by his spawn, not by the
+/// cinematic.
+#[test]
+fn the_regen_beat_runs_from_his_spawn_at_rest() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = 0; // resting
+    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    let oid = *world.npcs_with_id(ANTHARAS).first().expect("spawned");
+    assert!(
+        world
+            .scheduler
+            .pending_tasks_for_test()
+            .contains(&ScheduledTask::AntharasSetRegen { antharas_oid: oid }),
+        "armed by the spawn"
+    );
+    give_mp(&mut world, oid);
+    world.data.skill_data.insert_for_test(Skill {
+        id: 4125,
+        level: 1,
+        ..Default::default()
+    });
+    crate::game_loop::antharas::handle_set_regen(&mut world, oid);
+    assert_eq!(casting_skill(&world, oid), Some(4125), "healthy band, at rest");
 }
 
 /// **Fifteen idle minutes abandon the fight:** Antharas is parked at his resting
@@ -1533,4 +1568,425 @@ fn a_strider_rider_is_hindered_by_antharas() {
         Some(4258),
         "the rider was hindered"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Round 6: the sandstorm, the bombers and the smaller `manageSkills` legs
+// ---------------------------------------------------------------------------
+
+use crate::game_loop::antharas::{
+    BOMBER, SANDSTORM_IDLE, SANDSTORM_RAISED, SANDSTORM_WALKING, Sandstorm,
+};
+use crate::model::components::combat::CoreAiDisabled;
+
+/// `ANTHARAS_FEAR_MOVE_*`.
+const FEAR_POINT: (i32, i32, i32) = (177_648, 114_816, -7_735);
+
+fn storm(world: &World) -> Sandstorm {
+    world
+        .objects
+        .get_component::<Sandstorm>(&ANTHARAS_OID)
+        .copied()
+        .unwrap_or_default()
+}
+
+fn pending(world: &World, task: &ScheduledTask) -> bool {
+    world.scheduler.pending_tasks_for_test().contains(task)
+}
+
+/// `ANTHARAS_MOUTH_ATTACK = new SkillHolder(4110, 2)`: the Breath Attack goes
+/// out at level 2; everything else at level 1.
+#[test]
+fn the_breath_attack_is_cast_at_level_two() {
+    let (mut world, _db, _l) = skill_world((5000, 5000));
+    wound_to(&mut world, 0.1);
+    let c = choose(&mut world, &[0]).unwrap();
+    assert_eq!((c.skill_id, c.level), (ANTH_MOUTH, 2));
+
+    let (mut world, _db, _l) = skill_world((5000, 5000));
+    let c = choose(&mut world, &[99; 12]).unwrap();
+    assert_eq!((c.skill_id, c.level), (ANTH_NORM_ATTACK, 1));
+}
+
+/// `onSpellFinished` through the real hook: every spell has him choose again a
+/// second later, and a Terror also starts the sandstorm 7 s after.
+#[test]
+fn a_finished_terror_arms_the_sandstorm_and_every_spell_the_next_choice() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+    let manage = ScheduledTask::AntharasManageSkill {
+        antharas_oid: ANTHARAS_OID,
+    };
+    let fear = ScheduledTask::AntharasUsedFear {
+        antharas_oid: ANTHARAS_OID,
+    };
+
+    crate::game_loop::quests::notify_spell_finished(&mut world, ANTHARAS_OID, ANTHARAS, 4112, 0);
+    assert!(pending(&world, &manage), "the next choice in 1 s");
+    assert!(!pending(&world, &fear), "an ordinary attack starts no storm");
+
+    crate::game_loop::quests::notify_spell_finished(&mut world, ANTHARAS_OID, ANTHARAS, 5092, 0);
+    let at = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .find(|(_, t)| *t == fear)
+        .map(|(tick, _)| tick);
+    assert_eq!(at, Some(world.tick + 70), "the short Terror: storm in 7 s");
+}
+
+/// `TID_USED_FEAR`: he lets go of the fight and walks for the middle of the
+/// nest; the arrival check and the five-minute cooldown are armed.
+#[test]
+fn the_sandstorm_walk_takes_his_ai_away() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 179_011, 114_871, -7_704);
+
+    crate::game_loop::antharas::handle_used_fear(&mut world, ANTHARAS_OID);
+
+    assert_eq!(storm(&world).state, SANDSTORM_WALKING);
+    assert!(world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+    assert!(pending(
+        &world,
+        &ScheduledTask::AntharasFearMoveTimeover {
+            antharas_oid: ANTHARAS_OID
+        }
+    ));
+    assert!(pending(
+        &world,
+        &ScheduledTask::AntharasFearCooltime {
+            antharas_oid: ANTHARAS_OID
+        }
+    ));
+}
+
+/// A storm under way, or one on cooldown, starts no second walk; the cooldown
+/// running out opens the way again.
+#[test]
+fn one_sandstorm_per_cooldown() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+    world.objects.add_components(
+        &ANTHARAS_OID,
+        Sandstorm {
+            state: SANDSTORM_RAISED,
+            move_retries: 0,
+        },
+    );
+
+    crate::game_loop::antharas::handle_used_fear(&mut world, ANTHARAS_OID);
+    assert_eq!(storm(&world).state, SANDSTORM_RAISED, "no second walk");
+    assert!(!world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+
+    crate::game_loop::antharas::handle_fear_cooltime(&mut world, ANTHARAS_OID);
+    assert_eq!(storm(&world).state, SANDSTORM_IDLE);
+    crate::game_loop::antharas::handle_used_fear(&mut world, ANTHARAS_OID);
+    assert_eq!(storm(&world).state, SANDSTORM_WALKING, "the next one may start");
+}
+
+/// Arrived exactly on the point: he takes his AI back and every invisible
+/// point sends six bombers — spawned 50-100 off it on each axis, gone in 15 s.
+#[test]
+fn arriving_raises_the_storm_and_its_bombers() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    register_npc_hp(&mut world, BOMBER, "Monster", 99, 1_353.0);
+    world.data.npc_data.insert_for_test({
+        let mut t = crate::data::npc_data::default_template(29077);
+        for i in 1..=6 {
+            t.ai_params
+                .insert(format!("suicide{i}_x"), (177_000 + i * 100).to_string());
+            t.ai_params.insert(format!("suicide{i}_y"), "111400".to_string());
+        }
+        t
+    });
+    add_test_npc(
+        &mut world,
+        ANTHARAS_OID,
+        ANTHARAS,
+        "GrandBoss",
+        85,
+        FEAR_POINT.0,
+        FEAR_POINT.1,
+        FEAR_POINT.2,
+    );
+    world.objects.add_components(
+        &ANTHARAS_OID,
+        (
+            Sandstorm {
+                state: SANDSTORM_WALKING,
+                move_retries: 2,
+            },
+            CoreAiDisabled,
+        ),
+    );
+
+    crate::game_loop::antharas::handle_fear_move_timeover(&mut world, ANTHARAS_OID);
+
+    assert_eq!(
+        storm(&world),
+        Sandstorm {
+            state: SANDSTORM_RAISED,
+            move_retries: 0
+        }
+    );
+    assert!(!world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+    let bombers = npc_oids_where(&mut world, |n| n.npc_id == BOMBER);
+    assert_eq!(bombers.len(), 6, "six from the one point the dist test has");
+    for b in &bombers {
+        let p = *world.objects.get_component::<Position>(b).unwrap();
+        let (dx, dy) = ((p.x - 177_229).abs(), (p.y - 113_298).abs());
+        assert!(
+            (50..=100).contains(&dx) && (50..=100).contains(&dy),
+            "spawned off the point: {p:?}"
+        );
+        assert!(pending(&world, &ScheduledTask::DespawnNpc { npc_oid: *b }));
+    }
+}
+
+/// Not there yet: the walk is re-issued three times past the first check,
+/// then he is put on the point, and the next check raises the storm.
+#[test]
+fn a_walk_that_does_not_arrive_is_retried_then_forced() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 179_011, 114_871, -7_704);
+    world.objects.add_components(
+        &ANTHARAS_OID,
+        Sandstorm {
+            state: SANDSTORM_WALKING,
+            move_retries: 0,
+        },
+    );
+    for retries in 1..=4 {
+        crate::game_loop::antharas::handle_fear_move_timeover(&mut world, ANTHARAS_OID);
+        assert_eq!(storm(&world).move_retries, retries);
+        // Keep him where he is, as if the walk were blocked.
+        world.objects.remove_component::<Movement>(&ANTHARAS_OID);
+        set_position(&mut world, ANTHARAS_OID, (179_011, 114_871, -7_704));
+    }
+    crate::game_loop::antharas::handle_fear_move_timeover(&mut world, ANTHARAS_OID);
+    let p = *world.objects.get_component::<Position>(&ANTHARAS_OID).unwrap();
+    assert_eq!((p.x, p.y, p.z), FEAR_POINT, "put on the point");
+    assert_eq!(storm(&world).state, SANDSTORM_WALKING);
+
+    crate::game_loop::antharas::handle_fear_move_timeover(&mut world, ANTHARAS_OID);
+    assert_eq!(storm(&world).state, SANDSTORM_RAISED);
+}
+
+/// The idle reset drops the sandstorm with the rest of the fight state.
+#[test]
+fn the_idle_reset_ends_a_sandstorm() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+    world.objects.add_components(
+        &ANTHARAS_OID,
+        (
+            BossCombat {
+                last_attack_tick: 0,
+                ..Default::default()
+            },
+            Sandstorm {
+                state: SANDSTORM_WALKING,
+                move_retries: 1,
+            },
+            CoreAiDisabled,
+        ),
+    );
+    world.tick = 9_001;
+
+    crate::game_loop::antharas::handle_check_attack(&mut world, ANTHARAS_OID);
+
+    assert!(world.objects.get_component::<Sandstorm>(&ANTHARAS_OID).is_none());
+    assert!(!world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+}
+
+fn bomber_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>, i32) {
+    let (mut world, db, l) = antharas_world();
+    register_npc_hp(&mut world, BOMBER, "Monster", 99, 1_353.0);
+    world.data.skill_data.insert_for_test(Skill {
+        id: 5042,
+        level: 1,
+        ..Default::default()
+    });
+    let bomber = NPC_OID + 150;
+    add_test_npc(&mut world, bomber, BOMBER, "Monster", 99, 0, 0, 0);
+    (world, db, l, bomber)
+}
+
+/// `onMoveFinished(BOMBER)` through the real hook: it reached its point, so it
+/// casts the Dispel Bomb and dies.
+#[test]
+fn a_bomber_blows_up_where_it_arrives() {
+    let (mut world, _db, _l, bomber) = bomber_world();
+    let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 300, 0);
+    while rx.try_recv().is_ok() {}
+
+    crate::game_loop::quests::dispatch::notify_move_finished(&mut world, bomber, BOMBER);
+
+    assert_eq!(drain_count(&mut rx, 0x48), 1, "the Dispel Bomb went off");
+    assert!(crate::game_loop::helpers::is_dead(&world, bomber));
+}
+
+/// `onAggroRangeEnter(BOMBER)`: a player stepping into its range sets it off.
+#[test]
+fn a_bomber_blows_up_on_whoever_comes_near() {
+    let (mut world, _db, _l, bomber) = bomber_world();
+    let _rx = ingame_caster(&mut world, 1, AP_PLAYER, 50, 0);
+
+    crate::game_loop::quests::notify_aggro_range_enter(&mut world, bomber, BOMBER, AP_PLAYER);
+
+    assert!(crate::game_loop::helpers::is_dead(&world, bomber));
+}
+
+/// `onAttack(BOMBER)`: only a blow from closer than 230 sets it off.
+#[test]
+fn a_close_blow_sets_a_bomber_off_and_a_far_one_does_not() {
+    let (mut world, _db, _l, bomber) = bomber_world();
+    let _rx = ingame_caster(&mut world, 1, AP_PLAYER, 600, 0);
+
+    crate::game_loop::quests::notify_attack(&mut world, AP_PLAYER, bomber, BOMBER, None, false, 10.0);
+    assert!(!crate::game_loop::helpers::is_dead(&world, bomber), "600 away");
+
+    set_position(&mut world, AP_PLAYER, (200, 0, 0));
+    crate::game_loop::quests::notify_attack(&mut world, AP_PLAYER, bomber, BOMBER, None, false, 10.0);
+    assert!(crate::game_loop::helpers::is_dead(&world, bomber), "200 away");
+}
+
+/// `SPAWN_ANTHARAS` takes his AI away for the cinematic; `START_MOVE` gives it
+/// back.
+#[test]
+fn the_cinematic_holds_his_ai_until_he_moves() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = 1; // WAITING
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+
+    crate::game_loop::antharas::handle_spawn_timer(&mut world);
+    assert!(world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+
+    crate::game_loop::antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 5);
+    assert!(!world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+}
+
+/// `manageSkills` returns at once while his AI is off or he is out of combat
+/// (`isCoreAIDisabled() || !isInCombat()`), and acts otherwise.
+#[test]
+fn manage_skills_waits_for_his_ai_and_for_combat() {
+    let (mut world, _db, _l) = skill_world((5000, 5000));
+    give_mp(&mut world, ANTHARAS_OID);
+    world.data.skill_data.insert_for_test(Skill {
+        id: ANTH_NORM_ATTACK,
+        level: 1,
+        ..Default::default()
+    });
+    world.force_roll(0);
+    crate::game_loop::npc::bosses::boss_threat::refresh_threat(
+        &mut world,
+        ANTHARAS_OID,
+        ATTACKER,
+        9_000,
+        9_000,
+    );
+
+    // Out of combat: nothing.
+    crate::game_loop::antharas::manage_and_cast(&mut world, ANTHARAS_OID);
+    assert_eq!(casting_skill(&world, ANTHARAS_OID), None, "out of combat");
+
+    // In combat but his AI off: nothing.
+    add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
+    world.objects.add_components(&ANTHARAS_OID, CoreAiDisabled);
+    crate::game_loop::antharas::manage_and_cast(&mut world, ANTHARAS_OID);
+    assert_eq!(casting_skill(&world, ANTHARAS_OID), None, "AI off");
+
+    // Both: no rotation decay, then every ladder roll misses -> the ordinary
+    // attack.
+    world.objects.remove_component::<CoreAiDisabled>(&ANTHARAS_OID);
+    world.force_rolls([99; 13]);
+    crate::game_loop::antharas::manage_and_cast(&mut world, ANTHARAS_OID);
+    assert_eq!(casting_skill(&world, ANTHARAS_OID), Some(ANTH_NORM_ATTACK));
+}
+
+/// Antharas breaks threat ties his own way: the secondary slot wins a tie with
+/// the primary, and the tertiary has to beat the pick outright.
+#[test]
+fn antharas_breaks_threat_ties_toward_the_secondary() {
+    let (mut world, _db, _l) = antharas_world();
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+    for (oid, x) in [(301, 100), (302, 200), (303, 300)] {
+        add_test_npc(&mut world, oid, BEHEMOTH, "Monster", 80, x, 0, 0);
+    }
+    world.objects.add_components(
+        &ANTHARAS_OID,
+        crate::game_loop::npc::bosses::boss_threat::BossThreat {
+            slots: [(301, 5_000), (302, 5_000), (303, 5_000)],
+        },
+    );
+    world.force_roll(99); // no decay
+    let top = crate::game_loop::npc::bosses::boss_threat::take_top_threat_by(
+        &mut world,
+        ANTHARAS_OID,
+        crate::game_loop::antharas::top_threat_slot,
+    );
+    assert_eq!(top, Some(302), "Baium's first-maximum rule would take 301");
+}
+
+/// `CHECK_ATTACK`: each slot above 10 loses `getRandom(10)`, a slot at 10 or
+/// below is left alone.
+#[test]
+fn check_attack_wears_the_threat_down() {
+    let (mut world, _db, _l) = antharas_world();
+    fighting_antharas(&mut world);
+    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+    world.tick = 1_000;
+    world.objects.add_components(
+        &ANTHARAS_OID,
+        (
+            BossCombat {
+                last_attack_tick: world.tick,
+                ..Default::default()
+            },
+            crate::game_loop::npc::bosses::boss_threat::BossThreat {
+                slots: [(301, 5_000), (302, 8), (303, 3_000)],
+            },
+        ),
+    );
+    world.force_rolls([7, 4]);
+
+    crate::game_loop::antharas::handle_check_attack(&mut world, ANTHARAS_OID);
+
+    let t = world
+        .objects
+        .get_component::<crate::game_loop::npc::bosses::boss_threat::BossThreat>(&ANTHARAS_OID)
+        .unwrap()
+        .slots;
+    assert_eq!(t, [(301, 4_993), (302, 8), (303, 2_996)]);
+}
+
+/// The Heart gathers a party by 3D distance from **itself**: a member 500 off
+/// the leader on the map but 900 below the Heart stays behind.
+#[test]
+fn the_heart_gathers_members_by_3d_distance_from_itself() {
+    let (mut world, _db, _l) = gate_world();
+    let heart = NPC_OID + 160;
+    add_test_npc(&mut world, heart, 13001, "Folk", 80, 0, 0, 0);
+    let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
+    let _rx2 = ingame_caster(&mut world, 2, MEMBER, 900, 0);
+    let below = MEMBER + 1;
+    let _rx3 = ingame_caster(&mut world, 3, below, 500, 0);
+    world.objects.get_component_mut::<Position>(&below).unwrap().z = -900;
+    make_party(&mut world, &[LEADER, MEMBER, below], LootRule::FindersKeepers);
+    give_stone(&mut world, LEADER);
+
+    match crate::game_loop::antharas::try_enter(&mut world, LEADER, heart) {
+        EntryVerdict::Admitted(v) => {
+            assert!(v.contains(&LEADER) && v.contains(&MEMBER), "{v:?}");
+            assert!(!v.contains(&below), "1030 from the Heart: {v:?}");
+        }
+        other => panic!("expected admission, got {other:?}"),
+    }
 }

@@ -5,16 +5,17 @@
 //! also heals himself harder the lower his health (`SET_REGEN`) and resets the
 //! whole fight if left alone for fifteen minutes (`CHECK_ATTACK`).
 //!
-//! Not ported (cosmetic / needs a spell-see hook): the `TID_FEAR` sandstorm
-//! walk with its `BOMBER`/invisible-NPC decorations, and the `onSpellFinished`
-//! 1 s `MANAGE_SKILL` re-arm (the port re-casts from the damage hook instead).
+//! After a Terror (4108 / 5092) he walks into the middle of the nest and calls
+//! a sandstorm of Dragon Bombers (`TID_USED_FEAR` and the fear-move timers),
+//! which run for the walls and blow up on whoever they meet.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::common::{near_leader, players_in_lair_oids};
+use crate::game_loop::common::players_in_lair_oids;
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
+use crate::model::components::combat::CoreAiDisabled;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
@@ -134,10 +135,12 @@ pub(crate) fn handle_wave(world: &mut World, antharas_oid: i32) {
         });
     }
 
+    // `addSpawn(id, npc, true)` is the `isSummonSpawn` overload: the adds
+    // stand exactly where he does, facing his way — no random offset.
     let pos = maybe_position(world, antharas_oid);
     if let Some(p) = pos {
         for npc_id in &spawned {
-            crate::game_loop::npc::spawn_npc_at(world, *npc_id, p.x, p.y, p.z, 0);
+            crate::game_loop::npc::spawn_npc_at(world, *npc_id, p.x, p.y, p.z, p.heading);
         }
     }
 
@@ -285,6 +288,10 @@ const HERO_RANGE: i64 = 4_000;
 /// `START_MOVE` — the cinematic is over: Antharas takes his AI back, names a
 /// hero standing within 4000 to the lair, and walks into the lair.
 fn start_move(world: &mut World, antharas_oid: i32) {
+    // `disableCoreAI(false)`.
+    world
+        .objects
+        .remove_component::<CoreAiDisabled>(&antharas_oid);
     if world.cfg.grand_boss.antharas_recognize_hero
         && let Some(me) = maybe_position(world, antharas_oid)
     {
@@ -314,19 +321,14 @@ fn start_move(world: &mut World, antharas_oid: i32) {
     crate::game_loop::npc::ai::move_npc_to(world, antharas_oid, MOVE_TO.0, MOVE_TO.1, MOVE_TO.2);
     // The waves only start once he is actually fighting.
     begin_waves(world, antharas_oid);
-    // The regen and inactivity beats start with the fight (Java arms SET_REGEN
-    // onSpawn and CHECK_ATTACK at START_MOVE; both are harmless before FIGHTING
-    // and gated on it here).
+    // The inactivity beat starts with the fight (Java arms CHECK_ATTACK at
+    // START_MOVE; SET_REGEN runs from his spawn, see `arm_regen`).
     world.objects.add_components(
         &antharas_oid,
         super::combat::BossCombat {
             last_attack_tick: world.tick,
             ..Default::default()
         },
-    );
-    world.scheduler.schedule(
-        world.tick + MINUTE_TICKS,
-        ScheduledTask::AntharasSetRegen { antharas_oid },
     );
     world.scheduler.schedule(
         world.tick + MINUTE_TICKS,
@@ -347,6 +349,9 @@ fn broadcast_to_lair(world: &World, pkt: &[u8]) {
 
 /// `MAX_PEOPLE` — the lair holds 200.
 const MAX_PEOPLE: usize = 200;
+/// `member.isInsideRadius3D(npc, 1000)` — only members gathered at the Heart
+/// come along.
+const GATHER_RANGE: f64 = 1000.0;
 /// `STONE` — Portal Stone, the entry ticket.
 pub const PORTAL_STONE: i32 = 3865;
 /// `antaras_no_restart` (`no_restart.xml`) — Java's `getZoneById(70050,
@@ -385,9 +390,12 @@ pub enum EntryVerdict {
 /// - **The whole group must fit**: `members > MAX_PEOPLE - inside` refuses
 ///   rather than admitting as many as will fit, so a raid is never split in
 ///   half by the doorway.
-pub(crate) fn try_enter(world: &mut World, player_oid: i32) -> EntryVerdict {
+///
+/// `heart_oid` is the Heart of Warding spoken to: a group's members come along
+/// only from within 1000 of it (3D), the leader included.
+pub(crate) fn try_enter(world: &mut World, player_oid: i32, heart_oid: i32) -> EntryVerdict {
     let inside = players_in_lair(world);
-    try_enter_with_occupancy(world, player_oid, inside)
+    try_enter_with_occupancy(world, player_oid, heart_oid, inside)
 }
 
 /// The ladder, with the lair's occupancy passed in.
@@ -398,6 +406,7 @@ pub(crate) fn try_enter(world: &mut World, player_oid: i32) -> EntryVerdict {
 pub(crate) fn try_enter_with_occupancy(
     world: &mut World,
     player_oid: i32,
+    heart_oid: i32,
     inside: usize,
 ) -> EntryVerdict {
     match crate::game_loop::grand_boss::status(world, ANTHARAS) {
@@ -429,10 +438,11 @@ pub(crate) fn try_enter_with_occupancy(
         if members.len() > MAX_PEOPLE - inside {
             return EntryVerdict::LairFull;
         }
-        // Only members actually gathered at the Heart come along.
+        // Only members actually gathered at the Heart come along — measured
+        // from the Heart in 3D, not from the leader.
         let near: Vec<i32> = members
             .into_iter()
-            .filter(|m| near_leader(world, player_oid, *m))
+            .filter(|m| crate::geo::distance::within_3d(world, heart_oid, *m, GATHER_RANGE))
             .collect();
         return EntryVerdict::Admitted(near);
     }
@@ -483,20 +493,31 @@ pub struct Choice {
     /// its own target**, because the tail sweep, the curse and the stomp are
     /// areas centred on him rather than on the player who drew them.
     pub on_self: bool,
+    /// The skill level: 1 for all but the Breath Attack.
+    pub level: i32,
 }
 
 const fn on_target(skill_id: i32) -> Choice {
     Choice {
         skill_id,
         on_self: false,
+        level: 1,
     }
 }
 const fn on_self(skill_id: i32) -> Choice {
     Choice {
         skill_id,
         on_self: true,
+        level: 1,
     }
 }
+/// `ANTHARAS_MOUTH_ATTACK = new SkillHolder(4110, 2)` — the Breath Attack is
+/// the one skill he casts at level 2 (twice the reach of level 1).
+const MOUTH_ATTACK: Choice = Choice {
+    skill_id: ANTH_MOUTH,
+    on_self: false,
+    level: 2,
+};
 
 /// `Util.calculateAngleFrom` — the angle from `a` to `b` in degrees, `0..360`.
 fn angle_between(ax: i32, ay: i32, bx: i32, by: i32) -> f64 {
@@ -573,7 +594,7 @@ pub(crate) fn choose_skill(
 
     if cur < max * 0.25 {
         if world.roll(100) < 30 {
-            return Some(on_target(ANTH_MOUTH));
+            return Some(MOUTH_ATTACK);
         }
         if world.roll(100) < 80 && tail_arc(dist, angle) {
             return Some(on_self(ANTH_TAIL));
@@ -668,27 +689,69 @@ pub(crate) fn choose_skill(
     Some(on_target(ANTH_NORM_ATTACK))
 }
 
-/// `manageSkills`' guard and body: skip while already casting, take the top
+/// `manageSkills`' guard and body: skip while already casting, while his AI
+/// is off (the cinematic, the sandstorm walk) or out of combat; take the top
 /// threat, choose, cast.
 pub(crate) fn manage_and_cast(world: &mut World, antharas_oid: i32) {
-    if world
-        .objects
-        .has_component::<crate::model::components::combat::Casting>(&antharas_oid)
+    if crate::game_loop::helpers::is_dead(world, antharas_oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&antharas_oid)
+        || world
+            .objects
+            .has_component::<CoreAiDisabled>(&antharas_oid)
+        || !super::common::in_combat(world, antharas_oid)
     {
         return;
     }
-    let Some(target) = super::boss_threat::take_top_threat(world, antharas_oid) else {
+    let Some(target) =
+        super::boss_threat::take_top_threat_by(world, antharas_oid, top_threat_slot)
+    else {
         return;
     };
     let Some(choice) = choose_skill(world, antharas_oid, target) else {
         return;
     };
-    super::boss_threat::cast_boss_skill(
+    let target = if choice.on_self { antharas_oid } else { target };
+    crate::game_loop::npc::cast::cast_skill(
         world,
         antharas_oid,
         target,
         choice.skill_id,
-        choice.on_self,
+        choice.level,
+    );
+}
+
+/// Antharas reads his top threat off the table his own way, not as "the first
+/// maximum": the secondary slot wins a tie with the primary
+/// (`primary > secondary`, else the secondary if it holds anything), and the
+/// tertiary must strictly beat whichever was taken.
+pub(crate) fn top_threat_slot(t: &super::boss_threat::BossThreat) -> usize {
+    let [(_, primary), (_, secondary), (_, tertiary)] = t.slots;
+    let (mut slot, mut hate) = (0, 0);
+    if primary > secondary {
+        (slot, hate) = (0, primary);
+    } else if secondary > 0 {
+        (slot, hate) = (1, secondary);
+    }
+    if tertiary > hate {
+        slot = 2;
+    }
+    slot
+}
+
+/// `onSpellFinished`: a Terror (either one) starts the sandstorm 7 s later,
+/// and every spell has him choose the next one a second after.
+pub(crate) fn on_spell_finished(world: &mut World, antharas_oid: i32, skill_id: i32) {
+    if skill_id == ANTH_FEAR || skill_id == ANTH_FEAR_SHORT {
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(FEAR_USED_DELAY_MS),
+            ScheduledTask::AntharasUsedFear { antharas_oid },
+        );
+    }
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(MANAGE_SKILL_DELAY_MS),
+        ScheduledTask::AntharasManageSkill { antharas_oid },
     );
 }
 
@@ -734,10 +797,26 @@ fn in_lair_zone(world: &World, oid: i32) -> bool {
 // SET_REGEN — the escalating self-heal
 // ---------------------------------------------------------------------------
 
+/// `onSpawn`: `startQuestTimer(SET_REGEN, 60000)` — the beat runs for as long
+/// as this Antharas lives, resting or fighting.
+fn arm_regen(world: &mut World, antharas_oid: i32) {
+    world.scheduler.schedule(
+        world.tick + MINUTE_TICKS,
+        ScheduledTask::AntharasSetRegen { antharas_oid },
+    );
+}
+
 /// Java `SET_REGEN` (60 s): cast the regeneration skill for the current HP band,
-/// unless it is already active, then re-arm. The fight ending drops the beat.
+/// unless it is already active, then re-arm. It runs from his spawn whatever
+/// the fight's state; his death (or despawn) drops the beat.
+///
+/// Java also cancels it on the 15-minute idle reset and arms it again only in
+/// `onSpawn`, so a reset Antharas would never regenerate again until the next
+/// restart — a plain slip, since the reset is meant to make him whole for the
+/// next raid. The port keeps the beat through the reset.
 pub(crate) fn handle_set_regen(world: &mut World, antharas_oid: i32) {
-    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
+    // `is_dead` is also true once he has left the world.
+    if crate::game_loop::helpers::is_dead(world, antharas_oid) {
         return;
     }
     if let Some((cur, max)) = hp_pair(world, antharas_oid) {
@@ -769,8 +848,8 @@ fn regen_band(cur: f64, max: f64) -> usize {
 
 /// Java `CHECK_ATTACK` (60 s): if nobody has struck Antharas in fifteen minutes,
 /// abandon the fight — park him home, revert to ALIVE, despawn the adds and oust
-/// the stragglers; otherwise re-arm. (Java also decays the top-three hate here;
-/// the shared `boss_threat` table does its own decay, so that leg is a no-op.)
+/// the stragglers; otherwise decay the top-three hate a little and run
+/// `manageSkills`, then re-arm.
 pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
     if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
         return;
@@ -796,6 +875,14 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
         world
             .objects
             .remove_component::<super::boss_threat::BossThreat>(&antharas_oid);
+        // `_sandStormState = 0`, and the fear timers are cancelled: a walk in
+        // progress hands his AI back.
+        world
+            .objects
+            .remove_component::<Sandstorm>(&antharas_oid);
+        world
+            .objects
+            .remove_component::<CoreAiDisabled>(&antharas_oid);
         // Delete the adds, oust the players.
         for oid in lair_minions(world) {
             crate::game_loop::npc::despawn_npc_by_oid(world, oid);
@@ -806,10 +893,240 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
         crate::game_loop::grand_boss::set_status(world, ANTHARAS, DORMANT); // Java's ALIVE (0) — resting, re-enterable
         return; // don't re-arm — the fight is abandoned
     }
+    // `_primaryAttackerHate -= getRandom(10)` (and the other two), then
+    // `manageSkills`.
+    super::boss_threat::decay_threat(world, antharas_oid);
+    manage_and_cast(world, antharas_oid);
     world.scheduler.schedule(
         world.tick + MINUTE_TICKS,
         ScheduledTask::AntharasCheckAttack { antharas_oid },
     );
+}
+
+
+// ---------------------------------------------------------------------------
+// The sandstorm (`TID_USED_FEAR` / `TID_FEAR_MOVE_TIMEOVER` /
+// `TID_FEAR_COOLTIME`) and its Dragon Bombers
+// ---------------------------------------------------------------------------
+
+/// Dragon Bomber — runs for a point on the nest's rim and blows up.
+pub(crate) const BOMBER: i32 = 29070;
+/// `ANTHARAS_BOMBER_DISPEL` — NPC Dispel Bomb, the bomber's explosion.
+const BOMBER_DISPEL: i32 = 5042;
+/// `BOMBER_EXPLOSION_RANGE` — a blow from closer than this sets one off.
+const BOMBER_EXPLOSION_RANGE: f64 = 230.0;
+/// A bomber that reaches nothing is gone after 15 s.
+const BOMBER_LIFETIME_MS: u64 = 15_000;
+/// `onSpellFinished` → `MANAGE_SKILL` after 1 s.
+const MANAGE_SKILL_DELAY_MS: u64 = 1_000;
+/// `FEAR_USED_DELAY` — a Terror's sandstorm follows it by 7 s.
+const FEAR_USED_DELAY_MS: u64 = 7_000;
+/// `FEAR_COOLDOWN` — one sandstorm per five minutes.
+const FEAR_COOLDOWN_MS: u64 = 300_000;
+/// `FEAR_MOVE_FIRST_CHECK` / `FEAR_MOVE_RETRY_INTERVAL` /
+/// `FEAR_MOVE_FORCE_DELAY` — when the walk is checked on.
+const FEAR_MOVE_FIRST_CHECK_MS: u64 = 2_000;
+const FEAR_MOVE_RETRY_MS: u64 = 5_000;
+const FEAR_MOVE_FORCE_MS: u64 = 1_000;
+/// `MAX_MOVE_RETRY_COUNT` — re-issued walks before he is put there.
+const MAX_MOVE_RETRIES: i32 = 3;
+/// `ANTHARAS_FEAR_MOVE_*` — the middle of the nest, where the storm rises.
+const FEAR_POINT: (i32, i32, i32) = (177_648, 114_816, -7_735);
+
+/// `INVISIBLE_NPC_SPAWN_LOCATIONS` — the eighteen `antaras_clear_npc_*`
+/// points around the nest. Each sends six bombers at the six `suicide<n>_x/y`
+/// targets its template carries.
+const SANDSTORM_POINTS: [(i32, (i32, i32, i32)); 18] = [
+    (29077, (177_229, 113_298, -7_735)),
+    (29078, (176_707, 113_585, -7_735)),
+    (29079, (176_385, 113_889, -7_735)),
+    (29080, (176_082, 114_241, -7_735)),
+    (29081, (176_066, 114_802, -7_735)),
+    (29082, (176_095, 115_313, -7_735)),
+    (29083, (176_425, 115_829, -7_735)),
+    (29084, (176_949, 116_378, -7_735)),
+    (29085, (177_655, 116_402, -7_735)),
+    (29086, (178_248, 116_395, -7_735)),
+    (29087, (178_706, 115_998, -7_735)),
+    (29088, (179_208, 115_452, -7_735)),
+    (29089, (179_191, 115_079, -7_735)),
+    (29090, (179_221, 114_546, -7_735)),
+    (29091, (178_916, 113_925, -7_735)),
+    (29092, (178_782, 113_814, -7_735)),
+    (29093, (178_419, 113_417, -7_735)),
+    (29094, (177_855, 113_282, -7_735)),
+];
+
+/// `_sandStormState`: [`SANDSTORM_IDLE`] → [`SANDSTORM_WALKING`] (a Terror
+/// sent him to the middle) → [`SANDSTORM_RAISED`] (he arrived and the bombers
+/// came), back to idle on `TID_FEAR_COOLTIME` five minutes after it began.
+/// With `_moveRetryCount`. Kept on the boss and dropped with the fight state.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Sandstorm {
+    pub state: u8,
+    pub move_retries: i32,
+}
+
+pub const SANDSTORM_IDLE: u8 = 0;
+pub const SANDSTORM_WALKING: u8 = 1;
+pub const SANDSTORM_RAISED: u8 = 2;
+
+fn sandstorm(world: &World, antharas_oid: i32) -> Sandstorm {
+    world
+        .objects
+        .get_component::<Sandstorm>(&antharas_oid)
+        .copied()
+        .unwrap_or_default()
+}
+
+fn after_ms(world: &mut World, delay_ms: u64, task: ScheduledTask) {
+    world
+        .scheduler
+        .schedule(world.tick + crate::scheduler::ms_to_ticks(delay_ms), task);
+}
+
+/// `TID_USED_FEAR`: unless a sandstorm is already under way, Antharas lets go
+/// of the fight (`disableCoreAI(true)`) and walks to the middle of the nest.
+/// The arrival check runs in 2 s, the cooldown in 5 minutes.
+pub(crate) fn handle_used_fear(world: &mut World, antharas_oid: i32) {
+    // The idle reset cancels this timer in Java; his death ends it.
+    if crate::game_loop::helpers::is_dead(world, antharas_oid)
+        || crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT)
+    {
+        return;
+    }
+    let mut storm = sandstorm(world, antharas_oid);
+    if storm.state != SANDSTORM_IDLE {
+        return;
+    }
+    storm.state = SANDSTORM_WALKING;
+    world.objects.add_components(&antharas_oid, storm);
+    world.objects.add_components(&antharas_oid, CoreAiDisabled);
+    crate::game_loop::ai::move_npc_to(world, antharas_oid, FEAR_POINT.0, FEAR_POINT.1, FEAR_POINT.2);
+    after_ms(
+        world,
+        FEAR_MOVE_FIRST_CHECK_MS,
+        ScheduledTask::AntharasFearMoveTimeover { antharas_oid },
+    );
+    after_ms(
+        world,
+        FEAR_COOLDOWN_MS,
+        ScheduledTask::AntharasFearCooltime { antharas_oid },
+    );
+}
+
+/// `TID_FEAR_COOLTIME`: another sandstorm may start.
+pub(crate) fn handle_fear_cooltime(world: &mut World, antharas_oid: i32) {
+    if let Some(storm) = world.objects.get_component_mut::<Sandstorm>(&antharas_oid) {
+        storm.state = SANDSTORM_IDLE;
+    }
+}
+
+/// `TID_FEAR_MOVE_TIMEOVER`: standing exactly on the point, he takes his AI
+/// back and the storm rises; still on the way, the walk is re-issued (three
+/// retries, 5 s apart), after which he is simply put there and checked once
+/// more a second later.
+pub(crate) fn handle_fear_move_timeover(world: &mut World, antharas_oid: i32) {
+    if crate::game_loop::helpers::is_dead(world, antharas_oid) {
+        return;
+    }
+    let mut storm = sandstorm(world, antharas_oid);
+    if storm.state != SANDSTORM_WALKING {
+        return;
+    }
+    let Some(p) = maybe_position(world, antharas_oid) else {
+        return;
+    };
+    if (p.x, p.y) == (FEAR_POINT.0, FEAR_POINT.1) {
+        storm.state = SANDSTORM_RAISED;
+        storm.move_retries = 0;
+        world.objects.add_components(&antharas_oid, storm);
+        world
+            .objects
+            .remove_component::<CoreAiDisabled>(&antharas_oid);
+        raise_sandstorm(world);
+    } else if storm.move_retries <= MAX_MOVE_RETRIES {
+        storm.move_retries += 1;
+        world.objects.add_components(&antharas_oid, storm);
+        crate::game_loop::ai::move_npc_to(world, antharas_oid, FEAR_POINT.0, FEAR_POINT.1, FEAR_POINT.2);
+        after_ms(
+            world,
+            FEAR_MOVE_RETRY_MS,
+            ScheduledTask::AntharasFearMoveTimeover { antharas_oid },
+        );
+    } else {
+        crate::game_loop::npc::relocate_npc(
+            world,
+            antharas_oid,
+            FEAR_POINT.0,
+            FEAR_POINT.1,
+            FEAR_POINT.2,
+            p.heading,
+        );
+        after_ms(
+            world,
+            FEAR_MOVE_FORCE_MS,
+            ScheduledTask::AntharasFearMoveTimeover { antharas_oid },
+        );
+    }
+}
+
+/// The eighteen invisible NPCs' `onSpawn`: each sends six bombers (spawned
+/// around it, 15 s to live) running at its `suicide<n>` points, then leaves.
+///
+/// Java spawns each invisible NPC only for its `onSpawn` to read its template
+/// parameters and delete it again; the port reads the template directly and
+/// never places the NPC, which nobody could see or touch anyway.
+fn raise_sandstorm(world: &mut World) {
+    for (npc_id, (x, y, z)) in SANDSTORM_POINTS {
+        let Some(targets) = world.data.npc_data.get(npc_id).map(|t| {
+            (1..=6)
+                .map(|i| {
+                    (
+                        t.ai_param_i32(&format!("suicide{i}_x"), 0),
+                        t.ai_param_i32(&format!("suicide{i}_y"), 0),
+                    )
+                })
+                .collect::<Vec<_>>()
+        }) else {
+            continue;
+        };
+        for (to_x, to_y) in targets {
+            let (dx, dy) = crate::game_loop::npc::random_spawn_offset(world);
+            let Some(bomber) =
+                crate::game_loop::npc::spawn_npc_at(world, BOMBER, x + dx, y + dy, z, 0)
+            else {
+                continue;
+            };
+            crate::game_loop::npc::introduce_npc(world, bomber);
+            after_ms(
+                world,
+                BOMBER_LIFETIME_MS,
+                ScheduledTask::DespawnNpc { npc_oid: bomber },
+            );
+            crate::game_loop::ai::move_npc_to(world, bomber, to_x, to_y, z);
+        }
+    }
+}
+
+/// `doCast(ANTHARAS_BOMBER_DISPEL); doDie(killer)` — how every bomber's run
+/// ends: on reaching its point (`onMoveFinished`, no killer), on a player
+/// entering its aggro range, or on a blow from close by.
+pub(crate) fn bomber_explode(world: &mut World, bomber_oid: i32, killer_oid: i32) {
+    if crate::game_loop::helpers::is_dead(world, bomber_oid) {
+        return;
+    }
+    crate::game_loop::npc::cast::cast_skill(world, bomber_oid, bomber_oid, BOMBER_DISPEL, 1);
+    crate::game_loop::npc::npc_do_die(world, bomber_oid, killer_oid);
+}
+
+/// `onAttack(BOMBER)`: struck from closer than 230, it goes off on the striker.
+pub(crate) fn on_bomber_attacked(world: &mut World, bomber_oid: i32, attacker_oid: i32) {
+    if crate::geo::distance::distance_3d(world, bomber_oid, attacker_oid)
+        .is_some_and(|d| d < BOMBER_EXPLOSION_RANGE)
+    {
+        bomber_explode(world, bomber_oid, attacker_oid);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -826,8 +1143,12 @@ pub(crate) fn find_antharas(world: &World) -> Option<i32> {
 /// admitted group in, and arm the `SPAWN_ANTHARAS` window on the first entry.
 /// Returns the refusal html name, `None` when admitted (the teleport is the
 /// reply, like Java's null htmltext).
-pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static str> {
-    match try_enter(world, player_oid) {
+pub(crate) fn heart_enter(
+    world: &mut World,
+    player_oid: i32,
+    heart_oid: i32,
+) -> Option<&'static str> {
+    match try_enter(world, player_oid, heart_oid) {
         EntryVerdict::BossDead => Some("13001-01.html"),
         EntryVerdict::AlreadyFighting => Some("13001-02.html"),
         EntryVerdict::NoStone => Some("13001-03.html"),
@@ -879,6 +1200,8 @@ pub(crate) fn handle_spawn_timer(world: &mut World) {
         FIGHT_POINT.2,
         FIGHT_POINT.3,
     );
+    // `disableCoreAI(true)` for the cinematic; `START_MOVE` hands it back.
+    world.objects.add_components(&oid, CoreAiDisabled);
     crate::game_loop::grand_boss::set_status(world, ANTHARAS, IN_FIGHT);
     broadcast_to_lair(world, &crate::network::server_packets::play_sound("BS02_A"));
     begin_cinematic(world, oid);
@@ -974,6 +1297,8 @@ pub(crate) fn on_spawned_from_record(
     status: i32,
     fresh: bool,
 ) {
+    // `onSpawn`: the regeneration beat, whatever the state.
+    arm_regen(world, antharas_oid);
     if fresh {
         let pkt = crate::network::server_packets::earthquake(
             ANTHARAS_HOME.0,
@@ -1006,10 +1331,6 @@ pub(crate) fn on_spawned_from_record(
                 world.tick + MINUTE_TICKS,
                 ScheduledTask::AntharasCheckAttack { antharas_oid },
             );
-            world.scheduler.schedule(
-                world.tick + MINUTE_TICKS,
-                ScheduledTask::AntharasSetRegen { antharas_oid },
-            );
         }
         _ => {}
     }
@@ -1026,7 +1347,8 @@ pub(crate) fn handle_clear_zone(world: &mut World) {
     }
 }
 
-/// Behemoth/Terasque adds standing in the lair zone.
+/// Behemoth/Terasque adds and Dragon Bombers standing in the lair zone (Java's
+/// `DESPAWN_MINIONS` set).
 fn lair_minions(world: &World) -> Vec<i32> {
     let Some(zone) = world.data.zone_data.by_id(LAIR_ZONE_ID) else {
         return Vec::new();
@@ -1040,7 +1362,7 @@ fn lair_minions(world: &World) -> Vec<i32> {
             let is_minion = world
                 .objects
                 .get_component::<crate::model::npc::Npc>(oid)
-                .is_some_and(|n| n.npc_id == BEHEMOTH || n.npc_id == TERASQUE);
+                .is_some_and(|n| [BEHEMOTH, TERASQUE, BOMBER].contains(&n.npc_id));
             is_minion && in_zone(world, *oid, zone)
         })
         .collect()

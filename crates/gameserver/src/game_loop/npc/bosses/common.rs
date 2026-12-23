@@ -35,6 +35,16 @@ pub(crate) fn first_hero_name(world: &World, candidates: &[i32]) -> Option<Strin
     })
 }
 
+/// A boss's `isInCombat()`: it holds hate on someone. (The port puts an NPC in
+/// attack stance only when it swings; Java's `onEvtAttacked` does so on the
+/// first blow taken, which is when the hate list fills.)
+pub(crate) fn in_combat(world: &World, npc_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::npc::AggroList>(&npc_oid)
+        .is_some_and(|a| !a.0.is_empty())
+}
+
 /// Every NPC standing in zone `zone_id` (Java `zone.getCharactersInside()`
 /// filtered to NPCs); none when the zone is not in the table.
 pub(crate) fn npcs_in_zone(world: &World, zone_id: i32) -> Vec<i32> {

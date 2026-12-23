@@ -366,11 +366,8 @@ impl<'w> QuestCtx<'w> {
         }
         let (mut x, mut y, z) = pos_of(self.world, self.npc)?;
         if random_offset {
-            for axis in [&mut x, &mut y] {
-                let offset = self.world.roll(51) + 50; // Rnd.get(50, 100)
-                let sign = if self.world.roll(2) == 0 { -1 } else { 1 };
-                *axis += offset * sign;
-            }
+            let (dx, dy) = crate::game_loop::npc::random_spawn_offset(self.world);
+            (x, y) = (x + dx, y + dy);
         }
         let spawned = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, -1)?;
         crate::game_loop::npc::introduce_npc(self.world, spawned);
@@ -393,11 +390,8 @@ impl<'w> QuestCtx<'w> {
             return None;
         }
         if random_offset {
-            for axis in [&mut x, &mut y] {
-                let offset = self.world.roll(51) + 50; // Rnd.get(50, 100)
-                let sign = if self.world.roll(2) == 0 { -1 } else { 1 };
-                *axis += offset * sign;
-            }
+            let (dx, dy) = crate::game_loop::npc::random_spawn_offset(self.world);
+            (x, y) = (x + dx, y + dy);
         }
         let spawned = if instance_id > 0 {
             crate::game_loop::space::instances::spawn_npc(

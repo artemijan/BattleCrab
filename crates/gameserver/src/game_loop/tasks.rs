@@ -325,6 +325,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
             ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
             ScheduledTask::BaiumClearZone => baium::clear_zone(world),
+            ScheduledTask::BaiumManageSkills { baium_oid } => {
+                baium::manage_and_cast(world, baium_oid);
+            }
             ScheduledTask::SailrenBeginFight => sailren::begin_fight(world),
             ScheduledTask::SailrenSpawn => sailren::handle_spawn_sailren(world),
             ScheduledTask::SailrenAttackEnable { sailren_oid } => {
@@ -388,6 +391,18 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::AntharasCheckAttack { antharas_oid } => {
                 antharas::handle_check_attack(world, antharas_oid);
+            }
+            ScheduledTask::AntharasManageSkill { antharas_oid } => {
+                antharas::manage_and_cast(world, antharas_oid);
+            }
+            ScheduledTask::AntharasUsedFear { antharas_oid } => {
+                antharas::handle_used_fear(world, antharas_oid);
+            }
+            ScheduledTask::AntharasFearMoveTimeover { antharas_oid } => {
+                antharas::handle_fear_move_timeover(world, antharas_oid);
+            }
+            ScheduledTask::AntharasFearCooltime { antharas_oid } => {
+                antharas::handle_fear_cooltime(world, antharas_oid);
             }
             ScheduledTask::CoreMinionRespawn { npc_id, x, y, z } => {
                 core_boss::handle_minion_respawn(world, npc_id, (x, y, z));

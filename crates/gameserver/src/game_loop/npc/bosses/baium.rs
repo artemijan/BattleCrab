@@ -22,7 +22,7 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::combat::Immobilized;
+use crate::model::components::combat::{CoreAiDisabled, Immobilized};
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::model::grand_boss::GrandBoss;
@@ -201,7 +201,7 @@ pub(crate) fn wake_up(world: &mut World, stone_oid: i32, waker_oid: i32) -> Opti
         BAIUM_LOC.3,
     )?;
     // `disableCoreAI(true)` — pin him while the scene plays.
-    world.objects.add_components(&oid, Immobilized);
+    world.objects.add_components(&oid, (Immobilized, CoreAiDisabled));
     world.objects.add_components(
         &oid,
         BaiumWaker {
@@ -288,10 +288,11 @@ const BEATS: [CinematicBeat; 6] = [
         strike_waker: false,
         spawn_archangels: false,
     },
-    // PLAYER_KILL (+3000): the roar, the greeting, the gift skill.
+    // PLAYER_KILL (+3000): the roar, the greeting, the gift skill — the roar
+    // only with someone to greet (see `strike_waker`).
     CinematicBeat {
         delay_ms: 3_000,
-        social: Some(SOCIAL_ROAR),
+        social: None,
         earthquake: false,
         port_waker: false,
         strike_waker: true,
@@ -341,19 +342,37 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
         let sound = crate::network::server_packets::play_sound("BS02_A");
         broadcast_to_lair(world, &sound);
     }
-    if beat.port_waker
-        && let Some(p) = waker
-    {
-        crate::game_loop::death::teleport_player(
-            world,
-            p,
-            BAIUM_GIFT_LOC.0,
-            BAIUM_GIFT_LOC.1,
-            BAIUM_GIFT_LOC.2,
-        );
+    if beat.port_waker {
+        // `PLAYER_PORT`: the waker if still within 16000, else any living
+        // player near Baium in the lair, else nobody — whoever it is carries
+        // on as "the waker" for the next two beats.
+        let chosen = waker
+            .filter(|&p| within_port_radius(world, baium, p))
+            .or_else(|| random_lair_player(world, baium));
+        match chosen {
+            Some(p) => {
+                crate::game_loop::death::teleport_player(
+                    world,
+                    p,
+                    BAIUM_GIFT_LOC.0,
+                    BAIUM_GIFT_LOC.1,
+                    BAIUM_GIFT_LOC.2,
+                );
+                world
+                    .objects
+                    .add_components(&baium, BaiumWaker { player_oid: p });
+            }
+            None => {
+                world.objects.remove_component::<BaiumWaker>(&baium);
+            }
+        }
     }
     if beat.strike_waker {
-        if let Some(p) = waker {
+        // `PLAYER_KILL`: only a waker still within 16000 is roared at, named
+        // and struck.
+        if let Some(p) = waker.filter(|&p| within_port_radius(world, baium, p)) {
+            let roar = crate::network::server_packets::social_action(baium, SOCIAL_ROAR);
+            broadcast_to_lair(world, &roar);
             // "$s1! How dare you wake me! Now you shall die!"
             let name = crate::game_loop::helpers::player_name_or_empty(world, p);
             crate::game_loop::npc::say::npc_say_param(
@@ -379,11 +398,20 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
         }
     }
     if beat.spawn_archangels {
+        // `SPAWN_ARCHANGEL` only for a fight still on.
+        if crate::game_loop::grand_boss::status(world, BAIUM) != Some(IN_FIGHT) {
+            return;
+        }
         // Java `disableCoreAI(false)` — Baium takes his AI back, then the
-        // guardians arrive and he engages the waker.
+        // guardians arrive and he engages the waker, or, the waker being dead
+        // or gone, any living player near him in the lair.
         world.objects.remove_component::<Immobilized>(&baium);
+        world.objects.remove_component::<CoreAiDisabled>(&baium);
         spawn_archangels(world);
-        if let Some(p) = waker {
+        let target = waker
+            .filter(|&p| !crate::game_loop::helpers::is_dead(world, p))
+            .or_else(|| random_lair_player(world, baium));
+        if let Some(p) = target {
             crate::game_loop::npc::minions::add_hate(world, baium, p, ENGAGE_HATE);
         }
     }
@@ -391,6 +419,23 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
     if let Some(next) = BEATS.get(step as usize + 1) {
         schedule_beat(world, step + 1, next.delay_ms);
     }
+}
+
+/// `PLAYER_PORT_RADIUS` — how far the waker may stray and still be fetched
+/// and struck.
+const PLAYER_PORT_RADIUS: f64 = 16_000.0;
+/// `getRandomPlayer`'s `getVisibleObjectsInRange(npc, Player.class, 2000)`.
+const RANDOM_PLAYER_RANGE: f64 = 2_000.0;
+
+fn within_port_radius(world: &World, baium: i32, player: i32) -> bool {
+    crate::geo::distance::within_3d(world, baium, player, PLAYER_PORT_RADIUS)
+}
+
+/// `getRandomPlayer`: a living player within 2000 of Baium inside the lair.
+/// Java takes the first its visible-object scan yields; the port takes the
+/// nearest.
+fn random_lair_player(world: &mut World, baium: i32) -> Option<i32> {
+    nearest_player_in_range(world, baium, RANDOM_PLAYER_RANGE)
 }
 
 /// The awakening is shown to the lair, like the other bosses' cinematics.
@@ -418,34 +463,52 @@ fn inside_baium_zone(world: &World, oid: i32) -> bool {
 
 /// Java `SELECT_TARGET`, per archangel every 5 s. The Archangels are passive
 /// `Monster`s (no aggro range), so without this they never engage: each one
-/// keeps the player it already hates *while that player is still inside the
-/// boss zone*, else grabs the nearest in-zone player in reach (3D), else
-/// regroups on Baium. When Baium falls they despawn.
+/// keeps its most-hated player *while that player is still inside the boss
+/// zone*, else takes the nearest living in-zone player in reach (3D), else
+/// regroups on Baium. Switching to a new player wipes the old hate first
+/// (`clearAggroList`), and every pick adds the 999 attack desire again.
+///
+/// Baium's death stops the beat (Java's `onKill` cancels it) and leaves the
+/// archangels to `CLEAR_ZONE`; Baium gone any other way takes them with him.
+///
+/// Java's no-target branch has an archangel within 40 of Baium *attack Baium*
+/// (`addDamageHate(_baiumInstance, 0, 999)`, flagged `?` in the script) — a
+/// guardian turning on its master. The port regroups on him instead, as the
+/// branch beside it does.
 pub(crate) fn handle_select_target(world: &mut World) {
     let Some(baium) = crate::game_loop::grand_boss::find_alive(world, BAIUM) else {
-        // Baium is dead — the archangels leave with him (Java's `deleteMe`).
-        for angel in archangels(world) {
-            despawn(world, angel);
+        if crate::game_loop::grand_boss::status(world, BAIUM) != Some(DEAD) {
+            // Gone without a kill — the archangels leave with him (Java's
+            // `deleteMe`).
+            for angel in archangels(world) {
+                despawn(world, angel);
+            }
         }
         return; // don't re-arm
     };
     let baium_pos = pos_of(world, baium);
     for angel in archangels(world) {
-        // A hated player who left the zone is abandoned. Java gets the same
-        // outcome structurally — the `mostHated` keep-branch requires
-        // `zone.isInsideZone(mostHated)` and the miss-branch parks the mob in
-        // FOLLOW — but this AI has no FOLLOW intention, so the stale entry
-        // must go or `think_attack` keeps chasing the departed player.
-        drop_out_of_zone_hate(world, angel);
-        // Already locked onto a living in-zone player? Leave it be.
-        if has_living_player_target(world, angel) {
-            continue;
-        }
-        match nearest_player_in_range(world, angel, ARCHANGEL_REACH) {
+        let most_hated = world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&angel)
+            .and_then(|a| a.most_hated());
+        let keep = most_hated.filter(|&p| is_living_lair_player(world, p));
+        let target = match keep {
+            Some(p) => Some(p),
+            None => nearest_player_in_range(world, angel, ARCHANGEL_REACH),
+        };
+        match target {
             Some(player) => {
+                // `if (archangel.getTarget() != target) clearAggroList()`.
+                if most_hated != Some(player) {
+                    crate::game_loop::ai::clear_aggro(world, angel);
+                }
                 crate::game_loop::npc::minions::add_hate(world, angel, player, ENGAGE_HATE);
             }
             None => {
+                // `FOLLOW` Baium: the departed player's hate goes, or the
+                // attack think would keep chasing them.
+                crate::game_loop::ai::clear_aggro(world, angel);
                 if let Some((x, y, z)) = baium_pos {
                     crate::game_loop::ai::move_npc_to(world, angel, x, y, z);
                 }
@@ -477,30 +540,16 @@ fn despawn(world: &mut World, oid: i32) {
     crate::game_loop::npc::despawn_npc_by_oid(world, oid);
 }
 
-/// Does this archangel already hate a living player?
-fn has_living_player_target(world: &World, angel: i32) -> bool {
-    let Some(aggro) = world
-        .objects
-        .get_component::<crate::model::npc::AggroList>(&angel)
-    else {
-        return false;
-    };
-    aggro.0.keys().any(|&oid| {
-        world
-            .objects
-            .get_component::<crate::model::Player>(&oid)
-            .is_some()
-            && world
-                .objects
-                .get_component::<Vitals>(&oid)
-                .is_some_and(|v| !v.dead)
-            && inside_baium_zone(world, oid)
-    })
+/// A living player inside the boss zone.
+fn is_living_lair_player(world: &World, oid: i32) -> bool {
+    world.objects.get_component::<crate::model::Player>(&oid).is_some()
+        && !crate::game_loop::helpers::is_dead(world, oid)
+        && inside_baium_zone(world, oid)
 }
 
-/// The nearest living in-zone player within `range` (3D) of the archangel.
-fn nearest_player_in_range(world: &mut World, angel: i32, range: f64) -> Option<i32> {
-    let origin = maybe_position(world, angel)?;
+/// The nearest living in-zone player within `range` (3D) of `from`.
+fn nearest_player_in_range(world: &mut World, from: i32, range: f64) -> Option<i32> {
+    let origin = maybe_position(world, from)?;
     let World { objects, data, .. } = &mut *world;
     let zone = data.zone_data.by_id(BAIUM_ZONE_ID);
     let mut best: Option<(i32, f64)> = None;
@@ -523,43 +572,6 @@ fn nearest_player_in_range(world: &mut World, angel: i32, range: f64) -> Option<
     best.map(|(oid, _)| oid)
 }
 
-/// Zero out aggro entries for players no longer inside the boss zone (the
-/// enforcement half of Java's `zone.isInsideZone(mostHated)` keep-condition).
-fn drop_out_of_zone_hate(world: &mut World, angel: i32) {
-    let Some(aggro) = world
-        .objects
-        .get_component::<crate::model::npc::AggroList>(&angel)
-    else {
-        return;
-    };
-    let stale: Vec<i32> = aggro
-        .0
-        .keys()
-        .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<crate::model::Player>(oid)
-                .is_some()
-                && !inside_baium_zone(world, *oid)
-        })
-        .collect();
-    if stale.is_empty() {
-        return;
-    }
-    if let Some(aggro) = world
-        .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&angel)
-    {
-        for oid in stale {
-            aggro.0.remove(&oid);
-        }
-    }
-}
-
-/// `Baium.onAttack`'s strider clause: a strider-mounted attacker is hindered,
-/// **once** — Java checks both `!isAffectedBySkill(4258)` and that the skill
-/// is off cooldown, so it is not recast every swing.
 /// `Baium.onAttack`'s threat half: weight the hit, then act on the table.
 pub(crate) fn on_baium_damage(
     world: &mut World,
@@ -573,6 +585,114 @@ pub(crate) fn on_baium_damage(
     super::combat::touch(world, baium_oid);
     super::boss_threat::on_boss_damage(world, baium_oid, attacker_oid, damage, is_melee);
     manage_and_cast(world, baium_oid);
+}
+
+/// `onCreatureSee`: whoever comes into Baium's sight inside the lair takes a
+/// threat slot at once, before landing a blow — and a healer (`CLERIC_GROUP`)
+/// is marked harder to dislodge the more Baium is hurt: the slot is set to
+/// `10000 + rnd(3000)`, and an already-seated one is raised again unless it
+/// holds `aggro + 1000` — aggro being 1000 for anyone else, and for a cleric
+/// 2000 at full health rising to 10000 below a quarter.
+///
+/// Java runs this for every creature, his own archangels included, and an
+/// archangel holding a slot makes `manageSkills` cast at it — which the cast
+/// refuses, so Baium sits on his skills until the slot decays. Only players and
+/// their summons, whom he can actually fight, are seated here.
+pub(crate) fn on_creature_see(world: &mut World, baium_oid: i32, creature: i32) {
+    if !inside_baium_zone(world, creature) {
+        return;
+    }
+    let player = world
+        .objects
+        .get_component::<crate::model::Player>(&creature)
+        .map(|p| p.class_id);
+    let is_summon = crate::game_loop::servitor::owner_of(world, creature).is_some();
+    if player.is_none() && !is_summon {
+        return;
+    }
+    let Some((cur, max)) = crate::game_loop::helpers::hp_pair(world, baium_oid) else {
+        return;
+    };
+    let cleric = player.is_some_and(|class_id| {
+        world.data.categories.contains("CLERIC_GROUP", class_id)
+    });
+    let (damage, aggro) = if !cleric {
+        (10_000, 1_000)
+    } else if cur < max * 0.25 {
+        (10_000, 10_000)
+    } else if cur < max * 0.5 {
+        (10_000, 6_000)
+    } else if cur < max * 0.75 {
+        (10_000, 3_000)
+    } else {
+        (10_000, 2_000)
+    };
+    super::boss_threat::refresh_threat(world, baium_oid, creature, damage, aggro);
+    manage_and_cast(world, baium_oid);
+}
+
+/// `MANAGE_SKILLS` 1 s after any spell of his.
+const MANAGE_SKILLS_DELAY_MS: u64 = 1_000;
+
+/// `onSpellFinished`: Baium picks his next skill a second later, and if he has
+/// been pulled out of the lair he is put back on his spot.
+pub(crate) fn on_spell_finished(world: &mut World, baium_oid: i32) {
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(MANAGE_SKILLS_DELAY_MS),
+        ScheduledTask::BaiumManageSkills { baium_oid },
+    );
+    if !crate::game_loop::helpers::is_dead(world, baium_oid)
+        && !inside_baium_zone(world, baium_oid)
+    {
+        crate::game_loop::npc::relocate_npc(
+            world,
+            baium_oid,
+            BAIUM_LOC.0,
+            BAIUM_LOC.1,
+            BAIUM_LOC.2,
+            BAIUM_LOC.3,
+        );
+    }
+}
+
+/// `SPEAR_ATTACK` (4132) — the archangel's point-blank spear blow.
+const SPEAR_ATTACK: i32 = 4132;
+/// `ANGEL_HEAL` (4133) — the archangel's self-heal.
+const ANGEL_HEAL: i32 = 4133;
+/// The spear is thrust at the most-hated only from within 1000.
+const SPEAR_REACH: f64 = 1000.0;
+
+/// `onAttack(ARCHANGEL)`: the blow counts as activity in the fight; then 10 %
+/// of the time the archangel drives its spear (at its most-hated in the lair
+/// within 1000, else at the attacker if in the lair), and 5 % of the time,
+/// below half health, it heals itself.
+pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32) {
+    if let Some(baium) = crate::game_loop::grand_boss::find_alive(world, BAIUM) {
+        super::combat::touch(world, baium);
+    }
+    if world.roll(100) < 10 {
+        let most_hated = world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&angel)
+            .and_then(|a| a.most_hated())
+            .filter(|&m| {
+                crate::geo::distance::distance_3d(world, angel, m)
+                    .is_some_and(|d| d < SPEAR_REACH)
+                    && inside_baium_zone(world, m)
+            });
+        let target =
+            most_hated.or_else(|| inside_baium_zone(world, attacker).then_some(attacker));
+        if let Some(t) = target {
+            crate::game_loop::npc::cast::cast_skill(world, angel, t, SPEAR_ATTACK, 1);
+        }
+    }
+    let hurt = world
+        .objects
+        .get_component::<Vitals>(&angel)
+        .is_some_and(|v| v.cur_hp / (v.max_hp as f64) < 0.5);
+    if world.roll(100) < 5 && hurt {
+        crate::game_loop::npc::cast::cast_skill(world, angel, angel, ANGEL_HEAL, 1);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -604,9 +724,13 @@ pub(crate) fn manage_skills(world: &mut World, baium_oid: i32) -> Option<(i32, i
 /// whole decision procedure with no caller. Casting on the boss himself is not
 /// applicable here (all five of Baium's are target-cast).
 pub(crate) fn manage_and_cast(world: &mut World, baium_oid: i32) {
-    if world
-        .objects
-        .has_component::<crate::model::components::combat::Casting>(&baium_oid)
+    // `isCastingNow() || isCoreAIDisabled() || !isInCombat()`.
+    if crate::game_loop::helpers::is_dead(world, baium_oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&baium_oid)
+        || world.objects.has_component::<CoreAiDisabled>(&baium_oid)
+        || !super::common::in_combat(world, baium_oid)
     {
         return;
     }

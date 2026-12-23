@@ -106,7 +106,7 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
         if !crate::geo::distance::within_2d(world, caster_oid, npc_oid, PARTY_RANGE) {
             continue;
         }
-        if !in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
+        if !super::common::in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
             continue;
         }
         let curse = if skill_is_bad {
@@ -121,14 +121,6 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
 
 /// `Config.ALT_PARTY_RANGE`, the radius Java's visible-object scan uses.
 const PARTY_RANGE: f64 = 1500.0;
-
-/// A boss only curses while it is actually fighting (`isInCombat`).
-fn in_combat(world: &World, npc_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::npc::AggroList>(&npc_oid)
-        .is_some_and(|a| !a.0.is_empty())
-}
 
 /// `curse.getSkill().applyEffects(attackable, player)` — the **boss** is the
 /// caster, so the debuff cannot be resisted as if the victim had cast it on

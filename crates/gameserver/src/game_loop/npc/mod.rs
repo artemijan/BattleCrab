@@ -395,6 +395,18 @@ pub(crate) fn spawn_one(
     Some(oid)
 }
 
+/// `addSpawn(…, randomOffset = true, …)`'s shift: `Rnd.get(50, 100)` on x,
+/// then on y, each with its own `Rnd.nextBoolean()` sign.
+pub(crate) fn random_spawn_offset(world: &World) -> (i32, i32) {
+    let axis = || {
+        let offset = world.roll(51) + 50; // Rnd.get(50, 100)
+        if world.roll(2) == 0 { -offset } else { offset }
+    };
+    let dx = axis();
+    let dy = axis();
+    (dx, dy)
+}
+
 /// Runtime spawn of a single NPC at an explicit location with no respawn and no
 /// spawn-definition backing — the admin `//spawn` path (Java `AdminSpawn`'s
 /// non-permanent spawn). The sentinel `spawn_ref` is never read because

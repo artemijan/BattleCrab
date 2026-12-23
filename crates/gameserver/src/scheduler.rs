@@ -171,7 +171,7 @@ pub enum ScheduledTask {
         orfen_oid: i32,
     },
     /// Baium's archangels re-pick a target every 5 s (engage a nearby player, or
-    /// regroup on Baium); they despawn once he falls.
+    /// regroup on Baium); the beat stops once he falls.
     BaiumSelectTarget,
     /// Valakas's `skill_task` beat: pick a target and a breath/AoE/utility
     /// skill by his HP band and how surrounded he is, then cast or give chase.
@@ -189,6 +189,11 @@ pub enum ScheduledTask {
     /// 15 minutes after Baium dies: despawn the exit cube and oust any
     /// stragglers still in the lair (Java's post-kill `CLEAR_ZONE`).
     BaiumClearZone,
+    /// `MANAGE_SKILLS` — a second after Baium finishes a spell he picks his
+    /// next one (`onSpellFinished`).
+    BaiumManageSkills {
+        baium_oid: i32,
+    },
     /// The first Velociraptors enter, 60 s after the party is admitted.
     SailrenBeginFight,
     /// Sailren enters, 3 minutes after the Tyrannosaurus falls.
@@ -282,6 +287,23 @@ pub enum ScheduledTask {
     /// Antharas's 60 s `CHECK_ATTACK` beat: a 15-min-idle reset (home + revert
     /// to ALIVE + empty the lair) or a threat re-evaluation.
     AntharasCheckAttack {
+        antharas_oid: i32,
+    },
+    /// `MANAGE_SKILL` — a second after Antharas finishes a spell he picks his
+    /// next one (`onSpellFinished`).
+    AntharasManageSkill {
+        antharas_oid: i32,
+    },
+    /// `TID_USED_FEAR` — 7 s after a Terror, Antharas starts the sandstorm walk.
+    AntharasUsedFear {
+        antharas_oid: i32,
+    },
+    /// `TID_FEAR_MOVE_TIMEOVER` — has the sandstorm walk arrived yet?
+    AntharasFearMoveTimeover {
+        antharas_oid: i32,
+    },
+    /// `TID_FEAR_COOLTIME` — 5 minutes after a sandstorm starts, another may.
+    AntharasFearCooltime {
         antharas_oid: i32,
     },
     /// A Core minion's 60 s respawn, where it fell.

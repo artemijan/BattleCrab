@@ -60,8 +60,9 @@ impl BossThreat {
         idx
     }
 
-    /// The slot holding the most threat.
-    fn strongest(&self) -> usize {
+    /// The slot holding the most threat, the first on a tie — Java's
+    /// `getIndexOfMaxValue` (Baium's pick).
+    pub(crate) fn strongest(&self) -> usize {
         let mut idx = 0;
         for i in 1..3 {
             if self.slots[i].1 > self.slots[idx].1 {
@@ -155,11 +156,21 @@ pub(crate) fn on_boss_damage(
 ///
 /// Returns the chosen attacker, or `None` when there is nobody to act on.
 pub(crate) fn take_top_threat(world: &mut World, boss_oid: i32) -> Option<i32> {
+    take_top_threat_by(world, boss_oid, BossThreat::strongest)
+}
+
+/// [`take_top_threat`] with the boss's own way of reading the top slot off the
+/// table: Baium takes the first maximum, Antharas breaks ties his own way.
+pub(crate) fn take_top_threat_by(
+    world: &mut World,
+    boss_oid: i32,
+    pick: fn(&BossThreat) -> usize,
+) -> Option<i32> {
     prune_threat(world, boss_oid);
 
     let (target, value) = {
         let t = world.objects.get_component::<BossThreat>(&boss_oid)?;
-        t.slots[t.strongest()]
+        t.slots[pick(t)]
     };
     if value <= 0 || target == 0 {
         return None;
@@ -179,6 +190,24 @@ pub(crate) fn take_top_threat(world: &mut World, boss_oid: i32) -> Option<i32> {
         }
     }
     Some(target)
+}
+
+/// Antharas's per-minute `CHECK_ATTACK` decay: every slot holding more than 10
+/// loses `getRandom(10)`, primary first.
+pub(crate) fn decay_threat(world: &mut World, boss_oid: i32) {
+    for i in 0..3 {
+        let holds = world
+            .objects
+            .get_component::<BossThreat>(&boss_oid)
+            .is_some_and(|t| t.slots[i].1 > 10);
+        if !holds {
+            continue;
+        }
+        let loss = world.roll(10);
+        if let Some(t) = world.objects.get_component_mut::<BossThreat>(&boss_oid) {
+            t.slots[i].1 -= loss;
+        }
+    }
 }
 
 /// Clear the entry for any attacker that has died or run beyond 9000 units —

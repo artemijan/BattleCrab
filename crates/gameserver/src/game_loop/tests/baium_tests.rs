@@ -442,6 +442,8 @@ fn a_hit_makes_baium_cast() {
         level: 1,
         ..Default::default()
     });
+    // In combat: the hit's own `addDamageHate` already ran.
+    add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
     while rx.try_recv().is_ok() {}
 
     // Jitter 0, no decay, then every ladder roll missing -> the basic attack.
@@ -469,7 +471,7 @@ fn an_archangel_engages_a_nearby_player() {
     assert!(hate > 0.0, "the archangel engaged the intruder");
 }
 
-/// When Baium falls, his archangels leave with him.
+/// Baium gone without a kill (no DEAD record), his archangels leave with him.
 #[test]
 fn archangels_despawn_when_baium_dies() {
     let (mut world, _db, _l) = baium_world();
@@ -1103,4 +1105,339 @@ fn the_cube_exit_bypass_reaches_the_script() {
         .copied()
         .unwrap();
     assert!(pos.z < 5_000, "sent down to the surface: {pos:?}");
+}
+
+// ---------------------------------------------------------------------------
+// Round 6: creature-see threat, the follow-up after a spell, the archangels'
+// skills, and the cinematic's fallbacks
+// ---------------------------------------------------------------------------
+
+use crate::model::components::combat::CoreAiDisabled;
+use crate::scheduler::ScheduledTask;
+
+/// Baium on his spot inside the (simplified) lair zone, with the zone loaded.
+fn lair_baium(world: &mut World) {
+    insert_zone(world);
+    insert_baium(world, 2); // IN_FIGHT
+    add_test_npc(
+        world, BAIUM_OID, BAIUM, "GrandBoss", 75, 116_033, 17_447, 10_107,
+    );
+}
+
+fn casting(world: &World, oid: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<Casting>(&oid)
+        .map(|c| c.0.skill_id)
+}
+
+/// `onCreatureSee`: a player Baium sees in the lair takes a slot before any
+/// blow; a cleric is refreshed against `aggro + 1000` with the aggro rising as
+/// he weakens (10000 below a quarter), anyone else against 2000.
+#[test]
+fn baium_seats_whoever_he_sees_and_holds_clerics_harder() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    wound_baium_to(&mut world, 0.2);
+    let cleric = PLAYER;
+    let fighter = PLAYER + 1;
+    let _rx = ingame_player(&mut world, 1, cleric, 116_000, 17_400, 10_107);
+    let _rx2 = ingame_player(&mut world, 2, fighter, 116_050, 17_400, 10_107);
+    world
+        .objects
+        .get_component_mut::<Player>(&cleric)
+        .unwrap()
+        .class_id = 16; // Bishop
+    world.data.categories.insert_for_test("CLERIC_GROUP", &[16]);
+
+    // First sight: both seated at 10000 + jitter.
+    world.force_rolls([0, 0]);
+    baium::on_creature_see(&mut world, BAIUM_OID, cleric);
+    baium::on_creature_see(&mut world, BAIUM_OID, fighter);
+    let slots = threat(&world, BAIUM_OID);
+    assert!(slots.contains(&(cleric, 10_000)) && slots.contains(&(fighter, 10_000)));
+
+    // Both knocked down to 5000, then seen again.
+    world.objects.add_components(
+        &BAIUM_OID,
+        BossThreat {
+            slots: [(cleric, 5_000), (fighter, 5_000), (0, 0)],
+        },
+    );
+    world.force_rolls([7, 9]);
+    baium::on_creature_see(&mut world, BAIUM_OID, cleric);
+    baium::on_creature_see(&mut world, BAIUM_OID, fighter);
+    assert_eq!(
+        threat(&world, BAIUM_OID),
+        [(cleric, 10_007), (fighter, 5_000), (0, 0)],
+        "the cleric (below 11000) is raised again, the fighter (above 2000) is not"
+    );
+}
+
+/// Only players (and their summons) in the lair are seated: not someone
+/// outside the zone, not an NPC — not even his own archangels.
+#[test]
+fn baium_seats_no_one_outside_the_lair_and_no_npc() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 9_208);
+    add_test_npc(
+        &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
+    );
+
+    baium::on_creature_see(&mut world, BAIUM_OID, PLAYER);
+    baium::on_creature_see(&mut world, BAIUM_OID, 601);
+
+    assert_eq!(threat(&world, BAIUM_OID), [(0, 0); 3]);
+}
+
+/// `onSpellFinished` through the real hook: Baium chooses again a second
+/// later, and, dragged out of the lair, is put back on his spot.
+#[test]
+fn after_a_spell_baium_chooses_again_and_is_put_back() {
+    let (mut world, _db, _l) = baium_world();
+    insert_zone(&mut world);
+    insert_baium(&mut world, 2);
+    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 112_000, 17_447, 10_107);
+
+    crate::game_loop::quests::notify_spell_finished(&mut world, BAIUM_OID, BAIUM, 4127, 0);
+
+    let at = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .find(|(_, t)| *t == ScheduledTask::BaiumManageSkills { baium_oid: BAIUM_OID })
+        .map(|(tick, _)| tick);
+    assert_eq!(at, Some(world.tick + 10), "MANAGE_SKILLS in 1 s");
+    let p = *world.objects.get_component::<Position>(&BAIUM_OID).unwrap();
+    assert_eq!((p.x, p.y, p.z), (116_033, 17_447, 10_107), "back on his spot");
+}
+
+/// `manageSkills` returns at once during the cinematic (`isCoreAIDisabled`)
+/// and out of combat (`!isInCombat`).
+#[test]
+fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&BAIUM_OID).unwrap();
+        v.max_mp = 10_000;
+        v.cur_mp = 10_000.0;
+    }
+    world.data.skill_data.insert_for_test(Skill {
+        id: 4127,
+        level: 1,
+        ..Default::default()
+    });
+    world.force_roll(0);
+    boss_threat::refresh_threat(&mut world, BAIUM_OID, PLAYER, 9_000, 9_000);
+
+    baium::manage_and_cast(&mut world, BAIUM_OID);
+    assert_eq!(casting(&world, BAIUM_OID), None, "out of combat");
+
+    add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
+    world.objects.add_components(&BAIUM_OID, CoreAiDisabled);
+    baium::manage_and_cast(&mut world, BAIUM_OID);
+    assert_eq!(casting(&world, BAIUM_OID), None, "AI off");
+
+    world.objects.remove_component::<CoreAiDisabled>(&BAIUM_OID);
+    world.force_rolls([99, 99, 99]);
+    baium::manage_and_cast(&mut world, BAIUM_OID);
+    assert_eq!(casting(&world, BAIUM_OID), Some(4127));
+}
+
+fn archangel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (mut world, db, l) = baium_world();
+    lair_baium(&mut world);
+    add_test_npc(
+        &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
+    );
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&601).unwrap();
+        v.max_mp = 10_000;
+        v.cur_mp = 10_000.0;
+    }
+    for id in [4132, 4133] {
+        world.data.skill_data.insert_for_test(Skill {
+            id,
+            level: 1,
+            ..Default::default()
+        });
+    }
+    world.objects.add_components(
+        &BAIUM_OID,
+        BossCombat {
+            last_attack_tick: 0,
+            ..Default::default()
+        },
+    );
+    (world, db, l)
+}
+
+/// `onAttack(ARCHANGEL)` through the real hook: one time in ten it drives its
+/// spear (4132) — here at the attacker, the only one in the lair — and the
+/// blow counts as activity in Baium's fight.
+#[test]
+fn a_struck_archangel_spears_back() {
+    let (mut world, _db, _l) = archangel_world();
+    let _rx = ingame_player(&mut world, 1, PLAYER, 115_800, 16_650, 10_136);
+    world.tick = 5_000;
+
+    world.force_rolls([9, 99]); // spear yes, heal no
+    crate::game_loop::quests::notify_attack(&mut world, PLAYER, 601, ARCHANGEL, None, false, 10.0);
+
+    assert_eq!(casting(&world, 601), Some(4132));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<BossCombat>(&BAIUM_OID)
+            .unwrap()
+            .last_attack_tick,
+        5_000,
+        "Baium's inactivity clock was reset"
+    );
+}
+
+/// One time in twenty, below half health, the archangel heals itself (4133);
+/// above half it never does.
+#[test]
+fn a_hurt_archangel_heals_itself() {
+    let (mut world, _db, _l) = archangel_world();
+    let _rx = ingame_player(&mut world, 1, PLAYER, 115_800, 16_650, 10_136);
+
+    world.force_rolls([99, 0]);
+    baium::on_archangel_attacked(&mut world, 601, PLAYER);
+    assert_eq!(casting(&world, 601), None, "healthy: no heal");
+
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&601).unwrap();
+        v.cur_hp = v.max_hp as f64 * 0.4;
+    }
+    world.force_rolls([99, 4]);
+    baium::on_archangel_attacked(&mut world, 601, PLAYER);
+    assert_eq!(casting(&world, 601), Some(4133));
+}
+
+/// `PLAYER_PORT`: a waker who wandered beyond 16000 is not fetched — a living
+/// player near Baium in the lair is taken in their place and becomes the one
+/// he greets.
+#[test]
+fn a_strayed_waker_is_replaced_by_a_player_in_the_lair() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    let other = PLAYER + 1;
+    let _rx2 = ingame_player(&mut world, 2, other, 115_000, 16_000, 10_100);
+    world
+        .objects
+        .add_components(&BAIUM_OID, BaiumWaker { player_oid: PLAYER });
+
+    // Step 3 is PLAYER_PORT.
+    baium::handle_cinematic_step(&mut world, 3);
+
+    let p = *world.objects.get_component::<Position>(&other).unwrap();
+    assert_eq!((p.x, p.y), (115_910, 17_337), "the stand-in was fetched");
+    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    assert_eq!((p.x, p.y), (0, 0), "the strayed waker was not");
+    assert_eq!(
+        world.objects.get_component::<BaiumWaker>(&BAIUM_OID).map(|w| w.player_oid),
+        Some(other)
+    );
+}
+
+/// `PLAYER_KILL`: a waker beyond 16000 is neither named nor struck.
+#[test]
+fn a_strayed_waker_is_not_struck() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    let mut rx2 = ingame_player(&mut world, 2, PLAYER + 1, 116_000, 17_400, 10_107);
+    world
+        .objects
+        .add_components(&BAIUM_OID, BaiumWaker { player_oid: PLAYER });
+    while rx.try_recv().is_ok() {}
+    while rx2.try_recv().is_ok() {}
+
+    baium::handle_cinematic_step(&mut world, 4);
+
+    let named = |pkts: Vec<Vec<u8>>| {
+        pkts.iter()
+            .any(|p| p[0] == 0x30 && p.windows(4).any(|w| w == 22_937i32.to_le_bytes()))
+    };
+    assert!(!named(drain(&mut rx2)), "no greeting in the lair");
+    assert!(!named(drain(&mut rx)));
+}
+
+/// `SPAWN_ARCHANGEL` needs a fight still on, and with the waker dead Baium
+/// turns on a living player near him instead.
+#[test]
+fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
+    let other = PLAYER + 1;
+    let _rx2 = ingame_player(&mut world, 2, other, 116_050, 17_400, 10_107);
+    world
+        .objects
+        .add_components(&BAIUM_OID, (BaiumWaker { player_oid: PLAYER }, CoreAiDisabled));
+    world
+        .objects
+        .get_component_mut::<Vitals>(&PLAYER)
+        .unwrap()
+        .dead = true;
+
+    world.grand_bosses.get_mut(&BAIUM).unwrap().status = 0;
+    baium::handle_cinematic_step(&mut world, 5);
+    assert_eq!(npc_count(&mut world, ARCHANGEL), 0, "no fight, no archangels");
+    assert!(world.objects.has_component::<CoreAiDisabled>(&BAIUM_OID));
+
+    world.grand_bosses.get_mut(&BAIUM).unwrap().status = 2;
+    baium::handle_cinematic_step(&mut world, 5);
+    assert_eq!(npc_count(&mut world, ARCHANGEL), 5);
+    assert!(!world.objects.has_component::<CoreAiDisabled>(&BAIUM_OID));
+    assert_eq!(hate_of(&world, BAIUM_OID, PLAYER), 0.0, "not the dead waker");
+    assert!(hate_of(&world, BAIUM_OID, other) > 0.0, "the living player");
+}
+
+/// Java's `onKill` cancels `SELECT_TARGET`: after the kill the archangels stay
+/// (until `CLEAR_ZONE` empties the lair) and their beat stops.
+#[test]
+fn archangels_stay_after_the_kill_until_the_lair_is_cleared() {
+    let (mut world, _db, _l) = baium_world();
+    insert_baium(&mut world, 3); // DEAD
+    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&BAIUM_OID)
+        .unwrap()
+        .dead = true;
+    add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
+    let before = world.scheduler.len();
+
+    baium::handle_select_target(&mut world);
+
+    assert_eq!(npc_count(&mut world, ARCHANGEL), 1, "still there");
+    assert_eq!(world.scheduler.len(), before, "the beat stopped");
+}
+
+/// `SELECT_TARGET`: switching to a new player wipes the archangel's old hate
+/// first (`clearAggroList`), so it does not drift back to a stale target.
+#[test]
+fn an_archangel_switching_targets_forgets_the_old_one() {
+    let (mut world, _db, _l) = baium_world();
+    lair_baium(&mut world);
+    add_test_npc(
+        &mut world, 601, ARCHANGEL, "Monster", 75, 114_880, 16_236, 10_136,
+    );
+    let gone = PLAYER;
+    let near = PLAYER + 1;
+    let _rx = ingame_player(&mut world, 1, gone, 114_900, 16_240, 9_000);
+    let _rx2 = ingame_player(&mut world, 2, near, 114_900, 16_240, 10_100);
+    add_hate(&mut world, 601, gone, 5_000.0, 0.0);
+
+    baium::handle_select_target(&mut world);
+
+    assert_eq!(hate_of(&world, 601, gone), 0.0, "the departed one is forgotten");
+    assert!(hate_of(&world, 601, near) > 0.0, "the one in the lair is engaged");
 }
