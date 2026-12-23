@@ -74,8 +74,11 @@ pub(crate) fn check_condition(
     // "Don't allow hero equipment and restricted items during Olympiad."
     // `isOlyRestrictedItem()` is the template flag OR'd with the (empty)
     // `OlympiadRestrictedItems` list; `_heroItem` is an id range, not a flag.
+    // Both gates sit inside Java's `if (creature.isPlayer())`: a pet using an
+    // item is not held to its owner's match or event.
     if (is_oly_restricted(world, template) || template.is_hero_item())
-        && effector.player.is_some_and(|p| in_olympiad_mode(world, p))
+        && effector.is_player()
+        && in_olympiad_mode(world, object_id)
     {
         send_sm(
             world,
@@ -90,7 +93,7 @@ pub(crate) fn check_condition(
         return false;
     }
 
-    if template.is_event_restricted && effector.player.is_some_and(|p| on_event(world, p)) {
+    if template.is_event_restricted && effector.is_player() && on_event(world, object_id) {
         // Java's plain `sendMessage`, which is `S1_2` on the wire.
         send_sm(
             world,
@@ -127,6 +130,65 @@ pub(crate) fn check_condition(
 /// gear, and the pet is told so.
 pub(crate) fn is_condition_attached(template: &ItemTemplate) -> bool {
     !template.pre_conditions.is_empty()
+}
+
+/// Java `Item.isAvailable()` for an item `player` carries: the item row's
+/// "available" byte, 0 drawing the item red.
+///
+/// Not [`check_condition`]: Java calls each block's `testImpl(player, player,
+/// null, template)` directly, so there is no GM pass, no Olympiad or event
+/// gate and no message. An item without `<cond>` blocks is always available,
+/// and so is anything in a pet's bag (`ItemLocation.PET`/`PET_EQUIP`), which
+/// is why the pet packets do not ask.
+pub(crate) fn is_available(world: &World, player: i32, template: &ItemTemplate) -> bool {
+    if !is_condition_attached(template) {
+        return true;
+    }
+    let effector = Effector::of(world, player);
+    template
+        .pre_conditions
+        .iter()
+        .all(|c| eval(world, &effector, &c.node))
+}
+
+/// The object ids among `items` that [`is_available`] refuses for `player`:
+/// what the item-list and inventory-update packets write as unavailable.
+/// Empty in the common case, since only items with `<cond>` blocks are
+/// evaluated.
+pub(crate) fn unavailable_items<'a>(
+    world: &World,
+    player: i32,
+    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance>,
+) -> Vec<i32> {
+    items
+        .into_iter()
+        .filter(|item| {
+            world
+                .data
+                .item_data
+                .get(item.item_id)
+                .is_some_and(|t| !is_available(world, player, t))
+        })
+        .map(|item| item.object_id)
+        .collect()
+}
+
+/// `EnterWorld`'s item lists go out before the player is in the world store,
+/// so the conditions cannot be read then and every row says available. Once
+/// spawned, the rows that should be red are re-sent as modified; nothing is
+/// sent when none is.
+pub(crate) fn on_enter_world(world: &World, player: i32) {
+    let unavailable = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player)
+        .map(|inv| unavailable_items(world, player, inv.items()))
+        .unwrap_or_default();
+    if unavailable.is_empty() {
+        return;
+    }
+    let changes =
+        crate::game_loop::character::inventory::modified_changes(world, player, &unavailable);
+    crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
 }
 
 /// The creature a condition is evaluated against, resolved once.
@@ -197,6 +259,9 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
             who.player.map(|p| clans::is_clan_leader(world, p)) == Some(*required)
         }
         Cond::PledgeClass(min) => pledge_class(world, who, *min),
+        // The three residence conditions open with `if (!effector.isPlayer())
+        // return false`: a pet never reads its owner's clan here.
+        Cond::HasClanHall(_) | Cond::HasFort(_) | Cond::HasCastle(_) if !who.is_player() => false,
         Cond::HasClanHall(halls) => match acting_clan_of(world, who) {
             // No clan: Java's answer is "the list is exactly [0]".
             None => halls.len() == 1 && halls[0] == 0,
@@ -232,17 +297,26 @@ fn eval(world: &World, who: &Effector, node: &Cond) -> bool {
             }
         },
         Cond::Sex(sex) => who.with_player(world, |p| i32::from(p.is_female) == *sex) == Some(true),
-        // Java returns **true** when there is no acting player at all.
-        Cond::FlyMounted(required) => who
-            .with_player(world, |p| p.is_flying() == *required)
-            .unwrap_or(true),
+        // `!effector.isPlayer() || isFlyingMounted() == value`: a pet passes,
+        // and `Player.isFlyingMounted()` is a flying *transform* only — a
+        // wyvern rider (`isFlying()`) is not fly-mounted.
+        Cond::FlyMounted(required) => {
+            !who.is_player()
+                || who
+                    .with_player(world, |p| p.transform_flying == *required)
+                    .unwrap_or(true)
+        }
         Cond::VehicleMounted(required) => match who.player {
             None => true,
             Some(p) => in_vehicle(world, p) == *required,
         },
-        Cond::ClassIdRestriction(class_ids) => who
-            .with_player(world, |p| class_ids.contains(&p.class_id))
-            .unwrap_or(false),
+        // `effector.isPlayer() && …`: a pet does not borrow its owner's class.
+        Cond::ClassIdRestriction(class_ids) => {
+            who.is_player()
+                && who
+                    .with_player(world, |p| class_ids.contains(&p.class_id))
+                    .unwrap_or(false)
+        }
         Cond::Subclass(required) => who
             .with_player(world, |p| (p.class_index != 0) == *required)
             .unwrap_or(true),
@@ -327,17 +401,14 @@ fn siege_zone(world: &World, who: &Effector, value: i32) -> bool {
         COND_CAST_DEFEND << shift,
         COND_CAST_NEUTRAL << shift,
     );
-    let state = world
+    let (state, side) = world
         .objects
         .get_component::<Player>(&player_oid)
-        .map(|p| p.siege_state)
-        .unwrap_or(0);
-    let registered = acting_clan_of(world, who).is_some_and(|clan_id| {
-        world
-            .sieges
-            .get(&castle_id)
-            .is_some_and(|s| s.is_registered(clan_id))
-    });
+        .map(|p| (p.siege_state, p.siege_side))
+        .unwrap_or((0, 0));
+    // `Player.isRegisteredOnThisSiegeField(residenceId)`: the side the siege
+    // stamped on the member, or a territory-war side (81-89).
+    let registered = side == castle_id || (81..=89).contains(&side);
     if (value & attack) != 0 && registered && state == 1 {
         return true;
     }

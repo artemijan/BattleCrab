@@ -277,8 +277,11 @@ fn on_auction_finished(world: &mut World, auction_id: i32) {
                 .objects
                 .get_component_mut::<crate::model::inventory::Warehouse>(&winner)
             {
-                // `mana` -1: an auction prize is a freshly created item.
-                wh.0.insert_instance(data, oid, item_id, count, enchant, -1);
+                // A freshly created item: Java's `Item` constructor stamps
+                // `_mana = template.getDuration()`, so a shadow prize starts
+                // with its mana (-1 for anything else).
+                let mana = data.get(item_id).map_or(-1, |t| t.duration);
+                wh.0.insert_instance(data, oid, item_id, count, enchant, mana);
             }
         }
         crate::game_loop::helpers::send_sm_bare_to_player(

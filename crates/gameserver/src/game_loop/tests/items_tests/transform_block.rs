@@ -88,12 +88,12 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
 fn the_item_list_carries_the_block() {
     let (mut world, _rx) = setup();
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
-    let plain = crate::network::enter_world::item_list(inv, &world.data, 2);
+    let plain = crate::network::enter_world::item_list(inv, &world.data, 2, &[]);
     assert_eq!(&plain[plain.len() - 2..], &[0, 0]);
 
     apply_transform(&mut world, PLAYER, FROG);
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
-    let blocked = crate::network::enter_world::item_list(inv, &world.data, 2);
+    let blocked = crate::network::enter_world::item_list(inv, &world.data, 2, &[]);
     let mut tail = 1i16.to_le_bytes().to_vec();
     tail.push(1); // WHITELIST
     tail.extend_from_slice(&ADENA.to_le_bytes());

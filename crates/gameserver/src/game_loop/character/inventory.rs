@@ -33,7 +33,8 @@ use tracing::warn;
 pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
     let max_load = crate::game_loop::stats::weight::max_load(world, player);
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
-        for pkt in crate::network::enter_world::item_lists(inv, &world.data) {
+        let unavailable = items::conditions::unavailable_items(world, player, inv.items());
+        for pkt in crate::network::enter_world::item_lists(inv, &world.data, &unavailable) {
             send_to_player(world, player, pkt);
         }
         send_to_player(
@@ -133,8 +134,21 @@ pub(crate) fn send_inventory_update(
     };
     let max_load = crate::game_loop::stats::weight::max_load(world, player_id);
     let inventory = world.objects.get_component::<Inventory>(&player_id);
-    let iu =
-        crate::network::enter_world::inventory_update_changes(&world.data, inventory, &changes);
+    // `ItemInfo(Item)` writes `isAvailable()`; a removed row's flag is moot.
+    let unavailable = items::conditions::unavailable_items(
+        world,
+        player_id,
+        changes
+            .iter()
+            .filter(|c| !matches!(c, model::inventory::ItemChange::Removed(_)))
+            .map(model::inventory::ItemChange::instance),
+    );
+    let iu = crate::network::enter_world::inventory_update_changes(
+        &world.data,
+        inventory,
+        &changes,
+        &unavailable,
+    );
     let extras = inventory.map(|inv| {
         (
             crate::network::enter_world::ex_adena_inven_count(inv),

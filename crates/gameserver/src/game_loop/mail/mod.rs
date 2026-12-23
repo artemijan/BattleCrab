@@ -244,12 +244,14 @@ pub(crate) fn send_system_mail(
         return false;
     };
     let catalog = &world.data.item_data;
+    // A new `Item`: `_mana = template.getDuration()` (-1 unless a shadow item).
+    let mana = catalog.get(item_id).map_or(-1, |t| t.duration);
     world
         .mail
         .attachments
         .entry(message_id)
         .or_default()
-        .insert_instance(catalog, object_id, item_id, count, 0, -1);
+        .insert_instance(catalog, object_id, item_id, count, 0, mana);
     deliver(world, message_id);
     true
 }

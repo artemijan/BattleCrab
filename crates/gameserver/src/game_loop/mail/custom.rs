@@ -75,12 +75,15 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
             break;
         };
         let catalog = &world.data.item_data;
+        // A new `Item`: `_mana = template.getDuration()` (-1 unless a shadow
+        // item).
+        let mana = catalog.get(*item_id).map_or(-1, |t| t.duration);
         world
             .mail
             .attachments
             .entry(message_id)
             .or_default()
-            .insert_instance(catalog, object_id, *item_id, *count, *enchant, -1);
+            .insert_instance(catalog, object_id, *item_id, *count, *enchant, mana);
     }
     crate::game_loop::mail::persist_message(world, message_id);
     if !items.is_empty() {

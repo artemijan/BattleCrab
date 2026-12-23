@@ -536,17 +536,17 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `conditions/Condition.java` | 153 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionCategoryType.java` | 52 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/Condition.java` | 153 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionCategoryType.java` | 52 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionChangeWeapon.java` | 76 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionGameChance.java` | 50 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionGameTime.java` | 50 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionInventory.java` | 46 | n/a |  | no reference in Java outside the package (dead code) |
 | `conditions/ConditionItemId.java` | 49 | n/a |  | no reference in Java outside the package (dead code) |
 | `conditions/ConditionListener.java` | 33 | n/a |  | no reference in Java outside the package (dead code) |
-| 4 files: ConditionLogicAnd, ConditionLogicNot, ConditionLogicOr, ConditionMaximumVitalityPoints | 293 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| 4 files: ConditionLogicAnd, ConditionLogicNot, ConditionLogicOr, ConditionMaximumVitalityPoints | 293 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionMinDistance.java` | 47 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionMinimumVitalityPoints.java` | 51 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionMinimumVitalityPoints.java` | 51 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerActiveEffectId.java` | 63 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerActiveSkillId.java` | 64 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerAgathionId.java` | 48 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
@@ -555,51 +555,51 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `conditions/ConditionPlayerCanCreateBase.java` | 109 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerCanCreateOutpost.java` | 88 | n/a |  | no reference in Java outside the package (dead code) |
 | 14 files: ConditionPlayerCanEscape, ConditionPlayerCanRefuelAirship, ConditionPlayerCanResurrect, ConditionPlayerCanSummonPet, ConditionPlayerCanSummonServitor, ConditionPlayerCanSummonSiegeGolem, ConditionPlayerCanSweep, ConditionPlayerCanSwitchSubclass, ConditionPlayerCanTakeCastle, ConditionPlayerCanTakeFort, ConditionPlayerCanTransform, ConditionPlayerCanUntransform, ConditionPlayerCharges, ConditionPlayerCheckAbnormal | 1068 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerClassIdRestriction.java` | 50 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerCloakStatus.java` | 48 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerClassIdRestriction.java` | 50 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2; §2.2 fixed |
+| `conditions/ConditionPlayerCloakStatus.java` | 48 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerCp.java` | 48 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerDualclass.java` | 46 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| 4 files: ConditionPlayerFlyMounted, ConditionPlayerHasCastle, ConditionPlayerHasClanHall, ConditionPlayerHasFort | 248 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| 4 files: ConditionPlayerFlyMounted, ConditionPlayerHasCastle, ConditionPlayerHasClanHall, ConditionPlayerHasFort | 248 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2; §2.3 fixed, §2.1 fixed |
 | 7 files: ConditionPlayerHasFreeSummonPoints, ConditionPlayerHasFreeTeleportBookmarkSlots, ConditionPlayerHasPet, ConditionPlayerHasSummon, ConditionPlayerHp, ConditionPlayerImmobile, ConditionPlayerInInstance | 373 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerInsideZoneId.java` | 57 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerInstanceId.java` | 59 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerInsideZoneId.java` | 57 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerInstanceId.java` | 59 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerInvSize.java` | 52 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerIsClanLeader.java` | 55 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerIsHero.java` | 55 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerIsInCombat.java` | 42 | ported, not audited | model/equip_conditions.rs, data/skill_data/build/stats.rs | effect-side gate (AbstractStatEffect) |
-| `conditions/ConditionPlayerIsOnSide.java` | 51 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerIsClanLeader.java` | 55 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerIsHero.java` | 55 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerIsInCombat.java` | 42 | audited, round 12 | model/equip_conditions.rs, data/skill_data/build/stats.rs | parity-audit-2026-12-23-round12-items-b §2; §2.6 J left |
+| `conditions/ConditionPlayerIsOnSide.java` | 51 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerIsPvpFlagged.java` | 51 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerLandingZone.java` | 46 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerLevel.java` | 45 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerLevelRange.java` | 45 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerLevel.java` | 45 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerLevelRange.java` | 45 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerMp.java` | 48 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerPkCount.java` | 55 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerPledgeClass.java` | 62 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerRace.java` | 53 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerPkCount.java` | 55 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerPledgeClass.java` | 62 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerRace.java` | 53 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerRangeFromNpc.java` | 65 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerRangeFromSummonedNpc.java` | 65 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerServitorNpcId.java` | 78 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerSex.java` | 56 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerSex.java` | 56 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerSiegeSide.java` | 55 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionPlayerSouls.java` | 48 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerState.java` | 111 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
-| `conditions/ConditionPlayerSubclass.java` | 55 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerState.java` | 111 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionPlayerSubclass.java` | 55 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerTransformationId.java` | 46 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionPlayerVehicleMounted.java` | 50 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionPlayerVehicleMounted.java` | 50 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionPlayerWeight.java` | 53 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionSiegeZone.java` | 165 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionSiegeZone.java` | 165 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2; §2.4 fixed, §2.5 left |
 | `conditions/ConditionSlotItemId.java` | 62 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionSlotItemType.java` | 59 | n/a |  | no reference in Java outside the package (dead code) |
 | 8 files: ConditionTargetAbnormalType, ConditionTargetActiveEffectId, ConditionTargetActiveSkillId, ConditionTargetAggro, ConditionTargetCheckCrtEffect, ConditionTargetClassIdRestriction, ConditionTargetInvSize, ConditionTargetLevel | 431 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionTargetLevelRange.java` | 50 | ported, not audited | data/item_cond.rs, game_loop/items/conditions.rs | item `<conditions>` leaf |
+| `conditions/ConditionTargetLevelRange.java` | 50 | audited, round 12 | data/item_cond.rs, game_loop/items/conditions.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionTargetMyPartyExceptMe.java` | 63 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ConditionTargetNone.java` | 42 | n/a |  | no reference in Java outside the package (dead code) |
 | 7 files: ConditionTargetNpcId, ConditionTargetNpcType, ConditionTargetPlayable, ConditionTargetPlayer, ConditionTargetRace, ConditionTargetUsesWeaponKind, ConditionTargetWeight | 333 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionUsingItemType.java` | 100 | ported, not audited | model/equip_conditions.rs, data/skill_data/build/stats.rs | effect-side gate (AbstractStatEffect) |
-| `conditions/ConditionUsingMagicWeapon.java` | 50 | ported, not audited | model/equip_conditions.rs, data/skill_data/build/stats.rs | effect-side gate (AbstractStatEffect) |
+| `conditions/ConditionUsingItemType.java` | 100 | audited, round 12 | model/equip_conditions.rs, data/skill_data/build/stats.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionUsingMagicWeapon.java` | 50 | audited, round 12 | model/equip_conditions.rs, data/skill_data/build/stats.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionUsingSkill.java` | 50 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
-| `conditions/ConditionUsingSlotType.java` | 52 | ported, not audited | model/equip_conditions.rs, data/skill_data/build/stats.rs | effect-side gate (AbstractStatEffect) |
-| `conditions/ConditionUsingTwoHandWeapon.java` | 61 | ported, not audited | model/equip_conditions.rs, data/skill_data/build/stats.rs | effect-side gate (AbstractStatEffect) |
+| `conditions/ConditionUsingSlotType.java` | 52 | audited, round 12 | model/equip_conditions.rs, data/skill_data/build/stats.rs | parity-audit-2026-12-23-round12-items-b §2 |
+| `conditions/ConditionUsingTwoHandWeapon.java` | 61 | audited, round 12 | model/equip_conditions.rs, data/skill_data/build/stats.rs | parity-audit-2026-12-23-round12-items-b §2 |
 | `conditions/ConditionWithSkill.java` | 45 | n/a |  | built only by DocumentBase, and no item on this dist uses it (item_cond.rs parses what stats/items uses) |
 | `conditions/ICondition.java` | 28 | n/a |  | interface |
 
@@ -814,7 +814,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `item/Armor.java` | 101 | ported, not audited | data/item_data/ |  |
 | `item/EtcItem.java` | 161 | ported, not audited | data/item_data/template.rs |  |
 | `item/Henna.java` | 185 | audited | data/henna_data.rs | parity-audit-2026-12-22-round2 §3 Hennas |
-| `item/ItemTemplate.java` | 1078 | partial | data/item_data/template.rs | checkCondition hero/restricted items (parity-audit-2026-12-23-round3 Compared), getCrystalCount (parity-audit-2026-12-22 Enchanting). Not compared: the rest of the template |
+| `item/ItemTemplate.java` | 1078 | audited, round 12 | data/item_data/template.rs | parity-audit-2026-12-23-round12-items-b §3 (pet held to the owner's Olympiad/event, fixed; `enchanted` default left, unreachable); earlier: checkCondition hero/restricted items (parity-audit-2026-12-23-round3), getCrystalCount (parity-audit-2026-12-22 Enchanting) |
 | `item/WarehouseItem.java` | 306 | n/a |  | packet view of an Item |
 | `item/Weapon.java` | 339 | ported, not audited | data/item_data/ |  |
 
@@ -906,7 +906,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `item/instance/Item.java` | 2876 | partial | model/inventory.rs | drop of augmented items (parity-audit-2026-12-22-round2 augmentation 6), crystal count (parity-audit-2026-12-22), hero-item checks (parity-audit-2026-12-23-round3). Not compared: most of the class (mana/time items, enchant/attribute state, store/update, decay, pickup) |
+| `item/instance/Item.java` | 2876 | partial | model/inventory.rs, game_loop/items/{item_mana,life_time,item_lock,ground_items,conditions}.rs | parity-audit-2026-12-23-round12-items-b §1, §4: isAvailable on the item row, new shadow items' mana, pickup closing a MaintainEnchantment multisell (fixed); left: the stuck `_consumingMana` (J, task-manager batch), visual-id race filter on the row, restore of attributes for non-equipables. Not reached: setEnchantLevel's agathion swap, rune passive skills, visual-set skills, dropMe geodata, lazy DB update. Earlier: augmented drops (parity-audit-2026-12-22-round2), crystal count (parity-audit-2026-12-22), hero items (parity-audit-2026-12-23-round3) |
 
 ### `item/type`
 
@@ -1205,11 +1205,11 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `stats/functions/AbstractFunction.java` | 130 | ported, not audited | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`) |
-| `stats/functions/FuncAdd.java` | 45 | ported, not audited | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`) |
+| `stats/functions/AbstractFunction.java` | 130 | audited, round 12 | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`); parity-audit-2026-12-23-round12-items-b §5 |
+| `stats/functions/FuncAdd.java` | 45 | audited, round 12 | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`); parity-audit-2026-12-23-round12-items-b §5 |
 | 4 files: FuncDiv, FuncMul, FuncSet, FuncSub | 187 | n/a |  | DocumentItem builds only `add`; no item uses this operation |
-| `stats/functions/FuncTemplate.java` | 110 | ported, not audited | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`) |
-| `stats/functions/StatFunction.java` | 50 | ported, not audited | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`) |
+| `stats/functions/FuncTemplate.java` | 110 | audited, round 12 | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`); parity-audit-2026-12-23-round12-items-b §5 |
+| `stats/functions/StatFunction.java` | 50 | audited, round 12 | data/item_data/template.rs | item `<stats>` (DocumentItem builds only `add`); parity-audit-2026-12-23-round12-items-b §5 |
 
 ### `teleporter`
 

@@ -501,6 +501,19 @@ pub(crate) fn pickup_ground_item(
         send_action_failed(world, client_id);
         return;
     }
+    // `Item.pickupMe`: "Prevent dropping and picking up items while using
+    // MaintainEnchantment multisells" — picking anything up closes such a
+    // window (`setMultiSell(null)`), so its prepared rows cannot be exchanged.
+    let maintain_enchantment = world
+        .objects
+        .get_component::<crate::model::components::commerce::ActiveMultisell>(&player_oid)
+        .and_then(|active| world.data.multisells.get(active.list_id))
+        .is_some_and(|list| list.maintain_enchantment);
+    if maintain_enchantment {
+        world
+            .objects
+            .remove_component::<crate::model::components::commerce::ActiveMultisell>(&player_oid);
+    }
     broadcast::broadcast_near_region_in(
         world,
         region,
